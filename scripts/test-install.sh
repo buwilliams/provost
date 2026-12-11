@@ -624,7 +624,20 @@ start_daemon() { # HOME, port, [NAME=value ...]
     sleep 0.2
   done
 }
-stop_daemon() { [ -z "$daemon" ] || { kill "$daemon" 2>/dev/null; wait "$daemon" 2>/dev/null; daemon=; sleep 0.5; }; }
+# Where there is no bwrap the program is a child of the shell that `$daemon` names, and ending that shell
+# alone would leave the program running on its home: so its children are ended with it, and waited for.
+stop_daemon() {
+  [ -n "$daemon" ] || return 0
+  local kids tries=0
+  kids=$(pgrep -P "$daemon" 2>/dev/null || true)
+  kill $kids "$daemon" 2>/dev/null
+  wait "$daemon" 2>/dev/null
+  for kid in $kids; do
+    while kill -0 "$kid" 2>/dev/null && [ $tries -lt 50 ]; do tries=$((tries + 1)); sleep 0.2; done
+  done
+  daemon=
+  sleep 0.5
+}
 if [ -z "$real" ]; then
   not_run "the whole path: a fresh install, then the start, the address and the setup link, the page from inside the program" "it needs the stamped program: scripts/release.sh build <folder>, then scripts/test-install.sh <folder>/$local_asset"
   not_run "the stamp gate: the installed program serves its pages with no folder of pages anywhere" "the same"
