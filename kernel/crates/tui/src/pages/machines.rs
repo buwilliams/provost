@@ -252,10 +252,7 @@ impl Machines {
             let said = facts(m, cx.zone);
             items.push(Item::new("What it says").note(said[1].1.clone()).detail(said));
         }
-        let mut screen = Screen::menu(m.s("name"), items).say_bits(vec![if ended { muted(m.s("name")) } else { bold(m.s("name")) }, t(" · "), state_bit(m, cx.zone)]);
-        if !ended {
-            screen = screen.say(format!("{} at work, {} waiting.", m.i("running"), m.i("waiting")));
-        }
+        let screen = Screen::menu(m.s("name"), items).say_bits(vec![if ended { muted(m.s("name")) } else { bold(m.s("name")) }, t(" · "), state_bit(m, cx.zone)]);
         Some(screen.refused(self.end_refused.get(id)))
     }
 
@@ -523,13 +520,13 @@ mod tests {
             "a Add",
         ]);
         let here = shown(page.as_mut(), "/machines", &data, "m:here");
-        assert_eq!(here, ["this machine · the kernel's own", "1 at work, 0 waiting.", " 1 Its limits", " 2 Lines on it (1)", " 3 What it says · memory 8,000 MB · disk 45 GB"]);
+        assert_eq!(here, ["this machine · the kernel's own", " 1 Its limits", " 2 Lines on it (1)", " 3 What it says · memory 8,000 MB · disk 45 GB"]);
         let said = |m: &Value| facts(m, "UTC").into_iter().map(|(head, value)| format!("{head}: {value}")).collect::<Vec<_>>();
         let machines = data["list"]["machines"].as_array().unwrap();
         assert_eq!(said(&machines[0]), ["Runs: 1 at work, 0 waiting", "Free: memory 8,000 MB · disk 45 GB", "Not pushed: 2 commits on this machine only", "Version: 1.0.0"]);
         assert_eq!(said(&machines[1]), ["Runs: 0 at work, 1 waiting", "Free: when last heard, 12:00: memory 4,000 MB · disk 9,000 MB", "Not pushed: not known since then", "Version: when last heard, 12:00: 1.0.0"]);
         let loft = shown(page.as_mut(), "/machines", &data, "m:m-2");
-        assert_eq!(&loft[2..5], [" 1 Its limits", " 2 Lines on it (0) · none works here", " 3 End it"]);
+        assert_eq!(&loft[1..4], [" 1 Its limits", " 2 Lines on it (0) · none works here", " 3 End it"]);
         // "Lost after" is a limit of another machine only.
         assert_eq!(shown(page.as_mut(), "/machines", &data, "limits:here")[1..], [" 1 Runs at once (0: no limit)", " 2 Memory kept free (0: none), MB", " 3 Disk kept free, MB", " 4 Change them"]);
         assert!(shown(page.as_mut(), "/machines", &data, "limits:m-2").contains(&" 4 Lost after, min not heard".to_owned()));

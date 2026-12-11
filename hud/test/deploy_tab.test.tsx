@@ -56,7 +56,9 @@ function draw(deploy: Deploy | undefined, lines: LineRow[] = [mainLine()], more:
 describe("the Deploy tab of a Product", () => {
   it("is the sixth tab, after Runs, at ?tab=deploy, with Deploy in the breadcrumb", () => {
     draw(lanternDeploy());
-    expect(text("#navbar .tabs a")).toEqual(["Product", "Outcomes", "Releases", "Features", "Runs", "Deploy"]);
+    expect(text("#navbar .tabs a").slice(0, 6)).toEqual(["Product", "Outcomes", "Releases", "Features", "Runs", "Deploy"]);
+    // After it stand the four the banner's cells open (item 273).
+    expect(text("#navbar .tabs a").slice(6)).toEqual(["Velocity", "Pace", "Estimate", "Needs you"]);
     expect(text("#navbar .tabs a.on")).toEqual(["Deploy"]);
     expect(root.querySelector("#navbar .tabs a.on")!.getAttribute("href")).toBe("/p/lantern?tab=deploy");
     const crumbs = crumbsOf(frame([PRODUCTS, LANTERN]), parse("/p/lantern", SEARCH));
@@ -378,7 +380,7 @@ describe("the read of the Product's page", () => {
       if (address.startsWith("/api/cost")) return json(200, { machines });
       return json(200, productPlace({}));
     });
-    const data = (await productPage.read(parse("/p/lantern", SEARCH))) as PlaceAt<"product"> & { ready?: number[]; machines?: unknown };
+    const data = await productPage.read(parse("/p/lantern", SEARCH));
     expect(asked).toContain("/api/place?product=lantern");
     expect([data.page.deploy, data.ready, data.machines]).toEqual([undefined, [], machines]);
     // Drawn, the tab stands with its navigation bar, says what this Provost does not give, and lists the machines.

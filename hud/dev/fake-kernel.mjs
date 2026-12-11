@@ -20,7 +20,7 @@
 //   his alone; "fake: mute" is answered by the program; "fake: fail" is a turn that failed; "fake: refuse" is
 //   refused outright; anything else is a correction that makes one Task (at a Feature or a Task).
 //   What needs him: `needs` lists the asks of the fixture (a choice that ran on its default is under "Yours to vet"
-//   and is not counted); `decide`, `park`, `vetted` (an ask) and `give` (a date, a secret, a figure) settle them.
+//   and is not counted); `decide`, `park`, `dismiss`, `vetted` (an ask) and `give` (a date, a secret, a figure) settle them.
 //   A secret's value is dropped here: only its name and when are kept.
 //   Making and configuring: `configure` gives every row with its revision; `make` makes an Outcome, a Release, a Feature
 //   or a Task from his words (its name is their first line); `change`, `move` (a Feature's Outcome and Release), `drop`
@@ -595,8 +595,11 @@ const TOOLS = [
     command: "codex",
     loads: ["AGENTS.md"],
     differs: [
-      "Codex reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\"; it is not your bill.",
-      "Codex tells its usage only when a session ends, and may tell nothing when it is stopped mid-turn. Provost gives it no bound on a session's spend, so a stop at a budget or at your limit lands when a session ends: the overrun can be a whole session.",
+      "Codex reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\". It leaves out Codex's own helpers and any session stopped and never resumed, so it runs low; it is not your bill.",
+      "Codex's own sign-in pays here. Where that is your plan, the plan's own limit bounds what is spent.",
+      "Codex tells its usage only when a session ends, so a stop at a budget or at your limit lands then: the overrun can be a whole session.",
+      "A Feature being built by Codex's helpers is unseen: the stream shows only that the session waits for them.",
+      "Codex asks once for each folder whether to trust it, and saves the answer in its own settings. A terminal may stop at that question, which is yours to answer.",
       "A terminal session begun fresh is reopened with `codex resume --last` in its folder, which can pick the wrong one where two sessions share a folder.",
       "Codex runs with its sandbox and its approvals off (`--dangerously-bypass-approvals-and-sandbox`): it refuses nothing. Claude Code's auto mode still refuses some things.",
     ],
@@ -892,8 +895,8 @@ function placeOn(p, query, view) {
 
 /** True for a choice that ran on its default and that he has not vetted: listed under "Yours to vet", never counted. */
 const toVet = (a) => a.ran_on_default && !a.vetted_ms && (a.state === "open" || a.state === "decided");
-/** True for what is on the list he works through: open or parked, and not gone on by a default. */
-const listed = (a) => (a.state === "open" || a.state === "parked") && !a.ran_on_default;
+/** True for what is on the list he works through: open or parked, and not gone on by a default; and, last, what he dismissed (kept, to bring back). */
+const listed = (a) => ((a.state === "open" || a.state === "parked") && !a.ran_on_default) || a.state === "dismissed";
 
 /** An ask as the contract gives it: the fixture's row, its place as a link, and the fields a fixture may leave out. */
 function askRow(p, a) {
@@ -924,7 +927,7 @@ function readyOf(p) {
 
 function needs(query) {
   const p = productOf(query.get("product"));
-  const rank = (a) => (a.state === "open" ? (a.holds ? 0 : 1) : 2);
+  const rank = (a) => (a.state === "open" ? (a.holds ? 0 : 1) : a.state === "dismissed" ? 3 : 2);
   const asks = p.asks
     .filter(listed)
     .map((a) => askRow(p, a))
@@ -2117,6 +2120,20 @@ function park(body) {
   return { kind: "ask", id: a.id, thing: askRow(p, a), change };
 }
 
+/** Dismiss: he says an ask does not need him; it is kept as dismissed, and `back` makes it open again. */
+function dismiss(body) {
+  const p = productOf(body.product);
+  notReadOnly(p);
+  const a = findAsk(p, body.ask);
+  const fits = body.back === true ? a.state === "dismissed" : a.state === "open" || a.state === "parked";
+  if (!fits) throw new Refusal(409, "stale", a.id + " is " + a.state + (body.back === true ? ", not dismissed." : " already."), { current: askRow(p, a) });
+  own.now_ms += 1000;
+  a.state = body.back === true ? "open" : "dismissed";
+  a.decided_ms = body.back === true ? null : own.now_ms;
+  const change = wrote(p, "dismiss", [{ kind: "ask", id: a.id, name: null, href: null }]);
+  return { kind: "ask", id: a.id, thing: askRow(p, a), change };
+}
+
 /** Vetted: a choice that ran on a default (by its ask), or a change (by its own id). Exactly one of the two. */
 function vetted(body) {
   const p = productOf(body.product);
@@ -2630,7 +2647,7 @@ function terminalEnded(p, r, how) {
   r.can = { halt: false, open_session: true, open_session_why: null };
 }
 
-const CHANGES = { say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move, "terminal/open": terminalOpen, "terminal/type": terminalType };
+const CHANGES = { say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move, "terminal/open": terminalOpen, "terminal/type": terminalType };
 
 /** For trying the live view by hand: RUN-7 runs one more command, or (end) ends as finished with a made-up cost. */
 function devRun(query) {

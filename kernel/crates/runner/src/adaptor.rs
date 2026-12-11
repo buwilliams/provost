@@ -33,7 +33,12 @@
 //! (`-c mcp_servers.provost...`), beside the servers he has, so no file is
 //! written and his settings are not touched. It numbers its own sessions,
 //! says tokens and no dollars, and says them only when a turn ends: its
-//! reader is `codex`, and its cost an estimate by `rates`.
+//! reader is `codex`, and its cost an estimate by `rates`. What its one real
+//! trial settled (item 258) is in the row: the usage after a resume is the
+//! thread's whole total, and the words of a signed-out start. Its own update
+//! notice is switched off at every start by a setting of its own
+//! (`check_for_update_on_startup`), which its help does not name: the name
+//! is in its program at 0.174.0.
 //!
 //! The row `antigravity` is built to Antigravity's own help (`agy --help`,
 //! read at version 1.5.28) and its documentation of headless mode. There is
@@ -346,7 +351,7 @@ pub const CLAUDE: Adaptor = Adaptor {
     numbers_itself: false,
     cost_is_whole_on_resume: true,
     mcp_file: Some(claude_mcp_file),
-    keys: &["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"],
+    keys: provost_front::tools::CLAUDE_KEYS,
     names: Names {
         provost_mcp: "mcp__provost__",
         shell: "Bash",
@@ -367,6 +372,8 @@ pub const CODEX: Adaptor = Adaptor {
     tool: tools::CODEX,
     start: |launch| codex_unattended(launch, false, CODEX_TOKEN_BOUND),
     resume: |launch| codex_unattended(launch, true, CODEX_TOKEN_BOUND),
+    // No word given here answers Codex's own question whether to trust the folder: it asks once for each
+    // folder and saves the answer in its own settings, so that question is his.
     driven: |launch, first_prompt| {
         let mut words = vec!["-C".to_owned(), launch.dir.display().to_string()];
         words.extend(codex_settings(launch));
@@ -376,8 +383,8 @@ pub const CODEX: Adaptor = Adaptor {
     // A run's session is resumed by the number the tool told. One begun in a terminal told the kernel
     // none: the tool's newest session he drove in that folder (`--last`), which is another where two
     // were begun in one folder. The prompt follows a number (`codex resume [SESSION_ID] [PROMPT]`); with
-    // `--last` none is given, since the one word after it might be read as a number: whether it is, is
-    // for the real trial.
+    // `--last` none is given, since the one word after it might be read as a number. The real trial did
+    // not get as far as `--last`: its terminal stopped at the tool's question whether to trust the folder.
     driven_resume: |launch, first_prompt| {
         let mut words = vec!["resume".to_owned(), "-C".to_owned(), launch.dir.display().to_string()];
         words.extend(codex_settings(launch));
@@ -391,17 +398,17 @@ pub const CODEX: Adaptor = Adaptor {
         words
     },
     numbers_itself: true,
-    // Read as each start's own figure and added. Codex's source takes the figure from the thread's
-    // total, which may carry over a resume: whether it does is for the real trial, and this is the
-    // one word to change if it does (adding would then count a resumed session's earlier turns twice).
-    cost_is_whole_on_resume: false,
+    // The usage a resumed session says is the thread's whole total, what it used before the resume
+    // included: the real trial showed it (item 258; a thread at 239,491 tokens of input when it was
+    // paused said 732,241 when it ended). It is never added to what was recorded.
+    cost_is_whole_on_resume: true,
     mcp_file: None,
-    keys: &["CODEX_API_KEY", "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN"],
+    keys: provost_front::tools::CODEX_KEYS,
     names: Names {
         provost_mcp: codex::PROVOST_MCP,
         shell: codex::SHELL,
-        // Words found in the tool's own program at 0.174.0. Which of them a signed-out `codex exec`
-        // really says, and where, is for the real trial.
+        // Words found in the tool's own program at 0.174.0. A signed-out `codex exec` said the last of
+        // them in the real trial, in its stream; the others were not said there.
         not_signed_in: &["not logged in", "not signed in", "codex login", "no codex credentials", "401 unauthorized"],
         at_its_limit: &["hit your usage limit", "usage_limit_exceeded", "out of credits"],
     },
@@ -438,8 +445,7 @@ pub const ANTIGRAVITY: Adaptor = Adaptor {
     // at zero is for the real trial, and this is the one word to change if it does not.
     cost_is_whole_on_resume: false,
     mcp_file: None,
-    // `AGY_LLM_GATEWAY_API_KEY` is a name found in the tool's own program and in no documentation.
-    keys: &["GEMINI_API_KEY", "AGY_LLM_GATEWAY_API_KEY"],
+    keys: provost_front::tools::ANTIGRAVITY_KEYS,
     names: Names {
         provost_mcp: antigravity::PROVOST_MCP,
         shell: antigravity::SHELL,
@@ -513,8 +519,6 @@ fn codex_unattended(launch: &Launch, resume: bool, token_bound: bool) -> Vec<Str
         words.push("-C".to_owned());
         words.push(launch.dir.display().to_string());
     }
-    // It does not stop to offer its own update with nobody there.
-    words.extend(["-c", "check_for_update_on_startup=false"].map(str::to_owned));
     words.extend(codex_settings(launch));
     // The tool wants its reminder positive and below the limit: with room for too few tokens to say
     // both, nothing is said.
@@ -533,10 +537,13 @@ fn codex_unattended(launch: &Launch, resume: bool, token_bound: bool) -> Vec<Str
 }
 
 /// What Provost adds to Codex as he has it set up, given at every start (a setting given by `-c` holds
-/// for that start alone): the commands it runs have the run's whole environment (Provost's token, its
-/// PATH), and Provost's MCP server is one more beside his own, its token read from the environment.
+/// for that start alone): it does not offer its own update, with nobody there or over a session he
+/// drives; the commands it runs have the run's whole environment (Provost's token, its PATH); and
+/// Provost's MCP server is one more beside his own, its token read from the environment.
 fn codex_settings(launch: &Launch) -> Vec<String> {
     vec![
+        "-c".to_owned(),
+        "check_for_update_on_startup=false".to_owned(),
         "-c".to_owned(),
         "shell_environment_policy.inherit=all".to_owned(),
         "-c".to_owned(),
@@ -887,7 +894,7 @@ mod tests {
         assert_eq!(resumed, wanted);
         // No file names the server, and no token is among the words.
         assert!(CODEX.mcp_file.is_none() && !start.iter().any(|word| word.contains("mcp.json")));
-        assert_eq!((CODEX.numbers_itself, CODEX.cost_is_whole_on_resume), (true, false));
+        assert_eq!((CODEX.numbers_itself, CODEX.cost_is_whole_on_resume), (true, true));
     }
 
     #[test]
@@ -916,6 +923,10 @@ mod tests {
         let words = CODEX.driven_words(&launch(file), false, Some("Do nothing until he speaks."));
         assert_eq!(words[..2], ["-C", "/made/up/copy"]);
         assert_eq!(words.last().map(String::as_str), Some("Do nothing until he speaks."));
+        // Its own update notice is switched off over a session he drives too, begun or resumed.
+        for words in [&words, &CODEX.driven_words(&Launch { tool_session: Some("made-up-thread-7"), ..launch(file) }, true, None), &CODEX.driven_words(&launch(file), true, None)] {
+            assert!(words.windows(2).any(|pair| pair == ["-c", "check_for_update_on_startup=false"]), "{words:?}");
+        }
         assert!(words.iter().any(|word| word.starts_with("mcp_servers.provost.url=")));
         // He answers its questions himself: nothing is said of approvals or of its sandbox.
         for words in [&words, &CODEX.driven_words(&Launch { tool_session: Some("made-up-thread-7"), ..launch(file) }, true, None), &CODEX.driven_words(&launch(file), true, None)] {
@@ -1228,5 +1239,7 @@ mod tests {
         // What a run cost in all: Claude Code's resumed figure is the whole session's; another tool's is that start's alone.
         assert_eq!((CLAUDE.total_cents(30, Some(20), true), CLAUDE.total_cents(10, Some(20), true), CLAUDE.total_cents(30, Some(20), false), CLAUDE.total_cents(30, None, true)), (30, 20, 50, 30));
         assert_eq!((other.total_cents(30, Some(20), true), other.total_cents(30, Some(20), false)), (50, 50));
+        // Codex's resumed figure is the thread's whole total (item 258): never added to what was recorded.
+        assert_eq!((CODEX.total_cents(110, Some(40), true), CODEX.total_cents(110, Some(40), false), CODEX.total_cents(110, None, true)), (110, 150, 110));
     }
 }

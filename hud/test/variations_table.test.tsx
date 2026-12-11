@@ -99,7 +99,7 @@ describe("the side-by-side view", () => {
   it("with no variation and nothing kept, says so and what a variation is", () => {
     draw(featureCompare([column(feaBase(), featureStanding())]), FEA9_COMPARE);
     expect(text("p.what")).toEqual(["FEA-9 has one line, and no variation yet."]);
-    expect(text(".card .how")).toEqual(["Start one from your words, here or in You and Provost. Once there is one, the lines are set side by side on this page: what each tries, where it stands, what differs, and whether it is on DEV."]);
+    expect(text(".card .how")).toEqual(["Start one from your words, here or in the Provost Agent. Once there is one, the lines are set side by side on this page: what each tries, where it stands, what differs, and whether it is on DEV."]);
     expect(root.querySelector(".cmp")).toBeNull();
     expect(text(".card .q1")).toEqual(["A variation is another line for FEA-9, beside the main line. It has all its own data. It goes on DEV only when you put it there."]);
   });

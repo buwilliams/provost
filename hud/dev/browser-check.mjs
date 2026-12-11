@@ -6,7 +6,7 @@
 //   node dev/browser-check.mjs <origin> <password> <folder for the photographs> [name=/address ...] [--setup <link> <new password>]
 //
 // The frame it walks is the one of items 247 to 251: every level's page is its tabs (links, ?tab=), the one Menu
-// in the top bar holds what a page can do and where it leads, "You and Provost" is folded away until its toggle in
+// in the top bar holds what a page can do and where it leads, "Provost Agent" is folded away until its toggle in
 // the top bar is pressed, and the breadcrumb is links going back. So a control that was on the page is pressed in
 // the Menu here, and the right rail is opened by its toggle before its box is used.
 //
@@ -186,7 +186,7 @@ try {
     await openMenu();
     return (await evaluate("(() => { const b = document.querySelector(" + JSON.stringify("#menu " + selector) + "); if (!b || b.disabled) return false; b.click(); return true; })()")) === true;
   };
-  /** "You and Provost", folded away until he opens it: opened by its toggle in the top bar, where it is not open. */
+  /** "Provost Agent", folded away until he opens it: opened by its toggle in the top bar, where it is not open. */
   const openRail = async () => {
     await until("document.querySelector('#where .t-fold') !== null", 4000);
     await evaluate("(() => { const f = document.querySelector('#where .t-fold'); if (f && f.getAttribute('aria-expanded') === 'false') f.click(); })()");
@@ -352,7 +352,7 @@ try {
 
     // His words, in the right rail of the Feature's page: kept, answered by a turn, placed, and taken back.
     await go(path);
-    check("'You and Provost' opens by its toggle in the top bar", await openRail(), await evaluate("document.querySelector('#where .right')?.innerText"));
+    check("'Provost Agent' opens by its toggle in the top bar", await openRail(), await evaluate("document.querySelector('#where .right')?.innerText"));
     const words = "Show the page's title in bold.\nNothing else on the list changes.";
     check("the right rail has the box", (await type("Ask or tell Provost", words)) === true, ((await text()) ?? "").slice(-200));
     await enter("Ask or tell Provost");
@@ -644,7 +644,7 @@ try {
 
     // The mic: before the first use it says where the sound goes; declined, nothing listens.
     await go(path);
-    check("'You and Provost' opens by its toggle in the top bar", await openRail(), await evaluate("document.querySelector('#where .right')?.innerText"));
+    check("'Provost Agent' opens by its toggle in the top bar", await openRail(), await evaluate("document.querySelector('#where .right')?.innerText"));
     const mic = await evaluate("document.querySelector('.sayrow button.mic') !== null");
     if (mic) {
       await evaluate("document.querySelector('.sayrow button.mic').click()");
@@ -824,7 +824,7 @@ try {
       { level: "task", id: task.id, href: task.href, crumbs: taskPath, tabs: [["task", "Task"], ["runs", "Runs"]] },
     ];
 
-    // The fold of "You and Provost" is put back at the end as it was found.
+    // The fold of "Provost Agent" is put back at the end as it was found.
     await to(base);
     const keptFold = await evaluate("localStorage.getItem('provost.talk.folded')");
     await evaluate("localStorage.setItem('provost.talk.folded', '1')");
@@ -832,9 +832,9 @@ try {
     // ---- the top bar, in its order: the mark, You are at, the breadcrumb, the notices, the toggle, the Menu last
     await to(base);
     const bar = await evaluate("(() => { const w = document.getElementById('where'); const r = (s) => { const e = w.querySelector(s); return e ? Math.round(e.getBoundingClientRect().left) : null; }; const menu = w.querySelector('.menub').getBoundingClientRect(); return { mark: r('a.mark'), lbl: r('.lbl'), crumbs: r('nav.crumbs'), fold: r('.t-fold'), menu: Math.round(menu.left), last: [...w.querySelectorAll('a, button, .standin, .notlive')].every((e) => e.getBoundingClientRect().right <= menu.right + 1), clock: w.querySelector('.clock') !== null, text: w.innerText.replace(/\\s+/g, ' '), markTo: w.querySelector('a.mark').getAttribute('href') }; })()");
-    check("the top bar is the mark, You are at, the breadcrumb, the toggle of You and Provost, and the Menu last", bar.mark !== null && bar.mark < bar.lbl && bar.lbl < bar.crumbs && bar.crumbs < bar.fold && bar.fold < bar.menu && bar.last === true && bar.markTo === "/", JSON.stringify(bar));
+    check("the top bar is the mark, You are at, the breadcrumb, the toggle of Provost Agent, and the Menu last", bar.mark !== null && bar.mark < bar.lbl && bar.lbl < bar.crumbs && bar.crumbs < bar.fold && bar.fold < bar.menu && bar.last === true && bar.markTo === "/", JSON.stringify(bar));
     check("the date and time are gone from the top bar, and nothing follows a bar", bar.clock === false && !/\d\d:\d\d/.test(bar.text) && !bar.text.includes("|"), bar.text);
-    check("with nothing chosen 'You and Provost' is folded away: it takes no room, and its one toggle is in the top bar", (await evaluate("(() => { const t = document.getElementById('talk'); const f = document.querySelectorAll('.t-fold'); return (t === null || t.getBoundingClientRect().width === 0) && f.length === 1 && f[0].closest('#where') !== null && f[0].getAttribute('aria-expanded') === 'false' && f[0].innerText.includes('You and Provost'); })()")) === true, await evaluate("document.querySelector('#where .right')?.innerHTML"));
+    check("with nothing chosen 'Provost Agent' is folded away: it takes no room, and its one toggle is in the top bar", (await evaluate("(() => { const t = document.getElementById('talk'); const f = document.querySelectorAll('.t-fold'); return (t === null || t.getBoundingClientRect().width === 0) && f.length === 1 && f[0].closest('#where') !== null && f[0].getAttribute('aria-expanded') === 'false' && f[0].innerText.includes('Provost Agent'); })()")) === true, await evaluate("document.querySelector('#where .right')?.innerHTML"));
 
     // ---- Products: one list, no tabs
     await to("/");

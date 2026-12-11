@@ -331,7 +331,7 @@ function View(props: PageProps<At>) {
             A variation is another line for {name}, beside the main line. It has all its own data. It goes on DEV only when you put it there.
           </p>
           <p class="sub2 how">
-            Start one from your words, here or in You and Provost. Once there is one, the lines are set side by side on this page: what each tries, where it stands, what differs, and whether it is on DEV.
+            Start one from your words, here or in the Provost Agent. Once there is one, the lines are set side by side on this page: what each tries, where it stands, what differs, and whether it is on DEV.
           </p>
         </div>
       ) : (

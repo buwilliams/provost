@@ -1,4 +1,4 @@
-// The words "in You and Provost" on a page open the rail when pressed: it is folded away by default, so a sentence
+// The words "to the Provost Agent" on a page open the rail when pressed: it is folded away by default, so a sentence
 // that sends him to it also takes him there, with the cursor in its box.
 
 import { render } from "preact";
@@ -37,23 +37,23 @@ async function draw(): Promise<void> {
   render(
     <Shell frame={AT_FEA8} live out={null} into={null} route={parse("/p/lantern/f/FEA-8", "")}>
       <p class="says">
-        Say it in <Tell />.
+        Say it to the <Tell />.
       </p>
-      <Tell class="btn tell">Tell Provost what is wrong, in You and Provost</Tell>
+      <Tell class="btn tell">Tell the Provost Agent what is wrong</Tell>
     </Shell>,
     app,
   );
   await until("the conversation is drawn", () => app.querySelector("#talk .me, #talk .hint") !== null && !clean(app.querySelector("#talk .hint")?.textContent).startsWith("Reading"));
 }
 
-describe("the words that open You and Provost", () => {
+describe("the words that open Provost Agent", () => {
   it("read as part of the sentence, and are a button", async () => {
     await draw();
-    expect(clean(app.querySelector("p.says")!.textContent)).toBe("Say it in You and Provost.");
+    expect(clean(app.querySelector("p.says")!.textContent)).toBe("Say it to the Provost Agent.");
     const words = app.querySelector<HTMLButtonElement>("p.says button")!;
     expect(words.type).toBe("button");
     expect(words.className).toBe("tell-link");
-    expect(clean(app.querySelector("button.btn.tell")!.textContent)).toBe("Tell Provost what is wrong, in You and Provost");
+    expect(clean(app.querySelector("button.btn.tell")!.textContent)).toBe("Tell the Provost Agent what is wrong");
   });
 
   it("pressed while the rail is folded, open it, put the cursor in its box, and keep it open as his choice", async () => {

@@ -1,4 +1,4 @@
-//! The frame's own words: line 1, "You and Provost", the keys line, the web address and leaving. Where one is
+//! The frame's own words: line 1, "Provost Agent", the keys line, the web address and leaving. Where one is
 //! the HUD's, the file it is from is named beside it.
 
 use crate::json::J;
@@ -31,8 +31,8 @@ pub fn dev_up(line: &Value) -> bool {
 /// The banner (`Banner.tsx`).
 pub const NO_FIGURES_YET: &str = "no figures yet";
 
-/// "You and Provost" (`Talk.tsx`).
-pub const YOU_AND_PROVOST: &str = "You and Provost";
+/// "Provost Agent" (`Talk.tsx`).
+pub const YOU_AND_PROVOST: &str = "Provost Agent";
 pub const WHICH_PRODUCT: &str = "which Product?";
 pub const GIVE_A_FILE: &str = "Give a file with your words";
 pub const GIVE_A_FILE_TITLE: &str = "A text file, kept whole with your words; Provost and the agents can read it. It is sent when you send your words.";

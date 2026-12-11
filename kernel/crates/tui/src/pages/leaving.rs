@@ -7,13 +7,12 @@
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
 //! Safe to leave. The work goes on, inside
 //! the budget and your limits.
-//! 2 agents running.
 //!
 //!  1 What goes on · 2 running, every line
 //!  2 What would stop it (4)
 //!  3 The bill · $4.12 an hour
 //!  4 Open Claude Code sessions (1)
-//!  5 The record
+//!  5 The record · up to change 412, 14:02
 //!  6 Thrashing · not thrashing
 //!  7 What needs you (3)
 //!  8 All the limits
@@ -22,7 +21,8 @@
 //! 1-9 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
-//! Its screens: `"goes"` (the runs, then what is ready next), `"stops"` (nearest first; a row opens its own
+//! Its screens: `"goes"` (the runs, then what is ready next, the Features the agents parked by name, and how
+//! many need his answer), `"stops"` (nearest first; a row opens its own
 //! words; the last row is what to do if he would rather it stopped, or worked), `"bill"` (the rate, what is
 //! left, his limit for this stretch: set in `"stretch"`, lifted by its own item), `"sessions"`, `"thrashing"`.
 //! Its acts: `u` Pause or `r` Resume, and `h` Halt where the HUD offers it; each asks first.
@@ -36,6 +36,7 @@ use crate::parts::{runs, work};
 use crate::place::{page_under, Place};
 use crate::words::agent;
 use crate::words::format::{money, record_words, round, stamp_of, time_of};
+use crate::words::mark;
 use crate::words::work::work_presses;
 use serde_json::Value;
 
@@ -116,7 +117,9 @@ pub fn stop_words(stop: &Value, data: &Value, zone: &str) -> (String, String) {
     let said = |name: &str, words: String| (name.to_owned(), words);
     match stop.s("what") {
         "pause" => said("Paused by you", format!("The agents were stopped where they were, and nothing new starts. Resume goes on from there.{}", by(stop, zone, "Paused since"))),
-        "halt" => said("Paused by you", format!("You stopped everything of this Product. Resume lifts it.{}", by(stop, zone, "Paused since"))),
+        // Line 2 says "halted" or "not started" of the same hold, so this row says the same word.
+        "halt" if data.at("work").b("hold_from_start") => said("Not started", format!("You made this Product paused from the start: no work has started. Resume starts it.{}", by(stop, zone, "Since"))),
+        "halt" => said("Halted by you", format!("You stopped everything of this Product. Resume lifts it.{}", by(stop, zone, "Halted since"))),
         "stretch_limit" => said("Your limit for this stretch", format!("When what the work has really cost reaches it, the work stops where it is.{}", room(stop))),
         "product_cap" => said("The nearest budget", format!("When what the work has really cost reaches it, the work stops where it is.{}", room(stop))),
         "due" => said("The nearest due date", format!("When it is reached, the work on that Release's Features stops where it is, until you move the date.{}", by(stop, zone, "It is due by"))),
@@ -297,7 +300,7 @@ impl Leaving {
         let said = verdict_words(data, zone);
         // Loud where nothing bounds the spending; said in words either way.
         let unbounded = state == "runs_without_limit" && !paused_in_flight(data);
-        let mut screen = Screen::menu("Leaving", Vec::new()).say_bits(vec![if unbounded { loud(format!("! {said}")) } else { bold(said) }]).say(work::words(given, zone));
+        let mut screen = Screen::menu("Leaving", Vec::new()).say_bits(vec![if unbounded { loud(format!("! {said}")) } else { bold(said) }]);
 
         let stops = data.list("stops");
         let holds = stops.iter().find(|stop| stop.b("holds_now")).map(|stop| format!("{} · paused by this now", stop_words(stop, data, zone).0));
@@ -312,7 +315,7 @@ impl Leaving {
             Item::new(format!("What would stop it ({})", stops.len())).note(holds.unwrap_or_default()).sub("stops"),
             Item::bits(vec![if data.b("unbounded") { loud("! The bill") } else { t("The bill") }]).note(if data.b("unbounded") { "no limit is set".to_owned() } else { rate }).sub("bill"),
             Item::new(format!("Open {session}s ({sessions})")).sub("sessions"),
-            Item::bits(vec![if record_loud { loud("! The record") } else { t("The record") }]).note(record.clone()).detail(vec![("The record".to_owned(), record)]),
+            Item::bits(vec![if record_loud { loud("! The record") } else { t("The record") }]).note(mark::record_short(data.at("record"), zone).0).detail(vec![("The record".to_owned(), record.strip_prefix("Record ").map_or(record.clone(), str::to_owned))]),
             Item::bits(vec![if thrashing { loud("! Thrashing") } else { t("Thrashing") }]).note(if thrashing { "" } else { "not thrashing" }).sub("thrashing"),
             Item::new(format!("What needs you ({})", needs.i("open"))).go(needs.text("href").map_or_else(|| page_under(href, "needs"), str::to_owned)),
             Item::new("All the limits").go(page_under(href, "limits")),
@@ -364,6 +367,29 @@ impl Leaving {
         if more > 0 {
             rows.push(Row::Item(Item::new(format!("and {more} more"))));
         }
+        // What does not go on by itself, as the UI's strip says it here: Features the agents parked, by name,
+        // and how many need his answer.
+        let parked = given.i("parked_features");
+        if parked > 0 {
+            rows.push(Row::Section(format!("Parked by the agents ({parked})")));
+            let named = given.list("parked");
+            for feature in named {
+                rows.push(Row::Item(Item::new(format!("{} {}", feature.s("id"), feature.s("name"))).go(feature.s("href"))));
+            }
+            if parked > named.len() as i64 {
+                rows.push(Row::Item(Item::new(format!("and {} more", parked - named.len() as i64))));
+            }
+        }
+        let his = given.at("owed").i("his");
+        if his > 0 {
+            let needs = cx.frame.at("banner").at("needs");
+            rows.push(Row::Section("Need your answer".to_owned()));
+            let item = Item::new(if his == 1 { "1 Feature".to_owned() } else { format!("{his} Features") }).note("in Needs you");
+            rows.push(Row::Item(match needs.text("href") {
+                Some(href) => item.go(href),
+                None => item,
+            }));
+        }
         let mut screen = Screen::list("What goes on", rows).say(if goes_on.is_empty() { "No session or agent is running or starting.".to_owned() } else { format!("{} running, every line.", goes_on.len()) });
         if ready.is_empty() {
             screen = screen.say("Ready next: no Feature is ready to be worked.");
@@ -401,7 +427,9 @@ impl Leaving {
         // The row's name is the level's name on line 1, so it is the heading's first words; the heading is whole
         // on the screen it opens.
         rows.push(Item::new(heading.strip_suffix(" while you are away").unwrap_or(heading)).detail(vec![(heading.to_owned(), rather)]));
-        Screen::items("What would stop it", rows).say(if stops.is_empty() { "Nothing is given that would stop it." } else { "Nearest first." })
+        // They stand nearest first; no sentence says so.
+        let screen = Screen::items("What would stop it", rows);
+        if stops.is_empty() { screen.say("Nothing is given that would stop it.") } else { screen }
     }
 
     /// The bill: the rate, what is left under the nearest budget, and his limit for this stretch.
@@ -619,6 +647,31 @@ mod tests {
         assert!(said[0].starts_with("2 open coding agent sessions. ") && said[1].starts_with(" 1 RUN-2 at Lantern · Codex · ") && said[2].starts_with(" 2 RUN-3 at Lantern · Claude Code · "), "{said:?}");
     }
 
+    /// What does not go on by itself is named on "What goes on", as the UI's strip names it on Leaving.
+    #[test]
+    fn what_goes_on_names_what_the_agents_parked_and_counts_what_needs_his_answer() {
+        use super::super::tokens::testing::{screen, shown};
+        const AT: &str = "/p/lantern/leaving";
+        let data = json!({
+            "frame": { "zone": "UTC", "now_ms": NOON, "banner": { "product": { "id": "lantern", "name": "Lantern", "href": "/p/lantern" }, "needs": { "open": 2, "holding": 0, "href": "/p/lantern/needs" } } },
+            "verdict": "nothing_runs", "goes_on": [], "ready": [{ "id": "FEA-10", "name": "Stop sharing", "href": "/p/lantern/f/FEA-10" }], "machines": [], "stops": [{ "what": "halt", "holds_now": true, "at_ms": NOON }],
+            "record": { "state": "stored", "pushed_change": 22, "pushed_ms": NOON, "waiting": 0 }, "rate": { "cents_per_hour": null, "runs": 0 }, "thrashing": { "problem": false }, "terminals": [], "limits": {},
+            "work": { "hold": "halted", "owed": { "ready": 1, "his": 2 }, "parked_features": 2, "parked": [{ "id": "FEA-14", "name": "Offline changes kept", "href": "/p/lantern/f/FEA-14" }], "coordinating": { "at_work": null, "last": null, "wake_at_ms": null } },
+        });
+        let mut page = page(&Place::parse(AT));
+        let said = shown(page.as_mut(), AT, &data, "goes");
+        let from = said.iter().position(|line| line == "Ready next").expect("the sections");
+        assert_eq!(said[from..], ["Ready next", " 1 FEA-10 Stop sharing", "Parked by the agents (2)", " 2 FEA-14 Offline changes kept", " 3 and 1 more", "Need your answer", " 4 2 Features · in Needs you"]);
+        // His halt is called what line 2 calls it, and no sentence stands over the list.
+        let stops = shown(page.as_mut(), AT, &data, "stops");
+        assert_eq!(stops[0], " 1 Halted by you · paused by this now");
+        // The record under its own name does not begin with the word again.
+        let menu = screen(page.as_mut(), AT, &data, "").unwrap();
+        let crate::pages::Body::Menu(items) = &menu.body else { panic!("a menu") };
+        assert_eq!(items[4].detail, [("The record".to_owned(), "stored on the remote up to change 22, 12:00.".to_owned())]);
+        assert_eq!(items[1].note, "Halted by you · paused by this now");
+    }
+
     #[test]
     fn what_would_stop_it_is_said_with_its_room() {
         let data = json!({ "work": { "parked": [{ "id": "FEA-9", "name": "Sort the reading list" }], "parked_features": 2, "features_left": 1 } });
@@ -632,6 +685,10 @@ mod tests {
             stop_words(&json!({ "what": "paused_by_agents" }), &data, "UTC").1,
             "2 Features were parked by the agents, with no question for you: FEA-9 Sort the reading list; and more. 1 Feature is not done. The open Tasks on each Feature's page say why, and \"Set it building again\" there starts it."
         );
+        // His halt is "Halted by you", as line 2 says "halted"; one the Product was made with is "Not started".
+        assert_eq!(stop_words(&json!({ "what": "halt", "at_ms": NOON }), &data, "UTC"), ("Halted by you".to_owned(), "You stopped everything of this Product. Resume lifts it. Halted since 03-21 12:00.".to_owned()));
+        let from_start = json!({ "work": { "hold": "halted", "hold_from_start": true } });
+        assert_eq!(stop_words(&json!({ "what": "halt", "at_ms": NOON }), &from_start, "UTC").0, "Not started");
         assert_eq!(stop_words(&json!({ "what": "waits_on_you", "holds_now": true }), &data, "UTC").0, "It needs you");
         assert_eq!(stop_words(&json!({ "what": "waits_on_you", "holds_now": false }), &data, "UTC").0, "Some of it needs you");
     }

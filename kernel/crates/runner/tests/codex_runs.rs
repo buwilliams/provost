@@ -3,8 +3,10 @@
 //! stand-in takes the row's own words and no others, and prints the events
 //! of `codex exec --json` that Provost's reader reads: a session number of
 //! the tool's own making, tokens and no dollars, said only when a turn
-//! ends, and nothing at a stop mid-turn. What the real tool does is for the
-//! one real trial; this proves the kernel's side of it.
+//! ends, and nothing at a stop mid-turn. The stand-in says what the real
+//! tool said in its one trial (item 258): the 401 of a signed-out start in
+//! its stream, "budget reached", the one line that it waits for its
+//! helpers, and the thread's whole total after a resume.
 
 mod support;
 mod terminal_support;
@@ -66,6 +68,10 @@ fn a_codex_run_is_started_read_and_landed_with_its_cost_an_estimate_from_the_tok
     assert_eq!(ended.cost_cents, Some(cents));
     assert!(stream.last().unwrap().starts_with(&format!("end: the turn ended (about {cents} cents: an estimate from the tokens it said")), "{stream:#?}");
     assert!(!stream.iter().any(|line| line.starts_with("other: {")), "no line of its stream was left unread: {stream:#?}");
+    // Of its helpers the stream says only that the session waits for them: one quiet line, and no error.
+    let waits: Vec<&Value> = events.iter().filter(|event| event["tool"] == "helper").collect();
+    assert_eq!(waits.iter().map(|event| (event["kind"].as_str().unwrap(), event["text"].as_str().unwrap(), event["ok"].as_bool())).collect::<Vec<_>>(), [("command", "waiting on its helpers", None), ("result", "", Some(true))], "{stream:#?}");
+    assert!(!stream.iter().any(|line| line.starts_with("error: ")), "{stream:#?}");
     // No file names Provost's server for it, and the work is landed: the Feature is done, on the remote.
     assert!(!world.front.home().work().join("runs").join(PEBBLE).join(&run).join("mcp.json").exists());
     assert_eq!(world.feature("FEA-1").status, FeatureStatus::Done);
@@ -185,7 +191,8 @@ fn codex_not_signed_in_is_no_crash_and_one_ask_that_names_it_whether_said_in_its
         world.wait("the one ask", || asks_of(&world, "agent tool not signed in").len() == 1);
         let ask = asks_of(&world, "agent tool not signed in").remove(0);
         assert!(ask.question.starts_with(&format!("Codex on this machine is not signed in: {run}")), "{marker}: {}", ask.question);
-        assert!(world.stream(&run).iter().any(|line| line.contains("Not logged in")), "its own words are kept: {:#?}", world.stream(&run));
+        let said = if marker == "fake: signin" { "end: unexpected status 401 Unauthorized: Missing bearer" } else { "Not logged in" };
+        assert!(world.stream(&run).iter().any(|line| line.contains(said)), "its own words are kept: {:#?}", world.stream(&run));
 
         // No further session on Codex is started into the same wall.
         world.tick(31 * 60_000);
@@ -235,11 +242,11 @@ fn codex_at_the_limit_of_his_plan_is_not_three_quick_crashes_but_one_ask_and_sta
 }
 
 /// What a Codex session cost across a resume, end to end: a start that said its usage and then broke, and
-/// the start that resumed it by the tool's number and said its own. Each start's figure is read as that
-/// start's alone and the two are added (`cost_is_whole_on_resume` is false for Codex; whether the real
-/// tool's second figure holds the first is for the real trial, and this test is where that is turned).
+/// the start that resumed it by the tool's number. What the resumed start says is the thread's whole total,
+/// the first start's usage included (the real trial showed it, item 258): it is the run's cost as it
+/// stands, and is not added to what was recorded (`cost_is_whole_on_resume` is true for Codex).
 #[test]
-fn what_a_codex_session_cost_is_each_starts_own_usage_added_across_a_resume() {
+fn what_a_resumed_codex_session_says_it_used_is_the_threads_total_and_is_not_counted_twice() {
     let mut world = world();
     pebble(&world, &["fake: used 0.50 fake: cost 1.00"]);
     on_codex(&mut world);
@@ -248,9 +255,55 @@ fn what_a_codex_session_cost_is_each_starts_own_usage_added_across_a_resume() {
     let number = ended.tool_session.clone().expect("the number the tool made");
     assert_eq!((ended.end.as_ref().unwrap().how, ended.attempts), (RunHow::Turn, 2), "{:#?}", world.stream(&run));
     assert!(world.stream(&run).contains(&format!("says: I was resumed: session {number}.")));
-    assert_eq!(ended.cost_cents, Some(about(0.50) + about(1.00)), "the two starts' estimates, added");
-    assert_eq!(ended.tokens_used.len(), 2, "one figure of tokens for each start that said any: {:#?}", ended.tokens_used);
+    assert_eq!(ended.cost_cents, Some(about(1.50)), "the thread's total as the resumed start said it: {:#?}", world.stream(&run));
+    assert!(about(1.50) < about(0.50) + about(1.50), "added, the first start would be counted twice");
     world.settled();
+}
+
+/// Codex stopped at its own budget of tokens ("budget reached", then a turn that failed, exit code 1 and no
+/// usage). That is an end of its own kind and no crash: it is not started again, where every start would
+/// stop at the same place. (Provost gives Codex no such budget: `CODEX_TOKEN_BOUND` is off. One can come
+/// from his own Codex settings.)
+#[test]
+fn codex_at_its_own_token_budget_is_one_end_and_is_not_tried_again_as_a_crash() {
+    let mut world = world();
+    pebble(&world, &["fake: budget"]);
+    on_codex(&mut world);
+    let run = world.start_session();
+    let ended = world.ended(&run);
+    let end = ended.end.clone().unwrap();
+    let stream = world.stream(&run);
+    assert_eq!((ended.attempts, end.how, ended.cost_cents), (1, RunHow::Crashed, None), "{stream:#?}");
+    assert_eq!(end.note.as_deref(), Some("the agent tool stopped at its own budget of tokens and said nothing of what it used: it is not started again by itself"));
+    assert!(stream.iter().any(|line| line == "end: budget reached") && !stream.iter().any(|line| line.contains("it is started again")), "{stream:#?}");
+    assert!(asks_of(&world, "agent tool not signed in").is_empty() && asks_of(&world, "agent tool at its limit").is_empty());
+}
+
+/// The ask that Codex is not signed in, or is at its limit, is over once he resumes the work: it lapses,
+/// so none stays open beside a session that works (the real trial left one open, item 258).
+#[test]
+fn his_resume_closes_the_ask_that_codex_is_not_signed_in_or_at_its_limit_and_the_work_goes_on() {
+    for (marker, kind) in [("fake: signin", "agent tool not signed in"), ("fake: limit", "agent tool at its limit")] {
+        let mut world = world();
+        pebble(&world, &[marker]);
+        on_codex(&mut world);
+        let run = world.start_session();
+        world.ended(&run);
+        world.wait("the one ask", || asks_of(&world, kind).len() == 1);
+        let ask = asks_of(&world, kind).remove(0);
+        assert_eq!(ask.state, provost_front::model::AskState::Open, "{marker}");
+
+        // He signs in (or the limit has reset) and resumes, with no answer to the ask itself.
+        world.owner("resume", json!({ "product": PEBBLE })).unwrap();
+        let asks = asks_of(&world, kind);
+        assert_eq!((asks.len(), asks[0].state, asks[0].answer.as_deref()), (1, provost_front::model::AskState::Lapsed, None), "{marker}: closed, and no words are put in his mouth");
+        // His resume wakes the line, and the runner starts its session itself.
+        world.wait("the session his resume woke", || world.runs().len() == 2);
+        let second = world.runs().into_iter().find(|other| other.id != run).map(|other| other.id).unwrap();
+        assert_eq!(world.ended(&second).end.unwrap().how, RunHow::Turn, "{marker}");
+        assert_eq!(world.feature("FEA-1").status, FeatureStatus::Done, "{marker}");
+        assert!(asks_of(&world, kind).iter().all(|ask| ask.state == provost_front::model::AskState::Lapsed), "{marker}: none is raised anew by a session that worked");
+    }
 }
 
 /// A command of his for Codex that is no program on this machine (a name mistyped on Configure): the
@@ -326,7 +379,8 @@ fn a_codex_session_he_drives_is_opened_by_the_tools_number_and_a_fresh_one_reope
     let number = ended.tool_session.clone().expect("the number the tool made");
     let copy = world.working_copy().display().to_string();
     let origin = world.front.settings().origin.clone();
-    let settings = format!(r#"-c shell_environment_policy.inherit=all -c mcp_servers.provost.url="{origin}/mcp" -c mcp_servers.provost.bearer_token_env_var="PROVOST_TOKEN""#);
+    // Its own update notice is switched off over a session he drives, as over one nobody is at.
+    let settings = format!(r#"-c check_for_update_on_startup=false -c shell_environment_policy.inherit=all -c mcp_servers.provost.url="{origin}/mcp" -c mcp_servers.provost.bearer_token_env_var="PROVOST_TOKEN""#);
 
     // He opens that run's session: Codex, resumed by its own number, with Provost's server named again.
     let opened = him.open(json!({ "product": PEBBLE, "run": run, "cols": 200, "rows": 24 }));

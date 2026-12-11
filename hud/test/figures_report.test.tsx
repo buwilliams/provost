@@ -135,7 +135,7 @@ describe("the report for those who fund the work", () => {
     expect(text(".card.rests dd.cost")[0]).toContain("Your figure of 03-18 12:00, 3 days old. What was spent since is an estimate.");
     expect(text(".card.rests dd.date")[0]).toContain("A rate, not a date: the last three days, in which 3 Features reached done and 1 regressed.");
     expect(text(".card.rests dd.record")[0]).toContain("As it stood 03-21 12:00, at change ");
-    expect([...root.querySelectorAll(".card.rests a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/cost", "/p/lantern/measures", "/p/lantern/report?at=" + reportRead().change]);
+    expect([...root.querySelectorAll(".card.rests a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/cost", "/p/lantern?tab=velocity", "/p/lantern/report?at=" + reportRead().change]);
   });
 
   it("gives an age in hours, then in days", () => {

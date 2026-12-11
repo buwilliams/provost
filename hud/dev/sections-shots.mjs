@@ -1,5 +1,5 @@
 // Pictures of every level and every tab (items 262, 263): the navigation bar, the Sections, the banner's mark.
-// Against the stand-in kernel, at 1440x900 and 1100x800, "You and Provost" folded and open, with the work going,
+// Against the stand-in kernel, at 1440x900 and 1100x800, "Provost Agent" folded and open, with the work going,
 // paused, and stopped at a reached budget, and a brought-in Product not yet confirmed.
 //   npm run build && node dev/sections-shots.mjs [out folder, default /tmp/provost-shots]
 // It writes the pictures, INDEX.md (what each is) and checks.json (what it measured of each: a bar that moved when
@@ -253,7 +253,7 @@ try {
   kernel.kill("SIGTERM");
 }
 
-const lines = ["# Pictures of items 262 and 263", "", "Taken by `hud/dev/sections-shots.mjs` against the stand-in kernel (made-up Products: Lantern, Thimble, Quill).", "Name: page, tab, state, width, and whether \"You and Provost\" is folded or open. 1440 is 1440x900; 1100 is 1100x800.", "", "| Picture | Address | What it shows | Banner mark | Sections (+ open, - closed) | Measured |", "|---|---|---|---|---|---|"];
+const lines = ["# Pictures of items 262 and 263", "", "Taken by `hud/dev/sections-shots.mjs` against the stand-in kernel (made-up Products: Lantern, Thimble, Quill).", "Name: page, tab, state, width, and whether \"Provost Agent\" is folded or open. 1440 is 1440x900; 1100 is 1100x800.", "", "| Picture | Address | What it shows | Banner mark | Sections (+ open, - closed) | Measured |", "|---|---|---|---|---|---|"];
 for (const row of index) lines.push("| " + [row.file, "`" + row.address + "`", row.says + "; " + row.width + "x" + row.height + ", rail " + row.rail, row.mark || "none", row.sections || "none", row.found.join("; ") || "nothing wrong"].join(" | ") + " |");
 fs.writeFileSync(path.join(OUT, "INDEX.md"), lines.join("\n") + "\n");
 fs.writeFileSync(path.join(OUT, "checks.json"), JSON.stringify(checks, null, 1));

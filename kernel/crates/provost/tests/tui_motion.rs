@@ -66,8 +66,8 @@ fn resumed_on_a_phone_the_work_is_followed_live_in_every_window_and_read_by_numb
         walk.open_item("Lantern");
         walk.holds();
         assert_eq!(walk.way(), ["Products", "Lantern"], "{name}");
-        // "paused" on line 2 is never cut, and the act is Resume.
-        assert!(status(walk).starts_with("paused · "), "{name}:\n{}", walk.text());
+        // Halted by him: the mark at the head of line 2 is never cut, and the act is Resume.
+        assert!(status(walk).starts_with("halted · "), "{name}:\n{}", walk.text());
         walk.sees("r Resume").sees_no("u Pause");
     }
     assert!(runs(&scratch, &cookie).is_empty());
@@ -85,7 +85,7 @@ fn resumed_on_a_phone_the_work_is_followed_live_in_every_window_and_read_by_numb
         !run.is_empty()
     });
     for (name, walk) in walks.iter_mut() {
-        comes(walk, name, "line 2 without \"paused\"", |walk| !status(walk).contains("paused"));
+        comes(walk, name, "line 2 without its mark", |walk| !status(walk).contains("halted") && !status(walk).contains("paused"));
         comes(walk, name, "the acts of a Product at work", |walk| walk.text().contains("u Pause") && walk.text().contains("h Halt"));
         comes(walk, name, "the running note", |walk| walk.text().contains("Runs and sessions · 1 running"));
         walk.holds();

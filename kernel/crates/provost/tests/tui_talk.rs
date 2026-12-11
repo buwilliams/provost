@@ -51,7 +51,7 @@ fn his_words_are_answered_on_their_own_screen_taken_back_and_an_offer_is_pressed
     walk.key(KeyCode::Tab);
     sees(&walk, "About REL-2 · the Release");
     walk.type_text(&format!("Make it due {due_named}.")).key(KeyCode::Enter);
-    assert_eq!(walk.way().last().map(String::as_str), Some("You and Provost"));
+    assert_eq!(walk.way().last().map(String::as_str), Some("Provost Agent"));
     assert_eq!(walk.way().len(), menu.len() + 1, "the reply is one level under the menu he was on");
     sees(&walk, &format!("Make it due {due_named}."));
     sees(&walk, "· about REL-2");
@@ -73,7 +73,7 @@ fn his_words_are_answered_on_their_own_screen_taken_back_and_an_offer_is_pressed
     assert_eq!(walk.app.address(), format!("/p/{LANTERN}/history?change={last}"));
     // Esc comes back to the reply.
     walk.key(KeyCode::Esc);
-    assert_eq!(walk.way().last().map(String::as_str), Some("You and Provost"));
+    assert_eq!(walk.way().last().map(String::as_str), Some("Provost Agent"));
 
     // 2. TAKE IT BACK: the date is put back whole, and the screen says what was put back.
     walk.open_item("take it back");
@@ -104,7 +104,7 @@ fn his_words_are_answered_on_their_own_screen_taken_back_and_an_offer_is_pressed
     walk.open_item("Resume the work");
     walk.waits_for("Done at your word: Resume the work", 60);
     assert_eq!(read(&format!("/api/place?product={LANTERN}"))["page"]["work"]["hold"], "none");
-    // Back on the Product's menu, its item says the reply is in "You and Provost", item 1 of More.
+    // Back on the Product's menu, its item says the reply is in "Provost Agent", item 1 of More.
     walk.key(KeyCode::Esc);
     assert_eq!(walk.way().last().map(String::as_str), Some("Lantern"));
     walk.keys("91");

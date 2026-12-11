@@ -372,6 +372,15 @@ impl<'a> Draft<'a> {
         status_changes.sort_by_key(|change| change.at_ms);
         let mut pauses: Vec<provost_model::Pause> = self.all(kind::PAUSE)?;
         pauses.sort_by_key(|pause| pause.from_ms);
+        let mut halts: Vec<provost_model::Hold> = self.all(kind::HOLD)?;
+        halts.sort_by_key(|halt| halt.from_ms);
+        let mut ask_changes = self.store.record().copy().ask_changes(self.reads)?;
+        for change in self.changed.iter().filter(|change| change.kind == kind::ASK && change.field == "state") {
+            if let Some(to) = change.to.clone().and_then(|text| serde_json::from_value(Value::String(text)).ok()) {
+                ask_changes.push(provost_model::AskChange { line: self.line, ask: change.id.clone(), to, at_ms: change.happened_ms.unwrap_or(self.now_ms) });
+            }
+        }
+        ask_changes.sort_by_key(|change| change.at_ms);
         Ok(Rows {
             product,
             standard: self.get::<Standard>(kind::STANDARD, STANDARD_ID)?.unwrap_or_default(),
@@ -391,6 +400,8 @@ impl<'a> Draft<'a> {
             asks: self.all(kind::ASK)?,
             costs: self.all(kind::COST)?,
             pauses,
+            halts,
+            ask_changes,
             stands: self.all(kind::STANDING)?,
         })
     }

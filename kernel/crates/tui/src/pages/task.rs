@@ -6,22 +6,19 @@
 //! ```text
 //! … > FEA-9 > Tasks > TSK-8
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
-//! TSK-8 Tell a follower of a new page
-//! Open · made in loop LOOP-5, which landed
-//! 03-20 09:00
-//! It holds “done” on FEA-9 and FEA-10, until…
+//! TSK-8 Tell a follower of a new page · open
 //!
 //!  1 Changed here (0)
 //!  2 Its Features (2)
 //!  3 The Tasks beside it (2)
 //!  4 What is owed
 //!  5 History
-//!  6 You and Provost
+//!  6 Provost Agent
 //! c Claude · d DEV      (c names the Product's coding agent: `frame.agent`)
 //! 1-6 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
-//! Its screens: `""` (the above); `"features"` (each Feature it holds); `"siblings"` (the Tasks of the Feature
+//! Its screens: `""` (the above); `"features"` (each Feature it holds, and the pass that made it); `"siblings"` (the Tasks of the Feature
 //! he came by, this one marked); `"owed"` (its text, and how it closed). Its acts: `c` "Open Claude Code
 //! here", `d` "See it on DEV".
 
@@ -46,25 +43,20 @@ pub fn page(_place: &Place) -> Box<dyn Page> {
     Box::new(Task::default())
 }
 
-/// "Open · made in loop LOOP-4, which landed 03-20 09:00" / "Finished · made in loop LOOP-4" / "Open · made by
-/// you or Provost, in no pass".
-fn one_line(page: &Value, label: &str, zone: &str) -> String {
-    let thing = page.at("thing");
-    let mut said = vec![rows::capital(rows::task_state(thing))];
-    if rows::is_job(thing) {
-        said.push("one of Provost’s own jobs, not a note on a Feature".to_owned());
-        return said.join(" · ");
+/// Where it was made, said beside its Features: "Made in loop LOOP-4, which landed 03-20 09:00." / "Made
+/// outside a loop: by you, by Provost on your words, or before agents worked Features."
+fn made_words(page: &Value, label: &str, zone: &str) -> String {
+    if rows::is_job(page.at("thing")) {
+        return "One of Provost’s own jobs, not a note on a Feature.".to_owned();
     }
     let pass = page.at("loop");
-    said.push(if pass.is_null() {
-        format!("made outside a {label}: by you, by Provost on your words, or before agents worked Features")
-    } else {
-        match pass.whole("landed_ms") {
-            None => format!("made in {label} {}, started {} and not landed", pass.s("id"), stamp_of(pass.i("launched_ms"), zone)),
-            Some(landed) => format!("made in {label} {}, which landed {}", pass.s("id"), stamp_of(landed, zone)),
-        }
-    });
-    said.join(" · ")
+    if pass.is_null() {
+        return format!("Made outside a {label}: by you, by Provost on your words, or before agents worked Features.");
+    }
+    match pass.whole("landed_ms") {
+        None => format!("Made in {label} {}, started {} and not landed.", pass.s("id"), stamp_of(pass.i("launched_ms"), zone)),
+        Some(landed) => format!("Made in {label} {}, which landed {}.", pass.s("id"), stamp_of(landed, zone)),
+    }
 }
 
 /// What it holds: "It holds “done” on FEA-9 and FEA-10, until it is finished or dropped with a reason."
@@ -91,7 +83,6 @@ impl Task {
         let thing = page.at("thing");
         let id = thing.text("id");
         let banner = frame.at("banner");
-        let label = banner.at("pace").text("label").unwrap_or("loop");
         let owed = Item::new("What is owed");
         let items = vec![
             head::changed_item(frame),
@@ -101,7 +92,7 @@ impl Task {
             head::history_item(frame, id),
             Item::new(words::YOU_AND_PROVOST).sub(SAY),
         ];
-        let mut screen = Screen::menu(id.or(cx.place.thing.as_deref()).unwrap_or("Task"), items).say_bits(head::title(id, thing.s("name"), Vec::new())).say(one_line(page, label, cx.zone)).say(holds(page));
+        let mut screen = Screen::menu(id.or(cx.place.thing.as_deref()).unwrap_or("Task"), items).say_bits(head::title_with(id, thing.s("name"), Vec::new(), rows::task_state(thing)));
         let dev = lines::dev_says(cx);
         if !dev.is_empty() {
             screen = screen.say_bits(vec![muted(dev)]);
@@ -121,8 +112,9 @@ impl Task {
     /// The Features it holds, each a row that opens it.
     fn features(&self, cx: &Cx) -> Screen {
         let page = cx.data.at("page");
+        let label = cx.frame.at("banner").at("pace").text("label").unwrap_or("loop");
         let items = page.list("features").iter().map(|feature| Item::new(format!("{} {}", feature.s("id"), feature.s("name"))).go(feature.s("href"))).collect();
-        Screen::items("Its Features", items).say(holds(page))
+        Screen::items("Its Features", items).say(holds(page)).say(made_words(page, label, cx.zone))
     }
 
     /// The Tasks of the Feature he came by: this one is marked, and opens nothing.
@@ -188,12 +180,12 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_task_says_how_it_stands_and_the_pass_that_made_it() {
+    fn a_task_says_the_pass_that_made_it() {
         let made = json!({ "thing": { "state": "ready", "role": null }, "loop": { "id": "LOOP-4", "launched_ms": 1_774_000_000_000_i64, "landed_ms": 1_774_094_400_000_i64 } });
-        assert_eq!(one_line(&made, "loop", "UTC"), "Open · made in loop LOOP-4, which landed 03-21 12:00");
+        assert_eq!(made_words(&made, "loop", "UTC"), "Made in loop LOOP-4, which landed 03-21 12:00.");
         let open = json!({ "thing": { "state": "finished", "role": null }, "loop": { "id": "LOOP-5", "launched_ms": 1_774_094_400_000_i64, "landed_ms": null } });
-        assert_eq!(one_line(&open, "pass", "UTC"), "Finished · made in pass LOOP-5, started 03-21 12:00 and not landed");
-        assert_eq!(one_line(&json!({ "thing": { "state": "ready", "role": null }, "loop": null }), "loop", "UTC"), "Open · made outside a loop: by you, by Provost on your words, or before agents worked Features");
-        assert_eq!(one_line(&json!({ "thing": { "state": "parked", "role": "land" }, "loop": null }), "loop", "UTC"), "Could not be done · one of Provost’s own jobs, not a note on a Feature");
+        assert_eq!(made_words(&open, "pass", "UTC"), "Made in pass LOOP-5, started 03-21 12:00 and not landed.");
+        assert_eq!(made_words(&json!({ "thing": { "state": "ready", "role": null }, "loop": null }), "loop", "UTC"), "Made outside a loop: by you, by Provost on your words, or before agents worked Features.");
+        assert_eq!(made_words(&json!({ "thing": { "state": "parked", "role": "land" }, "loop": null }), "loop", "UTC"), "One of Provost’s own jobs, not a note on a Feature.");
     }
 }

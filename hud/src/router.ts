@@ -108,6 +108,37 @@ export function parse(pathname: string, search: string): Route {
   return route("notfound", product);
 }
 
+/**
+ * A tab of the Product by its key ("velocity", "pace", "estimate", "needs"), from the Product's address: `?tab=`
+ * set beside the line in view, which the Product's address carries.
+ */
+export function productTab(productHref: string, key: string): string {
+  const hashAt = productHref.indexOf("#");
+  const whole = hashAt >= 0 ? productHref.slice(0, hashAt) : productHref;
+  const queryAt = whole.indexOf("?");
+  const query = new URLSearchParams(queryAt >= 0 ? whole.slice(queryAt + 1) : "");
+  query.delete("put");
+  query.set("tab", key);
+  return (queryAt >= 0 ? whole.slice(0, queryAt) : whole) + "?" + query.toString();
+}
+
+/** The Section "Yours to confirm" on the Product's Needs you tab: an address ending in it opens it. */
+export const TO_CONFIRM = "yours-to-confirm";
+
+/**
+ * The measures and the list of what needs him were pages that hung from the Product; they are tabs of the Product
+ * (item 273). An address of the old kind gives the tab it is now, with the line in view kept; any other gives null.
+ */
+export function moved(route: Route): string | null {
+  if (route.product === null || (route.name !== "needs" && route.name !== "measures")) return null;
+  const queryAt = route.address.indexOf("?");
+  const asked = new URLSearchParams(queryAt >= 0 ? route.address.slice(queryAt + 1).split("#")[0] : "").get("tab");
+  const product = "/p/" + encodeURIComponent(route.product);
+  const at = route.line !== null ? withLine(product, { v: route.line }) : product;
+  if (route.name === "measures") return productTab(at, asked === "pace" || asked === "estimate" ? asked : "velocity");
+  return productTab(at, "needs") + (asked === "vet" ? "#" + TO_CONFIRM : "");
+}
+
 /** True for the pages that hang from the Product and are not stops of the rail. */
 export function hangs(name: RouteName): boolean {
   return HANGING.includes(name) || name === "need";

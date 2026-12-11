@@ -1,12 +1,13 @@
-// The Product, one focus at a time, by its six tabs: the Product itself (the variation in view, its budget, its
-// vision, its other documents), its Outcomes, its Releases, all its Features, what runs for it, and Deploy (where
-// each of its three bars stands, what is on DEV, its variations' DEVs and its machines: parts/deploy.tsx).
+// The Product, one focus at a time, by its ten tabs: the Product itself (the variation in view, its budget, its
+// vision, its other documents), its Outcomes, its Releases, all its Features, what runs for it, Deploy (where
+// each of its three bars stands, what is on DEV, its variations' DEVs and its machines: parts/deploy.tsx), and the
+// four the banner's cells open (item 273): Velocity, Pace, Estimate (pages/Measures.tsx) and Needs you (pages/Needs.tsx).
 // The tabs and the variations are in the frame's navigation bar (`nav`); every part of a tab is a Section, the
 // first open on arriving. What he can do at the place (See it on DEV, Open Claude Code here, Pause, Resume, Halt)
 // is in the one Menu; where the work is stopped is the banner's mark, and in figures on the Runs tab.
 
 import { ApiError, read } from "../api";
-import type { Cost, Needs, OutcomeRow, PlaceAt, ProductMachine, ReleaseRow } from "../api";
+import type { Cost, Measures, Needs, OutcomeRow, PlaceAt, ProductMachine, ReleaseRow } from "../api";
 import { lineOf } from "../frame/page";
 import type { MenuAt, NavDef, PageDef, PageProps } from "../frame/page";
 import { dayOf, money } from "../format";
@@ -26,19 +27,25 @@ import { Section } from "../parts/Section";
 import { WORK } from "../frame/Mark";
 import { WorkButtons, WorkStrip, workDot, workFact, workLoud } from "../parts/work";
 import type { Route } from "../router";
+import { MeasureTab, readMeasures } from "./Measures";
+import { NeedsTab, readNeeds } from "./Needs";
 
 /** The Product's page; on the Deploy tab, with the variations that are ready for him to check (by line). */
 type At = PlaceAt<"product"> & {
   ready?: number[];
   /** Where an older Provost refused to say where the bars stand: its machines, as its cost figure gives them. */
   machines?: ProductMachine[];
+  /** On the Velocity, Pace and Estimate tabs: the measures. */
+  measures?: Measures;
+  /** On the Needs you tab: the list. */
+  needs?: Needs;
 };
 
 /** The route's name: what its Sections are remembered by. */
 const PAGE = "product";
 
 /** The tabs of a Product, the first first. */
-const TABS = ["product", "outcomes", "releases", "features", "runs", "deploy"] as const;
+const TABS = ["product", "outcomes", "releases", "features", "runs", "deploy", "velocity", "pace", "estimate", "needs"] as const;
 
 const TEST: Record<OutcomeRow["test"], string> = { passed: "passed", failed: "failed", none: "none yet" };
 
@@ -225,6 +232,8 @@ function View(props: PageProps<At>) {
           )}
         </>
       )}
+      {(tab === "velocity" || tab === "pace" || tab === "estimate") && props.data.measures !== undefined && <MeasureTab data={props.data.measures} tab={tab} />}
+      {tab === "needs" && props.data.needs !== undefined && <NeedsTab data={props.data.needs} route={props.route} again={props.again} />}
       {tab === "deploy" &&
         (page.deploy !== undefined ? (
           <DeployTab
@@ -265,6 +274,11 @@ function nav(data: At): NavDef {
       { key: "features", label: "Features" },
       { key: "runs", label: "Runs", count: page.work.running, loud: workDot(page.work) },
       { key: "deploy", label: "Deploy" },
+      // What the banner's cells open (item 273): the banner is no second way around.
+      { key: "velocity", label: "Velocity" },
+      { key: "pace", label: "Pace" },
+      { key: "estimate", label: "Estimate" },
+      { key: "needs", label: "Needs you" },
     ],
     lines: { lines: page.lines, of: null, locked: frame.banner?.record.read_only ?? false },
   };
@@ -307,7 +321,16 @@ function first(data: At, route?: Route): string | null {
  * and for which variations are ready for him to check; a kernel that cannot say which leaves none marked.
  */
 async function readPage(route: Route): Promise<At> {
-  if (tabOf(route.address, TABS) !== "deploy") return read<At>("place", { product: route.product, line: lineOf(route) });
+  const tab = tabOf(route.address, TABS);
+  if (tab === "velocity" || tab === "pace" || tab === "estimate") {
+    const [place, measures] = await Promise.all([read<At>("place", { product: route.product, line: lineOf(route) }), readMeasures(route)]);
+    return { ...place, measures };
+  }
+  if (tab === "needs") {
+    const [place, needs] = await Promise.all([read<At>("place", { product: route.product, line: lineOf(route) }), readNeeds(route)]);
+    return { ...place, needs };
+  }
+  if (tab !== "deploy") return read<At>("place", { product: route.product, line: lineOf(route) });
   const ready = read<Needs>("needs", { product: route.product }).then(
     (needs) => needs.vet.variations.map((row) => row.line.n),
     () => [],

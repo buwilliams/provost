@@ -60,8 +60,6 @@ pub fn has_no_other_place(name: &str) -> bool {
 }
 
 pub struct Docs {
-    /// Said beside the title.
-    note: Option<&'static str>,
     /// Which documents are listed; all of them when none is given.
     only: Option<fn(&str) -> bool>,
     /// Said when there is none; with nothing to say, nothing is drawn.
@@ -83,13 +81,13 @@ pub struct Docs {
 
 impl Docs {
     /// The list, read as soon as the page is.
-    pub fn new(note: Option<&'static str>, none: Option<&'static str>) -> Docs {
-        Docs { note, only: None, none, folded: false, product: String::new(), line: None, docs: None, failed: None, open: None, doc: Doc::named("docs:doc"), stamp: None, asked: false }
+    pub fn new(none: Option<&'static str>) -> Docs {
+        Docs { only: None, none, folded: false, product: String::new(), line: None, docs: None, failed: None, open: None, doc: Doc::named("docs:doc"), stamp: None, asked: false }
     }
 
     /// The same list, folded until he asks for it.
-    pub fn folded(note: Option<&'static str>) -> Docs {
-        let mut docs = Docs::new(note, Some("There is none."));
+    pub fn folded() -> Docs {
+        let mut docs = Docs::new(Some("There is none."));
         docs.folded = true;
         docs
     }
@@ -154,9 +152,8 @@ impl Docs {
         } else if self.docs.is_none() {
             screen = screen.say_bits(vec![muted("Reading…")]);
         } else {
-            let count = had + rows.len();
-            screen = screen.say(format!("{count} {}{}.", if count == 1 { "document" } else { "documents" }, self.note.map(|note| format!(": {note}")).unwrap_or_default()));
-            if count == 0 {
+            // No count is said: each row names what kind of document it is.
+            if had + rows.len() == 0 {
                 screen = screen.say(self.none.unwrap_or("There is none."));
             }
         }
@@ -233,7 +230,7 @@ mod tests {
 
     #[test]
     fn the_folded_list_reads_nothing_until_he_opens_it_and_a_row_opens_a_screen_of_its_own() {
-        let mut docs = Docs::folded(Some("the way of working, and what it was started from")).only(has_no_other_place);
+        let mut docs = Docs::folded().only(has_no_other_place);
         assert_eq!(docs.took("lantern", None, Some(7)), []);
         assert!(docs.screen("docs", "UTC", true, Vec::new()).unwrap().words().contains("Reading…"));
         let asked = docs.press("docs:show").unwrap();
@@ -243,7 +240,7 @@ mod tests {
             { "name": "way/testing.md", "revision": 1, "changed_ms": 0 },
         ] })));
         let said = docs.screen("docs", "UTC", true, Vec::new()).unwrap().words();
-        assert_eq!(said, "1 document: the way of working, and what it was started from.\nTesting · way/testing.md · the way of working · revision 1");
+        assert_eq!(said, "Testing · way/testing.md · the way of working · revision 1");
         let read = docs.press("docs:read:way/testing.md").unwrap();
         assert!(matches!(&read[..], [Effect::Read { tag, query, .. }, Effect::Sub(sub)] if tag == "docs:doc:read" && query[1].1 == "way/testing.md" && sub == "docs:doc"));
         docs.answered("docs:doc:read", &Ok(json!({ "doc": { "name": "way/testing.md", "revision": 1, "changed_ms": 0 }, "text": "Every change is tested." })));

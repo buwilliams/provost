@@ -28,7 +28,7 @@ pub const FLOOR_H: u16 = 10;
 pub const PAGE: usize = 9;
 
 /// The frame's own screens, opened like any other by `Act::Sub(name)`.
-/// "You and Provost": the exchanges about what is in view, newest first.
+/// "Provost Agent": the exchanges about what is in view, newest first.
 pub const SAY: &str = "frame:say";
 /// The web address, and the link that sets the browser's password.
 pub const WEB: &str = "frame:web";
@@ -202,6 +202,9 @@ pub struct Item {
     pub press: Option<Press>,
     /// For a row with nothing of its own to open (a pass, a check, a cost line): its cells, `head: value`.
     pub detail: Vec<(String, String)>,
+    /// Its words where the line would be cut: the same facts, shorter, so that what matters is not lost at 45
+    /// columns ("record · paused" for "record: unreachable · paused").
+    pub narrow: Option<Vec<Bit>>,
 }
 
 impl Item {
@@ -251,6 +254,12 @@ impl Item {
         self
     }
 
+    /// The label used where the whole line does not fit the window.
+    pub fn narrow(mut self, label: Vec<Bit>) -> Item {
+        self.narrow = Some(label);
+        self
+    }
+
     pub fn detail(mut self, detail: Vec<(String, String)>) -> Item {
         self.detail = detail;
         self
@@ -274,6 +283,8 @@ impl Item {
 }
 
 /// A line of a list: a section's name, or a numbered item.
+// A list is mostly items: a section's name is the rare row, so the item is not boxed for its sake.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug)]
 pub enum Row {
     Section(String),

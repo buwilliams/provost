@@ -82,7 +82,7 @@ fn halt_on_a_feature_parks_it_and_halt_on_the_product_stops_everything_each_aski
     walk.open_item("Open it");
     walk.holds();
     assert_eq!(walk.app.address(), "/p/thimble/f/FEA-1");
-    comes(&mut walk, "An agent is at work on it");
+    comes(&mut walk, " · at work");
     walk.sees("h Halt");
     // The letter asks first, in the HUD's words for the press; No changes nothing.
     walk.keys("h");
@@ -93,8 +93,10 @@ fn halt_on_a_feature_parks_it_and_halt_on_the_product_stops_everything_each_aski
     assert_eq!(scratch.read(&cookie, "/api/place?product=thimble&thing=FEA-1")["page"]["thing"]["status"], "building");
     walk.keys("h1");
     wait("the Feature parked", &serving, || scratch.read(&cookie, "/api/place?product=thimble&thing=FEA-1")["page"]["thing"]["status"] == "parked");
-    comes(&mut walk, "Parked");
+    // Parked is the word after its title and line 2's mark.
+    comes(&mut walk, " · parked");
     walk.sees("b Build").sees_no("h Halt");
+    assert!(walk.lines()[1].starts_with("parked · "), "{}", walk.text());
     // Set building again, which asks first too; Provost then starts a session for it by itself.
     walk.keys("b1");
     wait("the Feature building", &serving, || scratch.read(&cookie, "/api/place?product=thimble&thing=FEA-1")["page"]["thing"]["status"] == "building");
@@ -103,16 +105,17 @@ fn halt_on_a_feature_parks_it_and_halt_on_the_product_stops_everything_each_aski
     // The Product: everything of it is stopped at one confirm, and it is paused until Resume.
     walk.keys("<<<<");
     assert_eq!(walk.way(), ["Products", "Thimble"]);
-    comes(&mut walk, "1 agent running.");
+    comes(&mut walk, " 5 Runs and sessions · 1 running");
     walk.sees("h Halt").sees("u Pause");
     walk.keys("h");
     walk.holds();
     assert!(said(&walk).contains("stop every agent of Thimble now; it is paused until you press Resume"), "{}", walk.text());
     walk.keys("1");
     all_ended(&scratch, &cookie, &serving);
-    comes(&mut walk, "everything was stopped");
-    walk.sees("r Resume").sees_no("h Halt").sees_no("u Pause");
-    assert!(walk.lines()[1].starts_with("paused · "), "{}", walk.text());
+    // Halted by him: line 2's mark, before the figures, and no sentence (item 262).
+    comes(&mut walk, "r Resume");
+    walk.sees_no("h Halt").sees_no("u Pause").sees_no("everything was stopped");
+    assert!(walk.lines()[1].starts_with("halted · "), "{}", walk.text());
     assert_eq!(scratch.read(&cookie, "/api/place?product=thimble")["page"]["work"]["hold"], "halted");
 }
 

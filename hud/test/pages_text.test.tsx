@@ -2,7 +2,7 @@ import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page as featurePage } from "../src/pages/Feature";
 import { page as historyPage } from "../src/pages/History";
-import { page as needsPage } from "../src/pages/Needs";
+import { needsPage } from "./draw_support";
 import { page as outcomePage } from "../src/pages/Outcome";
 import { page as productPage } from "../src/pages/Product";
 import { page as releasePage } from "../src/pages/Release";

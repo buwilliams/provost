@@ -12,7 +12,7 @@ import { NavBar } from "../src/frame/NavBar";
 import { placeKey } from "../src/frame/page";
 import { page as changedPage } from "../src/pages/Changed";
 import { page as featurePage } from "../src/pages/Feature";
-import { page as needsPage } from "../src/pages/Needs";
+import { needsPage } from "./draw_support";
 import { page as outcomePage } from "../src/pages/Outcome";
 import { page as productPage } from "../src/pages/Product";
 import { loudWords, page as productsPage } from "../src/pages/Products";
@@ -243,23 +243,26 @@ describe("what is his to confirm is on the list that Needs you opens", () => {
   it("with no ask open, the list is not 'Nothing is in this list': it holds the one thing to confirm, open", () => {
     render(<needsPage.View data={brought()} route={parse("/p/lantern/needs", "")} again={nothing} />, root);
     expect(root.querySelector("p.fine.none")).toBeNull();
-    expect(sections(root)).toContain("to-confirm");
+    expect(sections(root)).toEqual(["to-confirm", "yours-to-confirm"]);
     expect(openSections(root)).toEqual(["to-confirm"]);
     expect(text('section.sec[data-section="to-confirm"] .sech')).toEqual(["▾To confirm · what Provost made of Lantern"]);
     expect(root.querySelector('section.sec[data-section="to-confirm"] a.vr.brought')!.getAttribute("href")).toBe("/p/lantern/brought");
   });
 
-  it("'Yours to confirm' does not say no choice is left over a row that is his to confirm", () => {
-    render(<needsPage.View data={brought()} route={parse("/p/lantern/needs", "?tab=vet")} again={nothing} />, root);
-    expect(text("section.sec .sech .f")).toEqual(["· 1 to confirm"]);
+  it("what Provost made of it is listed once, in 'To confirm'; 'Yours to confirm' under it, folded, neither lists nor counts it", async () => {
+    render(<needsPage.View data={brought()} route={parse("/p/lantern", "?tab=needs")} again={nothing} />, root);
+    expect(text("section.sec .sech .f")).toEqual(["· what Provost made of Lantern", "· no choice is left to confirm"]);
+    fold(root, "yours-to-confirm");
+    await vi.waitFor(() => expect(openSections(root)).toContain("yours-to-confirm"));
+    expect(root.querySelectorAll("a.vr.brought").length).toBe(1);
     render(null, root);
-    render(<needsPage.View data={needsRead([])} route={parse("/p/lantern/needs", "?tab=vet")} again={nothing} />, root);
+    window.localStorage.clear();
+    // And with nothing to confirm, the list says it is empty, as before, and that Section is the one open.
+    render(<needsPage.View data={needsRead([])} route={parse("/p/lantern", "?tab=needs")} again={nothing} />, root);
     expect(text("section.sec .sech .f")).toEqual(["· no choice is left to confirm"]);
-    // And with nothing to confirm, the list says it is empty, as before.
-    render(null, root);
-    render(<needsPage.View data={needsRead([])} route={parse("/p/lantern/needs", "")} again={nothing} />, root);
     expect(root.querySelector("p.fine.none")).not.toBeNull();
-    expect(sections(root)).not.toContain("to-confirm");
+    expect(sections(root)).toEqual(["yours-to-confirm"]);
+    expect(openSections(root)).toEqual(["yours-to-confirm"]);
   });
 });
 

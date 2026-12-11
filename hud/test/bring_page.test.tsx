@@ -204,13 +204,13 @@ describe("what Provost made of it, for him to vet", () => {
     expect(text(".err")).toEqual(["Provost did not take it: It is not ready to vet yet."]);
   });
 
-  it("'Tell Provost what is wrong, in You and Provost' asks the frame to open You and Provost with the cursor in its box, and posts nothing", () => {
+  it("'Tell the Provost Agent what is wrong' asks the frame to open Provost Agent with the cursor in its box, and posts nothing", () => {
     const calls = kernelOf({ "GET /api/spec/read": () => DOCS });
     let asked = 0;
     const heard = () => asked++;
     window.addEventListener(TELL, heard);
     draw(bring());
-    button("Tell Provost what is wrong, in You and Provost").click();
+    button("Tell the Provost Agent what is wrong").click();
     window.removeEventListener(TELL, heard);
     expect(asked).toBe(1);
     expect(sent(calls)).toEqual([]);
@@ -224,7 +224,7 @@ describe("what Provost made of it, for him to vet", () => {
     expect([...root.querySelector(".brought")!.children].map((part) => part.getAttribute("data-section") ?? part.className)).toEqual(["hd", "reads-right", "made", "only-you", "wrote", "counts"]);
     const order = () => [...root.querySelector('section.sec[data-section="reads-right"] .secb')!.children].map((part) => part.className.split(" ").filter((c) => ["dec", "err", "standing"].includes(c)).join(" "));
     expect(order()).toEqual(["dec", "standing"]);
-    expect(text(".hd .one")).toEqual(["Studied, formalized and configured. Read each part; say what is wrong in You and Provost and it is changed."]);
+    expect(text(".hd .one")).toEqual(["Studied, formalized and configured. Read each part; say what is wrong to the Provost Agent and it is changed."]);
     // No "back" link in the head: the breadcrumb goes back.
     expect(root.querySelector("a.back")).toBeNull();
     // A refusal of his answer is said beside the answer, not at the foot of the page.

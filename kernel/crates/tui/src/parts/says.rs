@@ -1,4 +1,4 @@
-//! One thing said in "You and Provost": his words, Provost's replies, what it will do and did, its offers.
+//! One thing said in "Provost Agent": his words, Provost's replies, what it will do and did, its offers.
 //! `hud/src/parts/says.tsx`.
 //!
 //! Here are the words of an entry, ported one for one: the line above his words, how a thing is named, what was

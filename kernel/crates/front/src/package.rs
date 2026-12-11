@@ -610,6 +610,7 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
     for ask in rows.asks.iter().filter(|ask| ask.thing.as_ref().is_some_and(|thing| thing.id == *id)) {
         match (ask.state, &ask.answer) {
             (AskState::Decided, Some(answer)) => stopped.push(format!("- He was asked ({}) \"{}\" and answered: \"{}\"", ask.id, cut(&ask.question, REPEAT_MAX), cut(answer, REPEAT_MAX))),
+            (AskState::Dismissed, _) => stopped.push(format!("- He was asked ({}) \"{}\" and dismissed it without an answer: it does not need him. Do not ask it again; go on by your own judgement.", ask.id, cut(&ask.question, REPEAT_MAX))),
             (AskState::Open | AskState::Parked, _) if !ask.holds => stopped.push(format!("- He is asked ({}, it holds nothing) \"{}\"{}", ask.id, cut(&ask.question, REPEAT_MAX), ask.default.as_ref().map(|default| format!("; until he answers: {}", cut(default, REPEAT_MAX))).unwrap_or_default())),
             _ => {}
         }
@@ -1473,7 +1474,8 @@ impl<'a> Maker<'a> {
         let rows = words::say_rows(self.store, seen, &all)?;
         let news = |row: &&SayRow| row.said_ms >= since || row.taken_back_ms.is_some_and(|at| at >= since) || row.replies.iter().any(|reply| reply.at_ms >= since);
         let recent: Vec<&SayRow> = rows.iter().filter(news).collect();
-        let answered: Vec<_> = seen.rows.asks.iter().filter(|ask| ask.state == AskState::Decided && ask.decided_ms.is_some_and(|at| at >= since)).collect();
+        // What he dismissed since is told too: it was not answered, and what waited on it goes on.
+        let answered: Vec<_> = seen.rows.asks.iter().filter(|ask| matches!(ask.state, AskState::Decided | AskState::Dismissed) && ask.decided_ms.is_some_and(|at| at >= since)).collect();
         if recent.is_empty() && answered.is_empty() {
             return Ok(());
         }
@@ -1487,6 +1489,10 @@ impl<'a> Maker<'a> {
         }
         for ask in answered {
             let about = ask.thing.as_ref().map(|thing| format!(" about {}", named_thing(seen, thing))).unwrap_or_default();
+            if ask.state == AskState::Dismissed {
+                self.line(format!("- He dismissed {} ({}){about} without an answer: \"{}\". It does not need him and pauses nothing: what waited on it goes on by your own judgement. Do not ask it again.", ask.id, ask.kind, quoted(&ask.question)));
+                continue;
+            }
             let answer = ask.answer.as_deref().map(quoted).unwrap_or_else(|| "(no words: see `provost place`)".to_owned());
             self.line(format!("- He answered {} ({}){about}: \"{}\" -> \"{answer}\"", ask.id, ask.kind, quoted(&ask.question)));
         }

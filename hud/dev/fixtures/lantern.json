@@ -43,12 +43,12 @@
     { "at_ms": "2026-03-19T23:59Z", "value": 0.09 }, { "at_ms": "2026-03-20T23:59Z", "value": 0.13 }, { "at_ms": "2026-03-21T12:00Z", "value": 0.116167 }
   ],
   "pace": { "standard_minutes": 60, "label": "loop", "loops": [
-    { "id": "LOOP-1", "launched_ms": "2026-03-17T10:00Z", "landed_ms": "2026-03-17T10:50Z", "minutes": 50, "paused_minutes": 0, "within": true, "claimed": false, "feature": "FEA-13" },
-    { "id": "LOOP-2", "launched_ms": "2026-03-18T08:00Z", "landed_ms": "2026-03-18T08:45Z", "minutes": 45, "paused_minutes": 0, "within": true, "claimed": false, "feature": "FEA-13" },
-    { "id": "LOOP-3", "launched_ms": "2026-03-19T07:30Z", "landed_ms": "2026-03-19T09:30Z", "minutes": 80, "paused_minutes": 40, "within": false, "claimed": false, "feature": "FEA-7" },
-    { "id": "LOOP-4", "launched_ms": "2026-03-20T08:05Z", "landed_ms": "2026-03-20T09:00Z", "minutes": 55, "paused_minutes": 0, "within": true, "claimed": false, "feature": "FEA-8" },
-    { "id": "LOOP-5", "launched_ms": "2026-03-20T14:00Z", "landed_ms": "2026-03-20T14:55Z", "minutes": 55, "paused_minutes": 0, "within": true, "claimed": false, "feature": "FEA-9" },
-    { "id": "LOOP-6", "launched_ms": "2026-03-20T15:00Z", "landed_ms": "2026-03-20T15:40Z", "minutes": 40, "paused_minutes": 0, "within": true, "claimed": false, "feature": "FEA-10" }
+    { "id": "LOOP-1", "launched_ms": "2026-03-17T10:00Z", "landed_ms": "2026-03-17T10:50Z", "minutes": 50, "waited_minutes": 0, "within": true, "claimed": false, "feature": "FEA-13" },
+    { "id": "LOOP-2", "launched_ms": "2026-03-18T08:00Z", "landed_ms": "2026-03-18T08:45Z", "minutes": 45, "waited_minutes": 0, "within": true, "claimed": false, "feature": "FEA-13" },
+    { "id": "LOOP-3", "launched_ms": "2026-03-19T07:30Z", "landed_ms": "2026-03-19T09:30Z", "minutes": 80, "waited_minutes": 40, "within": false, "claimed": false, "feature": "FEA-7" },
+    { "id": "LOOP-4", "launched_ms": "2026-03-20T08:05Z", "landed_ms": "2026-03-20T09:00Z", "minutes": 55, "waited_minutes": 0, "within": true, "claimed": false, "feature": "FEA-8" },
+    { "id": "LOOP-5", "launched_ms": "2026-03-20T14:00Z", "landed_ms": "2026-03-20T14:55Z", "minutes": 55, "waited_minutes": 0, "within": true, "claimed": false, "feature": "FEA-9" },
+    { "id": "LOOP-6", "launched_ms": "2026-03-20T15:00Z", "landed_ms": "2026-03-20T15:40Z", "minutes": 40, "waited_minutes": 0, "within": true, "claimed": false, "feature": "FEA-10" }
   ] },
   "loops_open": [ { "id": "LOOP-7", "launched_ms": "2026-03-21T09:02Z", "landed_ms": null, "feature": "FEA-12" }, { "id": "LOOP-8", "launched_ms": "2026-03-21T11:56Z", "landed_ms": null, "feature": "FEA-9" }, { "id": "LOOP-9", "launched_ms": "2026-03-21T11:57Z", "landed_ms": null, "feature": "FEA-10" } ],
   "estimate": { "date": "2026-03-26", "reason": "ok", "left": 3, "done_3d": 3, "regressed_3d": 1, "rate_per_day": 0.666667, "due": "2026-04-10", "needed_per_day": 0.146341 },

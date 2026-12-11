@@ -10,7 +10,7 @@
 //! the name of the tool it was started on; a run recorded before there was
 //! a choice names none, and was the default's.
 
-use provost_model::{Product, Run};
+use provost_model::{PaidBy, Product, Run};
 
 /// One agent tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,24 +44,72 @@ pub const RULES_FILES: [&str; 3] = ["CLAUDE.md", "AGENTS.md", ".claude/CLAUDE.md
 /// What differs for a Product whose sessions run on a tool, said to him on Configure under the setting
 /// (item 256, and the readings he was given with item 258): where the tool lacks something the rest of
 /// Provost counts on, he reads it here before he chooses it, and not first in a figure that is late.
-/// By the tool's name; a tool with nothing to say has no line.
-pub fn differs(tool: &str) -> &'static [&'static str] {
+/// By the tool's name; a tool with nothing to say has no line. Codex's lines are what its one real trial
+/// found (items 258, 268).
+/// `key_pays`: a key pays for this tool's runs on this kernel, as each run's row will record it
+/// (`paid_by`, below). Only the line about what bounds the spend turns on it, so the one that shows
+/// agrees with the rows. Provost cannot see how the tool itself is signed in, so the other line says
+/// "where that is your plan" and does not state it.
+pub fn differs(tool: &str, key_pays: bool) -> Vec<&'static str> {
     match tool {
-        "codex" => &[
-            "Codex reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\"; it is not your bill.",
-            "Codex tells its usage only when a session ends, and may tell nothing when it is stopped mid-turn. Provost gives it no bound on a session's spend, so a stop at a budget or at your limit lands when a session ends: the overrun can be a whole session.",
+        "codex" => vec![
+            "Codex reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\". It leaves out Codex's own helpers and any session stopped and never resumed, so it runs low; it is not your bill.",
+            if key_pays {
+                "An API key pays here. Nothing bounds what is spent but this figure, which runs low: a budget or a limit of yours stops late."
+            } else {
+                "Codex's own sign-in pays here. Where that is your plan, the plan's own limit bounds what is spent."
+            },
+            "Codex tells its usage only when a session ends, so a stop at a budget or at your limit lands then: the overrun can be a whole session.",
+            "A Feature being built by Codex's helpers is unseen: the stream shows only that the session waits for them.",
+            "Codex asks once for each folder whether to trust it, and saves the answer in its own settings. A terminal may stop at that question, which is yours to answer.",
             "A terminal session begun fresh is reopened with `codex resume --last` in its folder, which can pick the wrong one where two sessions share a folder.",
             "Codex runs with its sandbox and its approvals off (`--dangerously-bypass-approvals-and-sandbox`): it refuses nothing. Claude Code's auto mode still refuses some things.",
         ],
-        "antigravity" => &[
+        "antigravity" => vec![
             "Antigravity reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\"; it is not your bill, and your plan's five-hour and weekly limits are not in it.",
             "Where no published rate is known for the model a session ran on, that session's cost is not known: nothing is counted for it, and no budget or limit of yours stops it.",
             "Antigravity runs with its permission checks and its sandbox off (`--dangerously-skip-permissions`): it refuses only what your own deny and ask rules name. An action it refuses is skipped and the tool still ends as if all were well; Provost reads such an end as a session that did not end well.",
             "Provost's connection is a file written into the working copy for each session (`.agents/mcp_config.json`) that holds the session's token: it is kept out of commits, readable only by you, and removed when the session ends. If Provost is killed while a session works, the file stays until Provost starts again.",
             "A terminal session begun fresh is reopened with `agy --continue` in its folder, which can pick the wrong one where two sessions share a folder.",
         ],
+        _ => Vec::new(),
+    }
+}
+
+/// The environment's names for each tool's own keys, by the tool's name (the runner's rows carry the same).
+pub const CLAUDE_KEYS: &[&str] = &["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"];
+pub const CODEX_KEYS: &[&str] = &["CODEX_API_KEY", "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN"];
+/// `AGY_LLM_GATEWAY_API_KEY` is a name found in the tool's own program and in no documentation.
+pub const ANTIGRAVITY_KEYS: &[&str] = &["GEMINI_API_KEY", "AGY_LLM_GATEWAY_API_KEY"];
+
+pub fn keys(tool: &str) -> &'static [&'static str] {
+    match tool {
+        "claude" => CLAUDE_KEYS,
+        "codex" => CODEX_KEYS,
+        "antigravity" => ANTIGRAVITY_KEYS,
         _ => &[],
     }
+}
+
+/// Who pays for a run on the kernel's own machine on a tool: what the run's row records, and what
+/// Configure says before he chooses the tool, by this one rule. For the kernel's default tool
+/// (`default`) it is what the place says (`PROVOST_PAID_BY`). For another tool a key pays only where
+/// the place says keys pay and the kernel's environment holds a key of that tool's own (`keys`): a key
+/// that merely lies in the environment of his own machine does not show that it pays, where the tool
+/// is signed in on his plan.
+pub fn paid_by(keys: &[&str], default: bool, place: PaidBy, env: &dyn Fn(&str) -> Option<String>) -> PaidBy {
+    if default {
+        return place;
+    }
+    let keyed = keys.iter().any(|name| env(name).is_some_and(|value| !value.is_empty()));
+    if place == PaidBy::ApiKey && keyed { PaidBy::ApiKey } else { PaidBy::SignIn }
+}
+
+/// Whether a key pays for a tool's runs on this kernel: `paid_by` for the tool by its name, with the
+/// kernel's own environment. `tools`: the kernel's list, its default first.
+pub fn key_pays(tools: &[Tool], tool: &str, place: PaidBy) -> bool {
+    let default = tools.first().is_some_and(|first| first.name == tool);
+    paid_by(keys(tool), default, place, &|name| std::env::var(name).ok()) == PaidBy::ApiKey
 }
 
 /// Whether a tool's cost is an estimate Provost works from the tokens the tool reports, and no figure
@@ -141,5 +189,44 @@ mod tests {
         assert_eq!(command(&tools, "/made/up/claude", &PEBBLER, None), "pebbler");
         assert_eq!(command(&tools, "/made/up/claude", &PEBBLER, Some(" /made/up/pebbler ")), "/made/up/pebbler");
         assert_eq!(command(&tools, "/made/up/claude", &CLAUDE, Some("  ")), "/made/up/claude");
+    }
+
+    #[test]
+    fn what_differs_for_codex_says_what_its_trial_found_and_the_line_on_who_pays_is_this_kernels() {
+        let (plan, key) = (differs("codex", false), differs("codex", true));
+        assert_eq!((plan.len(), key.len()), (7, 7));
+        // The cost is "about", and leaves out its helpers and a session stopped for good: one paused and resumed is counted whole.
+        assert!(plan[0].contains("\"about\"") && plan[0].contains("leaves out Codex's own helpers and any session stopped and never resumed") && plan[0].contains("runs low"), "{}", plan[0]);
+        // Who pays: one line, and only that line turns on it.
+        assert_eq!(plan[1], "Codex's own sign-in pays here. Where that is your plan, the plan's own limit bounds what is spent.");
+        assert_eq!(key[1], "An API key pays here. Nothing bounds what is spent but this figure, which runs low: a budget or a limit of yours stops late.");
+        assert!(plan.iter().zip(&key).enumerate().all(|(at, (plan, key))| (plan == key) == (at != 1)));
+        // A Feature's building unseen, and the question that is his.
+        assert_eq!(plan[3], "A Feature being built by Codex's helpers is unseen: the stream shows only that the session waits for them.");
+        assert!(plan[4].starts_with("Codex asks once for each folder whether to trust it, and saves the answer in its own settings.") && plan[4].ends_with("which is yours to answer."), "{}", plan[4]);
+        // Which terminal meets the question is not proven, so none is named as the one that does.
+        assert_eq!(plan[4], "Codex asks once for each folder whether to trust it, and saves the answer in its own settings. A terminal may stop at that question, which is yours to answer.");
+        assert!(plan.iter().chain(&key).all(|line| line.ends_with('.')));
+        // Who pays changes nothing for the others.
+        assert_eq!(differs("antigravity", false), differs("antigravity", true));
+        assert!(differs("claude", true).is_empty() && differs("no-such-tool", false).is_empty());
+    }
+
+    #[test]
+    fn a_key_pays_for_a_tool_only_as_its_runs_rows_will_record_it() {
+        let codex_key = |name: &str| (name == "OPENAI_API_KEY").then(|| "made-up-key".to_owned());
+        let claude_key = |name: &str| (name == "ANTHROPIC_API_KEY").then(|| "made-up-key".to_owned());
+        let empty = |name: &str| (name == "OPENAI_API_KEY").then(String::new);
+        // A place where keys pay, with a key for Claude Code only: no key pays for Codex, so Configure does not say one does.
+        assert_eq!(paid_by(keys("codex"), false, PaidBy::ApiKey, &claude_key), PaidBy::SignIn);
+        assert_eq!(paid_by(keys("codex"), false, PaidBy::ApiKey, &empty), PaidBy::SignIn);
+        // With Codex's own key there, it pays; on his own machine, where the place says his sign-in pays, it does not.
+        assert_eq!(paid_by(keys("codex"), false, PaidBy::ApiKey, &codex_key), PaidBy::ApiKey);
+        assert_eq!(paid_by(keys("codex"), false, PaidBy::SignIn, &codex_key), PaidBy::SignIn);
+        // The kernel's default tool: what the place says.
+        assert_eq!((paid_by(keys("claude"), true, PaidBy::ApiKey, &|_| None), paid_by(keys("claude"), true, PaidBy::SignIn, &claude_key)), (PaidBy::ApiKey, PaidBy::SignIn));
+        // By name, over the kernel's list: its first is the default.
+        assert!(key_pays(LIST, "claude", PaidBy::ApiKey) && !key_pays(LIST, "codex", PaidBy::SignIn) && !key_pays(LIST, "no-such-tool", PaidBy::ApiKey));
+        assert_eq!((keys("codex"), keys("no-such-tool").len()), (CODEX_KEYS, 0));
     }
 }

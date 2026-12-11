@@ -6,7 +6,7 @@
 //! ```text
 //! … > More > What Provost made of it
 //! V +0.149 ~ · P 55 min · !1
-//! For you to vet. Nothing waits on this.
+//! For you to confirm. Nothing waits on this.
 //! Brought in from commit abc1234: 4 Features
 //! as its files had them.
 //! Read each part; say what is wrong (Tab)…
@@ -168,9 +168,9 @@ impl Brought {
             screen = screen.say_bits(vec![loud(format!("! Provost could not finish {}{name}.", if inn { "bringing in " } else { "starting " })), t(" Nothing in the product itself was changed.")]);
         } else {
             screen = screen.say_bits(if vetted {
-                vec![bold("It reads right to you."), muted(format!(" Vetted {}.", bring.whole("vetted_ms").map(|ms| stamp_of(ms, cx.zone)).unwrap_or_default()))]
+                vec![bold("It reads right to you."), muted(format!(" Confirmed {}.", bring.whole("vetted_ms").map(|ms| stamp_of(ms, cx.zone)).unwrap_or_default()))]
             } else {
-                vec![bold(format!("What Provost made of {name}, for you to vet.")), t(" Nothing waits on this.")]
+                vec![bold(format!("What Provost made of {name}, for you to confirm.")), t(" Nothing waits on this.")]
             });
             let brought = bring.at("brought");
             if brought.is_null() {
@@ -312,7 +312,7 @@ impl Brought {
         Screen::items("What is ready", rows).say(format!(
             "The work that stands ready: {}, an agent for each; {}.",
             count(all, "Feature", "Features"),
-            if bring.b("halted") { "it is paused: Resume starts them" } else { "the work does not wait on your vetting" }
+            if bring.b("halted") { "it is paused: Resume starts them" } else { "the work does not wait for you to confirm it" }
         ))
     }
 
@@ -467,7 +467,7 @@ impl Page for Brought {
             if !sub.is_empty() {
                 return None;
             }
-            return Some(Screen::menu("What Provost made of it", vec![Item::new(format!("Open {name}")).go(href)]).say(format!("{name} was not started from a spec or brought in: there is nothing here to vet.")));
+            return Some(Screen::menu("What Provost made of it", vec![Item::new(format!("Open {name}")).go(href)]).say(format!("{name} was not started from a spec or brought in: there is nothing here to confirm.")));
         }
         Some(match sub {
             "" => self.menu(cx, name, bring),

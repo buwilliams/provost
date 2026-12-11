@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChangeRow, LineDev, Needs as NeedsRead } from "../src/api";
 import { Rail } from "../src/frame/Rail";
 import { page as changedPage } from "../src/pages/Changed";
-import { page as needsPage } from "../src/pages/Needs";
+import { needsPage } from "./draw_support";
 import { SeeOnDev, variationWords } from "../src/parts/changes";
 import { parse } from "../src/router";
 import { FEA8, LANTERN, OUT2, PRODUCTS, REL2, TSK6, frame } from "./frame_made_up";
@@ -15,7 +15,7 @@ import { FEA9_THING, LANTERN_THING, NOT_ON_DEV, OUT3_THING, mainLine, variation 
 import { ask, needsRead } from "./pages_made_up";
 import { kernelOf } from "./speak_made_up";
 import { BEHIND, FEA9_LINK, changedRead, commit, managed } from "./vet_made_up";
-import { Whole } from "./draw_support";
+import { Whole, fold } from "./draw_support";
 import type { Changed as ChangedRead } from "../src/api";
 import type { Route } from "../src/router";
 
@@ -47,7 +47,7 @@ function needs(variations: NeedsRead["vet"]["variations"]): NeedsRead {
 }
 
 describe("yours to confirm: variations ready for him to check", () => {
-  it("lists each one by its thing and letter, linking the side-by-side view, and says so where it is not on DEV", () => {
+  it("lists each one by its thing and letter, linking the side-by-side view, and says so where it is not on DEV", async () => {
     const outA = variation(3, "A", OUT3_THING, "Try keeping the whole shelf offline, not page by page.");
     const productA = variation(2, "A", LANTERN_THING, "Try the reading list as a week planner.", { dev: { ...UP, state: "behind" } });
     const data = needs([
@@ -56,7 +56,12 @@ describe("yours to confirm: variations ready for him to check", () => {
       { line: productA, thing: LANTERN_THING, href: productA.compare_href, ready_ms: 3 },
       { line: { ...B_OFF, dev: { ...NOT_ON_DEV, state: "putting" } }, thing: FEA9_THING, href: B_OFF.compare_href, ready_ms: 4 },
     ]);
-    render(<Needs data={data} route={parse("/p/lantern/needs", "?tab=vet")} again={() => {}} />, root);
+    render(<Needs data={data} route={parse("/p/lantern", "?tab=needs")} again={() => {}} />, root);
+    // They are second, under the list, in the folded Section "Yours to confirm": folded, none is drawn.
+    expect(text("section.sec .sech")).toEqual(["▾Pauses work · 1", "▸Yours to confirm · 4 to confirm"]);
+    expect(root.querySelector("a.vr[data-variation]")).toBeNull();
+    fold(root, "yours-to-confirm");
+    await vi.waitFor(() => expect(root.querySelector("a.vr[data-variation]")).not.toBeNull());
     expect(text("a.vr[data-variation] .qn")).toEqual([
       "FEA-9 · Invite a reader by name · variation A: ready for you to check",
       "OUT-3 · Offline · variation A: ready for you to check · where it stands: not on DEV",
@@ -65,15 +70,15 @@ describe("yours to confirm: variations ready for him to check", () => {
     ]);
     expect([...root.querySelectorAll("a.vr[data-variation]")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/variations?of=FEA-9", "/p/lantern/variations?of=OUT-3", "/p/lantern/variations", "/p/lantern/variations?of=FEA-9"]);
     expect(text("a.vr[data-variation] .df")[0]).toBe("It tries: Fold each list to one line");
-    // They are second, and not counted: the Sections' numbers on the first tab are the asks' alone.
-    expect(root.querySelectorAll("a.nr").length).toBe(0);
-    render(<Needs data={data} route={parse("/p/lantern/needs", "")} again={() => {}} />, root);
-    expect(text("section.sec .sech")).toEqual(["▾Pauses work · 1"]);
-    expect(root.querySelector("a.vr[data-variation]")).toBeNull();
+    // They are second, and not counted: the list's numbers are the asks' alone.
+    expect(root.querySelectorAll("a.nr").length).toBe(1);
+    expect(text('section.sec[data-section="pauses-work"] .sech')).toEqual(["▾Pauses work · 1"]);
   });
 
-  it("draws nothing for them when none is ready", () => {
-    render(<Needs data={needs([])} route={parse("/p/lantern/needs", "?tab=vet")} again={() => {}} />, root);
+  it("draws nothing for them when none is ready", async () => {
+    render(<Needs data={needs([])} route={parse("/p/lantern", "?tab=needs")} again={() => {}} />, root);
+    fold(root, "yours-to-confirm");
+    await vi.waitFor(() => expect(root.querySelector(".tovet")).not.toBeNull());
     expect(root.querySelector("a.vr[data-variation]")).toBeNull();
     expect(root.textContent).not.toContain("ready for you to check");
     expect(text("a.vr > b")).toEqual(["Changes"]);

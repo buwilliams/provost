@@ -4,12 +4,11 @@
 import { read } from "../api";
 import type { Estimate, LoopFigure, Measures, Pace, Velocity } from "../api";
 import { lineName, lineOf } from "../frame/page";
-import type { NavDef, PageDef, PageProps } from "../frame/page";
 import { approx, countWord, dayOf, estimateWords, money, releaseBudgetWords, signed, stampOf, standingWords, term, velocityFigure } from "../format";
 import { Bars, Sparkline } from "../parts/charts";
 import { Approx, tilded } from "../parts/Approx";
-import { tabOf } from "../parts/head";
 import { Section } from "../parts/Section";
+import type { Route } from "../router";
 import { FeatureTable } from "../parts/rows";
 import "./figures.css";
 import "../parts/docs.css";
@@ -140,7 +139,7 @@ export function paceLine(pace: Pace): string {
       : countWord(within) + " of the " + (countWord(shown).toLowerCase()) + " " + (within === 1 ? "was" : "were") + " within " + Math.round(pace.standard_minutes) + ".";
   return (
     "The last " + pace.label + ", " + last.id + ", took " + Math.round(last.minutes) + " minutes" +
-    (last.paused_minutes > 0 ? " (" + Math.round(last.paused_minutes) + " more were paused by you)" : "") +
+    (last.waited_minutes > 0 ? " (" + Math.round(last.waited_minutes) + " more were spent waiting on you)" : "") +
     (last.claimed ? ", its landing claimed and not yet seen" : "") +
     ". " + withinWords +
     " It made " + (last.tasks_made === 1 ? "1 Task" : last.tasks_made + " Tasks") + (last.feature != null ? " on " + last.feature : "") +
@@ -158,7 +157,7 @@ function LoopRows(props: { loops: LoopFigure[]; label: string; zone: string }) {
           <th>Launched</th>
           <th>Landed</th>
           <th class="n">Minutes</th>
-          <th class="n">Paused</th>
+          <th class="n">Waiting on you</th>
           <th>Feature</th>
           <th class="n">Tasks it made</th>
           <th class="n">Against the one before</th>
@@ -174,7 +173,7 @@ function LoopRows(props: { loops: LoopFigure[]; label: string; zone: string }) {
               {loop.claimed && " ~ claimed"}
             </td>
             <td class="n">{loop.within ? Math.round(loop.minutes) : <b>{Math.round(loop.minutes)}</b>}</td>
-            <td class="n q">{Math.round(loop.paused_minutes)}</td>
+            <td class="n q">{Math.round(loop.waited_minutes)}</td>
             <td class="q">{loop.feature ?? ""}</td>
             <td class="n">{loop.tasks_made}</td>
             <td class="n">{signed(loop.convergence)}</td>
@@ -253,12 +252,8 @@ export function noFiguresYet(data: Measures): { line: string; others: boolean } 
   return { line: lineName(banner.of_line), others };
 }
 
-/** The tabs: one measure at a time. The banner's Velocity, Pace and estimate each open their own. */
-const TABS = [
-  { key: "velocity", label: "Velocity" },
-  { key: "pace", label: "Pace" },
-  { key: "estimate", label: "Estimate" },
-] as const;
+/** The measures, one to a tab of the Product: the banner's Velocity, Pace and estimate each open their own (item 273). */
+export type Measure = "velocity" | "pace" | "estimate";
 
 function VelocityCard(props: { data: Measures; others: boolean }) {
   const data = props.data;
@@ -340,10 +335,11 @@ function PaceCard(props: { data: Measures }) {
   );
 }
 
-function View(props: PageProps<Measures>) {
+/** One measure, as the Product's tab of that name draws it. */
+export function MeasureTab(props: { data: Measures; tab: Measure }) {
   const data = props.data;
   const none = noFiguresYet(data);
-  const tab = tabOf(props.route.address, ["velocity", "pace", "estimate"]);
+  const tab = props.tab;
   const pace = data.pace;
   const others = none !== null && none.others;
   // A line with no figures of its own yet: said first in the Section on view.
@@ -403,9 +399,7 @@ function estimateFact(data: Measures) {
   );
 }
 
-export const page: PageDef<Measures> = {
-  read: (route) => read<Measures>("measures", { product: route.product, line: lineOf(route) }),
-  frame: (data) => data.frame,
-  nav: (): NavDef => ({ tabs: TABS }),
-  View,
-};
+/** The read behind the three tabs. */
+export function readMeasures(route: Route): Promise<Measures> {
+  return read<Measures>("measures", { product: route.product, line: lineOf(route) });
+}

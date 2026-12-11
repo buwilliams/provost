@@ -25,14 +25,24 @@
 # the turn ends. A cost of N dollars in the markers below is said as
 # tokens: 200000 x N of input, half of it from the cache, and 10000 x N
 # of output. Stopped mid-turn it says nothing and leaves with exit code 1.
+# While its helpers work it says what the real tool says and no more: one
+# `collab_tool_call`, `wait`, with no prompt and no states, begun and then
+# completed; nothing a helper does is in its stream.
 # `resume` as the first word is a session someone drives, resumed (by a
 # number, or `--last`): the banner as above. In this voice:
-#   fake: signin     the first session ends as a turn that failed with
-#                    the words "Not logged in", and exit code 1
+#   fake: signin     the first session ends as the real tool does signed
+#                    out: "Reconnecting... n/5 (unexpected status 401
+#                    Unauthorized: ...)" as errors in its stream, then a
+#                    turn that failed with those words, and exit code 1
 #   fake: nologin    the first session says "Not logged in" on standard
 #                    error only, with no failed turn, and exit code 1
 #   fake: used N     the first session ends one turn saying the tokens of N
-#                    dollars, and then breaks (exit 3); resumed, it works
+#                    dollars, and then breaks (exit 3); resumed, it works,
+#                    and the tokens it then says are the thread's whole
+#                    total, as the real tool's are: N and its own together
+#   fake: budget     every session stops at the tool's own budget of
+#                    tokens: "budget reached" as an error, a turn that
+#                    failed with the same words, no usage, exit code 1
 #   fake: limit      the first session ends as a turn that failed with
 #                    the words of a plan at its usage limit, exit code 1
 #   fake: spend, burn, polite
@@ -455,8 +465,11 @@ not_signed_in() {
     exit 1
   fi
   if [ "$voice" = codex ]; then
-    printf '{"type":"error","message":"unexpected status 401 Unauthorized: Not logged in"}\n'
-    printf '{"type":"turn.failed","error":{"message":"unexpected status 401 Unauthorized: Not logged in"}}\n'
+    # As the real tool said it in its trial: in its stream while it tries again, and then as the turn that failed.
+    for try in 2 3 4 5; do
+      printf '{"type":"error","message":"Reconnecting... %s/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: wss://api.made-up.example/v1/responses, cf-ray: made-up)"}\n' "$try"
+    done
+    printf '{"type":"turn.failed","error":{"message":"unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.made-up.example/v1/responses, cf-ray: made-up, request id: made-up"}}\n'
     exit 1
   fi
   printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Invalid API key · Please run /login"}]},"error":"authentication_failed","session_id":"%s"}\n' "$session"
@@ -505,7 +518,8 @@ ends() {
   if [ "$voice" = codex ]; then
     # Its last words, and then the tokens used: the only word of what it used, in tokens and not dollars.
     says "$1"
-    awk -v d="$2" 'BEGIN { printf "{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":%d,\"cached_input_tokens\":%d,\"output_tokens\":%d,\"reasoning_output_tokens\":%d}}\n", d * 200000, d * 100000, d * 10000, d * 5000 }'
+    # A resumed thread says its whole total: what it used before the resume ($before) is in the figure.
+    awk -v d="$2" -v b="${before:-0}" 'BEGIN { d = d + b; printf "{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":%d,\"cached_input_tokens\":%d,\"cache_write_input_tokens\":0,\"output_tokens\":%d,\"reasoning_output_tokens\":%d}}\n", d * 200000, d * 100000, d * 10000, d * 5000 }'
     exit 0
   fi
   printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":1,"num_turns":%s,"result":"%s","session_id":"%s","total_cost_usd":%s}\n' "$n" "$(plain "$1")" "$session" "$2"
@@ -958,7 +972,13 @@ case "$package" in
         now > ".git/fake-helper-$feature-ended"
       ) &
     done
+    # Of its helpers Codex's stream says only that the session waits for them.
+    if [ "$voice" = codex ]; then
+      items=$((items + 1))
+      printf '{"type":"item.started","item":{"id":"item_%s","type":"collab_tool_call","tool":"wait","sender_thread_id":"%s","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}\n' "$items" "$session"
+    fi
     wait
+    [ "$voice" = codex ] && printf '{"type":"item.completed","item":{"id":"item_%s","type":"collab_tool_call","tool":"wait","sender_thread_id":"%s","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}\n' "$items" "$session"
     says "My helpers worked$mine at once."
     # What the whole process does, where a Feature it took says so.
     all=$(for feature in $mine; do cat "$folder/taken-$feature.json" 2>/dev/null; done)
@@ -1038,14 +1058,21 @@ case "$package" in
           ;;
         *"fake: used "*)
           # A turn that ended well and said what it used, and then the process breaks: the first session
-          # only. Resumed, it works the Feature and says what that start used.
+          # only. Resumed, it works the Feature and says the thread's whole total: that turn's and its own.
+          used=$(printf '%s\n' "$all" | sed -n 's/.*fake: used \([0-9.]*\).*/\1/p' | head -n 1)
+          [ "$resume" = 1 ] && before=$used
           if [ "$resume" != 1 ]; then
-            used=$(printf '%s\n' "$all" | sed -n 's/.*fake: used \([0-9.]*\).*/\1/p' | head -n 1)
             says "One turn is done."
             awk -v d="$used" 'BEGIN { printf "{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":%d,\"cached_input_tokens\":%d,\"output_tokens\":%d,\"reasoning_output_tokens\":%d}}\n", d * 200000, d * 100000, d * 10000, d * 5000 }'
             echo "the stand-in agent breaks here, after a turn that said its usage" >&2
             exit 3
           fi
+          ;;
+        *"fake: budget"*)
+          # The tool's own budget of tokens, reached: said as the real tool says it, with no usage. Every session.
+          printf '{"type":"error","message":"budget reached"}\n'
+          printf '{"type":"turn.failed","error":{"message":"budget reached"}}\n'
+          exit 1
           ;;
         *"fake: limit"*)
           # The limit of the plan's use: a turn that failed, in the tool's words. The first session only.

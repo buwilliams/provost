@@ -40,19 +40,19 @@ describe("the frame, drawn from a Frame", () => {
   it("names a page that is not a stop of the rail as the last part, with nothing after a bar; the rail keeps his place", () => {
     const f = frame([PRODUCTS, LANTERN, REL2, FEA8]);
     render(
-      <Shell frame={f} live={true} out={FEA8.href} into={null} route={parse("/p/lantern/measures", "")} crumbs={crumbsOf(f, parse("/p/lantern/measures", ""))}>
+      <Shell frame={f} live={true} out={FEA8.href} into={null} route={parse("/p/lantern/cost", "")} crumbs={crumbsOf(f, parse("/p/lantern/cost", ""))}>
         <p>the page</p>
       </Shell>,
       root,
     );
-    expect(text(".crumbs a")).toEqual(["Products", "Lantern", "Measures"]);
-    expect(root.querySelector(".crumbs a.here")?.getAttribute("title")).toBe("Velocity, Pace and the estimate");
+    expect(text(".crumbs a")).toEqual(["Products", "Lantern", "Cost figure"]);
+    expect(root.querySelector(".crumbs a.here")?.getAttribute("title")).toBe("Your cost figure");
     expect(root.querySelector(".crumbs a.here")?.getAttribute("aria-current")).toBe("page");
     expect(root.querySelector(".crumbs .tail")).toBeNull();
     expect(root.querySelector("#stops li.here b")?.textContent).toBe("Feature");
   });
 
-  it("is in its order: the mark, 'You are at', the breadcrumb, the notices, 'You and Provost', and the Menu last; no clock", () => {
+  it("is in its order: the mark, 'You are at', the breadcrumb, the notices, 'Provost Agent', and the Menu last; no clock", () => {
     draw(frame([PRODUCTS, LANTERN], { stand_in: true }), false);
     const bar = root.querySelector("#where")!;
     expect([...bar.children].map((e) => e.tagName + "." + e.className)).toEqual(["A.mark", "SPAN.lbl", "NAV.crumbs", "SPAN.right"]);
@@ -116,17 +116,24 @@ describe("the frame, drawn from a Frame", () => {
     expect(root.querySelector("#zin")?.hasAttribute("href")).toBe(false);
   });
 
-  it("draws the banner from frame.banner: the five places, each figure linked to its own tab of the measures, Needs you to its list", () => {
+  it("draws the banner from frame.banner: the five places, each opening a tab of the Product (item 273): the Product, Velocity, Pace, Estimate, Needs you", () => {
     draw(frame([PRODUCTS, LANTERN]));
     expect(text("#banner .strip > * > .mh")).toEqual(["Product", "Velocity", "Pace", "Estimate for completion", "Needs you ›"]);
     expect(text("#banner .name")).toEqual(["Lantern"]);
     expect(text("#banner .mv")).toEqual(["+0.116 ~", "55 min", "03-26 ~", "2"]);
     expect(text("#banner .m .mw")).toEqual(["behind", "standard 60 min", "due 04-10", "1 pauses work"]);
     const cells = [...root.querySelectorAll<HTMLAnchorElement>("#banner .strip > a")];
-    expect(cells.map((a) => a.getAttribute("href"))).toEqual(["/p/lantern", "/p/lantern/measures", "/p/lantern/measures?tab=pace", "/p/lantern/measures?tab=estimate"]);
+    expect(cells.map((a) => a.getAttribute("href"))).toEqual(["/p/lantern", "/p/lantern?tab=velocity", "/p/lantern?tab=pace", "/p/lantern?tab=estimate"]);
     // The last cell is no one link: its heading, its count and its words each open the list; nothing else is in it while the work goes.
-    expect([...root.querySelectorAll("#banner .strip > .m.need a")].map((a) => [a.className, a.getAttribute("href")])).toEqual([["nl", "/p/lantern/needs"], ["mv", "/p/lantern/needs"], ["asks", "/p/lantern/needs"]]);
+    expect([...root.querySelectorAll("#banner .strip > .m.need a")].map((a) => [a.className, a.getAttribute("href")])).toEqual([["nl", "/p/lantern?tab=needs"], ["mv", "/p/lantern?tab=needs"], ["asks", "/p/lantern?tab=needs"]]);
     expect(root.querySelector("#banner .stopmark")).toBeNull();
+    // With a variation in view, each cell keeps the line: the Product's address carries it.
+    const f = frame([PRODUCTS, LANTERN]);
+    f.banner = { ...f.banner!, product: { ...f.banner!.product, href: "/p/lantern?v=2" } };
+    draw(f);
+    expect([...root.querySelectorAll<HTMLAnchorElement>("#banner .strip > a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern?v=2", "/p/lantern?v=2&tab=velocity", "/p/lantern?v=2&tab=pace", "/p/lantern?v=2&tab=estimate"]);
+    expect(new Set([...root.querySelectorAll("#banner .strip > .m.need a")].map((a) => a.getAttribute("href")))).toEqual(new Set(["/p/lantern?v=2&tab=needs"]));
+    draw(frame([PRODUCTS, LANTERN]));
     // What "~" means is on the mark itself, for the pointer and for a screen reader.
     expect([...root.querySelectorAll("#banner abbr.approx")].map((a) => [a.getAttribute("title"), a.getAttribute("aria-label")])).toEqual([["about: an estimate", "about: an estimate"], ["about: an estimate", "about: an estimate"]]);
     expect(root.querySelector("#the-page")?.textContent).toBe("the page");
@@ -217,9 +224,9 @@ describe("the frame, drawn from a Frame", () => {
     expect(text(".notlive")).toEqual(["not live"]);
   });
 
-  it("holds 'You and Provost' in its place: About filled from the path with his stop selected, a many-line box that is no form", () => {
+  it("holds 'Provost Agent' in its place: About filled from the path with his stop selected, a many-line box that is no form", () => {
     draw(frame([PRODUCTS, LANTERN, OUT2, REL2, FEA8]));
-    expect(text("#talk .t-h")).toEqual(["You and Provost"]);
+    expect(text("#talk .t-h")).toEqual(["Provost Agent"]);
     expect(text("#talk .lvb .l1")).toEqual(["AboutFEA-8"]);
     expect(text("#talk .lvb .l2")).toEqual(["the Feature · selected for you"]);
     expect(text("#talk .lvm button b")).toEqual(["All Products", "Lantern", "OUT-2", "REL-2", "FEA-8"]);
@@ -267,12 +274,12 @@ describe("the frame, drawn from a Frame", () => {
     expect(text("#menu .gh")).toEqual(["Lantern", "Provost"]);
     const links = [...root.querySelectorAll<HTMLAnchorElement>("#menu a")];
     expect(links.map((a) => [a.querySelector("b")?.textContent, a.getAttribute("href")])).toEqual([
-      ["What needs you", "/p/lantern/needs"],
+      ["What needs you", "/p/lantern?tab=needs"],
       ["What changed", "/p/lantern/changed"],
       ["Budget and dates", "/p/lantern#budget"],
       ["Configure", "/p/lantern/configure"],
       ["Limits", "/p/lantern/limits"],
-      ["The measures", "/p/lantern/measures"],
+      ["The measures", "/p/lantern?tab=velocity"],
       ["Cost figure", "/p/lantern/cost"],
       ["The report", "/p/lantern/report"],
       ["From outside", "/p/lantern/outside"],

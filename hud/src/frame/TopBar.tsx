@@ -31,7 +31,7 @@ function Crumbs(props: { parts: Part[] }) {
 
 /**
  * The top bar, in its order: the mark, "You are at", the breadcrumb, the one line of a newer Provost
- * that is ready, the notices, the toggle of "You and Provost",
+ * that is ready, the notices, the toggle of "Provost Agent",
  * and the Menu last. `crumbs` are the parts for the page in view (crumbs.ts); with none they are the frame's path.
  * `here` gives the page's own entries of the Menu, handed the way to close it. `rail` is the fold of "You and
  * Provost" and what waits in it; without it no toggle is drawn. The Menu closes when he moves to another address:

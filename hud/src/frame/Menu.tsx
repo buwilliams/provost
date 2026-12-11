@@ -3,7 +3,7 @@ import type { Frame } from "../api";
 import { clockOf, recordWords } from "../format";
 import "./mark.css";
 import { budgetHref } from "../parts/Budget";
-import { compareHref, pageUnder } from "../router";
+import { compareHref, pageUnder, productTab } from "../router";
 import type { Route } from "../router";
 
 /** One entry that is a link: one line, with what it is said on hover. */
@@ -57,12 +57,12 @@ export function Menu(props: { frame: Frame | null; route?: Route | null; place?:
           <div class="gh">{product.name}</div>
           <div class="gb">
             {toConfirm !== null && <Entry title={"Confirm what Provost made of " + product.name} href={toConfirm} words="What Provost made of it from your words, or brought in: read it, and say it reads right. Nothing waits on it." close={close} />}
-            {!needsHere && <Entry title="What needs you" href={pageUnder(product.href, "needs")} words="The open questions, those that pause work first." close={close} />}
+            {!needsHere && <Entry title="What needs you" href={productTab(product.href, "needs")} words="The open questions, those that pause work first." close={close} />}
             {!changedHere && <Entry title="What changed" href={pageUnder(product.href, "changed")} words="For you to confirm, across the whole Product. What you have not seen comes first." close={close} />}
             <Entry title="Budget and dates" href={budgetHref(product.href)} words="The budget of the Product itself, and the budget and the dates of each open Release, to change." close={close} />
             <Entry title="Configure" href={pageUnder(product.href, "configure")} words="The Outcomes, Releases, Features and Tasks, the documents, what stands and the coding agent, to change by hand." close={close} />
             <Entry title="Limits" href={pageUnder(product.href, "limits")} words="What the work may spend and how long it may run without you." close={close} />
-            <Entry title="The measures" href={pageUnder(product.href, "measures")} words="Velocity term by term, Pace loop by loop, and the rows behind them." close={close} />
+            <Entry title="The measures" href={productTab(product.href, "velocity")} words="Velocity term by term, Pace loop by loop, and the rows behind them." close={close} />
             <Entry title="Cost figure" href={pageUnder(product.href, "cost")} words="Give the figure from your bill. Spent and Velocity follow it." close={close} />
             <Entry title="The report" href={pageUnder(product.href, "report")} words="Progress complete and time to completion, as they stand." close={close} />
             <Entry title="From outside" href={pageUnder(product.href, "outside")} words="A reviewer's words, the bill, a date: what only you have. Provost places it and says where it went." close={close} />

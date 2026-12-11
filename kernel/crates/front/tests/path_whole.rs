@@ -9,8 +9,8 @@ use serde_json::json;
 use std::collections::BTreeSet;
 use support::*;
 
-const HIS: [&str; 24] = [
-    "say", "decide", "park", "give", "seen", "vetted", "halt", "pause", "resume", "limit", "standard", "standing",
+const HIS: [&str; 25] = [
+    "say", "decide", "park", "dismiss", "give", "seen", "vetted", "halt", "pause", "resume", "limit", "standard", "standing",
     "main", "dev", "token", "delete", "terminal open", "terminal type", "make", "change", "move", "drop", "take back",
     "window open",
 ];

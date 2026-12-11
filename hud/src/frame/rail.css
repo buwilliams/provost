@@ -1,4 +1,4 @@
-/* "You and Provost": the handle that makes it wider or narrower, and the toggle that folds it away.
+/* "Provost Agent": the handle that makes it wider or narrower, and the toggle that folds it away.
    It is folded until he opens it. Open with no width set by him, the columns are the stylesheet's. */
 #app[data-talk="set"]{grid-template-columns:156px minmax(0,1fr) var(--talk-w)}
 /* Folded, it takes no room at all, and the page needs less: the frame's least is the left rail and the page's 780. */

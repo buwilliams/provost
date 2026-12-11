@@ -69,7 +69,10 @@ fn the_measures_are_one_menu_under_the_three_figures_whole() {
         // The banner's three figures, whole, as the HUD's cells have them.
         walk.sees("Velocity +0.1").sees(" ~ · behind").sees("Estimate for completion ");
         says(walk, "Pace 55 min · standard 60 min · landing claimed");
+        // What "~" means is one short line, here where a figure carries one (item 263); nothing of the record.
         let lines = walk.lines();
+        assert_eq!(lines.iter().filter(|line| line.starts_with("~ about: ")).collect::<Vec<_>>(), ["~ about: an estimate"]);
+        walk.sees_no("Figures marked").sees_no("Record stored");
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
         assert_eq!(lines[first..first + 4], [" 1 Velocity, term by term", " 2 Pace, loop by loop", " 3 Estimate for completion", "1-3 open · Tab type · 0 or Esc back · q leave"]);
         esc_is_one_level(walk);
@@ -85,7 +88,7 @@ fn velocity_is_plain_marks_about_zero_with_the_figure_beside_each_then_term_by_t
         assert_eq!(walk.line_one(), "Products > Lantern > Measures > Velocity");
         let all = whole(walk);
         assert!(all.contains("Lantern: the Releases that have their dates."), "{all}");
-        assert!(all.contains("max(time used, cost used) − scope done × quality. 0 is on plan; below 0 is ahead."), "{all}");
+        assert!(all.contains("max(time used, cost used) − scope done × quality. 0 is on plan; below 0 is ahead. ~ about: an estimate"), "{all}");
         // Ahead of plan is drawn to the left of zero, behind to the right, each with its figure; nothing is painted.
         for marks in ["===|         −0.100", "|======== +0.305", "|=        +0.007"] {
             assert!(all.contains(marks), "{marks}\n{all}");
@@ -162,7 +165,7 @@ fn pace_is_marks_against_the_standard_with_each_loops_feature_and_convergence() 
         walk.keys("1").holds();
         walk.sees(" 1 LOOP-1 50 min · FEA-13 · convergence +3").sees(" 4 LOOP-4 55 min · FEA-8 · convergence +1");
         walk.keys("3").holds();
-        walk.sees("Loop: LOOP-3").sees("Launched: ").sees("Landed: ").sees("Minutes: 80, over your standard").sees("Paused: 40").sees("Feature: FEA-10").sees("Tasks it made: ").sees("Against the one before: +2");
+        walk.sees("Loop: LOOP-3").sees("Launched: ").sees("Landed: ").sees("Minutes: 80, over your standard").sees("Waiting on you: 40").sees("Feature: FEA-10").sees("Tasks it made: ").sees("Against the one before: +2");
         esc_is_one_level(walk);
         esc_is_one_level(walk);
         esc_is_one_level(walk);

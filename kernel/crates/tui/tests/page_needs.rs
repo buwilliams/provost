@@ -6,33 +6,33 @@ use ratatui::crossterm::event::KeyCode;
 use serde_json::json;
 
 #[test]
-fn the_list_says_what_pauses_work_and_what_is_his_to_vet() {
+fn the_list_says_what_pauses_work_and_what_is_his_to_confirm() {
     let world = support::lantern();
     support::at_both(&world, |walk| {
         walk.keys("21").holds();
         assert_eq!((walk.app.address(), walk.line_one().as_str()), ("/p/lantern/needs", "Products > Lantern > Needs you"));
-        // The HUD's sentence, from the kernel's counts.
-        walk.sees("One thing needs you, in Lantern. One");
+        // No sentence counts them (item 262): the list begins under line 2, and its sections say what pauses work.
         let lines = walk.lines();
+        assert_eq!((lines[2].as_str(), lines[3].as_str()), ("", "Pauses work"));
         let at = lines.iter().position(|line| line == "Pauses work").expect("the section");
         // What pauses the work is first, and begins with its mark: never colour alone.
         assert!(lines[at + 1].starts_with(" 1 ! The Release 'Later' has no dates."), "{}", walk.text());
-        assert_eq!(lines[at + 2], "Yours to vet");
+        assert_eq!(lines[at + 2], "Yours to confirm");
         assert!(lines[at + 3].starts_with(" 2 Is a follower told of each new page on a"), "{}", walk.text());
         assert!(lines[at + 4].starts_with(" 3 Changes · No change you have not seen"), "{}", walk.text());
-        assert_eq!(lines[at + 5], " 4 What is yours to vet");
+        assert_eq!(lines[at + 5], " 4 What is yours to confirm");
         assert_eq!(walk.keys_line(), "1-4 open · Tab type · 0 or Esc back · q leave");
-        // What "yours to vet" is, is said whole one level down.
+        // What "yours to confirm" is, is said whole one level down.
         walk.keys("4").holds();
-        assert_eq!(walk.way().last().map(String::as_str), Some("What is yours to vet"));
-        walk.sees("Yours to vet: Second to what needs you, and").sees("default, and the work went on.");
+        assert_eq!(walk.way().last().map(String::as_str), Some("What is yours to confirm"));
+        walk.sees("Yours to confirm: Second to what needs you,").sees("default, and the work went on.");
         walk.keys("<");
         assert_eq!(walk.way().last().map(String::as_str), Some("Needs you"));
     });
     // In a wide window a row says where it is, and a default what it is.
     let mut walk = world.walk();
     walk.go("/p/lantern/needs");
-    walk.sees(" 1 ! The Release 'Later' has no dates. When does it start, and when is it").sees(" 3 Changes · No change you have not seen · all vetted");
+    walk.sees(" 1 ! The Release 'Later' has no dates. When does it start, and when is it").sees(" 3 Changes · No change you have not seen · all confirmed");
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn with_nothing_to_need_him_the_list_still_leads_to_the_changes() {
     support::at_both(&world, |walk| {
         walk.go("/p/quill/needs");
         walk.holds();
-        walk.sees("Nothing needs you in Quill.").sees("Yours to vet").sees(" 1 Changes · No change you have not seen");
+        walk.sees("Nothing needs you in Quill.").sees("Yours to confirm").sees(" 1 Changes · No change you have not seen");
         assert_eq!(walk.keys_line(), "1-2 open · Tab type · 0 or Esc back · q leave");
     });
 }

@@ -12,7 +12,8 @@ import { Banner } from "../src/frame/Banner";
 import { Shell } from "../src/frame/Shell";
 import { page as changedPage, opensIt } from "../src/pages/Changed";
 import { page as costPage } from "../src/pages/Cost";
-import { page as measuresPage, noFiguresYet } from "../src/pages/Measures";
+import { noFiguresYet } from "../src/pages/Measures";
+import { measuresPage } from "./draw_support";
 import { atOf, page as reportPage } from "../src/pages/Report";
 import { lineChoices, page as tokensPage } from "../src/pages/Tokens";
 import { NewThing } from "../src/parts/NewThing";
@@ -156,7 +157,7 @@ describe("'+ New Release', as it is made", () => {
   it("says the Release starts undated and with no cap, and where the date and cap are set", () => {
     render(<NewThing product="lantern" productName="Lantern" kind="release" close={() => {}} made={() => {}} />, root);
     expect(text("p.then")).toEqual([
-      "It is numbered and joins this list at once. Your words are kept with it, word for word. It starts undated and with no budget: this box sets neither. Provost reads your words and may offer a date or a budget in You and Provost, for you to press; or set them yourself in Budget and dates.",
+      "It is numbered and joins this list at once. Your words are kept with it, word for word. It starts undated and with no budget: this box sets neither. Provost reads your words and may offer a date or a budget in the Provost Agent, for you to press; or set them yourself in Budget and dates.",
     ]);
     expect(root.querySelector("p.then a")!.getAttribute("href")).toBe("/p/lantern/configure");
     render(<NewThing product="lantern" productName="Lantern" kind="outcome" close={() => {}} made={() => {}} />, root);
@@ -232,7 +233,7 @@ describe("the notes", () => {
     // It is a link of its own, to what Provost made of the Product; the words beside it open the list.
     expect([...root.querySelectorAll("#banner .m.need .mw a")].map((a) => [a.textContent?.trim(), a.getAttribute("href"), a.getAttribute("title")])).toEqual([
       ["1 to confirm", "/p/lantern/brought", "Confirm what Provost made of Lantern"],
-      ["none pauses work", "/p/lantern/needs", "none pauses work"],
+      ["none pauses work", "/p/lantern?tab=needs", "none pauses work"],
     ]);
     render(<Banner banner={banner({ needs: { open: 0, holding: 0, href: "/p/lantern/needs", to_vet: "/p/lantern/brought" } })} zone="UTC" />, root);
     expect(text("#banner .m.need .mw")).toEqual(["1 to confirm"]);

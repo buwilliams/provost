@@ -2,7 +2,8 @@ import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Whole, sections } from "./draw_support";
 import { everySectionOpen, factOf, titles } from "./open_support";
-import { page as measuresPage, paceLine, plain } from "../src/pages/Measures";
+import { paceLine, plain } from "../src/pages/Measures";
+import { measuresPage } from "./draw_support";
 import { parse } from "../src/router";
 import { LANTERN, PRODUCTS, banner, frame, loop, velocity } from "./frame_made_up";
 import { CASES, estimate, measuresRead } from "./figures_made_up";
@@ -25,9 +26,9 @@ const clean = (value: string | null | undefined) => (value ?? "").replace(/\s+/g
 const text = (selector: string) => [...root.querySelectorAll(selector)].map((e) => clean(e.textContent));
 const nothing = () => {};
 const Measures = (props: { data: Parameters<typeof measuresPage.View>[0]["data"]; route: ReturnType<typeof parse>; again: () => void }) => <Whole def={measuresPage} data={props.data} route={props.route} again={props.again} />;
-const at = parse("/p/lantern/measures", "");
-const atPace = parse("/p/lantern/measures", "?tab=pace");
-const atEstimate = parse("/p/lantern/measures", "?tab=estimate");
+const at = parse("/p/lantern", "?tab=velocity");
+const atPace = parse("/p/lantern", "?tab=pace");
+const atEstimate = parse("/p/lantern", "?tab=estimate");
 
 /** The cells of the row of the Velocity table whose first cell starts with `name`. */
 function row(name: string): Record<string, string> {
@@ -42,7 +43,7 @@ describe("the measures, closer", () => {
     const k = kernel(() => measuresRead());
     vi.stubGlobal("fetch", k.fetch);
     await measuresPage.read(at);
-    await measuresPage.read(parse("/p/lantern/measures", "?v=2"));
+    await measuresPage.read(parse("/p/lantern", "?v=2&tab=velocity"));
     expect(k.asked).toEqual(["/api/measures?product=lantern", "/api/measures?product=lantern&line=2"]);
   });
 
@@ -170,9 +171,9 @@ describe("the measures, closer", () => {
     const b = banner();
     // A pass over FEA-9 that made 3 Tasks, after one over the same Feature that made 1.
     const earlier = { ...loop(4, 55, 1), feature: "FEA-9", tasks_made: 1 };
-    const paused = { ...loop(5, 80, 2), paused_minutes: 40, claimed: true, within: false, feature: "FEA-9", tasks_made: 3 };
+    const paused = { ...loop(5, 80, 2), waited_minutes: 40, claimed: true, within: false, feature: "FEA-9", tasks_made: 3 };
     expect(paceLine({ standard_minutes: 60, label: "batch", last: paused, loops: [...b.pace.loops.slice(0, 3), earlier, paused] })).toBe(
-      "The last batch, LOOP-5, took 80 minutes (40 more were paused by you), its landing claimed and not yet seen. Three of the five were within 60. It made 3 Tasks on FEA-9, 2 more than the batch before it there.",
+      "The last batch, LOOP-5, took 80 minutes (40 more were spent waiting on you), its landing claimed and not yet seen. Three of the five were within 60. It made 3 Tasks on FEA-9, 2 more than the batch before it there.",
     );
     // With no earlier pass over the same Feature among those shown, nothing is compared.
     expect(paceLine({ standard_minutes: 60, label: "batch", last: paused, loops: [paused] })).toContain("It made 3 Tasks on FEA-9.");
@@ -210,25 +211,20 @@ describe("the measures, closer", () => {
     expect(text(".card.est dd.needed")).toEqual(["There is no due date to finish by."]);
   });
 
-  it("shows one measure at a time: three tabs that are links, Velocity first, the head above them on each", () => {
+  it("shows one measure at a time: each is a tab of the Product, with no bar of its own (the Product's bar is in level_tabs.test.tsx)", () => {
     render(<Measures data={measuresRead()} route={at} again={nothing} />, root);
-    const tabs = () => [...root.querySelectorAll('#navbar .tabs a[role="tab"]')].map((a) => clean(a.textContent) + " " + a.getAttribute("href") + (a.getAttribute("aria-selected") === "true" ? " on" : ""));
-    expect(tabs()).toEqual(["Velocity /p/lantern/measures on", "Pace /p/lantern/measures?tab=pace", "Estimate /p/lantern/measures?tab=estimate"]);
+    expect(root.querySelector("#navbar")).toBeNull();
+    expect(sections(root)).toEqual(["velocity"]);
     expect(root.querySelectorAll(".card").length).toBe(1);
     expect(root.querySelector(".card.velocity")).not.toBeNull();
     render(<Measures data={measuresRead()} route={atPace} again={nothing} />, root);
-    expect(tabs()[1]).toBe("Pace /p/lantern/measures?tab=pace on");
     expect(sections(root)).toEqual(["pace"]);
     expect([...root.querySelectorAll(".card")].map((c) => c.className)).toEqual(["card msr pace"]);
     render(<Measures data={measuresRead()} route={atEstimate} again={nothing} />, root);
     expect([...root.querySelectorAll(".card")].map((c) => c.className)).toEqual(["card msr est"]);
-    // A tab it has not opens the first; the line in view is kept on each tab's link.
-    render(<Measures data={measuresRead()} route={parse("/p/lantern/measures", "?v=2&tab=cost")} again={nothing} />, root);
-    expect(root.querySelector(".card.velocity")).not.toBeNull();
-    expect(tabs()).toEqual(["Velocity /p/lantern/measures?v=2 on", "Pace /p/lantern/measures?v=2&tab=pace", "Estimate /p/lantern/measures?v=2&tab=estimate"]);
-    // Nothing stands between the bar and the first Section.
+    // Nothing stands over the first Section.
     expect(root.querySelector(".ph")).toBeNull();
-    expect(root.children[1]?.matches("section.sec")).toBe(true);
+    expect(root.children[0]?.matches("section.sec")).toBe(true);
   });
 
   it("writes a count with at most two decimals and none where there are none", () => {

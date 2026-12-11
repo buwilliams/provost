@@ -26,7 +26,9 @@ fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
         // The Product, Cost and limits, Leaving.
         walk.keys("271").holds();
         assert_eq!((walk.app.address(), way(walk).as_str()), (LEAVING, "Products > Lantern > Cost and limits > Leaving"));
-        walk.sees("Safe to leave. The work goes on, inside the").sees("Nothing is running. 3 Features are ready;");
+        // The verdict, and no sentence of the work under it (item 262): the menu says the rest.
+        walk.sees("Safe to leave. The work goes on, inside the").sees_no("Nothing is running.").sees_no("Features are ready");
+        walk.sees(" 5 The record · this machine only");
         assert_eq!(
             items(walk),
             [" 1 What goes on", " 2 What would stop it (4)", " 3 The bill", " 4 Open Claude Code sessions (0)", " 5 The record", " 6 Thrashing", " 7 What needs you (1)", " 8 All the limits", " 9 Machines"]
@@ -44,7 +46,7 @@ fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
 
         // What would stop it, nearest first; each row opens its sentence.
         walk.keys("2").holds();
-        walk.sees("Nearest first.");
+        walk.sees_no("Nearest first.");
         assert_eq!(items(walk), [" 1 The nearest budget", " 2 The nearest due date", " 3 Some of it needs you", " 4 Nothing left to do", " 5 If you would rather it stopped"]);
         walk.keys("1").holds();
         walk.sees("The nearest budget: When what the work has").sees(" is left.");
@@ -137,7 +139,9 @@ fn the_work_is_paused_and_resumed_by_a_letter_that_asks_first() {
     walk.keys("u1");
     walk.waits_for("r Resume", 5);
     assert_eq!(paused(&world), true);
-    walk.holds().sees("Safe to leave. Nothing is running, and").sees("Paused by you since ");
+    // Paused is line 2's mark, before the figures; no sentence says it.
+    walk.holds().sees("Safe to leave. Nothing is running, and").sees_no("Paused by you since ");
+    assert!(walk.lines()[1].starts_with("paused · "), "{}", walk.text());
     walk.keys("2").holds();
     walk.sees(" 1 Paused by you").sees("If you would rather it worked");
     walk.open_item("If you would rather it worked");

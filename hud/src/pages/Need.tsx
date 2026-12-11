@@ -3,7 +3,7 @@
 // secret's own box, a remote's, the way to the cost page for a figure, words otherwise), with "Later" beside it.
 // A dates or a figure ask can still be answered in words, kept at its default or settled for every time: "Answer in
 // words instead" puts the words box in the place of its own box, so one box is on the page at a time.
-// "You and Provost" on this page is about this one thing. Answered, he is back at the list.
+// "Provost Agent" on this page is about this one thing. Answered, he is back at the list.
 // The page is Sections (item 262): "Your answer" first and open; the record's words, what it touches and what
 // happens if he says nothing are under it, closed until he opens them.
 
@@ -16,7 +16,7 @@ import { lineOf, lineWords } from "../frame/page";
 import { stampOf } from "../format";
 import { RemoteBox } from "../parts/bring";
 import { Tell } from "../parts/tell";
-import { go, pageUnder } from "../router";
+import { TO_CONFIRM, go, pageUnder, productTab } from "../router";
 import { Section } from "../parts/Section";
 import "../parts/parts.css";
 import "./needs.css";
@@ -45,7 +45,7 @@ function answerable(ask: AskRow): boolean {
 
 /** A choice that ran on its default and that he has not vetted. */
 function toVet(ask: AskRow): boolean {
-  return ask.ran_on_default && ask.vetted_ms === null && ask.state !== "parked" && ask.state !== "lapsed";
+  return ask.ran_on_default && ask.vetted_ms === null && ask.state !== "parked" && ask.state !== "lapsed" && ask.state !== "dismissed";
 }
 
 function Pill(props: { ask: AskRow }) {
@@ -54,6 +54,7 @@ function Pill(props: { ask: AskRow }) {
   if (toVet(ask)) return <span class="pill k">yours to confirm</span>;
   if (ask.state === "decided") return <span class="pill k">answered</span>;
   if (ask.state === "lapsed") return <span class="pill k">lapsed</span>;
+  if (ask.state === "dismissed") return <span class="pill k">dismissed by you</span>;
   return ask.holds ? <span class="pill">pauses work</span> : <span class="pill k">pauses nothing</span>;
 }
 
@@ -90,6 +91,7 @@ function answerFact(ask: AskRow): string {
   if (toVet(ask)) return "ran on its default";
   if (ask.state === "decided") return "answered";
   if (ask.state === "lapsed") return "lapsed";
+  if (ask.state === "dismissed") return "dismissed";
   return ask.holds ? "pauses work" : "pauses nothing";
 }
 
@@ -101,6 +103,7 @@ function nothingFact(ask: AskRow): string {
 
 function workWords(ask: AskRow): string {
   if (ask.state === "parked") return "Put off by you. It pauses nothing.";
+  if (ask.state === "dismissed") return "Dismissed by you. It pauses nothing.";
   if (ask.ran_on_default) return "The work went on by the default.";
   if (ask.holds) return "The work that needs this is paused until you answer.";
   return "The work goes on without it.";
@@ -209,7 +212,7 @@ function View(props: PageProps<Need>) {
   const zone = frame.zone;
   const product = frame.banner?.product ?? null;
   // The list he is back at: an ask that ran on its default is on the "Yours to vet" tab, every other on the first.
-  const list = product !== null ? product.href + "/needs" + (toVet(detail.ask) ? "?tab=vet" : "") : "/";
+  const list = product !== null ? productTab(product.href, "needs") + (toVet(detail.ask) ? "#" + TO_CONFIRM : "") : "/";
   const [words, setWords] = useState("");
   const [always, setAlways] = useState(false);
   const [instead, setInstead] = useState(false);
@@ -339,6 +342,12 @@ function View(props: PageProps<Need>) {
                   </button>
                 )
               )}
+              {/* The third answer (item 275): it does not need him. Not answered, pausing nothing, kept under "Dismissed". */}
+              {!toVet(ask) && (
+                <button class="btn dismiss" type="button" disabled={busy} title="It does not need you: it is not answered, pauses nothing more, and is kept under Dismissed, where you can bring it back" onClick={() => void act((id) => change("dismiss", { product: id, ask: ask.id }), "list")}>
+                  Dismiss
+                </button>
+              )}
               {own && (
                 <button class="btn inwords" type="button" disabled={busy} onClick={() => setInstead(!instead)}>
                   {!instead ? "Answer in words instead" : dates ? "Set the dates instead" : "Give the figure instead"}
@@ -352,15 +361,15 @@ function View(props: PageProps<Need>) {
               <span>
                 {secret ? (
                   <>
-                    A secret is given in its own box, never in words. Anything else about it is said in <Tell />.
+                    A secret is given in its own box, never in words. Anything else about it is said to the <Tell />.
                   </>
                 ) : remote ? (
                   <>
-                    Its remote is given in the box above. Anything else about it is said in <Tell />.
+                    Its remote is given in the box above. Anything else about it is said to the <Tell />.
                   </>
                 ) : (
                   <>
-                    Or say it in <Tell />. Answered, you are back at the list.
+                    Or say it to the <Tell />. Answered, you are back at the list.
                   </>
                 )}
               </span>
@@ -369,6 +378,14 @@ function View(props: PageProps<Need>) {
             <>
               <b>It lapsed.</b>
               <span>It pauses nothing any more.</span>
+            </>
+          ) : ask.state === "dismissed" ? (
+            <>
+              <b>Dismissed by you{ask.decided_ms !== null && " " + stampOf(ask.decided_ms, zone)}.</b>
+              <span>It was not answered, and it pauses nothing.</span>
+              <button class="btn back-in undismiss" type="button" disabled={busy} onClick={() => void act((id) => change("dismiss", { product: id, ask: ask.id, back: true }), "here")}>
+                Bring it back
+              </button>
             </>
           ) : (
             <>

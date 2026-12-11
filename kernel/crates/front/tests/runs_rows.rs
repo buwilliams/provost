@@ -17,8 +17,8 @@ use serde_json::{json, Value};
 use support::*;
 
 #[test]
-fn the_list_is_fifty_six_commands_and_under_its_limit() {
-    assert_eq!(commands().len(), 56);
+fn the_list_is_fifty_seven_commands_and_under_its_limit() {
+    assert_eq!(commands().len(), 57);
     assert!(commands().len() <= LIST_LIMIT);
     for name in ["run start", "turn end", "wake at", "halt", "pause", "resume", "limit", "move", "token", "runs", "run", "place"] {
         assert!(provost_front::command(name).unwrap().built, "{name} is built");

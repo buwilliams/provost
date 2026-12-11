@@ -20,7 +20,10 @@ fn the_product_is_one_menu_in_his_order_under_where_he_is_and_one_status_line() 
         assert_eq!(lines[0], "Products > Lantern");
         // One status line: Velocity, Pace, Estimate and what needs him, in short.
         assert!(lines[1].starts_with("V +") && lines[1].contains(" · P ") && lines[1].ends_with(" · !1"), "{}", lines[1]);
-        walk.sees("Nothing is running.").sees("On this machine only: no remote is attached.");
+        // No sentence stands between line 2 and the menu (items 262, 263): not the work's, not the record's.
+        assert_eq!(lines[2], "");
+        assert!(lines[3].starts_with(" 1 "), "{}", walk.text());
+        walk.sees_no("Nothing is running.").sees_no("On this machine only").sees_no("Record stored");
         // His order, and each keeps its number.
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
         let said: Vec<&str> = lines[first..first + 9].iter().map(|line| line.split(" · ").next().unwrap()).collect();
@@ -50,9 +53,11 @@ fn each_item_opens_where_the_hud_goes_and_esc_comes_back_to_the_menu() {
     walk.keys("7").holds().sees(" 1 Leaving").sees(" 2 Cost figure").sees(" 3 Limits");
     assert_eq!(walk.line_one(), "Products > Lantern > Cost and limits");
     walk.keys("<9").holds();
-    for item in [" 1 You and Provost", " 2 History", " 3 The report", " 4 Documents", " 5 Variations", " 6 DEV", " 7 From outside", " 8 What Provost made of it", " 9 Attach a remote"] {
+    for item in [" 1 Provost Agent", " 2 History", " 3 The report", " 4 Documents", " 5 Variations", " 6 DEV", " 7 From outside", " 8 What Provost made of it", " 9 Record · this machine only"] {
         walk.sees(item);
     }
+    // Where the record is stored up to is said here and nowhere else; with no remote, it is the way to attach one.
+    walk.sees("   Attach a remote");
     // An item that does not apply keeps its number, and opens nothing.
     walk.keys("8");
     assert_eq!(walk.way(), ["Products", "Lantern", "More"]);
@@ -65,7 +70,7 @@ fn its_outcomes_and_releases_are_lists_and_a_row_opens_its_thing() {
     let world = support::lantern();
     support::at_both(&world, |walk| {
         walk.keys("23").holds();
-        walk.sees("1 of 3 achieved.").sees(" 1 ● OUT-1 Reading list").sees(" 2 ○ OUT-2 Sharing").sees("a New");
+        walk.sees(" 1 ● OUT-1 Reading list").sees(" 2 ○ OUT-2 Sharing").sees("a New");
         walk.keys("1");
         assert_eq!(walk.app.address(), "/p/lantern/o/OUT-1");
         walk.keys("<<4").holds();
@@ -84,7 +89,9 @@ fn pause_and_resume_ask_first_and_are_then_sent() {
     walk.sees("Pause: start nothing until you press Resume.");
     assert_eq!(lantern_page(&world)["work"]["hold"], "none");
     walk.keys("1");
-    walk.sees("Paused by you since ").sees("r Resume").sees_no("h Halt");
+    // Paused is one short mark on line 2, before the figures; no sentence says it (item 262).
+    walk.sees("r Resume").sees_no("h Halt").sees_no("Paused by you since ");
+    assert!(walk.lines()[1].starts_with("paused · V "), "{}", walk.text());
     assert_eq!(lantern_page(&world)["work"]["hold"], "paused");
     walk.keys("r");
     walk.sees("Resume: let the work go on.");
@@ -155,10 +162,17 @@ fn a_remote_git_cannot_reach_is_refused_with_the_address_kept_and_one_it_can_is_
     walk.key(KeyCode::Enter);
     walk.sees("Attached. Its record and its code are now");
     assert_ne!(world.read("/api/place?product=lantern")["frame"]["banner"]["record"]["state"], "no_remote");
-    // Back on the Product, the line that said "this machine only" is gone.
+    // Back under More, the Record says where it is stored up to, and opens the whole of it; the Product's own
+    // screen says nothing of the record.
+    walk.keys("<");
+    assert_eq!(walk.way(), ["Products", "Lantern", "More"]);
+    walk.sees(" 9 Record · up to change ").sees_no("this machine only").sees_no("Attach a remote");
+    walk.keys("9").holds();
+    assert_eq!(walk.way().last().map(String::as_str), Some("Record"));
+    walk.sees("Record: stored on the remote up to");
     walk.keys("<<");
     assert_eq!(walk.way(), ["Products", "Lantern"]);
-    walk.sees("Record stored on the remote up to change").sees_no("On this machine only");
+    walk.sees_no("Record stored").sees_no("this machine only");
 }
 
 #[test]
@@ -275,8 +289,36 @@ fn every_feature_of_the_product_is_one_list_as_the_uis_all_features_is() {
     assert_eq!(walk.app.address(), first["href"].as_str().unwrap());
     walk.keys("<<");
     assert_eq!(walk.line_one(), "Products > Lantern > Outcomes");
-    // The Outcomes list says the UI's whole sentence about what is counted.
-    assert!(walk.lines().join(" ").contains("One with no acceptance test is not achieved; one with no Feature is not counted."), "{}", walk.text());
+    // The Outcomes list is its rows: no sentence stands over them (item 262).
+    walk.sees(" 1 ● OUT-1 Reading list").sees_no("is not counted");
+}
+
+/// A Feature the agents parked is not lost at 45 columns: it is counted on the Products row and on the item
+/// that leads to Runs and sessions, and named there and on Leaving, each name opening the Feature.
+#[test]
+fn a_feature_the_agents_parked_is_counted_at_45_columns_and_named_where_the_count_leads() {
+    let world = support::lantern();
+    let parked = world.agents("/api/feature/status", json!({ "product": "lantern", "feature": "FEA-9", "from": "building", "to": "parked" }));
+    assert_eq!(parked.status, 200, "{}", parked.body);
+    let mut walk = world.phone();
+    walk.go("/").holds();
+    let row = walk.lines().iter().find(|line| line.contains("Lantern")).cloned().expect("its row");
+    assert!(row.contains(" · 1 parked"), "{row}");
+    walk.go("/p/lantern").holds();
+    let item = walk.lines().iter().find(|line| line.starts_with(" 5 Runs")).cloned().expect("the item");
+    assert!(item.contains(" · 1 parked") && item.chars().count() <= 45, "{item}");
+    walk.keys("5").holds();
+    walk.sees("Parked by the agents (1) · FEA-9");
+    walk.open_item("Parked by the agents");
+    walk.holds();
+    assert_eq!(walk.way(), ["Products", "Lantern", "Runs and sessions", "Parked by the agents"]);
+    walk.sees(" 1 FEA-9 Follow a shared shelf");
+    walk.keys("1");
+    assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9");
+    // Leaving names it too, under what goes on.
+    walk.go("/p/lantern/leaving").holds();
+    walk.keys("1").holds();
+    walk.sees("Parked by the agents (1)").sees("FEA-9 Follow a shared shelf");
 }
 
 #[test]

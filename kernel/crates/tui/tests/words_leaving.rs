@@ -24,7 +24,7 @@ fn each_kind_of_stop_is_said_in_words_with_its_room_in_dollars_and_its_time() {
     // 2026-03-21 13:26 UTC.
     let at_ms: i64 = 1_774_099_560_000;
     assert_eq!(words(stop("pause", json!({ "holds_now": true, "at_ms": at_ms }))), "Paused by you: The agents were stopped where they were, and nothing new starts. Resume goes on from there. Paused since 03-21 13:26.");
-    assert_eq!(words(stop("halt", json!({ "at_ms": at_ms }))), "Paused by you: You stopped everything of this Product. Resume lifts it. Paused since 03-21 13:26.");
+    assert_eq!(words(stop("halt", json!({ "at_ms": at_ms }))), "Halted by you: You stopped everything of this Product. Resume lifts it. Halted since 03-21 13:26.");
     assert_eq!(words(stop("stretch_limit", json!({ "room_cents": 258 }))), "Your limit for this stretch: When what the work has really cost reaches it, the work stops where it is. $2.58 is left.");
     assert_eq!(words(stop("stretch_limit", json!({ "room_cents": 0 }))), "Your limit for this stretch: When what the work has really cost reaches it, the work stops where it is. Nothing is left.");
     assert_eq!(words(stop("product_cap", json!({ "room_cents": 395_800 }))), "The nearest budget: When what the work has really cost reaches it, the work stops where it is. $3,958.00 is left.");

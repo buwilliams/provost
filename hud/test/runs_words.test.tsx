@@ -133,7 +133,7 @@ describe("a Product's work, in one sentence", () => {
       expect(root.querySelector(".pbar")).toBeNull();
       expect(root.textContent).not.toContain("2 agents running.");
       // How many agents run is beside "Runs" in the bar, on every tab.
-      expect(text("#navbar .tabs a")).toEqual(["Product", "Outcomes", "Releases", "Features", "Runs2", "Deploy"]);
+      expect(text("#navbar .tabs a")).toEqual(["Product", "Outcomes", "Releases", "Features", "Runs2", "Deploy", "Velocity", "Pace", "Estimate", "Needs you"]);
       expect(root.querySelector("#navbar .tabs a .dot")).toBeNull();
     }
     expect(text("section.sec#work .sech")).toEqual(["▾Runs · 2 running"]);

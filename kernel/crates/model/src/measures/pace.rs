@@ -3,7 +3,7 @@
 
 use super::{LoopFigure, Pace, PassFigure, PACE_LOOPS};
 use crate::rows::Rows;
-use crate::things::{id_number, Loop, Ms, Pause};
+use crate::things::{id_number, Ask, AskState, Loop, Ms, ASK_REACHED, DUE_STOPS_ITS_OWN};
 
 const MINUTE_MS: f64 = 60_000.0;
 
@@ -31,9 +31,8 @@ pub fn pace(rows: &Rows, at_ms: Ms) -> Pace {
 
 /// One landed pass's figure, whichever pass it is: Pace shows the last ten, and a Task's page the one that made it.
 pub fn loop_figure(rows: &Rows, this: &Loop, landed_ms: Ms) -> LoopFigure {
-    let paused_ms: Ms = rows.pauses.iter().map(|pause| overlap(pause, this.launched_ms, landed_ms)).sum();
-    let paused_minutes = paused_ms as f64 / MINUTE_MS;
-    let minutes = (landed_ms - this.launched_ms) as f64 / MINUTE_MS - paused_minutes;
+    let waited_minutes = waited_ms(rows, this, landed_ms) as f64 / MINUTE_MS;
+    let minutes = (landed_ms - this.launched_ms) as f64 / MINUTE_MS - waited_minutes;
     let made = tasks_made(rows, &this.id);
     // The pass before it over the same Feature. A loop kept before passes were over Features follows the
     // loop before it that has none either.
@@ -49,7 +48,7 @@ pub fn loop_figure(rows: &Rows, this: &Loop, landed_ms: Ms) -> LoopFigure {
         launched_ms: this.launched_ms,
         landed_ms,
         minutes,
-        paused_minutes,
+        waited_minutes,
         within: minutes <= rows.standard.loop_minutes as f64,
         claimed: this.claimed,
         tasks_made: made,
@@ -93,10 +92,57 @@ pub fn not_converging(rows: &Rows, feature: &str) -> bool {
     (grows || holds) && rows.open_tasks(feature).next().is_some()
 }
 
-/// The milliseconds of a pause that fall between two moments. A pause still
-/// in force runs to the later one.
-fn overlap(pause: &Pause, from_ms: Ms, to_ms: Ms) -> Ms {
-    let start = pause.from_ms.max(from_ms);
-    let end = pause.to_ms.unwrap_or(to_ms).min(to_ms);
-    (end - start).max(0)
+/// The milliseconds of a pass that were spent waiting on him (item 281): Pace is the inner loop's time, so
+/// they are not the pass's. He waits it when he pauses the work or halts the Product; when a question of
+/// his that pauses work holds the pass's Feature (it names the Feature or its Release, as the kernel holds
+/// it); and when a budget, a limit of his or a due date is reached and the work stands stopped until he
+/// raises or moves it. Stretches that lie over each other are counted once.
+fn waited_ms(rows: &Rows, this: &Loop, landed_ms: Ms) -> Ms {
+    let mut waits: Vec<(Ms, Ms)> = Vec::new();
+    waits.extend(rows.pauses.iter().map(|pause| (pause.from_ms, pause.to_ms.unwrap_or(landed_ms))));
+    waits.extend(rows.halts.iter().map(|halt| (halt.from_ms, halt.to_ms.unwrap_or(landed_ms))));
+    let release = this.feature.as_deref().and_then(|feature| rows.feature(feature)).and_then(|feature| feature.release.as_deref());
+    let names = |ask: &Ask| ask.thing.as_ref().is_some_and(|thing| Some(thing.id.as_str()) == this.feature.as_deref() || Some(thing.id.as_str()) == release);
+    for ask in rows.asks.iter().filter(|ask| ask.holds && !ask.ran_on_default) {
+        let reached = ask.kind == ASK_REACHED;
+        // A due date stops the Features of its own Release; a budget or a limit stops the Product's work.
+        let stops = if reached { ask.means.as_deref() != Some(DUE_STOPS_ITS_OWN) || names(ask) } else { names(ask) };
+        if stops {
+            waits.extend(stood(rows, ask, reached, landed_ms));
+        }
+    }
+    let mut waits: Vec<(Ms, Ms)> = waits.into_iter().map(|(from, to)| (from.max(this.launched_ms), to.min(landed_ms))).filter(|(from, to)| to > from).collect();
+    waits.sort();
+    let (mut total, mut counted_to) = (0, this.launched_ms);
+    for (from, to) in waits {
+        total += (to - from.max(counted_to)).max(0);
+        counted_to = counted_to.max(to);
+    }
+    total
+}
+
+/// The stretches a question stood waiting on him, read from each change of its state: from when it was
+/// raised (or opened again) to when it was answered, dismissed, set aside for later or lapsed. What tells
+/// him a budget, a limit or a date is reached waits on him set aside for later too: the work stays stopped.
+/// A question with no change of state kept (a record from before they were read) stood from when it was
+/// raised to when it was decided.
+fn stood(rows: &Rows, ask: &Ask, reached: bool, landed_ms: Ms) -> Vec<(Ms, Ms)> {
+    let waits = |state: AskState| state == AskState::Open || (reached && state == AskState::Parked);
+    let mut stretches = Vec::new();
+    let mut since = Some(ask.raised_ms);
+    for change in rows.ask_changes.iter().filter(|change| change.ask == ask.id) {
+        match (waits(change.to), since) {
+            (true, None) => since = Some(change.at_ms),
+            (false, Some(from)) => {
+                stretches.push((from, change.at_ms));
+                since = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(from) = since {
+        let to = if waits(ask.state) { landed_ms } else { ask.decided_ms.unwrap_or(from) };
+        stretches.push((from, to));
+    }
+    stretches
 }

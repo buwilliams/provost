@@ -111,6 +111,26 @@ fn a_date_he_gives_brings_a_release_into_the_products_figures() {
 }
 
 #[test]
+fn the_time_a_pass_waited_on_his_answer_is_not_in_its_pace() {
+    let world = world();
+    let (agent, _) = lantern(&world);
+    // A pass over a Feature is open; its agent asks him something that pauses the Feature (item 281).
+    let feature = "FEA-9";
+    let taken = world.by(&agent, "loop start", json!({ "feature": feature })).unwrap();
+    let pass = taken["id"].as_str().unwrap().to_owned();
+    world.tick(10 * 60_000);
+    let raised = world.by(&agent, "ask raise", json!({ "holds": true, "kind": "choice", "question": "Which of two layouts?", "thing": feature })).unwrap();
+    let ask = raised["id"].as_str().unwrap().to_owned();
+    // Twenty minutes pass before he sets it aside for later: those waited on him. The fifteen after do not.
+    world.tick(20 * 60_000);
+    world.owner("park", json!({ "product": "lantern", "ask": ask })).unwrap();
+    world.tick(15 * 60_000);
+    world.by(&agent, "loop land", json!({ "loop": pass, "commit": "5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7081" })).unwrap();
+    let last = place(&world, None)["frame"]["banner"]["pace"]["last"].clone();
+    assert_eq!((&last["id"], &last["waited_minutes"], &last["minutes"]), (&json!(pass), &json!(20.0), &json!(25.0)));
+}
+
+#[test]
 fn his_standard_his_pause_and_his_limit_are_facts() {
     let world = world();
     let (agent, load) = lantern(&world);
@@ -142,7 +162,7 @@ fn his_standard_his_pause_and_his_limit_are_facts() {
     world.by(&agent, "loop land", json!({ "loop": "LOOP-5", "commit": "5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7081" })).unwrap();
     let last = place(&world, None)["frame"]["banner"]["pace"]["last"].clone();
     // Launched 03-20 14:00, landed 03-21 12:40: 1,360 minutes, less the 30 he paused.
-    assert_eq!((&last["id"], &last["paused_minutes"], &last["minutes"]), (&json!("LOOP-5"), &json!(30.0), &json!(1_330.0)));
+    assert_eq!((&last["id"], &last["waited_minutes"], &last["minutes"]), (&json!("LOOP-5"), &json!(30.0), &json!(1_330.0)));
 
     // A limit for a stretch away: kept, changed, lifted.
     let limit = world.owner("limit", json!({ "product": "lantern", "cents": 5_000 })).unwrap();

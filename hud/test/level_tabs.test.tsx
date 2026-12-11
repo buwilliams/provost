@@ -18,10 +18,10 @@ import { page as releasePage } from "../src/pages/Release";
 import { page as taskPage } from "../src/pages/Task";
 import { parse } from "../src/router";
 import { Whole, expectOneFirst, openSections, sections } from "./draw_support";
-import { taking } from "./figures_made_up";
+import { measuresRead, taking } from "./figures_made_up";
 import { banner, glance, productsRow } from "./frame_made_up";
 import { FEA9_THING, mainLine, variation } from "./lines_made_up";
-import { doc, feature, featurePlace, kernel, outcomePlace, productPlace, releasePlace, taskPlace } from "./pages_made_up";
+import { ask, doc, feature, featurePlace, kernel, needsRead, outcomePlace, productPlace, releasePlace, taskPlace } from "./pages_made_up";
 import { ended, run, work } from "./runs_made_up";
 
 let root: HTMLElement;
@@ -56,7 +56,14 @@ interface Level<T> {
 }
 const level = <T,>(l: Level<T>) => l as unknown as Level<unknown>;
 const LEVELS = [
-  level({ name: "Product", def: productPage, data: () => productPlace(), path: "/p/lantern", tabs: [["product", "Product"], ["outcomes", "Outcomes"], ["releases", "Releases"], ["features", "Features"], ["runs", "Runs"], ["deploy", "Deploy"]] }),
+  // The Product's last four tabs are what the banner's cells open (item 273): each is drawn from a read of its own, carried beside the place.
+  level({
+    name: "Product",
+    def: productPage,
+    data: () => ({ ...productPlace(), measures: measuresRead(), needs: needsRead([ask(1, { holds: true }), ask(2)]) }),
+    path: "/p/lantern",
+    tabs: [["product", "Product"], ["outcomes", "Outcomes"], ["releases", "Releases"], ["features", "Features"], ["runs", "Runs"], ["deploy", "Deploy"], ["velocity", "Velocity"], ["pace", "Pace"], ["estimate", "Estimate"], ["needs", "Needs you"]],
+  }),
   level({ name: "Outcome", def: outcomePage, data: () => outcomePlace(), path: "/p/lantern/o/OUT-2", tabs: [["outcome", "Outcome"], ["features", "Features"], ["runs", "Runs"]] }),
   level({ name: "Release", def: releasePage, data: () => releasePlace(), path: "/p/lantern/r/REL-2", tabs: [["release", "Release"], ["features", "Features"], ["runs", "Runs"]] }),
   level({ name: "Feature", def: featurePage, data: () => featurePlace(), path: "/p/lantern/f/FEA-8", tabs: [["feature", "Feature"], ["tasks", "Tasks"], ["runs", "Runs"]] }),
@@ -122,6 +129,53 @@ describe("the tabs of each level", () => {
       }
     });
   }
+
+  it("the Product's ten tabs stand in their order, the four the banner's cells open last; each of those draws its own Sections under the Product's title (item 273)", () => {
+    const product = LEVELS[0]!;
+    draw(product, "");
+    expect(text("#navbar .tabs a")).toEqual(["Product", "Outcomes", "Releases", "Features", "Runs", "Deploy", "Velocity", "Pace", "Estimate", "Needs you"]);
+    expect(hrefs("#navbar .tabs a").slice(6)).toEqual(["/p/lantern?tab=velocity", "/p/lantern?tab=pace", "/p/lantern?tab=estimate", "/p/lantern?tab=needs"]);
+    const head = text(".hd");
+    const held: [string, string, string[], string][] = [
+      ["velocity", "Velocity", ["velocity"], ".card.velocity"],
+      ["pace", "Pace", ["pace"], ".card.pace"],
+      ["estimate", "Estimate", ["estimate"], ".card.est"],
+      ["needs", "Needs you", ["pauses-work", "pauses-nothing", "yours-to-confirm"], ".needs a.nr"],
+    ];
+    for (const [key, label, names, part] of held) {
+      draw(product, "?tab=" + key);
+      expect(text("#navbar .tabs a.on"), key).toEqual([label]);
+      expect(text(".hd"), key).toEqual(head);
+      expect(sections(root), key).toEqual(names);
+      expect(openSections(root), key).toEqual([names[0]]);
+      expect(root.querySelector(part), key).not.toBeNull();
+      // One focus: nothing of the Product's own first tab is drawn beside it.
+      expect(root.querySelector('section.sec[data-section="budget"], section.sec[data-section="vision"]'), key).toBeNull();
+      // The variation switch stands in the bar on these tabs too, and the line in view is kept by every tab.
+      expect(root.querySelector("#navbar .lines"), key).not.toBeNull();
+      render(null, root);
+    }
+    draw(product, "?v=4&tab=pace");
+    expect(hrefs("#navbar .tabs a").slice(6)).toEqual(["/p/lantern?v=4&tab=velocity", "/p/lantern?v=4&tab=pace", "/p/lantern?v=4&tab=estimate", "/p/lantern?v=4&tab=needs"]);
+  });
+
+  it("the Product's read asks for the measures only on Velocity, Pace and Estimate, and for what needs him only on Needs you, each beside the place", async () => {
+    const asked = async (search: string) => {
+      const k = kernel((address) => (address.startsWith("/api/place") ? productPlace() : address.startsWith("/api/measures") ? measuresRead() : address.startsWith("/api/needs") ? needsRead([ask(1)]) : undefined));
+      vi.stubGlobal("fetch", k.fetch);
+      const data = (await productPage.read(parse("/p/lantern", search))) as { measures?: unknown; needs?: unknown };
+      return [[...k.asked].sort(), data.measures !== undefined, data.needs !== undefined];
+    };
+    expect(await asked("")).toEqual([["/api/place?product=lantern"], false, false]);
+    expect(await asked("?tab=runs")).toEqual([["/api/place?product=lantern"], false, false]);
+    expect(await asked("?tab=velocity")).toEqual([["/api/measures?product=lantern", "/api/place?product=lantern"], true, false]);
+    expect(await asked("?tab=pace")).toEqual([["/api/measures?product=lantern", "/api/place?product=lantern"], true, false]);
+    expect(await asked("?tab=estimate")).toEqual([["/api/measures?product=lantern", "/api/place?product=lantern"], true, false]);
+    expect(await asked("?tab=needs")).toEqual([["/api/needs?product=lantern", "/api/place?product=lantern"], false, true]);
+    // The line in view is asked of both reads.
+    expect(await asked("?v=2&tab=pace")).toEqual([["/api/measures?product=lantern&line=2", "/api/place?product=lantern&line=2"], true, false]);
+    expect(await asked("?v=2&tab=needs")).toEqual([["/api/needs?product=lantern&line=2", "/api/place?product=lantern&line=2"], false, true]);
+  });
 
   it("the Products stop has no tabs: its list is a Section, with no Configure, no Variations and no halt on the page", () => {
     render(<Whole def={productsPage} data={glance([productsRow({ running: 2, variations_live: 2 })], 0, 2)} route={parse("/", "")} again={nothing} />, root);

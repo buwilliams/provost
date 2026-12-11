@@ -171,8 +171,8 @@ describe("'+ New variation'", () => {
     expect(root.querySelectorAll("form.newv textarea, form.newv input, form.newv select").length).toBe(1);
     expect(text("form.newv .quiet")).toEqual(["Starting it deploys nothing: it goes on DEV only when you put it there, with the price first. The variation's cost is spent against Lantern's budget.", "No budget is set. No loop has been costed yet."]);
     // The other way to begin one is said by where it is, and the words open it.
-    expect(text("form.newv .btns span")).toEqual(['Or begin "Try a variation:" in You and Provost.']);
-    expect(text("form.newv .btns .tell-link")).toEqual(["You and Provost"]);
+    expect(text("form.newv .btns span")).toEqual(['Or begin "Try a variation:" in the Provost Agent.']);
+    expect(text("form.newv .btns .tell-link")).toEqual(["Provost Agent"]);
     expect(root.textContent).not.toContain("on the right");
     // The form is the bar's own sheet, not a part of the content; the button says it is open.
     expect(root.querySelector("#navbar > .sheet > form.newv")).not.toBeNull();
@@ -281,7 +281,7 @@ describe("the pages that carry the part", () => {
     expect(text(".hd h1 .tag")).toEqual(["variation A"]);
     expect(text("#navbar .switch a.on")).toEqual(["A"]);
     expect(sections(root)).toEqual(["releases"]);
-    expect(hrefs("#navbar .tabs a")).toEqual(["/p/lantern?v=2", "/p/lantern?v=2&tab=outcomes", "/p/lantern?v=2&tab=releases", "/p/lantern?v=2&tab=features", "/p/lantern?v=2&tab=runs", "/p/lantern?v=2&tab=deploy"]);
+    expect(hrefs("#navbar .tabs a")).toEqual(["/p/lantern?v=2", "/p/lantern?v=2&tab=outcomes", "/p/lantern?v=2&tab=releases", "/p/lantern?v=2&tab=features", "/p/lantern?v=2&tab=runs", "/p/lantern?v=2&tab=deploy", "/p/lantern?v=2&tab=velocity", "/p/lantern?v=2&tab=pace", "/p/lantern?v=2&tab=estimate", "/p/lantern?v=2&tab=needs"]);
     render(null, root);
 
     const o = variation(3, "A", OUT3_THING, "Keep the whole shelf offline.", { in_view: true });

@@ -159,7 +159,7 @@ pub fn pace_line(pace: &Value) -> String {
         "The last {label}, {}, took {} minutes{}{}. {within_words} It made {}{}{}",
         last.s("id"),
         round(last.n("minutes")),
-        if last.n("paused_minutes") > 0.0 { format!(" ({} more were paused by you)", round(last.n("paused_minutes"))) } else { String::new() },
+        if last.n("waited_minutes") > 0.0 { format!(" ({} more were spent waiting on you)", round(last.n("waited_minutes"))) } else { String::new() },
         if last.b("claimed") { ", its landing claimed and not yet seen" } else { "" },
         if made == 1 { "1 Task".to_owned() } else { format!("{made} Tasks") },
         feature.map(|feature| format!(" on {feature}")).unwrap_or_default(),
@@ -270,8 +270,9 @@ impl Measures {
             }
             screen = screen.say_bits(bits);
         }
-        if let (_, _, Some(why)) = status::record_said(banner, cx.zone) {
-            screen = screen.say_bits(vec![muted(why)]);
+        // What "~" means, in one short line, only where a figure above carries one (item 263).
+        if screen.says.iter().any(|line| crate::menu::plain(line).contains('~')) {
+            screen = screen.say_bits(vec![muted(status::approx_said(banner))]);
         }
         screen
     }
@@ -290,9 +291,7 @@ impl Measures {
             lines.push(vec![bold("Velocity · of the line it was made from")]);
         }
         lines.push(vec![muted(FORMULA)]);
-        if let (_, _, Some(why)) = status::record_said(cx.frame.at("banner"), cx.zone) {
-            lines.push(vec![muted(why)]);
-        }
+        let after_formula = lines.len();
         let trend = trend_lines(data.list("trend"), cx.zone);
         if !trend.is_empty() {
             lines.push(Vec::new());
@@ -302,6 +301,10 @@ impl Measures {
         for v in data.list("velocities").iter().filter(|v| release_href(v, product).is_none()) {
             lines.push(Vec::new());
             lines.extend(velocity_lines(v));
+        }
+        // What "~" means, in one short line under the formula, only where a figure here carries one (item 263).
+        if lines.iter().any(|line| crate::menu::plain(line).contains('~')) {
+            lines.insert(after_formula, vec![muted(status::approx_said(cx.frame.at("banner")))]);
         }
         Screen::text("Velocity", lines).with_items(vec![
             Item::new(format!("The Features behind it ({})", data.list("features").len())).sub("features"),
@@ -401,7 +404,7 @@ impl Measures {
                     ("Launched".to_owned(), stamp_of(one.i("launched_ms"), cx.zone)),
                     ("Landed".to_owned(), landed),
                     ("Minutes".to_owned(), if one.b("within") { minutes.clone() } else { format!("{minutes}, over your standard") }),
-                    ("Paused".to_owned(), round(one.n("paused_minutes")).to_string()),
+                    ("Waiting on you".to_owned(), round(one.n("waited_minutes")).to_string()),
                     ("Feature".to_owned(), one.text("feature").unwrap_or("none").to_owned()),
                     ("Tasks it made".to_owned(), one.i("tasks_made").to_string()),
                     ("Against the one before".to_owned(), signed(one.i("convergence"))),
@@ -481,12 +484,12 @@ mod tests {
     #[test]
     fn the_line_under_the_bars_says_the_last_loop() {
         assert_eq!(pace_line(&json!({ "last": null, "label": "loop", "loops": [], "standard_minutes": 60 })), "No loop has landed yet.");
-        let first = json!({ "id": "LOOP-3", "feature": "FEA-9", "landed_ms": 10, "minutes": 70.4, "paused_minutes": 0, "claimed": false, "within": false, "tasks_made": 3, "convergence": 3 });
-        let last = json!({ "id": "LOOP-4", "feature": "FEA-9", "landed_ms": 20, "minutes": 55.2, "paused_minutes": 4.6, "claimed": true, "within": true, "tasks_made": 1, "convergence": -2 });
+        let first = json!({ "id": "LOOP-3", "feature": "FEA-9", "landed_ms": 10, "minutes": 70.4, "waited_minutes": 0, "claimed": false, "within": false, "tasks_made": 3, "convergence": 3 });
+        let last = json!({ "id": "LOOP-4", "feature": "FEA-9", "landed_ms": 20, "minutes": 55.2, "waited_minutes": 4.6, "claimed": true, "within": true, "tasks_made": 1, "convergence": -2 });
         let pace = json!({ "last": last, "label": "loop", "loops": [first, last], "standard_minutes": 60 });
         assert_eq!(
             pace_line(&pace),
-            "The last loop, LOOP-4, took 55 minutes (5 more were paused by you), its landing claimed and not yet seen. One of the two was within 60. It made 1 Task on FEA-9, 2 fewer than the loop before it there."
+            "The last loop, LOOP-4, took 55 minutes (5 more were spent waiting on you), its landing claimed and not yet seen. One of the two was within 60. It made 1 Task on FEA-9, 2 fewer than the loop before it there."
         );
         let alone = json!({ "last": first, "label": "pass", "loops": [first], "standard_minutes": 60 });
         assert_eq!(pace_line(&alone), "The last pass, LOOP-3, took 70 minutes. It was over 60. It made 3 Tasks on FEA-9.");

@@ -48,7 +48,7 @@ fn the_tokens_screen_says_what_a_token_is_and_each_screen_under_it_is_one_level(
         // The one token Lantern was loaded with.
         walk.open_item("The tokens");
         walk.holds();
-        walk.sees("1 token; 1 live.").sees(" 1 a made-up agent · Lantern, line 1 · live");
+        walk.sees_no("1 token; 1 live.").sees(" 1 a made-up agent · Lantern, line 1 · live");
         walk.keys("1");
         walk.holds();
         assert_eq!(walk.way(), ["Products", "More", "Tokens", "The tokens", "a made-up agent"]);
@@ -164,7 +164,7 @@ fn a_token_is_struck_at_his_yes() {
     walk.sees("Struck ").sees_no(" 1 Strike").sees_no("Live.");
     assert!(world.read("/api/tokens")["tokens"][0]["struck_ms"].is_i64());
     walk.keys("<");
-    walk.sees("1 token; 0 live.").sees("a made-up agent · Lantern, line 1 · struck");
+    walk.sees_no("1 token; 0 live.").sees("a made-up agent · Lantern, line 1 · struck");
     // (The kernel takes a second strike of the same token as done; its refusal of a strike is shown by the
     // page's own test in `src/pages/tokens.rs`.)
 }

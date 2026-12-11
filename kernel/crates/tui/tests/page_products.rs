@@ -12,7 +12,9 @@ fn the_first_screen_reads_top_to_bottom_with_a_row_for_each_product() {
         let lines = walk.lines();
         assert_eq!(lines[0], "Products");
         assert_eq!(lines[1], "1 Product · 0 running · !1 need you");
-        walk.sees("Safe to leave. The work goes on in one").sees(&format!("Web {}", world.origin));
+        // The Leaving answer is one short line, and the only sentence of the work on the screen.
+        assert_eq!(lines[2], "Safe to leave. Work goes on in 1 Product.");
+        walk.sees(&format!("Web {}", world.origin));
         walk.sees(" 1 Needs you (1) · 1 pauses work").sees(" 2 Lantern · !1").sees(" 9 More");
         walk.sees("a New · b Bring in · w Web").sees_no("h Halt all");
         assert_eq!(walk.keys_line(), "1-9 open · Tab type · q leave");
@@ -71,7 +73,8 @@ fn what_needs_him_across_every_product_is_one_press_away() {
         walk.keys("1").holds();
         assert_eq!(walk.line_one(), "Products > Needs you");
         // Lantern comes with one question that holds work.
-        walk.sees("One thing needs you: 1 pauses work until you").sees("Pauses work");
+        // No sentence counts them (item 262): the list begins under line 2, with what pauses work.
+        assert_eq!((walk.lines()[2].as_str(), walk.lines()[3].as_str()), ("", "Pauses work"));
         let asked = world.read("/api/needs?product=lantern");
         let question = asked["asks"][0]["question"].as_str().expect("Lantern's open question");
         walk.sees(&format!(" 1 ! {}", &question[..30]));
@@ -87,7 +90,7 @@ fn more_holds_the_rest_and_each_item_goes_where_the_huds_menu_goes() {
     let world = support::lantern();
     let mut walk = world.phone();
     walk.keys("9").holds();
-    walk.sees(" 1 You and Provost").sees(" 2 Coding agent sessions").sees(" 3 Machines").sees(" 4 Tokens").sees(" 5 Sign out");
+    walk.sees(" 1 Provost Agent").sees(" 2 Coding agent sessions").sees(" 3 Machines").sees(" 4 Tokens").sees(" 5 Sign out");
     for (digit, address) in [("2", "/terminals"), ("3", "/machines"), ("4", "/tokens")] {
         walk.keys(digit);
         assert_eq!(walk.app.address(), address);

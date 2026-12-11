@@ -1,7 +1,7 @@
 // Configure a Product in progress: its budget and dates, its Outcomes, Releases, Features and Tasks, what stands,
 // and the coding agent its sessions run on (items 254 to 256).
 // Rows read plainly; one row opens in place. What is changed here are the same rows Provost changes at his word
-// in "You and Provost". Every figure and every row is the kernel's; a change is sent and the page is read again.
+// in "Provost Agent". Every figure and every row is the kernel's; a change is sent and the page is read again.
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -325,7 +325,7 @@ function Budget(props: TabProps) {
         </table>
         {releases.length === 0 && <p class="fine">This Product has no Release yet.</p>}
         <Said acts={props.acts} />
-        <p class="fine">Or say it in You and Provost: it changes these same rows. Every change shows in what changed, for you to confirm.</p>
+        <p class="fine">Or say it to the Provost Agent: it changes these same rows. Every change shows in what changed, for you to confirm.</p>
       </div>
       </Section>
     </>
@@ -588,7 +588,7 @@ function Things(props: TabProps & { tab: TabKey }) {
       )}
       <Said acts={props.acts} />
       <p class="fine">
-        {shape.foot}Open a row with Change: it can be renamed there, and what is not yet done can be moved or set aside. Earlier values are in <a href={history}>history</a>. Or say it in You and Provost.
+        {shape.foot}Open a row with Change: it can be renamed there, and what is not yet done can be moved or set aside. Earlier values are in <a href={history}>history</a>. Or say it to the Provost Agent.
       </p>
     </div>
     </Section>
@@ -810,7 +810,7 @@ function Stands(props: TabProps) {
           </ul>
         )}
         <Said acts={props.acts} />
-        <p class="fine">To add one, say it in You and Provost, as in &ldquo;From now on, &hellip;&rdquo;. It is listed here with the words that made it.</p>
+        <p class="fine">To add one, say it to the Provost Agent, as in &ldquo;From now on, &hellip;&rdquo;. It is listed here with the words that made it.</p>
       </div>
       </Section>
       {lifted.length > 0 && (
@@ -1012,7 +1012,7 @@ function View(props: PageProps<Configure>) {
     <>
       {lockedSaid}
       <p class="fine hint">
-        Change a row here, or say it in <Tell />: both change the same rows.
+        Change a row here, or say it to the <Tell />: both change the same rows.
       </p>
     </>
   );

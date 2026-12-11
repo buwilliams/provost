@@ -3,22 +3,20 @@
 //! ```text
 //! Products > Lantern > Needs you
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
-//! Three things need you, all in Lantern. One
-//! pauses work; two pause nothing.
 //!
 //! Pauses work
 //!  1 ! Which sign-in should the lamp use?
 //! Pauses nothing
 //!  2 A figure from your bill: March
 //!  3 REL-2 has no due date
-//! Yours to vet
+//! Yours to confirm
 //!  4 Is a follower told? · Default: No
 //!  5 Changes · 2 changes you have not seen
 //! 1-5 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
 //! One list, the numbers its rows: what pauses the work first (each row begins with `!`), then what pauses
-//! nothing, then what he put off; and under "Yours to vet", second and not counted: each choice that ran on a
+//! nothing, then what he put off; and under "Yours to confirm", second and not counted: each choice that ran on a
 //! default (it opens the ask, where "Keep" and "Reverse" are), what Provost made of a Product brought in, each
 //! variation ready to check, and the changes. A row is one line; the whole of it is on the screen it opens.
 
@@ -45,29 +43,17 @@ pub fn where_of(row: &Value, product: Option<&str>) -> String {
     if thing.s("kind") == "product" { thing.s("name").to_owned() } else { format!("{} · {}", thing.s("id"), thing.s("name")) }
 }
 
-/// The sentence beside the title, from the counts the kernel gave: how many need him, where, and how many hold the work.
-fn summary(open: i64, holding: i64, waiting: i64, product: Option<&str>) -> String {
-    if open == 0 {
-        return format!("Nothing needs you{}", product.map_or_else(|| ".".to_owned(), |product| format!(" in {product}.")));
-    }
-    let place = product.map(|product| format!("{}{product}", if open == 1 { ", in " } else { ", all in " })).unwrap_or_default();
-    let needs = format!("{}{}{place}.", count_word(open), if open == 1 { " thing needs you" } else { " things need you" });
-    if holding == 0 {
-        return format!("{needs} None pauses work.");
-    }
-    let holds = format!("{}{}", count_word(holding), if holding == 1 { " pauses work" } else { " pause work" });
-    if waiting == 0 {
-        return format!("{needs} {holds}.");
-    }
-    let rest = if waiting == 1 { if open == 2 { "the other pauses nothing".to_owned() } else { "one pauses nothing".to_owned() } } else { format!("{} pause nothing", count_word(waiting).to_lowercase()) };
-    format!("{needs} {holds}; {rest}.")
+/// Said where nothing needs him. Where something does, the list's own sections say it ("Pauses work", "Pauses
+/// nothing") and no sentence counts them again (item 262).
+fn nothing_words(product: Option<&str>) -> String {
+    format!("Nothing needs you{}", product.map_or_else(|| ".".to_owned(), |product| format!(" in {product}.")))
 }
 
-/// What "Yours to vet" says of itself, from what the kernel listed there.
+/// What "Yours to confirm" says of itself, from what the kernel listed there.
 fn vet_words(defaults: i64) -> String {
     let lead = "Second to what needs you, and not counted above.";
     if defaults == 0 {
-        return format!("{lead} No choice is left to vet.");
+        return format!("{lead} No choice is left to confirm.");
     }
     format!("{lead} {}{}, and the work went on.", count_word(defaults), if defaults == 1 { " choice ran on its default" } else { " choices ran on a default" })
 }
@@ -81,10 +67,10 @@ fn ask_row(row: &Value, product: Option<&str>, frame: &Value) -> Item {
     Item::bits(label).note(format!("{}{line}", where_of(row, product))).press(Press::go("", row.s("href")).title(format!("Open {}", row.s("id"))))
 }
 
-/// The rows of "Yours to vet": each choice that ran on a default, what Provost made of a Product brought in,
+/// The rows of "Yours to confirm": each choice that ran on a default, what Provost made of a Product brought in,
 /// each variation ready for him to check, and the changes.
 fn vet_rows(vet: &Value, name: Option<&str>) -> Vec<Row> {
-    let mut rows = vec![Row::Section("Yours to vet".to_owned())];
+    let mut rows = vec![Row::Section("Yours to confirm".to_owned())];
     for row in vet.list("defaults") {
         let thing = row.at("thing");
         let at = if !thing.is_null() && thing.s("kind") != "product" { format!(" · {}", thing.s("id")) } else { String::new() };
@@ -92,7 +78,7 @@ fn vet_rows(vet: &Value, name: Option<&str>) -> Vec<Row> {
     }
     let brought = vet.at("brought");
     if !brought.is_null() {
-        rows.push(Row::Item(Item::new("Brought in").note(format!("What Provost made of {}, to vet", name.unwrap_or("it"))).press(Press::go("", brought.s("href")).title("Read what Provost made of it, and say if it reads right"))));
+        rows.push(Row::Item(Item::new("Brought in").note(format!("What Provost made of {}, to confirm", name.unwrap_or("it"))).press(Press::go("", brought.s("href")).title("Read what Provost made of it, and say if it reads right"))));
     }
     for row in vet.list("variations") {
         let (thing, line) = (row.at("thing"), row.at("line"));
@@ -109,7 +95,7 @@ fn vet_rows(vet: &Value, name: Option<&str>) -> Vec<Row> {
         1 => "1 change you have not seen".to_owned(),
         more => format!("{more} changes you have not seen"),
     };
-    let not_vetted = if changes.i("not_vetted") == 0 { "all vetted".to_owned() } else { format!("{} not vetted by you", changes.i("not_vetted")) };
+    let not_vetted = if changes.i("not_vetted") == 0 { "all confirmed".to_owned() } else { format!("{} not confirmed by you", changes.i("not_vetted")) };
     rows.push(Row::Item(Item::new("Changes").note(format!("{not_seen} · {not_vetted}")).go(changes.s("href"))));
     rows
 }
@@ -128,9 +114,11 @@ impl Page for Needs {
         let holds: Vec<&Value> = asks.iter().filter(|row| row.s("state") == "open" && row.b("holds")).collect();
         let waits: Vec<&Value> = asks.iter().filter(|row| row.s("state") == "open" && !row.b("holds")).collect();
         let parked: Vec<&Value> = asks.iter().filter(|row| row.s("state") == "parked").collect();
-        let (held, waiting) = (holds.len() as i64, waits.len() as i64);
+        // What he dismissed: kept in a group of its own, under the others, so that he can bring one back (item 276).
+        let dismissed: Vec<&Value> = asks.iter().filter(|row| row.s("state") == "dismissed").collect();
+        let nothing = holds.is_empty() && waits.is_empty();
         let mut rows: Vec<Row> = Vec::new();
-        for (title, part) in [("Pauses work", holds), ("Pauses nothing", waits), ("For later", parked)] {
+        for (title, part) in [("Pauses work", holds), ("Pauses nothing", waits), ("For later", parked), ("Dismissed", dismissed)] {
             if part.is_empty() {
                 continue;
             }
@@ -138,10 +126,10 @@ impl Page for Needs {
             rows.extend(part.into_iter().map(|row| Row::Item(ask_row(row, name, frame))));
         }
         rows.extend(vet_rows(vet, name));
-        // What "yours to vet" is, whole, is one level down: with the sentence of what needs him it would not fit
-        // the four lines above the list on a phone.
-        rows.push(Row::Item(Item::new("What is yours to vet").detail(vec![("Yours to vet".to_owned(), vet_words(vet.list("defaults").len() as i64))])));
-        Some(Screen::list("Needs you", rows).say(summary(held + waiting, held, waiting, name)))
+        // What "yours to confirm" is, whole, is one level down.
+        rows.push(Row::Item(Item::new("What is yours to confirm").detail(vec![("Yours to confirm".to_owned(), vet_words(vet.list("defaults").len() as i64))])));
+        let screen = Screen::list("Needs you", rows);
+        Some(if nothing { screen.say(nothing_words(name)) } else { screen })
     }
 }
 
@@ -150,15 +138,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_sentence_beside_the_title_counts_what_needs_him() {
-        assert_eq!(summary(0, 0, 0, Some("Lantern")), "Nothing needs you in Lantern.");
-        assert_eq!(summary(0, 0, 0, None), "Nothing needs you.");
-        assert_eq!(summary(1, 1, 0, Some("Lantern")), "One thing needs you, in Lantern. One pauses work.");
-        assert_eq!(summary(2, 1, 1, Some("Lantern")), "Two things need you, all in Lantern. One pauses work; the other pauses nothing.");
-        assert_eq!(summary(3, 1, 2, None), "Three things need you. One pauses work; two pause nothing.");
-        assert_eq!(summary(3, 2, 1, None), "Three things need you. Two pause work; one pauses nothing.");
-        assert_eq!(summary(2, 0, 2, None), "Two things need you. None pauses work.");
-        assert_eq!(vet_words(0), "Second to what needs you, and not counted above. No choice is left to vet.");
+    fn nothing_is_said_only_where_nothing_needs_him() {
+        assert_eq!(nothing_words(Some("Lantern")), "Nothing needs you in Lantern.");
+        assert_eq!(nothing_words(None), "Nothing needs you.");
+        assert_eq!(vet_words(0), "Second to what needs you, and not counted above. No choice is left to confirm.");
         assert_eq!(vet_words(1), "Second to what needs you, and not counted above. One choice ran on its default, and the work went on.");
         assert_eq!(vet_words(2), "Second to what needs you, and not counted above. Two choices ran on a default, and the work went on.");
     }

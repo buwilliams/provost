@@ -156,7 +156,8 @@ fn a_letter_never_changes_the_record_without_its_screen() {
     walk.keys("u1");
     assert_eq!(hold_of(&world), json!("paused"));
     assert_eq!(walk.way(), ["Products", "Lantern"]);
-    walk.sees("Paused by you since ").sees("r Resume").sees_no("u Pause");
+    walk.sees("r Resume").sees_no("u Pause");
+    assert!(walk.lines()[1].starts_with("paused · "), "{}", walk.text());
     walk.keys("r1");
     assert_eq!(hold_of(&world), json!("none"));
     walk.sees("u Pause");
@@ -222,11 +223,11 @@ fn a_press_on_an_item_that_opens_nothing_says_so_and_why() {
     walk.keys("21").open_item("The Release 'Later'");
     assert_eq!(walk.way().last().map(String::as_str), Some("ASK-1"));
     // No run raised this ask: the item keeps its number, says why beside it, and a press of it is answered.
-    walk.holds().sees(" 8 The run that raised it · no run raised it");
+    walk.holds().sees(" 9 The run that raised it · no run raised it");
     let before = walk.way();
-    walk.keys("8").holds();
+    walk.keys("9").holds();
     assert_eq!(walk.way(), before);
-    assert!(walk.lines().join(" ").contains("× 8 opens nothing here: no run raised it."), "{}", walk.text());
+    assert!(walk.lines().join(" ").contains("× 9 opens nothing here: no run raised it."), "{}", walk.text());
     // It is said until his next key.
     walk.keys("p");
     walk.sees_no("opens nothing here");

@@ -4,13 +4,12 @@
 //! ```text
 //! Products
 //! 3 Products · 2 running · !4 need you
-//! Safe to leave. The work goes on in one
-//! Product, inside its limits.
+//! Safe to leave. Work goes on in 1 Product.
 //! Web http://127.0.0.1:8123
 //!
 //!  1 Needs you (4) · 1 pauses work
 //!  2 Lantern · !3 · 6 changed · 2 running
-//!  3 Thimble · 1 to vet
+//!  3 Thimble · 1 to confirm
 //!  4 Quill
 //!  9 More
 //! a New · b Bring in · h Halt all · w Web
@@ -18,7 +17,7 @@
 //! ```
 //!
 //! Its screens: `""` (the above), `"needs"` (every Product's asks, those that pause work first), `"more"`
-//! ("You and Provost", Coding agent sessions, Machines, Tokens, Sign out), `"make"` (a new Product, or one
+//! ("Provost Agent", Coding agent sessions, Machines, Tokens, Sign out), `"make"` (a new Product, or one
 //! brought in: `make`, with "Take it over"), `"shut:<id>"` (a Product not found on this machine) and
 //! `"off:<id>"` (taking it off this machine: `delete`, its name typed). Its acts: `a`, `b`, `h` ("Halt
 //! everything": `halt`) and `w`.
@@ -30,9 +29,10 @@ use crate::json::J;
 use crate::parts::bring::MakeBox;
 use crate::parts::work;
 use crate::place::Place;
-use crate::words::format::{count_word, need_words, record_words};
+use crate::words::format::{count_word, need_words};
+use crate::words::mark;
 use crate::words::frame as words;
-use crate::words::work::HALT_EVERYTHING;
+use crate::words::work::{loud_narrow, work_loud, HALT_EVERYTHING};
 use serde_json::{json, Value};
 
 pub struct Products {
@@ -68,8 +68,8 @@ fn named(rows: &[&Value]) -> String {
     rows.iter().map(|row| row.s("name")).collect::<Vec<_>>().join(", ")
 }
 
-/// "Is it safe to leave", for all his Products at once, from each one's own verdict: the answer first, then the
-/// Products that are the reason.
+/// "Is it safe to leave", for all his Products at once, from each one's own verdict, as one short line: the
+/// answer first, then the Products that are the reason.
 fn leaving_line(products: &[Value], running: i64) -> Vec<Bit> {
     let known: Vec<&Value> = products.iter().filter(|product| product.has("leaving")).collect();
     let no_limit: Vec<&Value> = known.iter().copied().filter(|product| product.at("leaving").b("unbounded")).collect();
@@ -78,12 +78,12 @@ fn leaving_line(products: &[Value], running: i64) -> Vec<Bit> {
     if no_limit.is_empty() && thrashing.is_empty() {
         return vec![bold("Safe to leave. "), t(match going {
             0 => running_sentence(running),
-            1 => "The work goes on in one Product, inside its limits.".to_owned(),
-            more => format!("The work goes on in {more} Products, inside their limits."),
+            1 => "Work goes on in 1 Product.".to_owned(),
+            more => format!("Work goes on in {more} Products."),
         })];
     }
     if !no_limit.is_empty() {
-        let mut bits = vec![bold(format!("The work goes on with no limit set: {}.", named(&no_limit)))];
+        let mut bits = vec![bold(format!("Work goes on with no limit set: {}.", named(&no_limit)))];
         if !thrashing.is_empty() {
             bits.push(bold(format!(" Thrashing: {}.", named(&thrashing))));
         }
@@ -93,19 +93,9 @@ fn leaving_line(products: &[Value], running: i64) -> Vec<Bit> {
     vec![loud(format!("! Agents are thrashing: {}.", named(&thrashing)))]
 }
 
-/// What the row says of its work. Where the kernel gives the row its work, it is the sentence the Product's own
-/// page says, loud where that is loud; a Product with nothing running and nothing to say stays quiet.
-fn row_work(row: &Value, zone: &str) -> (String, bool) {
-    let given = row.at("work");
-    if given.is_null() {
-        return (work::row_words(row.at("banner").at("product"), row.i("running")), false);
-    }
-    let text = work::words(given, zone);
-    (if text == "Nothing is running." { String::new() } else { text }, work::loud(given))
-}
-
-/// One Product's row: its name, and after it what needs him, what changed and what runs, in short. The whole
-/// of it is on the screen it opens.
+/// One Product's row: its name, and after it what needs him, the mark its own line 2 carries where its work is
+/// stopped or its record takes no change, what the agents parked, its trouble, then quietly what changed and
+/// what runs, in short. Where the name and its marks would be cut, the marks are said by their short word.
 fn row(product: &Value, zone: &str) -> Item {
     let banner = product.at("banner");
     let needs = banner.at("needs");
@@ -119,10 +109,26 @@ fn row(product: &Value, zone: &str) -> Item {
         notes.push(format!("{open} need you"));
     }
     if needs.text("to_vet").is_some() {
-        notes.push("1 to vet".to_owned());
+        notes.push("1 to confirm".to_owned());
     }
-    if banner.at("product").b("halted") || banner.at("product").b("paused") {
-        notes.push("paused".to_owned());
+    let mut narrow = label.clone();
+    let stopped = mark::stopped_word(banner);
+    for word in [mark::record_word(banner.at("record"), zone), stopped].into_iter().flatten() {
+        label.push(loud(format!(" · {word}")));
+        narrow.push(loud(format!(" · {}", mark::short(word))));
+    }
+    // Features the agents parked: nothing starts them again by itself and they are no ask, so the row says how many.
+    let work = product.at("work");
+    if work.i("parked_features") > 0 {
+        let parked = t(format!(" · {} parked", work.i("parked_features")));
+        label.push(parked.clone());
+        narrow.push(parked);
+    }
+    // What he should not have to look for, in a few words. Beside a mark that says the work is stopped, sessions
+    // that settle nothing are not said a second time (the UI's rule); a record's mark is no such mark.
+    for why in work_loud(work, stopped.is_some()) {
+        label.push(loud(format!(" · ! {why}")));
+        narrow.push(loud(format!(" · ! {}", loud_narrow(why))));
     }
     let changed = product.at("changed");
     if changed.i("not_seen") > 0 {
@@ -131,16 +137,12 @@ fn row(product: &Value, zone: &str) -> Item {
     if product.i("running") > 0 {
         notes.push(format!("{} running", product.i("running")));
     }
-    let (_, work_loud) = row_work(product, zone);
-    if work_loud {
-        // Why, in a few words: the whole sentence is on the Product's own screen.
-        let why = crate::words::work::work_loud_short(product.at("work"));
-        label.push(loud(format!(" · ! {}", if why.is_empty() { "work" } else { why })));
+    // On this machine only: said quietly, as the UI's row says it. Where a remote is already asked for, Needs
+    // you counts that, and it is not said twice.
+    if banner.at("record").s("state") == "no_remote" && !needs.has("remote") {
+        notes.push("this machine only".to_owned());
     }
-    if record_words(banner.at("record"), zone).1 {
-        label.push(loud(" · ! record"));
-    }
-    Item::bits(label).note(notes.join(" · ")).press(Press::go("", product.s("href")).key(format!("product:{}", product.s("id"))))
+    Item::bits(label).narrow(narrow).note(notes.join(" · ")).press(Press::go("", product.s("href")).key(format!("product:{}", product.s("id"))))
 }
 
 impl Products {
@@ -204,10 +206,7 @@ impl Products {
         let products = cx.data.at("page").list("products");
         let mut asks: Vec<(&Value, &Value)> = products.iter().flat_map(|product| product.list("asks").iter().map(move |ask| (ask, product))).collect();
         asks.sort_by_key(|(ask, _)| !ask.b("holds"));
-        let pausing = asks.iter().filter(|(ask, _)| ask.b("holds")).count() as i64;
-        let count = asks.len() as i64;
-        let head = if count == 1 { "One thing needs you".to_owned() } else { format!("{} things need you", count_word(count)) };
-        let rest = if pausing > 0 { format!(": {} until you answer.", need_words(count, pausing)) } else { "; none pauses work.".to_owned() };
+        let asks_none = asks.is_empty();
         let mut rows: Vec<Row> = Vec::new();
         let mut section = "";
         for (ask, product) in asks {
@@ -224,7 +223,8 @@ impl Products {
             rows.push(Row::Item(Item::bits(label).note(product.s("name")).go(ask.s("href"))));
         }
         let screen = Screen::list("Needs you", rows);
-        if count == 0 { screen.say("Nothing needs you.") } else { screen.say(format!("{head}{rest}")) }
+        // What pauses work is the list's first section; no sentence says it again.
+        if asks_none { screen.say("Nothing needs you.") } else { screen }
     }
 
     /// The rest of the first screen.
@@ -384,22 +384,49 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_products_row_says_what_needs_him_first_and_marks_loud_work() {
-        // `hud/src/parts/work.tsx`: stopped at a budget, and two sessions that settled nothing make it loud.
+    fn a_products_row_says_what_needs_him_first_and_carries_its_marks() {
+        // Two sessions that settled nothing: said on the row in a few words.
         let product = json!({
             "id": "lantern", "name": "Lantern", "href": "/p/lantern", "running": 2, "changed": { "total": 9, "not_seen": 6 },
             "banner": { "product": { "name": "Lantern", "href": "/p/lantern" }, "needs": { "open": 3, "holding": 1, "href": "/p/lantern/needs" }, "record": { "state": "stored", "pushed_change": 3, "pushed_ms": 0 } },
-            "work": { "hold": "none", "running": 0, "waiting": 0, "owed": { "ready": 2, "idle_sessions": 2 }, "short": { "what": "product_cap", "release": { "name": "Sync" } }, "parked_features": 1, "parked": [{ "id": "FEA-10" }], "machine": { "here": true, "state": "heard" } },
+            "work": { "hold": "none", "running": 0, "waiting": 0, "owed": { "ready": 2, "idle_sessions": 2 }, "parked_features": 1, "parked": [{ "id": "FEA-10" }], "machine": { "here": true, "state": "heard" } },
         });
-        let (said, is_loud) = row_work(&product, "UTC");
-        assert!(is_loud && said.contains("Stopped: the budget of Sync is reached."), "{said}");
         let item = row(&product, "UTC");
-        assert_eq!(plain(&item.label), "Lantern · !3 · ! sessions settle nothing");
+        // The Feature the agents parked is counted on the row, as the UI's row counts it: nothing starts it again by itself.
+        assert_eq!(plain(&item.label), "Lantern · !3 · 1 parked · ! sessions settle nothing");
         assert_eq!(item.note, "6 changed · 2 running");
         assert_eq!(item.press.as_ref().map(|press| press.act.clone()), Some(crate::menu::Act::Go("/p/lantern".to_owned())));
         let quiet = json!({ "id": "quill", "name": "Quill", "href": "/p/quill", "banner": { "product": {}, "needs": { "open": 0, "holding": 0 }, "record": { "state": "stored", "pushed_change": 3, "pushed_ms": 0 } } });
         assert_eq!((plain(&row(&quiet, "UTC").label), row(&quiet, "UTC").note), ("Quill".to_owned(), String::new()));
+        // Stopped at a budget, with what Provost made of it still his to confirm: the mark its own line 2 carries,
+        // and not the words about its sessions beside it.
+        let mut stopped = product.clone();
+        stopped["banner"]["stopped"] = json!({ "what": "product_cap", "thing": { "id": "REL-4", "name": "Sync", "href": "/p/lantern/r/REL-4" }, "since_ms": null });
+        stopped["banner"]["needs"]["to_vet"] = json!("/p/lantern/brought");
+        stopped["banner"]["record"] = json!({ "state": "remote_moved", "pushed_change": 3, "pushed_ms": 0 });
+        let item = row(&stopped, "UTC");
+        assert_eq!(plain(&item.label), "Lantern · !3 · record: moved · stopped: budget · 1 parked");
+        assert_eq!(item.note, "1 to confirm · 6 changed · 2 running");
+        // Where the name and its marks would be cut at 45 columns, each mark is said by its short word, whole.
+        assert_eq!(plain(item.narrow.as_ref().unwrap()), "Lantern · !3 · record · budget · 1 parked");
+        // Beside the mark, a machine not heard from and landed work not pushed are said still (the UI's rule);
+        // only "sessions settle nothing" is not said a second time.
+        stopped["work"]["machine"] = json!({ "here": false, "state": "not_heard", "name": "a made-up machine" });
+        assert_eq!(plain(&row(&stopped, "UTC").label), "Lantern · !3 · record: moved · stopped: budget · 1 parked · ! its machine is not heard from");
+        // A record's mark does not say the work is stopped: the sessions are said beside it.
+        let mut moved = product.clone();
+        moved["banner"]["record"] = json!({ "state": "cannot_reach", "pushed_change": 3, "pushed_ms": 0 });
+        assert_eq!(plain(&row(&moved, "UTC").label), "Lantern · !3 · record: unreachable · 1 parked · ! sessions settle nothing");
+        // A Product with no remote says so, quietly, as the UI's row does; not where a remote is already asked for.
+        let mut alone = quiet.clone();
+        alone["banner"]["record"] = json!({ "state": "no_remote" });
+        assert_eq!(row(&alone, "UTC").note, "this machine only");
+        alone["banner"]["needs"]["remote"] = json!("/p/quill/n/ASK-1");
+        assert_eq!(row(&alone, "UTC").note, "");
         assert_eq!(plain(&leaving_line(&[], 0)), "Safe to leave. Nothing is running.");
+        let going = [json!({ "name": "Lantern", "leaving": { "verdict": "runs_within_limits" } }), json!({ "name": "Quill", "leaving": { "verdict": "runs_within_limits" } })];
+        assert_eq!(plain(&leaving_line(&going[..1], 1)), "Safe to leave. Work goes on in 1 Product.");
+        assert_eq!(plain(&leaving_line(&going, 2)), "Safe to leave. Work goes on in 2 Products.");
     }
 
     /// Runs `with` with the first screen's page and its context, drawn from `data`. No kernel is called.

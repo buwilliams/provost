@@ -186,7 +186,7 @@ export async function takeFile(picked: { name: string; text(): Promise<string> }
 }
 
 /**
- * The right rail, "You and Provost". It holds its place at every page: the conversation about what is in view,
+ * The right rail, "Provost Agent". It holds its place at every page: the conversation about what is in view,
  * "About" with the level chosen for him, and the box his words are sent from, kept word for word.
  * Its width and fold are the frame's (`edge`, on `aside`); what waits while it is folded is told up (`waits`),
  * for the toggle in the top bar to say.
@@ -412,11 +412,11 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
   const lines = Math.min(12, words.split("\n").length);
   const nothingToSpeakOf = glance && mine !== null && mine.length === 0;
   return (
-    <aside id="talk" class={folded ? "folded" : undefined} aria-label="You and Provost" ref={props.aside}>
+    <aside id="talk" class={folded ? "folded" : undefined} aria-label="Provost Agent" ref={props.aside}>
       <Grip edge={edge} />
       <div id="talk-body" hidden={folded}>
         <div class="t-h">
-          <b>You and Provost</b>
+          <b>Provost Agent</b>
         </div>
         <div class="t-c" id="conv" ref={conv}>
           {failure !== null && (

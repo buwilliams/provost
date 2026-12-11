@@ -760,7 +760,7 @@ export function NewVariation(props: { product: string; productName: string; of: 
           Cancel
         </button>
         <span>
-          Or begin "Try a variation:" in <Tell />.
+          Or begin "Try a variation:" in the <Tell />.
         </span>
       </div>
     </form>

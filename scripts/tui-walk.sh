@@ -26,6 +26,9 @@
 #     escape codes of the capture: no 48;…, no 40-47, no 100-107, no 7),
 #     except inside a coding-agent session, whose colours are its own;
 #   - no line is wider than 76 columns;
+#   - no summary sentence of the work is on it, no line about the record but
+#     on the record's own screen, and no "vet" (items 262, 263: the word is
+#     "confirm"; what stops the work is the mark at the head of line 2);
 #   - Esc, pressed once for each level, is back at the first screen.
 #
 # THE ONE COMMAND. In a scratch home of its own, at 45x20: `provost` typed
@@ -221,6 +224,20 @@ if kind != "session":
         said.append("a line is %d columns wide" % wide)
 if not text or not text[0].strip():
     said.append("line 1 is empty")
+if kind != "session":
+    # Items 262 and 263: no summary sentence of the work, no line about the record but on the record's own
+    # screen, and "confirm" where it said "vet".
+    whole = " ".join(line.strip() for line in text)
+    own = text[0].rstrip().endswith(("Record", "The record"))
+    for gone in ["Paused by you since", "everything was stopped", "Figures marked ~", "agents running.", "agent running.", "Nearest first.", "It is done only when none is open", "n past the end reads all", "A row opens it:", "Latest checks: ", " token; ", "The record: Record"] + ([] if own else ["Record stored on the remote"]):
+        if gone in whole:
+            said.append("\"%s\" is on the screen" % gone)
+    word = re.search(r"\b[Vv]et(s|ted|ting)?\b", whole)
+    if word:
+        said.append("\"%s\" is on the screen: the word is \"confirm\"" % word.group(0))
+    # Line 2 fits a phone.
+    if len(text) > 1 and len(text[1].rstrip()) > 45 and max(len(line) for line in text) <= 45:
+        said.append("line 2 is wider than the window")
 print("; ".join(sorted(set(said))))
 RULES
 )"
@@ -388,7 +405,7 @@ walk_menus() {
   local L="${lantern:-2}" T="${thimble:-4}" Q="${quill:-3}"
 
   # The first screen, and what is on it.
-  shot products menu "Products" "3 Products" "Web ${ORIGIN}" " 1 Needs you" " 9 More" "a New" "b Bring in" "w Web" "1-9 open" "Tab type" "q leave"
+  shot products menu "Products" "3 Products" "Safe to leave. " "Web ${ORIGIN}" " · halted" " 1 Needs you" " 9 More" "a New" "b Bring in" "w Web" "1-9 open" "Tab type" "q leave"
   at products-needs "1" "Needs you"
   at products-more "9" "More" " 1 You and Provost" "Coding agent sessions" "Machines" "Tokens"
   at products-new "a" "New Product" "Its words"
@@ -411,7 +428,7 @@ walk_menus() {
   at you-and-provost "9 1" "You and Provost"
 
   # A Product.
-  at product "${L}" "Lantern" "paused" " 1 Needs you" " 2 What changed" " 3 Outcomes" " 4 Releases" " 5 Runs and sessions" " 6 Measures" " 7 Cost and limits" " 8 Configure" " 9 More" "r Resume" "Esc back"
+  at product "${L}" "Lantern" "halted · V " " 1 Needs you" " 2 What changed" " 3 Outcomes" " 4 Releases" " 5 Runs and sessions" " 6 Measures" " 7 Cost and limits" " 8 Configure" " 9 More" "r Resume" "Esc back"
   at needs "${L} 1" "Needs you" "Pauses work"
   at need "${L} 1 1" "ASK-1" " 1 Answer" " 3 Later" " 9 You and Provost"
   at need-answer "${L} 1 1 1" "Answer"
@@ -437,13 +454,13 @@ walk_menus() {
   at runs-and-sessions "${L} 5" "Runs and sessions" " 1 Runs" " 2 Your Claude Code sessions"
   at runs "${L} 5 1" "Runs"
   at product-sessions "${L} 5 2" "Your Claude Code sessions"
-  at measures "${L} 6" "Measures" "Velocity" "Pace" "Estimate for completion" " 1 Velocity, term by term" " 2 Pace, loop by loop"
+  at measures "${L} 6" "Measures" "Velocity" "Pace" "Estimate for completion" "~ about: " " 1 Velocity, term by term" " 2 Pace, loop by loop"
   at measures-velocity "${L} 6 1" "Velocity"
   at measures-pace "${L} 6 2" "Pace"
   at measures-estimate "${L} 6 3" "Estimate"
   at cost-and-limits "${L} 7" "Cost and limits" " 1 Leaving" " 2 Cost figure" " 3 Limits" " 4 Budget and dates"
   at budget-and-dates "${L} 7 4" "Budget and dates" " 1 Lantern" "of its own" "REL-2"
-  at leaving "${L} 7 1" "Leaving" "What goes on" "What would stop it" "The bill"
+  at leaving "${L} 7 1" "Leaving" "Safe to leave." "What goes on" "What would stop it" "The bill" " 5 The record · up to change "
   at leaving-goes-on "${L} 7 1 1" "What goes on"
   at leaving-stops "${L} 7 1 2" "What would stop it"
   at leaving-bill "${L} 7 1 3" "The bill"
@@ -474,20 +491,22 @@ walk_menus() {
   at configure-delete "${L} 8 x" "Delete Lantern"
   # The coding agent Lantern's sessions run on (items 254 to 256, 259): the choices as a numbered menu, what
   # differs for each read before one is picked, and the command as a line he types.
-  at agent "${L} 8 8" "Coding agent" "Claude Code · command" "(Provost's default)" "It takes hold at the next session started." " 1 Claude Code · in use" " 2 Codex · codex" "4 things differ: open it to read them" "Set the command" "Back to Provost's default · as it is now"
+  at agent "${L} 8 8" "Coding agent" "Claude Code · command" "(Provost's default)" "It takes hold at the next session started." " 1 Claude Code · in use" " 2 Codex · codex" "7 things differ: open it to read them" "Set the command" "Back to Provost's default · as it is now"
   at agent-claude "${L} 8 8 1" "Claude Code" "Nothing differs for a Product on Claude Code." " 1 Use Claude Code · in use"
-  at agent-codex "${L} 8 8 2" "Codex" "Codex · command codex" "4 things differ for a Product on Codex:" "Codex reports tokens, not dollars." " 1 Use Codex"
-  at agent-command "${L} 8 8 3" "Set the command" "one program's name" "Enter"
+  at agent-codex "${L} 8 8 2" "Codex" "Codex · command codex" "7 things differ for a Product on Codex:" "Codex reports tokens, not dollars." " 1 Use Codex"
+  at agent-antigravity "${L} 8 8 3" "Antigravity" "Antigravity · command agy" "5 things differ for a Product on Antigravity:" " 1 Use Antigravity"
+  at agent-command "${L} 8 8 4" "Set the command" "one program's name" "Enter"
   # Another tool in use, read on Quill, which the kernel was given set to Codex with the stand-in as its
   # command. No walk changes the setting: the walks run side by side on one kernel, and a tool picked by one
   # would be started by another's `c`. Picking, the command typed and the way back are proven by the tests
   # (kernel/crates/tui/tests/page_configure.rs), each on a kernel of its own.
   at agent-other "${Q} 8" "Configure" " 8 Coding agent · Codex"
-  at agent-other-list "${Q} 8 8" "Coding agent" "Codex · command" "It takes hold at the next session started." " 1 Claude Code" " 2 Codex · in use" " 3 Set the command" " 4 Back to Provost's default"
-  at agent-other-choice "${Q} 8 8 2" "Codex" "4 things differ for a Product on Codex:" " 1 Use Codex · in use"
+  at agent-other-list "${Q} 8 8" "Coding agent" "Codex · command" "It takes hold at the next session started." " 1 Claude Code" " 2 Codex · in use" " 3 Antigravity" " 4 Set the command" " 5 Back to Provost's default"
+  at agent-other-choice "${Q} 8 8 2" "Codex" "7 things differ for a Product on Codex:" " 1 Use Codex · in use"
   at agent-other-named "${Q} 5" "Runs and sessions" " 2 Your Codex sessions" "c Codex"
   at agent-other-sessions "${Q} 5 2" "Your Codex sessions" "No Codex session of yours is open here."
-  at product-more "${L} 9" "More" " 1 You and Provost" " 2 History" " 3 The report" " 4 Documents" " 5 Variations" " 6 DEV" " 7 From outside"
+  at product-more "${L} 9" "More" " 1 You and Provost" " 2 History" " 3 The report" " 4 Documents" " 5 Variations" " 6 DEV" " 7 From outside" " 9 Record · up to change "
+  at product-record "${L} 9 9" "Record" "Record: stored on the remote up to"
   at product-says "${L} 9 1" "You and Provost" "What was said about Lantern, newest first."
   at product-said "${L} 9 1 1" "What was said" "You · " "always say the day a Release is due" "Provost · "
   at history "${L} 9 2" "History" "Every change, newest first"
@@ -505,8 +524,9 @@ walk_menus() {
   at outside-given "${L} 9 7 2" "What was given"
   at product-pause-or-resume "${L} r" "Resume" " 1 Yes, " " 2 No"
   # A Product brought in, and what Provost made of it.
-  at thimble "${T}" "himble" "1 to vet"
-  at brought "${T} 9 8" "What Provost made of it"
+  at thimble "${T}" "himble" "1 to confirm" " 9 More · to confirm"
+  at thimble-more "${T} 9" "More" " 8 What Provost made of it · to confirm"
+  at brought "${T} 9 8" "What Provost made of it" "for you to confirm"
   at quill "${Q}" "Quill"
 
   # Typing to Provost: Tab, his words, Enter; the reply on its own screen; Esc back to the menu he was on.
@@ -664,7 +684,7 @@ walk_one() {
   shot second-start menu "Products" "Lantern" "Web ${origin_one}"
   keys "$(digit_of Lantern)"
   waits_last "Lantern" || missing "Lantern did not open"
-  shot product-paused menu "paused" "r Resume"
+  shot product-paused menu "halted · " "r Resume"
   keys r
   shot resume-asks menu " 1 Yes, " " 2 No"
   keys 1

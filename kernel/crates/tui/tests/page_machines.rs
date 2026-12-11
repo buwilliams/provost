@@ -50,7 +50,8 @@ fn the_machines_screen_shows_this_machine_and_each_screen_under_it_is_one_level(
         walk.keys("1");
         walk.holds();
         assert_eq!(walk.way().len(), 4);
-        walk.sees("0 at work, 0 waiting.").sees(" 1 Its limits").sees(" 2 Lines on it (1)").sees(" 3 What it says · memory ").sees_no("End it");
+        // How many run on it is behind "What it says"; no sentence says it here.
+        walk.sees_no("0 at work, 0 waiting.").sees(" 1 Its limits").sees(" 2 Lines on it (1)").sees(" 3 What it says · memory ").sees_no("End it");
         walk.open_item("What it says");
         walk.holds();
         walk.sees("Runs: 0 at work, 0 waiting").sees("Free: memory ").sees("Not pushed: ").sees("Version: ");

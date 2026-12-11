@@ -3,7 +3,7 @@
 //! on a worker thread and its answer comes back as a [`Msg`], so the screen keeps drawing.
 //!
 //! One screen is drawn at a time, by `menu::draw`: the page's (`Page::screen`), or one of the frame's own
-//! ("You and Provost" and a reply, the web address, a letter's confirm, a row's cells, the address on DEV,
+//! ("Provost Agent" and a reply, the web address, a letter's confirm, a row's cells, the address on DEV,
 //! the Leave question, sign-in). His keys are in one of three modes: a menu (a digit opens, a letter acts,
 //! Up/Down and n/p turn the page, Esc goes back one level, Tab types to Provost, q leaves), a field (every
 //! printable key is text; Enter keeps or sends; Esc puts it down with its words kept), and a session (every
@@ -42,7 +42,7 @@ pub enum Msg {
     Read { turn: u64, result: Result<Value, Refusal> },
     /// The frame read for a page that could not be read: what "not found" is drawn inside.
     Fallback { turn: u64, said: Option<String>, missing: Option<bool>, result: Result<Value, Refusal> },
-    /// The answer to a change or a read a page (or "You and Provost") asked for.
+    /// The answer to a change or a read a page (or "Provost Agent") asked for.
     Answer { page: u64, tag: String, key: Option<String>, result: Result<Value, Refusal> },
     /// What `since` said after the stream came back.
     Since { result: Result<Value, Refusal> },
@@ -327,7 +327,7 @@ impl App {
         std::mem::take(&mut self.out)
     }
 
-    /// "You and Provost", as it stands: for a walk with no terminal.
+    /// "Provost Agent", as it stands: for a walk with no terminal.
     pub fn talk(&self) -> &Talk {
         &self.talk
     }
@@ -572,7 +572,7 @@ impl App {
         self.out.push(crate::link::title_sequence(&self.title));
         self.shown = Some(Shown { id: self.pages_made, place, page, data, frame, path, read_at: Instant::now() });
         self.failure = None;
-        // "You and Provost" follows the place in view.
+        // "Provost Agent" follows the place in view.
         if let Some(shown) = &self.shown {
             let effects = self.talk.moved(&shown.frame, &shown.path, &shown.place);
             self.run(effects);
@@ -583,7 +583,7 @@ impl App {
         self.dirty = true;
     }
 
-    /// What a page, or "You and Provost", asked of the frame.
+    /// What a page, or "Provost Agent", asked of the frame.
     pub fn run(&mut self, effects: Vec<Effect>) {
         for effect in effects {
             match effect {
@@ -620,7 +620,7 @@ impl App {
                     if name.starts_with(say::SUBS) {
                         self.typing = false;
                         // Typed from a reply's screen, the next reply takes its place: line 1 never names
-                        // "You and Provost" twice, and Esc is still the menu he was on.
+                        // "Provost Agent" twice, and Esc is still the menu he was on.
                         let one = format!("{}:", say::SUBS);
                         if name.starts_with(&one) && self.stack.top().sub.starts_with(&one) {
                             self.stack.back();
@@ -1331,7 +1331,7 @@ impl App {
         }
         if let Some(id) = sub.strip_prefix(say::SUBS).and_then(|rest| rest.strip_prefix(':')) {
             let mut screen = self.talk.exchange_screen(id);
-            // Opened from the list "You and Provost", it has a name of its own: line 1 never says a name twice.
+            // Opened from the list "Provost Agent", it has a name of its own: line 1 never says a name twice.
             if self.stack.below().is_some_and(|below| below.sub == SAY) {
                 screen.name = say::ONE_EXCHANGE.to_owned();
             }
@@ -1435,7 +1435,7 @@ impl App {
     }
 
     /// The screen made ready for the drawer: a form as a menu of its fields, each showing what stands; a list
-    /// in view with its rows held in their slots; "You and Provost" marked where a reply waits unread.
+    /// in view with its rows held in their slots; "Provost Agent" marked where a reply waits unread.
     fn made_ready(&mut self, mut screen: Screen) -> Screen {
         self.form = (Vec::new(), None);
         if let Body::Form { fields, items, send } = &screen.body {

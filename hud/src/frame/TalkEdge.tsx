@@ -4,10 +4,10 @@ import "./rail.css";
 import { browserKept, clamp, keyWidth, LEAST, most, pageTight, readFolded, readWidth, usual, writeFolded, writeWidth } from "./railsize";
 import type { Kept } from "./railsize";
 
-/** The event the words "in You and Provost" on a page send to the frame: open the rail, and put the cursor in its box. */
+/** The event the words "to the Provost Agent" on a page send to the frame: open the rail, and put the cursor in its box. */
 export const TELL = "provost:tell";
 
-/** The width and the fold of "You and Provost", as they are now, and what changes them. */
+/** The width and the fold of "Provost Agent", as they are now, and what changes them. */
 export interface Edge {
   folded: boolean;
   /** The width it is drawn at, in pixels. */
@@ -42,7 +42,7 @@ export function useEdge(aside: RefObject<HTMLElement | null>, kept: Kept | null 
     window.addEventListener("resize", resized);
     return () => window.removeEventListener("resize", resized);
   }, []);
-  // Words on a page that say "in You and Provost" open it and put the cursor in its box (parts/tell.tsx).
+  // Words on a page that say "to the Provost Agent" open it and put the cursor in its box (parts/tell.tsx).
   const [told, setTold] = useState(0);
   useEffect(() => {
     const tell = () => {
@@ -131,13 +131,13 @@ export function Grip(props: { edge: Edge }) {
       class={dragging ? "t-grip on" : "t-grip"}
       role="separator"
       aria-orientation="vertical"
-      aria-label="Width of You and Provost"
+      aria-label="Width of the Provost Agent"
       aria-valuemin={edge.least}
       aria-valuemax={edge.greatest}
       aria-valuenow={edge.width}
       aria-valuetext={edge.width + " pixels wide"}
       tabIndex={0}
-      title="Drag to make You and Provost wider or narrower. With the keyboard: Left and Right; Enter puts it back."
+      title="Drag to make the Provost Agent wider or narrower. With the keyboard: Left and Right; Enter puts it back."
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         drag.current = { x: event.clientX, from: edge.width, pointer: event.pointerId, wasSet: edge.set };
@@ -182,7 +182,7 @@ export interface Waits {
 }
 
 /**
- * The one toggle of "You and Provost", in the top bar to the left of the Menu and nowhere else. Folded, the rail
+ * The one toggle of "Provost Agent", in the top bar to the left of the Menu and nowhere else. Folded, the rail
  * takes no room at all; this brings it back, and says what has arrived in the meantime. A reply does not open it.
  */
 export function Fold(props: { edge: Edge; waits: Waits }) {
@@ -196,11 +196,11 @@ export function Fold(props: { edge: Edge; waits: Waits }) {
         type="button"
         aria-expanded={!edge.folded}
         aria-controls="talk"
-        aria-label={edge.folded ? "Show You and Provost" + (waits !== null ? ", " + waits : "") : "Hide You and Provost"}
-        title={edge.folded ? "Open You and Provost. Your words and the conversation are as you left them." : "Fold You and Provost away; the page takes the room. One press brings it back."}
+        aria-label={edge.folded ? "Show the Provost Agent" + (waits !== null ? ", " + waits : "") : "Hide the Provost Agent"}
+        title={edge.folded ? "Open the Provost Agent. Your words and the conversation are as you left them." : "Fold the Provost Agent away; the page takes the room. One press brings it back."}
         onClick={() => edge.fold(!edge.folded)}
       >
-        <b>You and Provost</b>
+        <b>Provost Agent</b>
         {waits !== null && <span class="t-waits">{waits}</span>}
         <i aria-hidden="true" />
       </button>

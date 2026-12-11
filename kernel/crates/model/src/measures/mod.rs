@@ -165,9 +165,9 @@ pub struct LoopFigure {
     pub feature: Option<Id>,
     pub launched_ms: Ms,
     pub landed_ms: Ms,
-    /// From launch to its commit on main, less his pauses.
+    /// From launch to its commit on main, less the time spent waiting on him (item 281).
     pub minutes: f64,
-    pub paused_minutes: f64,
+    pub waited_minutes: f64,
     /// Within his standard.
     pub within: bool,
     /// The landing is the caller's word: the kernel has not yet found the commit.

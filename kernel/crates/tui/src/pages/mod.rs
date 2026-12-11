@@ -37,7 +37,7 @@
 //!    Build it with `Screen::menu / list / items / text / form / field / confirm` and `.say(…)`, `.act(…)`,
 //!    `.refused(…)`; build items with `Item::new(label).note(…).under(…).go(href) | .act(name) | .sub(name)`.
 //!    Words are the HUD's, word for word; a sentence that two pages say lives in `crate::words`. A HUD sentence
-//!    that names a place ("in You and Provost") says the key after it ("in You and Provost (Tab)").
+//!    that names a place ("to the Provost Agent") says the key after it ("to the Provost Agent (Tab)").
 //! 3. **Its presses.** An item's or a letter's [`Press`] does one of: `Act::Go(href)` (one of the HUD's
 //!    addresses, a new level), `Act::Sub(name)` (another screen of this page, a new level; [`SAY`] is "You
 //!    and Provost" and [`WEB`] the web address), `Act::Back`, or `Act::Page(name)`: [`Page::press`] is called
@@ -204,7 +204,7 @@ pub enum Effect {
     Read { tag: String, name: String, query: Vec<(String, String)> },
     /// Plain text to the clipboard, by the terminal's own sequence.
     Copy(String),
-    /// Puts him in the box of "You and Provost", with these words in it (empty: as it stands).
+    /// Puts him in the box of "Provost Agent", with these words in it (empty: as it stands).
     Tell(String),
     /// Opens another screen of the page (`Page::screen(cx, name)`), or one of the frame's: a new level.
     Sub(String),

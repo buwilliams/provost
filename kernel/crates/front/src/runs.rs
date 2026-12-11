@@ -176,6 +176,7 @@ static RUN_STARTED: CommandSpec = kernel_act("run started", "The runner started 
 static RUN_ENDED: CommandSpec = kernel_act("run ended", "A run's process ended, and how; or its cost became known.");
 static WAKE_DONE: CommandSpec = kernel_act("wake done", "A line's coordinating turn was woken at a time it asked for.");
 static TURN_MADE: CommandSpec = kernel_act("turn made", "A turn of Provost was made on words of his.");
+static TOOL_ASKS_OVER: CommandSpec = kernel_act("tool asks over", "He resumed the work or gave his word: the asks that an agent tool could not work lapse, and runs start on it again.");
 
 /// The kind of an ask the kernel raised before, where a line's coordinating turn twice ended with ready work not
 /// started. It is raised no more: Provost starts the next session itself. One still open lapses when work starts.
@@ -445,6 +446,30 @@ impl Front {
         let ended = run_of(answer)?;
         self.after_end(product, std::slice::from_ref(&ended.id), false);
         Ok(ended)
+    }
+
+    /// The runner's asks that an agent tool could not work (not signed in, at its limit: `kinds`) are over:
+    /// he resumed the work or gave his word, and runs start on the tool again. Each that is still open on
+    /// the Product's main line lapses, so that none stays open beside work that goes on. Answers whether
+    /// any did. A tool that still cannot work ends its next run the same way, and is asked about anew.
+    pub fn tool_asks_over(&self, product: &str, kinds: &[&str]) -> Result<bool, Refusal> {
+        let line = self.main_line_of(Some(product));
+        let waits = |ask: &Ask| ask.raised_by == "kernel" && matches!(ask.state, AskState::Open | AskState::Parked) && kinds.contains(&ask.kind.as_str());
+        if !self.read(product, |store| Ok(store.record().copy().rows(line)?.asks.iter().any(waits)))? {
+            return Ok(false);
+        }
+        let key = format!("kernel:tool-asks-over:{}", self.own_key());
+        self.kernel_change(product, line, &TOOL_ASKS_OVER, key, |draft| {
+            let mut over = Vec::new();
+            for mut ask in draft.all::<Ask>(kind::ASK)?.into_iter().filter(waits) {
+                draft.changed(kind::ASK, &ask.id, "state", Some(word(&ask.state)), Some(word(&AskState::Lapsed)));
+                ask.state = AskState::Lapsed;
+                draft.put(kind::ASK, &ask.id.clone(), &ask)?;
+                over.push(ask.id);
+            }
+            Ok(json!({ "asks": over }))
+        })?;
+        Ok(true)
     }
 
     /// What a Product has set of its agent tool: the tool's name and its command, each `None` where it

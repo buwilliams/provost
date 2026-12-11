@@ -74,7 +74,7 @@ fn the_page_says_what_it_takes_and_shows_the_bill_as_it_was_placed() {
         assert_eq!(Place::parse(walk.app.address()).name, RouteName::Outside);
         assert_eq!(walk.line_one(), "Products > Lantern > More > From outside");
         // "on the right" is "(Tab)" here.
-        says(walk, "A reviewer's words, the bill, a date. Here, or said in You and Provost (Tab) from any page.");
+        says(walk, "A reviewer's words, the bill, a date. Here, or said to the Provost Agent (Tab) from any page.");
         says(walk, "Nothing from outside has been given for Lantern yet.");
         let lines = walk.lines();
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
@@ -119,7 +119,7 @@ fn what_he_has_from_outside_is_given_to_provost_and_kept_word_for_word() {
     // Given: the box is no more, and the menu says what his words were kept as.
     assert_eq!(walk.line_one(), "Products > Lantern > More > From outside");
     walk.holds();
-    says(&walk, "Kept word for word as SAY-1. Provost's reply follows here and in You and Provost.");
+    says(&walk, "Kept word for word as SAY-1. Provost's reply follows here and in the Provost Agent.");
     walk.sees(" 2 What was given (1)").sees_no("Nothing from outside has been given");
     let kept = given(&world);
     assert_eq!(kept.len(), 1, "{kept:?}");

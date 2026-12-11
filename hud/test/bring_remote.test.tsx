@@ -5,7 +5,7 @@ import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Needs } from "../src/api";
 import { page as needPage } from "../src/pages/Need";
-import { page as needsPage } from "../src/pages/Needs";
+import { needsPage } from "./draw_support";
 import { page as productPage } from "../src/pages/Product";
 import { parse } from "../src/router";
 import { bring, REMOTE, thimblePlace } from "./bring_made_up";
@@ -115,9 +115,9 @@ describe("the ask for a remote", () => {
     expect(root.querySelectorAll(".card.remote input").length).toBe(1);
     // The remote's box is the one answer box: no words, no default, no "for every time"; "Later" beside it.
     expect(root.querySelector("textarea")).toBeNull();
-    expect(text(".dec button:not(.tell-link)")).toEqual(["Later"]);
+    expect(text(".dec button:not(.tell-link)")).toEqual(["Later", "Dismiss"]);
     expect(root.querySelector(".dec label.al")).toBeNull();
-    expect(text(".dec > span")).toEqual(["Its remote is given in the box above. Anything else about it is said in You and Provost."]);
+    expect(text(".dec > span")).toEqual(["Its remote is given in the box above. Anything else about it is said to the Provost Agent."]);
     button("Attach it").click();
     await tick();
     expect(text(".card.remote .err")).toEqual(["Type its remote first: a git address or a path."]);
@@ -169,11 +169,19 @@ describe("the ask for a remote", () => {
 
 describe("yours to confirm", () => {
   const List = needsPage.View;
-  it("lists what Provost made of a Product while it awaits his vetting, and not otherwise", () => {
-    render(<List data={needs({ brought: { state: "to_vet", href: "/p/thimble/brought", since_ms: T0 } })} route={parse("/p/thimble/needs", "?tab=vet")} again={() => {}} />, root);
+  it("lists what Provost made of a Product while it awaits his vetting, once, in the Section 'To confirm' of the Needs you tab, and not otherwise", async () => {
+    render(<List data={needs({ brought: { state: "to_vet", href: "/p/thimble/brought", since_ms: T0 } })} route={parse("/p/thimble", "?tab=needs")} again={() => {}} />, root);
+    // An ask stands before it, so the Section comes folded: opened as he would, and with it "Yours to confirm", which does not list it again.
+    for (const name of ["to-confirm", "yours-to-confirm"]) {
+      root.querySelector<HTMLButtonElement>('section.sec[data-section="' + name + '"] button.secw')!.click();
+      await until(name + " is open", () => root.querySelector('section.sec.open[data-section="' + name + '"]') !== null);
+    }
+    expect(root.querySelectorAll("a.vr.brought").length).toBe(1);
     expect(text(".tovet a.vr.brought .qn")).toEqual(["Confirm what Provost made of Thimble"]);
     expect(root.querySelector(".tovet a.vr.brought")?.getAttribute("href")).toBe("/p/thimble/brought");
-    render(<List data={needs()} route={parse("/p/thimble/needs", "?tab=vet")} again={() => {}} />, root);
+    expect(root.querySelector(".tovet a.vr.brought")?.closest("section.sec")?.getAttribute("data-section")).toBe("to-confirm");
+    render(null, root);
+    render(<List data={needs()} route={parse("/p/thimble", "?tab=needs")} again={() => {}} />, root);
     expect(root.querySelector(".tovet a.vr.brought")).toBeNull();
   });
 });

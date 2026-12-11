@@ -58,9 +58,9 @@ describe("+ New, at the head of each list", () => {
     expect(text("form.nf .h")[0]).toContain("in your words");
     expect(root.querySelectorAll("form.nf textarea, form.nf input, form.nf select").length).toBe(1);
     expect(root.querySelector("form.nf textarea")?.getAttribute("aria-label")).toBe("In your words");
-    expect(text("form.nf .btns span")).toEqual(["Or tell Provost, in You and Provost."]);
+    expect(text("form.nf .btns span")).toEqual(["Or tell the Provost Agent."]);
     // The words open the rail when pressed: it is folded away by default.
-    expect(root.querySelector("form.nf .btns span button.tell-link")?.textContent).toBe("You and Provost");
+    expect(root.querySelector("form.nf .btns span button.tell-link")?.textContent).toBe("Provost Agent");
 
     button("Start it").click();
     await tick();

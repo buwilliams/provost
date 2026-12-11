@@ -112,7 +112,6 @@ impl Tokens {
         let list = cx.data.at("list");
         let tokens = list.list("tokens");
         let products = cx.data.at("glance").at("page").list("products");
-        let live = tokens.iter().filter(|row| !row.has("struck_ms")).count();
         let make = if self.made.is_some() {
             Item::new("The token just made").note("its secret, shown this once").sub("make")
         } else if products.is_empty() {
@@ -121,6 +120,7 @@ impl Tokens {
             Item::new("Make a token").act("make:open")
         };
         let held = Item::new(format!("The tokens ({})", tokens.len()));
+        let live = tokens.iter().filter(|row| !row.has("struck_ms")).count();
         let held = if tokens.is_empty() { held.note("No token has been made.") } else { held.note(format!("{live} live")).sub("list") };
         let links = list.list("setup_links");
         let links = if links.is_empty() { Item::new("Setup links").note("none since you set a password") } else { Item::new(format!("Setup links ({})", links.len())).note("made since you set a password").sub("links") };
@@ -161,7 +161,6 @@ impl Tokens {
     fn list(&self, cx: &Cx) -> Screen {
         let tokens = cx.data.at("list").list("tokens");
         let products = cx.data.at("glance").at("page").list("products");
-        let live = tokens.iter().filter(|row| !row.has("struck_ms")).count();
         let items = tokens
             .iter()
             .map(|row| {
@@ -170,7 +169,7 @@ impl Tokens {
                 Item::bits(vec![label]).note(format!("{} · {}", whose(row, products), if struck { "struck" } else { "live" })).sub(format!("t:{}", row.s("id")))
             })
             .collect();
-        Screen::items("The tokens", items).say(format!("{}; {live} live.", count(tokens.len()))).refused(self.strike_refused.as_ref())
+        Screen::items("The tokens", items).refused(self.strike_refused.as_ref())
     }
 
     /// One token: whose it is, when it was made and used, and the press that strikes it.
@@ -214,11 +213,6 @@ impl Tokens {
             .collect();
         Screen::text("Setup links", lines).say(LINKS).say_bits(vec![muted("made on the kernel's own machine with \"provost setup\"; using one replaces your password and ends every session")])
     }
-}
-
-/// "1 token", "3 tokens".
-fn count(n: usize) -> String {
-    format!("{n} {}", if n == 1 { "token" } else { "tokens" })
 }
 
 /// Whose a token is: "Lantern, line 1", or "a machine's runner".

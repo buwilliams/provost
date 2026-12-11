@@ -1,7 +1,7 @@
 //! A new Product from his words or a spec, and bringing an existing Product in: the one box of each at the
 //! glance, the line that says where Provost stands with it, the notice of a Product that is on one machine
 //! only, and the box that attaches its remote. `hud/src/parts/bring.tsx`. He initiates; Provost studies,
-//! formalizes and configures; he vets what was made.
+//! formalizes and configures; he confirms what was made.
 //!
 //! The acts of the one box: `make:send` (also Enter in the box `make:words`), `make:takeover`, `make:cancel`,
 //! `make:more` (the optional lines, folded away), `make:halted` (the tick); the branch is the box
@@ -17,16 +17,16 @@ use serde_json::{json, Value};
 /// The example under the bring-in box: a made-up folder, and what he might want of it.
 pub const BRING_EXAMPLE: &str = "It is in the folder ~/projects/my-product. Bring it in as it stands, and tell me what is done and what is left.";
 
-const THAT_IS_ALL: &str = "That is all you do. Provost studies it, formalizes it and configures it; what it makes of it is then yours to vet.";
+const THAT_IS_ALL: &str = "That is all you do. Provost studies it, formalizes it and configures it; what it makes of it is then yours to confirm.";
 
 /// Where Provost stands with a Product started from a spec or brought in, in one line.
 pub fn bring_words(state: &str) -> &'static str {
     match state {
         "studying" => "Provost is studying it",
         "formalizing" => "Provost is formalizing it",
-        "to_vet" => "awaiting your vetting",
+        "to_vet" => "to confirm",
         "could_not" => "Provost could not finish it",
-        _ => "vetted by you",
+        _ => "confirmed by you",
     }
 }
 
@@ -310,7 +310,7 @@ mod tests {
         assert_eq!(refusal_words(&refusal("invalid", "odd", json!({}))), "That cannot be used: odd");
         assert_eq!(refusal_words(&refusal("read_only", "the disk is full", json!({}))), "Nothing can be written now: the disk is full");
         assert_eq!(refusal_fine(&refusal("invalid", "odd", json!({}))), None);
-        assert_eq!(bring_words("to_vet"), "awaiting your vetting");
+        assert_eq!(bring_words("to_vet"), "to confirm");
     }
 
     #[test]

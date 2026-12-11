@@ -116,7 +116,7 @@ a{color:inherit}
 
 /* ---------- the headings: the website's serif titles (item 153) ----------
    A page's heading, a card's or a section's, the verdict, a Product's name at the head of its card, the title of a
-   box that asks, of "You and Provost" and of the window. Nothing else is set in the serif: not the wordmark, a label,
+   box that asks, of "Provost Agent" and of the window. Nothing else is set in the serif: not the wordmark, a label,
    a table's head, a figure, a button, the rail, the banner or the text. Each is a step larger than the 650 sans it
    replaces, on the line it had, so the page keeps its rows. */
 h1,h2,h3,.t-h b,.rows .strip .name,.fears .card>b,.card.stops.full>b,.vdp>b,.wstrip .sj{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
@@ -134,7 +134,7 @@ input,textarea,select{font:inherit;color:inherit}
 /* ---------- the frame: what holds still ---------- */
 #app{display:grid;grid-template-columns:156px minmax(0,1fr) 300px;grid-template-rows:44px minmax(0,1fr);height:100vh;min-width:1200px}
 /* The top bar is never wider than the window, down to the folded frame's least (928): where the frame is wider than
-   the window ("You and Provost" open in a window under 1200) the bar holds to the window's left edge, so the toggle
+   the window ("Provost Agent" open in a window under 1200) the bar holds to the window's left edge, so the toggle
    and the Menu at its end stay on screen; the breadcrumb gives the room. */
 #where{grid-column:1/4;background:var(--frame);color:var(--ft);display:flex;align-items:center;min-width:0;position:sticky;left:0;z-index:30;justify-self:start;width:min(100%,max(100vw,928px))}
 #where .mark{width:156px;flex:none;padding-left:16px;font-size:13px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;text-decoration:none}
@@ -757,7 +757,7 @@ h1.verdict.paused{color:inherit}
 .strip a.m{color:inherit}
 h1.verdict .a{color:var(--acc)}
 
-/* the box in "You and Provost" grows with its text */
+/* the box in "Provost Agent" grows with its text */
 .sayrow textarea{height:auto;field-sizing:content}
 .lvb{cursor:pointer}
 

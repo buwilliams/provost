@@ -1,4 +1,4 @@
-// "You and Provost" as the frame holds it, with nothing else of the frame: the rail, its edge, and the one toggle
+// "Provost Agent" as the frame holds it, with nothing else of the frame: the rail, its edge, and the one toggle
 // that stands in the top bar. The tests of the box and of the fold draw this.
 
 import { useRef, useState } from "preact/hooks";

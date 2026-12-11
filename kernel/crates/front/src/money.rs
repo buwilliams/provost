@@ -45,7 +45,7 @@ pub const ASK_LEFT_UP: &str = "machine_left_up";
 
 /// A budget, his limit for a stretch or a due date is reached and the work it covers has stopped: he is told
 /// once, with the one place to raise or move it.
-pub const ASK_REACHED: &str = "reached";
+pub const ASK_REACHED: &str = provost_model::ASK_REACHED;
 
 static REACHED: CommandSpec = kernel_act("reached", "A budget, a limit of his or a due date was reached and he was told; or it is no longer so.");
 
@@ -375,7 +375,7 @@ impl Front {
                     release.name,
                     release.due.clone().unwrap_or_default()
                 );
-                reached.push((thing(&release.id), question, "Work on its Features stops; work of another Release goes on.".to_owned(), 0));
+                reached.push((thing(&release.id), question, provost_model::DUE_STOPS_ITS_OWN.to_owned(), 0));
             }
             Ok(reached)
         })

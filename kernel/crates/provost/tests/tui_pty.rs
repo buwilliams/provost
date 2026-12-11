@@ -326,7 +326,7 @@ fn the_built_program_is_driven_by_real_bytes_in_a_terminal_and_the_kernel_holds_
     tty.send(&[lantern]);
     tty.waits_for("Products > Lantern", 20);
     tty.waits_for(" 8 Configure", 10);
-    tty.waits_for("paused", 10);
+    tty.waits_for("halted · ", 10);
 
     // Tab opens the line to type to Provost at this level. A line feed (Ctrl+J) makes a new line; Enter sends.
     tty.send(b"\t");
@@ -340,8 +340,8 @@ fn the_built_program_is_driven_by_real_bytes_in_a_terminal_and_the_kernel_holds_
     assert!(said(&scratch, &cookie).is_empty(), "nothing is sent before Enter");
     tty.send(b"\r");
     waits_until_held(&tty, &scratch, &cookie, "The list is slow\non a long shelf - q 9 u =");
-    // The reply opens on its own screen, a level named "You and Provost".
-    tty.waits_for("Products > Lantern > You and Provost", 20);
+    // The reply opens on its own screen, a level named "Provost Agent".
+    tty.waits_for("Products > Lantern > Provost Agent", 20);
     tty.waits_for("The list is slow", 20);
     tty.waits_for("Provost · ", 30);
     // A paste in its marks, in the field, arrives whole: its newline a new line and not a send.
@@ -355,7 +355,7 @@ fn the_built_program_is_driven_by_real_bytes_in_a_terminal_and_the_kernel_holds_
     tty.waits_for("Two things, pasted:", 20);
     // A paste outside a field is dropped: its digits and letters open nothing.
     tty.send(b"\x1b[200~q9u1\x1b[201~");
-    assert_eq!(tty.line_one(), "Products > Lantern > You and Provost", "{}", tty.screen());
+    assert_eq!(tty.line_one(), "Products > Lantern > Provost Agent", "{}", tty.screen());
 
     // Esc is back at Lantern: one level, seen before the next key is sent.
     tty.send(b"\x1b");
@@ -563,12 +563,12 @@ fn at_a_phones_size_the_built_program_is_driven_by_real_bytes() {
     tty.send(b"\x1b[?64;1;2c");
     assert_eq!(tty.line_one(), "Products", "a late answer opened something:\n{}", tty.screen());
 
-    // One digit opens Lantern: line 2 says it is paused, whole.
+    // One digit opens Lantern: line 2 says it is halted, whole, before the figures.
     let lantern = tty.digit_of("Lantern");
     tty.send(&[lantern]);
     tty.waits_for("Products > Lantern", 20);
     tty.waits_for(" 9 More", 10);
-    assert!(tty.screen().lines().nth(1).unwrap_or_default().starts_with("paused · "), "{}", tty.screen());
+    assert!(tty.screen().lines().nth(1).unwrap_or_default().starts_with("halted · "), "{}", tty.screen());
 
     // Tab, his words, Enter: the kernel holds them and the reply opens on its own screen.
     tty.send(b"\t");
@@ -579,7 +579,7 @@ fn at_a_phones_size_the_built_program_is_driven_by_real_bytes() {
     tty.waits_for("on a phone - q 9 u =", 10);
     tty.send(b"\r");
     waits_until_held(&tty, &scratch, &cookie, "The list is slow\non a phone - q 9 u =");
-    tty.waits_for("You and Provost", 20);
+    tty.waits_for("Provost Agent", 20);
     tty.waits_for("Provost · ", 30);
     // Words typed and not sent: Esc keeps them, and they stay through every size below.
     tty.send(b"\t");

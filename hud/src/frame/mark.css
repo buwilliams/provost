@@ -28,7 +28,7 @@
 @container needcell (max-width: 245px){
   #banner .stopmark.long .pre{display:none}
 }
-/* the narrowest cell (a narrow window with "You and Provost" open): the mark a little smaller, the heading without its arrow */
+/* the narrowest cell (a narrow window with "Provost Agent" open): the mark a little smaller, the heading without its arrow */
 @container needcell (max-width: 140px){
   #banner .stopmark{padding:0 3px;font-size:10.5px}
   #banner .m.need .mh{gap:5px}

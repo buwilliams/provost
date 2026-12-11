@@ -217,18 +217,28 @@ fn item_line(number: usize, item: &Item, width: u16, roles: Roles) -> Line {
     let off = opens_nothing(item);
     // An item that opens nothing keeps its number, so the numbers never move; it is quiet, and a press of its
     // digit says that it opens nothing here, and why (the frame).
-    let mut bits = vec![if off { muted(format!("{number:>2} ")) } else { t(format!("{number:>2} ")) }];
-    for bit in &item.label {
-        bits.push(match bit {
-            // An item that opens nothing is said quietly.
-            Bit::Text(text, Tone::Plain) if off => muted(text.clone()),
-            other => other.clone(),
-        });
+    let line = |label: &[Bit], noted: bool| {
+        let mut bits = vec![if off { muted(format!("{number:>2} ")) } else { t(format!("{number:>2} ")) }];
+        for bit in label {
+            bits.push(match bit {
+                // An item that opens nothing is said quietly.
+                Bit::Text(text, Tone::Plain) if off => muted(text.clone()),
+                other => other.clone(),
+            });
+        }
+        if noted && !item.note.is_empty() {
+            bits.push(muted(format!(" · {}", item.note)));
+        }
+        Line::of(&bits, roles)
+    };
+    // The quiet note may be cut; the label holds what matters. Where the label itself would be cut, the item's
+    // shorter words stand, if it has them.
+    // (A label that fills the window to its last column is cut too where a note follows it.)
+    let room = if item.note.is_empty() { width } else { width.saturating_sub(1) };
+    match &item.narrow {
+        Some(narrow) if line(&item.label, false).width() > room => line(narrow, true).cut(width),
+        _ => line(&item.label, true).cut(width),
     }
-    if !item.note.is_empty() {
-        bits.push(muted(format!(" · {}", item.note)));
-    }
-    Line::of(&bits, roles).cut(width)
 }
 
 /// The acts line: `u Pause · h Halt · c Claude · d DEV`.
@@ -523,4 +533,33 @@ pub fn draw(area: Rect, buf: &mut Buffer, view: &View) -> Drawn {
         }
     }
     drawn
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::menu::{loud, plain};
+
+    fn said(item: &Item, width: u16) -> String {
+        item_line(2, item, width, Roles::plain()).bits.iter().map(|(words, _)| words.as_str()).collect()
+    }
+
+    /// The quiet note may be cut; a label that would itself be cut gives way to the item's shorter words, so no
+    /// mark is lost at 45 columns.
+    #[test]
+    fn a_label_that_would_be_cut_gives_way_to_its_shorter_words() {
+        let label = vec![t("Lantern"), loud(" · !1"), loud(" · record: unreachable"), loud(" · paused")];
+        let narrow = vec![t("Lantern"), loud(" · !1"), loud(" · record"), loud(" · paused")];
+        assert_eq!(plain(&label).chars().count(), 43);
+        let item = Item::bits(label.clone()).narrow(narrow).note("4 changed");
+        assert_eq!(said(&item, 76), " 2 Lantern · !1 · record: unreachable · paused · 4 changed");
+        assert_eq!(said(&item, 47), " 2 Lantern · !1 · record: unreachable · paused…");
+        assert_eq!(said(&item, 46), " 2 Lantern · !1 · record · paused · 4 changed");
+        assert_eq!(said(&item, 45), " 2 Lantern · !1 · record · paused · 4 changed");
+        // With no shorter words it is cut as it always was.
+        assert_eq!(said(&Item::bits(label), 45), " 2 Lantern · !1 · record: unreachable · paus…");
+        // A label that fits keeps its words though its note is cut.
+        let fits = Item::new("thimble").narrow(vec![t("th")]).note("1 to confirm · 4 changed · 2 running · this machine only");
+        assert_eq!(said(&fits, 45), " 2 thimble · 1 to confirm · 4 changed · 2 ru…");
+    }
 }

@@ -91,7 +91,7 @@ dl.basks dd p.r{margin-top:4px;color:var(--ink2);font-size:12.5px}
 dl.basks dd p.r i{font-style:normal;font-weight:650;color:var(--acc);margin-right:4px}
 
 /* narrow: each bar is its name, mark and standing on one line, then what it says beneath, one fact a line */
-/* by the width the tab has, not the window's: "You and Provost" open beside it narrows it too */
+/* by the width the tab has, not the window's: "Provost Agent" open beside it narrows it too */
 .dq{container-type:inline-size}
 /* a variation's decisions go under its words where the row is short */
 @container (max-width:900px){

@@ -6,7 +6,7 @@
 //! Products > Lantern > From outside
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
 //! A reviewer's words, the bill, a date. Here,
-//! or said in You and Provost (Tab) from any page.
+//! or said to the Provost Agent (Tab) from any page.
 //!
 //!  1 Give it to Provost
 //!  2 What was given (1)
@@ -56,7 +56,7 @@ fn thing_words(thing: &Value) -> String {
 /// Where his words stand while no reply has come: read, being read, or failed.
 fn waiting_words(say: &Value) -> &'static str {
     match say.at("turn").s("state") {
-        "failed" => "Provost's turn failed before it placed this. Say it again, in You and Provost (Tab).",
+        "failed" => "Provost's turn failed before it placed this. Say it again, to the Provost Agent (Tab).",
         "waiting" | "working" => "Provost is reading it.",
         _ => "Kept as you gave it. Nothing has been made of it yet.",
     }
@@ -104,8 +104,8 @@ fn given(say: &Value, zone: &str, product: &str) -> Screen {
     if let Some(back) = back {
         lines.push(vec![muted("Taken back  "), t(format!("By you, {}.", stamp_of(back, zone)))]);
     } else if reply.is_some_and(|reply| !reply.list("did").is_empty()) {
-        lines.push(vec![muted("To vet  "), t("In what changed")]);
-        items.push(Item::new("To vet: in what changed").go(format!("/p/{}/changed", encoded(product))));
+        lines.push(vec![muted("To confirm  "), t("In what changed")]);
+        items.push(Item::new("To confirm: in what changed").go(format!("/p/{}/changed", encoded(product))));
     }
     Screen::text(id, lines).with_items(items)
 }
@@ -155,9 +155,9 @@ impl Outside {
                 Item::new("The bill").note(last.map_or_else(|| "no figure yet".to_owned(), |last| money(last.i("total_cents")))).sub("bill"),
             ],
         )
-        .say("A reviewer's words, the bill, a date. Here, or said in You and Provost (Tab) from any page.");
+        .say("A reviewer's words, the bill, a date. Here, or said to the Provost Agent (Tab) from any page.");
         if let Some(kept) = &self.kept {
-            screen = screen.say(format!("Kept word for word as {kept}. Provost's reply follows here and in {YOU_AND_PROVOST}."));
+            screen = screen.say(format!("Kept word for word as {kept}. Provost's reply follows here and in the {YOU_AND_PROVOST}."));
         }
         if says.is_empty() {
             screen = screen.say_bits(vec![muted(format!("Nothing from outside has been given for {} yet.", product.text("name").unwrap_or("this Product")))]);
@@ -185,7 +185,7 @@ impl Outside {
             screen = screen.say(format!("Nothing from outside has been given for {name} yet."));
         }
         if talk.b("more") {
-            screen = screen.say_bits(vec![muted(format!("Only the newest {MOST} are listed here; the rest are in the conversation, in {YOU_AND_PROVOST}."))]);
+            screen = screen.say_bits(vec![muted(format!("Only the newest {MOST} are listed here; the rest are in the conversation, in the {YOU_AND_PROVOST}."))]);
         }
         screen
     }
@@ -279,9 +279,9 @@ mod tests {
         let said: Vec<String> = lines.iter().map(|line| plain(line)).collect();
         assert_eq!(said[0], "you, 03-21 12:00 · SAY-3");
         assert!(said.contains(&"Placed at  FEA-9 Follow a shared shelf".to_owned()) && said.contains(&"It became  A Task was made for it.".to_owned()), "{said:?}");
-        assert!(said.iter().any(|line| line.ends_with("TSK-31 Open the shelf faster")) && said.contains(&"To vet  In what changed".to_owned()), "{said:?}");
+        assert!(said.iter().any(|line| line.ends_with("TSK-31 Open the shelf faster")) && said.contains(&"To confirm  In what changed".to_owned()), "{said:?}");
         let opens: Vec<String> = items.iter().map(|item| plain(&item.label)).collect();
-        assert_eq!(opens, ["FEA-9 Follow a shared shelf", "TSK-31 Open the shelf faster", "To vet: in what changed"]);
+        assert_eq!(opens, ["FEA-9 Follow a shared shelf", "TSK-31 Open the shelf faster", "To confirm: in what changed"]);
         assert_eq!((plain(&given_row(&say, "UTC").label), given_row(&say, "UTC").note), ("03-21 12:00 A reviewer said the shelf page is slow.".to_owned(), "SAY-3".to_owned()));
         let waiting = json!({ "id": "SAY-4", "said_ms": 0, "text": "A date", "turn": { "state": "working" }, "replies": [] });
         let Body::Text { lines, .. } = &given(&waiting, "UTC", "lantern").body else { panic!("a text") };

@@ -295,7 +295,7 @@ fn pace_times_each_loop_less_his_pauses() {
     assert_eq!(ids, ["LOOP-1", "LOOP-2", "LOOP-3", "LOOP-4"], "LOOP-5 has not landed");
     let minutes: Vec<f64> = pace.loops.iter().map(|l| l.minutes).collect();
     assert_eq!(minutes, [50.0, 45.0, 80.0, 55.0]);
-    let paused: Vec<f64> = pace.loops.iter().map(|l| l.paused_minutes).collect();
+    let paused: Vec<f64> = pace.loops.iter().map(|l| l.waited_minutes).collect();
     assert_eq!(paused, [0.0, 0.0, 40.0, 0.0]);
     let within: Vec<bool> = pace.loops.iter().map(|l| l.within).collect();
     assert_eq!(within, [true, true, false, true]);

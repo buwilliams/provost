@@ -284,7 +284,7 @@ fn a_pause_still_in_force_is_taken_out_up_to_the_landing() {
     rows.pauses.push(Pause { from_ms: at(20, 9, 30), to_ms: None });
     let pace = measures::pace(&rows, T0);
     let last = pace.last.unwrap();
-    assert_eq!((last.minutes, last.paused_minutes), (90.0, 30.0));
+    assert_eq!((last.minutes, last.waited_minutes), (90.0, 30.0));
     assert!(!last.within && last.claimed);
     assert!(rows.paused_at(T0));
     // Before it landed there is no figure.
@@ -407,4 +407,106 @@ fn a_run_stored_with_its_old_bound_and_a_stored_finding_still_read() {
     assert_eq!((open.id.as_str(), open.name.as_str(), open.features.clone(), open.state, open.loop_id.as_deref(), open.made_ms), ("FND-7", "The lamp list loses its order.", vec!["FEA-3".to_owned()], TaskState::Ready, Some("LOOP-2"), T0));
     assert_eq!(open.text.as_deref(), Some("The lamp list loses its order.\nSeen after a second page is added."));
     assert_eq!((finding("closed").state, finding("accepted").state), (TaskState::Finished, TaskState::Dropped));
+}
+
+/// A pass over FEA-1 of REL-1, launched at 08:00 on day 20 and landed at 12:00: four hours on the clock.
+fn a_four_hour_pass() -> Rows {
+    let mut rows = lantern();
+    let mut feature = rows.features[0].clone();
+    feature.id = "FEA-900".into();
+    feature.release = Some("REL-900".into());
+    rows.features.push(feature);
+    rows.loops.clear();
+    rows.pauses.clear();
+    rows.asks.clear();
+    rows.loops.push(Loop { id: "LOOP-1".into(), line: 1, launched_ms: at(20, 8, 0), landed_ms: Some(at(20, 12, 0)), commit: None, claimed: false, run: None, feature: Some("FEA-900".into()), tasks_left: None });
+    rows
+}
+
+fn asked(id: &str, kind: &str, thing: Option<(&str, &str)>, raised_ms: Ms) -> Ask {
+    serde_json::from_value(serde_json::json!({
+        "id": id, "state": "open", "holds": true, "kind": kind, "question": "Which?", "raised_ms": raised_ms, "raised_by": "RUN-1",
+        "thing": thing.map(|(kind, id)| serde_json::json!({ "kind": kind, "id": id })),
+    }))
+    .unwrap()
+}
+
+fn turned(ask: &str, to: AskState, at_ms: Ms) -> AskChange {
+    AskChange { line: 1, ask: ask.into(), to, at_ms }
+}
+
+fn last_figure(rows: &Rows) -> (f64, f64) {
+    let last = measures::pace(rows, T0.max(at(21, 0, 0))).last.unwrap();
+    (last.minutes, last.waited_minutes)
+}
+
+#[test]
+fn the_time_a_question_of_his_held_the_feature_is_not_the_passes() {
+    // Asked at 09:00 about the Feature, answered at 10:30: ninety minutes waited on him (item 281).
+    let mut rows = a_four_hour_pass();
+    let mut ask = asked("ASK-1", "choice", Some(("feature", "FEA-900")), at(20, 9, 0));
+    ask.state = AskState::Decided;
+    ask.decided_ms = Some(at(20, 10, 30));
+    rows.asks.push(ask);
+    rows.ask_changes = vec![turned("ASK-1", AskState::Open, at(20, 9, 0)), turned("ASK-1", AskState::Decided, at(20, 10, 30))];
+    assert_eq!(last_figure(&rows), (150.0, 90.0));
+    // With no change of state kept, it is read from when it was raised and decided.
+    rows.ask_changes.clear();
+    assert_eq!(last_figure(&rows), (150.0, 90.0));
+    // One that names the Feature's Release holds it too; one that names another thing, or nothing, does not.
+    rows.asks[0].thing = Some(ThingRef { kind: "release".into(), id: "REL-900".into() });
+    assert_eq!(last_figure(&rows), (150.0, 90.0));
+    rows.asks[0].thing = Some(ThingRef { kind: "feature".into(), id: "FEA-901".into() });
+    assert_eq!(last_figure(&rows), (240.0, 0.0));
+    rows.asks[0].thing = None;
+    assert_eq!(last_figure(&rows), (240.0, 0.0));
+    // One that pauses nothing, or ran on its default, took none of the pass.
+    rows.asks[0].thing = Some(ThingRef { kind: "feature".into(), id: "FEA-900".into() });
+    rows.asks[0].ran_on_default = true;
+    assert_eq!(last_figure(&rows), (240.0, 0.0));
+}
+
+#[test]
+fn a_question_set_aside_or_dismissed_stops_waiting_and_one_brought_back_waits_again() {
+    let mut rows = a_four_hour_pass();
+    rows.asks.push(asked("ASK-1", "choice", Some(("feature", "FEA-900")), at(20, 9, 0)));
+    // Open 09:00 to 09:20, for later until 10:00, open again until dismissed at 10:10, brought back at 11:30
+    // and still open when the pass landed at 12:00: 20 + 10 + 30 minutes.
+    rows.ask_changes = vec![
+        turned("ASK-1", AskState::Open, at(20, 9, 0)),
+        turned("ASK-1", AskState::Parked, at(20, 9, 20)),
+        turned("ASK-1", AskState::Open, at(20, 10, 0)),
+        turned("ASK-1", AskState::Dismissed, at(20, 10, 10)),
+        turned("ASK-1", AskState::Open, at(20, 11, 30)),
+    ];
+    assert_eq!(last_figure(&rows), (180.0, 60.0));
+}
+
+#[test]
+fn a_budget_reached_stops_every_pass_until_it_lapses_and_a_due_date_its_own_release_only() {
+    // His budget was reached before the pass began and raised at 11:00; the telling lapsed with no time of
+    // its own on it, so its end is read from the change.
+    let mut rows = a_four_hour_pass();
+    let mut reached = asked("ASK-1", ASK_REACHED, Some(("release", "REL-7")), at(20, 7, 0));
+    reached.state = AskState::Lapsed;
+    reached.means = Some("$50.00 is spent. Nothing new starts until then.".into());
+    rows.asks.push(reached);
+    rows.ask_changes = vec![turned("ASK-1", AskState::Open, at(20, 7, 0)), turned("ASK-1", AskState::Parked, at(20, 9, 0)), turned("ASK-1", AskState::Lapsed, at(20, 11, 0))];
+    assert_eq!(last_figure(&rows), (60.0, 180.0));
+    // A due date reached stops the Features of its own Release, and no other's.
+    rows.asks[0].means = Some(DUE_STOPS_ITS_OWN.into());
+    assert_eq!(last_figure(&rows), (240.0, 0.0));
+    rows.asks[0].thing = Some(ThingRef { kind: "release".into(), id: "REL-900".into() });
+    assert_eq!(last_figure(&rows), (60.0, 180.0));
+}
+
+#[test]
+fn a_halt_is_waited_on_him_and_stretches_that_overlap_count_once() {
+    let mut rows = a_four_hour_pass();
+    // Halted 09:00 to 10:00, paused 09:30 to 10:30, and asked 10:15 to 11:00: two hours in all, not two and three quarters.
+    rows.halts.push(Hold { from_ms: at(20, 9, 0), to_ms: Some(at(20, 10, 0)), lets_bring: false });
+    rows.pauses.push(Pause { from_ms: at(20, 9, 30), to_ms: Some(at(20, 10, 30)) });
+    rows.asks.push(asked("ASK-1", "choice", Some(("feature", "FEA-900")), at(20, 10, 15)));
+    rows.ask_changes = vec![turned("ASK-1", AskState::Open, at(20, 10, 15)), turned("ASK-1", AskState::Decided, at(20, 11, 0))];
+    assert_eq!(last_figure(&rows), (120.0, 120.0));
 }

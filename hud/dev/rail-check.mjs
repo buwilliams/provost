@@ -1,4 +1,4 @@
-// "You and Provost" in a real browser, against the stand-in kernel (node dev/fake-kernel.mjs; made-up data):
+// "Provost Agent" in a real browser, against the stand-in kernel (node dev/fake-kernel.mjs; made-up data):
 // folded away in a browser that never chose (item 247), opened by its one toggle in the top bar to the left of the
 // Menu, dragged by its left edge with the mouse, set from the keyboard, folded and brought back, his choice read
 // back after a reload either way, a reply arriving while it is folded (said on the toggle, and it stays folded),
@@ -11,7 +11,7 @@
 // a Product "lantern" and a stand-in agent that answers a turn): it then says words in that kernel's conversation.
 //
 // FAKE_REPLY_MS well above a second gives the time to fold the rail before the made-up turn answers.
-// Words on a page that say "in You and Provost" are pressed ("+ New Release"): the rail must open with the cursor in
+// Words on a page that say "to the Provost Agent" are pressed ("+ New Release"): the rail must open with the cursor in
 // its box.
 // The last photographs, of the line said when a budget is spent and of where its link leads (the Release's own
 // "Budget and dates", item 250), are drawn from the stand-in kernel's answers with the room of Lantern's budget put
@@ -153,7 +153,7 @@ try {
   let m = await measure();
   check("in a browser that never chose it is folded away: it takes no room, the page has it all, and nothing is kept", m.set === "folded" && m.shown === false && m.talk === 0 && m.rail === 156 && m.page === 1440 - 156 && m.columns === "156px 1284px 0px" && Object.keys(m.kept).length === 0 && m.sideways === false, m);
   check("its one toggle is in the top bar, to the left of the Menu, and nowhere else: no tab is left on the right edge", await evaluate("(() => { const all = document.querySelectorAll('.t-fold'); const f = all[0]; const menu = document.querySelector('#where .menub').getBoundingClientRect(); const r = f.getBoundingClientRect(); return all.length === 1 && f.closest('#where') !== null && r.right <= menu.left && menu.left - r.right < 40 && menu.right <= innerWidth && document.querySelector('#talk .t-fold') === null && document.querySelector('#where .clock') === null; })()"), await evaluate("document.querySelector('#where .right').innerHTML"));
-  check("folded, the toggle says what it does", (await foldName()) === "Show You and Provost" && (await evaluate(FOLD + ".getAttribute('aria-expanded') === 'false' && " + FOLD + ".getAttribute('aria-controls') === 'talk'")) && (await foldWords()) === "You and Provost", [await foldName(), await foldWords()]);
+  check("folded, the toggle says what it does", (await foldName()) === "Show the Provost Agent" && (await evaluate(FOLD + ".getAttribute('aria-expanded') === 'false' && " + FOLD + ".getAttribute('aria-controls') === 'talk'")) && (await foldWords()) === "Provost Agent", [await foldName(), await foldWords()]);
   await photograph("1-folded-by-default");
 
   // ---- opened by the toggle, with the mouse
@@ -167,7 +167,7 @@ try {
   await pressToggle();
   m = await measure();
   check("a press on the toggle opens it at the stylesheet's own columns (156, the page, 300), and his choice is kept", m.set === null && m.shown === true && m.talk === 300 && m.rail === 156 && m.columns === "156px 984px 300px" && m.kept["provost.talk.folded"] === "0" && m.kept["provost.talk.width"] === undefined, m);
-  check("open, the toggle says it hides it", (await foldName()) === "Hide You and Provost" && (await evaluate(FOLD + ".getAttribute('aria-expanded')")) === "true", await foldName());
+  check("open, the toggle says it hides it", (await foldName()) === "Hide the Provost Agent" && (await evaluate(FOLD + ".getAttribute('aria-expanded')")) === "true", await foldName());
   check("the handle is on the rail's left edge", await evaluate("(() => { const t = document.getElementById('talk').getBoundingClientRect(); const g = document.querySelector('#talk .t-grip').getBoundingClientRect(); return g.left - t.left >= 0 && g.left - t.left <= 1 && g.width === 7 && g.height > 800; })()"), await evaluate("(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }; return [r(document.getElementById('talk')), r(document.querySelector('#talk .t-grip'))]; })()"));
   check("the handle shows the cursor that says it can be dragged sideways", (await evaluate("getComputedStyle(document.querySelector('#talk .t-grip')).cursor")) === "col-resize", null);
   await photograph("1-open");
@@ -218,7 +218,7 @@ try {
   await press("Enter");
   m = await measure();
   check("Enter on the toggle folds it to nothing: the page takes the room, and the fold is kept", m.talk === 0 && m.shown === false && m.set === "folded" && m.page === 1440 - 156 && m.kept["provost.talk.folded"] === "1" && m.kept["provost.talk.width"] === "428", m);
-  check("folded, the toggle is where it was, still in focus, and says what it does", await evaluate("(() => { const f = " + FOLD + "; return document.activeElement === f && f.getAttribute('aria-label') === 'Show You and Provost' && f.getAttribute('aria-expanded') === 'false'; })()"), await evaluate(FOLD + ".outerHTML"));
+  check("folded, the toggle is where it was, still in focus, and says what it does", await evaluate("(() => { const f = " + FOLD + "; return document.activeElement === f && f.getAttribute('aria-label') === 'Show the Provost Agent' && f.getAttribute('aria-expanded') === 'false'; })()"), await evaluate(FOLD + ".outerHTML"));
   check("folded, the conversation and the box are not drawn and the handle is gone", await evaluate("document.querySelector('#talk textarea').getClientRects().length === 0 && document.querySelector('#talk .t-grip') === null"), null);
   await photograph("6-folded");
   await press(" ");
@@ -262,10 +262,10 @@ try {
   }
   const sent = await until("(document.querySelector('#talk textarea').value === '') && [...document.querySelectorAll('#talk .me .you')].some((e) => e.textContent === 'Is the newest page first in the list?')", 4000);
   check("his words are sent from the box with Enter", sent, await evaluate("document.querySelector('#talk').innerText.slice(-300)"));
-  check("folded while the turn is at work, the toggle says Provost is answering", watched.some(([words, name]) => /Provost is answering/.test(words) && name === "Show You and Provost, Provost is answering"), watched);
+  check("folded while the turn is at work, the toggle says Provost is answering", watched.some(([words, name]) => /Provost is answering/.test(words) && name === "Show the Provost Agent, Provost is answering"), watched);
   const arrived = await until("/1 new reply/.test(" + FOLD + ".innerText)", 12000);
   check("the reply that arrives while it is folded is said on the toggle: 1 new reply, with its mark", arrived && (await evaluate(FOLD + ".classList.contains('new') && " + FOLD + ".querySelector('.t-waits') !== null")), await foldWords());
-  check("and in the toggle's name, and once in the polite live region", await evaluate(FOLD + ".getAttribute('aria-label') === 'Show You and Provost, 1 new reply' && document.querySelector('#where .t-live').textContent.trim() === '1 new reply' && document.querySelector('#where .t-live').getAttribute('aria-live') === 'polite'"), await foldName());
+  check("and in the toggle's name, and once in the polite live region", await evaluate(FOLD + ".getAttribute('aria-label') === 'Show the Provost Agent, 1 new reply' && document.querySelector('#where .t-live').textContent.trim() === '1 new reply' && document.querySelector('#where .t-live').getAttribute('aria-live') === 'polite'"), await foldName());
   m = await measure();
   check("the reply did not open the rail", m.set === "folded" && m.shown === false && m.kept["provost.talk.folded"] === "1", m);
   await photograph("8-folded-new-reply");
@@ -323,18 +323,18 @@ try {
     if (width === 390) console.log("note  at 390 wide the folded frame is " + m.app + " wide; the toggle starts at " + reach.fold + " and the Menu ends at " + reach.menu + ": both are reached by scrolling sideways, as the plan records.");
   }
 
-  // ---- words on a page that say "in You and Provost" open it when pressed, with the cursor in its box
+  // ---- words on a page that say "to the Provost Agent" open it when pressed, with the cursor in its box
   await size(1440, 900);
   await evaluate("localStorage.clear()");
   await go("/p/lantern?tab=releases");
   await evaluate("[...document.querySelectorAll('.main button')].find((b) => b.innerText.trim() === '+ New Release')?.click()");
   const words = await until("document.querySelector('.main form.nf button.tell-link') !== null", 4000);
   m = await measure();
-  check("'+ New Release' says 'Or tell Provost, in You and Provost.', the rail still folded away", words && m.set === "folded" && (await evaluate("document.querySelector('.main form.nf .btns span').innerText.replace(/\\s+/g, ' ').trim()")) === "Or tell Provost, in You and Provost.", await evaluate("document.querySelector('.main form.nf .btns')?.innerText ?? null"));
+  check("'+ New Release' says 'Or tell Provost, to the Provost Agent.', the rail still folded away", words && m.set === "folded" && (await evaluate("document.querySelector('.main form.nf .btns span').innerText.replace(/\\s+/g, ' ').trim()")) === "Or tell Provost, to the Provost Agent.", await evaluate("document.querySelector('.main form.nf .btns')?.innerText ?? null"));
   await evaluate("document.querySelector('.main form.nf button.tell-link').click()");
   const inBox = await until("document.activeElement === document.querySelector('#talk textarea')", 4000);
   m = await measure();
-  check("pressed, the words open You and Provost with the cursor in its box, and it is kept open as his choice", inBox && m.set !== "folded" && m.shown === true && m.kept["provost.talk.folded"] === "0", m);
+  check("pressed, the words open Provost Agent with the cursor in its box, and it is kept open as his choice", inBox && m.set !== "folded" && m.shown === true && m.kept["provost.talk.folded"] === "0", m);
   check("the box he was writing in on the page is still there, with nothing typed for him", await evaluate("document.querySelector('.main form.nf textarea') !== null && document.querySelector('#talk textarea').value === ''"), "");
   await photograph("12-words-open-the-rail");
 

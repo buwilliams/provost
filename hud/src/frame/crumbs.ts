@@ -5,7 +5,7 @@
 
 import type { Crumb, Frame } from "../api";
 import { tabHref } from "../parts/head";
-import { hangs, ofAThing, pageUnder, withLine } from "../router";
+import { hangs, ofAThing, pageUnder, productTab, withLine } from "../router";
 import type { Route, RouteName } from "../router";
 import { crumbLine } from "./page";
 
@@ -25,28 +25,24 @@ export interface Part {
 
 /** The tabs of each level after its first, by their `?tab=` key: the first tab is the level's own part. */
 const TABS: Partial<Record<RouteName, Record<string, string>>> = {
-  product: { outcomes: "Outcomes", releases: "Releases", features: "Features", runs: "Runs", deploy: "Deploy" },
+  product: { outcomes: "Outcomes", releases: "Releases", features: "Features", runs: "Runs", deploy: "Deploy", velocity: "Velocity", pace: "Pace", estimate: "Estimate", needs: "Needs you" },
   outcome: { features: "Features", runs: "Runs" },
   release: { features: "Features", runs: "Runs" },
   feature: { tasks: "Tasks", runs: "Runs" },
   task: { runs: "Runs" },
   cost: { comes: "What it comes to", budgets: "Budgets", machines: "Machines" },
-  needs: { vet: "Yours to confirm" },
   changed: { management: "The project management" },
-  measures: { pace: "Pace", estimate: "Estimate" },
   run: { package: "Package", commands: "Commands" },
   configure: { outcomes: "Outcomes", releases: "Releases", features: "Features", tasks: "Tasks", stands: "What stands", documents: "Documents", agent: "Coding agent" },
 };
 
 /** What a page that is not a stop of the rail is called in the breadcrumb. */
 const PAGES: Partial<Record<RouteName, string>> = {
-  needs: "Needs",
   changed: "Changed",
   history: "History",
   variations: "Variations",
   configure: "Configure",
   outside: "From outside",
-  measures: "Measures",
   cost: "Cost figure",
   report: "Report",
   leaving: "Leaving",
@@ -165,7 +161,7 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
         parts.push(made(tabLabel, route.address, tabLabel + " of " + run, true));
       } else parts.push(made(run, route.address, own));
     } else if (name === "need") {
-      if (product !== null) parts.push(made("Needs", pageUnder(product.href, "needs"), "What needs you"));
+      if (product !== null) parts.push(made("Needs you", productTab(product.href, "needs"), "What needs you"));
       parts.push(made(route.thing ?? "Needs you", route.address, own));
     } else {
       if (product !== null && ofAThing(name) && route.thing !== null) {

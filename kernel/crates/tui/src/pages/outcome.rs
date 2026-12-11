@@ -4,17 +4,15 @@
 //! ```text
 //! … > Outcomes > OUT-2
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
-//! OUT-2 Sharing
-//! Not achieved yet: 1 of 4 Features done, no
-//! acceptance test yet.
+//! OUT-2 Sharing · not achieved yet
 //!
 //!  1 Needs you here (1)
 //!  2 Changed here (4) · 1 not seen
-//!  3 Features (4) · 1 done
+//!  3 Features (4) · 1 done · no test yet
 //!  4 Its document · revision 1 · changed 03-17…
 //!  5 Variations (0)
 //!  6 History
-//!  7 You and Provost
+//!  7 Provost Agent
 //! h Halt
 //! 1-7 open · Tab type · 0 or Esc back · q leave
 //! ```
@@ -23,7 +21,7 @@
 //! this Outcome: `"new:feature"`); `"doc"` and `"doc:edit"` (its document, read and edited); `"lines…"` (the
 //! Variations part). Its act: `h` "Halt what runs here", which asks first.
 
-use super::{muted, Ask, Cx, Effect, Item, Letter, LetterAct, Page, Press, Row, Screen, SAY};
+use super::{Ask, Cx, Effect, Item, Letter, LetterAct, Page, Press, Row, Screen, SAY};
 use crate::client::Refusal;
 use crate::input::TextBox;
 use crate::json::J;
@@ -33,7 +31,6 @@ use crate::parts::newthing::NewThing;
 use crate::parts::runs::Runs;
 use crate::parts::{head, rows, work};
 use crate::place::Place;
-use crate::words::format::of_words;
 use crate::words::frame as words;
 use serde_json::{json, Value};
 
@@ -54,13 +51,13 @@ pub fn page(place: &Place) -> Box<dyn Page> {
     Box::new(Outcome { lines: Lines::default(), add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()), busy: false, refusal: None })
 }
 
-fn one_line(row: &Value) -> String {
-    let test = match row.s("test") {
-        "passed" => "its acceptance test passed",
-        "failed" => "its acceptance test failed",
-        _ => "no acceptance test yet",
-    };
-    format!("{}{} Features done, {test}.", if row.b("achieved") { "Achieved: " } else { "Not achieved yet: " }, of_words(row.i("features_done"), row.i("features_total")))
+/// Its acceptance test, in two words, beside its Features.
+fn test_words(row: &Value) -> &'static str {
+    match row.s("test") {
+        "passed" => "test passed",
+        "failed" => "test failed",
+        _ => "no test yet",
+    }
 }
 
 fn number_of(id: &str) -> i64 {
@@ -101,7 +98,7 @@ impl Outcome {
         let items = vec![
             head::needs_item(frame, thing.i("needs")),
             head::changed_item(frame),
-            Item::new(format!("Features ({})", features.len())).note(format!("{} done", thing.i("features_done"))).sub("features"),
+            Item::new(format!("Features ({})", features.len())).note(format!("{} done · {}", thing.i("features_done"), test_words(thing))).sub("features"),
             self.doc.item(page.at("doc"), cx.zone),
             Lines::item(page.list("lines")),
             head::history_item(frame, id),
@@ -109,7 +106,7 @@ impl Outcome {
             // The UI's Runs tab of an Outcome: the runs of its Features and their Tasks.
             Item::new("Runs").note("of its Features and their Tasks").act("runs:show"),
         ];
-        let mut screen = Screen::menu(id.or(cx.place.thing.as_deref()).unwrap_or("Outcome"), items).say_bits(head::title(id, thing.s("name"), lines::line_tag(page.list("lines")))).say(one_line(thing));
+        let mut screen = Screen::menu(id.or(cx.place.thing.as_deref()).unwrap_or("Outcome"), items).say_bits(head::title_with(id, thing.s("name"), lines::line_tag(page.list("lines")), if thing.b("achieved") { "achieved" } else { "not achieved yet" }));
         if frame.at("banner").at("product").i("running") > 0 && !locked(frame) {
             screen = screen.act(LetterAct::new(Letter::H, "Halt", Press::act("Halt what runs here", "work:halt-under").off(self.busy)).confirm("Halt what runs here: stop every agent under this Outcome now; the rest of the Product goes on."));
         }
@@ -125,8 +122,9 @@ impl Outcome {
             list.extend(group.into_iter().map(|row| Row::Item(rows::feature_item(row, false, false, cx.zone))));
         }
         let mut screen = Screen::list("Features", list);
-        screen = if features.is_empty() { screen.say("This Outcome has no Feature yet.") } else { screen.say(format!("{} Features, by Release.", features.len())) };
-        screen = screen.say_bits(vec![muted("An Outcome is achieved when every Feature is done and each acceptance test passed.")]);
+        if features.is_empty() {
+            screen = screen.say("This Outcome has no Feature yet.");
+        }
         if locked(cx.frame) || product_of(cx.frame).is_none() { screen } else { screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Feature", "new:feature:open"))) }
     }
 }
@@ -230,7 +228,8 @@ mod tests {
         let rows = [json!({ "id": "FEA-1", "release": "REL-10" }), json!({ "id": "FEA-2", "release": null }), json!({ "id": "FEA-3", "release": "REL-2" }), json!({ "id": "FEA-4", "release": "REL-10" })];
         let groups: Vec<(Option<&str>, Vec<&str>)> = by_release(&rows).into_iter().map(|(release, rows)| (release, rows.into_iter().map(|row| row.s("id")).collect())).collect();
         assert_eq!(groups, [(Some("REL-2"), vec!["FEA-3"]), (Some("REL-10"), vec!["FEA-1", "FEA-4"]), (None, vec!["FEA-2"])]);
-        assert_eq!(one_line(&json!({ "achieved": false, "features_done": 4, "features_total": 6, "test": "none" })), "Not achieved yet: 4 of 6 Features done, no acceptance test yet.");
-        assert_eq!(one_line(&json!({ "achieved": true, "features_done": 5, "features_total": 5, "test": "passed" })), "Achieved: 5 of 5 Features done, its acceptance test passed.");
+        assert_eq!(test_words(&json!({ "test": "none" })), "no test yet");
+        assert_eq!(test_words(&json!({ "test": "passed" })), "test passed");
+        assert_eq!(test_words(&json!({ "test": "failed" })), "test failed");
     }
 }

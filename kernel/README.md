@@ -21,7 +21,7 @@ Where this page or the code says "(item n)", it points to the record of the owne
 - `crates/store`: the flat files (`.provost/facts`), the documents (`.provost/specs`), the database built from them, git, and `own/`. The only code that writes a fact.
 - `crates/front`: the one list of commands (`src/commands/`, one file each) and the one path every call takes; a run's row, its token and its agent package (`runs.rs`, `package.rs`); the port the runner implements (`RunnerPort`); his words, Provost's replies, what stands and "take it back" (`words.rs`); what changed, his marks on it and each line's DEV (`changes.rs`); the caller his window on DEV is (`window.rs`).
 - `crates/clock`: every duty with a time on it (the push to the remote, the second look at a claimed landing, asking each registered DEV which commit it serves, counting what a variation's DEV and each machine of a Product cost while they are up, watching a DEV he took off until it no longer answers).
-- `crates/runner`: the kernel's fourth part, not a surface: it starts, watches, wakes, stops and ends runs. `adaptor.rs` is the table (one row for each agent tool; the row `claude`), `stream.rs` reads the tool's stream, `copies.rs` the working copies, `local.rs` the loop on the kernel's own machine, `wake.rs` the waking of a line's session, `talk.rs` Provost's turns on his words, `restart.rs` what a start puts right, `terminal.rs` his own sessions in pseudo-terminals, `remote.rs` the loop of `provost runner`, `wire.rs` its two calls, `far.rs` the kernel's side of them and the machine not heard from.
+- `crates/runner`: the kernel's fourth part, not a surface: it starts, watches, wakes, stops and ends runs. `adaptor.rs` is the table (one row for each agent tool: `claude`, `codex`, `antigravity`), `stream.rs` reads Claude Code's stream, `codex.rs` Codex's and `antigravity.rs` Antigravity's, `rates.rs` holds the published rates a cost in tokens is counted at, `copies.rs` the working copies, `local.rs` the loop on the kernel's own machine, `wake.rs` the waking of a line's session, `talk.rs` Provost's turns on his words, `restart.rs` what a start puts right, `terminal.rs` his own sessions in pseudo-terminals, `remote.rs` the loop of `provost runner`, `wire.rs` its two calls, `far.rs` the kernel's side of them and the machine not heard from.
 - `crates/rest`: the routers: `/api` made from the list, `/stream`, each terminal's output, the runner's two calls, the HUD's files, and the door of his window on DEV (`window.rs`).
 - `crates/mcp`: `/mcp`, the agents' tools made from the same list (token only).
 - `crates/cli`: the command line, made from the list.
@@ -218,7 +218,7 @@ the UI, as numbered nested menus. Against a kernel elsewhere it is `provost tui`
 - **Budgets.** A Product's own budget is shown, set, changed and lifted under the Product's "Cost and limits",
   item "Budget and dates"; each open Release's row there opens that Release's form. A box that opens on what
   stands is typed over: the first key takes the place of the figure, and Backspace empties it. A spent budget
-  does not stop a turn on his words (item 246): "You and Provost" says so, with the item that goes to where the
+  does not stop a turn on his words (item 246): "Provost Agent" says so, with the item that goes to where the
   budget is raised.
 - **A Markdown document** is read plain (`parts/markdown.rs`): headings bold with their `#`, bullets, strong in
   bold, code in its ticks or behind `│ ` on every row, links as their words and then the address. Edit shows
@@ -229,7 +229,7 @@ the UI, as numbered nested menus. Against a kernel elsewhere it is `provost tui`
   the password and keeps the sign-in in `~/.local/state/provost/tui-session` (or under `XDG_STATE_HOME`), mode
   0600, one line for each address, emptied at "Sign out". It does not send a password in the clear to an address
   that is not this machine.
-- **What it replaced.** The first TUI was a frame of three columns (a rail of stops, the page, "You and Provost")
+- **What it replaced.** The first TUI was a frame of three columns (a rail of stops, the page, "Provost Agent")
   under a banner, on a painted ground, with a highlight moved by the arrows and Tab going round the parts, and a
   narrow form showing one part at a time. He called it unusable (item 243). All of that is removed: `src/frame/`,
   `src/palette.rs`, `src/pages/sheet.rs`, the two forms, the parts bar, the highlight and the mouse. What speaks to
@@ -561,6 +561,11 @@ environment, with the same address. So a commit a run makes carries no person's 
 itself. His own terminal is him: its process is given his name and address from his own git settings as the
 author, for that process only, and its committer still names the terminal's run.
 
+**Three agent tools.** A Product's sessions run on Claude Code unless its Configure page sets it to Codex
+(`codex`) or Antigravity (`agy`); the tool must be installed and signed in on the machine. Codex has had one
+real trial: its cost is an estimate from the tokens it reports, shown as "about", and Configure lists what else
+differs. Antigravity is built to its help and its documentation and has had no real trial yet.
+
 **A run's model, and a sign-in that ran out.** The agent tool names its model when it starts: the run's row keeps it
 (`model`, in `runs` and `run`), and a start that names another is an entry. A run that ends with the tool's own words
 that it is not signed in (`authentication_failed`, "Please run /login") is no crash: it ends `not_signed_in`, is not
@@ -622,7 +627,7 @@ copy's branch, and any other by its name. Its running count of thinking is not k
 
 ## Speaking, what needs him, and what changed
 
-The list is 56 commands, under its limit of 60 (`provost commands`), and every one is built.
+The list is 57 commands, under its limit of 60 (`provost commands`), and every one is built.
 
 - **His words.** `say` keeps them exactly, with the level and the place, and starts a turn of Provost: a short
   run (`RunKind::Conversation`) in `<home>/work/<product>/talk-<line>`,
@@ -636,7 +641,7 @@ The list is 56 commands, under its limit of 60 (`provost commands`), and every o
   them back; `take back` puts back what a turn changed on his words.
 - **What stands.** `stand` (a turn's) and `standing` (his: new, change, lift) keep rows with the words that made
   them; every agent package they bear on carries them.
-- **What needs him.** `needs` (the list, `vet.defaults`, a row's `detail`), `decide`, `park`, and `give` (a
+- **What needs him.** `needs` (the list, `vet.defaults`, a row's `detail`), `decide`, `park`, `dismiss` (he says it does not need him: not answered, pausing nothing, kept last in the list; `back` brings it back), and `give` (a
   figure, a date, a budget, a secret; `ask` settles that row). `give` with `what: "budget"`, a `release` and
   `cap_cents` sets that Release's budget, settles the money ask it names and wakes the line: it is what a button
   "Raise the budget to $X" calls. Where his answer in words settles an ask while no session can start (his

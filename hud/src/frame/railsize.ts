@@ -1,4 +1,4 @@
-// The width and the fold of "You and Provost", as this browser remembers them.
+// The width and the fold of "Provost Agent", as this browser remembers them.
 // Nothing here touches the page: the figures, their bounds, and the two keys of localStorage.
 // It is folded away until he opens it (item 247); his choice is then kept.
 

@@ -117,7 +117,7 @@ export interface LoopFigure {
   launched_ms: Ms;
   landed_ms: Ms;
   minutes: number;
-  paused_minutes: number;
+  waited_minutes: number;
   within: boolean;
   claimed: boolean;
   /** The Feature it was a pass over; null for a loop kept before passes were over Features. */
@@ -1012,7 +1012,8 @@ export interface TerminalTop {
 
 export interface AskRow {
   id: Id;
-  state: "open" | "parked" | "decided" | "lapsed";
+  /** "dismissed": he said it does not need him (item 275); it is kept, last in the list, and can be brought back. */
+  state: "open" | "parked" | "decided" | "lapsed" | "dismissed";
   holds: boolean;
   /** Among them since variations and bringing in: "remote", "landing", "dev_stop", "dev_cap", "deploy_unasked"; since the last pass: "machine_cap", "no_cap", "agent tool not signed in". */
   kind: string;

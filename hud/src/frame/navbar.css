@@ -1,9 +1,10 @@
 /* The navigation bar: a band of the frame under the banner, the full width of the page. Navigation, not content:
    no card, no box. Tabs are plain words; the one on carries a rule flush with the band's lower edge.
    Only the palette's own roles; the accent only as the dot on a tab that holds trouble. */
-#navbar{flex:none;position:relative;display:flex;align-items:stretch;gap:20px;height:36px;padding:0 28px;background:var(--tint);border-bottom:1px solid var(--line);container-type:inline-size;container-name:navbar;font-family:var(--sans)}
-#navbar .tabs{display:flex;align-items:stretch;gap:22px;min-width:0;flex:0 1 auto;overflow:hidden}
-#navbar .tabs a{display:flex;align-items:center;gap:6px;font-size:13px;line-height:20px;color:var(--ink2);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px;padding-top:2px}
+#navbar{flex:none;position:relative;display:flex;align-items:flex-start;gap:20px;min-height:36px;padding:0 28px;background:var(--tint);border-bottom:1px solid var(--line);container-type:inline-size;container-name:navbar;font-family:var(--sans)}
+/* A tab is never cut off or hidden (item 273): where the bar is too narrow for them all, they go on to a second row. */
+#navbar .tabs{display:flex;flex-wrap:wrap;align-items:stretch;gap:0 22px;min-width:0;flex:0 1 auto}
+#navbar .tabs a{display:flex;align-items:center;gap:6px;height:36px;box-sizing:border-box;font-size:13px;line-height:20px;color:var(--ink2);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px;padding-top:2px}
 #navbar .tabs a:hover{color:var(--ink)}
 #navbar .tabs a.on{color:var(--ink);font-weight:650;border-bottom-color:var(--ink)}
 #navbar .tabs a .n{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink2)}
@@ -11,7 +12,7 @@
 #navbar .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #navbar a:focus-visible,#navbar button:focus-visible{outline:2px solid var(--focus2);outline-offset:-2px;border-radius:3px}
 
-#navbar .lines{margin-left:auto;display:flex;align-items:center;gap:16px;flex:none;font-size:12.5px;color:var(--ink2);min-width:0}
+#navbar .lines{margin-left:auto;display:flex;align-items:center;gap:16px;flex:none;height:35px;font-size:12.5px;color:var(--ink2);min-width:0}
 #navbar .lines .none{color:var(--mut)}
 #navbar .switch{display:flex;align-items:stretch;height:36px}
 #navbar .switch a{display:flex;align-items:center;padding:2px 10px 0;color:var(--ink2);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px;border-left:1px solid var(--line2)}
@@ -37,12 +38,12 @@
 #navbar .pick .list a span{grid-column:1/3;color:var(--ink2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #navbar .pick .list a em{grid-row:1;grid-column:2;font-style:normal;color:var(--ink2);font-size:11.5px}
 #navbar .pick .list a.cmp{border-top:1px solid var(--line2);margin-top:4px}
-@container navbar (max-width: 860px){
+@container navbar (max-width: 1040px){
   #navbar .switch{display:none}
   #navbar .pick{display:inline-block}
   #navbar .lines a.compare{display:none}
   #navbar button.newvar .full{display:none}
-  #navbar .tabs{gap:16px}
+  #navbar .tabs{gap:0 16px}
 }
 
 /* the small form "+ New variation" opens: a sheet directly under the bar, over the top of the page */

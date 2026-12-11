@@ -1,5 +1,5 @@
 // Provost's window over a Product's own screen on DEV: the same parts as the HUD, drawn small, with no left rail.
-// The breadcrumb, the banner, what changed on this screen with "seen" and "vetted", and the same "You and Provost"
+// The breadcrumb, the banner, what changed on this screen with "seen" and "vetted", and the same "Provost Agent"
 // box with its About drop-down. He points at a thing on the screen and speaks about it.
 // It draws what the kernel gives through the window's own session; nothing is worked out here.
 

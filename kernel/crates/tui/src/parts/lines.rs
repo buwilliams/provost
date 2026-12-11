@@ -124,7 +124,7 @@ pub struct LineActs {
     pub put: Option<u64>,
     /// The Product can only be read here: every state is drawn, and no act.
     pub locked: bool,
-    /// Where the landed result is vetted, and where a landing that could not be made asks him.
+    /// Where the landed result is confirmed, and where a landing that could not be made asks him.
     pub changed: String,
     pub needs: String,
     /// The address he is at: the confirm opens and shuts by its `put`.
@@ -209,7 +209,7 @@ pub fn choosing_words(level: &str) -> &'static str {
     if level == "product" {
         "A chosen one is the main line at once, nothing merged. The others are set aside and kept, off DEV."
     } else {
-        "A chosen one is not landed at once: agents join it with what the line did since, about one loop, and you vet the result. The others are set aside and kept, off DEV."
+        "A chosen one is not landed at once: agents join it with what the line did since, about one loop, and you confirm the result. The others are set aside and kept, off DEV."
     }
 }
 
@@ -362,7 +362,7 @@ impl Lines {
                     format!("You chose {}. Chosen, not yet landed.", short_name(line))
                 }));
                 if !answer.b("at_once") {
-                    bits.push(second(" Agents join it with what the line did since, about one loop, and the result comes to you to vet."));
+                    bits.push(second(" Agents join it with what the line did since, about one loop, and the result comes to you to confirm."));
                 }
                 task_link(&mut bits, answer.at("task"), " The landing is ");
                 if !answer.list("set_aside").is_empty() {
@@ -828,7 +828,7 @@ impl Lines {
         // 6: where his choice leads.
         let leads = match chosen.s("state") {
             _ if chosen.is_null() => Item::new("Its Task").note("when it is chosen"),
-            "landed" => Item::new("The result is yours to vet").go(acts.changed.clone()),
+            "landed" => Item::new("The result is yours to confirm").go(acts.changed.clone()),
             "could_not" => Item::bits(vec![loud("! It needs you")]).go(acts.needs.clone()),
             _ => match (chosen.text("task"), chosen.text("task_href")) {
                 (Some(task), Some(href)) => Item::new(format!("Its Task · {task}")).go(href),
@@ -908,7 +908,7 @@ impl Lines {
         let mut lines: Vec<String> = vec![if at_product {
             format!("It becomes the main line of {} at once. Nothing is merged.", acts.product_name)
         } else {
-            "It is not landed at once: agents join it with what the line it was made from did since, about one loop, and the result comes to you to vet.".to_owned()
+            "It is not landed at once: agents join it with what the line it was made from did since, about one loop, and the result comes to you to confirm.".to_owned()
         }];
         if let Some(not_in_it) = preview.whole("landings_not_in_it") {
             lines.push(match not_in_it {
@@ -1092,7 +1092,7 @@ mod tests {
         assert_eq!(chosen, [Effect::Change { tag: "lines:main:4".to_owned(), name: "main".to_owned(), body: json!({ "product": "lantern", "variation": 4 }) }]);
         let answer = json!({ "change": 10, "line": a, "level": "feature", "at_once": false, "set_aside": [{ "n": 5, "letter": "B", "of": { "kind": "feature", "id": "FEA-9", "name": "x" } }], "came_off_dev": [], "task": { "id": "TSK-40", "href": "/p/lantern/t/TSK-40" } });
         assert_eq!(lines.answered("lines:main:4", &Ok(answer), Some(&acts(None))), Some(vec![Effect::Again]));
-        assert_eq!(lines.said_words(&acts(None)).as_deref(), Some("You chose variation A of FEA-9. Chosen, not yet landed. Agents join it with what the line did since, about one loop, and the result comes to you to vet. The landing is TSK-40. Set aside, and kept: variation B of FEA-9."));
+        assert_eq!(lines.said_words(&acts(None)).as_deref(), Some("You chose variation A of FEA-9. Chosen, not yet landed. Agents join it with what the line did since, about one loop, and the result comes to you to confirm. The landing is TSK-40. Set aside, and kept: variation B of FEA-9."));
         let back = lines.press("lines:undo:4", Some(&acts(None)), &[], None).unwrap();
         assert_eq!(back, [Effect::Change { tag: "lines:back:4".to_owned(), name: "main".to_owned(), body: json!({ "product": "lantern", "variation": 4, "back": true }) }]);
         let refused = Refusal { status: 409, code: "conflict".to_owned(), message: "made-up refusal".to_owned(), detail: Value::Null };

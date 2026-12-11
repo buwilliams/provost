@@ -80,7 +80,7 @@ pub fn nearest_of(banner: &Value, cap: &Value) -> Option<Near> {
     }
 }
 
-/// A budget that is spent, for the line by the box of "You and Provost".
+/// A budget that is spent, for the line by the box of "Provost Agent".
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spent {
     /// The whole line, in the rail's words.

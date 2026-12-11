@@ -38,6 +38,8 @@ const SIGN_IN_ASK: &str = "agent tool not signed in";
 const LIMIT_ASK: &str = "agent tool at its limit";
 /// The kind of the ask that says the command an agent tool is started by could not be started.
 const NO_COMMAND_ASK: &str = "agent tool would not start";
+/// The note of a run whose tool stopped at a budget of its own, in tokens.
+const OWN_BUDGET_NOTE: &str = "the agent tool stopped at its own budget of tokens and said nothing of what it used: it is not started again by itself";
 /// The note on the end of a run whose tool refused an action with nobody to ask, and went on without it.
 const REFUSED_NOTE: &str = "the agent tool refused an action with nobody to ask and went on without it: its work is not whole, and it is not started again by itself";
 
@@ -221,13 +223,10 @@ pub(crate) struct Chosen {
 }
 
 /// Who pays for a run on a tool (`Runner::paid_by`). `default`: it is the kernel's default tool.
-/// `place`: what the place says pays (`PROVOST_PAID_BY`).
+/// `place`: what the place says pays (`PROVOST_PAID_BY`). The rule is the front door's, which says the
+/// same on Configure before he chooses the tool.
 fn paid_by_of(row: &Adaptor, default: bool, place: PaidBy, env: &dyn Fn(&str) -> Option<String>) -> PaidBy {
-    if default {
-        return place;
-    }
-    let keyed = row.keys.iter().any(|name| env(name).is_some_and(|value| !value.is_empty()));
-    if place == PaidBy::ApiKey && keyed { PaidBy::ApiKey } else { PaidBy::SignIn }
+    provost_front::tools::paid_by(row.keys, default, place, env)
 }
 
 /// A cause that wakes a line's coordinating turn: (Product, line, cause, when it came by the kernel's clock).
@@ -1227,7 +1226,7 @@ impl Runner {
         // The tool ended at its own bound, which is what was left under the budget or his limit when it was
         // started: with what it says it cost written, that is reached, and the session is stopped as the
         // watch would have stopped it.
-        if held.stopped.is_none() && held.ending.is_none() && held.tool_end == Some(ToolEnd::Error) && !facts.ended() && matches!(gone, Gone::Exited(_)) {
+        if held.stopped.is_none() && held.ending.is_none() && matches!(held.tool_end, Some(ToolEnd::Error | ToolEnd::AtItsBudget)) && !facts.ended() && matches!(gone, Gone::Exited(_)) {
             if let Some(cents) = total
                 && let Err(refusal) = self.front.run_cost_so_far(product, id, cents) {
                     self.trouble(id, format!("{product} {id}: what it cost so far could not be written: {refusal}"));
@@ -1293,6 +1292,8 @@ impl Runner {
             (None, Gone::WouldNotStart(why) | Gone::NoCommand(why)) => (RunHow::WouldNotStart, Some(why.clone())),
             // The tool went on without an action it refused: whatever it then said of its end, the work is not whole.
             (None, Gone::Exited(_)) if held.tool_end == Some(ToolEnd::Refused) => (RunHow::Crashed, Some(REFUSED_NOTE.to_owned())),
+            // The tool stopped at a budget of its own: a new start would stop at the same place.
+            (None, Gone::Exited(_)) if held.tool_end == Some(ToolEnd::AtItsBudget) => (RunHow::Crashed, Some(OWN_BUDGET_NOTE.to_owned())),
             (None, Gone::Exited(Some(0))) => (RunHow::Finished, None),
             (None, Gone::Exited(_)) if self.said_its_end(product, &facts) => (RunHow::Finished, None),
             (None, Gone::Exited(Some(code))) => (RunHow::Crashed, Some(format!("its process ended with exit code {code}"))),
@@ -1314,8 +1315,9 @@ impl Runner {
             return;
         }
         // A crash is tried again at once: its session resumed where it began, else from its agent package.
-        // Not one whose tool refused an action: the same rules would refuse the same again.
-        if how == RunHow::Crashed && held.tool_end != Some(ToolEnd::Refused) && facts.attempts < self.tuning.tries && !self.state().stopping {
+        // Not one whose tool refused an action: the same rules would refuse the same again. Nor one whose
+        // tool stopped at its own budget, which is no crash.
+        if how == RunHow::Crashed && !matches!(held.tool_end, Some(ToolEnd::Refused | ToolEnd::AtItsBudget)) && facts.attempts < self.tuning.tries && !self.state().stopping {
             // What this attempt said it cost is kept.
             let facts = match total {
                 Some(cents) => match self.front.run_cost_so_far(product, id, cents) {
@@ -1416,6 +1418,17 @@ impl Runner {
             // One such ask is open already.
             Err(refusal) if refusal.detail.as_ref().is_some_and(|detail| detail.get("ask").is_some()) => {}
             Err(refusal) => self.trouble(&format!("ask {product}"), format!("{product}: the ask that the agent tool is not signed in could not be raised: {refusal}")),
+        }
+    }
+
+    /// He resumed the work or gave his word, and runs start on every tool again: the asks that a tool is
+    /// not signed in or is at its limit are over in every Product, so none stays open beside work that
+    /// goes on. A tool that still cannot work ends its next run the same way, and he is asked anew.
+    fn tool_asks_over(&self) {
+        for product in self.front.product_ids() {
+            if let Err(refusal) = self.front.tool_asks_over(&product, &[SIGN_IN_ASK, LIMIT_ASK]) {
+                self.trouble(&format!("ask {product}"), format!("{product}: the ask that the agent tool could not work could not be closed: {refusal}"));
+            }
         }
     }
 
@@ -1607,6 +1620,7 @@ impl RunnerPort for Runner {
         // His answer or his resume: he has signed the tool in again, or says to try. Runs start again.
         if matches!(cause, "his_answer" | "his_word") {
             self.state().signed_out.clear();
+            self.tool_asks_over();
         }
         self.pend(product, line, cause);
     }
@@ -1649,6 +1663,7 @@ impl RunnerPort for Runner {
         state.poked = true;
         drop(state);
         self.poke.notify_all();
+        self.tool_asks_over();
     }
 
     fn live(&self, product: &str, run: &str) -> Option<Live> {
@@ -1714,6 +1729,10 @@ mod tests {
         assert_eq!(paid_by_of(&CODEX, false, PaidBy::SignIn, &keyed), PaidBy::SignIn);
         // On a place where keys pay: that tool's own key, where the kernel was given one.
         assert_eq!((paid_by_of(&CODEX, false, PaidBy::ApiKey, &keyed), paid_by_of(&CODEX, false, PaidBy::ApiKey, &none)), (PaidBy::ApiKey, PaidBy::SignIn));
+        // Configure's line on who pays is said by the same rule over the same names, for every row.
+        for row in crate::adaptor::TABLE {
+            assert_eq!(row.keys, provost_front::tools::keys(row.tool.name), "{}", row.tool.name);
+        }
     }
 
     #[test]

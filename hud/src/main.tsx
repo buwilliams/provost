@@ -12,7 +12,7 @@ import { Settled } from "./parts/Section";
 import { keepPlace, placeAt, recallPlace, remember, stopsBelow, zoomIn, zoomKey, zoomOut } from "./frame/zoom";
 import { startLive } from "./live";
 import { page as notFound } from "./pages/NotFound";
-import { current, follow, go, hangs, listen, ofAThing, pageFile } from "./router";
+import { current, follow, go, hangs, listen, moved, ofAThing, pageFile, replace } from "./router";
 import type { Route, RouteName } from "./router";
 import "./style.css";
 
@@ -95,7 +95,10 @@ function App() {
 
   useEffect(() => listen(setRoute), []);
   useEffect(() => {
-    void load(route);
+    // The measures and what needs him are tabs of the Product: an address of the old kind goes to its tab.
+    const tab = moved(route);
+    if (tab !== null) replace(tab);
+    else void load(route);
   }, [route, load]);
 
   useEffect(() => {

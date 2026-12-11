@@ -5,17 +5,15 @@
 //! … > Releases > REL-2
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
 //! REL-2 Shelves · Release · current
-//! 2026-03-10 to 2026-03-30 · budget $1,000.00.
-//! 4 of 6 Features done. $712.36 spent since it
-//! began. Open. Due 03-30.
 //!
 //!  1 Needs you here (1)
 //!  2 Changed here (4) · 1 not seen
 //!  3 Features (6) · 4 done
 //!  4 Budget and dates
+//!    03-10 to 03-30 · $712.36 of $1,000.00
 //!  5 Its document · revision 1 · changed 03-17…
 //!  6 History
-//!  7 You and Provost
+//!  7 Provost Agent
 //!  8 Its Velocity · +0.260 ~
 //!  9 Runs · of its Features and their Tasks
 //! h Halt
@@ -83,30 +81,23 @@ fn kind_of(row: &Value, zone: &str) -> String {
     }
 }
 
-/// Its dates and its cap, in one line.
-fn one_line(row: &Value) -> String {
+/// Its dates and what it has spent of its budget, as figures under "Budget and dates": "03-10 to 03-30 ·
+/// $712.36 of $1,000.00". Where it stands is these figures and the Features' count, not a sentence (item 262).
+fn given_words(row: &Value) -> String {
     let dates = match (row.text("starts"), row.text("due")) {
-        (Some(starts), Some(due)) => format!("{starts} to {due}"),
-        (Some(starts), None) => format!("From {starts}, no due date"),
-        (None, Some(due)) => format!("Due {due}, no start date"),
-        (None, None) => "No dates: it stands outside the Product's figures".to_owned(),
+        (Some(starts), Some(due)) => format!("{} to {}", day_of(starts), day_of(due)),
+        (Some(starts), None) => format!("from {}, no due date", day_of(starts)),
+        (None, Some(due)) => format!("due {}, no start date", day_of(due)),
+        (None, None) => "no dates".to_owned(),
     };
-    format!("{dates} · {}.", row.whole("cap_cents").map_or_else(|| "no budget".to_owned(), |cap| format!("budget {}", money(cap))))
-}
-
-/// Where it stands: how much is done, what it has spent, and whether it is met.
-fn status_words(row: &Value, zone: &str) -> String {
-    let met = row.s("state") == "met";
-    let mut said = vec![format!("{} Features done.", of_words(row.i("features_done"), row.i("features_total")))];
-    if let Some(spent) = row.whole("spent_cents") {
-        said.push(format!("{}{}", money(spent), if met { " spent when it was met." } else { " spent since it began." }));
-    }
-    said.push(match row.s("state") {
-        "met" => row.whole("met_ms").map_or_else(|| "Met.".to_owned(), |ms| format!("Met {}.", stamp_of(ms, zone))),
-        "dropped" => "Dropped.".to_owned(),
-        _ => "Open.".to_owned(),
-    });
-    said.join(" ")
+    // A budget is on the Product's whole spend, so that is what stands beside it where the kernel gives it.
+    let budget = match (row.whole("spent_whole_cents").or(row.whole("spent_cents")), row.whole("cap_cents")) {
+        (Some(spent), Some(cap)) => format!("{} of {}", money(spent), money(cap)),
+        (None, Some(cap)) => format!("budget {}", money(cap)),
+        (Some(spent), None) => format!("{} spent, no budget", money(spent)),
+        (None, None) => "no budget".to_owned(),
+    };
+    format!("{dates} · {budget}")
 }
 
 /// The cost term's own figures, as given: what is spent, the cap, and what was already spent when it began.
@@ -192,14 +183,9 @@ impl Release {
         let id = thing.text("id");
         let open = thing.s("state") == "open";
         let features = page.list("features");
-        let given = Item::new("Budget and dates");
-        let given = if product_of(frame).is_none() || locked(frame) {
-            given.note("it can only be read here")
-        } else if !open {
-            given.note("as they stood: it is closed")
-        } else {
-            given.act("given:open")
-        };
+        // Its figures stand under it; it opens while the Release is open and the record takes a change.
+        let given = Item::new("Budget and dates").under(given_words(thing));
+        let given = if product_of(frame).is_none() || locked(frame) || !open { given } else { given.act("given:open") };
         let velocity = Item::new("Its Velocity");
         let velocity = if page.has("velocity") {
             let v = page.at("velocity");
@@ -220,9 +206,7 @@ impl Release {
             Item::new("Runs").note("of its Features and their Tasks").act("runs:show"),
         ];
         let mut screen = Screen::menu(id.or(cx.place.thing.as_deref()).unwrap_or("Release"), items)
-            .say_bits(head::title(id, thing.s("name"), vec![muted(kind_of(thing, cx.zone))]))
-            .say(one_line(thing))
-            .say(format!("{}{}", status_words(thing, cx.zone), thing.text("due").filter(|_| open).map(|due| format!(" Due {}.", day_of(due))).unwrap_or_default()));
+            .say_bits(head::title(id, thing.s("name"), vec![muted(kind_of(thing, cx.zone))]));
         if frame.at("banner").at("product").i("running") > 0 && !locked(frame) {
             screen = screen.act(LetterAct::new(Letter::H, "Halt", Press::act("Halt what runs here", "work:halt-under").off(self.busy)).confirm("Halt what runs here: stop every agent under this Release now; the rest of the Product goes on."));
         }
@@ -235,7 +219,9 @@ impl Release {
         let thing = page.at("thing");
         let features = page.list("features");
         let mut screen = Screen::items("Features", features.iter().map(|row| rows::feature_item(row, true, false, cx.zone)).collect());
-        screen = if features.is_empty() { screen.say("This Release has no Feature yet.") } else { screen.say(format!("{} Features; {} done.", features.len(), thing.i("features_done"))) };
+        if features.is_empty() {
+            screen = screen.say("This Release has no Feature yet.");
+        }
         // A Feature is made in a Release that is still open; one that is met or dropped takes no more.
         if locked(cx.frame) || thing.s("state") != "open" || product_of(cx.frame).is_none() { screen } else { screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Feature", "new:feature:open"))) }
     }
@@ -451,17 +437,17 @@ mod tests {
     }
 
     #[test]
-    fn a_release_says_its_dates_its_cap_and_where_it_stands() {
+    fn a_release_says_its_kind_and_its_figures() {
         let open = json!({ "id": "REL-2", "current": true, "state": "open", "starts": "2026-03-10", "due": "2026-03-30", "cap_cents": 100_000, "features_done": 4, "features_total": 6, "spent_cents": 71_236, "met_ms": null });
         assert_eq!(kind_of(&open, "UTC"), "Release · current");
-        assert_eq!(one_line(&open), "2026-03-10 to 2026-03-30 · budget $1,000.00.");
-        assert_eq!(status_words(&open, "UTC"), "4 of 6 Features done. $712.36 spent since it began. Open.");
+        assert_eq!(given_words(&open), "03-10 to 03-30 · $712.36 of $1,000.00");
         assert_eq!(cap_was(&open), "1000.00");
         let met = json!({ "id": "REL-1", "current": false, "state": "met", "starts": "2026-02-28", "due": null, "cap_cents": null, "features_done": 4, "features_total": 4, "spent_cents": 32_000, "met_ms": 1_774_094_400_000_i64 });
         assert_eq!(kind_of(&met, "UTC"), "Release · met 03-21");
-        assert_eq!(one_line(&met), "From 2026-02-28, no due date · no budget.");
-        assert_eq!(status_words(&met, "UTC"), "4 of 4 Features done. $320.00 spent when it was met. Met 03-21 12:00.");
+        assert_eq!(given_words(&met), "from 02-28, no due date · $320.00 spent, no budget");
         assert_eq!(kind_of(&json!({ "state": "open", "starts": null, "due": null }), "UTC"), "Release · undated");
-        assert_eq!(one_line(&json!({ "starts": null, "due": null, "cap_cents": null })), "No dates: it stands outside the Product's figures · no budget.");
+        assert_eq!(given_words(&json!({ "starts": null, "due": null, "cap_cents": null })), "no dates · no budget");
+        // A budget is on the Product's whole spend: that stands beside it where the kernel gives it.
+        assert_eq!(given_words(&json!({ "starts": null, "due": "2026-03-30", "cap_cents": 100_000, "spent_cents": 10, "spent_whole_cents": 71_236 })), "due 03-30, no start date · $712.36 of $1,000.00");
     }
 }

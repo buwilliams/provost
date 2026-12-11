@@ -142,7 +142,7 @@ try {
   kernel.kill("SIGTERM");
 }
 
-const lines = ["# Pictures of the Deploy tab", "", "Taken by `hud/dev/deploy-shots.mjs` against the stand-in kernel (made-up Products: Lantern, Quill). The number is the width; `-rail`: \"You and Provost\" open.", "", "| Picture | Address | What it shows | Bars | Measured |", "|---|---|---|---|---|"];
+const lines = ["# Pictures of the Deploy tab", "", "Taken by `hud/dev/deploy-shots.mjs` against the stand-in kernel (made-up Products: Lantern, Quill). The number is the width; `-rail`: \"Provost Agent\" open.", "", "| Picture | Address | What it shows | Bars | Measured |", "|---|---|---|---|---|"];
 for (const row of index) lines.push("| " + [row.file, "`" + row.address + "`", row.says, row.marks, row.found.join("; ") || "nothing wrong"].join(" | ") + " |");
 fs.writeFileSync(path.join(OUT, "INDEX.md"), lines.join("\n") + "\n");
 console.log(index.length + " pictures in " + OUT);

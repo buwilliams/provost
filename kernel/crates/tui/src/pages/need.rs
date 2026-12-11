@@ -10,13 +10,13 @@
 //!  1 Answer
 //!  2 Keep the default "a password"
 //!  3 Later
-//!  4 And for every time: no
-//!  5 If you say nothing
-//!  6 The record's words
-//!  7 What it touches (2)
-//!  8 The run that raised it · RUN-31
-//!  9 You and Provost
-//! 1-9 open · Tab type · 0 or Esc back · q leave
+//!  4 Dismiss
+//!  5 And for every time: no
+//!  6 If you say nothing
+//!  7 The record's words
+//!  8 What it touches (2)
+//!  9 The run that raised it · RUN-31
+//! 1-9 open · Tab type · 0 or Esc back · q leave        (10, Provost Agent, is on the next page)
 //! ```
 //!
 //! Its screens: `""` (the above); what "Answer" opens, which is what answers it: `"words"` (his words in one
@@ -25,8 +25,12 @@
 //! way to the cost figure); and `"nothing"`, `"record"` and `"touches"`, to read. An item keeps its number
 //! whether or not it applies; one that does not is said quietly and opens nothing.
 //!
+//! Every thing that needs him has three kinds of answer (item 275): its own (Answer, Keep the default), Later,
+//! and Dismiss, by which he says it does not need him: it is not answered, pauses nothing, and is kept under
+//! "Dismissed" on the list, where its page has "Bring it back" (item 276).
+//!
 //! A choice that ran on its default is his to vet: 1 is "Keep" and 2 "Reverse" (the answer's field). Later
-//! puts him back on the list; after any other answer the screen stays, and says how it stands, with "Put it
+//! and Dismiss put him back on the list; after any other answer the screen stays, and says how it stands, with "Put it
 //! back" and "What stands" where the HUD has them.
 //!
 //! The box for a Product's remote is `hud/src/parts/bring.tsx`, RemoteBox; its words are written here.
@@ -93,8 +97,8 @@ pub fn page(_place: &Place) -> Box<dyn Page> {
     })
 }
 
-/// A choice that ran on its default and that he has neither vetted nor decided: the kernel's own rule for
-/// "Yours to vet" (`front/src/commands/needs.rs`). The HUD's page also counts one he has decided since; here
+/// A choice that ran on its default and that he has neither confirmed nor decided: the kernel's own rule for
+/// "Yours to confirm" (`front/src/commands/needs.rs`). The HUD's page also counts one he has decided since; here
 /// the screen stays after his answer, so it says what the kernel holds.
 fn to_vet(ask: &Value) -> bool {
     ask.b("ran_on_default") && ask.s("state") == "open"
@@ -111,11 +115,12 @@ fn pill(ask: &Value) -> (&'static str, bool) {
         return ("for later", false);
     }
     if to_vet(ask) {
-        return ("yours to vet", false);
+        return ("yours to confirm", false);
     }
     match ask.s("state") {
         "decided" => ("answered", false),
         "lapsed" => ("lapsed", false),
+        "dismissed" => ("dismissed by you", false),
         _ if ask.b("holds") => ("pauses work", true),
         _ => ("pauses nothing", false),
     }
@@ -147,6 +152,9 @@ pub fn kind_words(ask: &Value) -> String {
 fn work_words(ask: &Value) -> &'static str {
     if ask.s("state") == "parked" {
         return "Put off by you. It pauses nothing.";
+    }
+    if ask.s("state") == "dismissed" {
+        return "Dismissed by you. It pauses nothing.";
     }
     if ask.b("ran_on_default") {
         return "The work went on by the default.";
@@ -288,7 +296,7 @@ impl Need {
             screen = screen.say(format!("Attached. Its record and its code are now stored at {stored}, and pushed there as they change."));
         }
         screen = screen.say(ask.s("question"));
-        let settled = !self.done && !answerable(ask) && ask.s("state") != "lapsed";
+        let settled = !self.done && !answerable(ask) && !matches!(ask.s("state"), "lapsed" | "dismissed");
         if settled {
             // His answer stands before the line of how it stands: it is what he came back to read.
             let was = match (ask.text("answer"), ask.b("ran_on_default"), ask.text("default")) {
@@ -310,7 +318,7 @@ impl Need {
             let later = match ask.s("state") {
                 "parked" => Item::new("Bring it back").act("back-in").off(off),
                 "open" if !to_vet(ask) => Item::new("Later").act("park").off(off),
-                _ => Item::new("Later").note("it is yours to vet, not to put off"),
+                _ => Item::new("Later").note("it is yours to confirm, not to put off"),
             };
             if to_vet(ask) {
                 // A choice that ran on its default: the default stands as his, or he says what it should be.
@@ -334,14 +342,20 @@ impl Need {
                 });
             }
             items.push(later);
+            // The third answer (item 275): it does not need him. Not answered, pausing nothing, kept under "Dismissed".
+            items.push(if to_vet(ask) { Item::new("Dismiss").note("it is yours to confirm: keep it or reverse it") } else { Item::new("Dismiss").note("it does not need you: it pauses nothing more").act("dismiss").off(off) });
             items.push(every);
             screen = screen.say(match gives {
-                Gives::Secret => "A secret is given in its own box, never in words. Anything else about it is said in You and Provost (Tab).",
-                Gives::Remote => "Its remote is given in its own box. Anything else about it is said in You and Provost (Tab).",
-                _ => "Or say it in You and Provost (Tab).",
+                Gives::Secret => "A secret is given in its own box, never in words. Anything else about it is said to the Provost Agent (Tab).",
+                Gives::Remote => "Its remote is given in its own box. Anything else about it is said to the Provost Agent (Tab).",
+                _ => "Or say it to the Provost Agent (Tab).",
             });
         } else if ask.s("state") == "lapsed" {
             screen = screen.say("It lapsed. It pauses nothing any more.");
+        } else if ask.s("state") == "dismissed" {
+            let when = ask.whole("decided_ms").map(|ms| format!(" {}", stamp_of(ms, cx.zone))).unwrap_or_default();
+            screen = screen.say(format!("Dismissed by you{when}. It was not answered, and it pauses nothing."));
+            items.push(Item::new("Bring it back").note("open again").act("undismiss").off(self.busy));
         } else {
             let mut said: Vec<String> = Vec::new();
             if let Some(ms) = ask.whole("decided_ms") {
@@ -351,13 +365,13 @@ impl Need {
                 said.push(format!("By what stands, {by}."));
             }
             if let Some(ms) = ask.whole("vetted_ms") {
-                said.push(format!("Vetted by you {}.", stamp_of(ms, cx.zone)));
+                said.push(format!("Confirmed by you {}.", stamp_of(ms, cx.zone)));
             }
             if !said.is_empty() {
                 screen = screen.say(said.join(" "));
             }
             let back = Item::new("Put it back");
-            items.push(if ask.b("ran_on_default") && ask.has("vetted_ms") { back.note("yours to vet again").act("unvet").off(self.busy) } else { back.note("only for a default you kept") });
+            items.push(if ask.b("ran_on_default") && ask.has("vetted_ms") { back.note("yours to confirm again").act("unvet").off(self.busy) } else { back.note("only for a default you kept") });
             let stands = Item::new("What stands");
             items.push(match (ask.text("settled_by"), product.text("href")) {
                 (Some(by), Some(href)) => stands.note(by).go(page_under(href, "configure?tab=stands")),
@@ -406,7 +420,7 @@ impl Need {
         }
         let named = releases_of(ask, detail).iter().map(|release| thing_words(release)).collect::<Vec<_>>().join("; ");
         let mut screen = Screen::form("Answer", fields, vec![Item::new("Save them").act("dates").off(self.busy), Item::new("Answer in your own words").sub("words")])
-            .say(format!("Set them here, or say it in You and Provost (Tab): {named}."))
+            .say(format!("Set them here, or say it to the Provost Agent (Tab): {named}."))
             .say("Only what you fill in is sent.")
             .tab(Tab::Place);
         screen.refusal = self.refused(At::Dates);
@@ -576,6 +590,8 @@ impl Page for Need {
             }
             "park" => self.change("parked", "park", json!({ "product": product, "ask": id })),
             "back-in" => self.change("here", "park", json!({ "product": product, "ask": id, "back": true })),
+            "dismiss" => self.change("parked", "dismiss", json!({ "product": product, "ask": id })),
+            "undismiss" => self.change("here", "dismiss", json!({ "product": product, "ask": id, "back": true })),
             "unvet" => self.change("here", "vetted", json!({ "product": product, "ask": id, "undo": true })),
             "dates" => {
                 if self.busy {
@@ -658,7 +674,7 @@ impl Page for Need {
                     vec![Effect::Again]
                 }
                 "here" => vec![Effect::Again],
-                // Put off, he is back on the list he came from.
+                // Put off or dismissed, he is back on the list he came from.
                 "parked" => vec![Effect::Back],
                 // Answered, the screen stays and says how it stands: what asked for the answer closes.
                 _ => {
@@ -712,7 +728,7 @@ mod tests {
     #[test]
     fn the_kind_of_ask_and_how_it_stands_are_said_in_plain_words() {
         assert_eq!(pill(&json!({ "state": "open", "holds": true })), ("pauses work", true));
-        assert_eq!(pill(&json!({ "state": "open", "ran_on_default": true, "vetted_ms": null })), ("yours to vet", false));
+        assert_eq!(pill(&json!({ "state": "open", "ran_on_default": true, "vetted_ms": null })), ("yours to confirm", false));
         assert_eq!(thing_words(&json!({ "kind": "release", "id": "REL-3", "name": "Later" })), "REL-3 Later");
         assert_eq!(kind_words(&json!({ "kind": "dates", "his_alone": true })), "dates only you can set");
         assert_eq!(kind_words(&json!({ "kind": "remote", "his_alone": true })), "remote, yours alone");
@@ -738,7 +754,7 @@ mod tests {
         assert_eq!(said, ["Which order?", "Your answer: By date", "ASK-7 · answered · at Lantern", "Settled 03-21 12:00. By what stands, STD-1."]);
         let super::super::Body::Menu(items) = &screen.body else { panic!("a menu") };
         let labels: Vec<String> = items.iter().map(|item| crate::menu::plain(&item.label)).collect();
-        assert_eq!(labels, ["Put it back", "What stands", "If you say nothing", "The record's words", "What it touches (0)", "The run that raised it", "You and Provost"]);
+        assert_eq!(labels, ["Put it back", "What stands", "If you say nothing", "The record's words", "What it touches (0)", "The run that raised it", "Provost Agent"]);
         // "Put it back" is of a default he kept: here it keeps its number and opens nothing.
         assert!(items[0].press.is_none());
         assert_eq!(items[1].press.as_ref().map(|press| press.act.clone()), Some(crate::menu::Act::Go("/p/lantern/configure?tab=stands".to_owned())));

@@ -302,13 +302,30 @@ fn configure_says_what_differs_for_codex_before_he_chooses_it_and_under_it_once_
     let codex = &choices[1];
     assert_eq!((&codex["shown"], &codex["command"], &codex["loads"], &codex["cost_about"]), (&json!("Codex"), &json!("codex"), &json!(["AGENTS.md"]), &json!(true)));
     let differs: Vec<&str> = codex["differs"].as_array().unwrap().iter().map(|line| line.as_str().unwrap()).collect();
-    assert_eq!(differs.len(), 4, "{differs:?}");
-    // Each in whole sentences he can read with no other page open: cost, when the figure comes, a terminal reopened, the sandbox.
-    assert!(differs[0].starts_with("Codex reports tokens, not dollars. Cost here is an estimate at the published rate") && differs[0].contains("not your bill"), "{}", differs[0]);
-    assert!(differs[1].contains("only when a session ends") && differs[1].contains("the overrun can be a whole session"), "{}", differs[1]);
-    assert!(differs[2].contains("`codex resume --last`") && differs[2].contains("can pick the wrong one"), "{}", differs[2]);
-    assert!(differs[3].contains("`--dangerously-bypass-approvals-and-sandbox`") && differs[3].contains("it refuses nothing"), "{}", differs[3]);
+    assert_eq!(differs.len(), 7, "{differs:?}");
+    // Each in whole sentences he can read with no other page open: what the figure leaves out, what bounds the spend,
+    // when the figure comes, a Feature's building unseen, the question that is his, a terminal reopened, the sandbox.
+    assert!(differs[0].starts_with("Codex reports tokens, not dollars. Cost here is an estimate at the published rate") && differs[0].contains("leaves out Codex's own helpers and any session stopped and never resumed") && differs[0].contains("not your bill"), "{}", differs[0]);
+    // This kernel's place says his sign-in pays: his plan's own limit, where the sign-in is his plan, is what bounds the spend.
+    let plan_line = "Codex's own sign-in pays here. Where that is your plan, the plan's own limit bounds what is spent.";
+    assert_eq!(differs[1], plan_line);
+    assert!(differs[2].contains("only when a session ends") && differs[2].contains("the overrun can be a whole session"), "{}", differs[2]);
+    assert!(differs[3].contains("built by Codex's helpers is unseen"), "{}", differs[3]);
+    assert!(differs[4].contains("asks once for each folder whether to trust it") && differs[4].contains("saves the answer in its own settings") && differs[4].contains("yours to answer"), "{}", differs[4]);
+    assert!(differs[5].contains("`codex resume --last`") && differs[5].contains("can pick the wrong one"), "{}", differs[5]);
+    assert!(differs[6].contains("`--dangerously-bypass-approvals-and-sandbox`") && differs[6].contains("it refuses nothing"), "{}", differs[6]);
     assert!(differs.iter().all(|line| line.ends_with('.')));
+    // Where the place says an API key pays, that one line says so instead, before he chooses the tool and under it:
+    // but only where a key of Codex's own is in the kernel's environment, as each Codex run's row records it. A place
+    // with a key for Claude Code alone says the sign-in line.
+    let keyed = world_with(|settings| settings.paid_by = provost_front::model::PaidBy::ApiKey);
+    pebble(&keyed);
+    let on_key = configure(&keyed);
+    let codex_keyed = provost_front::tools::keys("codex").iter().any(|name| std::env::var(name).is_ok_and(|value| !value.is_empty()));
+    let key_line = if codex_keyed { "An API key pays here. Nothing bounds what is spent but this figure, which runs low: a budget or a limit of yours stops late." } else { plan_line };
+    assert_eq!((on_key["agents"][1]["differs"][1].as_str(), on_key["agents"][1]["differs"].as_array().map(Vec::len)), (Some(key_line), Some(7)));
+    keyed.owner("change", json!({ "product": PEBBLE, "thing": PEBBLE, "agent": "codex" })).unwrap();
+    assert_eq!(configure(&keyed)["agent"]["differs"][1], key_line);
     // Nothing differs for the default, and the line under the setting is empty while he is on it.
     assert_eq!((&choices[0]["differs"], &shown["agent"]["differs"]), (&json!([]), &json!([])));
 

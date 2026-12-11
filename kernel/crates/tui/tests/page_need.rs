@@ -27,16 +27,16 @@ fn an_ask_is_its_question_and_one_menu_of_what_he_can_do_and_read() {
         walk.sees("The Release 'Later' has no dates. When does").sees("ASK-1 · ! pauses work · at REL-3");
         assert_eq!(
             items(walk),
-            [" 1 Answer", " 2 Keep the default", " 3 Later", " 4 And for every time: no", " 5 If you say nothing", " 6 The record's words", " 7 What it touches (2)", " 8 The run that raised it", " 9 You and Provost"]
+            [" 1 Answer", " 2 Keep the default", " 3 Later", " 4 Dismiss", " 5 And for every time: no", " 6 If you say nothing", " 7 The record's words", " 8 What it touches (2)", " 9 The run that raised it"]
         );
         assert!(walk.keys_line().contains("Tab type") && walk.keys_line().contains("Esc back"), "{}", walk.keys_line());
         // What it says to read is one level down, and Esc comes back from each.
-        walk.keys("5").holds();
+        walk.keys("6").holds();
         walk.sees("The default: There is none: only your word").sees("The work: The work that needs this is paused");
         assert_eq!(walk.way().last().map(String::as_str), Some("If you say nothing"));
-        walk.keys("<6").holds();
-        walk.sees("ASK-1 · dates only you can set · at REL-3").sees("Its two Features stay outside Velocity and").sees("Raised by a made-up agent, ");
         walk.keys("<7").holds();
+        walk.sees("ASK-1 · dates only you can set · at REL-3").sees("Its two Features stay outside Velocity and").sees("Raised by a made-up agent, ");
+        walk.keys("<8").holds();
         walk.sees("Product Lantern").sees("REL-3 Later");
         walk.open_item("REL-3 Later");
         assert_eq!(walk.app.address(), "/p/lantern/r/REL-3");
@@ -44,12 +44,12 @@ fn an_ask_is_its_question_and_one_menu_of_what_he_can_do_and_read() {
     // In a wide window the line under the question is whole.
     let mut walk = world.walk();
     walk.go(ASK_1);
-    walk.sees("ASK-1 · ! pauses work · at REL-3").sees(" 1 Answer · set them here").sees("Or say it in You and Provost (Tab).");
-    // A choice that ran on its default is his to vet: Keep, or Reverse.
+    walk.sees("ASK-1 · ! pauses work · at REL-3").sees(" 1 Answer · set them here").sees("Or say it to the Provost Agent (Tab).");
+    // A choice that ran on its default is his to confirm: Keep, or Reverse.
     walk.go(ASK_2).holds();
-    walk.sees("ASK-2 · yours to vet · at FEA-9");
+    walk.sees("ASK-2 · yours to confirm · at FEA-9");
     walk.sees(" 1 Keep · the default stands, as yours: No: a follower sees new pages").sees(" 2 Reverse · say what it should be");
-    walk.keys("5");
+    walk.keys("6");
     walk.sees("The default: No: a follower sees new pages when they next open the shelf.").sees("The work: The work went on by the default.");
 }
 
@@ -77,22 +77,22 @@ fn his_answer_in_his_own_words_settles_it_and_the_screen_says_how_it_stands() {
     assert_eq!((held["state"].as_str(), held["answer"].as_str()), (Some("decided"), Some("Yes - tell them, [quietly] + once a day, q.")));
     // The field has closed; he is on the ask, which says the answer.
     assert_eq!((walk.app.address(), walk.app.mode_name(), walk.way()), (ASK_2, "menu", way));
-    walk.holds().sees("Your answer: Yes - tell them, [quietly] +").sees_no("Reverse").sees_no("yours to vet");
+    walk.holds().sees("Your answer: Yes - tell them, [quietly] +").sees_no("Reverse").sees_no("yours to confirm");
     assert_eq!(items(&walk)[..2], [" 1 Put it back", " 2 What stands"]);
 }
 
 #[test]
-fn the_default_is_kept_as_his_and_can_be_put_back_to_vet() {
+fn the_default_is_kept_as_his_and_can_be_put_back_to_confirm() {
     let world = support::lantern();
     let mut walk = world.walk();
     walk.go(ASK_2);
     walk.open_item("Keep");
     assert_eq!(walk.app.address(), ASK_2);
     assert!(ask(&world, "ASK-2")["vetted_ms"].is_i64(), "the kernel holds it as vetted");
-    walk.holds().sees("Your answer: No: a follower sees new pages").sees("ASK-2 · answered · at FEA-9").sees("Vetted by you ").sees(" 1 Put it back · yours to vet again");
+    walk.holds().sees("Your answer: No: a follower sees new pages").sees("ASK-2 · answered · at FEA-9").sees("Confirmed by you ").sees(" 1 Put it back · yours to confirm again");
     walk.open_item("Put it back");
     assert_eq!(walk.app.address(), ASK_2);
-    walk.sees("yours to vet").sees(" 1 Keep");
+    walk.sees("yours to confirm").sees(" 1 Keep");
     assert!(ask(&world, "ASK-2")["vetted_ms"].is_null());
 }
 
@@ -103,7 +103,7 @@ fn the_default_is_kept_for_every_time() {
     walk.go(ASK_2);
     // A press turns it; it goes with the answer.
     walk.open_item("And for every time: no");
-    walk.sees(" 4 And for every time: yes");
+    walk.sees(" 5 And for every time: yes");
     assert_eq!(ask(&world, "ASK-2")["state"], "open", "turning it changes nothing in the record");
     walk.open_item("Keep");
     assert_eq!(ask(&world, "ASK-2")["state"], "decided");
@@ -111,9 +111,31 @@ fn the_default_is_kept_for_every_time() {
     let history = world.read("/api/history?product=lantern");
     assert_eq!(history["entries"][0]["command"], "decide", "{}", history["entries"][0]);
     assert!(serde_json::to_string(&history["entries"][0]).unwrap().contains("STD-1"), "a standing answer was made: {}", history["entries"][0]);
-    // The screen stays, and says how it stands: decided, and no longer his to vet.
+    // The screen stays, and says how it stands: decided, and no longer his to confirm.
     assert_eq!(walk.app.address(), ASK_2);
-    walk.holds().sees("Your answer: No: a follower sees new pages").sees_no("yours to vet").sees(" 2 What stands");
+    walk.holds().sees("Your answer: No: a follower sees new pages").sees_no("yours to confirm").sees(" 2 What stands");
+}
+
+#[test]
+fn dismiss_puts_him_back_on_the_list_under_dismissed_and_bring_it_back_opens_it_again() {
+    let world = support::lantern();
+    let mut walk = world.phone();
+    walk.keys("211");
+    // The third answer (item 275): it does not need him.
+    walk.sees(" 3 Later").sees(" 4 Dismiss").sees(" 5 And for every time: no");
+    walk.open_item("Dismiss");
+    // Dismissed, he is back on the list he came from; it is kept there in a group of its own (item 276).
+    assert_eq!((walk.app.address(), walk.way()), ("/p/lantern/needs", vec!["Products".to_owned(), "Lantern".to_owned(), "Needs you".to_owned()]));
+    assert_eq!(ask(&world, "ASK-1")["state"], "dismissed");
+    walk.sees("Dismissed").sees_no("Pauses work").sees_no("For later");
+    walk.open_item("The Release 'Later'").holds();
+    walk.sees("ASK-1 · dismissed by you").sees("Dismissed by you ").sees(" 1 Bring it back · open again").sees_no(" 3 Later");
+    walk.open_item("Bring it back");
+    // He stays on the ask, which is read again: open, pausing work as before.
+    assert_eq!(walk.app.address(), ASK_1);
+    walk.holds();
+    assert_eq!(ask(&world, "ASK-1")["state"], "open");
+    walk.sees("ASK-1 · ! pauses work").sees(" 4 Dismiss");
 }
 
 #[test]
@@ -128,7 +150,7 @@ fn later_puts_him_back_on_the_list_and_bring_it_back_opens_it_again() {
     assert_eq!(ask(&world, "ASK-1")["state"], "parked");
     walk.open_item("The Release 'Later'").holds();
     walk.sees("ASK-1 · for later").sees(" 3 Bring it back");
-    walk.keys("5").sees("The work: Put off by you. It pauses nothing.");
+    walk.keys("6").sees("The work: Put off by you. It pauses nothing.");
     walk.keys("<");
     walk.open_item("Bring it back");
     // He stays on the ask, which is read again.
@@ -145,7 +167,7 @@ fn dates_are_given_for_each_release_and_the_last_carries_the_ask() {
     walk.open_item("Answer").holds();
     // A form of several fields is a menu of them, each showing what stands, then its numbered Save.
     assert_eq!((walk.app.mode_name(), walk.way().last().map(String::as_str)), ("menu", Some("Answer")));
-    walk.sees("Set them here, or say it in You and Provost").sees("(Tab): REL-3").sees("Only what you fill in is sent.");
+    walk.sees("Set them here, or say it to the Provost Agent").sees("(Tab): REL-3").sees("Only what you fill in is sent.");
     assert_eq!(items(&walk), [" 1 Start of REL-3", " 2 Due date of REL-3", " 3 Save them", " 4 Answer in your own words"]);
     // The words box under it has a name of its own: line 1 never reads "Answer > Answer".
     walk.keys("4");
@@ -209,9 +231,9 @@ fn a_secret_is_given_in_its_own_box_and_never_drawn() {
     walk.sees(&format!("{id} · ! pauses work · at Lantern")).sees(" 1 Answer · give it here").sees(" 3 Later");
     walk.sees("A secret is given in its own box, never in words. Anything else about it is");
     // Words, a default and "for every time" mean nothing for it: they keep their numbers, and open nothing.
-    walk.keys("2").keys("4");
+    walk.keys("2").keys("5");
     assert_eq!(walk.way().last().map(String::as_str), Some(id.as_str()));
-    walk.sees(" 4 And for every time: no");
+    walk.sees(" 5 And for every time: no");
     walk.open_item("Answer").holds();
     assert_eq!(walk.app.mode_name(), "field");
     walk.sees("MAIL_KEY").sees("Give it here. It is locked away at once and written in no file of the");
@@ -277,7 +299,7 @@ fn a_remote_is_attached_in_its_own_box() {
     let mut walk = world.walk();
     walk.go(&at).holds();
     walk.sees("pauses nothing · at ").sees(" 1 Answer · attach it here");
-    walk.sees("Its remote is given in its own box. Anything else about it is said in You");
+    walk.sees("Its remote is given in its own box. Anything else about it is said to the");
     walk.open_item("Answer");
     assert_eq!(walk.app.mode_name(), "field");
     walk.sees("Attach it here. Until then its record and its code are on this machine only.").sees("Its remote · a git address or a path");

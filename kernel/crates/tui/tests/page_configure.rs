@@ -64,7 +64,7 @@ fn configure_is_a_menu_of_the_seven_and_every_screen_under_it_is_one_level() {
         assert_eq!(walk.way(), ["Products", "Lantern", "Configure"]);
         assert!(walk.lines()[1].starts_with("V "), "{}", walk.text());
         walk.sees("Configure Lantern");
-        assert!(said(walk).contains("Change a row here, or say it in You and Provost (Tab): both change the same rows."), "{}", walk.text());
+        assert!(said(walk).contains("Change a row here, or say it to the Provost Agent (Tab): both change the same rows."), "{}", walk.text());
         // The HUD's seven tabs, as seven numbered items; deleting the Product is here and nowhere else.
         walk.sees(" 1 Budget and dates").sees(" 2 Outcomes (3)").sees(" 3 Releases (4)").sees(" 4 Features (14)").sees(" 5 Tasks (15)").sees(" 6 What stands (1)").sees(" 7 Documents").sees("x Delete");
 
@@ -122,10 +122,11 @@ fn configure_is_a_menu_of_the_seven_and_every_screen_under_it_is_one_level() {
         walk.holds();
         assert_eq!(walk.app.address(), "/p/lantern/configure?tab=outcomes");
         assert_eq!(walk.way(), ["Products", "Lantern", "Configure", "Outcomes"]);
-        walk.sees("3 Outcomes. A row opens it").sees(" · 5 of 5").sees(" 9 About these rows").sees("a New").sees_no("x Delete");
+        // No sentence stands over the rows: how many there are is on the item that led here.
+        walk.sees_no("A row opens it").sees_no("3 Outcomes.").sees(" 1 OUT-1 ").sees(" 3 OUT-3 ").sees(" · 5 of 5").sees(" 9 About these rows").sees("a New").sees_no("x Delete");
         walk.keys("9");
         walk.holds();
-        assert!(said(walk).contains("Open a row to change it: it can be renamed there, and what is not yet done can be moved or set aside. Earlier values are in history. Or say it in You and Provost (Tab)."), "{}", walk.text());
+        assert!(said(walk).contains("Open a row to change it: it can be renamed there, and what is not yet done can be moved or set aside. Earlier values are in history. Or say it to the Provost Agent (Tab)."), "{}", walk.text());
         walk.sees(" 1 History");
         walk.keys("<");
         open_row(walk, "OUT-3");
@@ -165,14 +166,14 @@ fn configure_is_a_menu_of_the_seven_and_every_screen_under_it_is_one_level() {
         walk.keys("3");
         walk.holds();
         assert_eq!(walk.app.address(), "/p/lantern/configure?tab=releases");
-        walk.sees("4 Releases.");
+        walk.sees(" 4 REL-").sees_no("4 Releases.");
         walk.keys("9");
         assert!(said(walk).contains("Their dates and budgets are under Budget and dates."), "{}", walk.text());
         walk.keys("<<");
         walk.keys("4");
         walk.holds();
         assert_eq!(walk.app.address(), "/p/lantern/configure?tab=features");
-        walk.sees("14 Features.").sees("1-8 of 14 · n next · p before");
+        walk.sees_no("14 Features.").sees("1-8 of 14 · n next · p before");
         open_row(walk, "FEA-12");
         walk.holds();
         assert!(said(walk).contains("Outcome: OUT-3 · Release: REL-3 · State: planned"), "{}", walk.text());
@@ -184,7 +185,7 @@ fn configure_is_a_menu_of_the_seven_and_every_screen_under_it_is_one_level() {
         walk.keys("5");
         walk.holds();
         assert_eq!(walk.app.address(), "/p/lantern/configure?tab=tasks");
-        walk.sees("15 Tasks.");
+        walk.sees(" 1 TSK-").sees_no("15 Tasks.");
         walk.keys("9");
         assert!(said(walk).contains("A Task is a note of something owed on a Feature; the Feature is done only when none is open."), "{}", walk.text());
         walk.keys("<");
@@ -199,7 +200,7 @@ fn configure_is_a_menu_of_the_seven_and_every_screen_under_it_is_one_level() {
         assert_eq!(walk.app.address(), "/p/lantern/configure?tab=stands");
         assert_eq!(last(walk), "What stands");
         assert!(said(walk).contains("What you said once, for every time. Each agent it bears on is told it."), "{}", walk.text());
-        walk.sees("To add one, say it in You and Provost (Tab),").sees(" 1 STD-1 Keep the list plain.").sees(" 9 Your standard, its DEV, secrets");
+        walk.sees("To add one, say it to the Provost Agent").sees(" 1 STD-1 Keep the list plain.").sees(" 9 Your standard, its DEV, secrets");
         walk.keys("1");
         walk.holds();
         assert_eq!(last(walk), "STD-1");
@@ -230,7 +231,7 @@ fn configure_is_a_menu_of_the_seven_and_every_screen_under_it_is_one_level() {
         assert_eq!(walk.app.address(), "/p/lantern/configure?tab=documents");
         assert_eq!(last(walk), "Documents");
         walk.waits_for("vision.md", 10);
-        walk.sees("6 documents").sees("Vision · vision.md · the Product's");
+        walk.sees_no("6 documents").sees("Vision · vision.md · the Product's");
         walk.keys("1");
         walk.holds();
         assert_eq!(walk.way().len(), 5);
@@ -476,7 +477,7 @@ fn a_row_is_deleted_after_what_goes_with_it_is_said() {
     assert!(held(&world)["releases"].as_array().unwrap().iter().any(|row| row["id"] == "REL-3"));
     walk.keys("31");
     assert_eq!(last(&walk), "Releases");
-    walk.sees("3 Releases.");
+    walk.sees(" 3 REL-").sees_no(" 4 REL-");
     assert!(held(&world)["releases"].as_array().unwrap().iter().all(|row| row["id"] != "REL-3"));
 }
 
@@ -627,7 +628,7 @@ fn a_new_thing_is_made_from_its_list_and_the_product_is_deleted_only_from_the_me
     walk.sees("A new Outcome of Lantern");
     walk.type_text("A reader can print a shelf.");
     walk.key(KeyCode::Enter);
-    walk.waits_for("4 Outcomes.", 10);
+    walk.waits_for(" 4 OUT-4", 10);
     assert_eq!(last(&walk), "Outcomes");
     assert_eq!(held(&world)["outcomes"].as_array().unwrap().len(), 4);
     walk.sees("OUT-4");
@@ -722,14 +723,14 @@ fn the_coding_agent_is_on_configure_and_each_choice_says_what_differs_before_he_
         assert!(text.contains("It takes hold at the next session started."), "{}", walk.text());
         // The choices, numbered, each with its command; then the command and the way back.
         walk.sees(" 1 Claude Code · in use · ").sees(" 2 Codex · codex").sees(" 3 Antigravity · agy").sees(" 4 Set the command · ").sees(" 5 Back to Provost's default · as it is now");
-        walk.sees("nothing differs for a Product on it").sees("4 things differ: open it to read them");
+        walk.sees("nothing differs for a Product on it").sees("7 things differ: open it to read them");
         // A choice opens what differs for it: every line of the kernel's, before anything is changed.
         walk.open_item("Codex");
         walk.holds();
         assert_eq!(last(walk), "Codex");
         // Its text is read a page at a time: the lines between the status line and its one item.
         let mut whole = String::new();
-        for _ in 0..6 {
+        for _ in 0..12 {
             let lines = walk.lines();
             let text: Vec<&str> = lines.iter().skip(2).take_while(|line| !line.starts_with(" 1 Use")).flat_map(|line| line.split_whitespace()).collect();
             whole.push_str(&text.join(" "));
@@ -740,8 +741,11 @@ fn the_coding_agent_is_on_configure_and_each_choice_says_what_differs_before_he_
             walk.keys("n");
         }
         assert!(whole.contains("Codex · command codex"), "{whole}");
-        assert!(whole.contains("4 things differ for a Product on Codex:"), "{whole}");
-        assert!(whole.contains("Codex reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\"; it is not your bill."), "{whole}");
+        assert!(whole.contains("7 things differ for a Product on Codex:"), "{whole}");
+        assert!(whole.contains("Codex reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\". It leaves out Codex's own helpers and any session stopped and never resumed, so it runs low; it is not your bill."), "{whole}");
+        // Who pays, as this kernel's runs will record it: no key pays here, so the sign-in line and not the key's.
+        assert!(whole.contains("Codex's own sign-in pays here. Where that is your plan, the plan's own limit bounds what is spent.") && !whole.contains("An API key pays here"), "{whole}");
+        assert!(whole.contains("A terminal may stop at that question, which is yours to answer."), "{whole}");
         assert!(whole.contains("the overrun can be a whole session."), "{whole}");
         assert!(whole.contains("it refuses nothing."), "{whole}");
         walk.sees(" 1 Use Codex");

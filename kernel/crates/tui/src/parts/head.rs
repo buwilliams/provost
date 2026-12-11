@@ -32,6 +32,16 @@ pub fn title(id: Option<&str>, name: &str, tag: Vec<Bit>) -> Vec<Bit> {
     title
 }
 
+/// The title with how the thing stands after it, in a word or two: "OUT-1 Reading list · achieved". No sentence
+/// under the title says it again (item 262).
+pub fn title_with(id: Option<&str>, name: &str, tag: Vec<Bit>, state: &str) -> Vec<Bit> {
+    let mut all = title(id, name, tag);
+    if !state.is_empty() {
+        all.push(crate::pages::muted(format!(" · {state}")));
+    }
+    all
+}
+
 /// "Needs you here (n)": an item that keeps its number, and opens what needs him where something does.
 pub fn needs_item(frame: &Value, needs: i64) -> Item {
     let item = Item::new(format!("Needs you here ({needs})"));
@@ -41,7 +51,7 @@ pub fn needs_item(frame: &Value, needs: i64) -> Item {
     }
 }
 
-/// "Changed here (n)": what changed at this place or below it, for him to vet.
+/// "Changed here (n)": what changed at this place or below it, for him to confirm.
 pub fn changed_item(frame: &Value) -> Item {
     let changed = frame.at("changed");
     let total = changed.i("total");

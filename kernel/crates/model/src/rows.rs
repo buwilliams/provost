@@ -2,7 +2,7 @@
 //! Product-wide ones (the Product, his standard, his pauses, the costs).
 
 use crate::things::{
-    Ask, Check, Cost, Feature, Line, Loop, Outcome, Pause, Product, Release, Standard, Standing, StatusChange, Task,
+    Ask, AskChange, Check, Cost, Feature, Hold, Line, Loop, Outcome, Pause, Product, Release, Standard, Standing, StatusChange, Task,
 };
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +23,12 @@ pub struct Rows {
     /// Every line's costs: spent is always the Product's.
     pub costs: Vec<Cost>,
     pub pauses: Vec<Pause>,
+    /// His halts of the Product, ended ones too: a pass that sat through one waited on him.
+    #[serde(default)]
+    pub halts: Vec<Hold>,
+    /// Each change of a question's state, oldest first: when each stood open.
+    #[serde(default)]
+    pub ask_changes: Vec<AskChange>,
     /// What he said that stands, lifted rows too: what the agent packages carry is read from these.
     #[serde(default)]
     pub stands: Vec<Standing>,
@@ -45,6 +51,8 @@ impl Rows {
             asks: Vec::new(),
             costs: Vec::new(),
             pauses: Vec::new(),
+            halts: Vec::new(),
+            ask_changes: Vec::new(),
             stands: Vec::new(),
         }
     }
@@ -70,6 +78,8 @@ impl Rows {
             asks: keep(&self.asks, |row| row.line == line),
             costs: self.costs.clone(),
             pauses: self.pauses.clone(),
+            halts: self.halts.clone(),
+            ask_changes: keep(&self.ask_changes, |row| row.line == line),
             stands: keep(&self.stands, |row| row.line == line),
         }
     }

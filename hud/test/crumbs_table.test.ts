@@ -60,13 +60,11 @@ describe("the breadcrumb's table", () => {
 
   it("the pages about the whole Product hang under the Product, not under the place he last stood", () => {
     const rows: [string, string][] = [
-      ["/p/lantern/needs", "Needs"],
       ["/p/lantern/changed", "Changed"],
       ["/p/lantern/history", "History"],
       ["/p/lantern/variations", "Variations"],
       ["/p/lantern/configure", "Configure"],
       ["/p/lantern/outside", "From outside"],
-      ["/p/lantern/measures", "Measures"],
       ["/p/lantern/cost", "Cost figure"],
       ["/p/lantern/report", "Report"],
       ["/p/lantern/leaving", "Leaving"],
@@ -76,8 +74,17 @@ describe("the breadcrumb's table", () => {
     expect(shown(frame([PRODUCTS, THIMBLE]), "/p/thimble/brought")).toEqual(["Products /", "Thimble /p/thimble", "What Provost made of it /p/thimble/brought"]);
   });
 
-  it("one thing that needs him stands under Needs, the question as its hover", () => {
-    expect(shown(frame(DEEP), "/p/lantern/needs/ASK-1", "needs you: sort by title or by date added?")).toEqual(["Products /", "Lantern /p/lantern", "Needs /p/lantern/needs", "ASK-1 /p/lantern/needs/ASK-1"]);
+  it("the four tabs the banner's cells open are tabs of the Product, a part after it (item 273)", () => {
+    const atProduct = frame([PRODUCTS, LANTERN]);
+    expect(shown(atProduct, "/p/lantern?tab=velocity")).toEqual(["Products /", "Lantern /p/lantern", "Velocity /p/lantern?tab=velocity"]);
+    expect(read(atProduct, "/p/lantern?tab=pace")).toBe("Products › Lantern › Pace");
+    expect(read(atProduct, "/p/lantern?tab=estimate")).toBe("Products › Lantern › Estimate");
+    expect(shown(atProduct, "/p/lantern?tab=needs")).toEqual(["Products /", "Lantern /p/lantern", "Needs you /p/lantern?tab=needs"]);
+    expect(crumbsOf(atProduct, at("/p/lantern?tab=needs")).at(-1)?.tab).toBe(true);
+  });
+
+  it("one thing that needs him stands under the Product's Needs you tab, the question as its hover", () => {
+    expect(shown(frame(DEEP), "/p/lantern/needs/ASK-1", "needs you: sort by title or by date added?")).toEqual(["Products /", "Lantern /p/lantern", "Needs you /p/lantern?tab=needs", "ASK-1 /p/lantern/needs/ASK-1"]);
     expect(crumbsOf(frame(DEEP), at("/p/lantern/needs/ASK-1"), "needs you: sort by title or by date added?").at(-1)?.title).toBe("needs you: sort by title or by date added?");
   });
 
@@ -105,15 +112,12 @@ describe("the breadcrumb's table", () => {
     expect(shown(frame(DEEP), "/p/lantern/cost?tab=budgets")).toEqual(["Products /", "Lantern /p/lantern", "Cost figure /p/lantern/cost", "Budgets /p/lantern/cost?tab=budgets"]);
     expect(read(frame(DEEP), "/p/lantern/cost?tab=comes")).toBe("Products › Lantern › Cost figure › What it comes to");
     expect(read(frame(DEEP), "/p/lantern/cost?tab=machines")).toBe("Products › Lantern › Cost figure › Machines");
-    expect(read(frame(DEEP), "/p/lantern/needs?tab=vet")).toBe("Products › Lantern › Needs › Yours to confirm");
-    expect(read(frame(DEEP), "/p/lantern/measures?tab=pace")).toBe("Products › Lantern › Measures › Pace");
-    expect(shown(frame(DEEP), "/p/lantern/measures?tab=estimate").slice(-2)).toEqual(["Measures /p/lantern/measures", "Estimate /p/lantern/measures?tab=estimate"]);
     expect(read(frame(DEEP), "/p/lantern/changed?tab=management")).toBe("Products › Lantern › Changed › The project management");
     // About one thing, the page's part is still about that thing; a change open on the tab is left behind.
     expect(shown(frame(DEEP), "/p/lantern/changed?thing=FEA-9&tab=management&change=41").slice(-3)).toEqual(["FEA-9 /p/lantern/f/FEA-9", "Changed /p/lantern/changed?thing=FEA-9", "The project management /p/lantern/changed?thing=FEA-9&tab=management&change=41"]);
     // The first tab by its own name, and a tab the page has not, add no part.
-    expect(read(frame(DEEP), "/p/lantern/measures?tab=velocity")).toBe("Products › Lantern › Measures");
-    expect(read(frame(DEEP), "/p/lantern/needs?tab=pace")).toBe("Products › Lantern › Needs");
+    expect(read(frame(DEEP), "/p/lantern/cost?tab=last")).toBe("Products › Lantern › Cost figure");
+    expect(read(frame(DEEP), "/p/lantern/cost?tab=pace")).toBe("Products › Lantern › Cost figure");
     expect(placeOf(crumbsOf(frame(DEEP), at("/p/lantern/cost?tab=budgets")))).toBe("Cost figure");
   });
 
@@ -149,7 +153,7 @@ describe("the breadcrumb's table", () => {
     expect(shown(f, "/p/lantern/f/FEA-9?v=4")).toEqual(["Products /", "Lantern /p/lantern?v=4", "OUT-2 /p/lantern/o/OUT-2?v=4", "REL-2 /p/lantern/r/REL-2?v=4", "FEA-9 · A /p/lantern/f/FEA-9?v=4"]);
     expect(shown(f, "/p/lantern/f/FEA-9?v=4&tab=runs").at(-1)).toBe("Runs /p/lantern/f/FEA-9?v=4&tab=runs");
     expect(shown(f, "/p/lantern/run/RUN-7?v=4")).toEqual(["Products /", "Lantern /p/lantern?v=4", "Runs /p/lantern?v=4&tab=runs", "RUN-7 /p/lantern/run/RUN-7?v=4"]);
-    expect(shown(f, "/p/lantern/needs/ASK-1?v=4").slice(1, 3)).toEqual(["Lantern /p/lantern?v=4", "Needs /p/lantern/needs?v=4"]);
+    expect(shown(f, "/p/lantern/needs/ASK-1?v=4").slice(1, 3)).toEqual(["Lantern /p/lantern?v=4", "Needs you /p/lantern?v=4&tab=needs"]);
     expect(shown(f, "/p/lantern/configure?v=4&tab=releases").slice(1, 3)).toEqual(["Lantern /p/lantern?v=4", "Configure /p/lantern/configure?v=4"]);
     expect(shown(frame([PRODUCTS, v(LANTERN)]), "/p/lantern/history?thing=FEA-9&v=4").at(-2)).toBe("FEA-9 /p/lantern/f/FEA-9?v=4");
     // A path that came without the line (a run's page read on its own) is given it: no part drops him to the main line.

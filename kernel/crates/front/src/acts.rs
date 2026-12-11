@@ -1225,7 +1225,7 @@ pub fn ask_waiting(draft: &Draft, id: &str) -> Result<Ask, Refusal> {
     let ask: Ask = draft.need(kind::ASK, id)?;
     match ask.state {
         AskState::Open | AskState::Parked => Ok(ask),
-        AskState::Decided | AskState::Lapsed => Err(Refusal::stale(format!("{id} is {} already", word(&ask.state)), json!(ask))),
+        AskState::Decided | AskState::Lapsed | AskState::Dismissed => Err(Refusal::stale(format!("{id} is {} already", word(&ask.state)), json!(ask))),
     }
 }
 
@@ -1275,6 +1275,7 @@ pub fn asks_as_they_stand(asks: &[Ask], reason: &str) -> Option<String> {
             format!("{id} settled, by the answer \"{cut}{}\"", if cut.len() < answer.len() { "..." } else { "" })
         }
         Some(ask) if ask.state == AskState::Lapsed => format!("{id} lapsed"),
+        Some(ask) if ask.state == AskState::Dismissed => format!("{id} dismissed by him, not answered: it waits on nothing"),
         Some(ask) if ask.holds => format!("{id} still open"),
         Some(_) => format!("{id} open, on its default"),
         None => format!("{id} not known"),
@@ -1313,6 +1314,25 @@ pub fn ask_park(draft: &mut Draft, id: &str, back: bool) -> Result<Ask, Refusal>
     }
     draft.changed(kind::ASK, id, "state", Some(word(&from)), Some(word(&to)));
     ask.state = to;
+    draft.put(kind::ASK, id, &ask)?;
+    Ok(ask)
+}
+
+/// He dismisses an ask that waits (item 275): it is not answered, it leaves the list and pauses nothing, and it
+/// is kept as dismissed. Back (item 276): a dismissed one is open again, as it was raised.
+pub fn ask_dismiss(draft: &mut Draft, id: &str, back: bool) -> Result<Ask, Refusal> {
+    if kind_of_id(id) != Some(kind::ASK) {
+        return Err(Refusal::invalid("ask", format!("\"{id}\" is not an ask's id: one is like ASK-7")));
+    }
+    let mut ask: Ask = draft.need(kind::ASK, id)?;
+    let fits = if back { ask.state == AskState::Dismissed } else { matches!(ask.state, AskState::Open | AskState::Parked) };
+    if !fits {
+        return Err(Refusal::stale(format!("{id} is {}", if back { format!("{}, not dismissed", word(&ask.state)) } else { format!("{} already", word(&ask.state)) }), json!(ask)));
+    }
+    let to = if back { AskState::Open } else { AskState::Dismissed };
+    draft.changed(kind::ASK, id, "state", Some(word(&ask.state)), Some(word(&to)));
+    ask.state = to;
+    ask.decided_ms = if back { None } else { Some(draft.when_ms) };
     draft.put(kind::ASK, id, &ask)?;
     Ok(ask)
 }

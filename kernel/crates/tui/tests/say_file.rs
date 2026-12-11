@@ -1,4 +1,4 @@
-//! A text file given with his words: `f` on "You and Provost" opens the one field its path is typed in; the file
+//! A text file given with his words: `f` on "Provost Agent" opens the one field its path is typed in; the file
 //! goes when he sends his words, and is kept whole among the Product's documents. `hud/src/frame/Talk.tsx`.
 
 mod support;
@@ -40,9 +40,9 @@ fn a_file_is_given_by_its_path_and_goes_when_he_sends_his_words() {
     let folder = Folder::new("given");
     let notes = folder.holding("notes.txt", b"The lamp is lit at dusk.\nIt is put out at dawn.\n");
     support::at_both(&world, |walk| {
-        // The Product, More, You and Provost.
+        // The Product, More, Provost Agent.
         walk.keys("291").holds();
-        assert_eq!(walk.way(), ["Products", "Lantern", "More", "You and Provost"]);
+        assert_eq!(walk.way(), ["Products", "Lantern", "More", "Provost Agent"]);
         walk.sees("f File");
         let before = says(&world).len();
         // The letter changes nothing by itself: it opens the one field the path is typed in.
@@ -65,7 +65,7 @@ fn a_file_is_given_by_its_path_and_goes_when_he_sends_his_words() {
         assert!(sent["file"]["name"].as_str().is_some_and(|name| name.ends_with("/notes.txt")), "{sent}");
         // Sent, the file is not held for the next words.
         walk.keys("<");
-        assert_eq!(walk.way(), ["Products", "Lantern", "More", "You and Provost"]);
+        assert_eq!(walk.way(), ["Products", "Lantern", "More", "Provost Agent"]);
         walk.sees("f File").sees_no("With the file");
     });
 }
@@ -83,9 +83,9 @@ fn a_file_that_cannot_be_taken_is_refused_with_its_path_kept_and_one_given_can_b
     // Refused in a sentence, on the field, with what he typed kept.
     assert_eq!(walk.app.mode_name(), "typing");
     walk.holds().sees("× ").sees("none.txt could not be read (").sees("nothing was taken.").sees(&format!("> {missing}"));
-    // Esc puts the field down, one level: he is on "You and Provost", and no file is held.
+    // Esc puts the field down, one level: he is on "Provost Agent", and no file is held.
     walk.key(KeyCode::Esc);
-    assert_eq!((walk.app.mode_name(), walk.way().last().map(String::as_str)), ("menu", Some("You and Provost")));
+    assert_eq!((walk.app.mode_name(), walk.way().last().map(String::as_str)), ("menu", Some("Provost Agent")));
     walk.sees("f File").sees_no("With the file");
     // A file that is not text is refused too.
     walk.keys("f");

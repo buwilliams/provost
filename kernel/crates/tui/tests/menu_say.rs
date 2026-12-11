@@ -1,5 +1,5 @@
 //! Typing to Provost: Tab opens the line at the level he is on, Tab again steps the level, Enter sends, Esc
-//! keeps his words; the reply opens on its own screen; "You and Provost" lists the exchanges. And the web
+//! keeps his words; the reply opens on its own screen; "Provost Agent" lists the exchanges. And the web
 //! address, which the TUI tells him and he can open or copy.
 
 mod support;
@@ -30,7 +30,7 @@ fn tab_types_to_provost_at_this_level_and_enter_sends_and_the_reply_opens_on_its
     assert!(says(&world).is_empty(), "nothing is sent before Enter");
     walk.key(KeyCode::Enter).holds();
     // The reply is a level of its own, read top to bottom: his words, then Provost's.
-    assert_eq!((walk.line_one().as_str(), walk.app.mode_name()), ("Products > Lantern > You and Provost", "menu"));
+    assert_eq!((walk.line_one().as_str(), walk.app.mode_name()), ("Products > Lantern > Provost Agent", "menu"));
     walk.sees("You · ").sees("about Lantern").sees("dim it over 10 minutes, quietly").sees("Provost · ");
     assert!(walk.cursor.is_none(), "no cursor outside a field");
     let held = says(&world);
@@ -39,7 +39,7 @@ fn tab_types_to_provost_at_this_level_and_enter_sends_and_the_reply_opens_on_its
     walk.key(KeyCode::Tab);
     walk.type_text("and never brighter than a candle");
     walk.key(KeyCode::Enter).holds();
-    assert_eq!(walk.line_one(), "Products > Lantern > You and Provost");
+    assert_eq!(walk.line_one(), "Products > Lantern > Provost Agent");
     walk.sees("and never brighter than a candle").sees_no("dim it over 10 minutes, quietly");
     // Esc returns to the menu he was on.
     walk.key(KeyCode::Esc);
@@ -107,14 +107,14 @@ fn you_and_provost_lists_the_exchanges_newest_first_and_a_row_opens_one() {
     assert_eq!(walk.way(), ["Products", "Lantern"]);
     // Its place is fixed: item 1 of More.
     walk.keys("91").holds();
-    assert_eq!(walk.line_one(), "Products > Lantern > More > You and Provost");
+    assert_eq!(walk.line_one(), "Products > Lantern > More > Provost Agent");
     let lines = walk.lines();
     let (second, first) = (lines.iter().position(|line| line.contains("the second thing said")).expect("the newer"), lines.iter().position(|line| line.contains("the first thing said")).expect("the older"));
     assert!(second < first && lines[second].starts_with(" 1 "), "newest first\n{}", walk.text());
     walk.sees("f File");
     walk.keys("2").holds();
-    // Opened from the list it has a name of its own: line 1 never says "You and Provost" twice.
-    assert_eq!(walk.line_one(), "… > More > You and Provost > What was said");
+    // Opened from the list it has a name of its own: line 1 never says "Provost Agent" twice.
+    assert_eq!(walk.line_one(), "… > More > Provost Agent > What was said");
     walk.sees("the first thing said").sees("Provost · ").sees_no("the second thing said");
     walk.keys("<<<");
     assert_eq!(walk.way(), ["Products", "Lantern"]);
@@ -188,7 +188,7 @@ fn on_the_first_screen_no_product_is_picked_for_him_and_enter_with_none_picked_s
     assert!(picked != "About Lantern · the Product" && picked.ends_with(" · the Product"), "{picked}");
     let name = picked.trim_start_matches("About ").trim_end_matches(" · the Product").to_owned();
     walk.key(KeyCode::Enter).holds();
-    assert_eq!(walk.line_one(), "Products > You and Provost");
+    assert_eq!(walk.line_one(), "Products > Provost Agent");
     walk.sees(&format!("about {name}")).sees("hello");
     let said = world.read(&format!("/api/conversation?product={}", name.to_lowercase()));
     assert_eq!(said["says"].as_array().map(Vec::len), Some(1), "{said}");

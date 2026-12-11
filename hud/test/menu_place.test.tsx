@@ -89,12 +89,12 @@ describe("the Menu, by place", () => {
     await open(f, "/p/lantern/f/FEA-8?v=3");
     const hrefs = [...root.querySelectorAll("#menu .grp.product a")].map((a) => a.getAttribute("href"));
     expect(hrefs).toEqual([
-      "/p/lantern/needs?v=3",
+      "/p/lantern?v=3&tab=needs",
       "/p/lantern/changed?v=3",
       "/p/lantern?v=3#budget",
       "/p/lantern/configure?v=3",
       "/p/lantern/limits?v=3",
-      "/p/lantern/measures?v=3",
+      "/p/lantern?v=3&tab=velocity",
       "/p/lantern/cost?v=3",
       "/p/lantern/report?v=3",
       "/p/lantern/outside?v=3",

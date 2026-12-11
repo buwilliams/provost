@@ -15,7 +15,7 @@ fn items(walk: &provost_tui::walk::Walk) -> Vec<String> {
 }
 
 #[test]
-fn a_product_made_by_hand_has_nothing_here_to_vet() {
+fn a_product_made_by_hand_has_nothing_here_to_confirm() {
     let world = support::lantern();
     support::at_both(&world, |walk| {
         walk.go("/p/lantern/brought").holds();

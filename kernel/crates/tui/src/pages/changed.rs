@@ -1,16 +1,14 @@
-//! What changed, for him to vet: what the agents made, as one list in two sections: the product itself (what
+//! What changed, for him to confirm: what the agents made, as one list in two sections: the product itself (what
 //! he would see on DEV) and the project management (the documents and the plan). What he has not seen comes
 //! first in each; and where only the project management holds what he has not seen, that section comes first,
 //! as the UI opens on that tab. The order is settled as he arrives and kept while he stays, so marking them
 //! seen moves nothing. A row opens the change on a screen of its own, with who made it and git's difference;
-//! opening it marks it seen; "Vetted" there is his alone. `hud/src/pages/Changed.tsx`, with the words of
+//! opening it marks it seen; "Confirmed" there is his alone. `hud/src/pages/Changed.tsx`, with the words of
 //! `hud/src/parts/changes.tsx`.
 //!
 //! ```text
 //! Products > Lantern > What changed
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
-//! Six changes; 2 you have not seen; none
-//! vetted.
 //! DEV serves the newest commit (abc1234).
 //!
 //! The product itself · 4 · 1 not seen
@@ -24,7 +22,7 @@
 //!
 //! A change's own screen is the same page at `?change=<id>`: what it is and who made it, then git's difference
 //! as it came, a line to a line (an added line begins with `+`, a removed one with `-`), a screenful at a
-//! time; under it `1 Vetted: no` (a press turns it), its run, the things it is for, and, where no DEV address
+//! time; under it `1 Confirmed: no` (a press turns it), its run, the things it is for, and, where no DEV address
 //! is registered, the way to give one. "See it on DEV" (`d`) asks the kernel for the window's one-time address
 //! and shows it, to be opened in Chrome: a product's screen is not drawn in a terminal.
 
@@ -32,8 +30,8 @@ use super::{bold, loud, muted, t, toned, Ask, Bit, Cx, Effect, Item, Letter, Let
 use crate::client::Refusal;
 use crate::json::J;
 use crate::place::{page_under, with_line, with_query, Place, Set};
-use crate::words::format::{count_word, stamp_of};
-use crate::words::frame::{dev_up, line_name, not_up_words, variation_in_view};
+use crate::words::format::stamp_of;
+use crate::words::frame::{dev_up, not_up_words};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
@@ -179,17 +177,10 @@ pub fn dev_words(dev: &Value, zone: &str) -> String {
     }
 }
 
-/// The sentence beside the title, from the counts the kernel gave.
-fn summary(counts: &Value, thing: Option<&str>) -> String {
-    let (total, not_seen, not_vetted) = (counts.i("total"), counts.i("not_seen"), counts.i("not_vetted"));
-    let at = thing.map(|thing| format!(" at {thing}")).unwrap_or_default();
-    if total == 0 {
-        return format!("Nothing has changed{at} that is yours to vet.");
-    }
-    let changes = format!("{}{}{at}", count_word(total), if total == 1 { " change" } else { " changes" });
-    let seen = if not_seen == 0 { "all seen".to_owned() } else { format!("{not_seen} you have not seen") };
-    let vetted = if not_vetted == 0 { "all vetted by you".to_owned() } else if not_vetted == total { "none vetted".to_owned() } else { format!("{} vetted by you", total - not_vetted) };
-    format!("{changes}; {seen}; {vetted}.")
+/// Said where nothing has changed. Where something has, each section counts its own and each row says
+/// "not seen" and "confirmed": no sentence counts them again (item 262).
+fn nothing_words(thing: Option<&str>) -> String {
+    format!("Nothing has changed{} that is yours to confirm.", thing.map(|thing| format!(" at {thing}")).unwrap_or_default())
 }
 
 /// A row opens what it names: whether a thing's address is its own page, and not the Product's in its place.
@@ -267,7 +258,7 @@ impl Changed {
             note.push(said.to_owned());
         }
         if row.has("vetted_ms") {
-            note.push("vetted".to_owned());
+            note.push("confirmed".to_owned());
         }
         let id = row.s("id");
         Item::new(row_words(row)).note(note.join(" · ")).press(Press::go("", with_query(&cx.place.address, &[("change", Some(id.to_owned()))])).title("Show it here, with what was changed"))
@@ -331,12 +322,9 @@ impl Changed {
         }
         rows.push(Row::Item(Item::new("What is listed here").detail(about)));
         let mut screen = Screen::list("What changed", rows);
-        if let Some(view) = variation_in_view(frame) {
-            let of = view.at("of");
-            let of = if of.is_null() { String::new() } else { format!(" of {}", if of.s("kind") == "product" { of.s("name") } else { of.s("id") }) };
-            screen = screen.say(format!("What changed in {}{of}, for you to vet.", line_name(view)));
+        if data.at("counts").i("total") == 0 {
+            screen = screen.say(nothing_words(thing));
         }
-        screen = screen.say(summary(data.at("counts"), thing));
         let said = dev_words(dev, cx.zone);
         screen = screen.say_bits(vec![if dev.s("state") == "not_known" { loud(format!("! {said}")) } else { t(said) }]);
         let not_seen = data.at("counts").i("not_seen");
@@ -378,7 +366,7 @@ impl Changed {
             who.push_str(&format!(" in {run}"));
         }
         if let Some(ms) = row.whole("vetted_ms") {
-            who.push_str(&format!(" · vetted by you {}", stamp_of(ms, cx.zone)));
+            who.push_str(&format!(" · confirmed by you {}", stamp_of(ms, cx.zone)));
         }
         let mut lines: Vec<Vec<Bit>> = Vec::new();
         if !what.is_empty() {
@@ -394,8 +382,8 @@ impl Changed {
         }
 
         let vetted = row.has("vetted_ms");
-        let mut items = vec![Item::new(format!("Vetted: {}", if vetted { "yes" } else { "no" }))
-            .press(Press::act("", format!("vet:{id}")).title(if vetted { "Vetted by you. Press to take the tick away." } else { "Tick it when it reads right to you." }).off(self.busy.is_some()))];
+        let mut items = vec![Item::new(format!("Confirmed: {}", if vetted { "yes" } else { "no" }))
+            .press(Press::act("", format!("vet:{id}")).title(if vetted { "Confirmed by you. Press to take the tick away." } else { "Tick it when it reads right to you." }).off(self.busy.is_some()))];
         let run = Item::new("Its run");
         items.push(match (row.text("run"), row.text("run_href")) {
             (Some(run_id), Some(href)) => run.note(run_id).go(href),
@@ -533,10 +521,8 @@ mod tests {
 
     #[test]
     fn the_counts_and_dev_are_said_in_sentences() {
-        assert_eq!(summary(&json!({ "total": 0, "not_seen": 0, "not_vetted": 0 }), Some("FEA-9")), "Nothing has changed at FEA-9 that is yours to vet.");
-        assert_eq!(summary(&json!({ "total": 3, "not_seen": 1, "not_vetted": 3 }), None), "Three changes; 1 you have not seen; none vetted.");
-        assert_eq!(summary(&json!({ "total": 1, "not_seen": 0, "not_vetted": 0 }), None), "One change; all seen; all vetted by you.");
-        assert_eq!(summary(&json!({ "total": 3, "not_seen": 0, "not_vetted": 1 }), None), "Three changes; all seen; 2 vetted by you.");
+        assert_eq!(nothing_words(Some("FEA-9")), "Nothing has changed at FEA-9 that is yours to confirm.");
+        assert_eq!(nothing_words(None), "Nothing has changed that is yours to confirm.");
         assert_eq!(dev_words(&json!({ "state": "no_dev" }), "UTC"), "No DEV address is registered for this line, so no change says whether it is on DEV.");
         assert_eq!(dev_words(&json!({ "state": "on_dev", "short": "abc1234", "asked_ms": 1_774_094_400_000i64 }), "UTC"), "DEV serves the newest commit (abc1234), asked 03-21 12:00.");
         assert_eq!(dev_words(&json!({ "state": "behind", "asked_ms": null }), "UTC"), "DEV is behind: the newest changes are not on DEV yet.");

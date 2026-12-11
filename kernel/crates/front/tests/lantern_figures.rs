@@ -69,7 +69,7 @@ fn assert_pace(pace: &Value) {
     assert_eq!(ids(&pace["loops"]), ["LOOP-1", "LOOP-2", "LOOP-3", "LOOP-4"]);
     let column = |field: &str| -> Vec<Value> { loops.iter().map(|figure| figure[field].clone()).collect() };
     assert_eq!(column("minutes"), [json!(50.0), json!(45.0), json!(80.0), json!(55.0)]);
-    assert_eq!(column("paused_minutes"), [json!(0.0), json!(0.0), json!(40.0), json!(0.0)]);
+    assert_eq!(column("waited_minutes"), [json!(0.0), json!(0.0), json!(40.0), json!(0.0)]);
     assert_eq!(column("within"), [json!(true), json!(true), json!(false), json!(true)]);
     // Each pass with its Feature and the Tasks recorded while it was open; none of these had a pass before it.
     assert_eq!(column("feature"), [json!("FEA-13"), json!("FEA-7"), json!("FEA-10"), json!("FEA-8")]);

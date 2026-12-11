@@ -14,12 +14,13 @@ fn an_outcome_is_one_menu_under_where_he_is_and_says_whether_it_is_achieved() {
         assert_eq!(walk.way(), ["Products", "Lantern", "Outcomes", "OUT-2"]);
         let lines = walk.lines();
         assert!(lines[1].starts_with("V +"), "{}", lines[1]);
-        walk.sees("OUT-2 Sharing").sees("Not achieved yet: 4 of 6 Features done, no");
+        // Whether it is achieved is a word after its title; no sentence stands under it (item 262).
+        assert_eq!((lines[2].as_str(), lines[3].as_str()), ("OUT-2 Sharing · not achieved yet", ""));
         // Each item keeps its number, whether or not it has anything.
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
         let said: Vec<&str> = lines[first..first + 8].iter().map(|line| line.split(" · ").next().unwrap()).collect();
-        assert_eq!(said, [" 1 Needs you here (0)", " 2 Changed here (0)", " 3 Features (6)", " 4 Its document", " 5 Variations (0)", " 6 History", " 7 You and Provost", " 8 Runs"]);
-        walk.sees(" 3 Features (6) · 4 done").sees(" 4 Its document · revision 1");
+        assert_eq!(said, [" 1 Needs you here (0)", " 2 Changed here (0)", " 3 Features (6)", " 4 Its document", " 5 Variations (0)", " 6 History", " 7 Provost Agent", " 8 Runs"]);
+        walk.sees(" 3 Features (6) · 4 done · no test yet").sees(" 4 Its document · revision 1");
         assert_eq!(walk.keys_line(), "1-8 open · Tab type · 0 or Esc back · q leave");
         // An item with nothing opens nothing.
         walk.keys("1");
@@ -37,7 +38,7 @@ fn an_outcome_is_one_menu_under_where_he_is_and_says_whether_it_is_achieved() {
         assert_eq!(walk.way(), ["Products", "Lantern"]);
         // One achieved says so.
         walk.go("/p/lantern/o/OUT-1");
-        walk.holds().sees("OUT-1 Reading list").sees("Achieved: 5 of 5 Features done, its");
+        walk.holds().sees("OUT-1 Reading list · achieved").sees(" 3 Features (5) · 5 done · test passed");
     });
 }
 
@@ -48,8 +49,7 @@ fn its_features_are_a_list_by_release_and_a_row_opens_its_feature() {
         walk.go("/p/lantern/o/OUT-2");
         walk.keys("3").holds();
         assert_eq!(walk.line_one().rsplit(" > ").next(), Some("Features"));
-        walk.sees("6 Features, by Release.").sees("An Outcome is achieved when every Feature");
-        walk.sees("a New");
+        walk.sees("a New").sees_no("Features, by Release.");
         // Nine rows a page, numbered from 1; the sections name the Release.
         let text = walk.text();
         assert!(text.contains("In REL-1 · 2 of this Outcome's Features") || walk.lines().len() <= 19, "{text}");
@@ -63,7 +63,7 @@ fn its_features_are_a_list_by_release_and_a_row_opens_its_feature() {
         walk.keys("<6");
         assert_eq!(walk.app.address(), "/p/lantern/history?thing=OUT-2");
         walk.keys("<7").holds();
-        assert_eq!(walk.line_one().rsplit(" > ").next(), Some("You and Provost"));
+        assert_eq!(walk.line_one().rsplit(" > ").next(), Some("Provost Agent"));
         walk.keys("<");
         assert_eq!(walk.line_one().rsplit(" > ").next(), Some("OUT-2"));
     });
@@ -92,7 +92,7 @@ fn a_new_feature_of_the_outcome_is_made_from_his_words() {
     walk.key(KeyCode::Enter);
     // Made, the form is no more: he is back on the list, which has it.
     assert_eq!(walk.line_one().rsplit(" > ").next(), Some("Features"));
-    walk.sees("7 Features, by Release.").sees_no("A new Feature in OUT-2");
+    walk.sees("FEA-15 Say who a shelf is shared with").sees_no("A new Feature in OUT-2");
     let made = world.read("/api/place?product=lantern&thing=FEA-15");
     assert_eq!((made["page"]["outcome"]["id"].as_str(), made["page"]["thing"]["status"].as_str()), (Some("OUT-2"), Some("planned")));
 }

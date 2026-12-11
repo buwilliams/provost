@@ -7,7 +7,7 @@ import { ApiError, change, read } from "../api";
 import type { Cents, Cost, Figure, FigurePart, GiveFigure, Given, Ms } from "../api";
 import type { NavDef, PageDef, PageProps } from "../frame/page";
 import { approx, money, stampOf } from "../format";
-import { go, pageUnder, replace } from "../router";
+import { go, productTab, replace } from "../router";
 import { DeleteThing } from "../parts/Delete";
 import { Approx, tilded } from "../parts/Approx";
 import { tabHref, tabOf } from "../parts/head";
@@ -277,7 +277,7 @@ function View(props: PageProps<Cost>) {
               This Product's record can only be read now, so no figure can be given here.
             </p>
           ) : (
-            <Give product={product.id} zone={frame.zone} again={props.again} ask={answers !== null ? { id: answers, list: pageUnder(product.href, "needs") } : null} />
+            <Give product={product.id} zone={frame.zone} again={props.again} ask={answers !== null ? { id: answers, list: productTab(product.href, "needs") } : null} />
           )}
         </Section>
       )}

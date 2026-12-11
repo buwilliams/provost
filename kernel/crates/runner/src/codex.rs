@@ -21,7 +21,16 @@
 //!   nothing of what it used.
 //! - `error`, and `turn.failed`: what went wrong, in the tool's words. A
 //!   failed end whose words say the tool is not signed in, or that the
-//!   limit of his plan's use is reached, is told apart from a crash.
+//!   limit of his plan's use is reached, is told apart from a crash. So is
+//!   one at the tool's own budget of tokens (`budget reached`, then a failed
+//!   turn with the same words and no usage).
+//!
+//! What the real tool sends was read in one trial at version 0.174.0 (item
+//! 258): a command comes as `/bin/bash -lc '...'`; a signed-out start says
+//! `Reconnecting... n/5 (unexpected status 401 Unauthorized: ...)` as errors
+//! in the stream and then a failed turn; the usage after a resume is the
+//! thread's whole total; and of its helpers the stream says only that the
+//! session waits (`collab_tool_call`, `wait`, with no prompt and no states).
 
 use crate::rates::{self, Tokens};
 use crate::stream::{one_line, Names, Reading, ToolEnd};
@@ -34,6 +43,11 @@ pub const SHELL: &str = "shell";
 /// What stands before the name of a command of Provost's MCP server, as this reader names MCP commands:
 /// the server, a dot, the tool (`Names::provost_mcp`).
 pub const PROVOST_MCP: &str = "provost.";
+
+/// What Codex says, as an error and as its failed turn, when it stops at its own budget of tokens.
+const BUDGET_REACHED: &str = "budget reached";
+/// What is kept of a session that waits for helpers of its own: the stream says nothing else of them.
+pub const WAITING_ON_HELPERS: &str = "waiting on its helpers";
 
 /// A command as it was typed. Codex shows a command with the shell it ran it in (`/bin/bash -lc 'git
 /// status'`): the shell and its flag are taken off, and the quotes around what is left.
@@ -139,8 +153,13 @@ fn command_of(item: &Value) -> Option<(String, String)> {
             let arguments = item.get("arguments").filter(|arguments| !arguments.is_null()).map(Value::to_string).unwrap_or_default();
             Some((format!("{}.{}", text("server").unwrap_or("?"), text("tool").unwrap_or("?")), arguments))
         }
-        // The tool's own helper agents: which act, and the words handed to the helper where there are any.
-        "collab_tool_call" => Some(("helper".to_owned(), one_line(&format!("{} {}", text("tool").unwrap_or("?"), text("prompt").unwrap_or_default())))),
+        // The tool's own helper agents. What the real tool sends is the wait for them, with no prompt:
+        // that is said in plain words. Any other act is named, with the words handed over where there are any.
+        "collab_tool_call" => Some(("helper".to_owned(), match (text("tool"), text("prompt").map(str::trim).filter(|prompt| !prompt.is_empty())) {
+            (Some("wait"), None) => WAITING_ON_HELPERS.to_owned(),
+            (act, Some(prompt)) => one_line(&format!("{} {prompt}", act.unwrap_or("?"))),
+            (act, None) => act.unwrap_or("?").to_owned(),
+        })),
         "file_change" => Some(("file_change".to_owned(), changes(item))),
         "web_search" => Some(("web_search".to_owned(), one_line(text("query").unwrap_or_default()))),
         _ => None,
@@ -200,7 +219,8 @@ pub fn read_codex(names: &Names, line: &str, now_ms: Ms, reading: &mut Reading) 
                     }
                     "mcp_tool_call" => (mcp_result(item), status == Some("completed") && item.get("error").is_none_or(Value::is_null)),
                     // What became of each helper is in the item, as the tool wrote it.
-                    "collab_tool_call" => (item.get("agents_states").filter(|states| !states.is_null()).map(Value::to_string).unwrap_or_default(), status != Some("failed")),
+                    // The real tool sends none (`{}`): nothing is kept then.
+                    "collab_tool_call" => (item.get("agents_states").filter(|states| states.as_object().is_some_and(|states| !states.is_empty())).map(Value::to_string).unwrap_or_default(), status != Some("failed")),
                     _ => (String::new(), status != Some("failed")),
                 };
                 events.push(reading.result(id, &text, ok, now_ms));
@@ -226,13 +246,17 @@ pub fn read_codex(names: &Names, line: &str, now_ms: Ms, reading: &mut Reading) 
         }
         Some("turn.failed") => {
             let said = message.get("error").and_then(|error| error.get("message")).and_then(Value::as_str).unwrap_or("the turn failed");
-            let how = names.failed_end(reading, said);
+            let how = match names.failed_end(reading, said) {
+                ToolEnd::Error if reading.at_its_budget || said.trim() == BUDGET_REACHED => ToolEnd::AtItsBudget,
+                how => how,
+            };
             vec![reading.end(said, None, how)]
         }
         Some("error") => {
             let said = message.get("message").and_then(Value::as_str).unwrap_or_default();
             reading.not_signed_in |= names.says_not_signed_in(said);
             reading.at_its_limit |= names.says_at_its_limit(said);
+            reading.at_its_budget |= said.trim() == BUDGET_REACHED;
             vec![StreamEvent { ok: Some(false), ..StreamEvent::new(StreamKind::Error, said) }]
         }
         _ => unknown(),
@@ -366,6 +390,35 @@ mod tests {
             ]
         );
         assert_eq!(reading.in_flight(), None);
+    }
+
+    /// The lines the real tool sent in its trial (item 258), with the numbers of its threads made up.
+    #[test]
+    fn a_session_that_waits_for_its_helpers_says_so_quietly_as_the_real_tool_sends_it() {
+        let mut reading = Reading::default();
+        let began = CODEX.read_line(r#"{"type":"item.started","item":{"id":"item_7","type":"collab_tool_call","tool":"wait","sender_thread_id":"made-up-thread-7","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}"#, 1_000, &mut reading);
+        assert_eq!(shown(&began), [(StreamKind::Command, Some("helper"), "waiting on its helpers")]);
+        assert_eq!(reading.in_flight(), Some(("helper: waiting on its helpers".to_owned(), 1_000)), "what the session is at, while nothing else is said");
+        let over = CODEX.read_line(r#"{"type":"item.completed","item":{"id":"item_7","type":"collab_tool_call","tool":"wait","sender_thread_id":"made-up-thread-7","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}"#, 61_000, &mut reading);
+        assert_eq!((shown(&over), over[0].ok, over[0].seconds), (vec![(StreamKind::Result, Some("helper"), "")], Some(true), Some(60.0)), "no error, and no empty braces");
+        assert_eq!(reading.in_flight(), None);
+    }
+
+    #[test]
+    fn its_own_token_budget_reached_is_an_end_of_its_own_kind_and_the_real_401_reads_as_not_signed_in() {
+        let (events, budget) = read_all(&[(r#"{"type":"error","message":"budget reached"}"#, 0), (r#"{"type":"turn.failed","error":{"message":"budget reached"}}"#, 1)]);
+        assert_eq!((budget.ended, budget.cost_cents, events[1].ok), (Some(ToolEnd::AtItsBudget), None, Some(false)), "it says nothing of what it used");
+        // By the failed turn's words alone; and words that only hold them are an error like any other.
+        let (_, alone) = read_all(&[(r#"{"type":"turn.failed","error":{"message":"budget reached"}}"#, 0)]);
+        let (_, other) = read_all(&[(r#"{"type":"turn.failed","error":{"message":"the page says: budget reached, come back"}}"#, 0)]);
+        assert_eq!((alone.ended, other.ended), (Some(ToolEnd::AtItsBudget), Some(ToolEnd::Error)));
+        // Signed out, as the real tool says it: in the stream, while it tries again, and then as the failed turn.
+        let (events, signed_out) = read_all(&[
+            (r#"{"type":"thread.started","thread_id":"made-up-thread-7"}"#, 0),
+            (r#"{"type":"error","message":"Reconnecting... 2/5 (unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: wss://api.made-up.example/v1/responses, cf-ray: made-up)"}"#, 1),
+            (r#"{"type":"turn.failed","error":{"message":"unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.made-up.example/v1/responses, cf-ray: made-up, request id: made-up"}}"#, 2),
+        ]);
+        assert_eq!((signed_out.ended, events.len()), (Some(ToolEnd::NotSignedIn), 3));
     }
 
     #[test]

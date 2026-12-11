@@ -107,6 +107,53 @@ fn the_program_says_what_holds_work_and_what_runs_on_its_default() {
 }
 
 #[test]
+fn he_dismisses_what_does_not_need_him_and_brings_it_back() {
+    let world = world();
+    let (agent, _) = lantern(&world);
+    // Lantern as loaded has one ask that holds work (ASK-1). An agent raises one more about a Feature.
+    world.tick(1_000);
+    let raised = world.by(&agent, "ask raise", json!({ "holds": true, "kind": "choice", "question": "Which of two layouts?", "thing": "FEA-9" })).unwrap();
+    assert_eq!(raised["id"], "ASK-3");
+    assert_eq!(banner_needs(&world), json!({ "open": 2, "holding": 2, "href": "/p/lantern/needs" }));
+
+    // He dismisses it (item 275): not answered, not counted, pausing nothing, and kept in a group of its own, last (item 276).
+    world.tick(1_000);
+    let dismissed = world.owner("dismiss", json!({ "product": LANTERN, "ask": "ASK-3" })).unwrap();
+    assert_keys("dismiss", &dismissed, &["kind", "id", "thing", "change"]);
+    assert_eq!((&dismissed["kind"], &dismissed["thing"]["state"], &dismissed["thing"]["answer"], &dismissed["thing"]["href"]), (&json!("ask"), &json!("dismissed"), &Value::Null, &json!("/p/lantern/needs/ASK-3")));
+    assert!(dismissed["thing"]["decided_ms"].is_number(), "when he dismissed it is kept");
+    assert_eq!(banner_needs(&world), json!({ "open": 1, "holding": 1, "href": "/p/lantern/needs" }));
+    let listed = needs(&world);
+    assert_eq!(ids(&listed["asks"]), ["ASK-1", "ASK-3"]);
+    assert_eq!(listed["asks"][1]["state"], "dismissed");
+    // Its own page still opens.
+    assert_eq!(read(&world, "needs", json!({ "product": LANTERN, "ask": "ASK-3" }))["detail"]["ask"]["state"], "dismissed");
+
+    // Dismissed twice is stale, with the row as it stands; so is an answer, a default kept, or putting it off.
+    let again = world.owner("dismiss", json!({ "product": LANTERN, "ask": "ASK-3" })).unwrap_err();
+    assert_eq!((again.code, &again.detail.as_ref().unwrap()["current"]["state"]), (Code::Stale, &json!("dismissed")));
+    assert_eq!(world.owner("decide", json!({ "product": LANTERN, "ask": "ASK-3", "answer": "The first." })).unwrap_err().code, Code::Stale);
+    assert_eq!(world.owner("park", json!({ "product": LANTERN, "ask": "ASK-3" })).unwrap_err().code, Code::Stale);
+
+    // The agents may ask about the same thing again only as a new ask: the dismissed one is no longer waiting.
+    // He brings it back (item 276): open again as it was raised, counted and holding; brought back twice is stale.
+    world.tick(1_000);
+    let back = world.owner("dismiss", json!({ "product": LANTERN, "ask": "ASK-3", "back": true })).unwrap();
+    assert_eq!((&back["thing"]["state"], &back["thing"]["decided_ms"], &back["thing"]["holds"]), (&json!("open"), &Value::Null, &json!(true)));
+    assert_eq!(banner_needs(&world), json!({ "open": 2, "holding": 2, "href": "/p/lantern/needs" }));
+    assert_eq!(world.owner("dismiss", json!({ "product": LANTERN, "ask": "ASK-3", "back": true })).unwrap_err().code, Code::Stale);
+    // One that is only open is not "brought back"; a parked one is dismissed as an open one is.
+    world.owner("park", json!({ "product": LANTERN, "ask": "ASK-3" })).unwrap();
+    assert_eq!(world.owner("dismiss", json!({ "product": LANTERN, "ask": "ASK-3" })).unwrap()["thing"]["state"], "dismissed");
+
+    // Dismissing is his alone, and names an ask that is there.
+    assert_eq!(world.by(&agent, "dismiss", json!({ "ask": "ASK-1" })).unwrap_err().code, Code::NotAllowed);
+    assert_eq!(world.owner("dismiss", json!({ "product": LANTERN, "ask": "ASK-99" })).unwrap_err().code, Code::NotFound);
+    assert_eq!(field(&world.owner("dismiss", json!({ "product": LANTERN, "ask": "FEA-9" })).unwrap_err()), "ask");
+    assert_eq!(ask(&world, "ASK-3").state, AskState::Dismissed);
+}
+
+#[test]
 fn he_decides_in_words_or_by_the_default_and_an_answer_that_stands_settles_the_next() {
     let (world, stub) = world_with_stub();
     let (agent, _) = lantern(&world);

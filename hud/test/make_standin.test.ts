@@ -67,7 +67,7 @@ describe("the stand-in kernel, asked to configure", () => {
     expect(c.product).toEqual({ id: "lantern", name: "Lantern", text: expect.any(String), remote: "/scratch/lantern.git", main_branch: "main", agent: null, agent_command: null, rev: 1 });
     // The coding agent: Provost's default with none set, and the two he may choose, each with what differs said before he picks.
     expect(c.agent).toEqual({ name: "claude", shown: "Claude Code", command: "claude", default: true, command_default: true, differs: [], cost_about: false });
-    expect(c.agents!.map((tool) => [tool.name, tool.shown, tool.command, tool.differs.length, tool.cost_about])).toEqual([["claude", "Claude Code", "claude", 0, false], ["codex", "Codex", "codex", 4, true]]);
+    expect(c.agents!.map((tool) => [tool.name, tool.shown, tool.command, tool.differs.length, tool.cost_about])).toEqual([["claude", "Claude Code", "claude", 0, false], ["codex", "Codex", "codex", 7, true]]);
     expect(c.frame.agent).toEqual({ name: "claude", shown: "Claude Code", cost_about: false });
     expect([c.budget.cap_cents, c.budget.capped, c.budget.starts, c.budget.due, c.budget.spent.total_cents]).toEqual([100000, ["REL-2"], "2026-03-01", "2026-04-10", 69950]);
     expect([c.outcomes.length, c.releases.length, c.features.length, c.tasks.length]).toEqual([3, 4, 14, 16]);
@@ -85,7 +85,7 @@ describe("the stand-in kernel, asked to configure", () => {
     const picked = await post("change", { product: "quill", thing: "quill", agent: "codex" });
     expect(picked.status).toBe(200);
     let c = await read();
-    expect([c.product.agent, c.product.agent_command, c.agent!.shown, c.agent!.command, c.agent!.default, c.agent!.command_default, c.agent!.cost_about, c.agent!.differs.length]).toEqual(["codex", null, "Codex", "codex", false, true, true, 4]);
+    expect([c.product.agent, c.product.agent_command, c.agent!.shown, c.agent!.command, c.agent!.default, c.agent!.command_default, c.agent!.cost_about, c.agent!.differs.length]).toEqual(["codex", null, "Codex", "codex", false, true, true, 7]);
     expect(c.frame.agent).toEqual({ name: "codex", shown: "Codex", cost_about: true });
     // Every page of the Product carries it; the glance, where no one Product is in view, carries none.
     expect((await get<PlaceAt<"product">>("place?product=quill")).frame.agent?.shown).toBe("Codex");

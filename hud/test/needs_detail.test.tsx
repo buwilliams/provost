@@ -27,7 +27,7 @@ afterEach(() => {
 const text = (selector: string) => [...root.querySelectorAll(selector)].map((e) => e.textContent?.replace(/\s+/g, " ").trim());
 const button = (label: string) => [...root.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === label)!;
 const Need = needPage.View;
-/** What he can press about the answer: the row's buttons, without the words that open "You and Provost". */
+/** What he can press about the answer: the row's buttons, without the words that open "Provost Agent". */
 const ACTS = ".dec button:not(.tell-link)";
 const REC = 'section.sec[data-section="record-words"]';
 const TCH = 'section.sec[data-section="touches"]';
@@ -48,7 +48,8 @@ function draw(data: Detailed, again: () => void = () => {}): void {
 
 const decided = (row: AskRow) => ({ kind: "ask", id: row.id, thing: { ...row, state: "decided" }, change: 150 });
 const sent = (calls: Called[]) => calls.map((call) => [call.path, call.body]);
-const atList = () => window.location.pathname === "/p/lantern/needs";
+/** The list is the Product's tab "Needs you" (item 273). */
+const atList = () => window.location.pathname === "/p/lantern" && window.location.search === "?tab=needs" && window.location.hash === "";
 
 describe("one thing that needs him", () => {
   it("is read with the ask named, and the top bar says its question", async () => {
@@ -67,7 +68,7 @@ describe("one thing that needs him", () => {
     expectOneFirst(root);
     expect(openSections(root)).toEqual(["answer"]);
     expect(text("section.sec .sech")).toEqual(["▾Your answer · pauses nothing", "▸The record's words · raised by builder 03-20", "▸What it touches · 2 things", "▸If you say nothing · the default stands"]);
-    expect(text(ACTS)).toEqual(["Answer", "Keep the default", "Later"]);
+    expect(text(ACTS)).toEqual(["Answer", "Keep the default", "Later", "Dismiss"]);
     await openAll(root);
     expect(text(".ph h2")).toEqual(["Sort by title or by date added?"]);
     // The breadcrumb's "Needs" goes back to the list: the head has no link of its own.
@@ -82,11 +83,11 @@ describe("one thing that needs him", () => {
     expect(text(TCH + " dt")).toEqual(["FEA-9", "TSK-10"]);
     expect([...root.querySelectorAll(TCH + " dd a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/f/FEA-9", "/p/lantern/t/TSK-10"]);
     expect(text(NOTHING + " dd")).toEqual(["By date added", "The work goes on without it."]);
-    expect(text(ACTS)).toEqual(["Answer", "Keep the default", "Later"]);
+    expect(text(ACTS)).toEqual(["Answer", "Keep the default", "Later", "Dismiss"]);
     expect(root.querySelectorAll(".said textarea").length).toBe(1);
-    // Provost is named once: the one sentence at the foot, whose words open "You and Provost".
-    expect(text(".dec > span")).toEqual(["Or say it in You and Provost. Answered, you are back at the list."]);
-    expect(text(".dec .tell-link")).toEqual(["You and Provost"]);
+    // Provost is named once: the one sentence at the foot, whose words open "Provost Agent".
+    expect(text(".dec > span")).toEqual(["Or say it to the Provost Agent. Answered, you are back at the list."]);
+    expect(text(".dec .tell-link")).toEqual(["Provost Agent"]);
     expect(root.textContent).not.toContain("on the right");
     expect(root.textContent!.split("Provost").length - 1).toBe(1);
     expect(root.querySelectorAll("[style]").length).toBe(0);
@@ -99,7 +100,7 @@ describe("one thing that needs him", () => {
     await foldTo(root, "say-nothing", true);
     expect(text(".pbar")[0]).toBe("pauses work dates only you can set · at REL-3 Later · ASK-1");
     expect(text(NOTHING + " dd")).toEqual(["There is none: only your word settles it.", "The work that needs this is paused until you answer."]);
-    expect(text(ACTS)).toEqual(["Answer", "Later"]);
+    expect(text(ACTS)).toEqual(["Answer", "Later", "Dismiss"]);
     draw(read({ ...CHOICE, ran_on_default: true }));
     expect(text(".pbar .pill")).toEqual(["yours to confirm"]);
     expect(text('section.sec[data-section="answer"] .f')).toEqual(["· ran on its default"]);
@@ -144,13 +145,37 @@ describe("one thing that needs him", () => {
     const again = vi.fn();
     draw(read({ ...CHOICE, state: "parked" }), again);
     expect(text(".pbar .pill")).toEqual(["for later"]);
-    expect(text(ACTS)).toEqual(["Answer", "Keep the default", "Bring it back"]);
+    expect(text(ACTS)).toEqual(["Answer", "Keep the default", "Bring it back", "Dismiss"]);
     button("Bring it back").click();
     await until("the page reads again", () => again.mock.calls.length === 1);
     expect(sent(calls)).toEqual([
       ["/api/park", { product: "lantern", ask: "ASK-2" }],
       ["/api/park", { product: "lantern", ask: "ASK-2", back: true }],
     ]);
+  });
+
+  it("dismisses it (item 275), and brings a dismissed one back (item 276)", async () => {
+    const calls = kernelOf({ "POST /api/dismiss": (call) => ({ kind: "ask", id: "ASK-2", thing: { ...CHOICE, state: call.body?.back ? "open" : "dismissed" }, change: 150 }) });
+    draw(read(CHOICE));
+    // Every thing that needs him has its own answer, Later, and Dismiss.
+    expect(text(ACTS)).toEqual(["Answer", "Keep the default", "Later", "Dismiss"]);
+    button("Dismiss").click();
+    await until("he is back at the list", atList);
+
+    // Dismissed, its page says so and offers only the way back; a parked one can be dismissed too.
+    const again = vi.fn();
+    draw(read({ ...CHOICE, state: "dismissed", decided_ms: 1_770_000_000_000 }), again);
+    expect(text(".pbar .pill")).toEqual(["dismissed by you"]);
+    expect(text(ACTS)).toEqual(["Bring it back"]);
+    expect(text(".dec")[0]).toContain("It was not answered, and it pauses nothing.");
+    button("Bring it back").click();
+    await until("the page reads again", () => again.mock.calls.length === 1);
+    expect(sent(calls)).toEqual([
+      ["/api/dismiss", { product: "lantern", ask: "ASK-2" }],
+      ["/api/dismiss", { product: "lantern", ask: "ASK-2", back: true }],
+    ]);
+    draw(read({ ...CHOICE, state: "parked" }));
+    expect(text(ACTS)).toEqual(["Answer", "Keep the default", "Bring it back", "Dismiss"]);
   });
 
   it("shows a stale answer as the kernel's words with the row as it stands now, and reads again", async () => {
@@ -195,10 +220,10 @@ describe("one thing that needs him", () => {
     expect(text("form.dt .fh")).toEqual(["Set them here"]);
     expect(root.querySelector("textarea")).toBeNull();
     expect(text("form.dt button")).toEqual(["Save them"]);
-    expect(text(ACTS)).toEqual(["Later", "Answer in words instead"]);
+    expect(text(ACTS)).toEqual(["Later", "Dismiss", "Answer in words instead"]);
     // No default and no words box: nothing "for every time" would go with.
     expect(root.querySelector(".dec label.al")).toBeNull();
-    expect(text(".dec > span")).toEqual(["Or say it in You and Provost. Answered, you are back at the list."]);
+    expect(text(".dec > span")).toEqual(["Or say it to the Provost Agent. Answered, you are back at the list."]);
     expect(root.textContent).not.toContain("on the right");
   });
 
@@ -209,7 +234,7 @@ describe("one thing that needs him", () => {
     button("Answer in words instead").click();
     await until("the words box is the one box", () => root.querySelector(".said textarea") !== null);
     expect(root.querySelector("form.dt")).toBeNull();
-    expect(text(ACTS)).toEqual(["Answer", "Later", "Set the dates instead"]);
+    expect(text(ACTS)).toEqual(["Answer", "Later", "Dismiss", "Set the dates instead"]);
     expect(root.querySelectorAll(".dec label.al").length).toBe(1);
     button("Set the dates instead").click();
     await until("the dates form is back", () => root.querySelector("form.dt") !== null);
@@ -230,7 +255,7 @@ describe("one thing that needs him", () => {
     const calls = kernelOf({ "POST /api/decide": () => decided(dates) });
     draw(read(dates, { touches: [REL3] }));
     expect(root.querySelectorAll("form.dt").length).toBe(1);
-    expect(text(ACTS)).toEqual(["Keep the default", "Later", "Answer in words instead"]);
+    expect(text(ACTS)).toEqual(["Keep the default", "Later", "Dismiss", "Answer in words instead"]);
     expect(root.querySelectorAll(".dec label.al").length).toBe(1);
     // The form's own button is the one that stands out: one focus.
     expect(button("Keep the default").className).toBe("btn");
@@ -239,7 +264,7 @@ describe("one thing that needs him", () => {
     expect(sent(calls)).toEqual([["/api/decide", { product: "lantern", ask: "ASK-1", keep_default: true }]]);
     render(null, root);
     draw(read(ask(5, { gives: "figure", kind: "money", thing: null, default: "Go on by the estimate" })));
-    expect(text(ACTS)).toEqual(["Keep the default", "Later", "Answer in words instead"]);
+    expect(text(ACTS)).toEqual(["Keep the default", "Later", "Dismiss", "Answer in words instead"]);
   });
 
   it("on a figure ask the one box is the way to the cost page, told which ask the figure answers; words take its place when asked for", async () => {
@@ -249,12 +274,12 @@ describe("one thing that needs him", () => {
     expect(text(".card.fig a")).toEqual(["Give a cost figure"]);
     expect(root.querySelector(".card.fig a")?.getAttribute("href")).toBe("/p/lantern/cost?ask=ASK-5");
     expect(root.querySelector("textarea")).toBeNull();
-    expect(text(ACTS)).toEqual(["Later", "Answer in words instead"]);
+    expect(text(ACTS)).toEqual(["Later", "Dismiss", "Answer in words instead"]);
     expect(root.querySelector(".dec label.al")).toBeNull();
     button("Answer in words instead").click();
     await until("the words box is the one box", () => root.querySelector(".said textarea") !== null);
     expect(root.querySelector(".card.fig")).toBeNull();
-    expect(text(ACTS)).toEqual(["Answer", "Later", "Give the figure instead"]);
+    expect(text(ACTS)).toEqual(["Answer", "Later", "Dismiss", "Give the figure instead"]);
     type(root.querySelector<HTMLTextAreaElement>(".said textarea")!, "It came to about six hundred dollars.");
     await until("Answer can be pressed", () => !button("Answer").disabled);
     button("Answer").click();
@@ -262,21 +287,21 @@ describe("one thing that needs him", () => {
     expect(sent(calls)).toEqual([["/api/decide", { product: "lantern", ask: "ASK-5", answer: "It came to about six hundred dollars." }]]);
   });
 
-  it("an ask that ran on its default sends him back to the tab it is listed on, 'Yours to confirm'", async () => {
+  it("an ask that ran on its default sends him back to the Section it is listed in, 'Yours to confirm', on the Needs you tab", async () => {
     const ran = ask(2, { question: "Sort by title or by date added?", default: "By date added", kind: "choice", state: "decided", ran_on_default: true, vetted_ms: null });
     kernelOf({ "POST /api/decide": () => decided(ran) });
     draw(read(ran));
     type(root.querySelector<HTMLTextAreaElement>(".said textarea")!, "By title.");
     await until("Answer can be pressed", () => !button("Answer").disabled);
     button("Answer").click();
-    await until("he is back at the vet tab", () => window.location.pathname === "/p/lantern/needs" && window.location.search === "?tab=vet");
+    await until("he is back at the Section it is listed in", () => window.location.pathname === "/p/lantern" && window.location.search === "?tab=needs" && window.location.hash === "#yours-to-confirm");
   });
 
   it("an ask about dates that names no Release is answered in words", () => {
     draw(read(ask(1, { kind: "dates", gives: "date", thing: null }), { touches: [FEA9] }));
     expect(root.querySelector("form.dt")).toBeNull();
     expect(root.querySelectorAll(".said textarea").length).toBe(1);
-    expect(text(ACTS)).toEqual(["Answer", "Later"]);
+    expect(text(ACTS)).toEqual(["Answer", "Later", "Dismiss"]);
   });
 
   it("sends no date while none is filled in", async () => {
@@ -322,9 +347,9 @@ describe("one thing that needs him", () => {
     draw(read(secret));
     // Words are kept in the record; a secret typed there by mistake would be too.
     expect(root.querySelector("textarea")).toBeNull();
-    expect(text(ACTS)).toEqual(["Later"]);
+    expect(text(ACTS)).toEqual(["Later", "Dismiss"]);
     expect(root.querySelector(".dec label.al")).toBeNull();
-    expect(text(".dec > span")).toEqual(["A secret is given in its own box, never in words. Anything else about it is said in You and Provost."]);
+    expect(text(".dec > span")).toEqual(["A secret is given in its own box, never in words. Anything else about it is said to the Provost Agent."]);
     expect(text(".pbar")[0]).toBe("pauses work a secret only you have · at FEA-9 Invite a reader by name · ASK-4");
     expect(root.querySelector("form.secret input.sec")).not.toBeNull();
   });

@@ -67,7 +67,7 @@ describe("the rail as he left it", () => {
     expect(app.style.getPropertyValue("--talk-w")).toBe("");
     expect({ ...window.localStorage }).toEqual({ "provost.talk.folded": "0" });
     // The handle stands before the conversation; the toggle is in the top bar, not in the rail.
-    expect(clean(app.querySelector("#talk .t-h")?.textContent)).toBe("You and Provost");
+    expect(clean(app.querySelector("#talk .t-h")?.textContent)).toBe("Provost Agent");
     expect(grip()!.getAttribute("role")).toBe("separator");
     expect(grip()!.getAttribute("aria-orientation")).toBe("vertical");
     expect(grip()!.getAttribute("aria-valuenow")).toBe("300");
@@ -76,9 +76,9 @@ describe("the rail as he left it", () => {
     expect(grip()!.tabIndex).toBe(0);
     expect(app.querySelector("#talk .t-fold")).toBeNull();
     expect(app.querySelectorAll(".t-fold").length).toBe(1);
-    expect(fold().textContent).toBe("You and Provost");
+    expect(fold().textContent).toBe("Provost Agent");
     expect(fold().classList.contains("on")).toBe(true);
-    expect(fold().getAttribute("aria-label")).toBe("Hide You and Provost");
+    expect(fold().getAttribute("aria-label")).toBe("Hide the Provost Agent");
     expect(fold().getAttribute("aria-expanded")).toBe("true");
     expect(fold().getAttribute("aria-controls")).toBe("talk");
     expect(app.querySelector("#talk-body")!.hasAttribute("hidden")).toBe(false);
@@ -187,9 +187,9 @@ describe("the rail as he left it", () => {
     expect(window.localStorage.getItem("provost.talk.folded")).toBe("1");
     // The same button, in the same place, now says what it does.
     expect(fold()).toBe(toggle);
-    expect(clean(fold().textContent)).toBe("You and Provost");
+    expect(clean(fold().textContent)).toBe("Provost Agent");
     expect(fold().classList.contains("on")).toBe(false);
-    expect(fold().getAttribute("aria-label")).toBe("Show You and Provost");
+    expect(fold().getAttribute("aria-label")).toBe("Show the Provost Agent");
     expect(fold().getAttribute("aria-expanded")).toBe("false");
     expect(grip()).toBeNull();
     // Nothing was sent, and nothing was lost.
@@ -204,7 +204,7 @@ describe("the rail as he left it", () => {
     expect({ ...window.localStorage }).toEqual({ "provost.talk.folded": "0" });
     expect(box().value).toBe("Half a thought,\nnot yet sent");
     expect(clean(app.querySelector("#talk .me .you")?.textContent)).toBe("Earlier words.");
-    expect(fold().getAttribute("aria-label")).toBe("Hide You and Provost");
+    expect(fold().getAttribute("aria-label")).toBe("Hide the Provost Agent");
     expect(grip()).not.toBeNull();
   });
 
@@ -292,14 +292,14 @@ describe("what arrives while the rail is folded", () => {
     await tick();
     // The reply that was there before he folded is not new.
     expect(clean(app.querySelector(".t-waits")?.textContent)).toBe("Provost is answering");
-    expect(fold().getAttribute("aria-label")).toBe("Show You and Provost, Provost is answering");
+    expect(fold().getAttribute("aria-label")).toBe("Show the Provost Agent, Provost is answering");
     expect(fold().classList.contains("new")).toBe(false);
     expect(clean(app.querySelector(".t-live")?.textContent)).toBe("");
 
     answered = 1;
     source.tell("run", { product: "lantern", run: "RUN-12", seq: 9, moved: true });
     await until("the reply is counted", () => clean(app.querySelector(".t-waits")?.textContent) === "1 new reply");
-    expect(fold().getAttribute("aria-label")).toBe("Show You and Provost, 1 new reply");
+    expect(fold().getAttribute("aria-label")).toBe("Show the Provost Agent, 1 new reply");
     expect(fold().classList.contains("new")).toBe(true);
     // It is said once to a screen reader, politely.
     const told = app.querySelector(".t-live")!;
@@ -325,7 +325,7 @@ describe("what arrives while the rail is folded", () => {
     fold().click();
     await tick();
     expect(app.querySelector(".t-waits")).toBeNull();
-    expect(fold().getAttribute("aria-label")).toBe("Show You and Provost");
+    expect(fold().getAttribute("aria-label")).toBe("Show the Provost Agent");
   });
 
   it("a conversation first read while it is folded counts nothing as new", async () => {
@@ -334,6 +334,6 @@ describe("what arrives while the rail is folded", () => {
     await draw();
     await tick();
     expect(app.querySelector(".t-waits")).toBeNull();
-    expect(fold().getAttribute("aria-label")).toBe("Show You and Provost");
+    expect(fold().getAttribute("aria-label")).toBe("Show the Provost Agent");
   });
 });

@@ -2,7 +2,7 @@
 // brought in, and the one helper that writes an address with the line kept or dropped.
 
 import { afterEach, describe, expect, it } from "vitest";
-import { compareHref, current, go, hangs, listen, pageFile, pageUnder, parse, withLine } from "../src/router";
+import { TO_CONFIRM, compareHref, current, go, hangs, listen, moved, pageFile, pageUnder, parse, productTab, withLine } from "../src/router";
 
 afterEach(() => window.history.replaceState(null, "", "/"));
 
@@ -74,5 +74,38 @@ describe("a page under a Product's address", () => {
     expect(pageUnder("/p/lantern", "history")).toBe("/p/lantern/history");
     expect(pageUnder("/p/lantern?v=4", "history")).toBe("/p/lantern/history?v=4");
     expect(pageUnder("/p/lantern?v=4", "configure?tab=stands")).toBe("/p/lantern/configure?tab=stands&v=4");
+  });
+
+  it("writes the address of a tab of the Product from the Product's address, the line in view kept and an open confirm dropped", () => {
+    expect(productTab("/p/lantern", "velocity")).toBe("/p/lantern?tab=velocity");
+    expect(productTab("/p/lantern", "needs")).toBe("/p/lantern?tab=needs");
+    expect(productTab("/p/lantern?v=4", "pace")).toBe("/p/lantern?v=4&tab=pace");
+    // The tab asked for takes the place of the one the address had; "#…" and `?put=` are not carried.
+    expect(productTab("/p/lantern?v=4&tab=runs&put=5#work", "estimate")).toBe("/p/lantern?v=4&tab=estimate");
+    for (const key of ["velocity", "pace", "estimate", "needs"]) expect(parse("/p/lantern", "?tab=" + key).name).toBe("product");
+  });
+
+  it("sends the old addresses of the measures and of what needs him to the Product's tabs (item 273), and no other address anywhere", () => {
+    const to = (address: string) => {
+      const [path, query] = address.split("?") as [string, string | undefined];
+      return moved(parse(path, query !== undefined ? "?" + query : ""));
+    };
+    expect(to("/p/lantern/measures")).toBe("/p/lantern?tab=velocity");
+    expect(to("/p/lantern/measures?tab=velocity")).toBe("/p/lantern?tab=velocity");
+    expect(to("/p/lantern/measures?tab=pace")).toBe("/p/lantern?tab=pace");
+    expect(to("/p/lantern/measures?tab=estimate")).toBe("/p/lantern?tab=estimate");
+    expect(to("/p/lantern/measures?tab=nothing")).toBe("/p/lantern?tab=velocity");
+    expect(to("/p/lantern/measures?v=2&tab=pace")).toBe("/p/lantern?v=2&tab=pace");
+    expect(to("/p/lantern/needs")).toBe("/p/lantern?tab=needs");
+    expect(to("/p/lantern/needs?v=2")).toBe("/p/lantern?v=2&tab=needs");
+    // The list's old second tab is the Section at the foot of the tab: the address ends in its mark, which opens it.
+    expect(TO_CONFIRM).toBe("yours-to-confirm");
+    expect(to("/p/lantern/needs?tab=vet")).toBe("/p/lantern?tab=needs#yours-to-confirm");
+    expect(to("/p/lantern/needs?v=2&tab=vet")).toBe("/p/lantern?v=2&tab=needs#yours-to-confirm");
+    expect(to("/p/a%20b/needs")).toBe("/p/a%20b?tab=needs");
+    // One thing that needs him keeps its own page; every other address stays where it is.
+    for (const address of ["/", "/tokens", "/p/lantern", "/p/lantern?tab=needs", "/p/lantern?tab=pace", "/p/lantern/needs/ASK-1", "/p/lantern/cost", "/p/lantern/cost?tab=budgets", "/p/lantern/r/REL-2", "/p/lantern/history", "/p/lantern/nothing"]) {
+      expect(to(address), address).toBeNull();
+    }
   });
 });

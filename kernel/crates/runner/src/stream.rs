@@ -38,6 +38,9 @@ pub enum ToolEnd {
     /// The tool said a good end, and said with it that it had refused an action with nobody to ask and
     /// gone on without it: the work it was to do is not whole, whatever its exit code says.
     Refused,
+    /// The tool stopped at a budget of its own, in tokens: no crash of the work, and nothing a new start
+    /// would get past, since each would stop at the same place.
+    AtItsBudget,
 }
 
 /// The names one agent tool gives what a reading tells apart. They are the tool's own, and are held in
@@ -114,6 +117,8 @@ pub struct Reading {
     pub not_signed_in: bool,
     /// A message of the tool said the limit of its plan's use is reached.
     pub at_its_limit: bool,
+    /// A message of the tool said its own budget of tokens is reached.
+    pub at_its_budget: bool,
     /// The session's number as the tool itself made it, where the tool numbers its own sessions and has
     /// told it: the runner writes it onto the run's row, and the session is resumed by it.
     pub tool_session: Option<String>,

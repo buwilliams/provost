@@ -1,7 +1,7 @@
 // The whole HUD, walked: the real main.tsx is started in a made-up window and taken through every address of the
 // contract against the stand-in kernel (dev/fake-kernel.mjs, started here on a free port, with its fixtures).
 // The walk fails if any page throws, says it could not be read, is not built, or leaves the frame without its
-// breadcrumb, its rail, its banner (where a Product is in view) or "You and Provost".
+// breadcrumb, its rail, its banner (where a Product is in view) or "Provost Agent".
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -141,7 +141,7 @@ function frameHolds(address: string, product: boolean): void {
   }
   expect(document.querySelector("#talk .lvb"), "the About drop-down" + at).not.toBeNull();
   expect(document.querySelector("#talk textarea"), "the many-line box" + at).not.toBeNull();
-  expect(clean(document.querySelector("#talk")?.textContent), "You and Provost" + at).toContain("You and Provost");
+  expect(clean(document.querySelector("#talk")?.textContent), "Provost Agent" + at).toContain("Provost Agent");
   // xterm sizes its own screen by style attributes, inside the terminal's box and nowhere else (the kernel's policy allows styles for it).
   expect([...document.querySelectorAll("#app [style]")].filter((styled) => styled.closest(".termbox") === null).length, "no style attribute at " + address).toBe(0);
   expect(document.querySelectorAll("#app script").length, "no script element" + at).toBe(0);
@@ -225,11 +225,15 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
 
   it("has been to every kind of address the contract names, for the full Product and the empty one", () => {
     const kinds = new Set(seen.values());
-    for (const kind of ["products", "product", "outcome", "release", "feature", "task", "needs", "need", "outside", "configure", "changed", "measures", "cost", "report", "history", "tokens", "run", "leaving", "limits", "machines", "terminals", "terminal", "variations"]) {
+    for (const kind of ["products", "product", "outcome", "release", "feature", "task", "needs", "need", "outside", "configure", "changed", "cost", "report", "history", "tokens", "run", "leaving", "limits", "machines", "terminals", "terminal", "variations"]) {
       expect(kinds.has(kind as RouteName), "an address of kind " + kind).toBe(true);
     }
     const addresses = [...seen.keys()];
-    for (const address of ["/", "/tokens", "/p/lantern", "/p/lantern/needs", "/p/lantern/needs?tab=vet", "/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-3", "/p/lantern/needs/ASK-4", "/p/lantern/needs/ASK-5", "/p/lantern/outside", "/p/lantern/configure", "/p/lantern/configure?tab=outcomes", "/p/lantern/configure?tab=releases", "/p/lantern/configure?tab=features", "/p/lantern/configure?tab=tasks", "/p/lantern/configure?tab=stands", "/p/quill/configure", "/p/lantern/changed", "/p/lantern/changed?thing=FEA-9", "/p/lantern/changed?tab=product&change=c-4f2a91c07b3e", "/p/lantern/changed?tab=management", "/p/lantern/changed?tab=management&change=d-141", "/p/quill/changed", "/p/quill/needs", "/p/quill/outside", "/p/lantern/measures", "/p/lantern/measures?tab=pace", "/p/lantern/measures?tab=estimate", "/p/lantern/cost", "/p/lantern/cost?tab=comes", "/p/lantern/cost?tab=budgets", "/p/lantern/report", "/p/lantern/history", "/p/lantern/leaving", "/p/lantern/limits", "/machines", "/p/quill", "/p/quill/leaving", "/p/quill/measures", "/p/quill/cost", "/p/quill/report"]) {
+    // The measures and the list of what needs him are tabs of the Product (item 273): no page links to the measures'
+    // old address, and the kernel's own address of the list ("needs", above) is walked and lands on the tab.
+    expect(kinds.has("measures"), "no link leads to the old address of the measures").toBe(false);
+    for (const address of ["/p/lantern?tab=velocity", "/p/lantern?tab=pace", "/p/lantern?tab=estimate", "/p/lantern?tab=needs"]) expect(addresses, address).toContain(address);
+    for (const address of ["/", "/tokens", "/p/lantern", "/p/lantern/needs", "/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-3", "/p/lantern/needs/ASK-4", "/p/lantern/needs/ASK-5", "/p/lantern/outside", "/p/lantern/configure", "/p/lantern/configure?tab=outcomes", "/p/lantern/configure?tab=releases", "/p/lantern/configure?tab=features", "/p/lantern/configure?tab=tasks", "/p/lantern/configure?tab=stands", "/p/quill/configure", "/p/lantern/changed", "/p/lantern/changed?thing=FEA-9", "/p/lantern/changed?tab=product&change=c-4f2a91c07b3e", "/p/lantern/changed?tab=management", "/p/lantern/changed?tab=management&change=d-141", "/p/quill/changed", "/p/quill/needs", "/p/quill/outside", "/p/lantern/cost", "/p/lantern/cost?tab=comes", "/p/lantern/cost?tab=budgets", "/p/lantern/report", "/p/lantern/history", "/p/lantern/leaving", "/p/lantern/limits", "/machines", "/p/quill", "/p/quill/leaving", "/p/quill?tab=velocity", "/p/quill/cost", "/p/quill/report"]) {
       expect(addresses, address).toContain(address);
     }
     expect(addresses.some((a) => /^\/p\/lantern\/t\/TSK-\d+\?f=FEA-\d+$/.test(a)), "a Task by the Feature he came by").toBe(true);
@@ -248,9 +252,30 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
   });
 
   it("keeps the frame at an address with a line, and where there is nothing", async () => {
+    // An old address of the measures goes to the Product's tab, the line kept, and leaves no step of its own.
     await open("/p/lantern/measures?v=1");
-    frameHolds("/p/lantern/measures?v=1", true);
+    expect(window.location.pathname + window.location.search).toBe("/p/lantern?v=1&tab=velocity");
+    frameHolds("/p/lantern?v=1&tab=velocity", true);
     expect(clean(document.querySelector("#field .main")?.textContent)).toContain("max(time used, cost used)");
+    expect(clean(document.querySelector("#navbar .tabs a.on")?.textContent)).toBe("Velocity");
+
+    // From inside a Release, the banner's Needs you goes to the Product's tab, and the zoom stands at the Product (item 273).
+    await open("/p/lantern/r/REL-2");
+    expect(clean(document.querySelector("#rail #stops > li[aria-current] b")?.textContent)).toBe("Release");
+    const needs = document.querySelector<HTMLAnchorElement>("#banner .m.need a.nl")!;
+    expect(needs.getAttribute("href")).toBe("/p/lantern?tab=needs");
+    await open(needs.getAttribute("href")!);
+    expect(clean(document.querySelector("#navbar .tabs a.on")?.textContent)).toBe("Needs you");
+    expect(clean(document.querySelector("#rail #stops > li[aria-current] b")?.textContent)).toBe("Product");
+    expect(document.querySelectorAll("#where nav.crumbs a").length).toBe(3);
+    // The list's old address, and its old second tab, land there too.
+    await open("/p/lantern/needs");
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe("/p/lantern?tab=needs");
+    await open("/p/lantern/needs?tab=vet");
+    // The Section "Yours to confirm" is opened by the mark on the address, which is then taken off it (parts/Section.tsx).
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe("/p/lantern?tab=needs");
+    expect(document.querySelector("#field section.sec.open#yours-to-confirm"), "the address opens the Section").not.toBeNull();
+    expect(clean(document.querySelector("#rail #stops > li[aria-current] b")?.textContent)).toBe("Product");
 
     for (const [address, product] of [
       ["/p/lantern/f/FEA-999", true],

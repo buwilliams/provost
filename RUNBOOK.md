@@ -110,7 +110,7 @@ It is signed in with nothing typed, and `q` leaves it ("What the one command doe
 | `1` to `9` | Opens that item at once. |
 | Esc, or `0` | Back exactly one level. On the first screen it does nothing. `0` is the same key for where Esc is slow or hard to reach (tmux without the line below; a phone's keyboard). |
 | Up / Down, or `p` / `n` | The page before and after, where a list or a text has more than one. |
-| Tab | Opens a line to type to Provost about the thing in view; Tab again steps to the next level of the way they came. Enter sends; the reply opens on its own screen; Esc returns. Earlier words are the item **You and Provost**. On the first screen, with more than one Product, no Product is picked for them: Tab picks it. |
+| Tab | Opens a line to type to Provost about the thing in view; Tab again steps to the next level of the way they came. Enter sends; the reply opens on its own screen; Esc returns. Earlier words are the item **Provost Agent**. On the first screen, with more than one Product, no Product is picked for them: Tab picks it. |
 | a letter of the acts line | Opens that act. A letter never changes anything by itself: it opens a field, a screen, or asks `1 Yes` / `2 No` first. |
 | Enter | Only in a field: keeps or sends what was typed. In a form of several fields it keeps the field and opens the next one; the keys line says so. |
 | `q`, or Ctrl+C | Leaves. |
@@ -208,6 +208,8 @@ Each goes in front of the command, as `NAME=value`: in front of `./provost`, or 
 | `PROVOST_UPDATE` | `off`: an installed Provost does not look for a newer release when it starts. A Provost built from source never updates itself; set this only on one new enough to know it (an older one refuses a setting it does not know). |
 
 **An installed Provost updates itself; one built by this runbook does not.** One installed by the one line looks for a newer release each time it starts, downloads it beside itself, and says in both forms of the HUD (the UI and the TUI): "Provost 0.2.0 is ready. Quit and start provost again to use it." The next start uses it. Nothing is replaced while Provost runs. One built here is updated by `git pull` and step 3 again. After an update, a runner on another machine is refused until it is updated too, and the Machines page says so: update Provost there the same way.
+
+**Other coding agents.** A Product can be set, on its Configure page, to Codex (`codex`) or Antigravity (`agy`) instead of Claude Code; the tool must be installed and signed in on this machine, and Configure says what differs for each before it is chosen. Codex has had one real trial. Antigravity has had no real trial yet.
 
 **To look first and spend nothing,** the person starts it with a stand-in for the agent and a home of its own:
 

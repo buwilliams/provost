@@ -1,111 +1,37 @@
-//! The Product's status sentence about its unattended work: `hud/src/parts/work.tsx`, word for word. The words
-//! are put together from what the kernel gave (`Work`).
+//! A Product's unattended work: the presses on it and the few words of its trouble (`hud/src/parts/work.tsx`),
+//! from what the kernel gave (`Work`). The status sentence that stood here is gone (item 262): what stops the
+//! work is line 2's mark (`super::mark`).
 
-use super::format::time_of;
 use crate::json::J;
 use serde_json::Value;
 
-fn count(n: i64, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
+/// What he should not have to look for about a Product's unattended work, each in a few words, for the mark on
+/// its row and on "Runs and sessions": sessions that settle nothing, a machine not heard from, landed work that
+/// would not push (`hud/src/pages/Products.tsx`, loudWords). `stopped`: a mark already says the work is stopped
+/// or held; sessions settle nothing while it is, so that is not said a second time beside the mark. Empty where
+/// there is none. The sentence these stood in is gone (item 262).
+pub fn work_loud(work: &Value, stopped: bool) -> Vec<&'static str> {
+    let machine = work.at("machine");
+    let mut said = Vec::new();
+    if work.at("owed").i("idle_sessions") >= 2 && !stopped {
+        said.push("sessions settle nothing");
+    }
+    if !machine.is_null() && !machine.b("here") && machine.s("state") != "heard" {
+        said.push("its machine is not heard from");
+    }
+    if work.has("not_pushed") {
+        said.push("landed work is not pushed");
+    }
+    said
 }
 
-/// "2 agents running." / "Nothing is running." / "Paused by you since 14:02." / "3 Features are ready; Provost starts the next session."
-pub fn work_words(work: &Value, zone: &str) -> String {
-    let mut said: Vec<String> = Vec::new();
-    let since = work.whole("hold_since_ms").map(|ms| format!(" since {}", time_of(ms, zone))).unwrap_or_default();
-    let (hold, running, waiting) = (work.s("hold"), work.i("running"), work.i("waiting"));
-    // A Product made halted was never his to stop: it has not started. His own halt is "at your word".
-    // One word for work that is not going, with its reason; Resume, beside it, lifts it.
-    if hold == "halted" {
-        said.push(if work.b("hold_from_start") { format!("Paused by you{since}, from the start: no work has started.") } else { format!("Paused by you{since}: everything was stopped.") });
-    }
-    // His pause holds at once: what was at work on this machine is stopped where it was, and goes on at his Resume.
-    // Only a run on another machine is not reached by it, and finishes.
-    if hold == "paused" {
-        said.push(format!("Paused by you{since}{}", if running > 0 { "; what runs on another machine finishes." } else { "." }));
-    }
-    if running > 0 {
-        said.push(format!("{} running.", count(running, "agent", "agents")));
-    } else if hold == "none" {
-        said.push("Nothing is running.".to_owned());
-    }
-    if waiting > 0 && hold == "none" {
-        said.push(format!("{} starting.", count(waiting, "agent is", "agents are")));
-    }
-    let idle = running == 0 && waiting == 0 && hold == "none";
-    let short = work.at("short");
-    let parked = work.i("parked_features");
-    let owed = work.at("owed");
-    let ready = if owed.i("ready") > 0 { format!("{} ready", count(owed.i("ready"), "Feature is", "Features are")) } else { String::new() };
-    if !short.is_null() {
-        // A budget, his limit or a date is reached: the work has stopped where it was. Said as that, with the one place that lifts it.
-        let of = if short.has("release") { format!(" of {}", short.at("release").s("name")) } else { String::new() };
-        // The Product's own budget is the one reached: it is named, and raised on the Product's page.
-        let own = short.at("product").text("name").filter(|_| short.s("what") == "product_cap");
-        let stopped = match short.s("what") {
-            "product_cap" if own.is_some() => format!("Stopped: the budget of {} is reached. Raise it on the Product's page, under \"Budget\".", own.unwrap_or_default()),
-            "product_cap" => format!("Stopped: the budget{of} is reached. Raise it on the Release's page, under \"Budget and dates\"."),
-            "due" => format!("Stopped: the due date{of} is reached. Move it on the Release's page, under \"Budget and dates\"."),
-            _ => "Stopped: your limit for this stretch is reached. Raise or lift it on Limits.".to_owned(),
-        };
-        said.push(format!("{}{stopped}", if ready.is_empty() { String::new() } else { format!("{ready}. ") }));
-    } else if idle && owed.i("ready") > 0 {
-        // Nothing waits for a press of his: Provost starts the next session itself. Sessions that settled nothing wait longer each time.
-        let when = work.whole("again_at_ms").map(|ms| format!(" at {}", time_of(ms, zone))).unwrap_or_default();
-        said.push(format!("{ready}; Provost starts the next session{when}."));
-        if owed.i("idle_sessions") >= 2 {
-            said.push(format!("The last {} sessions settled nothing.", owed.i("idle_sessions")));
-        }
-    }
-    // Features the agents parked with no question for him: nothing starts them by itself, so they are named here.
-    if parked > 0 {
-        let named = work.list("parked").iter().map(|feature| feature.s("id")).collect::<Vec<_>>().join(", ");
-        let more = if parked > work.list("parked").len() as i64 { " and more" } else { "" };
-        said.push(format!(
-            "{} parked by the agents{}; nothing starts {} again by itself.",
-            count(parked, "Feature was", "Features were"),
-            if named.is_empty() { String::new() } else { format!(" ({named}{more})") },
-            if parked == 1 { "it" } else { "them" }
-        ));
-    }
-    if owed.i("his") > 0 {
-        said.push(format!("{} your answer; the rest goes on.", count(owed.i("his"), "Feature needs", "Features need")));
-    }
-    if owed.i("stopped") > 0 && (short.is_null() || short.s("what") != "due") {
-        said.push(format!("{} on a due date that is reached; the rest goes on.", count(owed.i("stopped"), "Feature waits", "Features wait")));
-    }
-    // Landed work that Provost went to push itself and could not: said here, with git's reason. Nothing waits on it.
-    let not_pushed = work.at("not_pushed");
-    if !not_pushed.is_null() {
-        said.push(format!("Landed work is not on the remote: Provost could not push the branch {} ({}).", not_pushed.s("branch"), not_pushed.s("reason")));
-    }
-    let machine = work.at("machine");
-    if !machine.is_null() && !machine.b("here") {
-        let named = format!("This line works on {}", machine.s("name"));
-        said.push(if machine.s("state") == "heard" { format!("{named}.") } else { format!("{named}, which is not heard from.") });
-    }
-    said.join(" ")
-}
-
-/// True when the sentence says something he should not have to look for: sessions that settle nothing, a machine
-/// not heard from, landed work that would not push.
-pub fn work_loud(work: &Value) -> bool {
-    let machine = work.at("machine");
-    work.at("owed").i("idle_sessions") >= 2 || (!machine.is_null() && !machine.b("here") && machine.s("state") != "heard") || work.has("not_pushed")
-}
-
-/// Why the sentence is loud, in a few words, for a Product's row on the first screen: the whole sentence is on
-/// the Product's own screen. Empty where it is not loud.
-pub fn work_loud_short(work: &Value) -> &'static str {
-    let machine = work.at("machine");
-    if work.at("owed").i("idle_sessions") >= 2 {
-        "sessions settle nothing"
-    } else if !machine.is_null() && !machine.b("here") && machine.s("state") != "heard" {
-        "its machine is not heard from"
-    } else if work.has("not_pushed") {
-        "landed work is not pushed"
-    } else {
-        ""
+/// One of those, shorter, for a line that would otherwise be cut at 45 columns.
+pub fn loud_narrow(word: &'static str) -> &'static str {
+    match word {
+        "sessions settle nothing" => "settling nothing",
+        "its machine is not heard from" => "machine not heard",
+        "landed work is not pushed" => "work not pushed",
+        other => other,
     }
 }
 
@@ -138,9 +64,6 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// 2026-03-21 14:02 UTC.
-    const AT: i64 = 1_774_101_720_000;
-
     fn work(more: Value) -> Value {
         let mut whole = json!({
             "running": 0, "waiting": 0, "hold": "none", "hold_since_ms": null, "hold_from_start": false,
@@ -153,29 +76,26 @@ mod tests {
     }
 
     #[test]
-    fn the_work_is_said_in_the_huds_sentences() {
-        assert_eq!(work_words(&work(json!({})), "UTC"), "Nothing is running.");
-        assert_eq!(work_words(&work(json!({ "running": 2 })), "UTC"), "2 agents running.");
-        assert_eq!(work_words(&work(json!({ "running": 1, "waiting": 2 })), "UTC"), "1 agent running. 2 agents are starting.");
-        assert_eq!(work_words(&work(json!({ "hold": "halted", "hold_since_ms": AT })), "UTC"), "Paused by you since 14:02: everything was stopped.");
-        assert_eq!(work_words(&work(json!({ "hold": "halted", "hold_from_start": true })), "UTC"), "Paused by you, from the start: no work has started.");
-        assert_eq!(work_words(&work(json!({ "hold": "paused", "hold_since_ms": AT, "running": 1 })), "UTC"), "Paused by you since 14:02; what runs on another machine finishes. 1 agent running.");
-        let ready = work(json!({ "owed": { "ready": 3, "his": 0, "stopped": 0, "idle_sessions": 2 }, "again_at_ms": AT }));
-        assert_eq!(work_words(&ready, "UTC"), "Nothing is running. 3 Features are ready; Provost starts the next session at 14:02. The last 2 sessions settled nothing.");
-        assert!(work_loud(&ready));
-        assert_eq!(work_loud_short(&ready), "sessions settle nothing");
-        assert_eq!(work_loud_short(&work(json!({}))), "");
-        let capped = work(json!({ "short": { "what": "product_cap", "release": { "id": "REL-1", "name": "First light", "href": "/p/lantern/r/REL-1" } } }));
-        assert_eq!(work_words(&capped, "UTC"), "Nothing is running. Stopped: the budget of First light is reached. Raise it on the Release's page, under \"Budget and dates\".");
-        // The Product's own budget, where it is the one reached (`release` is then null).
-        let own = work(json!({ "short": { "what": "product_cap", "release": null, "product": { "id": "lantern", "name": "Lantern", "href": "/p/lantern" } } }));
-        assert_eq!(work_words(&own, "UTC"), "Nothing is running. Stopped: the budget of Lantern is reached. Raise it on the Product's page, under \"Budget\".");
-        let parked = work(json!({ "parked_features": 3, "parked": [{ "id": "FEA-2" }, { "id": "FEA-5" }] }));
-        assert_eq!(work_words(&parked, "UTC"), "Nothing is running. 3 Features were parked by the agents (FEA-2, FEA-5 and more); nothing starts them again by itself.");
+    fn its_trouble_is_said_in_a_few_words() {
+        let ready = work(json!({ "owed": { "ready": 3, "his": 0, "stopped": 0, "idle_sessions": 2 } }));
+        assert_eq!(work_loud(&ready, false), ["sessions settle nothing"]);
         let away = work(json!({ "machine": { "id": "m1", "name": "a made-up machine", "here": false, "state": "not_heard" } }));
-        assert_eq!(work_words(&away, "UTC"), "Nothing is running. This line works on a made-up machine, which is not heard from.");
-        assert!(work_loud(&away));
-        assert!(!work_loud(&work(json!({}))));
+        assert_eq!(work_loud(&away, false), ["its machine is not heard from"]);
+        assert_eq!(work_loud(&work(json!({ "not_pushed": { "branch": "main", "reason": "refused" } })), false), ["landed work is not pushed"]);
+        assert!(work_loud(&work(json!({})), false).is_empty());
+    }
+
+    /// The UI's rule (loudWords): beside a mark that says the work is stopped, only "sessions settle nothing"
+    /// is left unsaid; a machine not heard from and landed work not pushed are said all the same.
+    #[test]
+    fn beside_a_mark_only_sessions_that_settle_nothing_are_left_unsaid() {
+        let all = work(json!({
+            "owed": { "ready": 0, "his": 0, "stopped": 0, "idle_sessions": 3 },
+            "machine": { "id": "m1", "name": "a made-up machine", "here": false, "state": "not_heard" },
+            "not_pushed": { "branch": "main", "reason": "refused" }
+        }));
+        assert_eq!(work_loud(&all, false), ["sessions settle nothing", "its machine is not heard from", "landed work is not pushed"]);
+        assert_eq!(work_loud(&all, true), ["its machine is not heard from", "landed work is not pushed"]);
     }
 
     #[test]

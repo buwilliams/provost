@@ -30,7 +30,7 @@ describe("the page beside a widened rail", () => {
   });
 });
 
-describe("the width of You and Provost", () => {
+describe("the width of Provost Agent", () => {
   it("is the stylesheet's own where he set none: 300, and 272 in a window 1340 wide or under", () => {
     expect(usual(1440)).toBe(300);
     expect(usual(1341)).toBe(300);

@@ -16,7 +16,7 @@
 //!
 //! `client` and `live` speak to the kernel; `place` reads the HUD's addresses; `app` is the state and the one
 //! loop; `menu/` is the screen, its drawer, its keys and the levels he came by; `say` is the line to Provost
-//! and "You and Provost"; `dev` is "See it on DEV"; `pages/` is one file for each of the HUD's routes, written
+//! and "Provost Agent"; `dev` is "See it on DEV"; `pages/` is one file for each of the HUD's routes, written
 //! against the interface at the top of `pages/mod.rs`; `parts/` is what pages share; `words/` is the HUD's
 //! sentences, held in Rust.
 

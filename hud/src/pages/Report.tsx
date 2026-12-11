@@ -10,7 +10,7 @@ import { approx, clockOf, money, releaseBudgetWords, stampOf, standingWords, vel
 import { plain } from "./Measures";
 import { Section } from "../parts/Section";
 import "./figures.css";
-import { pageUnder } from "../router";
+import { pageUnder, productTab } from "../router";
 import { tilded } from "../parts/Approx";
 
 /** One line of the report: its label and its words, of which the middle part is drawn bold. */
@@ -186,7 +186,7 @@ function View(props: PageProps<Report>) {
               {estimate.reason === "ok" || estimate.reason === "no_rate"
                 ? "A rate, not a date: the last three days, in which " + features(estimate.done_3d) + " reached done and " + estimate.regressed_3d + " regressed."
                 : "There is no date to rest on."}
-              {product !== null && <a href={pageUnder(product.href, "measures")}>The measures, closer</a>}
+              {product !== null && <a href={productTab(product.href, "velocity")}>The measures, closer</a>}
             </dd>
             <dt>The record</dt>
             <dd class="record">

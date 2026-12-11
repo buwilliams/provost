@@ -109,7 +109,7 @@ export function NewThing(props: {
         {props.kind === "release" && (
           <>
             {" "}
-            It starts undated and with no budget: this box sets neither. Provost reads your words and may offer a date or a budget in You and Provost, for you to press; or set them yourself in{" "}
+            It starts undated and with no budget: this box sets neither. Provost reads your words and may offer a date or a budget in the Provost Agent, for you to press; or set them yourself in{" "}
             <a href={"/p/" + encodeURIComponent(props.product) + "/configure"}>Budget and dates</a>.
           </>
         )}
@@ -127,7 +127,7 @@ export function NewThing(props: {
           Cancel
         </button>
         <span>
-          Or tell Provost, in <Tell />.
+          Or tell the <Tell />.
         </span>
       </div>
     </form>

@@ -12,7 +12,7 @@ import { page as costPage } from "../src/pages/Cost";
 import { page as leavingPage, recordFact } from "../src/pages/Leaving";
 import { page as limitsPage } from "../src/pages/Limits";
 import { page as machinesPage } from "../src/pages/Machines";
-import { page as measuresPage } from "../src/pages/Measures";
+import { measuresPage } from "./draw_support";
 import { page as outsidePage } from "../src/pages/Outside";
 import { page as reportPage } from "../src/pages/Report";
 import { page as tokensPage } from "../src/pages/Tokens";
@@ -212,22 +212,22 @@ describe("machines and tokens, which stand apart from any Product", () => {
 
 describe("the measures", () => {
   it("has one Section on each tab, open, with the figure on its header line", async () => {
-    await keepsTheRule(measuresPage, measuresRead(), "/p/lantern/measures", "measures", ["velocity"], true);
-    expect(tabs()).toEqual(["Velocity (on)", "Pace", "Estimate"]);
+    // Each is a tab of the Product (item 273): the bar is the Product's, and the tab's body has none of its own.
+    await keepsTheRule(measuresPage, measuresRead(), "/p/lantern?tab=velocity", "measures", ["velocity"], false);
     expect(factOf(root, "velocity")).toBe("+0.116 ~ · behind");
     // "~" says what it means on itself.
     expect(root.querySelector('section.sec[data-section="velocity"] .sech abbr.approx')?.getAttribute("title")).toMatch(/^about: /);
-    await keepsTheRule(measuresPage, measuresRead(), "/p/lantern/measures?tab=pace", "measures", ["pace"], true);
-    await keepsTheRule(measuresPage, measuresRead(), "/p/lantern/measures?tab=estimate", "measures", ["estimate"], true);
+    await keepsTheRule(measuresPage, measuresRead(), "/p/lantern?tab=pace", "measures", ["pace"], false);
+    await keepsTheRule(measuresPage, measuresRead(), "/p/lantern?tab=estimate", "measures", ["estimate"], false);
     expect(titles(root)).toEqual(["Estimate for completion"]);
   });
 
   it("can be closed, and stays closed on a second visit", async () => {
-    visit(measuresPage, measuresRead(), "/p/lantern/measures");
+    visit(measuresPage, measuresRead(), "/p/lantern?tab=velocity");
     fold(root, "velocity");
     await tick();
     expect(openSections(root)).toEqual([]);
-    visit(measuresPage, measuresRead(), "/p/lantern/measures");
+    visit(measuresPage, measuresRead(), "/p/lantern?tab=velocity");
     expect(openSections(root)).toEqual([]);
     expect(root.querySelector(".card.velocity")).toBeNull();
   });
@@ -272,7 +272,7 @@ describe("Configure", () => {
       await keepsTheRule(configurePage, configure(), "/p/lantern/configure?tab=" + tab, "configure", [tab], true);
       expect(root.querySelector("section.sec.open button.secw")?.getAttribute("aria-expanded"), tab).toBe("true");
       expect(factOf(root, tab), tab).toBe("1");
-      expect(clean(root.querySelector("section.sec p.hint")?.textContent), tab).toBe("Change a row here, or say it in You and Provost: both change the same rows.");
+      expect(clean(root.querySelector("section.sec p.hint")?.textContent), tab).toBe("Change a row here, or say it to the Provost Agent: both change the same rows.");
     }
   });
 

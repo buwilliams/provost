@@ -1,4 +1,4 @@
-//! Typing to Provost, and "You and Provost". `hud/src/frame/Talk.tsx`, with an exchange written as
+//! Typing to Provost, and "Provost Agent". `hud/src/frame/Talk.tsx`, with an exchange written as
 //! `hud/src/parts/says.tsx` writes it; the levels his words can be about are `hud/src/frame/about.ts`.
 //!
 //! Tab on a screen opens one line under it: `About FEA-9 · the Feature`, and the field. His words are about
@@ -6,7 +6,7 @@
 //! again, while he types, steps to the next level of his path. Enter sends; Esc keeps his words and leaves.
 //! The reply opens on its own screen, read top to bottom: his words, "Provost is reading it" until it comes,
 //! then the reply, with each offer as a numbered item and what pressing it does on the line under it.
-//! "You and Provost" is the list of the exchanges about what is in view, newest first; a row opens the same
+//! "Provost Agent" is the list of the exchanges about what is in view, newest first; a row opens the same
 //! screen.
 //!
 //! This never calls the kernel itself: a read or a change is an [`Effect`] whose tag begins with [`TAG`], and
@@ -54,9 +54,9 @@ pub const NO_PRODUCT_TO_SPEAK: &str = "There is no Product to speak about yet. M
 pub const PICK_THE_PRODUCT: &str = "Pick the Product your words are about (Tab). Your words are still in the box.";
 /// Beside "About which Product?": the key that picks.
 pub const PICK_NOTE: &str = " · Tab picks it";
-/// The name on line 1 of one exchange opened from the list "You and Provost".
+/// The name on line 1 of one exchange opened from the list "Provost Agent".
 pub const ONE_EXCHANGE: &str = "What was said";
-/// "You and Provost" with no Product picked.
+/// "Provost Agent" with no Product picked.
 pub const PICK_FIRST: &str = "Pick the Product your words are about: Tab, then Tab again for the next.";
 
 /// "Nothing has been said about FEA-9 yet. …": the conversation's words while it is empty.
@@ -830,7 +830,7 @@ impl Talk {
         }
     }
 
-    /// A reply came while the part was not on the screen, and he has not seen it: the item "You and Provost" says "1 new".
+    /// A reply came while the part was not on the screen, and he has not seen it: the item "Provost Agent" says "1 new".
     pub fn unseen(&self) -> bool {
         self.sight.borrow().unseen
     }
@@ -912,14 +912,14 @@ impl Talk {
             format!("{lead}{name}{rest}")
         });
         // Under the line, quiet: that it is being sent, the file that goes with his words, or that the budget is
-        // spent (its first sentence; the whole of it, and where it is raised, are on "You and Provost").
+        // spent (its first sentence; the whole of it, and where it is raised, are on "Provost Agent").
         let note = if self.sending { Some(SENDING.to_owned()) } else { note.or_else(|| self.spent().map(|spent| spent.short)) };
         Foot { head: self.about_line(), rows, cursor, refusal: self.refusal.clone(), note }
     }
 
     // ---- the screens ----
 
-    /// "You and Provost": the exchanges about what is in view, newest first. A row opens the exchange.
+    /// "Provost Agent": the exchanges about what is in view, newest first. A row opens the exchange.
     pub fn list_screen(&self) -> Screen {
         let mut screen = Screen::items(YOU_AND_PROVOST, Vec::new());
         let mut items: Vec<Item> = Vec::new();

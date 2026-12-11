@@ -4,7 +4,7 @@ import type { AgentShown } from "../src/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page as featurePage } from "../src/pages/Feature";
 import { page as historyPage } from "../src/pages/History";
-import { page as needsPage } from "../src/pages/Needs";
+import { needsPage } from "./draw_support";
 import { byRelease, page as outcomePage } from "../src/pages/Outcome";
 import { page as productPage } from "../src/pages/Product";
 import { page as releasePage } from "../src/pages/Release";
@@ -43,7 +43,7 @@ describe("the Product", () => {
   const Product = (props: { data: ReturnType<typeof productPlace>; route: ReturnType<typeof parse>; again: () => void }) => <Whole def={productPage} {...props} />;
   const at = parse("/p/lantern", "");
 
-  it("draws its title with no summary sentence under it, its six tabs and its variations in the bar, and its Sections with the first open", () => {
+  it("draws its title with no summary sentence under it, its ten tabs and its variations in the bar, and its Sections with the first open", () => {
     render(<Product data={productPlace()} route={at} again={nothing} />, root);
     expect(text(".hd .kind")).toEqual(["Product"]);
     expect(text(".hd h1")).toEqual(["Lantern"]);
@@ -56,7 +56,7 @@ describe("the Product", () => {
     // One focus: no button beside the title.
     expect(root.querySelector(".hd-r")).toBeNull();
     // The tabs and the variations are one bar of the frame, not a row and a line floating in the content.
-    expect(text("#navbar .tabs a")).toEqual(["Product", "Outcomes", "Releases", "Features", "Runs", "Deploy"]);
+    expect(text("#navbar .tabs a")).toEqual(["Product", "Outcomes", "Releases", "Features", "Runs", "Deploy", "Velocity", "Pace", "Estimate", "Needs you"]);
     expect(text("#navbar .tabs a.on")).toEqual(["Product"]);
     expect(text("#navbar .lines")).toEqual(["no variations+ New variation"]);
     expect(root.querySelector(".seg, .vline, .bringline")).toBeNull();
@@ -121,7 +121,7 @@ describe("the Product", () => {
   it("shows every Feature on the Features tab, with how many there are", () => {
     render(<Product data={productPlace()} route={at} again={nothing} />, root);
     expect(root.querySelector("table.feas")).toBeNull();
-    expect(hrefs("#navbar .tabs a")).toEqual(["/p/lantern", "/p/lantern?tab=outcomes", "/p/lantern?tab=releases", "/p/lantern?tab=features", "/p/lantern?tab=runs", "/p/lantern?tab=deploy"]);
+    expect(hrefs("#navbar .tabs a")).toEqual(["/p/lantern", "/p/lantern?tab=outcomes", "/p/lantern?tab=releases", "/p/lantern?tab=features", "/p/lantern?tab=runs", "/p/lantern?tab=deploy", "/p/lantern?tab=velocity", "/p/lantern?tab=pace", "/p/lantern?tab=estimate", "/p/lantern?tab=needs"]);
     render(<Product data={productPlace()} route={parse("/p/lantern", "?tab=features")} again={nothing} />, root);
     expect(text("section.sec .sech")).toEqual(["▾All Features · 4"]);
     expect(sections(root)).toEqual(["features"]);
@@ -459,10 +459,10 @@ describe("what needs him", () => {
     // Each group is a Section; he has opened the two that come closed, on an earlier visit.
     for (const name of ["pauses-nothing", "for-later"]) window.localStorage.setItem("provost.section.needs." + name, "open");
     render(<Needs data={needsRead(asks)} route={at} again={nothing} />, root);
-    // No heading and no sentence stand over the list; "Yours to confirm" is the page's other tab, in the bar.
+    // No heading and no sentence stand over the list; "Yours to confirm" is the Section at its foot, folded.
     expect(root.querySelector(".ph")).toBeNull();
-    expect(text("section.sec .sech .t")).toEqual(["Pauses work", "Pauses nothing", "For later"]);
-    expect(text("section.sec .sech .f")).toEqual(["· 1", "· 1", "· 1"]);
+    expect(text("section.sec .sech .t")).toEqual(["Pauses work", "Pauses nothing", "For later", "Yours to confirm"]);
+    expect(text("section.sec .sech .f")).toEqual(["· 1", "· 1", "· 1", "· no choice is left to confirm"]);
     expect(text(".nr .n")).toEqual(["1", "2", "3"]);
     expect(root.querySelectorAll(".nr.hold").length).toBe(1);
     expect(text(".nr .w > b")).toEqual(["When is REL-3 due?", "Question 2?", "Question 3?"]);
@@ -477,7 +477,7 @@ describe("what needs him", () => {
     data.frame.banner = banner({ needs: { open: 0, holding: 0, href: "/p/lantern/needs" } });
     render(<Needs data={data} route={at} again={nothing} />, root);
     expect(text(".needs .fine.none")[0]).toContain("Nothing is in this list.");
-    expect(root.querySelector("section.sec")).toBeNull();
+    expect(text("section.sec .sech .t")).toEqual(["Yours to confirm"]);
     expect(root.querySelectorAll(".nr").length).toBe(0);
   });
 });

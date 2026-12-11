@@ -2,9 +2,12 @@
 // And the first-open rule of Sections, as a check any page's test can make.
 
 import { expect } from "vitest";
-import type { Frame, LineRow } from "../src/api";
+import type { Frame, LineRow, Measures, Needs } from "../src/api";
 import { NavBar } from "../src/frame/NavBar";
 import type { PageDef } from "../src/frame/page";
+import { MeasureTab, readMeasures } from "../src/pages/Measures";
+import { NeedsTab, readNeeds } from "../src/pages/Needs";
+import { tabOf } from "../src/parts/head";
 import { ThisVariation } from "../src/parts/lines";
 import { current } from "../src/router";
 import type { Route } from "../src/router";
@@ -68,3 +71,20 @@ export function fold(root: ParentNode, name: string): void {
   if (button === null) throw new Error("no Section named " + name + " that folds");
   button.click();
 }
+
+/**
+ * The Product's Needs you tab alone, as a page a test can draw: its read, and its body with no bar. The tab is
+ * drawn by the Product (item 273); the list's own tests draw the body by this.
+ */
+export const needsPage: PageDef<Needs> = {
+  read: readNeeds,
+  frame: (data) => data.frame,
+  View: (props) => <NeedsTab data={props.data} route={props.route} again={props.again} />,
+};
+
+/** The Product's Velocity, Pace and Estimate tabs alone, the one the address names (`?tab=`), as a page a test can draw. */
+export const measuresPage: PageDef<Measures> = {
+  read: readMeasures,
+  frame: (data) => data.frame,
+  View: (props) => <MeasureTab data={props.data} tab={tabOf(props.route.address, ["velocity", "pace", "estimate"])} />,
+};

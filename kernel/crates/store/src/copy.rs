@@ -10,7 +10,7 @@
 //! number it was made at.
 
 use crate::StoreError;
-use provost_model::{
+use provost_model::{AskChange, Hold, 
     id_number, id_prefix, kind, Ask, Check, Cost, DocRef, Entry, Feature, FeatureStatus, Finding, Line, Loop,
     Outcome, Pause, Product, Raw, Release, Rows, Standard, Standing, StatusChange, Task,
 };
@@ -457,6 +457,27 @@ impl Copy {
             .collect()
     }
 
+    /// Each change of a question's state that `line` shows, oldest first: Pace reads from them when a
+    /// question stood open.
+    pub fn ask_changes(&self, line: u32) -> Result<Vec<AskChange>, StoreError> {
+        let mut read = self.db.prepare_cached(r#"SELECT c.at, c.n, c.id, c."to" FROM change c WHERE c.kind = 'ask' AND c.field = 'state' AND c.line = ?1 AND c.n <= ?2 AND c."to" IS NOT NULL"#)?;
+        let mut found: Vec<(i64, i64, String, String)> = Vec::new();
+        for (from, limit) in self.chain(line)? {
+            let rows = read.query_map(params![from, signed(limit)], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?;
+            for row in rows {
+                found.push(row?);
+            }
+        }
+        found.sort();
+        found
+            .into_iter()
+            .map(|(at_ms, _, ask, to)| {
+                let to = serde_json::from_value(serde_json::Value::String(to.clone())).map_err(|source| StoreError::Json { what: format!("reading the state \"{to}\" of {ask}"), source })?;
+                Ok(AskChange { line, ask, to, at_ms })
+            })
+            .collect()
+    }
+
     /// The rows the measures are worked from, as `line` shows them. Every row
     /// carries `line` as its line, whichever line's entry wrote it, so the
     /// measures see one line's rows. The costs are every line's.
@@ -477,6 +498,8 @@ impl Copy {
         let standard = wide::<Standard>(self, kind::STANDARD)?.into_iter().max_by_key(|stored| stored.n).map(|stored| stored.value);
         let mut pauses: Vec<Pause> = wide(self, kind::PAUSE)?.into_iter().map(|stored| stored.value).collect();
         pauses.sort_by_key(|pause| pause.from_ms);
+        let mut halts: Vec<Hold> = wide(self, kind::HOLD)?.into_iter().map(|stored| stored.value).collect();
+        halts.sort_by_key(|halt| halt.from_ms);
         let mut lines: Vec<Line> = wide(self, kind::LINE)?.into_iter().map(|stored| stored.value).collect();
         lines.sort_by_key(|known| known.n);
         Ok(Rows {
@@ -499,6 +522,8 @@ impl Copy {
             asks: of(self, kind::ASK, line, |row: &mut Ask, line| row.line = line)?,
             costs: wide::<Cost>(self, kind::COST)?.into_iter().map(|stored| stored.value).collect(),
             pauses,
+            halts,
+            ask_changes: self.ask_changes(line)?,
             stands: of(self, kind::STANDING, line, |row: &mut Standing, line| row.line = line)?,
         })
     }

@@ -1,4 +1,4 @@
-// "You and Provost" is folded away until he opens it, and his choice is remembered (item 247). Its one toggle is
+// "Provost Agent" is folded away until he opens it, and his choice is remembered (item 247). Its one toggle is
 // in the top bar, to the left of the Menu, and nowhere else; folded, the rail takes no room.
 
 import { readFileSync } from "node:fs";
@@ -57,8 +57,8 @@ describe("the rail by default", () => {
     expect(app.querySelector("#talk-body")!.hasAttribute("hidden")).toBe(true);
     expect(window.localStorage.length).toBe(0);
     expect(fold().getAttribute("aria-expanded")).toBe("false");
-    expect(fold().getAttribute("aria-label")).toBe("Show You and Provost");
-    expect(clean(fold().textContent)).toBe("You and Provost");
+    expect(fold().getAttribute("aria-label")).toBe("Show the Provost Agent");
+    expect(clean(fold().textContent)).toBe("Provost Agent");
   });
 
   it("has one toggle, in the top bar, just left of the Menu; nothing in the rail folds it", async () => {
@@ -128,7 +128,7 @@ describe("the rail by default", () => {
     source.tell("run", { product: "lantern", run: "RUN-12", seq: 9, moved: true });
     await until("the reply is marked", () => clean(app.querySelector("#where .t-fold .t-waits")?.textContent) === "1 new reply");
     expect(fold().classList.contains("new")).toBe(true);
-    expect(fold().getAttribute("aria-label")).toBe("Show You and Provost, 1 new reply");
+    expect(fold().getAttribute("aria-label")).toBe("Show the Provost Agent, 1 new reply");
     expect(clean(app.querySelector("#where .t-live")?.textContent)).toBe("1 new reply");
     // It is still folded, and nothing was kept as a choice of his.
     expect(app.getAttribute("data-talk")).toBe("folded");

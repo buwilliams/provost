@@ -1,7 +1,6 @@
 import type { Banner as BannerData, Estimate, Pace, Velocity } from "../api";
 import { lineName } from "./page";
-import { tabHref } from "../parts/head";
-import { pageUnder } from "../router";
+import { productTab } from "../router";
 import { estimateWords, minutes, needWords, standardWords, standingWords, velocityFigure } from "../format";
 import { Approx } from "../parts/Approx";
 import { Mark } from "./Mark";
@@ -86,16 +85,16 @@ function EstimateCell(props: { estimate: Estimate; href: string; none: boolean }
 
 /**
  * The banner: the Product in view and its measures, in the same places on every page below the glance.
- * Nothing stands under it. Its last cell, Needs you, holds three links: the count and its words (to the list), what
+ * Nothing stands under it. Each cell opens a tab of the Product: the Product itself, Velocity, Pace, Estimate, Needs you. Its last cell, Needs you, holds three links: the count and its words (to the list), what
  * Provost made of the Product while that is his to confirm (to that page), and the one short mark that says where
  * the work is stopped or the record takes no change (to where it is fixed). Where the record is stored up to is
  * said, quietly, at the foot of the Menu; what "~" means is on the "~" itself.
  */
 export function Banner(props: { banner: BannerData; zone: string }) {
   const b = props.banner;
-  // Each figure opens its own tab of the measures.
-  const measures = pageUnder(b.product.href, "measures");
-  const measure = (tab: string) => tabHref(measures, tab, "velocity");
+  // Each cell opens a tab of the Product (item 273): the banner is no second way around, and the zoom goes to the Product.
+  const measure = (tab: string) => productTab(b.product.href, tab);
+  const needs = measure("needs");
   // What Provost made of a Product from a spec, or brought in, waits for him: said here, though it is no ask.
   const toConfirm = b.needs.to_vet ?? null;
   const asks = needWords(b.needs.open, b.needs.holding);
@@ -113,18 +112,18 @@ export function Banner(props: { banner: BannerData; zone: string }) {
             )}
           </div>
         </a>
-        <VelocityCell velocity={b.velocity} href={measures} why={b.approx_why} />
+        <VelocityCell velocity={b.velocity} href={measure("velocity")} why={b.approx_why} />
         <PaceCell pace={b.pace} href={measure("pace")} />
         {/* One rule for a variation with no loop of its own: where its Velocity and Pace say "no figures yet", its estimate says the same. */}
         <EstimateCell estimate={b.estimate} href={measure("estimate")} none={b.no_figures_yet ?? (!b.of_line.main && b.velocity.value === null && b.pace.last === null)} />
         <div class={b.needs.holding > 0 ? "m need" : "m need calm"}>
           <div class="mh">
-            <a class="nl" href={b.needs.href} title="Open the list of what needs you">
+            <a class="nl" href={needs} title="Open the list of what needs you">
               Needs you<span class="ch"> &rsaquo;</span>
             </a>
             <Mark banner={b} zone={props.zone} />
           </div>
-          <a class="mv" href={b.needs.href} title="Open the list of what needs you" aria-label={b.needs.open + " need you"}>
+          <a class="mv" href={needs} title="Open the list of what needs you" aria-label={b.needs.open + " need you"}>
             {b.needs.open}
           </a>
           {/* The cell is narrow and cuts what does not fit: "1 to confirm" stands first, so it is never the part cut off. */}
@@ -138,7 +137,7 @@ export function Banner(props: { banner: BannerData; zone: string }) {
               </>
             )}
             {(toConfirm === null || b.needs.open > 0) && (
-              <a class="asks" href={b.needs.href} title={asks}>
+              <a class="asks" href={needs} title={asks}>
                 {asks}
               </a>
             )}

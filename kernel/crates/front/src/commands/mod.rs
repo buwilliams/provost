@@ -31,6 +31,7 @@ mod make;
 mod measures;
 mod r#move;
 mod needs;
+mod dismiss;
 mod park;
 mod pause;
 mod place;

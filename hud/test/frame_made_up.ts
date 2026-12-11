@@ -32,7 +32,7 @@ export function loop(n: number, minutes: number, convergence: number): LoopFigur
     launched_ms: launched,
     landed_ms: launched + minutes * 60000,
     minutes,
-    paused_minutes: 0,
+    waited_minutes: 0,
     within: minutes <= 60,
     claimed: false,
     feature: null,

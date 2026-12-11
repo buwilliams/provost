@@ -89,7 +89,7 @@ describe("from outside", () => {
     await until("the page reads again", () => again.mock.calls.length === 1);
     expect(calls.map((call) => [call.path, call.body])).toEqual([["/api/say", { product: "lantern", text: REVIEW, about: "lantern", at: "lantern", outside: true, line: 2 }]]);
     expect(root.querySelector<HTMLTextAreaElement>("form.out textarea")!.value).toBe("");
-    expect(text("form.out .kept")).toEqual(["Kept word for word as SAY-7. Provost's reply follows here and in You and Provost."]);
+    expect(text("form.out .kept")).toEqual(["Kept word for word as SAY-7. Provost's reply follows here and in the Provost Agent."]);
   });
 
   it("keeps his words in the box when the kernel refuses them, and shows why", async () => {
@@ -110,19 +110,19 @@ describe("from outside", () => {
     expect([...root.querySelectorAll('a[href="/p/lantern/cost"]')].map((a) => a.textContent?.trim())).toEqual(["A new cost figure"]);
   });
 
-  it("says 'in You and Provost', never 'on the right'; where the rest of the conversation is, the words open it", () => {
+  it("says 'the Provost Agent', never 'on the right'; where the rest of the conversation is, the words open it", () => {
     const failed = say(6, { text: "A date.", outside: true, replies: [], turn: { state: "failed" } as never });
     render(<Outside data={{ talk: conversation([pasted, failed], { more: true }), cost: costRead() }} route={at} again={() => {}} />, root);
     expect(factOf(root, "give")).toBe("a reviewer's words, the bill, a date");
-    expect(text("form.drop.out > span")[0]).toBe("Paste it here, or say it in You and Provost from any page. Provost works out what it is, places it, and says where it went.");
+    expect(text("form.drop.out > span")[0]).toBe("Paste it here, or say it to the Provost Agent from any page. Provost works out what it is, places it, and says where it went.");
     expect(factOf(root, "gave")).toBe("2, the newest");
-    expect(text(".placed")).toContain("Provost's turn failed before it placed this. Say it again, in You and Provost.");
-    expect(text("p.fine")).toEqual(["Only the newest 100 are listed here; the rest are in the conversation, in You and Provost."]);
+    expect(text(".placed")).toContain("Provost's turn failed before it placed this. Say it again, to the Provost Agent.");
+    expect(text("p.fine")).toEqual(["Only the newest 100 are listed here; the rest are in the conversation, in the Provost Agent."]);
     expect(root.textContent).not.toContain("on the right");
     let asked = 0;
     const heard = () => asked++;
     window.addEventListener(TELL, heard);
-    [...root.querySelectorAll<HTMLButtonElement>("p.fine button")].find((b) => b.textContent === "You and Provost")!.click();
+    [...root.querySelectorAll<HTMLButtonElement>("p.fine button")].find((b) => b.textContent === "Provost Agent")!.click();
     window.removeEventListener(TELL, heard);
     expect(asked).toBe(1);
   });

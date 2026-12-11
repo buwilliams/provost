@@ -331,6 +331,17 @@ pub struct StatusChange {
     pub undated: bool,
 }
 
+/// One change of a question's state, as Pace needs it: the stretches a question stood open are the
+/// stretches the work it holds waited on him.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AskChange {
+    #[serde(default = "main_line")]
+    pub line: u32,
+    pub ask: Id,
+    pub to: AskState,
+    pub at_ms: Ms,
+}
+
 /// A Task is a note of something owed on a Feature: open (`ready`), finished or dropped. `running` and
 /// `parked` are for the kernel's own jobs (a landing, its undoing, a DEV put up or taken down) and for Tasks
 /// kept before agents worked Features: on any other Task they read as open.
@@ -811,6 +822,14 @@ impl Check {
     }
 }
 
+/// The kind of the question that tells him a budget, his limit for a stretch or a due date is reached and
+/// the work it covers has stopped.
+pub const ASK_REACHED: &str = "reached";
+
+/// What a reached due date means, as he is told it: it stops the Features of its own Release only, where a
+/// budget or a limit reached stops the Product's work. Pace reads which it was from these words.
+pub const DUE_STOPS_ITS_OWN: &str = "Work on its Features stops; work of another Release goes on.";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AskState {
@@ -818,6 +837,9 @@ pub enum AskState {
     Parked,
     Decided,
     Lapsed,
+    /// He dismissed it (item 275): he says it does not need him. It is not answered, it pauses nothing, and
+    /// it is kept, so that he can bring it back.
+    Dismissed,
 }
 
 impl Ask {

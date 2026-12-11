@@ -36,7 +36,7 @@ function Thing(props: { thing: ThingLink }) {
 
 /** Where his words stand while no reply has come: read, being read, or failed. */
 function waitingWords(say: SayRow): string {
-  if (say.turn.state === "failed") return "Provost's turn failed before it placed this. Say it again, in You and Provost.";
+  if (say.turn.state === "failed") return "Provost's turn failed before it placed this. Say it again, to the Provost Agent.";
   if (say.turn.state === "waiting" || say.turn.state === "working") return "Provost is reading it.";
   return "Kept as you gave it. Nothing has been made of it yet.";
 }
@@ -182,12 +182,12 @@ function View(props: PageProps<Outside>) {
       {product !== null && (
         <Section page={PAGE} name="give" title="Give something from outside" fact="a reviewer's words, the bill, a date" first>
           <form class="drop out" onSubmit={give}>
-            <span>Paste it here, or say it in You and Provost from any page. Provost works out what it is, places it, and says where it went.</span>
+            <span>Paste it here, or say it to the Provost Agent from any page. Provost works out what it is, places it, and says where it went.</span>
             <textarea class="ta" rows={4} aria-label="What came from outside" placeholder="A reviewer's words, a date you were given, anything only you have" value={words} onInput={(e) => setWords(e.currentTarget.value)} />
             <button class="btn p sm" type="submit" disabled={busy || words.trim() === ""}>
               {busy ? "Giving…" : "Give it to Provost"}
             </button>
-            {kept !== null && <span class="kept">Kept word for word as {kept}. Provost's reply follows here and in You and Provost.</span>}
+            {kept !== null && <span class="kept">Kept word for word as {kept}. Provost's reply follows here and in the Provost Agent.</span>}
             {refusal !== null && (
               <p class="err" role="alert">
                 Provost did not take it: {refusal}
@@ -205,7 +205,7 @@ function View(props: PageProps<Outside>) {
         </div>
         {talk.more && (
           <p class="fine">
-            Only the newest {MOST} are listed here; the rest are in the conversation, in <Tell />.
+            Only the newest {MOST} are listed here; the rest are in the conversation, in the <Tell />.
           </p>
         )}
       </Section>

@@ -17,10 +17,10 @@ import type { Below } from "./zoom";
 /**
  * The frame: the parts that never change place. The breadcrumb on top, the rail on the left, the banner, under it
  * the navigation bar (the tabs of the page in view and the variations of the thing in view), the page, and
- * "You and Provost" on the right.
+ * "Provost Agent" on the right.
  * `route` is the address the frame was read for: the right rail takes the line in view and an ask's row from it.
  * `crumbs` are the breadcrumb's parts for that address; `here` gives the page's own entries of the Menu.
- * The frame owns the fold and width of "You and Provost": the rail is drawn by them, and its one toggle is in the top bar.
+ * The frame owns the fold and width of "Provost Agent": the rail is drawn by them, and its one toggle is in the top bar.
  */
 export function Shell(props: {
   frame: Frame | null;

@@ -299,7 +299,7 @@ function Made(props: { name: string; product: string; href: string; bring: Bring
       <Head
         kind={"Product · " + (inn ? "brought in" : "started")}
         name={"What Provost made of " + name + ", for you to confirm"}
-        one={(inn ? "Studied, formalized and configured." : "Formalized and configured from your spec.") + " Read each part; say what is wrong in You and Provost and it is changed."}
+        one={(inn ? "Studied, formalized and configured." : "Formalized and configured from your spec.") + " Read each part; say what is wrong to the Provost Agent and it is changed."}
       />
       <Section page="brought" name="reads-right" title="Does it read right?" fact={vetted ? "confirmed" + (bring.vetted_ms !== null ? " " + stampOf(bring.vetted_ms, props.zone) : "") : "to confirm"} first>
         <div class="dec top0">
@@ -318,7 +318,7 @@ function Made(props: { name: string; product: string; href: string; bring: Bring
               <button class="btn p right" type="button" disabled={busy || props.locked} onClick={() => void act({ product, brought: true })}>
                 It reads right
               </button>
-              <Tell class="btn tell">Tell Provost what is wrong, in You and Provost</Tell>
+              <Tell class="btn tell">Tell the Provost Agent what is wrong</Tell>
               <span>Nothing waits on this. Any part can be changed later, by telling Provost, or in Configure.</span>
             </>
           )}

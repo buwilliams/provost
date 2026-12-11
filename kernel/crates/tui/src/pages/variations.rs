@@ -359,7 +359,7 @@ impl Variations {
         let lines = vec![
             vec![t(format!("A variation is another line for {name}, beside the main line. It has all its own data. It goes on DEV only when you put it there."))],
             Vec::new(),
-            vec![second("Start one from your words, here (a) or in You and Provost (Tab). Once there is one, the lines are set one under another on this screen: what each tries, where it stands, what differs, and whether it is on DEV.")],
+            vec![second("Start one from your words, here (a) or in the Provost Agent (Tab). Once there is one, the lines are set one under another on this screen: what each tries, where it stands, what differs, and whether it is on DEV.")],
             Vec::new(),
             vec![t(format!("{} {}", choosing_words(cx.data.at("compare").s("level")), "A variation that is not on DEV can be checked by where it stands; it cannot be looked at."))],
             Vec::new(),

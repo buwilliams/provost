@@ -6,7 +6,7 @@
 //! ```text
 //! Products > Lantern > Configure
 //! V +0.149 ~ · P 55 min · !1
-//! Change a row here, or say it in You and Provost (Tab): both
+//! Change a row here, or say it to the Provost Agent (Tab): both
 //! change the same rows.
 //!
 //!  1 Budget and dates
@@ -286,7 +286,7 @@ pub fn page(place: &Place) -> Box<dyn Page> {
         queue: VecDeque::new(),
         then: Then::Nothing,
         add: NewThing::new(kind, json!({})),
-        docs: Docs::new(Some("the vision, the way of working, and each thing's own"), Some("This Product has no document yet.")),
+        docs: Docs::new(Some("This Product has no document yet.")),
         delete: DeleteProduct::new(),
         open: None,
         starts: TextBox::line(),
@@ -387,7 +387,7 @@ impl Configure {
             let item = Item::new("Coding agent").note(format!("{} · {}", agent.s("shown"), agent.s("command"))).sub("agent");
             items.push(if as_provost_has_it(agent) { item.under(PROVOSTS_DEFAULT) } else { item });
         }
-        let mut screen = Screen::menu("Configure", items).say_bits(vec![bold(format!("Configure {}", product.s("name")))]).say("Change a row here, or say it in You and Provost (Tab): both change the same rows.");
+        let mut screen = Screen::menu("Configure", items).say_bits(vec![bold(format!("Configure {}", product.s("name")))]).say("Change a row here, or say it to the Provost Agent (Tab): both change the same rows.");
         if !can {
             screen = screen.say("This Product can only be read here, so nothing on this page can be changed.");
         }
@@ -598,7 +598,7 @@ impl Configure {
                 if can && !gone { item.act(format!("rel:open:{id}")) } else { item.go(row.s("href")) }
             })
             .collect();
-        let mut screen = Screen::items("By Release", items).say(if releases.is_empty() { "This Product has no Release yet." } else { "Its start, its due date and its budget. A row opens them." }).say("Every change shows in what changed, for you to vet.");
+        let mut screen = Screen::items("By Release", items).say(if releases.is_empty() { "This Product has no Release yet." } else { "Its start, its due date and its budget. A row opens them." }).say("Every change shows in what changed, for you to confirm.");
         if can {
             screen = screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Release", "new:release:open")));
         }
@@ -691,7 +691,11 @@ impl Configure {
                 Item::bits(label).note(note.join(" · ")).sub(format!("row:{id}"))
             })
             .collect();
-        let mut screen = Screen::items(title, items).say(if lines.is_empty() { "This Product has none yet.".to_owned() } else { format!("{} {title}. A row opens it: to change it, set it aside or delete it.", lines.len()) });
+        // How many there are is on the item that leads here; how a row is changed is under "About these rows".
+        let mut screen = Screen::items(title, items);
+        if lines.is_empty() {
+            screen = screen.say("This Product has none yet.");
+        }
         if can {
             screen = screen.act(LetterAct::new(Letter::A, "New", Press::act(format!("+ New {}", crate::parts::rows::capital(shape(self.tab).1)), format!("new:{}:open", shape(self.tab).1))));
         } else {
@@ -708,7 +712,7 @@ impl Configure {
             lines.push(vec![t(foot.trim())]);
             lines.push(Vec::new());
         }
-        lines.push(vec![t("Open a row to change it: it can be renamed there, and what is not yet done can be moved or set aside. Earlier values are in history. Or say it in You and Provost (Tab).")]);
+        lines.push(vec![t("Open a row to change it: it can be renamed there, and what is not yet done can be moved or set aside. Earlier values are in history. Or say it to the Provost Agent (Tab).")]);
         if self.tab == "tasks" {
             lines.push(Vec::new());
             lines.push(vec![muted(format!("A Task's row says the {} it was made in, its state, and how it closed.", pace_label(cx.frame)))]);
@@ -858,7 +862,7 @@ impl Configure {
         if stands.is_empty() {
             screen = screen.say("Nothing stands yet.");
         }
-        screen = screen.say_bits(vec![muted("To add one, say it in You and Provost (Tab), as in “From now on, …”. It is listed here with the words that made it.")]);
+        screen = screen.say_bits(vec![muted("To add one, say it to the Provost Agent (Tab), as in “From now on, …”. It is listed here with the words that made it.")]);
         if !can {
             screen = screen.say("This Product can only be read here, so nothing on this page can be changed.");
         }
@@ -1332,7 +1336,7 @@ mod tests {
         let mut menu = page(&Place::parse("/p/lantern/configure"));
         assert_eq!(shown(menu.as_mut(), "/p/lantern/configure", &data, ""), [
             "Configure Lantern",
-            "Change a row here, or say it in You and Provost (Tab): both change the same rows.",
+            "Change a row here, or say it to the Provost Agent (Tab): both change the same rows.",
             " 1 Budget and dates",
             " 2 Outcomes (1)",
             " 3 Releases (0)",
@@ -1343,7 +1347,7 @@ mod tests {
             "x Delete",
         ]);
         let mut outcomes = page(&Place::parse("/p/lantern/configure?tab=outcomes"));
-        assert_eq!(shown(outcomes.as_mut(), "/p/lantern/configure?tab=outcomes", &data, ""), ["1 Outcomes. A row opens it: to change it, set it aside or delete it.", " 1 OUT-1 Readers keep their place · 1 of 2", "a New"]);
+        assert_eq!(shown(outcomes.as_mut(), "/p/lantern/configure?tab=outcomes", &data, ""), [" 1 OUT-1 Readers keep their place · 1 of 2", "a New"]);
         // No row is open: there is no such screen, and the frame goes back.
         assert!(shown(outcomes.as_mut(), "/p/lantern/configure?tab=outcomes", &data, "row").is_empty());
     }

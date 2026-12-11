@@ -93,6 +93,8 @@ fn group(ask: &Ask) -> Option<u8> {
         (AskState::Open, true) => Some(0),
         (AskState::Open, false) => Some(1),
         (AskState::Parked, _) => Some(2),
+        // What he dismissed is kept in a group of its own, last, so that he can bring one back (item 276).
+        (AskState::Dismissed, _) => Some(3),
         (AskState::Decided | AskState::Lapsed, _) => None,
     }
 }

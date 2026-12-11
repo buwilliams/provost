@@ -3,14 +3,20 @@
 //! (`3 Products · 2 running · !4 need you`). The figures and the words are those of the HUD's banner
 //! (`hud/src/frame/Banner.tsx`); the whole of them is under Measures.
 //!
-//! It shortens by dropping words in a fixed order, and never drops what he must not miss: `! not live`, the
-//! variation in view (`variation B`), `paused`, what needs him, `to vet`, and `! record` (the record is not
-//! safely stored).
+//! Where the work is stopped, paused or halted, or the record takes no change, the short mark stands before
+//! the figures, in the needs colour: `stopped: budget · V +0.260 ~ · P 42 min · !1` (items 262, 263; the
+//! words are `crate::words::mark`).
+//!
+//! It shortens by dropping in a fixed order: the standing word, then E, P and V; then a mark's lead word
+//! (`budget` for `stopped: budget`, `record` for `record: moved`); then `1 to confirm` (it is under More);
+//! then the word "variation" (`B`). `! not live`, the marks and what needs him are never dropped, and what is
+//! left fits 45 columns.
 
 use super::{bold, loud, muted, plain, t, wide, Bit};
 use crate::json::J;
-use crate::words::format::{estimate_words, minutes, need_words, record_words, standard_words, standing_words, velocity_figure};
-use crate::words::frame::{line_name, NOT_LIVE, NO_FIGURES_YET};
+use crate::words::format::{estimate_words, minutes, need_words, standard_words, standing_words, velocity_figure};
+use crate::words::frame::{line_name, line_short, NOT_LIVE, NO_FIGURES_YET};
+use crate::words::mark;
 use serde_json::Value;
 
 /// One cell of the HUD's banner: its head, its figure and its words.
@@ -37,7 +43,7 @@ pub fn cells(banner: &Value) -> Vec<Cell> {
             Some(line) => format!("{} {line}", product.s("name")),
             None => product.s("name").to_owned(),
         },
-        words: if product.b("halted") || product.b("paused") { "paused".to_owned() } else { String::new() },
+        words: mark::stopped_word(banner).unwrap_or_default().to_owned(),
         dim: false,
         loud: false,
     }];
@@ -76,8 +82,8 @@ pub fn cells(banner: &Value) -> Vec<Cell> {
     let asks = need_words(open, holding);
     let words = match needs.text("to_vet") {
         None => asks,
-        Some(_) if open == 0 => "1 to vet".to_owned(),
-        Some(_) => format!("1 to vet · {asks}"),
+        Some(_) if open == 0 => "1 to confirm".to_owned(),
+        Some(_) => format!("1 to confirm · {asks}"),
     };
     all.push(Cell { head: "Needs you".to_owned(), figure: open.to_string(), words, dim: false, loud: holding > 0 });
     all
@@ -88,10 +94,10 @@ pub fn needs_said(open: i64, holding: i64) -> (String, bool) {
     if holding > 0 { (format!("!{open}"), true) } else { (format!("{open} need you"), false) }
 }
 
-/// The record's words and whether they are loud, and why the figures carry "~".
-pub fn record_said(banner: &Value, zone: &str) -> (String, bool, Option<String>) {
-    let (text, loud) = record_words(banner.at("record"), zone);
-    (text, loud, banner.text("approx_why").map(|why| format!("Figures marked ~: {why}.")))
+/// What "~" means, in one short line, for a screen that shows one: the kernel's reason where it gave one
+/// ("~ about: brought in, not yet confirmed"), else that the figure is an estimate (`hud/src/parts/Approx.tsx`).
+pub fn approx_said(banner: &Value) -> String {
+    format!("~ about: {}", banner.text("approx_why").unwrap_or("an estimate"))
 }
 
 /// The pieces of the line with a Product in view, each with what it is for the shortening.
@@ -99,6 +105,12 @@ pub fn record_said(banner: &Value, zone: &str) -> (String, bool, Option<String>)
 enum What {
     /// Never dropped.
     Must,
+    /// A mark: never dropped; its lead word goes when the figures are gone and it still does not fit.
+    Mark(&'static str),
+    /// The variation in view: never dropped; the word "variation" goes last of all.
+    Line,
+    /// "1 to confirm": it is under More as well, and goes before the variation's word.
+    Confirm,
     Velocity,
     /// The standing word after the Velocity figure: the first to go.
     Standing,
@@ -117,11 +129,13 @@ pub fn product(frame: &Value, zone: &str, live: bool, width: u16) -> Vec<Bit> {
         said.push((vec![loud(format!("! {NOT_LIVE}"))], What::Must));
     }
     // A variation in view is named on every screen under it, as the UI's banner names it ("Lantern variation B").
-    if let Some(line) = crate::words::frame::variation_in_view(frame) {
-        said.push((vec![bold(line_name(line))], What::Must));
+    let line = crate::words::frame::variation_in_view(frame);
+    if let Some(line) = line {
+        said.push((vec![bold(line_name(line))], What::Line));
     }
-    if all[0].words == "paused" {
-        said.push((vec![bold("paused")], What::Must));
+    // A record that takes no change first, then what stops the work: each a short mark, before the figures.
+    for word in [mark::record_word(banner.at("record"), zone), mark::stopped_word(banner)].into_iter().flatten() {
+        said.push((vec![loud(word)], What::Mark(word)));
     }
     let nothing = all[1].dim && all[2].dim && all[3].dim;
     if nothing {
@@ -138,16 +152,31 @@ pub fn product(frame: &Value, zone: &str, live: bool, width: u16) -> Vec<Bit> {
     let (words, is_loud) = needs_said(needs.i("open"), needs.i("holding"));
     said.push((vec![if is_loud { loud(words) } else { t(words) }], What::Must));
     if needs.text("to_vet").is_some() {
-        said.push((vec![t("1 to vet")], What::Must));
+        said.push((vec![t("1 to confirm")], What::Confirm));
     }
-    if record_said(banner, zone).1 {
-        said.push((vec![loud("! record")], What::Must));
-    }
+    let fits = |said: &[(Vec<Bit>, What)]| wide(&plain(&joined(said))) <= width;
     for dropped in [What::Standing, What::Estimate, What::Pace, What::Velocity] {
-        if wide(&plain(&joined(&said))) <= width {
-            break;
+        if fits(&said) {
+            return joined(&said);
         }
         said.retain(|(_, what)| *what != dropped);
+    }
+    if !fits(&said) {
+        for (bits, what) in &mut said {
+            if let What::Mark(word) = what {
+                *bits = vec![loud(mark::short(word))];
+            }
+        }
+    }
+    if !fits(&said) {
+        said.retain(|(_, what)| *what != What::Confirm);
+    }
+    if let (false, Some(line)) = (fits(&said), line) {
+        for (bits, what) in &mut said {
+            if *what == What::Line {
+                *bits = vec![bold(line_short(line))];
+            }
+        }
     }
     joined(&said)
 }
@@ -246,15 +275,33 @@ mod tests {
         let mut held = lantern();
         held["banner"]["product"]["paused"] = json!(true);
         held["banner"]["needs"] = json!({ "open": 0, "holding": 0, "to_vet": "/p/lantern/brought" });
-        held["banner"]["record"] = json!({ "state": "not_pushed", "pushed_change": 1, "pushed_ms": 0, "change": 9 });
+        held["banner"]["record"] = json!({ "state": "waiting", "pushed_change": 1, "pushed_ms": 0, "waiting": 9 });
         let said = plain(&product(&held, "UTC", false, 30));
         assert!(said.starts_with("! not live · paused · "), "{said}");
+        assert!(plain(&product(&held, "UTC", false, 60)).ends_with(" · 0 need you · 1 to confirm"), "{said}");
         // A variation in view is named on line 2 of every screen under it, and is never dropped.
         let mut varied = lantern();
         varied["in_view"] = json!({ "n": 3, "main": false, "letter": "B" });
         assert_eq!(plain(&product(&varied, "UTC", true, 30)), "variation B · V +0.260 ~ · !3");
-        assert_eq!(plain(&product(&varied, "UTC", true, 6)), "variation B · !3");
-        assert!(said.contains("0 need you · 1 to vet"), "{said}");
+        assert_eq!(plain(&product(&varied, "UTC", true, 16)), "variation B · !3");
+        assert_eq!(plain(&product(&varied, "UTC", true, 6)), "B · !3");
+        // The mark of what stops the work stands before the figures, and is never dropped.
+        let mut stopped = lantern();
+        stopped["banner"]["stopped"] = json!({ "what": "product_cap", "thing": { "id": "lantern", "name": "Lantern", "href": "/p/lantern" }, "since_ms": null });
+        assert_eq!(plain(&product(&stopped, "UTC", true, 45)), "stopped: budget · V +0.260 ~ · P 42 min · !3");
+        assert_eq!(plain(&product(&stopped, "UTC", true, 33)), "stopped: budget · V +0.260 ~ · !3");
+        assert_eq!(plain(&product(&stopped, "UTC", true, 20)), "stopped: budget · !3");
+        assert_eq!(plain(&product(&stopped, "UTC", true, 12)), "budget · !3");
+        assert!(matches!(&product(&stopped, "UTC", true, 45)[0], Bit::Text(word, crate::menu::Tone::Loud) if word == "stopped: budget"));
+        // The worst there is fits 45 columns: the lead words go, then "1 to confirm", then the word "variation".
+        let mut worst = varied.clone();
+        worst["banner"]["stopped"] = json!({ "what": "stretch_limit", "thing": null, "since_ms": null });
+        worst["banner"]["record"] = json!({ "state": "cannot_reach", "pushed_change": 1, "pushed_ms": 0, "waiting": 3 });
+        worst["banner"]["needs"] = json!({ "open": 12, "holding": 2, "to_vet": "/p/lantern/brought" });
+        assert_eq!(plain(&product(&worst, "UTC", true, 76)), "variation B · record: unreachable · stopped: your limit · !12 · 1 to confirm");
+        assert_eq!(plain(&product(&worst, "UTC", true, 60)), "variation B · record · your limit · !12 · 1 to confirm");
+        assert_eq!(plain(&product(&worst, "UTC", true, 45)), "variation B · record · your limit · !12");
+        assert_eq!(plain(&product(&worst, "UTC", false, 45)), "! not live · B · record · your limit · !12");
         let none = json!({ "banner": { "product": { "name": "Quill" }, "velocity": {}, "pace": {}, "estimate": { "state": "none" }, "needs": { "open": 0, "holding": 0 }, "record": { "state": "stored", "pushed_change": 1, "pushed_ms": 0 } } });
         assert_eq!(plain(&product(&none, "UTC", true, 45)), "V no figures yet · 0 need you");
     }

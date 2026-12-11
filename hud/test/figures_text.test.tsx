@@ -2,7 +2,7 @@ import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { everySectionOpen } from "./open_support";
 import { page as costPage } from "../src/pages/Cost";
-import { page as measuresPage } from "../src/pages/Measures";
+import { measuresPage } from "./draw_support";
 import { page as reportPage, textOf } from "../src/pages/Report";
 import { page as tokensPage } from "../src/pages/Tokens";
 import { parse } from "../src/router";

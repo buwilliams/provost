@@ -155,10 +155,17 @@ fn a_spent_budget_is_said_by_the_box_with_where_it_is_raised_and_his_words_are_s
     let world = support::lantern();
     set_own(&world, 50);
     let mut walk = world.phone();
+    // Its row on the first screen carries the mark its own line 2 does.
+    walk.holds().sees(" 2 Lantern · !2 · stopped: budget");
     walk.keys("2").holds();
-    // The Product says it has stopped, whose budget it is and where it is raised; the menu marks the way there.
-    says(&walk, "Stopped: the budget of Lantern is reached. Raise it on the Product's page, under \"Budget\".");
-    walk.sees(" 7 Cost and limits · ! budget reached");
+    // Line 2 says it has stopped, and why, as one short mark before the figures; the menu marks the way to
+    // where it is raised. No sentence says it (item 262).
+    assert!(walk.lines()[1].starts_with("stopped: budget · V "), "{}", walk.text());
+    walk.sees(" 7 Cost and limits · ! budget reached").sees_no("Stopped: the budget");
+    // The mark stands on line 2 of every screen under the Product, and the line still fits the phone.
+    walk.keys("6").holds();
+    assert!(walk.lines()[1].starts_with("stopped: budget · ") && walk.lines()[1].chars().count() <= 45, "{}", walk.text());
+    walk.keys("<");
     // The box says it once, in its first sentence, while he types; and his words are taken all the same.
     walk.key(KeyCode::Tab).holds();
     walk.sees("The budget of Lantern is spent.");
@@ -167,7 +174,7 @@ fn a_spent_budget_is_said_by_the_box_with_where_it_is_raised_and_his_words_are_s
     walk.sees("what is left to do?").sees("Provost · ");
     let held = world.read("/api/conversation?product=lantern");
     assert_eq!(held["says"].as_array().unwrap().iter().filter(|say| say["text"] == "what is left to do?").count(), 1, "{held}");
-    // "You and Provost" says the whole of it, and its first item is where the budget is raised.
+    // "Provost Agent" says the whole of it, and its first item is where the budget is raised.
     walk.key(KeyCode::Esc);
     walk.keys("91").holds();
     says(&walk, "The budget of Lantern is spent. The agents' work has stopped; Provost still answers you here, and what each answer costs is counted.");
@@ -223,8 +230,8 @@ fn a_figure_ask_is_settled_by_giving_the_figure_from_the_cost_page() {
     walk.go(&format!("/p/lantern/needs/{id}"));
     walk.holds();
     // It is still answerable in words, by its default and for every time: the same items, at their numbers.
-    walk.sees("Or say it in You and Provost (Tab).");
-    walk.sees(" 1 Answer · give it on the cost page").sees(" 2 Keep the default").sees(" 4 And for every time: no").sees(" 9 You and Provost");
+    walk.sees("Or say it to the Provost Agent (Tab).");
+    walk.sees(" 1 Answer · give it on the cost page").sees(" 2 Keep the default").sees(" 4 Dismiss").sees(" 5 And for every time: no").sees(" 9 The run that raised it");
     walk.keys("1").holds();
     walk.open_item("Give a cost figure");
     walk.holds();

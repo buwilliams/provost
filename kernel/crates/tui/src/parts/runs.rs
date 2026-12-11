@@ -326,12 +326,16 @@ impl Runs {
         } else if rows.is_empty() {
             // The short list holds the live runs and the last that ended; a Claude Code session of his that
             // ended is only in the whole list, which the UI's "All runs" reads.
-            screen.say("No run is live, and none is among the last that ended. n reads all of them.")
-        } else if self.open {
-            screen.say("All of them, newest first.")
+            screen.say("None is live, and none is among the last that ended.")
         } else {
-            screen.say(format!("Runs: {}. n past the end reads all of them.", count_words(given)))
+            // How many are live is on the item that leads here; no sentence says it again.
+            screen
         };
+        // The whole list, newest first, is the last row until he has asked for it, as the UI's "All runs" is; n
+        // past the end reads it too.
+        if let (true, crate::menu::Body::List(rows)) = (self.thing.is_none() && !self.open, &mut screen.body) {
+            rows.push(crate::menu::Row::Item(Item::new("All runs").note("newest first").act("runs:older")));
+        }
         // Older ones are read while the kernel says there are more; before the whole list was asked for, it may hold more.
         let older = match (&self.all, self.open) {
             (Some((all, more)), true) => *more && !all.is_empty(),
@@ -436,7 +440,8 @@ mod tests {
     fn the_whole_list_is_offered_when_the_short_one_is_empty() {
         let screen = Runs::default().screen(&[], 0, "UTC");
         assert!(screen.more.is_some(), "n reads all of them");
-        assert_eq!(crate::menu::plain(&screen.says[0]), "No run is live, and none is among the last that ended. n reads all of them.");
+        assert_eq!(crate::menu::plain(&screen.says[0]), "None is live, and none is among the last that ended.");
+        assert_eq!(screen.words().lines().last(), Some("All runs · newest first"));
     }
 
     #[test]
@@ -483,7 +488,9 @@ mod tests {
         let mut runs = Runs::default();
         let given = [working.clone(), crashed.clone()];
         let screen = runs.screen(&given, now, "UTC");
-        assert_eq!(plain(&screen.says[0]), "Runs: 1 live, then the last that ended. n past the end reads all of them.");
+        // No sentence counts them (the item that leads here does); the whole list is the last row, and n reads it too.
+        assert!(screen.says.is_empty(), "{:?}", screen.says);
+        assert!(matches!(&screen.body, Body::List(rows) if matches!(rows.last(), Some(Row::Item(all)) if plain(&all.label) == "All runs" && all.press.as_ref().is_some_and(|press| press.act == Act::Page("runs:older".to_owned())))));
         assert!(screen.more.as_ref().is_some_and(|more| more.act == Act::Page("runs:older".to_owned())));
         // Past the end: the whole list first, then older ones from its last row.
         let asked = runs.press("runs:older", "lantern", None).unwrap();
@@ -495,7 +502,8 @@ mod tests {
         let screen = runs.screen(&given, now, "UTC");
         let Body::List(rows) = &screen.body else { panic!("a list") };
         assert_eq!(rows.iter().filter(|row| matches!(row, Row::Item(_))).count(), 3);
-        assert_eq!(plain(&screen.says[0]), "All of them, newest first.");
+        // The whole list is read: it is not offered a second time, and no sentence stands over it.
+        assert!(screen.says.is_empty() && !screen.words().contains("All runs"), "{}", screen.words());
         assert!(screen.more.is_none());
         assert_eq!(Runs::default().screen(&[], now, "UTC").says.len(), 1);
     }

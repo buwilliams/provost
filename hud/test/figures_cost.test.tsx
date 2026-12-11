@@ -188,7 +188,7 @@ describe("the cost figure", () => {
     await line(0, "Model, March", "600");
     await press();
     expect(k.calls.map((call) => call.body)).toEqual([{ product: "lantern", what: "figure", parts: [{ label: "Model, March", kind: "model", cents: 60000 }], ask: "ASK-7" }]);
-    expect(window.location.pathname + window.location.search).toBe("/p/lantern/needs");
+    expect(window.location.pathname + window.location.search).toBe("/p/lantern?tab=needs");
     window.history.replaceState(null, "", "/");
   });
 

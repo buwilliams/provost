@@ -112,9 +112,9 @@ describe("Configure", () => {
     expect(root.firstElementChild?.id).toBe("navbar");
     expect(sections(root)).toEqual(["product", "by-release", "delete"]);
     expect(titles(root)).toEqual(["The Product", "By Release", "Delete this Product"]);
-    expect(text('section.sec[data-section="product"] p.hint')).toEqual(["Change a row here, or say it in You and Provost: both change the same rows."]);
-    // The words open "You and Provost".
-    expect(text("p.hint .tell-link")).toEqual(["You and Provost"]);
+    expect(text('section.sec[data-section="product"] p.hint')).toEqual(["Change a row here, or say it to the Provost Agent: both change the same rows."]);
+    // The words open "Provost Agent".
+    expect(text("p.hint .tell-link")).toEqual(["Provost Agent"]);
     expect(text("#navbar .tabs a")).toEqual(["Budget and dates", "Outcomes2", "Releases3", "Features4", "Tasks2", "What stands1", "Documents"]);
     expect([...root.querySelectorAll("#navbar .tabs a")].map((a) => a.getAttribute("href"))).toEqual([
       "/p/lantern/configure",
@@ -536,23 +536,23 @@ describe("Configure", () => {
     locked.frame.banner = banner({ record: { ...banner().record, read_only: true } });
     for (const tab of [null, "features", "stands"]) {
       draw(tab, locked);
-      // The words that open "You and Provost" stay: he can still say something there.
+      // The words that open "Provost Agent" stay: he can still say something there.
       expect(text("button:not(.tell-link):not(.secw)"), String(tab)).toEqual([]);
     }
     expect(text(".locked")).toEqual(["This Product can only be read here, so nothing on this page can be changed."]);
   });
 
-  it("says where Provost is told by its name, 'You and Provost', on every tab, and never 'on the right'", () => {
+  it("says where Provost is told by its name, 'Provost Agent', on every tab, and never 'on the right'", () => {
     for (const tab of [null, "outcomes", "releases", "features", "tasks", "stands", "documents"]) {
       draw(tab);
       expect(root.textContent, String(tab)).not.toContain("on the right");
     }
     draw(null);
-    expect(text("p.fine").filter((words) => words?.includes("You and Provost"))).toEqual(["Change a row here, or say it in You and Provost: both change the same rows.", "Or say it in You and Provost: it changes these same rows. Every change shows in what changed, for you to confirm."]);
+    expect(text("p.fine").filter((words) => words?.includes("Provost Agent"))).toEqual(["Change a row here, or say it to the Provost Agent: both change the same rows.", "Or say it to the Provost Agent: it changes these same rows. Every change shows in what changed, for you to confirm."]);
     draw("features");
-    expect(text("p.fine").some((words) => words?.endsWith("Or say it in You and Provost."))).toBe(true);
+    expect(text("p.fine").some((words) => words?.endsWith("Or say it to the Provost Agent."))).toBe(true);
     draw("stands");
-    expect(text("p.fine").some((words) => words?.startsWith("To add one, say it in You and Provost, as in “From now on, …”."))).toBe(true);
+    expect(text("p.fine").some((words) => words?.startsWith("To add one, say it to the Provost Agent, as in “From now on, …”."))).toBe(true);
   });
 
   it("draws every word an agent or he wrote as text, never as a page's own marks", () => {

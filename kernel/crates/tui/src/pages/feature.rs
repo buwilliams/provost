@@ -5,16 +5,13 @@
 //! ```text
 //! … > OUT-2 > Features > FEA-9
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
-//! FEA-9 Dim the lamp at dusk
-//! Building, since 03-21 12:01 · no full check
-//! yet.
-//! No agent is at work on it now.
+//! FEA-9 Dim the lamp at dusk · building
 //!
 //!  1 Needs you here (1)
 //!  2 Changed here (4) · 1 not seen
 //!  3 Tasks · 2 open, 5 finished or dropped
-//!  4 Passes (3)
-//!  5 Latest checks (5)
+//!  4 Passes (3) · no agent at work
+//!  5 Latest checks (5) · no full check yet
 //!  6 Its document · revision 1 · changed 03-17…
 //!  7 Variations (2)
 //!  8 History
@@ -25,7 +22,7 @@
 //!
 //! Its screens: `""` (the above); `"tasks"` (`a` makes one for this Feature: `"new:task"`); `"passes"` and
 //! `"checks"` (rows that open their cells); `"doc"` and `"doc:edit"`; `"lines…"` (the Variations part);
-//! `"more"` (You and Provost, the runs at work on it: `"runs"`, its Outcome, its Release). Its acts: `h`
+//! `"more"` (Provost Agent, the runs at work on it: `"runs"`, its Outcome, its Release). Its acts: `h`
 //! "Halt what runs here" and `b` "Set it building again" (each asks first), `c` "Open Claude Code here" (the Product's coding agent, by its name),
 //! `d` "See it on DEV".
 
@@ -65,8 +62,8 @@ pub fn page(place: &Place) -> Box<dyn Page> {
 
 fn check_words(check: &str) -> &'static str {
     match check {
-        "passed" => "its full check passed",
-        "failed" => "its full check failed",
+        "passed" => "full check passed",
+        "failed" => "full check failed",
         _ => "no full check yet",
     }
 }
@@ -122,6 +119,17 @@ fn locked(frame: &Value) -> bool {
     frame.at("banner").at("record").b("read_only")
 }
 
+/// Whether an agent is at work on it now, in a few words, beside its passes: "at work · loop LOOP-9, since 11:56".
+fn at_work_short(page: &Value, label: &str, zone: &str) -> String {
+    if page.list("runs").is_empty() {
+        return if matches!(page.at("thing").s("status"), "planned" | "building") { "no agent at work".to_owned() } else { String::new() };
+    }
+    match open_pass(page) {
+        Some(pass) => format!("at work · {label} {}, since {}", pass.s("id"), time_of(pass.i("launched_ms"), zone)),
+        None => "at work".to_owned(),
+    }
+}
+
 /// Who is at work on the Feature, read from its open pass: "An agent is at work on it · loop LOOP-9, since
 /// 14:02 · in RUN-12, at work, 4 min". Empty where nothing is to be said.
 fn at_work(page: &Value, label: &str, now: i64, zone: &str) -> String {
@@ -135,16 +143,6 @@ fn at_work(page: &Value, label: &str, now: i64, zone: &str) -> String {
     }
     said.extend(runs.iter().map(|row| format!("in {}, {}", row.s("id"), state_words(row, now, zone))));
     said.join(" · ")
-}
-
-/// Where it sits: "In OUT-2, Sharing, and in REL-2, Shelves."
-fn sits(page: &Value) -> String {
-    let (outcome, release) = (page.at("outcome"), page.at("release"));
-    format!(
-        "{}{}",
-        if outcome.is_null() { "In no Outcome".to_owned() } else { format!("In {}, {}", outcome.s("id"), outcome.s("name")) },
-        if release.is_null() { ", and in no Release.".to_owned() } else { format!(", and in {}, {}.", release.s("id"), release.s("name")) }
-    )
 }
 
 /// One pass as a row: it has nothing of its own to open, so it opens its cells.
@@ -182,8 +180,8 @@ impl Feature {
             head::needs_item(frame, thing.i("needs")),
             head::changed_item(frame),
             Item::new("Tasks").note(if all.is_empty() { "none yet".to_owned() } else { format!("{open} open, {closed} finished or dropped") }).sub("tasks"),
-            Item::new(format!("Passes ({})", page.list("passes").len())).sub("passes"),
-            Item::new(format!("Latest checks ({})", page.list("checks").len())).sub("checks"),
+            Item::new(format!("Passes ({})", page.list("passes").len())).note(at_work_short(page, label, cx.zone)).sub("passes"),
+            Item::new(format!("Latest checks ({})", page.list("checks").len())).note(check_words(thing.s("check"))).sub("checks"),
             self.doc.item(page.at("doc"), cx.zone),
             Lines::item(page.list("lines")),
             head::history_item(frame, id),
@@ -191,13 +189,7 @@ impl Feature {
         ];
         let parked = status == "parked" && product.is_some() && !locked;
         let mut screen = Screen::menu(id.or(cx.place.thing.as_deref()).unwrap_or("Feature"), items)
-            .say_bits(head::title(id, thing.s("name"), lines::line_tag(page.list("lines"))))
-            .say(format!("{}, since {} · {}.", rows::capital(status), stamp_of(thing.i("since_ms"), cx.zone), check_words(thing.s("check"))));
-        let working = if parked { "Parked: no agent works it: you halted it, or its open Tasks say why.".to_owned() } else { at_work(page, label, cx.now_ms, cx.zone) };
-        if !working.is_empty() {
-            screen = screen.say(working);
-        }
-        screen = screen.say(sits(page));
+            .say_bits(head::title_with(id, thing.s("name"), lines::line_tag(page.list("lines")), status));
         let dev = lines::dev_says(cx);
         if !dev.is_empty() {
             screen = screen.say_bits(vec![muted(dev)]);
@@ -228,8 +220,6 @@ impl Feature {
         let id = thing.text("id");
         let status = thing.s("status");
         let all = page.list("tasks");
-        let open = thing.i("tasks_open");
-        let closed = all.iter().filter(|row| !row.b("open")).count();
         let variation = lines::own_in_view(page.list("lines"));
         let own: Vec<&Value> = all.iter().filter(|row| row.b("own")).collect();
         let began: Vec<&Value> = all.iter().filter(|row| !row.b("own")).collect();
@@ -245,16 +235,9 @@ impl Feature {
         } else {
             list.extend(rows::task_items(&all.iter().collect::<Vec<_>>(), id, None));
         }
-        let beside = if all.is_empty() {
-            "None yet.".to_owned()
-        } else {
-            format!(
-                "{}{open} open, {closed} finished or dropped.{}",
-                if variation.is_some() { format!("{} of its own, and the {} it began with; ", own.len(), began.len()) } else { String::new() },
-                if open > 0 && status != "done" { " It is done only when none is open." } else { "" }
-            )
-        };
-        let screen = Screen::list("Tasks", list).say(beside);
+        // How many are open is on the item that leads here, and a variation's two counts are its sections' names.
+        let screen = Screen::list("Tasks", list);
+        let screen = if all.is_empty() { screen.say("None yet.") } else { screen };
         if locked(cx.frame) || status == "dropped" || product_of(cx.frame).is_none() { screen } else { screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Task", "new:task:open"))) }
     }
 
@@ -268,7 +251,8 @@ impl Feature {
 
     fn checks(&self, cx: &Cx) -> Screen {
         let checks = cx.data.at("page").list("checks");
-        Screen::items("Latest checks", checks.iter().map(|row| rows::check_item(row, cx.zone)).collect()).say(if checks.is_empty() { "None has run on it yet.".to_owned() } else { format!("Latest checks: {}.", checks.len()) })
+        let screen = Screen::items("Latest checks", checks.iter().map(|row| rows::check_item(row, cx.zone)).collect());
+        if checks.is_empty() { screen.say("None has run on it yet.") } else { screen }
     }
 
     /// The rest: his words with Provost, the runs at work on it, and where it sits.
@@ -279,7 +263,7 @@ impl Feature {
             let item = Item::new(name);
             if at.is_null() { item.note("none") } else { item.note(format!("{} {}", at.s("id"), at.s("name"))).go(at.s("href")) }
         };
-        Screen::menu("More", vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new(format!("Runs ({})", page.list("runs").len())).note("at work on it now").sub("runs"), within("Its Outcome", outcome), within("Its Release", release)]).say(sits(page))
+        Screen::menu("More", vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new(format!("Runs ({})", page.list("runs").len())).note("at work on it now").sub("runs"), within("Its Outcome", outcome), within("Its Release", release)])
     }
 
     fn runs(&self, cx: &Cx) -> Screen {

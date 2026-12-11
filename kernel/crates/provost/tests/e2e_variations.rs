@@ -520,7 +520,7 @@ fn e2e_the_steps_commands_parse_on_the_command_line_and_reach_the_kernel() {
     let list = scratch.cli(None, &["commands"]);
     assert_eq!((list.code, list.stderr.lines().last()), (0, Some("ok commands")));
     let rows: Vec<&str> = list.stdout.lines().collect();
-    assert_eq!(rows.len(), 56, "the list is 56 commands, under its limit of 60");
+    assert_eq!(rows.len(), 57, "the list is 57 commands, under its limit of 60");
     assert!(!list.stdout.contains("not built yet"), "{}", list.stdout);
     for his in ["main", "dev"] {
         let row = rows.iter().find(|row| row.split("  ").next() == Some(his)).unwrap_or_else(|| panic!("{his} is not listed"));

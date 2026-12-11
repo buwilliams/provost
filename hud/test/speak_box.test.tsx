@@ -38,7 +38,7 @@ async function draw(f: ReturnType<typeof frame>, route: Route): Promise<void> {
   await until("the rail has read", () => root.querySelector("#talk .hint") !== null && !text("#talk .hint")[0]!.startsWith("Reading"));
 }
 
-describe("the box of 'You and Provost'", () => {
+describe("the box of 'Provost Agent'", () => {
   it("sends on Enter, makes a new line on Shift and Enter, and sends nothing while it is empty or only spaces", async () => {
     const calls = quiet();
     await draw(AT_FEA8, parse("/p/lantern/f/FEA-8", ""));

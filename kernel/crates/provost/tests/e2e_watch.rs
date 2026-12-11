@@ -141,7 +141,7 @@ fn e2e_watch_the_views_give_the_hand_worked_figures_through_the_binary() {
     assert_eq!(pace["standard_minutes"], 60);
     let loops = pace["loops"].as_array().expect("loops");
     assert_eq!(loops.iter().map(|l| l["minutes"].as_f64().unwrap()).collect::<Vec<_>>(), [50.0, 45.0, 80.0, 55.0]);
-    assert_eq!(loops.iter().map(|l| l["paused_minutes"].as_f64().unwrap()).collect::<Vec<_>>(), [0.0, 0.0, 40.0, 0.0]);
+    assert_eq!(loops.iter().map(|l| l["waited_minutes"].as_f64().unwrap()).collect::<Vec<_>>(), [0.0, 0.0, 40.0, 0.0]);
     assert_eq!(loops.iter().map(|l| l["within"].as_bool().unwrap()).collect::<Vec<_>>(), [true, true, false, true]);
     assert_eq!(loops.iter().map(|l| l["convergence"].as_f64().unwrap()).collect::<Vec<_>>(), [3.0, 3.0, 2.0, 1.0], "the Tasks each pass made, against the pass before it over the same Feature (none before these)");
     assert_eq!(pace["last"], loops[3]);
