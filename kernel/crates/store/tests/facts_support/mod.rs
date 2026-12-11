@@ -86,7 +86,7 @@ pub fn product_entry(n: u64) -> Entry {
         speed_kinds: None,
         cap_cents: None,
         agent: None,
-        agent_command: None,
+        agent_model: None, agent_command: None,
     };
     with(entry(n, 1, "make"), kind::PRODUCT, "almanac", 1, &product)
 }

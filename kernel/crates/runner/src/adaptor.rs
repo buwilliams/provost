@@ -71,6 +71,7 @@ use std::path::{Path, PathBuf};
 /// What one start of the tool is given.
 #[derive(Debug, Clone, Copy)]
 pub struct Launch<'a> {
+    pub model: Option<&'a str>,
     /// The session's number, made by the kernel.
     pub session: &'a str,
     /// The session's number as the tool itself made it, where the tool numbers its own sessions and its
@@ -620,7 +621,9 @@ impl Tools {
     /// `rows`: the table, its default first; never empty. `program`: the default row's command.
     pub fn new(rows: &[Adaptor], program: &str) -> Tools {
         assert!(!rows.is_empty(), "a runner has a row for at least one agent tool");
-        Tools { rows: rows.to_vec(), program: program.to_owned() }
+        let mut rows = rows.to_vec();
+        tools::order_for_program(&mut rows, program, |row| row.tool);
+        Tools { rows, program: program.to_owned() }
     }
 
     pub fn rows(&self) -> &[Adaptor] {
@@ -690,14 +693,27 @@ impl Adaptor {
     /// The words after the program for an unattended run: a new session, or its session resumed. The
     /// prompt goes in on standard input.
     pub fn unattended_words(&self, launch: &Launch, resume: bool) -> Vec<String> {
-        if resume { (self.resume)(launch) } else { (self.start)(launch) }
+        let words = if resume { (self.resume)(launch) } else { (self.start)(launch) };
+        self.with_model(words, launch.model)
+    }
+
+    fn with_model(&self, mut words: Vec<String>, model: Option<&str>) -> Vec<String> {
+        if let Some(model) = model {
+            // Codex takes options after exec/resume and before the session id and prompt.
+            let at = if self.tool.name == "codex" {
+                words.iter().take_while(|word| matches!(word.as_str(), "exec" | "resume")).count()
+            } else { 0 };
+            words.splice(at..at, ["--model".to_owned(), model.to_owned()]);
+        }
+        words
     }
 
     /// The words after the program for a session he drives, in a
     /// pseudo-terminal: a new session with the kernel's first prompt, or a
     /// session resumed (a run's own among them).
     pub fn driven_words(&self, launch: &Launch, resume: bool, first_prompt: Option<&str>) -> Vec<String> {
-        if resume { (self.driven_resume)(launch, first_prompt) } else { (self.driven)(launch, first_prompt) }
+        let words = if resume { (self.driven_resume)(launch, first_prompt) } else { (self.driven)(launch, first_prompt) };
+        self.with_model(words, launch.model)
     }
 
     /// The first prompt of an unattended run, as it is written to the tool's standard input.
@@ -796,7 +812,7 @@ mod tests {
     use super::*;
 
     fn launch(file: &Path) -> Launch<'_> {
-        Launch { session: "0b1e4c1e-0000-4000-8000-000000000001", tool_session: None, mcp_file: file, origin: "http://127.0.0.1:1", dir: Path::new("/made/up/copy"), cap_cents: Some(500) }
+        Launch { model: None, session: "0b1e4c1e-0000-4000-8000-000000000001", tool_session: None, mcp_file: file, origin: "http://127.0.0.1:1", dir: Path::new("/made/up/copy"), cap_cents: Some(500) }
     }
 
     #[test]
@@ -876,6 +892,18 @@ mod tests {
         assert!(!is_stand_in(deaf.to_str().unwrap()));
     }
 
+
+    #[test]
+    fn model_reaches_each_tool_on_fresh_and_resumed_sessions() {
+        let launch = Launch { model: Some("example"), tool_session: Some("thread"), ..launch(Path::new("mcp")) };
+        for tool in TABLE {
+            for resume in [false, true] {
+                for args in [tool.unattended_words(&launch, resume), tool.driven_words(&launch, resume, Some("prompt"))] {
+                    assert!(args.windows(2).any(|pair| pair == ["--model", "example"]));
+                }
+            }
+        }
+    }
 
     #[test]
     fn codex_is_started_unattended_by_exec_with_its_sandbox_off_and_provosts_server_named_in_words() {
@@ -1213,6 +1241,10 @@ mod tests {
     #[test]
     fn a_runners_rows_give_the_default_for_no_name_and_each_rows_command() {
         let other = Adaptor { tool: Tool { name: "pebbler", shown: "Pebbler", program: "pebbler", loads: &[] }, numbers_itself: true, cost_is_whole_on_resume: false, ..CLAUDE };
+        let codex = Tools::new(TABLE, "/bin/codex");
+        assert_eq!(codex.row(None).unwrap().tool.name, "codex");
+        assert_eq!(codex.command(&CODEX, None), "/bin/codex");
+        assert_eq!(codex.command(&CLAUDE, None), "claude");
         let tools = Tools::new(&[CLAUDE, other], "/made/up/claude");
         assert_eq!(tools.row(None).map(|row| row.tool.name), Some("claude"));
         assert_eq!(tools.row(Some("pebbler")).map(|row| row.tool.name), Some("pebbler"));

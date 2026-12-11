@@ -349,13 +349,13 @@ pub(crate) fn hello(runner: &Runner, machine: &MachineOwn, said: Value) -> Resul
 /// The runner says a run's process is at work: the facts take its start,
 /// with the agent package it was handed.
 fn started(runner: &Runner, machine: &str, held: &HeldSaid, key: &RunKey) -> Result<(), Refusal> {
-    let handed = runner.far.state().machines.get(machine).and_then(|known| known.handed.get(key)).filter(|handed| handed.start.attempt == held.attempt).map(|handed| (handed.package.clone(), handed.start.agent.clone().map(|agent| (agent, handed.start.agent_command.clone()))));
+    let handed = runner.far.state().machines.get(machine).and_then(|known| known.handed.get(key)).filter(|handed| handed.start.attempt == held.attempt).map(|handed| (handed.package.clone(), handed.start.agent.clone().map(|agent| (agent, handed.start.agent_command.clone(), handed.start.agent_model.clone()))));
     let (package, on) = match handed {
         Some(handed) => handed,
         // The kernel was started again since it handed the run out: the tool is the one its row names, else the Product's.
         None => (runner.front.package_for(&held.product, &held.run, held.attempt > 1)?, None),
     };
-    runner.front.run_started_on(&held.product, &held.run, on.as_ref().map(|(agent, command)| (agent.as_str(), command.as_deref())), PaidBy::SignIn, &package)?;
+    runner.front.run_started_on(&held.product, &held.run, on.as_ref().map(|(agent, command, model)| (agent.as_str(), command.as_deref(), model.as_deref())), PaidBy::SignIn, &package)?;
     Ok(())
 }
 
@@ -463,7 +463,7 @@ fn hand(runner: &Runner, machine: &str, product: &str, run: &Run, attempt: u32, 
     // The run is handed out with what is left under the budget and his limit now, which is the
     // sum the tool itself stops at. The kernel's watch does not reach a process on another machine.
     let cap_cents = front.room_left(product, &run.id)?;
-    let start = Start { product: product.to_owned(), run: run.clone(), cap_cents, attempt, resume, agent: Some(chosen.row.tool.name.to_owned()), agent_command: chosen.set_command, package: package.text.clone(), token, remote: place.remote, branch: place.branch, have };
+    let start = Start { product: product.to_owned(), run: run.clone(), cap_cents, attempt, resume, agent: Some(chosen.row.tool.name.to_owned()), agent_command: chosen.set_command, agent_model: chosen.model, package: package.text.clone(), token, remote: place.remote, branch: place.branch, have };
     let mut state = runner.far.state();
     let known = state.machines.entry(machine.to_owned()).or_default();
     known.waits.remove(&key);

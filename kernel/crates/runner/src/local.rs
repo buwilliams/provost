@@ -218,6 +218,7 @@ pub(crate) struct Chosen {
     /// The command as the Product sets it for this tool, where it sets one (resumed: as the run's row
     /// keeps it from the start that began the session): what the run's row keeps, and what a runner on
     /// another machine is handed, to start by its own PATH.
+    pub(crate) model: Option<String>,
     pub(crate) set_command: Option<String>,
     pub(crate) resume: bool,
 }
@@ -277,7 +278,7 @@ impl Runner {
     /// `resume`: the session was heard to begin. `here`: the start is on the kernel's own machine, whose
     /// sign-ins this runner knows.
     pub(crate) fn choose(&self, product: &str, run: &Run, resume: bool, here: bool) -> Result<Chosen, String> {
-        let (set, command) = self.front.agent_set(product).map_err(|refusal| format!("the Product's coding agent could not be read: {refusal}"))?;
+        let (set, command, model) = self.front.agent_selection(product).map_err(|refusal| format!("the Product's coding agent could not be read: {refusal}"))?;
         let products = self.tools.row(set.as_deref()).copied();
         if resume
             && let Some(row) = self.tools.row(provost_front::tools::of_run(run)).copied()
@@ -288,11 +289,11 @@ impl Runner {
                 // A session is resumed by the command that began it, which its row keeps, whatever the
                 // Product is set to since: never by another program that happens to have the tool's name.
                 let set_command = run.agent_command.clone();
-                return Ok(Chosen { command: self.tools.command(&row, set_command.as_deref()), set_command, row, resume: true });
+                return Ok(Chosen { command: self.tools.command(&row, set_command.as_deref()), set_command, model: run.agent_model.clone(), row, resume: true });
             }
         }
         let row = products.ok_or_else(|| format!("the Product is set to the coding agent \"{}\", which this Provost cannot start", set.unwrap_or_default()))?;
-        Ok(Chosen { command: self.tools.command(&row, command.as_deref()), set_command: command, row, resume: false })
+        Ok(Chosen { command: self.tools.command(&row, command.as_deref()), set_command: command, model, row, resume: false })
     }
 
     /// Who pays for a run on the kernel's own machine on this tool, as the run's row records it. For the
@@ -734,7 +735,7 @@ impl Runner {
             }
         };
         // The tool this start is on: the Product's, or the one the session began on where it is resumed.
-        let Chosen { row, command: program, resume, set_command } = match self.choose(product, run, resume, true) {
+        let Chosen { row, command: program, resume, set_command, model } = match self.choose(product, run, resume, true) {
             Ok(chosen) => chosen,
             Err(why) => return Gone::WouldNotStart(why),
         };
@@ -766,7 +767,7 @@ impl Runner {
         if self.state().held.get(key).is_none_or(|held| held.ending.is_some()) {
             return Gone::Exited(None);
         }
-        match front.run_started_on(product, id, Some((row.tool.name, set_command.as_deref())), self.paid_by(&row), &package) {
+        match front.run_started_on(product, id, Some((row.tool.name, set_command.as_deref(), model.as_deref())), self.paid_by(&row), &package) {
             Ok(_) => {
                 self.state().went_on.remove(key);
             }
@@ -800,7 +801,7 @@ impl Runner {
         // itself stops at: it says what it cost only when it ends (item 196).
         let cap_cents = front.room_left(product, id).unwrap_or(None);
         let origin = front.settings().origin.clone();
-        let launch = Launch { session: &run.session, tool_session: run.tool_session.as_deref().filter(|_| resume), mcp_file: &mcp_file, origin: &origin, dir: &dir, cap_cents };
+        let launch = Launch { model: model.as_deref(), session: &run.session, tool_session: run.tool_session.as_deref().filter(|_| resume), mcp_file: &mcp_file, origin: &origin, dir: &dir, cap_cents };
         // What the tool must find in its folder, where its row has such a file: there until the session has ended.
         let copy_file = match row.write_copy_file(&dir, &origin, &token) {
             Ok(written) => written,
@@ -845,7 +846,7 @@ impl Runner {
         if let Some(stdout) = child.stdout.take() {
             let (runner, key) = (self.clone(), key.clone());
             std::thread::spawn(move || {
-                runner.read_stream(&key, &row, stdout);
+                runner.read_stream(&key, &row, stdout, model);
                 let _waited_for_or_not = read_out.send(());
             });
         }
@@ -881,9 +882,10 @@ impl Runner {
 
     /// Reads the tool's stream line by line: each line is kept through the
     /// front door as it comes, stamped by the kernel's clock.
-    fn read_stream(&self, key: &RunKey, row: &Adaptor, stdout: impl Read) {
+    fn read_stream(&self, key: &RunKey, row: &Adaptor, stdout: impl Read, model: Option<String>) {
         let (product, id) = (key.0.as_str(), key.1.as_str());
         let mut reading = Reading::default();
+        reading.model = model;
         // The session's number of the tool's own that has been written onto the run's row.
         let mut told: Option<String> = None;
         let mut lines = BufReader::new(stdout);

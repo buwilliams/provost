@@ -68,6 +68,8 @@ stub() { # folder, name, body
   chmod 755 "$work/stubs/$1/$2"
 }
 stub git git 'exit 0'
+stub codex-in codex 'case "$*" in "login status") echo "Logged in using ChatGPT" >&2 ;; *) exit 2 ;; esac'
+stub codex-out codex 'echo "Not logged in" >&2; exit 1'
 stub claude-in claude 'case "$*" in --version) echo "9.9.9 (stand-in)" ;; "auth status") echo "{ \"loggedIn\": true }" ;; *) exit 2 ;; esac'
 stub claude-out claude 'case "$*" in --version) echo "9.9.9 (stand-in)" ;; "auth status") echo "{ \"loggedIn\": false }"; exit 1 ;; *) exit 2 ;; esac'
 stub claude-odd claude 'case "$*" in --version) echo "9.9.9 (stand-in)" ;; "auth status") echo "something nobody expected" ;; *) exit 2 ;; esac'
@@ -412,7 +414,21 @@ else
   not_run "stopped in the middle of the download, by Ctrl-C and by PIPE" "it needs /usr/bin/perl, to hand the installer each signal as a terminal does"
 fi
 
-# ---- git and Claude Code: each line that can be said.
+# Exercise the first-install prompt without needing a controlling terminal.
+sed '/^main "\$@"/,$d' "$work/install.sh" > "$work/choice.sh"
+echo 'choose_agent' >> "$work/choice.sh"
+for pair in 1:codex 2:claude 3:agy; do
+  h="$work/choice-${pair%:*}"
+  printf 'invalid\n%s\n' "${pair%:*}" | box "$h" "$tools" "$sh_at" "$work/choice.sh" >/dev/null
+  printf '1\n' | box "$h" "$tools" "$sh_at" "$work/choice.sh" >/dev/null
+  if grep -qF "\"agent\":\"${pair#*:}\"" "$h/.local/share/provost/settings.json"; then
+    ok "first install saves ${pair#*:} and leaves existing settings alone"
+  else
+    bad "the choice of ${pair#*:} did not persist"
+  fi
+done
+
+# ---- git and coding agents: each line that can be said.
 says() { # the case's name, HOME, PATH after ~/.local/bin, the line expected, [NAME=value ...]
   local name=$1 home=$2 path=$3 line=$4
   shift 4
@@ -423,6 +439,8 @@ says() { # the case's name, HOME, PATH after ~/.local/bin, the line expected, [N
 }
 # The words of a fresh install with another line about Claude Code: nothing else may be among them.
 with_claude_line() { fresh_words ok provost | sed "s/^  Claude Code .*/$1/"; }
+says "Codex alone is enough" "$work/h-codex" "$s/git:$s/codex-in:$tools" "  Codex         found, signed in"
+says "Codex signed out" "$work/h-codex-out" "$s/git:$s/codex-out:$tools" "  Codex         found, not signed in. Run codex login."
 says "git absent: it says how to install it, and installs Provost all the same" "$work/h-nogit" "$s/claude-in:$tools" \
   "  git           not found. Install it (Ubuntu or Debian: sudo apt install git)."
 says "claude absent: it says where to get it" "$work/h-noclaude" "$s/git:$tools" \

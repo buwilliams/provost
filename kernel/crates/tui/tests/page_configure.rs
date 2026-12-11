@@ -776,6 +776,10 @@ fn he_picks_a_coding_agent_sets_its_command_and_goes_back_to_provosts_default() 
     walk.sees("Codex · command codex").sees(" 2 Codex · in use · codex").sees(" 4 Set the command · Codex's own · codex");
     walk.sees(" 5 Back to Provost's default").sees_no("as it is now");
     walk.sees_no("(Provost's default)");
+    walk.open_item("Set the model");
+    retype(&mut walk, "test-model");
+    walk.keys("\n");
+    assert_eq!(held(&world)["product"]["agent_model"], "test-model");
     // Its command: a line he types.
     walk.open_item("Set the command");
     assert_eq!(walk.app.mode_name(), "field");

@@ -2,7 +2,7 @@
 
 **To the coding agent that was handed this file.** A person gave it to you so that you would set Provost up for them: build it, start it, and bring in or start their first Product. Do the steps in order. Each one ends with what you should see; go on only when you see it. Do the work yourself, and ask the person only the questions written here, each at the step that needs it.
 
-Provost stands between a person and the AI agents that build their software ([README.md](README.md) says why). It runs on the person's own machine and uses the tools that machine already has, signed in as they are: git, the GitHub tool, a host's tool. There is nothing to set up for them and nothing to give Provost. Its own agents are Claude Code.
+Provost stands between a person and the AI agents that build their software ([README.md](README.md) says why). It runs on the person's own machine and uses the tools that machine already has, signed in as they are: git, the GitHub tool, a host's tool. There is nothing to set up for them and nothing to give Provost. Choose a coding agent for each Product.
 
 **There is a shorter way:** one line installs a prebuilt Provost: `curl -fsSL https://raw.githubusercontent.com/buwilliams/provost/main/install.sh | sh`. This runbook builds it from source, which you want on a Linux with an older C library, to change Provost, or to look first with the stand-in agent.
 
@@ -24,11 +24,16 @@ You should see `RUNBOOK.md`, `kernel/` and `hud/` in the folder. Every command b
 ## 2. Check what the machine has
 
     git --version; cargo --version; node --version; npm --version; curl --version | head -n 1; openssl version
+
+Check the tool the person wants to use. Only that tool needs to be installed and signed in.
+
+    codex --version && codex login status
     claude --version && claude auth status
+    agy --version
 
-You should see a version from each, with cargo 1.89 or newer and Node 22.12 or newer, and `"loggedIn": true` from the last. Install or update whatever is missing, in the way that is usual on this machine. This was proven on Linux; macOS has not been tried.
+You should see a version from each, with cargo 1.89 or newer and Node 22.12 or newer, and a signed-in account for the chosen agent. Install or update whatever is missing, in the way that is usual on this machine. This was proven on Linux; macOS has not been tried.
 
-If Claude Code is not signed in, that is the person's to do. Ask: **"Claude Code is not signed in on this machine. Please run `claude` in a terminal, sign in, and tell me when it is done."** Then check again.
+For Codex, have the person run `codex login` if needed. If they chose Claude Code and it is not signed in, that is the person's to do. Ask: **"Claude Code is not signed in on this machine. Please run `claude` in a terminal, sign in, and tell me when it is done."** Then check again.
 
 ## 3. Build
 
@@ -41,7 +46,7 @@ You should see `Finished` from the first (a first build takes a few minutes) and
 
 You cannot run `./provost` yourself: it needs a terminal to draw on. Before you hand over, ask the person one question, so that they know what their first Product will be and what it costs:
 
-**"What is your first Product? Either a repository you already have (its git address or its folder), or a new one (a line or two, starting with its name). Agents start work on it as soon as it is made, and Claude Code's sign-in on this machine pays for them. Nothing stops what they spend until you set a limit."**
+**"What is your first Product? Either a repository you already have (its git address or its folder), or a new one (a line or two, starting with its name). Agents start work on it as soon as it is made, and the chosen agent’s account on this machine pays for them. Nothing stops what they spend until you set a limit."**
 
 What real agents cost, honestly: it has not been measured since agents came to work a whole Feature at a time. In an earlier trial, where each run did one small piece, a run took 20 to 70 seconds and cost 6 to 32 cents. Now one session works the Product: it starts an agent for each Feature, several at once, and Provost keeps it going by itself until the work is done, needs the person, or reaches a limit. No agent is given a sum or a time of its own. What stops the work is the person's own: a limit for a stretch away, or a Release's budget or due date. When one is reached the agents are stopped where they are and the person is told once, with where to raise it. **Leaving** says at any time what is spent and whether anything is set.
 
@@ -59,13 +64,13 @@ If they will run it inside tmux, do "In a terminal, and from a phone" first: wit
 
 Tell them these, in a few lines. Every one is a key on the screen in front of them.
 
-- **The first Product.** `a` is a new one, from their words; `b` brings in a repository they already have. Each opens a short form: **1** their words (for `b`, where it is, its git address or its folder, and what they want of it), then the numbered **Start it** or **Bring it in**. They are then on "What Provost made of it", which is where to look first. A Product from words starts with a run that plans it, as Features; one brought in starts with a study of the repository. Provost takes what is committed there, and adds a branch `provost` on its remote for the record. The agents work on a new branch, `provost-main-line`, made from the repository's main one, which is left alone; **2** on the Bring in form names another branch for the work.
+- **The first Product.** `a` is a new one, from their words; `b` brings in a repository they already have. Each opens a short form: **1** their words (for `b`, where it is, its git address or its folder, and what they want of it), choose **Coding agent** before entering an optional **Model**, then the numbered **Start it** or **Bring it in**. They are then on "What Provost made of it", which is where to look first. A Product from words starts with a run that plans it, as Features; one brought in starts with a study of the repository. Provost takes what is committed there, and adds a branch `provost` on its remote for the record. The agents work on a new branch, `provost-main-line`, made from the repository's main one, which is left alone; **2** on the Bring in form names another branch for the work.
 - **A spending limit,** if they want one before they look away: the Product, then **7** Cost and limits, **3** Limits, **1** A stretch away.
 - **The browser.** The web address on the first screen opens the UI in Google Chrome (Ctrl+click it where the terminal makes links; `w` then **1** copies it). The first time the browser has no password: `w`, then **2** "Make the link that sets the password", and open that link within fifteen minutes to choose a password of ten characters or more. From then on the browser asks for it. If it is lost, `./provost setup` in the clone prints a new link.
 - **The keys.** A digit opens that item at once. Esc, or `0`, goes back one level. Tab opens a line to type to Provost about what is in view; Enter sends. `q` leaves.
 - **Leaving.** `q` stops Provost, the UI with it. While agents are at work it asks first: stop the work and leave, keep Provost running in the background, or stay. The next `./provost` goes on where it was: Products and the password are kept.
 - **Where it is kept:** a Product brought in keeps its record on its own remote. A new one is on this machine only until a remote is given: the Product's screen says so, and **9** More, **9** attaches one.
-- **How it is put together:** they see and steer through the Human Interface, which is the HUD and the contract. The HUD is the UI in a browser and the TUI in a terminal: one interface in two forms. Each agent works through the Agent Interface: the contract, the agent package that Provost hands it (what it is part of, what they intend, and the work as it stands), and the tools (Provost's commands and this machine's own). `c` on a Product, Feature or Task opens Claude Code there: the direct way to the code, around Provost, for work by hand.
+- **How it is put together:** they see and steer through the Human Interface, which is the HUD and the contract. The HUD is the UI in a browser and the TUI in a terminal: one interface in two forms. Each agent works through the Agent Interface: the contract, the agent package that Provost hands it (what it is part of, what they intend, and the work as it stands), and the tools (Provost's commands and this machine's own). `c` on a Product, Feature or Task opens the Product’s coding agent there: the direct way to the code, around Provost, for work by hand.
 - **It runs while they keep it running.** To have it start with the machine, see "On your own PC" in [deploy/README.md](deploy/README.md). To run it on a host, [RUNBOOK-CLOUD.md](RUNBOOK-CLOUD.md).
 - Anything in the steps that did not show what it should.
 
@@ -77,7 +82,7 @@ Tell them these, in a few lines. Every one is a key on the screen in front of th
 - **Nothing running:** it starts Provost in the background, serving the UI, and opens the TUI. Nothing of the daemon is written on the screen: its log is `serve.log` in the home (`~/.local/share/provost/serve.log`), and it only grows. If Provost does not start, the command prints the log's last lines and stops, with nothing left running.
 - **Signed in with nothing typed:** the TUI is given its sign-in by the daemon, over a socket in the home that only the person's own user can open (`own/terminal.sock`). The browser is not: it asks for the password.
 - **Provost already running** (started by another `./provost`, or by `provost serve`): the TUI joins it. Leaving a TUI that joined stops nothing, and it says "Provost is still running at <address>."
-- **Leaving (`q` or Ctrl+C) the TUI that started Provost stops Provost**: "Stopping Provost…", then "Provost stopped." While agents are at work or a Claude Code session is open it asks first: **1** stop the work and leave (a clean stop: the agents end, and their work goes on at the next start; an open Claude Code session is ended and is not opened again), **2** keep Provost running in the background, **3** stay.
+- **Leaving (`q` or Ctrl+C) the TUI that started Provost stops Provost**: "Stopping Provost…", then "Provost stopped." While agents are at work or a coding agent session is open it asks first: **1** stop the work and leave (a clean stop: the agents end, and their work goes on at the next start; an open coding agent session is ended and is not opened again), **2** keep Provost running in the background, **3** stay.
 - **Kept running in the background:** the next `./provost` takes the place of the one that started it, says that Provost was left running, and stops it when left, asking first as above.
 - **A terminal that is closed, or a TUI that is killed:** with nothing running, Provost stops itself. With work running it stays, and the next `./provost` takes the starter's place as above.
 - **Provost not answering** (stopped from outside under an open TUI): line 2 says `! not live` and the first screen says "Provost is not answering" in place of the leaving verdict. `q` still leaves.
@@ -115,7 +120,7 @@ It is signed in with nothing typed, and `q` leaves it ("What the one command doe
 | Enter | Only in a field: keeps or sends what was typed. In a form of several fields it keeps the field and opens the next one; the keys line says so. |
 | `q`, or Ctrl+C | Leaves. |
 
-In a Claude Code session (opened by `c`, or from a list of sessions) the whole window but line 1 is the session's and every key goes to it; Ctrl+] leaves it open and returns to the menus.
+In a coding agent session (opened by `c`, or from a list of sessions) the whole window but line 1 is the session's and every key goes to it; Ctrl+] leaves it open and returns to the menus.
 
 **The colours.** No background is painted, in any mode: the terminal's own ground shows, and plain text is the terminal's own colour. Quiet words and headings take soft browns from the website's walnut, chosen for a dark or a light terminal; what needs them is marked `!` and a refusal `×`, so nothing is said by colour alone. The TUI asks the terminal which it is, once, at the start; where the terminal does not say it takes dark. **If headings and the `!` marks look faint, the guess was wrong:** `PROVOST_TUI_MODE=light` (or `dark`) in front of `./provost` settles it. `NO_COLOR=1` gives no colour at all, with bold and underline kept.
 
@@ -146,7 +151,7 @@ If nothing listens, do not install anything. Where the machine is Windows with W
 
 `tmux source-file ~/.tmux.conf` takes the first in at once; the line for links takes effect when a terminal next attaches (detach and attach again). The Esc line also matters for interrupting Claude Code in a session. Each was measured with a terminal that names itself `xterm-256color`, not with a phone's app. Set nothing for colour: under tmux the TUI uses the 256 colours whatever is set.
 
-**Not proven on a phone:** `scripts/tui-walk.sh` walks every screen in a tmux server of its own at 45 by 20, 80 by 24 and 160 by 45, dark and light, and the one command from first start to leaving. A real phone's terminal app has not been tried: what it answers when asked its colour, whether an address can be pressed there, its clipboard, its dictation, and Ctrl+] on its keyboard, which is the one key that leaves a Claude Code session for the menus (it is the byte 0x1d; some keyboards send it as Ctrl+5; a keyboard that can send neither cannot leave a session for the menus, and the person should be told so before they open one there). If one of them does not do what this says, tell the person plainly. Under tmux with the mouse on, tmux takes a Ctrl+click itself: "Copy the address" on the **Web** screen is the way round.
+**Not proven on a phone:** `scripts/tui-walk.sh` walks every screen in a tmux server of its own at 45 by 20, 80 by 24 and 160 by 45, dark and light, and the one command from first start to leaving. A real phone's terminal app has not been tried: what it answers when asked its colour, whether an address can be pressed there, its clipboard, its dictation, and Ctrl+] on its keyboard, which is the one key that leaves a coding agent session for the menus (it is the byte 0x1d; some keyboards send it as Ctrl+5; a keyboard that can send neither cannot leave a session for the menus, and the person should be told so before they open one there). If one of them does not do what this says, tell the person plainly. Under tmux with the mouse on, tmux takes a Ctrl+click itself: "Copy the address" on the **Web** screen is the way round.
 
 ## With no terminal to sit at
 
@@ -203,13 +208,27 @@ Each goes in front of the command, as `NAME=value`: in front of `./provost`, or 
 | `PROVOST_PORT` | The port, 8790 unless set. Use the port in every address. |
 | `PROVOST_HOME` | The folder Provost keeps everything in, `~/.local/share/provost` unless set. The same each time, and in front of every `provost setup`. |
 | `PROVOST_TZ` | The zone the pages count days in (`America/New_York`). This machine's own unless set. |
-| `PROVOST_AGENT` | The program started as the agent, `claude` unless set. |
+| `PROVOST_AGENT` | Default program. Use `codex`, `claude` or `agy`, or their paths. Other executable names keep the Claude protocol. Without a setting the default is `claude`. |
 | `PROVOST_TUI_MODE` | `dark` or `light`: the TUI's colours, where the terminal does not say which it is or says it wrong. |
 | `PROVOST_UPDATE` | `off`: an installed Provost does not look for a newer release when it starts. A Provost built from source never updates itself; set this only on one new enough to know it (an older one refuses a setting it does not know). |
 
 **An installed Provost updates itself; one built by this runbook does not.** One installed by the one line looks for a newer release each time it starts, downloads it beside itself, and says in both forms of the HUD (the UI and the TUI): "Provost 0.2.0 is ready. Quit and start provost again to use it." The next start uses it. Nothing is replaced while Provost runs. One built here is updated by `git pull` and step 3 again. After an update, a runner on another machine is refused until it is updated too, and the Machines page says so: update Provost there the same way.
 
-**Other coding agents.** A Product can be set, on its Configure page, to Codex (`codex`) or Antigravity (`agy`) instead of Claude Code; the tool must be installed and signed in on this machine, and Configure says what differs for each before it is chosen. Codex has had one real trial. Antigravity has had no real trial yet.
+## Choosing an agent and model
+
+The interactive installer offers a default on a fresh install and saves the program name in `settings.json` in Provost’s home. It leaves existing settings alone. Without a terminal, set `PROVOST_AGENT=codex` when starting Provost or choose the agent on the first Product form. Changing the machine default affects every Product without an explicit agent.
+
+In New Product or Bring in, choose the coding agent before starting the first run. In the TUI press the Coding agent row to cycle through choices. For an existing Product, use **Configure → Coding agent → Set the model** in the TUI or edit **Model** and press **Save model** in the browser. Enter a model identifier accepted by that tool and account. Blank restores the tool’s default. Switching agents clears the previous model. A restored Product keeps its recorded settings. New sessions, including terminals and remote runs, take the change. Resuming a session keeps the original choice. Install the same version of Provost and the selected agent on each runner.
+
+After signing in with `provost tui`, use the owner command in a shell without an agent token. For a Product called Pebble, for example,
+
+    provost agent pebble
+    provost agent pebble --agent codex --model gpt-6.2-sol
+    provost agent pebble --model default
+
+The signed-in owner can also send `agent` and `agent_model` to `/api/make` or `/api/change`, or `clear: ["agent_model"]` to change. The agent names are `codex`, `claude` and `antigravity`. Agent tokens including MCP clients cannot change who runs the Product.
+
+**Use trusted machines and repositories.** Unattended Codex and Antigravity sessions run without approvals or a sandbox and inherit the machine’s environment. Codex reports usage at the end of a turn. Helpers and interrupted turns can be missing. Provost estimates using the selected model’s rate when known. Without an explicit model it assumes `gpt-6.2-astra`. An unpriced model has unknown cost, so a Provost budget alone cannot reliably limit spending. Check limits with the provider.
 
 **To look first and spend nothing,** the person starts it with a stand-in for the agent and a home of its own:
 

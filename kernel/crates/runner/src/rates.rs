@@ -38,7 +38,7 @@ pub const OPENAI: &[Rate] = &[
 ];
 
 /// The model whose rate Codex's tokens are counted at. Codex's stream does not name the model a session
-/// ran on (`codex exec --json`, 0.174.0), so one rate stands for every session: this one. Where his Codex is
+/// ran on (`codex exec --json`, 0.174.0), so this rate stands for sessions without a model override. Where his Codex is
 /// set to another model, the estimate is off by the difference of the two rates until this names it.
 pub const CODEX_COUNTED_AS: &str = "gpt-6.2-astra";
 

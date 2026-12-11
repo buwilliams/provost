@@ -25,6 +25,14 @@ It exists because all of this can already be done with coding agents, at too hig
 
 The name is from Latin *praepositus*, "placed in charge": in a university the president faces those who fund it, and the provost runs everything inside.
 
+## Choose a coding agent
+
+On first install in a terminal, pick Codex, Claude Code or Antigravity. Install and sign in to the tool you choose. For Codex, check with `codex login status`. You can also start from source with `PROVOST_AGENT=codex ./provost`.
+
+In the browser or TUI, choose the agent and optional model when making or bringing in a Product. To change either later, open **Configure → Coding agent**. Leave Model blank to use the tool’s own default. New sessions use the new choice. Resumed sessions keep their original choice.
+
+Use trusted machines and repositories. Unattended Codex runs disable approvals and sandboxing. Codex costs are estimates and can miss work. See [the runbook](RUNBOOK.md#choosing-an-agent-and-model) for limits and command-line use.
+
 ## The story
 
 Provost comes out of the lessons its author learned over the past three years of building software with AI. The words in quotation marks are the author's.
@@ -70,7 +78,7 @@ The two parts in parentheses are the two interfaces. Getting those right is "ver
 
 The Contract is the same on both sides: it applies "not just between humans and provost, but also provost to agents".
 
-The second line is the direct way, around Provost: a button in the HUD opens your own Claude Code in the Product's working copy, "so that we can do manual work as needed".
+The second line is the direct way, around Provost: a button in the HUD opens your chosen coding agent in the Product's working copy, "so that we can do manual work as needed".
 
 **The Agent package** is everything an agent is handed for its work. In the author's words: "The primary goal of the Agent Package is to transfer three things (situational awareness, user intent, and the current body of work)." Its five parts sit inside those three:
 
@@ -85,7 +93,7 @@ The second line is the direct way, around Provost: a button in the HUD opens you
 
 All of it is "so that an agent can work effectively on behalf of the human".
 
-**The Tools** are Provost's own commands (an agent takes a Feature, records a Task, records a check, marks its Feature done: this is how it reports back) and the tools the machine already has (Claude Code, git, gh, fly, as you set them up).
+**The Tools** are Provost's own commands (an agent takes a Feature, records a Task, records a check, marks its Feature done: this is how it reports back) and the tools the machine already has (Codex, Claude Code, git, gh, fly, as you set them up).
 
 ### What it taught
 

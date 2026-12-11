@@ -329,15 +329,15 @@ impl Front {
     /// began by where it is resumed, else the Product's. The row keeps both, and where the tool is
     /// another than the row held, the tool's own session number and version kept are of the old one and
     /// are emptied. With none named, the row keeps what it has; a row that has none takes the Product's.
-    pub fn run_started_on(&self, product: &str, run: &str, on: Option<(&str, Option<&str>)>, paid_by: PaidBy, package: &AgentPackage) -> Result<Run, Refusal> {
+    pub fn run_started_on(&self, product: &str, run: &str, on: Option<(&str, Option<&str>, Option<&str>)>, paid_by: PaidBy, package: &AgentPackage) -> Result<Run, Refusal> {
         let before = self.run(product, run)?;
         let line = before.line;
-        let (agent, command) = match (on, crate::tools::of_run(&before)) {
-            (Some((agent, command)), _) => (agent.to_owned(), command.map(str::to_owned)),
-            (None, Some(agent)) => (agent.to_owned(), before.agent_command.clone()),
+        let (agent, command, model) = match (on, crate::tools::of_run(&before)) {
+            (Some((agent, command, model)), _) => (agent.to_owned(), command.map(str::to_owned), model.map(str::to_owned)),
+            (None, Some(agent)) => (agent.to_owned(), before.agent_command.clone(), before.agent_model.clone()),
             (None, None) => {
-                let (_, command) = self.agent_set(product)?;
-                (self.product_tool(product)?.name.to_owned(), command)
+                let (_, command, model) = self.agent_selection(product)?;
+                (self.product_tool(product)?.name.to_owned(), command, model)
             }
         };
         let command = command.map(|command| command.trim().to_owned()).filter(|command| !command.is_empty());
@@ -374,6 +374,7 @@ impl Front {
                 found.agent = Some(agent.clone());
             }
             found.agent_command = command.clone();
+            found.agent_model = model.clone();
             // What a session going on is handed adds to the package it began with: what that was made of stands.
             if !package.adds || found.package_of.is_none() {
                 found.package_of = Some(PackageOf { sent_ms: draft.now_ms, bytes: package.text.len() as u64, ..package.made_of.clone() });
@@ -475,6 +476,10 @@ impl Front {
     /// What a Product has set of its agent tool: the tool's name and its command, each `None` where it
     /// sets none. The Product's entry is the Product's whichever line wrote it last, as its own budget is.
     pub fn agent_set(&self, product: &str) -> Result<(Option<String>, Option<String>), Refusal> {
+        self.agent_selection(product).map(|(agent, command, _)| (agent, command))
+    }
+
+    pub fn agent_selection(&self, product: &str) -> Result<AgentSelection, Refusal> {
         self.read(product, |store| agent_set(store.record().copy()))
     }
 
@@ -768,11 +773,13 @@ fn stored_run(store: &ProductStore, run: &str) -> Result<Run, Refusal> {
 /// One run by its id, as the change has left it so far. Runs are the
 /// Product's whichever line they work on.
 /// What a Product's own entry sets of its agent tool, whichever line wrote the entry last.
-pub(crate) fn agent_set(copy: &provost_store::Copy) -> Result<(Option<String>, Option<String>), Refusal> {
+pub type AgentSelection = (Option<String>, Option<String>, Option<String>);
+
+pub(crate) fn agent_set(copy: &provost_store::Copy) -> Result<AgentSelection, Refusal> {
     let own = copy.product_wide::<provost_model::Product>(kind::PRODUCT)?.into_iter().max_by_key(|stored| stored.n).map(|stored| stored.value);
-    Ok(own.map_or((None, None), |own| {
+    Ok(own.map_or((None, None, None), |own| {
         let (agent, command) = crate::tools::set_on(&own);
-        (agent.map(str::to_owned), command.map(str::to_owned))
+        (agent.map(str::to_owned), command.map(str::to_owned), own.agent_model)
     }))
 }
 
@@ -867,7 +874,7 @@ pub fn make_run(draft: &mut Draft, new: NewRun) -> Result<Run, Refusal> {
         model: None,
         tokens_used: Vec::new(),
         agent: None,
-        agent_command: None,
+        agent_model: None, agent_command: None,
         tool_session: None,
         tool_version: None,
     };
@@ -1700,7 +1707,7 @@ impl RunRows<'_> {
             paid_by: run.paid_by,
             session: run.session.clone(),
             of_run: run.of_run.clone(),
-            model: run.model.clone(),
+            model: run.model.clone().or_else(|| run.agent_model.as_ref().map(|name| format!("{name} (requested)"))),
             agent: match (crate::tools::of_run(run), run.started_ms) {
                 (Some(name), _) => crate::frame::AgentShown::of(&self.seen.tools, Some(name)),
                 (None, Some(_)) => crate::frame::AgentShown::of(&self.seen.tools, None),

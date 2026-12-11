@@ -22,7 +22,8 @@ kill_timeout = 60
   # PROVOST_ORIGIN here to it; a change made from any other origin is refused.
   # The zone calendar days are in, and times are shown in: an IANA name, such as America/New_York.
   PROVOST_TZ = "America/New_York"
-  # Who pays for runs here: the key given as the secret ANTHROPIC_API_KEY. Runs
+  # Set PROVOST_AGENT = "codex" here for Codex by default.
+  # Give each tool its own secret (CODEX_API_KEY or ANTHROPIC_API_KEY). Runs
   # have the Machine's environment as it is, so the key is theirs without more.
   # (With a sign-in token given as CLAUDE_CODE_OAUTH_TOKEN instead: "sign_in_token".)
   PROVOST_PAID_BY = "api_key"

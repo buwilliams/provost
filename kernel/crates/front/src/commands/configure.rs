@@ -53,6 +53,7 @@ struct ProductConfigured {
     /// The agent tool as he set it, and its command: each none where he set none.
     agent: Option<String>,
     agent_command: Option<String>,
+    agent_model: Option<String>,
     rev: u64,
 }
 
@@ -75,7 +76,7 @@ struct AgentConfigured {
 
 /// One agent tool he may choose.
 #[derive(Serialize)]
-struct AgentChoice {
+pub(super) struct AgentChoice {
     name: &'static str,
     shown: &'static str,
     /// The command it is started by where he sets none.
@@ -85,6 +86,18 @@ struct AgentChoice {
     /// What differs for a Product on this tool, each a line; none: nothing does.
     differs: Vec<&'static str>,
     cost_about: bool,
+}
+
+pub(super) fn choices(front: &Front) -> Vec<AgentChoice> {
+    let settings = front.settings();
+    settings.tools.iter().map(|tool| AgentChoice {
+        name: tool.name,
+        shown: tool.shown,
+        command: crate::tools::command(&settings.tools, &settings.agent, tool, None),
+        loads: tool.loads,
+        differs: crate::tools::differs(tool.name, crate::tools::key_pays(&settings.tools, tool.name, settings.paid_by)),
+        cost_about: crate::tools::cost_about(tool.name),
+    }).collect()
 }
 
 /// The Product's budget and dates, worked from its Releases as the banner works Spent.
@@ -175,7 +188,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         // Whether a key pays for a tool's runs here, as each run's row will record it: the line on what bounds the spend is said for that.
         let key_pays = |tool: &str| crate::tools::key_pays(&settings.tools, tool, settings.paid_by);
         // As the runner reads it: the Product's entry is the Product's, whichever line wrote it last.
-        let (agent_set, command_set) = crate::runs::agent_set(copy)?;
+        let (agent_set, command_set, model_set) = crate::runs::agent_set(copy)?;
         let agent = crate::frame::AgentShown::of(&settings.tools, agent_set.as_deref());
         let command = match crate::tools::named(&settings.tools, &agent.name) {
             Some(tool) => crate::tools::command(&settings.tools, &settings.agent, tool, command_set.as_deref()),
@@ -183,7 +196,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         };
         Ok(Configure {
             agent: AgentConfigured { differs: crate::tools::differs(&agent.name, key_pays(&agent.name)), cost_about: agent.cost_about, name: agent.name, shown: agent.shown, command, default: agent_set.is_none(), command_default: command_set.is_none() },
-            agents: settings.tools.iter().map(|tool| AgentChoice { name: tool.name, shown: tool.shown, command: crate::tools::command(&settings.tools, &settings.agent, tool, None), loads: tool.loads, differs: crate::tools::differs(tool.name, key_pays(tool.name)), cost_about: crate::tools::cost_about(tool.name) }).collect(),
+            agents: choices(front),
             frame: seen.frame(&At::Product),
             product: ProductConfigured {
                 id: own.value.id,
@@ -193,6 +206,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 main_branch: own.value.main_branch,
                 agent: agent_set,
                 agent_command: command_set,
+                agent_model: model_set,
                 rev: own.rev,
             },
             budget: budget(&seen),

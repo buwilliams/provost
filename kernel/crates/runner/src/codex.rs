@@ -230,7 +230,8 @@ pub fn read_codex(names: &Names, line: &str, now_ms: Ms, reading: &mut Reading) 
         },
         Some("turn.completed") => {
             let usage = message.get("usage").and_then(tokens_of);
-            let cents = usage.map(|tokens| rates::cents(rates::codex(), &tokens));
+            let rate = reading.model.as_deref().map_or_else(|| Some(rates::codex()), rates::of);
+            let cents = usage.zip(rate).map(|(tokens, rate)| rates::cents(rate, &tokens));
             let said = match cents {
                 Some(cents) => format!("the turn ended (about {cents} cents: an estimate from the tokens it said, at the published rate of {})", rates::READ_ON),
                 None => "the turn ended".to_owned(),
@@ -291,6 +292,16 @@ mod tests {
 
     fn shown(events: &[StreamEvent]) -> Vec<(StreamKind, Option<&str>, &str)> {
         events.iter().map(|event| (event.kind, event.tool.as_deref(), event.text.as_str())).collect()
+    }
+
+    #[test]
+    fn codex_charges_the_selected_model_only_where_its_rate_is_known() {
+        for model in ["gpt-6.2-sol", "unknown"] {
+            let mut reading = Reading::default();
+            reading.model = Some(model.to_owned());
+            CODEX.read_line(r#"{"type":"turn.completed","usage":{"input_tokens":1000000,"cached_input_tokens":0,"output_tokens":0}}"#, 0, &mut reading);
+            assert_eq!(reading.cost_cents, rates::of(model).map(|rate| (rate.input * 100.0) as i64));
+        }
     }
 
     #[test]

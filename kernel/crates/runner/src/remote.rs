@@ -420,7 +420,7 @@ impl FarRunner {
             return self.gone(key, None, None);
         }
         // The sum the kernel says is left under the budget and his limit: the tool itself stops at it.
-        let launch = Launch { session: &run.session, tool_session: run.tool_session.as_deref().filter(|_| start.resume), mcp_file: &mcp_file, origin: &self.url, dir: &dir, cap_cents: start.cap_cents };
+        let launch = Launch { model: start.agent_model.as_deref(), session: &run.session, tool_session: run.tool_session.as_deref().filter(|_| start.resume), mcp_file: &mcp_file, origin: &self.url, dir: &dir, cap_cents: start.cap_cents };
         // This machine's environment as it is, and its tools as they are set up here (items 171, 173).
         // What the tool must find in its folder, where its row has such a file: there until the session has ended.
         let copy_file = match row.write_copy_file(&dir, &self.url, &start.token) {
@@ -462,7 +462,7 @@ impl FarRunner {
         if let Some(stdout) = child.stdout.take() {
             let (runner, key) = (self.clone(), key.clone());
             std::thread::spawn(move || {
-                runner.read_stream(&key, &row, stdout);
+                runner.read_stream(&key, &row, stdout, start.agent_model);
                 let _waited_for_or_not = read_out.send(());
             });
         }
@@ -491,8 +491,9 @@ impl FarRunner {
         self.gone(key, exit.ok().and_then(|status| status.code()), None);
     }
 
-    fn read_stream(&self, key: &RunKey, row: &Adaptor, stdout: impl Read) {
+    fn read_stream(&self, key: &RunKey, row: &Adaptor, stdout: impl Read, model: Option<String>) {
         let mut reading = Reading::default();
+        reading.model = model;
         let mut lines = BufReader::new(stdout);
         let mut bytes = Vec::new();
         loop {

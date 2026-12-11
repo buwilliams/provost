@@ -53,7 +53,7 @@ pub const RULES_FILES: [&str; 3] = ["CLAUDE.md", "AGENTS.md", ".claude/CLAUDE.md
 pub fn differs(tool: &str, key_pays: bool) -> Vec<&'static str> {
     match tool {
         "codex" => vec![
-            "Codex reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\". It leaves out Codex's own helpers and any session stopped and never resumed, so it runs low; it is not your bill.",
+            "Codex reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\". It leaves out Codex's own helpers and any session stopped and never resumed, so it runs low; it is not your bill. A model with no listed rate has unknown cost and can bypass a spending limit.",
             if key_pays {
                 "An API key pays here. Nothing bounds what is spent but this figure, which runs low: a budget or a limit of yours stops late."
             } else {
@@ -116,6 +116,23 @@ pub fn key_pays(tools: &[Tool], tool: &str, place: PaidBy) -> bool {
 /// of the tool's own in dollars: a page shows every such cost as "about". By the tool's name.
 pub fn cost_about(tool: &str) -> bool {
     matches!(tool, "codex" | "antigravity")
+}
+
+/// A model is one argument, never an option or a shell command.
+pub fn model(value: &str) -> Result<String, crate::Refusal> {
+    let value = value.trim();
+    if value.is_empty() || value.starts_with('-') || value.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err(crate::Refusal::invalid("agent_model", "give one model name, or clear agent_model for the default"));
+    }
+    Ok(value.to_owned())
+}
+
+/// A known executable selects its own protocol, including when given by path.
+/// Custom wrappers keep the first row. Use the same order for pages and runners.
+pub fn order_for_program<T>(rows: &mut [T], program: &str, tool: impl Fn(&T) -> Tool) {
+    if let Some(name) = std::path::Path::new(program).file_name() {
+        rows.sort_by_key(|row| name != tool(row).program);
+    }
 }
 
 /// A tool of a list, by its name.

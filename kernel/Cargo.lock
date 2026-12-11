@@ -1351,7 +1351,7 @@ dependencies = [
 
 [[package]]
 name = "provost"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "chrono",
  "hex",
@@ -1375,7 +1375,7 @@ dependencies = [
 
 [[package]]
 name = "provost-cli"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "clap",
  "hex",
@@ -1389,7 +1389,7 @@ dependencies = [
 
 [[package]]
 name = "provost-clock"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "provost-front",
  "serde_json",
@@ -1400,7 +1400,7 @@ dependencies = [
 
 [[package]]
 name = "provost-front"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "base64",
  "chrono",
@@ -1417,7 +1417,7 @@ dependencies = [
 
 [[package]]
 name = "provost-mcp"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "axum",
  "provost-front",
@@ -1429,7 +1429,7 @@ dependencies = [
 
 [[package]]
 name = "provost-model"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1437,7 +1437,7 @@ dependencies = [
 
 [[package]]
 name = "provost-rest"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "axum",
  "base64",
@@ -1453,7 +1453,7 @@ dependencies = [
 
 [[package]]
 name = "provost-runner"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "base64",
  "nix 0.32.0",
@@ -1470,7 +1470,7 @@ dependencies = [
 
 [[package]]
 name = "provost-store"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -1487,7 +1487,7 @@ dependencies = [
 
 [[package]]
 name = "provost-tui"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "base64",
  "chrono",

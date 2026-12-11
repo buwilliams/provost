@@ -479,7 +479,7 @@ mod tests {
     use super::*;
 
     fn product(machines: Vec<ProductMachine>) -> Product {
-        Product { id: "p".to_owned(), name: "P".to_owned(), text: None, remote: None, main_branch: "main".to_owned(), loop_label: "loop".to_owned(), dev_forms: Vec::new(), machines, speed_kinds: None, cap_cents: None, agent: None, agent_command: None }
+        Product { id: "p".to_owned(), name: "P".to_owned(), text: None, remote: None, main_branch: "main".to_owned(), loop_label: "loop".to_owned(), dev_forms: Vec::new(), machines, speed_kinds: None, cap_cents: None, agent: None, agent_model: None, agent_command: None }
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 **To the coding agent that was handed this file.** A person wants Provost on a machine that stays up when theirs is off. Do the steps in order. Each ends with what you should see; go on only when you see it. Do the work yourself, and ask the person only the questions written here, each at the step that needs it.
 
-Provost uses whatever tools are set up on the machine it runs on. They are part of the agent interface: Provost hands each agent an agent package, and the agent answers with Provost's commands and the machine's own tools. On the person's own machine they are already there ([RUNBOOK.md](RUNBOOK.md)). A host starts with none, so this runbook does two things: it puts Provost on a host, and it sets the same tools up there, signed in: Claude Code, git with the GitHub tool, and the host's own tool. Provost keeps no set-up of its own for them.
+Provost uses whatever tools are set up on the machine it runs on. They are part of the agent interface: Provost hands each agent an agent package, and the agent answers with Provost's commands and the machine's own tools. On the person's own machine they are already there ([RUNBOOK.md](RUNBOOK.md)). A host starts with none, so this runbook does two things: it puts Provost on a host, and it sets the same tools up there, signed in: Codex or Claude Code, git with the GitHub tool, and the host's own tool. Provost keeps no set-up of its own for them.
 
 **Fly.io is the preferred host, and the one worked here.** On another host the shape is the same: a Linux machine with a disk that is kept, the image `deploy/Dockerfile` builds, an https address in front of it, and the tools signed in.
 
@@ -81,12 +81,13 @@ A tool is on the host when it is in the image, and signed in when its key is one
 
 | Tool | In the image | Signed in by the secret |
 | --- | --- | --- |
+| Codex | yes | Set `PROVOST_AGENT = "codex"` in the host environment to make it the default. Give `CODEX_API_KEY` as a host secret for unattended runs or sign in as the service user. |
 | Claude Code | yes | `ANTHROPIC_API_KEY`, the model key that pays for the runs. Or `CLAUDE_CODE_OAUTH_TOKEN`, a sign-in token, with `PROVOST_PAID_BY = "sign_in_token"` set in `deploy/fly.toml`. |
 | git | yes | `PROVOST_GIT_CREDENTIAL`, for private repositories: `https://<user>:<token>@<host>`. For GitHub, `https://x-access-token:<token>@github.com`, with a fine-grained token limited to the Products' repositories, contents read and write. |
 | The GitHub tool | no | `GH_TOKEN`, which is the tool's own variable. |
 | The host's own tool (for Fly.io, `fly`) | no | The tool's own token variable. For `fly` it is `FLY_API_TOKEN`. |
 
-Give only what the person's Products need. Claude Code's is needed for any run. Without it the sign-in and every page work and no agent can: a run ends at once having spent nothing, and one ask says "This machine has no key for the agent tool".
+Give only what the person's Products need. Each coding agent needs its own credentials. Without credentials the sign-in and every page work and no agent can: a run ends at once having spent nothing, and one ask says "This machine has no key for the agent tool".
 
 **A tool that is not in the image** is one more line of `deploy/Dockerfile`, in its last stage: add the tool's own documented install for Debian there, commit, and it is on the host at the next deploy (step 4's command).
 

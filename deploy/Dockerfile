@@ -26,19 +26,21 @@ RUN npm run build
 #
 # What runs: the binary, the pages, git (the record is pushed to each
 # Product's own remote), the certificates git and the host need, and the
-# agent tool: one version of Claude Code, named here, which never updates
+# agent tools: pinned versions of Codex and Claude Code. Claude never updates
 # itself (it is installed as root's, and its own updating is switched off).
 # Node comes with the base image: the tool needs it, and so do agents.
 # A newer version of the tool is a change of this one line and a deploy.
 # npm runs no package's install step unless it is named: the tool's own is
 # (it puts the program in place), and the build fails here if the tool does not start.
 FROM node:26-bookworm-slim
+ARG CODEX_VERSION=0.177.1
 ARG CLAUDE_CODE_VERSION=2.1.339
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates curl \
  && rm -rf /var/lib/apt/lists/* \
- && npm install --global --no-audit --no-fund --allow-scripts=@anthropic-ai/claude-code "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+ && npm install --global --no-audit --no-fund --allow-scripts=@anthropic-ai/claude-code "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" "@openai/codex@${CODEX_VERSION}" \
  && npm cache clean --force \
+ && codex --version \
  && claude --version \
  && useradd --system --uid 10001 --create-home --home-dir /home/provost --shell /usr/sbin/nologin provost \
  && mkdir -p /data /app \

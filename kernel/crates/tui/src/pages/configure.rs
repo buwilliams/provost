@@ -272,6 +272,8 @@ pub struct Configure {
     /// The coding agent he is looking at, by its name in the kernel's list.
     agent_open: Option<String>,
     command_open: bool,
+    model_open: bool,
+    model: TextBox,
     command: TextBox,
 }
 
@@ -305,6 +307,8 @@ pub fn page(place: &Place) -> Box<dyn Page> {
         dev: TextBox::line(),
         agent_open: None,
         command_open: false,
+        model_open: false,
+        model: TextBox::line(),
         command: TextBox::line(),
     })
 }
@@ -361,7 +365,7 @@ impl Configure {
             Then::Standard => self.standard_open = false,
             Then::Dev => self.dev_open = false,
             Then::Agent => self.agent_open = None,
-            Then::Command => self.command_open = false,
+            Then::Command => { self.command_open = false; self.model_open = false; }
         }
     }
 
@@ -434,6 +438,10 @@ impl Configure {
         items.push(if can { command.act("agent:command:open") } else { command });
         let back = Item::new("Back to Provost's default");
         items.push(if as_provost_has_it(now) { back.note("as it is now") } else if can { back.act("agent:default").off(self.busy) } else { back });
+        if data.at("product").get("agent_model").is_some() {
+            let model = Item::new("Set the model").note(data.at("product").text("agent_model").unwrap_or("agent default"));
+            items.push(if can { model.act("agent:model:open").off(self.busy) } else { model });
+        }
         let mut head = vec![bold(now.s("shown")), t(format!(" · command {}", now.s("command")))];
         if as_provost_has_it(now) {
             head.push(muted(format!(" {PROVOSTS_DEFAULT}")));
@@ -935,6 +943,11 @@ impl Configure {
                     .say(format!("Your standard for a {}, in minutes. Pace holds every one against it.", pace_label(cx.frame)))
                     .refused(self.said.as_ref()),
             ),
+            "agent:model" if self.model_open => Some(
+                Screen::field("Set the model", Field::new("Model", "agent:model").hint("model name or blank"), "agent:model:save")
+                    .say(format!("Enter a model name for {}. Leave it blank for the agent’s default. {}", cx.data.at("agent").s("shown"), agent_words::TAKES_HOLD))
+                    .refused(self.said.as_ref()),
+            ),
             "agent:command" if self.command_open => {
                 let shown = cx.data.at("agent").s("shown");
                 Some(
@@ -980,7 +993,7 @@ impl Page for Configure {
         let data = cx.data;
         let product = data.at("product");
         let can = !locked(cx.frame);
-        if sub == "standard" || sub == "dev" || sub == "agent:command" {
+        if sub == "standard" || sub == "dev" || sub == "agent:command" || sub == "agent:model" {
             return self.field_screen(cx, sub);
         }
         if sub == "agent" {
@@ -1211,6 +1224,22 @@ impl Page for Configure {
                 return self.run(vec![("standard", json!({ "product": id, "loop_minutes": minutes }))], Then::Standard);
             }
             "agent:default" => return self.run(vec![("change", json!({ "product": id, "thing": id, "clear": ["agent"], "rev": product.at("rev") }))], Then::Nothing),
+            "agent:model:open" => {
+                self.said = None;
+                self.model.set(product.s("agent_model"));
+                self.model_open = true;
+                return vec![Effect::Sub("agent:model".to_owned())];
+            }
+            "agent:model:save" => {
+                let typed = self.model.text().trim();
+                if typed == product.s("agent_model") {
+                    self.model_open = false;
+                    return Vec::new();
+                }
+                let mut body = json!({ "product": id, "thing": id, "rev": product.at("rev") });
+                if typed.is_empty() { body["clear"] = json!(["agent_model"]); } else { body["agent_model"] = json!(typed); }
+                return self.run(vec![("change", body)], Then::Command);
+            }
             "agent:command:open" => {
                 self.said = None;
                 self.command.set(data.at("agent").s("command"));
@@ -1300,6 +1329,7 @@ impl Page for Configure {
             "stand:text" => Some(&mut self.stand_text),
             "standard:minutes" => Some(&mut self.standard),
             "dev:address" => Some(&mut self.dev),
+            "agent:model" => Some(&mut self.model),
             "agent:command" => Some(&mut self.command),
             _ if id.starts_with("new:") => self.add.text(id),
             _ if id.starts_with("delete:") => self.delete.text(id),
@@ -1448,6 +1478,19 @@ mod tests {
             page.press("agent:open:claude", cx);
         });
         assert_eq!(shown(page.as_mut(), AT, &data, "agent:at:claude")[2], "Nothing differs for a Product on Claude Code.");
+    }
+
+    #[test]
+    fn the_model_is_set_for_the_next_session() {
+        use super::super::tokens::testing::{shown, with_cx};
+        let mut page = page(&Place::parse(AT));
+        let mut data = with_agents(Some("codex"), None);
+        data["product"]["agent_model"] = Value::Null;
+        assert!(shown(page.as_mut(), AT, &data, "agent").last().unwrap().contains("Set the model"));
+        with_cx(page.as_mut(), AT, &data, |page, cx| page.press("agent:model:open", cx));
+        page.text("agent:model").unwrap().set("test-model");
+        let sent = with_cx(page.as_mut(), AT, &data, |page, cx| page.press("agent:model:save", cx));
+        assert!(matches!(&sent[..], [Effect::Change { body, .. }] if body["agent_model"] == "test-model"));
     }
 
     #[test]

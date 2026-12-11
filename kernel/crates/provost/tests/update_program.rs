@@ -22,6 +22,15 @@ use std::time::{Duration, Instant};
 const PATIENCE: Duration = Duration::from_secs(90);
 
 /// The built program, copied to `<scratch>/bin/provost` as an installed one is.
+/// One test of this file at a time. Each copies the program and then runs the copy; run side by side, one
+/// test starts a process while another still has its copy open for writing, the new process holds that copy
+/// open too, and running it fails ("Text file busy"). It did, on GitHub's machines.
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+fn alone() -> std::sync::MutexGuard<'static, ()> {
+    ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 fn installed(scratch: &Scratch) -> PathBuf {
     let bin = scratch.path().join("bin");
     std::fs::create_dir_all(&bin).unwrap();
@@ -197,6 +206,7 @@ fn counting_release() -> (String, Arc<AtomicUsize>) {
 
 #[test]
 fn a_build_from_source_asks_nothing_of_anybody_and_keeps_nothing() {
+    let _alone = alone();
     let scratch = Scratch::new();
     let program = installed(&scratch);
     let (releases, calls) = counting_release();
@@ -218,6 +228,7 @@ fn a_build_from_source_asks_nothing_of_anybody_and_keeps_nothing() {
 
 #[test]
 fn serve_takes_up_the_program_that_waits_at_its_resolved_path_with_the_same_words() {
+    let _alone = alone();
     let scratch = Scratch::new();
     let program = installed(&scratch);
     let waiting = put_newer_beside(&program);
@@ -240,6 +251,7 @@ fn serve_takes_up_the_program_that_waits_at_its_resolved_path_with_the_same_word
 
 #[test]
 fn what_waits_and_is_no_provost_or_an_older_one_is_removed_and_the_program_serves_as_it_is() {
+    let _alone = alone();
     let scratch = Scratch::new();
     let program = installed(&scratch);
     let own = std::fs::read(&program).unwrap();
@@ -261,6 +273,7 @@ fn what_waits_and_is_no_provost_or_an_older_one_is_removed_and_the_program_serve
 
 #[test]
 fn a_start_whose_program_another_start_replaced_runs_the_one_now_in_its_place() {
+    let _alone = alone();
     let scratch = Scratch::new();
     let program = installed(&scratch);
     // The start is held at its first read, of the home's settings, which here is a pipe nobody has written to
@@ -289,6 +302,7 @@ fn a_start_whose_program_another_start_replaced_runs_the_one_now_in_its_place() 
 
 #[test]
 fn a_start_while_another_provost_lets_the_home_go_starts_one_as_soon_as_it_is_free() {
+    let _alone = alone();
     let scratch = Scratch::new();
     let program = installed(&scratch);
     // A Provost that is stopping: it holds the home, and its socket is closed already.
@@ -309,6 +323,7 @@ fn a_start_while_another_provost_lets_the_home_go_starts_one_as_soon_as_it_is_fr
 
 #[test]
 fn a_start_on_a_home_a_daemon_holds_and_a_start_that_joins_swap_nothing_and_the_next_bare_start_takes_it_up() {
+    let _alone = alone();
     let scratch = Scratch::new();
     let program = installed(&scratch);
     let bytes = std::fs::metadata(&program).unwrap().len();

@@ -374,6 +374,7 @@ export interface ShutRow {
 }
 
 export interface ProductsPage {
+  agents?: AgentChoice[];
   holding: number;
   running: number;
   products: ProductsRow[];
@@ -1354,6 +1355,7 @@ export interface ChangeBody {
   dev_commit_at?: string;
   /** Only for the Product's own id: the coding agent its sessions run on, by its name in Provost's list, and the command it is started by. */
   agent?: string;
+  agent_model?: string;
   agent_command?: string;
   clear?: string[];
   rev?: number;
@@ -1387,7 +1389,7 @@ export interface AgentChoice extends AgentShown {
 export interface Configure {
   frame: Frame;
   /** `agent`, `agent_command`: as he set them; null where he set none. */
-  product: { id: string; name: string; text: string | null; remote: string | null; main_branch: string; agent?: string | null; agent_command?: string | null; rev: number };
+  product: { id: string; name: string; text: string | null; remote: string | null; main_branch: string; agent?: string | null; agent_command?: string | null; agent_model?: string | null; rev: number };
   /** The coding agent the next session starts on, and the ones he may choose, Provost's default first. Absent from an older kernel. */
   agent?: AgentConfigured;
   agents?: AgentChoice[];
@@ -1601,6 +1603,9 @@ export interface Tokens {
  * Bringing one in: `bring_in` and `words` only (where it is and what he wants); the kernel takes the place from his words.
  */
 export interface MakeProduct {
+  agent?: string;
+  agent_model?: string;
+  agent_command?: string;
   kind: "product";
   /** May be left out: the first line of his words, or the last part of the place brought in. */
   name?: string;

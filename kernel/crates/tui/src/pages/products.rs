@@ -298,7 +298,7 @@ impl Page for Products {
     fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
         match act {
             "form:new" | "form:in" => {
-                self.form = Some(if act == "form:new" { MakeBox::new_product() } else { MakeBox::bring_in() });
+                self.form = Some(if act == "form:new" { MakeBox::new_product() } else { MakeBox::bring_in() }.with_agents(cx.data.at("page").list("agents")));
                 self.made = None;
                 return vec![Effect::Sub("make".to_owned())];
             }

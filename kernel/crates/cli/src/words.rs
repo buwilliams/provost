@@ -22,6 +22,7 @@ Beside these:
                    PROVOST_TUI_MODE=dark or light sets the TUI's colours where the terminal does not say.
   provost serve    run the kernel alone, with no terminal: on a host, or by an agent (set by PROVOST_HOME,
                    PROVOST_PORT and the other settings)
+  provost agent PRODUCT [--agent NAME] [--model NAME]    show or change the choice using a signed-in TUI session
   provost setup    print the one-time link that sets the password
   provost tui      the TUI as a client of a kernel that runs elsewhere, signed in by his password (set by PROVOST_URL)
 

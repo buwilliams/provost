@@ -40,6 +40,8 @@ fn he_sets_a_products_coding_agent_and_its_command_and_nobody_else_does() {
     let shown = configure(&world);
     assert_eq!((&shown["product"]["agent"], &shown["product"]["agent_command"]), (&json!(null), &json!(null)));
     assert_eq!(shown["agent"], json!({ "name": "claude", "shown": "Claude Code", "command": "claude", "default": true, "command_default": true, "differs": [], "cost_about": false }));
+    let glance = world.front.call(&Caller::Owner, "place", json!({}), None, None).unwrap();
+    assert_eq!(glance["page"]["agents"], shown["agents"]);
     let choices = shown["agents"].as_array().unwrap();
     assert_eq!(choices.len(), provost_front::tools::LIST.len() + 1, "Provost's own list, then this test's Pebbler");
     assert_eq!(choices[0], json!({ "name": "claude", "shown": "Claude Code", "command": "claude", "loads": ["CLAUDE.md", ".claude/CLAUDE.md"], "differs": [], "cost_about": false }));
@@ -110,12 +112,31 @@ fn he_sets_a_products_coding_agent_and_its_command_and_nobody_else_does() {
 }
 
 #[test]
+fn a_model_is_the_owners_choice_and_belongs_to_one_tool() {
+    let world = world_with_pebbler();
+    let agent = pebble(&world);
+    let model = json!({ "product": PEBBLE, "thing": PEBBLE, "agent_model": " sol " });
+    assert_eq!(world.by(&agent, "change", model.clone()).unwrap_err().code, Code::NotAllowed);
+    world.owner("change", model.clone()).unwrap();
+    assert_eq!(configure(&world)["product"]["agent_model"], "sol");
+    world.owner("change", json!({ "product": PEBBLE, "thing": PEBBLE, "clear": ["agent_model"] })).unwrap();
+    assert_eq!(product(&world).agent_model, None);
+    world.owner("change", model).unwrap();
+    world.owner("change", json!({ "product": PEBBLE, "thing": PEBBLE, "agent": "codex" })).unwrap();
+    assert_eq!(product(&world).agent_model, None);
+    for bad in ["", "--help", "model --other"] {
+        assert_eq!(world.owner("change", json!({ "product": PEBBLE, "thing": PEBBLE, "agent_model": bad })).unwrap_err().code, Code::Invalid);
+    }
+}
+
+#[test]
 fn a_new_product_takes_its_coding_agent_as_it_is_made() {
     let world = world_with_pebbler();
-    let made = world.owner("make", json!({ "kind": "product", "name": "Thimble", "agent": "pebbler", "agent_command": "/made/up/bin/pebbler" })).unwrap();
+    let made = world.owner("make", json!({ "kind": "product", "name": "Thimble", "agent_model": "tiny", "agent": "pebbler", "agent_command": "/made/up/bin/pebbler" })).unwrap();
     let id = made["product"]["id"].as_str().unwrap().to_owned();
     assert_eq!(world.front.agent_set(&id).unwrap(), (Some("pebbler".to_owned()), Some("/made/up/bin/pebbler".to_owned())));
     assert_eq!(world.front.product_tool(&id).unwrap(), PEBBLER);
+    assert_eq!(world.front.agent_selection(&id).unwrap().2.as_deref(), Some("tiny"));
     // A tool that is not in the list: refused, and no Product is made.
     let refused = world.owner("make", json!({ "kind": "product", "name": "Quill", "agent": "inkwell" })).unwrap_err();
     assert_eq!((refused.code, refused.detail.as_ref().map(|detail| detail["field"].clone())), (Code::Invalid, Some(json!("agent"))));
@@ -173,7 +194,7 @@ fn a_run_keeps_the_tool_it_was_started_on_and_the_number_and_version_the_tool_to
     // Started again on another tool (the runner's choice, where the first is gone): the row names the new
     // one, as a change in the record, and the number and version kept were the old tool's and are emptied.
     let package = world.front.package_for(PEBBLE, &next, true).unwrap();
-    let again = world.front.run_started_on(PEBBLE, &next, Some(("claude", Some(" /made/up/bin/claude-other "))), PaidBy::SignIn, &package).unwrap();
+    let again = world.front.run_started_on(PEBBLE, &next, Some(("claude", Some(" /made/up/bin/claude-other "), None)), PaidBy::SignIn, &package).unwrap();
     assert_eq!((again.agent.as_deref(), again.tool_session, again.tool_version, again.attempts), (Some("claude"), None, None, 2));
     // The command that start was by is kept with it: what the session is resumed by, whatever the Product is set to since.
     assert_eq!(again.agent_command.as_deref(), Some("/made/up/bin/claude-other"));
@@ -182,7 +203,7 @@ fn a_run_keeps_the_tool_it_was_started_on_and_the_number_and_version_the_tool_to
     let kept = world.front.run_started(PEBBLE, &next, PaidBy::SignIn, &package).unwrap();
     assert_eq!((kept.agent.as_deref(), kept.agent_command.as_deref()), (Some("claude"), Some("/made/up/bin/claude-other")));
     // Started by the tool's own command, none is kept.
-    let plain = world.front.run_started_on(PEBBLE, &next, Some(("claude", None)), PaidBy::SignIn, &package).unwrap();
+    let plain = world.front.run_started_on(PEBBLE, &next, Some(("claude", None, None)), PaidBy::SignIn, &package).unwrap();
     assert_eq!((plain.agent.as_deref(), plain.agent_command), (Some("claude"), None));
 }
 

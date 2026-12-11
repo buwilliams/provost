@@ -8,6 +8,7 @@
 //! terminal (its TUI form), a client of a running kernel. Every other word is the command
 //! line, a client of a running kernel too.
 
+mod agent;
 mod runner;
 mod serve;
 mod setup;
@@ -32,6 +33,7 @@ fn main() -> ExitCode {
             let (after_stand_in, for_terminal) = serve::flags(&words[1..]).unwrap_or_default();
             serve::run(after_stand_in, for_terminal)
         }
+        Some("agent") => agent::run(&words[1..]),
         Some("setup") if words.len() == 1 => setup::run(),
         Some("runner") if words.len() == 1 => runner::run(),
         Some("tui") if words.len() == 1 => provost_tui::run(),

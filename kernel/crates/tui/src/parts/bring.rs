@@ -76,6 +76,9 @@ pub fn refusal_words(refusal: &Refusal) -> String {
 pub struct MakeBox {
     /// Bringing an existing Product in; else a new one.
     bring: bool,
+    agents: Vec<Value>,
+    selected: usize,
+    model: TextBox,
     words: TextBox,
     /// "bring": the branch to work on, folded away under the box. Left as it is, nothing of it is posted.
     branch: TextBox,
@@ -93,12 +96,17 @@ pub struct MakeBox {
 impl MakeBox {
     /// A new Product: his words, or a spec he pastes. Provost names it from them. No remote is asked here.
     pub fn new_product() -> MakeBox {
-        MakeBox { bring: false, words: TextBox::lines(10), branch: TextBox::line(), halted: false, more: false, busy: false, error: None, fine: None, held: false }
+        MakeBox { bring: false, agents: Vec::new(), selected: 0, model: TextBox::line(), words: TextBox::lines(10), branch: TextBox::line(), halted: false, more: false, busy: false, error: None, fine: None, held: false }
     }
 
     /// Bringing an existing Product in: where it is and what he wants of it, in his words.
     pub fn bring_in() -> MakeBox {
         MakeBox { bring: true, ..MakeBox::new_product() }
+    }
+
+    pub fn with_agents(mut self, agents: &[Value]) -> Self {
+        self.agents = agents.to_vec();
+        self
     }
 
     /// The box as a screen of its own: a form whose fields are his words and, bringing one in, the branch to
@@ -115,10 +123,17 @@ impl MakeBox {
         if self.bring {
             fields.push(Field::new("The branch to work on", "make:branch").hint("none: a new branch, provost-main-line; its own main is left alone"));
         }
+        if !self.agents.is_empty() {
+            fields.push(Field::new("Model", "make:model").hint("empty uses the coding agent’s default"));
+        }
         let mut items = vec![
             Item::new(format!("Start it paused: {}", if self.halted { "yes" } else { "no" })).note("no work begins until you press Resume").act("make:halted"),
             Item::new(if self.busy { starting } else { start }).act("make:send").off(self.busy),
         ];
+        if let Some(agent) = self.agents.get(self.selected) {
+            let default = if self.selected == 0 { " (default)" } else { "" };
+            items.insert(1, Item::new(format!("Coding agent · {}{default}", agent.s("shown"))).note("press to change").act("make:agent").off(self.busy));
+        }
         if self.held {
             items.push(Item::new("Take it over").act("make:takeover").off(self.busy));
         }
@@ -127,6 +142,11 @@ impl MakeBox {
             screen = screen.say(format!("For example: “{BRING_EXAMPLE}”"));
         }
         screen = screen.say(THAT_IS_ALL);
+        if let Some(agent) = self.agents.get(self.selected) {
+            for line in agent.list("differs").iter().filter_map(Value::as_str) {
+                screen = screen.say(line);
+            }
+        }
         screen.refusal = match (&self.error, &self.fine) {
             (Some(error), Some(fine)) => Some(format!("{error} {fine}")),
             (Some(error), None) => Some(error.clone()),
@@ -155,6 +175,12 @@ impl MakeBox {
         if self.halted {
             body["halted"] = json!(true);
         }
+        if !self.model.text().trim().is_empty() {
+            body["agent_model"] = json!(self.model.text().trim());
+        }
+        if self.selected != 0 {
+            body["agent"] = json!(self.agents[self.selected].s("name"));
+        }
         if take_over {
             body["take_over"] = json!(true);
         }
@@ -170,6 +196,11 @@ impl MakeBox {
         Some(match act {
             "make:send" => self.send(false),
             "make:takeover" => self.send(true),
+            "make:agent" if !self.agents.is_empty() && !self.busy => {
+                self.model.clear();
+                self.selected = (self.selected + 1) % self.agents.len();
+                Vec::new()
+            }
             "make:more" => {
                 self.more = !self.more;
                 Vec::new()
@@ -203,6 +234,7 @@ impl MakeBox {
 
     pub fn text(&mut self, id: &str) -> Option<&mut TextBox> {
         match id {
+            "make:model" => Some(&mut self.model),
             "make:words" => Some(&mut self.words),
             "make:branch" => Some(&mut self.branch),
             _ => None,
@@ -293,6 +325,17 @@ mod tests {
 
     fn refusal(code: &str, message: &str, detail: Value) -> Refusal {
         Refusal { status: 409, code: code.to_owned(), message: message.to_owned(), detail }
+    }
+
+    #[test]
+    fn choose_codex_before_the_first_run() {
+        for form in [MakeBox::bring_in(), MakeBox::new_product()] {
+            let mut form = form.with_agents(&[json!({"name":"claude"}), json!({"name":"codex","shown":"Codex","differs":["estimate"]})]);
+            form.text("make:words").unwrap().set("Pebble");
+            form.press("make:agent");
+            form.text("make:model").unwrap().set("gpt-test");
+            assert!(matches!(&form.press("make:send").unwrap()[..], [Effect::Change { body, .. }] if body["agent"] == "codex" && body["agent_model"] == "gpt-test"));
+        }
     }
 
     #[test]

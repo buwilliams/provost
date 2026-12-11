@@ -260,6 +260,7 @@ if [ "$agy" = 1 ]; then
   unchecked=0
   while [ $# -gt 0 ]; do
     case "$1" in
+      --model) shift ;;
       --input-format) [ "$2" = stream-json ] || refused "$1 $2"; in_json=1; print=1; shift ;;
       --output-format) [ "$2" = stream-json ] || refused "$1 $2"; out_json=1; shift ;;
       --dangerously-skip-permissions) unchecked=1 ;;
@@ -291,6 +292,7 @@ elif [ "$1" = exec ]; then
   [ "$1" = resume ] && { resume=1; shift; }
   while [ $# -gt 0 ]; do
     case "$1" in
+      --model) shift ;;
       --json) json=1 ;;
       --skip-git-repo-check|--dangerously-bypass-approvals-and-sandbox) ;;
       -c) [ $# -ge 2 ] || refused "$1"; shift ;;
@@ -317,7 +319,7 @@ elif [ "$1" = resume ]; then
   shift
   while [ $# -gt 0 ]; do
     case "$1" in
-      -c) shift ;;
+      -c|--model) shift ;;
       -C) cd "$2" || exit 2; shift ;;
       --last) session="the newest he drove in this folder" ;;
       -*) refused "$1" ;;
@@ -333,7 +335,7 @@ while [ $# -gt 0 ]; do
     --session-id) session="$2"; shift ;;
     --resume|-r) session="$2"; resume=1; shift ;;
     --max-budget-usd) bound="$2"; shift ;;
-    --output-format|--input-format|--mcp-config|--permission-mode|--permission-prompts|--allowedTools|--append-system-prompt|--add-dir) shift ;;
+    --model|--output-format|--input-format|--mcp-config|--permission-mode|--permission-prompts|--allowedTools|--append-system-prompt|--add-dir) shift ;;
     -*) ;;
     *) prompt="$1" ;;
   esac

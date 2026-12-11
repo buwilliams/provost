@@ -83,6 +83,24 @@ function put(selector: string, value: string): void {
 const choice = (name: string) => root.querySelector<HTMLElement>('li.agc[data-agent="' + name + '"]')!;
 
 describe("Configure, the coding agent", () => {
+  it("sets or clears the model for the next session", async () => {
+    const calls = kernelOf({ "POST /api/change": () => OK });
+    const data = configure(ON_CODEX);
+    data.product.agent_model = null;
+    draw(data);
+    put("#agent-model", " test-model ");
+    await tick();
+    press("Save model");
+    await tick();
+    expect(calls[0]!.body).toEqual({ product: "lantern", thing: "lantern", rev: 4, agent_model: "test-model" });
+    draw({ ...data, product: { ...data.product, agent_model: "test-model", rev: 5 } });
+    put("#agent-model", "");
+    await tick();
+    press("Save model");
+    await tick();
+    expect(calls[1]!.body).toEqual({ product: "lantern", thing: "lantern", rev: 5, clear: ["agent_model"] });
+  });
+
   it("is a tab of its own, last in the bar, where the kernel names the coding agent; an older kernel gives no tab", () => {
     draw();
     expect(text("#navbar .tabs a").at(-1)).toBe("Coding agent");

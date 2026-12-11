@@ -3,7 +3,7 @@
 # terminal on Linux or macOS (on Windows, inside WSL): curl fetches this file and hands it to sh.
 #
 # It asks for no password, never calls sudo and refuses to run as root. It installs nothing but
-# Provost: it says whether git and Claude Code are there, and leaves them to you.
+# Provost: it says whether git, Codex and Claude Code are there, and leaves them to you.
 #
 # The whole body is in main(), which is called on the last line, so a download that was cut short
 # runs nothing.
@@ -94,6 +94,18 @@ git_line() {
   fi
 }
 
+# Never print login output. It can identify the account.
+codex_line() {
+  command -v codex >/dev/null 2>&1 || return 0
+  if bounded codex login status; then
+    say "  Codex         found, signed in"
+  elif grep -qi 'not logged in' "$scratch"; then
+    say "  Codex         found, not signed in. Run codex login."
+  else
+    say "  Codex         found, could not tell whether it is signed in."
+  fi
+}
+
 # The line about Claude Code. It is not installed and not signed in here. Anything unexpected
 # reads "could not tell", never "not signed in".
 claude_line() {
@@ -147,6 +159,33 @@ path_line() {
   else
     # The file cannot be written: the line is his to add.
     say "  path          ~/.local/bin is not on your PATH. Add it:  $line"
+  fi
+}
+
+# Only a fresh installation with a terminal. The script itself can be on stdin.
+choose_agent() {
+  home_dir=${PROVOST_HOME:-"$HOME/.local/share/provost"}
+  [ ! -e "$home_dir/settings.json" ] && [ ! -d "$home_dir/own" ] && [ -z "${PROVOST_AGENT:-}" ] || return 0
+  say "Which coding agent should Provost use by default?"
+  say "  1  Codex     2  Claude Code     3  Antigravity"
+  say "Choose only on a trusted machine. Unattended Codex and Antigravity runs disable sandboxing and approvals."
+  while :; do
+    printf 'Choose 1, 2 or 3, or press Enter to decide when making a Product: '
+    IFS= read -r answer || return 0
+    case "$answer" in
+      1|codex) selected=codex ;;
+      2|claude) selected=claude ;;
+      3|agy|antigravity) selected=agy ;;
+      '') return 0 ;;
+      *) continue ;;
+    esac
+    break
+  done
+  if (umask 077; set -C; mkdir -p "$home_dir" && printf '{"agent":"%s"}\n' "$selected" >"$home_dir/settings.json"); then
+    say "Default saved. Choose the agent and model for each Product in Configure."
+    command -v "$selected" >/dev/null 2>&1 || say "Install $selected and sign in before starting work."
+  else
+    say "Could not save a default. Choose the agent when making a Product."
   fi
 }
 
@@ -324,8 +363,12 @@ main() {
   # 7. What else Provost needs. None of it is installed here.
   say ""
   git_line
-  claude_line
+  codex_line
+  if command -v claude >/dev/null 2>&1 || ! command -v codex >/dev/null 2>&1; then claude_line; fi
   say ""
+  if [ "$have" = nothing ] && [ -t 1 ] && ( : </dev/tty ) 2>/dev/null; then
+    choose_agent </dev/tty
+  fi
   if [ "$have" = runs ]; then
     say "Provost $was is installed; $version is downloaded and will be used the next time you start provost."
     say ""

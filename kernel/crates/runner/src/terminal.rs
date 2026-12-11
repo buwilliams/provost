@@ -323,12 +323,13 @@ impl Terminals {
             Some(before) => runner.choose(product, before, true, false),
             None => runner.choose(product, &run, false, false),
         };
-        let crate::local::Chosen { row, command: program, resume, set_command } = chosen.map_err(|why| Refusal::invalid_because("product", "no_agent", format!("the terminal could not be opened: {why}")))?;
+        let crate::local::Chosen { row, command: program, resume, set_command, model } = chosen.map_err(|why| Refusal::invalid_because("product", "no_agent", format!("the terminal could not be opened: {why}")))?;
         // A tool that numbers its own sessions is resumed by its own number, which a run's stream told.
         // A session begun in a terminal never told the kernel its number: where it was begun on this same
         // tool it is resumed all the same, with no number, and the row resumes it its own way.
         let on_it = |other: &&Run| runner.tools.row(provost_front::tools::of_run(other)).is_some_and(|began| began.tool.name == row.tool.name);
         let began_on_it = before.is_some_and(|before| on_it(&before));
+        let model = if began_on_it { before.and_then(|run| run.agent_model.clone()) } else { model };
         let resume = resume || began_on_it;
         // The number is the newest that any start of this session on this tool told: a terminal he had on it since told none.
         let tool_session = started.iter().rev().filter(on_it).find_map(|other| other.tool_session.clone()).filter(|_| began_on_it);
@@ -342,10 +343,10 @@ impl Terminals {
             .map_err(|error| would_not(format!("{} could not be written: {error}", mcp_file.display())))?;
         let token = front.run_token(product, id)?;
         let package = front.package_again_on(product, id, provost_front::package::Again::default(), Some(row.tool.name))?;
-        front.run_started_on(product, id, Some((row.tool.name, set_command.as_deref())), runner.paid_by(&row), &package)?;
+        front.run_started_on(product, id, Some((row.tool.name, set_command.as_deref(), model.as_deref())), runner.paid_by(&row), &package)?;
 
         let origin = front.settings().origin.clone();
-        let launch = Launch { session: &run.session, tool_session: tool_session.as_deref(), mcp_file: &mcp_file, origin: &origin, dir: &dir, cap_cents: None };
+        let launch = Launch { model: model.as_deref(), session: &run.session, tool_session: tool_session.as_deref(), mcp_file: &mcp_file, origin: &origin, dir: &dir, cap_cents: None };
         // What the tool must find in its folder, where its row has such a file: there until his session has ended.
         let copy_file = row.write_copy_file(&dir, &origin, &token).map_err(|error| would_not(format!("{}'s file in its working copy could not be written: {error}", row.tool.shown)))?;
         let mut command = CommandBuilder::new(&program);

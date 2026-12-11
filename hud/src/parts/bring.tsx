@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, change } from "../api";
-import type { Bring, ChangeRemote, Made, MakeProduct } from "../api";
+import type { AgentChoice, Bring, ChangeRemote, Made, MakeProduct } from "../api";
 import "./making.css";
 import "./bring.css";
 
@@ -119,6 +119,7 @@ export function refusalWords(error: unknown): string {
 }
 
 interface BoxProps {
+  agents?: AgentChoice[] | undefined;
   close: () => void;
   made: (made: Made) => void;
   /** The list is read again: a Product held elsewhere is still added, read only. */
@@ -133,6 +134,9 @@ interface BoxProps {
  */
 function WordsBox(props: BoxProps & { title: string; aside: string; label: string; example: string | null; start: string; starting: string; empty: string; more?: "bring" | "words"; body: (words: string) => MakeProduct }) {
   const [words, setWords] = useState("");
+  const [model, setModel] = useState("");
+  const [agent, setAgent] = useState("");
+  const choice = props.agents?.find((tool) => tool.name === agent) ?? props.agents?.[0];
   const [branch, setBranch] = useState("");
   const [halted, setHalted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -149,6 +153,8 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
       return;
     }
     const body = props.body(words);
+    if (model.trim()) body.agent_model = model.trim();
+    if (agent) body.agent = agent;
     if (branch.trim() !== "") body.main_branch = branch.trim();
     if (halted) body.halted = true;
     setBusy(true);
@@ -184,6 +190,19 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
       </div>
       <textarea ref={box} class="ta" aria-label={props.label} placeholder={props.label} value={words} onInput={(e) => setWords(e.currentTarget.value)} />
       {props.example !== null && <p class="sub2 eg">For example: &ldquo;{props.example}&rdquo;</p>}
+      {choice && (
+        <div class="remote more">
+          <label for="make-agent">Coding agent</label>
+          <select class="in" id="make-agent" value={agent} disabled={busy} onChange={(e) => { setAgent(e.currentTarget.value); setModel(""); }}>
+            {props.agents?.map((tool, i) => (
+              <option key={tool.name} value={i === 0 ? "" : tool.name}>{tool.shown}{i === 0 ? " (default)" : ""}</option>
+            ))}
+          </select>
+          <label for="make-model">Model</label>
+          <input class="in" id="make-model" value={model} disabled={busy} onInput={(e) => setModel(e.currentTarget.value)} placeholder="Agent default" autocomplete="off" spellcheck={false} />
+          {choice.differs.map((line) => <p key={line} class="sub2">{line}</p>)}
+        </div>
+      )}
       {props.more === "words" && (
         <details class="more">
           <summary>Only if you want: start it paused</summary>

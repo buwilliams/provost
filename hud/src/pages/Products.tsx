@@ -391,8 +391,8 @@ function View(props: PageProps<Glance>) {
         }
       >
       {page.products.length + page.shut.length === 0 && <p class="lede">There is no Product yet. Make the first one with &ldquo;+ New Product&rdquo;.</p>}
-      {form === "new" && <NewProduct close={() => setForm(null)} again={props.again} made={started} />}
-      {form === "in" && <BringIn close={() => setForm(null)} again={props.again} made={started} />}
+      {form === "new" && <NewProduct agents={page.agents} close={() => setForm(null)} again={props.again} made={started} />}
+      {form === "in" && <BringIn agents={page.agents} close={() => setForm(null)} again={props.again} made={started} />}
       {made !== null && (
         <p class="fine made" role="status">
           <b>{made.product.name}</b> is made.{made.restored && " Its record was already on the remote; it was taken from there and built again here."}{" "}

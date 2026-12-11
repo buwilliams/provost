@@ -83,6 +83,9 @@ pub struct Start {
     /// machine's own PATH. None: the runner's own command for its default tool, else the tool's own name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_command: Option<String>,
+    /// Requested model for this tool. A resumed session keeps its original choice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_model: Option<String>,
     pub package: String,
     /// The run's own token: it is in the run's environment only, never on that disk.
     pub token: String,

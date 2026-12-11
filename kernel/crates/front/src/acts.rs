@@ -43,13 +43,15 @@ pub struct ChangeMore {
     #[serde(default)]
     pub agent: Option<String>,
     #[serde(default)]
+    pub agent_model: Option<String>,
+    #[serde(default)]
     pub agent_command: Option<String>,
 }
 
 /// Sets the agent tool a Product's sessions run on, and the command it is started by (items 254 to 256).
 /// The command is one tool's: naming another tool with no command empties the command kept, so that one
 /// tool's program is never started with another's words. It takes hold at the next session started.
-pub fn set_agent(draft: &mut Draft, product: &mut Product, agent: Option<String>, command: Option<String>, clear: &[String]) -> Result<(), Refusal> {
+pub fn set_agent(draft: &mut Draft, product: &mut Product, agent: Option<String>, command: Option<String>, model: Option<String>, clear: &[String]) -> Result<(), Refusal> {
     let cleared = |field: &str| clear.iter().any(|name| name == field);
     let at = (kind::PRODUCT, product.id.clone());
     let before = (product.agent.clone(), product.agent_command.clone());
@@ -72,6 +74,14 @@ pub fn set_agent(draft: &mut Draft, product: &mut Product, agent: Option<String>
     } else if let Some(command) = command {
         product.agent_command = Some(command);
     }
+    let previous = product.agent_model.clone();
+    if cleared("agent_model") || cleared("agent") || before.0 != product.agent {
+        product.agent_model = None;
+    }
+    if !cleared("agent_model") && let Some(model) = model {
+        product.agent_model = Some(crate::tools::model(&model)?);
+    }
+    draft.changed(at.0, &at.1, "agent_model", previous, product.agent_model.clone());
     draft.changed(at.0, &at.1, "agent", before.0, product.agent.clone());
     draft.changed(at.0, &at.1, "agent_command", before.1, product.agent_command.clone());
     Ok(())
@@ -408,7 +418,7 @@ pub fn change(draft: &mut Draft, input: ChangeInput, more: ChangeMore) -> Result
     let clear = &more.clear;
     let before = draft.changes();
     let product = the_product(draft)?;
-    let no_product_fields = [("main_branch", more.main_branch.is_some()), ("loop_label", more.loop_label.is_some()), ("speed_kinds", more.speed_kinds.is_some()), ("agent", more.agent.is_some()), ("agent_command", more.agent_command.is_some())];
+    let no_product_fields = [("main_branch", more.main_branch.is_some()), ("loop_label", more.loop_label.is_some()), ("speed_kinds", more.speed_kinds.is_some()), ("agent", more.agent.is_some()), ("agent_command", more.agent_command.is_some()), ("agent_model", more.agent_model.is_some())];
     let no_release_fields = [("starts", input.starts.is_some()), ("due", input.due.is_some()), ("cap_cents", input.cap_cents.is_some()), ("met_with", input.met_with.is_some())];
     // A Product has a budget of its own; the dates and the figures it was met with are a Release's.
     let not_a_products = [("starts", input.starts.is_some()), ("due", input.due.is_some()), ("met_with", input.met_with.is_some())];
@@ -416,14 +426,14 @@ pub fn change(draft: &mut Draft, input: ChangeInput, more: ChangeMore) -> Result
         let mut product = product;
         let at = (kind::PRODUCT, id.as_str());
         check_stale(draft, at.0, at.1, more.rev, &product)?;
-        refuse_fields("a Product", &[not_a_products.as_slice(), &[("state", input.state.is_some()), ("role", input.role.is_some())]].concat(), clear, &["text", "cap_cents", "agent", "agent_command"])?;
-        let agent_named = more.agent.is_some() || more.agent_command.is_some() || clear.iter().any(|name| name == "agent" || name == "agent_command");
+        refuse_fields("a Product", &[not_a_products.as_slice(), &[("state", input.state.is_some()), ("role", input.role.is_some())]].concat(), clear, &["text", "cap_cents", "agent", "agent_command", "agent_model"])?;
+        let agent_named = more.agent.is_some() || more.agent_command.is_some() || more.agent_model.is_some() || clear.iter().any(|name| name == "agent" || name == "agent_command" || name == "agent_model");
         if draft.by_agent && agent_named {
             // Which tool does the work, and by which command, is not an agent's to say (as the main branch is not).
             return Err(Refusal::not_allowed("the coding agent a Product's sessions run on, and its command, are his to set, on the HUD or the TUI, never with a token"));
         }
         if agent_named {
-            set_agent(draft, &mut product, more.agent, more.agent_command, clear)?;
+            set_agent(draft, &mut product, more.agent, more.agent_command, more.agent_model, clear)?;
         }
         if draft.by_agent && (more.main_branch.is_some() || more.loop_label.is_some()) {
             // A landing is looked for on the main branch: which branch that is, is not an agent's to say.

@@ -965,17 +965,41 @@ function Choice(props: TabProps & { choice: AgentChoice; agent: AgentConfigured;
   );
 }
 
+function AgentModel(props: TabProps) {
+  const { product } = props.data;
+  const was = product.agent_model ?? "";
+  const [typed, setTyped] = useState(was);
+  const model = typed.trim();
+  async function save() {
+    if (props.acts.busy || model === was) return;
+    const body = { product: product.id, thing: product.id, rev: product.rev };
+    await props.acts.run(() => change("change", model ? { ...body, agent_model: model } : { ...body, clear: ["agent_model"] }));
+  }
+  return (
+    <form class="agcmd" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <label class="k" for="agent-model">Model</label>
+      <input id="agent-model" class="in wide" value={typed} placeholder="Agent default" autocomplete="off" spellcheck={false}
+        disabled={!props.can || props.acts.busy} onInput={(e) => setTyped(e.currentTarget.value)} />
+      {props.can && model !== was && <button type="submit" class="btn sm" disabled={props.acts.busy}>Save model</button>}
+      <span class="nt">Leave blank for the agent’s default. Switching agents clears this choice.</span>
+    </form>
+  );
+}
+
 /** The coding agent the Product's sessions run on: each he may choose, the command, and back to Provost's default. */
 function Agent(props: TabProps) {
   const { product, agent, agents } = props.data;
   if (agent === undefined) return null;
   const choices = agents ?? [];
-  const own = !(agent.default && agent.command_default);
+  const own = !!product.agent_model || !(agent.default && agent.command_default);
   return (
-    <Section page={PAGE} name="agent" title="Coding agent" fact={agentFact(agent)} first>
+    <Section page={PAGE} name="agent" title="Coding agent" fact={agentFact(agent) + (product.agent_model ? " · " + product.agent_model : "")} first>
       {props.locked}
       <div class="card cf agents">
         <p class="fine first">It takes hold at the next session started.</p>
+        {product.agent_model !== undefined && (
+          <AgentModel key={agent.name + "/" + product.agent_model} {...props} />
+        )}
         <ul class="agl">
           {choices.map((choice, i) => (
             <Choice key={choice.name} {...props} choice={choice} agent={agent} first={i === 0} />

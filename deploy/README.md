@@ -4,7 +4,7 @@ Provost can be deployed to Fly.io, behind its own sign-in. These files are what 
 
 What is here:
 
-- `Dockerfile`: one image. The one binary (`provost`), the HUD's built pages, git, node, and one named version of Claude Code whose own updating is switched off. Everything runs as the unprivileged user `provost`, never as root. Its home is `/data`.
+- `Dockerfile`: one image. The one binary (`provost`), the HUD's built pages, git, node, and pinned versions of Codex and Claude Code. Everything runs as the unprivileged user `provost`, never as root. Its home is `/data`.
 - `Dockerfile.dockerignore`: keeps what was built on this machine out of the image's build.
 - `entrypoint.sh`: gives the volume to the user `provost`, runs the command as that user, and on Fly names the address you open from the app's name.
 - `fly.toml`: one app, one Machine that never stops when idle (one shared CPU, 1 GB), one 10 GB volume at `/data`, the health check on `/health`, https forced, and a stop that is waited for (60 seconds).
@@ -18,7 +18,7 @@ Provost uses whatever command-line tools are set up on the machine it runs on, a
 
 A host starts with none of that, so there the tools are set up on the host. There are two ways, and both are the host's own, not Provost's:
 
-- **Installed and signed in on the host.** The image installs git and Claude Code; a further tool a Product needs is one more line of the `Dockerfile`. A tool is signed in from the host's console as the user `provost` (the runbook's step 5 command, with the tool's own sign-in command in place of `provost setup`). That user's home is the folder `home` on the volume, so a sign-in made there outlasts a deploy.
+- **Installed and signed in on the host.** The image installs git, Codex and Claude Code; a further tool a Product needs is one more line of the `Dockerfile`. A tool is signed in from the host's console as the user `provost` (the runbook's step 5 command, with the tool's own sign-in command in place of `provost setup`). That user's home is the folder `home` on the volume, so a sign-in made there outlasts a deploy.
 - **Given as the host's secrets.** A key or a token set as a secret is a variable in the Machine's environment, and every run has that environment as it is. `ANTHROPIC_API_KEY` (or `CLAUDE_CODE_OAUTH_TOKEN`) is Claude Code's; `PROVOST_GIT_CREDENTIAL` is git's, handed to it by a helper for its one host; a host tool's own token variable works the same way, with nothing added to Provost.
 
 Either way the agents then use the tools as on a PC, and are asked to give nothing the host already has. Nothing more is built for the cloud here: no wall between a run and the host, and no second user.
@@ -40,7 +40,8 @@ The commands are in [RUNBOOK-CLOUD.md](../RUNBOOK-CLOUD.md), steps 1 to 5, and a
 | Secret | What it is | Needed |
 | --- | --- | --- |
 | `PROVOST_LOCK_KEY` | The key the secrets you give for a Product are locked with. Any long random value. Without it the kernel makes a key file on the volume, beside what it locks. | Always |
-| `ANTHROPIC_API_KEY` | The model key that pays for runs and the terminal on the host. Runs have the Machine's environment as it is, so the key is theirs; `PROVOST_PAID_BY = "api_key"` in `fly.toml` only says that a key pays. | For any run, unless Claude Code is signed in on the host |
+| `CODEX_API_KEY` | Codex key for unattended runs. For interactive terminals sign in as the service user. | For Codex unless signed in on the host |
+| `ANTHROPIC_API_KEY` | The model key that pays for runs and the terminal on the host. Runs have the Machine's environment as it is, so the key is theirs; `PROVOST_PAID_BY = "api_key"` in `fly.toml` only says that a key pays. | For Claude Code runs, unless Claude Code is signed in on the host |
 | `PROVOST_GIT_CREDENTIAL` | The cloud's way for git on the host to reach your private remotes, used only where it is set: `https://<user>:<token>@<host>`. For GitHub, `https://x-access-token:<token>@github.com`, with a fine-grained token limited to your Products' repositories, contents read and write. | For a private remote |
 
 Only the lock key was given at the first deploy. A secret given after the first deploy reaches the Machine with `fly secrets deploy --app <app>`, which restarts it; that command was not needed at the first deploy and has not been run. Set the lock key once and leave it: a secret given under one key does not open under another.

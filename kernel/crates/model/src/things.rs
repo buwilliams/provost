@@ -170,6 +170,9 @@ pub struct Product {
     /// the tool's own name on PATH.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_command: Option<String>,
+    /// Requested model for this tool. A resumed session keeps its original choice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_model: Option<String>,
 }
 
 /// One machine of a Product (a build machine, a test machine, a host), by
@@ -1230,6 +1233,9 @@ pub struct Run {
     /// kernel has it (its own setting for its default tool, else the tool's own name).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_command: Option<String>,
+    /// Requested model for this tool. A resumed session keeps its original choice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_model: Option<String>,
     /// The session's number as the tool itself made it, where the tool numbers its own sessions: written
     /// when its stream tells it, and the number such a session is resumed by. `None`: the tool takes the
     /// kernel's number (`session`), or has not told its own yet.

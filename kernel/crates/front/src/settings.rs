@@ -244,6 +244,7 @@ impl Settings {
                 settings.set(name, value, &mut origin)?;
             }
         }
+        crate::tools::order_for_program(&mut settings.tools, &settings.agent, |tool| *tool);
         Ok(settings.with_origin(origin))
     }
 
@@ -374,6 +375,9 @@ mod tests {
         assert_eq!((plain.port, plain.listen.as_str(), plain.tz.as_str()), (8790, "127.0.0.1", "UTC"));
         assert_eq!((plain.push_seconds, plain.unpushed_max), (10, 1_000));
         assert_eq!((plain.agent.as_str(), plain.terminal_idle_minutes, plain.starts_per_minute), ("claude", 30, 0));
+        let codex = Settings::load(env(&[("PROVOST_HOME", at), ("PROVOST_AGENT", "/bin/codex")])).unwrap();
+        assert_eq!(codex.tools[0].name, "codex");
+        assert_eq!(crate::tools::command(&codex.tools, &codex.agent, &crate::tools::CLAUDE, None), "claude");
         let runs = Settings::load(env(&[("PROVOST_HOME", at), ("PROVOST_AGENT", "/made/up/agent.sh"), ("PROVOST_STARTS_PER_MINUTE", "60")])).unwrap();
         assert_eq!((runs.agent.as_str(), runs.starts_per_minute), ("/made/up/agent.sh", 60));
         assert_eq!(plain.origins(), ["http://127.0.0.1:8790", "http://localhost:8790"]);

@@ -86,6 +86,7 @@ fn a_codex_run_is_started_read_and_landed_with_its_cost_an_estimate_from_the_tok
 fn a_codex_session_stopped_mid_turn_says_nothing_of_cost_and_is_resumed_by_the_number_the_tool_made() {
     let mut world = world();
     pebble(&world, &["fake: busy 30"]);
+    world.owner("change", json!({ "product": PEBBLE, "thing": PEBBLE, "agent": "codex", "agent_model": rates::CODEX_COUNTED_AS })).unwrap();
     on_codex(&mut world);
     let run = world.start_session();
     world.wait("its command in flight", || world.row(&run)["in_flight"] == "shell: sleep 30");
@@ -98,10 +99,13 @@ fn a_codex_session_stopped_mid_turn_says_nothing_of_cost_and_is_resumed_by_the_n
     assert_eq!((stopped.state, stopped.ended(), stopped.cost_cents, stopped.attempts), (RunState::Working, false, None, 1));
     assert!(!world.stream(&run).iter().any(|line| line.starts_with("end: ")), "it said no end: {:#?}", world.stream(&run));
 
+    assert_eq!(stopped.agent_model.as_deref(), Some(rates::CODEX_COUNTED_AS));
+    world.owner("change", json!({ "product": PEBBLE, "thing": PEBBLE, "agent_model": "different" })).unwrap();
     // He resumes: the same session, by the tool's own number, and the work is done.
     world.owner("resume", json!({ "product": PEBBLE })).unwrap();
     let ended = world.ended(&run);
     assert_eq!((ended.end.as_ref().unwrap().how, ended.attempts, ended.tool_session.as_deref(), ended.agent.as_deref()), (RunHow::Turn, 2, Some(number.as_str()), Some("codex")), "{:#?}", world.stream(&run));
+    assert_eq!(ended.agent_model, stopped.agent_model);
     let stream = world.stream(&run);
     assert!(stream.contains(&format!("says: I was resumed: session {number}.")), "{stream:#?}");
     assert_eq!(stream.iter().filter(|line| **line == format!("start: started: session {number}")).count(), 2, "{stream:#?}");

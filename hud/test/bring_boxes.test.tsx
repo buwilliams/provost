@@ -46,6 +46,31 @@ async function say(words: string): Promise<void> {
 }
 
 describe("the glance's two buttons", () => {
+  it.each([["+ New Product", "Start"], ["Bring in an existing Product", "Bring it in"]] as const)("chooses Codex before the first run from %s", async (label, submit) => {
+    const calls = kernelOf({ "POST /api/make": () => made("pebble", "Pebble") });
+    const data = glance([], 0);
+    data.page.agents = ["claude", "codex"].map((name) => ({
+      name, shown: name, command: name, loads: [], cost_about: name === "codex", differs: name === "codex" ? ["Cost is estimated."] : [],
+    }));
+    render(<Glance data={data} route={parse("/", "")} again={() => {}} />, root);
+    button(label).click();
+    await tick();
+    await say(SPEC);
+    const select = root.querySelector<HTMLSelectElement>("#make-agent")!;
+    expect(select.value).toBe("");
+    select.value = "codex";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    expect(root.textContent).toContain("Cost is estimated.");
+    const model = root.querySelector<HTMLInputElement>("#make-model")!;
+    model.value = "test-model";
+    model.dispatchEvent(new Event("input", { bubbles: true }));
+    await tick();
+    button(submit).click();
+    await until("make", () => calls.length === 1);
+    expect(calls[0]!.body).toEqual({ kind: "product", words: SPEC, agent: "codex", agent_model: "test-model", ...(submit === "Start" ? {} : { bring_in: true }) });
+  });
+
   it("stand side by side, and each opens one box in place with nothing else asked", async () => {
     render(<Glance data={glance([productsRow()], 1)} route={parse("/", "")} again={() => {}} />, root);
     expect(text('section.sec[data-section="products"] .secr button.add')).toEqual(["+ New Product", "Bring in an existing Product"]);
