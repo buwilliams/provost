@@ -108,7 +108,7 @@ box() { # HOME, PATH, then NAME=value ... and the command
       ${mask[@]+"${mask[@]}"} ${box_guard[@]+"${box_guard[@]}"} ${box_extra[@]+"${box_extra[@]}"} --chdir "$work" \
       /usr/bin/env -i HOME="$home" PATH="$path" "$@"
   else
-    (cd "$work" && /usr/bin/env -i HOME="$home" PATH="$path" "$@")
+    (cd "$work" && exec /usr/bin/env -i HOME="$home" PATH="$path" "$@")
   fi
 }
 
@@ -624,16 +624,21 @@ start_daemon() { # HOME, port, [NAME=value ...]
     sleep 0.2
   done
 }
-# Where there is no bwrap the program is a child of the shell that `$daemon` names, and ending that shell
-# alone would leave the program running on its home: so its children are ended with it, and waited for.
+# Where there is no bwrap the program is not `$daemon` itself but a process under the shell it names, and
+# ending that shell alone would leave the program running on its home: so everything under it is ended
+# with it, and the program is waited for until it has gone.
+under() { # a process: every process under it, nearest first
+  local kid
+  for kid in $(pgrep -P "$1" 2>/dev/null); do echo "$kid"; under "$kid"; done
+}
 stop_daemon() {
   [ -n "$daemon" ] || return 0
-  local kids tries=0
-  kids=$(pgrep -P "$daemon" 2>/dev/null || true)
-  kill $kids "$daemon" 2>/dev/null
+  local all kid tries=0
+  all=$(under "$daemon")
+  kill $all "$daemon" 2>/dev/null
   wait "$daemon" 2>/dev/null
-  for kid in $kids; do
-    while kill -0 "$kid" 2>/dev/null && [ $tries -lt 50 ]; do tries=$((tries + 1)); sleep 0.2; done
+  for kid in $all; do
+    while kill -0 "$kid" 2>/dev/null && [ $tries -lt 100 ]; do tries=$((tries + 1)); sleep 0.2; done
   done
   daemon=
   sleep 0.5
