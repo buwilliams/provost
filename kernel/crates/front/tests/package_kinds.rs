@@ -397,9 +397,10 @@ fn every_kind_of_package_keeps_to_its_size() {
     let find = |product: &str, kind: &str| all.iter().find(|(of, known, _)| of == product && *known == kind).map(|(_, _, text)| text.as_str()).unwrap_or_else(|| panic!("no agent package \"{kind}\" of {product}"));
 
     // Each kind keeps to its size, for both Products. A small Feature's agent package is 3 to 5 KB: the Opening that
-    // orients it (item 218) and the documents above it by name (item 191) are some 600 bytes of that.
+    // orients it (item 218) and the documents above it by name (item 191) are some 600 bytes of that, and how
+    // a page takes the Provost overlay (item 285) some 450 more.
     for product in [LANTERN, THIMBLE] {
-        for (kind, least, most) in [("a Feature's agent", 3_000, 5_000), ("the coordinating session", 4_000, 9_000), ("a turn on his words", 3_000, 7_500), ("his own terminal", 800, 3_200), ("a kernel job", 1_000, 3_200)] {
+        for (kind, least, most) in [("a Feature's agent", 3_000, 5_500), ("the coordinating session", 4_000, 9_000), ("a turn on his words", 3_000, 7_500), ("his own terminal", 800, 3_200), ("a kernel job", 1_000, 3_200)] {
             let bytes = find(product, kind).len();
             assert!((least..=most).contains(&bytes), "{kind} of {product} is {bytes} bytes, outside {least} to {most}");
         }

@@ -637,6 +637,7 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
     if let Some(variation) = &variation {
         line(format!("### DEV\n\n{}\n", variation.on_dev));
     }
+    line(window_words(&seen.origin));
 
     // ---- then the Tools: Provost's commands, each once with its ids filled in, and the machine's own.
     line(format!("{TOOLS}\n"));
@@ -760,6 +761,16 @@ impl Front {
             Ok(self.strike(product, &for_feature(store, &seen, found, pass, &secrets, rules, first.as_deref())?))
         })
     }
+}
+
+/// How a Product's page in a browser takes Provost's window on DEV, which he calls the Provost overlay (item
+/// 285): said to every agent with Provost's own address filled in, so none has to find it or make its own.
+pub fn window_words(origin: &str) -> String {
+    format!(
+        "### The Provost overlay (his window on DEV)\n\n\
+         A page in a browser takes it with `data-provost=\"<its id>\"` on what each Feature or Task made, and this line in a script. It is Provost's own: make no look-alike.\n\n\
+         \x20   if (location.hash.indexOf(\"#provost=\") === 0 || sessionStorage.getItem(\"provost-window\") === \"1\") document.head.appendChild(Object.assign(document.createElement(\"script\"), {{ src: \"{origin}/dev/provost.js\" }}));\n"
+    )
 }
 
 struct Maker<'a> {
@@ -1680,6 +1691,7 @@ impl<'a> Maker<'a> {
         self.stands();
         // Where DEV is, he may ask; a turn deploys nothing, so how a deploy is recorded is not said here.
         self.dev_known();
+        self.line(window_words(&self.seen.origin));
 
         self.part(TOOLS);
         self.line(CONVERSATION_RULES.trim_end());
@@ -2049,5 +2061,16 @@ impl<'a> Maker<'a> {
         let mut made_of = PackageOf { task: self.run.task.clone(), docs: self.docs, words: self.words, on_dev: self.on_dev, sent_ms: 0, bytes: 0 };
         made_of.bytes = self.text.len() as u64;
         AgentPackage { text: self.text, made_of, adds: false }
+    }
+}
+
+#[cfg(test)]
+mod window_tests {
+    #[test]
+    fn the_window_words_give_the_line_whole_with_provosts_own_address() {
+        let words = super::window_words("http://127.0.0.1:8790");
+        assert!(words.starts_with("### The Provost overlay (his window on DEV)\n\nA page in a browser takes it with `data-provost=\"<its id>\"` on"), "{words}");
+        assert!(words.ends_with("\n\n    if (location.hash.indexOf(\"#provost=\") === 0 || sessionStorage.getItem(\"provost-window\") === \"1\") document.head.appendChild(Object.assign(document.createElement(\"script\"), { src: \"http://127.0.0.1:8790/dev/provost.js\" }));\n"), "{words}");
+        assert!(words.len() < 460, "{}", words.len());
     }
 }

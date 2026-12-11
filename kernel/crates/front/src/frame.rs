@@ -486,6 +486,8 @@ fn products_crumb() -> Crumb {
 
 /// One Product as one line of work shows it at one moment.
 pub struct Seen {
+    /// Provost's own address, as his browser reaches it: a Product's pages load its window from there.
+    pub origin: String,
     provost: String,
     stand_in: bool,
     update: Option<String>,
@@ -629,6 +631,7 @@ impl Seen {
             product_cap: rows.product.cap_cents,
             agent: AgentShown::of(&front.settings().tools, crate::runs::agent_set(copy)?.0.as_deref()),
             tools: front.settings().tools.clone(),
+            origin: front.settings().origin.clone(),
             provost: front.provost().to_owned(),
             stand_in: front.settings().stand_in,
             update: front.update_ready(),
