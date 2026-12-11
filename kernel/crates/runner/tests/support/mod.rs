@@ -55,10 +55,14 @@ pub fn fake_agent() -> PathBuf {
 
 /// The folder of the command line built beside these tests (`examples/provost.rs`).
 fn command_line_folder() -> PathBuf {
+    // Cargo puts examples in `examples` under the build's folder, and this test's own program one folder
+    // below it or, in newer versions, several: so each folder above the test is asked in turn.
     let test = std::env::current_exe().expect("this test's own program");
-    let folder = test.parent().and_then(Path::parent).expect("the build's folder").join("examples");
-    assert!(folder.join("provost").is_file(), "the command line was not built at {}", folder.display());
-    folder
+    test.ancestors()
+        .skip(1)
+        .map(|above| above.join("examples"))
+        .find(|folder| folder.join("provost").is_file())
+        .unwrap_or_else(|| panic!("the command line was not built in an `examples` folder above {}", test.display()))
 }
 
 /// A world with no runner yet: make Pebble, change `tuning` if the test needs to, then `go`.
