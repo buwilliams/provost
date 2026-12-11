@@ -1,0 +1,42 @@
+{
+  "about": "Made-up changes to Lantern for the page What changed and the window on DEV. `group` says which card a change is under; `on_dev` says whether the made-up DEV serves a commit; `difference` is what Open shows. Nothing here names a real product, person or address.",
+  "lantern": {
+    "dev": { "serves": "9b1d3e5a7c2044d1a0c6f3b2e8d7a5c4b3a29180", "newest": "4f2a91c07b3e5d6a7b8c9d0e1f2a3b4c5d6e7f80", "asked_ms": "2026-03-21T11:59Z" },
+    "changes": [
+      {
+        "id": "c-4f2a91c07b3e", "group": "product", "kind": "commit", "at_ms": "2026-03-21T10:26Z", "title": "Show who wrote a comment, beside its time", "by": "builder", "run": "RUN-5",
+        "features": ["FEA-8"], "tasks": ["TSK-7"], "thing": null, "commit": { "name": "4f2a91c07b3e5d6a7b8c9d0e1f2a3b4c5d6e7f80", "short": "4f2a91c" }, "doc": null, "moved": [], "on_dev": false,
+        "seen_ms": null, "vetted_ms": null,
+        "difference": { "kind": "patch", "cut": false, "text": "diff --git a/src/comments.js b/src/comments.js\n--- a/src/comments.js\n+++ b/src/comments.js\n@@ -12,7 +12,8 @@ function commentRow(comment) {\n   const row = document.createElement(\"li\");\n-  row.textContent = comment.text;\n+  row.textContent = comment.text + \" · \" + comment.by;\n+  row.title = \"<b>written</b> \" + comment.at;\n   return row;\n }\n" }
+      },
+      {
+        "id": "c-9b1d3e5a7c20", "group": "product", "kind": "commit", "at_ms": "2026-03-20T17:05Z", "title": "Comments under a shared book", "by": "builder", "run": "RUN-4",
+        "features": ["FEA-8"], "tasks": ["TSK-6"], "thing": null, "commit": { "name": "9b1d3e5a7c2044d1a0c6f3b2e8d7a5c4b3a29180", "short": "9b1d3e5" }, "doc": null, "moved": [], "on_dev": true,
+        "seen_ms": "2026-03-20T18:00Z", "vetted_ms": null,
+        "difference": { "kind": "patch", "cut": true, "text": "diff --git a/src/comments.js b/src/comments.js\nnew file mode 100644\n--- /dev/null\n+++ b/src/comments.js\n@@ -0,0 +1,3 @@\n+function commentRow(comment) {\n+  const row = document.createElement(\"li\");\n+  row.textContent = comment.text;\n" }
+      },
+      {
+        "id": "c-07c4e11ab95d", "group": "product", "kind": "commit", "at_ms": "2026-03-19T15:40Z", "title": "A shared shelf keeps its owner's order", "by": "builder", "run": "RUN-2",
+        "features": ["FEA-7"], "tasks": ["TSK-4"], "thing": null, "commit": { "name": "07c4e11ab95d2f3a4b5c6d7e8f9a0b1c2d3e4f50", "short": "07c4e11" }, "doc": null, "moved": [], "on_dev": true,
+        "seen_ms": "2026-03-19T16:10Z", "vetted_ms": "2026-03-19T16:12Z",
+        "difference": { "kind": "none", "cut": false, "text": "This commit's patch is no longer kept on this machine." }
+      },
+      {
+        "id": "d-141", "group": "management", "kind": "document", "at_ms": "2026-03-21T09:12Z", "title": "features/FEA-9.md", "by": "Provost", "run": null,
+        "features": ["FEA-9"], "tasks": [], "thing": "FEA-9", "commit": null, "doc": { "name": "features/FEA-9.md", "revision": 3 }, "moved": [],
+        "seen_ms": null, "vetted_ms": null,
+        "difference": { "kind": "document", "cut": false, "text": "--- features/FEA-9.md (revision 2)\n+++ features/FEA-9.md (revision 3)\n@@ -3,3 +3,4 @@\n A reader is invited by name.\n-The link carries no name.\n+The link carries the reader's name.\n+The newest page comes first in the list.\n" }
+      },
+      {
+        "id": "e-140", "group": "management", "kind": "thing", "at_ms": "2026-03-20T16:20Z", "title": "Invite a reader by e-mail", "by": "Provost", "run": "RUN-3",
+        "features": ["FEA-9"], "tasks": ["TSK-10"], "thing": "TSK-10", "commit": null, "doc": null, "moved": [{ "field": "made", "from": null, "to": "under FEA-9" }],
+        "seen_ms": "2026-03-20T18:00Z", "vetted_ms": null, "difference": null
+      },
+      {
+        "id": "e-138", "group": "management", "kind": "thing", "at_ms": "2026-03-20T09:30Z", "title": "Shelves", "by": "Provost", "run": "RUN-3",
+        "features": [], "tasks": [], "thing": "REL-2", "commit": null, "doc": null, "moved": [{ "field": "due", "from": "2026-03-27", "to": "2026-03-30" }],
+        "seen_ms": "2026-03-20T18:00Z", "vetted_ms": null, "difference": null
+      }
+    ]
+  }
+}

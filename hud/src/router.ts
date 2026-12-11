@@ -1,0 +1,218 @@
+// The HUD's addresses, by the history API. Links are real <a href>, so a reload and Back work.
+
+export type RouteName =
+  | "products"
+  | "product"
+  | "outcome"
+  | "release"
+  | "feature"
+  | "task"
+  | "needs"
+  | "need"
+  | "changed"
+  | "configure"
+  | "outside"
+  | "measures"
+  | "cost"
+  | "report"
+  | "history"
+  | "tokens"
+  | "run"
+  | "terminal"
+  | "leaving"
+  | "limits"
+  | "machines"
+  | "terminals"
+  | "variations"
+  | "brought"
+  | "notfound";
+
+export interface Route {
+  name: RouteName;
+  product: string | null;
+  /**
+   * The Outcome, Release, Feature or Task in view; on the history page and on what changed, the thing asked for;
+   * on a run's or a terminal's page, the run; on the detail of one thing that needs him, the ask;
+   * on the side-by-side view, the Outcome or Feature whose variations are compared (`?of=`; null: the Product's).
+   */
+  thing: string | null;
+  /** At a Task: the Feature he came by. */
+  f: string | null;
+  /** `?v=`: the line in view; null is the main line. */
+  line: number | null;
+  /** `?put=`: the line whose confirm, to put it on DEV, is open; null: none is. Back closes it. */
+  put: number | null;
+  /** The address as it was asked for: path and query. */
+  address: string;
+}
+
+const HANGING: RouteName[] = ["needs", "measures", "cost", "report", "history", "leaving", "limits", "changed", "configure", "outside", "variations", "brought"];
+/** The hanging pages whose address may name one thing in `?thing=`. */
+const OF_A_THING: RouteName[] = ["history", "changed"];
+/** What the side-by-side view may be of, below the Product: an Outcome or a Feature. */
+const COMPARED = /^(OUT|FEA)-\d+$/;
+/** The pages that belong to no one Product. */
+const APART: RouteName[] = ["tokens", "machines", "terminals"];
+const LOWER: Record<string, { name: RouteName; id: RegExp }> = {
+  o: { name: "outcome", id: /^OUT-\d+$/ },
+  r: { name: "release", id: /^REL-\d+$/ },
+  f: { name: "feature", id: /^FEA-\d+$/ },
+  t: { name: "task", id: /^TSK-\d+$/ },
+  run: { name: "run", id: /^RUN-\d+$/ },
+  terminal: { name: "terminal", id: /^RUN-\d+$/ },
+  needs: { name: "need", id: /^ASK-\d+$/ },
+};
+
+export function parse(pathname: string, search: string): Route {
+  const query = new URLSearchParams(search);
+  const v = query.get("v");
+  const line = v !== null && /^\d+$/.test(v) ? Number(v) : null;
+  const p = query.get("put");
+  const put = p !== null && /^\d+$/.test(p) ? Number(p) : null;
+  const route = (name: RouteName, product: string | null = null, thing: string | null = null, f: string | null = null): Route => ({
+    name,
+    product,
+    thing,
+    f,
+    line,
+    put,
+    address: pathname + search,
+  });
+  let segments: string[];
+  try {
+    segments = pathname.split("/").filter((s) => s !== "").map(decodeURIComponent);
+  } catch {
+    return route("notfound");
+  }
+  if (segments.length === 0) return route("products");
+  if (segments.length === 1 && APART.includes(segments[0] as RouteName)) return route(segments[0] as RouteName);
+  if (segments[0] !== "p" || segments.length < 2) return route("notfound");
+  const product = segments[1]!;
+  if (segments.length === 2) return route("product", product);
+  if (segments.length === 3) {
+    const page = segments[2] as RouteName;
+    if (!HANGING.includes(page)) return route("notfound", product);
+    if (page === "variations") {
+      const of = query.get("of");
+      if (of !== null && !COMPARED.test(of)) return route("notfound", product);
+      return route(page, product, of);
+    }
+    return route(page, product, OF_A_THING.includes(page) ? query.get("thing") : null);
+  }
+  if (segments.length === 4) {
+    const lower = LOWER[segments[2]!];
+    const id = segments[3]!;
+    if (!lower || !lower.id.test(id)) return route("notfound", product);
+    return route(lower.name, product, id, lower.name === "task" ? query.get("f") : null);
+  }
+  return route("notfound", product);
+}
+
+/** True for the pages that hang from the Product and are not stops of the rail. */
+export function hangs(name: RouteName): boolean {
+  return HANGING.includes(name) || name === "need";
+}
+
+/** True for the hanging pages that list one thing, named in the address (`?thing=`, `?of=`), or the whole Product when none is. */
+export function ofAThing(name: RouteName): boolean {
+  return OF_A_THING.includes(name) || name === "variations";
+}
+
+/** The file under src/pages that draws a route: "feature" is drawn by Feature.tsx. */
+export function pageFile(name: RouteName): string {
+  if (name === "notfound") return "NotFound";
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/**
+ * An address with the line in view and the open confirm set, kept or dropped: `v` and `put` each as a number sets it,
+ * as null drops it, and left out keeps what the address has. The rest of the query and the part after "#" are kept.
+ * Every link the HUD writes itself to a page of a Product goes through here, so the line in view holds.
+ */
+export function withLine(href: string, set: { v?: number | null; put?: number | null }): string {
+  const hashAt = href.indexOf("#");
+  const hash = hashAt >= 0 ? href.slice(hashAt) : "";
+  const whole = hashAt >= 0 ? href.slice(0, hashAt) : href;
+  const queryAt = whole.indexOf("?");
+  const path = queryAt >= 0 ? whole.slice(0, queryAt) : whole;
+  const query = new URLSearchParams(queryAt >= 0 ? whole.slice(queryAt + 1) : "");
+  for (const key of ["v", "put"] as const) {
+    const value = set[key];
+    if (value === undefined) continue;
+    if (value === null) query.delete(key);
+    else query.set(key, String(value));
+  }
+  const text = query.toString();
+  return path + (text !== "" ? "?" + text : "") + hash;
+}
+
+/** The side-by-side view of a thing's lines: the Product's, or (`of`) an Outcome's or a Feature's, with the line in view kept. */
+export function compareHref(product: string, of: string | null, line: number | null): string {
+  const href = "/p/" + encodeURIComponent(product) + "/variations" + (of !== null ? "?of=" + encodeURIComponent(of) : "");
+  return line !== null ? withLine(href, { v: line }) : href;
+}
+
+export function current(): Route {
+  return parse(window.location.pathname, window.location.search);
+}
+
+type Listener = (route: Route) => void;
+const listeners = new Set<Listener>();
+
+function tell(): void {
+  const route = current();
+  for (const listener of listeners) listener(route);
+}
+
+/** Go to one of the HUD's addresses without loading the page again. */
+export function go(href: string): void {
+  window.history.pushState(null, "", href);
+  tell();
+}
+
+/** Go to another address in place of this one: an address that has moved leaves no step for Back to stop on. */
+export function replace(href: string): void {
+  window.history.replaceState(null, "", href);
+  tell();
+}
+
+/** Hear every move: a link followed, Back, Forward. Returns the way to stop hearing. */
+export function listen(listener: Listener): () => void {
+  listeners.add(listener);
+  window.addEventListener("popstate", tell);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) window.removeEventListener("popstate", tell);
+  };
+}
+
+/**
+ * A plain click on a link to one of the HUD's own addresses moves in place.
+ * Anything else (another site, a new tab, a download, an address the HUD does not know) is left to the browser.
+ */
+export function follow(event: MouseEvent): void {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const link = target.closest("a[href]");
+  if (!(link instanceof HTMLAnchorElement) || link.target !== "" || link.hasAttribute("download")) return;
+  const to = new URL(link.href, window.location.href);
+  if (to.origin !== window.location.origin) return;
+  if (parse(to.pathname, to.search).name === "notfound") return;
+  event.preventDefault();
+  // The part after "#" is kept: a run's page opens at the part of the technical detail that was asked for.
+  const here = window.location.pathname + window.location.search + window.location.hash;
+  if (to.pathname + to.search + to.hash !== here) go(to.pathname + to.search + to.hash);
+}
+
+/**
+ * A page under a Product's address ("/p/lantern?v=4" and "history" give "/p/lantern/history?v=4"):
+ * the kernel's address of the Product carries the line in view in its query, and the page goes into the path before it.
+ */
+export function pageUnder(productHref: string, page: string): string {
+  const queryAt = productHref.indexOf("?");
+  if (queryAt < 0) return productHref + "/" + page;
+  const v = new URLSearchParams(productHref.slice(queryAt + 1)).get("v");
+  const under = productHref.slice(0, queryAt) + "/" + page;
+  return v !== null && /^[0-9]+$/.test(v) ? withLine(under, { v: Number(v) }) : under;
+}

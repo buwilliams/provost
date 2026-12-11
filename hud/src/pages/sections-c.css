@@ -1,0 +1,29 @@
+/* The pages of figures and settings, drawn as Sections (item 262): what their cards' own rules said by the wrapper
+   they stood in (.fears, .lg, .ph), said again for a card that is a Section's body. Only the palette's own roles. */
+.sec .secb>.card.goes,.sec .secb>.card.stops.full,.sec .secb>.card.rather,.sec .secb>.card.bill-card,.sec .secb>.card.thrash{margin:0;padding:0}
+.sec .card.goes .lede{margin:0 0 10px;font-size:13px;line-height:1.5}
+.sec .card.goes p.elsewhere{margin:8px 0 0}
+.sec .card.thrash p.thr{font-size:13px;line-height:1.5;margin:0;color:var(--ink2)}
+.sec .card.thrash p.thr b{display:inline;font-size:13px;color:var(--ink)}
+.sec .card.thrash.loud p.thr b{color:var(--acc)}
+.sec .card.thrash p.thr-at{margin-top:8px;display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px}
+.sec .bill-card dl.form.lv{grid-template-columns:72px minmax(0,1fr);font-size:13px;gap:8px 12px;margin-top:0}
+.sec .bill-card dl.form.lv dd b{display:inline;font-size:13px;font-variant-numeric:tabular-nums}
+.sec .bill-card dl.form.lv~p{margin-top:8px;font-size:13px;line-height:1.45}
+.sec .bill-card dd.stretch p.now{font-size:13px;line-height:1.45;margin:0}
+.sec .bill-card .more{margin-top:10px}
+.sec .card.rather p{font-size:12.5px;line-height:1.45}
+.sec .card.rather p.acts{margin-top:10px;display:flex;gap:16px;flex-wrap:wrap;align-items:baseline}
+.sec .card.rather p.acts button.go{background:none;border-width:0 0 1px;padding:0;font-family:inherit}
+.sec .secb>p.elsewhere{margin:0}
+/* a list that was its own box (the machines) stands in the Section's card */
+.sec .secb>ul.machs{border:0;background:none;border-radius:0;margin:-4px -18px -8px}
+.sec .secb>form.drop.out{margin:0;border:0;padding:0;background:none}
+/* the one status line of a page that takes no change now, inside the first Section */
+.sec .secb>p.err:first-child,.sec .secb>p.fine.standin-cost:first-child{margin:0 0 10px}
+.sec .secb>.cg{margin:0}
+/* a status line above a card in one Section: the Section's card is still the one card */
+.sec .secb>p+.card{border:0;padding:0;background:none;border-radius:0;margin:0}
+h1.verdict+.sec{margin-top:12px}
+/* the report's address is part of its sentence, not a line of its own */
+dl.form.rest dd.record a{display:inline}

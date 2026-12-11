@@ -1,0 +1,155 @@
+{
+  "product": { "id": "lantern", "name": "Lantern", "text": "A made-up reading-list app: keep the books you mean to read, on shelves, and share a list with a friend.", "remote": "/scratch/lantern.git", "main_branch": "main", "paused": false, "cap_cents": 300000 },
+  "change": 142,
+  "velocities": {
+    "product": { "of": { "kind": "product", "id": "lantern", "name": "Lantern" }, "value": 0.116167, "standing": "behind", "approx": true, "frozen": false,
+      "time": { "value": 0.5, "days_gone": 20.5, "days_total": 41, "starts": "2026-03-01", "due": "2026-04-10" },
+      "cost": { "value": 0.6995, "spent_cents": 69950, "spent_at_start_cents": 0, "cap_cents": 100000, "approx": true },
+      "scope": { "value": 0.75, "done": 9, "of": 12 },
+      "quality": { "value": 0.777778, "measured": true, "correctness": { "value": 0.888889, "passed": 8, "done": 9, "measured": true },
+        "speed": { "value": 0.875, "measured": true, "kinds": [ { "kind": "screens", "passed": 8, "of": 10, "value": 0.8 }, { "kind": "server", "passed": 19, "of": 20, "value": 0.95 } ] } } },
+    "REL-1": { "of": { "kind": "release", "id": "REL-1", "name": "First light" }, "value": 0.075, "standing": "behind", "approx": false, "frozen": true,
+      "time": { "value": 0.975, "days_gone": 9.75, "days_total": 10, "starts": "2026-03-01", "due": "2026-03-10" },
+      "cost": { "value": 0.8, "spent_cents": 32000, "spent_at_start_cents": 0, "cap_cents": 40000, "approx": false },
+      "scope": { "value": 1, "done": 4, "of": 4 },
+      "quality": { "value": 0.9, "measured": true, "correctness": { "value": 1, "passed": 4, "done": 4, "measured": true },
+        "speed": { "value": 0.9, "measured": true, "kinds": [ { "kind": "screens", "passed": 9, "of": 10, "value": 0.9 } ] } } },
+    "REL-2": { "of": { "kind": "release", "id": "REL-2", "name": "Shelves" }, "value": 0.120588, "standing": "behind", "approx": true, "frozen": false,
+      "time": { "value": 0.525, "days_gone": 10.5, "days_total": 20, "starts": "2026-03-11", "due": "2026-03-30" },
+      "cost": { "value": 0.558088, "spent_cents": 69950, "spent_at_start_cents": 32000, "cap_cents": 100000, "approx": true },
+      "scope": { "value": 0.666667, "done": 4, "of": 6 },
+      "quality": { "value": 0.65625, "measured": true, "correctness": { "value": 0.75, "passed": 3, "done": 4, "measured": true },
+        "speed": { "value": 0.875, "measured": true, "kinds": [ { "kind": "screens", "passed": 8, "of": 10, "value": 0.8 }, { "kind": "server", "passed": 19, "of": 20, "value": 0.95 } ] } } },
+    "REL-3": { "of": { "kind": "release", "id": "REL-3", "name": "Later" }, "value": 0.32161, "standing": "behind", "approx": true, "frozen": false,
+      "time": null,
+      "cost": { "value": 0.32161, "spent_cents": 69950, "spent_at_start_cents": 32000, "cap_cents": 150000, "approx": true },
+      "scope": { "value": 0, "done": 0, "of": 2 },
+      "quality": { "value": 0.875, "measured": true, "correctness": { "value": 1, "passed": 0, "done": 0, "measured": false },
+        "speed": { "value": 0.875, "measured": true, "kinds": [ { "kind": "screens", "passed": 8, "of": 10, "value": 0.8 }, { "kind": "server", "passed": 19, "of": 20, "value": 0.95 } ] } } },
+    "REL-4": { "of": { "kind": "release", "id": "REL-4", "name": "Sync" }, "value": -0.196759, "standing": "ahead", "approx": false, "frozen": false,
+      "time": { "value": 0.240741, "days_gone": 6.5, "days_total": 27, "starts": "2026-03-15", "due": "2026-04-10" },
+      "cost": null,
+      "scope": { "value": 0.5, "done": 1, "of": 2 },
+      "quality": { "value": 0.875, "measured": true, "correctness": { "value": 1, "passed": 1, "done": 1, "measured": true },
+        "speed": { "value": 0.875, "measured": true, "kinds": [ { "kind": "screens", "passed": 8, "of": 10, "value": 0.8 }, { "kind": "server", "passed": 19, "of": 20, "value": 0.95 } ] } } }
+  },
+  "trend": [
+    { "at_ms": "2026-03-01T23:59Z", "value": 0.0 }, { "at_ms": "2026-03-02T23:59Z", "value": 0.03 }, { "at_ms": "2026-03-03T23:59Z", "value": 0.05 },
+    { "at_ms": "2026-03-04T23:59Z", "value": 0.04 }, { "at_ms": "2026-03-05T23:59Z", "value": 0.08 }, { "at_ms": "2026-03-06T23:59Z", "value": 0.09 },
+    { "at_ms": "2026-03-07T23:59Z", "value": 0.11 }, { "at_ms": "2026-03-08T23:59Z", "value": 0.1 }, { "at_ms": "2026-03-09T23:59Z", "value": 0.09 },
+    { "at_ms": "2026-03-10T23:59Z", "value": 0.075 }, { "at_ms": "2026-03-11T23:59Z", "value": 0.02 }, { "at_ms": "2026-03-12T23:59Z", "value": 0.05 },
+    { "at_ms": "2026-03-13T23:59Z", "value": 0.03 }, { "at_ms": "2026-03-14T23:59Z", "value": 0.06 }, { "at_ms": "2026-03-15T23:59Z", "value": 0.04 },
+    { "at_ms": "2026-03-16T23:59Z", "value": 0.08 }, { "at_ms": "2026-03-17T23:59Z", "value": 0.11 }, { "at_ms": "2026-03-18T23:59Z", "value": 0.07 },
+    { "at_ms": "2026-03-19T23:59Z", "value": 0.09 }, { "at_ms": "2026-03-20T23:59Z", "value": 0.13 }, { "at_ms": "2026-03-21T12:00Z", "value": 0.116167 }
+  ],
+  "pace": { "standard_minutes": 60, "label": "loop", "loops": [
+    { "id": "LOOP-1", "launched_ms": "2026-03-17T10:00Z", "landed_ms": "2026-03-17T10:50Z", "minutes": 50, "paused_minutes": 0, "within": true, "claimed": false, "feature": "FEA-13" },
+    { "id": "LOOP-2", "launched_ms": "2026-03-18T08:00Z", "landed_ms": "2026-03-18T08:45Z", "minutes": 45, "paused_minutes": 0, "within": true, "claimed": false, "feature": "FEA-13" },
+    { "id": "LOOP-3", "launched_ms": "2026-03-19T07:30Z", "landed_ms": "2026-03-19T09:30Z", "minutes": 80, "paused_minutes": 40, "within": false, "claimed": false, "feature": "FEA-7" },
+    { "id": "LOOP-4", "launched_ms": "2026-03-20T08:05Z", "landed_ms": "2026-03-20T09:00Z", "minutes": 55, "paused_minutes": 0, "within": true, "claimed": false, "feature": "FEA-8" },
+    { "id": "LOOP-5", "launched_ms": "2026-03-20T14:00Z", "landed_ms": "2026-03-20T14:55Z", "minutes": 55, "paused_minutes": 0, "within": true, "claimed": false, "feature": "FEA-9" },
+    { "id": "LOOP-6", "launched_ms": "2026-03-20T15:00Z", "landed_ms": "2026-03-20T15:40Z", "minutes": 40, "paused_minutes": 0, "within": true, "claimed": false, "feature": "FEA-10" }
+  ] },
+  "loops_open": [ { "id": "LOOP-7", "launched_ms": "2026-03-21T09:02Z", "landed_ms": null, "feature": "FEA-12" }, { "id": "LOOP-8", "launched_ms": "2026-03-21T11:56Z", "landed_ms": null, "feature": "FEA-9" }, { "id": "LOOP-9", "launched_ms": "2026-03-21T11:57Z", "landed_ms": null, "feature": "FEA-10" } ],
+  "estimate": { "date": "2026-03-26", "reason": "ok", "left": 3, "done_3d": 3, "regressed_3d": 1, "rate_per_day": 0.666667, "due": "2026-04-10", "needed_per_day": 0.146341 },
+  "spent": { "total_cents": 69950, "approx": true, "figure_cents": 59600, "figure_as_of_ms": "2026-03-18T12:00Z", "estimated_since_cents": 9750, "hosting_since_cents": 600,
+    "nearest_cap": { "release": "REL-2", "cap_cents": 100000, "room_cents": 30050 } },
+  "record": { "state": "stored", "pushed_change": 142, "pushed_ms": "2026-03-21T11:58Z", "waiting": 0, "waiting_since_ms": null, "reason": null, "read_only": false, "holder": "provost-dev" },
+  "outcomes": [
+    { "id": "OUT-1", "name": "Reading list", "features_done": 5, "features_total": 5, "achieved": true, "test": "passed", "needs": 0 },
+    { "id": "OUT-2", "name": "Sharing", "features_done": 4, "features_total": 6, "achieved": false, "test": "none", "needs": 1 },
+    { "id": "OUT-3", "name": "Offline", "features_done": 0, "features_total": 3, "achieved": false, "test": "none", "needs": 0 }
+  ],
+  "releases": [
+    { "id": "REL-1", "name": "First light", "state": "met", "starts": "2026-03-01", "due": "2026-03-10", "met_ms": "2026-03-10T18:00Z", "current": false, "features_done": 4, "features_total": 4, "cap_cents": 40000, "spent_cents": 32000, "needs": 0 },
+    { "id": "REL-2", "name": "Shelves", "state": "open", "starts": "2026-03-11", "due": "2026-03-30", "met_ms": null, "current": true, "features_done": 4, "features_total": 6, "cap_cents": 100000, "spent_cents": 37950, "needs": 1 },
+    { "id": "REL-3", "name": "Later", "state": "open", "starts": null, "due": null, "met_ms": null, "current": false, "features_done": 0, "features_total": 2, "cap_cents": 150000, "spent_cents": 37950, "needs": 1 },
+    { "id": "REL-4", "name": "Sync", "state": "open", "starts": "2026-03-15", "due": "2026-04-10", "met_ms": null, "current": false, "features_done": 1, "features_total": 2, "cap_cents": null, "spent_cents": 22425, "needs": 0 }
+  ],
+  "features": [
+    { "id": "FEA-1", "name": "Add a book by its title", "outcome": "OUT-1", "release": "REL-1", "status": "done", "since_ms": "2026-03-04T15:00Z", "check": "passed", "needs": 0 },
+    { "id": "FEA-2", "name": "Mark a book as read", "outcome": "OUT-1", "release": "REL-1", "status": "done", "since_ms": "2026-03-06T11:00Z", "check": "passed", "needs": 0 },
+    { "id": "FEA-3", "name": "Share a list by a link", "outcome": "OUT-2", "release": "REL-1", "status": "done", "since_ms": "2026-03-08T16:00Z", "check": "passed", "needs": 0 },
+    { "id": "FEA-4", "name": "See who opened a shared list", "outcome": "OUT-2", "release": "REL-1", "status": "done", "since_ms": "2026-03-09T14:00Z", "check": "passed", "needs": 0 },
+    { "id": "FEA-5", "name": "Shelves to sort books on", "outcome": "OUT-1", "release": "REL-2", "status": "done", "since_ms": "2026-03-13T10:00Z", "check": "passed", "needs": 0 },
+    { "id": "FEA-6", "name": "Search the list", "outcome": "OUT-1", "release": "REL-2", "status": "done", "since_ms": "2026-03-15T10:00Z", "check": "passed", "needs": 0 },
+    { "id": "FEA-7", "name": "Share one shelf", "outcome": "OUT-2", "release": "REL-2", "status": "done", "since_ms": "2026-03-19T09:00Z", "check": "passed", "needs": 0 },
+    { "id": "FEA-8", "name": "Comments on a shared book", "outcome": "OUT-2", "release": "REL-2", "status": "done", "since_ms": "2026-03-20T09:00Z", "check": "none", "needs": 0 },
+    { "id": "FEA-9", "name": "Invite a reader by name", "outcome": "OUT-2", "release": "REL-2", "status": "building", "since_ms": "2026-03-20T14:00Z", "check": "none", "needs": 1 },
+    { "id": "FEA-10", "name": "Stop sharing a list", "outcome": "OUT-2", "release": "REL-2", "status": "building", "since_ms": "2026-03-20T15:00Z", "check": "passed", "needs": 0 },
+    { "id": "FEA-11", "name": "Read with no connection", "outcome": "OUT-3", "release": "REL-3", "status": "planned", "since_ms": "2026-03-12T00:00Z", "check": "none", "needs": 0 },
+    { "id": "FEA-12", "name": "Keep notes with no connection", "outcome": "OUT-3", "release": "REL-3", "status": "parked", "since_ms": "2026-03-21T09:10Z", "check": "none", "needs": 0 },
+    { "id": "FEA-13", "name": "Sort by the date a book was added", "outcome": "OUT-1", "release": "REL-4", "status": "done", "since_ms": "2026-03-18T09:00Z", "check": "passed", "needs": 0 },
+    { "id": "FEA-14", "name": "The same list on two devices", "outcome": "OUT-3", "release": "REL-4", "status": "planned", "since_ms": "2026-03-15T00:00Z", "check": "none", "needs": 0 }
+  ],
+  "tasks": [
+    {"id": "TSK-1", "name": "Sort the list by the date added", "features": ["FEA-13"], "role": null, "loop": null, "state": "finished", "result": "Built. The sort holds on a list of 500 books.", "landed_ms": "2026-03-17T10:50Z", "claimed": false, "text": "Add the date a book was added to what is kept, and a way to sort the list by it, newest first or oldest first."},
+    {"id": "TSK-2", "name": "Check the sort against the acceptance steps", "features": ["FEA-13"], "role": null, "loop": null, "state": "finished", "result": "All six steps pass.", "landed_ms": "2026-03-18T08:45Z", "claimed": false, "text": "Walk the six acceptance steps of FEA-13 on DEV and record each."},
+    {"id": "TSK-3", "name": "Share one shelf by a link", "features": ["FEA-7"], "role": null, "loop": null, "state": "finished", "result": "Built. A shelf has its own link; the rest of the list stays private.", "landed_ms": "2026-03-18T08:45Z", "claimed": false, "text": "A shelf can be shared by a link of its own, apart from the whole list."},
+    {"id": "TSK-4", "name": "A shared shelf must keep the order its owner set", "features": ["FEA-7"], "role": null, "loop": "LOOP-3", "state": "finished", "result": "A shared shelf now keeps the order its owner set.", "landed_ms": "2026-03-19T09:30Z", "claimed": false, "text": "A shared shelf must keep the order its owner set; the first cut sorted it by title."},
+    {"id": "TSK-5", "name": "Stop sharing: take the link away", "features": ["FEA-10"], "role": null, "loop": null, "state": "finished", "result": "Built. A link that was taken away answers that the list is no longer shared.", "landed_ms": "2026-03-19T09:30Z", "claimed": false, "text": "The owner can stop sharing a list; its link stops working at once."},
+    {"id": "TSK-6", "name": "Comments under a shared book", "features": ["FEA-8"], "role": null, "loop": null, "state": "finished", "result": "Built. A reader of a shared list can leave a comment under a book.", "landed_ms": "2026-03-20T09:00Z", "claimed": false, "text": "A reader who has the link can write a comment under a book; the owner sees it."},
+    {"id": "TSK-7", "name": "Show who wrote a comment", "features": ["FEA-8"], "role": null, "loop": null, "state": "finished", "result": "Built. Each comment carries the name its writer gave.", "landed_ms": "2026-03-20T09:00Z", "claimed": false, "text": "Each comment shows the name its writer gave and when it was written."},
+    {"id": "TSK-8", "name": "Invitations: the reader's name on the link", "features": ["FEA-9", "FEA-10"], "role": null, "loop": "LOOP-5", "state": "ready", "result": null, "landed_ms": null, "claimed": false, "text": "A link made for one reader carries that reader's name. Taking one reader's link away leaves the others' working, which FEA-10 needs too."},
+    {"id": "TSK-9", "name": "Check invitations by hand on DEV", "features": ["FEA-9"], "role": null, "loop": "LOOP-5", "state": "ready", "result": null, "landed_ms": null, "claimed": false, "text": "Invite two readers by name, open each link, take one away, and record what each reader then sees."},
+    {"id": "TSK-10", "name": "Invite a reader by e-mail", "features": ["FEA-9"], "role": null, "loop": null, "state": "ready", "result": "It waits on the answer to ASK-2.", "landed_ms": null, "claimed": false, "text": "Send the invitation by e-mail. Only worth building if an invited reader needs an account."},
+    {"id": "TSK-11", "name": "Books with no date come first, not last", "features": ["FEA-13"], "role": null, "loop": "LOOP-1", "state": "finished", "result": "Books with no date now come last.", "landed_ms": "2026-03-18T08:30Z", "claimed": false, "text": "Sorting by date put books with no date first instead of last."},
+    {"id": "TSK-12", "name": "A long name runs off the invitation", "features": ["FEA-9"], "role": null, "loop": "LOOP-8", "state": "ready", "result": null, "landed_ms": null, "claimed": false, "text": "A reader's name longer than forty letters runs off the invitation."},
+    {"id": "TSK-13", "name": "A link taken away still opened the list", "features": ["FEA-10"], "role": null, "loop": "LOOP-6", "state": "finished", "result": "A link that is taken away stops opening the list at once.", "landed_ms": "2026-03-21T11:59Z", "claimed": false, "text": "A link that was taken away still opened the list for an hour."},
+    {"id": "TSK-14", "name": "Search misses a word in the middle of a title", "features": ["FEA-6"], "role": null, "loop": null, "state": "dropped", "result": "Accepted as a known limit of search.", "landed_ms": null, "claimed": false, "text": "Search does not find a title by a word in the middle of it."},
+    {"id": "TSK-15", "name": "Cannot go on: notes need the store that FEA-11 builds", "features": ["FEA-12"], "role": null, "loop": "LOOP-7", "state": "ready", "result": null, "landed_ms": null, "claimed": false, "text": "Notes kept with no connection are written to the same store as the books, and that store is FEA-11's, which has not been started. There is nothing to build this on until it is."},
+    {"id": "TSK-16", "name": "Take variation B of FEA-9 off DEV", "features": ["FEA-9"], "role": "dev_down", "loop": null, "state": "running", "result": null, "landed_ms": null, "claimed": false, "text": "Take variation B of FEA-9 off DEV, by the Product's own steps."}
+  ],
+  "checks": [
+    { "id": "CHK-1", "name": "The full check", "kind": "full", "passed": true, "at_ms": "2026-03-10T15:00Z", "by": "checker", "minutes": 14, "features": ["FEA-1", "FEA-2", "FEA-3", "FEA-4"] },
+    { "id": "CHK-2", "name": "Speed: screens", "kind": "speed", "passed": false, "at_ms": "2026-03-10T16:00Z", "by": "checker", "minutes": 6, "features": [] },
+    { "id": "CHK-3", "name": "The acceptance test of OUT-1", "kind": "acceptance", "passed": true, "at_ms": "2026-03-18T10:00Z", "by": "checker", "minutes": 9, "features": [] },
+    { "id": "CHK-4", "name": "Speed: server", "kind": "speed", "passed": false, "at_ms": "2026-03-15T10:00Z", "by": "checker", "minutes": 4, "features": [] },
+    { "id": "CHK-5", "name": "The full check", "kind": "full", "passed": true, "at_ms": "2026-03-19T10:00Z", "by": "checker", "minutes": 17, "features": ["FEA-1", "FEA-2", "FEA-3", "FEA-4", "FEA-5", "FEA-6", "FEA-7", "FEA-10", "FEA-13"] },
+    { "id": "CHK-6", "name": "Speed: screens", "kind": "speed", "passed": false, "at_ms": "2026-03-19T11:00Z", "by": "checker", "minutes": 6, "features": [] },
+    { "id": "CHK-7", "name": "Speed: screens (did not run every step)", "kind": "speed", "passed": true, "at_ms": "2026-03-20T11:00Z", "by": "checker", "minutes": 2, "features": [] }
+  ],
+  "asks": [
+    { "id": "ASK-1", "state": "open", "holds": true, "kind": "dates", "question": "REL-3 “Later” has no dates. When does it start, and when is it due?", "default": null, "means": "Until it has dates it stays outside the Product's Velocity, and its two Features are not started.", "ran_on_default": false, "line": 1, "raised_ms": "2026-03-20T16:00Z", "raised_by": "provost", "thing": { "kind": "release", "id": "REL-3", "name": "Later" }, "his_alone": true, "gives": "date", "touches": ["REL-3", "FEA-11", "FEA-12"] },
+    { "id": "ASK-2", "state": "open", "holds": false, "kind": "choice", "question": "Should an invited reader need an account, or is the link enough?", "default": "The link is enough.", "means": "FEA-9 is being built with the link alone; TSK-10 stays open.", "ran_on_default": true, "line": 1, "raised_ms": "2026-03-20T14:20Z", "raised_by": "builder", "thing": { "kind": "feature", "id": "FEA-9", "name": "Invite a reader by name" }, "touches": ["FEA-9", "TSK-10"], "run": "RUN-7" },
+    { "id": "ASK-3", "state": "parked", "holds": false, "kind": "choice", "question": "Should a book read offline keep its cover picture, or only its words?", "default": "Only its words.", "means": "Nothing is built on it yet: FEA-12 is planned.", "ran_on_default": false, "line": 1, "raised_ms": "2026-03-16T10:00Z", "raised_by": "provost", "thing": { "kind": "feature", "id": "FEA-12", "name": "Keep notes with no connection" }, "touches": ["FEA-12"] },
+    { "id": "ASK-4", "state": "open", "holds": true, "kind": "secrets", "question": "A key for the made-up mail sender", "default": null, "means": "TSK-10 sends an invitation by e-mail on DEV; without the key it cannot be tried there.", "ran_on_default": false, "line": 1, "raised_ms": "2026-03-20T15:10Z", "raised_by": "builder", "thing": { "kind": "feature", "id": "FEA-9", "name": "Invite a reader by name" }, "his_alone": true, "gives": "secret", "secret_name": "MAIL_KEY", "touches": ["FEA-9", "TSK-10"], "run": "RUN-7" },
+    { "id": "ASK-5", "state": "open", "holds": false, "kind": "figure", "question": "A new cost figure", "default": null, "means": "Your last is of 03-18. What has been spent since is only estimated.", "ran_on_default": false, "line": 1, "raised_ms": "2026-03-20T12:00Z", "raised_by": "provost", "thing": null, "his_alone": true, "gives": "figure", "touches": [] }
+  ],
+  "figures": [
+    { "id": "COST-2", "given_ms": "2026-03-18T12:05Z", "as_of_ms": "2026-03-18T12:00Z", "total_cents": 59600, "parts": [ { "label": "Model", "kind": "model", "cents": 56000 }, { "label": "Hosting", "kind": "hosting", "cents": 3600 } ] },
+    { "id": "COST-1", "given_ms": "2026-03-10T12:10Z", "as_of_ms": "2026-03-10T12:00Z", "total_cents": 32000, "parts": [ { "label": "Model", "kind": "model", "cents": 30000 }, { "label": "Hosting", "kind": "hosting", "cents": 2000 } ] }
+  ],
+  "budget": { "cap_cents": 100000, "capped": ["REL-2"], "starts": "2026-03-01", "due": "2026-04-10" },
+  "caps": [
+    { "release": "REL-1", "name": "First light", "cap_cents": 40000, "spent_at_start_cents": 0, "room_cents": 8000, "nearest": false },
+    { "release": "REL-2", "name": "Shelves", "cap_cents": 100000, "spent_at_start_cents": 32000, "room_cents": 30050, "nearest": true },
+    { "release": "REL-3", "name": "Later", "cap_cents": 150000, "spent_at_start_cents": 32000, "room_cents": 80050, "nearest": false }
+  ],
+  "machines": [
+    { "name": "preview-1", "what": "serves the pages for the acceptance steps", "host": "made-up-host", "hour_cents": 9, "up": true, "from_ms": "2026-03-19T09:00Z", "to_ms": null, "cents": 459, "claimed": true },
+    { "name": "build-1", "what": "builds and runs the full check", "host": "made-up-host", "hour_cents": 42, "up": false, "from_ms": null, "to_ms": "2026-03-20T14:00Z", "cents": 252, "claimed": true }
+  ],
+  "docs": {
+    "vision.md": { "revision": 2, "changed_ms": "2026-03-02T09:00Z", "text": "# Lantern\n\nA reading list you keep for yourself and can share with a friend.\n\n- Adding a book takes one line.\n- A list can be read by anyone who has its link.\n- It works on a train with no connection.\n" },
+    "way/working.md": { "revision": 1, "changed_ms": "2026-03-02T09:10Z", "text": "# The way of working\n\nOne loop is one hour or less. Each Feature has acceptance steps, and the full check runs them all.\n" },
+    "way/bars.md": { "revision": 1, "changed_ms": "2026-03-12T09:00Z", "text": "# Lantern's bars\n\n## PROD\n\nEvery test, the two speed checks, and the night-mode walk on a phone.\n" },
+    "features/FEA-8.md": { "revision": 3, "changed_ms": "2026-03-19T16:00Z", "text": "# FEA-8 Comments on a shared book\n\nA reader who has the link can leave a comment under a book. The owner sees every comment.\n\n## Acceptance\n\n1. A reader writes a comment and sees it at once.\n2. The owner sees it with the name its writer gave.\n3. <b>No markup is drawn</b>: a comment is shown as its writer typed it.\n" },
+    "features/FEA-9.md": { "revision": 1, "changed_ms": "2026-03-20T13:30Z", "text": "# FEA-9 Invite a reader by name\n\nThe owner makes a link for one named reader and can take that one link away.\n" },
+    "releases/REL-2.md": { "revision": 2, "changed_ms": "2026-03-11T09:00Z", "text": "# REL-2 Shelves\n\nShelves, search, and sharing in parts. Due 2026-03-30; no more than $1,000.00.\n" },
+    "outcomes/OUT-2.md": { "revision": 1, "changed_ms": "2026-03-03T09:00Z", "text": "# OUT-2 Sharing\n\nA list, or one shelf of it, can be read by the people its owner chooses, and by no one else.\n" }
+  },
+  "report": { "outcomes_achieved": 1 },
+  "history": [
+    { "n": 142, "at_ms": "2026-03-20T16:00Z", "happened_ms": null, "line": 1, "command": "ask", "cause": "REL-3 has no dates", "who": { "kind": "provost", "name": null }, "things": [ { "kind": "ask", "id": "ASK-1", "name": null, "href": null }, { "kind": "release", "id": "REL-3", "name": "Later", "href": "/p/lantern/r/REL-3" } ], "changed": [] },
+    { "n": 141, "at_ms": "2026-03-20T15:00Z", "happened_ms": null, "line": 1, "command": "feature status", "cause": "FND-4 came back on DEV; the fix is in LOOP-5", "who": { "kind": "agent", "name": "builder on the main line" }, "things": [ { "kind": "feature", "id": "FEA-10", "name": "Stop sharing a list", "href": "/p/lantern/f/FEA-10" } ], "changed": [ { "kind": "feature", "id": "FEA-10", "field": "status", "from": "done", "to": "building" } ] },
+    { "n": 140, "at_ms": "2026-03-20T14:40Z", "happened_ms": null, "line": 1, "command": "finding open", "cause": null, "who": { "kind": "agent", "name": "builder on the main line" }, "things": [ { "kind": "finding", "id": "FND-3", "name": null, "href": null }, { "kind": "feature", "id": "FEA-9", "name": "Invite a reader by name", "href": "/p/lantern/f/FEA-9" } ], "changed": [] },
+    { "n": 139, "at_ms": "2026-03-20T14:20Z", "happened_ms": null, "line": 1, "command": "ask", "cause": null, "who": { "kind": "agent", "name": "builder on the main line" }, "things": [ { "kind": "ask", "id": "ASK-2", "name": null, "href": null }, { "kind": "feature", "id": "FEA-9", "name": "Invite a reader by name", "href": "/p/lantern/f/FEA-9" } ], "changed": [] },
+    { "n": 138, "at_ms": "2026-03-20T14:00Z", "happened_ms": null, "line": 1, "command": "loop launch", "cause": null, "who": { "kind": "agent", "name": "builder on the main line" }, "things": [ { "kind": "loop", "id": "LOOP-5", "name": null, "href": null } ], "changed": [] },
+    { "n": 137, "at_ms": "2026-03-20T11:00Z", "happened_ms": null, "line": 1, "command": "check", "cause": null, "who": { "kind": "agent", "name": "checker" }, "things": [ { "kind": "check", "id": "CHK-7", "name": "Speed: screens (did not run every step)", "href": null } ], "changed": [] },
+    { "n": 136, "at_ms": "2026-03-20T09:00Z", "happened_ms": null, "line": 1, "command": "feature status", "cause": null, "who": { "kind": "agent", "name": "builder on the main line" }, "things": [ { "kind": "feature", "id": "FEA-8", "name": "Comments on a shared book", "href": "/p/lantern/f/FEA-8" } ], "changed": [ { "kind": "feature", "id": "FEA-8", "field": "status", "from": "building", "to": "done" } ] },
+    { "n": 135, "at_ms": "2026-03-20T09:00Z", "happened_ms": null, "line": 1, "command": "loop land", "cause": null, "who": { "kind": "agent", "name": "builder on the main line" }, "things": [ { "kind": "loop", "id": "LOOP-4", "name": null, "href": null } ], "changed": [] },
+    { "n": 134, "at_ms": "2026-03-19T12:00Z", "happened_ms": null, "line": 1, "command": "finding accept", "cause": "a known limit of search", "who": { "kind": "owner", "name": null }, "things": [ { "kind": "finding", "id": "FND-5", "name": null, "href": null } ], "changed": [ { "kind": "finding", "id": "FND-5", "field": "state", "from": "open", "to": "accepted" } ] },
+    { "n": 133, "at_ms": "2026-03-18T12:05Z", "happened_ms": "2026-03-18T12:00Z", "line": 1, "command": "give", "cause": null, "who": { "kind": "owner", "name": null }, "things": [ { "kind": "cost", "id": "COST-2", "name": null, "href": "/p/lantern/cost" } ], "changed": [] }
+  ]
+}

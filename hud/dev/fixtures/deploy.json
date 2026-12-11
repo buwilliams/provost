@@ -1,0 +1,228 @@
+{
+ "about": "Made-up answers for the stand-in kernel's `place?deploy=true` (the Product's Deploy tab): where each of the made-up Lantern's three bars stands, by canned checks. Nothing here is real and nothing is worked out: for each bar, the checks a pass stands on and the checks a red stands on are written here, and `standing` says which the main line (line 1) shows; a line not named, and any other Product, shows no check recorded. POST /dev/bars moves them. `since`: passes landed after the commit the bar was asked of. `not_on_dev`: commits DEV does not serve while it is behind.",
+ "lantern": {
+    "no_bar": 7,
+  "standing": {
+   "1": {
+    "main": "pass",
+    "dev": "pass",
+    "prod": "red"
+   }
+  },
+  "landed": {
+   "loop": "LOOP-6",
+   "feature": "FEA-10",
+   "commit": "4f2a91c07b3e5d6a7b8c9d0e1f2a3b4c5d6e7f80",
+   "at_ms": "2026-03-20T15:40Z"
+  },
+  "served_since_ms": "2026-03-21T09:20Z",
+  "not_on_dev": 1,
+  "since": {
+   "dev": 1,
+   "prod": 1
+  },
+  "checks": {
+   "main": {
+    "commit": "4f2a91c07b3e5d6a7b8c9d0e1f2a3b4c5d6e7f80",
+    "pass": [
+     {
+      "id": "CHK-8",
+      "name": "the whole suite",
+      "kind": "full",
+      "speed_kind": null,
+      "outcome": null,
+      "complete": true,
+      "met": true,
+      "passed": 212,
+      "failed": 0,
+      "not_measured": 0,
+      "minutes": 4,
+      "by": "builder",
+      "at_ms": "2026-03-20T15:38Z"
+     }
+    ],
+    "red": [
+     {
+      "id": "CHK-8",
+      "name": "the whole suite",
+      "kind": "full",
+      "speed_kind": null,
+      "outcome": null,
+      "complete": true,
+      "met": false,
+      "passed": 209,
+      "failed": 3,
+      "not_measured": 0,
+      "minutes": 4,
+      "by": "builder",
+      "at_ms": "2026-03-20T15:38Z"
+     }
+    ]
+   },
+   "dev": {
+    "commit": "9b1d3e5a7c2044d1a0c6f3b2e8d7a5c4b3a29180",
+    "pass": [
+     {
+      "id": "CHK-11",
+      "name": "Read a list with no connection",
+      "kind": "step",
+      "speed_kind": null,
+      "outcome": "OUT-3",
+      "complete": true,
+      "met": true,
+      "passed": 2,
+      "failed": 0,
+      "not_measured": 0,
+      "minutes": null,
+      "by": "the session",
+      "at_ms": "2026-03-21T09:18Z"
+     },
+     {
+      "id": "CHK-10",
+      "name": "Share a list by its link",
+      "kind": "step",
+      "speed_kind": null,
+      "outcome": "OUT-2",
+      "complete": true,
+      "met": true,
+      "passed": 3,
+      "failed": 0,
+      "not_measured": 0,
+      "minutes": null,
+      "by": "the session",
+      "at_ms": "2026-03-21T09:16Z"
+     },
+     {
+      "id": "CHK-9",
+      "name": "Add a book and mark it read",
+      "kind": "step",
+      "speed_kind": null,
+      "outcome": "OUT-1",
+      "complete": true,
+      "met": true,
+      "passed": 4,
+      "failed": 0,
+      "not_measured": 0,
+      "minutes": null,
+      "by": "the session",
+      "at_ms": "2026-03-21T09:14Z"
+     }
+    ],
+    "red": [
+     {
+      "id": "CHK-11",
+      "name": "Read a list with no connection",
+      "kind": "step",
+      "speed_kind": null,
+      "outcome": "OUT-3",
+      "complete": true,
+      "met": true,
+      "passed": 2,
+      "failed": 0,
+      "not_measured": 0,
+      "minutes": null,
+      "by": "the session",
+      "at_ms": "2026-03-21T09:18Z"
+     },
+     {
+      "id": "CHK-10",
+      "name": "Share a list by its link",
+      "kind": "step",
+      "speed_kind": null,
+      "outcome": "OUT-2",
+      "complete": true,
+      "met": false,
+      "passed": 2,
+      "failed": 1,
+      "not_measured": 0,
+      "minutes": null,
+      "by": "the session",
+      "at_ms": "2026-03-21T09:16Z"
+     },
+     {
+      "id": "CHK-9",
+      "name": "Add a book and mark it read",
+      "kind": "step",
+      "speed_kind": null,
+      "outcome": "OUT-1",
+      "complete": true,
+      "met": true,
+      "passed": 4,
+      "failed": 0,
+      "not_measured": 0,
+      "minutes": null,
+      "by": "the session",
+      "at_ms": "2026-03-21T09:14Z"
+     }
+    ]
+   },
+   "prod": {
+    "commit": "9b1d3e5a7c2044d1a0c6f3b2e8d7a5c4b3a29180",
+    "pass": [
+     {
+      "id": "CHK-14",
+      "name": "Screens under a second",
+      "kind": "speed",
+      "speed_kind": "screens",
+      "outcome": null,
+      "complete": true,
+      "met": true,
+      "passed": 20,
+      "failed": 0,
+      "not_measured": 0,
+      "minutes": null,
+      "by": "the session",
+      "at_ms": "2026-03-21T10:40Z"
+     },
+     {
+      "id": "CHK-13",
+      "name": "Everything Lantern checks",
+      "kind": "full",
+      "speed_kind": null,
+      "outcome": null,
+      "complete": true,
+      "met": true,
+      "passed": 212,
+      "failed": 0,
+      "not_measured": 0,
+      "minutes": 38,
+      "by": "the session",
+      "at_ms": "2026-03-21T10:38Z"
+     }
+    ],
+    "red": [
+     {
+      "id": "CHK-14",
+      "name": "Screens under a second",
+      "kind": "speed",
+      "speed_kind": "screens",
+      "outcome": null,
+      "complete": true,
+      "met": false,
+      "passed": 16,
+      "failed": 4,
+      "not_measured": 0,
+      "minutes": null,
+      "by": "the session",
+      "at_ms": "2026-03-21T10:40Z"
+     },
+     {
+      "id": "CHK-13",
+      "name": "Everything Lantern checks",
+      "kind": "full",
+      "speed_kind": null,
+      "outcome": null,
+      "complete": true,
+      "met": false,
+      "passed": 209,
+      "failed": 3,
+      "not_measured": 0,
+      "minutes": 38,
+      "by": "the session",
+      "at_ms": "2026-03-21T10:38Z"
+     }
+    ]
+   }
+  }
+ }
+}

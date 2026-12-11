@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+kernel/target/
+hud/node_modules/
+hud/dist/
+serve.pid
+serve.log
+provost.jar

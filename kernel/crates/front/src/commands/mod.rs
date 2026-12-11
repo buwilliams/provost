@@ -1,0 +1,61 @@
+//! The commands, one file each. A file declares its command once and
+//! registers it with the list; nothing else lists commands.
+
+mod ask_raise;
+mod change;
+mod changed;
+mod check_record;
+// The file of the command named "commands".
+#[allow(clippy::module_inception)]
+mod commands;
+mod configure;
+mod conversation;
+mod cost;
+mod decide;
+mod delete;
+mod deploy_record;
+mod dev;
+mod drop;
+mod feature_status;
+mod give;
+mod halt;
+mod history;
+mod leaving;
+mod limit;
+mod load;
+mod loop_land;
+mod loop_start;
+pub(crate) mod machines;
+mod main;
+mod make;
+mod measures;
+mod r#move;
+mod needs;
+mod park;
+mod pause;
+mod place;
+mod reply;
+mod report;
+mod resume;
+mod run;
+mod run_start;
+mod runs;
+mod say;
+mod seen;
+mod since;
+mod spec_read;
+mod spec_write;
+mod stand;
+mod standard;
+mod standing;
+mod take_back;
+mod task_finish;
+mod task_park;
+pub(crate) mod terminal_open;
+mod terminal_type;
+mod token;
+mod tokens;
+mod turn_end;
+mod vetted;
+mod wake_at;
+mod window_open;

@@ -1,0 +1,118 @@
+/* Variations: the lines of work of one Product, Outcome or Feature. Carried over from the picture
+   (the design picture); the part's own line (.vline) is in style.css. */
+
+/* the switch: which line is in view, and the way to another */
+.lt{display:inline-flex;border:1px solid var(--ctl);border-radius:6px;overflow:hidden;min-width:0;background:var(--sur)}
+.lt a{display:block;font-size:12px;line-height:22px;padding:0 9px;color:var(--ink2);text-decoration:none;border-left:1px solid var(--ctl);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:30px}
+.lt a:first-child{border-left:0;flex:none}
+.lt a b{font-weight:650;color:var(--ink)}
+.lt a b+span{margin-left:6px}
+.lt a:hover{background:var(--hover);color:var(--ink)}
+.lt a.on,.lt a.on:hover{background:var(--ink);color:var(--on)}
+.lt a.on b{color:var(--on)}
+.lt a:focus-visible{outline:2px solid var(--focus2);outline-offset:-2px}
+.hd h1 .tag{margin-left:8px;vertical-align:3px}
+
+/* the variation in view: what it tries, and where it stands */
+.vin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 18px;align-items:start;margin:-4px 2px 12px;padding:1px 0 2px 10px;border-left:2px solid var(--ink);font-size:12.5px;line-height:1.45}
+.vin .w{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vin .a{display:flex;gap:16px;align-items:center;white-space:nowrap;font-size:12px}
+.vin .a .btn{height:26px}
+.vin .a .chosen{font-weight:650}
+.vin .a .chosen.could_not{white-space:normal;max-width:340px}
+.vin .s{grid-column:1/3;font-size:12px;color:var(--mut)}
+.dvn{color:var(--ink2);font-weight:600;font-size:12.5px;white-space:nowrap}
+
+/* the small form of a new variation: one quiet line under it */
+.nf.newv .quiet{font-size:12px;color:var(--mut);margin:4px 0 0;line-height:1.45}
+
+/* the tag on a row of a thing that has variations, and whose figures the banner shows */
+a.tag.vcount{text-decoration:none;margin-left:2px}
+a.tag.vcount:hover{border-color:var(--ink);color:var(--ink)}
+#banner .subj .name .tag{margin-left:8px;vertical-align:3px}
+#where .crumbs .ln,#rail .s em .ln{font-weight:400}
+
+/* on DEV at your word: where a line's DEV stands, the same states under the switch and in the side-by-side view */
+.vq{white-space:nowrap;color:var(--mut);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;cursor:pointer;font-size:12px;font-weight:400;padding:0}
+.vq:hover{color:var(--ink)}
+button.vact{padding:0;font-size:inherit}
+.dvn.none{color:var(--mut);font-weight:400}
+.dvs{display:block;font-size:12px;color:var(--mut);margin-top:4px;line-height:1.45;white-space:normal}
+.dvs>span{display:block}
+.dvp .err,.chp .err{display:block;font-size:12px;margin-top:4px;white-space:normal}
+/* the small confirm: the sizes with their price, where it is spent, the button that does it and the way out */
+.vdp{display:flex;flex-wrap:wrap;gap:3px 20px;align-items:baseline;border:1px solid var(--ink);border-radius:8px;background:var(--sur);padding:9px 12px 10px;font-size:12.5px;line-height:1.45;white-space:normal;color:var(--ink);font-weight:400}
+.vdp>b{flex:1 0 100%;font-size:16px;line-height:20px;margin:0 0 2px}
+.vdp label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 6px;align-items:baseline;cursor:pointer;flex:1 0 100%;margin-top:2px}
+.vdp label input{margin:0;position:relative;top:1px;accent-color:var(--ink)}
+.vdp label .n{font-weight:600}
+.vdp label .c{grid-column:2;color:var(--ink2);white-space:normal}
+.vdp label .c.about{color:var(--mut);font-size:12px}
+.vdp p{flex:1 0 100%;font-size:12px;color:var(--mut);margin:2px 0 0}
+.vdp p.does,.vdp p.caps,.vdp p.room{color:var(--ink2)}
+.vdp p.err{color:var(--acc);font-weight:600}
+.vdp .bt{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:7px}
+.vdp a.btn{text-decoration:none}
+
+/* under the switch: the DEV state and its act beside the words, what else is true of it on the next row */
+.vin{grid-template-columns:minmax(0,1fr) auto auto}
+.vin .w{grid-column:1;grid-row:1}
+.vin .dvp,.vin .chp{display:contents}
+.vin .dvh{grid-column:2;grid-row:1;white-space:nowrap;font-size:12px;display:flex;gap:8px;align-items:center}
+.vin .chh{grid-column:3;grid-row:1;white-space:nowrap;font-size:12px;display:flex;gap:12px;align-items:center}
+.vin .dvh .btn,.vin .chh .btn{height:26px}
+.vin .dvs,.vin .vdp,.vin .err,.vin .s{grid-column:1/-1}
+.vin .dvs{margin-top:0}
+.vin .dvs>span{display:inline}
+.vin .dvs>span+span::before{content:"\00a0\00b7\00a0"}
+.vin .vdp{margin:7px 0 2px}
+.vin .is{font-weight:650}
+.vin .is.could_not{white-space:normal;max-width:340px}
+
+/* the variations of one thing, side by side: a column each, the same rows in the same order */
+.cmpw{padding:2px 18px 4px;overflow-x:auto}
+.cmp{table-layout:fixed}
+.cmp td,.cmp th{padding:6px 16px 6px 0;vertical-align:top;white-space:normal;font-size:12.5px;line-height:1.45}
+.cmp th{text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--ink);padding-top:9px;padding-bottom:7px;border-bottom:1px solid var(--ink);font-weight:400}
+.cmp th .tl{display:block;min-height:22px;white-space:nowrap}
+.cmp th b{font-size:15px;font-weight:650;margin-right:6px}
+.cmp th .op{font-size:12px}
+.cmp td.rh{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);padding-top:8px}
+.cmp td b{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums;margin-right:6px}
+.cmp td small{font-size:12px;color:var(--ink2);white-space:nowrap;display:inline-block}
+.cmp .iv{background:var(--cur)}
+.cmp td+td,.cmp th+th{padding-left:12px}
+.cmp tr:last-child td{border-bottom:0}
+.cmp .none{color:var(--mut)}
+.cmp .is{font-weight:600}
+.cmp .wt4{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.cmp td b.dvn{color:var(--ink2);font-weight:600;font-size:12.5px;white-space:normal}
+.cmp td .dvn{margin-right:6px}
+.cmp td .dvh .vact{white-space:nowrap}
+.cmp .vdp{margin-top:7px;padding:8px 10px 9px}
+.cmp .vdp>b{font-size:16px;font-weight:400;margin:0 0 2px}
+.cmp ul.dif{list-style:none;margin:0;padding:0;font-size:12px;color:var(--ink2)}
+.cmp .chosen a{font-weight:400}
+.cmp td .undo{display:block;margin-top:4px;font-size:12px}
+/* lines of work set aside, and kept; and the ones that have landed */
+.vp{padding:10px 18px 6px;margin-top:12px}
+.vp .h2r{margin-bottom:6px}
+.vrow{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:1px 14px;align-items:baseline;padding:6px 0 7px;border-top:1px solid var(--line2);font-size:12.5px;line-height:1.4;color:var(--mut)}
+.vrow .nm b{font-weight:650;color:var(--ink2)}
+.vrow .s{grid-column:2;font-size:12px}
+.vrow .a{grid-column:3;grid-row:1;display:flex;gap:14px;white-space:nowrap;font-size:12px;align-items:baseline}
+.vrow .a .q{color:var(--mut);padding:0;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.vrow .del{grid-column:1/-1;margin:6px 0 4px;color:var(--ink)}
+.vrow .del input{height:26px;width:64px;border:1px solid var(--ctl);border-radius:6px;padding:0 8px;font:inherit;background:var(--sur)}
+.vrow .err{grid-column:1/-1}
+/* a column is never narrower than 190px: with many lines the table scrolls sideways inside its card */
+.cmp col.lb{width:138px}
+.cmp.n1{min-width:328px}.cmp.n2{min-width:518px}.cmp.n3{min-width:708px}.cmp.n4{min-width:898px}
+.cmp.n5{min-width:1088px}.cmp.n6{min-width:1278px}.cmp.n7{min-width:1468px}.cmp.n8{min-width:1658px}
+.card .sub2.how{margin-top:6px}
+
+/* after a choice at the Product's level: which line the main line was; a ?put= that cannot open; a DEV that does not answer */
+.vsay.wasvar,.vsay.putnot{font-weight:400;color:var(--ink2)}
+.cmp .is+.was{display:block;font-size:12px;color:var(--mut);margin:2px 0 4px}
+.dvn.silent{color:var(--acc)}
+.vdp.chs .price{font-size:12px;color:var(--ink2)}

@@ -1,0 +1,42 @@
+/* What needs him: the list, one row's detail, and what came from outside. The rest is the frame's own (style.css). */
+.needs{margin-top:12px}
+.nr .w small{overflow:hidden;text-overflow:ellipsis}
+.vr.pick{grid-template-columns:76px minmax(0,1.15fr) minmax(0,1fr) 64px auto;align-items:baseline}
+.vr.pick .qn a{text-decoration:none}
+.vr.pick .qn a:hover{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.vr.pick .acts{display:flex;gap:12px;justify-content:flex-end;white-space:nowrap}
+.vr.pick .acts button,.vr.pick .acts a{grid-column:auto;font-size:11.5px;color:var(--ink2);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.vr.pick .acts button:first-child{color:var(--ink);font-weight:600}
+.needs>.err{margin:8px 2px 0}
+
+.need .ph h2{white-space:normal;max-width:720px;line-height:1.2;font-size:20px}
+.need .cg .card,.need>.card,.outside .cg .card{padding:14px 18px}
+.need>.card{margin-top:14px}
+.need .card.give{border-color:var(--ink)}
+.need .card .q1{margin:0 0 8px}
+.need .card .sub2 a,.need dl.form a,.outside dl.form a,.need .pbar a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.need dl.form.t{grid-template-columns:84px minmax(0,1fr)}
+.need .card.give .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+.need .card.give input.in{height:28px;border:1px solid var(--ctl);border-radius:5px;padding:0 8px;font-size:12.5px;background:var(--sur)}
+.need .card.give input.sec{width:320px;max-width:100%}
+.need .card.give table{width:100%}
+.need .said{margin-top:14px}
+.need .said .ta{margin-bottom:8px}
+.need .said label.al{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--ink2);margin-left:6px}
+.need .dec .was{margin-left:0;color:var(--ink)}
+.need .err{margin:10px 2px 0}
+.need .given{margin:10px 2px 0;font-size:12.5px;color:var(--ink2)}
+
+.outside .ph span{white-space:normal}
+form.drop.out{flex-wrap:wrap;align-items:baseline}
+form.drop.out .wy{margin-left:auto}
+form.drop.out .ta{flex:0 0 100%}
+form.drop.out .err{flex:0 0 100%;margin:0}
+.outside .cg{margin-top:14px}
+.outside .cg .card{margin:0}
+.outside .quote{white-space:pre-wrap;overflow-wrap:anywhere;max-height:168px;overflow:auto}
+.outside .quote.back{text-decoration:line-through;color:var(--mut)}
+.outside dl.form{grid-template-columns:84px minmax(0,1fr)}
+.outside dl.form dd{white-space:pre-wrap;overflow-wrap:anywhere}
+.outside ul.did{list-style:none;margin:4px 0 0;font-size:12px;color:var(--ink2)}
+.vr .nd{color:var(--mut)}

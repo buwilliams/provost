@@ -1,0 +1,36 @@
+/* A Markdown document, drawn whole at the width of the page it is on: no scrolling box around it and no narrow
+   column inside it (item 262). A table or a block of code that is wider keeps its own sideways scroll. Only the palette's own roles are used. */
+.doc.md{font:13px/1.6 var(--sans);color:var(--ink);background:var(--tint);border:1px solid var(--line2);border-radius:6px;padding:12px 16px;overflow-wrap:anywhere}
+.doc.md>*+*,.doc.md blockquote>*+*,.doc.md li>*+*{margin-top:.7em}
+.doc.md h3,.doc.md h4,.doc.md h5,.doc.md h6{font-family:var(--serif);font-weight:400;letter-spacing:-.01em;color:var(--ink);line-height:1.3;text-transform:none}
+.doc.md .md-h1{font-size:19px}
+.doc.md .md-h2{font-size:16.5px}
+.doc.md .md-h3{font-size:14px;font-family:var(--sans);font-weight:600;letter-spacing:0}
+.doc.md .md-h4,.doc.md .md-h5,.doc.md .md-h6{font-size:13px;font-family:var(--sans);font-weight:650;letter-spacing:0}
+.doc.md .md-h5,.doc.md .md-h6{color:var(--ink2)}
+.doc.md>*+h3,.doc.md>*+h4{margin-top:1.3em}
+.doc.md>*+h5,.doc.md>*+h6{margin-top:1.1em}
+.doc.md .md-h1+*,.doc.md .md-h2+*,.doc.md .md-h3+*,.doc.md .md-h4+*,.doc.md .md-h5+*,.doc.md .md-h6+*{margin-top:.4em}
+.doc.md strong{font-weight:650}
+.doc.md del{color:var(--mut)}
+.doc.md a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.doc.md a:hover{text-decoration-color:var(--ink)}
+.doc.md .md-target{color:var(--mut)}
+.doc.md ul,.doc.md ol{padding-left:22px}
+.doc.md li+li{margin-top:.2em}
+.doc.md li>ul,.doc.md li>ol{margin-top:.2em}
+.doc.md li.md-task{list-style:none}
+.doc.md li.md-task>input,.doc.md li.md-task>p:first-child>input{margin:0 6px 0 -19px;vertical-align:-2px;accent-color:var(--ink2)}
+.doc.md .md-more{color:var(--ink2);border-top:1px solid var(--line2);padding-top:.7em}
+.doc.md code{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--sur);border:1px solid var(--line2);border-radius:3px;padding:0 3px}
+.doc.md pre{background:var(--sur);border:1px solid var(--line2);border-radius:5px;padding:8px 10px;overflow-x:auto;overflow-wrap:normal;max-width:none}
+.doc.md pre code{background:none;border:0;padding:0;white-space:pre}
+.doc.md blockquote{border-left:2px solid var(--line);padding-left:12px;color:var(--ink2)}
+.doc.md hr{border:0;border-top:1px solid var(--line)}
+.doc.md>.md-tw{max-width:none}
+.doc.md .md-tw{overflow-x:auto}
+.doc.md table{width:auto;max-width:100%;border-collapse:collapse}
+.doc.md th,.doc.md td{font-size:12.5px;line-height:1.45;padding:4px 10px;border:1px solid var(--line2);vertical-align:top;text-align:left;white-space:normal;overflow-wrap:break-word}
+.doc.md th{font-weight:650;color:var(--ink);background:var(--sur);text-transform:none;letter-spacing:0}
+.doc.md th.md-c,.doc.md td.md-c{text-align:center}
+.doc.md th.md-r,.doc.md td.md-r{text-align:right}

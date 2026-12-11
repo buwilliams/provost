@@ -1,0 +1,254 @@
+{
+ "about": "Made-up data for building and photographing the HUD: runs of a Product that exists nowhere. No model was called for any of it. A time in a key ending in _ms is written as text here and turned into milliseconds by fake-kernel.mjs. One answer for each verdict; the stand-in gives the one that fits the Product's hold, or the one named by POST /dev/leaving?verdict=. It adds the frame, work, the runs, the machines and the record.",
+ "verdicts": {
+  "runs_within_limits": {
+   "verdict": "runs_within_limits",
+   "stops": [
+    {
+     "what": "stretch_limit",
+     "holds_now": false,
+     "room_cents": 1500,
+     "at_ms": null
+    },
+    {
+     "what": "product_cap",
+     "holds_now": false,
+     "room_cents": 29550,
+     "at_ms": null
+    },
+    {
+     "what": "nothing_left",
+     "holds_now": false,
+     "room_cents": null,
+     "at_ms": null
+    }
+   ],
+   "rate": {
+    "cents_per_hour": 64,
+    "from_ms": "2026-03-20T08:05Z",
+    "to_ms": "2026-03-20T09:41Z",
+    "runs": 3
+   },
+   "thrashing": {
+    "label": "loop",
+    "features": [],
+    "open_tasks": 5,
+    "idle_sessions": 0,
+    "problem": false
+   },
+   "room": {
+    "nearest_cap": {
+     "release": "REL-2",
+     "cap_cents": 100000,
+     "room_cents": 29550
+    }
+   },
+   "limits": {
+    "stretch": {
+     "cents": 2000,
+     "set_ms": "2026-03-21T11:50Z",
+     "spent_since_cents": 500,
+     "room_cents": 1500
+    },
+    "run": {
+     "stall_minutes": 15
+    },
+    "terminal_idle_minutes": 30,
+    "starts_per_minute": 4,
+    "caps": [
+     {
+      "release": "REL-2",
+      "name": "Shelves",
+      "cap_cents": 100000,
+      "room_cents": 29550,
+      "nearest": true
+     },
+     {
+      "release": "REL-3",
+      "name": "Later",
+      "cap_cents": 150000,
+      "room_cents": 79550,
+      "nearest": false
+     }
+    ]
+   }
+  },
+  "runs_without_limit": {
+   "verdict": "runs_without_limit",
+   "stops": [
+    {
+     "what": "product_cap",
+     "holds_now": false,
+     "room_cents": 29550,
+     "at_ms": null
+    },
+    {
+     "what": "nothing_left",
+     "holds_now": false,
+     "room_cents": null,
+     "at_ms": null
+    }
+   ],
+   "rate": {
+    "cents_per_hour": 64,
+    "from_ms": "2026-03-20T08:05Z",
+    "to_ms": "2026-03-20T09:41Z",
+    "runs": 3
+   },
+   "thrashing": {
+    "label": "loop",
+    "features": [],
+    "open_tasks": 5,
+    "idle_sessions": 0,
+    "problem": false
+   },
+   "room": {
+    "nearest_cap": {
+     "release": "REL-2",
+     "cap_cents": 100000,
+     "room_cents": 29550
+    }
+   },
+   "limits": {
+    "stretch": null,
+    "run": {
+     "stall_minutes": 15
+    },
+    "terminal_idle_minutes": 30,
+    "starts_per_minute": 4,
+    "caps": [
+     {
+      "release": "REL-2",
+      "name": "Shelves",
+      "cap_cents": 100000,
+      "room_cents": 29550,
+      "nearest": true
+     },
+     {
+      "release": "REL-3",
+      "name": "Later",
+      "cap_cents": 150000,
+      "room_cents": 79550,
+      "nearest": false
+     }
+    ]
+   }
+  },
+  "nothing_runs": {
+   "verdict": "nothing_runs",
+   "stops": [
+    {
+     "what": "halt",
+     "holds_now": true,
+     "room_cents": null,
+     "at_ms": "2026-03-21T12:00Z"
+    }
+   ],
+   "rate": {
+    "cents_per_hour": 64,
+    "from_ms": "2026-03-20T08:05Z",
+    "to_ms": "2026-03-20T09:41Z",
+    "runs": 3
+   },
+   "thrashing": {
+    "label": "loop",
+    "features": [],
+    "open_tasks": 5,
+    "idle_sessions": 0,
+    "problem": false
+   },
+   "room": {
+    "nearest_cap": {
+     "release": "REL-2",
+     "cap_cents": 100000,
+     "room_cents": 29550
+    }
+   },
+   "limits": {
+    "stretch": null,
+    "run": {
+     "stall_minutes": 15
+    },
+    "terminal_idle_minutes": 30,
+    "starts_per_minute": 4,
+    "caps": [
+     {
+      "release": "REL-2",
+      "name": "Shelves",
+      "cap_cents": 100000,
+      "room_cents": 29550,
+      "nearest": true
+     },
+     {
+      "release": "REL-3",
+      "name": "Later",
+      "cap_cents": 150000,
+      "room_cents": 79550,
+      "nearest": false
+     }
+    ]
+   }
+  },
+  "waits_on_you": {
+   "verdict": "waits_on_you",
+   "stops": [
+    {
+     "what": "waits_on_you",
+     "holds_now": true,
+     "room_cents": null,
+     "at_ms": null
+    },
+    {
+     "what": "product_cap",
+     "holds_now": false,
+     "room_cents": 29550,
+     "at_ms": null
+    }
+   ],
+   "rate": {
+    "cents_per_hour": null,
+    "from_ms": null,
+    "to_ms": null,
+    "runs": 0
+   },
+   "thrashing": {
+    "label": "loop",
+    "features": [],
+    "open_tasks": 5,
+    "idle_sessions": 0,
+    "problem": false
+   },
+   "room": {
+    "nearest_cap": {
+     "release": "REL-2",
+     "cap_cents": 100000,
+     "room_cents": 29550
+    }
+   },
+   "limits": {
+    "stretch": null,
+    "run": {
+     "stall_minutes": 15
+    },
+    "terminal_idle_minutes": 30,
+    "starts_per_minute": 4,
+    "caps": [
+     {
+      "release": "REL-2",
+      "name": "Shelves",
+      "cap_cents": 100000,
+      "room_cents": 29550,
+      "nearest": true
+     },
+     {
+      "release": "REL-3",
+      "name": "Later",
+      "cap_cents": 150000,
+      "room_cents": 79550,
+      "nearest": false
+     }
+    ]
+   }
+  }
+ }
+}

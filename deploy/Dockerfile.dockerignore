@@ -1,0 +1,8 @@
+# Only the kernel's and the HUD's sources go into the build, and nothing built on this machine.
+*
+!kernel/
+!hud/
+!deploy/entrypoint.sh
+kernel/target/
+hud/node_modules/
+hud/dist/

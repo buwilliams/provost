@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Provost</title>
+<link rel="stylesheet" href="/public/sign.css">
+</head>
+<body>
+<main class="sign">
+  <div class="mark">Provost</div>
+  <h1>Sign in</h1>
+  <p class="say" id="say" role="alert" hidden></p>
+  <form method="post" action="/signin">
+    <input type="hidden" name="next" id="next" value="/">
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
+    <button type="submit">Sign in</button>
+  </form>
+  <p class="fine">One person signs in here. Agents carry tokens instead.</p>
+</main>
+<script src="/public/sign.js"></script>
+</body>
+</html>

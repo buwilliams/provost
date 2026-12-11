@@ -1,0 +1,269 @@
+{
+ "product": {
+  "id": "thimble",
+  "name": "Thimble",
+  "text": "A made-up recipe box, in an older shape. Brought in as it stood.",
+  "remote": null,
+  "main_branch": "main",
+  "paused": false
+ },
+ "change": 1,
+ "velocities": {
+  "product": {
+   "of": {
+    "kind": "product",
+    "id": "thimble",
+    "name": "Thimble"
+   },
+   "value": null,
+   "standing": "none",
+   "approx": false,
+   "frozen": false,
+   "time": null,
+   "cost": null,
+   "scope": {
+    "value": 0,
+    "done": 0,
+    "of": 0
+   },
+   "quality": {
+    "value": 1,
+    "measured": false,
+    "correctness": {
+     "value": 1,
+     "passed": 0,
+     "done": 0,
+     "measured": false
+    },
+    "speed": {
+     "value": 1,
+     "measured": false,
+     "kinds": []
+    }
+   }
+  }
+ },
+ "trend": [],
+ "pace": {
+  "standard_minutes": 60,
+  "label": "loop",
+  "last": null,
+  "loops": []
+ },
+ "estimate": {
+  "date": null,
+  "reason": "no_dated_release",
+  "left": 0,
+  "done_3d": 0,
+  "regressed_3d": 0,
+  "rate_per_day": 0,
+  "due": null,
+  "needed_per_day": null
+ },
+ "spent": {
+  "total_cents": 0,
+  "approx": false,
+  "figure_cents": null,
+  "figure_as_of_ms": null,
+  "estimated_since_cents": 0,
+  "hosting_since_cents": 0,
+  "nearest_cap": null
+ },
+ "record": {
+  "state": "no_remote",
+  "pushed_change": null,
+  "pushed_ms": null,
+  "waiting": 1,
+  "waiting_since_ms": "2026-03-21T10:00Z",
+  "reason": null,
+  "read_only": false,
+  "holder": "provost-dev"
+ },
+ "record_said": [
+  { "at_ms": "2026-03-21T09:58Z", "text": "1 entry was found written and not committed at the start; it is committed now." }
+ ],
+ "outcomes": [],
+ "releases": [],
+ "features": [],
+ "tasks": [],
+ "loops_open": [],
+ "checks": [],
+ "asks": [],
+ "figures": [],
+ "caps": [],
+ "docs": {},
+ "report": {
+  "outcomes_achieved": 0
+ },
+ "history": [
+  {
+   "n": 1,
+   "at_ms": "2026-03-21T10:00Z",
+   "happened_ms": null,
+   "line": 1,
+   "command": "make",
+   "cause": null,
+   "who": {
+    "kind": "owner",
+    "name": null
+   },
+   "things": [
+    {
+     "kind": "product",
+     "id": "thimble",
+     "name": "Thimble",
+     "href": "/p/thimble"
+    }
+   ],
+   "changed": []
+  }
+ ],
+ "bring": {
+  "from": "repository",
+  "where": "../thimble",
+  "words": "It is in the folder ../thimble. Bring it in as it stands, and tell me what is done and what is left.",
+  "commit": "4c1d9e07a2b35f6e8d90c1a2b3c4d5e6f7a8b9c0",
+  "loaded": {
+   "outcomes": [
+    {
+     "id": "OUT-1",
+     "name": "A recipe box you can keep and hand on",
+     "features_done": 2,
+     "features_total": 4,
+     "achieved": false,
+     "test": "none",
+     "needs": 0
+    }
+   ],
+   "releases": [
+    {
+     "id": "REL-1",
+     "name": "As it stood",
+     "state": "open",
+     "starts": null,
+     "due": null,
+     "met_ms": null,
+     "current": true,
+     "features_done": 2,
+     "features_total": 4,
+     "cap_cents": null,
+     "spent_cents": null,
+     "needs": 0
+    }
+   ],
+   "features": [
+    {
+     "id": "FEA-3",
+     "name": "Add a card",
+     "outcome": "OUT-1",
+     "release": "REL-1",
+     "status": "done",
+     "since_ms": "2026-03-21T10:40Z",
+     "check": "none",
+     "needs": 0
+    },
+    {
+     "id": "FEA-7",
+     "name": "Search by ingredient",
+     "outcome": "OUT-1",
+     "release": "REL-1",
+     "status": "done",
+     "since_ms": "2026-03-21T10:40Z",
+     "check": "none",
+     "needs": 0
+    },
+    {
+     "id": "FEA-12",
+     "name": "Print a card",
+     "outcome": "OUT-1",
+     "release": "REL-1",
+     "status": "building",
+     "since_ms": "2026-03-21T10:40Z",
+     "check": "none",
+     "needs": 0
+    },
+    {
+     "id": "FEA-15",
+     "name": "Share a box",
+     "outcome": "OUT-1",
+     "release": "REL-1",
+     "status": "planned",
+     "since_ms": "2026-03-21T10:40Z",
+     "check": "none",
+     "needs": 0
+    }
+   ],
+   "tasks": [
+    {
+     "id": "TSK-1",
+     "name": "Finish printing a card",
+     "features": [
+      "FEA-12"
+     ],
+     "role": null,
+     "loop": null,
+     "state": "ready",
+     "result": null,
+     "landed_ms": null,
+     "claimed": false,
+     "text": "NOTES.md has it in progress: the card prints, its picture does not."
+    },
+    {
+     "id": "TSK-2",
+     "name": "Share a box",
+     "features": [
+      "FEA-15"
+     ],
+     "role": null,
+     "loop": null,
+     "state": "ready",
+     "result": null,
+     "landed_ms": null,
+     "claimed": false,
+     "text": "NOTES.md has it planned and nothing of it is in the code."
+    }
+   ]
+  },
+  "docs": {
+   "way/working.md": {
+    "revision": 1,
+    "changed_ms": "2026-03-21T10:20Z",
+    "text": "# How Thimble works today\n\nA made-up recipe box. Its code is two files, src/box.py and src/cards.py.\n\n- Its file of record is NOTES.md: one line for each feature, with a number of its own (FEA-3, FEA-7, FEA-12, FEA-15) and a word for where it stands.\n- One line has no number: \"maybe: scale a recipe\".\n- tools/status.sh types \"Status: 3 of 5 done\" into NOTES.md by hand; the Makefile reads that line.\n- It is deployed by hand, as DEPLOY.md says.\n"
+   },
+   "way/numbering.md": {
+    "revision": 1,
+    "changed_ms": "2026-03-21T10:22Z",
+    "text": "# Thimble's numbers\n\nIts own numbers are kept as they are: FEA-3, FEA-7, FEA-12, FEA-15. The next Feature made is FEA-16.\n\nIts status line says 3 of 5 done. Its own list has two features done, one in progress and one planned, and one line with no number.\n"
+   }
+  },
+  "judged": {
+   "id": "ASK-1",
+   "state": "open",
+   "holds": false,
+   "kind": "judged",
+   "question": "NOTES.md has a line with no number, “maybe: scale a recipe”. Is it a Feature?",
+   "default": "It is left out: a maybe is not a Feature until you say so.",
+   "means": "Nothing was made for it. Say so and it becomes FEA-16.",
+   "ran_on_default": true,
+   "line": 1,
+   "raised_ms": "2026-03-21T10:21Z",
+   "raised_by": "study",
+   "thing": null,
+   "touches": []
+  },
+  "counts": [
+   {
+    "what": "Features done",
+    "its": 3,
+    "provosts": 2,
+    "differs": true
+   },
+   {
+    "what": "Features with a number",
+    "its": 4,
+    "provosts": 4,
+    "differs": false
+   }
+  ]
+ }
+}

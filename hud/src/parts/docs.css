@@ -1,0 +1,55 @@
+/* Documents listed and edited, and deleting: the parts added in the last pass. The rest is the frame's own (style.css). */
+.card.docs{margin-top:12px}
+.card.docs details.vd:last-child{border-bottom:0}
+.card.docs details.vd .in{padding-left:0}
+.card.docs details.vd .in .card{margin-top:0}
+.card.docs summary .file{color:var(--mut);font-size:12px;overflow-wrap:anywhere}
+.docblock .fh button.lnk.docedit{font-size:12px;text-transform:none;letter-spacing:0;color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;cursor:pointer;padding:0;margin-left:10px}
+.docform textarea.ta.doc{min-height:220px;font:12.5px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.docform .fh.theirs{margin:12px 0 6px}
+.docform .btns{margin-top:10px}
+.docform>.err:first-child{margin:0 0 8px}
+
+p.del.quiet{margin:18px 2px 0;font-size:12px}
+button.lnk.delete{font-size:12px;color:var(--mut);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;cursor:pointer;padding:0}
+button.lnk.delete:hover{color:var(--ink)}
+.card.del{margin-top:18px;border-color:var(--acc)}
+.card.del .then{font-size:12.5px;margin:0 0 4px}
+.card.del ul.delwhat{margin:0 0 10px;padding-left:18px;font-size:12.5px;line-height:1.55;color:var(--ink2)}
+.card.del ul.delwhat li.loud{color:var(--acc);font-weight:600}
+.card.del .for{font-size:12.5px;margin:0}
+.card.del input.in{height:28px;border:1px solid var(--ctl);border-radius:5px;padding:0 8px;font-size:12.5px;background:var(--sur)}
+.card.del .btns{margin-top:10px}
+.delask{font-size:12px;color:var(--ink2)}
+.delask button.lnk,.delfig button.lnk{font-size:12px;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;cursor:pointer;padding:0}
+.delask button.lnk{color:var(--ink);margin-left:6px}
+.delask .err{font-size:12px;margin:0}
+p.fine.delfig{margin-top:8px}
+
+/* the record's line: his ruling when the branch was moved, and what Provost noticed about the record */
+#banner .rec a.rule{color:inherit;text-decoration:underline;text-underline-offset:2px;margin-left:6px}
+#banner .rec details.recsaid{display:inline-block;vertical-align:top;margin-left:10px;font-weight:400;color:var(--ink2)}
+#banner .rec details.recsaid summary{cursor:pointer;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;list-style:none}
+#banner .rec details.recsaid summary::-webkit-details-marker{display:none}
+#banner .rec details.recsaid ul{list-style:none;margin:2px 0 3px;padding:0}
+#banner .rec details.recsaid li b{font-weight:600;font-variant-numeric:tabular-nums}
+
+/* a thing a change names that has no page on the line in view: named, not linked */
+.nolink{color:var(--mut);cursor:help}
+/* a variation with no figures of its own yet */
+p.fine.nofigures{margin:0 2px 10px}
+
+/* the Product's other documents, folded until he asks */
+
+/* the record's own card at the head of history: what was noticed, and both ends while the remote's branch stands moved */
+.card.recsaid{margin-bottom:12px}
+.card.recsaid.moved{border-color:var(--acc)}
+.card.recsaid ul.noticed{list-style:none;margin:4px 0 0;padding:0;font-size:13px}
+.card.recsaid ul.noticed li{padding:2px 0}
+.card.recsaid ul.noticed li b{font-weight:600;font-variant-numeric:tabular-nums;margin-right:6px}
+.card.recsaid .ends{margin-bottom:10px}
+#banner .rec .why{font-weight:400;margin-left:8px}
+ul.delwhat li.loud{font-weight:600}
+.card.setuplinks ul{list-style:none;margin:4px 0 0;padding:0;font-size:13px}
+.card.setuplinks li.loud{font-weight:600}
+#talk .givefile label.go{cursor:pointer}

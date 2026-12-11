@@ -1,0 +1,109 @@
+{
+ "about": "Made-up data for building and photographing the HUD: runs of a Product that exists nowhere. No model was called for any of it. A time in a key ending in _ms is written as text here and turned into milliseconds by fake-kernel.mjs.",
+ "machines": [
+  {
+   "id": "here",
+   "name": "this machine",
+   "here": true,
+   "state": "heard",
+   "heard_ms": "2026-03-21T12:00Z",
+   "version": "0.1.0",
+   "free_memory_mb": 9120,
+   "free_disk_mb": 182400,
+   "unpushed_commits": 1,
+   "running": 2,
+   "waiting": 1,
+   "limits": {
+    "runs_at_once": 2,
+    "memory_floor_mb": 1536,
+    "disk_floor_mb": 5000,
+    "lost_minutes": 30
+   },
+   "lines": [
+    {
+     "product": "lantern",
+     "product_name": "Lantern",
+     "line": 1,
+     "href": "/p/lantern"
+    },
+    {
+     "product": "quill",
+     "product_name": "Quill",
+     "line": 1,
+     "href": "/p/quill"
+    }
+   ],
+   "token": null,
+   "start_command": null
+  },
+  {
+   "id": "mac-2",
+   "name": "the loft",
+   "here": false,
+   "state": "not_heard",
+   "heard_ms": "2026-03-21T10:02Z",
+   "version": "0.1.0",
+   "free_memory_mb": 3980,
+   "free_disk_mb": 61200,
+   "unpushed_commits": 2,
+   "running": 1,
+   "waiting": 0,
+   "limits": {
+    "runs_at_once": 2,
+    "memory_floor_mb": 1536,
+    "disk_floor_mb": 5000,
+    "lost_minutes": 30
+   },
+   "lines": [
+    {
+     "product": "lantern",
+     "product_name": "Lantern",
+     "line": 2,
+     "href": "/p/lantern?v=2"
+    }
+   ],
+   "token": {
+    "id": "tok-102",
+    "kind": "runner",
+    "name": "the loft",
+    "product": "",
+    "line": 0,
+    "made_ms": "2026-03-18T09:00Z",
+    "last_used_ms": "2026-03-21T10:02Z",
+    "struck_ms": null
+   },
+   "start_command": "PROVOST_HOME=~/.provost-runner PROVOST_URL=http://127.0.0.1:8792 PROVOST_TOKEN=<the token> provost runner"
+  },
+  {
+   "id": "mac-3",
+   "name": "the shed",
+   "here": false,
+   "state": "refused_version",
+   "heard_ms": "2026-03-21T11:30Z",
+   "version": "0.0.9",
+   "free_memory_mb": null,
+   "free_disk_mb": null,
+   "unpushed_commits": null,
+   "running": 0,
+   "waiting": 0,
+   "limits": {
+    "runs_at_once": 2,
+    "memory_floor_mb": 1536,
+    "disk_floor_mb": 5000,
+    "lost_minutes": 30
+   },
+   "lines": [],
+   "token": {
+    "id": "tok-103",
+    "kind": "runner",
+    "name": "the shed",
+    "product": "",
+    "line": 0,
+    "made_ms": "2026-03-19T09:00Z",
+    "last_used_ms": "2026-03-21T11:30Z",
+    "struck_ms": null
+   },
+   "start_command": "PROVOST_HOME=~/.provost-runner PROVOST_URL=http://127.0.0.1:8792 PROVOST_TOKEN=<the token> provost runner"
+  }
+ ]
+}

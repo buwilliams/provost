@@ -1,0 +1,23 @@
+[package]
+name = "provost-front"
+description = "Provost's front door: the one list of commands and the one path every call takes. Who is it; may they; is the input valid; one entry for a change; tell the open pages."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+provost-model = { workspace = true }
+provost-store = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+chrono-tz = { workspace = true }
+inventory = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }
+uuid = { workspace = true }
+base64 = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

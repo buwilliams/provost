@@ -1,0 +1,414 @@
+{
+ "about": "Made-up data for building and photographing the HUD: runs of a Product that exists nowhere. No model was called for any of it. A time in a key ending in _ms is written as text here and turned into milliseconds by fake-kernel.mjs.",
+ "package": {
+  "sent_ms": "2026-03-21T11:56Z",
+  "bytes": 1595,
+  "text": "# The coordinating session of this line\n\n## Situational awareness\n\nA person is building Lantern and has handed its running to Provost. Provost holds what he intends as a contract, at every level from the Product down to a Task, and hands the work to many agents. You are one of them: this line's one coordinating session, which starts an agent for each Feature and sees their work landed, on his behalf. You report back to Provost so that he does not have to ask.\n\nStart one agent for each Feature under \"Where the work stands\", and give each these first words:\n\n> Run `provost run start --feature <the Feature's id>` first, and work from what it prints: that is your agent package, from Provost.\n\n### Where this line sits\n\n- The Product: Lantern\n- Its Release REL-2 Sharing, due 2026-04-10\n\n## His intent\n\n### The documents\n\nvision.md (revision 2) and way/working.md (revision 4), whole.\n\n## The current body of work\n\n### Where the work stands\n\n- Feature: FEA-9 Invite a reader by name (building, in REL-2; 4 open Tasks)\n- Feature: FEA-10 Stop sharing a list (building, in REL-2; 1 open Task)\n\n### What holds or repeats across the Features\n\n- TSK-8 \"Invitations: the reader's name on the link\" holds FEA-9, FEA-10\n- ASK-2 (his to answer, choice) holds FEA-10\n\n## The tools you answer with\n\n- You land each agent's pass: `provost loop land --loop <its pass> --commit <the commit that landed it>`.\n- Each agent marks its own Feature done, with no Task on it open and the whole suite recorded passing. Where one did not, you do it, acting for Provost: `provost feature status --feature <id> --to done`.\n- When you stop: `provost turn end --state <nothing_ready|needs_him> --note <one line>`.\n\n### Where to read more\n\n- `provost place --thing <id>`, `provost spec read --name <name>`, `provost needs`.\n",
+  "made_of": {
+   "task": null,
+   "docs": [
+    {
+     "name": "vision.md",
+     "revision": 2,
+     "bytes": 1520,
+     "whole": true
+    },
+    {
+     "name": "way/working.md",
+     "revision": 4,
+     "bytes": 2210,
+     "whole": true
+    }
+   ],
+   "words": [],
+   "on_dev": false
+  }
+ },
+ "events": [
+  {
+   "seq": 1,
+   "at_ms": "2026-03-21T11:56:00Z",
+   "runner_ms": null,
+   "kind": "start",
+   "tool": null,
+   "text": "session 5f0c1d2e-0000-4000-8000-000000000007 started in work/lantern/line-1, on branch provost/line-1",
+   "seconds": null,
+   "ok": null,
+   "cut": false
+  },
+  {
+   "seq": 2,
+   "at_ms": "2026-03-21T11:56:02Z",
+   "runner_ms": null,
+   "kind": "says",
+   "tool": null,
+   "text": "Two Features are owed on this line. I will start an agent for each, FEA-9 and FEA-10, and give each its first line.",
+   "seconds": null,
+   "ok": null,
+   "cut": false
+  },
+  {
+   "seq": 3,
+   "at_ms": "2026-03-21T11:56:04Z",
+   "runner_ms": null,
+   "kind": "provost",
+   "tool": "run start",
+   "text": "run start --feature FEA-9\n# Your Feature: FEA-9 Invite a reader by name\nThis pass is LOOP-8. Its open Tasks: 3",
+   "seconds": 0,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 4,
+   "at_ms": "2026-03-21T11:56:06Z",
+   "runner_ms": null,
+   "kind": "provost",
+   "tool": "run start",
+   "text": "run start --feature FEA-10\n# Your Feature: FEA-10 Stop sharing a list\nThis pass is LOOP-9. Its open Tasks: 2",
+   "seconds": 0,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 5,
+   "at_ms": "2026-03-21T11:56:09Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Bash",
+   "text": "git status --short",
+   "seconds": 0,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 6,
+   "at_ms": "2026-03-21T11:56:10Z",
+   "runner_ms": null,
+   "kind": "result",
+   "tool": null,
+   "text": "(nothing to commit, working tree clean)",
+   "seconds": null,
+   "ok": null,
+   "cut": false
+  },
+  {
+   "seq": 7,
+   "at_ms": "2026-03-21T11:56:14Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Bash",
+   "text": "rg -n \"shareLink\" src",
+   "seconds": 1,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 8,
+   "at_ms": "2026-03-21T11:56:15Z",
+   "runner_ms": null,
+   "kind": "result",
+   "tool": null,
+   "text": "src/share/link.ts:12:export function shareLink(shelf: Shelf): string {\nsrc/share/link.ts:31:  return shareLink(shelf) + \"?as=\" + reader;\nsrc/pages/Shelf.tsx:48:      <a href={shareLink(shelf)}>Share this shelf</a>",
+   "seconds": null,
+   "ok": null,
+   "cut": false
+  },
+  {
+   "seq": 9,
+   "at_ms": "2026-03-21T11:56:21Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Read",
+   "text": "src/share/link.ts",
+   "seconds": 0,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 10,
+   "at_ms": "2026-03-21T11:56:30Z",
+   "runner_ms": null,
+   "kind": "says",
+   "tool": null,
+   "text": "FEA-9's agent: the link is made in one place. I will add the reader's name there and a test beside it.",
+   "seconds": null,
+   "ok": null,
+   "cut": false
+  },
+  {
+   "seq": 11,
+   "at_ms": "2026-03-21T11:56:41Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Edit",
+   "text": "src/share/link.ts",
+   "seconds": 0,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 12,
+   "at_ms": "2026-03-21T11:56:52Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Write",
+   "text": "test/share/link.test.ts",
+   "seconds": 0,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 13,
+   "at_ms": "2026-03-21T11:57:00Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Bash",
+   "text": "npm test -- link",
+   "seconds": 14,
+   "ok": false,
+   "cut": false
+  },
+  {
+   "seq": 14,
+   "at_ms": "2026-03-21T11:57:14Z",
+   "runner_ms": null,
+   "kind": "result",
+   "tool": null,
+   "text": "FAIL test/share/link.test.ts\n  x puts the reader's name on the link\n    expected '/s/abc?as=A%20Reader' to be '/s/abc?as=A+Reader'\n\nTests: 1 failed, 6 passed",
+   "seconds": null,
+   "ok": null,
+   "cut": false
+  },
+  {
+   "seq": 15,
+   "at_ms": "2026-03-21T11:57:20Z",
+   "runner_ms": null,
+   "kind": "says",
+   "tool": null,
+   "text": "The test expects a plus for a space; the code writes %20. The document says the link must be readable, so the plus is right.",
+   "seconds": null,
+   "ok": null,
+   "cut": false
+  },
+  {
+   "seq": 16,
+   "at_ms": "2026-03-21T11:57:28Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Edit",
+   "text": "src/share/link.ts",
+   "seconds": 0,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 17,
+   "at_ms": "2026-03-21T11:57:35Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Bash",
+   "text": "npm test -- link",
+   "seconds": 13,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 18,
+   "at_ms": "2026-03-21T11:57:48Z",
+   "runner_ms": null,
+   "kind": "result",
+   "tool": null,
+   "text": "Tests: 7 passed",
+   "seconds": null,
+   "ok": null,
+   "cut": false
+  },
+  {
+   "seq": 19,
+   "at_ms": "2026-03-21T11:57:52Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Bash",
+   "text": "echo '<script>alert(\"not run\")</script><img src=x onerror=alert(1)>' >> notes/invitations.md",
+   "seconds": 0,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 20,
+   "at_ms": "2026-03-21T11:57:58Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Bash",
+   "text": "git add -A && git commit -m \"Invitations: the reader's name on the link\"",
+   "seconds": 1,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 21,
+   "at_ms": "2026-03-21T11:57:59Z",
+   "runner_ms": null,
+   "kind": "result",
+   "tool": null,
+   "text": "[provost/line-1 3f2a9c1e7] Invitations: the reader's name on the link\n 3 files changed, 41 insertions(+), 6 deletions(-)",
+   "seconds": null,
+   "ok": null,
+   "cut": false
+  },
+  {
+   "seq": 22,
+   "at_ms": "2026-03-21T11:58:04Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Bash",
+   "text": "git push origin provost/line-1",
+   "seconds": 3,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 23,
+   "at_ms": "2026-03-21T11:58:10Z",
+   "runner_ms": null,
+   "kind": "provost",
+   "tool": "task finish",
+   "text": "task finish --task TSK-13 --result \"A link that is taken away stops opening the list at once.\"\nTSK-13 is finished",
+   "seconds": 0,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 24,
+   "at_ms": "2026-03-21T11:58:21Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Edit",
+   "text": "src/pages/Invite.tsx",
+   "seconds": 0,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 25,
+   "at_ms": "2026-03-21T11:58:30Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Bash",
+   "text": "git add -A && git commit -m \"Show the reader's name on the invitation page\"",
+   "seconds": 1,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 26,
+   "at_ms": "2026-03-21T11:58:32Z",
+   "runner_ms": null,
+   "kind": "result",
+   "tool": null,
+   "text": "[provost/line-1 b81d04c2a] Show the reader's name on the invitation page\n 1 file changed, 9 insertions(+), 2 deletions(-)",
+   "seconds": null,
+   "ok": null,
+   "cut": false
+  },
+  {
+   "seq": 27,
+   "at_ms": "2026-03-21T11:58:40Z",
+   "runner_ms": null,
+   "kind": "error",
+   "tool": "Write",
+   "text": "The tool was refused: writing outside the working copy is not allowed (/etc/hosts).",
+   "seconds": 0,
+   "ok": false,
+   "cut": false
+  },
+  {
+   "seq": 28,
+   "at_ms": "2026-03-21T11:58:50Z",
+   "runner_ms": null,
+   "kind": "provost",
+   "tool": "make",
+   "text": "make --kind task --features '[\"FEA-9\"]' --name \"A long name runs off the invitation\"\nTSK-12, made in LOOP-8",
+   "seconds": 0,
+   "ok": true,
+   "cut": false
+  },
+  {
+   "seq": 29,
+   "at_ms": "2026-03-21T11:59:05Z",
+   "runner_ms": null,
+   "kind": "result",
+   "tool": null,
+   "text": "> lantern@0.4.0 build\n> vite build\n\ndist/assets/chunk-001.js   11.07 kB\ndist/assets/chunk-002.js   12.14 kB\ndist/assets/chunk-003.js   13.21 kB\ndist/assets/chunk-004.js   14.28 kB\ndist/assets/chunk-005.js   15.35 kB\ndist/assets/chunk-006.js   16.42 kB\ndist/assets/chunk-007.js   10.49 kB\ndist/assets/chunk-008.js   11.56 kB\ndist/assets/chunk-009.js   12.63 kB\ndist/assets/chunk-010.js   13.70 kB\ndist/assets/chunk-011.js   14.77 kB\ndist/assets/chunk-012.js   15.84 kB\ndist/assets/chunk-013.js   16.91 kB\ndist/assets/chunk-014.js   10.98 kB\ndist/assets/chunk-015.js   11.05 kB\ndist/assets/chunk-016.js   12.12 kB\ndist/assets/chunk-017.js   13.19 kB\ndist/assets/chunk-018.js   14.26 kB\ndist/assets/chunk-019.js   15.33 kB\ndist/assets/chunk-020.js   16.40 kB\ndist/assets/chunk-021.js   10.47 kB\ndist/assets/chunk-022.js   11.54 kB\ndist/assets/chunk-023.js   12.61 kB\ndist/assets/chunk-024.js   13.68 kB\ndist/assets/chunk-025.js   14.75 kB\ndist/assets/chunk-026.js   15.82 kB\ndist/assets/chunk-027.js   16.89 kB\ndist/assets/chunk-028.js   10.96 kB\ndist/assets/chunk-029.js   11.03 kB\ndist/assets/chunk-030.js   12.10 kB\ndist/assets/chunk-031.js   13.17 kB\ndist/assets/chunk-032.js   14.24 kB\ndist/assets/chunk-033.js   15.31 kB\ndist/assets/chunk-034.js   16.38 kB\ndist/assets/chunk-035.js   10.45 kB\ndist/assets/chunk-036.js   11.52 kB\ndist/assets/chunk-037.js   12.59 kB\ndist/assets/chunk-038.js   13.66 kB\ndist/assets/chunk-039.js   14.73 kB\ndist/assets/chunk-040.js   15.80 kB\ndist/assets/chunk-041.js   16.87 kB\ndist/assets/chunk-042.js   10.94 kB\ndist/assets/chunk-043.js   11.01 kB\ndist/assets/chunk-044.js   12.08 kB\ndist/assets/chunk-045.js   13.15 kB\ndist/assets/chunk-046.js   14.22 kB\ndist/assets/chunk-047.js   15.29 kB\ndist/assets/chunk-048.js   16.36 kB\ndist/assets/chunk-049.js   10.43 kB\ndist/assets/chunk-050.js   11.50 kB\ndist/assets/chunk-051.js   12.57 kB\ndist/assets/chunk-052.js   13.64 kB\ndist/assets/chunk-053.js   14.71 kB\ndist/assets/chunk-054.js   15.78 kB\ndist/assets/chunk-055.js   16.85 kB\ndist/assets/chunk-056.js   10.92 kB\ndist/assets/chunk-057.js   11.99 kB\ndist/assets/chunk-058.js   12.06 kB\ndist/assets/chunk-059.js   13.13 kB",
+   "seconds": null,
+   "ok": null,
+   "cut": true
+  },
+  {
+   "seq": 30,
+   "at_ms": "2026-03-21T11:59:40Z",
+   "runner_ms": null,
+   "kind": "command",
+   "tool": "Bash",
+   "text": "npm test -- invitations",
+   "seconds": null,
+   "ok": null,
+   "cut": false
+  }
+ ],
+ "commits": [
+  {
+   "commit": "b81d04c2a6e5f40718293a4b5c6d7e8f90112233",
+   "short": "b81d04c2a",
+   "subject": "Show the reader's name on the invitation page",
+   "at_ms": "2026-03-21T11:58:30Z",
+   "run": "RUN-7",
+   "branch": "provost/line-1",
+   "pushed": false,
+   "on_main": false,
+   "files": 1,
+   "added": 9,
+   "removed": 2
+  },
+  {
+   "commit": "3f2a9c1e7d5b4a60918273645546372819a0b1c2",
+   "short": "3f2a9c1e7",
+   "subject": "Invitations: the reader's name on the link",
+   "at_ms": "2026-03-21T11:57:58Z",
+   "run": "RUN-7",
+   "branch": "provost/line-1",
+   "pushed": true,
+   "on_main": false,
+   "files": 3,
+   "added": 41,
+   "removed": 6
+  }
+ ],
+ "diffs": {
+  "3f2a9c1e7d5b4a60918273645546372819a0b1c2": {
+   "text": "commit 3f2a9c1e7d5b4a60918273645546372819a0b1c2\nDate:   2026-03-21 11:57:58 +0000\n\n    Invitations: the reader's name on the link\n\ndiff --git a/src/share/link.ts b/src/share/link.ts\nindex 4c1d2aa..9be07f3 100644\n--- a/src/share/link.ts\n+++ b/src/share/link.ts\n@@ -28,5 +28,7 @@ export function shareLink(shelf: Shelf): string {\n export function inviteLink(shelf: Shelf, reader: string): string {\n-  return shareLink(shelf) + \"?as=\" + reader;\n+  // A space is written as a plus so the link can be read aloud.\n+  const name = encodeURIComponent(reader.trim()).replace(/%20/g, \"+\");\n+  return shareLink(shelf) + \"?as=\" + name;\n }\ndiff --git a/notes/invitations.md b/notes/invitations.md\n--- a/notes/invitations.md\n+++ b/notes/invitations.md\n@@ -3,0 +4 @@\n+<script>alert(\"not run\")</script><img src=x onerror=alert(1)>\n",
+   "cut": false
+  },
+  "b81d04c2a6e5f40718293a4b5c6d7e8f90112233": {
+   "text": "commit b81d04c2a6e5f40718293a4b5c6d7e8f90112233\n\n    Show the reader's name on the invitation page\n\ndiff --git a/src/pages/Invite.tsx b/src/pages/Invite.tsx\n--- a/src/pages/Invite.tsx\n+++ b/src/pages/Invite.tsx\n@@ -12,2 +12,9 @@\n-  return <h1>You are invited</h1>;\n+  return <h1>For {name}</h1>;\n",
+   "cut": true
+  }
+ },
+ "checks": [
+  {
+   "id": "CHK-8",
+   "name": "The steps of FEA-9",
+   "kind": "step",
+   "passed": true,
+   "at_ms": "2026-03-21T11:57:48Z",
+   "by": "the agent at FEA-9",
+   "minutes": 1
+  }
+ ],
+ "dev": {
+  "commit": "7c0e55d1b2a3948576a1b2c3d4e5f60718293a4b",
+  "at_ms": "2026-03-20T09:45Z",
+  "claimed": false,
+  "same_as_main": true
+ }
+}

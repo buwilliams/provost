@@ -1,0 +1,72 @@
+/* Provost's window on DEV: the design picture's window (.win), carried over.
+   Here the frame is the whole page: the script on the DEV page gives it its place, its size and its shadow. */
+body{background:var(--bg)}
+#win{height:100vh}
+.win{height:100%;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden;font-size:12.5px}
+.win-h{background:var(--frame);color:var(--ft);padding:8px 10px 9px 14px;flex:none}
+.win-h .r1{display:flex;align-items:center;gap:8px}
+.win-h .mark{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--ft);text-decoration:none;margin-right:auto}
+.win-h .menub{height:22px;padding:0 7px;font-size:11px;gap:5px;text-decoration:none;margin-left:0}
+.win-h .r1 .fold{font-size:11px;color:var(--ft);border:1px solid var(--fmark);border-radius:5px;padding:1px 8px;height:22px}
+.win-h .r1 .fold:hover{border-color:var(--fm);color:var(--hot)}
+.win-h .r1 button:focus-visible{outline:0;border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp)}
+.win-h .mark:focus-visible{outline:2px solid var(--lamp);outline-offset:1px}
+.win-h .crumbs{font-size:11.5px;margin-top:5px;gap:5px;flex-wrap:wrap;white-space:normal;line-height:1.5}
+.win-b{display:flex;flex-direction:column;min-height:0;flex:1}
+.wstrip{background:var(--sur);border-bottom:1px solid var(--line);flex:none}
+.wstrip .sj{padding:8px 14px 8px;font-size:16px;line-height:19px;display:flex;gap:8px;align-items:baseline;text-decoration:none;white-space:nowrap;overflow:hidden}
+.wstrip .sj span{font-size:11px;color:var(--mut);font-weight:400}
+.ws{padding:8px 14px 8px;flex:0 0 auto;max-height:38%;overflow:auto;border-bottom:1px solid var(--line)}
+.ws .sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:600;margin-bottom:3px;display:flex;gap:6px;align-items:baseline;width:100%;text-align:left}
+.ws .sec b{color:var(--ink);font-size:12.5px}
+.ws .sec i{margin-left:auto;font-style:normal;font-size:11px;text-transform:none;letter-spacing:0;font-weight:400;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.ws.fold .wl,.ws.fold .sub2{display:none}
+.ws.fold .sec{margin-bottom:0}
+.wl{list-style:none}
+.wl li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px;padding:3px 0;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.wl .mk{width:18px;height:18px;border-radius:50%;background:var(--frame);color:var(--on);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.wl small{color:var(--mut);font-size:11px;display:block}
+.wl small a,.wl .ns{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.wl .ns{font:inherit;color:var(--ink);font-weight:600;padding:0}
+.wl .vet{font-size:11px;align-self:start;margin-top:1px;padding:0}
+.wl .vet[disabled],.wl .ns[disabled]{opacity:.5;cursor:default}
+.wt{flex:1 1 auto;min-height:60px;overflow:auto;padding:10px 14px 8px;display:flex;flex-direction:column;gap:8px;background:var(--tint)}
+.wt>:first-child{margin-top:auto}
+.wt .you{font-size:12px;padding:7px 10px}
+.wt .pvb{font-size:12px;padding:7px 10px}
+.wt>.err{margin-top:0;font-size:12px}
+.wf{flex:none;padding:9px 12px 11px;background:var(--sur);border-top:1px solid var(--line)}
+.wf .lvc{margin-bottom:7px}
+.wf .sayrow textarea{height:auto;min-height:32px;padding:6px 10px;font-size:12px;max-height:34vh;field-sizing:content}
+.wf .said{margin:8px 2px 0;font-size:12px}
+.ptrow{display:flex;gap:14px;align-items:baseline;margin:0 2px 7px;font-size:12px}
+.ptrow .go{font:inherit;font-size:12px;padding:0;border-width:0 0 1px;border-style:solid;border-color:var(--und);white-space:normal;text-align:left}
+.ptrow .pt.on{color:var(--acc);border-color:var(--acc);font-weight:600}
+.win.folded .win-h{padding:9px 10px 9px 12px;height:100%}
+.win.over .ended{padding:14px;font-size:12.5px;line-height:1.5}
+.win.over .ended a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.wl .mk.none{background:none}
+/* Whose deployment the window is over, and the same screen in the other lines of work (the picture's .wv). */
+.win-h .whose{font-size:11.5px;color:var(--fm);margin-top:3px;line-height:1.5}
+.win-h .whose b{color:var(--ft);font-weight:600}
+.wv{padding:7px 14px 7px;flex:none;border-bottom:1px solid var(--line);background:var(--sur)}
+.wv .r{display:flex;align-items:center;gap:4px 6px;flex-wrap:wrap;white-space:nowrap;font-size:12px;color:var(--ink2)}
+.wv .r>b{color:var(--ink);font-size:12.5px}
+.wv .lt{display:inline-flex;border:1px solid var(--ctl);border-radius:6px;overflow:hidden;min-width:0;background:var(--sur)}
+.wv .lt>*{display:block;font:inherit;font-size:11.5px;line-height:19px;padding:0 5px;color:var(--ink2);border-left:1px solid var(--ctl);white-space:nowrap}
+.wv .lt>:first-child{border-left:0}
+.wv .lt b{font-weight:600;color:var(--ink)}
+.wv .lt button{cursor:pointer}
+.wv .lt button:hover{background:var(--hover)}
+.wv .lt button[disabled]{cursor:default;opacity:.6}
+.wv .lt button:focus-visible{outline:2px solid var(--focus2);outline-offset:-2px}
+.wv .lt .on{background:var(--ink);color:var(--on)}
+.wv .lt .on b{color:var(--on)}
+.wv .lt .off{background:var(--cur);color:var(--mut);cursor:default}
+.wv .lt .off b{color:inherit;font-weight:400}
+.wv .r .sbs{margin-left:auto;color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.wv p{font-size:12px;color:var(--ink2);line-height:17px;margin-top:5px}
+.wv p.w2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wv p.nd{color:var(--mut)}
+.wv p.nd .vact{color:var(--ink);font-weight:600;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.wv p.err{margin-top:5px;font-size:12px}

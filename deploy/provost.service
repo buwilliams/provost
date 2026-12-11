@@ -1,0 +1,18 @@
+# Provost on your own PC, kept up by systemd as your user: deploy/README.md,
+# "On your own PC". Started through your login shell, so the kernel, and every
+# run it starts, has the environment a terminal of yours has, as it is: the
+# PATH that finds `claude`, your git logins, every tool as you set it up.
+[Unit]
+Description=Provost
+
+[Service]
+ExecStart=/bin/bash -lc 'exec "$HOME/.local/bin/provost" serve'
+# A stop ends the runs, lets calls finish and pushes what waits.
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=60
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

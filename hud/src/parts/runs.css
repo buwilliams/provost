@@ -1,0 +1,82 @@
+/* What runs, the status line's buttons and the technical detail add to the hybrid's sheet. Classes only: nothing is styled by script. */
+
+/* a table of runs: each row a link to the run's page, with Halt above the link */
+table.runs td.st2{min-width:220px}
+table.runs td.st2 small,table.runs td.wh small{display:block;font-size:11.5px;color:var(--mut);overflow-wrap:anywhere}
+table.runs td.act{text-align:right;white-space:nowrap;width:1%}
+table.runs td.act button{position:relative;z-index:1}
+table.runs tr.end td{color:var(--ink2)}
+table.runs tr.loud td.st2{color:var(--acc);font-weight:600}
+table.runs tr.loud td.st2 small{font-weight:400}
+table.runs td.n small{display:block;font-size:11.5px;color:var(--mut)}
+.card.runs .err{margin:8px 0 0}
+.card.runs .more{margin-top:10px}
+.card.runs{margin-top:12px}
+.col>.card.runs{margin-top:0}
+button.btn{cursor:pointer;font-family:inherit;color:inherit}
+
+/* the status line's quiet buttons */
+.pbar .r button.go{font-size:12px;background:none;border-width:0 0 1px;padding:0;font-family:inherit;color:var(--ink)}
+.pbar .r button.go[disabled]{opacity:.5;cursor:default}
+.pbar .in .loud{color:var(--acc);font-weight:600}
+/* the glance: a Product whose work will not start by itself says so, loud, and opens the Product */
+.strip .subj .state.work.loud a{color:var(--acc);font-weight:600;text-decoration:none}
+.strip .subj .state.work.loud a:hover{text-decoration:underline;text-underline-offset:3px}
+.pbar .r .err{margin:0;font-size:12px}
+
+/* the runs at work on a Feature, in one line */
+p.atwork{font-size:12.5px;margin:0 2px 12px;color:var(--ink2)}
+p.atwork b{font-weight:650;margin-right:10px}
+p.atwork button{margin-left:10px}
+p.atwork a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;font-weight:600}
+p.atwork span+span::before{content:"·";margin:0 8px;color:var(--mut)}
+
+/* a run's page */
+dl.form.runfacts{grid-template-columns:150px minmax(0,1fr);margin-top:2px}
+.card.part{scroll-margin-top:12px}
+.card.part .fh .n{margin-left:auto;font-weight:400;text-transform:none;letter-spacing:0;color:var(--mut)}
+.card.part .fh .lv{font-weight:400;text-transform:none;letter-spacing:0;color:var(--mut)}
+.card.part .fh .lv.off{color:var(--acc);font-weight:600}
+pre.told,pre.diff,pre.evt{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+pre.told,pre.diff{background:var(--tint);border:1px solid var(--line2);border-radius:6px;padding:10px 14px;max-height:460px;overflow:auto;margin-top:8px}
+pre.diff{white-space:pre;overflow-wrap:normal}
+.pkpart h4{font-size:12.5px;font-weight:600;margin-top:12px}
+ul.madeof{list-style:none;font-size:12.5px;line-height:1.5}
+ul.madeof li{padding:2px 0}
+ul.madeof .q{color:var(--mut)}
+.ran{max-height:520px;overflow:auto;border:1px solid var(--line2);border-radius:6px}
+table.evts{table-layout:fixed}
+table.evts td{padding:4px 8px 4px 0;font-size:12px}
+table.evts td.t{width:74px;padding-left:10px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+table.evts td.k{width:104px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.evts td.s{width:58px;text-align:right;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+table.evts td.r{width:58px;white-space:nowrap}
+table.evts td.r.bad{color:var(--acc);font-weight:600}
+table.evts tr.pv td.k{color:var(--ink);font-weight:600}
+table.evts tr.pv td{background:var(--tint)}
+table.evts tr:last-child td{border-bottom:0}
+table.evts details summary{cursor:pointer;list-style:none;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.evts details summary::after{content:"  more";color:var(--mut);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+table.evts details[open] summary{display:none}
+table.evts .cut{color:var(--mut);font-size:11.5px}
+table.commits td.act{text-align:right;white-space:nowrap}
+table.commits td.id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:500}
+table.commits button.go{background:none;border-width:0 0 1px;padding:0;font-family:inherit}
+.hd-r+.err,.hd+.err{margin:0 0 10px}
+
+/* one quiet press that halts more than one run */
+button.go.haltmany{background:none;border-width:0 0 1px;padding:0;font-family:inherit;cursor:pointer}
+p.earlier{font-size:12px;color:var(--mut);margin:4px 0 6px 10px}
+p.earlier button.go{background:none;border-width:0 0 1px;padding:0;font-family:inherit;cursor:pointer;color:var(--ink)}
+table.evts details.res summary{font-size:11.5px;color:var(--mut);cursor:pointer}
+
+/* where the work stands: a strip of small figures at the head of the Runs section */
+dl.workstrip{display:flex;flex-wrap:wrap;gap:6px 28px;margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid var(--line2)}
+dl.workstrip .wf{min-width:0}
+dl.workstrip dt{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600;line-height:16px}
+dl.workstrip dd{margin:0;font-size:13px;line-height:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+dl.workstrip .wf.loud dd{color:var(--acc);font-weight:650}
+dl.workstrip dd a{color:inherit;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+dl.workstrip dd button.go{font:inherit;font-size:12.5px;font-weight:650;color:var(--ink);background:none;border-width:0 0 1px;border-style:solid;border-color:var(--und);padding:0;margin-left:8px;cursor:pointer}
+.runs.bare .more{margin-top:10px}
+.runs.bare .err{margin:8px 0 0}

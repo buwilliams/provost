@@ -1,0 +1,131 @@
+/* The Deploy tab: three bars (MAIN, DEV, PROD), each one row with one mark; the Product's variations under DEV;
+   its machines; what each bar asks. Only the palette's own roles: a pass is the ink, a red the accent, none is muted,
+   and each has a shape of its own. */
+
+/* the mark */
+.bmk{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap;font-family:var(--sans);font-style:normal}
+.bmk i{font-style:normal;font-size:10.5px;letter-spacing:.07em;font-weight:600;color:var(--mut)}
+.bmk>span{font-size:13px;line-height:1;font-weight:700}
+.bmk.pass>span{color:var(--ink)}
+.bmk.red>span{color:var(--acc)}
+.bmk.none>span{color:var(--mut);font-weight:400}
+.bmks{display:inline-flex;gap:12px;align-items:baseline;white-space:nowrap}
+.sec .secw .f .bmks{vertical-align:baseline}
+
+/* one bar */
+.bars{margin:-6px 0 -4px}
+.bar{display:grid;grid-template-columns:214px 16px 46px minmax(0,1fr) auto;gap:3px 10px;align-items:baseline;padding:13px 0 12px;border-top:1px solid var(--line2);font-size:13px;line-height:20px}
+.bar:first-child{border-top:0}
+.bar .bn{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--ink)}
+/* the question the bar asks, under its name: a bar is a question about quality, not a place */
+.bar .bq{grid-column:1;grid-row:2;font-size:12px;line-height:18px;color:var(--ink2);white-space:nowrap}
+.bars .nobar{margin:6px 0 2px;color:var(--ink2)}
+.bar .pt{white-space:nowrap}
+.bar span.thing{color:var(--ink)}
+.bar .coming b.red,.bar b.notasked{font-weight:650;color:var(--acc)}
+.bar>.bmk{justify-self:center}
+.bar>.bmk>span{font-size:16px}
+.bar .b1{grid-column:3/5;display:flex;gap:10px;align-items:baseline;min-width:0}
+.bar .bs{flex:none;min-width:46px;font-weight:650;color:var(--ink);white-space:nowrap}
+.bar.red .bs{color:var(--acc)}
+.bar.none .bs{font-weight:400;color:var(--mut)}
+.bar .bd{min-width:0;color:var(--ink2)}
+.bar .cm{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--ink);margin-right:8px}
+.bar a.thing{color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:3px}
+.bar .sep{color:var(--mut)}
+.bar .quiet{color:var(--mut)}
+.bar .br{display:flex;gap:18px;align-items:baseline;justify-content:flex-end;white-space:nowrap;font-size:12px;color:var(--mut)}
+.bar .br a.asks{color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:3px}
+.bar .sub{display:contents}
+.bar .sub .sl{grid-column:3;font-size:11.5px;color:var(--mut);white-space:nowrap}
+.bar .sub .sd{grid-column:4;min-width:0;font-size:12.5px;color:var(--ink2)}
+.bar .sub .sa{grid-column:5;justify-self:end;display:flex;gap:8px;align-items:center;font-size:12px}
+.bar .sub .sa .btn{height:26px;text-decoration:none}
+.bar .sub .sa a.go{white-space:nowrap}
+.bar .sub .addr{overflow-wrap:anywhere}
+
+/* the Product's variations, under DEV: a letter, what it tries, its own three marks, where its DEV stands, his decisions */
+.bar .dvars{grid-column:3/-1;margin-top:8px;min-width:0}
+.dvars ul.plain{list-style:none;margin:0;padding:0}
+.dvars .vsay{margin:0 0 8px}
+.dvars li.dvar{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto auto;gap:2px 18px;align-items:baseline;padding:8px 0 8px 10px;border-left:2px solid var(--line);font-size:12.5px;line-height:20px}
+.dvar+.dvar{margin-top:6px}
+.dvar.on{border-left-color:var(--ink)}
+.dvar .vl{font-size:14px;font-weight:700;color:var(--ink);text-decoration:none}
+.dvar .vl:hover{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:3px}
+.dvar .vw{min-width:0;color:var(--ink)}
+.dvar .vw .tag{margin-left:8px}
+/* his two decisions about a variation weigh the same: both quiet, neither the heavy button */
+.dvar .chh .btn.choose{height:auto;padding:0;border:0;background:none;box-shadow:none;font-weight:400;font-size:12px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;cursor:pointer}
+.dvar .chh .btn.choose:hover{text-decoration-color:var(--ink)}
+.dvar .vw .vs{display:block;font-size:12px;color:var(--mut)}
+.dvar .dvp,.dvar .chp{display:contents}
+.dvar .dvh{grid-column:4;grid-row:1;white-space:nowrap;font-size:12px;display:flex;gap:8px;align-items:center;justify-self:end}
+.dvar .chh{grid-column:5;grid-row:1;white-space:nowrap;font-size:12px;display:flex;gap:12px;align-items:center}
+.dvar .dvh .btn,.dvar .chh .btn{height:26px}
+.dvar .dvs{grid-column:2/-1;grid-row:2;margin-top:0;text-align:right}
+.dvar .dvs>span{display:inline}
+.dvar .dvs>span+span::before{content:"\00a0\00b7\00a0"}
+.dvar .vdp,.dvar .err{grid-column:2/-1}
+.dvar .vdp{margin:6px 0 2px}
+.dvar .is{font-weight:650}
+.dvars a.cmpl{display:inline-block;margin:10px 0 0 12px}
+
+/* the machines */
+table.pmach{width:100%}
+table.pmach td{vertical-align:baseline}
+table.pmach td.nm{font-weight:650;white-space:nowrap;font-size:12.5px}
+table.pmach tr.down td.nm{font-weight:500}
+table.pmach td.upw,table.pmach td.host{white-space:nowrap}
+
+/* what each bar asks */
+dl.basks{margin:-4px 0}
+dl.basks>div{display:grid;grid-template-columns:minmax(170px,230px) minmax(0,1fr);gap:0 24px;padding:11px 0;border-top:1px solid var(--line2)}
+dl.basks>div:first-child{border-top:0}
+dl.basks dt{display:flex;flex-direction:column;gap:1px;font-size:12px;line-height:18px;color:var(--mut)}
+dl.basks dt b{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--ink)}
+dl.basks dt .q{color:var(--ink2)}
+dl.basks dd{margin:0;min-width:0;font-size:13px;line-height:20px;color:var(--ink)}
+dl.basks dd p{margin:0}
+dl.basks dd p.r{margin-top:4px;color:var(--ink2);font-size:12.5px}
+dl.basks dd p.r i{font-style:normal;font-weight:650;color:var(--acc);margin-right:4px}
+
+/* narrow: each bar is its name, mark and standing on one line, then what it says beneath, one fact a line */
+/* by the width the tab has, not the window's: "You and Provost" open beside it narrows it too */
+.dq{container-type:inline-size}
+/* a variation's decisions go under its words where the row is short */
+@container (max-width:900px){
+  .bar{grid-template-columns:150px 16px 46px minmax(0,1fr) auto}
+  .bar .bq{white-space:normal}
+  .bar .br .beside{display:none}
+  .dvars li.dvar{grid-template-columns:22px minmax(0,1fr) auto}
+  .dvar .dvh{grid-column:2/-1;grid-row:2;justify-self:start}
+  .dvar .chh{grid-column:2/-1;grid-row:3;justify-self:start}
+  .dvar .dvs{grid-row:4;text-align:left}
+}
+/* narrow: each bar is its name, mark and standing on one line, then what it says beneath, one fact a line */
+@container (max-width:560px){
+  .bar{grid-template-columns:auto auto minmax(0,1fr) auto;gap:2px 8px}
+  .bar .b1{display:contents}
+  .bar .bs{min-width:0;grid-column:3;grid-row:1}
+  .bar .br{grid-column:4;grid-row:1}
+  .bar .br .branch{display:none}
+  .bar .bq{grid-column:1/-1;grid-row:2;padding-left:8px}
+  .bar .bd{grid-column:1/-1;grid-row:3;padding-left:8px}
+  .bar .pt{white-space:normal}
+  .bar .bd .sep{display:block;height:0;overflow:hidden}
+  .bar .sub{display:grid;grid-column:1/-1;grid-template-columns:44px minmax(0,1fr);gap:2px 6px;padding-left:8px}
+  .bar .sub .sl,.bar .sub .sd{grid-column:auto}
+  .bar .sub .sa{grid-column:1/-1;justify-self:start;margin:4px 0 2px}
+  .bar .dvars{grid-column:1/-1;margin-left:8px}
+  .dvar .bmk i{display:none}
+  .dvar .bmks{gap:6px}
+  .dvar .dvs>span{display:block}
+  .dvar .dvs>span+span::before{content:none}
+  table.pmach,table.pmach tbody,table.pmach tr{display:block}
+  table.pmach tr{padding:6px 0;border-top:1px solid var(--line2)}
+  table.pmach tr:first-child{border-top:0}
+  table.pmach td{display:inline-block;border:0;padding:0 10px 0 0;white-space:normal}
+  table.pmach td.nm{display:block}
+  dl.basks>div{grid-template-columns:minmax(0,1fr);gap:4px}
+}

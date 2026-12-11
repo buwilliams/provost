@@ -1,0 +1,24 @@
+[package]
+name = "provost-runner"
+description = "Provost's runner: the part of the kernel that starts, watches, wakes, caps and ends runs. A run is an agent tool started as a child process by its command line, behind an adaptor that is one row of a table."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+provost-front = { workspace = true }
+serde_json = { workspace = true }
+nix = { workspace = true }
+portable-pty = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }
+serde = { workspace = true }
+ureq = { workspace = true }
+
+[dev-dependencies]
+provost-rest = { workspace = true }
+provost-cli = { workspace = true }
+tempfile = { workspace = true }
+base64 = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "net", "sync"] }

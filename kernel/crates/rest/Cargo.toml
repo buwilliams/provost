@@ -1,0 +1,23 @@
+[package]
+name = "provost-rest"
+description = "Provost's REST surface: the two routers, /api made from the one list of commands, the live stream, and the HUD's files. It names the front door and nothing else of the kernel."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+provost-front = { workspace = true }
+axum = { workspace = true }
+tokio = { workspace = true, features = ["rt", "net", "sync", "time", "macros"] }
+tokio-stream = { workspace = true }
+tower-http = { workspace = true }
+serde_json = { workspace = true }
+base64 = { workspace = true }
+
+[dev-dependencies]
+provost-mcp = { workspace = true }
+tempfile = { workspace = true }
+ureq = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread"] }

@@ -1,0 +1,32 @@
+/* What needs him and what was done, as Sections (items 262, 263): Needs, one ask, What changed, History,
+   What Provost made of it, a run, the open sessions. Only what a Section's own card does not already give. */
+
+/* a list of rows fills its Section's card edge to edge, as it filled its own card */
+.sec .secb:has(>.nl:only-child),.sec .secb:has(>ul.cl.chl:only-child){padding:2px 0}
+.sec .secb>ul.cl.chl{padding:0 16px}
+
+/* a record that takes no change, at the head of what needs him */
+.needs>.err.recalert{margin:0 2px 12px;color:var(--acc);font-weight:600}
+.needs>.err.recalert a.go{font-weight:400;margin-left:6px}
+
+/* one ask: its boxes stand in the Section's card, not in cards of their own */
+.need .sec .secb .card.give{border:0;padding:0;background:none;border-radius:0;margin:0 0 12px}
+.need .sec .secb .said{margin-top:0}
+.need .sec .secb>.dec:first-child{border-top:0;margin-top:0;padding-top:0}
+.need .sec:first-of-type{margin-top:12px}
+
+/* History */
+.sec .secb>.histcard{margin-top:0}
+.sec .secb>.recsaid{margin:0}
+
+/* What Provost made of it */
+.brought .sec .secb .card.rows{border:0;padding:0;background:none;border-radius:0}
+.brought .sec .secb .card.rows>p.fine:first-child{margin:0 0 6px}
+.brought .sec .secb .dec.top0{margin-top:0}
+.brought .sec:first-of-type{margin-top:12px}
+
+/* a run: the count of events and "live" in the header line of "What it ran" */
+.sec .secw .f .ranfact .lv.off{color:var(--acc);font-weight:600}
+.sec[data-section="committed"],.sec[data-section="checks"],.sec[data-section="dev"]{scroll-margin-top:12px}
+/* the history in a narrow page: who did it and what was done may take two lines, so the cause is not cut off */
+.sec .secb table.hist td.q+td.q,.sec .secb table.hist td.c{white-space:normal}

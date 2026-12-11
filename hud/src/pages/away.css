@@ -1,0 +1,28 @@
+/* machines: the list, one row each; a row opened in place */
+ul.machs{list-style:none;margin:0;padding:0;background:var(--sur);border:1px solid var(--line);border-radius:8px}
+ul.machs li.mach+li.mach{border-top:1px solid var(--line2)}
+ul.machs .mrow{display:grid;grid-template-columns:290px minmax(0,1fr) auto 14px;gap:14px;align-items:baseline;padding:11px 18px;color:inherit;text-decoration:none;font-size:12.5px;line-height:1.45}
+ul.machs a.mrow:hover{background:var(--tint)}
+ul.machs .mrow .nm{font-size:14px;font-weight:650}
+ul.machs .mrow .ms{color:var(--ink2)}
+ul.machs .mrow .ms.loud,ul.machs .loud{color:var(--acc);font-weight:600}
+ul.machs .mrow .runs{font-variant-numeric:tabular-nums;color:var(--ink2);text-align:right}
+ul.machs .mrow .chev{color:var(--mut);text-align:right}
+ul.machs li.gone .nm,ul.machs li.gone .ms{color:var(--mut);font-weight:400}
+ul.machs li.open{border:1px solid var(--ink);border-radius:8px;margin:-1px;position:relative;padding-bottom:12px}
+ul.machs li.open+li.mach{border-top:0}
+ul.machs .mhead{display:flex;align-items:center;gap:8px;padding-right:18px}
+ul.machs .mhead .mrow{flex:1;min-width:0;grid-template-columns:290px minmax(0,1fr) auto}
+ul.machs li.open>dl.form.mc,ul.machs li.open>.err,ul.machs li.open>.fine.moving{margin-left:18px;margin-right:18px}
+ul.machs li.open>.fine.moving{margin-top:12px;margin-bottom:8px}
+ul.machs button.btn{cursor:pointer}
+.ph+.addm{margin-top:0}
+
+/* leaving: the two lines at the foot, each a link to where the rest of it is */
+p.elsewhere{display:flex;gap:10px 28px;flex-wrap:wrap;font-size:12.5px;line-height:1.5;margin:16px 2px 0;color:var(--ink2)}
+p.elsewhere a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+p.elsewhere a.rec{font-size:inherit;line-height:inherit;color:inherit}
+p.elsewhere a.loud,p.elsewhere a.rec.loud{color:var(--acc);font-weight:650}
+
+/* limits: the links in the words under the budgets */
+.card.lmt .fine a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}

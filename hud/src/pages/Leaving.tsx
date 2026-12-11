@@ -1,0 +1,382 @@
+// Leaving: whether it is safe to go. The verdict is the head of the page; under it, each a Section (the first open
+// on arriving): what goes on without him, what would stop it, the bill, thrashing, the buttons that stop it, and the
+// record. His limit is said here and set on Limits; his open sessions of the Product's coding agent are one line in "What goes on".
+// Every figure is the kernel's, from `leaving`.
+
+import { read } from "../api";
+import type { Leaving, LeavingStop, MachineRow, Work } from "../api";
+import type { NavDef, PageDef, PageProps } from "../frame/page";
+import { money, recordWords, stampOf, timeOf } from "../format";
+import { tabHref } from "../parts/head";
+import { RunTable, endWords } from "../parts/runs";
+import { Section } from "../parts/Section";
+import { WorkButtons, WorkStrip } from "../parts/work";
+import { pageUnder } from "../router";
+import { stretchWords } from "./Limits";
+import { machineWords } from "./Machines";
+import "./figures.css";
+import "./away.css";
+import "./sections-c.css";
+
+/** The verdict, as the one sentence at the head of the page: first whether it is safe to leave, then why. */
+export const VERDICT: Record<Leaving["verdict"], string> = {
+  nothing_runs: "Safe to leave. Nothing is running, and nothing starts without your word.",
+  runs_within_limits: "Safe to leave. The work goes on, inside the budget and your limits.",
+  runs_without_limit: "No limit is set. The work goes on, and nothing stops the spending.",
+  waits_on_you: "Safe to leave. What is left needs you; nothing runs until you answer.",
+};
+
+const PAUSED_IN_FLIGHT = "Safe to leave. Paused by you: what runs on another machine finishes, and nothing new starts until you press Resume.";
+
+/** Runs are still at work under his pause (on another machine, which a pause does not reach): they finish, and nothing follows them. */
+export function pausedInFlight(data: Pick<Leaving, "verdict" | "work">): boolean {
+  return data.work.hold === "paused" && (data.verdict === "runs_within_limits" || data.verdict === "runs_without_limit");
+}
+
+/** The verdict's sentence. Where nothing runs it says what holds the work: a machine not heard from. */
+export function verdictWords(data: Pick<Leaving, "verdict" | "work" | "stops">, zone: string): string {
+  // He paused it: only a run on another machine still goes, and nothing new starts, so "work goes on" would not be true.
+  if (pausedInFlight(data)) return PAUSED_IN_FLIGHT;
+  if (data.verdict !== "nothing_runs") return VERDICT[data.verdict];
+  const machine = data.stops.find((stop) => stop.holds_now && (stop.what === "machine_not_heard" || stop.what === "machine_lost"));
+  if (machine !== undefined) {
+    const since = machine.at_ms !== null ? " since " + timeOf(machine.at_ms, zone) : "";
+    return "Safe to leave. Nothing runs: " + data.work.machine.name + " is not heard from" + since + ".";
+  }
+  // The agents parked what is left, with no question for him: said as that, not as nothing left to do.
+  if (data.stops.some((stop) => stop.holds_now && stop.what === "paused_by_agents")) {
+    const n = data.work.parked_features;
+    return "Safe to leave. Nothing is running: the agents parked " + (n === 1 ? "1 Feature" : n + " Features") + ", and nothing starts " + (n === 1 ? "it" : "them") + " again by itself.";
+  }
+  return VERDICT.nothing_runs;
+}
+
+function room(stop: LeavingStop): string {
+  if (stop.room_cents === null) return "";
+  return stop.room_cents > 0 ? " " + money(stop.room_cents) + " is left." : " Nothing is left.";
+}
+
+function by(stop: LeavingStop, zone: string, words: string): string {
+  return stop.at_ms !== null ? " " + words + " " + stampOf(stop.at_ms, zone) + "." : "";
+}
+
+/** One thing that would halt the work, in words: what it is called, and what it does, with the room in dollars. */
+export function stopWords(stop: LeavingStop, data: { work?: Work }, zone: string): { name: string; words: string } {
+  switch (stop.what) {
+    case "pause":
+      return { name: "Paused by you", words: "The agents were stopped where they were, and nothing new starts. Resume goes on from there." + by(stop, zone, "Paused since") };
+    case "halt":
+      return { name: "Paused by you", words: "You stopped everything of this Product. Resume lifts it." + by(stop, zone, "Paused since") };
+    case "stretch_limit":
+      return { name: "Your limit for this stretch", words: "When what the work has really cost reaches it, the work stops where it is." + room(stop) };
+    case "product_cap":
+      return { name: "The nearest budget", words: "When what the work has really cost reaches it, the work stops where it is." + room(stop) };
+    case "due":
+      return { name: "The nearest due date", words: "When it is reached, the work on that Release's Features stops where it is, until you move the date." + by(stop, zone, "It is due by") };
+    case "paused_by_agents": {
+      const parked = data.work?.parked ?? [];
+      const n = data.work?.parked_features ?? parked.length;
+      const left = data.work?.features_left ?? 0;
+      const named = parked.map((feature) => feature.id + " " + feature.name).join("; ");
+      return {
+        name: "Parked by the agents",
+        words:
+          (n === 1 ? "1 Feature was" : n + " Features were") +
+          " parked by the agents, with no question for you" +
+          (named !== "" ? ": " + named + (n > parked.length ? "; and more" : "") : "") +
+          "." +
+          (left > 0 ? " " + (left === 1 ? "1 Feature is" : left + " Features are") + " not done." : "") +
+          " The open Tasks on each Feature's page say why, and \"Set it building again\" there starts it.",
+      };
+    }
+    case "nothing_left":
+      return { name: "Nothing left to do", words: "When no Feature is left to work, the work stops by itself." };
+    case "waits_on_you":
+      return stop.holds_now
+        ? { name: "It needs you", words: "Everything that is left needs your answer first." }
+        : { name: "Some of it needs you", words: "Some of what is left needs your answer; the rest goes on." };
+    case "machine_not_heard":
+      return { name: "A machine is not heard from", words: "Nothing starts on it until it is heard again; after its minutes it is lost and its line needs you." + by(stop, zone, "Not heard from since") };
+    case "record_full":
+      return { name: "The record cannot be stored", words: "Too many changes are on this machine only; the work is paused until a push goes through." };
+    case "disk":
+      return { name: "The disk", words: "The work is paused while the disk is nearly full." + by(stop, zone, "Since") };
+    case "machine_lost":
+      return { name: "A machine is not heard from", words: "Its line is paused until it is heard again or you move the line." + by(stop, zone, "Not heard from since") };
+  }
+}
+
+/** What the line's session last came to, and when the next starts. `now`: a session not ended is running, starting, or stopped where it was. */
+export function turnWords(work: Work, zone: string, now: "running" | "starting" | "stopped" = "running"): string {
+  const c = work.coordinating;
+  const said: string[] = [];
+  if (c.at_work !== null) said.push(now === "stopped" ? "The session is stopped where it was (" + c.at_work + ")." : now === "starting" ? "The session is starting (" + c.at_work + ")." : "The session is running now (" + c.at_work + ").");
+  if (c.last !== null) {
+    said.push("The last session (" + c.last.run + ", " + stampOf(c.last.ended_ms, zone) + "): " + endWords(c.last.how, c.last.turn) + "." + (c.last.note !== null ? " It said: " + c.last.note : ""));
+  } else if (c.at_work === null) said.push("No session has run yet.");
+  if (c.wake_at_ms !== null) said.push("The next starts at " + timeOf(c.wake_at_ms, zone) + (c.wake_reason !== null ? " (" + c.wake_reason + ")" : "") + ".");
+  return said.join(" ");
+}
+
+/** The dollars an hour of the last unattended stretch, or that it is not known yet. */
+export function rateWords(rate: Leaving["rate"], zone: string): { figure: string; words: string } {
+  if (rate.cents_per_hour === null) {
+    // The kernel gives no rate for a stretch of under five minutes: it names the stretch and its runs all the same.
+    const none = rate.runs === 0 ? "No stretch of work has been costed, so there is no rate to go by." : "The last stretch of work was too short to say a rate from.";
+    return { figure: "not known yet", words: none };
+  }
+  const span = rate.from_ms !== null && rate.to_ms !== null ? ", " + stampOf(rate.from_ms, zone) + " to " + timeOf(rate.to_ms, zone) : "";
+  return {
+    figure: money(Math.round(rate.cents_per_hour)) + " an hour",
+    words: "while agents were running in the last stretch of work" + span + ", " + rate.runs + (rate.runs === 1 ? " session" : " sessions") + ".",
+  };
+}
+
+/**
+ * Whether the agents are thrashing, seen at the Feature: the answer first, then each Feature whose passes keep
+ * making Tasks, in his words (growing, or converging to zero), then sessions that settled nothing.
+ */
+export function thrashWords(thrashing: Leaving["thrashing"], running: boolean): { figure: string; words: string } {
+  const open = thrashing.open_tasks === 0 ? "No Task is open on a Feature that is not done." : thrashing.open_tasks + (thrashing.open_tasks === 1 ? " Task is" : " Tasks are") + " open on Features that are not done.";
+  const said: string[] = [];
+  for (const row of thrashing.features) {
+    const made = row.passes.join(", then ");
+    const last = row.passes[row.passes.length - 1] ?? 0;
+    const before = row.passes[row.passes.length - 2] ?? 0;
+    const grows = last > 0 && last >= before;
+    const left = row.left ?? [];
+    // Its passes keep making Tasks; or they land and leave as many open as the pass before left.
+    if (grows || left.length < 2) said.push(row.feature.id + " " + row.feature.name + " is not converging: its passes made " + made + " Tasks, and " + row.open_tasks + (row.open_tasks === 1 ? " is" : " are") + " open.");
+    else said.push(row.feature.id + " " + row.feature.name + " is not converging: its passes landed and left " + left.join(", then ") + " Tasks open, and " + row.open_tasks + (row.open_tasks === 1 ? " is" : " are") + " open.");
+  }
+  // Sessions that end having settled nothing, one after another: each is started later than the last (the brake).
+  if (thrashing.idle_sessions >= 2) said.push("The last " + thrashing.idle_sessions + " sessions ended having settled nothing; Provost starts each later than the last.");
+  if (thrashing.problem) return { figure: "Thrashing", words: said.join(" ") + " " + open };
+  return {
+    figure: "Not thrashing",
+    words: (running ? "" : "Nothing is running now. ") + "No Feature's passes keep making as many Tasks as before or more, or leave as many open. " + open,
+  };
+}
+
+/** His open sessions of the Product's coding agent (`tool`: its name as shown), as the one line that links to where each is listed and can be ended. */
+export function sessionsWords(open: number, idle: number, tool: string = "coding agent"): string {
+  if (open === 0) return "No " + tool + " session of yours is open.";
+  return open + (open === 1 ? " open " + tool + " session. It is yours: its cost is not counted by run. It is" : " open " + tool + " sessions. They are yours: their cost is not counted by run. Each is") + " closed after " + idle + " idle minutes.";
+}
+
+/** The route's name: what its Sections are remembered by. */
+const PAGE = "leaving";
+
+/** The record's sentence as a Section's short fact: its first sentence, in lower case at its head, with no full stop. */
+export function recordFact(text: string): string {
+  const first = text.split(". ")[0]!.replace(/\.$/, "");
+  // Where it is stored up to is one figure here: the change, and when. The sentence is the body's, and the Menu's foot.
+  return first.replace(/^Record stored on the remote up to /, "up to ").replace(/^Record stored/, "stored").replace(/^The record/, "the record");
+}
+
+function Where(props: { machines: MachineRow[]; zone: string }) {
+  if (props.machines.length === 0) return null;
+  return (
+    <p class="where">
+      It works on{" "}
+      {props.machines.map((machine, i) => {
+        const said = machineWords(machine, props.zone);
+        return (
+          <span key={machine.id}>
+            {i > 0 && "; "}
+            <span class={said.loud ? "loud" : undefined}>
+              {machine.name} ({said.text})
+            </span>
+          </span>
+        );
+      })}
+      . <a href="/machines">Machines</a>
+    </p>
+  );
+}
+
+function View(props: PageProps<Leaving>) {
+  const data = props.data;
+  const { frame, work, limits } = data;
+  const zone = frame.zone;
+  const product = frame.banner?.product ?? null;
+  if (product === null) return <p class="fine">There is no Product in view.</p>;
+  const rate = rateWords(data.rate, zone);
+  const cap = data.room.nearest_cap;
+  // The Product's own budget, when it is the nearer of the two (or no open Release has one).
+  const own = frame.banner?.product_cap ?? null;
+  const left = own !== null && (own.nearest || cap === null) ? { cap_cents: own.cap_cents, room_cents: own.room_cents, of: product.name + "'s own" } : cap !== null ? { cap_cents: cap.cap_cents, room_cents: cap.room_cents, of: cap.release } : null;
+  const record = recordWords(data.record, zone);
+  const going = data.verdict === "runs_within_limits" || data.verdict === "runs_without_limit";
+  const thrash = thrashWords(data.thrashing, data.goes_on.length > 0);
+  const thrashing = thrash.figure === "Thrashing";
+  // A session that a budget, a limit, a due date or your pause stopped is not among what goes on.
+  const session = data.goes_on.find((row) => row.id === work.coordinating.at_work);
+  const turnNow = session === undefined ? "stopped" : session.state === "waiting" ? "starting" : "running";
+  const holding = data.stops.filter((stop) => stop.holds_now).map((stop) => stopWords(stop, data, zone).name.toLowerCase());
+  const stopsFact = data.stops.length === 0 ? "nothing given" : holding.length > 0 ? "paused now by: " + holding.join(", ") : data.stops.length + ", nearest first";
+  const leftFact = left === null ? "no budget set" : left.room_cents < 0 ? "over the nearest budget by " + money(-left.room_cents) : money(left.room_cents) + " left";
+  return (
+    <>
+      <h1 class={"verdict " + (pausedInFlight(data) ? "paused" : data.verdict)}>{verdictWords(data, zone)}</h1>
+      <Section page={PAGE} name="goes" title="What goes on" fact={data.goes_on.length === 0 ? "nothing is running" : data.goes_on.length + " running, every line"} first>
+        <div class="card goes">
+          {/* Where the work stands, as figures: no sentence of it is said on any page (item 262). */}
+          <WorkStrip product={product.id} productHref={product.href} work={work} zone={zone} again={props.again} />
+          {data.goes_on.length === 0 ? <p class="fine first">No session or agent is running or starting.</p> : <RunTable rows={data.goes_on} now={frame.now_ms} zone={zone} again={props.again} />}
+          <p class="next">
+            <b>Ready next</b>
+            {data.ready.length === 0
+              ? "No Feature is ready to be worked."
+              : data.ready.map((feature) => (
+                  <a key={feature.id} href={feature.href}>
+                    {feature.id} {feature.name}
+                  </a>
+                ))}
+            {work.owed.ready > data.ready.length && <span class="q2">and {work.owed.ready - data.ready.length} more</span>}
+          </p>
+          <p class="turn">{turnWords(work, zone, turnNow)}</p>
+          <Where machines={data.machines} zone={zone} />
+          <p class="elsewhere">
+            {data.terminals.length === 0 ? (
+              <span class="sessions">{sessionsWords(0, limits.terminal_idle_minutes, frame.agent?.shown)}</span>
+            ) : (
+              <a class="sessions" href={tabHref(product.href, "runs", "product")} title="Each is listed on the Runs tab, where it can be opened or ended">
+                {sessionsWords(data.terminals.length, limits.terminal_idle_minutes, frame.agent?.shown)} &rsaquo;
+              </a>
+            )}
+          </p>
+        </div>
+      </Section>
+      <Section page={PAGE} name="stops" title="What would stop it" fact={stopsFact}>
+        <div class="card stops full">
+          {data.stops.length === 0 ? (
+            <p class="none">Nothing is given that would stop it.</p>
+          ) : (
+            <ol class="stops">
+              {data.stops.map((stop, i) => {
+                const said = stopWords(stop, data, zone);
+                return (
+                  <li key={i} class={"stop-" + stop.what + (stop.holds_now ? " holds" : "")}>
+                    <span class="nm">
+                      {said.name}
+                      {stop.holds_now && <span class="tag">paused by this now</span>}
+                    </span>
+                    {said.words}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          <p class="q">Nearest first.</p>
+        </div>
+      </Section>
+      <Section page={PAGE} name="bill" title="The bill" fact={data.unbounded === true ? "no limit is set" : rate.figure + " \u00b7 " + leftFact} loud={data.unbounded === true}>
+        <div class="card bill-card">
+          <dl class="form lv">
+            <dt>Rate</dt>
+            <dd class="rate">
+              <b>{rate.figure}</b>
+              {data.rate.cents_per_hour !== null ? ": " : ". "}
+              {rate.words}
+            </dd>
+            <dt>Left</dt>
+            <dd class="room">
+              {left === null ? (
+                "No budget is set: " + product.name + " has none of its own, and no Release has one."
+              ) : (
+                <>
+                  <b>{left.room_cents < 0 ? "over by " + money(-left.room_cents) : money(left.room_cents)}</b>
+                  {left.room_cents < 0 ? " on" : " under"} the nearest budget, {money(left.cap_cents)} ({left.of}).
+                </>
+              )}
+            </dd>
+            <dt>Your limit</dt>
+            <dd class="stretch">
+              <p class="now">{stretchWords(limits.stretch, zone)}</p>
+            </dd>
+          </dl>
+          {data.unbounded === true && (
+            <p class="unbounded loud" role="alert">
+              No limit is set: {product.name} has no budget of its own, no open Release has one, and you have set no limit for this stretch.
+            </p>
+          )}
+          {(data.machines_up ?? []).length > 0 && (
+            <p class="machsup">
+              {data.machines_up!.length === 1 ? "Its machine " + data.machines_up![0] + " is" : "Its machines " + data.machines_up!.join(", ") + " are"} recorded as up; {data.machines_up!.length === 1 ? "it costs" : "they cost"} by the hour whether or not anything runs.{" "}
+              <a class="go" href={product.href + "/cost"}>
+                What they cost
+              </a>
+            </p>
+          )}
+          {data.devs_up > 0 && (
+            <p class="devs">
+              {data.devs_up} {data.devs_up === 1 ? "DEV is" : "DEVs are"} up; their hosting goes on whether or not anything runs.
+            </p>
+          )}
+          <p class="more">
+            <a class="go tolimits" href={product.href + "/limits"}>
+              All the limits
+            </a>
+          </p>
+        </div>
+      </Section>
+      <Section page={PAGE} name="thrashing" title="Thrashing" fact={thrashing ? "the agents are thrashing" : "not thrashing"} loud={thrashing}>
+        <div class={thrashing ? "card thrash loud" : "card thrash"}>
+          <p class="thr">
+            {/* Only trouble is said in bold: a plain "not thrashing" does not read as an alarm. */}
+            {thrashing ? <b>{thrash.figure}.</b> : thrash.figure + "."} {thrash.words}
+          </p>
+          {data.thrashing.features.length > 0 && (
+            <p class="thr-at">
+              {data.thrashing.features.map((row) => (
+                <a key={row.feature.id} class="go" href={row.feature.href}>
+                  {row.feature.id}: its passes
+                </a>
+              ))}
+            </p>
+          )}
+        </div>
+      </Section>
+      <Section page={PAGE} name="rather" title={going ? "If you would rather it stopped" : "If you would rather it worked while you are away"} fact={work.hold !== "none" ? "paused by you" : undefined}>
+        <div class="card rather">
+          <p>
+            {going
+              ? "Pause stops the agents where they are, and Resume goes on from there. Halt ends every agent of this Product, and Resume starts the work afresh. Either way it is paused until you press Resume."
+              : work.hold !== "none"
+                ? "It is paused by you. Resume lifts that; then what is ready starts, inside the limits above."
+                : data.verdict === "waits_on_you"
+                  ? "What is left needs your answers; each pauses only the thing it names."
+                  : "Nothing is for you to start: where work is ready, Provost starts the next session itself, inside the limits above."}
+            {!going && work.hold === "none" && " Pause stops that: nothing starts until you press Resume."}
+          </p>
+          <p class="acts">
+            <WorkButtons product={product.id} work={work} again={props.again} />
+            {data.verdict === "waits_on_you" && frame.banner !== null && (
+              <a class="go toneeds" href={frame.banner.needs.href}>
+                What needs you
+              </a>
+            )}
+          </p>
+        </div>
+      </Section>
+      <Section page={PAGE} name="record" title="The record" fact={recordFact(record.text)} loud={record.loud}>
+        <p class="elsewhere">
+          <a class={record.loud ? "rec loud" : "rec"} href={pageUnder(product.href, "history")} title="The record's own card is on History">
+            {record.text} &rsaquo;
+          </a>
+        </p>
+      </Section>
+    </>
+  );
+}
+
+/** The bar names the page: one view, so one tab. */
+const nav = (): NavDef => ({ tabs: [{ key: "leaving", label: "Leaving" }] });
+
+export const page: PageDef<Leaving> = {
+  read: (route) => read<Leaving>("leaving", { product: route.product }),
+  frame: (data) => data.frame,
+  nav,
+  View,
+};

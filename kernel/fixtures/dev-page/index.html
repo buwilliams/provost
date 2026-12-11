@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading list</title>
+<!-- A made-up product screen, served by fixtures/made-up-dev.mjs as the scratch Product's DEV. It stands for a
+     Product's own page: it knows nothing of Provost but the marks on what its Features and Tasks made
+     (data-provost) and the two lines at its end. __PROVOST__ and __TASK__ are filled in by the server. -->
+<style>
+  body{font:14px/1.5 system-ui,sans-serif;color:#1f2733;margin:0;background:#fff}
+  header{display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid #dfe3ea}
+  header b{font-size:15px}
+  header span{color:#667085;font-size:12px}
+  main{max-width:640px;padding:20px 60px}
+  h1{font-size:22px;margin:0 0 12px}
+  button{font:inherit;font-weight:600;color:#fff;background:#1d4ed8;border:0;border-radius:6px;padding:7px 14px;cursor:pointer}
+  section{border:1px solid #dfe3ea;border-radius:8px;padding:12px 16px;margin-top:16px}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#667085;margin:0 0 6px}
+  ul{margin:0;padding-left:18px}
+  #said{color:#667085;font-size:12px;margin-left:12px}
+</style>
+</head>
+<body>
+<header><b>Lantern</b><span>DEV, a made-up page</span></header>
+<main>
+  <h1>Reading list</h1>
+  <button type="button" id="add" data-provost="FEA-9" data-provost-label="Add a page">Add a page</button><span id="said"></span>
+  <section data-provost="FEA-9" aria-label="A shared shelf">
+    <h2>A shared shelf</h2>
+    <ul id="list"><li>The second page</li><li>The first page</li></ul>
+  </section>
+  <section data-provost="__TASK__" aria-label="Newest pages">
+    <h2>Newest pages</h2>
+    <ul><li>A page added today</li><li>A page added yesterday</li></ul>
+  </section>
+</main>
+<script>
+  // The product's own behaviour: the button adds a page to the list.
+  document.getElementById("add").addEventListener("click", function () {
+    var item = document.createElement("li");
+    item.textContent = "A new page";
+    document.getElementById("list").prepend(item);
+    document.getElementById("said").textContent = "Added.";
+  });
+  // The Product's two lines for Provost's window: its script is loaded only when Provost opened this page, or a page before it in this tab.
+  if (location.hash.indexOf("#provost=") === 0 || sessionStorage.getItem("provost-window") === "1") {
+    document.head.appendChild(Object.assign(document.createElement("script"), { src: "__PROVOST__/dev/provost.js" }));
+  }
+</script>
+</body>
+</html>

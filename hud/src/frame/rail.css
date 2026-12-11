@@ -1,0 +1,61 @@
+/* "You and Provost": the handle that makes it wider or narrower, and the toggle that folds it away.
+   It is folded until he opens it. Open with no width set by him, the columns are the stylesheet's. */
+#app[data-talk="set"]{grid-template-columns:156px minmax(0,1fr) var(--talk-w)}
+/* Folded, it takes no room at all, and the page needs less: the frame's least is the left rail and the page's 780. */
+#app[data-talk="folded"]{grid-template-columns:156px minmax(0,1fr) 0;min-width:936px}
+@media (max-width:1340px){
+  #app[data-talk="set"]{grid-template-columns:148px minmax(0,1fr) var(--talk-w)}
+  #app[data-talk="folded"]{grid-template-columns:148px minmax(0,1fr) 0;min-width:928px}
+}
+#talk{position:relative}
+#talk.folded{display:none}
+#talk-body{display:contents}
+
+/* the handle: the rail's own left edge, with a quiet mark at its middle */
+.t-grip{position:absolute;left:0;top:0;bottom:0;width:7px;z-index:3;cursor:col-resize;touch-action:none;user-select:none;-webkit-user-select:none}
+.t-grip i{position:absolute;left:2px;top:50%;width:3px;height:36px;margin-top:-18px;border-radius:2px;background:var(--line)}
+.t-grip:hover{box-shadow:inset 1px 0 0 var(--ctl)}
+.t-grip:hover i{background:var(--ctl)}
+.t-grip:focus{outline:0}
+.t-grip:focus-visible,.t-grip.on{box-shadow:inset 2px 0 0 var(--ink)}
+.t-grip:focus-visible i,.t-grip.on i{background:var(--ink)}
+
+/* the toggle: in the top bar, to the left of the Menu, drawn as the Menu's button is. Its mark points to where the
+   rail is: right when it is folded away, down when it is open. */
+#where .t-fold{flex:none;display:flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:1px solid var(--fmark);border-radius:6px;font:12px/1 var(--sans);color:var(--ft);background:none;cursor:pointer;white-space:nowrap}
+#where .t-fold:hover,#where .t-fold.on{border-color:var(--fm);color:var(--hot)}
+#where .t-fold:focus-visible{outline:0;border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp)}
+#where .t-fold b{font-weight:400}
+#where .t-fold i{display:block;width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);margin:0 2px 0 0}
+#where .t-fold.on i{transform:rotate(45deg);margin:-3px 1px 0 1px}
+/* what waits while it is folded: the words, and a dot when a reply has come */
+#where .t-fold .t-waits{color:var(--fm);display:flex;align-items:center;gap:6px;padding-left:8px;border-left:1px solid var(--fmark)}
+#where .t-fold.new .t-waits{color:var(--hot);font-weight:600}
+#where .t-fold.new .t-waits::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--lamp);flex:none}
+.t-f .spent{margin:0 2px 10px}
+.t-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* A rail he widened leaves the page narrower than a wide window's rules were drawn for. The page then takes the
+   rules of the window 1340 wide or under (style.css), where it is as narrow: these are those rules, for the page
+   and the top strip only. The left rail, the path and the foot keep the wide window's. Two things differ from
+   that window's, both in the top strip, so that its longest label ("Estimate for completion") stays inside its
+   cell when the page is at its least: the strip's columns, and its labels a pixel smaller. */
+:where(#app[data-page="tight"]) .xl{display:none}
+:where(#app[data-page="tight"]) .main{padding:16px 20px 16px}
+:where(#app[data-page="tight"]) .strip{grid-template-columns:minmax(170px,1.25fr) minmax(0,1.05fr) minmax(0,.92fr) minmax(0,1.22fr) minmax(0,1.08fr)}
+:where(#app[data-page="tight"]) .strip .mh{letter-spacing:0}
+:where(#app[data-page="tight"]) .strip>*{padding:11px 12px}
+:where(#app[data-page="tight"]) .mv{font-size:21px}
+:where(#app[data-page="tight"]) #banner{padding:0}
+:where(#app[data-page="tight"]) #banner .strip{margin:0 20px;grid-template-columns:minmax(140px,1.55fr) minmax(0,1.68fr) minmax(0,1.6fr) minmax(0,1.85fr) minmax(0,1.47fr)}
+:where(#app[data-page="tight"]) #banner .strip>*{padding:7px 9px 0}
+:where(#app[data-page="tight"]) #banner .mv{font-size:16px}
+:where(#app[data-page="tight"]) #banner .name{font-size:13px}
+:where(#app[data-page="tight"]) #banner .mh{letter-spacing:0;font-size:10px}
+:where(#app[data-page="tight"]) #banner .rec{padding-left:20px;padding-right:20px}
+:where(#app[data-page="tight"]) .btn{padding:0 11px}
+:where(#app[data-page="tight"]) #outs td.n,:where(#app[data-page="tight"]) #outs th.n{padding-right:12px}
+:where(#app[data-page="tight"]) dl.form{grid-template-columns:98px minmax(0,1fr)}
+:where(#app[data-page="tight"]) .nr{grid-template-columns:22px minmax(0,1fr) minmax(0,210px) 12px;gap:0 10px;padding-left:12px;padding-right:12px}
+:where(#app[data-page="tight"]) details.vd .in{padding-left:0}
+:where(#app[data-page="tight"]) .vg{grid-template-columns:minmax(0,1fr)}

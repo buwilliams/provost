@@ -1,0 +1,31 @@
+{
+  "about": "Made-up figures for the stand-in kernel's side-by-side view of the made-up Lantern: where each variation stands and what differs, written here and not worked out; the two sizes a variation's DEV can be put up in, with made-up prices; and what the last loop cost. Nothing here is real. The base line's column is read from the thing's own row.",
+  "lantern": {
+    "dev_forms": [
+      { "name": "like the main DEV", "text": "The whole product with a copy of your own data.", "month_cents": 6000, "hour_cents": 9, "leaves_out": "nothing", "source": "made up for the demonstration", "as_of": "2026-03-20" },
+      { "name": "small, sample data", "text": "The whole product on the smallest size, with sample data.", "month_cents": 2400, "hour_cents": 4, "leaves_out": "your own data", "source": "made up for the demonstration", "as_of": "2026-03-20" }
+    ],
+    "note": "These prices were recorded by the agents on 2026-03-20 from the host's published list. The host's bill is the truth.",
+    "last_loop_cents": 2310,
+    "owed": "Agents deploy it by Lantern's own steps; it reads on DEV when its address answers.",
+    "columns": {
+      "2": { "differs": { "commits": 0, "documents": [], "things": [] } },
+      "3": {
+        "standing": { "level": "outcome", "features_done": 1, "features_total": 3, "achieved": false, "test": "none" },
+        "differs": { "commits": 6, "documents": ["outcomes/OUT-3.md"], "things": [{ "kind": "feature", "id": "FEA-11", "name": "Read with no connection" }, { "kind": "feature", "id": "FEA-12", "name": "Keep notes with no connection" }] }
+      },
+      "4": {
+        "standing": { "level": "feature", "status": "building", "tasks_done": 1, "tasks_total": 4, "tasks_own": 1, "tasks_open": 0, "check": "none" },
+        "differs": { "commits": 3, "documents": ["features/FEA-9.md"], "things": [{ "kind": "task", "id": "TSK-8", "name": "Invitations: the reader's name on the link" }] }
+      },
+      "5": {
+        "standing": { "level": "feature", "status": "building", "tasks_done": 0, "tasks_total": 4, "tasks_own": 1, "tasks_open": 1, "check": "none" },
+        "differs": { "commits": null, "documents": ["features/FEA-9.md"], "things": [] }
+      },
+      "6": {
+        "standing": { "level": "feature", "status": "building", "tasks_done": 2, "tasks_total": 2, "tasks_own": 2, "tasks_open": 0, "check": "passed" },
+        "differs": { "commits": 4, "documents": ["features/FEA-11.md"], "things": [] }
+      }
+    }
+  }
+}

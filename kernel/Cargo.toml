@@ -1,0 +1,50 @@
+# Provost's kernel and its surfaces: one workspace, one binary (`provost`).
+# Every library is pinned here once; a crate names what it uses with `workspace = true`.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+# The oldest Rust that builds it: the kernel locks its home folder with the standard library's own file lock.
+rust-version = "1.89"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+provost-model = { path = "crates/model" }
+provost-store = { path = "crates/store" }
+provost-front = { path = "crates/front" }
+provost-clock = { path = "crates/clock" }
+provost-rest = { path = "crates/rest" }
+provost-cli = { path = "crates/cli" }
+provost-runner = { path = "crates/runner" }
+provost-mcp = { path = "crates/mcp" }
+provost-tui = { path = "crates/tui" }
+
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+sha2 = "0.11.3"
+hex = "0.4.3"
+rand = "0.10.4"
+argon2 = "0.6.0"
+chacha20poly1305 = "0.11.0"
+uuid = { version = "1.29.3", features = ["v4"] }
+chrono = "0.4.45"
+chrono-tz = "0.10.4"
+thiserror = "2.0.21"
+inventory = "0.3.25"
+tokio = "1.54.1"
+tokio-stream = { version = "0.1.19", features = ["sync"] }
+axum = "0.8.9"
+tower-http = { version = "0.7.1", features = ["fs"] }
+clap = "4.6.10"
+ureq = "3.6.0"
+tempfile = "3.27.0"
+nix = { version = "0.32.0", features = ["signal", "process", "fs"] }
+portable-pty = "0.9.0"
+base64 = "0.23.1"
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm", "layout-cache"] }
+vt100 = "0.18.1"

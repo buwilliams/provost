@@ -1,0 +1,447 @@
+// What Provost is doing with, or made of, a Product started from a spec or brought in. He did his part when he said
+// where it is and what he wants; Provost studies, formalizes and configures; what it made comes back here for him
+// to confirm: his answer is the first Section, open, and what he reads to give it is in the Sections beneath, each
+// closed until he opens it (item 262). Nothing waits on his confirming. Every word and figure here is the kernel's.
+
+import { useEffect, useState } from "preact/hooks";
+import { change, read } from "../api";
+import type { AskRow, Bring, DocRef, PlaceAt, RunState, SpecList, VettedBrought } from "../api";
+import type { PageDef, PageProps } from "../frame/page";
+import { money, stampOf } from "../format";
+import { DeleteProduct } from "../parts/Delete";
+import { Doc } from "../parts/Doc";
+import { Head } from "../parts/head";
+import { Section } from "../parts/Section";
+import { Tell } from "../parts/tell";
+import "../parts/bring.css";
+import "./sectioned.css";
+
+type At = PlaceAt<"product">;
+
+const RUN: Record<RunState, string> = { waiting: "starting", working: "at work", stalled: "stalled", not_heard: "not heard from", ended: "ended" };
+
+const count = (n: number, one: string, many: string) => n + " " + (n === 1 ? one : many);
+
+function RunLink(props: { run: { run: string; href: string; state: RunState } | null }) {
+  if (props.run === null) return null;
+  return (
+    <a class="run" href={props.run.href}>
+      {props.run.run} &middot; {RUN[props.run.state]}
+    </a>
+  );
+}
+
+/** While Provost studies or formalizes: nothing is asked of him. The step at work is marked, with its run. */
+/** Where it is worked and whether his halt holds it: one quiet line, drawn only where there is something to say. */
+function Standing(props: { bring: Bring }) {
+  const { bring } = props;
+  if (bring.apart_from === null && !bring.halted) return null;
+  return (
+    <p class="fine standing">
+      {bring.apart_from !== null && (
+        <span>
+          Worked on the branch <b>{bring.branch}</b>
+          {bring.branch_made ? ", which Provost made from " + bring.apart_from : ""}; <b>{bring.apart_from}</b> is left as it is.{" "}
+        </span>
+      )}
+      {bring.halted && <span>{bring.halted_from_start ? "Paused from the start, as you asked: no work has started. Resume starts it." : "Paused by you: no work starts until you press Resume."}</span>}
+    </p>
+  );
+}
+
+function AtWork(props: { name: string; bring: Bring }) {
+  const { bring, name } = props;
+  const inn = bring.from === "repository";
+  const studying = bring.state === "studying";
+  // A Product from a spec has no study of its own: the run that formalizes it reads his spec.
+  const first = studying ? "now" : bring.study === null ? "in the same run" : "done";
+  return (
+    <>
+      <Head
+        kind={"Product · " + (inn ? "being brought in" : "being started")}
+        name={"Provost is " + (studying ? "studying " : "formalizing ") + name}
+        one={
+          inn
+            ? "You have done your part: you said where it is and what you want. Nothing is asked of you meanwhile, and nothing in the product itself is changed."
+            : "You have done your part: you said what it is. Nothing is asked of you meanwhile."
+        }
+      />
+      <p class="quote said">You said: &ldquo;{bring.words}&rdquo;</p>
+      <Standing bring={bring} />
+      <div class="steps3">
+        <div class={studying ? "now" : undefined} data-step="study">
+          <span class="k">{first}</span>
+          <b>{inn ? "Studies it" : "Reads your spec"}</b>
+          {inn ? "Reads its code, its documents and its history, changing none of it, and says how it works today." : "Reads the spec, and asks only what it cannot work out."}
+          <RunLink run={bring.study} />
+        </div>
+        <div class={studying ? undefined : "now"} data-step="formalize">
+          <span class="k">{studying ? "then" : "now"}</span>
+          <b>Formalizes it</b>
+          Puts {inn ? "what it finds" : "it"} into Product, Outcomes, Releases, Features and Tasks.
+          <RunLink run={bring.formalize} />
+        </div>
+        <div data-step="configure">
+          <span class="k">then</span>
+          <b>Configures it</b>
+          Its budget, its dates and its documents, as far as {inn ? "it can find them" : "your words give them"}.
+        </div>
+      </div>
+      <p class="btns">
+        <span>It is a row among your Products meanwhile.</span>
+      </p>
+    </>
+  );
+}
+
+function CouldNot(props: { name: string; product: string; remote: boolean; bring: Bring }) {
+  const { bring, name } = props;
+  const inn = bring.from === "repository";
+  return (
+    <>
+      <Head kind={"Product · " + (inn ? "being brought in" : "being started")} name={"Provost could not finish " + (inn ? "bringing in " : "starting ") + name} one="Nothing in the product itself was changed." />
+      <p class="quote said">You said: &ldquo;{bring.words}&rdquo;</p>
+      <Standing bring={bring} />
+      <div class="card cannot">
+        <div class="fh">
+          <b>Why</b>
+        </div>
+        <p class="why" role="alert">
+          {bring.reason ?? "Provost gave no reason."}
+        </p>
+        <p class="fine runs">
+          <RunLink run={bring.study} /> <RunLink run={bring.formalize} />
+        </p>
+      </div>
+      <Asks asks={bring.asks} none="Nothing is asked of you about it. To try again, delete it here and bring it in again." />
+      <DeleteProduct product={props.product} name={name} remote={props.remote} running={0} />
+    </>
+  );
+}
+
+/** What only he can give, each one a row in what needs him. */
+function Asks(props: { asks: AskRow[]; none: string; bare?: boolean }) {
+  return (
+    <div class="card rows asks">
+      {props.bare !== true && (
+        <div class="fh">
+          <b>What only you can give</b>
+          <span>{props.asks.length === 0 ? "" : "each a row in what needs you"}</span>
+        </div>
+      )}
+      {props.asks.length === 0 && <p class="fine">{props.none}</p>}
+      {props.asks.map((ask) => (
+        <div class="vdr" key={ask.id}>
+          <b>{ask.id}</b>
+          <span>
+            <a href={ask.href}>{ask.question}</a>
+          </span>
+          <span class="ok">{ask.holds ? "pauses work" : "pauses nothing"}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A document by a plain title: the ones Provost writes by name, any other by its file's own words. */
+export function docTitle(name: string): string {
+  const known: Record<string, string> = {
+    "way/how-it-works-today.md": "How it works today",
+    "study.md": "The study",
+    "vision.md": "Vision",
+    "spec.md": "Your spec",
+  };
+  if (known[name] !== undefined) return known[name];
+  const last = (name.split("/").pop() ?? name).replace(/\.md$/, "");
+  if (/^[A-Z]+-[0-9]+$/.test(last)) return last;
+  const words = last.replace(/[-_]+/g, " ").trim();
+  return words === "" ? name : words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** What a count of the Product's own files counts, in words: "features_done" is "Features done". */
+export function countWords(what: string): string {
+  const words = what.replace(/_+/g, " ").trim();
+  return words === "" ? what : words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The folders that hold one document for each thing of the tree: carried over as the Product's files had them. */
+const TREE: [string, string, string][] = [
+  ["outcomes/", "Outcome", "Outcomes"],
+  ["releases/", "Release", "Releases"],
+  ["features/", "Feature", "Features"],
+];
+
+/** A document of the tree, one for each thing, or one Provost wrote about the Product. */
+export function ofTree(name: string): boolean {
+  return TREE.some(([folder]) => name.startsWith(folder));
+}
+
+/** The Features that stand ready to be worked, by Release: what his resume, or the first wake, starts. Said before he is asked whether it reads right. */
+function Ready(props: { bring: Bring }) {
+  const { bring } = props;
+  const all = bring.ready.reduce((sum, group) => sum + group.features, 0);
+  if (all === 0) return null;
+  return (
+    <Section page="brought" name="ready" title="The work that stands ready" fact={count(all, "Feature", "Features")}>
+    <div class="card rows ready">
+      <p class="fine">An agent for each; {bring.halted ? "it is paused: Resume starts them" : "the work does not wait for you to confirm it"}.</p>
+      {bring.ready.map((group) => (
+        <div class="vdr" key={group.release ?? "none"} data-ready={group.release ?? "none"}>
+          <b>{group.release ?? "No Release"}</b>
+          <span>
+            {group.release !== null && group.href !== null ? <a href={group.href}>{group.name}</a> : "Features in no Release"}
+            {group.release !== null && !group.dated && <span class="dflt">This Release does not have both its dates, a start and a due date: until it does it is outside every figure.</span>}
+          </span>
+          <span class="ok">{count(group.features, "Feature", "Features")}</span>
+        </div>
+      ))}
+    </div>
+    </Section>
+  );
+}
+
+/** The documents the study and the loader wrote, each opened in place as the text it is. */
+function Found(props: { product: string; found: Bring["found"]; zone: string; fromSpec: boolean }) {
+  const [docs, setDocs] = useState<DocRef[] | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const names = props.found.map((doc) => doc.name + "@" + doc.revision).join(" ");
+
+  useEffect(() => {
+    if (props.found.length === 0) return;
+    let current = true;
+    read<SpecList>("spec/read", { product: props.product }).then(
+      (answer) => {
+        if (current) setDocs(answer.docs);
+      },
+      (error: unknown) => {
+        if (current) setFailed(error instanceof Error ? error.message : String(error));
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [props.product, names]);
+
+  const one = (doc: Bring["found"][number]) => {
+    const ref = docs?.find((d) => d.name === doc.name) ?? null;
+    return (
+      <details class="vd" key={doc.name} open={open === doc.name} onToggle={(e) => setOpen(e.currentTarget.open ? doc.name : open === doc.name ? null : open)}>
+        <summary>
+          <b>{docTitle(doc.name)}</b>
+          <span class="file">{doc.name}</span>
+          <em>Read it</em>
+        </summary>
+        <div class="in">{open === doc.name && (ref !== null ? <Doc product={props.product} doc={ref} line={null} zone={props.zone} /> : failed === null && <p class="fine">Reading&hellip;</p>)}</div>
+      </details>
+    );
+  };
+  // What Provost wrote about the Product is listed singly. The documents of the tree, one for each thing, are one line
+  // for each kind with their count: a few are listed as they are, many are folded until he opens them.
+  const about = props.found.filter((doc) => !ofTree(doc.name));
+  const FEW = 6;
+  return (
+    <div class="card rows found">
+      <p class="fine">{props.fromSpec ? "What Provost wrote from your spec." : "How it works today, as Provost wrote it down."}</p>
+      {props.found.length === 0 && <p class="fine">No document was written.</p>}
+      {failed !== null && (
+        <p class="err" role="alert">
+          The documents could not be listed: {failed}
+        </p>
+      )}
+      {about.map(one)}
+      {TREE.map(([folder, single, many]) => {
+        const of = props.found.filter((doc) => doc.name.startsWith(folder));
+        if (of.length === 0) return null;
+        if (of.length <= FEW) return of.map(one);
+        return (
+          <details class="vd fold" key={folder} data-fold={folder}>
+            <summary>
+              <b>{count(of.length, single, many)}</b>
+              <span class="file">one document each, {props.fromSpec ? "as Provost wrote them" : "carried over as its files had them"}</span>
+              <em>List them</em>
+            </summary>
+            <div class="in">{of.map(one)}</div>
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
+/** What Provost made of it, for him to vet. */
+function Made(props: { name: string; product: string; href: string; bring: Bring; zone: string; locked: boolean; again: () => void }) {
+  const { bring, name, product, href } = props;
+  const inn = bring.from === "repository";
+  const made = bring.brought;
+  const vetted = bring.state === "vetted";
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+
+  async function act(body: VettedBrought | { product: string; ask: string }): Promise<void> {
+    if (busy) return;
+    setBusy(true);
+    setRefusal(null);
+    try {
+      await change("vetted", body);
+      props.again();
+    } catch (error) {
+      setRefusal(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const configure = href + "/configure";
+  const differ = bring.counts.filter((row) => row.differs).length;
+  return (
+    <>
+      <Head
+        kind={"Product · " + (inn ? "brought in" : "started")}
+        name={"What Provost made of " + name + ", for you to confirm"}
+        one={(inn ? "Studied, formalized and configured." : "Formalized and configured from your spec.") + " Read each part; say what is wrong in You and Provost and it is changed."}
+      />
+      <Section page="brought" name="reads-right" title="Does it read right?" fact={vetted ? "confirmed" + (bring.vetted_ms !== null ? " " + stampOf(bring.vetted_ms, props.zone) : "") : "to confirm"} first>
+        <div class="dec top0">
+          {vetted ? (
+            <>
+              <b>It reads right to you.</b>
+              <span class="was">confirmed {bring.vetted_ms !== null ? stampOf(bring.vetted_ms, props.zone) : ""}</span>
+              <button class="back unvet" type="button" disabled={busy || props.locked} onClick={() => void act({ product, brought: true, undo: true })}>
+                take it back
+              </button>
+              <span>Any part can be changed later, by telling Provost, or in Configure.</span>
+            </>
+          ) : (
+            <>
+              <b>Your answer:</b>
+              <button class="btn p right" type="button" disabled={busy || props.locked} onClick={() => void act({ product, brought: true })}>
+                It reads right
+              </button>
+              <Tell class="btn tell">Tell Provost what is wrong, in You and Provost</Tell>
+              <span>Nothing waits on this. Any part can be changed later, by telling Provost, or in Configure.</span>
+            </>
+          )}
+        </div>
+        {refusal !== null && (
+          <p class="err" role="alert">
+            Provost did not take it: {refusal}
+          </p>
+        )}
+        <Standing bring={bring} />
+      </Section>
+      <Section page="brought" name="made" title="What Provost made" fact={made === null ? "nothing was loaded yet" : count(made.features, "Feature", "Features") + (made.short !== null && inn ? " \u00b7 from commit " + made.short : "")}>
+        <div class="card rows made">
+          {made === null ? (
+            <p class="lead">Nothing was loaded yet.</p>
+          ) : (
+            <>
+              <p class="lead">
+                {inn ? (made.short !== null ? "Brought in from commit " + made.short + ": " : "Brought in: ") : "Made from your spec: "}
+                {count(made.features, "Feature", "Features")}
+                {inn ? " as its files had them." : "."}
+              </p>
+              <div class="vdr" data-count="outcomes">
+                <b>Outcomes</b>
+                <span>{made.outcomes}</span>
+                <a href={href}>on its page</a>
+              </div>
+              <div class="vdr" data-count="releases">
+                <b>Releases</b>
+                <span>{made.releases}</span>
+                <a href={href}>on its page</a>
+              </div>
+              <div class="vdr" data-count="features">
+                <b>Features</b>
+                <span>{made.features}</span>
+                <a href={href}>on its page</a>
+              </div>
+              <div class="vdr" data-count="tasks">
+                <b>Tasks</b>
+                <span>{made.tasks}</span>
+                <a href={configure + "?tab=tasks"}>in Configure</a>
+              </div>
+              <div class="vdr" data-count="documents">
+                <b>Documents</b>
+                <span>{made.documents}</span>
+                <a href={configure + "?tab=documents"}>in Configure</a>
+              </div>
+            </>
+          )}
+        </div>
+        {bring.judged_doc !== null && (
+          <p class="fine judged">
+            What the agents had to judge is one list, with why and what to say to change it: <a href={configure + "?tab=documents"}>{bring.judged_doc}</a>, under &ldquo;What was judged&rdquo;. It is not asked of you: tell Provost what you want changed.
+          </p>
+        )}
+        {bring.runs_cents > 0 && (
+          <p class="fine cost">
+            {inn ? "Studying and formalizing it" : "Formalizing it"} cost {money(bring.runs_cents)}, by the agent tool's own figures. That is counted in the Product&rsquo;s Spent.
+          </p>
+        )}
+      </Section>
+      <Section page="brought" name="only-you" title="What only you can give" fact={bring.asks.length === 0 ? "nothing now" : bring.asks.length}>
+        <Asks asks={bring.asks} none="Nothing is asked of you now." bare />
+      </Section>
+      <Ready bring={bring} />
+      <Section page="brought" name="wrote" title="What Provost wrote" fact={count(bring.found.length, "document", "documents")}>
+        {() => <Found product={product} found={bring.found} zone={props.zone} fromSpec={!inn} />}
+      </Section>
+      {(inn || bring.counts.length > 0) && (
+        <Section page="brought" name="counts" title="Its own counts beside Provost's" fact={bring.counts.length === 0 ? "its files state none" : differ === 0 ? "none differs" : differ + (differ === 1 ? " differs" : " differ")} loud={differ > 0}>
+          <div class="card rows counts">
+            <p class="fine">What its files state, and what Provost counts for the same thing.</p>
+            {bring.counts.length === 0 && <p class="fine">Its files state no count of their own.</p>}
+            {bring.counts.map((row) => (
+              <div class={row.differs ? "vdr differs" : "vdr"} key={row.what}>
+                <b>{countWords(row.what)}</b>
+                <span>
+                  its files say {row.its} &middot; {row.provosts === null ? "Provost has no figure for this" : "Provost counts " + row.provosts}
+                </span>
+                {/* With no figure of Provost's beside it, nothing was compared: it is not "the same". */}
+                <span class={row.differs ? "mark" : "ok"}>{row.differs ? "differs" : row.provosts === null ? "not compared" : "the same"}</span>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+    </>
+  );
+}
+
+function View(props: PageProps<At>) {
+  const { frame, page } = props.data;
+  const bring = page.bring;
+  const name = page.thing.name;
+  const href = "/p/" + encodeURIComponent(page.thing.id);
+  if (bring === null) {
+    return (
+      <div class="brought">
+        <Head kind="Product" name={name} one={name + " was not started from a spec or brought in: there is nothing here to confirm."} />
+        <p class="btns">
+          <a class="btn" href={href}>
+            Open {name}
+          </a>
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div class="brought" data-state={bring.state}>
+      {bring.state === "studying" || bring.state === "formalizing" ? (
+        <AtWork name={name} bring={bring} />
+      ) : bring.state === "could_not" ? (
+        <CouldNot name={name} product={page.thing.id} remote={page.thing.remote !== null} bring={bring} />
+      ) : (
+        <Made name={name} product={page.thing.id} href={href} bring={bring} zone={frame.zone} locked={frame.banner?.record.read_only ?? false} again={props.again} />
+      )}
+    </div>
+  );
+}
+
+export const page: PageDef<At> = {
+  read: (route) => read<At>("place", { product: route.product }),
+  frame: (data) => data.frame,
+  nav: () => ({ tabs: [{ key: "brought", label: "What Provost made of it" }] }),
+  View,
+};

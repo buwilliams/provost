@@ -1,0 +1,126 @@
+/* What the measures, the cost figure, the report and the tokens add to the hybrid's sheet. Classes only: nothing is styled by script. */
+
+/* the measures, closer */
+.card.msr{padding:12px 18px 12px}
+.card.msr .big{margin:2px 0 6px}
+.big .spark{display:block;height:auto;margin:0}
+.tm td b,.tm td small{white-space:nowrap}
+.tm td.quality small{white-space:normal}
+.tm{width:100%}
+.tm td.id{font-weight:650;white-space:nowrap}
+.tm td.id small{font-weight:400}
+.tm td.id a{text-decoration:none}
+.tm td.id a:hover{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:3px}
+.tm td b.no{font-weight:500;color:var(--ink2)}
+.cg.msr{margin-top:14px}
+.cg.msr .card{padding:12px 18px 12px}
+.cg.msr .fine{margin-top:4px}
+.card.msr.pace .fine{margin-top:4px}
+details.rw .rh{font-size:12px;color:var(--mut);margin:10px 0 2px}
+details.rw .rh:first-of-type{margin-top:0}
+details.rw table{width:100%}
+dl.form.est{grid-template-columns:104px minmax(0,1fr);font-size:13px;gap:9px 12px;margin-top:6px}
+dl.form dd a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+
+/* the cost figure */
+.bill td.q{color:var(--mut);width:80px}
+.bill.caps td{padding-right:10px}
+.bill.caps td:last-child{padding-right:0}
+.bill.caps .tag{margin-left:8px}
+.bill.caps tr:last-child td{border-top:0;font-weight:400;padding-top:3px}
+.bill.caps tr.near td{font-weight:650}
+.card.give{border-color:var(--ink);margin-top:14px}
+/* on the cost figure's page the form stands first, and the tabs beneath it */
+.card.budgets .fine.nocap{margin-top:6px}
+.card.give .h{font-size:12px;color:var(--mut);margin:-2px 0 10px;line-height:1.45}
+.gl{display:grid;grid-template-columns:minmax(0,1fr) 110px 150px 70px;gap:8px;align-items:center;margin-bottom:7px;max-width:720px}
+.gl.gh{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);margin-bottom:4px}
+.gl input,.gl select,.asof input,.tk input.in,.tk select{height:30px;border:1px solid var(--ctl);border-radius:5px;padding:0 8px;font-size:13px;background:var(--sur);width:100%;min-width:0}
+.gl input.amt{text-align:right;font-variant-numeric:tabular-nums}
+.gl input.bad,.asof input.bad{border-color:var(--acc)}
+.gl button.go,.give button.go{font-size:12px;justify-self:start;cursor:pointer}
+.asof{display:grid;grid-template-columns:150px 190px minmax(0,1fr);gap:8px;align-items:center;margin-top:12px;font-size:12.5px;max-width:720px}
+.asof span{font-size:12px;color:var(--mut)}
+.given{font-size:13px;line-height:1.5;margin-top:12px;padding:9px 12px;background:var(--tint);border-radius:6px}
+.given b{font-variant-numeric:tabular-nums}
+
+/* the report */
+dl.form.rp{grid-template-columns:104px minmax(0,1fr);font-size:13px;gap:9px 12px}
+dl.form.rest{grid-template-columns:84px minmax(0,1fr)}
+dl.form.rest dd a{display:block;width:fit-content}
+.btns button.btn{cursor:pointer}
+
+/* tokens */
+.tk{max-width:none}
+.tk dl.form{max-width:640px}
+.tk .secret{display:block;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--tint);border:1px solid var(--line2);border-radius:6px;padding:8px 12px;margin:8px 0;overflow-wrap:anywhere;user-select:all}
+table.toks td{vertical-align:middle}
+table.toks tr.gone td{color:var(--mut)}
+table.toks td.act{text-align:right}
+table.toks button.btn{cursor:pointer}
+.card.toks .h2r button.make{cursor:pointer}
+.card.toks .nf.tk{margin:4px 0 14px}
+
+@media (max-width:1340px){
+  .tm td small{font-size:10.5px}
+  .gl{grid-template-columns:minmax(0,1fr) 96px 120px 64px}
+  .asof{grid-template-columns:130px 170px minmax(0,1fr)}
+}
+dl.form.rp dd b{white-space:nowrap}
+
+/* leaving: the verdict, the two fears, what goes on */
+.lede.wide{max-width:none}
+h1.verdict.runs_without_limit{color:var(--acc)}
+.card.stops.full{margin:0 0 16px;padding:14px 16px}
+.card.stops.full>b{display:block;font-size:18px;line-height:22px;margin-bottom:6px}
+.card.stops.full p.q,.card.stops.full p.none{font-size:12px;color:var(--mut);margin-top:6px}
+ol.stops{list-style:none;margin:4px 0 0;padding:0;counter-reset:stop}
+ol.stops li{counter-increment:stop;position:relative;padding:5px 0 5px 22px;border-bottom:1px solid var(--line2);font-size:12.5px;line-height:1.45}
+ol.stops li:last-child{border-bottom:0}
+ol.stops li::before{content:counter(stop);position:absolute;left:0;top:5px;font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+ol.stops li .nm{display:block;font-size:13px;font-weight:650}
+ol.stops li .nm .tag{margin-left:8px}
+ol.stops li.holds .nm{color:var(--acc)}
+.card.goes{margin:0 0 16px}
+.card.goes p.next,.card.goes p.turn,.card.goes p.where{font-size:12.5px;line-height:1.5;margin-top:8px;color:var(--ink2)}
+.card.goes p.next b{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);font-weight:600;margin-right:10px}
+.card.goes p.next a{margin-right:14px;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.card.goes p.where a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.card.goes .loud,.card.mach .loud{color:var(--acc);font-weight:600}
+ul.plain{list-style:none;margin:6px 0 0;padding:0}
+ul.plain li{font-size:12.5px;line-height:1.45;padding:3px 0}
+ul.plain li a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+ul.plain li small{display:block;color:var(--mut);font-size:11.5px}
+
+/* the boxes of a limit */
+form.boxes .row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:12.5px}
+form.boxes label{display:inline-flex;gap:6px;align-items:center}
+form.boxes label span{color:var(--ink2)}
+form.boxes label i{font-style:normal;color:var(--mut)}
+form.boxes input.in{height:28px;width:84px;border:1px solid var(--ctl);border-radius:5px;padding:0 8px;font-size:12.5px;background:var(--sur);text-align:right;font-variant-numeric:tabular-nums}
+form.boxes input.in.bad{border-color:var(--acc)}
+form.boxes button.btn{cursor:pointer}
+form.boxes .err{margin-top:6px}
+form.boxes p.now{font-size:12.5px;line-height:1.45;margin:0 0 6px}
+.card.lmt{margin-bottom:12px}
+.card.lmt .fine.first{margin:0 0 8px}
+.card.lmt p.fixed{font-size:12.5px;line-height:1.5}
+.card.lmt p.fixed a,.card.lmt table a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.ph .r{display:flex;gap:16px;align-items:baseline}
+
+/* machines */
+.fine.moving{margin:0 2px 12px;max-width:820px}
+.card.mach{margin-bottom:12px}
+.card.mach.gone h2,.card.mach.gone .ms{color:var(--mut)}
+.card.mach .h2r .ms{font-size:12.5px}
+dl.form.mc{grid-template-columns:104px minmax(0,1fr);gap:7px 12px}
+dl.form.mc dd.loud{color:var(--acc);font-weight:650}
+dl.form.mc ul.plain{margin:0}
+dl.form.mc ul.plain li{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:2px 0}
+dl.form.mc .mv{display:inline-flex;gap:6px;align-items:center}
+dl.form.mc .mv select{height:28px;border:1px solid var(--ctl);border-radius:5px;padding:0 6px;font-size:12px;background:var(--sur)}
+dl.form.mc button.btn,.card.mach button.btn{cursor:pointer}
+dl.form.mc .err{margin:0;font-size:12px}
+.addm{margin-top:14px}
+table.toks td a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+dl.form.mc dd.stale{color:var(--mut)}

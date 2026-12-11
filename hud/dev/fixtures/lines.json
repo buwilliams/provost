@@ -1,0 +1,232 @@
+{
+  "about": "Made-up lines of work for the made-up Lantern, for the stand-in kernel: the main line and its variations. Nothing here is real. The main line's DEV is the Product's own (dev: null here). Every figure is written here, not worked out: line 2 has had no loop, so its banner reads no figures yet. `ready_ms` on a line: it is ready for him to check.",
+  "lantern": {
+    "lines": [
+      {
+        "n": 1,
+        "main": true,
+        "letter": null,
+        "words": null,
+        "state": "live",
+        "of": null,
+        "made_ms": null,
+        "made_from": null,
+        "running": 0,
+        "waiting_for_room": false,
+        "behind": null,
+        "chosen": null,
+        "set_aside_ms": null,
+        "dev": null
+      },
+      {
+        "n": 2,
+        "main": false,
+        "letter": "A",
+        "words": "Try the reading list as a week planner.",
+        "state": "live",
+        "of": "lantern",
+        "made_ms": "2026-03-20T09:10Z",
+        "made_from": {
+          "line": 1,
+          "change": 131
+        },
+        "running": 0,
+        "waiting_for_room": true,
+        "behind": null,
+        "chosen": null,
+        "set_aside_ms": null,
+        "dev": {
+          "state": "not_on_dev",
+          "his": true,
+          "address": null,
+          "form": null,
+          "month_cents": null,
+          "hour_cents": null,
+          "since_ms": null,
+          "owed": null,
+          "spent_cents": 0
+        }
+      },
+      {
+        "n": 3,
+        "main": false,
+        "letter": "A",
+        "words": "Try keeping the whole shelf offline, not page by page.",
+        "state": "live",
+        "of": "OUT-3",
+        "made_ms": "2026-03-20T10:05Z",
+        "made_from": {
+          "line": 1,
+          "change": 133
+        },
+        "running": 0,
+        "waiting_for_room": false,
+        "behind": {
+          "landings": 2,
+          "since_ms": "2026-03-20T15:30Z"
+        },
+        "chosen": null,
+        "set_aside_ms": null,
+        "dev": {
+          "state": "not_on_dev",
+          "his": true,
+          "address": null,
+          "form": null,
+          "month_cents": null,
+          "hour_cents": null,
+          "since_ms": null,
+          "owed": null,
+          "spent_cents": 0
+        },
+        "ready_ms": "2026-03-21T08:40Z"
+      },
+      {
+        "n": 4,
+        "main": false,
+        "letter": "A",
+        "words": "Fold each list to one line",
+        "state": "live",
+        "of": "FEA-9",
+        "made_ms": "2026-03-20T11:20Z",
+        "made_from": {
+          "line": 1,
+          "change": 136
+        },
+        "running": 1,
+        "waiting_for_room": false,
+        "behind": null,
+        "chosen": null,
+        "set_aside_ms": null,
+        "dev": {
+          "state": "on_dev",
+          "his": true,
+          "address": "http://127.0.0.1:8797",
+          "form": "small, sample data",
+          "month_cents": 2400,
+          "hour_cents": 4,
+          "since_ms": "2026-03-20T13:05Z",
+          "owed": null,
+          "spent_cents": 92
+        }
+      },
+      {
+        "n": 5,
+        "main": false,
+        "letter": "B",
+        "words": "One table for the whole list",
+        "state": "live",
+        "of": "FEA-9",
+        "made_ms": "2026-03-20T11:40Z",
+        "made_from": {
+          "line": 1,
+          "change": 137
+        },
+        "running": 0,
+        "waiting_for_room": false,
+        "behind": null,
+        "chosen": null,
+        "set_aside_ms": null,
+        "dev": {
+          "state": "not_on_dev",
+          "his": true,
+          "address": null,
+          "form": null,
+          "month_cents": null,
+          "hour_cents": null,
+          "since_ms": null,
+          "owed": null,
+          "spent_cents": 0
+        },
+        "ready_ms": "2026-03-21T09:15Z"
+      },
+      {
+        "n": 6,
+        "main": false,
+        "letter": "A",
+        "words": "Keep a page offline with one press.",
+        "state": "landed",
+        "of": "FEA-11",
+        "made_ms": "2026-03-19T16:00Z",
+        "made_from": {
+          "line": 1,
+          "change": 120
+        },
+        "running": 0,
+        "waiting_for_room": false,
+        "behind": null,
+        "chosen": {
+          "state": "landed",
+          "at_ms": "2026-03-20T17:45Z",
+          "task": null,
+          "reason": null,
+          "commit": "4c1e9a7"
+        },
+        "set_aside_ms": null,
+        "dev": {
+          "state": "not_on_dev",
+          "his": true,
+          "address": null,
+          "form": null,
+          "month_cents": null,
+          "hour_cents": null,
+          "since_ms": null,
+          "owed": null,
+          "spent_cents": 0
+        }
+      }
+    ],
+    "figures": {
+      "2": {
+        "velocity": {
+          "of": {
+            "kind": "product",
+            "id": "lantern",
+            "name": "Lantern"
+          },
+          "value": null,
+          "standing": "none",
+          "approx": false,
+          "frozen": false,
+          "time": null,
+          "cost": null,
+          "scope": {
+            "value": 0,
+            "done": 0,
+            "of": 0
+          },
+          "quality": {
+            "value": 1,
+            "measured": false,
+            "correctness": {
+              "value": 1,
+              "passed": 0,
+              "done": 0,
+              "measured": false
+            },
+            "speed": {
+              "value": 1,
+              "measured": false,
+              "kinds": []
+            }
+          }
+        },
+        "pace": {
+          "standard_minutes": 60,
+          "label": "loop",
+          "last": null,
+          "loops": []
+        },
+        "estimate": {
+          "date": null,
+          "reason": "no_dated_release",
+          "left": 0,
+          "done_3d": 0,
+          "regressed_3d": 0,
+          "rate_per_day": 0,
+          "due": null,
+          "needed_per_day": null
+        }
+      }
+    }
+  }
+}

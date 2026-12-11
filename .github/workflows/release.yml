@@ -1,0 +1,157 @@
+# Tests, builds and releases the program "provost".
+#
+# It runs on a pushed tag vX.Y.Z (which must equal the version in kernel/Cargo.toml), and by hand
+# with a choice of runners, which proves and releases nothing. It never runs on a plain push.
+#
+# On each runner: the kernel's tests, the HUD's tests, then scripts/release.sh makes the one
+# program, and scripts/test-install.sh proves the installer with it against a stand-in release on
+# the runner itself. The Linux job also has the last release make a home with a password and a
+# Product in it, and the new program sign in and read it (the gate on the record; the agent is the
+# stand-in of kernel/fixtures). Only then, only for a tag, and only when the repository is public, the
+# last job makes the release: as a draft first, published when every file is up, so "latest" never
+# points at a release with files missing.
+#
+# The actions used are GitHub's own, each pinned by its commit. The compiler and Node are the
+# runner image's own.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      runners:
+        description: "Prove only, nothing is released. Which runners to test and build on:"
+        type: choice
+        default: linux
+        options: [linux, macos, all]
+
+permissions:
+  contents: read
+
+# One run at a time for a tag or a branch; a second waits, and nothing under way is stopped.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Whether a release holds the Mac programs. "yes" only once the proof on the Mac runners is green.
+  RELEASE_MACOS: "no"
+
+jobs:
+  runners:
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          ASKED: ${{ inputs.runners }}
+        run: |
+          # glibc 2.35 is ubuntu-22.04's: the oldest Linux the program runs on is the one it is built on.
+          linux='{"runner":"ubuntu-22.04","asset":"provost-x86_64-linux","optional":false},{"runner":"ubuntu-22.04-arm","asset":"provost-aarch64-linux","optional":false}'
+          # Intel Macs come along only if they are green with no extra work: a red one stops nothing.
+          macos='{"runner":"macos-15","asset":"provost-aarch64-macos","optional":false},{"runner":"macos-15-intel","asset":"provost-x86_64-macos","optional":true}'
+          case "$ASKED" in
+            linux) picked=$linux ;;
+            macos) picked=$macos ;;
+            all) picked="$linux,$macos" ;;
+            *) if [ "$RELEASE_MACOS" = yes ]; then picked="$linux,$macos"; else picked=$linux; fi ;;
+          esac
+          echo "matrix=[$picked]" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: runners
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.runners.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.optional }}
+    env:
+      ASSET: ${{ matrix.asset }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tests and npm run other people's code: the checkout keeps no token for them to find.
+          persist-credentials: false
+      - name: The runner's Node and Rust are new enough
+        run: |
+          # Neither is installed or pinned here: they are the runner image's own. An image that is too
+          # old is said at once, in plain words, and not by a test that fails for another reason.
+          node --version && npm --version && rustc --version && cargo --version
+          node -e 'const [a, b] = process.versions.node.split(".").map(Number); if (!((a === 22 && b >= 12) || a === 24 || a >= 26)) { console.error("This runner has Node " + process.versions.node + ", and hud/package.json needs ^22.12, ^24 or >=26: add a step that installs one before the tests."); process.exit(1); }'
+          need=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' kernel/Cargo.toml)
+          have=$(rustc --version | cut -d ' ' -f 2)
+          if [ "$(printf '%s\n%s\n' "$need" "$have" | sort -V | head -n 1)" != "$need" ]; then
+            echo "This runner has Rust $have, and kernel/Cargo.toml needs $need: add a step that runs rustup update stable before the tests."
+            exit 1
+          fi
+      - name: The kernel's tests
+        working-directory: kernel
+        run: cargo test --workspace --locked
+      - name: The HUD's tests
+        working-directory: hud
+        run: npm ci && npm run build && npm test
+      - name: The program
+        run: |
+          test "$(scripts/release.sh asset)" = "$ASSET"
+          scripts/release.sh build dist
+      - name: The tag is the version
+        if: github.event_name == 'push'
+        run: test "provost ${GITHUB_REF_NAME#v}" = "$("dist/$ASSET" --version)"
+      - name: The installer, against a stand-in release on this runner
+        run: scripts/test-install.sh "dist/$ASSET"
+      - name: The gate on the record
+        if: matrix.asset == 'provost-x86_64-linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
+          if [ -z "$last" ]; then
+            echo "There is no release before this one, so there is no home to open."
+            exit 0
+          fi
+          gh release download "$last" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir previous
+          chmod 755 "previous/$ASSET"
+          scripts/release.sh gate "previous/$ASSET" "dist/$ASSET"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    # Only when the repository says it is public: a field that is missing is not "public".
+    if: ${{ github.event.repository.visibility == 'public' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tests and npm run other people's code: the checkout keeps no token for them to find.
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: The checksums and the version
+        run: |
+          scripts/release.sh sums dist
+          test "$(cat dist/VERSION)" = "${GITHUB_REF_NAME#v}"
+          cat dist/SHA256SUMS
+      - name: The release, as a draft until every file is up
+        run: |
+          # A run that failed between the two steps below left a draft: it is removed, so this run can
+          # be made again. A release that was published is never touched.
+          if [ "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            gh release delete "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --yes
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "Provost ${GITHUB_REF_NAME#v}" --notes "Install it, or update, with the one line in the README. An installed Provost takes this up by itself the next time it starts." \
+            dist/provost-* dist/SHA256SUMS dist/VERSION
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

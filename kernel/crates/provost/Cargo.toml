@@ -1,0 +1,34 @@
+[package]
+name = "provost"
+description = "The one binary: `provost serve`, `provost setup`, and the command line. The one small part that wires the kernel and its surfaces together."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "provost"
+path = "src/main.rs"
+
+[dependencies]
+provost-front = { workspace = true }
+provost-clock = { workspace = true }
+provost-runner = { workspace = true }
+provost-rest = { workspace = true }
+provost-mcp = { workspace = true }
+provost-cli = { workspace = true }
+provost-tui = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal", "net", "sync", "time", "io-util"] }
+serde_json = { workspace = true }
+nix = { workspace = true }
+ureq = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+chrono = { workspace = true }
+ratatui = { workspace = true }
+portable-pty = { workspace = true }
+vt100 = { workspace = true }

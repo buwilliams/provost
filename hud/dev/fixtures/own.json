@@ -1,0 +1,10 @@
+{
+  "about": "Made-up data for building and photographing the HUD. A time in a key ending in _ms is written as text here and turned into milliseconds by fake-kernel.mjs.",
+  "provost": "provost-dev",
+  "zone": "UTC",
+  "now_ms": "2026-03-21T12:00Z",
+  "tokens": [
+    { "id": "tok-1", "kind": "agent", "name": "builder on the main line", "product": "lantern", "line": 1, "made_ms": "2026-03-16T09:00Z", "last_used_ms": "2026-03-20T14:00Z", "struck_ms": null },
+    { "id": "tok-2", "kind": "agent", "name": "checker", "product": "lantern", "line": 1, "made_ms": "2026-03-17T09:00Z", "last_used_ms": null, "struck_ms": "2026-03-19T12:30Z" }
+  ]
+}

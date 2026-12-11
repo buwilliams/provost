@@ -1,0 +1,20 @@
+[package]
+name = "provost-cli"
+description = "Surface: the command line. A subcommand for every command of the one list, made from the list; a thin client of REST that keeps a change on disk when the kernel cannot be reached."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+provost-front = { workspace = true }
+clap = { workspace = true, features = ["string"] }
+ureq = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

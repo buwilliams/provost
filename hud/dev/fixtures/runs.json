@@ -1,0 +1,361 @@
+{
+ "about": "Made-up data for building and photographing the HUD: runs of a Product that exists nowhere. No model was called for any of it. A time in a key ending in _ms is written as text here and turned into milliseconds by fake-kernel.mjs. In a row here `task`, `at` and `features` are ids; the stand-in makes the links. RUN-8 works one of Provost's own jobs. RUN-7 is the main line's session, with an agent at each of two Features. RUN-5 and RUN-3 have ended: each had a pass over FEA-8, which the stand-in keeps so that a Feature's runs can name them; a row of an ended run still goes out with no Features.",
+ "work": {
+  "hold": "none",
+  "hold_since_ms": null,
+  "coordinating": {
+   "at_work": "RUN-7",
+   "last": {
+    "run": "RUN-5",
+    "turn": "nothing_ready",
+    "how": "turn",
+    "note": "FEA-8 is done: each comment shows who wrote it.",
+    "ended_ms": "2026-03-20T09:41Z"
+   },
+   "wake_at_ms": null,
+   "wake_reason": "work_owed"
+  },
+  "machine": {
+   "id": "here",
+   "name": "this machine",
+   "here": true,
+   "state": "heard"
+  }
+ },
+ "runs": [
+  {
+   "id": "RUN-10",
+   "kind": "terminal",
+   "line": 1,
+   "task": null,
+   "at": "FEA-9",
+   "role": null,
+   "machine": {
+    "id": "here",
+    "name": "this machine",
+    "here": true
+   },
+   "state": "working",
+   "waiting_for": null,
+   "made_ms": "2026-03-21T11:40Z",
+   "started_ms": "2026-03-21T11:40Z",
+   "ended_ms": null,
+   "last_heard_ms": "2026-03-21T11:52Z",
+   "in_flight": null,
+   "attempts": 1,
+   "woke": null,
+   "end": null,
+   "cost_cents": null,
+   "cost_counted": false,
+   "paid_by": "sign_in",
+   "session": "5f0c1d2e-0000-4000-8000-000000000010",
+   "of_run": null,
+   "held_by": null,
+   "can": {
+    "halt": true,
+    "open_session": false,
+    "open_session_why": null
+   }
+  },
+  {
+   "id": "RUN-9",
+   "kind": "coordinating",
+   "line": 2,
+   "task": null,
+   "at": null,
+   "role": null,
+   "machine": {
+    "id": "mac-2",
+    "name": "the loft",
+    "here": false
+   },
+   "state": "not_heard",
+   "waiting_for": null,
+   "made_ms": "2026-03-21T09:40Z",
+   "started_ms": "2026-03-21T09:41Z",
+   "ended_ms": null,
+   "last_heard_ms": "2026-03-21T10:02Z",
+   "in_flight": "npm run build",
+   "attempts": 1,
+   "woke": null,
+   "end": null,
+   "cost_cents": null,
+   "cost_counted": false,
+   "paid_by": "sign_in",
+   "session": "5f0c1d2e-0000-4000-8000-000000000009",
+   "of_run": null,
+   "held_by": null,
+   "can": {
+    "halt": true,
+    "open_session": false,
+    "open_session_why": "elsewhere"
+   },
+   "features": []
+  },
+  {
+   "id": "RUN-8",
+   "kind": "worker",
+   "line": 1,
+   "task": "TSK-16",
+   "at": null,
+   "role": "dev_down",
+   "machine": {
+    "id": "here",
+    "name": "this machine",
+    "here": true
+   },
+   "state": "waiting",
+   "waiting_for": "spacing",
+   "made_ms": "2026-03-21T11:57Z",
+   "started_ms": null,
+   "ended_ms": null,
+   "last_heard_ms": null,
+   "in_flight": null,
+   "attempts": 1,
+   "woke": null,
+   "end": null,
+   "cost_cents": null,
+   "cost_counted": false,
+   "paid_by": "sign_in",
+   "session": "5f0c1d2e-0000-4000-8000-000000000008",
+   "of_run": null,
+   "held_by": null,
+   "can": {
+    "halt": true,
+    "open_session": false,
+    "open_session_why": "never_started"
+   }
+  },
+  {
+   "id": "RUN-7",
+   "kind": "coordinating",
+   "line": 1,
+   "task": null,
+   "at": null,
+   "role": null,
+   "machine": {
+    "id": "here",
+    "name": "this machine",
+    "here": true
+   },
+   "state": "working",
+   "waiting_for": null,
+   "made_ms": "2026-03-21T11:55Z",
+   "started_ms": "2026-03-21T11:56Z",
+   "ended_ms": null,
+   "last_heard_ms": "2026-03-21T11:59:40Z",
+   "in_flight": "npm test -- invitations",
+   "attempts": 1,
+   "woke": "work_owed",
+   "end": null,
+   "cost_cents": null,
+   "cost_counted": false,
+   "paid_by": "sign_in",
+   "session": "5f0c1d2e-0000-4000-8000-000000000007",
+   "of_run": null,
+   "held_by": null,
+   "can": {
+    "halt": true,
+    "open_session": false,
+    "open_session_why": "live"
+   },
+   "features": [
+    "FEA-9",
+    "FEA-10"
+   ]
+  },
+  {
+   "id": "RUN-6",
+   "kind": "coordinating",
+   "line": 5,
+   "task": null,
+   "at": null,
+   "role": null,
+   "machine": {
+    "id": "here",
+    "name": "this machine",
+    "here": true
+   },
+   "state": "stalled",
+   "waiting_for": null,
+   "made_ms": "2026-03-21T11:20Z",
+   "started_ms": "2026-03-21T11:21Z",
+   "ended_ms": null,
+   "last_heard_ms": "2026-03-21T11:44Z",
+   "in_flight": "node scripts/send-test-mail.mjs",
+   "attempts": 2,
+   "woke": null,
+   "end": null,
+   "cost_cents": null,
+   "cost_counted": false,
+   "paid_by": "sign_in",
+   "session": "5f0c1d2e-0000-4000-8000-000000000006",
+   "of_run": null,
+   "held_by": null,
+   "can": {
+    "halt": true,
+    "open_session": false,
+    "open_session_why": "live"
+   },
+   "features": [
+    "FEA-9"
+   ]
+  },
+  {
+   "id": "RUN-5",
+   "kind": "coordinating",
+   "line": 1,
+   "task": null,
+   "at": null,
+   "role": null,
+   "machine": {
+    "id": "here",
+    "name": "this machine",
+    "here": true
+   },
+   "state": "ended",
+   "waiting_for": null,
+   "made_ms": "2026-03-20T09:02Z",
+   "started_ms": "2026-03-20T09:03Z",
+   "ended_ms": "2026-03-20T09:41Z",
+   "last_heard_ms": "2026-03-20T09:41Z",
+   "in_flight": null,
+   "attempts": 1,
+   "woke": "work_owed",
+   "end": {
+    "how": "turn",
+    "turn": "nothing_ready",
+    "note": "FEA-8 is done: each comment shows who wrote it."
+   },
+   "cost_cents": 42,
+   "cost_counted": true,
+   "paid_by": "sign_in",
+   "session": "5f0c1d2e-0000-4000-8000-000000000005",
+   "of_run": null,
+   "held_by": null,
+   "can": {
+    "halt": false,
+    "open_session": true,
+    "open_session_why": null
+   },
+   "features": ["FEA-8"]
+  },
+  {
+   "id": "RUN-4",
+   "kind": "coordinating",
+   "line": 1,
+   "task": null,
+   "at": null,
+   "role": null,
+   "machine": {
+    "id": "here",
+    "name": "this machine",
+    "here": true
+   },
+   "state": "ended",
+   "waiting_for": null,
+   "made_ms": "2026-03-20T08:10Z",
+   "started_ms": "2026-03-20T08:11Z",
+   "ended_ms": "2026-03-20T08:19Z",
+   "last_heard_ms": "2026-03-20T08:19Z",
+   "in_flight": null,
+   "attempts": 1,
+   "woke": "work_owed",
+   "end": {
+    "how": "said_nothing",
+    "turn": null,
+    "note": null
+   },
+   "cost_cents": 18,
+   "cost_counted": true,
+   "paid_by": "sign_in",
+   "session": "5f0c1d2e-0000-4000-8000-000000000004",
+   "of_run": null,
+   "held_by": null,
+   "can": {
+    "halt": false,
+    "open_session": true,
+    "open_session_why": null
+   },
+   "features": []
+  },
+  {
+   "id": "RUN-3",
+   "kind": "coordinating",
+   "line": 1,
+   "task": null,
+   "at": null,
+   "role": null,
+   "machine": {
+    "id": "here",
+    "name": "this machine",
+    "here": true
+   },
+   "state": "ended",
+   "waiting_for": null,
+   "made_ms": "2026-03-20T08:05Z",
+   "started_ms": "2026-03-20T08:05Z",
+   "ended_ms": "2026-03-20T08:06Z",
+   "last_heard_ms": "2026-03-20T08:06Z",
+   "in_flight": null,
+   "attempts": 1,
+   "woke": "work_owed",
+   "end": {
+    "how": "turn",
+    "turn": "waiting",
+    "note": "Started an agent for FEA-8. It was cut short when this machine slept."
+   },
+   "cost_cents": 3,
+   "cost_counted": true,
+   "paid_by": "sign_in",
+   "session": "5f0c1d2e-0000-4000-8000-000000000003",
+   "of_run": null,
+   "held_by": null,
+   "can": {
+    "halt": false,
+    "open_session": true,
+    "open_session_why": null
+   },
+   "features": ["FEA-8"]
+  },
+  {
+   "id": "RUN-2",
+   "kind": "coordinating",
+   "line": 1,
+   "task": null,
+   "at": null,
+   "role": null,
+   "machine": {
+    "id": "here",
+    "name": "this machine",
+    "here": true
+   },
+   "state": "ended",
+   "waiting_for": null,
+   "made_ms": "2026-03-19T13:00Z",
+   "started_ms": "2026-03-19T13:01Z",
+   "ended_ms": "2026-03-19T14:12Z",
+   "last_heard_ms": "2026-03-19T14:12Z",
+   "in_flight": null,
+   "attempts": 1,
+   "woke": "work_owed",
+   "end": {
+    "how": "crashed",
+    "turn": null,
+    "note": null
+   },
+   "cost_cents": 212,
+   "cost_counted": true,
+   "paid_by": "sign_in",
+   "session": "5f0c1d2e-0000-4000-8000-000000000002",
+   "of_run": null,
+   "held_by": null,
+   "can": {
+    "halt": false,
+    "open_session": true,
+    "open_session_why": null
+   },
+   "features": []
+  }
+ ]
+}

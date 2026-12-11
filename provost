@@ -1,0 +1,35 @@
+#!/bin/sh
+# Provost, by one command: the daemon, the UI in a browser and the TUI in this terminal.
+#
+#   ./provost            starts Provost (or joins the one running) and opens the TUI
+#   ./provost <words>    the program with those words: serve, setup, tui, the command line
+#
+# It runs kernel/target/release/provost. Where that program, or the UI's built pages (hud/dist), is not
+# there yet, it builds what is missing first, by the two commands RUNBOOK.md gives. It never builds because
+# the sources are newer: to build again, run those commands.
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
+program="$here/kernel/target/release/provost"
+pages="$here/hud/dist/index.html"
+
+need_program=no
+need_pages=no
+[ -x "$program" ] || need_program=yes
+# With PROVOST_HUD set the pages are served from the folder it names, and hud/dist is not asked for.
+[ -n "${PROVOST_HUD:-}" ] || [ -f "$pages" ] || need_pages=yes
+
+if [ "$need_program" = yes ] || [ "$need_pages" = yes ]; then
+    echo "Building Provost, the first time only: a few minutes" >&2
+    if [ "$need_program" = yes ]; then
+        (cd "$here/kernel" && cargo build --release) >&2 || {
+            echo "provost: the program did not build (cargo build --release, in kernel/)" >&2
+            exit 1
+        }
+    fi
+    if [ "$need_pages" = yes ]; then
+        (cd "$here/hud" && npm ci && npm run build) >&2 || {
+            echo "provost: the UI's pages did not build (npm ci && npm run build, in hud/)" >&2
+            exit 1
+        }
+    fi
+fi
+exec "$program" "$@"

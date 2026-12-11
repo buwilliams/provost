@@ -1,0 +1,45 @@
+{
+  "about": "Made-up words for the right rail: what he said about Lantern, what Provost answered, and what stands. Levels and places are ids here; fake-kernel.mjs turns them into links.",
+  "lantern": {
+    "says": [
+      {
+        "id": "SAY-1", "line": 1, "text": "Shelves come before sharing one shelf.\nKeep this Release to its six Features.", "said_ms": "2026-03-18T09:12Z", "from": "hud",
+        "level": "REL-2", "at": "REL-2", "ask": null, "pointed": null, "outside": false, "taken_back_ms": null, "turn": { "state": "answered", "run": null },
+        "replies": [
+          { "id": "RPL-1", "at_ms": "2026-03-18T09:13Z", "by": "provost", "will": "A redirection, at REL-2. Nothing wider.", "text": "REL-2 keeps its six Features, and FEA-5 is built before FEA-7. Nothing had to be moved.", "intervention": "redirection", "placed": "REL-2", "did": [], "offers": [], "can_take_back": false }
+        ]
+      },
+      {
+        "id": "SAY-2", "line": 1, "text": "From now on, never ship a red button.", "said_ms": "2026-03-19T15:40Z", "from": "hud",
+        "level": "lantern", "at": "lantern", "ask": null, "pointed": null, "outside": false, "taken_back_ms": null, "turn": { "state": "answered", "run": null },
+        "replies": [
+          { "id": "RPL-2", "at_ms": "2026-03-19T15:41Z", "by": "provost", "will": "It stands for all of Lantern, until you lift it.", "text": "Kept as STD-1. Every agent that works below Lantern is told it.", "intervention": "standing", "placed": "lantern", "did": [{ "change": 131, "command": "stand", "thing": "lantern", "field": null, "from": null, "to": "STD-1", "undo": { "standing": "STD-1" } }], "offers": [], "can_take_back": true }
+        ]
+      },
+      {
+        "id": "SAY-3", "line": 1, "text": "Why is TSK-10 still open?", "said_ms": "2026-03-20T14:31Z", "from": "hud",
+        "level": "FEA-9", "at": "FEA-9", "ask": null, "pointed": null, "outside": false, "taken_back_ms": null, "turn": { "state": "answered", "run": null },
+        "replies": [
+          { "id": "RPL-3", "at_ms": "2026-03-20T14:32Z", "by": "provost", "will": null, "text": "It waits on your answer to ASK-2: whether an invited reader needs an account. FEA-9 is being built with the link alone.", "intervention": "question", "placed": null, "did": [], "offers": [], "can_take_back": false }
+        ]
+      },
+      {
+        "id": "SAY-4", "line": 1, "text": "I do not know the dates yet. Ask me again next week.", "said_ms": "2026-03-20T16:20Z", "from": "hud",
+        "level": "REL-3", "at": "REL-3", "ask": "ASK-1", "pointed": null, "outside": false, "taken_back_ms": null, "turn": { "state": "none", "run": null },
+        "replies": [
+          { "id": "RPL-4", "at_ms": "2026-03-20T16:20Z", "by": "program", "will": null, "text": "Kept with ASK-1. It stays open and still holds the two Features of REL-3.", "intervention": "answer", "placed": "REL-3", "did": [], "offers": [], "can_take_back": false }
+        ]
+      },
+      {
+        "id": "SAY-5", "line": 1, "text": "Feedback from a reader:\n\"The list is easy to start. I could not tell which of my shelves a friend can see.\"", "said_ms": "2026-03-20T16:40Z", "from": "hud",
+        "level": "lantern", "at": "lantern", "ask": null, "pointed": null, "outside": true, "taken_back_ms": null, "turn": { "state": "answered", "run": null },
+        "replies": [
+          { "id": "RPL-5", "at_ms": "2026-03-20T16:41Z", "by": "provost", "will": "Something from outside: a reader's words, about sharing one shelf.", "text": "Kept with FEA-7. Nothing is changed on it until you say what to do with it.", "intervention": "outside", "placed": "FEA-7", "did": [], "offers": [], "can_take_back": false }
+        ]
+      }
+    ],
+    "standing": [
+      { "id": "STD-1", "kind": "how", "text": "Never ship a red button.", "state": "stands", "thing": "lantern", "ask_kind": null, "words": { "say": "SAY-2", "text": "From now on, never ship a red button.", "said_ms": "2026-03-19T15:40Z" }, "made_ms": "2026-03-19T15:41Z", "changed_ms": null, "doc": null }
+    ]
+  }
+}

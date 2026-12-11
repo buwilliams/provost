@@ -1,0 +1,60 @@
+# Provost on Fly.io: one app, one Machine that never stops when idle, one
+# volume for Provost's home. RUNBOOK-CLOUD.md has the steps of a first deploy.
+# No secret is in this file: each is given with `fly secrets set`.
+
+# The app's name is not written here: it is the app's public address, and
+# every command in RUNBOOK-CLOUD.md names the app with `--app <app>`, which
+# is taken before this line. A command that forgets `--app` fails on this
+# name and touches no app.
+app = "REPLACE-WITH-APP-NAME"
+primary_region = "iad"
+
+# A stop is asked for, then waited for: the kernel ends its runs (up to 7
+# seconds), lets calls in hand finish (5) and pushes what waits to each
+# Product's remote (up to 15). Fly's own wait is 5 seconds, which would cut
+# the last push off at every deploy.
+kill_signal = "SIGINT"
+kill_timeout = 60
+
+[env]
+  # The address you open is https://<the app's name>.fly.dev: the image's
+  # entrypoint reads it from the app's name. With a domain of your own, set
+  # PROVOST_ORIGIN here to it; a change made from any other origin is refused.
+  # The zone calendar days are in, and times are shown in: an IANA name, such as America/New_York.
+  PROVOST_TZ = "America/New_York"
+  # Who pays for runs here: the key given as the secret ANTHROPIC_API_KEY. Runs
+  # have the Machine's environment as it is, so the key is theirs without more.
+  # (With a sign-in token given as CLAUDE_CODE_OAUTH_TOKEN instead: "sign_in_token".)
+  PROVOST_PAID_BY = "api_key"
+
+# Provost's home: own/, repos/, work/. One volume, on one Machine.
+[mounts]
+  source = "provost_home"
+  destination = "/data"
+  initial_size = "10gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # One Machine, always running: the clock's duties do not wait for a visitor.
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+
+# The smallest kind of Machine Fly has (one shared CPU), with memory for the
+# kernel and one agent's run.
+[[vm]]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1
+
+# A deploy replaces the one Machine: a second cannot share its volume.
+[deploy]
+  strategy = "immediate"

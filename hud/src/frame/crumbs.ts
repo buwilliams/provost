@@ -1,0 +1,205 @@
+// The breadcrumb, part by part: where he is, with every part before the last a link going back.
+// The kernel's path gives the stops of the rail (Products, the Product, an Outcome, a Release, a Feature, a Task);
+// the parts for a tab, for the Runs a run is one of, and for a page that hangs from the Product are made here,
+// from the address. The kernel's path itself is left as it is: the rail, "About" and Zoom out read it.
+
+import type { Crumb, Frame } from "../api";
+import { tabHref } from "../parts/head";
+import { hangs, ofAThing, pageUnder, withLine } from "../router";
+import type { Route, RouteName } from "../router";
+import { crumbLine } from "./page";
+
+/** One part of the breadcrumb. */
+export interface Part {
+  /** What it reads: the Product by its name, a thing by its number, a tab or a page by its name. */
+  label: string;
+  /** Where it goes: the place itself. The last part's is the address he is at. */
+  href: string;
+  /** Said on hover: the thing's name, or what the page is. */
+  title: string;
+  /** The variation in view at it, said after the label ("FEA-9 · A"); null: none. */
+  line: string | null;
+  /** It is a tab of the part before it, not a place of its own. */
+  tab: boolean;
+}
+
+/** The tabs of each level after its first, by their `?tab=` key: the first tab is the level's own part. */
+const TABS: Partial<Record<RouteName, Record<string, string>>> = {
+  product: { outcomes: "Outcomes", releases: "Releases", features: "Features", runs: "Runs", deploy: "Deploy" },
+  outcome: { features: "Features", runs: "Runs" },
+  release: { features: "Features", runs: "Runs" },
+  feature: { tasks: "Tasks", runs: "Runs" },
+  task: { runs: "Runs" },
+  cost: { comes: "What it comes to", budgets: "Budgets", machines: "Machines" },
+  needs: { vet: "Yours to confirm" },
+  changed: { management: "The project management" },
+  measures: { pace: "Pace", estimate: "Estimate" },
+  run: { package: "Package", commands: "Commands" },
+  configure: { outcomes: "Outcomes", releases: "Releases", features: "Features", tasks: "Tasks", stands: "What stands", documents: "Documents", agent: "Coding agent" },
+};
+
+/** What a page that is not a stop of the rail is called in the breadcrumb. */
+const PAGES: Partial<Record<RouteName, string>> = {
+  needs: "Needs",
+  changed: "Changed",
+  history: "History",
+  variations: "Variations",
+  configure: "Configure",
+  outside: "From outside",
+  measures: "Measures",
+  cost: "Cost figure",
+  report: "Report",
+  leaving: "Leaving",
+  limits: "Limits",
+  brought: "What Provost made of it",
+  tokens: "Tokens",
+  machines: "Machines",
+  terminals: "Coding agent sessions",
+  notfound: "Not found",
+};
+
+/** What such a page is, said on hover over its part: what stood after the bar in the top bar before. */
+const TITLES: Partial<Record<RouteName, string>> = {
+  measures: "Velocity, Pace and the estimate",
+  cost: "Your cost figure",
+  report: "The report for those who fund the work",
+  needs: "What needs you",
+  need: "Needs you",
+  outside: "From outside",
+  changed: "What changed",
+  configure: "Configure",
+  history: "History",
+  tokens: "Tokens",
+  run: "A run, and its technical detail",
+  terminal: "A coding agent, your own session",
+  leaving: "Leaving",
+  limits: "Limits",
+  machines: "Machines",
+  terminals: "Coding agent sessions",
+  variations: "Variations, side by side",
+  brought: "What Provost made of it",
+};
+
+/** The letter an Outcome's, a Release's, a Feature's or a Task's address has for it. */
+const LETTER: Record<string, string> = { OUT: "o", REL: "r", FEA: "f", TSK: "t" };
+
+/** What a stop of the path is called in the breadcrumb: the Product by its name, what is below by its number. */
+function stopName(crumb: Crumb): string {
+  if (crumb.stop === "products" || crumb.stop === "product") return crumb.name;
+  return crumb.id ?? crumb.name;
+}
+
+function ofStop(frame: Frame, crumb: Crumb): Part {
+  return { label: stopName(crumb), href: crumb.href, title: crumb.name, line: crumbLine(frame, crumb), tab: false };
+}
+
+function made(label: string, href: string, title: string = label, tab = false): Part {
+  return { label, href, title, line: null, tab };
+}
+
+/** The `?tab=` of an address, or null. */
+function tabAsked(address: string): string | null {
+  const queryAt = address.indexOf("?");
+  return queryAt < 0 ? null : new URLSearchParams(address.slice(queryAt + 1).split("#")[0]).get("tab");
+}
+
+/** The address of a page's first tab from the address of another of its tabs: `?tab=` and the change open there (`?change=`) dropped, the rest kept. */
+function firstTab(address: string): string {
+  const [path, rest = ""] = tabHref(address, "", "").split("?");
+  const query = new URLSearchParams(rest);
+  query.delete("change");
+  const text = query.toString();
+  return path + (text !== "" ? "?" + text : "");
+}
+
+/** True on a tab of a level that is not its first: an unknown `?tab=` opens the first tab, and is the first tab in every way. */
+export function onATab(route: Route): boolean {
+  const tab = tabAsked(route.address);
+  return tab !== null && route.name !== "configure" && (TABS[route.name] ?? {})[tab] !== undefined;
+}
+
+/** The page of a thing under the Product's address, on the line the Product's address is on; null for a number that is no thing's. */
+function thingHref(productHref: string, thing: string): string | null {
+  const letter = LETTER[thing.split("-")[0] ?? ""];
+  if (letter === undefined || !/^[A-Z]+-\d+$/.test(thing)) return null;
+  return pageUnder(productHref, letter + "/" + thing);
+}
+
+/**
+ * The breadcrumb of the page at `route`, drawn in `frame`. `title` is what the page says of itself (the question
+ * of one thing that needs him): the last part's hover. With no route the parts are the kernel's path alone.
+ */
+export function crumbsOf(frame: Frame, route: Route | null, title: string | null = null): Part[] {
+  const path = frame.path;
+  const stops = path.map((crumb) => ofStop(frame, crumb));
+  if (route === null) return stops;
+  const name = route.name;
+  const tab = tabAsked(route.address);
+  const tabs = TABS[name] ?? {};
+  const tabLabel = tab !== null ? (tabs[tab] ?? null) : null;
+  let parts: Part[];
+
+  if (name === "products" || name === "product" || name === "outcome" || name === "release" || name === "feature" || name === "task") {
+    // A stop of the rail: the kernel's path, and the tab on view after it when it is not the first.
+    parts = stops;
+    if (tabLabel !== null && parts.length > 0) parts = [...parts, made(tabLabel, route.address, tabLabel + " of " + parts[parts.length - 1]!.label, true)];
+  } else {
+    // Everything else stands under the Product, or under nothing but Products.
+    const at = path.findIndex((crumb) => crumb.stop === "product");
+    const banner = frame.banner?.product ?? null;
+    let product: Part | null = at >= 0 ? stops[at]! : null;
+    // A frame whose path does not reach the Product it is of still names it.
+    if (product === null && banner !== null && route.product !== null) product = made(banner.name, banner.href);
+    const top = at >= 0 ? stops.slice(0, at) : stops.filter((_, i) => path[i]!.stop === "products");
+    parts = product !== null ? [...top, product] : top;
+    // A session of his is named by the Product's own coding agent.
+    const own = name === "terminal" && frame.agent != null ? frame.agent.shown : (TITLES[name] ?? PAGES[name] ?? "");
+
+    if (name === "run" || name === "terminal") {
+      // A run or a session is one of the Product's runs, however he came to it.
+      if (product !== null) parts.push(made("Runs", tabHref(product.href, "runs", "product"), "The runs of " + product.label));
+      const run = route.thing ?? "A run";
+      if (tabLabel !== null) {
+        // A tab of the run after its first: the run goes back to its first tab.
+        parts.push(made(run, firstTab(route.address), own));
+        parts.push(made(tabLabel, route.address, tabLabel + " of " + run, true));
+      } else parts.push(made(run, route.address, own));
+    } else if (name === "need") {
+      if (product !== null) parts.push(made("Needs", pageUnder(product.href, "needs"), "What needs you"));
+      parts.push(made(route.thing ?? "Needs you", route.address, own));
+    } else {
+      if (product !== null && ofAThing(name) && route.thing !== null) {
+        // A page about one thing hangs under that thing: by his path where he came by it, else by its own address.
+        const came = path.findIndex((crumb, i) => i > at && crumb.id === route.thing);
+        if (came >= 0) parts.push(...stops.slice(at + 1, came + 1));
+        else {
+          const href = thingHref(product.href, route.thing);
+          if (href !== null) parts.push(made(route.thing, href));
+        }
+      }
+      const label = PAGES[name] ?? name;
+      if (tabLabel !== null && product !== null && hangs(name)) {
+        // The page's own part goes back to its first tab, still about the thing it is of; a change open on a tab is left behind.
+        parts.push(made(label, name === "configure" ? pageUnder(product.href, name) : firstTab(route.address), own));
+        parts.push(made(tabLabel, route.address, tabLabel, true));
+      } else parts.push(made(label, route.address, own));
+    }
+  }
+  // The line in view is kept on every part under the Product, where the path that was given does not carry it.
+  if (route.line !== null) parts = parts.map((part) => (part.href.startsWith("/p/") && !/[?&]v=/.test(part.href) ? { ...part, href: withLine(part.href, { v: route.line }) } : part));
+  const last = parts[parts.length - 1];
+  if (last !== undefined && title !== null) parts[parts.length - 1] = { ...last, title };
+  return parts;
+}
+
+/**
+ * The place the Menu's "Here" is headed with: the last part that is a place of its own, not a tab of one, with the
+ * variation in view at it as the breadcrumb says it ("FEA-9 · B"): what he does there is done on that variation.
+ */
+export function placeOf(parts: Part[]): string | null {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const part = parts[i]!;
+    if (!part.tab) return part.label + (part.line !== null ? " · " + part.line : "");
+  }
+  return null;
+}

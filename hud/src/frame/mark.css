@@ -1,0 +1,36 @@
+/* The banner's one short mark, in the Needs you cell: where the work is stopped, and the way to lift it.
+   The theme's one accent, on its own ground (--acc on --accbg is 4.72 to 1). */
+.stopmark{flex:none;display:inline-block;font-family:var(--sans);font-size:11.5px;line-height:15px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap;color:var(--acc);background:var(--accbg);border-radius:3px;padding:0 6px;text-decoration:none}
+.stopmark:hover{text-decoration:underline;text-underline-offset:2px}
+.stopmark:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+/* the Needs you cell holds three links: the count and its words, what is his to confirm, and the mark */
+#banner .m.need .mh{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#banner .m.need .mh>a:first-child{flex:none;color:inherit;text-decoration:none}
+#banner .m.need a.mv{color:var(--ink);text-decoration:none}
+#banner .m.need .mw a{color:inherit;text-decoration:none}
+#banner .m.need a.nl:hover,#banner .m.need a.mv:hover,#banner .m.need .mw a:hover{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:3px}
+#banner .m.need a:focus-visible{outline:2px solid var(--focus2);outline-offset:1px}
+#banner .m.need .mw .sep{color:var(--mut);font-weight:400}
+/* the foot of the Menu: where the record is stored up to, quiet, beside the zone the times are in */
+#menu p.zone.record.loud{color:var(--acc);font-weight:650}
+/* The heading "Needs you" is never the part that gives way: it names the cell and is the link to the list. The mark
+   stands beside it at its right. In a narrow cell the mark says its short form ("budget" for "stopped: budget"; the
+   whole is its hover and what a screen reader is told), and only past that is it cut, with an ellipsis. */
+#banner .mh{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#banner .m.need{container-type:inline-size;container-name:needcell}
+#banner .m.need .mh{flex-flow:row nowrap;height:16px}
+#banner .m.need .mh>a.nl{flex:none}
+#banner .m.need .mh>span[role="alert"]{display:flex;min-width:0;flex:0 1 auto}
+#banner .m.need .mh .stopmark{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@container needcell (max-width: 208px){
+  #banner .stopmark .pre{display:none}
+}
+@container needcell (max-width: 245px){
+  #banner .stopmark.long .pre{display:none}
+}
+/* the narrowest cell (a narrow window with "You and Provost" open): the mark a little smaller, the heading without its arrow */
+@container needcell (max-width: 140px){
+  #banner .stopmark{padding:0 3px;font-size:10.5px}
+  #banner .m.need .mh{gap:5px}
+  #banner .m.need .mh>a.nl .ch{display:none}
+}

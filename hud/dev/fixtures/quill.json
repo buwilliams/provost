@@ -1,0 +1,19 @@
+{
+  "product": { "id": "quill", "name": "Quill", "text": "A made-up notes app. Nothing is planned in it yet.", "remote": null, "main_branch": "main", "paused": false },
+  "change": 1,
+  "velocities": {
+    "product": { "of": { "kind": "product", "id": "quill", "name": "Quill" }, "value": null, "standing": "none", "approx": false, "frozen": false, "time": null, "cost": null,
+      "scope": { "value": 0, "done": 0, "of": 0 },
+      "quality": { "value": 1, "measured": false, "correctness": { "value": 1, "passed": 0, "done": 0, "measured": false }, "speed": { "value": 1, "measured": false, "kinds": [] } } }
+  },
+  "trend": [],
+  "pace": { "standard_minutes": 60, "label": "loop", "last": null, "loops": [] },
+  "estimate": { "date": null, "reason": "no_dated_release", "left": 0, "done_3d": 0, "regressed_3d": 0, "rate_per_day": 0, "due": null, "needed_per_day": null },
+  "spent": { "total_cents": 0, "approx": false, "figure_cents": null, "figure_as_of_ms": null, "estimated_since_cents": 0, "hosting_since_cents": 0, "nearest_cap": null },
+  "record": { "state": "no_remote", "pushed_change": null, "pushed_ms": null, "waiting": 1, "waiting_since_ms": "2026-03-21T09:10Z", "reason": null, "read_only": false, "holder": "provost-dev" },
+  "outcomes": [], "releases": [], "features": [], "tasks": [], "loops_open": [], "checks": [], "asks": [], "figures": [], "caps": [], "docs": {},
+  "report": { "outcomes_achieved": 0 },
+  "history": [
+    { "n": 1, "at_ms": "2026-03-21T09:10Z", "happened_ms": null, "line": 1, "command": "make", "cause": null, "who": { "kind": "owner", "name": null }, "things": [ { "kind": "product", "id": "quill", "name": "Quill", "href": "/p/quill" } ], "changed": [] }
+  ]
+}

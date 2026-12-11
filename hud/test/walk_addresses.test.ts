@@ -1,0 +1,548 @@
+// The whole HUD, walked: the real main.tsx is started in a made-up window and taken through every address of the
+// contract against the stand-in kernel (dev/fake-kernel.mjs, started here on a free port, with its fixtures).
+// The walk fails if any page throws, says it could not be read, is not built, or leaves the frame without its
+// breadcrumb, its rail, its banner (where a Product is in view) or "You and Provost".
+
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import type { ChildProcess } from "node:child_process";
+import http from "node:http";
+import net from "node:net";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { go, pageFile, parse } from "../src/router";
+import type { RouteName } from "../src/router";
+
+const HUD = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+let kernel: ChildProcess;
+let base = "";
+const thrown: string[] = [];
+const streams: StreamOverHttp[] = [];
+
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.on("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      probe.close(() => (address !== null && typeof address === "object" ? resolve(address.port) : reject(new Error("no port was given"))));
+    });
+  });
+}
+
+function startKernel(port: number): Promise<ChildProcess> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [join(HUD, "dev", "fake-kernel.mjs")], { env: { ...process.env, FAKE_PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
+    let said = "";
+    child.stdout!.on("data", (chunk: Buffer) => {
+      said += chunk.toString("utf8");
+      if (said.includes("serves the HUD")) resolve(child);
+    });
+    child.stderr!.on("data", (chunk: Buffer) => (said += chunk.toString("utf8")));
+    child.on("error", reject);
+    child.on("exit", (code) => reject(new Error("the stand-in kernel stopped (" + code + "): " + said)));
+  });
+}
+
+/** One call to the stand-in kernel over HTTP, answered as fetch answers. */
+function call(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const request = http.request(base + String(input), { method: init.method ?? "GET", headers: (init.headers ?? {}) as Record<string, string> }, (answer) => {
+      const chunks: Buffer[] = [];
+      answer.on("data", (chunk: Buffer) => chunks.push(chunk));
+      answer.on("end", () => resolve(new Response(Buffer.concat(chunks).toString("utf8"), { status: answer.statusCode ?? 500 })));
+    });
+    request.on("error", reject);
+    if (typeof init.body === "string") request.write(init.body);
+    request.end();
+  });
+}
+
+/** The kernel's live stream read over HTTP: what EventSource does in a browser, for the part live.ts uses. */
+class StreamOverHttp {
+  onopen: ((event: Event) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  readyState = 0;
+  private heard = new Map<string, (event: MessageEvent) => void>();
+  private request: http.ClientRequest;
+
+  constructor(path: string) {
+    streams.push(this);
+    this.request = http.get(base + path, (answer) => {
+      this.readyState = 1;
+      let kept = "";
+      answer.on("data", (chunk: Buffer) => {
+        kept += chunk.toString("utf8");
+        let end = kept.indexOf("\n\n");
+        while (end >= 0) {
+          this.tell(kept.slice(0, end));
+          kept = kept.slice(end + 2);
+          end = kept.indexOf("\n\n");
+        }
+      });
+    });
+    this.request.on("error", () => {
+      if (this.readyState !== 2) this.onerror?.(new Event("error"));
+    });
+  }
+
+  private tell(block: string): void {
+    const lines = block.split("\n");
+    const type = lines.find((l) => l.startsWith("event: "))?.slice(7);
+    const data = lines.find((l) => l.startsWith("data: "))?.slice(6);
+    if (type !== undefined && data !== undefined) this.heard.get(type)?.({ data } as MessageEvent);
+  }
+
+  addEventListener(type: string, listener: (event: MessageEvent) => void): void {
+    this.heard.set(type, listener);
+  }
+
+  close(): void {
+    this.readyState = 2;
+    this.request.destroy();
+  }
+}
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const clean = (value: string | null | undefined) => (value ?? "").replace(/\s+/g, " ").trim();
+
+/** Go to an address and wait until the page that belongs to it is drawn. */
+async function open(address: string): Promise<void> {
+  go(address);
+  await wait(15);
+  for (let i = 0; i < 400; i++) {
+    const page = document.querySelector("#field .main > div");
+    if (document.querySelector(".err.page") !== null) return;
+    // A page is drawn once it and its document block (read by a call of its own) have stopped reading.
+    const reading = [...document.querySelectorAll("#field .main p.fine")].some((p) => clean(p.textContent) === "Reading…");
+    if (page !== null && !page.classList.contains("leaving") && !reading) return;
+    await wait(5);
+  }
+  throw new Error("the page at " + address + " was never drawn");
+}
+
+/** The frame holds at this address: breadcrumb, rail, banner where a Product is in view, and the right rail. */
+function frameHolds(address: string, product: boolean): void {
+  const at = " at " + address;
+  expect(document.querySelector(".err.page"), "a read failed" + at + ": " + clean(document.querySelector(".err.page")?.textContent)).toBeNull();
+  expect(document.querySelectorAll("#where nav.crumbs a").length, "the breadcrumb" + at).toBeGreaterThanOrEqual(1);
+  expect(clean(document.querySelector("#where nav.crumbs a")?.textContent), "the breadcrumb starts at Products" + at).toBe("Products");
+  expect(document.querySelectorAll("#rail #stops > li").length, "the rail's seven stops" + at).toBe(7);
+  expect(document.querySelector("#rail #zout"), "Zoom out" + at).not.toBeNull();
+  expect(document.querySelector("#rail #zin"), "Zoom in" + at).not.toBeNull();
+  expect(document.querySelectorAll("#rail #stops > li[aria-current]").length, "one stop is where he is" + at).toBe(1);
+  if (product) {
+    expect(document.querySelectorAll("#banner .strip > *").length, "the banner's five places" + at).toBe(5);
+    expect(clean(document.querySelector("#banner")?.textContent), "the banner names its measures" + at).toMatch(/Product.*Velocity.*Pace.*Estimate for completion.*Needs you/i);
+  } else {
+    expect(document.querySelector("#banner"), "no banner where no one Product is in view" + at).toBeNull();
+  }
+  expect(document.querySelector("#talk .lvb"), "the About drop-down" + at).not.toBeNull();
+  expect(document.querySelector("#talk textarea"), "the many-line box" + at).not.toBeNull();
+  expect(clean(document.querySelector("#talk")?.textContent), "You and Provost" + at).toContain("You and Provost");
+  // xterm sizes its own screen by style attributes, inside the terminal's box and nowhere else (the kernel's policy allows styles for it).
+  expect([...document.querySelectorAll("#app [style]")].filter((styled) => styled.closest(".termbox") === null).length, "no style attribute at " + address).toBe(0);
+  expect(document.querySelectorAll("#app script").length, "no script element" + at).toBe(0);
+}
+
+/** Every address of the HUD that a link on the page goes to. */
+function linksOnPage(): string[] {
+  const found: string[] = [];
+  for (const link of document.querySelectorAll("#app a[href]")) {
+    const href = link.getAttribute("href") ?? "";
+    if (!href.startsWith("/") || href.startsWith("//")) continue;
+    const [path, query] = href.split("?") as [string, string | undefined];
+    if (parse(path, query !== undefined ? "?" + query : "").name !== "notfound") found.push(href);
+  }
+  return found;
+}
+
+beforeAll(async () => {
+  const port = await freePort();
+  base = "http://127.0.0.1:" + port;
+  kernel = await startKernel(port);
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(base + "/");
+  globalThis.fetch = call as typeof fetch;
+  (globalThis as unknown as { EventSource: unknown }).EventSource = StreamOverHttp;
+  window.addEventListener("error", (event) => thrown.push(String((event as ErrorEvent).message)));
+  process.on("unhandledRejection", (reason) => thrown.push(String(reason)));
+  const app = document.createElement("div");
+  app.id = "app";
+  document.body.appendChild(app);
+  await import("../src/main");
+}, 20000);
+
+afterAll(() => {
+  for (const stream of streams) stream.close();
+  kernel?.removeAllListeners("exit");
+  kernel?.kill("SIGTERM");
+});
+
+describe("the whole HUD, walked against the stand-in kernel", () => {
+  const seen = new Map<string, RouteName>();
+
+  it("draws every address a link leads to, starting at the glance, with the frame holding at each", async () => {
+    const queue = ["/"];
+    while (queue.length > 0) {
+      const address = queue.shift()!;
+      if (seen.has(address)) continue;
+      const [path, query] = address.split("?") as [string, string | undefined];
+      const route = parse(path, query !== undefined ? "?" + query : "");
+      seen.set(address, route.name);
+      await open(address);
+      frameHolds(address, route.product !== null);
+      const page = clean(document.querySelector("#field .main")?.textContent);
+      expect(page.length, "something is drawn at " + address).toBeGreaterThan(20);
+      // An address whose page is written by a later piece of the build says so plainly until that file is there.
+      if (existsSync(join(HUD, "src", "pages", pageFile(route.name) + ".tsx"))) expect(page, address).not.toContain("This page is not built yet.");
+      expect(page, address).not.toContain("Nothing is at this address.");
+      expect(page, address).not.toContain("Reading…");
+      // The Menu's links are on the page only while it is open.
+      // (Two addresses of one page that differ by their "#<id>" alone are walked one after the other, and the page is
+      // not drawn afresh between them: the Menu is opened only where it is closed.)
+      if (document.querySelector("#menu") === null) document.querySelector<HTMLButtonElement>("#where .menub")!.click();
+      await wait(5);
+      expect(document.querySelector("#menu"), "the Menu opens at " + address).not.toBeNull();
+      // A page with a variation in view is opened and checked, and the walk does not go on from it: every address
+      // below would be walked once more for each line. What such a page links to is tested with the lines.
+      // What a closed Section holds is one press away: the walk opens each before it gathers the page's links.
+      if (route.line === null) {
+        const closed = [...document.querySelectorAll<HTMLButtonElement>('#field section.sec.closed button.secw')];
+        for (const button of closed) button.click();
+        if (closed.length > 0) await wait(5);
+        for (const href of linksOnPage()) if (!seen.has(href)) queue.push(href);
+        // He left them closed: the next page of the same kind is found as he would find it.
+        for (const button of document.querySelectorAll<HTMLButtonElement>("#field section.sec.open button.secw")) if (closed.includes(button)) button.click();
+      }
+      if (document.querySelector("#menu") !== null) document.querySelector<HTMLButtonElement>("#where .menub")!.click();
+      await wait(5);
+      expect(seen.size, "the walk does not run away").toBeLessThan(400);
+    }
+    expect(thrown).toEqual([]);
+  }, 120000);
+
+  it("has been to every kind of address the contract names, for the full Product and the empty one", () => {
+    const kinds = new Set(seen.values());
+    for (const kind of ["products", "product", "outcome", "release", "feature", "task", "needs", "need", "outside", "configure", "changed", "measures", "cost", "report", "history", "tokens", "run", "leaving", "limits", "machines", "terminals", "terminal", "variations"]) {
+      expect(kinds.has(kind as RouteName), "an address of kind " + kind).toBe(true);
+    }
+    const addresses = [...seen.keys()];
+    for (const address of ["/", "/tokens", "/p/lantern", "/p/lantern/needs", "/p/lantern/needs?tab=vet", "/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-3", "/p/lantern/needs/ASK-4", "/p/lantern/needs/ASK-5", "/p/lantern/outside", "/p/lantern/configure", "/p/lantern/configure?tab=outcomes", "/p/lantern/configure?tab=releases", "/p/lantern/configure?tab=features", "/p/lantern/configure?tab=tasks", "/p/lantern/configure?tab=stands", "/p/quill/configure", "/p/lantern/changed", "/p/lantern/changed?thing=FEA-9", "/p/lantern/changed?tab=product&change=c-4f2a91c07b3e", "/p/lantern/changed?tab=management", "/p/lantern/changed?tab=management&change=d-141", "/p/quill/changed", "/p/quill/needs", "/p/quill/outside", "/p/lantern/measures", "/p/lantern/measures?tab=pace", "/p/lantern/measures?tab=estimate", "/p/lantern/cost", "/p/lantern/cost?tab=comes", "/p/lantern/cost?tab=budgets", "/p/lantern/report", "/p/lantern/history", "/p/lantern/leaving", "/p/lantern/limits", "/machines", "/p/quill", "/p/quill/leaving", "/p/quill/measures", "/p/quill/cost", "/p/quill/report"]) {
+      expect(addresses, address).toContain(address);
+    }
+    expect(addresses.some((a) => /^\/p\/lantern\/t\/TSK-\d+\?f=FEA-\d+$/.test(a)), "a Task by the Feature he came by").toBe(true);
+    expect(addresses.some((a) => a.startsWith("/p/lantern/history?thing=")), "one thing's history").toBe(true);
+    // Each variation of the made-up Product was put in view from its thing's switch, and each thing's side-by-side page was opened.
+    for (const address of ["/p/lantern?v=2", "/p/lantern/o/OUT-3?v=3", "/p/lantern/f/FEA-9?v=4", "/p/lantern/f/FEA-9?v=5", "/p/lantern/variations", "/p/lantern/variations?of=OUT-3", "/p/lantern/variations?of=FEA-9"]) {
+      expect(addresses, address).toContain(address);
+    }
+    // Every Outcome, Release, Feature and Task of the made-up Product was opened.
+    expect(addresses.filter((a) => /^\/p\/lantern\/o\/OUT-\d+$/.test(a)).length).toBe(3);
+    expect(addresses.filter((a) => /^\/p\/lantern\/r\/REL-\d+$/.test(a)).length).toBe(4);
+    expect(addresses.filter((a) => /^\/p\/lantern\/f\/FEA-\d+$/.test(a)).length).toBe(14);
+    expect(new Set(addresses.map((a) => /^\/p\/lantern\/t\/(TSK-\d+)/.exec(a)?.[1]).filter((id) => id !== undefined)).size).toBe(16);
+    // Every run of the made-up Product that worked unattended was opened: in each state, a coordinating turn, one on another machine.
+    expect(addresses.filter((a) => /^\/p\/lantern\/run\/RUN-\d+$/.test(a)).sort()).toEqual(["RUN-2", "RUN-3", "RUN-4", "RUN-5", "RUN-6", "RUN-7", "RUN-8", "RUN-9"].map((id) => "/p/lantern/run/" + id));
+  });
+
+  it("keeps the frame at an address with a line, and where there is nothing", async () => {
+    await open("/p/lantern/measures?v=1");
+    frameHolds("/p/lantern/measures?v=1", true);
+    expect(clean(document.querySelector("#field .main")?.textContent)).toContain("max(time used, cost used)");
+
+    for (const [address, product] of [
+      ["/p/lantern/f/FEA-999", true],
+      ["/p/lantern/nothing", true],
+      ["/p/no-such-product", false],
+      ["/p/no-such-product/cost", false],
+      ["/nowhere/at/all", false],
+    ] as const) {
+      await open(address);
+      frameHolds(address, product);
+      expect(clean(document.querySelector("#field .main")?.textContent), address).toContain("Nothing is at this address.");
+    }
+    expect(thrown).toEqual([]);
+  }, 30000);
+
+  it("moves the banner on every page when a cost figure is given, by the stream and with no reload", async () => {
+    await open("/p/lantern/cost");
+    const before = clean(document.querySelector("#banner")?.textContent);
+    expect(before).toContain("+0.116");
+    const drawnInto = document.querySelector("#banner");
+
+    const boxes = document.querySelectorAll<HTMLInputElement>("form.give .gl:not(.gh) input");
+    boxes[0]!.value = "Model, to today";
+    boxes[0]!.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait(10);
+    const amount = document.querySelectorAll<HTMLInputElement>("form.give .gl:not(.gh) input")[1]!;
+    amount.value = "900.00";
+    amount.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait(10);
+    document.querySelector<HTMLFormElement>("form.give")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+
+    for (let i = 0; i < 200 && document.querySelector(".given") === null; i++) await wait(10);
+    expect(clean(document.querySelector(".given")?.textContent)).toContain("$900.00 by Provost's sum. Spent is now $900.00.");
+    for (let i = 0; i < 200 && clean(document.querySelector("#banner")?.textContent) === before; i++) await wait(10);
+    expect(clean(document.querySelector("#banner")?.textContent)).not.toBe(before);
+    expect(document.querySelector("#banner")).toBe(drawnInto);
+    // His last figure is the second Section of the tab: closed until he opens it.
+    document.querySelector<HTMLButtonElement>('section.sec[data-section="last"] button.secw[aria-expanded="false"]')?.click();
+    for (let i = 0; i < 200 && document.querySelector(".card.last") === null; i++) await wait(10);
+    expect(clean(document.querySelector(".card.last")?.textContent)).toContain("Model, to today");
+
+    // Another page of the same Product shows the same new figure.
+    await open("/p/lantern/report");
+    expect(clean(document.querySelector("dl.rp")?.textContent)).toContain("$900.00 of $1,000.00");
+    expect(thrown).toEqual([]);
+  }, 30000);
+
+  it("draws a change the kernel makes while a page is open, with no reload", async () => {
+    await open("/p/lantern/f/FEA-9");
+    expect(clean(document.querySelector(".hd .one")?.textContent)).toContain("Building");
+    const answer = await call("/dev/change", { method: "POST" });
+    expect(answer.status).toBe(200);
+    for (let i = 0; i < 300 && !clean(document.querySelector(".hd .one")?.textContent).includes("Done"); i++) await wait(10);
+    expect(clean(document.querySelector(".hd .one")?.textContent)).toContain("Done");
+    expect(document.querySelector(".notlive")).toBeNull();
+    expect(thrown).toEqual([]);
+  }, 30000);
+
+  it("draws a run whole at its address, reached from the Feature it has an agent at", async () => {
+    await open("/p/lantern/f/FEA-9");
+    frameHolds("/p/lantern/f/FEA-9", true);
+    // Who is at work on the Feature is no line under its title (item 262): the bar's Runs tab counts them, and on
+    // that tab the Runs section says who, with the pass it has open over it, above the run's own row.
+    expect(document.querySelector("p.atwork")).toBeNull();
+    const runsTab = [...document.querySelectorAll<HTMLAnchorElement>("#navbar [role=tab]")].find((tab) => clean(tab.textContent).startsWith("Runs"))!;
+    expect(clean(runsTab.textContent)).toBe("Runs1");
+    runsTab.click();
+    const runLink = () => document.querySelector<HTMLAnchorElement>('section.sec[data-section="runs"] a[href="/p/lantern/run/RUN-7"]');
+    for (let i = 0; i < 200 && runLink() === null; i++) await wait(10);
+    const fact = clean(document.querySelector('section.sec[data-section="runs"] .f')?.textContent);
+    expect(fact).toContain("LOOP-8");
+    expect(fact).toContain("1 at work");
+    runLink()!.click();
+    for (let i = 0; i < 200 && document.querySelector("section.sec[data-section=run]") === null; i++) await wait(10);
+    expect(window.location.pathname + window.location.hash).toBe("/p/lantern/run/RUN-7");
+    frameHolds("/p/lantern/run/RUN-7", true);
+    // A run is three tabs, followed as links: the run's facts first, then its package, then what it ran.
+    const cards = () => [...document.querySelectorAll("section.sec")].map((part) => part.getAttribute("data-section"));
+    const tab = async (label: string, part: string) => {
+      [...document.querySelectorAll<HTMLAnchorElement>('#navbar a[role="tab"]')].find((a) => clean(a.textContent) === label)!.click();
+      for (let i = 0; i < 200 && document.querySelector("section.sec[data-section=" + part + "]") === null; i++) await wait(10);
+    };
+    expect([...document.querySelectorAll('#navbar a[role="tab"]')].map((a) => clean(a.textContent))).toEqual(["Run", "Package", "Commands"]);
+    // The Run tab's Sections: the run's own facts open, the rest closed until he opens them.
+    expect(cards()).toEqual(["run", "committed", "checks", "dev"]);
+    expect([...document.querySelectorAll("section.sec.open")].map((part) => part.getAttribute("data-section"))).toEqual(["run"]);
+    document.querySelector<HTMLButtonElement>("#committed button.secw")!.click();
+    for (let i = 0; i < 200 && document.querySelector("#committed button.diffb") === null; i++) await wait(10);
+    document.querySelectorAll<HTMLButtonElement>("#committed button.diffb")[1]!.click();
+    for (let i = 0; i < 200 && document.querySelector("pre.diff") === null; i++) await wait(10);
+    expect(document.querySelector("pre.diff")?.textContent).toContain("+<script>alert(\"not run\")</script>");
+    expect(document.querySelector("pre.diff")?.children.length).toBe(0);
+    await tab("Commands", "commands");
+    expect(window.location.pathname + window.location.search).toBe("/p/lantern/run/RUN-7?tab=commands");
+    frameHolds("/p/lantern/run/RUN-7?tab=commands", true);
+    expect(cards()).toEqual(["commands"]);
+    // 30 events; a result is joined to its command's row.
+    expect(document.querySelectorAll("[data-section=commands] table.evts tr").length).toBe(24);
+    // An agent's command that holds a script tag is on the page as the text it is.
+    expect(clean(document.querySelector("[data-section=commands]")?.textContent)).toContain("<script>alert(\"not run\")</script><img src=x onerror=alert(1)>");
+    await tab("Package", "package");
+    expect(window.location.pathname + window.location.search).toBe("/p/lantern/run/RUN-7?tab=package");
+    expect(cards()).toEqual(["package"]);
+    expect(clean(document.querySelector("[data-section=package] pre.told")?.textContent)).toBe("# The coordinating session of this line");
+    expect([...document.querySelectorAll("[data-section=package] .pkpart h4")].map((head) => clean(head.textContent))).toEqual(["Situational awareness", "Your intent", "The current body of work", "The tools it answers with"]);
+    expect(clean(document.querySelector("[data-section=package]")?.textContent)).toContain("You are one of them: this line's one coordinating session");
+    expect(document.querySelectorAll("#app script, #app img[onerror]").length).toBe(0);
+    expect(thrown).toEqual([]);
+  }, 30000);
+
+  it("adds a run's new events while its page is open, and draws its end, with no reload", async () => {
+    await open("/p/lantern/run/RUN-7?tab=commands");
+    const rows = () => document.querySelectorAll("[data-section=commands] table.evts tr").length;
+    const tab = async (label: string, there: string) => {
+      [...document.querySelectorAll<HTMLAnchorElement>('#navbar a[role="tab"]')].find((a) => clean(a.textContent) === label)!.click();
+      for (let i = 0; i < 200 && document.querySelector(there) === null; i++) await wait(10);
+    };
+    expect(rows()).toBe(24);
+    const firstRow = document.querySelector("[data-section=commands] table.evts tr");
+    expect((await call("/dev/run", { method: "POST" })).status).toBe(200);
+    for (let i = 0; i < 300 && rows() === 24; i++) await wait(10);
+    expect(rows()).toBe(25);
+    expect(document.querySelector("[data-section=commands] table.evts tr")).toBe(firstRow);
+    expect(clean(document.querySelector(".hd .state")?.textContent)).toContain("at work");
+
+    // A tab followed drops nothing: an event that arrives while he reads another tab is there when he comes back,
+    // and the stream goes on being followed after.
+    await tab("Run", "#committed");
+    expect(document.querySelector("[data-section=commands]")).toBeNull();
+    expect((await call("/dev/run", { method: "POST" })).status).toBe(200);
+    await wait(300);
+    await tab("Commands", "[data-section=commands]");
+    for (let i = 0; i < 300 && rows() < 26; i++) await wait(10);
+    expect(rows()).toBe(26);
+    expect((await call("/dev/run", { method: "POST" })).status).toBe(200);
+    for (let i = 0; i < 300 && rows() < 27; i++) await wait(10);
+    expect(rows()).toBe(27);
+
+    expect((await call("/dev/run?end=1", { method: "POST" })).status).toBe(200);
+    for (let i = 0; i < 300 && !clean(document.querySelector(".hd .state")?.textContent).includes("ended"); i++) await wait(10);
+    expect(clean(document.querySelector(".hd .state")?.textContent)).toBe("ended, finished");
+    expect(rows()).toBe(28);
+    expect(document.querySelector(".hd-r button.halt")).toBeNull();
+    await tab("Run", "dl.runfacts");
+    expect(clean(document.querySelector("dl.runfacts")?.textContent)).toContain("$0.37");
+    expect(thrown).toEqual([]);
+  }, 30000);
+
+  it("pauses, resumes and halts everything from the Menu at the Product, each drawn by the page reading again", async () => {
+    await open("/p/lantern?tab=runs");
+    // The three acts are in the one Menu, under "Here"; the Menu closes when one has gone through.
+    const acts = () => [...document.querySelectorAll("#menu .here button.pause, #menu .here button.resume, #menu .here button.haltall")].map((b) => b.textContent);
+    const menu = async () => {
+      if (document.querySelector("#menu") === null) document.querySelector<HTMLButtonElement>("#where .menub")!.click();
+      for (let i = 0; i < 100 && document.querySelector("#menu") === null; i++) await wait(10);
+    };
+    const press = async (selector: string) => {
+      await menu();
+      document.querySelector<HTMLButtonElement>("#menu .here button." + selector)!.click();
+      for (let i = 0; i < 300 && document.querySelector("#menu") !== null; i++) await wait(10);
+      expect(document.querySelector("#menu"), "the Menu closes once " + selector + " has gone through").toBeNull();
+    };
+    // What stands is a strip of figures at the head of the Runs section (the sentence is gone, item 262), and where
+    // the work is held is one short mark in the banner's Needs you cell.
+    const figure = (key: string) => clean(document.querySelector('#workstrip .wf[data-figure="' + key + '"] dd')?.textContent);
+    const figures = () => [...document.querySelectorAll("#workstrip .wf")].map((f) => f.getAttribute("data-figure"));
+    const mark = () => clean(document.querySelector("#banner a.stopmark")?.textContent);
+    const halts = () => document.querySelectorAll('section.sec[data-section="runs"] button.halt').length;
+    const until = async (holds: () => boolean) => {
+      for (let i = 0; i < 300 && !holds(); i++) await wait(10);
+    };
+    for (let i = 0; i < 300 && document.querySelector("#workstrip") === null; i++) await wait(10);
+    // RUN-7, the line's session, has ended above; RUN-8 waits to start one of Provost's own jobs.
+    expect(figures()).toEqual(["running", "starting", "ready", "parked", "his"]);
+    expect([figure("running"), figure("starting"), figure("ready"), figure("parked"), figure("his")]).toEqual(["0", "1", "2", "1: FEA-12", "1 Feature"]);
+    expect(mark()).toBe("");
+    expect(halts()).toBe(1);
+
+    await menu();
+    expect(acts()).toEqual(["Pause", "Halt everything here"]);
+    await press("pause");
+    await until(() => mark() === "paused");
+    // His pause holds at once: nothing is said to be starting under it, and Resume is there beside it.
+    expect(figures()).toEqual(["hold", "running", "ready", "parked", "his"]);
+    expect(figure("hold")).toMatch(/^by you since \d\d:\d\d Resume$/);
+    expect(mark()).toBe("paused");
+    expect(document.querySelector("#banner a.stopmark")!.getAttribute("href")).toBe("/p/lantern?tab=runs#work");
+
+    await press("resume");
+    await until(() => mark() === "");
+    expect(figures()).not.toContain("hold");
+
+    await press("haltall");
+    await until(() => mark() === "halted");
+    expect(halts()).toBe(0);
+    expect(clean(document.querySelector('section.sec[data-section="runs"]')?.textContent)).toContain("halted by you");
+    await menu();
+    expect(acts()).toEqual(["Resume"]);
+    document.querySelector<HTMLButtonElement>("#where .menub")!.click();
+    await open("/");
+    // The Products row says it as the banner does: the one mark, a link to where Resume is.
+    const rowMark = document.querySelector<HTMLAnchorElement>("#field .main a.stopmark");
+    expect([clean(rowMark?.textContent), rowMark?.getAttribute("href")]).toEqual(["halted", "/p/lantern?tab=runs#work"]);
+
+    await open("/p/lantern?tab=runs");
+    for (let i = 0; i < 300 && document.querySelector("#workstrip .resume") === null; i++) await wait(10);
+    // The mark's landing place holds the act: Resume, in the strip.
+    document.querySelector<HTMLButtonElement>("#workstrip button.resume")!.click();
+    await until(() => mark() === "" && !figures().includes("hold"));
+    expect(figures()).toEqual(["running", "ready", "parked", "his"]);
+    expect([figure("running"), figure("ready")]).toEqual(["0", "2"]);
+    expect(thrown).toEqual([]);
+  }, 30000);
+
+  it("Zoom in follows the tab on view, over the thing he last opened below", async () => {
+    const zin = () => document.querySelector("#rail #zin")?.getAttribute("href") ?? null;
+    // He opens a Feature: its Outcome is now the thing he last opened under the Product.
+    await open("/p/lantern/f/FEA-9");
+    await open("/p/lantern");
+    expect(zin()).toBe("/p/lantern/o/OUT-2");
+    await open("/p/lantern?tab=releases");
+    expect(zin()).toBe("/p/lantern/r/REL-1");
+    await open("/p/lantern?tab=features");
+    expect(zin()).toBe("/p/lantern/f/FEA-1");
+    // A tab with no row of its own to open (an Outcome's runs are read by their card) keeps the thing he last opened.
+    await open("/p/lantern/o/OUT-2?tab=runs");
+    expect(zin()).toBe("/p/lantern/r/REL-2");
+    // A `?tab=` the level does not have opens the first tab, and is the first tab for Zoom in too.
+    await open("/p/lantern?tab=zzz");
+    expect(zin()).toBe("/p/lantern/o/OUT-2");
+    expect(thrown).toEqual([]);
+  }, 30000);
+
+  it("Zoom in has somewhere to go on a tab with no row of its own, with nothing opened below: where the first tab goes", async () => {
+    const zin = () => document.querySelector("#rail #zin")?.getAttribute("href") ?? null;
+    window.sessionStorage.clear();
+    await open("/p/lantern/f/FEA-8");
+    const task = zin();
+    expect(task).toMatch(/^\/p\/lantern\/t\/TSK-\d+/);
+    // No run is at work on FEA-8: its Runs tab has no row to open, and Zoom in goes to its first Task, as it did.
+    await open("/p/lantern/f/FEA-8?tab=runs");
+    expect(zin()).toBe(task);
+    window.sessionStorage.clear();
+    await open("/p/lantern/o/OUT-2");
+    const feature = zin();
+    expect(feature).toMatch(/^\/p\/lantern\/f\/FEA-\d+/);
+    window.sessionStorage.clear();
+    await open("/p/lantern/o/OUT-2?tab=runs");
+    expect(zin()).toBe(feature);
+    expect(thrown).toEqual([]);
+  }, 30000);
+
+  it("a thing's history reads the thing's whole path in the breadcrumb, wherever he last stood", async () => {
+    const crumbs = () => [...document.querySelectorAll("#where .crumbs a")].map((a) => clean(a.textContent)).join(" > ");
+    const whole = "Products > Lantern > OUT-2 > REL-2 > FEA-9 > History";
+    window.sessionStorage.clear();
+    await open("/p/lantern/history?thing=FEA-9");
+    expect(crumbs()).toBe(whole);
+    await open("/p/lantern/r/REL-2");
+    await open("/p/lantern/history?thing=FEA-9");
+    expect(crumbs()).toBe(whole);
+    await open("/p/lantern/f/FEA-9");
+    await open("/p/lantern/history?thing=FEA-9");
+    expect(crumbs()).toBe(whole);
+    // The whole Product's history stays under the Product.
+    await open("/p/lantern/history");
+    expect(crumbs()).toBe("Products > Lantern > History");
+    expect(thrown).toEqual([]);
+  }, 30000);
+
+  it("makes a token and strikes it on the tokens page, the list following by itself", async () => {
+    await open("/tokens");
+    const rows = () => document.querySelectorAll("table.toks tbody tr").length;
+    const had = rows();
+    // The list is the page; the form that makes one opens in place from its head.
+    expect(document.querySelector("form.tk")).toBeNull();
+    document.querySelector<HTMLButtonElement>('section.sec[data-section="tokens"] .secr button.make')!.click();
+    await wait(10);
+    const name = document.querySelector<HTMLInputElement>("form.tk input.in")!;
+    name.value = "a walker";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait(10);
+    document.querySelector<HTMLFormElement>("form.tk")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    for (let i = 0; i < 200 && rows() === had; i++) await wait(10);
+    expect(rows()).toBe(had + 1);
+    expect(clean(document.querySelector("code.secret")?.textContent)).toMatch(/^made-up-secret-/);
+
+    const live = () => document.querySelectorAll("button.strike").length;
+    const liveBefore = live();
+    document.querySelectorAll<HTMLButtonElement>("button.strike")[liveBefore - 1]!.click();
+    for (let i = 0; i < 200 && live() === liveBefore; i++) await wait(10);
+    expect(live()).toBe(liveBefore - 1);
+    expect(thrown).toEqual([]);
+  }, 30000);
+});

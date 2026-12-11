@@ -1,0 +1,573 @@
+import type { RefObject } from "preact";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { ApiError, change, read } from "../api";
+import type { Conversation, Crumb, Frame, Id, Offer, PlaceAt, Said, SayBody, SayRow, Spent, TakenBack, ThingLink } from "../api";
+import { hearChanges, hearLive, hearRuns } from "../live";
+import { Say } from "../parts/says";
+import type { SayActs } from "../parts/says";
+import { pageUnder, withLine } from "../router";
+import type { Route } from "../router";
+import { tellWordsAt, useOpenRow } from "./about";
+import type { OpenRow } from "./about";
+import { crumbLine, lineShort, variationInView } from "./page";
+import { SPEECH_NOTICE, useSpeech } from "./speak";
+import { budgetHref } from "../parts/Budget";
+import { Grip, useFresh } from "./TalkEdge";
+import type { Edge, Waits } from "./TalkEdge";
+
+const KIND: Record<Crumb["stop"], string> = {
+  products: "every Product",
+  product: "the Product",
+  outcome: "the Outcome",
+  release: "the Release",
+  feature: "the Feature",
+  task: "the Task",
+};
+
+/** One line of "About": a level his words can be about. */
+export interface Level {
+  key: string;
+  /** The Product his words are kept with. */
+  product: string;
+  /** What `say` is given as `about`. */
+  about: Id;
+  label: string;
+  kind: string;
+  /** The thing's name, under its number. */
+  name: string | null;
+  /** Said after the kind when he picks it, where the level is wider than one Product. */
+  note: string | null;
+}
+
+/** The commands whose `change` event means the conversation moved. */
+const SPOKEN = new Set(["say", "reply", "stand", "standing", "take back"]);
+const PAGE = 30;
+
+function numberOf(id: Id): number {
+  return Number(id.split("-")[1]);
+}
+
+/** The levels of a path inside a Product, and the one thing of an ask's page after them. */
+function levelsOf(frame: Frame | null, path: Crumb[], product: Crumb, ask: Id | null, question: string | null): Level[] {
+  const id = product.id ?? "";
+  // "About" names the variation only when one is in view: after the thing it is a variation of, and on every level below it.
+  const view = variationInView(frame);
+  const viewOf = view === null ? null : view.of === null || view.of.kind === "product" ? product.name : view.of.id;
+  const viewAt = view === null ? -1 : path.findIndex((crumb) => (view.of === null || view.of.kind === "product" ? crumb.stop === "product" : crumb.stop === view.of.kind && crumb.id === view.of.id));
+  const levels: Level[] = path.map((crumb, i) => ({
+    key: crumb.href,
+    product: id,
+    about: crumb.stop === "products" || crumb.stop === "product" ? id : (crumb.id ?? id),
+    label: (crumb.stop === "products" ? "All Products" : crumb.stop === "product" ? crumb.name : (crumb.id ?? crumb.name)) + (crumbLine(frame, crumb) !== null ? " · " + crumbLine(frame, crumb) : ""),
+    kind: KIND[crumb.stop] + (view !== null && viewAt >= 0 && i > viewAt ? " · in " + viewOf + " " + lineShort(view) : ""),
+    name: crumb.stop === "products" || crumb.stop === "product" ? null : crumb.name,
+    note: crumb.stop === "products" ? "kept with " + product.name : null,
+  }));
+  if (ask !== null) {
+    const own = path[path.length - 1];
+    levels.push({ key: "ask:" + ask, product: id, about: own?.stop === "products" ? id : (own?.id ?? id), label: question ?? ask, kind: "this one thing", name: question !== null ? ask : null, note: null });
+  }
+  return levels;
+}
+
+const ROW_KIND: Record<string, string> = { OUT: "the Outcome", REL: "the Release", FEA: "the Feature", TSK: "the Task" };
+
+/** The row he has open on Configure, as a level: it is selected for him while it is open. */
+function rowLevel(product: Crumb, row: OpenRow): Level {
+  return { key: "row:" + row.id, product: product.id ?? "", about: row.id, label: row.id, kind: ROW_KIND[row.id.split("-")[0] ?? ""] ?? "this row", name: row.name, note: "the row you opened" };
+}
+
+/**
+ * "About": the level his words are about. It is filled from his path, the stop he is at is selected for him,
+ * and he can pick another; it selects again when he moves. At the glance it lists his Products.
+ */
+export function About(props: { levels: Level[]; at: number; own: number; none: string; cap: string; pick(key: string | null): void; opened(): void }) {
+  const [open, setOpen] = useState(false);
+  const level = props.levels[props.at];
+  return (
+    <div class={open ? "lvc open" : "lvc"}>
+      <button
+        class="lvb"
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        title="The level your words are about. Selected for you; open it to pick another."
+        onClick={() => {
+          if (!open) props.opened();
+          setOpen(!open);
+        }}
+      >
+        <span class="l1">
+          <em>About</em>
+          <b>{level ? level.label : "which Product?"}</b>
+        </span>
+        <span class="l2">{level ? level.kind + " · " + (props.at === props.own ? "selected for you" : "picked by you") + (level.note !== null ? ", " + level.note : "") : props.none}</span>
+        <i>&#9662;</i>
+      </button>
+      <div class="lvm" role="listbox">
+        <div class="cap">{props.cap}</div>
+        {props.levels.map((entry, i) => (
+          <button
+            key={entry.key}
+            type="button"
+            role="option"
+            aria-selected={i === props.at}
+            class={i === props.at ? "on" : undefined}
+            onClick={() => {
+              props.pick(i === props.own ? null : entry.key);
+              setOpen(false);
+            }}
+          >
+            <b>{entry.label}</b>
+            <em>{entry.kind}</em>
+            {entry.name !== null && <span class="au">{entry.name}</span>}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The Product's own budget as a frame's banner gave it, with the Product's name. */
+interface OwnCap {
+  name: string;
+  room_cents: number;
+  nearest: boolean;
+}
+
+function ownCapOf(banner: Frame["banner"] | null | undefined): OwnCap | null {
+  const cap = banner?.product_cap ?? null;
+  return banner && cap !== null ? { name: banner.product.name, room_cents: cap.room_cents, nearest: cap.nearest } : null;
+}
+
+interface Kept {
+  key: string;
+  /** Oldest first. */
+  says: SayRow[];
+  more: boolean;
+  about: ThingLink | null;
+  /** The budget nearest its end in the Product the conversation is of, as its read's frame gave it. */
+  cap: Spent["nearest_cap"];
+  /** The Product's own budget, by the same frame, with the Product's name; null: it has none of its own. */
+  own: OwnCap | null;
+  /** The Product's work is halted, by the same frame: a turn on his words is not started then. */
+  halted: boolean;
+}
+
+/** Rows already held, with the rows of a newer answer put over and among them, oldest first. */
+function merged(held: SayRow[], fresh: SayRow[]): SayRow[] {
+  const byId = new Map(held.map((say) => [say.id, say]));
+  for (const say of fresh) byId.set(say.id, say);
+  return [...byId.values()].sort((a, b) => numberOf(a.id) - numberOf(b.id));
+}
+
+function wordsOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** A Release's page under a Product's address, the line in view kept ("/p/lantern?v=4" and "REL-2" give "/p/lantern/r/REL-2?v=4"). */
+function releaseHref(productHref: string, release: string): string {
+  const v = new URLSearchParams(productHref.split("?")[1] ?? "").get("v");
+  const href = productHref.split("?")[0] + "/r/" + encodeURIComponent(release);
+  return v !== null && /^[0-9]+$/.test(v) ? withLine(href, { v: Number(v) }) : href;
+}
+
+/** The most a file given with words may hold, as the kernel has it. */
+export const FILE_MOST = 200000;
+
+/** Read the file he picked as text. One that is not text, is empty or is too long is refused here, in a sentence, and nothing is sent. */
+export async function takeFile(picked: { name: string; text(): Promise<string> }, keep: (file: { name: string; text: string }) => void, refuse: (words: string) => void): Promise<void> {
+  const text = await picked.text();
+  if (text.includes("\u0000") || text.includes("\ufffd")) return refuse(picked.name + " is not a text file. A file given with your words is text; nothing was taken.");
+  if (text.length === 0) return refuse(picked.name + " is empty; nothing was taken.");
+  if (text.length > FILE_MOST) return refuse(picked.name + " is longer than " + FILE_MOST.toLocaleString("en-US") + " characters, the most a file given with words may hold; nothing was taken.");
+  if (picked.name.length > 120) return refuse("The file's name is longer than 120 characters; nothing was taken.");
+  keep({ name: picked.name, text });
+}
+
+/**
+ * The right rail, "You and Provost". It holds its place at every page: the conversation about what is in view,
+ * "About" with the level chosen for him, and the box his words are sent from, kept word for word.
+ * Its width and fold are the frame's (`edge`, on `aside`); what waits while it is folded is told up (`waits`),
+ * for the toggle in the top bar to say.
+ */
+export function Talk(props: { frame: Frame | null; route?: Route | null; edge: Edge; aside: RefObject<HTMLElement | null>; waits?: (waits: Waits) => void }) {
+  const frame = props.frame;
+  // On Configure his words are about the Product, or about the row he has open there: not about the stop he came from.
+  const configuring = props.route?.name === "configure";
+  const row = useOpenRow();
+  const whole = frame?.path ?? [];
+  const productAt = whole.findIndex((crumb) => crumb.stop === "product");
+  const path = configuring && productAt >= 0 ? whole.slice(0, productAt + 1) : whole;
+  const zone = frame?.zone ?? "UTC";
+  const own = path[path.length - 1] ?? null;
+  const product = path.find((crumb) => crumb.stop === "product") ?? null;
+  const glance = frame !== null && product === null;
+  const routeThing = props.route?.thing ?? null;
+  const ask = product !== null && routeThing !== null && /^ASK-\d+$/.test(routeThing) ? routeThing : null;
+  const line = props.route?.line ?? null;
+  const where = (own?.href ?? "") + "|" + (ask ?? "") + "|" + (configuring ? "configure:" + (row?.id ?? "") : "");
+
+  const [words, setWords] = useState("");
+  // A text file he gives with his next words: kept whole by the kernel as a document, beside the words.
+  const [file, setFile] = useState<{ name: string; text: string } | null>(null);
+  const [sending, setSending] = useState(false);
+  const flying = useRef(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  // His pick in About holds for the place it was made at; when he moves, the stop he is at is selected again.
+  const [pick, setPick] = useState<{ where: string; key: string } | null>(null);
+  const picked = pick !== null && pick.where === where ? pick.key : null;
+  const [mine, setMine] = useState<{ id: string; name: string }[] | null>(null);
+  const [kept, setKept] = useState<Kept | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [earlier, setEarlier] = useState(false);
+
+  /** At the glance and on the pages of no one Product: his Products, from the glance's read. */
+  const readMine = useCallback(async (): Promise<void> => {
+    try {
+      const place = await read<PlaceAt<"products">>("place");
+      setMine(place.page.products.map((row) => ({ id: row.id, name: row.name })));
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "not_signed_in")) setFailure(wordsOf(error));
+    }
+  }, []);
+  useEffect(() => {
+    if (glance) void readMine();
+  }, [glance, where, readMine]);
+
+  const question = kept !== null && kept.about !== null && kept.about.kind === "ask" ? kept.about.name : null;
+  const levels: Level[] =
+    product !== null
+      ? [...levelsOf(frame, path, product, ask, question), ...(configuring && row !== null ? [rowLevel(product, row)] : [])]
+      : (mine ?? []).map((row) => ({ key: row.id, product: row.id, about: row.id, label: row.name, kind: "the Product", name: null, note: null }));
+  const ownAt = product !== null ? levels.length - 1 : levels.length === 1 ? 0 : -1;
+  const pickedAt = picked !== null ? levels.findIndex((level) => level.key === picked) : -1;
+  const at = pickedAt >= 0 ? pickedAt : ownAt;
+  const level = levels[at] ?? null;
+
+  // The rail marks the stop he picked "your words", where it is a stop of his path other than the one he stands at.
+  const pickedStop = product !== null && pickedAt >= 0 && pickedAt !== ownAt && pickedAt < path.length && path[pickedAt]!.href !== own?.href ? path[pickedAt]!.stop : null;
+  useEffect(() => {
+    tellWordsAt(pickedStop !== null ? { stop: pickedStop, back: () => setPick(null) } : null);
+    return () => tellWordsAt(null);
+  }, [pickedStop, where]);
+
+  // The conversation in view: the stop's own, an ask's with its row open, the whole Product's at the Product.
+  const of = product?.id ?? level?.product ?? null;
+  const thing = product !== null && own !== null && own.stop !== "product" && own.stop !== "products" ? own.id : null;
+  const key = of === null ? "" : [of, thing ?? "", ask ?? "", line ?? ""].join("|");
+  const view = useRef({ key, of, thing, ask, line });
+  view.current = { key, of, thing, ask, line };
+  const asked = useRef(0);
+  const says = kept !== null && kept.key === key ? kept.says : null;
+  const waitsOn = useRef(new Set<string>());
+  waitsOn.current = new Set((says ?? []).filter((say) => say.turn.run !== null && (say.turn.state === "waiting" || say.turn.state === "working")).map((say) => say.turn.run!));
+
+  const readNow = useCallback(async (before: number | null = null): Promise<void> => {
+    const now = view.current;
+    if (now.of === null) return;
+    const turn = ++asked.current;
+    try {
+      const answer = await read<Conversation>("conversation", { product: now.of, thing: now.thing, ask: now.ask, line: now.line, before, limit: PAGE });
+      if (now.key !== view.current.key || (before === null && turn !== asked.current)) return;
+      setKept((held) => {
+        const cap = answer.frame?.banner?.spent.nearest_cap ?? null;
+        const halted = answer.frame?.banner?.product.halted ?? false;
+        const own = ownCapOf(answer.frame?.banner);
+        if (held === null || held.key !== now.key) return { key: now.key, says: answer.says, more: answer.more, about: answer.about, cap, own, halted };
+        // A newer answer is put over what is held; only the read of an earlier page says whether more lies before.
+        return { key: now.key, says: merged(held.says, answer.says), more: before !== null ? answer.more : held.more, about: answer.about, cap, own, halted };
+      });
+      setFailure(null);
+    } catch (error) {
+      if (now.key !== view.current.key) return;
+      if (!(error instanceof ApiError && error.code === "not_signed_in")) setFailure(wordsOf(error));
+    }
+  }, []);
+
+  useEffect(() => {
+    setFailure(null);
+    setRefusal(null);
+    if (key !== "") void readNow();
+  }, [key, readNow]);
+
+  // It stays current from the stream: his words and Provost's replies as they are written, a turn as it moves.
+  useEffect(() => {
+    const changes = hearChanges((event) => {
+      if (event.product === view.current.of && SPOKEN.has(event.command)) void readNow();
+    });
+    const runs = hearRuns((event) => {
+      if (event.moved && event.product === view.current.of && waitsOn.current.has(event.run)) void readNow();
+    });
+    let was: boolean | null = null;
+    const live = hearLive((on) => {
+      if (on && was === false) void readNow();
+      was = on;
+    });
+    return () => {
+      changes();
+      runs();
+      live();
+    };
+  }, [readNow]);
+
+  // The newest words stay in sight.
+  const conv = useRef<HTMLDivElement>(null);
+  const newest = says !== null && says.length > 0 ? says[says.length - 1]! : null;
+  const mark = newest === null ? "" : [key, newest.id, newest.replies.length, newest.turn.state, newest.taken_back_ms ?? ""].join("|");
+  // Folded away, the rail stays drawn: his words in the box and the conversation are as he left them when it comes back.
+  const edge = props.edge;
+  const folded = edge.folded;
+  useLayoutEffect(() => {
+    if (conv.current !== null) conv.current.scrollTop = conv.current.scrollHeight;
+  }, [mark, folded]);
+  // What arrives while it is folded is said on the toggle that brings it back.
+  const fresh = useFresh(folded, key, says === null || of === null ? null : says.flatMap((say) => say.replies.map((reply) => of + " " + reply.id)));
+  const answering = (says ?? []).some((say) => say.taken_back_ms === null && (say.turn.state === "waiting" || say.turn.state === "working"));
+  const tell = props.waits;
+  useEffect(() => {
+    tell?.({ fresh, answering });
+  }, [tell, fresh, answering]);
+
+  // A spent budget stops the agents' work and not a turn on his words: he is told so here, once, while it is spent.
+  const cap = product !== null ? (frame?.banner?.spent.nearest_cap ?? null) : kept !== null && kept.key === key ? kept.cap : null;
+  const ownCap = product !== null ? ownCapOf(frame?.banner) : kept !== null && kept.key === key ? kept.own : null;
+  // It is raised where the kernel's own words send him: "Budget and dates", on the Release's page; or, where the
+  // budget reached is the Product's own (the nearer of the two), "Budget", on the Product's page.
+  const productHref = of !== null ? (product?.href ?? "/p/" + encodeURIComponent(of)) : "";
+  const spent =
+    of !== null && ownCap !== null && ownCap.nearest && ownCap.room_cents <= 0
+      ? { release: ownCap.name, own: true, href: budgetHref(productHref) }
+      : of !== null && cap !== null && cap.room_cents <= 0
+        ? { release: cap.release, own: false, href: budgetHref(releaseHref(productHref, cap.release)) }
+        : null;
+  // Under a halt a turn is not started either, so the line does not say that Provost answers.
+  const halted = product !== null ? (frame?.banner?.product.halted ?? false) : kept !== null && kept.key === key && kept.halted;
+
+  const wordsNow = useRef(words);
+  wordsNow.current = words;
+  const speech = useSpeech(() => wordsNow.current, setWords);
+
+  /** Send what the box holds, as it is. */
+  async function send(text: string): Promise<void> {
+    if (flying.current || text.trim() === "") return;
+    // The mic left on would bring the words just sent back into the box at the next word heard.
+    speech.end();
+    setWords(text);
+    if (level === null) {
+      setRefusal(levels.length === 0 ? "There is no Product to speak about yet. Make one first; your words are still in the box." : "Pick the Product your words are about, in About above. Your words are still in the box.");
+      return;
+    }
+    const body: SayBody = { product: level.product, text, about: level.about, at: product !== null && own !== null && own.id !== null ? own.id : level.product };
+    if (line !== null) body.line = line;
+    if (ask !== null) body.ask = ask;
+    if (file !== null) {
+      body.file_name = file.name;
+      body.file_text = file.text;
+    }
+    flying.current = true;
+    setSending(true);
+    setRefusal(null);
+    try {
+      const said = await change<Said>("say", body);
+      setWords("");
+      setFile(null);
+      const sentFor = view.current.key;
+      setKept((held) => (held !== null && held.key === sentFor ? { ...held, says: merged(held.says, [said.thing]) } : held));
+      void readNow();
+    } catch (error) {
+      // A refusal leaves his words in the box.
+      if (!(error instanceof ApiError && error.code === "not_signed_in")) setRefusal(wordsOf(error));
+    } finally {
+      flying.current = false;
+      setSending(false);
+    }
+  }
+
+  const acts: SayActs = {
+    async takeBack(say: SayRow): Promise<TakenBack> {
+      const result = await change<TakenBack>("take/back", { product: view.current.of, say: say.id });
+      const tookFor = view.current.key;
+      setKept((held) => (held !== null && held.key === tookFor ? { ...held, says: merged(held.says, [result.thing]) } : held));
+      return result;
+    },
+    async press(offer: Offer): Promise<void> {
+      await change<unknown>(offer.command.trim().split(/\s+/).join("/"), offer.input);
+      void readNow();
+    },
+  };
+
+  async function loadEarlier(): Promise<void> {
+    const oldest = says?.[0];
+    if (oldest === undefined || earlier) return;
+    setEarlier(true);
+    try {
+      await readNow(numberOf(oldest.id));
+    } finally {
+      setEarlier(false);
+    }
+  }
+
+  const subject = ask !== null ? "this one thing" : own !== null && product !== null ? (own.stop === "product" ? own.name : (own.id ?? own.name)) : (level?.label ?? "");
+  const lines = Math.min(12, words.split("\n").length);
+  const nothingToSpeakOf = glance && mine !== null && mine.length === 0;
+  return (
+    <aside id="talk" class={folded ? "folded" : undefined} aria-label="You and Provost" ref={props.aside}>
+      <Grip edge={edge} />
+      <div id="talk-body" hidden={folded}>
+        <div class="t-h">
+          <b>You and Provost</b>
+        </div>
+        <div class="t-c" id="conv" ref={conv}>
+          {failure !== null && (
+            <p class="err" role="alert">
+              {failure}{" "}
+              <button class="go" type="button" onClick={() => void (key !== "" ? readNow() : readMine())}>
+                Read it again
+              </button>
+            </p>
+          )}
+          {frame === null ? null : nothingToSpeakOf ? (
+            <p class="hint">There is no Product yet. Make one, and what you say here is about it.</p>
+          ) : key === "" ? (
+            <p class="hint">Pick below the Product your words are about, and ask or tell Provost here.</p>
+          ) : says === null ? (
+            failure === null && <p class="hint">Reading&hellip;</p>
+          ) : says.length === 0 ? (
+            <p class="hint">
+              Nothing has been said about {subject} yet. What you say here is about {subject}, unless you pick another level below.
+            </p>
+          ) : (
+            <>
+              {kept !== null && kept.more && (
+                <p class="earlier">
+                  <button class="go" type="button" disabled={earlier} onClick={() => void loadEarlier()}>
+                    Earlier
+                  </button>
+                </p>
+              )}
+              {says.map((say) => (
+                <Say key={say.id} say={say} zone={zone} inAsk={ask !== null} acts={acts} history={of !== null ? pageUnder(product?.href ?? "/p/" + encodeURIComponent(of), "history") : null} />
+              ))}
+            </>
+          )}
+        </div>
+        <div class="t-f">
+          {spent !== null && (
+            <p class="fine said spent" role="status">
+              The budget of {spent.release} is spent.{" "}
+              {halted ? "The work is halted too, and while it is, Provost does not answer you here." : "The agents' work has stopped; Provost still answers you here, and what each answer costs is counted."} Raise {halted ? "the budget" : "it"} on the {spent.own ? "Product's" : "Release's"} page, under{" "}
+              <a class="go" href={spent.href}>
+                {spent.own ? "Budget" : "Budget and dates"}
+              </a>
+              .
+            </p>
+          )}
+          <About
+            levels={levels}
+            at={at}
+            own={ownAt}
+            none={nothingToSpeakOf ? "there is no Product yet" : glance ? "pick the Product your words are about" : ""}
+            cap={product !== null ? "Your words are about" : "Your words are about the Product"}
+            pick={(to) => {
+              setPick(to !== null ? { where, key: to } : null);
+              setRefusal(null);
+            }}
+            opened={() => {
+              if (glance) void readMine();
+            }}
+          />
+          <div class="sayrow">
+            {speech.there && (
+              <button
+                class={speech.listening ? "mic on" : "mic"}
+                type="button"
+                aria-pressed={speech.listening}
+                aria-label={speech.listening ? "Stop listening" : "Speak"}
+                title={speech.listening ? "Listening. Press to stop; your words stay in the box for you to send." : "Speak instead of typing: press, say it, press again. Your words fill the box for you to send."}
+                disabled={sending}
+                onClick={() => speech.press()}
+              >
+                <svg viewBox="0 0 16 16">
+                  <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" />
+                  <path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" />
+                </svg>
+              </button>
+            )}
+            <textarea
+              rows={lines}
+              aria-label="Ask or tell Provost"
+              aria-busy={sending}
+              placeholder="Ask or tell Provost"
+              title="Enter sends. Shift and Enter makes a new line. Your words are kept exactly as you write them."
+              value={words}
+              readOnly={sending}
+              onInput={(event) => {
+                setWords(event.currentTarget.value);
+                if (refusal !== null) setRefusal(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+                event.preventDefault();
+                void send(event.currentTarget.value);
+              }}
+            />
+          </div>
+          {!nothingToSpeakOf && (
+            <p class="fine said givefile">
+              {file === null ? (
+                <label class="go" title="A text file, kept whole with your words; Provost and the agents can read it. It is sent when you send your words.">
+                  Give a file with your words
+                  <input
+                    type="file"
+                    aria-label="A text file to give with your words"
+                    hidden
+                    onChange={(event) => {
+                      const picked = event.currentTarget.files?.[0] ?? null;
+                      event.currentTarget.value = "";
+                      if (picked !== null) void takeFile(picked, setFile, setRefusal);
+                    }}
+                  />
+                </label>
+              ) : (
+                <>
+                  With the file <b>{file.name}</b> ({file.text.length.toLocaleString("en-US")} characters); it goes when you send your words.{" "}
+                  <button class="go" type="button" onClick={() => setFile(null)}>
+                    Leave it out
+                  </button>
+                </>
+              )}
+            </p>
+          )}
+          {speech.asking && (
+            <p class="fine said speech" role="status">
+              {SPEECH_NOTICE}{" "}
+              <button class="go" type="button" onClick={() => speech.agree()}>
+                Start listening
+              </button>{" "}
+              <button class="go" type="button" onClick={() => speech.notNow()}>
+                Not now
+              </button>
+            </p>
+          )}
+          {speech.listening && (
+            <p class="fine said speech" role="status">
+              Listening. Chrome sends the sound to Google to be turned into words. Press the mic to stop.
+            </p>
+          )}
+          {speech.refusal !== null && (
+            <p class="err said" role="alert">
+              {speech.refusal}
+            </p>
+          )}
+          {refusal !== null && (
+            <p class="err said" role="alert">
+              {refusal}
+            </p>
+          )}
+          {nothingToSpeakOf && refusal === null && <p class="fine said">There is no Product to speak about yet. Nothing is sent from here until there is one.</p>}
+        </div>
+      </div>
+    </aside>
+  );
+}

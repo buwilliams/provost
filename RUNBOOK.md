@@ -1,0 +1,225 @@
+# Runbook: set Provost up on this machine
+
+**To the coding agent that was handed this file.** A person gave it to you so that you would set Provost up for them: build it, start it, and bring in or start their first Product. Do the steps in order. Each one ends with what you should see; go on only when you see it. Do the work yourself, and ask the person only the questions written here, each at the step that needs it.
+
+Provost stands between a person and the AI agents that build their software ([README.md](README.md) says why). It runs on the person's own machine and uses the tools that machine already has, signed in as they are: git, the GitHub tool, a host's tool. There is nothing to set up for them and nothing to give Provost. Its own agents are Claude Code.
+
+**There is a shorter way:** one line installs a prebuilt Provost: `curl -fsSL https://raw.githubusercontent.com/buwilliams/provost/main/install.sh | sh`. This runbook builds it from source, which you want on a Linux with an older C library, to change Provost, or to look first with the stand-in agent.
+
+To run it on a host that stays up when this machine is off, do this runbook's step 1 and then follow [RUNBOOK-CLOUD.md](RUNBOOK-CLOUD.md) instead.
+
+If the person gave you a port, a home folder or another setting, "Settings" at the foot says where each goes.
+
+**The person does not manage a daemon.** You build Provost (steps 1 to 3); then the person types `./provost` in the clone, in a terminal. That one command starts Provost, serves the UI, and opens the TUI, signed in; leaving the TUI stops all of it. Steps 4 to 6 are what you tell them and what they do there. Only where nobody will sit at a terminal (a server, or an agent that must start Provost and make the first Product itself) is Provost started with `provost serve`: "With no terminal to sit at" near the foot.
+
+## 1. Get the code
+
+Skip this if you are reading the file inside a clone of the repository: use that clone.
+
+    git clone https://github.com/buwilliams/provost.git provost
+    cd provost
+
+You should see `RUNBOOK.md`, `kernel/` and `hud/` in the folder. Every command below is run from this folder.
+
+## 2. Check what the machine has
+
+    git --version; cargo --version; node --version; npm --version; curl --version | head -n 1; openssl version
+    claude --version && claude auth status
+
+You should see a version from each, with cargo 1.89 or newer and Node 22.12 or newer, and `"loggedIn": true` from the last. Install or update whatever is missing, in the way that is usual on this machine. This was proven on Linux; macOS has not been tried.
+
+If Claude Code is not signed in, that is the person's to do. Ask: **"Claude Code is not signed in on this machine. Please run `claude` in a terminal, sign in, and tell me when it is done."** Then check again.
+
+## 3. Build
+
+    (cd kernel && cargo build --release)
+    (cd hud && npm ci && npm run build)
+
+You should see `Finished` from the first (a first build takes a few minutes) and `built in` from the second. A warning about chunks larger than 500 kB is harmless.
+
+## 4. Before the person starts it: one question
+
+You cannot run `./provost` yourself: it needs a terminal to draw on. Before you hand over, ask the person one question, so that they know what their first Product will be and what it costs:
+
+**"What is your first Product? Either a repository you already have (its git address or its folder), or a new one (a line or two, starting with its name). Agents start work on it as soon as it is made, and Claude Code's sign-in on this machine pays for them. Nothing stops what they spend until you set a limit."**
+
+What real agents cost, honestly: it has not been measured since agents came to work a whole Feature at a time. In an earlier trial, where each run did one small piece, a run took 20 to 70 seconds and cost 6 to 32 cents. Now one session works the Product: it starts an agent for each Feature, several at once, and Provost keeps it going by itself until the work is done, needs the person, or reaches a limit. No agent is given a sum or a time of its own. What stops the work is the person's own: a limit for a stretch away, or a Release's budget or due date. When one is reached the agents are stopped where they are and the person is told once, with where to raise it. **Leaving** says at any time what is spent and whether anything is set.
+
+## 5. The person starts it
+
+Tell the person to open a terminal in the clone and type:
+
+    ./provost
+
+They should see, within a few seconds, a screen whose first line is `Products`, with the web address on it (`Web http://127.0.0.1:8790`) and, the first time, "The browser has no password yet: w". Nothing is typed to sign in. If instead the command prints the last lines of a log and stops, Provost did not start: read what it says (a port that cannot be listened on is settled with `PROVOST_PORT`, see "Settings") and have them type it again.
+
+If they will run it inside tmux, do "In a terminal, and from a phone" first: without its one line for `~/.tmux.conf`, Esc takes half a second there.
+
+## 6. What the person does there
+
+Tell them these, in a few lines. Every one is a key on the screen in front of them.
+
+- **The first Product.** `a` is a new one, from their words; `b` brings in a repository they already have. Each opens a short form: **1** their words (for `b`, where it is, its git address or its folder, and what they want of it), then the numbered **Start it** or **Bring it in**. They are then on "What Provost made of it", which is where to look first. A Product from words starts with a run that plans it, as Features; one brought in starts with a study of the repository. Provost takes what is committed there, and adds a branch `provost` on its remote for the record. The agents work on a new branch, `provost-main-line`, made from the repository's main one, which is left alone; **2** on the Bring in form names another branch for the work.
+- **A spending limit,** if they want one before they look away: the Product, then **7** Cost and limits, **3** Limits, **1** A stretch away.
+- **The browser.** The web address on the first screen opens the UI in Google Chrome (Ctrl+click it where the terminal makes links; `w` then **1** copies it). The first time the browser has no password: `w`, then **2** "Make the link that sets the password", and open that link within fifteen minutes to choose a password of ten characters or more. From then on the browser asks for it. If it is lost, `./provost setup` in the clone prints a new link.
+- **The keys.** A digit opens that item at once. Esc, or `0`, goes back one level. Tab opens a line to type to Provost about what is in view; Enter sends. `q` leaves.
+- **Leaving.** `q` stops Provost, the UI with it. While agents are at work it asks first: stop the work and leave, keep Provost running in the background, or stay. The next `./provost` goes on where it was: Products and the password are kept.
+- **Where it is kept:** a Product brought in keeps its record on its own remote. A new one is on this machine only until a remote is given: the Product's screen says so, and **9** More, **9** attaches one.
+- **How it is put together:** they see and steer through the Human Interface, which is the HUD and the contract. The HUD is the UI in a browser and the TUI in a terminal: one interface in two forms. Each agent works through the Agent Interface: the contract, the agent package that Provost hands it (what it is part of, what they intend, and the work as it stands), and the tools (Provost's commands and this machine's own). `c` on a Product, Feature or Task opens Claude Code there: the direct way to the code, around Provost, for work by hand.
+- **It runs while they keep it running.** To have it start with the machine, see "On your own PC" in [deploy/README.md](deploy/README.md). To run it on a host, [RUNBOOK-CLOUD.md](RUNBOOK-CLOUD.md).
+- Anything in the steps that did not show what it should.
+
+## What the one command does
+
+    ./provost
+
+- **Not built yet:** it says "Building Provost, the first time only: a few minutes", runs the two commands of step 3 for whatever is missing (the program, the UI's pages), and goes on. It does not build again because the sources changed: for that, run step 3.
+- **Nothing running:** it starts Provost in the background, serving the UI, and opens the TUI. Nothing of the daemon is written on the screen: its log is `serve.log` in the home (`~/.local/share/provost/serve.log`), and it only grows. If Provost does not start, the command prints the log's last lines and stops, with nothing left running.
+- **Signed in with nothing typed:** the TUI is given its sign-in by the daemon, over a socket in the home that only the person's own user can open (`own/terminal.sock`). The browser is not: it asks for the password.
+- **Provost already running** (started by another `./provost`, or by `provost serve`): the TUI joins it. Leaving a TUI that joined stops nothing, and it says "Provost is still running at <address>."
+- **Leaving (`q` or Ctrl+C) the TUI that started Provost stops Provost**: "Stopping Provost…", then "Provost stopped." While agents are at work or a Claude Code session is open it asks first: **1** stop the work and leave (a clean stop: the agents end, and their work goes on at the next start; an open Claude Code session is ended and is not opened again), **2** keep Provost running in the background, **3** stay.
+- **Kept running in the background:** the next `./provost` takes the place of the one that started it, says that Provost was left running, and stops it when left, asking first as above.
+- **A terminal that is closed, or a TUI that is killed:** with nothing running, Provost stops itself. With work running it stays, and the next `./provost` takes the starter's place as above.
+- **Provost not answering** (stopped from outside under an open TUI): line 2 says `! not live` and the first screen says "Provost is not answering" in place of the leaving verdict. `q` still leaves.
+- **Not in a terminal** (a script, a pipe), `provost` with no word prints the command line's usage and starts nothing.
+
+`./provost <words>` runs the program with those words (`./provost setup`, `./provost commands`, `./provost --help`). The settings are the kernel's own ("Settings" below), read from the terminal `./provost` is typed in: a Provost it starts has them. `PROVOST_URL` is not used by it.
+
+## In a terminal, and from a phone
+
+The HUD has two forms: a UI in a browser, and a TUI in a terminal. `./provost` opens the second: the same interface, with the same words, counts and acts, as numbered menus read from the top down. Do this part when the person asks for a terminal, or wants to reach Provost from their phone.
+
+**To use it.** In the clone:
+
+    ./provost
+
+It is signed in with nothing typed, and `q` leaves it ("What the one command does" above). Where Provost is on another machine, `kernel/target/release/provost tui` with `PROVOST_URL=<its address>` in front is the TUI as a client of that one: it asks for the password once and keeps the sign-in in a file only they can read.
+
+**What every screen is.** One layout at every size, from 40 columns by 10 lines up; text is never wider than 76 columns:
+
+- **Line 1** is where they are, the way they came: `Products > Lantern > Needs you`.
+- **Line 2** is one status line: Velocity, Pace, the Estimate and what needs them, in short (`V +0.260 ~ · P 42 min · E 2026-03-30 · !3`). The full figures are under **Measures**.
+- **Then what the screen says**, a few plain lines, **and the menu**, one numbered item a line. Under it, where the screen has them, a line of lettered acts (`u Pause · h Halt · c Claude · d DEV`), and last the keys of that screen.
+- **Nothing is highlighted and nothing is selected:** a digit opens its item. An item that has nothing to open keeps its number, is drawn quiet, and says why beside it; pressing it says so.
+- **Smaller than 40 by 10** it says "Make the window at least 40 by 10." and takes no key but Ctrl+C. tmux keeps one line for itself, so inside tmux the terminal needs 40 by 11.
+
+**The keys.**
+
+| Key | Does |
+| --- | --- |
+| `1` to `9` | Opens that item at once. |
+| Esc, or `0` | Back exactly one level. On the first screen it does nothing. `0` is the same key for where Esc is slow or hard to reach (tmux without the line below; a phone's keyboard). |
+| Up / Down, or `p` / `n` | The page before and after, where a list or a text has more than one. |
+| Tab | Opens a line to type to Provost about the thing in view; Tab again steps to the next level of the way they came. Enter sends; the reply opens on its own screen; Esc returns. Earlier words are the item **You and Provost**. On the first screen, with more than one Product, no Product is picked for them: Tab picks it. |
+| a letter of the acts line | Opens that act. A letter never changes anything by itself: it opens a field, a screen, or asks `1 Yes` / `2 No` first. |
+| Enter | Only in a field: keeps or sends what was typed. In a form of several fields it keeps the field and opens the next one; the keys line says so. |
+| `q`, or Ctrl+C | Leaves. |
+
+In a Claude Code session (opened by `c`, or from a list of sessions) the whole window but line 1 is the session's and every key goes to it; Ctrl+] leaves it open and returns to the menus.
+
+**The colours.** No background is painted, in any mode: the terminal's own ground shows, and plain text is the terminal's own colour. Quiet words and headings take soft browns from the website's walnut, chosen for a dark or a light terminal; what needs them is marked `!` and a refusal `×`, so nothing is said by colour alone. The TUI asks the terminal which it is, once, at the start; where the terminal does not say it takes dark. **If headings and the `!` marks look faint, the guess was wrong:** `PROVOST_TUI_MODE=light` (or `dark`) in front of `./provost` settles it. `NO_COLOR=1` gives no colour at all, with bold and underline kept.
+
+**To keep it running, and come back to it,** start it inside tmux. First, once, so that Esc acts at once there (tmux otherwise holds a lone Esc for half a second before the TUI sees it), add one line to `~/.tmux.conf` and take it in. The file is the person's: say what the line does and add it when they agree. Until it is there, `0` goes back at once.
+
+    grep -qs 'escape-time' ~/.tmux.conf || echo 'set -s escape-time 10' >> ~/.tmux.conf
+    tmux source-file ~/.tmux.conf 2>/dev/null || true
+
+Then:
+
+    tmux new -A -s provost
+    ./provost
+
+Ctrl+b then `d` detaches. The same first line attaches again, from this terminal or any other. The TUI runs on with nobody attached and through a dropped connection: the page, the place on it and words typed and not sent are kept, and the screen is current at the next attach. With two terminals attached at once the window takes the size of the one last typed in, for both: the other then shows a corner of a larger window, or a small window with dots around it. The first key pressed there takes the size back, and is also acted on as a key. To avoid it, detach the terminal that is not in use.
+
+**From a phone.** The route in is the person's own: an SSH app on the phone, to this machine, over their private network. Then the `tmux new -A -s provost` line. Provost opens nothing to the network for this. See whether the route is there:
+
+    ss -ltn | grep -E ':22\b' || echo "nothing listens for SSH here"
+
+If nothing listens, do not install anything. Where the machine is Windows with WSL there are two ways, and which one is the person's choice. Ask: **"To reach Provost from your phone, the phone has to SSH to this machine over your private network. Nothing listens for SSH here. Either (1) Windows takes the SSH: OpenSSH Server and your private network on Windows, and you type `wsl` once signed in; or (2) WSL takes it: an SSH server and your private network installed inside WSL. Which do you want, or is one already set up? I will install nothing until you say."** On a machine that is Linux or a Mac itself, ask the same with its own SSH server as the one way. Neither way has been run from these steps.
+
+**Two more lines for `~/.tmux.conf`, each optional.** Everything works without them. Say what each buys and add only what the person asks for.
+
+| Line | What it buys |
+| --- | --- |
+| `set -s set-clipboard on` | **Copy** on a screen reaches the clipboard of the terminal they sit at. Without it tmux may drop it; what was to be copied is always on the screen to select, and under tmux the screen says it was sent to the terminal, not that it was copied. |
+| `set -as terminal-features ',xterm*:hyperlinks'` | Addresses arrive as links that can be pressed. Without it they are plain text. |
+
+`tmux source-file ~/.tmux.conf` takes the first in at once; the line for links takes effect when a terminal next attaches (detach and attach again). The Esc line also matters for interrupting Claude Code in a session. Each was measured with a terminal that names itself `xterm-256color`, not with a phone's app. Set nothing for colour: under tmux the TUI uses the 256 colours whatever is set.
+
+**Not proven on a phone:** `scripts/tui-walk.sh` walks every screen in a tmux server of its own at 45 by 20, 80 by 24 and 160 by 45, dark and light, and the one command from first start to leaving. A real phone's terminal app has not been tried: what it answers when asked its colour, whether an address can be pressed there, its clipboard, its dictation, and Ctrl+] on its keyboard, which is the one key that leaves a Claude Code session for the menus (it is the byte 0x1d; some keyboards send it as Ctrl+5; a keyboard that can send neither cannot leave a session for the menus, and the person should be told so before they open one there). If one of them does not do what this says, tell the person plainly. Under tmux with the mouse on, tmux takes a Ctrl+click itself: "Copy the address" on the **Web** screen is the way round.
+
+## With no terminal to sit at
+
+Use this only where nobody types `./provost`: a host ([RUNBOOK-CLOUD.md](RUNBOOK-CLOUD.md)), or when the person asked you to start Provost and make the first Product yourself, so that it works while your session and their terminal are both gone. A Provost started this way is the one kept in the background: every `./provost` joins it, `q` there stops nothing, and it is stopped by hand, as below. Tell the person so in plain words.
+
+**Start it:**
+
+    nohup sh -c 'echo $$ > serve.pid; exec kernel/target/release/provost serve' > serve.log 2>&1 &
+    sleep 2; cat serve.log; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8790/health
+
+You should see `provost: serving at http://127.0.0.1:8790 ...` in the log, and `200`. `serve.pid` holds its process number. If the log says `another Provost is running`, one already is: use that one.
+
+**Sign in,** with a password made here that nobody needs to keep:
+
+    O=http://127.0.0.1:8790
+    CODE=$(kernel/target/release/provost setup | sed -n 's/.*code=//p')
+    PW=$(openssl rand -hex 16)
+    curl -s -o /dev/null -w '%{http_code}\n' -c provost.jar -H "Origin: $O" --data-urlencode "code=$CODE" --data-urlencode "password=$PW" --data-urlencode "again=$PW" $O/setup
+
+You should see `303`.
+
+**Make the first Product,** from the answer to step 4's question, with their own words as they said them. A new one:
+
+    curl -s -b provost.jar -H "Origin: $O" -H 'Content-Type: application/json' -H "Idempotency-Key: $(openssl rand -hex 16)" \
+      --data '{"kind":"product","words":"<their words>"}' $O/api/make
+
+A repository they already have (add `"main_branch":"<that branch>"` if they named another branch for the work):
+
+    curl -s -b provost.jar -H "Origin: $O" -H 'Content-Type: application/json' -H "Idempotency-Key: $(openssl rand -hex 16)" \
+      --data '{"kind":"product","bring_in":true,"remote":"<its git address or folder>","words":"<what they said about it>"}' $O/api/make
+
+You should see JSON that holds `"product":{"href":"/p/<id>","id":"<id>",...}`. An answer that holds `"error"` has a `message` in plain words: act on what it says and send the call again. If they named a dollar figure, set it (in whole cents; this is $20):
+
+    curl -s -b provost.jar -H "Origin: $O" -H 'Content-Type: application/json' -H "Idempotency-Key: $(openssl rand -hex 16)" \
+      --data '{"product":"<id>","cents":2000}' $O/api/limit
+
+Then see that the work has begun: `sleep 20; curl -s -b provost.jar "$O/api/runs?product=<id>" | grep -o '"RUN-[0-9]*"' | sort -u` shows `"RUN-1"` at least.
+
+**Hand it over.** Make the person a link of their own, and remove your sign-in:
+
+    kernel/target/release/provost setup
+    rm provost.jar
+
+Give them the link (open it in Google Chrome within fifteen minutes; it works once; `provost setup` makes another), the address http://127.0.0.1:8790, and step 6's lines. Say that `./provost` in a terminal joins this Provost and does not stop it.
+
+**To stop it:** `kill $(cat serve.pid)` in the clone; some seconds later the log ends `provost: stopped`. After that, `./provost` in a terminal starts it and stops it with the TUI, as in step 5.
+
+## Settings
+
+Each goes in front of the command, as `NAME=value`: in front of `./provost`, or of `provost serve` where that is how it is started.
+
+| Setting | What it does |
+| --- | --- |
+| `PROVOST_PORT` | The port, 8790 unless set. Use the port in every address. |
+| `PROVOST_HOME` | The folder Provost keeps everything in, `~/.local/share/provost` unless set. The same each time, and in front of every `provost setup`. |
+| `PROVOST_TZ` | The zone the pages count days in (`America/New_York`). This machine's own unless set. |
+| `PROVOST_AGENT` | The program started as the agent, `claude` unless set. |
+| `PROVOST_TUI_MODE` | `dark` or `light`: the TUI's colours, where the terminal does not say which it is or says it wrong. |
+| `PROVOST_UPDATE` | `off`: an installed Provost does not look for a newer release when it starts. A Provost built from source never updates itself; set this only on one new enough to know it (an older one refuses a setting it does not know). |
+
+**An installed Provost updates itself; one built by this runbook does not.** One installed by the one line looks for a newer release each time it starts, downloads it beside itself, and says in both forms of the HUD (the UI and the TUI): "Provost 0.2.0 is ready. Quit and start provost again to use it." The next start uses it. Nothing is replaced while Provost runs. One built here is updated by `git pull` and step 3 again. After an update, a runner on another machine is refused until it is updated too, and the Machines page says so: update Provost there the same way.
+
+**To look first and spend nothing,** the person starts it with a stand-in for the agent and a home of its own:
+
+    PROVOST_HOME=/tmp/provost-look PROVOST_AGENT=$PWD/kernel/fixtures/fake-agent.sh ./provost
+
+The first screen says "A stand-in agent is playing". No model is called, every cost shown is made up, and Claude Code need not be signed in. A new Product from words is made and planned with canned replies; a repository of the person's own cannot be studied by the stand-in. Use another home for real work: Provost refuses to serve a stand-in's home with the real agent.
+
+## To remove it
+
+Stop it, then:
+
+    rm -rf ~/.local/share/provost
+    rm -f ~/.local/bin/provost ~/.local/bin/provost.new
+
+and remove the clone. The second line is for a Provost that the one line installed; it does nothing where there is none. What the agents pushed to the Products' remotes stays there.

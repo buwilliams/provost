@@ -1,0 +1,68 @@
+/* A Section: one header line (its name, one short fact, the control that opens and closes it) and, open, its body
+   drawn as a card. Closed, only the header line shows, with a hairline under it. Only the palette's own roles. */
+.sec{margin:0 0 10px}
+.sec .sechr{display:flex;align-items:center;gap:12px;min-height:32px}
+.sec.closed .sechr{border-bottom:1px solid var(--line2)}
+.sec .sech{flex:1;min-width:0;margin:0;font:inherit;letter-spacing:0}
+.sec .secw{display:flex;align-items:baseline;gap:7px;width:100%;min-width:0;padding:5px 4px 5px 0;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:4px}
+.sec button.secw{cursor:pointer}
+.sec button.secw:hover .t{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:3px}
+.sec button.secw:focus-visible{outline:2px solid var(--focus2,var(--ink));outline-offset:1px}
+.sec .chev{flex:none;width:14px;font-size:12px;line-height:1;color:var(--ink2);font-family:var(--sans)}
+.sec .secw .t{flex:none;font-family:var(--sans);font-size:15px;line-height:20px;font-weight:650;letter-spacing:0;color:var(--ink);white-space:nowrap}
+.sec .secw .f{min-width:0;font-family:var(--sans);font-size:12.5px;line-height:20px;font-weight:400;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sec .secw .f.loud{color:var(--acc);font-weight:650}
+.sec .secw .f .dot{color:var(--mut)}
+.sec .secr{flex:none;display:flex;gap:12px;align-items:center;font-size:12px}
+.sec .secb{background:var(--sur);border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin-top:2px}
+.sec .secb>:last-child{margin-bottom:0}
+/* a part that still draws its own card inside a Section: the Section's is the one card */
+.sec .secb>.card:only-child{border:0;padding:0;background:none;border-radius:0}
+/* a document inside a Section stands in the Section's own card, whole, at the page's width */
+.sec .docblock.bare>.doc.md,.sec .docblock.bare>pre.doc{border:0;padding:0;background:none;border-radius:0}
+/* "~" after a figure: its meaning is on the mark itself */
+abbr.approx{text-decoration:none;cursor:help}
+.sec .secr button.lnk.docedit{font-size:12px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;cursor:pointer;padding:0}
+/* a list of documents in a Section: each row opens in place, the document whole under it with no box of its own */
+.sec .docs .vd{border-bottom:1px solid var(--line2)}
+.sec .docs .vd:last-child{border-bottom:0}
+.sec .docs .vdh{display:flex;align-items:baseline;gap:12px}
+.sec .docs button.vdw{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;padding:7px 0;text-align:left;font:inherit;font-size:12.5px;color:inherit;background:none;border:0;border-radius:4px;cursor:pointer}
+.sec .docs button.vdw:hover b{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:3px}
+.sec .docs button.vdw:focus-visible{outline:2px solid var(--focus2,var(--ink));outline-offset:1px}
+.sec .docs button.vdw .chev{flex:none;width:12px;font-size:11px;color:var(--ink2)}
+.sec .docs button.vdw b{flex:none;font-weight:650;font-size:13px}
+.sec .docs button.vdw .file{min-width:0;color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec .docs button.vdw .unsaved{flex:none;color:var(--acc);font-weight:650;font-size:12px}
+.sec .docs .vdh button.lnk.docedit{flex:none;font-size:12px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;cursor:pointer;padding:0}
+.sec .docs .vd .in{padding:4px 0 14px 20px}
+.sec .docs .vd .in>.docblock.bare>.doc.md,.sec .docs .vd .in>.docblock.bare>pre.doc{border:0;padding:0;background:none;border-radius:0}
+/* a body kept while its Section is closed (his text, not saved) is out of sight */
+.sec .secb[hidden],.sec .docs .vd .in[hidden]{display:none}
+/* an open Section's header stays in reach while its body scrolls under it: a long document is closed from anywhere in it */
+.sec.open>.sechr{position:sticky;top:-18px;z-index:3;background:var(--bg)}
+/* it stays at the top edge of what scrolls: the offsets are the content's own top padding (style.css, rail.css) */
+@media (max-width:1340px){.sec.open>.sechr{top:-16px}}
+#app[data-page="tight"] .sec.open>.sechr{top:-16px}
+@media (max-height:780px){.sec.open>.sechr,#app[data-page="tight"] .sec.open>.sechr{top:-12px}}
+/* small figures inside a Section, where a sentence was: a label over each */
+dl.figs{display:flex;flex-wrap:wrap;gap:6px 28px;margin:0 0 12px}
+dl.figs dt{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600;line-height:16px}
+dl.figs dd{margin:0;font-size:13px;line-height:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+dl.figs .loud dd{color:var(--acc);font-weight:650}
+/* the small line over a title, where it says what the thing is in: its links read as links */
+.hd .kind .in-of a{color:inherit;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.sec p.fine.stands{margin:0 0 8px}
+/* the title block of a page, then its first Section */
+.hd+.sec,.hd+section.sec{margin-top:12px}
+/* a lead line over a table in a Section's card */
+.sec .secb p.fine.hint,.sec .secb p.fine.first.what{margin:0 0 10px}
+/* a budget that is reached, in its row */
+.bud .f.over,.budown .f.over{color:var(--acc);font-weight:650}
+/* one part of a Section's fact that is trouble, the rest of the fact staying quiet */
+.sec .secw .f .loudpart{color:var(--acc);font-weight:650}
+/* a Section whose rows are cards already: no card around them */
+.sec.bare>.secb{background:none;border:0;border-radius:0;padding:0;margin-top:6px}
+/* the glance's list of what needs him, inside its Section */
+.sec ul.allneeds{margin:0;max-width:none;border-top:0}
+.sec ul.allneeds li:last-child{border-bottom:0}

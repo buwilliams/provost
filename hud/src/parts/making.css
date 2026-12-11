@@ -1,0 +1,86 @@
+/* Making and configuring: the forms that open in place and Configure's rows. The rest is the frame's own (style.css). */
+.nf.new .err,.newp .err{margin:8px 0 0}
+.card>.nf.new{margin-top:2px}
+
+/* a new Product: its name, his words, and the quiet line for a remote */
+.newp .h2r{margin-bottom:10px}
+.newp input.in{height:28px;border:1px solid var(--ctl);border-radius:5px;padding:0 8px;font-size:12.5px;background:var(--sur)}
+.newp input.in.name{display:block;width:100%;max-width:420px;height:32px;font-size:14px;font-weight:600;margin-bottom:8px;border-radius:7px;padding:0 10px}
+.newp textarea.ta{min-height:84px;font-size:14px}
+.newp .remote{margin-top:8px;display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
+.newp .remote input.in{width:260px;max-width:100%}
+.newp details.more{margin-top:8px;font-size:12.5px}
+.newp details.more summary{cursor:pointer;color:var(--mut)}
+.newp .remote.more input.in{width:200px}
+.newp .remote.more input.in.cap{width:84px}
+.newp .tick{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.newp .tick input{accent-color:var(--ink)}
+.newp .btns{margin-top:10px}
+
+/* configure */
+.configure .cfh{margin:0 2px 6px}
+.configure .facts{margin:0 0 14px}
+.configure .facts .lnk{margin-left:0}
+.configure .card.cf+.card.cf{margin-top:14px}
+.cf button.lnk{padding:0}
+.cf button.lnk[disabled]{opacity:.5;cursor:default}
+.cf td.id a{text-decoration:none}
+.cf td.id a:hover{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.cf td.act .nt,.cf .nt{color:var(--mut);font-size:12px}
+.cf table.bt th:first-child{width:76px}
+.cf table.bt th:nth-child(2),.cf table.bt th:nth-child(3){width:138px}
+.cf table.bt th:nth-child(4),.cf table.bt th:nth-child(5){width:104px}
+.cf table.bt th:last-child{width:116px}
+.cf table.bt td.amt{padding-right:10px}
+.cf input.in.amt{text-align:right}
+.cf .edr .nt{margin-left:12px}
+.cf textarea.ta.rowwords{min-height:44px;margin-top:6px;font-size:12.5px}
+.cf .aside,.cf .acts{font-size:12.5px;color:var(--ink2);margin-top:6px}
+.cf>.err{margin:10px 2px 0}
+
+/* what stands */
+.stds{list-style:none;margin:0;padding:0}
+.std{padding:10px 0 11px;border-top:1px solid var(--line2)}
+.std:first-child{border-top:1px solid var(--line)}
+.std .sh{display:flex;gap:8px;align-items:baseline}
+.std .sh b{font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.std .sh .r{margin-left:auto;white-space:nowrap}
+.std .said{font-size:14px;line-height:1.45;margin:4px 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.std textarea.ta{margin:6px 0 0}
+.std .from{font-size:12px;color:var(--mut);line-height:1.5;overflow-wrap:anywhere}
+.std .from q{color:var(--ink2)}
+.std .from a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.std .acts .lnk:first-child{margin-left:0}
+.std.lifted .said{color:var(--mut);text-decoration:line-through}
+.cf.ones .cfrow{display:flex;gap:6px 10px;align-items:baseline;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line2);font-size:12.5px}
+.cf.ones .cfrow:first-child{border-top:0;padding-top:0}
+.cf.ones .cfrow:last-child{padding-bottom:0}
+.cf.ones .cfrow b{flex:none;width:190px;font-weight:600}
+.cf.ones .cfrow .lnk{margin-left:2px}
+.cf.ones .cfrow .nt{flex:1 1 220px}
+.cf.ones input.in{width:64px}
+.cf.ones input.in.wide{width:320px;max-width:100%}
+.cf.ones .sname{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.configure .locked{margin:0 2px 10px}
+.std .acts .nt{margin-left:12px}
+.cf td.q{white-space:normal}
+
+/* Configure, the coding agent: each choice with what differs, readable before he picks */
+.cf.agents .agl{list-style:none;margin:8px 0 0;padding:0}
+.agc{padding:11px 0 12px 26px;border-top:1px solid var(--line2);position:relative}
+.agc:first-child{border-top:1px solid var(--line)}
+.agc .pick{position:absolute;left:2px;top:14px;width:12px;height:12px;border-radius:50%;border:1.5px solid var(--mut);box-sizing:border-box}
+.agc.on .pick{border-color:var(--ink);background:radial-gradient(circle,var(--ink) 0 3px,transparent 3.5px)}
+.agc .sh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.agc .sh b{font-size:14px;font-weight:600}
+.agc .sh .r{margin-left:auto}
+.agc .tag.used{font-weight:600}
+.agc code,.cf.agents .agcmd code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
+.cf.agents .agcmd{display:flex;gap:6px 10px;align-items:baseline;flex-wrap:wrap;font-size:12.5px;margin:6px 0 2px}
+.cf.agents .agcmd .k{color:var(--mut)}
+.cf.agents .agcmd input.in.wide{width:320px;max-width:100%}
+.agc .from{font-size:12px;color:var(--mut);line-height:1.5;margin:6px 0 0}
+.agc .dif{margin:2px 0 0;padding:0 0 0 16px;font-size:12.5px;line-height:1.5;max-width:78ch}
+.agc .dif li{margin:3px 0}
+.cf.agents .acts{margin:10px 0 0;font-size:12.5px}
+.cf.agents .acts .lnk:first-child{margin-left:0}

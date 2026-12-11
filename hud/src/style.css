@@ -1,0 +1,807 @@
+/* The HUD's one stylesheet. The grid and the type sizes are the hybrid picture's own
+   (the design picture). The colours and the headings' face are the website's (items 152, 153):
+   walnut, warm paper, lamplight. They are named once, in the :root block below, and written out nowhere else. */
+/* CONTRAST, measured (WCAG 2), of every text and border role on every surface it sits on. hud/test/palette.test.ts
+   works each figure out again from the palette below and fails when a line here is no longer so, or falls under its floor.
+   The text he reads, on every surface of the paper (at least 7, as it was):
+     --ink on --sur               16.94  (at least 7)
+     --ink on --bg                15.30  (at least 7)
+     --ink on --tint              16.13  (at least 7)
+     --ink on --hover             15.72  (at least 7)
+     --ink on --cur               15.30  (at least 7)
+     --ink on --cur2              14.90  (at least 7)
+     --ink on --you               14.39  (at least 7)
+     --ink on --accbg             15.49  (at least 7)
+     --ink2 on --sur               9.84  (at least 7)
+     --ink2 on --bg                8.89  (at least 7)
+     --ink2 on --tint              9.37  (at least 7)
+     --ink2 on --hover             9.13  (at least 7)
+     --ink2 on --cur               8.89  (at least 7)
+     --ink2 on --cur2              8.65  (at least 7)
+     --ink2 on --you               8.36  (at least 7)
+     --ink2 on --accbg             9.00  (at least 7)
+     --ink on --accbg2            14.81  (at least 7)
+     --ink on --added             15.18  (at least 7)
+     --ink on --removed           13.87  (at least 7)
+   Muted text: a label, a count, a time, a placeholder (at least 4.5):
+     --mut on --sur                6.01  (at least 4.5)
+     --mut on --bg                 5.43  (at least 4.5)
+     --mut on --tint               5.72  (at least 4.5)
+     --mut on --hover              5.58  (at least 4.5)
+     --mut on --cur                5.43  (at least 4.5)
+     --mut on --cur2               5.29  (at least 4.5)
+     --mut on --you                5.11  (at least 4.5)
+     --mut on --accbg              5.50  (at least 4.5)
+     --mut on --accbg2             5.26  (at least 4.5)
+   The accent as text: what needs him, holds the work or is stalled (at least 4.5):
+     --acc on --sur                5.16  (at least 4.5)
+     --acc on --bg                 4.66  (at least 4.5)
+     --acc on --tint               4.91  (at least 4.5)
+     --acc on --hover              4.79  (at least 4.5)
+     --acc on --cur                4.66  (at least 4.5)
+     --acc on --cur2               4.54  (at least 4.5)
+     --acc on --accbg              4.72  (at least 4.5)
+     --acc on --accbg2             4.51  (at least 4.5)
+   Text on a filled control, a tag, the 'not live' mark, a numbered mark (at least 4.5):
+     --on on --ink                16.94  (at least 4.5)
+     --on on --acc                 5.16  (at least 4.5)
+     --on on --frame              16.77  (at least 4.5)
+   A control's edge, a tick box, the focus ring inside a switch (at least 3):
+     --ctl on --sur                3.43  (at least 3)
+     --ctl on --bg                 3.09  (at least 3)
+     --ctl on --tint               3.26  (at least 3)
+     --ctl on --accbg              3.13  (at least 3)
+     --ink on --sur               16.94  (at least 3)
+     --focus2 on --sur             7.70  (at least 3)
+     --focus2 on --hover           7.14  (at least 3)
+   The charts: the line and the newest bar are --ink; the earlier bars and the dotted rule (at least 3):
+     --chart-soft on --sur         3.04  (at least 3)
+     --mut on --sur                6.01  (at least 3)
+   On the frame: its words (at least 7), its quiet words (at least 4.5), its marks, edges and light (at least 3):
+     --ft on --frame              13.37  (at least 7)
+     --hot on --frame             16.32  (at least 7)
+     --ft on --fplate             12.05  (at least 7)
+     --hot on --fplate            14.71  (at least 7)
+     --fm on --frame               7.16  (at least 4.5)
+     --fm on --fplate              6.45  (at least 4.5)
+     --fdim on --frame             4.89  (at least 4.5)
+     --fmark on --frame            3.32  (at least 3)
+     --lamp on --frame            13.00  (at least 3)
+     --lamp on --fplate           11.72  (at least 3)
+     --frame on --ft              13.37  (at least 7)
+     --frame on --hot             16.32  (at least 7)
+     --ft on --acc                 4.11  (at least 3)
+   The terminal (at least 7 for its text, 3 for its cursor and the bar it scrolls by):
+     --term-ink on --term         15.95  (at least 7)
+     --term-ink on --term-select  10.11  (at least 7)
+     --term-cursor on --term      13.70  (at least 3)
+     --fmark on --term             3.49  (at least 3)
+   Not held to a floor: --line and --line2 (hairlines between rows and round cards), --und (the pale line under a link
+   whose words are --ink), --fline (the hairline on the frame and a zoom button with nowhere to go), and a control that is
+   switched off (drawn at half strength, as it was).
+   (end of the table) */
+:root{
+  /* the website's names, the website's values (its own stylesheet) */
+  --night:#120b08; --walnut-deep:#1c110b; --walnut:#2b1a11; --walnut-mid:#4a2e1c; --wood:#6a4429; --wall:#a87a4b;
+  --paper:#f4e7cf; --paper-warm:#ecd9b6; --card:#fbf3e2; --kraft:#c39a62;
+  --lamp:#ffd27a; --lamp-hot:#fff0c4; --amber:#f5a83a;
+  --serif:Georgia,"Iowan Old Style","Times New Roman",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  /* the tones the HUD needs between them */
+  --paper-soft:#f8edd9; --paper-mid:#f0e0c3; --rule:#dccba6; --rule-soft:#e9dec6; --dart:#9c8a68; --bark:#73573f; --wood-light:#895f3a;
+  --shade:14,7,3;
+
+  /* the HUD's roles. On the paper: */
+  --ink:#1a100b; --ink2:#4a3a2c; --mut:var(--bark);
+  --bg:var(--paper); --sur:var(--card); --tint:var(--paper-soft);
+  --line:var(--rule); --line2:var(--rule-soft); --ctl:var(--wall); --und:var(--kraft); --focus2:var(--wood);
+  --hover:#f6ead5; --cur:var(--paper); --cur2:#f2e4ca; --you:var(--paper-mid);
+  --on:var(--card);
+  --acc:#b83c08; --accbg:#fbe6d6; --accbg2:#fae0cf;
+  --added:#e4ebcb; --removed:#f6d8c8;
+  --shadow-menu:0 10px 30px rgba(var(--shade),.24); --shadow-pop:0 8px 24px rgba(var(--shade),.22);
+  /* on the frame: */
+  --frame:var(--walnut-deep); --fplate:var(--walnut); --fline:var(--walnut-mid);
+  --ft:var(--paper-warm); --fm:var(--kraft); --fdim:var(--wall); --fmark:var(--wood-light); --hot:var(--lamp-hot);
+  --term:var(--night); --term-ink:var(--paper); --term-cursor:var(--lamp); --term-select:var(--walnut-mid);
+  /* the charts: */
+  --chart-soft:var(--dart);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+/* the bar a long page scrolls by is a control: its edge's tone (3 to 1 on the page and the card), not the browser's grey */
+html{scrollbar-color:var(--ctl) transparent}
+body{font:13px/1.45 var(--sans);color:var(--ink);background:var(--bg);overflow:hidden;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+
+/* ---------- the headings: the website's serif titles (item 153) ----------
+   A page's heading, a card's or a section's, the verdict, a Product's name at the head of its card, the title of a
+   box that asks, of "You and Provost" and of the window. Nothing else is set in the serif: not the wordmark, a label,
+   a table's head, a figure, a button, the rail, the banner or the text. Each is a step larger than the 650 sans it
+   replaces, on the line it had, so the page keeps its rows. */
+h1,h2,h3,.t-h b,.rows .strip .name,.fears .card>b,.card.stops.full>b,.vdp>b,.wstrip .sj{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
+h3{font-size:16px;line-height:20px}
+/* what stands inside a heading and is not its words: a thing's number, a tag */
+.hd h1 b,h1 .tag,h2 .tag,.name .tag,.name i,.wstrip .sj span{font-family:var(--sans);letter-spacing:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+/* every box's waiting words are the muted tone, never the browser's grey */
+::placeholder{color:var(--mut);opacity:1}
+.num{font-variant-numeric:tabular-nums}
+.nw{white-space:nowrap}
+[hidden]{display:none !important}
+
+/* ---------- the frame: what holds still ---------- */
+#app{display:grid;grid-template-columns:156px minmax(0,1fr) 300px;grid-template-rows:44px minmax(0,1fr);height:100vh;min-width:1200px}
+/* The top bar is never wider than the window, down to the folded frame's least (928): where the frame is wider than
+   the window ("You and Provost" open in a window under 1200) the bar holds to the window's left edge, so the toggle
+   and the Menu at its end stay on screen; the breadcrumb gives the room. */
+#where{grid-column:1/4;background:var(--frame);color:var(--ft);display:flex;align-items:center;min-width:0;position:sticky;left:0;z-index:30;justify-self:start;width:min(100%,max(100vw,928px))}
+#where .mark{width:156px;flex:none;padding-left:16px;font-size:13px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;text-decoration:none}
+#where .lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fm);margin-right:12px;flex:none}
+.crumbs{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0;white-space:nowrap;overflow:hidden}
+.crumbs a{color:var(--fm);text-decoration:none}
+.crumbs a:hover{color:var(--hot)}
+.crumbs a.here{color:var(--hot);font-weight:650}
+.crumbs i{font-style:normal;color:var(--fmark)}
+.menub{margin-left:auto;flex:none;display:flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:1px solid var(--fmark);border-radius:6px;font-size:12px;color:var(--ft)}
+.menub:hover,.menub.on{border-color:var(--fm);color:var(--hot)}
+/* focus on the frame is the lamp. A crumb's ring is drawn inside it: .crumbs clips what falls outside */
+.menub:focus-visible{outline:0;border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp)}
+.crumbs a:focus-visible,#where .mark:focus-visible{outline:2px solid var(--lamp);outline-offset:-2px}
+.menub i{display:block;width:12px;height:8px;border-top:1.5px solid currentColor;border-bottom:1.5px solid currentColor;position:relative}
+.menub i::after{content:"";position:absolute;left:0;right:0;top:1.75px;border-top:1.5px solid currentColor}
+#menu{position:fixed;z-index:30;width:292px;background:var(--sur);border:1px solid var(--ink);border-radius:8px;box-shadow:var(--shadow-menu);padding:5px;display:none}
+#menu.on{display:block}
+#menu a[role=menuitem]{display:block;padding:4px 10px;border-radius:5px;text-decoration:none}
+#menu a[role=menuitem]:hover{background:var(--cur)}
+#menu b{display:block;font-size:13px;font-weight:600;line-height:20px}
+
+/* ---------- the left rail: a scale (item 141; research/variations/7-rail/a-scale.html) ----------
+   One line at x = 24; one edge for every word at x = 44. Ticks hang left of the line as on a rule; the marker
+   points at it from the right. The scale is drawn in SVG over the rail (frame/Rail.tsx measures the stops). */
+#rail{grid-row:2;background:var(--frame);color:var(--ft);display:flex;flex-direction:column;padding:8px 0 10px;border-top:1px solid var(--fline);min-height:0;position:relative;
+  --g1:var(--fdim);--g2:var(--fmark);--g3:var(--fmark);--plate:var(--fplate)}
+#rail .cap{font-size:11px;line-height:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--fm);padding:4px 0 4px 44px;white-space:nowrap}
+.zb{display:flex;align-items:center;flex:none;height:30px;margin:6px 12px;padding:0 0 0 5px;border:1px solid var(--g3);border-radius:6px;color:var(--ft);font-size:12px;line-height:1;text-decoration:none;cursor:pointer;transition:border-color .12s,background-color .12s}
+button.zb{background:none;font:inherit;font-size:12px;line-height:1;width:calc(100% - 24px);text-align:left}
+/* the minus and the plus, one pixel thick: the letter in the markup is for a reader, the strokes are for the eye */
+.zb b{flex:none;width:13px;height:13px;margin-right:13px;font-size:0;background:linear-gradient(currentColor,currentColor) 2px 6px/9px 1px no-repeat}
+#zin b{background:linear-gradient(currentColor,currentColor) 2px 6px/9px 1px no-repeat,linear-gradient(currentColor,currentColor) 6px 2px/1px 9px no-repeat}
+.zb:hover{border-color:var(--fm);color:var(--hot)}
+.zb:active{background:var(--plate)}
+.zb:focus-visible{outline:0;border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp)}
+/* with nowhere to go: dim, and not to be pressed */
+a.zb:not([href]),button.zb:disabled{color:var(--g1);border-color:var(--fline);pointer-events:none}
+
+#space{grid-row:2;grid-column:2;display:flex;flex-direction:column;min-width:0;min-height:0}
+#field{flex:1;min-height:0;position:relative}
+footer{grid-column:1/4;font-size:11px;color:var(--mut);display:flex;align-items:center;padding-left:172px;background:var(--bg);border-top:1px solid var(--line);position:relative;z-index:9}
+
+/* the banner: the Product in view and its four measures, in the same places on every page */
+.strip{display:grid;grid-template-columns:minmax(210px,1.6fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.1fr);background:var(--sur);border:1px solid var(--line);border-radius:8px;color:inherit;position:relative}
+.strip>*{padding:13px 16px 13px;min-width:0;text-decoration:none;display:block}
+.strip>*+*{border-left:1px solid var(--line2)}
+.kind{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.name{font-size:18px;font-weight:650;line-height:1.3}
+.rows .strip .name{font-size:22px;font-weight:400;line-height:23px}
+.state{font-size:12px;color:var(--ink2);margin-top:4px;line-height:1.45}
+.mh{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);white-space:nowrap}
+.mv{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:30px;white-space:nowrap}
+.mw{font-size:12px;color:var(--ink2);line-height:1.4}
+.ms{font-size:12px;color:var(--mut);margin-top:3px;line-height:1.4}
+.m.dim .mv{color:var(--mut);font-weight:500}
+.m.txt .mv{font-size:15px;letter-spacing:0}
+.spark{display:block;margin:5px 0 2px;height:28px}
+.spark svg{display:block}
+.rows{display:flex;flex-direction:column;gap:12px}
+
+/* ---------- pages ---------- */
+.main{height:100%;overflow:auto;padding:18px 28px 20px;min-width:0;transform-origin:50% 40%}
+@keyframes zin{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+@keyframes zout{from{transform:scale(1.1);opacity:0}to{transform:none;opacity:1}}
+
+h1.verdict{font-size:28px;line-height:31px}
+h1.verdict .a{color:var(--acc)}
+.lede{font-size:15px;color:var(--ink2);margin:4px 0 16px;max-width:780px}
+h2{font-size:18px;line-height:22px}
+.h2r h2,.ph h2{white-space:nowrap}
+.h2r{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}
+.h2r span{font-size:12px;color:var(--mut)}
+.h2r .r{margin-left:auto;display:flex;gap:8px;align-items:center;align-self:center}
+.go{font-size:12px;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--und);white-space:nowrap;cursor:pointer}
+.go:hover{border-color:var(--ink)}
+.fine{font-size:12px;color:var(--mut);margin:8px 2px 0;line-height:1.5}
+.fine b{color:var(--ink2);font-weight:600}
+a.wy{font-size:11px;color:var(--acc);font-weight:600;text-decoration:none;white-space:nowrap}
+a.wy:hover{text-decoration:underline}
+
+/* the head of a page: what it is, in your names */
+.hd{display:flex;align-items:flex-start;gap:16px}
+.hd h1{font-size:24px;line-height:26px}
+.hd h1 b{font-size:19px;line-height:1;font-weight:650;margin-right:8px;font-variant-numeric:tabular-nums}
+.hd .sub{font-size:13px;color:var(--ink2);margin-top:2px;max-width:720px}
+.hd-r{margin-left:auto;display:flex;gap:8px;flex:none;padding-top:13px}
+.facts{display:flex;margin-top:10px;background:var(--sur);border:1px solid var(--line);border-radius:8px}
+.facts>div{flex:1;padding:8px 14px 9px;min-width:0;border-left:1px solid var(--line2);font-size:12px;color:var(--ink2);line-height:1.4}
+.facts>div:first-child{border-left:0}
+.facts .lnk{font-size:12px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;margin-right:10px;cursor:pointer}
+.facts b{display:block;font-size:14px;color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums;line-height:1.4}
+.ph+.pbar{margin-top:-6px}
+.pbar{display:flex;align-items:baseline;gap:14px;margin:9px 2px 12px;font-size:12px;color:var(--ink2);min-height:18px}
+.pbar .r{margin-left:auto;display:flex;gap:18px;flex:none}
+.seg{display:inline-flex;border:1px solid var(--ctl);border-radius:7px;overflow:hidden;background:var(--sur);margin:0 0 10px}
+.seg a,.seg button{font-size:12px;padding:4px 12px;color:var(--ink2);border-left:1px solid var(--ctl);white-space:nowrap;text-decoration:none}
+.seg a:first-child,.seg button:first-child{border-left:0}
+.seg .on{background:var(--ink);color:var(--on)}
+
+/* making the next thing down */
+.add{display:inline-flex;align-items:center;height:26px;padding:0 10px;border:1px solid var(--ink);border-radius:6px;font-size:12px;font-weight:600;text-decoration:none;background:var(--sur);white-space:nowrap;color:var(--ink) !important}
+.add:hover{background:var(--ink);color:var(--on) !important}
+.nf{border:1px solid var(--ink);border-radius:8px;padding:12px 14px 12px;margin:0 0 12px;background:var(--sur)}
+.nf h3{font-size:17px;line-height:20px}
+.nf .h{font-size:12px;color:var(--mut);margin:1px 0 8px}
+textarea.ta{display:block;width:100%;min-height:62px;border:1px solid var(--ctl);border-radius:7px;padding:8px 10px;font-size:13px;line-height:1.45;resize:vertical;background:var(--sur)}
+textarea.ta:focus,input:focus,.lvb:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.nf .ex{font-size:11.5px;color:var(--mut);margin-top:6px;line-height:1.45}
+.nf .then{font-size:12px;color:var(--ink2);margin-top:6px;line-height:1.45}
+.nf .btns{margin-top:10px}
+
+/* tables and cards */
+table{border-collapse:collapse;width:100%}
+th{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600;text-align:left;padding:0 10px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+td{font-size:12.5px;padding:5px 10px 5px 0;border-bottom:1px solid var(--line2);vertical-align:top;line-height:1.4}
+td.id{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.q{color:var(--mut);white-space:nowrap}
+tr.cur td{background:var(--cur)}
+tr.lk{cursor:pointer}
+tr.lk:hover td{background:var(--hover)}
+tr.grp td{font-size:11.5px;color:var(--ink2);font-weight:600;background:var(--tint);padding:5px 8px}
+tr.grp.lk td:hover{background:var(--cur)}
+tr.off td{color:var(--mut)}
+.card{background:var(--sur);border:1px solid var(--line);border-radius:8px;padding:14px 18px}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+#outs td{padding-top:4px;padding-bottom:4px}
+#outs td.n,#outs th.n{padding-right:14px}
+#outs th{letter-spacing:.05em}
+#outs td:last-child,#outs th:last-child{padding-right:0}
+.feas td{white-space:nowrap}
+.feas td:nth-child(2){white-space:normal;width:44%}
+.feas td.stt{white-space:normal}
+.yes{font-weight:600}
+.rel{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:2px 10px;padding:7px 0;border-bottom:1px solid var(--line2);font-size:12.5px;text-decoration:none}
+.rel:last-of-type{border-bottom:0}
+.rel b{font-variant-numeric:tabular-nums}
+.rel .d{grid-column:2/4;color:var(--mut);font-size:12px}
+.rel .s{color:var(--ink2);font-size:12px;white-space:nowrap;text-align:right}
+.chips{display:flex;gap:8px;margin:0 0 10px;align-items:center}
+.chip{font-size:12px;padding:3px 10px;border:1px solid var(--ctl);border-radius:14px;background:var(--sur);color:var(--ink2);text-decoration:none}
+.chip.on{background:var(--ink);border-color:var(--ink);color:var(--on)}
+.st{white-space:nowrap}
+.st::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--ink2);margin-right:6px}
+.st.done::before{background:var(--ink2)}
+.st.reg::before{border-color:var(--ink);background:repeating-linear-gradient(45deg,var(--ink) 0 1.5px,var(--sur) 1.5px 3px)}
+.st.plan::before{border-style:dotted}
+
+/* fixed forms */
+dl.form{display:grid;grid-template-columns:112px minmax(0,1fr);gap:7px 12px;font-size:12.5px;line-height:1.45}
+dl.form dt{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);padding-top:2px}
+dl.form dd{min-width:0}
+.fh{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.fh b{color:var(--ink);letter-spacing:.08em}
+.btn{display:inline-flex;align-items:center;height:34px;padding:0 14px;white-space:nowrap;border-radius:7px;border:1px solid var(--ctl);background:var(--sur);font-size:13px;font-weight:600;text-decoration:none}
+.btn.p{background:var(--ink);border-color:var(--ink);color:var(--on)}
+.btn:hover{border-color:var(--ink)}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.btns{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.btns span{font-size:12px;color:var(--mut);margin-left:6px}
+.pill{display:inline-block;font-size:11px;line-height:18px;padding:0 8px;border-radius:9px;border:1px solid var(--acc);color:var(--acc);font-weight:600;white-space:nowrap}
+.pill.k{border-color:var(--ctl);color:var(--ink2);font-weight:500}
+.q1{font-size:13px;line-height:1.5}
+.quote{border-left:2px solid var(--ink);padding:2px 0 2px 10px;font-size:13px;line-height:1.5;margin:6px 0 10px}
+.sub2{font-size:12px;color:var(--mut);line-height:1.45}
+.sub2 b{color:var(--ink2);font-weight:600}
+
+/* pages that hang from a stop */
+.ph{display:flex;align-items:baseline;gap:12px;margin:0 0 10px}
+.ph h2{font-size:22px;line-height:26px}
+.ph span{font-size:12px;color:var(--mut)}
+.ph .r{margin-left:auto;flex:none}
+.cg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.cg .card{padding:9px 16px 2px}
+.cg .h2r{margin-bottom:3px}
+.tg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.tg .card{padding:14px 16px}
+.lg h3{font-size:16px;line-height:19px;margin-bottom:8px}
+.k2{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin:10px 0 3px}
+.lg p{font-size:12.5px;line-height:1.45}
+.fears{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin:0 0 14px}
+.fears div{font-size:13px;line-height:1.45}
+.fears b{display:block;font-size:15px}
+.bill{width:100%;margin:6px 0 8px}
+.bill td{font-size:12.5px;padding:3px 0;border-bottom:1px solid var(--line2)}
+.bill tr:last-child td{border-bottom:0;border-top:1px solid var(--ink);font-weight:650;padding-top:5px}
+.drop{border:1px dashed var(--ctl);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--ink2);display:flex;gap:12px;align-items:center;margin-bottom:14px;background:var(--sur)}
+.drop b{color:var(--ink)}
+
+/* what changed */
+
+/* what needs you: one list, worked through */
+.back:hover{border-color:var(--ink)}
+.dec{display:flex;gap:8px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.dec>b{font-size:12px;margin-right:6px}
+.dec span{font-size:12px;color:var(--mut);margin-left:6px}
+
+/* configure */
+
+/* ---------- the right rail: you and Provost ---------- */
+#talk{grid-row:2;grid-column:3;background:var(--tint);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
+.t-h{flex:none;padding:13px 18px 10px;border-bottom:1px solid var(--line2)}
+.t-h b{font-size:17px;line-height:20px}
+.t-c{flex:1;min-height:0;overflow:auto;padding:14px 16px 12px;display:flex;flex-direction:column;gap:10px}
+.t-c>:first-child{margin-top:auto}
+.t-f{flex:none;padding:10px 14px 14px;border-top:1px solid var(--line);background:var(--sur)}
+.meta{font-size:11px;color:var(--mut);margin:0 2px 3px}
+.meta b{color:var(--ink);font-weight:600}
+.me{align-self:flex-end;max-width:96%}
+.me .meta{text-align:right}
+.you{background:var(--you);border-radius:10px 10px 2px 10px;padding:8px 11px;font-size:12.5px;line-height:1.45}
+.you table{margin-top:4px}
+.you td{font-size:11.5px;padding:1px 0;border:0}
+.sayrow{display:flex;gap:8px;align-items:flex-end}
+.mic{width:34px;height:34px;border-radius:50%;background:var(--frame);display:flex;align-items:center;justify-content:center;flex:none}
+button.mic{border:0;padding:0;cursor:pointer}
+button.mic:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.mic.on{background:var(--acc)}
+button.mic:disabled{opacity:.5;cursor:default}
+.mic svg{width:15px;height:15px;fill:none;stroke:var(--ft);stroke-width:1.6;stroke-linecap:round}
+.sayrow textarea{flex:1;min-width:0;height:36px;min-height:36px;max-height:42vh;border:1px solid var(--ctl);border-radius:8px;padding:8px 11px;font:inherit;font-size:12.5px;line-height:18px;background:var(--sur);color:var(--ink);resize:none;overflow-y:auto;display:block}
+
+/* ---------- labels: nothing under 11px ---------- */
+.mh,.kind,th,dl.form dt,.fh,.k2{font-size:11px;color:var(--ink2)}
+.mh{letter-spacing:.04em}
+#menu{width:256px}
+.tag{display:inline-block;font-size:11px;line-height:15px;padding:0 5px;border-radius:3px;background:var(--ink);color:var(--on);font-weight:600;vertical-align:1px;white-space:nowrap}
+.tag.q{background:none;border:1px solid var(--ctl);color:var(--ink2);font-weight:500}
+.words{display:inline-block;margin-top:3px;font-size:11px;line-height:15px;border-radius:3px;padding:0 5px;color:var(--frame);background:var(--ft);font-weight:600}
+.crumbs span.c{color:var(--fm)}
+.crumbs .here{color:var(--hot);font-weight:650}
+
+/* the stops of the rail: a link once there is a thing to open at it, plain words otherwise.
+   Each stop's words stand in a box 41px high (taller when the words run on); its tick is the box's 21st row, and
+   the marker's plate is drawn on that same box. The first and last stops sit at the two ends of the scale. */
+#stops{list-style:none;flex:1;display:flex;flex-direction:column;min-height:0;margin:14px 0 8px}
+#stops li{flex:1 1 0;display:flex;flex-direction:column;justify-content:center;position:relative}
+#stops li:first-child{flex:.5 1 20px;justify-content:flex-start}
+#stops li:last-child{flex:.5 1 20px;justify-content:flex-end}
+#stops .s{flex:none;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:41px;margin:0 12px 0 37px;padding:5px 4px 5px 6px;border:1px solid transparent;border-radius:3px;color:var(--fm);text-decoration:none;text-align:left;outline:0}
+#stops button.s{width:calc(100% - 49px);background:none;font:inherit;cursor:pointer}
+#stops span.s{cursor:default}
+/* the last stop's label is the longest: its box runs 6px further right, so its ring and pressed plate clear the words */
+#stops li:last-child .s{margin-right:6px}
+#stops li:last-child button.s{width:calc(100% - 43px)}
+/* the whole row is the stop's, to press or to hover for its hint, as it was */
+#stops .s::after{content:"";position:absolute;left:0;right:0;top:0;bottom:0}
+#stops b{display:block;font-size:12px;line-height:15px;font-weight:600;white-space:nowrap;transition:color .12s}
+#stops em{display:block;font-style:normal;font-size:11px;line-height:14px;color:var(--g1);max-width:100%;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;transition:color .12s}
+#stops span.s b{color:var(--g1);font-weight:400}
+#stops span.s em{color:var(--fm)}
+#stops li.passed b{color:var(--ft)}
+#stops li.passed em,#stops .s.off em,#stops .s.refused em{color:var(--fm)}
+#stops li.skip span.s b{color:var(--fm)}
+#stops li.here b{color:var(--hot);font-weight:650}
+#stops li.here em{color:var(--ft)}
+#stops a.s:hover b,#stops button.s:hover b,#stops .s:focus-visible b{color:var(--hot)}
+#stops a.s:hover em,#stops button.s:hover em,#stops .s:focus-visible em{color:var(--ft)}
+#stops li:not(.here) a.s:active,#stops button.s:active{background:var(--plate)}
+#stops li:not(.here) .s:focus-visible{border-color:var(--lamp);box-shadow:inset 0 0 0 1px var(--lamp)}
+#stops button.s:disabled{cursor:default}
+/* the stop his words are about, when he picked another than where he stands: one press puts it back */
+#stops li > button.words{position:absolute;left:44px;top:calc(50% + 21px);margin:0;border:0;font:inherit;font-size:11px;line-height:15px;font-weight:600;cursor:pointer;z-index:2;white-space:nowrap}
+#stops li:first-child > button.words{top:42px}
+/* a row that carries the mark is tall enough for it, so it never runs into the marker's plate on the stop below */
+#stops li:has(> button.words){min-height:82px}
+#stops li:first-child:has(> button.words){min-height:62px}
+#stops li > button.words:hover{background:var(--hot)}
+#stops li > button.words:focus-visible{outline:2px solid var(--lamp);outline-offset:1px}
+
+/* the scale itself: every mark one pixel thick, on a whole pixel */
+#rail .scale{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.scale .ax{fill:var(--g2)}
+.scale .axon{fill:var(--lamp);transform-origin:0 0;transition:transform .16s cubic-bezier(.3,.7,.2,1)}
+.scale .mn{fill:var(--g2)}
+.scale .mn.on{fill:var(--fm)}
+.scale .mj{fill:var(--g1)}
+.scale .mj.on{fill:var(--ft)}
+.scale .mj.none{fill:var(--g2)}
+.scale .mk{transition:transform .16s cubic-bezier(.3,.7,.2,1)}
+.scale .mk path{fill:var(--plate);stroke:var(--lamp);stroke-width:1}
+.scale .mk rect{fill:var(--lamp)}
+#rail:has(li.here .s:focus-visible) .mk path{stroke:var(--lamp);stroke-width:2}
+.scale .still{transition:none}
+@media (prefers-reduced-motion:reduce){
+  .scale .axon,.scale .mk,#stops b,#stops em,.zb{transition:none}
+}
+
+/* the banner: one row, one height, on every page below the Products stop */
+#banner{flex:none;background:var(--sur);border-bottom:1px solid var(--line);padding:0 28px;height:59px;overflow:hidden}
+#banner .strip{border:0;border-radius:0;height:58px;grid-template-columns:minmax(180px,.94fr) minmax(0,1.02fr) minmax(0,1fr) minmax(0,1.07fr) minmax(0,.98fr)}
+#banner .strip>.subj{padding-left:0}
+#banner .strip>*{padding:7px 14px 0;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:16px 28px;column-gap:8px;align-items:baseline;align-content:start}
+#banner .mh{grid-column:1/3;align-self:start;line-height:16px}
+#banner .mv,#banner .name{font-size:18px;line-height:28px;font-weight:650;white-space:nowrap}
+#banner .name{font-size:16px;display:flex;align-items:baseline;min-width:0}
+#banner .name .nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#banner .name .tag{flex:none}
+#banner .strip>.subj{grid-template-columns:minmax(0,auto) minmax(0,1fr);overflow:hidden}
+/* the words beside a figure take two lines where one would cut them */
+#banner .mw{font-size:11.5px;line-height:13px;max-height:26px;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;align-self:center;color:var(--ink2)}
+#banner .m.dim .mv{font-size:13px;font-weight:500;color:var(--mut)}
+#banner a.subj:hover .name,#banner a.m:hover .mv{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:3px}
+.m.need .mv{color:var(--ink)}
+.m.need .mw{color:var(--acc);font-weight:650}
+.m.need.calm .mw{color:var(--ink2);font-weight:400}
+a.m.need:hover{background:var(--accbg)}
+.m.need .op{font-size:11.5px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;display:inline-block;margin-top:5px}
+.strip .ms{white-space:nowrap}
+.strip{grid-template-columns:minmax(210px,1.45fr) minmax(0,1.06fr) minmax(0,.97fr) minmax(0,1.36fr) minmax(0,1.18fr)}
+.strip .wide{grid-column:2/5}
+.strip .name i{font-style:normal;color:var(--mut);font-weight:400;margin-left:6px}
+.strip .ql{font-size:11.5px;margin-top:7px;display:flex;gap:4px 14px;flex-wrap:wrap}
+.strip .ql a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;white-space:nowrap}
+h1.verdict a{text-decoration:none}
+h1.verdict a:hover,.lede a:hover{text-decoration:underline;text-underline-offset:3px}
+.lede a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:3px}
+
+/* rows that open end in the same mark */
+td.ch,th.ch{width:22px;text-align:right;color:var(--mut);font-size:15px;padding-right:8px;line-height:1.2}
+td:last-child,th:last-child{padding-right:8px}
+.rel{grid-template-columns:52px minmax(0,1fr) auto 14px;color:inherit}
+.rel .d{grid-column:2/4}
+.rel .ch{grid-column:4;grid-row:1;color:var(--mut);font-size:15px;text-align:right;line-height:1.2}
+.rel.lk{cursor:pointer;margin:0 -10px;padding:7px 10px;border-radius:6px}
+.rel.lk:hover{background:var(--hover)}
+.rel.cur{background:var(--cur);border-bottom:0}
+.rel.cur:hover{background:var(--cur2)}
+a.wy.q{color:var(--ink2)}
+.back{font-size:12px;text-decoration:none;border-bottom:1px solid var(--und);white-space:nowrap;cursor:pointer}
+.back:hover{border-color:var(--ink)}
+.one{font-size:13px;color:var(--ink2);margin-top:3px;max-width:820px;line-height:1.45}
+.vline{font-size:12px;color:var(--ink2);margin:0 4px;line-height:1.55}
+.vline b{color:var(--ink)}
+.stop{font-size:12px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;cursor:pointer}
+.mt{font-size:12px}
+.mt td{padding-top:4px;padding-bottom:4px}
+.mt th,.mt td.id,.mt td.n{white-space:nowrap}
+.mt td{white-space:normal}
+.mt td,.mt th{padding-left:0;padding-right:8px}
+.mt td:last-child,.mt th:last-child{padding-right:6px}
+
+/* the level your words are about: always readable in full */
+.lvc{position:relative;margin-bottom:9px}
+.lvb{width:100%;display:block;min-height:46px;padding:5px 26px 5px 10px;border:1px solid var(--ctl);border-radius:7px;background:var(--sur);text-align:left;position:relative}
+.lvb:hover{border-color:var(--ink)}
+.lvb .l1,.lvb .l2{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvb .l1{font-size:12.5px;line-height:18px}
+.lvb .l1 em{font-style:normal;color:var(--mut);font-size:11.5px;margin-right:5px}
+.lvb .l1 b{font-weight:650}
+.lvb .l2{font-size:11px;line-height:16px;color:var(--mut);white-space:normal}
+.lvb i{position:absolute;right:9px;top:15px;font-style:normal;font-size:11px;line-height:14px;color:var(--ink2)}
+.lvm{position:absolute;left:0;right:0;bottom:calc(100% + 4px);background:var(--sur);border:1px solid var(--ink);border-radius:8px;box-shadow:var(--shadow-pop);padding:4px;display:none;z-index:12}
+.lvc.open .lvm{display:block}
+.lvm .cap{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:4px 8px 3px}
+.lvm button{display:block;width:100%;padding:5px 8px 5px 22px;border-radius:5px;font-size:12.5px;line-height:1.35;text-align:left;position:relative}
+.lvm button:hover{background:var(--cur)}
+.lvm button b{font-weight:500}
+.lvm button.on b{font-weight:650}
+.lvm button.on::before{content:"";position:absolute;left:9px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.lvm button em{font-style:normal;color:var(--mut);font-size:11.5px;margin-left:6px;white-space:nowrap}
+.lvm button .au{display:block;font-size:11px;color:var(--mut)}
+
+/* Provost speaks in plain sentences, on the left */
+.pv{align-self:flex-start;max-width:96%}
+.pvb{background:var(--sur);border:1px solid var(--line);border-radius:10px 10px 10px 2px;padding:8px 11px;font-size:12.5px;line-height:1.45}
+.pvb .tk{color:var(--ink2);margin-bottom:3px}
+.pvb a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.you span{color:var(--ink2)}
+.hint{color:var(--mut);font-size:12px;line-height:1.5}
+/* the conversation: words kept as written, what Provost did with them, and what is his to press */
+.you,.pvb .said{white-space:pre-wrap;overflow-wrap:anywhere}
+.you{max-height:38vh;overflow:auto}
+.you.back{text-decoration:line-through;color:var(--mut)}
+.me .you.back+.meta{margin:3px 2px 0}
+.meta .prog{color:var(--mut)}
+.pvb .placed{margin-top:5px;font-size:12px;color:var(--ink2)}
+.pvb .did{list-style:none;margin-top:3px;font-size:12px;line-height:1.5;color:var(--ink2);overflow-wrap:anywhere}
+.pvb .did li{padding-left:10px;position:relative}
+.pvb .effect{margin-top:3px;font-size:12px}
+.pvb .effect a{color:var(--ink2);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.pvb .did li::before{content:"";position:absolute;left:1px;top:8px;width:4px;height:1px;background:var(--mut)}
+.pvb .offer{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:8px}
+.pvb .offer .btn{white-space:normal;height:auto;min-height:28px;padding:4px 10px;text-align:left}
+.pvb .offer span{font-size:11px;color:var(--mut)}
+.pvb .tb{margin-top:6px}
+.pvb .tb .go[disabled]{opacity:.5;cursor:default}
+.pvb .err{margin-top:6px;font-size:12px}
+.pvb.wait{color:var(--ink2);font-size:12px;background:none;border-style:dashed}
+.pvb.wait.failed{color:var(--acc);border-color:var(--acc)}
+.t-c .earlier{text-align:center;font-size:12px}
+.t-c>.err{margin-top:0;font-size:12px}
+.t-f .said{margin:8px 2px 0;font-size:12px}
+.sayrow textarea[readonly]{color:var(--mut)}
+
+/* what changed */
+.cl{list-style:none}
+.cl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;padding:7px 0 8px;border-top:1px solid var(--line2);font-size:13px;line-height:1.5}
+.cl .w{grid-column:1;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:0 7px;align-items:center;min-width:0}
+.cl .w b{color:var(--ink);font-weight:600;white-space:nowrap}
+.cl .ids{color:var(--mut);font-size:12px}
+.cl .t{grid-column:1/3}
+.cl .act{grid-column:2;grid-row:1;display:flex;align-items:center;gap:12px;font-size:12px;white-space:nowrap}
+.cl .act .go{font-size:12px;border-bottom:0;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.cl .nd{color:var(--mut)}
+.cl .none{display:block;color:var(--mut);padding:8px 0 10px}
+.more{display:block;width:100%;text-align:left;font-size:12px;padding:8px 0 9px;border-top:1px solid var(--line2);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+.vet{display:inline-flex;align-items:center;gap:5px;color:var(--ink2);font-size:12px;cursor:pointer;white-space:nowrap}
+.vet i{width:13px;height:13px;border:1.5px solid var(--ctl);border-radius:3px;display:inline-block;flex:none}
+.vet.on{color:var(--ink)}
+.vet.on i{background:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--sur)}
+
+/* what needs you: one list, worked through */
+.nl{padding:2px 0}
+.nl ol,.nl ul{list-style:none}
+.nr{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,290px) 14px;gap:0 14px;align-items:center;padding:7px 16px 8px;border-bottom:1px solid var(--line2);text-decoration:none;font-size:12.5px;line-height:1.4}
+.nl li:last-child .nr{border-bottom:0}
+a.nr:hover{background:var(--hover)}
+.nr .n{font-variant-numeric:tabular-nums;color:var(--mut);font-weight:600}
+.nr .w b{display:block;font-size:13px;font-weight:600}
+.nr .w small{display:block;font-size:12px;color:var(--mut)}
+.nr .pl{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.nr .ch{color:var(--mut);font-size:15px;text-align:right}
+.nr.hold{background:var(--accbg);border-radius:7px}
+a.nr.hold:hover{background:var(--accbg2)}
+.nr.hold .n{color:var(--acc);font-weight:650}
+.nr.dn{grid-template-columns:26px minmax(0,1fr) auto auto}
+.nr.dn .w b{font-weight:500;color:var(--mut);text-decoration:line-through}
+.nr.dn .pl{color:var(--ink);font-weight:600}
+.nr.dn button,.vr button{font-size:11.5px;color:var(--ink2);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;white-space:nowrap}
+.lh2{display:flex;align-items:baseline;gap:10px;margin:14px 2px 6px}
+.lh2.f{margin-top:0}
+.lh2 h3{font-size:17px;line-height:20px;white-space:nowrap}
+.lh2 h3.a{color:var(--acc)}
+.lh2 span{font-size:12px;color:var(--mut)}
+.vr{display:grid;grid-template-columns:76px minmax(0,1.15fr) minmax(0,1fr) 64px 14px;gap:0 12px;align-items:baseline;padding:5px 16px;border-bottom:1px solid var(--line2);font-size:12.5px;text-decoration:none;line-height:1.4}
+.nl li:last-child .vr{border-bottom:0}
+a.vr:hover{background:var(--hover)}
+.vr b{font-weight:600;font-variant-numeric:tabular-nums}
+.vr .qn,.vr .df{min-width:0}
+.vr .df,.vr .fe{color:var(--mut)}
+.vr .ch{color:var(--mut);text-align:right;font-size:15px}
+.vr.dn .qn{text-decoration:line-through;color:var(--mut)}
+.vr button{grid-column:4/6;text-align:right}
+.lim{display:flex;gap:8px;align-items:center;margin-top:10px}
+.lim .ok{font-size:12px;font-weight:600;display:none}
+.lim .undo{display:none}
+.lim.set .btn{display:none}
+.lim.set .ok{display:inline}
+.lim.set .undo{display:inline;font-size:11.5px;color:var(--ink2);text-decoration:underline;text-underline-offset:2px}
+.dt td{vertical-align:middle;padding-top:6px;padding-bottom:6px}
+.dt input.in,.cf input.in{height:26px;border:1px solid var(--ctl);border-radius:5px;padding:0 7px;font-size:12.5px;width:112px;background:var(--sur)}
+.where{font-size:12px;color:var(--ink2);margin-top:8px;line-height:1.45}
+
+/* configure: rows read plainly; one row opens */
+.cf td{vertical-align:middle;padding-top:6px;padding-bottom:6px}
+.cf td.act{white-space:nowrap;text-align:right;padding-right:0}
+.cf .lnk{font-size:12px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;margin-left:12px;cursor:pointer}
+.cf .lnk:hover{text-decoration-color:var(--ink)}
+.cf input.in.w{width:100%}
+.cf select{height:26px;border:1px solid var(--ctl);border-radius:5px;padding:0 4px;font-size:12px;background:var(--sur)}
+.cf tr.ed td{background:var(--tint)}
+.cf tr.gone td{color:var(--mut);text-decoration:line-through}
+.cf tr.gone td.act{text-decoration:none}
+.cf .unset{color:var(--mut)}
+.cf td.nt{color:var(--mut);font-size:12px}
+.cf td.amt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cf th.amt{text-align:right}
+.cf .edr{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
+.cf .edr label{font-size:11.5px;color:var(--mut)}
+.cf .edr .fx{flex:1 1 180px;min-width:140px}
+
+/* a new Product, and one brought in */
+.steps3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 0}
+.steps3 div{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.45;color:var(--ink2);background:var(--sur)}
+.steps3 b{display:block;font-size:13px;color:var(--ink)}
+.steps3 .now{border-color:var(--ink)}
+.steps3 .k{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+.newp{background:var(--sur);border:1px solid var(--ink);border-radius:8px;padding:14px 18px 16px;margin:0 0 12px}
+details.vd,.vdr{border-bottom:1px solid var(--line2)}
+details.vd summary,.vdr{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:0 12px;padding:7px 0;font-size:12.5px;align-items:baseline}
+details.vd summary{cursor:pointer;list-style:none}
+details.vd summary::-webkit-details-marker{display:none}
+details.vd summary:hover{background:var(--hover)}
+.vd summary b,.vdr b{font-weight:600}
+.vd summary em{font-style:normal;color:var(--ink);font-size:12px;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+details.vd[open] summary em{visibility:hidden}
+details.vd .in{padding:0 0 10px 162px;font-size:12.5px;color:var(--ink2);line-height:1.55}
+
+/* a number such as FEA-12 stays on one line */
+.idn{white-space:nowrap}
+
+/* a thing you have just made, at the head of its list */
+tr.nwr td{background:var(--tint);color:var(--ink2)}
+.rel.nwr{background:var(--tint);margin:0 -10px;padding:7px 10px;border-radius:6px}
+
+/* configure: an open row does not move the columns */
+.cf table.bt{table-layout:fixed}
+.cf table.bt input.in{width:100%}
+
+/* a Release's own Velocity, term by term */
+.facts .cap2{flex:none;width:86px;display:flex;flex-direction:column;justify-content:center;background:var(--tint);border-radius:8px 0 0 8px}
+.facts .cap2 b{font-size:13px}
+
+/* the measures, closer: the chart first, the rows behind one word */
+.vg{display:grid;grid-template-columns:minmax(0,1fr);gap:8px 28px;align-items:start}
+.big{display:block;width:400px;max-width:100%}
+.big svg{display:block;width:100%;height:auto}
+.tm td{padding:6px 10px 6px 0;vertical-align:top}
+.tm td b{display:block;font-size:14px;font-weight:650;line-height:1.35}
+.tm td small{display:block;font-size:11px;color:var(--mut);line-height:1.35}
+.tm tr:last-child td{border-bottom:0}
+details.rw{margin-top:8px}
+details.rw summary{font-size:12px;cursor:pointer;list-style:none;display:inline-block;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
+details.rw summary::-webkit-details-marker{display:none}
+details.rw[open] summary{margin-bottom:8px}
+details.rw .sh::after{content:"Show the rows"}
+details.rw[open] .sh::after{content:"Hide the rows"}
+
+/* the part for variations: one line, in the same place on a Product, an Outcome and a Feature */
+.vline{margin:0 2px 12px;display:flex;align-items:center;gap:10px;min-height:26px}
+.vline>b{font-size:13px;flex:none;white-space:nowrap}
+.vline .q2{flex:none;white-space:nowrap}
+.vline .lt a{max-width:236px}
+.vline .r{margin-left:auto;display:flex;gap:8px;flex:none}
+.vline .add{height:24px}
+.vact{color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;cursor:pointer}
+.vact:hover{text-decoration-color:var(--ink)}
+.vsay{font-size:12.5px;margin:-4px 2px 12px;line-height:1.45}
+@media (max-width:1400px){
+  .xl{display:none}
+}
+@media (max-width:1340px){
+  #app{grid-template-columns:148px minmax(0,1fr) 272px}
+  #stops li:last-child .s{margin-right:2px}
+  #stops li:last-child button.s{width:calc(100% - 39px)}
+  #where .mark{width:148px}
+  footer{padding-left:164px}
+  .main{padding:16px 20px 16px}
+  #banner{padding:0 20px}
+  .strip{grid-template-columns:minmax(170px,1.25fr) minmax(0,1.05fr) minmax(0,.92fr) minmax(0,1.22fr) minmax(0,1.08fr)}
+  .strip .mh{letter-spacing:0}
+  .strip>*{padding:11px 12px}
+  #banner .strip{grid-template-columns:minmax(150px,1.7fr) minmax(0,1.46fr) minmax(0,1.66fr) minmax(0,1.77fr) minmax(0,1.59fr)}
+  #banner .strip>*{padding:7px 9px 0}
+  #banner .mv{font-size:16px}
+  #banner .name{font-size:13px}
+  #banner .mh{letter-spacing:0}
+  .mv{font-size:21px}
+  .btn{padding:0 11px}
+  #outs td.n,#outs th.n{padding-right:12px}
+  dl.form{grid-template-columns:98px minmax(0,1fr)}
+  .nr{grid-template-columns:22px minmax(0,1fr) minmax(0,210px) 12px;gap:0 10px;padding-left:12px;padding-right:12px}
+  .t-c{padding:12px 14px 10px}
+  details.vd .in{padding-left:0}
+  .vg{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-height:780px){
+  .main{padding-top:12px}
+  h1.verdict{font-size:25px;line-height:28px}
+  .lede{margin-bottom:10px;font-size:14px}
+  .strip>*{padding-top:10px;padding-bottom:10px}
+  td{padding-top:3px;padding-bottom:3px}
+  .tg .card{padding:12px 14px}
+  .nr{padding-top:5px;padding-bottom:6px}
+}
+
+/* ---------- what the real HUD adds to the picture's sheet ---------- */
+
+/* the page is always in view: one address, one page */
+#field>.main>.leaving{opacity:.55}
+
+/* the top bar: "not live", and the Menu hung from its button */
+#where .right{margin-left:auto;display:flex;align-items:center;gap:10px;flex:none;padding:0 20px 0 16px}
+h1.verdict.paused{color:inherit}
+.tk .tkl{font-weight:600;color:var(--ink2)}
+/* A stand-in agent is playing: one quiet line in the frame, on every page. */
+.standin{font-size:11px;line-height:20px;color:var(--fm);font-style:italic;white-space:nowrap}
+/* A newer Provost is ready: one quiet line beside it, upright, in the same grey. Never a pill, never a colour. */
+.update{font-size:11px;line-height:20px;color:var(--fm);white-space:nowrap;margin-left:auto;padding-left:16px;flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* It stands before the notices, a part of the bar of its own: in a narrow window it is this line that gives way, never the breadcrumb. */
+#where>.update+.right{margin-left:0}
+.notlive{font-size:11px;line-height:20px;padding:0 8px;border-radius:10px;background:var(--acc);color:var(--on);font-weight:650;white-space:nowrap}
+.menuw{position:relative;display:block}
+.menub{margin-left:0}
+/* the one Menu, by place: three groups under small headings, each entry one line; it scrolls inside itself in a short window */
+#menu{position:absolute;top:34px;right:0;color:var(--ink);max-height:calc(100vh - 52px);overflow-y:auto;font-size:13px}
+#menu .grp+.grp{border-top:1px solid var(--line2);margin-top:4px;padding-top:4px}
+/* a place whose page gives nothing of its own has no "Here" */
+#menu .grp:has(>.gb:empty){display:none}
+#menu .grp:has(>.gb:empty)+.grp{border-top:0;margin-top:0;padding-top:0}
+#menu .gh{padding:5px 10px 2px;font-size:11px;line-height:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#menu form button{display:block;width:100%;text-align:left;padding:4px 10px;border-radius:5px}
+#menu form button:hover{background:var(--cur)}
+#menu .zone{margin:2px 10px 4px;font-size:11.5px;line-height:1.4;color:var(--mut)}
+/* what acts is the page's own part, drawn as an entry: the same button, its confirm and its refusal kept */
+#menu .gb button.go,#menu .gb button.btn{display:block;width:100%;height:auto;text-align:left;padding:4px 10px;border:0;border-radius:5px;background:none;font:600 13px/20px var(--sans);color:var(--ink);white-space:normal;cursor:pointer}
+#menu .gb button.go:hover,#menu .gb button.btn:hover{background:var(--cur)}
+#menu .gb button.go:disabled,#menu .gb button.btn:disabled{color:var(--mut);cursor:default;background:none}
+#menu .gb a.go{color:var(--ink)}
+#menu .gb .err{display:block;margin:0;padding:2px 10px 5px;font-size:12px;line-height:1.4;text-align:left;max-width:none}
+#menu .gb .oc{display:block}
+#menu .gb .fine,#menu .gb .seedev-off{display:block;margin:0;padding:4px 10px;font-size:12px;line-height:1.4;color:var(--ink2)}
+#menu a[role=menuitem]:focus-visible,#menu button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.crumbs i{flex:none}
+
+
+/* the banner, and under it where the record is kept: quiet when stored, loud when not */
+#banner{height:auto;overflow:visible;padding:0}
+#banner .strip{margin:0 28px}
+#banner .rec{padding:2px 28px 3px;border-top:1px solid var(--line2);background:var(--tint)}
+.rec{font-size:11px;line-height:16px;color:var(--mut)}
+.rec.loud{color:var(--acc);font-weight:650}
+#banner .rec.loud{background:var(--accbg);color:var(--acc)}
+.strip .subj .rec{margin-top:7px}
+.strip .name a{text-decoration:none}
+.strip .name a:hover{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:3px}
+.strip a.m{color:inherit}
+h1.verdict .a{color:var(--acc)}
+
+/* the box in "You and Provost" grows with its text */
+.sayrow textarea{height:auto;field-sizing:content}
+.lvb{cursor:pointer}
+
+/* small forms in place */
+.nf input.in{height:28px;border:1px solid var(--ctl);border-radius:5px;padding:0 8px;font-size:12.5px;background:var(--sur)}
+.nf input.in.w{width:100%;max-width:520px}
+.nf dl.form dt{padding-top:6px}
+.nf .tick{display:inline-flex;gap:7px;align-items:center;font-size:12.5px;cursor:pointer}
+.nf .tick input{accent-color:var(--ink)}
+.btn[disabled]{opacity:.5;cursor:default}
+button.add{cursor:pointer}
+button.go{border-bottom:1px solid var(--und)}
+.err{color:var(--acc);font-size:12.5px;line-height:1.45;margin-top:10px;font-weight:600}
+.err.page{margin:0 0 12px}
+.fine.made{margin:0 2px 12px}
+footer{padding-right:20px}
+
+@media (max-width:1340px){
+  #banner{padding:0}
+  #banner .strip{margin:0 20px}
+  #banner .rec{padding-left:20px;padding-right:20px}
+}
+
+/* a record line with a long reason wraps inside its own cell */
+.rec{overflow-wrap:anywhere}
+/* a Product that is not found on this machine */
+.strip.shut .wide{grid-column:2/6}
+.strip.shut .name{color:var(--mut)}
+.strip.shut form.off{margin-top:8px;font-size:12.5px}
+.strip.shut .go{margin-top:8px}
+/* the kernel's own words on a page that could not be read */
+.hd .one.said{color:var(--ink)}
+.err.page p{margin:0 0 6px}
+/* a Release's dates and cap, given by him */
+form.given{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--sur);font-size:12.5px}
+form.given .row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+form.given label{display:inline-flex;gap:6px;align-items:center}
+form.given .h{margin:0 0 8px;color:var(--mut)}
+form.given .err,form.given .fine{margin:8px 0 0}
+
+/* The glance: what needs him across every Product, one press away */
+.lede .a{color:var(--acc)}
+ul.allneeds{list-style:none;margin:-8px 0 16px;max-width:780px;border-top:1px solid var(--line2)}
+ul.allneeds li{display:flex;gap:10px;align-items:baseline;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line2);font-size:13.5px;line-height:1.45}
+ul.allneeds a{color:var(--ink);text-decoration:none;min-width:0}
+ul.allneeds a:hover{text-decoration:underline;text-underline-offset:3px}
+ul.allneeds b{font-weight:650;margin-right:6px}

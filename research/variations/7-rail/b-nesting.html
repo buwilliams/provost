@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Provost · the rail, treatment B: the nesting</title>
+<meta name="viewport" content="width=1440">
+<style>
+:root{
+  --ink:#1c1b18; --ink2:#4a4841; --mut:#696559; --line:#e2dfd6; --line2:#eeece5;
+  --bg:#f4f2ec; --sur:#ffffff; --tint:#faf9f5;
+  --frame:#1e1d1a; --frame2:#3f3d37; --ft:#ece9e0; --fm:#a39f93;
+  --acc:#b83c08; --accbg:#fdf0e8;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;width:1440px}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+/* ---------- the frame, as the hybrid has it: the same in every treatment, so only the rail differs ---------- */
+#app{display:grid;grid-template-columns:156px minmax(0,1fr) 300px;grid-template-rows:44px minmax(0,1fr) 24px;width:1440px;height:900px;background:var(--bg);overflow:hidden}
+#where{grid-column:1/4;background:var(--frame);color:var(--ft);display:flex;align-items:center;min-width:0}
+#where .mark{width:156px;flex:none;padding-left:16px;font-size:13px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+#where .lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fm);margin-right:12px;flex:none}
+.crumbs{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0;white-space:nowrap;overflow:hidden}
+.crumbs button{font:inherit;background:none;border:0;padding:0;cursor:pointer;color:var(--fm)}
+.crumbs button:hover{color:#fff}
+.crumbs button:focus-visible{outline:2px solid var(--ft);outline-offset:2px;border-radius:3px}
+.crumbs .here{color:#fff;font-weight:650;cursor:default}
+.crumbs i{font-style:normal;color:#8a867a}
+.menub{margin-left:auto;flex:none;display:flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:1px solid #4a473f;border-radius:6px;font-size:12px;color:var(--ft)}
+.menub i{display:block;width:12px;height:8px;border-top:1.5px solid currentColor;border-bottom:1.5px solid currentColor;position:relative}
+.menub i::after{content:"";position:absolute;left:0;right:0;top:1.75px;border-top:1.5px solid currentColor}
+#where .clock{padding:0 20px 0 16px;font-size:12px;color:var(--fm);flex:none}
+#where .clock b{color:var(--ft);font-weight:600}
+#space{grid-row:2;grid-column:2;display:flex;flex-direction:column;min-width:0;min-height:0}
+#banner{flex:none;background:var(--sur);border-bottom:1px solid var(--line);padding:0 28px;height:59px;display:grid;grid-template-columns:1.08fr .86fr 1.04fr 1.05fr .98fr}
+#banner[hidden]{display:none}
+#banner>div{padding:7px 14px 0;border-left:1px solid var(--line2);white-space:nowrap}
+#banner>div:first-child{padding-left:0;border-left:0}
+.mh{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);line-height:16px}
+.mv{font-size:18px;line-height:28px;font-weight:650;font-variant-numeric:tabular-nums}
+.mv span{font-size:11.5px;font-weight:400;color:var(--ink2);margin-left:6px}
+.main{flex:1;min-height:0;padding:18px 28px 20px}
+.kind{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.main h1{font-size:21px;font-weight:650;letter-spacing:-.01em;line-height:1.25;margin-top:2px}
+.lede{font-size:13px;color:var(--ink2);margin:3px 0 16px}
+.card{background:var(--sur);border:1px solid var(--line);border-radius:8px;padding:14px 18px 6px}
+.card h2{font-size:15px;font-weight:650;margin-bottom:10px}
+.card h2 span{font-size:12px;color:var(--mut);font-weight:400;margin-left:8px;font-variant-numeric:tabular-nums}
+.card table{border-collapse:collapse;width:100%}
+.card th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:600;text-align:left;padding:0 10px 6px 0;border-bottom:1px solid var(--line)}
+.card td{font-size:12.5px;padding:7px 10px 7px 0;border-bottom:1px solid var(--line2);line-height:1.4}
+.card tr:last-child td{border-bottom:0}
+.card td:first-child{font-weight:650;width:118px;white-space:nowrap}
+.card td:last-child{width:20px;text-align:right;color:var(--mut);padding-right:0}
+.card tr.go{cursor:pointer}
+.card tr.go:hover td{background:var(--tint)}
+#talk{grid-row:2;grid-column:3;background:var(--sur);border-left:1px solid var(--line);display:flex;flex-direction:column}
+#talk h3{font-size:14px;font-weight:650;padding:13px 18px 12px;border-bottom:1px solid var(--line2)}
+#talk p{margin-top:auto;padding:0 16px 14px;font-size:12.5px;color:var(--mut);line-height:1.45}
+#talk .box{border-top:1px solid var(--line)}
+#talk .about{margin:10px 14px 0;border:1px solid #bdb9ad;border-radius:6px;padding:6px 10px;font-size:12.5px;color:var(--ink2);line-height:1.35}
+#talk .about b{color:var(--ink)}
+#talk .about small{display:block;font-size:11px;color:var(--mut)}
+#talk .ask{margin:10px 14px 14px;border:1px solid var(--line);border-radius:6px;padding:8px 11px;color:var(--mut)}
+#app>footer{grid-column:1/4;font-size:11px;color:var(--mut);display:flex;align-items:center;padding:0 28px 0 172px;background:var(--bg);border-top:1px solid var(--line);white-space:nowrap}
+.back{margin-left:auto;color:var(--ink2)}
+
+/* =====================================================================
+   THE RAIL. The markup is the HUD's own: ol#stops > li > a.s | span.s > b + em,
+   with li.here, li.passed and li.skip. Everything below is CSS on that markup.
+   ===================================================================== */
+.rail{background:var(--frame);color:var(--ft);display:flex;flex-direction:column;padding:8px 0 10px;min-height:0}
+#rail{grid-row:2;border-top:1px solid #34322d}
+.rail .cap{font-size:11px;line-height:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--fm);padding:4px 19px}
+
+.zb{display:flex;align-items:center;gap:8px;height:28px;margin:4px 10px;padding:0 8px;border:1px solid #4a473f;border-radius:7px;color:var(--ft);font-size:12px;text-decoration:none;cursor:pointer;
+  transition:border-color .12s,background-color .12s}
+.zb b{width:14px;text-align:center;font-size:15px;line-height:1;font-weight:600}
+.zb:hover,.zb.hov{border-color:#8a867a;background:rgba(236,233,224,.05)}
+.zb:active{background:rgba(236,233,224,.11)}
+.zb:not([href]){color:#8f8b7f;border-color:#34322d;pointer-events:none;cursor:default}
+.zb:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+/* The stops are seven boxes, each drawn inside the one above it. A box starts at its own
+   row and runs to the foot of the list, 5px in from the box that holds it. */
+.stops{--step:5px;--R:round(down,calc((100cqh - 6*var(--step) - 2px)/7),1px);--here:0;
+  list-style:none;flex:1;min-height:0;margin:6px 10px;position:relative;container-type:size}
+.stops:has(>li.here:nth-child(2)){--here:1}
+.stops:has(>li.here:nth-child(3)){--here:2}
+.stops:has(>li.here:nth-child(4)){--here:3}
+.stops:has(>li.here:nth-child(5)){--here:4}
+.stops:has(>li.here:nth-child(6)){--here:5}
+.stops:has(>li.here:nth-child(7)){--here:6}
+.stops li{height:var(--R);padding:0 calc(var(--i)*var(--step))}
+.stops li:nth-child(1){--i:0}.stops li:nth-child(2){--i:1}.stops li:nth-child(3){--i:2}.stops li:nth-child(4){--i:3}
+.stops li:nth-child(5){--i:4}.stops li:nth-child(6){--i:5}.stops li:nth-child(7){--i:6}
+
+/* each stop's box */
+.stops li::before{content:"";position:absolute;pointer-events:none;
+  top:calc(var(--i)*var(--R));left:calc(var(--i)*var(--step));right:calc(var(--i)*var(--step));bottom:calc(var(--i)*var(--step));
+  border:1px solid rgba(236,233,224,.13);border-radius:calc(10px - var(--i)*1px);
+  transition:border-color .14s ease-out,background-color .14s ease-out}
+.stops li.passed::before,.stops li.skip::before{border-color:rgba(236,233,224,.3)}
+.stops li.here::before{border-color:transparent}
+.stops li:not(.here):not(.passed):not(.skip):has(a.s,button.s)::before{border-color:rgba(236,233,224,.24)}
+.stops li:not(.here):has(a.s:hover,button.s:hover)::before,.stops li.hov::before{border-color:rgba(236,233,224,.72);background-color:rgba(236,233,224,.05)}
+.stops li:not(.here):has(a.s:active,button.s:active)::before{background-color:rgba(236,233,224,.1)}
+
+/* where he stands: one lit box, the innermost. It is the list's own, so it moves from place to place. */
+.stops::before{content:"";position:absolute;pointer-events:none;
+  top:calc(var(--here)*var(--R));left:calc(var(--here)*var(--step));right:calc(var(--here)*var(--step));bottom:calc(var(--here)*var(--step));
+  background:#35332e;border:1px solid var(--ft);border-radius:calc(10px - var(--here)*1px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+  transition:top .16s cubic-bezier(.2,.7,.2,1),left .16s cubic-bezier(.2,.7,.2,1),right .16s cubic-bezier(.2,.7,.2,1),bottom .16s cubic-bezier(.2,.7,.2,1),border-radius .16s}
+.stops.still::before,.stops.still::after{transition:none}
+/* and a point in it, so the eye finds the place before it reads the frames */
+.stops::after{content:"";position:absolute;pointer-events:none;width:6px;height:6px;border-radius:50%;background:#fff;
+  top:calc(var(--here)*var(--R) + var(--dot,14px));right:calc(var(--here)*var(--step) + 11px);
+  transition:top .16s cubic-bezier(.2,.7,.2,1),right .16s cubic-bezier(.2,.7,.2,1)}
+
+/* the words of a stop */
+.stops .s{display:block;position:relative;height:100%;width:100%;text-align:left;padding:8px 8px 0 9px;color:var(--fm);text-decoration:none;
+  border-radius:calc(9px - var(--i)*1px);outline:0}
+.stops b{display:block;font-size:12px;font-weight:600;line-height:16px;letter-spacing:.005em;color:#a8a498;transition:color .14s}
+.stops em{display:block;font-style:normal;font-size:11px;line-height:14px;color:#b5b1a5;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .14s}
+.stops a.s b,.stops button.s b{color:#cdc9be}
+.stops li.passed b,.stops li.skip b{color:var(--ft)}
+.stops li.passed em{color:#c4c0b4}
+.stops li.here b{color:#fff;font-weight:650}
+.stops li.here em{color:var(--ft)}
+.stops li:not(.here) a.s:hover b,.stops li.hov b{color:#fff}
+.stops li:not(.here) a.s:hover em,.stops li.hov em{color:var(--ft)}
+.stops span.s,.stops li.here .s{cursor:default}
+.stops .s:focus-visible,.stops li.foc .s{outline:2px solid #fff;outline-offset:-4px}
+
+@media (prefers-reduced-motion:reduce){
+  .stops::before,.stops::after,.stops li::before,.stops b,.stops em,.zb{transition:none}
+}
+
+/* ---------- beneath the frame: the rail alone at three places, the states, three lines ---------- */
+#under{width:1440px;height:400px;padding:10px 28px 0;display:flex;gap:20px;align-items:flex-start;border-top:1px solid #cfcbc0}
+#under h4{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:600;line-height:16px;margin-bottom:4px}
+.shot .rail{width:156px;border-radius:8px;padding:6px 0}
+.shot .stops{flex:none;container-type:normal;--R:34px;--dot:7px;height:calc(7*34px + 32px);margin:3px 10px}
+.shot .stops .s{padding-top:2px}
+.shot .zb{margin:3px 10px}
+.shot .stops b{line-height:15px}
+.shot .stops em{line-height:13px}
+.states{width:268px;margin-left:16px}
+.states .rail{border-radius:8px;padding:10px 0 12px;width:268px}
+.states .row{display:flex;align-items:center;gap:10px;padding:0 10px;margin-top:6px}
+.states .row:first-child{margin-top:0}
+.states .row>span{font-size:11px;line-height:14px;color:var(--fm);flex:1}
+.states .stops{flex:none;container-type:normal;width:112px;--R:38px;--dot:9px;height:38px;margin:0}
+.states .stops .s{padding-top:4px}
+.states .stops b{line-height:15px}
+.states .stops em{line-height:13px}
+.states .stops.none::before,.states .stops.none::after{display:none}
+.states .zb{width:112px;flex:none;margin:0}
+.words{flex:1;margin-left:16px;min-width:0}
+.words p{font-size:13px;line-height:1.5;color:var(--ink);margin-bottom:10px;max-width:540px}
+.words p b{font-weight:650}
+.words code{font:12px/1 ui-monospace,Menlo,Consolas,monospace}
+.words p.q{color:var(--ink2);font-size:12px;margin-top:14px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="where">
+    <span class="mark">Provost</span>
+    <span class="lbl">You are at</span>
+    <nav class="crumbs" id="crumbs" aria-label="Where you are"></nav>
+    <span class="menub"><i></i>Menu</span>
+    <span class="clock"><b>Tue 12-08 09:40</b> Eastern</span>
+  </header>
+  <aside id="rail" class="rail" aria-label="Zoom">
+    <div class="cap">High picture</div>
+    <a class="zb" id="zout" title="Zoom out one level. The minus key does the same."><b>&minus;</b>Zoom out</a>
+    <ol id="stops" class="stops still"></ol>
+    <a class="zb" id="zin" title="Zoom in one level: to the thing you last opened there, or the next one down. The plus key does the same."><b>+</b>Zoom in</a>
+    <div class="cap">Low level</div>
+  </aside>
+  <div id="space">
+    <div id="banner">
+      <div><div class="mh">Product</div><div class="mv">Lantern<span>batch running</span></div></div>
+      <div><div class="mh">Velocity</div><div class="mv">+0.004<span>on plan</span></div></div>
+      <div><div class="mh">Pace</div><div class="mv">52 min<span>standard 60</span></div></div>
+      <div><div class="mh">Estimate for completion</div><div class="mv">12-19<span>due 12-22</span></div></div>
+      <div><div class="mh">Needs you</div><div class="mv">0<span>nothing needs you</span></div></div>
+    </div>
+    <div class="main" id="main"></div>
+  </div>
+  <aside id="talk">
+    <h3>You and Provost</h3>
+    <p id="t-none"></p>
+    <div class="box">
+      <div class="about">About <b id="t-about"></b><small id="t-kind"></small></div>
+      <div class="ask">Ask or tell Provost</div>
+    </div>
+  </aside>
+  <footer>A picture of the rail, not a working system. Lantern and everything in it are made up. Screen on DEV opens in a new tab, as it does in the HUD.<a class="back" href="index.html">All the treatments, side by side</a></footer>
+</div>
+
+<div id="under">
+  <div class="shot"><h4>At Products</h4><div class="rail" id="shot0" inert></div></div>
+  <div class="shot"><h4>At a Feature</h4><div class="rail" id="shot4" inert></div></div>
+  <div class="shot"><h4>At a Task</h4><div class="rail" id="shot6" inert></div></div>
+  <div class="states"><h4>The states of a stop</h4><div class="rail" id="states" inert></div></div>
+  <div class="words">
+    <h4>Treatment B: the nesting</h4>
+    <p><b>The idea.</b> Each stop is a box drawn inside the one above it, so the rail is the zoom itself: all your Products hold a Product, which holds an Outcome, down to one Task and its screen on DEV. Where you stand is the one lit box, the innermost; the more frames around it, the deeper you are.</p>
+    <p><b>Kept the same.</b> The seven stops in the same order and at the same heights, their labels and the thing under each, the same presses, Zoom out above and Zoom in below, the minus and plus keys, the rail's width, type and colours. A stop with nothing to open is plain words, as now.</p>
+    <p><b>What it would cost.</b> One file: the rules for <code>#stops</code> in <code>hud/src/style.css</code>, about thirty lines. <code>hud/src/frame/Rail.tsx</code> and its tests stay as they are, because this is drawn on the list the HUD already writes. The arrow keys, if wanted, are a few lines in <code>Rail.tsx</code>.</p>
+    <p class="q">Press a stop, Zoom out or Zoom in above; Tab and the arrow keys work too. The lit box moves in 160 ms, and not at all when the system asks for reduced motion.</p>
+  </div>
+</div>
+
+<script>
+/* The frame behind the rail: the same in every treatment, so only the rail differs.
+   The seven stops are the HUD's own. Everything named here is made up.
+   You stand at one of the first six. "Screen on DEV" is the product's own page: the HUD opens it in a new tab,
+   and so does Zoom in from a Task. Here it opens a stand-in page, screen.html. */
+var STOPS=['Products','Product','Outcome','Release','Feature','Task','Screen on DEV'];
+var UNDER=['All Products','Lantern','OUT-2','REL-2','FEA-8','TSK-6',''];
+/* What stands under a stop's label. at: where he stands. deep: the lowest stop he has opened on this path.
+   can: whether the stop can be pressed. "Screen on DEV" says "open it" when it can be, as in the HUD. */
+function underOf(i,at,deep,can){
+  if(i==6) return can?'open it':'';
+  return i<=Math.max(at,deep)?UNDER[i]:'';
+}
+var Frame=(function(){
+  var PAGE=[
+    {kind:'Your Products',h:'Nothing needs you. One batch is running.',l:'Lantern is on plan for its due date.',h2:'Your Products',cols:['Product','Where it stands'],
+     rows:[['Lantern','Release 2 is 9 of 12 done, two weeks before its due date.'],['Almanac','Two Outcomes are written. No Feature is started.']]},
+    {kind:'Product',h:'Lantern',l:'A reading list to keep and to share. Three Outcomes, one in work.',h2:'The Outcomes of Lantern',cols:['Outcome','What it is for'],
+     rows:[['OUT-2','A reader shares a shelf with a friend'],['OUT-1','A reader keeps a list to read from'],['OUT-3','A reader finds a book by what it is about']]},
+    {kind:'Outcome',h:'OUT-2 A reader shares a shelf with a friend',l:'An Outcome of Lantern. Two Releases carry it.',h2:'The Releases of OUT-2',cols:['Release','What it brings'],
+     rows:[['REL-2','Shelves: 9 of 12 done, due 12-22'],['REL-1','A list anyone can be sent: released 11-24']]},
+    {kind:'Release',h:'REL-2 Shelves',l:'A Release of OUT-2. Due 12-22; 9 of 12 done.',h2:'The Features of REL-2',cols:['Feature','What it does'],
+     rows:[['FEA-8','Comments on a shared book'],['FEA-7','A shelf can be shared'],['FEA-9','The list as a week planner']]},
+    {kind:'Feature',h:'FEA-8 Comments on a shared book',l:'A Feature of REL-2. Three Tasks; two have landed, one is in work.',h2:'The Tasks of FEA-8',cols:['Task','What'],
+     rows:[['TSK-6','Comments under a shared book'],['TSK-5','A comment is kept with its book'],['TSK-7','A comment can be taken back']]},
+    {kind:'Task',h:'TSK-6 Comments under a shared book',l:'A Task of FEA-8. Its second run is in work.',h2:'Where to see TSK-6',cols:['Where','What'],
+     rows:[['Screen on DEV','The shared book’s page, as it stands on DEV'],['RUN-5','in work; 12 minutes so far'],['RUN-4','parked: one test read the wrong shelf']]}
+  ];
+  var F={at:0,go:function(){},dev:function(){window.open('screen.html','_blank')}}, $=function(id){return document.getElementById(id)};
+  F.show=function(a){
+    F.at=a; var p=PAGE[a], next=true;
+    $('crumbs').innerHTML=UNDER.slice(0,a+1).map(function(t,i){
+      return '<button data-c="'+i+'"'+(i==a?' class="here" aria-current="page"':'')+'>'+(i==0?'Products':t)+'</button>';
+    }).join('<i>&rsaquo;</i>');
+    $('banner').hidden=a==0;
+    $('main').innerHTML='<div class="kind">'+p.kind+'</div><h1>'+p.h+'</h1><p class="lede">'+p.l+'</p>'+
+      '<div class="card"><h2>'+p.h2+'<span>'+p.rows.length+'</span></h2><table><thead><tr><th>'+p.cols[0]+'</th><th>'+p.cols[1]+'</th><th></th></tr></thead><tbody>'+
+      p.rows.map(function(r,i){return '<tr'+(next&&i==0?' class="go" title="'+(a==5?'Opens the product on DEV in a new tab':'Zoom in')+'"':'')+'><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+(next&&i==0?'&rsaquo;':'')+'</td></tr>'}).join('')+
+      '</tbody></table></div>';
+    var name=a==0?'all your Products':UNDER[a];
+    $('t-about').textContent=a==0?'All Products':UNDER[a];
+    $('t-kind').textContent=(a==0?'every Product':'the '+STOPS[a])+' · selected for you';
+    $('t-none').textContent='Nothing has been said about '+name+' yet. What you say here is about '+(a==0?'all of them':'it')+', unless you pick another level below.';
+  };
+  document.addEventListener('click',function(e){
+    var c=e.target.closest&&e.target.closest('#crumbs button'), r=e.target.closest&&e.target.closest('#main tr.go');
+    if(c) F.go(+c.dataset.c); else if(r){ if(F.at==5) F.dev(); else F.go(F.at+1) }
+  });
+  return F;
+})();
+</script>
+<script>
+(function(){
+var NAMES=UNDER;
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+
+/* One stop, as the HUD writes it. at: where he stands. trail: the deepest stop he has opened. */
+function stopHtml(i,at,trail,href){
+  var cls=i==at?'here':(i<at?'passed':'');
+  var go=i==6?at>=1:(i<=at||i<=trail||i==at+1);           /* below: reachable when there is one thing to go to */
+  var name=underOf(i,at,trail,go);
+  var inner='<b>'+STOPS[i]+'</b>'+(name?'<em>'+name+'</em>':'');
+  return {cls:cls,html:go?'<a class="s" href="'+href(i)+'"'+(i==6?' title="Opens the product on DEV in a new tab"':i>at?' title="Zoom in"':'')+'>'+inner+'</a>':'<span class="s" title="Nothing opened here yet.">'+inner+'</span>'};
+}
+
+/* ----- the working rail ----- */
+var DEV='screen.html" target="_blank';
+var ol=document.getElementById('stops'), at=4, trail=0, lis=[];
+STOPS.forEach(function(){var li=document.createElement('li'); ol.appendChild(li); lis.push(li)});
+function place(){var m=/^#(\d)$/.exec(location.hash); return m&&+m[1]<=5?+m[1]:4}
+function draw(){
+  at=place(); if(at>trail) trail=at;
+  var f=document.activeElement, fi=lis.indexOf(f&&f.parentNode);
+  lis.forEach(function(li,i){
+    var s=stopHtml(i,at,trail,function(k){return k==6?DEV:'#'+k});
+    li.className=s.cls; li.innerHTML=s.html;
+    if(i==at) li.setAttribute('aria-current','step'); else li.removeAttribute('aria-current');
+  });
+  if(fi>=0){var t=lis[fi].querySelector('a'); if(t) t.focus()}
+  var zo=document.getElementById('zout'), zi=document.getElementById('zin');
+  if(at>0) zo.setAttribute('href','#'+(at-1)); else zo.removeAttribute('href');
+  zi.setAttribute('href',at<5?'#'+(at+1):'screen.html'); if(at<5) zi.removeAttribute('target'); else zi.setAttribute('target','_blank');
+  page();
+}
+function page(){Frame.show(at)}
+Frame.go=function(i){if(i>=0&&i<=5) location.hash='#'+i};
+window.addEventListener('hashchange',draw);
+draw();
+requestAnimationFrame(function(){requestAnimationFrame(function(){ol.classList.remove('still')})});
+
+/* keys: minus and plus zoom, as in the HUD; the arrow keys walk the rail's presses */
+document.addEventListener('keydown',function(e){
+  if(e.metaKey||e.ctrlKey||e.altKey) return;
+  if(e.key=='-'||e.key=='_'){if(at>0) location.hash='#'+(at-1); e.preventDefault(); return}
+  if(e.key=='+'||e.key=='='){if(at<5) location.hash='#'+(at+1); else Frame.dev(); e.preventDefault(); return}
+  if(e.key!='ArrowDown'&&e.key!='ArrowUp') return;
+  var set=[].slice.call(document.querySelectorAll('#rail a[href]')), i=set.indexOf(document.activeElement);
+  if(i<0){if(!document.getElementById('rail').contains(document.activeElement)&&document.activeElement!=document.body) return; i=e.key=='ArrowDown'?-1:set.length}
+  var n=set[i+(e.key=='ArrowDown'?1:-1)]; if(n) n.focus(); e.preventDefault();
+});
+
+/* ----- beneath: the rail alone at three places ----- */
+function shot(id,a,t){
+  var h='<span class="zb"'+(a>0?' href="#"':'')+'><b>&minus;</b>Zoom out</span><ol class="stops still">';
+  for(var i=0;i<7;i++){var s=stopHtml(i,a,t,function(){return '#'}); h+='<li class="'+s.cls+'">'+s.html.replace(/ href="#"/,' href').replace(/ title="[^"]*"/,'')+'</li>'}
+  h+='</ol><span class="zb"'+(a<6?' href="#"':'')+'><b>+</b>Zoom in</span>';
+  document.getElementById(id).innerHTML=h;
+}
+shot('shot0',0,0); shot('shot4',4,4); shot('shot6',5,5);
+
+/* ----- beneath: each state of one stop ----- */
+function one(cls,olc,inner,words){return '<div class="row"><ol class="stops still '+olc+'"><li class="'+cls+'">'+inner+'</li></ol><span>'+words+'</span></div>'}
+document.getElementById('states').innerHTML=
+  one('here','','<a class="s" href><b>Feature</b><em>FEA-8</em></a>','Where you stand: lit')+
+  one('passed','none','<a class="s" href><b>Release</b><em>REL-2</em></a>','On your path, above you')+
+  one('','none','<a class="s" href><b>Task</b><em>TSK-6</em></a>','Below, with one thing to go to')+
+  one('hov','none','<a class="s" href><b>Task</b><em>TSK-6</em></a>','The pointer over it')+
+  one('foc','none','<a class="s" href><b>Task</b><em>TSK-6</em></a>','Focus, from the keyboard')+
+  one('','none','<span class="s"><b>Screen on DEV</b></span>','Nothing below it yet: plain words')+
+  '<div class="row"><span class="zb"><b>+</b>Zoom in</span><span>Zoom in with nowhere to go</span></div>';
+})();
+</script>
+</body>
+</html>

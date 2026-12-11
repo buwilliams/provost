@@ -1,0 +1,349 @@
+//! A new Product from his words or a spec, and bringing an existing Product in: the one box of each at the
+//! glance, the line that says where Provost stands with it, the notice of a Product that is on one machine
+//! only, and the box that attaches its remote. `hud/src/parts/bring.tsx`. He initiates; Provost studies,
+//! formalizes and configures; he vets what was made.
+//!
+//! The acts of the one box: `make:send` (also Enter in the box `make:words`), `make:takeover`, `make:cancel`,
+//! `make:more` (the optional lines, folded away), `make:halted` (the tick); the branch is the box
+//! `make:branch`. Its answer comes back tagged `make:product`. Of the remote's box: `remote:toggle`,
+//! `remote:send` (also Enter in `remote:box`); its answer is tagged `remote:attach`.
+
+use crate::client::Refusal;
+use crate::input::TextBox;
+use crate::json::J;
+use crate::pages::Effect;
+use serde_json::{json, Value};
+
+/// The example under the bring-in box: a made-up folder, and what he might want of it.
+pub const BRING_EXAMPLE: &str = "It is in the folder ~/projects/my-product. Bring it in as it stands, and tell me what is done and what is left.";
+
+const THAT_IS_ALL: &str = "That is all you do. Provost studies it, formalizes it and configures it; what it makes of it is then yours to vet.";
+
+/// Where Provost stands with a Product started from a spec or brought in, in one line.
+pub fn bring_words(state: &str) -> &'static str {
+    match state {
+        "studying" => "Provost is studying it",
+        "formalizing" => "Provost is formalizing it",
+        "to_vet" => "awaiting your vetting",
+        "could_not" => "Provost could not finish it",
+        _ => "vetted by you",
+    }
+}
+
+/// Whether a refusal says the remote wanted a login this machine does not hold, or did not take the one it holds.
+fn no_login(refusal: &Refusal) -> bool {
+    refusal.code == "remote_failed" && refusal.detail.s("reason") == "no_login"
+}
+
+/// A remote that wanted a login, in plain words: what is missing and where it is given.
+pub fn no_login_words(refusal: &Refusal) -> &'static str {
+    if refusal.detail.b("credential_given") {
+        "That remote did not take the login this machine holds. PROVOST_GIT_CREDENTIAL answers for its own host only, and its token must reach this repository."
+    } else {
+        "That remote wants a login, and this machine holds none. On a host, give it the secret PROVOST_GIT_CREDENTIAL (deploy/README.md, \"A private remote\"); on your own PC, sign git in to that remote."
+    }
+}
+
+/// Git's own line for a place that could not be fetched, to be drawn quietly under the plain words; none for any other refusal.
+pub fn refusal_fine(refusal: &Refusal) -> Option<String> {
+    if refusal.code != "remote_failed" {
+        return None;
+    }
+    // A remote that wanted a login: the kernel's words are the plain ones, and git's own line is carried apart.
+    Some(format!("git: {}", if no_login(refusal) { refusal.detail.text("git").unwrap_or(&refusal.message) } else { &refusal.message }))
+}
+
+/// The kernel's refusal of a new Product or of one brought in, in plain words.
+pub fn refusal_words(refusal: &Refusal) -> String {
+    let message = &refusal.message;
+    match refusal.code.as_str() {
+        "held_by_another" => format!("The record at that place is held by another Provost, named {}. The Product was added here to be read only.", refusal.detail.text("holder").unwrap_or("another Provost")),
+        "remote_failed" if no_login(refusal) => no_login_words(refusal).to_owned(),
+        "remote_failed" => "Nothing could be fetched from that place. Is it a git repository, and can this machine reach it?".to_owned(),
+        "invalid" => match refusal.detail.s("reason") {
+            "already_here" => message.clone(),
+            "no_place" => format!("Provost found no place in your words: {message}"),
+            _ if refusal.detail.s("field") == "name" => format!("It has no name Provost can use: {message}"),
+            _ => format!("That cannot be used: {message}"),
+        },
+        "read_only" => format!("Nothing can be written now: {message}"),
+        // No answer came at all.
+        _ => message.clone(),
+    }
+}
+
+/// One box of his words and nothing else: a new Product, or an existing one brought in.
+pub struct MakeBox {
+    /// Bringing an existing Product in; else a new one.
+    bring: bool,
+    words: TextBox,
+    /// "bring": the branch to work on, folded away under the box. Left as it is, nothing of it is posted.
+    branch: TextBox,
+    /// "Start it paused", folded away under the box.
+    halted: bool,
+    /// The optional lines are unfolded.
+    more: bool,
+    busy: bool,
+    error: Option<String>,
+    fine: Option<String>,
+    /// The record at that place is held by another Provost: "Take it over" is offered.
+    held: bool,
+}
+
+impl MakeBox {
+    /// A new Product: his words, or a spec he pastes. Provost names it from them. No remote is asked here.
+    pub fn new_product() -> MakeBox {
+        MakeBox { bring: false, words: TextBox::lines(10), branch: TextBox::line(), halted: false, more: false, busy: false, error: None, fine: None, held: false }
+    }
+
+    /// Bringing an existing Product in: where it is and what he wants of it, in his words.
+    pub fn bring_in() -> MakeBox {
+        MakeBox { bring: true, ..MakeBox::new_product() }
+    }
+
+    /// The box as a screen of its own: a form whose fields are his words and, bringing one in, the branch to
+    /// work on; then "Start it paused", which a press turns, and the item that starts it.
+    pub fn screen(&self) -> crate::pages::Screen {
+        use crate::pages::{Field, Item, Screen};
+        let (title, aside, label, start, starting) = if self.bring {
+            ("Bring in", "Say where it is and what you want. Nothing else is asked.", "Where it is, and what you want of it", "Bring it in", "Bringing it in…")
+        } else {
+            ("New Product", "Type or paste the spec. Provost names it from your words. Nothing else is asked.", "Your words, or a spec you paste", "Start it", "Starting…")
+        };
+        // The field's name is short, so that what stands in it shows beside it; the HUD's label is said while he types.
+        let mut fields = vec![Field::new("Its words", "make:words").hint(crate::menu::lowered(label))];
+        if self.bring {
+            fields.push(Field::new("The branch to work on", "make:branch").hint("none: a new branch, provost-main-line; its own main is left alone"));
+        }
+        let mut items = vec![
+            Item::new(format!("Start it paused: {}", if self.halted { "yes" } else { "no" })).note("no work begins until you press Resume").act("make:halted"),
+            Item::new(if self.busy { starting } else { start }).act("make:send").off(self.busy),
+        ];
+        if self.held {
+            items.push(Item::new("Take it over").act("make:takeover").off(self.busy));
+        }
+        let mut screen = Screen::form(title, fields, items).say(aside);
+        if self.bring {
+            screen = screen.say(format!("For example: “{BRING_EXAMPLE}”"));
+        }
+        screen = screen.say(THAT_IS_ALL);
+        screen.refusal = match (&self.error, &self.fine) {
+            (Some(error), Some(fine)) => Some(format!("{error} {fine}")),
+            (Some(error), None) => Some(error.clone()),
+            _ => None,
+        };
+        screen
+    }
+
+    fn send(&mut self, take_over: bool) -> Vec<Effect> {
+        if self.busy {
+            return Vec::new();
+        }
+        if self.words.text().trim().is_empty() {
+            self.error = Some(if self.bring { "Say where it is first: a folder or a git address, and what you want of it." } else { "Say what it is first: a line is enough." }.to_owned());
+            self.fine = None;
+            self.held = false;
+            return Vec::new();
+        }
+        let mut body = json!({ "kind": "product", "words": self.words.text() });
+        if self.bring {
+            body["bring_in"] = json!(true);
+        }
+        if !self.branch.text().trim().is_empty() {
+            body["main_branch"] = json!(self.branch.text().trim());
+        }
+        if self.halted {
+            body["halted"] = json!(true);
+        }
+        if take_over {
+            body["take_over"] = json!(true);
+        }
+        self.busy = true;
+        self.error = None;
+        self.fine = None;
+        self.held = false;
+        vec![Effect::Change { tag: "make:product".to_owned(), name: "make".to_owned(), body }]
+    }
+
+    /// A press of the box's own but Cancel, which is the page's (it closes the box); none where the act is not one.
+    pub fn press(&mut self, act: &str) -> Option<Vec<Effect>> {
+        Some(match act {
+            "make:send" => self.send(false),
+            "make:takeover" => self.send(true),
+            "make:more" => {
+                self.more = !self.more;
+                Vec::new()
+            }
+            "make:halted" => {
+                self.halted = !self.halted;
+                Vec::new()
+            }
+            _ => return None,
+        })
+    }
+
+    /// The kernel's answer. Made: what it made is handed back, for the page to take him there. Refused: his
+    /// words stay in the box (he changes them, or presses again), and the list is read again where the Product
+    /// was still added, read only.
+    pub fn answered(&mut self, tag: &str, answer: &Result<Value, Refusal>) -> Option<(Vec<Effect>, Option<Value>)> {
+        if tag != "make:product" {
+            return None;
+        }
+        self.busy = false;
+        Some(match answer {
+            Ok(made) => (Vec::new(), Some(made.clone())),
+            Err(refusal) => {
+                self.error = Some(refusal_words(refusal));
+                self.fine = refusal_fine(refusal);
+                self.held = refusal.code == "held_by_another";
+                (if self.held { vec![Effect::Again] } else { Vec::new() }, None)
+            }
+        })
+    }
+
+    pub fn text(&mut self, id: &str) -> Option<&mut TextBox> {
+        match id {
+            "make:words" => Some(&mut self.words),
+            "make:branch" => Some(&mut self.branch),
+            _ => None,
+        }
+    }
+}
+
+/// The remote of a Product that has none: one box. Attached, it says where the record is now stored.
+pub struct RemoteBox {
+    remote: TextBox,
+    busy: bool,
+    error: Option<String>,
+    /// Where it was attached, on this visit.
+    stored: Option<String>,
+}
+
+impl Default for RemoteBox {
+    fn default() -> RemoteBox {
+        RemoteBox { remote: TextBox::line(), busy: false, error: None, stored: None }
+    }
+}
+
+impl RemoteBox {
+    /// "Attach a remote" as a screen of its own: one field; Enter attaches it.
+    pub fn screen(&self) -> crate::pages::Screen {
+        use crate::pages::{Field, Screen};
+        if let Some(stored) = &self.stored {
+            return Screen::menu("Attach a remote", Vec::new()).say(format!("Attached. Its record and its code are now stored at {stored}, and pushed there as they change."));
+        }
+        let mut screen = Screen::field("Attach a remote", Field::new("Its remote", "remote:box").hint("a git address or a path"), "remote:send")
+            .say("Attach it here. Until then its record and its code are on this machine only.")
+            .say(if self.busy { "Attaching…" } else { "" });
+        screen.says.retain(|line| !crate::pages::plain(line).is_empty());
+        screen.refusal = self.error.clone();
+        screen
+    }
+
+    pub fn press(&mut self, act: &str, product: &str) -> Option<Vec<Effect>> {
+        Some(match act {
+            "remote:send" => {
+                if self.busy {
+                    return Some(Vec::new());
+                }
+                let place = self.remote.text().trim().to_owned();
+                if place.is_empty() {
+                    self.error = Some("Type its remote first: a git address or a path.".to_owned());
+                    return Some(Vec::new());
+                }
+                self.busy = true;
+                self.error = None;
+                vec![Effect::Change { tag: "remote:attach".to_owned(), name: "change".to_owned(), body: json!({ "product": product, "thing": product, "remote": place }) }]
+            }
+            _ => return None,
+        })
+    }
+
+    pub fn answered(&mut self, tag: &str, answer: &Result<Value, Refusal>) -> Option<Vec<Effect>> {
+        if tag != "remote:attach" {
+            return None;
+        }
+        self.busy = false;
+        Some(match answer {
+            Ok(_) => {
+                self.stored = Some(self.remote.text().trim().to_owned());
+                vec![Effect::Again]
+            }
+            Err(refusal) => {
+                self.error = Some(if no_login(refusal) {
+                    no_login_words(refusal).to_owned()
+                } else if refusal.code == "remote_failed" {
+                    format!("That remote could not be reached or used. Is it a git repository that takes pushes? (git: {})", refusal.message)
+                } else {
+                    format!("Provost did not take it: {}", refusal.message)
+                });
+                Vec::new()
+            }
+        })
+    }
+
+    pub fn text(&mut self, id: &str) -> Option<&mut TextBox> {
+        (id == "remote:box").then_some(&mut self.remote)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn refusal(code: &str, message: &str, detail: Value) -> Refusal {
+        Refusal { status: 409, code: code.to_owned(), message: message.to_owned(), detail }
+    }
+
+    #[test]
+    fn the_kernel_s_refusal_of_a_product_is_said_in_plain_words() {
+        assert_eq!(refusal_words(&refusal("held_by_another", "x", json!({ "holder": "a made-up desk" }))), "The record at that place is held by another Provost, named a made-up desk. The Product was added here to be read only.");
+        assert_eq!(refusal_words(&refusal("remote_failed", "fatal: made up", json!({}))), "Nothing could be fetched from that place. Is it a git repository, and can this machine reach it?");
+        assert_eq!(refusal_fine(&refusal("remote_failed", "fatal: made up", json!({}))).as_deref(), Some("git: fatal: made up"));
+        let wants = refusal("remote_failed", "plain words", json!({ "reason": "no_login", "git": "fatal: could not read Username" }));
+        assert!(refusal_words(&wants).starts_with("That remote wants a login, and this machine holds none."));
+        assert_eq!(refusal_fine(&wants).as_deref(), Some("git: fatal: could not read Username"));
+        assert!(refusal_words(&refusal("remote_failed", "x", json!({ "reason": "no_login", "credential_given": true }))).starts_with("That remote did not take the login this machine holds."));
+        assert_eq!(refusal_words(&refusal("invalid", "Lantern is here already.", json!({ "reason": "already_here" }))), "Lantern is here already.");
+        assert_eq!(refusal_words(&refusal("invalid", "no folder", json!({ "reason": "no_place" }))), "Provost found no place in your words: no folder");
+        assert_eq!(refusal_words(&refusal("invalid", "too long", json!({ "field": "name" }))), "It has no name Provost can use: too long");
+        assert_eq!(refusal_words(&refusal("invalid", "odd", json!({}))), "That cannot be used: odd");
+        assert_eq!(refusal_words(&refusal("read_only", "the disk is full", json!({}))), "Nothing can be written now: the disk is full");
+        assert_eq!(refusal_fine(&refusal("invalid", "odd", json!({}))), None);
+        assert_eq!(bring_words("to_vet"), "awaiting your vetting");
+    }
+
+    #[test]
+    fn a_product_held_elsewhere_offers_take_it_over_with_his_words_kept() {
+        let mut make = MakeBox::bring_in();
+        assert_eq!(make.press("make:send"), Some(Vec::new()));
+        assert_eq!(make.error.as_deref(), Some("Say where it is first: a folder or a git address, and what you want of it."));
+        make.text("make:words").unwrap().set("It is at a made-up place. Bring it in.");
+        make.press("make:more");
+        make.text("make:branch").unwrap().set(" trunk ");
+        make.press("make:halted");
+        let sent = make.press("make:send").unwrap();
+        assert_eq!(sent, [Effect::Change { tag: "make:product".to_owned(), name: "make".to_owned(), body: json!({ "kind": "product", "bring_in": true, "words": "It is at a made-up place. Bring it in.", "main_branch": "trunk", "halted": true }) }]);
+        let (effects, made) = make.answered("make:product", &Err(refusal("held_by_another", "x", json!({ "holder": "a made-up desk" })))).unwrap();
+        assert_eq!((effects, made), (vec![Effect::Again], None));
+        let said = make.screen().words();
+        assert!(said.contains("named a made-up desk. The Product was added here to be read only.") && said.contains("Take it over"), "{said}");
+        assert_eq!(make.text("make:words").unwrap().text(), "It is at a made-up place. Bring it in.");
+        let again = make.press("make:takeover").unwrap();
+        assert!(matches!(&again[..], [Effect::Change { body, .. }] if body["take_over"] == true && body["bring_in"] == true));
+    }
+
+    #[test]
+    fn a_remote_is_attached_from_one_box() {
+        let mut remote = RemoteBox::default();
+        remote.press("remote:send", "quill");
+        assert_eq!(remote.error.as_deref(), Some("Type its remote first: a git address or a path."));
+        remote.text("remote:box").unwrap().set(" /made/up/quill.git ");
+        let sent = remote.press("remote:send", "quill").unwrap();
+        assert_eq!(sent, [Effect::Change { tag: "remote:attach".to_owned(), name: "change".to_owned(), body: json!({ "product": "quill", "thing": "quill", "remote": "/made/up/quill.git" }) }]);
+        remote.answered("remote:attach", &Err(refusal("remote_failed", "fatal: made up", json!({}))));
+        assert_eq!(remote.error.as_deref(), Some("That remote could not be reached or used. Is it a git repository that takes pushes? (git: fatal: made up)"));
+        assert_eq!(remote.answered("remote:attach", &Ok(json!({}))), Some(vec![Effect::Again]));
+        assert_eq!(remote.screen().words(), "Attached. Its record and its code are now stored at /made/up/quill.git, and pushed there as they change.");
+    }
+}

@@ -1,0 +1,25 @@
+[package]
+name = "provost-tui"
+description = "Surface: the TUI, the HUD's form in a terminal. The same pages, counts, sentences and presses as its form in a browser; a client of REST that signs in as him. It names the front door and nothing else of the kernel."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+provost-front = { workspace = true }
+ratatui = { workspace = true }
+vt100 = { workspace = true }
+ureq = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+base64 = { workspace = true }
+chrono = { workspace = true }
+chrono-tz = { workspace = true }
+nix = { workspace = true, features = ["poll"] }
+
+[dev-dependencies]
+provost-rest = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "net", "sync", "time"] }

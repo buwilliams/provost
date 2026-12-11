@@ -1,0 +1,526 @@
+//! The one drawer: every screen is laid out here and nowhere else.
+//!
+//! | Line | What it holds |
+//! |---|---|
+//! | 1 | The way he came: `Products > Lantern > Needs you > ASK-14`, cut from the left. |
+//! | 2 | The one status line (`status`). |
+//! | says | What the screen says: at most four lines (an address's own lines apart), ended with `…` when cut; then a refusal, marked `×`, at most four lines. |
+//! | blank | One empty line. |
+//! | items | One a line: ` 1 Label · note`, cut with `…`. A line under an item is indented and quiet. |
+//! | marker | Only when there is more than one page: `10-18 of 23 · n next · p before`. |
+//! | acts | Only when the screen has acts: `u Pause · h Halt · c Claude · d DEV`. |
+//! | last | The keys of the mode he is in. |
+//!
+//! The fit rule: when the window is too short these give way, in order: the blank line; section names and the
+//! lines under items; the says, from its last line up; rows of the page, down to four (`n` and `p` reach the
+//! rest); last, a refusal. Never dropped: line 1, line 2, the marker, the acts line, the keys line.
+//!
+//! Text starts at the first column and no line is wider than [`WIDEST`]. No ground is set and nothing is
+//! reversed; the cursor shows only in a field.
+
+use super::text::{first_of_page, fold, fold_all, pages};
+use super::{cut, muted, plain, t, wide, Bit, Body, Item, LetterAct, Row, Screen, Tone, PAGE, WIDEST};
+use crate::colour::Roles;
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use ratatui::style::Style;
+
+/// The field he types in, or the line to Provost: it stands in the place of the marker and the acts.
+#[derive(Clone, Debug, Default)]
+pub struct Foot {
+    /// `About FEA-9 · the Feature`, or `Due · a day, as 2026-03-30`.
+    pub head: Vec<Bit>,
+    /// The box as it is drawn (`TextBox::drawn`), and where he is in it: row, column.
+    pub rows: Vec<String>,
+    pub cursor: (u16, u16),
+    /// Under the field: a refusal, in the kernel's words.
+    pub refusal: Option<String>,
+    /// Under the field, quiet (a file that goes with his words).
+    pub note: Option<String>,
+}
+
+/// The most lines of what a screen says, and of a refusal.
+pub const SAYS_MOST: usize = 4;
+pub const REFUSAL_MOST: usize = 4;
+/// The most lines of a field that are shown; it scrolls to keep the line he is on in sight.
+pub const FIELD_ROWS: usize = 5;
+/// The columns the field's mark takes: `> `.
+pub const FIELD_MARK: u16 = 2;
+
+/// What is drawn.
+pub struct View<'a> {
+    /// The names of the levels he came by.
+    pub names: &'a [String],
+    /// After the last name, never cut (a session's ` · Ctrl+] leaves`).
+    pub after: &'a str,
+    /// Line 2; none: the screen has no line 2.
+    pub status: Option<Vec<Bit>>,
+    pub screen: &'a Screen,
+    /// The page of the list or of the text he is on.
+    pub page: usize,
+    /// A text that follows its end is shown at its end.
+    pub at_end: bool,
+    pub foot: Option<Foot>,
+    /// The last line.
+    pub keys: &'a str,
+    pub roles: Roles,
+}
+
+/// What was drawn: which item each digit opens, and where the pages stand.
+#[derive(Clone, Debug, Default)]
+pub struct Drawn {
+    /// For the digits 1 to 9 (at 1 to 9): the item it opens, by its place among the screen's items.
+    pub digits: [Option<usize>; 10],
+    /// The page shown, and how many there are.
+    pub page: usize,
+    pub pages: usize,
+    /// Where the cursor stands, in a field.
+    pub cursor: Option<(u16, u16)>,
+    /// The widest line written, in columns.
+    pub widest: u16,
+    /// A menu's words did not fit above it: they are paged as a text is.
+    pub says_as_text: bool,
+}
+
+/// One line as it is written.
+#[derive(Clone, Debug, Default)]
+struct Line {
+    bits: Vec<(String, Style)>,
+    /// Pieces that are links: the column, the text, the address.
+    links: Vec<(u16, String, String)>,
+}
+
+impl Line {
+    fn of(bits: &[Bit], roles: Roles) -> Line {
+        let mut line = Line::default();
+        let mut x = 0;
+        for bit in bits {
+            let (words, style) = match bit {
+                Bit::Text(text, tone) => (text.clone(), roles.tone(*tone)),
+                Bit::Press(press) => match bit.link() {
+                    Some(address) => {
+                        line.links.push((x, press.label.clone(), address.to_owned()));
+                        (press.label.clone(), roles.link())
+                    }
+                    None => (press.label.clone(), if press.off { roles.quiet() } else { roles.plain_style() }),
+                },
+            };
+            x += wide(&words);
+            line.bits.push((words, style));
+        }
+        line
+    }
+
+    fn plain(words: impl Into<String>, style: Style) -> Line {
+        Line { bits: vec![(words.into(), style)], links: Vec::new() }
+    }
+
+    fn width(&self) -> u16 {
+        self.bits.iter().map(|(words, _)| wide(words)).sum()
+    }
+
+    /// Cut to `width` columns, with "…" where it did not fit.
+    fn cut(mut self, width: u16) -> Line {
+        if self.width() <= width {
+            return self;
+        }
+        let mut used = 0;
+        let mut kept = Vec::new();
+        for (words, style) in self.bits {
+            let room = width.saturating_sub(used);
+            if room == 0 {
+                break;
+            }
+            if wide(&words) < room {
+                used += wide(&words);
+                kept.push((words, style));
+            } else {
+                kept.push((cut(&format!("{words}…"), room), style));
+                break;
+            }
+        }
+        self.bits = kept;
+        // A link that is not whole is no link.
+        self.links.retain(|(x, text, _)| x + wide(text) < width);
+        self
+    }
+
+    fn write(&self, buf: &mut Buffer, x: u16, y: u16, width: u16) -> u16 {
+        let mut at = x;
+        for (words, style) in &self.bits {
+            let room = (x + width).saturating_sub(at);
+            if room == 0 {
+                break;
+            }
+            buf.set_stringn(at, y, words, usize::from(room), *style);
+            at += wide(words).min(room);
+        }
+        for (from, text, address) in &self.links {
+            crate::link::mark_at(buf, x + from, y, text, address);
+        }
+        at - x
+    }
+}
+
+/// The items of a screen, in order, as the digits count them: a menu's items, a list's rows without its
+/// section names (with what is pinned at 1 before them and what is pinned at 9 after), a text's items. A form
+/// is made a menu by the frame before it is drawn.
+pub fn items_of(screen: &Screen) -> Vec<&Item> {
+    let rows: Vec<&Item> = match &screen.body {
+        Body::Menu(items) | Body::Text { items, .. } | Body::Form { items, .. } => items.iter().collect(),
+        Body::List(rows) => rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Item(item) => Some(item),
+                Row::Section(_) => None,
+            })
+            .collect(),
+    };
+    screen.pinned.0.iter().chain(rows).chain(screen.pinned.1.iter()).collect()
+}
+
+/// The body as the drawer lays it: a head and a tail that keep the numbers 1 and 9 (what a list pins: the
+/// first screen's "Needs you" and "More"), the rows between, and whether the rows keep their own numbers.
+struct Laid<'a> {
+    head: Option<&'a Item>,
+    /// Each row with the section it stands in.
+    rows: Vec<(Option<&'a str>, &'a Item)>,
+    tail: Option<&'a Item>,
+    /// A menu: an item keeps its number on every page. A list: each page is numbered from 1.
+    fixed: bool,
+}
+
+fn laid(screen: &Screen) -> Laid<'_> {
+    let (head, tail) = (screen.pinned.0.as_ref(), screen.pinned.1.as_ref());
+    match &screen.body {
+        Body::Menu(items) | Body::Text { items, .. } | Body::Form { items, .. } => Laid { head, rows: items.iter().take(PAGE).map(|item| (None, item)).collect(), tail, fixed: head.is_none() && tail.is_none() },
+        Body::List(rows) => {
+            let mut section = None;
+            let mut all = Vec::new();
+            for row in rows {
+                match row {
+                    Row::Section(name) => section = Some(name.as_str()),
+                    Row::Item(item) => all.push((section, item)),
+                }
+            }
+            Laid { head, rows: all, tail, fixed: false }
+        }
+    }
+}
+
+/// True where a press of the item's digit does nothing: it is switched off, or has nothing to open.
+pub fn opens_nothing(item: &Item) -> bool {
+    item.press.as_ref().is_some_and(|press| press.off) || (item.press.is_none() && item.detail.is_empty())
+}
+
+fn item_line(number: usize, item: &Item, width: u16, roles: Roles) -> Line {
+    let off = opens_nothing(item);
+    // An item that opens nothing keeps its number, so the numbers never move; it is quiet, and a press of its
+    // digit says that it opens nothing here, and why (the frame).
+    let mut bits = vec![if off { muted(format!("{number:>2} ")) } else { t(format!("{number:>2} ")) }];
+    for bit in &item.label {
+        bits.push(match bit {
+            // An item that opens nothing is said quietly.
+            Bit::Text(text, Tone::Plain) if off => muted(text.clone()),
+            other => other.clone(),
+        });
+    }
+    if !item.note.is_empty() {
+        bits.push(muted(format!(" · {}", item.note)));
+    }
+    Line::of(&bits, roles).cut(width)
+}
+
+/// The acts line: `u Pause · h Halt · c Claude · d DEV`.
+fn acts_line(acts: &[LetterAct], width: u16, roles: Roles) -> Line {
+    let mut bits: Vec<Bit> = Vec::new();
+    for (at, act) in acts.iter().take(4).enumerate() {
+        if at > 0 {
+            bits.push(muted(" · "));
+        }
+        let off = act.press.off;
+        bits.push(if off { muted(format!("{} {}", act.letter.key(), act.short)) } else { t(format!("{} {}", act.letter.key(), act.short)) });
+    }
+    Line::of(&bits, roles).cut(width)
+}
+
+/// The keys line: its words are the terminal's own colour, the dots between them quiet.
+fn keys_line(keys: &str, width: u16, roles: Roles) -> Line {
+    let mut bits: Vec<Bit> = Vec::new();
+    for (at, part) in keys.split(" · ").enumerate() {
+        if at > 0 {
+            bits.push(muted(" · "));
+        }
+        bits.push(t(part));
+    }
+    Line::of(&bits, roles).cut(width)
+}
+
+/// Lines capped at `most`, the last ended with "…" where some were left out.
+fn capped(mut lines: Vec<Vec<Bit>>, most: usize, width: u16) -> Vec<Vec<Bit>> {
+    if lines.len() > most {
+        lines.truncate(most);
+        if let Some(last) = lines.last_mut() {
+            let words = plain(last);
+            *last = vec![t(format!("{}…", cut(&words, width.saturating_sub(1)).trim_end_matches('…')))];
+        }
+    }
+    lines
+}
+
+/// Draws the screen in `area`. Under the floor nothing of it is drawn: the frame says its one sentence.
+pub fn draw(area: Rect, buf: &mut Buffer, view: &View) -> Drawn {
+    let roles = view.roles;
+    let width = area.width.min(WIDEST);
+    let height = usize::from(area.height);
+    let screen = view.screen;
+    let mut drawn = Drawn { pages: 1, ..Drawn::default() };
+    if width == 0 || height == 0 {
+        return drawn;
+    }
+
+    // ---- what never gives way ----
+    let (before, last) = super::stack::line_one(view.names, view.after, width);
+    let mut top: Vec<Line> = vec![Line { bits: vec![(before, roles.quiet()), (last, roles.heading()), (view.after.to_owned(), roles.quiet())], links: Vec::new() }];
+    if let Some(status) = &view.status {
+        top.push(Line::of(status, roles).cut(width));
+    }
+    let keys = keys_line(view.keys, width, roles);
+    let field_width = width.saturating_sub(FIELD_MARK).max(2);
+    // The foot: the field, or the acts.
+    let mut foot: Vec<Line> = Vec::new();
+    let mut cursor_at: Option<(usize, u16)> = None;
+    if let Some(field) = &view.foot {
+        foot.push(Line::of(&field.head, roles).cut(width));
+        let shown = field.rows.len().clamp(1, FIELD_ROWS);
+        let first = usize::from(field.cursor.0).saturating_sub(shown - 1);
+        for (n, row) in field.rows.iter().skip(first).take(shown).enumerate() {
+            foot.push(Line { bits: vec![(if n == 0 && first == 0 { "> " } else { "  " }.to_owned(), roles.quiet()), (row.clone(), roles.plain_style())], links: Vec::new() });
+        }
+        if field.rows.is_empty() {
+            foot.push(Line::plain("> ", roles.quiet()));
+        }
+        cursor_at = Some((1 + usize::from(field.cursor.0).saturating_sub(first), FIELD_MARK + field.cursor.1));
+        if let Some(note) = &field.note {
+            foot.push(Line::plain(note.clone(), roles.quiet()).cut(width));
+        }
+        if let Some(refusal) = &field.refusal {
+            for line in capped(fold(&[t(format!("× {refusal}"))], width), REFUSAL_MOST, width) {
+                foot.push(Line::plain(plain(&line), roles.refusal()));
+            }
+        }
+    } else if !screen.acts.is_empty() {
+        foot.push(acts_line(&screen.acts, width, roles));
+    }
+    let fixed = top.len() + foot.len() + 1;
+
+    // ---- what gives way ----
+    // At most four lines; a link is never cut short (an address he must open whole), so the lines an
+    // address takes are not counted among the four.
+    let folded = fold_all(&screen.says, width);
+    let link_lines = folded.iter().filter(|line| line.iter().any(|bit| bit.link().is_some())).count();
+    let said = folded.len();
+    // A form has no page keys of its own (in a field n and p are text), so what it says is not capped at
+    // four: it takes the room the window has, and gives way from its last line up like any other.
+    let says_most = if screen.form || matches!(screen.body, Body::Form { .. }) { said } else { SAYS_MOST + link_lines };
+    let mut says = capped(folded.clone(), says_most, width);
+    // A refusal is the kernel's own words for what he just did: up to four lines of it, and the last to give way.
+    let mut refusal: Vec<Line> = match &screen.refusal {
+        Some(words) => capped(fold(&[t(format!("× {words}"))], width), REFUSAL_MOST, width).iter().map(|line| Line::plain(plain(line), roles.refusal())).collect(),
+        None => Vec::new(),
+    };
+    let body = laid(screen);
+    let typing = view.foot.is_some();
+    let mut blank = !body.rows.is_empty() || body.head.is_some() || body.tail.is_some();
+    let mut extras = true;
+    let total = body.rows.len();
+    let most = PAGE - usize::from(body.head.is_some()) - usize::from(body.tail.is_some());
+    let mut per = total.min(most);
+
+    let mut text = match &screen.body {
+        Body::Text { lines, follow, .. } => Some((fold_all(lines, width), *follow)),
+        _ => None,
+    };
+    // A menu that says more than fits above it is never cut short for good: what it says is then read as a
+    // text is, a screenful at a time by n and p, with the marker saying how much there is. Its items keep
+    // their numbers and their places. Where the window is so short that the items themselves must be paged,
+    // the items have the page keys, and what is cut ends with "…".
+    // An address is never parted over two screenfuls: a screen that says one keeps its lines as they are.
+    if text.is_none() && body.fixed && !typing && link_lines == 0 && !screen.form && !matches!(screen.body, Body::Form { .. }) {
+        let refused = match &screen.refusal {
+            Some(words) => fold(&[t(format!("× {words}"))], width).len().min(REFUSAL_MOST),
+            None => 0,
+        };
+        let unders = body.rows.iter().filter(|(_, item)| item.under.is_some()).count();
+        // The blank line and the lines under items give way before any word does, as they always did.
+        let least = fixed + refused + total;
+        let fits_capped = said <= SAYS_MOST + link_lines && least + said <= height;
+        let items_fit = least + 2 <= height;
+        if !fits_capped && items_fit {
+            text = Some((folded.clone(), false));
+            says.clear();
+            drawn.says_as_text = true;
+            // The blank line stays only where four lines of the words and their marker have room beside it.
+            blank = blank && least + unders + 1 + SAYS_MOST < height;
+        }
+    }
+
+    // The rows of the page he is on, and the lines they take, for a page of `per` rows.
+    let page_of = |per: usize, extras: bool| {
+        let count = if per == 0 { 1 } else { total.div_ceil(per).max(1) };
+        let page = view.page.min(count - 1);
+        let rows = &body.rows[(page * per).min(total)..((page + 1) * per).min(total)];
+        let mut lines = rows.len() + usize::from(body.head.is_some()) + usize::from(body.tail.is_some());
+        if extras {
+            let mut section = None;
+            for (name, item) in rows {
+                if *name != section && name.is_some() {
+                    lines += 1;
+                }
+                section = *name;
+                lines += usize::from(item.under.is_some());
+            }
+            lines += usize::from(body.head.is_some_and(|item| item.under.is_some())) + usize::from(body.tail.is_some_and(|item| item.under.is_some()));
+        }
+        (count, page, lines)
+    };
+    let text_floor = if text.is_some() { 1 } else { 0 };
+    loop {
+        let (count, _, lines) = page_of(per, extras);
+        let marker = usize::from(count > 1 && !typing);
+        let need = fixed + marker + says.len() + refusal.len() + usize::from(blank) + lines + text_floor;
+        if need <= height {
+            break;
+        }
+        if blank {
+            blank = false;
+        } else if extras {
+            extras = false;
+        } else if !says.is_empty() {
+            says.pop();
+        } else if per > 4.min(total) && text.is_none() {
+            per -= 1;
+        } else if !refusal.is_empty() {
+            // The refusal is the last of the says to go, from its last line up.
+            refusal.pop();
+        } else {
+            break;
+        }
+    }
+    let (count, page, item_lines) = page_of(per, extras);
+    drawn.page = page;
+    drawn.pages = count;
+    // What the window had no room for is marked where it was cut.
+    if says.len() < said.min(says_most)
+        && let Some(last) = says.last_mut()
+        && last.iter().all(|bit| bit.link().is_none())
+    {
+        let words = plain(last);
+        *last = vec![t(format!("{}…", cut(&words, width.saturating_sub(1)).trim_end_matches('…')))];
+    }
+
+    // ---- the lines, top to bottom ----
+    let mut lines: Vec<Line> = top;
+    lines.extend(says.iter().map(|line| Line::of(line, roles)));
+    lines.extend(refusal);
+    let mut marker: Option<String> = (count > 1 && !typing).then(|| {
+        let first = page * per + 1;
+        let last = ((page + 1) * per).min(total);
+        let what = if body.head.is_some() { format!("{} ", screen.name) } else { String::new() };
+        format!("{what}{first}-{last} of {total} · n next · p before")
+    });
+    if let Some((text, follow)) = &text {
+        // The room the text has: what the rest leaves.
+        let used = lines.len() + foot.len() + 1 + usize::from(blank) + item_lines;
+        let mut room = height.saturating_sub(used).max(1);
+        if text.len() > room {
+            // The marker takes a line of the room it speaks of.
+            room = room.saturating_sub(1).max(1);
+            let count = pages(room, text.len());
+            let page = if *follow && view.at_end { count - 1 } else { view.page.min(count - 1) };
+            let first = first_of_page(page, room, text.len());
+            drawn.page = page;
+            drawn.pages = count;
+            lines.extend(text[first..(first + room).min(text.len())].iter().map(|line| Line::of(line, roles).cut(width)));
+            if !typing {
+                marker = Some(format!("{}-{} of {} · n next · p before", first + 1, (first + room).min(text.len()), text.len()));
+            }
+        } else {
+            lines.extend(text.iter().map(|line| Line::of(line, roles).cut(width)));
+        }
+    }
+    if blank {
+        lines.push(Line::default());
+    }
+    let mut number = 1;
+    if let Some(head) = body.head {
+        lines.push(item_line(1, head, width, roles));
+        drawn.digits[1] = Some(0);
+        number = 2;
+        if let (true, Some(under)) = (extras, &head.under) {
+            lines.push(Line::plain(format!("   {under}"), roles.quiet()).cut(width));
+        }
+    }
+    let offset = usize::from(body.head.is_some());
+    let mut section = None;
+    let rows = &body.rows[(page * per).min(total)..((page + 1) * per).min(total)];
+    for (at, (name, item)) in rows.iter().enumerate() {
+        let index = page * per + at;
+        if extras && *name != section
+            && let Some(name) = name
+        {
+            lines.push(Line::plain((*name).to_owned(), roles.heading()).cut(width));
+        }
+        section = *name;
+        let digit = if body.fixed { index + 1 } else { number + at };
+        lines.push(item_line(digit, item, width, roles));
+        if digit <= PAGE {
+            drawn.digits[digit] = Some(index + offset);
+        }
+        if let (true, Some(under)) = (extras, &item.under) {
+            lines.push(Line::plain(format!("   {under}"), roles.quiet()).cut(width));
+        }
+    }
+    if let Some(tail) = body.tail {
+        lines.push(item_line(PAGE, tail, width, roles));
+        drawn.digits[PAGE] = Some(total + offset);
+        if let (true, Some(under)) = (extras, &tail.under) {
+            lines.push(Line::plain(format!("   {under}"), roles.quiet()).cut(width));
+        }
+    }
+    if typing {
+        // The items stand above the field as room allows, and are not live while he types.
+        drawn.digits = [None; 10];
+        let room = height.saturating_sub(foot.len() + 1);
+        if lines.len() > room {
+            lines.truncate(room.max(2));
+            if lines.len() > 2 {
+                let last = lines.len() - 1;
+                lines[last] = Line::plain(" …", roles.quiet());
+            }
+        }
+    }
+    if let Some(marker) = marker {
+        lines.push(Line::plain(marker, roles.quiet()).cut(width));
+    }
+    // What cannot fit even so is cut above the foot: the acts (or the field) and the keys are never dropped.
+    let room = height.saturating_sub(foot.len() + 1);
+    if lines.len() > room {
+        lines.truncate(room);
+    }
+    let foot_from = lines.len();
+    lines.extend(foot);
+    lines.push(keys);
+    lines.truncate(height);
+    for (row, line) in lines.iter().enumerate() {
+        let written = line.write(buf, area.x, area.y + row as u16, width);
+        drawn.widest = drawn.widest.max(written);
+    }
+    if let Some((row, column)) = cursor_at {
+        let y = foot_from + row;
+        if y < height {
+            drawn.cursor = Some((area.x + column.min(field_width + FIELD_MARK - 1), area.y + y as u16));
+        }
+    }
+    drawn
+}
