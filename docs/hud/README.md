@@ -30,15 +30,21 @@ Try **Features → Find a friend**. The main pane changes in place. The metrics,
 
 ![Jump between Features using the breadcrumb menu while the Agent stays in place](navigation.png)
 
-This version tries removing the zoom rail. Tabs take you to a collection, breadcrumbs show the path and menus let you jump. A Task still has an address under its Feature. Try on DEV stays visible. The tradeoff is that the full hierarchy is no longer on screen. Test whether someone new can find a Task and get back to the Product.
+This version tries removing the zoom rail. Tabs take you to a collection, breadcrumbs show the path and menus let you jump. A Task still has an address under its Feature. Show on DEV stays beside the Product name. The tradeoff is that the full hierarchy is no longer on screen. Test whether someone new can find a Task and get back to the Product.
 
-**Docs** opens Lantern’s vision, spec, study, working agreements and individual briefs. Try opening the lookup spec from either Docs or Find a friend. **Menu → Provost guide** opens the public README for help using Provost.
+**Docs** opens Lantern’s vision, spec, study, working agreements and individual briefs. Try opening the lookup spec from either Docs or Find a friend. The header **Menu** drops down beneath its button. Press Escape or click outside to close it. **Menu → Provost guide** opens the public README for help using Provost.
 
 **Provost Agent** automatically selects the current view. On Products, you can ask about all Products. Open Lantern → Features → Find a friend and the context follows you from the Product to its Features list to that specific Feature. The same applies to documents, metrics, breadcrumb jumps, direct links and Back.
 
 Use **About** to override the selection for this view. Moving to a different view restores automatic selection. Each context keeps its own unsent draft until reload. Asking about all Products grants no authority to change them.
 
-Voice sits beside Send and the conversation grows upward from the composer. Hide or show the Agent from the header. Drag the divider or focus it and use the arrow keys. Double-click to reset. The browser remembers the size and visibility when local storage is available. On narrow screens the panel moves below the work.
+The compact input grows as you type. Enter sends and Shift+Enter adds a line. The microphone sits beside Send. The conversation grows upward from the composer. Hide or show the Agent from the header. Drag the divider or focus it and use the arrow keys. Double-click to reset. The browser remembers the size and visibility when local storage is available. On narrow screens the panel moves below the work.
+
+## Show on DEV
+
+Select **Show on DEV** beside Lantern or press **d** in the terminal study. A new tab opens with the Provost Agent over a sample library. Choose **Point to an element**, then select the search field or Share book. The Agent’s About control follows your selection. Fold the overlay to use the library. The example runs locally and never contacts a DEV server.
+
+![Provost Agent over Lantern with the recipient field selected](dev.png)
 
 ## All Products
 

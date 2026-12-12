@@ -88,6 +88,11 @@ details{position:relative}
 summary{cursor:pointer;list-style:none;padding:3px 6px;color:#ffdc9f}
 summary:hover,details[open] summary{background:#583f28;border-radius:4px}
 .jump{position:absolute;top:100%;left:-14px;background:var(--paper);padding:6px;border-radius:7px;box-shadow:0 6px 24px #21130738;min-width:195px;border:1px solid var(--line);z-index:3}
+.global .jump{position:absolute;inset:calc(100% + 5px) 0 auto auto;width:min(236px,90vw);max-height:calc(100dvh - 160px);overflow:auto;font-size:14px}
+.global .jump button{display:block;width:100%;padding:8px 12px;color:var(--ink)}
+.global .jump button:is(:hover,:focus){background:var(--base);text-decoration:none}
+.global .jump hr{border:0;border-top:1px solid var(--line);margin:4px}
+.global .jump button:last-child{color:var(--rust)}
 .jump a{display:block;padding:8px 12px;text-decoration:none;color:var(--ink)}
 .jump a:hover,.jump a:focus{background:var(--base)}
 main{width:100%;max-width:1360px;min-width:0;margin:0 auto}
@@ -101,8 +106,19 @@ nav a:last-child{margin-left:auto}
 .thread{margin-top:auto;overflow:auto;display:flex;flex-direction:column;gap:18px}
 .thread>*{flex:none}
 .chat form{margin:0;border-top:1px solid var(--line);padding-top:14px}
-.chat select,textarea{width:100%;font:inherit;background:var(--paper);color:inherit}
-textarea{display:block;resize:vertical;margin-top:9px;border:1px solid #9e805a;border-radius:6px;padding:10px}
+.composer{background:var(--paper);font-size:13px}
+.chat .composer{margin:0 -20px -12px;padding:10px 14px 14px}
+.aboutBox{position:relative;display:block;padding:7px 26px 7px 11px;background:#fbf2df;border:1px solid #997040;border-radius:8px}
+.aboutBox:after{content:'▾';position:absolute;right:12px;top:13px;pointer-events:none}
+.aboutBox:focus-within{outline:2px solid #b16f16}
+.aboutBox span{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.aboutBox .hint{color:var(--dim);font-size:12px}
+.aboutBox select{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.sayrow{display:flex;align-items:flex-end;gap:6px;margin:9px 0}
+.mic{flex:none;width:34px;height:34px;border-radius:50%;background:var(--dark);display:grid;place-items:center}
+.mic:hover{background:#694121}
+.mic svg{width:16px;height:16px;fill:none;stroke:var(--paper);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sayrow textarea{flex:1;min-width:0;height:36px;min-height:36px;max-height:30vh;border:1px solid #997040;border-radius:8px;padding:8px 10px;font:inherit;line-height:18px;resize:none;color:inherit;background:var(--paper)}
 .entry button:first-child{margin-right:auto}
 #grip{cursor:ew-resize;position:absolute;left:-6px;top:0;width:12px;height:100%;touch-action:none;display:grid;place-items:center}
 #grip:before{content:'';height:48px;width:4px;background:#aa8b60;border:2px solid var(--base);border-radius:6px}
@@ -128,6 +144,24 @@ nav{gap:12px;font-size:13px;margin:8px 0 15px}nav a{padding:5px 0}
 h1{font-size:29px}h2{font-size:22px}.split{flex-wrap:wrap;gap:7px}footer button:first-of-type{margin:0}
 #console{font-size:min(2.03vw,15px);padding:.4em}
 }
+.show{display:inline-block;text-decoration:none;white-space:nowrap}
+.show:hover{background:#60432b}
+.library{min-height:calc(100dvh - var(--review));padding:30px 5vw;background:#e6efed;color:#183e38}
+.library article{margin:10vh 0;width:min(480px,100%);background:white;border-radius:14px;padding:clamp(20px,4vw,58px)}
+.library h1,.library h3{margin:22px 0 8px}
+.library input{width:100%;margin:6px 0 16px}
+.library input{background:white;border-color:#639488}
+.library .btn{background:#184f47;color:white}
+.pointing [data-part]{outline:2px dashed #b65b15;cursor:crosshair}
+#overlay{position:fixed;right:16px;bottom:16px;width:min(360px,calc(100vw - 32px));background:var(--paper);border-radius:10px;overflow:auto;max-height:88dvh;box-shadow:0 5px 32px #29160940;font-size:14px}
+#overlay summary{padding:12px 16px;background:var(--dark);font-weight:bold}
+#overlay summary span{float:right}
+#overlay[open] summary span{transform:rotate(180deg)}
+.inside{padding:16px}
+.inside p{margin:8px 0 14px}
+.inside form{margin-top:14px}
+
+@media(max-width:960px){.library article{margin:30px 0}.library{padding-bottom:510px}}
 </style>
 <div id="review"><b>Design study</b> · Sample data
 <select id="surface" aria-label="Surface"><option>Browser</option><option>Terminal 80×24</option><option>Terminal 45×20</option></select>
@@ -163,8 +197,95 @@ function metrics(empty=false){
  const values=[['Velocity','+0.116 <em>behind</em>',chart(false),'Last 12 readings'],['Pace','42 <em>min</em>',chart(true),'60 min standard'],['Estimate','Mar 26','Due Mar 31','3 Features left'],['Needs you',attention?'1':'0',attention?s[4]:'Nothing pending',attention?'Review →':'']]
  return values.map(([key,value,extra,note])=>btn('<small>'+key+'</small><b class="'+(key==='Needs you'&&attention&&!empty?'warn':'')+'">'+(empty?(key==='Needs you'?'0':'—'):value)+'</b>'+(empty?'':'<div>'+extra+'</div><p>'+note+'</p>'),empty?'Quill':key,'metric')).join('')
 }
+function showDev(){
+ return '<a class="btn primary show" href="#DEV-'+i+'" target="_blank" rel="noopener" title="Open Lantern on DEV with the Provost overlay in a new tab">Show on DEV ↗</a>'
+}
+function composer(id,choices,current,automatic){
+ const options=choices.map(([k,title])=>'<option value="'+k+'" '+(k===current?'selected':'')+'>'+title+'</option>').join('')
+ return `<form class="composer"><label class="aboutBox">
+ <span>About <b></b></span><span class="hint"></span>
+ <select id="${id}" aria-label="About" data-auto="${automatic}">${options}</select></label>
+ <div class="sayrow"><textarea id="draft" required rows="1" aria-label="Ask or tell Provost" placeholder="Ask or tell Provost" title="Enter sends. Shift and Enter starts a new line."></textarea>
+ <button class="mic" type="button" data-key="Voice" aria-label="Speak" title="Speak"><svg viewBox="0 0 16 16"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2"/></svg></button>
+ <button class="mic" aria-label="Send" title="Send"><svg viewBox="0 0 16 16"><path d="M8 14V2M2.5 7.5 8 2l5.5 5.5"/></svg></button></div>
+ ${btn('Give a file with your words','File','text')}</form>`
+}
+function bindComposer(){
+ const select=$('about')||$('devAbout')
+ if(!select)return
+ const box=select.parentElement
+ const draft=$('draft')
+ function resize(){
+  draft.style.height='36px'
+  draft.style.height=draft.scrollHeight+2+'px'
+ }
+ function sync(){
+  const [kind,name]=select.selectedOptions[0].text.split(' · ')
+  box.querySelector('b').textContent=name||kind
+  box.querySelector('.hint').textContent=(name?kind+' · ':'')+(select.value===select.dataset.auto?'Selected for you':'Picked by you')
+  if(select.id==='about')target=select.value
+  draft.value=drafts.get(select.value)||''
+  resize()
+ }
+ select.onchange=sync
+ draft.oninput=()=>{drafts.set(select.value,draft.value);resize()}
+ draft.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){
+   e.preventDefault()
+   draft.form.requestSubmit()
+  }
+ }
+ sync()
+}
+function devPreview(){
+ return `<div class="library">
+ <div class="split"><h2>Lantern</h2>${link('Product','Return to HUD')}</div>
+ <article><small>My library / Fiction</small><h1>The Secret Garden</h1>
+ <p>Frances Hodgson Burnett</p>
+ <h3>Share this book</h3>
+ <label for="reader">Find a friend</label>
+ <input id="reader" data-part="Find a friend" placeholder="Search by name">
+ <div class="split" id="friend"><b>Sam Taylor</b><button class="btn" data-part="Share book">Share book</button></div>
+ <p id="feedback" role="status"></p></article></div>
+ <details open id="overlay"><summary>Provost Agent · DEV <span>⌃</span></summary>
+ <div class="inside">
+ ${link('Product','Lantern')} › Main line › Share a book
+ <p>Velocity +0.116 · Pace 42 min · Mar 26 · Needs you ${Number(attention)}</p>
+ <small>What changed</small>
+ <p>Recipient lookup and delivery passed. Sharing under 60 seconds · ${s[0]} · ${s[1]}.</p>
+ <button class="btn" id="point" aria-pressed="false">Point to an element</button>
+ ${composer('devAbout',[['Screen','Screen · Share a book'],['Product','Product · Lantern'],['FEA-007','Feature · Find a friend'],['FEA-008','Feature · Send a book']],'Screen','Screen')}
+ </div></details>`
+}
+function bindDev(){
+ const point=$('point')
+ const pick=on=>{
+  point.setAttribute('aria-pressed',on)
+  point.textContent=on?'Cancel pointing':'Point to an element'
+  document.querySelector('.library').classList.toggle('pointing',on)
+ }
+ point.onclick=()=>pick(point.getAttribute('aria-pressed')!=='true')
+ $('overlay').ontoggle=()=>{if(!$('overlay').open)pick(false)}
+ $('reader').oninput=e=>{
+  const match='sam taylor'.includes(e.target.value.trim().toLowerCase())
+  $('friend').style.display=match?'':'none'
+  $('feedback').textContent=match?'':'No friends found.'
+ }
+ document.querySelector('.library').onclick=e=>{
+  const part=e.target.dataset.part
+  if(!part)return
+  if(point.getAttribute('aria-pressed')==='true'){
+   const select=$('devAbout')
+   select.options[4]=new Option('Element · '+part,part,true,true)
+   select.selectedIndex=4
+   select.onchange()
+   pick(false)
+   $('overlay').querySelector('textarea').focus()
+  }else if(part==='Share book')$('feedback').textContent='Sample only. Nothing was sent.'
+ }
+}
 function product(nav){
- const top='<div class="split"><h1>Lantern</h1>'+btn('Release 2 · 9 of 12 Features done ›','Releases','muted')+'</div>'+
+ const top='<div class="split"><div class="flex"><h1>Lantern</h1>'+showDev()+'</div>'+btn('Release 2 · 9 of 12 Features done ›','Releases','muted')+'</div>'+
  '<p class="lead">Help readers keep a personal library and share books with friends.</p><div class="metrics">'+metrics()+'</div>'+
  nav
  const content=page==='Product'?
@@ -173,7 +294,7 @@ function product(nav){
  rows.map(([goal,result,status,color],n)=>btn('<b>'+goal+'</b><span>'+result+'</span><span class="badge '+color+'">'+status+'</span><i>›</i>',keys[n],'row'+(!n&&i!==1?' focus':''))).join('')+'</div>'+
  '<div class="next"><small>'+btn('RUN-018 ›','Runs')+' &nbsp; · &nbsp; '+(attention?'Needs you':i===4?'Waiting':'Now')+'</small>'+s[2]+(attention?' '+btn('Review','Needs you','text'):'')+'</div>':
  section()
- return top+content+'<footer><span>Record synced · 14:29 UTC</span>'+btn('Cost and limits')+btn('Try on DEV','DEV')+btn('Pause','Pause','btn')+btn('Halt','Halt','btn')+'</footer>'
+ return top+content+'<footer><span>Record synced · 14:29 UTC</span>'+btn('Cost and limits')+btn('Pause','Pause','btn')+btn('Halt','Halt','btn')+'</footer>'
 }
 function portfolio(){
  return '<div class="split"><h1>Your Products</h1><div class="flex">'+btn('+ New Product','New','btn')+btn('Bring in a Product','Bring','btn')+'</div></div>'+
@@ -231,22 +352,27 @@ function agent(){
  return '<section class="chat" id="agent"><div id="grip" tabindex="0" role="separator" aria-label="Resize Provost Agent" aria-orientation="vertical" title="Drag or use arrow keys. Double-click to reset."></div>'+
  '<h3>Provost Agent</h3>'+
  '<div class="thread">'+(all||page==='Quill'?(target==='Products'?'<p>Ask about work across all Products. Choose a Product to give it direction.</p>':'<p>Ask a question or give direction about this Product.</p>'):'<div class="mine"><small>You · 14:20</small>Both sharing Features are done. Can readers share a book in under a minute?</div><div><small>Provost Agent · 14:29</small><p>'+(['The check took 75 seconds. Readers spent 32 seconds looking up a friend.','Yes. The check took 48 seconds.','We only have two of the five required trials.'][i]||'The latest complete check took 75 seconds.')+'</p><br>'+link('Sharing','See the sharing check ›','text')+'</div>')+'</div>'+
- '<form><label for="about"><small>About · '+(target!==own?'Selected by you':'Auto-selected')+'</small></label><select required id="about">'+choices.map(([k,title])=>'<option value="'+k+'" '+(target===k?'selected':'')+'>'+title+'</option>').join('')+'</select>'+
- '<textarea required rows="2" id="draft" aria-label="Ask or tell Provost" placeholder="'+(target==='Products'?'Ask about all Products':'Ask or tell Provost')+'"></textarea><div class="entry">'+btn('+ File','File','text')+btn('Voice','Voice','btn')+'<button class="btn primary">Send ↑</button></div></form></section>'
+ composer('about',choices,target,own)+'</section>'
+}
+const guide='<a href="https://github.com/buwilliams/provost#readme" target="_blank" rel="noopener">Provost guide ↗</a>'
+function headerMenu(){
+ return '<details class="global"><summary class="btn">☰ Menu</summary><div class="jump">'+
+ link('Products')+btn('New Product','New')+btn('Bring in a Product','Bring')+'<hr>'+
+ btn('Sessions')+btn('Machines')+btn('Tokens')+guide+'<hr>'+btn('Sign out')+btn('Halt everything')+'</div></details>'
 }
 function browser(){
  const crumbs=trail().map(crumb).join('<span>›</span>')
  const nav='<nav aria-label="Lantern">'+tabs.map(k=>link(k,k,k===tabOf(page)?'active':'')).join('')+'</nav>'
  const content=all?portfolio():page==='Quill'?section():product(nav)
  return '<header><strong>Provost</strong><div class="path">'+crumbs+'</div><time>Mar 21 · 14:30 UTC</time>'+
- '<button class="btn" data-key="Toggle" aria-controls="agent" aria-expanded="'+!folded+'">'+(folded?'Show':'Hide')+' Agent</button>'+btn('☰ Menu','Menu','btn')+'</header>'+
+ '<button class="btn" data-key="Toggle" aria-controls="agent" aria-expanded="'+!folded+'">'+(folded?'Show':'Hide')+' Agent</button>'+headerMenu()+'</header>'+
  '<div class="layout'+(folded?' folded':'')+'"><main>'+content+'</main>'+agent()+'</div>'
 }
 function section(){
  const [body,links]=records()[page]
  const title=docs.includes(page)?'Docs / '+page:keys.includes(page)?'Outcome / '+label(page):page
  return '<h2 tabindex="-1">'+title+'</h2><div class="sheet detail"><p>'+body+'</p>'+
- links.map(k=>((k in records()&&!actions.includes(k))||k==='Products')?link(k,label(k)+' ›','link'):btn(k+' ›',k,'link')).join('')+'</div>'
+ links.map(k=>k==='DEV'?showDev():((k in records()&&!actions.includes(k))||k==='Products')?link(k,label(k)+' ›','link'):btn(k+' ›',k,'link')).join('')+'</div>'
 }
 function terminal(narrow){
  const w=narrow?45:80, rule='─'.repeat(w)
@@ -275,8 +401,11 @@ function render(){
  attention=[3,5,6].includes(i)
  s=situations[i]
  rows=names.map((name,n)=>[name,n?evidence[n]:s[0],n?n===3?'Planned':'Met':s[1],n===3?'':n||i===1?'good':'warn'])
- $('view').innerHTML=$('surface').selectedIndex?terminal($('surface').selectedIndex===2):browser()
- bindAgent()
+ const dev=page==='DEV'&&!$('surface').selectedIndex
+ $('view').innerHTML=dev?devPreview():$('surface').selectedIndex?terminal($('surface').selectedIndex===2):browser()
+ if(dev)bindDev()
+ else bindAgent()
+ bindComposer()
  document.body.style.setProperty('--review',$('review').offsetHeight+'px')
 }
 function records(){
@@ -323,6 +452,10 @@ const actions=['Halt','Pause','Halt everything','Talk','Menu']
 function route(){
  let k
  try{k=decodeURIComponent(location.hash.slice(1))}catch{}
+ if(/^DEV-[0-6]$/.test(k)){
+  $('sample').selectedIndex=Number(k.slice(4))
+  k='DEV'
+ }
  if(!['Products','Product'].includes(k)&&(!Object.hasOwn(records(),k)||actions.includes(k)))k='Product'
  if(k!==page)target=''
  page=k
@@ -350,9 +483,6 @@ function remember(){
 function bindAgent(){
  if(!$('grip'))return
  size()
- $('draft').value=drafts.get(target)||''
- $('draft').oninput=e=>drafts.set(target,e.target.value)
- $('about').onchange=e=>{target=e.target.value;render();$('about').focus()}
  const g=$('grip')
  g.onpointerdown=e=>g.setPointerCapture(e.pointerId)
  g.onpointermove=e=>{if(g.hasPointerCapture(e.pointerId)){width=innerWidth-e.clientX;size()}}
@@ -369,6 +499,7 @@ function bindAgent(){
 window.onresize=size
 function openPage(k){
  const d=$('detail')
+ if(k==='DEV'){window.open('#DEV-'+i,'_blank','noopener');return}
  if(!$('surface').selectedIndex){
   if(k==='Toggle'||k==='Talk'){
    folded=k==='Talk'?false:!folded
@@ -389,14 +520,20 @@ function openPage(k){
  stack.push(k)
  d.innerHTML='<div class="split"><h2 id="title"></h2>'+btn('Close ×','close')+'</div><p></p>'+(k==='Talk'?'<form class="entry"><input required aria-label="Direction" placeholder="Ask or tell Provost"><button class="btn">Send</button></form>':'')+links.map(x=>btn(x+' ›',x,'link')).join('')+'<br><div class="split">'+(stack.length>1?btn('← Back','back'):'')+'<small>Sample only · No actions sent</small></div>'
  if(pages[k]&&!actions.includes(k)&&!links.includes('Talk'))d.querySelector('p').insertAdjacentHTML('afterend',btn('Talk about '+label(k),'Talk','link'))
- if(k==='Menu')d.querySelector('p').insertAdjacentHTML('afterend','<a class="link" href="https://github.com/buwilliams/provost#readme" target="_blank" rel="noopener">Provost guide ↗</a>')
+ if(k==='Menu')d.querySelector('p').insertAdjacentHTML('afterend',guide)
  $('title').textContent=k
  d.querySelector('p').textContent=body
  d.showModal()
  d.scrollTop=0
 }
+document.addEventListener('focusin',e=>{
+ for(const el of document.querySelectorAll('header details[open]'))if(!el.contains(e.target))el.open=false
+})
 document.onclick=e=>{
- for(const el of document.querySelectorAll('details[open]'))if(!el.contains(e.target)||e.target.closest('a'))el.open=false
+ for(const el of document.querySelectorAll('header details[open]'))if(!el.contains(e.target)||e.target.closest('a,button')){
+  if(el.contains(e.target))el.querySelector('summary').focus()
+  el.open=false
+ }
  const b=e.target.closest('[data-key]')
  if(!b)return
  e.preventDefault()
@@ -408,7 +545,7 @@ document.onclick=e=>{
 $('detail').onclose=()=>stack=[]
 document.onsubmit=e=>{e.preventDefault();openPage('Draft only')}
 document.onkeydown=e=>{
- if(e.key==='Escape')for(const el of document.querySelectorAll('details[open]')){el.open=false;el.querySelector('summary').focus()}
+ if(e.key==='Escape')for(const el of document.querySelectorAll('header details[open]')){el.open=false;el.querySelector('summary').focus()}
  if(!$('surface').selectedIndex||$('detail').open||e.target.matches('select,input')||e.ctrlKey||e.metaKey||e.altKey)return
  const k=(all?{1:'Needs you',2:'Product',3:'Quill',9:'Menu',h:'Halt everything',a:'New',b:'Bring',w:'Web'}:
  {1:'Needs you',2:'Changes',3:'Outcomes',4:'Releases',5:'Runs',6:'Measures',7:'Cost and limits',8:'Configure',9:'More',f:'Docs',u:'Pause',h:'Halt',c:'Session',d:'DEV',Tab:'Talk',Escape:'Products'})[e.key]
