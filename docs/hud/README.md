@@ -1,6 +1,6 @@
 # Coming back to Provost
 
-**Second proposal for the browser and terminal HUDs** · [Released design](../readme/hud.png) · [Interactive example](preview.html)
+**Third proposal for the browser and terminal HUDs** · [Released design](../readme/hud.png) · [Interactive example](preview.html)
 
 A reader should be able to share a book in under a minute. Both sharing Features passed. **The reader took 75 seconds.** The agent is trying a faster lookup. You can leave it working.
 
@@ -16,6 +16,18 @@ The first line gives the purpose in the owner’s words. The Release count tells
 
 Read across any row to compare the goal with the latest check. Follow sharing to either Feature or the shared Run report. Switch to **Incomplete check**. Two trials out of five leave the result unverified. Switch to **Decision**. Now the same missed goal requires your attention. A failed check alone needn’t interrupt you.
 
+## Moving around
+
+Try **Features → Find a friend**. The main pane changes in place. The metrics, tabs and Agent stay put. Select a breadcrumb to go up, or open its arrow to jump sideways. In the picture, the Features menu takes you straight to Send a book. Copy the address, reload or use Back to revisit a record. The standalone study uses URL fragments. A live version would keep the existing HUD addresses.
+
+![Jump between Features using the breadcrumb menu while the Agent stays in place](navigation.png)
+
+This version tries removing the zoom rail. Tabs take you to a collection, breadcrumbs show the path and menus let you jump. A Task still has an address under its Feature. Try on DEV stays visible. The tradeoff is that the full hierarchy is no longer on screen. Test whether someone new can find a Task and get back to the Product.
+
+**Docs** opens Lantern’s vision, spec, study, working agreements and individual briefs. Try opening the lookup spec from either Docs or Find a friend. **Menu → Provost guide** opens the public README for help using Provost.
+
+**Provost Agent** follows the record you open. Use About to direct a message to a different part of the structure without leaving the page. Each context keeps its own unsent draft until reload. Voice sits beside Send and the conversation grows upward from the composer. Hide or show the Agent from the header. Drag the divider or focus it and use the arrow keys. Double-click to reset. The browser remembers the size and visibility when local storage is available. On narrow screens the panel moves below the work.
+
 ## All Products
 
 ![Products with a named next step, comparable metrics and a second Product with no readings](products.png)
@@ -26,7 +38,7 @@ Keep the owner’s order and the same four columns for each Product. Name the Pr
 
 ![Terminal at 80 columns by 24 lines](terminal.png)
 
-At 45×20, shorten the labels and drop the charts first. Keep the readings, goal, observation, verdict and next action. Try **Esc** for Products, **2** for Lantern, **5** for the Run and **6** for metric details.
+At 45×20, shorten the labels and drop the charts first. Keep the readings, goal, observation, verdict and next action. Press **f** for Docs. Try **Esc** for Products, **2** for Lantern, **5** for the Run and **6** for metric details.
 
 ![Compact terminal with four readings and four comparisons](compact.png)
 
@@ -37,10 +49,10 @@ At 45×20, shorten the labels and drop the charts first. Keep the readings, goal
 | Velocity, Pace, Estimate, Needs you | Remove the four repeated Product tabs | Select a reading for its history, inputs or action list. Terminal keys 6 and 1 stay. |
 | Product purpose and Outcome results | Compare intent and evidence on one line | Open the Outcome for checks and individual Features. Keep the shared account on the Run. |
 | Current work or hold | Show one next step with its scope | Changes and Runs keep history, sessions and logs. Show every urgent warning even when several apply. |
-| Rail, breadcrumb and conversation | Keep navigation and direction in familiar places | Retain the full contract hierarchy, scoped files, voice and session access. |
+| Breadcrumbs, tabs and conversation | Replace the zoom rail with direct jumps | Retain the full contract hierarchy, scoped files, voice and session access. |
 | Pause, Halt, DEV and cost controls | Group less frequent Product actions under More | Keep Configure, variations, reports and record management distinct from the installation Menu. |
 
-The terminal keeps 2 Changes, 3 Outcomes including Features, 4 Releases, 5 Runs, 7 Limits, 8 Configure and 9 More. Keep Tab for direction, u for pause or resume, h for halt, c for a session and d for DEV. Preserve existing URLs, permissions, confirmations and scope on both surfaces.
+The terminal keeps 2 Changes, 3 Outcomes including Features, 4 Releases, 5 Runs, 7 Limits, 8 Configure and 9 More. Keep Tab for direction, u for pause or resume, h for halt, c for a session and d for DEV. In a live implementation, preserve existing URLs, permissions, confirmations and scope on both surfaces.
 
 ## Before changing the live HUD
 
