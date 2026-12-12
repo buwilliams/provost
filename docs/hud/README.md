@@ -28,7 +28,7 @@ The records are fictional. Local edits, drafts, assignments and pause state rese
 
 Hide the Agent using the panel icon beside Menu. Both of these paths still work.
 
-1. **Revise a goal.** Open the sharing Outcome and choose **Edit Markdown**. Change both occurrences of 60 to 45. Review the diff and save. The new goal is unverified. The old observation still reads 75 seconds against the original 60-second goal. Open Docs and follow the sharing entry to see the same revision. To test a stale draft, choose **Simulate concurrent edit** while editing.
+1. **Revise a goal.** Open the sharing Outcome and choose **Edit Markdown**. Change both occurrences of 60 to 45. Review the diff and save. The preview treats a revised goal as having no current test result. The old observation still reads 75 seconds against the original 60-second goal. Open Docs and follow the sharing entry to see the same revision. To test a stale draft, choose **Simulate concurrent edit** while editing.
 2. **Move unfinished work.** Open **Features → Cache notes → Record actions → Move Feature**. Change only Release to Release 3 and apply. The Outcome stays Offline notes. Release 2 shows nine of eleven Features complete and the forecast changes to pending. Open the Task and use **Record actions → Change Features** to associate it with a second Feature.
 
 ![The sharing specification and its changes before saving](editor.png)
@@ -49,15 +49,31 @@ The released HUD has a separate leaving verdict. This proposal removes that verd
 
 **Overview** opens first. It contains the progress and performance banner followed by **Needs you**. The other tabs open their own content without repeating the banner. Choose **Decision** and select **Review** to answer the guest sharing question. Open **Runs** for current activity, including checks the agent can retry without you. Subscription waits also appear under **Cost and limits**. **Review changes** includes links to previous decisions and the Product interpretation.
 
-Lantern has achieved **2 of 4 Outcomes**, completed **9 of 12 Features** and delivered **1 of 3 Releases**. Select any count to open its list. Moving a Feature between Releases changes the scope of the estimate while leaving Product totals intact.
+Lantern has achieved **2 of 4 Outcomes**, completed **9 of 12 Features** and met **1 of 3 Releases**. Select any count to open its list. Moving a Feature between Releases changes the scope of the estimate while leaving Product totals intact.
 
 Open **Outcomes** to compare each goal with its latest check. Both sharing Features passed, yet the reader took 75 seconds to share a book against a goal of under a minute. Follow sharing to either Feature or the shared Run report.
+
+## Responding to requests
+
+Open [the three examples](preview.html#Product~requests) locally or select **Needs you · 3 examples** on Overview. The first question holds up sharing. The others can wait. Expand a row to respond without leaving Overview. In the terminal study, press **1** to open the list.
+
+![Three requests with Decide, Set date and Answer controls](needs.png)
+
+- **Decide** whether guests can share a book. Choose **Require sign-in** or write your own answer and select **Send answer**.
+- **Set date** for REL-003. Save the date and look in Releases to see it there.
+- **Answer** which notes to keep offline. Try **Later** to keep the request for review or **Dismiss** to remove it without answering. **Bring it back** reopens either one.
+
+Only open requests count. Answered requests show your response. **Reset examples** clears the sample responses and restores all three. These controls simulate the response locally. They never contact an agent.
 
 ## Finding work
 
 Outcomes, Releases, Features and Tasks show their keys in the first column. Select a heading to sort, then select it again to reverse the order. Lists start in numeric key order. Each list remembers its own ordering while the tab stays open. Select anywhere on a row to open the record.
 
 ![Features with keys, sortable columns, the Tasks switch and Add Feature](features.png)
+
+The Outcomes table separates completed Features, acceptance test and achievement. An Outcome needs at least one Feature, all its Features done and a passed test. Dropped Features are excluded. An Outcome with no remaining Features stays on the list but is excluded from the Overview count. Open an Outcome to see the observation behind its test.
+
+The Releases table uses Open, Met and Dropped. The sample keeps the two completed Features from REL-001 as a historical count. Deployment is tracked separately. Feature status uses Planned, Building, Done, Parked and Dropped.
 
 Collection controls sit beside the heading. Switch between **Features** and **Tasks** there. On a record, open **Record actions** in the same place. Controls for editing Markdown and reviewing checks stay with their content. Form actions sit at the bottom right.
 
@@ -93,7 +109,7 @@ Select **Show on DEV** beside Lantern or press **d** in the terminal study. A ne
 
 ![Products with a next step on each active Product, comparable metrics and a second Product with no readings](products.png)
 
-The Product column shows the purpose and overall progress. Lantern has met two of its four Outcomes. Open Lantern → Outcomes to compare the sharing goal with its timed check. **Review changes (5 new)** opens three Product changes and two plan changes. Mark either group seen to update the count. This leaves the check results untouched.
+The Product column shows the purpose and overall progress. Lantern has achieved two of its four Outcomes. Open Lantern → Outcomes to compare the sharing goal with its timed check. **Review changes (5 new)** opens three Product changes and two plan changes. Mark either group seen to update the count. This leaves the check results untouched.
 
 **Menu → Stop all work** opens a confirmation screen for the whole installation. It explains which Runs and coding sessions would end, how to resume work and why DEV hosting charges may continue. In the terminal study, press **9** from Products to open the Menu. The Product-level Halt still applies only to that Product.
 

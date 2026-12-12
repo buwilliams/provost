@@ -287,6 +287,8 @@ main{container-type:inline-size}
  .contract tbody tr{display:grid;grid-template-columns:auto 1fr auto;align-items:center;border-top:1px solid var(--line);gap:5px 10px;padding:12px}
  .contract td{padding:0;border:0;font-size:13px}
  .contract td:last-child{grid-area:1/3;width:auto}
+ .contract td[data-label="Achieved"]{grid-area:auto;grid-column:1/-1}
+ .contract td[data-label="Achieved"]:before{content:'Achieved · ';color:#836444}
  .contract td:nth-child(n+3):not(:last-child){grid-column:1/-1;color:var(--dim)}
  .contract td:nth-child(n+3):not(:last-child):before{content:attr(data-label) ' · ';color:#836444}
  .tools{max-width:100%}
@@ -334,6 +336,24 @@ main .tools .record-tools .jump{z-index:4}
  .overview .metric em,.overview .metric p,.overview .metric div{font-size:11px}
  .overview .metric em{display:block}
 }
+.examples h3{margin:18px 0 6px}
+.examples .muted{display:block;margin-top:4px}
+.ask+.ask,.archived{border-top:1px solid var(--line)}
+.ask summary{color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;padding:12px 16px;outline-offset:-3px}
+.ask summary strong{display:block;margin-top:3px}
+.ask summary .btn,.archived .btn{flex-shrink:0}
+.ask summary:hover,.ask[open] summary{background:#f6e9d0}
+.ask[open] summary .btn{display:none}
+.ask[open] summary:after{content:"Close ▴";font-size:13px;white-space:nowrap}
+.reply{padding:0 16px 16px}
+.archived{padding:10px 0;overflow-wrap:anywhere}
+#detail .examples{background:var(--paper);color:var(--ink);padding:12px}
+#detail .examples :is(small,p){color:var(--dim);white-space:normal;margin:6px 0}
+#detail .examples .btn:not(.primary){color:var(--ink)}
+@container(max-width:460px){
+ .ask summary{padding:10px;gap:6px;font-size:14px}
+ .ask summary .btn{padding:5px;font-size:12px}
+}
 </style>
 <div id="review"><b>Design study</b> · Sample data
 <select id="access" aria-label="Browser access"><option>Owner</option><option>Read only</option><option>Offline</option></select>
@@ -342,24 +362,25 @@ main .tools .record-tools .jump{z-index:4}
 <span id="tour"><button id="previous" aria-label="Previous screen" title="Previous screen">←</button>
 <select id="index" aria-label="All browser screens"></select>
 <button id="next" aria-label="Next screen" title="Next screen">→</button></span>
-<select id="sample" aria-label="Situation"><option>Missed goal</option><option>Goal met</option><option>Incomplete check</option><option>Decision</option><option>Subscription wait</option><option>API cost unknown</option><option>Interrupted</option></select></div>
+<select id="sample" aria-label="Situation"><option>Missed goal</option><option>Goal met</option><option>Incomplete check</option><option>Decision</option><option>Subscription wait</option><option>API cost unknown</option><option>Interrupted</option><option>Needs you · 3 examples</option></select></div>
 <div id="view"></div>
 <section hidden id="detail" aria-labelledby="title"></section>
 <script>
 const $=id=>document.getElementById(id)
 const situations=[
- ['75 seconds','Missed','Testing a faster way to find a friend, then timing the whole sharing flow again.','Testing faster lookup','No action needed'],
- ['48 seconds','Met','Sharing passed. The agent is now checking offline access.','Checking offline access','No action needed'],
- ['2 of 5 trials','Unverified','Two trials finished. Three more are needed before we can judge sharing.','Running remaining trials','No action needed'],
- ['75 seconds','Missed','Should readers be able to share without signing in? Sharing is paused until you decide.','Paused · allow guest sharing?','1 decision'],
- ['75 seconds','Missed','Subscription limit reached. Sharing will retry automatically at 15:15 UTC.','Auto-retry at 15:15 UTC','Waiting'],
- ['75 seconds','Missed','Paid work is paused until the API rate is confirmed.','Paused · check API rate','Cost unknown'],
- ['75 seconds','Missed','The agent stopped after saving its changes. Review RUN-018 before restarting.','Stopped · review RUN-018','Interrupted']
+ ['75 seconds','Failed','Testing a faster way to find a friend, then timing the whole sharing flow again.','Testing faster lookup','No action needed'],
+ ['48 seconds','Passed','Sharing passed. The agent is now checking offline access.','Checking offline access','No action needed'],
+ ['2 of 5 trials','None','Two trials finished. Three more are needed before we can judge sharing.','Running remaining trials','No action needed'],
+ ['75 seconds','Failed','Should readers be able to share without signing in? Sharing is paused until you decide.','Paused · allow guest sharing?','1 decision'],
+ ['75 seconds','Failed','Subscription limit reached. Sharing will retry automatically at 15:15 UTC.','Auto-retry at 15:15 UTC','Waiting'],
+ ['75 seconds','Failed','Paid work is paused until the API rate is confirmed.','Paused · check API rate','Cost unknown'],
+ ['75 seconds','Failed','The agent stopped after saving its changes. Review RUN-018 before restarting.','Stopped · review RUN-018','Interrupted'],
+ ['75 seconds','Failed','Sharing is waiting for your decision. Other work can continue.','Guest sharing paused','3 requests']
 ]
 const names=['Share a book in under 60 seconds','Find a saved book in under 10 seconds','Keep every shelf in sync','Read saved notes offline']
 const evidenceValues=['','6 seconds','12 of 12 shelves match','No check yet']
 const keys=['Sharing','Finding','Sync','Offline']
-let i,all,attention,rows,s,stack=[]
+let i,all,attention,outcomes,s,stack=[]
 function btn(label,key=label,cls=''){return '<button class="'+cls+'" data-key="'+key+'">'+label+'</button>'}
 function chart(bars){
  const data=bars?[30,32,24,28,22,17,20,16,18,14,15,14]:[8,13,12,18,14,21,19,26,24,23,29,25]
@@ -372,9 +393,9 @@ function metrics({empty=false,overview=false}={}){
  const values=[
   ['Velocity','+0.116 <em>behind</em>',chart(false),'Last 12 readings'],
   ['Pace','42 <em>min</em>',chart(true),'60 min standard'],
-  ['Estimate',forecast(),'Due Mar 31',(overview?'REL-002 · ':'')+(releaseSize()-9)+' Features left']
+  ['Estimate',forecast(),'Due Mar 31',(overview?'REL-002 · ':'')+remainingFeatures()+' Features left']
  ]
- if(!overview)values.push(['Needs you',attention?'1':'0',attention?s[4]:'Nothing pending',attention?'Review →':''])
+ if(!overview)values.push(['Needs you',String(attention),attention?s[4]:'Nothing pending',attention?'Review →':''])
  return values.map(([key,value,extra,note])=>btn('<small>'+key+'</small><b class="'+(key==='Needs you'&&attention&&!empty?'warn':'')+'">'+(empty?(key==='Needs you'?'0':'—'):value)+'</b>'+(empty?'':'<div>'+extra+'</div><p>'+note+'</p>'),empty?'Quill~'+key:key,'metric')).join('')
 }
 function showDev(){
@@ -465,7 +486,9 @@ function bindDev(){
  }
 }
 function productProgress(){
- return [['Outcomes',countMet(),rows.length,'achieved'],['Features',9,ids.length,'completed'],['Releases',1,3,'delivered']]
+ const features=featureCounts()
+ const counted=releases.filter(r=>r.state!=='Dropped')
+ return [['Outcomes',achievedCount(),outcomeCount(),'achieved'],['Features',features.done,features.total,'completed'],['Releases',counted.filter(r=>r.state==='Met').length,counted.length,'met']]
 }
 function overview(){
  const cards=productProgress().map(([key,done,total,verb])=>btn(
@@ -473,11 +496,72 @@ function overview(){
   '<progress aria-hidden="true" value="'+done+'" max="'+total+'"></progress>',key,'metric')).join('')
  return '<div class="metrics overview">'+cards+metrics({overview:true})+'</div>'
 }
+const requests=[
+ {id:'guest',scope:'Sharing',holds:true,question:'Can readers share a book without signing in?',why:'Sharing is paused. A guest link could be forwarded to anyone.',control:'Decide',fallback:'Require sign-in'},
+ {id:'due',scope:'REL-003',question:'When is the next Release due?',why:'A due date helps plan offline reading. Work can continue.',control:'Set date'},
+ {id:'notes',scope:'FEA-010',question:'Which notes should readers keep offline?',why:'The agent can finish the library work while you decide.',control:'Answer'}
+]
+const responses=new Map(),replyDrafts=new Map()
+const openRequests=()=>requests.filter(r=>!responses.has(r.id))
+function requestList(){
+ const open=openRequests()
+ const entries=open.map(r=>{
+  const draft=escapeText(replyDrafts.get(r.id)||'')
+  const input=r.id==='due'?'<label>Due date<input type="date" required min="2026-03-22" name="answer" value="'+draft+'"></label>':
+   '<label>Your answer<textarea name="answer" rows="2" required placeholder="Answer in your own words">'+draft+'</textarea></label>'
+  return `<details class="ask" data-ask="${r.id}"><summary><span><small class="${r.holds?'warn':''}">${r.scope} · ${r.holds?'Holding work':'Can wait'}</small>
+   <strong>${r.question}</strong><span class="muted">${r.why}</span></span><span class="btn">${r.control}</span></summary>
+   <form class="reply"><div class="fields">${input}</div>
+   <p class="muted">Later keeps this for review. Dismiss removes it without an answer.</p>
+   <div class="commands"><button type="button" class="btn" data-response="later">Later</button><button type="button" class="btn" data-response="dismissed">Dismiss</button>
+   ${r.fallback?'<button type="button" class="btn" data-response="default">'+r.fallback+'</button>':''}
+   <button class="btn primary" type="submit">${r.id==='due'?'Save date':'Send answer'}</button></div></form></details>`
+ }).join('')
+ const groups=[['later','For later'],['dismissed','Dismissed'],['answered','Answered']].map(([state,title])=>{
+  const items=requests.filter(r=>responses.get(r.id)?.state===state)
+  if(!items.length)return ''
+  return '<h3>'+title+'</h3>'+items.map(r=>'<div class="split archived" data-ask="'+r.id+'"><span>'+r.question+
+   (state==='answered'?'<br><b>'+escapeText(responses.get(r.id).answer)+'</b>':'')+'</span>'+
+   (state==='answered'?'':'<button class="btn" data-response="restore">Bring it back</button>')+'</div>').join('')
+ }).join('')
+ return '<section class="examples"><div class="split"><h2>Needs you · '+open.length+'</h2>'+
+ (responses.size?'<button class="btn" data-response="reset">Reset examples</button>':'')+'</div>'+
+ '<p class="muted">Practice with sample answers. Nothing is sent or saved outside this preview.</p>'+
+ (entries?'<div class="sheet">'+entries+'</div>':'<p>Nothing pending.</p>')+groups+'</section>'
+}
+function respond(el,op){
+ const key=el.closest('[data-ask]')?.dataset.ask
+ if(op==='reset'){
+  responses.clear()
+  replyDrafts.clear()
+ }
+ else if(op==='restore')responses.delete(key)
+ else if(op==='later'||op==='dismissed')responses.set(key,{state:op})
+ else{
+  const input=el.closest('form').elements.answer
+  const answer=op==='default'?requests.find(r=>r.id===key).fallback:input.value.trim()
+  if(!answer){input.value='';input.reportValidity();return}
+  responses.set(key,{state:'answered',answer})
+  replyDrafts.delete(key)
+ }
+ if(op==='reset'||key==='due'){
+  const budget=edits.get('Budget and dates')
+  const due=budget?.find(([field])=>field==='Release 3 due')
+  if(due)due[1]=responses.get('due')?.answer||''
+ }
+ const terminal=$('surface').selectedIndex
+ render()
+ if(terminal)openPage('Needs you')
+ const focus=document.querySelector('.examples summary,.examples [data-response="restore"],.examples [data-response="reset"]')
+ focus?.focus({preventScroll:true})
+}
 function needsYou(){
+ const history=part==='answered'?panel('Mar 19 · Keep shelves private','Sharing a title never exposes the shelf.'+commands(link('What stands'),link('History'))):''
+ if(i===7)return requestList()+history
  const review=i===3?'Decision':i===5?'Rate':'Recovery'
  const prompt=i===6?'Work stopped. Review the saved changes before restarting.':s[2]
  const pending=attention?'<div class="next split request"><div>'+prompt+'</div>'+browse(review,'Review','primary')+'</div>':'<p>Nothing pending.</p>'
- return '<h2 class="heading">Needs you</h2>'+pending+(part==='answered'?panel('Mar 19 · Keep shelves private','Sharing a title never exposes the shelf.'+commands(link('What stands'),link('History'))):'')
+ return '<h2 class="heading">Needs you</h2>'+pending+history
 }
 function product(nav){
  const home=page==='Product'||page==='Needs you'
@@ -504,12 +588,12 @@ function changeTabs(){
  return '<div class="subnav">'+link('Changes','Product · '+unseen('Changes')+' unseen')+
  link('Management','Plan · '+unseen('Management')+' unseen')+'</div>'
 }
-function outcomeSummary(){return countMet()+' of '+rows.length+' Outcomes met'}
+function outcomeSummary(){return achievedCount()+' of '+outcomeCount()+' Outcomes achieved'}
 function portfolio(){
  if(part==='empty')return notice('Start with a description, a specification or an existing repository.')+commands(browse('New'),browse('Bring'))
  return '<div class="split"><h1>Your Products</h1><div class="flex">'+btn('+ New Product','New','btn')+btn('Bring in a Product','Bring','btn')+'</div></div>'+
  '<div class="project"><div class="identity">'+btn('<h2>Lantern <i>›</i></h2><p>Keep a personal library and share books with friends.</p><p><b>'+outcomeSummary()+'</b></p>','Product')+'</div>'+metrics()+
- btn('<small>'+(i===6?'Stopped':attention?'Paused':i===4?'Waiting':'In progress')+'</small> '+s[2],attention?'Needs you':'Runs','update')+'</div>'+
+ btn('<small>'+(i===6?'Stopped':(i===7?openRequests().some(r=>r.holds):attention)?'Paused':i===4?'Waiting':'In progress')+'</small> '+s[2],attention?'Needs you':'Runs','update')+'</div>'+
  '<div class="project"><div class="identity">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+'</div>'+metrics({empty:true})+'</div>'+
  '<footer>Records synced · 14:29 UTC</footer>'
 }
@@ -581,18 +665,18 @@ function browser(){
 const screens=new Map()
 const groups=new Map()
 const catalog=[
- ['Import books','Finding','Bring in a list of titles','Imported 120 titles without duplicates.'],
- ['Save a title','Finding','Keep the selected edition','Saved title and author match the source.'],
- ['Search the library','Finding','Search by title or author','The reader found the saved title in 6 seconds.'],
- ['Create shelves','Sync','Group titles on named shelves','All 12 shelf names survived a reload.'],
- ['Sync shelves','Sync','Apply changes on a second device','12 of 12 shelves match.'],
- ['Resolve duplicates','Sync','Merge repeated edits','No duplicate titles after reconnecting.'],
- ['Find a friend','Sharing','Match the recipient by name','The lookup returns the correct reader.'],
- ['Send a book','Sharing','Deliver the selected title','The recipient received the selected title.'],
- ['Recover a shelf','Sync','Undo a shelf deletion','Restored all titles in their original order.'],
- ['Cache notes','Offline','Keep notes on this device','Open a saved note in airplane mode.'],
- ['Read offline','Offline','Show the last saved version','Compare the saved text with the offline copy.'],
- ['Reconnect','Offline','Refresh notes on reconnect','Keep both edits when two devices disagree.']
+ ['Import books','Finding','Bring in a list of titles','Imported 120 titles without duplicates.','Done'],
+ ['Save a title','Finding','Keep the selected edition','Saved title and author match the source.','Done'],
+ ['Search the library','Finding','Search by title or author','The reader found the saved title in 6 seconds.','Done'],
+ ['Create shelves','Sync','Group titles on named shelves','All 12 shelf names survived a reload.','Done'],
+ ['Sync shelves','Sync','Apply changes on a second device','12 of 12 shelves match.','Done'],
+ ['Resolve duplicates','Sync','Merge repeated edits','No duplicate titles after reconnecting.','Done'],
+ ['Find a friend','Sharing','Match the recipient by name','The lookup returns the correct reader.','Done'],
+ ['Send a book','Sharing','Deliver the selected title','The recipient received the selected title.','Done'],
+ ['Recover a shelf','Sync','Undo a shelf deletion','Restored all titles in their original order.','Done'],
+ ['Cache notes','Offline','Keep notes on this device','Open a saved note in airplane mode.','Planned'],
+ ['Read offline','Offline','Show the last saved version','Compare the saved text with the offline copy.','Planned'],
+ ['Reconnect','Offline','Refresh notes on reconnect','Keep both edits when two devices disagree.','Parked']
 ]
 const code=(prefix,n)=>prefix+'-'+String(n).padStart(3,'0')
 const fid=n=>code('FEA',n+1), tid=n=>n===6?'Task':code('TSK',n+1)
@@ -609,7 +693,33 @@ const originals=new Map([
 ])
 const revised=k=>state.text.has(k)&&state.text.get(k)!==originals.get(k)
 const revision=k=>state.revision.get(k)??(originals.has(k)?1:0)
-const countMet=()=>rows.filter(row=>row[2]==='Met').length
+const releases=[
+ {key:'Release 1',name:'Foundation',due:'Feb 28',state:'Met',frozen:{done:2,total:2}},
+ {key:'Release 2',name:'Personal library',due:'Mar 31',state:'Open'},
+ {key:'Release 3',name:'Next steps',due:'—',state:'Open'}
+]
+const releaseDue=r=>i===7&&r.key==='Release 3'?responses.get('due')?.answer||r.due:r.due
+const achievedCount=()=>outcomes.filter(o=>o.achieved).length
+const outcomeCount=()=>outcomes.filter(o=>o.features.total>0).length
+function featureCounts(key){
+ let done=0,total=0
+ catalog.forEach(([, , , ,status],n)=>{
+  if(status==='Dropped'||(key&&!locationOf(n).includes(key)))return
+  total++
+  if(status==='Done')done++
+ })
+ return {done,total}
+}
+const completed=({done,total})=>done+' of '+total
+function outcomeStanding(key,n){
+ const changed=revised(key)
+ const goal=changed?escapeText(state.text.get(key).trim().split('\n')[0].replace(/^#+ /,'')):names[n]
+ const observation=(changed?'Earlier · ':'')+(evidenceValues[n]||s[0])
+ const test=changed||key==='Offline'?'None':key==='Sharing'?s[1]:'Passed'
+ const features=featureCounts(key)
+ const achieved=features.total>0&&features.done===features.total&&test==='Passed'
+ return {key,goal,observation,test,features,achieved}
+}
 const locationOf=n=>state.moves.get(fid(n))||[catalog[n][1],'Release 2']
 const associations=n=>state.tasks.get(tid(n))||[fid(n)]
 function action(name,op,style='text'){
@@ -749,8 +859,12 @@ function applyLocal(op,button){
  }else return message('Preview only. Nothing was sent or applied.')
  move(page)
 }
-function releaseSize(){return ids.filter((_,n)=>locationOf(n)[1]==='Release 2').length}
-function progress(){return '9 of '+releaseSize()+' Features done'}
+function remainingFeatures(){
+ const {done,total}=featureCounts('Release 2')
+ return total-done
+}
+function releaseSize(){return featureCounts('Release 2').total}
+function progress(){return completed(featureCounts('Release 2'))+' Features done'}
 function forecast(){return releaseSize()===12?'Mar 26':'Pending'}
 function variationForm(scope){
  return localFields('New variation','Scope · '+label(scope)+fields(['What should the Agent try?','','long']),'Preview variation')
@@ -805,7 +919,7 @@ function contractTable(kind,columns,data){
  return '<div class="sheet contract" data-list="'+id+'"><table aria-label="'+kind+'"><thead><tr>'+headings.map(sortButton).join('')+'</tr></thead><tbody>'+
   rows.map(([k,cells])=>'<tr>'+cells.map((value,n)=>{
    const state=n===cells.length-1
-   const tone=['Done','Delivered','Met','Passed'].includes(value)?'good':['Missed','Parked','Unverified'].includes(value)?'warn':''
+   const tone=['Done','Yes','Met','Passed'].includes(value)?'good':['Failed','Parked'].includes(value)?'warn':''
    const body=n===0?link(k,value,'key'):state?'<span class="badge '+tone+'">'+value+'</span>':value
    return '<td data-label="'+headings[n]+'">'+body+'</td>'
   }).join('')+'</tr>').join('')+'</tbody></table></div>'
@@ -897,16 +1011,17 @@ function setupBrowser(){
   add(k,title,parent,()=>panel('Review',meaning+'<div id="values"></div>'+
    commands('<button class="btn primary" data-preview="'+destination+'">Confirm · preview</button>',link(parent,'Cancel'))))
  }
- const runState=['Running','Running','Running','Waiting for a decision','Waiting for reset','Paused','Interrupted'][i]
+ const runState=['Running','Running','Running','Waiting for a decision','Waiting for reset','Paused','Interrupted',openRequests().some(r=>r.holds)?'Waiting for a decision':'Running'][i]
  const runLink=link('RUN-018','RUN-018')
- const featRows=(filter=()=>true)=>contractTable('Features',['Feature','Outcome','Release','State'],catalog.flatMap((_,n)=>{
+ const featRows=(filter=()=>true)=>contractTable('Features',['Feature','Outcome','Release','Status'],catalog.flatMap((_,n)=>{
   const [o,r]=locationOf(n)
-  return filter(n,o)?[[fid(n),label(fid(n)),recordKey(o)+' · '+label(o),recordKey(r)||r,n<9?'Done':n===11?'Parked':'Planned']]:[]
+  return filter(n,o)?[[fid(n),label(fid(n)),recordKey(o)+' · '+label(o),recordKey(r)||r,catalog[n][4]]]:[]
  }))
  const runRows=which=>list(...which.map(k=>[k,k+' · '+runTitles[k],runNotes[k],k==='RUN-018'?runState:'Finished']))
  const runTitles={'RUN-018':'Sharing','RUN-017':'Shelf sync','RUN-016':'Library search'}
  const runNotes={'RUN-018':s[3],'RUN-017':'All 12 shelves matched after reconnecting.','RUN-016':'A saved book was found in 6 seconds.'}
- const outcomeRows=()=>contractTable('Outcomes',['Outcome','Latest check','State'],rows.map(([goal,result,status],n)=>[keys[n],state.names.has(keys[n])?label(keys[n]):goal,result,status]))
+ const outcomeRows=()=>contractTable('Outcomes',['Outcome','Features completed','Acceptance test','Achieved'],outcomes.map(({key,goal,features,test,achieved})=>
+  [key,state.names.has(key)?label(key):goal,completed(features),test,achieved?'Yes':'No']))
  const globalRoot='Products'
  area('Start here')
  add('Products','Your Products',null,portfolio)
@@ -926,21 +1041,18 @@ function setupBrowser(){
  area('Outcomes and delivery')
  add('Outcomes','Outcomes','Product',()=>newIntent('Outcome')+outcomeRows())
  keys.forEach((k,n)=>{
-  const [,result,status]=rows[n]
+  const {observation,achieved,goal}=outcomes[n]
   const related=[...new Set(catalog.flatMap((_,j)=>locationOf(j)[0]===k&&runFor(j)?[runFor(j)]:[]))]
-  add(k,revised(k)?label(k):names[n],'Outcomes',()=>notice('<b>'+status+' · '+result+'</b> '+(revised(k)?'The previous check belongs to the earlier goal.':n===0?s[2]:''))+
-   spec(k,names[n])+panel('Acceptance check',facts(['Goal tested',names[n]],['Observation',evidenceValues[n]||s[0]],['Recorded result',n===0?link('Check',s[1]):n===3?'No check':'Met'])+evidence(k))+
+  add(k,goal,'Outcomes',()=>notice('<b>'+(achieved?'Achieved':'Not achieved')+'</b> · '+observation+' '+(revised(k)?'The previous check belongs to the earlier goal.':n===0?s[2]:''))+
+   spec(k,names[n])+panel('Acceptance check',facts(['Goal tested',names[n]],['Observation',evidenceValues[n]||s[0]],['Recorded result',n===0?link('Check',s[1]):n===3?'None':'Passed'])+evidence(k))+
    recordActions(k)+'<h3>Features</h3>'+featRows((_,o)=>o===k)+'<h3>Runs</h3>'+(related.length?runRows(related):notice('No Run has started.')))
  })
- add('Releases','Releases','Product',()=>newIntent('Release')+contractTable('Releases',['Release','Due','Features','State'],[
-  ['Release 1',state.names.has('Release 1')?label('Release 1'):'Foundation','Feb 28','Reader accounts','Delivered'],
-  ['Release 2',state.names.has('Release 2')?label('Release 2'):'Personal library','Mar 31',progress(),'In progress'],
-  ['Release 3',state.names.has('Release 3')?label('Release 3'):'Next steps','—',ids.filter((_,n)=>locationOf(n)[1]==='Release 3').length+' assigned','Planned']
- ]))
- add('Release 3','Release 3 · Next steps','Releases',()=>spec('Release 3','Make the library useful on the go.')+commands(link('Budget and dates'))+recordActions('Release 3')+
+ add('Releases','Releases','Product',()=>newIntent('Release')+contractTable('Releases',['Release','Features completed','Due','State'],
+  releases.map(r=>[r.key,state.names.has(r.key)?label(r.key):r.name,completed(r.frozen||featureCounts(r.key)),releaseDue(r),r.state])))
+ add('Release 3','Release 3 · Next steps','Releases',()=>facts(['Due',releaseDue(releases[2])])+spec('Release 3','Make the library useful on the go.')+commands(link('Budget and dates'))+recordActions('Release 3')+
   (ids.some((_,n)=>locationOf(n)[1]==='Release 3')?featRows(n=>locationOf(n)[1]==='Release 3'):notice('No Features assigned yet.')))
- add('Release 1','Release 1 · Foundation','Releases',()=>panel('Delivered Feb 28','Readers can sign in and recover an account.'+facts(['Scope','Account and recovery'],['Checks','Both passed'],['Production','Available']))+spec('Release 1','Deliver accounts and recovery.')+recordActions('Release 1')+routes('History','Release 2'))
- add('Release 2','Release 2 · Personal library','Releases',()=>panel(progress(),'<progress value="9" max="'+releaseSize()+'"></progress>'+facts(['Due','Mar 31'],['Estimate',link('Estimate',forecast())]))+
+ add('Release 1','Release 1 · Foundation','Releases',()=>panel('Met Feb 28','Readers can sign in and recover an account.'+facts(['Features completed',completed(releases[0].frozen)],['Scope','Account and recovery'],['Checks','Both passed'],['Production','Available']))+spec('Release 1','Deliver accounts and recovery.')+recordActions('Release 1')+routes('History','Release 2'))
+ add('Release 2','Release 2 · Personal library','Releases',()=>panel(progress(),'<progress value="'+featureCounts('Release 2').done+'" max="'+releaseSize()+'"></progress>'+facts(['Due','Mar 31'],['Estimate',link('Estimate',forecast())]))+
   spec('Release 2')+commands(link('Budget and dates'),link('Runs'))+recordActions('Release 2')+featRows(n=>locationOf(n)[1]==='Release 2'))
  add('Features','Features','Product',()=>part==='tasks'?
   contractTable('Tasks',['Task','Features','State'],catalog.map(([, ,task],n)=>[tid(n),state.names.has(tid(n))?label(tid(n)):task,associations(n).join(', '),n<9?'Passed':'Planned'])):
@@ -950,11 +1062,11 @@ function setupBrowser(){
   const related=()=>r?runRows([r]):notice('No Run yet.')
   const [o,release]=locationOf(n)
   const tasks=catalog.flatMap(([, ,name],j)=>associations(j).includes(f)?[[tid(j),name,code('TSK',j+1),runFor(j)?'Passed':'Planned']]:[])
-  add(f,title,'Features',()=>'<div class="contextline"><small>'+(r?'Done':n===11?'Parked':'Planned')+'</small>'+link(o,keyed(o))+(release==='Unscheduled'?release:link(release,recordKey(release)))+'</div>'+
+  add(f,title,'Features',()=>'<div class="contextline"><small>'+catalog[n][4]+'</small>'+link(o,keyed(o))+(release==='Unscheduled'?release:link(release,recordKey(release)))+'</div>'+
    spec(f,task+'.')+
    panel('Verification', '<b class="'+(r?'good':'muted')+'">'+(r?'Passed · ':'Planned · ')+'</b>'+check+
     (revised(f)?notice('Specification revised. The recorded check predates this revision.'):'')+
-    (o==='Sharing'?'<p>Whole journey · '+link(o,rows[0][2]+' · '+rows[0][1])+'</p>':'')+evidence(f))+
+    (o==='Sharing'?'<p>Whole journey · '+link(o,outcomes[0].test+' · '+outcomes[0].observation)+'</p>':'')+evidence(f))+
    recordActions(f,n)+'<h3>Tasks</h3>'+(tasks.length?list(...tasks):notice('No Tasks assigned.'))+'<h3>Runs</h3>'+related())
   add(t,task,associations(n)[0],()=>panel(code('TSK',n+1)+' · '+(r?'Finished':'Planned'),facts(['Features',associations(n).map(k=>link(k)).join(' · ')],['Check',check],['Pass',r?'1':'Pending']))+
    commands(btn('Correct the Task','Talk','text'),partLink('correct','Write a correction'))+
@@ -988,9 +1100,9 @@ function setupBrowser(){
   const velocity=k==='Velocity', pace=k==='Pace'
   const series=velocity?[.396,.316,.332,.236,.300,.188,.22,.108,.14,.156,.06,.116]:[90,96,72,84,66,51,60,48,54,42,45,42]
   add(k,k,'Product',()=>measureNav()+panel(velocity?'+0.116 · Behind':pace?'42 minutes · 60 minute standard':forecast()==='Pending'?'Pending · Scope changed':'Mar 26 · Five days before the due date',
-   (k==='Estimate'?'<progress value="9" max="'+releaseSize()+'"></progress>':'<div class="plot">'+chart(pace)+'</div>')+(k==='Estimate'&&forecast()==='Pending'?'The previous forecast used a different scope.':records()[k][0])+
-   (k==='Estimate'?facts(['Scope',releaseSize()+' Features'],['Finished','9'],['Due','Mar 31']):facts(...series.slice(-4).reverse().map((v,n)=>['Pass '+(12-n),velocity?'+'+v.toFixed(3):v+' min']))))+
-   (k==='Estimate'?featRows(n=>n>=9&&locationOf(n)[1]==='Release 2'):routes('Runs','Report')))
+   (k==='Estimate'?'<progress value="'+featureCounts('Release 2').done+'" max="'+releaseSize()+'"></progress>':'<div class="plot">'+chart(pace)+'</div>')+(k==='Estimate'&&forecast()==='Pending'?'The previous forecast used a different scope.':records()[k][0])+
+   (k==='Estimate'?facts(['Scope',releaseSize()+' Features'],['Finished',featureCounts('Release 2').done],['Due','Mar 31']):facts(...series.slice(-4).reverse().map((v,n)=>['Pass '+(12-n),velocity?'+'+v.toFixed(3):v+' min']))))+
+   (k==='Estimate'?featRows(n=>catalog[n][4]!=='Done'&&locationOf(n)[1]==='Release 2'):routes('Runs','Report')))
  }
  add('Needs you','Needs you','Product',needsYou)
  add('Decision','Allow guest sharing?','Needs you',()=>notice('Sharing waits for your answer. Other Features can proceed.')+
@@ -1007,13 +1119,13 @@ function setupBrowser(){
  }
  add('Check','Sharing check','Changes',()=>panel('From title to delivery',facts(['Goal','Under 60 seconds in every trial'],['Completed',i===2?'2 of 5':'5 of 5'],['Longest time',i===2?'Pending':s[0]],['Result',s[1]]))+commands(action('Mark reviewed','vet'),link('Sharing'),link('RUN-018')))
 
- add('Report','Progress report','More',()=>panel('Lantern · Mar 21',facts(['Outcomes met',countMet()+' of 4'],['Release 2',progress()],['Velocity',link('Velocity','+0.116 behind')],['Pace',link('Pace','42 min')],['Estimate',link('Estimate',forecast()+' · due Mar 31')],['Cost',link('Cost and limits',i===5?'Unknown API rate':'Subscription · hosting billed separately')]))+notice(s[2])+commands(partLink('copy','Copy preview'))+(part==='copy'?fields(['Select the text to copy','Lantern · Mar 21\n'+countMet()+' of 4 Outcomes met. '+progress()+'.\nVelocity +0.116 behind. Pace 42 minutes. Estimate '+forecast()+'.\n'+s[2],'long'])+commands(link('Report')):''))
+ add('Report','Progress report','More',()=>panel('Lantern · Mar 21',facts(['Outcomes achieved',achievedCount()+' of '+outcomeCount()],['Release 2',progress()],['Velocity',link('Velocity','+0.116 behind')],['Pace',link('Pace','42 min')],['Estimate',link('Estimate',forecast()+' · due Mar 31')],['Cost',link('Cost and limits',i===5?'Unknown API rate':'Subscription · hosting billed separately')]))+notice(s[2])+commands(partLink('copy','Copy preview'))+(part==='copy'?fields(['Select the text to copy','Lantern · Mar 21\n'+outcomeSummary()+'. '+progress()+'.\nVelocity +0.116 behind. Pace 42 minutes. Estimate '+forecast()+'.\n'+s[2],'long'])+commands(link('Report')):''))
 
  area('Deploy and variations')
  add('Deploy','Deploy','Product',()=>panel('Main line · Studio',facts(['Main',partLink('checks','Individual checks passed')],['DEV','a41b83 · Available'],['Production',link('Production','Release 1 · Live')]))+  commands(browse('Put on DEV'),link('Variations'),link('Machines'),partLink('checks','Deployment checks'))+notice('Sharing check · '+s[0]+' · '+s[1])+routes('Check','Production')+(part==='checks'?panel('Deployment checks',facts(['Main','Lookup and delivery passed'],['DEV',link('Check','Sharing · '+s[1])],['Production','Owner review pending']))+routes('RUN-018~commands','Check'):''))
 
  confirm('Put on DEV','Put main on DEV','Deploy','Replace the current development build with a41b83. Production stays on Release 1.')
- add('Production','Production','Deploy',()=>panel('Release 1 is live',facts(['Release 2',(releaseSize()-9)+' Features remain'],['Review','Required before publishing'],['Publishing','Blocked until all Release checks pass']))+routes('Release 2','Check','Deploy'))
+ add('Production','Production','Deploy',()=>panel('Release 1 is live',facts(['Release 2',remainingFeatures()+' Features remain'],['Review','Required before publishing'],['Publishing','Blocked until all Release checks pass']))+routes('Release 2','Check','Deploy'))
  add('Variations','Compare variations','More',()=>'<div class="columns">'+panel('Main line','Search by the recipient’s name.'+facts(['Check',s[0]],['DEV','Available'])+commands(showDev(),link('Product','Open main')))+panel('Variation A','Suggest recent friends before searching.'+facts(['Check','Not run'],['DEV','Not deployed'])+commands(link('Variation A','Open variation')))+'</div>'+commands(partLink('new','New variation'),partLink('past','Past variations'))+(part==='new'?variationForm('Product'):part==='past'?panel('Variation B · Set aside','An alphabetic list made large address books slower.'+commands(link('Restore variation'))):''))
  add('Variation A','Recent friends','Variations',()=>notice('Variation A · Separate from the main line.')+panel('What differs','Show the three most recent recipients. Keep the existing search field.'+facts(['Scope','Find a friend'],['Checks','Lookup passed · timing pending'],['DEV','No build yet']))+commands(browse('Try variation'),link('Choose variation'),link('Set aside')))
 
@@ -1046,7 +1158,7 @@ function setupBrowser(){
 
  function quick(...ks){return ks.map(k=>link(k,label(k)+' ›','link')).join('')}
  add('Configure','Configure','More',()=>routes('Budget and dates','Coding agent','What stands','Docs','Limits'))
- form('Budget and dates','Budget and dates','Configure','Set the Product ceiling and dates for open Releases. Release 1 is closed.',[['Product budget · USD',100,'number'],['Release budget · USD',60,'number'],['Start','2026-03-01','date'],['Due','2026-03-31','date'],['Release 3 budget · USD',40,'number'],['Release 3 due','','date']])
+ form('Budget and dates','Budget and dates','Configure','Set the Product ceiling and dates for open Releases. Release 1 is closed.',[['Product budget · USD',100,'number'],['Release budget · USD',60,'number'],['Start','2026-03-01','date'],['Due','2026-03-31','date'],['Release 3 budget · USD',40,'number'],['Release 3 due',releaseDue(releases[2])==='—'?'':releaseDue(releases[2]),'date']])
  form('Coding agent','Coding agent','Configure','New sessions use these settings. Existing sessions keep their model.',[['Agent',['Codex','Claude Code']],['Model',['Agent default','Custom model']],['Custom model name',''],['Payment',i===5?['API','Subscription']:['Subscription','API']],['API rate source',['Provider rates','Manual estimate']]])
  add('What stands','What stands','Configure',()=>panel('Keep shelves private','Sharing a title never exposes the rest of a shelf.'+facts(['Source',partLink('answered','Owner decision · Mar 19','Needs you')],['Scope','Lantern · All Features']))+
   commands(btn('Correct this instruction','Talk','text'),partLink('instruction','Write an instruction'))+
@@ -1098,7 +1210,7 @@ function section(){
 }
 const edits=new Map()
 function bindFields(){
- const controls=document.querySelectorAll('main .fields input, main .fields textarea, main .fields select')
+ const controls=document.querySelectorAll('main .fields :is(input,textarea,select):not(.reply *)')
  const values=edits.get(page)
  controls.forEach((field,n)=>{
   if(values)field.value=values[n][1]
@@ -1132,7 +1244,7 @@ function accessPreview(){
  const root=document.querySelector('main')||document.querySelector('.library')
  const message=mode===1?'Read only · You can inspect the record. Only an owner can change it.':'Offline · Last saved at 14:29 UTC. Live status is unknown. Changes are disabled.'
  root.insertAdjacentHTML('afterbegin',notice(message))
- for(const el of document.querySelectorAll('#view input,#view textarea,#view select,#view [data-op],#view [data-preview],#view .composer button,#view [data-key="Talk"]'))el.disabled=true
+ for(const el of document.querySelectorAll('#view input,#view textarea,#view select,#view [data-op],#view .examples button,#view [data-preview],#view .composer button,#view [data-key="Talk"]'))el.disabled=true
  for(const el of document.querySelectorAll('main a[href$="~edit"],main a[href$="~rename"],main a[href$="~move"]')){
   el.removeAttribute('href')
   el.setAttribute('aria-disabled','true')
@@ -1169,7 +1281,7 @@ function terminal(narrow){
  lines.push(columns(measures,([key])=>key),columns(measures,([,value])=>value))
  if(narrow)lines.push(' '.repeat(30)+btn('REL-002','Release 2'))
  else lines.push(columns([['Velocity','▇▆▆▄▅▃▄▂▂▃▁▂'],['Pace','▇█▆▇▅▄▅▄▄▃▄▃'],['Release 2','REL-002 · Due Mar 31']],([,value])=>value))
- lines.push(rule,btn('1 Needs you','Needs you')+' · '+(attention?(i===6?'Review saved changes':s[3]):'Nothing pending'))
+ lines.push(rule,btn('1 Needs you','Needs you')+' · '+(i===7?s[4]:attention?(i===6?'Review saved changes':s[3]):'Nothing pending'))
  lines.push(rule,'2 Changes ('+(unseen('Changes')+unseen('Management'))+')  3 Outcomes   t Features','4 Releases     5 Runs       6 Measures','7 Limits       8 Configure  9 More  f Docs','u Pause  h Halt  c Session  d DEV','Tab Talk     Esc Products')
  }
  return '<div id="console"><pre style="width:'+w+'ch;box-sizing:content-box;padding:1ch;background:#1e150f;min-height:'+(narrow?20:24)+'lh">'+lines.join('\n')+'</pre></div>'
@@ -1177,12 +1289,13 @@ function terminal(narrow){
 function prepare(){
  all=$('scope').selectedIndex===1
  i=$('sample').selectedIndex
- attention=[3,5,6].includes(i)
+ attention=i===7?openRequests().length:Number([3,5,6].includes(i))
  s=situations[i]
- rows=names.map((name,n)=>[name,n?evidenceValues[n]:s[0],n?n===3?'Planned':'Met':s[1],n===3?'':n||i===1?'good':'warn'])
- keys.forEach((k,n)=>{
-  if(revised(k))rows[n]=[escapeText(state.text.get(k).trim().split('\n')[0].replace(/^#+ /,'')),'Earlier · '+rows[n][1],'Unverified','warn']
- })
+ if(i===7){
+  const waiting=openRequests().some(r=>r.holds)
+  s=[...s.slice(0,2),waiting?s[2]:'No other work is waiting for your input.',waiting?s[3]:'Other work continues',attention===1?'1 request':attention+' requests']
+ }
+ outcomes=keys.map(outcomeStanding)
  setupBrowser()
 }
 function closeTerminal(){
@@ -1216,14 +1329,14 @@ function records(){
  'Sharing brief':['Time five attempts. Each must take less than 60 seconds.',['Sharing']],
  'Release plan':['Release 2 covers book sharing, finding, sync and offline notes.',['Releases']],
  'Lookup spec':['Find a friend by name. Verify the selected recipient before sending.',['FEA-007']],
- Sharing:[names[0]+'\nLatest check · '+s[0]+' · '+s[1]+'\nBoth Features passed their individual checks. The timed trial covers the whole journey.',['Sharing brief','Features','Runs','DEV','Talk']],
+ Sharing:[outcomes[0].goal+'\nAcceptance test · '+outcomes[0].test+' · '+outcomes[0].observation+'\nThe timed trial covers the whole journey.',['Sharing brief','Features','Runs','DEV','Talk']],
  Finding:[names[1]+'\nA reader found a saved book in 6 seconds.',['Outcomes']],
  Sync:[names[2]+'\nAll 12 shelves matched after a second device connected.',['Outcomes']],
  Offline:[names[3]+'\nPlanned for Release 2. No check recorded.',['Releases']],
- Outcomes:['Lantern · Select an Outcome.',keys],
+ Outcomes:[outcomes.map(o=>recordKey(o.key)+' · '+o.goal+'\nFeatures completed · '+completed(o.features)+' · Acceptance test · '+o.test+' · Achieved · '+(o.achieved?'Yes':'No')).join('\n\n'),keys],
  Changes:['Lantern · '+changeLabel()+'\n14:29 · Sharing check · '+s[0]+'\n14:12 · Both sharing Features passed.',['Sharing','Runs','Management']],
- Releases:['Release 2 · Personal library\n'+progress()+' · Due March 31.',['Release 1','Release 2','Release 3','Features','Estimate']],
- Features:['Personal library · 12 Features',ids],
+ Releases:[releases.map(r=>recordKey(r.key)+' · '+(state.names.has(r.key)?label(r.key):r.name)+' · '+r.state+'\nFeatures completed · '+completed(r.frozen||featureCounts(r.key))+' · Due · '+releaseDue(r)).join('\n\n'),['Release 1','Release 2','Release 3','Features','Estimate']],
+ Features:[ids.map((id,n)=>id+' · '+label(id)+' · '+catalog[n][4]).join('\n'),ids],
  'FEA-007':['Find a friend · Done\nThe lookup returns the correct reader.',['Lookup spec','Task','Runs']],
  'FEA-008':['Send a book · Done\nThe recipient received the selected title.',['Runs']],
  Task:['FEA-007 / Task 1 · Match the recipient by name. Passed.',['FEA-007']],
@@ -1250,7 +1363,7 @@ const actions=['Halt','Pause','Stop all work','Talk','Menu']
 function route(){
  let k
  try{k=decodeURIComponent(location.hash.slice(1))}catch{}
- if(/^DEV-[0-6]$/.test(k)){
+ if(/^DEV-[0-7]$/.test(k)){
   $('sample').selectedIndex=Number(k.slice(4))
   k='DEV'
  }
@@ -1258,6 +1371,7 @@ function route(){
  const current=destination(k).split('~')
  k=current[0]
  part=current[1]||''
+ if(k==='Product'&&part==='requests')$('sample').selectedIndex=7
  if(k==='Read only'||k==='Offline state'){
   $('access').selectedIndex=k==='Read only'?1:2
   k='Product'
@@ -1353,6 +1467,13 @@ function openPage(k){
   move(k)
   return
  }
+ if(k==='Needs you'&&i===7){
+  d.innerHTML='<div class="split">'+btn('Close ×','close')+'</div>'+requestList()
+  $('view').hidden=true
+  d.hidden=false
+  d.scrollTop=0
+  return
+ }
  const pages=records()
  const [id,section]=destination(k).split('~')
  const was=part
@@ -1378,6 +1499,8 @@ document.onclick=e=>{
   if(el.contains(e.target))el.querySelector('summary').focus()
   el.open=false
  }
+ const response=e.target.closest('[data-response]')
+ if(response){respond(response,response.dataset.response);return}
  const preview=e.target.closest('[data-preview]')
  if(preview){
   move(preview.dataset.preview)
@@ -1412,7 +1535,10 @@ document.onclick=e=>{
  else if(k==='back'){stack.pop();openPage(stack.pop())}
  else openPage(k)
 }
-document.onsubmit=e=>{e.preventDefault();openPage('Draft only')}
+document.addEventListener('input',e=>{
+ if(e.target.matches('.reply [name=answer]'))replyDrafts.set(e.target.closest('[data-ask]').dataset.ask,e.target.value)
+})
+document.onsubmit=e=>{e.preventDefault();if(e.target.matches('.reply'))respond(e.target,'answer');else openPage('Draft only')}
 document.onkeydown=e=>{
  if(e.key==='Escape')for(const el of document.querySelectorAll('header details[open],.record-tools[open]')){el.open=false;el.querySelector('summary').focus()}
  if(!$('detail').hidden){
@@ -1426,16 +1552,17 @@ document.onkeydown=e=>{
 }
 $('review').onchange=e=>{
  const control=e.target
- if(control.id==='index'||control.id==='scope')move(control.value)
+ if(control.id==='sample'&&control.selectedIndex===7)move('Product~requests')
+ else if(control.id==='sample'&&part==='requests')move('Product')
+ else if(control.id==='index'||control.id==='scope')move(control.value)
  else if(control.id==='sample'&&['Decision','Allow guests','Keep sign-in','Rate','Recovery','Restart'].includes(page))move('Needs you')
  else render()
  control.blur()
 }
 
-s=situations[0]
+prepare()
 docs.forEach(k=>originals.set(k,records()[k][0]))
 catalog.forEach(([title],n)=>{labels[fid(n)]=title})
-prepare()
 route()
 </script>
 </html>
