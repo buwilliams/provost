@@ -88,6 +88,9 @@ details{position:relative}
 summary{cursor:pointer;list-style:none;padding:3px 6px;color:#ffdc9f}
 summary:hover,details[open] summary{background:#583f28;border-radius:4px}
 .jump{position:absolute;top:100%;left:-14px;background:var(--paper);padding:6px;border-radius:7px;box-shadow:0 6px 24px #21130738;min-width:195px;border:1px solid var(--line);z-index:3}
+#agentToggle{display:grid;place-items:center;color:#ffdfa9;width:38px;height:38px;border-radius:6px}
+#agentToggle:hover{background:#583f28}
+@media(max-width:960px){#agentToggle svg{transform:rotate(90deg)}}
 .global .jump{position:absolute;inset:calc(100% + 5px) 0 auto auto;width:min(236px,90vw);max-height:calc(100dvh - 160px);overflow:auto;font-size:14px}
 .global .jump button{display:block;width:100%;padding:8px 12px;color:var(--ink)}
 .global .jump button:is(:hover,:focus){background:var(--base);text-decoration:none}
@@ -355,6 +358,14 @@ function agent(){
  composer('about',choices,target,own)+'</section>'
 }
 const guide='<a href="https://github.com/buwilliams/provost#readme" target="_blank" rel="noopener">Provost guide ↗</a>'
+function agentToggle(){
+ const action=(folded?'Show':'Hide')+' Provost Agent'
+ return `<button id="agentToggle" data-key="Toggle" aria-controls="agent" aria-expanded="${!folded}" aria-label="${action}" title="${action}">
+ <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+ <rect x="2" y="4" width="20" height="16" rx="2.5"/>
+ <path d="M15 4v16"/><path d="${folded?'M10 9l-3 3 3 3':'M7 9l3 3-3 3'}"/>
+ </svg></button>`
+}
 function headerMenu(){
  return '<details class="global"><summary class="btn">☰ Menu</summary><div class="jump">'+
  link('Products')+btn('New Product','New')+btn('Bring in a Product','Bring')+'<hr>'+
@@ -365,7 +376,7 @@ function browser(){
  const nav='<nav aria-label="Lantern">'+tabs.map(k=>link(k,k,k===tabOf(page)?'active':'')).join('')+'</nav>'
  const content=all?portfolio():page==='Quill'?section():product(nav)
  return '<header><strong>Provost</strong><div class="path">'+crumbs+'</div><time>Mar 21 · 14:30 UTC</time>'+
- '<button class="btn" data-key="Toggle" aria-controls="agent" aria-expanded="'+!folded+'">'+(folded?'Show':'Hide')+' Agent</button>'+headerMenu()+'</header>'+
+ agentToggle()+headerMenu()+'</header>'+
  '<div class="layout'+(folded?' folded':'')+'"><main>'+content+'</main>'+agent()+'</div>'
 }
 function section(){
@@ -505,7 +516,10 @@ function openPage(k){
    folded=k==='Talk'?false:!folded
    remember();render()
    if(k==='Talk')$('draft').focus()
-   else if(!folded&&innerWidth<=960)$('agent').scrollIntoView()
+   else {
+    $('agentToggle').focus({preventScroll:true})
+    if(!folded&&innerWidth<=960)$('agent').scrollIntoView()
+   }
    return
   }
   if(k==='Products'||k==='Product'||(Object.hasOwn(records(),k)&&!actions.includes(k))){move(k);return}

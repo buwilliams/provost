@@ -38,7 +38,7 @@ This version tries removing the zoom rail. Tabs take you to a collection, breadc
 
 Use **About** to override the selection for this view. Moving to a different view restores automatic selection. Each context keeps its own unsent draft until reload. Asking about all Products grants no authority to change them.
 
-The compact input grows as you type. Enter sends and Shift+Enter adds a line. The microphone sits beside Send. The conversation grows upward from the composer. Hide or show the Agent from the header. Drag the divider or focus it and use the arrow keys. Double-click to reset. The browser remembers the size and visibility when local storage is available. On narrow screens the panel moves below the work.
+The compact input grows as you type. Enter sends and Shift+Enter adds a line. The microphone sits beside Send. The conversation grows upward from the composer. Use the panel icon beside Menu to hide or show the Agent. Drag the divider or focus it and use the arrow keys. Double-click to reset. The browser remembers the size and visibility when local storage is available. On narrow screens the panel moves below the work.
 
 ## Show on DEV
 
