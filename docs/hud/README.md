@@ -6,7 +6,7 @@ A reader should be able to share a book in under a minute. Both sharing Features
 
 That’s the whole story a person should be able to pick up in one glance. The first proposal made people open a separate view to see the metrics and showed just one Outcome. This version starts with the [v0.5.0 HUD](https://github.com/buwilliams/provost/tree/v0.5.0) and changes what you see inside it.
 
-The [screen audit](audit.md) covers the [previous walkthrough](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html). This revision puts the specification, evidence and controls on the record they describe. **Runs** is under **More** and linked directly from ongoing work.
+The [screen audit](audit.md) covers the [previous walkthrough](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html). This revision puts the specification, evidence and controls on the record they describe. **Runs** is back in the Product tabs. Current activity and individual records still lead directly to the relevant Run.
 
 ## Try the browser prototype
 
@@ -53,6 +53,20 @@ The first line gives the purpose in the owner’s words. The Release count tells
 
 Read across any row to compare the goal with the latest check. Follow sharing to either Feature or the shared Run report. Switch to **Incomplete check**. Two trials out of five leave the result unverified. Switch to **Decision**. Sharing now waits for your decision about guest access. A failed check alone needn’t interrupt you.
 
+## Finding work
+
+Outcomes, Releases, Features and Tasks show their keys in the first column. Select a heading to sort, then select it again to reverse the order. Lists start in numeric key order. Each list remembers its own ordering while the tab stays open. Select anywhere on a row to open the record.
+
+![Features with keys, sortable columns, the Tasks switch and Add Feature](features.png)
+
+Collection controls sit beside the heading. Switch between **Features** and **Tasks** there. On a record, open **Record actions** in the same place. Controls for editing Markdown and reviewing checks stay with their content. Form actions sit at the bottom right.
+
+| Where to go | What you’ll find |
+|---|---|
+| Product → Runs | Reports of agent work, including checks, commands and logs. |
+| Menu → Coding sessions | Open coding terminals across Products. Return here to work directly with a coding agent. |
+| Provost Agent | The conversation about the current view. Ask a question or redirect work. |
+
 ## Moving around
 
 Try **Features → Find a friend**. The main pane changes in place. The metrics, tabs and Agent stay put. Select a breadcrumb to go up, or open its arrow to jump sideways. In the picture, the Features menu takes you straight to Send a book. Copy the address, reload or use Back to revisit a record. The standalone study uses URL fragments. A live version would keep the existing HUD addresses.
@@ -83,7 +97,7 @@ Each Product has its own change review. Open **5 unseen changes** on Lantern to 
 
 **Menu → Stop all work** opens a confirmation screen for the whole installation. It explains which Runs and coding sessions would end, how to resume work and why DEV hosting charges may continue. In the terminal study, press **9** from Products to open the Menu. The Product-level Halt still applies only to that Product.
 
-Keep the owner’s order and the same four columns for each Product. Keep the next step on the Product it belongs to. Show the result most likely to affect a decision and link to the rest through the Product name. Leave missing readings blank with a dash. A Product with no work has no measured velocity.
+Select the Product column to open the Product. Velocity, Pace, Estimate and Needs you each open their own detail for that Product. Keep the owner’s order and the same four readings for each Product. Keep the next step on the Product it belongs to. Show the result most likely to affect a decision and link to the rest through the Product name. Leave missing readings blank with a dash. A Product with no work has no measured velocity.
 
 ## Terminal
 

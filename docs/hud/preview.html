@@ -239,6 +239,97 @@ main output:not(:empty){display:block;margin-top:12px;color:var(--pine)}
 button:disabled{opacity:.6;cursor:default}
 fieldset{border:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:6px}
 main,.row b,.record span{overflow-wrap:anywhere}
+.heading{flex-wrap:wrap;gap:12px}
+.tools,.switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tools{margin-left:auto;justify-content:flex-end}
+.tools .commands,.tools .subnav,.tools .record-tools{margin:0}
+main .commands,main .subnav,main footer{gap:8px}
+main .commands{justify-content:flex-end}
+main .commands>.muted{order:-1;margin-right:auto}
+main .commands .primary{order:1}
+main .commands:has([data-op=save]) [data-op=stale]{order:-1;margin-right:auto}
+main .block .commands{padding-top:10px;border-top:1px solid var(--line)}
+main .next button[data-key=RUN-018]{font-weight:700}
+
+main :is(.commands,.subnav,.switch,footer)>:is(a,button),main .tools>.btn,main .text,main .record-tools summary,.identity a{
+ display:inline-flex;align-items:center;justify-content:center;padding:6px 12px;min-height:34px;
+ font:600 13px/1.4 system-ui,sans-serif;border:1px solid #ae9067;border-radius:6px;
+ background:var(--paper);color:var(--ink);text-decoration:none;letter-spacing:normal;text-transform:none
+}
+main .commands .primary,main .tools>.primary,main .switch .selected,main .subnav [aria-current],main .commands .selected,main .commands [aria-current]:not(:has(~ .selected)){
+ background:#382518;color:var(--paper);border-color:#382518
+}
+main :is(.commands,.subnav,.switch,footer,.tools,.identity)>:is(a,button):hover,main .text:hover,main .record-tools summary:hover{
+ background:#ecd9b9;color:var(--ink);border-color:#72532f;text-decoration:none
+}
+main .switch{gap:0}
+main .switch a:first-child{border-radius:6px 0 0 6px}
+main .switch a:last-child{border-radius:0 6px 6px 0}
+.record-tools .jump{inset:calc(100% + 5px) 0 auto auto;position:absolute;max-height:min(340px,54vh);width:210px}
+.record-tools .jump a:last-of-type{color:var(--ink)}
+.record-tools .jump a[href$="~remove"]{color:var(--rust);border-top:1px solid var(--line)}
+.key{font:600 13px/1.4 ui-monospace,monospace;letter-spacing:.1px;color:#775124;white-space:nowrap;text-decoration:none}
+.heading h2 .key{display:block;margin-bottom:3px}
+.path .key,.jump .key{font-size:12px;color:inherit}
+.jump{min-width:225px}
+.contract table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+.contract th{background:#f5ead3}
+.contract th button{display:block;width:100%;padding:11px 14px;font-size:12px;font-weight:650;letter-spacing:.3px;white-space:nowrap}
+.contract th button:focus-visible{outline-offset:-3px}
+.contract th button span{color:#907650}
+.contract th[aria-sort=ascending] button,.contract th[aria-sort=descending] button{background:#ecd9b7;color:var(--ink)}
+.contract td{padding:13px 14px;border-top:1px solid var(--line);color:var(--dim);font-variant-numeric:tabular-nums}
+.contract td:nth-child(2){font-weight:600;color:var(--ink)}
+.contract tr{position:relative}
+.contract tbody tr:hover,.contract tr:focus-within{background:#f6e9ce}
+.contract td a:after{position:absolute;content:'';inset:0}
+.contract td:last-child{white-space:nowrap;width:120px}
+.contract th:first-child{width:110px}
+.contract .badge{display:inline-block}
+main{container-type:inline-size}
+@container (max-width:720px){
+ .contract table,.contract thead,.contract tbody{display:block}
+ .contract thead tr{display:flex;flex-wrap:wrap;background:#f5ead3}
+ .contract th:first-child{width:auto}
+ .contract th button{padding:9px 8px}
+ .contract tbody tr{display:grid;grid-template-columns:auto 1fr auto;align-items:center;border-top:1px solid var(--line);gap:5px 10px;padding:12px}
+ .contract td{padding:0;border:0;font-size:13px}
+ .contract td:last-child{grid-area:1/3;width:auto}
+ .contract td:nth-child(n+3):not(:last-child){grid-column:1/-1;color:var(--dim)}
+ .contract td:nth-child(n+3):not(:last-child):before{content:attr(data-label) ' · ';color:#836444}
+ .tools{max-width:100%}
+}
+.project .identity{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:0}
+.identity button{padding:16px 18px 0;flex:1}
+.identity button:after{position:absolute;inset:0;content:''}
+.identity a{z-index:1;margin:0 18px 16px}
+.identity:has(button:hover),.identity:has(button:focus-visible){background:#f6e9d0}
+.identity button:hover,.identity button:hover h2{ text-decoration:none }
+.identity button:focus-visible:after{outline:3px solid #ae6e23;outline-offset:-3px}
+.metric{position:relative}
+.metric:after{content:'›';position:absolute;right:11px;top:10px;color:#936120;font:20px Georgia}
+.metric:focus-visible,.row:focus-visible,.update:focus-visible,.record:focus-visible{outline-offset:-3px}
+main a:not(.btn){text-decoration:none}
+main :is(dd,.contextline,.block p) a{font-weight:600;color:#70420e}
+main :is(dd,.contextline,.block p) a:after{content:' ›'}
+main :is(dd,.contextline,.block p) a:hover{background:#f2e2c6}
+main .record-tools{position:relative}
+main .record-tools .jump{z-index:4}
+main .record-tools summary{white-space:nowrap}
+main .record-tools summary:after{margin-left:6px}
+main .tools .btn:hover{background:#ecd9b9;color:var(--ink)}
+main .tools .primary:hover{background:#5c4026;color:var(--paper)}
+main .contract th button:hover{background:#edddb9;text-decoration:none}
+main .tools .record-tools .jump{z-index:4}
+@container (max-width:385px){
+ .contract th button{font-size:11px;padding:9px 5px;letter-spacing:0}
+}
+
+.block .link{padding:12px 8px}
+.row .key{display:block;font-size:12px;margin-bottom:2px}
+#view .contract td:first-child a{text-decoration:none}
+#view .contract td:last-child:after{content:'›';margin-left:10px;font:18px Georgia;color:#936120}
+@media(max-width:520px){.tools{gap:6px}.tools .btn,main .switch a{padding:6px 9px}}
 </style>
 <div id="review"><b>Design study</b> · Sample data
 <select id="access" aria-label="Browser access"><option>Owner</option><option>Read only</option><option>Offline</option></select>
@@ -276,7 +367,7 @@ function chart(bars){
 }
 function metrics(empty=false){
  const values=[['Velocity','+0.116 <em>behind</em>',chart(false),'Last 12 readings'],['Pace','42 <em>min</em>',chart(true),'60 min standard'],['Estimate',forecast(),'Due Mar 31',(releaseSize()-9)+' Features left'],['Needs you',attention?'1':'0',attention?s[4]:'Nothing pending',attention?'Review →':'']]
- return values.map(([key,value,extra,note])=>btn('<small>'+key+'</small><b class="'+(key==='Needs you'&&attention&&!empty?'warn':'')+'">'+(empty?(key==='Needs you'?'0':'—'):value)+'</b>'+(empty?'':'<div>'+extra+'</div><p>'+note+'</p>'),empty?'Quill':key,'metric')).join('')
+ return values.map(([key,value,extra,note])=>btn('<small>'+key+'</small><b class="'+(key==='Needs you'&&attention&&!empty?'warn':'')+'">'+(empty?(key==='Needs you'?'0':'—'):value)+'</b>'+(empty?'':'<div>'+extra+'</div><p>'+note+'</p>'),empty?'Quill~'+key:key,'metric')).join('')
 }
 function showDev(){
  return '<a class="btn primary show" href="#DEV-'+i+'" target="_blank" rel="noopener" title="Open Lantern on DEV with the Provost overlay in a new tab">Show on DEV ↗</a>'
@@ -366,13 +457,13 @@ function bindDev(){
  }
 }
 function product(nav){
- const top='<div class="split"><div class="flex"><h1>Lantern</h1>'+showDev()+'</div>'+btn('Release 2 · '+progress()+' ›','Release 2','muted')+'</div>'+
+ const top='<div class="split"><div class="flex"><h1>Lantern</h1>'+showDev()+'</div>'+btn('REL-002 · '+progress()+' ›','Release 2','muted')+'</div>'+
  '<p class="lead">Help readers keep a personal library and share books with friends.</p><div class="metrics">'+metrics()+'</div>'+
  nav
  const content=page==='Product'?
  '<div class="split"><h2>Outcomes</h2><span class="muted">'+countMet()+' of 4 met · '+btn(changeLabel(),'Changes','text')+'</span></div>'+
  '<div class="sheet"><div class="labels"><small>What you wanted</small><small>Latest check</small><small>Result</small></div>'+
- rows.map(([goal,result,status,color],n)=>btn('<b>'+goal+'</b><span>'+result+'</span><span class="badge '+color+'">'+status+'</span><i>›</i>',keys[n],'row'+(!n&&i!==1?' focus':''))).join('')+'</div>'+
+ rows.map(([goal,result,status,color],n)=>btn('<b><span class="key">'+recordKey(keys[n])+'</span>'+goal+'</b><span>'+result+'</span><span class="badge '+color+'">'+status+'</span><i>›</i>',keys[n],'row'+(!n&&i!==1?' focus':''))).join('')+'</div>'+
  '<div class="next"><small>'+btn('RUN-018 ›','RUN-018')+' &nbsp; · &nbsp; '+(attention?'Needs you':i===4?'Waiting':'Now')+'</small>'+s[2]+(attention?' '+btn('Review','Needs you','text'):'')+'</div>':
  section()
  const control=part==='pause'?panel(paused?'Resume Lantern':'Pause Lantern',(paused?'Allow new work within the existing limits.':'Current work can finish. No new Run will start.')+commands(action(paused?'Resume work':'Pause new work','pause','btn primary'),link('Product','Cancel'))):''
@@ -401,9 +492,9 @@ function portfolio(){
  '<div class="project"><div class="identity">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+partLink('changes','No changes yet','Quill')+'</div>'+metrics(true)+'</div>'+
  '<footer>Records synced · 14:29 UTC</footer>'
 }
-const tabs=['Product','Outcomes','Releases','Features','Deploy','Docs','More']
+const tabs=['Product','Outcomes','Releases','Features','Runs','Deploy','Docs','More']
 const docs=['Vision','Your spec','The study','The way of working']
-const labels={New:'New Product',Bring:'Bring in a Product',Outside:'From outside',Brought:'What Provost made of it',Changes:'What changed',Product:'Lantern',Sharing:'Share a book',Finding:'Find a book',Sync:'Sync shelves',Offline:'Offline notes',Task:'Task 1','FEA-007':'Find a friend','FEA-008':'Send a book'}
+const labels={Sessions:'Coding sessions',Session:'Coding session',New:'New Product',Bring:'Bring in a Product',Outside:'From outside',Brought:'What Provost made of it',Changes:'What changed',Product:'Lantern',Sharing:'Share a book',Finding:'Find a book',Sync:'Sync shelves',Offline:'Offline notes',Task:'Task 1','FEA-007':'Find a friend','FEA-008':'Send a book'}
 const label=k=>state.names.has(k)?escapeText(state.names.get(k)):labels[k]||k.split('~')[0]
 const tabOf=k=>pathOf(k).find(id=>id!=='Product'&&tabs.includes(id))||k
 const href=k=>'#'+encodeURIComponent(k)
@@ -422,8 +513,8 @@ function crumb(k){
  const collections={Features:ids,Outcomes:keys,Docs:docs,Releases:['Release 2','Release 3','Release 1'],Runs:['RUN-018','RUN-017','RUN-016']}
  const options=collections[k]|| (k==='Products'?['Product','Quill','New','Bring','Sessions','Machines','Tokens']:
   k==='Product'?tabs.slice(1):[...screens.keys()].filter(id=>id!=='Stop all work'&&screens.get(id).parent===parent&&!id.endsWith(' result')&&!id.endsWith(' review')))
- return '<div class="crumb">'+link(k)+'<details><summary aria-label="Jump from '+label(k)+'">▾</summary><div class="jump">'+
- options.map(t=>link(t,label(t))).join('')+'</div></details></div>'
+ return '<div class="crumb">'+link(k,keyed(k))+'<details><summary aria-label="Jump from '+label(k)+'">▾</summary><div class="jump">'+
+ options.map(t=>link(t,keyed(t))).join('')+'</div></details></div>'
 }
 function globalPage(){return !trail().includes('Product')}
 function context(){
@@ -454,7 +545,7 @@ function agentToggle(){
 function headerMenu(){
  return '<details class="global"><summary class="btn">☰ Menu</summary><div class="jump">'+
  link('Products')+btn('New Product','New')+btn('Bring in a Product','Bring')+'<hr>'+
- btn('Sessions')+btn('Machines')+btn('Tokens')+guide+'<hr>'+btn('Sign out')+btn('Stop all work')+'</div></details>'
+ btn('Coding sessions','Sessions')+btn('Machines')+btn('Tokens')+guide+'<hr>'+btn('Sign out')+btn('Stop all work')+'</div></details>'
 }
 function browser(){
  const crumbs=trail().map(crumb).join('<span>›</span>')
@@ -527,7 +618,7 @@ function spec(k,fallback=''){
    '<div id="diff" aria-live="polite"></div>'+commands(action('Save revision','save','btn primary'),action('Cancel','discard'),action('Simulate concurrent edit','stale'))+
    '<output role="status"></output>')
  }
- return panel('Specification',markdown(text)+commands(partLink('edit',rev?'Edit Markdown':'Start specification'),btn('Direct the Agent','Talk','text'),'<span class="muted">'+tag+'</span>'))
+ return panel('Specification',markdown(text)+commands(partLink('edit',rev?'Edit Markdown':'Start specification'),'<span class="muted">'+tag+'</span>'))
 }
 function editMarkdown(){
  const field=$('markdown')
@@ -579,12 +670,11 @@ function recordActions(k,n=null,task=false){
  if(part==='aside'&&eligible)body=localFields('Set aside '+label(k),'Omit this work from the active plan. Keep its history and review dependent work.')
  if(part==='remove')body=localFields('Review deletion','Review '+label(k)+' and its related records below. '+(task?'Linked Features remain.':n!==null?'Check the Tasks and Outcome that depend on this Feature.':'Review the Features in this scope.')+' Existing Runs do not stop automatically.','Preview deletion')
  if(part==='add-task'&&!task&&n!==null)body=localFields('Add Task',fields(['Work to do','','long'])+chooseFeatures([k]),'Preview Task')
- return '<details class="record-tools" '+(body||part==='variation'?'open':'')+'><summary>Record actions</summary>'+commands(...links)+'</details>'+body+(part==='variation'?variationForm(k):'')
+ return '<details class="record-tools"><summary>Record actions</summary><div class="jump">'+links.join('')+'</div></details>'+(body||part==='variation'?'<div class="record-form">'+(body||variationForm(k))+'</div>':'')
 }
 function newIntent(kind){
  const id='add-'+kind
- return commands(partLink(id,'+ Add '+kind),btn('Describe it to the Agent','Talk','text'))+
- (part===id?localFields('Add '+kind,fields(['Name',''],['Intent · Markdown','','long'])+
+ return (part===id?localFields('Add '+kind,fields(['Name',''],['Intent · Markdown','','long'])+
  (kind==='Feature'?'<div class="fields">'+picker('Outcome',keys,'Sharing')+picker('Release',['Release 2','Release 3','Unscheduled'],'Release 2')+'</div>':'')+
  (kind==='Release'?fields(['Due date','','date'],['Budget · USD','','number']):''),'Preview '+kind):'')
 }
@@ -645,7 +735,9 @@ function variationForm(scope){
  return localFields('New variation','Scope · '+label(scope)+fields(['What should the Agent try?','','long']),'Preview variation')
 }
 function destination(k){
- const aliases={
+ const record=keys.find(key=>recordKey(key)===k)||['Release 1','Release 2','Release 3','Task'].find(key=>recordKey(key)===k)
+ if(record)return record
+ const aliases={'Coding sessions':'Sessions',
   'Halt everything':'Stop all work',
   'Sharing brief':'Sharing','Lookup spec':'FEA-007','Release plan':'Release 2',
   'Plan Quill':'Quill',Setup:'Welcome',Empty:'Products~empty','Accept plan':'Brought','Correct plan':'Brought~correct',
@@ -666,6 +758,64 @@ function destination(k){
  }
  if(['Add Outcome','Add Release','Add Feature'].includes(key))return key.slice(4)+'s~add-'+key.slice(4)
  return key
+}
+
+// Stable contract keys are independent of the internal sample addresses.
+function recordKey(k){
+ const n=keys.indexOf(k)
+ if(n>=0)return code('OUT',n+1)
+ if(/^Release [123]$/.test(k))return code('REL',Number(k.at(-1)))
+ if(k==='Task')return 'TSK-007'
+ return /^(FEA|TSK)-/.test(k)?k:''
+}
+function keyed(k){
+ return recordKey(k)?'<span class="key">'+recordKey(k)+'</span> '+label(k):label(k)
+}
+const orders=new Map()
+const compareText=new Intl.Collator('en',{numeric:true,sensitivity:'base'})
+function contractTable(kind,columns,data){
+ if(!data.length)return notice('No matching records.')
+ const id=page+'/'+kind
+ const [col,dir]=orders.get(id)||[0,1]
+ const headings=['Key',...columns]
+ const rows=data.map(([k,...values])=>[k,[recordKey(k),...values]])
+ rows.sort((a,b)=>dir*compareText.compare(a[1][col],b[1][col])||compareText.compare(a[1][0],b[1][0]))
+ const sortButton=(h,n)=>'<th scope="col" aria-sort="'+(col!==n?'none':dir===1?'ascending':'descending')+'"><button data-sort="'+n+'">'+h+' <span aria-hidden="true">'+(col!==n?'↕':dir===1?'↑':'↓')+'</span></button></th>'
+ return '<div class="sheet contract" data-list="'+id+'"><table aria-label="'+kind+'"><thead><tr>'+headings.map(sortButton).join('')+'</tr></thead><tbody>'+
+  rows.map(([k,cells])=>'<tr>'+cells.map((value,n)=>{
+   const state=n===cells.length-1
+   const tone=['Done','Delivered','Met','Passed'].includes(value)?'good':['Missed','Parked','Unverified'].includes(value)?'warn':''
+   const body=n===0?link(k,value,'key'):state?'<span class="badge '+tone+'">'+value+'</span>':value
+   return '<td data-label="'+headings[n]+'">'+body+'</td>'
+  }).join('')+'</tr>').join('')+'</tbody></table></div>'
+}
+function collectionTools(){
+ const kind={Outcomes:'Outcome',Releases:'Release',Features:'Feature'}[page]
+ if(!kind)return ''
+ const tasks=part==='tasks'
+ const toggle=page==='Features'?'<div class="switch">'+link('Features','Features',tasks?'':'selected')+partLink('tasks','Tasks')+'</div>':''
+ return toggle+(page==='Releases'?browse('Budget and dates'):'')+(tasks||part==='add-'+kind?'':browse(page+'~add-'+kind,'+ Add '+kind,'primary'))
+}
+function positionTools(){
+ const main=document.querySelector('main')
+ if(!main)return
+ const tools=main.querySelector('.heading .tools')
+ if(tools){
+  const actions=main.querySelector('.record-tools')
+  if(actions){
+   tools.append(actions)
+   const form=main.querySelector('.record-form')
+   if(form)tools.parentElement.after(form)
+  }
+  // Keep commands that affect the whole view beside its title. Form buttons
+  // and actions specific to evidence stay with the content they affect.
+  for(const group of main.querySelectorAll(':scope > .commands, :scope > .subnav')){
+   if(group.querySelector('[data-preview], [data-op="preview"]')||group.children.length>3)continue
+   if(group.querySelector('[data-key="Talk"]'))continue
+   if(actions&&group.children.length>1)continue
+   tools.prepend(group)
+  }
+ }
 }
 
 function screen(k,title,parent,body,subtitle=''){
@@ -728,18 +878,20 @@ function setupBrowser(){
  }
  const runState=['Running','Running','Running','Waiting for a decision','Waiting for reset','Paused','Interrupted'][i]
  const runLink=link('RUN-018','RUN-018')
- const featRows=(filter=()=>true)=>list(...catalog.flatMap(([title,outcome,task],n)=>
-  filter(n,locationOf(n)[0])?[[fid(n),label(fid(n)),fid(n)+' · '+label(locationOf(n)[0])+' · '+locationOf(n)[1],n<9?'Done':n===11?'Parked':'Planned']]:[]))
+ const featRows=(filter=()=>true)=>contractTable('Features',['Feature','Outcome','Release','State'],catalog.flatMap((_,n)=>{
+  const [o,r]=locationOf(n)
+  return filter(n,o)?[[fid(n),label(fid(n)),recordKey(o)+' · '+label(o),recordKey(r)||r,n<9?'Done':n===11?'Parked':'Planned']]:[]
+ }))
  const runRows=which=>list(...which.map(k=>[k,k+' · '+runTitles[k],runNotes[k],k==='RUN-018'?runState:'Finished']))
  const runTitles={'RUN-018':'Sharing','RUN-017':'Shelf sync','RUN-016':'Library search'}
  const runNotes={'RUN-018':s[3],'RUN-017':'All 12 shelves matched after reconnecting.','RUN-016':'A saved book was found in 6 seconds.'}
- const outcomeRows=()=>list(...rows.map(([goal,result,status],n)=>[keys[n],goal,result,status]))
-
+ const outcomeRows=()=>contractTable('Outcomes',['Outcome','Latest check','State'],rows.map(([goal,result,status],n)=>[keys[n],state.names.has(keys[n])?label(keys[n]):goal,result,status]))
  const globalRoot='Products'
  area('Start here')
  add('Products','Your Products',null,portfolio)
  add('Product','Lantern','Products',()=>product(''))
- add('Quill','Quill','Products',()=>part==='changes'?panel('Quill · Changes','No Product or plan changes to review yet.'+commands(link('Quill','Back to Quill'))):partLink('changes','No changes yet')+notice('Capture notes on the go. No work planned yet.')+localFields('Describe the first Outcome',fields(['Goal','','long'],['How will you check it?','']))+commands(btn('Talk to the Agent','Talk','text')))
+ add('Quill','Quill','Products',()=>['Velocity','Pace','Estimate','Needs you'].includes(part)?
+  panel(part,(part==='Needs you'?'No decisions are waiting.':'No work planned yet. There is no '+part.toLowerCase()+' to show.')+commands(link('Quill','Back to Quill'))):part==='changes'?panel('Quill · Changes','No Product or plan changes to review yet.'+commands(link('Quill','Back to Quill'))):partLink('changes','No changes yet')+notice('Capture notes on the go. No work planned yet.')+localFields('Describe the first Outcome',fields(['Goal','','long'],['How will you check it?','']))+commands(btn('Talk to the Agent','Talk','text')))
  add('Welcome','Set up Provost',globalRoot,()=>panel('Choose an agent','Use a local agent already signed in on this machine.'+fields(['Agent',['Codex','Claude Code']],['Model',['Agent default','Custom']],['Payment',['Subscription','API']],['Start work',['Wait for my direction','Start on creation']])+commands(browse('Products~empty','Continue','primary'),link('Sign in'))))
 
  form('New','New Product','Products','Describe the result you want. Provost will draft a plan for review.',
@@ -751,7 +903,7 @@ function setupBrowser(){
   panel('Proposed scope','Keep a library, find books quickly, sync shelves and share titles. Offline reading comes next.'+commands(action('Confirm interpretation','preview'),partLink('correct','Correct the plan')))+(part==='correct'?localFields('Correct the plan',fields(['What should change?','','long'])):'')+routes('Vision','Outcomes','Releases','Configure'))
 
  area('Outcomes and delivery')
- add('Outcomes','Outcomes','Product',()=>outcomeRows()+newIntent('Outcome'))
+ add('Outcomes','Outcomes','Product',()=>newIntent('Outcome')+outcomeRows())
  keys.forEach((k,n)=>{
   const [,result,status]=rows[n]
   const related=[...new Set(catalog.flatMap((_,j)=>locationOf(j)[0]===k&&runFor(j)?[runFor(j)]:[]))]
@@ -759,20 +911,25 @@ function setupBrowser(){
    spec(k,names[n])+panel('Acceptance check',facts(['Goal tested',names[n]],['Observation',evidenceValues[n]||s[0]],['Recorded result',n===0?link('Check',s[1]):n===3?'No check':'Met'])+evidence(k))+
    recordActions(k)+'<h3>Features</h3>'+featRows((_,o)=>o===k)+'<h3>Runs</h3>'+(related.length?runRows(related):notice('No Run has started.')))
  })
- add('Releases','Releases','Product',()=>list(['Release 2','Release 2 · Personal library','Due Mar 31 · '+progress(),'In progress'],['Release 3','Release 3 · Next steps',(12-releaseSize())+' Features assigned','Planned'],['Release 1','Release 1 · Foundation','Feb 28 · Reader accounts','Delivered'])+newIntent('Release')+commands(link('Budget and dates')))
+ add('Releases','Releases','Product',()=>newIntent('Release')+contractTable('Releases',['Release','Due','Features','State'],[
+  ['Release 1',state.names.has('Release 1')?label('Release 1'):'Foundation','Feb 28','Reader accounts','Delivered'],
+  ['Release 2',state.names.has('Release 2')?label('Release 2'):'Personal library','Mar 31',progress(),'In progress'],
+  ['Release 3',state.names.has('Release 3')?label('Release 3'):'Next steps','—',ids.filter((_,n)=>locationOf(n)[1]==='Release 3').length+' assigned','Planned']
+ ]))
  add('Release 3','Release 3 · Next steps','Releases',()=>spec('Release 3','Make the library useful on the go.')+commands(link('Budget and dates'))+recordActions('Release 3')+
   (ids.some((_,n)=>locationOf(n)[1]==='Release 3')?featRows(n=>locationOf(n)[1]==='Release 3'):notice('No Features assigned yet.')))
  add('Release 1','Release 1 · Foundation','Releases',()=>panel('Delivered Feb 28','Readers can sign in and recover an account.'+facts(['Scope','Account and recovery'],['Checks','Both passed'],['Production','Available']))+spec('Release 1','Deliver accounts and recovery.')+recordActions('Release 1')+routes('History','Release 2'))
  add('Release 2','Release 2 · Personal library','Releases',()=>panel(progress(),'<progress value="9" max="'+releaseSize()+'"></progress>'+facts(['Due','Mar 31'],['Estimate',link('Estimate',forecast())]))+
   spec('Release 2')+commands(link('Budget and dates'),link('Runs'))+recordActions('Release 2')+featRows(n=>locationOf(n)[1]==='Release 2'))
- add('Features','Features','Product',()=>commands(link('Features','All Features'),partLink('tasks','All Tasks'))+
-  (part==='tasks'?list(...catalog.map(([title,,task],n)=>[tid(n),task,code('TSK',n+1)+' · '+associations(n).map(label).join(', '),n<9?'Passed':'Planned'])):newIntent('Feature')+featRows()))
+ add('Features','Features','Product',()=>part==='tasks'?
+  contractTable('Tasks',['Task','Features','State'],catalog.map(([, ,task],n)=>[tid(n),state.names.has(tid(n))?label(tid(n)):task,associations(n).join(', '),n<9?'Passed':'Planned'])):
+  newIntent('Feature')+featRows())
  catalog.forEach(([title,outcome,task,check],n)=>{
   const f=fid(n), t=tid(n), r=runFor(n)
   const related=()=>r?runRows([r]):notice('No Run yet.')
   const [o,release]=locationOf(n)
   const tasks=catalog.flatMap(([, ,name],j)=>associations(j).includes(f)?[[tid(j),name,code('TSK',j+1),runFor(j)?'Passed':'Planned']]:[])
-  add(f,title,'Features',()=>'<div class="contextline"><small>'+f+' · '+(r?'Done':n===11?'Parked':'Planned')+'</small>'+link(o)+'<span>›</span>'+(release==='Unscheduled'?release:link(release))+'</div>'+
+  add(f,title,'Features',()=>'<div class="contextline"><small>'+(r?'Done':n===11?'Parked':'Planned')+'</small>'+link(o,keyed(o))+(release==='Unscheduled'?release:link(release,recordKey(release)))+'</div>'+
    spec(f,task+'.')+
    panel('Verification', '<b class="'+(r?'good':'muted')+'">'+(r?'Passed · ':'Planned · ')+'</b>'+check+
     (revised(f)?notice('Specification revised. The recorded check predates this revision.'):'')+
@@ -784,14 +941,14 @@ function setupBrowser(){
  })
 
  area('Runs and sessions')
- add('Runs','Runs','More',()=>runRows(Object.keys(runTitles))+commands(browse('Session','Open coding session'),link('Sessions')))
+ add('Runs','Runs','Product',()=>runRows(Object.keys(runTitles)))
  for(const k in runTitles){
   const scope=catalog.flatMap((_,n)=>runFor(n)===k?[fid(n)]:[])
-  const nav=()=>commands(link(k,'Run'),...['package','commands','log'].map(id=>partLink(id,id[0].toUpperCase()+id.slice(1))))
+  const nav=()=>commands(link(k,'Run',part?'':'selected'),...['package','commands','log'].map(id=>partLink(id,id[0].toUpperCase()+id.slice(1))))
   add(k,k+' · '+runTitles[k],'Runs',()=>nav()+(part==='package'?packageView():part==='commands'?checks():part==='log'?log():panel(k==='RUN-018'?runState:'Finished',
    (k==='RUN-018'?'Both sharing Features passed independently. The end-to-end result is '+s[0]+' · '+s[1]+'. '+s[2]:runNotes[k])+
    facts(['Agent','Codex · Studio'],['Commit',link('Changes',k==='RUN-018'?'a41b83 · Recipient lookup':runTitles[k]+' checks')],['Scope',scope.map(f=>link(f,f)).join(' · ')]))+
-   commands(browse('Session','View session'),k==='RUN-018'&&browse(i===6?'Restart':'Stop Run'),link('Deploy'))+
+   commands(browse('Session','Open in coding terminal'),k==='RUN-018'&&browse(i===6?'Restart':'Stop Run'),link('Deploy'))+
    featRows(n=>runFor(n)===k)))
   const packageView=()=>panel('What the agent received',facts(['Intent',link('Vision')],['Features',scope.join(', ')],['Instructions','Check each Feature and report the complete user journey.'],['Limits',link('Limits')]))+routes('Your spec','The way of working')
   const checks=()=>panel('Checks',facts(...scope.map(f=>['Test · '+f,'Passed · '+label(f)])))+commands(partLink('log','View command output'))
@@ -799,8 +956,8 @@ function setupBrowser(){
  }
  confirm('Stop Run','Halt RUN-018','RUN-018','Stop the sharing Run. Other work on Lantern continues.')
  confirm('Restart','Restart RUN-018','RUN-018','Resume from the saved lookup change and repeat the sharing check.')
- add('Sessions','Coding agent sessions','Products',()=>list(['Session','Lantern · Main line','Codex · Studio · Opened 14:02','Connected'])+commands(link('Machines'),link('Product','Open Lantern')))
- add('Session','Lantern session','Sessions',()=>'<pre class="log">Codex  /  Lantern  /  main\n\n› Check the recipient lookup.\n\n✓ Recipient found\n✓ Book delivered\n\n'+s[2]+'\n\n› ▍</pre>'+commands(link('RUN-018'),link('End session')))
+ add('Sessions','Coding sessions','Products',()=>notice('Return to a coding agent terminal you opened. For reports on agent work, open Runs in the Product.')+list(['Session','Lantern · Main line','Codex · Studio · Opened 14:02','Connected'])+commands(link('Machines'),link('Product','Open Lantern')))
+ add('Session','Lantern · Coding session','Sessions',()=>notice('You are working directly with Codex in a terminal. The Provost Agent conversation is separate.')+'<pre class="log">Codex  /  Lantern  /  main\n\n› Check the recipient lookup.\n\n✓ Recipient found\n✓ Book delivered\n\n'+s[2]+'\n\n› ▍</pre>'+commands(link('RUN-018'),link('End session')))
  confirm('End session','End session','Session','Close your coding session. Autonomous Runs continue independently.','Sessions')
 
  area('Progress and decisions')
@@ -864,7 +1021,7 @@ function setupBrowser(){
 
  area('Configuration')
  add('More','More','Product',()=>'<div class="columns">'+
-  panel('Plan and control',quick('Configure','Cost and limits','Runs','Variations','Session'))+
+  panel('Plan and control',quick('Configure','Cost and limits','Variations'))+
   panel('Review',quick('Changes','Report','History','Record'))+'</div>')
 
  function quick(...ks){return ks.map(k=>link(k,label(k)+' ›','link')).join('')}
@@ -915,8 +1072,9 @@ function setupBrowser(){
 }
 function section(){
  const item=screens.get(page)
- const parent=item.parent
- return '<div class="split heading"><h2>'+(state.names.has(page)?label(page):item.title)+'</h2>'+link(parent,'← '+label(parent),'muted')+'</div>'+item.body()
+ const key=recordKey(page)
+ const title=state.names.has(page)?label(page):item.title
+ return '<div class="split heading"><h2>'+(key?'<span class="key">'+key+'</span>':'')+title+'</h2><div class="tools">'+collectionTools()+'</div></div>'+item.body()
 }
 const edits=new Map()
 function bindFields(){
@@ -1020,6 +1178,7 @@ function render(){
  screenIndex()
  const dev=page==='DEV'&&!$('surface').selectedIndex
  $('view').innerHTML=dev?devPreview():$('surface').selectedIndex?terminal($('surface').selectedIndex===2):browser()
+ if(!dev&&!$('surface').selectedIndex)positionTools()
  if(dev)bindDev()
  else bindAgent()
  bindComposer()
@@ -1057,7 +1216,7 @@ function records(){
  'Needs you':[attention?s[2]:'No decision required. '+s[2],i===3?['Allow guests','Keep sign-in','Talk']:i===5?['Cost and limits']:['Runs']],
  'Cost and limits':[(i===5?'API · Unknown rate. Total unavailable.':'Subscription · '+(i===4?'Retry at 15:15 UTC.':'No reported hold.'))+'\n'+ (i===5?'Paid work is paused until the rate is confirmed.':i===4?'Sharing waits for the reset.':'No subscription limit is blocking work.'),['Configure','Runs']],
  More:['Lantern',['Docs','Changes','Configure','Cost and limits','Runs','Session','History','Variations','Report','Record']],
- Menu:['Products and installation',['Products','New','Bring','Sessions','Machines','Tokens','Sign out','Stop all work']],
+ Menu:['Products and installation',['Products','New','Bring','Coding sessions','Machines','Tokens','Sign out','Stop all work']],
  Configure:['Lantern · Documents, agent, model and payment settings.',['Docs','Coding agent','Budget and dates','Limits','What stands']],
  Pause:['Pause new work on Lantern. Current work can finish.',['Confirm pause']],
  Halt:['Stop active work on Lantern only.',['Confirm halt']],
@@ -1094,7 +1253,7 @@ function route(){
  render()
  window.scrollTo(0,0)
  if(part){
-  const focus=$('markdown')||document.querySelector('main .selected,main [data-op=preview],main [data-op=pause]')||document.querySelector('main .heading')
+  const focus=$('markdown')||document.querySelector('.record-form,main [data-op=preview],main [data-op=pause]')||document.querySelector('main .selected')||document.querySelector('main .heading')
   if(focus)focus.scrollIntoView({block:'center'})
  }
 }
@@ -1161,7 +1320,7 @@ function openPage(k){
    }
    return
   }
-  if(screens.has(k)){move(k);return}
+  if(screens.has(k.split('~')[0])){move(k);return}
   const form=document.querySelector('.composer')
   if(form){
    const note=form.querySelector('output')||document.createElement('output')
@@ -1193,16 +1352,35 @@ function openPage(k){
  d.scrollTop=0
 }
 document.addEventListener('focusin',e=>{
- for(const el of document.querySelectorAll('header details[open]'))if(!el.contains(e.target))el.open=false
+ for(const el of document.querySelectorAll('header details[open],.record-tools[open]'))if(!el.contains(e.target))el.open=false
 })
 document.onclick=e=>{
- for(const el of document.querySelectorAll('header details[open]'))if(!el.contains(e.target)||e.target.closest('a,button')){
+ for(const el of document.querySelectorAll('header details[open],.record-tools[open]'))if(!el.contains(e.target)||e.target.closest('a,button')){
   if(el.contains(e.target))el.querySelector('summary').focus()
   el.open=false
  }
  const preview=e.target.closest('[data-preview]')
  if(preview){
   move(preview.dataset.preview)
+  return
+ }
+ const sort=e.target.closest('[data-sort]')
+ if(sort){
+  const id=sort.closest('[data-list]').dataset.list
+  const col=Number(sort.dataset.sort)
+  const [previous,dir]=orders.get(id)||[0,1]
+  orders.set(id,[col,col===previous?-dir:1])
+  const table=sort.closest('table')
+  const head=table.tHead.rows[0].cells
+  const direction=orders.get(id)[1]
+  const body=table.tBodies[0]
+  const values=Array.from(body.rows)
+  values.sort((a,b)=>direction*compareText.compare(a.cells[col].textContent,b.cells[col].textContent)||compareText.compare(a.cells[0].textContent,b.cells[0].textContent))
+  body.append(...values)
+  Array.from(head).forEach((th,n)=>{
+   th.setAttribute('aria-sort',n===col?(direction===1?'ascending':'descending'):'none')
+   th.querySelector('span').textContent=n===col?(direction===1?'↑':'↓'):'↕'
+  })
   return
  }
  const local=e.target.closest('[data-op]')
@@ -1217,7 +1395,7 @@ document.onclick=e=>{
 }
 document.onsubmit=e=>{e.preventDefault();openPage('Draft only')}
 document.onkeydown=e=>{
- if(e.key==='Escape')for(const el of document.querySelectorAll('header details[open]')){el.open=false;el.querySelector('summary').focus()}
+ if(e.key==='Escape')for(const el of document.querySelectorAll('header details[open],.record-tools[open]')){el.open=false;el.querySelector('summary').focus()}
  if(!$('detail').hidden){
   if(e.key==='Escape')closeTerminal()
   return
