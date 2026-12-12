@@ -6,13 +6,13 @@ Open a Product to see whether you need to act, how much is complete and when the
 
 See the [current design review](review.md) for the questions behind this revision. The [screen audit](audit.md) covers the [previous walkthrough](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html). This revision puts the specification, evidence and controls on the record they describe. **Runs** is back in the Product tabs. Current activity and individual records still lead directly to the relevant Run.
 
-## Using the HUD in 0.6.0
+## Using the HUD
 
 In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes, completed Features and met Releases. Open a figure to see its records. **Needs you** puts blocking questions first. Select one to answer it or discuss it with the Provost Agent. Use **Activity** to look back at what happened and **Runs** to inspect an agent’s work.
 
 Use the arrow beside a breadcrumb to jump to another screen. The panel icon beside Menu shows or hides the Agent. Drag the panel edge to resize it. The Agent selects the current record for you. Check or change the selection above the message box before sending.
 
-When creating or bringing in a Product, **Load spec** reads a text or Markdown file into the draft. **Plan with Agent** asks you to create a paused Product before opening the conversation. Resume when you want work to begin.
+When creating or bringing in a Product, **Load spec** reads a text or Markdown file into the draft. **Plan with Agent** starts a planning run and opens the proposed plan for review. Planning can consume subscription usage or API credits. Implementation and chat stay on hold until you resume the Product.
 
 In the terminal, open a Product and press **1** for Needs you, **2** for Activity, **3** for Outcomes, **4** for Releases, **t** for Features or **5** for Runs. **6** opens Measures, **7** opens limits, **8** opens Configure and **9** opens Settings.
 

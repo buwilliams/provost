@@ -587,7 +587,11 @@ fn at_a_phones_size_the_built_program_is_driven_by_real_bytes() {
     tty.send(b"kept through every size");
     tty.waits_for("kept through every size", 10);
     for (wide, high) in [(100, 13), (60, 29), (160, 45), (40, 10), (45, 19)] {
+        // The emulator retains the old text after resize. Wait for the application to repaint
+        // its keyboard hint at this size before sending another resize or the next Escape.
+        let before = tty.written().len();
         tty.resize(wide, high);
+        until(10, || tty.written()[before..].windows(5).any(|part| part == b"Enter"), || format!("no redraw at {wide} by {high}:\n{}", tty.screen()));
         tty.waits_for_folded("kept through every size", 10);
         tty.waits_for("Enter send", 10);
         assert!(!tty.screen().contains("Make the window at least"), "{wide} by {high}:\n{}", tty.screen());

@@ -121,8 +121,8 @@ describe("+ New Product", () => {
     button("Plan with Agent").click();
     await tick();
     expect(calls).toEqual([]);
-    button("Create paused and open Agent").click();
-    await until("the Product opens",()=>window.location.pathname==="/p/pebble");
+    button("Prepare plan for review").click();
+    await until("the plan opens",()=>window.location.pathname==="/p/pebble/brought");
     expect(sent(calls)).toEqual([["/api/make",{kind:"product",words:SPEC,halted:true}]]);
   });
   it("refuses an empty box in the page, and posts nothing", async () => {

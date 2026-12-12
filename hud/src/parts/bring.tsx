@@ -122,7 +122,7 @@ export function refusalWords(error: unknown): string {
 interface BoxProps {
   agents?: AgentChoice[] | undefined;
   close: () => void;
-  made: (made: Made, planning?:boolean) => void;
+  made: (made: Made) => void;
   /** The list is read again: a Product held elsewhere is still added, read only. */
   again: () => void;
 }
@@ -167,8 +167,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
     setHeld(false);
     try {
       const made=await change<Made>("make", takeOver ? { ...body, take_over: true } : body);
-      if(planning)props.made(made,true);
-      else props.made(made);
+      props.made(made);
     } catch (failure) {
       // His words stay in the box: he changes them, or presses again.
       setError(refusalWords(failure));
@@ -196,7 +195,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
       </div>
       <textarea ref={box} class="ta" aria-label={props.label} placeholder={props.label} value={words} onInput={(e) => setWords(e.currentTarget.value)} />
       <button type="button" class="btn sm" aria-pressed={planning} disabled={busy} onClick={()=>{setPlanning(!planning);box.current?.focus();}}>Plan with Agent</button>{" "}
-      {planning&&<p class="fine">Start with a rough idea or the location of the existing project. Provost will create the Product paused and open the Agent. Resume when you’re ready for work to start.</p>}
+      {planning&&<p class="fine">Describe your idea or include the existing project’s location. The Agent will prepare a plan for review. This can use your subscription or API credits. Implementation and chat wait until you resume the Product.</p>}
       <SpecFile append={text=>setWords(old=>old?old+"\n\n"+text:text)}/>
       {props.example !== null && <p class="sub2 eg">For example: &ldquo;{props.example}&rdquo;</p>}
       {choice && (
@@ -221,12 +220,12 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
           {(billing === "subscription" ? choice.subscription_notes ?? choice.differs : choice.differs).map((line) => <p key={line} class="sub2">{line}</p>)}
         </div></details>
       )}
-      {props.more === "words" && (
+      {!planning && props.more === "words" && (
         <details class="more">
           <summary>Only if you want: start it paused</summary>
           <div class="remote more">
             <label class="tick">
-              <input type="checkbox" checked={halted} onChange={(e) => setHalted(e.currentTarget.checked)} />
+              <input type="checkbox" checked={planning||halted} disabled={planning} onChange={(e) => setHalted(e.currentTarget.checked)} />
               Start it paused: no work begins until you press Resume
             </label>
           </div>
@@ -239,7 +238,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
             <label for="bring-branch">The branch to work on</label>
             <input id="bring-branch" class="in" value={branch} onInput={(e) => setBranch(e.currentTarget.value)} placeholder="none: a new branch, provost-main-line; its own main is left alone" autocomplete="off" spellcheck={false} />
             <label class="tick">
-              <input type="checkbox" checked={halted} onChange={(e) => setHalted(e.currentTarget.checked)} />
+              <input type="checkbox" checked={planning||halted} disabled={planning} onChange={(e) => setHalted(e.currentTarget.checked)} />
               Start it paused: no work begins until you press Resume
             </label>
           </div>
@@ -258,7 +257,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
       )}
       <div class="btns">
         <button class="btn p" type="submit" disabled={busy}>
-          {busy ? props.starting : planning ? "Create paused and open Agent" : props.start}
+          {busy ? props.starting : planning ? "Prepare plan for review" : props.start}
         </button>
         <button class="btn" type="button" onClick={props.close}>
           Cancel

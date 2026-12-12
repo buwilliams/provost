@@ -1,4 +1,3 @@
-import {openTalk} from "../parts/tell";
 // The glance: the Products stop. One row for each Product, drawn from what the kernel gives.
 // It has no tabs and no bar: its two parts are Sections that fold, as on every other screen ("Your Products", open
 // on arriving, and "Needs you", every open question across the Products). "Halt everything" is in the one Menu while anything runs; a Product's Configure
@@ -314,9 +313,8 @@ function View(props: PageProps<Glance>) {
   const [offset,setOffset]=useState(0);
   const total=page.products.length+page.shut.length;
   const start=Math.min(offset,Math.max(0,Math.floor((total-1)/25)*25));
-  function started(answer: Made,planning=false): void {
+  function started(answer: Made): void {
     setForm(null);
-    if(planning&&!answer.restored){go(answer.product.href);openTalk();return;}
     if (answer.restored || answer.bring === null) {
       setMade(answer);
       props.again();
