@@ -69,23 +69,20 @@ describe("Halt what runs here", () => {
 });
 
 describe("Stop all work", () => {
-  it("is in the Menu at the glance while any Product has a run at work, not on the page, and posts halt with nothing named", async () => {
+  it("asks before stopping work across all Products and sends no Product id", async () => {
     const k = taking(() => HALTED);
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
-    const close = vi.fn();
-    const here = (data: ReturnType<typeof glance>) => render(<div id="menu">{productsPage.menu?.(data, parse("/", ""), { again, close })}</div>, root);
-    here(glance([productsRow({ running: 0 })], 0, 0));
-    expect(root.querySelector("button.haltmany")).toBeNull();
-    render(null, root);
-    const going = glance([productsRow({ running: 2 })], 0, 2);
-    render(<productsPage.View data={going} route={parse("/", "")} again={again} />, root);
-    expect(root.querySelector("button.haltmany, p.everything")).toBeNull();
-    here(going);
-    expect(root.querySelector("#menu button.haltmany")?.textContent).toBe("Stop all work");
-    root.querySelector<HTMLButtonElement>("#menu button.haltmany")!.click();
+    const draw = (running: number) => render(<productsPage.View data={glance([productsRow({ running })], 0, running)} route={parse("/", "")} again={again} />, root);
+    draw(0);
+    expect(root.querySelector(".stopAll")).toBeNull();
+    draw(2);
+    expect(root.querySelector(".stopAll button")?.textContent).toBe("Stop all work");
+    root.querySelector<HTMLButtonElement>(".stopAll button")!.click();
+    await vi.waitFor(() => expect(root.querySelector(".stopAll .haltmany")).not.toBeNull());
+    expect(k.calls).toHaveLength(0);
+    root.querySelector<HTMLButtonElement>(".stopAll .haltmany")!.click();
     await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(1));
-    expect(close).toHaveBeenCalledTimes(1);
     expect([k.calls[0]!.url, k.calls[0]!.body]).toEqual(["/api/halt", {}]);
   });
 });

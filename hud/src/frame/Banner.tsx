@@ -87,8 +87,7 @@ export function EstimateCell(props: { estimate: Estimate; href: string; none: bo
  * The banner: the Product in view and its measures, in the same places on every page below the glance.
  * Nothing stands under it. Each cell opens a tab of the Product: the Product itself, Velocity, Pace, Estimate, Needs you. Its last cell, Needs you, holds three links: the count and its words (to the list), what
  * Provost made of the Product while that is his to confirm (to that page), and the one short mark that says where
- * the work is stopped or the record takes no change (to where it is fixed). Where the record is stored up to is
- * said, quietly, at the foot of the Menu; what "~" means is on the "~" itself.
+ * the work is stopped or the record takes no change (to where it is fixed). The Product breadcrumb also shows storage status.
  */
 export function Banner(props: { banner: BannerData; zone: string }) {
   const b = props.banner;

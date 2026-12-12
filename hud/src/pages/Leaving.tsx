@@ -4,20 +4,21 @@
 
 import { read } from "../api";
 import type { Leaving, LeavingStop, MachineRow, Work } from "../api";
-import type { NavDef, PageDef, PageProps } from "../frame/page";
+import type { PageDef, PageProps } from "../frame/page";
 import { money, recordWords, stampOf, timeOf } from "../format";
 import { tabHref } from "../parts/head";
 import { RunTable, endWords } from "../parts/runs";
 import { Section } from "../parts/Section";
 import { WorkButtons, WorkStrip } from "../parts/work";
-import { pageUnder } from "../router";
+import { pageUnder, productTab, withLine } from "../router";
 import { stretchWords } from "./Limits";
 import { machineWords } from "./Machines";
 import "./figures.css";
 import "./away.css";
 import "./sections-c.css";
+import "./settingsPages.css";
 
-/** The verdict, as the one sentence at the head of the page: first whether it is safe to leave, then why. */
+/** The state of unattended work, in one sentence. */
 export const VERDICT: Record<Leaving["verdict"], string> = {
   nothing_runs: "Nothing is running, and nothing starts without your word.",
   runs_within_limits: "The work goes on, inside the budget and your limits.",
@@ -33,9 +34,11 @@ export function pausedInFlight(data: Pick<Leaving, "verdict" | "work">): boolean
 }
 
 /** The verdict's sentence. Where nothing runs it says what holds the work: a machine not heard from. */
-export function verdictWords(data: Pick<Leaving, "verdict" | "work" | "stops">, zone: string): string {
+export function verdictWords(data: Pick<Leaving, "verdict" | "work" | "stops">, zone: string, subscription = false): string {
   // He paused it: only a run on another machine still goes, and nothing new starts, so "work goes on" would not be true.
   if (pausedInFlight(data)) return PAUSED_IN_FLIGHT;
+  if (data.work.hold === "none" && (data.verdict === "runs_within_limits" || data.verdict === "nothing_runs") && data.work.subscription_wait) return "Subscription limit · " + data.work.subscription_wait;
+  if (subscription && data.verdict === "runs_within_limits") return "Work continues on your subscription and waits when usage runs out.";
   if (data.verdict !== "nothing_runs") return VERDICT[data.verdict];
   const machine = data.stops.find((stop) => stop.holds_now && (stop.what === "machine_not_heard" || stop.what === "machine_lost"));
   if (machine !== undefined) {
@@ -168,7 +171,7 @@ const PAGE = "leaving";
 /** The record's sentence as a Section's short fact: its first sentence, in lower case at its head, with no full stop. */
 export function recordFact(text: string): string {
   const first = text.split(". ")[0]!.replace(/\.$/, "");
-  // Where it is stored up to is one figure here: the change, and when. The sentence is the body's, and the Menu's foot.
+  // Where it is stored up to is one figure here: the change, and when. The Product breadcrumb also shows this status.
   return first.replace(/^Record stored on the remote up to /, "up to ").replace(/^Record stored/, "stored").replace(/^The record/, "the record");
 }
 
@@ -199,6 +202,7 @@ function View(props: PageProps<Leaving>) {
   const zone = frame.zone;
   const product = frame.banner?.product ?? null;
   if (product === null) return <p class="fine">There is no Product in view.</p>;
+  const base = withLine(product.href, { v: props.route.line ?? undefined });
   const rate = rateWords(data.rate, zone);
   const cap = data.room.nearest_cap;
   // The Product's own budget, when it is the nearer of the two (or no open Release has one).
@@ -216,11 +220,20 @@ function View(props: PageProps<Leaving>) {
   const leftFact = left === null ? "no budget set" : left.room_cents < 0 ? "over the nearest budget by " + money(-left.room_cents) : money(left.room_cents) + " left";
   return (
     <>
-      <h1 class={"verdict " + (pausedInFlight(data) ? "paused" : data.verdict)}>{frame.agent?.billing === "subscription" && data.verdict === "runs_within_limits" && !pausedInFlight(data) ? "Work continues on your subscription and waits when usage runs out." : verdictWords(data, zone)}</h1>
-      <Section page={PAGE} name="goes" title="What goes on" fact={data.goes_on.length === 0 ? "nothing is running" : data.goes_on.length + " running, every line"}>
+      <div class="overviewHead">
+        <h1>Unattended work</h1>
+        <div class="tools">
+          <a class="btn sm" href={productTab(pageUnder(base, "cost"), "comes")}>Cost and limits</a>
+          <a class="btn sm" href={productTab(base, "settings")}>Back to Settings</a>
+        </div>
+      </div>
+      <p class={"verdict " + (pausedInFlight(data) ? "paused" : data.verdict)}>
+        {verdictWords(data, zone, frame.agent?.billing === "subscription")}
+      </p>
+      <Section page={PAGE} name="goes" title="Current work" fact={data.goes_on.length === 0 ? "nothing is running" : data.goes_on.length + " running, every line"}>
         <div class="card goes">
           {/* Where the work stands, as figures: no sentence of it is said on any page (item 262). */}
-          <WorkStrip product={product.id} productHref={product.href} work={work} zone={zone} again={props.again} />
+          <WorkStrip product={product.id} productHref={base} work={work} zone={zone} again={props.again} />
           {data.goes_on.length === 0 ? <p class="fine first">No session or agent is running or starting.</p> : <RunTable rows={data.goes_on} now={frame.now_ms} zone={zone} again={props.again} />}
           <p class="next">
             <b>Ready next</b>
@@ -239,14 +252,14 @@ function View(props: PageProps<Leaving>) {
             {data.terminals.length === 0 ? (
               <span class="sessions">{sessionsWords(0, limits.terminal_idle_minutes, frame.agent?.shown)}</span>
             ) : (
-              <a class="sessions" href={tabHref(product.href, "runs", "product")} title="Each is listed on the Runs tab, where it can be opened or ended">
+              <a class="sessions" href={tabHref(base, "runs", "product")} title="Each is listed on the Runs tab, where it can be opened or ended">
                 {sessionsWords(data.terminals.length, limits.terminal_idle_minutes, frame.agent?.shown)} &rsaquo;
               </a>
             )}
           </p>
         </div>
       </Section>
-      <Section page={PAGE} name="stops" title="What would stop it" fact={stopsFact}>
+      <Section page={PAGE} name="stops" title="What could stop work" fact={stopsFact}>
         <div class="card stops full">
           {data.stops.length === 0 ? (
             <p class="none">Nothing is given that would stop it.</p>
@@ -269,7 +282,7 @@ function View(props: PageProps<Leaving>) {
           <p class="q">Nearest first.</p>
         </div>
       </Section>
-      {(frame.agent?.billing !== "subscription" || data.unbounded || frame.banner?.spent.total_cents) ? <Section page={PAGE} name="bill" title="The bill" fact={data.unbounded === true ? "no limit is set" : rate.figure + " \u00b7 " + leftFact} loud={data.unbounded === true}>
+      {(frame.agent?.billing !== "subscription" || data.unbounded || frame.banner?.spent.total_cents) ? <Section page={PAGE} name="bill" title="Spending" fact={data.unbounded === true ? "no limit is set" : rate.figure + " \u00b7 " + leftFact} loud={data.unbounded === true}>
         <div class="card bill-card">
           <dl class="form lv">
             <dt>Rate</dt>
@@ -302,7 +315,7 @@ function View(props: PageProps<Leaving>) {
           {(data.machines_up ?? []).length > 0 && (
             <p class="machsup">
               {data.machines_up!.length === 1 ? "Its machine " + data.machines_up![0] + " is" : "Its machines " + data.machines_up!.join(", ") + " are"} recorded as up; {data.machines_up!.length === 1 ? "it costs" : "they cost"} by the hour whether or not anything runs.{" "}
-              <a class="go" href={product.href + "/cost"}>
+              <a class="go" href={productTab(pageUnder(base, "cost"), "comes")}>
                 What they cost
               </a>
             </p>
@@ -313,13 +326,13 @@ function View(props: PageProps<Leaving>) {
             </p>
           )}
           <p class="more">
-            <a class="go tolimits" href={product.href + "/limits"}>
-              All the limits
+            <a class="btn sm go tolimits" href={pageUnder(base, "limits")}>
+              Edit limits
             </a>
           </p>
         </div>
       </Section> : null}
-      <Section page={PAGE} name="thrashing" title="Thrashing" fact={thrashing ? "the agents are thrashing" : "not thrashing"} loud={thrashing}>
+      <Section page={PAGE} name="thrashing" title="Repeated work" fact={thrashing ? "the agents are thrashing" : "not thrashing"} loud={thrashing}>
         <div class={thrashing ? "card thrash loud" : "card thrash"}>
           <p class="thr">
             {/* Only trouble is said in bold: a plain "not thrashing" does not read as an alarm. */}
@@ -336,7 +349,7 @@ function View(props: PageProps<Leaving>) {
           )}
         </div>
       </Section>
-      <Section page={PAGE} name="rather" title={going ? "If you would rather it stopped" : "If you would rather it worked while you are away"} fact={work.hold !== "none" ? "paused by you" : undefined}>
+      <Section page={PAGE} name="rather" title="Work controls" fact={work.hold !== "none" ? "paused by you" : undefined}>
         <div class="card rather">
           <p>
             {going
@@ -348,19 +361,19 @@ function View(props: PageProps<Leaving>) {
                   : "Nothing is for you to start: where work is ready, Provost starts the next session itself, inside the limits above."}
             {!going && work.hold === "none" && " Pause stops that: nothing starts until you press Resume."}
           </p>
-          <p class="acts">
+          <p class="tools btns workControls" role="group" aria-label="Work controls">
             <WorkButtons product={product.id} work={work} again={props.again} />
             {data.verdict === "waits_on_you" && frame.banner !== null && (
-              <a class="go toneeds" href={frame.banner.needs.href}>
+              <a class="btn sm go toneeds" href={frame.banner.needs.href}>
                 What needs you
               </a>
             )}
           </p>
         </div>
       </Section>
-      <Section page={PAGE} name="record" title="The record" fact={recordFact(record.text)} loud={record.loud}>
+      <Section page={PAGE} name="record" title="Product record" fact={recordFact(record.text)} loud={record.loud}>
         <p class="elsewhere">
-          <a class={record.loud ? "rec loud" : "rec"} href={pageUnder(product.href, "history")} title="The record's own card is on History">
+          <a class={record.loud ? "rec loud" : "rec"} href={pageUnder(base, "history") + "#record"} title="View the record in Activity">
             {record.text} &rsaquo;
           </a>
         </p>
@@ -369,12 +382,8 @@ function View(props: PageProps<Leaving>) {
   );
 }
 
-/** The bar names the page: one view, so one tab. */
-const nav = (): NavDef => ({ tabs: [{ key: "leaving", label: "Leaving" }] });
-
 export const page: PageDef<Leaving> = {
-  read: (route) => read<Leaving>("leaving", { product: route.product }),
+  read: (route) => read<Leaving>("leaving", { product: route.product, line: route.line }),
   frame: (data) => data.frame,
-  nav,
   View,
 };

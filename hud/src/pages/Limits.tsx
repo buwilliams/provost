@@ -1,22 +1,18 @@
-// The limits of a Product's unattended work: his limit for a stretch away, each run's caps, the budgets (the
-// Product's own and each Release's: read here, set on the Product's page), and the figures that are fixed. Every
-// figure is the kernel's, from `leaving`; the Product's own budget is the banner's.
-
 import { useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { Leaving } from "../api";
-import type { NavDef, PageDef, PageProps } from "../frame/page";
+import type { PageDef, PageProps } from "../frame/page";
 import { money, stampOf } from "../format";
-import { budgetHref } from "../parts/Budget";
+import { pageUnder, productTab, withLine } from "../router";
 import { Boxes, asCents, asNumber, dollars, refusalOf } from "../parts/boxes";
 import type { Refused } from "../parts/boxes";
 import "./figures.css";
 import { Section } from "../parts/Section";
 import "./away.css";
 import "./sections-c.css";
+import "./settingsPages.css";
 
 const PAGE = "limits";
-import { pageUnder } from "../router";
 
 type StretchLimit = Leaving["limits"]["stretch"];
 
@@ -49,7 +45,7 @@ export function Stretch(props: { product: string; stretch: StretchLimit; zone: s
   const any = value !== null;
 
   async function send(body: object): Promise<void> {
-    if (busy) return;
+    if (busy || props.disabled) return;
     setBusy(true);
     setRefused(null);
     try {
@@ -71,7 +67,7 @@ export function Stretch(props: { product: string; stretch: StretchLimit; zone: s
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (any) void send({ product: props.product, cents: value });
+        if (any && !props.disabled) void send({ product: props.product, cents: value });
       }}
     >
       <p class="now">{stretchWords(props.stretch, props.zone)}</p>
@@ -87,17 +83,17 @@ export function Stretch(props: { product: string; stretch: StretchLimit; zone: s
             aria-invalid={bad}
             placeholder="20.00"
             value={typed ?? was}
-            disabled={props.disabled}
+            disabled={props.disabled || busy}
             onInput={(e) => setTyped(e.currentTarget.value)}
           />
           <i>while I am away</i>
         </label>
         <button class="btn sm set" type="submit" disabled={busy || !any || props.disabled}>
-          {props.stretch === null ? "Set it" : "Set it again"}
+          {props.stretch === null ? "Set limit" : "Reset limit"}
         </button>
         {props.stretch !== null && (
           <button class="btn sm lift" type="button" disabled={busy || props.disabled} onClick={() => void send({ product: props.product, lift: true })}>
-            Lift it
+            Remove limit
           </button>
         )}
       </div>
@@ -114,109 +110,65 @@ function View(props: PageProps<Leaving>) {
   const { frame, limits } = props.data;
   const product = frame.banner?.product ?? null;
   const readOnly = props.data.record.read_only;
-  // The Product's own budget, above its Releases'. Only one budget is the nearest.
-  const own = frame.banner?.product_cap ?? null;
-  const ownNearest = own !== null && own.nearest;
-  if (product === null) return <p class="fine">There is no Product in view.</p>;
+  if (!product) return <p class="fine">There is no Product in view.</p>;
   const stretch = limits.stretch;
-  const budgets = limits.caps.length + (own !== null ? 1 : 0);
-  // The nearest budget in a few words, and whether it is reached: the Product's own where the kernel says so.
-  const near = ownNearest ? own : (limits.caps.find((cap) => cap.nearest) ?? null);
-  const nearest = near === null ? null : near.room_cents < 0 ? "over by " + money(-near.room_cents) : money(near.room_cents) + " left";
-  const over = near !== null && near.room_cents <= 0;
+  const base = withLine(product.href, { v: props.route.line ?? undefined });
+  const cost = pageUnder(base, "cost");
   return (
-    <>
-      <Section page={PAGE} name="stretch" title="A stretch away" fact={readOnly ? "read only" : stretch === null ? "no limit set" : money(stretch.cents) + " \u00b7 " + (stretch.room_cents > 0 ? money(stretch.room_cents) + " left" : "nothing left")} loud={readOnly || (stretch !== null && stretch.room_cents <= 0)}>
-        <div class="card lmt">
-        {readOnly && (
-          <p class="err" role="status">
-            This Product's record can only be read now, so no limit can be changed here.
-          </p>
-        )}
-        <p class="fine first">What all the agents together may spend from the moment you set it, counted from what the work really cost. When it is reached the work stops where it is, and goes on when you raise or lift it.</p>
-        <Stretch product={product.id} stretch={limits.stretch} zone={frame.zone} again={props.again} disabled={readOnly} />
+    <div class="limitsPage">
+      <div class="overviewHead">
+        <h1>{readOnly ? "Run limits" : "Edit limits"}</h1>
+        <div class="tools">
+          <a class="btn sm" href={productTab(cost, "budgets")}>Budget balances</a>
+          <a class="btn sm" href={productTab(cost, "comes")}>Back to Cost and limits</a>
         </div>
-      </Section>
-      <Section page={PAGE} name="each" title="Each session and agent" fact={"silent " + limits.run.stall_minutes + " min before stalled"}>
+      </div>
+      <Section page={PAGE} name="stretch" title="Unattended spending" fact={readOnly ? "read only" : stretch === null ? "no limit set" : money(stretch.cents) + " \u00b7 " + (stretch.room_cents > 0 ? money(stretch.room_cents) + " left" : "nothing left")} loud={readOnly || (stretch !== null && stretch.room_cents <= 0)}>
         <div class="card lmt">
-        <p class="fine first">
-          No session or agent is given a sum or a time of its own: money and time are watched at the Product and the Release, below. One that says nothing for the minutes of silence is called stalled; if it stays silent it is stopped, and Provost starts the next session itself.
-        </p>
-        <Boxes
-          command="limit"
-          base={{ product: product.id }}
-          button="Change it"
-          again={props.again}
-          disabled={readOnly}
-          boxes={[{ field: "stall_minutes", label: "Silent before stalled", was: String(limits.run.stall_minutes), unit: "min", read: asNumber }]}
-        />
-        </div>
-      </Section>
-      <Section page={PAGE} name="budgets" title="The budgets" fact={budgets === 0 ? "none set" : nearest !== null ? budgets + " \u00b7 nearest: " + nearest : String(budgets)} loud={over}>
-        <div class="card lmt">
-        {own === null && limits.caps.length === 0 ? (
-          <p class="fine nocap">
-            No budget is set. Set a budget for {product.name} or a Release in <a href={budgetHref(product.href)}>Budget and dates</a>.
-          </p>
-        ) : (
-          <>
-            <table class="bill caps num">
-              <tbody>
-                {own !== null && (
-                  <tr class={own.nearest ? "own near" : "own"}>
-                    <td>
-                      <a href={budgetHref(product.href)}>{product.name}, its own</a>
-                      {own.nearest && <span class="tag">nearest</span>}
-                    </td>
-                    <td class="n">budget {money(own.cap_cents)}</td>
-                    <td class="n">{own.room_cents < 0 ? "over by " + money(-own.room_cents) : money(own.room_cents) + " left"}</td>
-                  </tr>
-                )}
-                {limits.caps.map((cap) => (
-                  <tr key={cap.release} class={cap.nearest && !ownNearest ? "near" : undefined}>
-                    <td>
-                      <a href={pageUnder(product.href, "r/" + encodeURIComponent(cap.release))}>
-                        {cap.release} {cap.name}
-                      </a>
-                      {cap.nearest && !ownNearest && <span class="tag">nearest</span>}
-                    </td>
-                    <td class="n">budget {money(cap.cap_cents)}</td>
-                    <td class="n">{cap.room_cents < 0 ? "over by " + money(-cap.room_cents) : money(cap.room_cents) + " left"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p class="fine">
-              Change budgets in <a href={budgetHref(product.href)}>Budget and dates</a>. {own === null && product.name + " has no Product budget yet. "}When what the work has really cost reaches the nearest budget, or a Release reaches its due date, the work stops where it is until you raise or move it.
+          {readOnly && (
+            <p class="err" role="status">
+              This Product's record can only be read now, so no limit can be changed here.
             </p>
-          </>
-        )}
-        </div>
-      </Section>
-      <Section page={PAGE} name="fixed" title="Fixed" fact={"sessions closed after " + limits.terminal_idle_minutes + " idle min"}>
-        <div class="card lmt">
-        <p class="fixed">
-          {limits.starts_per_minute > 0 && (
-            <>
-              At most <b>{limits.starts_per_minute}</b> {limits.starts_per_minute === 1 ? "run starts" : "runs start"} a minute.{" "}
-            </>
           )}
-          An open {frame.agent?.shown ?? "coding agent"} session of yours is closed after <b>{limits.terminal_idle_minutes}</b> idle
-          minutes. How many runs work at once, and the memory and disk a machine keeps free, are set by machine, at{" "}
-          <a href="/machines">Machines</a>.
-        </p>
+          <p class="fine first">This limit covers all agents from the moment you set it. Work pauses at the limit until you raise or remove it.</p>
+          <Stretch product={product.id} stretch={limits.stretch} zone={frame.zone} again={props.again} disabled={readOnly} />
         </div>
       </Section>
-    </>
+      <Section page={PAGE} name="each" title="Stalled sessions" fact={"silent " + limits.run.stall_minutes + " min before stalled"}>
+        <div class="card lmt">
+          <p class="fine first">
+            Provost marks a session stalled after this much silence. If it stays silent, Provost stops it and starts a new session.
+          </p>
+          <Boxes
+            command="limit"
+            base={{ product: product.id }}
+            button="Save"
+            again={props.again}
+            disabled={readOnly}
+            boxes={[{ field: "stall_minutes", label: "Silent before stalled", was: String(limits.run.stall_minutes), unit: "min", read: asNumber }]}
+          />
+        </div>
+      </Section>
+      <Section page={PAGE} name="fixed" title="Fixed limits" fact={"sessions closed after " + limits.terminal_idle_minutes + " idle min"}>
+        <div class="card lmt">
+          <p class="fixed">
+            {limits.starts_per_minute > 0 && (
+              <>
+                At most <b>{limits.starts_per_minute}</b> {limits.starts_per_minute === 1 ? "run starts" : "runs start"} a minute.{" "}
+              </>
+            )}
+            An open {frame.agent?.shown ?? "coding agent"} session of yours is closed after <b>{limits.terminal_idle_minutes}</b> idle
+            minutes.
+            <a class="btn sm" href="/machines">Machine limits</a>
+          </p>
+        </div>
+      </Section>
+    </div>
   );
 }
 
-/** The bar names the page: one view, so one tab. */
-const nav = (): NavDef => ({ tabs: [{ key: "limits", label: "Limits" }] });
-
 export const page: PageDef<Leaving> = {
-  read: (route) => read<Leaving>("leaving", { product: route.product }),
+  read: (route) => read<Leaving>("leaving", { product: route.product, line: route.line }),
   frame: (data) => data.frame,
-  nav,
   View,
 };

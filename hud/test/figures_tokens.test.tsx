@@ -37,7 +37,7 @@ const ROWS = [
 
 /** Press "+ Make a token" at the head of the list: the form opens in place. */
 async function open() {
-  root.querySelector<HTMLButtonElement>(".secr button.make")!.click();
+  root.querySelector<HTMLButtonElement>(".overviewHead button.make")!.click();
   await tick();
 }
 
@@ -65,14 +65,27 @@ describe("tokens", () => {
 
   it("lists each token: its name, Product, line, when it was made, last used and struck; Strike only on a live one", () => {
     render(<Tokens data={{ tokens: ROWS, glance: TWO }} route={at} again={nothing} />, root);
-    expect(text("table.toks thead th")).toEqual(["Name", "Product", "Line", "Made", "Last used", "Struck", ""]);
+    expect(text("table.toks thead th").map(title => title.replace(/ [↕↑↓]$/, ""))).toEqual(["Name", "Product", "Line", "Made", "Last used", "Struck"]);
     expect([...root.querySelectorAll("table.toks tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => clean(td.textContent)))).toEqual([
-      ["builder on the main line", "Lantern", "1", "03-16 09:00", "03-20 14:00", "live", "Strike"],
-      ["checker", "Quill", "2", "03-16 09:00", "never", "03-19 12:30", ""],
+      ["builder on the main line", "Lantern", "1", "03-16 09:00", "03-20 14:00", "live Strike"],
+      ["checker", "Quill", "2", "03-16 09:00", "never", "03-19 12:30"],
     ]);
-    expect(titles(root)).toEqual(["The tokens"]);
-    expect(factOf(root, "tokens")).toBe("2; 1 live");
+    expect(titles(root)).toEqual(["Agent access"]);
+    expect(factOf(root, "tokens")).toBe("2 · 1 live");
     expect(root.querySelectorAll("button.strike").length).toBe(1);
+  });
+
+  it("sorts and paginates without losing the action for each token", async () => {
+    const tokens = Array.from({ length: 26 }, (_, i) => token(i + 1, { name: "Agent " + (26 - i) }));
+    render(<Tokens data={{ tokens, glance: TWO }} route={at} again={nothing} />, root);
+    expect(text("table.toks tbody tr")).toHaveLength(25);
+    root.querySelector<HTMLButtonElement>("table.toks th button")!.click();
+    await tick();
+    expect(text("td.nm")[0]).toBe("Agent 1");
+    root.querySelector<HTMLButtonElement>(".turn button:last-child")!.click();
+    await tick();
+    expect(text("td.nm")).toEqual(["Agent 26"]);
+    expect(text("button.strike")).toEqual(["Strike"]);
   });
 
   it("is the list first: the form that makes one opens in place from the head of the list, and closes again", async () => {
@@ -80,12 +93,12 @@ describe("tokens", () => {
     expect(sections(root)).toEqual(["tokens"]);
     expect(root.querySelector(".ph")).toBeNull();
     expect(root.querySelector("form.tk")).toBeNull();
-    const button = root.querySelector<HTMLButtonElement>(".secr button.make")!;
+    const button = root.querySelector<HTMLButtonElement>(".overviewHead button.make")!;
     expect(clean(button.textContent)).toBe("+ Make a token");
     expect(button.getAttribute("aria-expanded")).toBe("false");
     await open();
     // In place: inside the list's card, under its head and above its rows.
-    expect([...root.querySelector(".card.toks")!.children].map((e) => e.tagName.toLowerCase() + "." + e.className)).toEqual(["p.fine first what", "form.nf tk", "table.toks num"]);
+    expect([...root.querySelector(".card.toks")!.children].map((e) => e.tagName.toLowerCase() + "." + e.className)).toEqual(["p.fine first what", "form.nf tk", "div.collection"]);
     expect(text("form.tk h3")).toEqual(["Make a token"]);
     expect(clean(button.textContent)).toBe("Close");
     expect(button.getAttribute("aria-expanded")).toBe("true");
@@ -133,7 +146,7 @@ describe("tokens", () => {
     render(<Tokens data={{ tokens: [...ROWS, made.token], glance: TWO }} route={at} again={again} />, root);
     expect(root.querySelector("table.toks")!.textContent).not.toContain("made-up-secret-123");
     expect(text("code.secret")).toEqual(["made-up-secret-123"]);
-    const button = root.querySelector<HTMLButtonElement>(".secr button.make")!;
+    const button = root.querySelector<HTMLButtonElement>(".overviewHead button.make")!;
     expect(button.disabled).toBe(true);
     button.click();
     await tick();
@@ -143,8 +156,8 @@ describe("tokens", () => {
     await tick();
     expect(root.textContent).not.toContain("made-up-secret-123");
     expect(root.querySelector("form.tk")).toBeNull();
-    expect(root.querySelector<HTMLButtonElement>(".secr button.make")!.disabled).toBe(false);
-    expect(clean(root.querySelector(".secr button.make")!.textContent)).toBe("+ Make a token");
+    expect(root.querySelector<HTMLButtonElement>(".overviewHead button.make")!.disabled).toBe(false);
+    expect(clean(root.querySelector(".overviewHead button.make")!.textContent)).toBe("+ Make a token");
   });
 
   it("asks for a name before it posts, and says the kernel's refusal", async () => {

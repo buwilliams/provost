@@ -1,24 +1,24 @@
-// From outside: what only he has. A reviewer's words, the bill, a date. He gives it here (or says it in You and
-// Provost from any page); each thing is listed with his words, where Provost placed it and what it became.
+// Keep the original submission with the agent's reply and its place in the Product.
 
 import { useState } from "preact/hooks";
 import { change, read } from "../api";
-import type { Conversation, Cost, ReplyRow, SayBody, SayRow, ThingLink } from "../api";
-import type { NavDef, PageDef, PageProps } from "../frame/page";
+import type { Conversation, ReplyRow, SayBody, SayRow, ThingLink } from "../api";
+import type { PageDef, PageProps } from "../frame/page";
 import { lineOf } from "../frame/page";
-import { money, stampOf } from "../format";
-import { Approx } from "../parts/Approx";
+import { stampOf } from "../format";
+import { usePagination } from "../parts/Collection";
+import { withLine, pageUnder } from "../router";
 import { Section } from "../parts/Section";
 import { didField, didVerb } from "../parts/says";
 import { Tell } from "../parts/tell";
 import "./needs.css";
 import "./sections-c.css";
+import "./settingsPages.css";
 
 const PAGE = "outside";
 
 interface Outside {
   talk: Conversation;
-  cost: Cost;
 }
 
 const MOST = 100;
@@ -66,7 +66,7 @@ function Became(props: { reply: ReplyRow }) {
   );
 }
 
-function Given(props: { say: SayRow; zone: string; product: string }) {
+function Given(props: { say: SayRow; zone: string; base: string }) {
   const say = props.say;
   const reply = say.replies[say.replies.length - 1] ?? null;
   const back = say.taken_back_ms !== null;
@@ -98,9 +98,9 @@ function Given(props: { say: SayRow; zone: string; product: string }) {
         )}
         {!back && reply !== null && reply.did.length > 0 && (
           <>
-            <dt>To confirm</dt>
+            <dt>Activity</dt>
             <dd>
-              <a href={"/p/" + encodeURIComponent(props.product) + "/changed"}>In what changed</a>
+              <a href={pageUnder(props.base, "changed")}>Change details</a>
             </dd>
           </>
         )}
@@ -109,42 +109,8 @@ function Given(props: { say: SayRow; zone: string; product: string }) {
   );
 }
 
-/** The bill: his last cost figure, what has been estimated since, and the way to give a new one. */
-function Bill(props: { cost: Cost; zone: string; href: string; why?: string | null }) {
-  const last = props.cost.figures[0] ?? null;
-  const spent = props.cost.spent;
-  return (
-    <div class="card bill">
-      {last === null ? (
-        <p class="sub2">You have given no cost figure yet. Until you do, Spent holds only what is estimated.</p>
-      ) : (
-        <p class="sub2">
-          <b>{money(last.total_cents)}</b>, as of {stampOf(last.as_of_ms, props.zone)}, in {last.parts.length === 1 ? "one part" : last.parts.length + " parts"}.
-        </p>
-      )}
-      <dl class="form">
-        <dt>Placed at</dt>
-        <dd>The Product: cost used, a term of Velocity.</dd>
-        <dt>Since then</dt>
-        <dd>
-          Model use {money(spent.estimated_since_cents)}
-          <Approx /> and hosting {money(spent.hosting_since_cents)}
-          <Approx />, estimated with no figure, so {money(spent.total_cents)}
-          {spent.approx && <Approx why={props.why} />} in all.
-        </dd>
-        <dt>To give</dt>
-        <dd>
-          <a class="go" href={props.href}>
-            A new cost figure
-          </a>
-        </dd>
-      </dl>
-    </div>
-  );
-}
-
 function View(props: PageProps<Outside>) {
-  const { talk, cost } = props.data;
+  const { talk } = props.data;
   const frame = talk.frame;
   const product = frame.banner?.product ?? null;
   const [words, setWords] = useState("");
@@ -175,13 +141,21 @@ function View(props: PageProps<Outside>) {
   }
 
   const newest = [...talk.says].reverse();
-  const last = cost.figures[0] ?? null;
+  const { visible, pager } = usePagination(newest);
+  const base = withLine(product?.href ?? "/p/" + encodeURIComponent(props.route.product ?? ""), { v: props.route.line ?? undefined });
   return (
     <div class="outside">
+      <div class="overviewHead">
+        <h1>From outside</h1>
+        <div class="tools">
+          <a class="btn sm" href={pageUnder(base, "cost")}>{frame.banner?.record.read_only ? "Bills" : "Record a bill"}</a>
+          <a class="btn sm" href={pageUnder(base, "history")}>Back to Activity</a>
+        </div>
+      </div>
       {product !== null && (
-        <Section page={PAGE} name="give" title="Give something from outside" fact="a reviewer's words, the bill, a date">
+        <Section page={PAGE} name="give" title="New input">
           <form class="drop out" onSubmit={give}>
-            <span>Paste it here, or say it to the Provost Agent from any page. Provost works out what it is, places it, and says where it went.</span>
+            <span>Paste feedback, a date or other information. The Provost Agent will tell you where it belongs.</span>
             <textarea class="ta" rows={4} aria-label="What came from outside" placeholder="A reviewer's words, a date you were given, anything only you have" value={words} onInput={(e) => setWords(e.currentTarget.value)} />
             <button class="btn p sm" type="submit" disabled={busy || words.trim() === ""}>
               {busy ? "Giving…" : "Give it to Provost"}
@@ -195,40 +169,28 @@ function View(props: PageProps<Outside>) {
           </form>
         </Section>
       )}
-      <Section page={PAGE} name="gave" title="What you gave" fact={newest.length === 0 ? "nothing yet" : newest.length + (talk.more ? ", the newest" : "")}>
+      <Section page={PAGE} name="gave" title="Previous submissions" fact={newest.length === 0 ? "nothing yet" : newest.length + (talk.more ? ", the newest" : "")}>
         {newest.length === 0 && <p class="fine">Nothing from outside has been given for {product?.name ?? "this Product"} yet.</p>}
         <div class="cg">
-          {newest.map((say) => (
-            <Given key={say.id} say={say} zone={frame.zone} product={product?.id ?? ""} />
+          {visible.map((say) => (
+            <Given key={say.id} say={say} zone={frame.zone} base={base} />
           ))}
         </div>
+        {pager}
         {talk.more && (
           <p class="fine">
             Only the newest {MOST} are listed here; the rest are in the conversation, in the <Tell />.
           </p>
         )}
       </Section>
-      {product !== null && (
-        <Section page={PAGE} name="bill" title="The bill" fact={last === null ? "no cost figure yet" : "you, " + stampOf(last.given_ms, frame.zone)}>
-          <Bill cost={cost} zone={frame.zone} href={product.href + "/cost"} why={frame.banner?.approx_why} />
-        </Section>
-      )}
     </div>
   );
 }
 
-/** The bar names the page: one view, so one tab. */
-const nav = (): NavDef => ({ tabs: [{ key: "outside", label: "From outside" }] });
-
 export const page: PageDef<Outside> = {
-  read: async (route) => {
-    const [talk, cost] = await Promise.all([
-      read<Conversation>("conversation", { product: route.product, outside: "true", line: lineOf(route), limit: MOST }),
-      read<Cost>("cost", { product: route.product }),
-    ]);
-    return { talk, cost };
-  },
+  read: async (route) => ({
+    talk: await read<Conversation>("conversation", { product: route.product, outside: "true", line: lineOf(route), limit: MOST }),
+  }),
   frame: (data) => data.talk.frame,
-  nav,
   View,
 };

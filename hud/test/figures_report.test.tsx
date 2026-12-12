@@ -49,7 +49,8 @@ describe("the report for those who fund the work", () => {
 
   it("says when and at which change it stands, and gives six lines made from the kernel's figures", () => {
     render(<Report data={reportRead()} route={at} again={nothing} />, root);
-    expect(titles(root)).toEqual(["The report for those who fund the work", "What it rests on"]);
+    expect(titles(root)).toEqual(["Summary", "How it was calculated"]);
+    expect(root.querySelector(".overviewHead a")?.getAttribute("href")).toBe("/p/lantern/history");
     expect(factOf(root, "report")).toBe("as it stood 03-21 12:00");
     expect(text(".card.lead p.as")).toEqual(["Lantern, as it stands on 03-21 at 12:00 UTC."]);
     expect(drawnLines()).toEqual([
@@ -76,7 +77,7 @@ describe("the report for those who fund the work", () => {
     expect(copied[0]).toBe(textOf(data));
     expect(copied[0]!.split("\n")).toEqual(["Lantern, as it stands on 03-21 at 12:00 UTC.", ...drawnLines()]);
     expect(copied[0]).not.toMatch(/[<>]/);
-    expect(text(".btns span")).toEqual(["Copied, as plain text."]);
+    expect(text("[role=status]")).toEqual(["Copied, as plain text."]);
   });
 
   it("says so when the browser does not let it copy", async () => {
@@ -85,7 +86,7 @@ describe("the report for those who fund the work", () => {
     root.querySelector<HTMLButtonElement>("button.copy")!.click();
     await tick();
     await tick();
-    expect(text(".btns span")[0]).toContain("The browser did not let it be copied.");
+    expect(text("[role=status]")[0]).toContain("The browser did not let it be copied.");
   });
 
   it("words each line for what is missing: no cap, no figure, no dates, no figures yet, not measured", () => {

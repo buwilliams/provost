@@ -1,8 +1,7 @@
 import type { ComponentChildren } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Frame } from "../api";
 import { AgentInView } from "../parts/OpenClaude";
-import { historyHref } from "../parts/head";
 import { pageUnder, productTab, withLine } from "../router";
 import type { Route } from "../router";
 import { timeOf } from "../format";
@@ -20,7 +19,7 @@ import type { Below } from "./zoom";
 /**
  * The breadcrumb, Product tabs, current page and resizable Provost Agent.
  * `route` is the address the frame was read for: the right rail takes the line in view and an ask's row from it.
- * `crumbs` are the breadcrumb's parts for that address; `here` gives the page's own entries of the Menu.
+ * `crumbs` are the breadcrumb's parts for that address; `here` gives the actions scoped to one record.
  * The frame owns the fold and width of "Provost Agent": the rail is drawn by them, and its one toggle is in the top bar.
  */
 export function Shell(props: {
@@ -32,7 +31,7 @@ export function Shell(props: {
   route?: Route | null;
   crumbs?: Part[] | null;
   here?: ((close: () => void) => ComponentChildren) | null;
-  /** What the navigation bar under the banner holds, from the page in view; none: no bar. */
+  /** Local views or variations for the current page. */
   nav?: { def: NavDef; route: Route } | null;
   children: ComponentChildren;
 }) {
@@ -41,12 +40,25 @@ export function Shell(props: {
   const product = frame?.banner?.product;
   const base = product && withLine(product.href, { v: record?.line ?? undefined });
   const nav = props.nav && <NavBar def={props.nav.def} route={props.nav.route} frame={frame} />;
+  const dropdown = useRef<HTMLDetailsElement>(null);
+  const closeActions = () => { if (dropdown.current) dropdown.current.open = false; };
+  useEffect(() => {
+    if (!record) return;
+    const outside = (event: Event) => {
+      if (dropdown.current?.open && !dropdown.current.contains(event.target as Node)) closeActions();
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [record?.address]);
   const actions = record && base && (
     <details
-      class="recordActions"
+      class="recordActions" ref={dropdown}
       key={record.address}
       onKeyDown={(e) => {
-        if (e.key === "Escape") e.currentTarget.open = false;
+        if (e.key === "Escape") {
+          e.currentTarget.open = false;
+          e.currentTarget.querySelector("summary")?.focus();
+        }
       }}
       onFocusOut={(e) => {
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) e.currentTarget.open = false;
@@ -61,7 +73,7 @@ export function Shell(props: {
             <a href={productTab(pageUnder(base, "configure"), "documents")}>Documents</a>
           </>
         )}
-        <a href={historyHref(frame, record.thing) ?? undefined}>Activity</a>
+        {props.here?.(closeActions)}
       </div>
     </details>
   );
@@ -70,16 +82,23 @@ export function Shell(props: {
   const [waits, setWaits] = useState<Waits>({ fresh: 0, answering: false });
   return (
     <AgentInView.Provider value={frame?.agent ?? null}>
-      <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} route={props.route ?? null} here={props.here} rail={{ edge, waits }} />
+      <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} route={props.route ?? null} rail={{ edge, waits }} />
 
       <div id="space">
         {frame?.banner && props.route && <ProductNav runs={props.nav?.def?.runs} frame={frame} route={props.route} />}
-        {!record && props.nav && (!props.nav.def.linesOnly || (frame?.in_view && !frame.in_view.main)) && nav}
         <div id="field">
           <div class="main">
             {actions}
+            {!record && props.nav && !props.nav.def.linesOnly && props.nav.def.tabs.length > 1 && (
+              <div class="localViews">{nav}</div>
+            )}
+            {!record && props.nav?.def.linesOnly && frame?.in_view && !frame.in_view.main && (
+              <div class="variationsPanel">{nav}</div>
+            )}
             {props.children}
-            {props.nav?.def.linesOnly && props.route?.address.includes("tab=settings") && frame?.in_view?.main !== false && <div class="variationsPanel">{nav}</div>}
+            {props.nav?.def.linesOnly && new URLSearchParams(props.route?.address.split("?")[1]).get("tab") === "settings" && frame?.in_view?.main !== false && (
+              <div class="variationsPanel">{nav}</div>
+            )}
             {frame?.banner && <footer class="synced">Updated · {timeOf(frame.now_ms, "UTC")} UTC</footer>}
           </div>
         </div>

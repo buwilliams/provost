@@ -25,7 +25,7 @@ export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?
   const key = route.name === "product" || editor
     ? tab
     : route.name === "variations"
-      ? (route.thing?.startsWith("OUT-") ? "outcome" : route.thing?.startsWith("FEA-") ? "feature" : null)
+      ? (route.thing?.startsWith("OUT-") ? "outcome" : route.thing?.startsWith("FEA-") ? "feature" : "settings")
       : route.name;
   const active =
     key === "needs" || key === "need"
@@ -38,7 +38,7 @@ export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?
             ? "Features"
             : ["runs", "run", "terminal"].includes(key || "")
               ? "Runs"
-              : ["history", "changed", "outside"].includes(key || "")
+              : ["history", "changed", "outside", "report"].includes(key || "")
                 ? "Activity"
                 : ["settings", "configure", "cost", "limits", "leaving"].includes(key || "")
                   ? "Settings"

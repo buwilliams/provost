@@ -210,9 +210,9 @@ describe("what is his to confirm is on the list that Needs you opens", () => {
 });
 
 describe("What changed", () => {
-  it("nothing floats between the bar and the content: what DEV serves is said inside the list's Section", () => {
+  it("Change details has a page header and shows what DEV serves within the list", () => {
     render(<Whole def={changedPage} data={changedRead([commit("aaa")], [], { dev: BEHIND })} route={parse("/p/lantern/changed", "")} again={nothing} />, root);
-    expect([...root.children].map((e) => e.id || e.tagName.toLowerCase() + "." + e.className.split(" ")[0])).toEqual(["navbar", "section.sec"]);
+    expect([...root.children].map((e) => e.id || e.tagName.toLowerCase() + "." + e.className.split(" ")[0])).toEqual(["navbar", "div.overviewHead", "section.sec"]);
     expect(root.querySelector("section.sec .secb .devline")).not.toBeNull();
     expect(root.querySelectorAll(".devline").length).toBe(1);
   });

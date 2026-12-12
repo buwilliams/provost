@@ -113,11 +113,11 @@ async function open(address: string): Promise<void> {
   go(address);
   await wait(15);
   for (let i = 0; i < 400; i++) {
-    const page = document.querySelector("#field .main > div");
+    const page = document.querySelector("#field .main > div[data-address]");
     if (document.querySelector(".err.page") !== null) return;
     // A page is drawn once it and its document block (read by a call of its own) have stopped reading.
     const reading = [...document.querySelectorAll("#field .main p.fine")].some((p) => clean(p.textContent) === "Reading…");
-    if (page !== null && !page.classList.contains("leaving") && !reading) return;
+    if (page?.getAttribute("data-address") === window.location.pathname + window.location.search && !page.classList.contains("leaving") && !reading) return;
     await wait(5);
   }
   throw new Error("the page at " + address + " was never drawn");
@@ -177,7 +177,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
   const seen = new Map<string, RouteName>();
 
   it("draws every address a link leads to, starting at the glance, with the frame holding at each", async () => {
-    // Old report bookmarks remain readable even though the menu no longer promotes them.
+    // Keep old report bookmarks readable.
     const queue = ["/","/p/lantern/report","/p/quill/report"];
     while (queue.length > 0) {
       const address = queue.shift()!;
@@ -187,26 +187,32 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
       seen.set(address, route.name);
       await open(address);
       frameHolds(address, route.product !== null);
+      expect(document.querySelectorAll("#field .main h1"), address).toHaveLength(1);
+      if (route.name === "configure" && address.includes("&doc=")) {
+        const back = document.querySelector(".configure .overviewHead .tools a");
+        expect(back?.textContent, address).toBe("All documents");
+        expect(back?.getAttribute("href"), address).toBe(address.split("&doc=")[0]);
+      }
       const page = clean(document.querySelector("#field .main")?.textContent);
       expect(page.length, "something is drawn at " + address).toBeGreaterThan(20);
       // An address whose page is written by a later piece of the build says so plainly until that file is there.
       if (existsSync(join(HUD, "src", "pages", pageFile(route.name) + ".tsx"))) expect(page, address).not.toContain("This page is not built yet.");
       expect(page, address).not.toContain("Nothing is at this address.");
       expect(page, address).not.toContain("Reading…");
-      // The Menu's links are on the page only while it is open.
-      // (Two addresses of one page that differ by their "#<id>" alone are walked one after the other, and the page is
-      // not drawn afresh between them: the Menu is opened only where it is closed.)
-      if (document.querySelector("#menu") === null) document.querySelector<HTMLButtonElement>("#where .menub")!.click();
-      await wait(5);
-      expect(document.querySelector("#menu"), "the Menu opens at " + address).not.toBeNull();
+      expect(document.querySelector("#where .menub, #menu"), address).toBeNull();
+      expect(document.querySelector("#space > #navbar"), address).toBeNull();
+      expect(document.querySelectorAll("nav.productnav"), address).toHaveLength(route.product === null ? 0 : 1);
+      if (route.name === "products") {
+        document.querySelector<HTMLElement>('.jump summary[aria-label="Jump from Products"]')!.click();
+        await wait(5);
+        expect(document.querySelector('.jump form[action="/signout"]'), address).toBeTruthy();
+      }
       // A page with a variation in view is opened and checked, and the walk does not go on from it: every address
       // below would be walked once more for each line. What such a page links to is tested with the lines.
       if (route.line === null) {
         expect(document.querySelector("#field section.sec button.secw")).toBeNull();
         for (const href of linksOnPage()) if (!seen.has(href)) queue.push(href);
       }
-      if (document.querySelector("#menu") !== null) document.querySelector<HTMLButtonElement>("#where .menub")!.click();
-      await wait(5);
       // Include the individual record action addresses, in addition to the read-only detail screens.
       expect(seen.size, "the walk does not run away").toBeLessThan(550);
     }
@@ -442,19 +448,15 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     expect(thrown).toEqual([]);
   }, 30000);
 
-  it("pauses, resumes and halts everything from the Menu at the Product, each drawn by the page reading again", async () => {
+  it("pauses, resumes and halts from Settings, updating the Runs screen", async () => {
     await open("/p/lantern?tab=runs");
-    // The three acts are in the one Menu, under "Here"; the Menu closes when one has gone through.
-    const acts = () => [...document.querySelectorAll("#menu .here button.pause, #menu .here button.resume, #menu .here button.haltall")].map((b) => b.textContent);
-    const menu = async () => {
-      if (document.querySelector("#menu") === null) document.querySelector<HTMLButtonElement>("#where .menub")!.click();
-      for (let i = 0; i < 100 && document.querySelector("#menu") === null; i++) await wait(10);
-    };
+    const acts = () => [...document.querySelectorAll(".workActions .tools button")].map((b) => b.textContent);
+    const settings = () => open("/p/lantern?tab=settings");
     const press = async (selector: string) => {
-      await menu();
-      document.querySelector<HTMLButtonElement>("#menu .here button." + selector)!.click();
-      for (let i = 0; i < 300 && document.querySelector("#menu") !== null; i++) await wait(10);
-      expect(document.querySelector("#menu"), "the Menu closes once " + selector + " has gone through").toBeNull();
+      await settings();
+      document.querySelector<HTMLButtonElement>(".workActions button." + selector)!.click();
+      await until(() => document.querySelector(".workActions button." + selector) === null);
+      await open("/p/lantern?tab=runs");
     };
     // What stands is a strip of figures at the head of the Runs section (the sentence is gone, item 262), and where
     // the work is held is one short mark in the banner's Needs you cell.
@@ -474,7 +476,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     expect(mark()).toBe("");
     expect(halts()).toBe(1);
 
-    await menu();
+    await settings();
     expect(acts()).toEqual(["Pause", "Halt"]);
     await press("pause");
     await until(() => mark() === "paused");
@@ -492,9 +494,8 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     await until(() => mark() === "halted");
     expect(halts()).toBe(0);
     expect(clean(document.querySelector(' .runs.bare')?.textContent)).toContain("Halted");
-    await menu();
+    await settings();
     expect(acts()).toEqual(["Resume"]);
-    document.querySelector<HTMLButtonElement>("#where .menub")!.click();
     await open("/");
     // The Products row says it as the banner does: the one mark, a link to where Resume is.
     const rowMark = document.querySelector<HTMLAnchorElement>("#field .main a.stopmark");
@@ -552,6 +553,8 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     // No run is at work on FEA-8: its Runs tab has no row to open, and Zoom in goes to its first Task, as it did.
     await open("/p/lantern/f/FEA-8?tab=runs");
     expect(await zin()).toBe(task);
+    // Leave the Feature before clearing its remembered path. A live update can refresh it during navigation.
+    await open("/");
     window.sessionStorage.clear();
     await open("/p/lantern/o/OUT-2");
     const feature = await zin();
@@ -586,7 +589,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     const had = rows();
     // The list is the page; the form that makes one opens in place from its head.
     expect(document.querySelector("form.tk")).toBeNull();
-    document.querySelector<HTMLButtonElement>('section.sec[data-section="tokens"] .secr button.make')!.click();
+    document.querySelector<HTMLButtonElement>('.overviewHead button.make')!.click();
     await wait(10);
     const name = document.querySelector<HTMLInputElement>("form.tk input.in")!;
     name.value = "a walker";

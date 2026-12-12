@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Whole, sections } from "./draw_support";
 import type { AgentChoice, AgentConfigured, Configure } from "../src/api";
 import { crumbsOf } from "../src/frame/crumbs";
-import { Menu } from "../src/frame/Menu";
+import { TopBar } from "../src/frame/TopBar";
 import { page as configurePage, agentFact, tabOf } from "../src/pages/Configure";
 import { sessionsWords } from "../src/pages/Leaving";
 import { endedWords } from "../src/pages/Terminal";
@@ -304,10 +304,13 @@ describe("the tool, named as the frame names it", () => {
     expect(text("td.wh small")).toEqual(["Lantern · Codex · line 1"]);
   });
 
-  it("the Menu's entry that spans Products says coding agent sessions, at a Product too", () => {
-    render(<Menu frame={frame([PRODUCTS, LANTERN], { agent: CODEX })} close={() => {}} />, root);
-    expect(text('#menu a[href="/terminals"] b')).toEqual(["Coding agent sessions"]);
-    expect(root.querySelector("#menu")?.textContent).not.toContain("Claude");
+  it("links to all coding agent sessions from the Products breadcrumb", async () => {
+    for (const path of [[PRODUCTS], [PRODUCTS, LANTERN]]) {
+      render(<TopBar frame={frame(path, { agent: CODEX })} live />, root);
+      root.querySelector<HTMLElement>('.jump summary')!.click();
+      await vi.waitFor(() => expect(text('.jump a[href="/terminals"]')).toEqual(["Coding agent sessions"]));
+      render(null, root);
+    }
   });
 
   it("a session's breadcrumb, Leaving's line and how a session ended say the tool", () => {

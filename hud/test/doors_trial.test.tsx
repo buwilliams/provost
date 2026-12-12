@@ -131,7 +131,7 @@ describe("words that were wrong", () => {
       expect(verdictWords({ verdict, work: paused, stops: [] }, "UTC")).toBe("Paused by you: what runs on another machine finishes, and nothing new starts until you press Resume.");
     }
     render(<leavingPage.View data={leavingRead({ verdict: "runs_without_limit", work: paused })} route={parse("/p/lantern/leaving", "")} again={() => {}} />, root);
-    expect(root.querySelector("h1.verdict")!.className).toBe("verdict paused");
+    expect(root.querySelector("p.verdict")!.className).toBe("verdict paused");
     // Not paused, the four sentences stand as they were.
     expect(verdictWords({ verdict: "runs_without_limit", work: work({ running: 1 }), stops: [] }, "UTC")).toBe("No limit is set. The work goes on, and nothing stops the spending.");
   });
@@ -192,14 +192,14 @@ describe("Limits", () => {
     render(<limitsPage.View data={leavingRead()} route={parse("/p/lantern/limits", "")} again={() => {}} />, root);
     expect(root.querySelector(".card.lmt.other")).toBeNull();
     expect(text(".card.lmt label span")).not.toContain("Dollars a session");
-    expect(root.textContent).toMatch(/No session or agent is given a sum or a time of its own/);
+    expect(root.textContent).toMatch(/Provost marks a session stalled/);
     expect(root.textContent).not.toMatch(/set aside|bounded/);
     const box = [...root.querySelectorAll<HTMLLabelElement>(".card.lmt label")].find((label) => label.textContent!.includes("Silent before stalled"))!.querySelector("input")!;
     expect(box.value).toBe("15");
     box.value = "20";
     box.dispatchEvent(new Event("input", { bubbles: true }));
     await tick();
-    [...root.querySelectorAll("button")].find((b) => b.textContent === "Change it")!.click();
+    [...root.querySelectorAll("button")].find((b) => b.textContent === "Save")!.click();
     await until("it is sent", () => calls.length === 1);
     expect(sent(calls)).toEqual([["/api/limit", { product: "lantern", stall_minutes: 20 }]]);
   });

@@ -4,7 +4,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { render } from "preact";
-import type { ComponentChildren } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page as terminalPage } from "../src/pages/Terminal";
 import { page as terminalsPage } from "../src/pages/Terminals";
@@ -265,19 +264,10 @@ describe("nothing an agent or a program wrote is drawn as HTML on the terminal's
   });
 });
 
-describe("the open sessions: Stop all work is in the Menu", () => {
+describe("Coding agent sessions", () => {
   const LIST = parse("/terminals", "");
   const read = (rows = [terminal(12)]) => ({ frame: frame([PRODUCTS]), runs: rows, more: false });
   const all = (selector: string) => [...root.querySelectorAll(selector)].map((e) => e.textContent?.replace(/\s+/g, " ").trim());
-  function inMenu(at: { again: () => void; close: () => void }, data = read()): void {
-    render(
-      <div id="menu" role="menu">
-        {terminalsPage.menu!(data, LIST, at) as ComponentChildren}
-      </div>,
-      root,
-    );
-  }
-
   it("is not on the page, where each session keeps its own End", () => {
     render(<terminalsPage.View data={read()} route={LIST} again={() => {}} />, root);
     expect(root.querySelector("button.haltmany")).toBeNull();
@@ -285,31 +275,19 @@ describe("the open sessions: Stop all work is in the Menu", () => {
     expect(all("button.end")).toEqual(["End"]);
   });
 
-  it("is the Menu's entry while a session is open, and none when none is", () => {
-    inMenu({ again: () => {}, close: () => {} });
-    expect(all("#menu button")).toEqual(["Stop all work"]);
-    expect(root.querySelector("#menu button.haltmany")?.getAttribute("title")).toContain("End every session here, and stop every agent of every Product");
-    expect(terminalsPage.menu!(read([]), LIST, { again: () => {}, close: () => {} })).toBeNull();
+  it("directs people to Runs and Record actions to start a session", () => {
+    render(<terminalsPage.View data={read([])} route={LIST} again={() => {}} />, root);
+    expect(all(".sessions .fine")[0]).toContain("Product’s Runs tab");
+    expect(all(".sessions .fine")[0]).toContain("Record actions");
+    expect(root.querySelector(".overviewHead a")?.getAttribute("href")).toBe("/");
   });
 
-  it("posts halt with nothing named, reads the list again and closes the Menu", async () => {
-    const k = taking(() => ({ status: 200, body: { halted: ["RUN-7"], terminals: ["RUN-12"], held: true, devs_left_up: 0 } }));
-    vi.stubGlobal("fetch", k.fetch);
-    const [again, close] = [vi.fn(), vi.fn()];
-    inMenu({ again, close });
-    root.querySelector<HTMLButtonElement>("#menu button.haltmany")!.click();
-    await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
-    expect(again).toHaveBeenCalledTimes(1);
-    expect([k.calls[0]!.url, k.calls[0]!.body]).toEqual(["/api/halt", {}]);
-  });
-
-  it("a refusal stays under the entry in the kernel's words, and the Menu stays open", async () => {
-    vi.stubGlobal("fetch", taking(() => ({ status: 400, body: { error: { code: "invalid", message: "The record is read-only, so nothing can be halted from here.", detail: {} } } })).fetch);
-    const [again, close] = [vi.fn(), vi.fn()];
-    inMenu({ again, close });
-    root.querySelector<HTMLButtonElement>("#menu button.haltmany")!.click();
-    await vi.waitFor(() => expect(all("#menu .err[role=alert]")).toEqual(["The record is read-only, so nothing can be halted from here."]));
-    expect([again.mock.calls.length, close.mock.calls.length]).toEqual([0, 0]);
-    expect(all("#menu button")).toEqual(["Stop all work"]);
+  it("paginates sessions alongside their End controls", async () => {
+    render(<terminalsPage.View data={read(Array.from({ length: 26 }, (_, i) => terminal(i + 1)))} route={LIST} again={() => {}} />, root);
+    expect(all("table.sessions td.id")).toHaveLength(25);
+    root.querySelector<HTMLButtonElement>(".turn button:last-child")!.click();
+    await tick();
+    expect(all("table.sessions td.id")).toEqual(["RUN-26"]);
+    expect(all("button.end")).toEqual(["End"]);
   });
 });

@@ -1,5 +1,5 @@
 // "Provost Agent" is folded away until he opens it, and his choice is remembered (item 247). Its one toggle is
-// in the top bar, to the left of the Menu, and nowhere else; folded, the rail takes no room.
+// at the right of the top bar. folded, the rail takes no room.
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -59,13 +59,14 @@ describe("the rail by default", () => {
     expect(fold().getAttribute("aria-expanded")).toBe("true");
     expect(fold().getAttribute("aria-label")).toBe("Hide the Provost Agent");
   });
-  it("has one toggle, in the top bar, just left of the Menu; nothing in the rail folds it", async () => {
+  it("has a single Agent toggle at the end of the top bar", async () => {
     kernelOf({ "GET /api/conversation": () => conversation([]) });
     await draw();
     expect(app.querySelectorAll(".t-fold").length).toBe(1);
     expect(app.querySelector("#talk button.t-fold, #talk .t-show")).toBeNull();
     const right = [...app.querySelector("#where .right")!.children].filter((e) => !e.classList.contains("t-live"));
-    expect(right.map((e) => e.className).slice(-2)).toEqual(["t-fold", "menuw"]);
+    expect(right.at(-1)).toBe(fold());
+    expect(app.querySelector(".menuw, .menub")).toBeNull();
     // Open, it is the same one button in the same place.
     const toggle = fold();
     toggle.click();

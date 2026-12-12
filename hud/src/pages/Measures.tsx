@@ -2,6 +2,7 @@
 // Every figure is the kernel's; this page only puts them into words and drawings.
 
 import { read } from "../api";
+import { pageUnder } from "../router";
 import type { Estimate, LoopFigure, Measures, Pace, Velocity } from "../api";
 import { lineName, lineOf } from "../frame/page";
 import { approx, countWord, dayOf, estimateWords, money, releaseBudgetWords, signed, stampOf, standingWords, term, velocityFigure } from "../format";
@@ -32,11 +33,11 @@ function VelocityRow(props: { velocity: Velocity; href: string | null; whose?: s
   const name = v.of.kind === "product" ? v.of.name : v.of.id + " " + v.of.name;
   return (
     <tr>
-      <td class="id">
+      <td data-name="Name" class="id">
         {props.href !== null ? <a href={props.href}>{name}</a> : name}
         {v.frozen && <small>as it stood when met</small>}
       </td>
-      <td class="time">
+      <td data-name="Time used" class="time">
         {v.time === null ? (
           <b class="no">no dates</b>
         ) : (
@@ -48,7 +49,7 @@ function VelocityRow(props: { velocity: Velocity; href: string | null; whose?: s
           </>
         )}
       </td>
-      <td class="cost">
+      <td data-name="Cost used" class="cost">
         {v.cost === null ? (
           <b class="no">no cap</b>
         ) : (
@@ -62,13 +63,13 @@ function VelocityRow(props: { velocity: Velocity; href: string | null; whose?: s
           </>
         )}
       </td>
-      <td class="scope">
+      <td data-name="Scope done" class="scope">
         <b>{term(v.scope.value)}</b>
         <small>
           {v.scope.done} of {v.scope.of}
         </small>
       </td>
-      <td class="quality">
+      <td data-name="Quality" class="quality">
         {v.quality.measured ? (
           <>
             <b>{term(v.quality.value)}</b>
@@ -81,7 +82,7 @@ function VelocityRow(props: { velocity: Velocity; href: string | null; whose?: s
           </>
         )}
       </td>
-      <td class="velocity">
+      <td data-name="Velocity" class="velocity">
         {figure === null ? (
           <b class="no">no figures yet</b>
         ) : (
@@ -166,17 +167,17 @@ function LoopRows(props: { loops: LoopFigure[]; label: string; zone: string }) {
       <tbody>
         {props.loops.map((loop, i) => (
           <tr key={loop.id} class={i === lastAt ? "cur" : undefined}>
-            <td class="id">{loop.id}</td>
-            <td class="q">{stampOf(loop.launched_ms, props.zone)}</td>
-            <td class="q">
+            <td data-name="Loop" class="id">{loop.id}</td>
+            <td data-name="Launched" class="q">{stampOf(loop.launched_ms, props.zone)}</td>
+            <td data-name="Landed" class="q">
               {stampOf(loop.landed_ms, props.zone)}
               {loop.claimed && " ~ claimed"}
             </td>
-            <td class="n">{loop.within ? Math.round(loop.minutes) : <b>{Math.round(loop.minutes)}</b>}</td>
-            <td class="n q">{Math.round(loop.waited_minutes)}</td>
-            <td class="q">{loop.feature ?? ""}</td>
-            <td class="n">{loop.tasks_made}</td>
-            <td class="n">{signed(loop.convergence)}</td>
+            <td data-name="Minutes" class="n">{loop.within ? Math.round(loop.minutes) : <b>{Math.round(loop.minutes)}</b>}</td>
+            <td data-name="Waiting on you" class="n q">{Math.round(loop.waited_minutes)}</td>
+            <td data-name="Feature" class="q">{loop.feature ?? ""}</td>
+            <td data-name="Tasks made" class="n">{loop.tasks_made}</td>
+            <td data-name="Change" class="n">{signed(loop.convergence)}</td>
           </tr>
         ))}
       </tbody>
@@ -259,7 +260,7 @@ function VelocityCard(props: { data: Measures; others: boolean }) {
   const data = props.data;
   const frame = data.frame;
   const product = frame.banner?.product ?? null;
-  const releaseHref = (v: Velocity) => (v.of.kind === "release" && product !== null ? product.href + "/r/" + encodeURIComponent(v.of.id) : null);
+  const releaseHref = (v: Velocity) => (v.of.kind === "release" && product !== null ? pageUnder(product.href, "r/" + encodeURIComponent(v.of.id)) : null);
   // The Product's cost is counted against a Release's budget. Where the Product has one of its own too, the row
   // says whose it is: the one Release of this table that holds that budget.
   const own = frame.banner?.product_cap ?? null;

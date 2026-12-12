@@ -1,18 +1,17 @@
 import { Collection } from "../parts/Collection";
 import { Overview } from "./Overview";
-import { withLine, productTab, pageUnder } from "../router";
+import { withLine, productTab, pageUnder, compareHref } from "../router";
 import type { Configure } from "../api";
 import { ApiError, read } from "../api";
 import type { Cost, Measures, Needs, OutcomeRow, PlaceAt, ProductMachine, ReleaseRow } from "../api";
 import { lineOf } from "../frame/page";
-import type { MenuAt, NavDef, PageDef, PageProps } from "../frame/page";
+import type { NavDef, PageDef, PageProps } from "../frame/page";
 import { dayOf } from "../format";
 import { OneMachine, REMOTE, bringWords, remoteHref } from "../parts/bring";
 import { reached } from "../parts/Budget";
 import { DocSection } from "../parts/Doc";
-import { SeeOnDev } from "../parts/changes";
 import { DeployTab, Machines } from "../parts/deploy";
-import { HereLinks, tabOf } from "../parts/head";
+import { tabOf } from "../parts/head";
 import { VariationsTag, ThisVariation } from "../parts/lines";
 import { DeleteProduct } from "../parts/Delete";
 import { useNew } from "../parts/NewThing";
@@ -127,8 +126,7 @@ function View(props: PageProps<At>) {
     kind: "task",
     features: tab === "tasks" ? page.features.filter(f => f.status !== "dropped").map(({ id, name }) => ({ id, name })) : undefined,
   });
-  // Provost is still making the Product of his words, or could not finish: said first, while it lasts. Once it is
-  // his to confirm, Needs you says so (the banner's "1 to confirm", and the Menu).
+  // Show planning progress until the interpretation is ready to confirm in Needs you.
   const bringing = page.bring !== null && (page.bring.state === "studying" || page.bring.state === "formalizing" || page.bring.state === "could_not") ? page.bring : null;
   const noRemote = page.bring !== null ? page.bring.one_machine : frame.banner?.record.state === "no_remote";
   return (
@@ -150,10 +148,15 @@ function View(props: PageProps<At>) {
         </>
       )}
       {tab === "vision" && (
+        <>
+        <div class="overviewHead">
+          <h1>Product vision</h1>
+          <div class="tools"><a class="btn sm" href={base}>Back to Overview</a></div>
+        </div>
         <DocSection
           page={PAGE}
           name="vision"
-          title="Product vision"
+          title="Vision document"
           product={page.thing.id}
           doc={page.doc}
           line={lineOf(props.route)}
@@ -161,10 +164,11 @@ function View(props: PageProps<At>) {
           edit={!making.locked}
           again={props.again}
         />
+        </>
       )}
       {tab === "settings" && (
         <>
-          <h1>Settings</h1>
+          <div class="overviewHead"><h1>Settings</h1></div>
           <div class="settingsGrid">
             <div class="prefs">
               <h2>Product</h2>
@@ -172,6 +176,7 @@ function View(props: PageProps<At>) {
               <a href={config("stands")}>Standing instructions</a>
               <a href={config("documents")}>Documents</a>
               <a href={config("budget")}>Budget and dates</a>
+              <a href={compareHref(page.thing.id, null, lineOf(props.route))}>Compare variations</a>
             </div>
             <div class="prefs">
               <h2>Agent</h2>
@@ -257,6 +262,7 @@ function View(props: PageProps<At>) {
         <>
           <div class="overviewHead">
             <h1>Runs</h1>
+            <div class="tools"><OpenClaude product={page.thing.id} line={lineOf(props.route)} /></div>
           </div>
           <RunsCard bare product={page.thing.id} line={lineOf(props.route) ?? frame.line} rows={page.runs} now={frame.now_ms} zone={frame.zone} again={props.again} />
           <Section
@@ -287,8 +293,27 @@ function View(props: PageProps<At>) {
           )}
         </>
       )}
-      {(tab === "velocity" || tab === "pace" || tab === "estimate") && props.data.measures !== undefined && <MeasureTab data={props.data.measures} tab={tab} />}
+      {(tab === "velocity" || tab === "pace" || tab === "estimate") && props.data.measures !== undefined && (
+        <>
+          <div class="overviewHead">
+            <h1>Measures</h1>
+            <div class="tools">
+              <a class="btn sm" href={base}>Back to Overview</a>
+              {["velocity", "pace", "estimate"].map(key => (
+                <a key={key} class="btn sm" href={productTab(base, key)} aria-current={key === tab ? "page" : undefined}>{key[0]!.toUpperCase() + key.slice(1)}</a>
+              ))}
+            </div>
+          </div>
+          <MeasureTab data={props.data.measures} tab={tab} />
+        </>
+      )}
       {tab === "needs" && props.data.needs !== undefined && <NeedsTab data={props.data.needs} route={props.route} again={props.again} />}
+      {tab === "deploy" && (
+        <div class="overviewHead">
+          <h1>Deployment</h1>
+          <div class="tools"><a class="btn sm" href={productTab(base, "releases")}>Back to Releases</a></div>
+        </div>
+      )}
       {tab === "deploy" &&
         (page.deploy !== undefined ? (
           <DeployTab
@@ -326,27 +351,6 @@ function nav({ frame, page }: At): NavDef {
     runs: { count: page.work.running, attention: workDot(page.work) },
     lines: { lines: page.lines, of: null, locked: frame.banner?.record.read_only ?? false },
   };
-}
-
-/**
- * The Menu's entries about the Product, under "Here": what needs him, what changed and its history, then what he
- * can do here. Each stands under the condition its button stood under on the page. An act that went through reads
- * the page again and closes the Menu; a refusal leaves it open, with the kernel's words.
- */
-function menu(data: At, route: Route, at: MenuAt) {
-  const { frame, page } = data;
-  const done = (): void => {
-    at.again();
-    at.close();
-  };
-  return (
-    <>
-      <HereLinks frame={frame} needs={frame.banner?.needs.open ?? 0} thing={null} close={at.close} />
-      <SeeOnDev product={page.thing.id} line={lineOf(route)} dev={frame.dev} view={frame.in_view} quiet done={at.close} />
-      <OpenClaude product={page.thing.id} line={lineOf(route)} />
-      <WorkButtons product={page.thing.id} work={page.work} again={done} />
-    </>
-  );
 }
 
 /** Where Zoom in goes: the first row of the tab on view. The Product tab lists no thing, so it is as it was. */
@@ -410,7 +414,6 @@ export const page: PageDef<At> = {
   read: readPage,
   frame: (data) => data.frame,
   first,
-  menu,
   nav,
   View,
 };

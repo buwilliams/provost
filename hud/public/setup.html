@@ -7,19 +7,19 @@
 <link rel="stylesheet" href="/public/sign.css">
 </head>
 <body>
+<header class="mark">Provost</header>
 <main class="sign">
-  <div class="mark">Provost</div>
   <h1>Set your password</h1>
   <p class="say" id="say" role="alert" hidden></p>
   <form method="post" action="/setup">
     <input type="hidden" name="code" id="code" value="">
-    <label for="password">Password, ten characters or more</label>
+    <label for="password">Password (at least 10 characters)</label>
     <input type="password" id="password" name="password" autocomplete="new-password" minlength="10" required autofocus>
-    <label for="again">The same again</label>
+    <label for="again">Confirm password</label>
     <input type="password" id="again" name="again" autocomplete="new-password" minlength="10" required>
-    <button type="submit">Set it and sign in</button>
+    <button type="submit">Set password and sign in</button>
   </form>
-  <p class="fine">The link that brought you here works once, for fifteen minutes. A new one comes from Provost&rsquo;s own terminal (press w, then 2), or from <code>provost setup</code> on the machine Provost runs on.</p>
+  <p class="fine">This link works once and expires in 15 minutes. For a new link, press <b>w</b> then <b>2</b> in Provost or run <code>provost setup</code> on the same machine.</p>
 </main>
 <script src="/public/sign.js"></script>
 </body>

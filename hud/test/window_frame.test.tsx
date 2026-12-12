@@ -289,9 +289,10 @@ describe("the window on DEV: what it draws", () => {
     await until("it is open, and the page is told", () => root.querySelector(".win-b") !== null && toldOf("size").pop()?.message.open === true);
   });
 
-  it("'Menu' is the HUD's page for this place, and every message it sends goes to the DEV origin alone", async () => {
+  it("'Open HUD' leads to this place, and every message it sends goes to the DEV origin alone", async () => {
     await opened();
-    expect(root.querySelector(".win-h .menub")?.getAttribute("href")).toBe("/p/lantern");
+    expect(text(".win-h .openHud")).toEqual(["Open HUD"]);
+    expect(root.querySelector(".win-h .openHud")?.getAttribute("href")).toBe("/p/lantern");
     expect(new Set(told.map((t) => t.to))).toEqual(new Set([DEV]));
   });
 });
@@ -325,7 +326,7 @@ describe("the window on DEV: pointing and speaking", () => {
     expect(text(".win-h .crumbs a")).toEqual(["Products", "Lantern", "OUT-2", "REL-2", "FEA-9"]);
     expect(asked("/api/place").pop()!.query).toEqual({ product: "lantern", line: "1", thing: "FEA-9" });
     expect(asked("/api/conversation").pop()!.query).toEqual({ product: "lantern", line: "1", thing: "FEA-9" });
-    expect(root.querySelector(".win-h .menub")?.getAttribute("href")).toBe("/p/lantern/f/FEA-9");
+    expect(root.querySelector(".win-h .openHud")?.getAttribute("href")).toBe("/p/lantern/f/FEA-9");
   });
 
   it("sends his words word for word with what he pointed at, about that thing; Shift and Enter makes a new line", async () => {

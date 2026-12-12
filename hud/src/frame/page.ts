@@ -12,11 +12,11 @@ export interface PageProps<T> {
   again: () => void;
 }
 
-/** What the Menu hands a page's entries. */
+/** Callbacks for the open record actions. */
 export interface MenuAt {
   /** Do the page's read again and draw the answer in place: after an entry changed something. */
   again: () => void;
-  /** Close the Menu: on a link followed, and after an act that went through. A refusal leaves it open, with its words. */
+  /** Close the dropdown after a successful action. Keep any error in view. */
   close: () => void;
 }
 
@@ -58,16 +58,9 @@ export interface PageDef<T> {
   first?(data: T, route?: Route): string | null;
   /** What the top bar says after his place, where it follows what was read (the question of one thing that needs him). */
   tail?(data: T): string | null;
-  /**
-   * The page's own entries of the one Menu, under "Here": `HereLinks` (parts/head.tsx) first, then what he can do at
-   * this place (See it on DEV, Open Claude Code here, Pause and Halt), each under the condition it shows by today.
-   * Null or nothing: the place has no entry of its own. The Menu draws them inside `#menu`, under the place's heading.
-   */
+  /** Links and actions scoped to the record in view. */
   menu?(data: T, route: Route, at: MenuAt): ComponentChildren;
-  /**
-   * What the navigation bar under the banner holds for this page: its tabs, and the variation switch where the
-   * thing has variations. Null or absent: no bar is drawn. The bar belongs to the frame; the page draws no tabs.
-   */
+  /** Local views and variations, separate from the Product tabs. */
   nav?(data: T, route: Route): NavDef | null;
   View(props: PageProps<T>): ComponentChildren;
 }

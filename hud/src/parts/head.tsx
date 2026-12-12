@@ -1,7 +1,4 @@
-// The head of a page down the rail: its title block, the addresses of its tabs, and what the one Menu says about
-// the place (HereLinks). The tabs themselves are drawn by the frame's navigation bar (frame/NavBar.tsx), from the
-// page's `nav`.
-// The line of its variations is its own part (lines.tsx). Drawn from what the kernel gave; nothing is worked out.
+// Page headings, local views and record shortcuts.
 
 import type { ComponentChildren } from "preact";
 import type { Frame } from "../api";
@@ -39,35 +36,29 @@ export function historyHref(frame: Frame, thing: string | null): string | null {
   return withLine(href, { v: variationInView(frame)?.n ?? null });
 }
 
-/**
- * The Menu's entries about the place he is at, first under "Here": "Needs you here" when something does, "Changed
- * here" when something changed at this place or below it, and the history of the thing. Each is one line and a link;
- * following one closes the Menu. A page's `menu` returns this, then its own acts.
- * `thing` is the Outcome, Release, Feature or Task in view; null at the Product, whose history is the whole record's.
- */
+/** Links to Needs you, Change details and Activity for this record. */
 export function HereLinks(props: { frame: Frame; needs: number; thing: string | null; close: () => void }) {
   const needsHref = props.frame.banner?.needs.href ?? null;
   const history = historyHref(props.frame, props.thing);
   const changed = props.frame.changed;
-  const of = props.thing ?? props.frame.banner?.product.name ?? null;
   return (
     <>
       {props.needs > 0 && needsHref !== null && (
-        <a role="menuitem" class="needs-here" href={needsHref} title="The open questions at this place, those that pause work first" onClick={props.close}>
+        <a class="needs-here" href={needsHref} title="The open questions at this place, those that pause work first" onClick={props.close}>
           <b>Needs you here &middot; {props.needs}</b>
         </a>
       )}
       {changed !== null && changed.total > 0 && (
-        <a role="menuitem" class="changed-here" href={changed.href} title="What changed here, for you to confirm" onClick={props.close}>
+        <a class="changed-here" href={changed.href} title="Changes to this record" onClick={props.close}>
           <b>
-            Changed here &middot; {changed.total}
+            Change details &middot; {changed.total}
             {changed.not_seen > 0 ? ", " + changed.not_seen + " not seen" : ""}
           </b>
         </a>
       )}
       {history !== null && (
-        <a role="menuitem" class="history" href={history} title="Every change to its record, newest first" onClick={props.close}>
-          <b>History{of !== null ? " of " + of : ""}</b>
+        <a class="history" href={history} title="Every change to its record, newest first" onClick={props.close}>
+          <b>Activity</b>
         </a>
       )}
     </>

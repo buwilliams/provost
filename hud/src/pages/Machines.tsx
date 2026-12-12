@@ -15,6 +15,8 @@ import "./figures.css";
 import { Section } from "../parts/Section";
 import "./away.css";
 import "./sections-c.css";
+import { usePagination } from "../parts/Collection";
+import "./detailPages.css";
 
 interface MachinesRead {
   machines: MachineRow[];
@@ -313,7 +315,7 @@ function Add(props: { made: TokenMade | null; machines: MachineRow[]; setMade: (
             It must reach this Provost's address; over a network that is not yours alone, through a private tunnel that encrypts, since the token passes over it.
           </p>
           <button
-            class="go"
+            class="go btn sm"
             type="button"
             onClick={() => {
               props.setMade(null);
@@ -340,27 +342,37 @@ function View(props: PageProps<MachinesRead>) {
   const detail = rows.find((machine) => machine.id === selected && machine.state !== "ended");
   // The form stays on the page while a token it made is still shown: that is shown once.
   const form = adding || made !== null;
+  const { visible, pager } = usePagination(rows);
   return (
     <>
+      <div class="overviewHead">
+        <h1>{detail ? "Machine details" : "Machines"}</h1>
+        <div class="tools">
+          {detail ? (
+            <a class="btn sm" href={addressWith(props.route, null)}>All machines</a>
+          ) : (
+            <>
+              <a class="btn sm" href="/tokens">Tokens</a>
+              <button class="add addmach" type="button" aria-expanded={form} onClick={() => setAdding(true)}>
+                + Add a machine
+              </button>
+            </>
+          )}
+        </div>
+      </div>
       <Section
         page="machines"
         name="machines"
-        title={detail ? "Machine details" : "Machines"}
-        fact={detail ? null : machines.length + " \u00b7 where runs work \u00b7 " + (others === 0 ? "every run works on this machine" : others + (others === 1 ? " other machine" : " other machines") + " beside this one")}
-        right={detail ? (
-          <a class="btn" href={addressWith(props.route, null)}>All machines</a>
-        ) : (
-          <button class="add addmach" type="button" aria-expanded={form} onClick={() => setAdding(true)}>
-            + Add a machine
-          </button>
-        )}
+        title={detail ? "Runner" : "Runners"}
+        fact={detail ? null : machines.length + " · " + (others === 0 ? "this machine only" : others + (others === 1 ? " other machine" : " other machines"))}
       >
         {form && <Add made={made} machines={machines} setMade={setMade} close={() => setAdding(false)} again={props.again} />}
         <ul class="machs">
-          {(detail ? [detail] : rows).map((machine) => (
+          {(detail ? [detail] : visible).map((machine) => (
             <Machine key={machine.id} machine={machine} all={machines} zone={zone} detail={!!detail} route={props.route} again={props.again} />
           ))}
         </ul>
+        {!detail && pager}
       </Section>
     </>
   );

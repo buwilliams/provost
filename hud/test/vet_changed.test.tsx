@@ -4,7 +4,6 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ComponentChildren } from "preact";
 import type { Changed as ChangedRead } from "../src/api";
 import { byThing, devToSee, page as changedPage } from "../src/pages/Changed";
 import { tabs } from "../src/parts/changes";
@@ -77,16 +76,16 @@ describe("what changed: the page", () => {
     // No heading and no sentence over the list: the bar and the breadcrumb name the page, and the Section says the counts.
     expect(root.querySelector(".ph")).toBeNull();
     expect(root.querySelector(".seg.tabs")).toBeNull();
-    expect(text("#navbar .tabs a")).toEqual(["The product itself", "The project management"]);
+    expect(text("#navbar .tabs a")).toEqual(["Product", "Plan"]);
     expect([...root.querySelectorAll("#navbar .tabs a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/changed?tab=product", "/p/lantern/changed?tab=management"]);
-    expect(text("#navbar .tabs a.on")).toEqual(["The product itself"]);
+    expect(text("#navbar .tabs a.on")).toEqual(["Product"]);
     expect(text("section.sec .sech")).toEqual(["What you would see on DEV · 3 · 1 not seen · 1 confirmed by you"]);
     expect(sections(root)).toEqual(["on-dev"]);
     expectSectionsVisible(root);
     expect([...root.querySelectorAll("li[data-change]")].map((li) => li.getAttribute("data-change"))).toEqual(["c-4f2a91c07b3e", "c-9b1d3e5a7c20", "c-07c4e11ab95d"]);
     render(null, root);
     render(<Changed data={made()} route={atManagement} again={() => {}} />, root);
-    expect(text("#navbar .tabs a.on")).toEqual(["The project management"]);
+    expect(text("#navbar .tabs a.on")).toEqual(["Plan"]);
     expect(text("section.sec .sech")).toEqual(["The documents and the plan · 3 · 1 not seen · none confirmed"]);
     expect(sections(root)).toEqual(["the-plan"]);
     expectSectionsVisible(root);
@@ -99,7 +98,7 @@ describe("what changed: the page", () => {
     expect([...root.querySelectorAll("#navbar .tabs a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/changed?thing=FEA-9&v=2&tab=product", "/p/lantern/changed?thing=FEA-9&v=2&tab=management"]);
     render(null, root);
     render(<Changed data={made()} route={parse("/p/lantern/changed", "?tab=nothing")} again={() => {}} />, root);
-    expect(text("#navbar .tabs a.on")).toEqual(["The product itself"]);
+    expect(text("#navbar .tabs a.on")).toEqual(["Product"]);
   });
 
   it("an address that names no tab opens the one that holds what he has not seen, and stays there once they are marked seen", async () => {
@@ -110,42 +109,42 @@ describe("what changed: the page", () => {
     const draw = () => render(<Changed data={data} route={at} again={draw} />, root);
     draw();
     // Nothing unseen on the first tab, one on the second: the second is the one on view, with the unseen row on screen.
-    expect(text("#navbar .tabs a.on")).toEqual(["The project management"]);
+    expect(text("#navbar .tabs a.on")).toEqual(["Plan"]);
     expect(root.querySelector('li[data-change="d-141"]')).not.toBeNull();
     // The first tab can still be reached: its link names it.
     expect(root.querySelector("#navbar .tabs a")?.getAttribute("href")).toBe("/p/lantern/changed?tab=product");
     data = changedRead(seenAll, [managed("d-141"), managed("e-138")], { dev: BEHIND, counts: { ...unseen.counts, not_seen: 0 } });
     root.querySelector<HTMLButtonElement>("button.allseen")!.click();
     await until("all are marked and the page is read again", () => calls.length === 1 && root.querySelector("button.allseen") === null);
-    expect(text("#navbar .tabs a.on")).toEqual(["The project management"]);
+    expect(text("#navbar .tabs a.on")).toEqual(["Plan"]);
     // With something unseen on the first tab, or nothing unseen at all, the bare address is the first tab.
     render(null, root);
     render(<Changed data={made()} route={at} again={() => {}} />, root);
-    expect(text("#navbar .tabs a.on")).toEqual(["The product itself"]);
+    expect(text("#navbar .tabs a.on")).toEqual(["Product"]);
     render(null, root);
     render(<Changed data={data} route={at} again={() => {}} />, root);
-    expect(text("#navbar .tabs a.on")).toEqual(["The product itself"]);
+    expect(text("#navbar .tabs a.on")).toEqual(["Product"]);
     // The first tab named is the first tab, whatever is unseen.
     render(null, root);
     render(<Changed data={unseen} route={parse("/p/lantern/changed", "?tab=product")} again={() => {}} />, root);
-    expect(text("#navbar .tabs a.on")).toEqual(["The product itself"]);
+    expect(text("#navbar .tabs a.on")).toEqual(["Product"]);
   });
 
   it("an address that opens a change and names no tab shows the tab that holds it, and 'Open' and 'Close' stay on that tab", () => {
     kernelOf({});
     render(<Changed data={made()} route={parse("/p/lantern/changed", "?change=e-138")} again={() => {}} />, root);
-    expect(text("#navbar .tabs a.on")).toEqual(["The project management"]);
+    expect(text("#navbar .tabs a.on")).toEqual(["Plan"]);
     expect(root.querySelector("li.open")?.getAttribute("data-change")).toBe("e-138");
     expect(root.querySelector("li.open .act a.go")?.getAttribute("href")).toBe("/p/lantern/changed?tab=management");
     expect(root.querySelectorAll("li[data-change]")).toHaveLength(1);
     render(null, root);
     render(<Changed data={made()} route={parse("/p/lantern/changed", "?change=c-9b1d3e5a7c20")} again={() => {}} />, root);
-    expect(text("#navbar .tabs a.on")).toEqual(["The product itself"]);
+    expect(text("#navbar .tabs a.on")).toEqual(["Product"]);
     expect(root.querySelector("li.open .act a.go")?.getAttribute("href")).toBe("/p/lantern/changed?tab=product");
     // The tab the address names is the one shown, whatever change it also names.
     render(null, root);
     render(<Changed data={made()} route={parse("/p/lantern/changed", "?change=e-138&tab=product")} again={() => {}} />, root);
-    expect(text("#navbar .tabs a.on")).toEqual(["The product itself"]);
+    expect(text("#navbar .tabs a.on")).toEqual(["Product"]);
     expect(root.querySelector("li.open")).toBeNull();
   });
 
@@ -224,7 +223,8 @@ describe("what changed: the page", () => {
     expect(calls[0]!.body).toEqual({ product: "lantern" });
     render(null, root);
     render(<Changed data={{ ...made(), frame: frame([PRODUCTS, LANTERN, OUT2]) }} route={parse("/p/lantern/changed", "?thing=OUT-2")} again={again} />, root);
-    expect(text(".chips .chip")).toEqual(["All of Lantern", "OUT-2"]);
+    expect(text(".overviewHead h1")).toEqual(["Change details · OUT-2"]);
+    expect(text(".overviewHead a")).toEqual(["All changes", "Activity"]);
     root.querySelector<HTMLButtonElement>("button.allseen")!.click();
     await until("read again", () => again.mock.calls.length === 2);
     expect(calls[1]!.body).toEqual({ product: "lantern", thing: "OUT-2" });
@@ -314,14 +314,13 @@ describe("what changed: selected change", () => {
 });
 
 describe("what changed: where DEV stands", () => {
-  it("says in one line where DEV stands; 'Show on DEV' is in the Menu and not on the page", () => {
+  it("shows the DEV status and a single Show on DEV action in the page header", () => {
     render(<Changed data={made()} route={at} again={() => {}} />, root);
     expect(text(".devline > span:first-child")).toEqual(["DEV is behind: the newest changes are not on DEV yet. Asked 03-21 12:00."]);
     // Behind is the usual state between a run and its deploy: it is said quietly; the accent is kept for DEV not heard.
     expect(root.querySelector(".devline > span:first-child")?.className).toBe("");
     expect(root.querySelector(".devline > span:first-child")?.getAttribute("title")).toBe("DEV serves the commit 9b1d3e5");
-    expect(root.querySelector("button.seedev")).toBeNull();
-    // "Mark all as seen" is the page's one act: at the right of the list's header line.
+    expect(text(".overviewHead button.seedev")).toEqual(["Show on DEV"]);
     expect(text("section.sec .secr button")).toEqual(["Mark all as seen"]);
     expect(root.querySelector(".devline button")).toBeNull();
   });
@@ -339,35 +338,27 @@ describe("what changed: where DEV stands", () => {
   });
 });
 
-describe("what changed: its entry of the Menu", () => {
-  const nothing = { again: () => {}, close: () => {} };
-  /** The page's entries drawn as the Menu draws them: inside `#menu`. */
-  function inMenu(data: ChangedRead, address = "", at = nothing): void {
-    const entries = changedPage.menu!(data, parse("/p/lantern/changed", address), at) as ComponentChildren;
-    render(
-      <div id="menu" role="menu">
-        {entries}
-      </div>,
-      root,
-    );
+describe("Change details toolbar", () => {
+  function drawToolbar(data: ChangedRead, address = ""): void {
+    render(<Changed data={data} route={parse("/p/lantern/changed", address)} again={() => {}} />, root);
   }
 
-  it("is 'Show on DEV' when the line has a DEV address, and nothing when it has none", () => {
-    inMenu(made());
-    expect(text("#menu button")).toEqual(["Show on DEV"]);
-    expect(root.querySelector("#menu button.seedev")?.className).toBe("go seedev");
+  it("shows a DEV button only for a line with a DEV address", () => {
+    drawToolbar(made());
+    expect(text(".overviewHead button")).toEqual(["Show on DEV"]);
     expect(devToSee(made())).toBe(true);
     const none = changedRead([commit("aaa", { dev: "no_dev" })], []);
     expect(devToSee(none)).toBe(false);
-    expect(changedPage.menu!(none, at, nothing)).toBeNull();
+    drawToolbar(none);
+    expect(root.querySelector(".overviewHead .seedev")).toBeNull();
   });
 
   it("opens the tab in the same click and asks for the window on the line of the address", async () => {
     const went: string[] = [];
     const open = vi.spyOn(tabs, "open").mockReturnValue({ go: (address) => went.push(address), close: () => {} });
     const calls = kernelOf({ "POST /api/window/open": () => ({ address: "http://127.0.0.1:8792/#provost=one", expires_ms: 1 }) });
-    inMenu(made(), "?v=2");
-    root.querySelector<HTMLButtonElement>("#menu button.seedev")!.click();
+    drawToolbar(made(), "?v=2");
+    root.querySelector<HTMLButtonElement>(".overviewHead button.seedev")!.click();
     // The blank tab is opened before anything is awaited, so the browser takes it as his own click.
     expect(open).toHaveBeenCalledTimes(1);
     await until("the tab is sent there", () => went.length === 1);
@@ -376,24 +367,22 @@ describe("what changed: its entry of the Menu", () => {
     open.mockRestore();
   });
 
-  it("keeps a refusal in sight under the entry, and does not close the Menu", async () => {
+  it("keeps a refusal next to the action", async () => {
     const open = vi.spyOn(tabs, "open").mockReturnValue(null);
-    const close = vi.fn();
-    inMenu(made(), "", { again: () => {}, close });
-    root.querySelector<HTMLButtonElement>("#menu button.seedev")!.click();
-    await until("the refusal is shown", () => root.querySelector("#menu .err") !== null);
-    expect(text("#menu .err[role=alert]")).toEqual(["Your browser did not open a new tab. Allow Provost to open one, and press again."]);
-    expect(close).not.toHaveBeenCalled();
+    drawToolbar(made());
+    root.querySelector<HTMLButtonElement>(".overviewHead button.seedev")!.click();
+    await until("the refusal is shown", () => root.querySelector(".overviewHead .err") !== null);
+    expect(text(".overviewHead .err[role=alert]")).toEqual(["Your browser did not open a new tab. Allow Provost to open one, and press again."]);
     open.mockRestore();
   });
 
   it("with a variation in view that is not on DEV says so, with the way to put it there", () => {
     const view = variation(5, "B", FEA9_THING, "One table for the whole list", { in_view: true });
     const data = changedRead([], [], { frame: frame([PRODUCTS, LANTERN], { line: 5, in_view: view, dev: BEHIND }), line: 5, dev: BEHIND });
-    inMenu(data, "?v=5");
-    expect(root.querySelector("#menu button.seedev")).toBeNull();
-    expect(text("#menu .seedev-off")).toEqual(["not on DEV · Put it on DEV…"]);
-    expect(root.querySelector("#menu .seedev-off a")?.getAttribute("href")).toBe("/p/lantern/f/FEA-9?v=5&put=5");
+    drawToolbar(data, "?v=5");
+    expect(root.querySelector(".overviewHead button.seedev")).toBeNull();
+    expect(text(".overviewHead .seedev-off")).toEqual(["not on DEV · Put it on DEV…"]);
+    expect(root.querySelector(".overviewHead .seedev-off a")?.getAttribute("href")).toBe("/p/lantern/f/FEA-9?v=5&put=5");
     // A variation with its own DEV at his word has an entry even where the line's own address is not given.
     expect(devToSee({ ...data, dev: { ...BEHIND, address: null } })).toBe(true);
     expect(view.dev).toEqual(NOT_ON_DEV);

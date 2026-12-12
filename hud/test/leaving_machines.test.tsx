@@ -102,10 +102,10 @@ describe("the machines page", () => {
   it("is the list: this machine first and each other, one row each with its name, whether it is heard and its runs; nothing else until one is opened", () => {
     draw([HERE, LOFT, SHED]);
     // One list: a header line with no control, and nothing above it.
-    expect(titles(root)).toEqual(["Machines"]);
+    expect(titles(root)).toEqual(["Runners"]);
     expect(root.querySelector("section.sec button.secw")).toBeNull();
     expect(root.querySelector(".ph")).toBeNull();
-    expect(factOf(root, "machines")).toBe("3 · where runs work · 2 other machines beside this one");
+    expect(factOf(root, "machines")).toBe("3 · 2 other machines");
     expect(text(row + " .nm")).toEqual(["this machine", "the loft", "the shed"]);
     expect(text(row + " .ms")).toEqual(["the kernel's own", "not heard from since 10:02", "refused: its runner is version 0.0.9, which is not this Provost's"]);
     expect(text(row + " .ms.loud").length).toBe(2);
@@ -121,15 +121,15 @@ describe("the machines page", () => {
     expect(root.querySelector("ul.machs input")).toBeNull();
     expect(root.querySelector("p.moving")).toBeNull();
     // The form to add one is not on the page until "+ Add a machine" is pressed.
-    expect(text(".secr button.addmach")).toEqual(["+ Add a machine"]);
+    expect(text(".overviewHead button.addmach")).toEqual(["+ Add a machine"]);
     expect(root.querySelector("form.addm")).toBeNull();
   });
 
   it("shows the selected machine on its own screen with what is free, what is not pushed, its version, its lines, its limits", () => {
     draw([HERE, LOFT, SHED], () => {}, "here");
     expect(root.querySelectorAll("ul.machs li.detail")).toHaveLength(1);
-    expect(root.querySelector(".secr a")?.getAttribute("href")).toBe("/machines");
-    expect(text(".secr a")).toEqual(["All machines"]);
+    expect(root.querySelector(".overviewHead a")?.getAttribute("href")).toBe("/machines");
+    expect(text(".overviewHead a")).toEqual(["All machines"]);
     expect(root.querySelector("ul.machs a.mrow")).toBeNull();
     expect(text(row + " .nm")).toEqual(["this machine"]);
     expect(text(card("here") + " .runs")).toEqual(["2 at work, 1 waiting"]);
@@ -285,7 +285,7 @@ describe("adding a machine", () => {
   const NEW = machine(5, { name: "the attic", state: "never", heard_ms: null, version: null, token: token(105, { kind: "runner", name: "the attic", product: "", line: 0 }) });
   const SECRET = "made-up-secret-attic";
   async function open() {
-    root.querySelector<HTMLButtonElement>(".secr button.addmach")!.click();
+    root.querySelector<HTMLButtonElement>(".overviewHead button.addmach")!.click();
     await tick();
   }
 
@@ -295,9 +295,9 @@ describe("adding a machine", () => {
 
   it("opens the form in place at the list's head, and Cancel takes it away", async () => {
     draw([HERE, LOFT]);
-    expect(root.querySelector(".secr button.addmach")?.getAttribute("aria-expanded")).toBe("false");
+    expect(root.querySelector(".overviewHead button.addmach")?.getAttribute("aria-expanded")).toBe("false");
     await open();
-    expect(root.querySelector(".secr button.addmach")?.getAttribute("aria-expanded")).toBe("true");
+    expect(root.querySelector(".overviewHead button.addmach")?.getAttribute("aria-expanded")).toBe("true");
     const form = root.querySelector("form.addm")!;
     expect(text("form.addm h3")).toEqual(["Add a machine"]);
     // Above the list, under the head.

@@ -10,7 +10,7 @@ import { page as leavingPage } from "../src/pages/Leaving";
 import { page as limitsPage } from "../src/pages/Limits";
 import { asCents, asNumber } from "../src/parts/boxes";
 import { parse } from "../src/router";
-import { LANTERN, PRODUCTS, banner, frame } from "./frame_made_up";
+import { banner } from "./frame_made_up";
 import { taking } from "./figures_made_up";
 import { kernel } from "./pages_made_up";
 import { STRETCH, leavingRead } from "./leaving_made_up";
@@ -72,21 +72,13 @@ describe("the limits page", () => {
       ["cents", "20.00"],
       ["stall_minutes", "15"],
     ]);
-    expect(clean(root.textContent)).toContain("No session or agent is given a sum or a time of its own: money and time are watched at the Product and the Release, below.");
-    expect(clean(root.textContent)).toContain("When what the work has really cost reaches the nearest budget, or a Release reaches its due date, the work stops where it is until you raise or move it.");
-    expect([...root.querySelectorAll("table.caps tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => clean(td.textContent)))).toEqual([
-      ["REL-2 Shelvesnearest", "budget $1,000.00", "$295.50 left"],
-      ["REL-3 Later", "budget $1,500.00", "$795.50 left"],
-    ]);
-    expect([...root.querySelectorAll<HTMLAnchorElement>("table.caps a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/r/REL-2", "/p/lantern/r/REL-3"]);
-    expect(root.querySelector("table.caps input")).toBeNull();
-    // Both Product and Release budgets are available from the same page.
-    expect(text(".card.lmt p.fine").find((said) => said.startsWith("Change budgets"))).toContain("Change budgets in Budget and dates. Lantern has no Product budget yet.");
-    expect(root.querySelector(".card.lmt p.fine a")?.getAttribute("href")).toBe("/p/lantern#budget");
+    expect(text(".overviewHead h1")).toEqual(["Edit limits"]);
+    expect(text(".overviewHead a")).toEqual(["Budget balances", "Back to Cost and limits"]);
+    expect(root.querySelector("table.caps")).toBeNull();
+    expect(clean(root.textContent)).toContain("Provost marks a session stalled");
     expect(text("p.fixed")[0]).toContain("At most 4 runs start a minute. An open Claude Code session of yours is closed after 30 idle minutes.");
-    // The head is the page's name and its sentence: no link to Leaving (the Menu has it) and no "back" (the breadcrumb goes back).
-    expect(root.querySelector(".ph a")).toBeNull();
-    expect(titles(root)).toEqual(["A stretch away", "Each session and agent", "The budgets", "Fixed"]);
+    expect(root.querySelector("#navbar")).toBeNull();
+    expect(titles(root)).toEqual(["Unattended spending", "Stalled sessions", "Fixed limits"]);
     // 0 is "none": the sentence is left out, and does not read as if nothing may start.
     render(null, root);
     const none = withStretch();
@@ -142,40 +134,12 @@ describe("the limits page", () => {
   });
 });
 
-describe("the budgets, with the Product's own", () => {
-  const own = (cap: { cap_cents: number; room_cents: number; nearest: boolean }, over: Partial<Leaving> = {}) => leavingRead({ frame: frame([PRODUCTS, LANTERN], { banner: banner({ product_cap: cap }) }), ...over });
-  const rows = () => [...root.querySelectorAll("table.caps tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => clean(td.textContent)));
-
-  it("puts the Product's own budget first, and marks one budget as the nearest: the Release's while it is nearer", () => {
-    render(<Limits data={own({ cap_cents: 300000, room_cents: 230050, nearest: false })} route={at} again={() => {}} />, root);
-    expect(rows()).toEqual([
-      ["Lantern, its own", "budget $3,000.00", "$2,300.50 left"],
-      ["REL-2 Shelvesnearest", "budget $1,000.00", "$295.50 left"],
-      ["REL-3 Later", "budget $1,500.00", "$795.50 left"],
+describe("budget navigation", () => {
+  it("keeps the variation in links to balances and the overview", () => {
+    render(<Limits data={leavingRead()} route={parse("/p/lantern/limits", "?v=3")} again={() => {}} />, root);
+    expect([...root.querySelectorAll(".overviewHead a")].map(a => a.getAttribute("href"))).toEqual([
+      "/p/lantern/cost?v=3&tab=budgets", "/p/lantern/cost?v=3&tab=comes",
     ]);
-    expect(root.querySelector("table.caps tr.own a")?.getAttribute("href")).toBe("/p/lantern#budget");
-    expect(text(".card.lmt p.fine").find((said) => said.startsWith("Change budgets"))).toContain("Change budgets in Budget and dates. When what the work");
-  });
-
-  it("marks the Product's own as the nearest when it is, and no Release's then; over, it says by how much", () => {
-    render(<Limits data={own({ cap_cents: 70000, room_cents: -50, nearest: true })} route={at} again={() => {}} />, root);
-    expect(rows()).toEqual([
-      ["Lantern, its ownnearest", "budget $700.00", "over by $0.50"],
-      ["REL-2 Shelves", "budget $1,000.00", "$295.50 left"],
-      ["REL-3 Later", "budget $1,500.00", "$795.50 left"],
-    ]);
-    expect(text("table.caps .tag")).toEqual(["nearest"]);
-  });
-
-  it("shows the Product's own alone where no Release has a budget, and says where to give one where none is set", () => {
-    const bare = leavingRead();
-    render(<Limits data={own({ cap_cents: 70000, room_cents: 50, nearest: true }, { limits: { ...bare.limits, caps: [] } })} route={at} again={() => {}} />, root);
-    expect(rows()).toEqual([["Lantern, its ownnearest", "budget $700.00", "$0.50 left"]]);
-    render(null, root);
-    render(<Limits data={{ ...bare, limits: { ...bare.limits, caps: [] } }} route={at} again={() => {}} />, root);
-    expect(root.querySelector("table.caps")).toBeNull();
-    expect(text("p.nocap")).toEqual(["No budget is set. Set a budget for Lantern or a Release in Budget and dates."]);
-    expect(root.querySelector("p.nocap a")?.getAttribute("href")).toBe("/p/lantern#budget");
   });
 });
 
@@ -194,7 +158,7 @@ describe("his limit for a stretch away", () => {
       vi.stubGlobal("fetch", k.fetch);
       const again = vi.fn();
       render(<View data={leavingRead()} route={route} again={again} />, root);
-      expect(text("form.stretch button")).toEqual(["Set it"]);
+      expect(text("form.stretch button")).toEqual(["Set limit"]);
       expect(root.querySelector<HTMLButtonElement>("form.stretch button.set")!.disabled).toBe(true);
       await type("form.stretch input", "20");
       await submit("form.stretch");
@@ -204,7 +168,7 @@ describe("his limit for a stretch away", () => {
 
       render(null, root);
       render(<View data={withStretch()} route={route} again={again} />, root);
-      expect(text("form.stretch button")).toEqual(["Set it again", "Lift it"]);
+      expect(text("form.stretch button")).toEqual(["Reset limit", "Remove limit"]);
       root.querySelector<HTMLButtonElement>("form.stretch button.lift")!.click();
       await tick();
       await tick();

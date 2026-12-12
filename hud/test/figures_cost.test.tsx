@@ -6,6 +6,7 @@ import type { Given } from "../src/api";
 import { page as costPage, toCents, toMoment } from "../src/pages/Cost";
 import { parse } from "../src/router";
 import { banner, frame, LANTERN, PRODUCTS } from "./frame_made_up";
+import { leavingRead } from "./leaving_made_up";
 import { costRead, figure, taking } from "./figures_made_up";
 import { kernel } from "./pages_made_up";
 
@@ -26,7 +27,7 @@ const clean = (value: string | null | undefined) => (value ?? "").replace(/\s+/g
 const text = (selector: string) => [...root.querySelectorAll(selector)].map((e) => clean(e.textContent));
 const tick = () => new Promise((done) => setTimeout(done, 0));
 const nothing = () => {};
-// The page as the frame mounts it: its tabs in the navigation bar, then its Sections.
+// Mount each screen inside the same frame used in the HUD.
 const Cost = (props: { data: Parameters<typeof costPage.View>[0]["data"]; route: ReturnType<typeof parse>; again: () => void }) => <Whole def={costPage} data={props.data} route={props.route} again={props.again} />;
 const at = parse("/p/lantern/cost", "");
 const atComes = parse("/p/lantern/cost", "?tab=comes");
@@ -107,21 +108,21 @@ describe("the cost figure", () => {
   it("shows his last figure with its parts and the kernel's sum, adding nothing up itself", () => {
     // The sum here is not what the parts add to: the page must show the kernel's, whatever it is.
     render(<Cost data={costRead({ figures: [figure(2, { total_cents: 77777 })] })} route={at} again={nothing} />, root);
-    expect([...root.querySelectorAll("table.parts tr")].map((tr) => clean(tr.textContent))).toEqual(["Modelmodel$560.00", "Hostinghosting$36.00", "Together, by Provost's sum$777.77"]);
-    expect(text(".card.last .fine.first")).toEqual(["$777.77, as of 03-18 12:00; given 03-18 12:05 (COST-2)."]);
+    expect([...root.querySelectorAll("table.parts tr")].map((tr) => clean(tr.textContent))).toEqual(["Modelmodel$560.00", "Hostinghosting$36.00", "Total$777.77"]);
+    expect(text(".card.last .fine.first")).toEqual(["COST-2 · Recorded 03-18 12:05"]);
     expect(root.querySelector(".card.last details")).toBeNull();
   });
 
   it("shows what was estimated since, model and hosting apart and marked, the total, and the caps with the nearest marked", () => {
     render(<Cost data={costRead()} route={atComes} again={nothing} />, root);
-    expect(text("dd.figure")).toEqual(["$596.00, as of 03-18 12:00"]);
-    expect(text("dd.since")[0]).toContain("Model use $97.50 ~ and hosting $6.00 ~, estimated");
-    expect(text("dd.total")).toEqual(["$699.50 ~ in all."]);
+    expect(text("dd.figure")).toEqual(["$596.00 as of 03-18 12:00"]);
+    expect(text("dd.since")[0]).toContain("Model use $97.50 ~ · Hosting $6.00 ~");
+    expect(text("dd.total")).toEqual(["$699.50 ~"]);
     render(<Cost data={costRead()} route={atBudgets} again={nothing} />, root);
-    expect(titles(root)).toEqual(["The budgets, and what is left under each"]);
+    expect(titles(root)).toEqual(["Product and Releases"]);
     expect(factOf(root, "budgets")).toBe("2");
-    expect([...root.querySelectorAll("table.caps tr")].map((tr) => clean(tr.textContent))).toEqual(["REL-1 First lightbudget $400.00$80.00 left", "REL-2 Shelvesnearestbudget $1,000.00$300.50 left"]);
-    expect([...root.querySelectorAll("table.caps tr")].map((tr) => tr.className)).toEqual(["", "near"]);
+    expect([...root.querySelectorAll("table.caps tbody tr")].map((tr) => clean(tr.textContent))).toEqual(["REL-1First light$400.00$80.00 left", "REL-2Shelvesnearest$1,000.00$300.50 left"]);
+    expect([...root.querySelectorAll("table.caps tbody tr")].map((tr) => tr.querySelector(".tag")?.textContent)).toEqual([undefined, "nearest"]);
     // The earlier figures are behind "Show the rows", newest first, on the first tab.
     render(<Cost data={costRead()} route={at} again={nothing} />, root);
     expect([...root.querySelectorAll(".card.last table.earlier tbody tr")].map((tr) => clean(tr.textContent))).toEqual(["COST-203-18 12:0003-18 12:05$596.00", "COST-103-10 12:0003-10 12:10$320.00"]);
@@ -132,18 +133,18 @@ describe("the cost figure", () => {
     render(<Cost data={none} route={at} again={nothing} />, root);
     expect(text(".card.last .fine")[0]).toContain("You have given no cost figure yet.");
     render(<Cost data={none} route={atComes} again={nothing} />, root);
-    expect(text("dd.figure")).toEqual(["none yet"]);
+    expect(text("dd.figure")).toEqual(["No bill yet"]);
     render(<Cost data={none} route={atBudgets} again={nothing} />, root);
     expect(text(".nocap")).toEqual(["No Release has a budget."]);
     expect(root.querySelector("table.caps")).toBeNull();
 
     render(<Cost data={costRead({ spent: { ...costRead().spent, total_cents: 59600, approx: false, estimated_since_cents: 0, hosting_since_cents: 0 } })} route={atComes} again={nothing} />, root);
-    expect(text("dd.since")).toEqual(["Nothing has been estimated since."]);
-    expect(text("dd.total")).toEqual(["$596.00 in all."]);
+    expect(text("dd.since")).toEqual(["None"]);
+    expect(text("dd.total")).toEqual(["$596.00"]);
 
     const over = costRead({ caps: [{ release: "REL-2", name: "Shelves", cap_cents: 100000, spent_at_start_cents: 0, room_cents: -2550, nearest: true }] });
     render(<Cost data={over} route={atBudgets} again={nothing} />, root);
-    expect(clean(root.querySelector("table.caps tr")?.textContent)).toBe("REL-2 Shelvesnearestbudget $1,000.00over by $25.50");
+    expect(clean(root.querySelector("table.caps tbody tr")?.textContent)).toBe("REL-2Shelvesnearest$1,000.00over by $25.50");
   });
 
   it("gives a figure by posting exactly the contract's body, in whole cents, with an Idempotency-Key", async () => {
@@ -183,8 +184,8 @@ describe("the cost figure", () => {
     window.history.replaceState(null, "", "/p/lantern/cost?ask=ASK-7");
     render(<Cost data={costRead()} route={parse("/p/lantern/cost", "?ask=ASK-7")} again={nothing} />, root);
     expect(text("form.give p.h")).toEqual(["One line for each amount on your bills, in dollars. Provost adds them up. Given, it answers ASK-7, and you are back at what needs you."]);
-    // A tab followed keeps the ask.
-    expect(root.querySelector('.tabs a[href*="tab=budgets"]')?.getAttribute("href")).toBe("/p/lantern/cost?ask=ASK-7&tab=budgets");
+    // Returning through Cost and limits keeps the ask.
+    expect(root.querySelector('.overviewHead a[href*="tab=comes"]')?.getAttribute("href")).toBe("/p/lantern/cost?ask=ASK-7&tab=comes");
     await line(0, "Model, March", "600");
     await press();
     expect(k.calls.map((call) => call.body)).toEqual([{ product: "lantern", what: "figure", parts: [{ label: "Model, March", kind: "model", cents: 60000 }], ask: "ASK-7" }]);
@@ -283,23 +284,26 @@ describe("the cost figure", () => {
     expect(text(".err")).toEqual(["This Product's record can only be read now, so no figure can be given here."]);
   });
 
-  it("puts giving the figure first, and what it rests on in tabs beneath: one at a time, as links", async () => {
-    render(<Cost data={costRead()} route={at} again={nothing} />, root);
-    // The tabs are in the navigation bar; under it, giving the figure, then his last one.
-    expect(root.firstElementChild?.id).toBe("navbar");
-    expect(sections(root)).toEqual(["give", "last"]);
-    expect(root.querySelector(".ph")).toBeNull();
-    expect(root.querySelector(".seg")).toBeNull();
-    const tabs = () => [...root.querySelectorAll('#navbar .tabs a[role="tab"]')].map((a) => clean(a.textContent) + " " + a.getAttribute("href") + (a.getAttribute("aria-selected") === "true" ? " on" : ""));
-    // The machines are no tab here: they are on the Product's Deploy tab.
-    expect(tabs()).toEqual(["Last figure /p/lantern/cost on", "What it comes to /p/lantern/cost?tab=comes", "Budgets /p/lantern/cost?tab=budgets"]);
-    expect(root.querySelector(".ph a")).toBeNull();
-    render(<Cost data={costRead()} route={atComes} again={nothing} />, root);
-    expect(sections(root)).toEqual(["comes"]);
-    expect(factOf(root, "comes")).toBe("$699.50 ~ in all");
-    expect(root.querySelector('section.sec[data-section="comes"] .sech abbr.approx')?.getAttribute("title")).toMatch(/^about: /);
+  it("displays costs and real limits once with variation-aware links to their editors", async () => {
+    const k = kernel(url => url.includes("/leaving") ? leavingRead() : costRead());
+    vi.stubGlobal("fetch", k.fetch);
+    const route = parse("/p/lantern/cost", "?v=3&tab=comes");
+    const data = await costPage.read(route);
+    expect(k.asked).toEqual(["/api/cost?product=lantern", "/api/leaving?product=lantern&line=3"]);
+    render(<Cost data={data} route={route} again={nothing} />, root);
+    expect(text("h1")).toEqual(["Cost and limits"]);
+    expect(sections(root)).toEqual(["comes", "limits"]);
+    expect(root.querySelector("#navbar")).toBeNull();
+    expect(text('[data-section="limits"] dd')).toEqual(["No limit set", "15 min", "30 min", "4 per minute"]);
+    expect([...root.querySelectorAll(".overviewHead a")].map(a => a.getAttribute("href"))).toEqual([
+      "/p/lantern/cost?v=3", "/p/lantern/configure?v=3&tab=budget", "/p/lantern/limits?v=3",
+    ]);
+    expect(root.querySelector(".secr a")?.getAttribute("href")).toBe("/p/lantern/cost?v=3&tab=budgets");
+    expect(root.querySelector("dd.total abbr.approx")?.getAttribute("title")).toMatch(/^about: /);
     render(<Cost data={costRead()} route={atBudgets} again={nothing} />, root);
     expect(sections(root)).toEqual(["budgets"]);
+    expect(text("h1")).toEqual(["Budget balances"]);
+    expect(root.querySelector("#navbar")).toBeNull();
     // The address the machines had goes straight to where they are now: no half page stands in between.
     window.history.replaceState(null, "", "/p/lantern/cost?tab=machines");
     render(<Cost data={costRead({ machines: [] })} route={parse("/p/lantern/cost", "?tab=machines")} again={nothing} />, root);
@@ -308,7 +312,35 @@ describe("the cost figure", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("where the record can only be read, says so in the form's place, and the tabs still read", () => {
+  it("shows when subscription work will retry, alongside any hosting costs and limits", async () => {
+    const data = costRead();
+    data.frame.agent = { name: "test", shown: "Test agent", billing: "subscription", cost_about: false };
+    const away = leavingRead();
+    away.work.subscription_wait = "Retries at 14:30";
+    away.limits.stretch = { cents: 2000, spent_since_cents: 2125, room_cents: -125, set_ms: 5000 };
+    const k = kernel(url => url.includes("/leaving") ? away : data);
+    vi.stubGlobal("fetch", k.fetch);
+    render(<Cost data={await costPage.read(atComes)} route={atComes} again={nothing} />, root);
+    expect(text(".purpose")).toEqual(["Subscription limit · Retries at 14:30"]);
+    expect(text("dd.since")[0]).toContain("Hosting $6.00");
+    expect(text('[data-section="limits"] dd')[0]).toBe("Over by $1.25");
+  });
+
+  it("pages through budget balances and resets to the first page when sorted", async () => {
+    const data = costRead();
+    data.caps = Array.from({ length: 26 }, (_, i) => ({ ...data.caps[0]!, release: "REL-" + (i + 1), room_cents: 26 - i }));
+    render(<Cost data={data} route={atBudgets} again={nothing} />, root);
+    expect(text("table.caps tbody tr")).toHaveLength(25);
+    root.querySelector<HTMLButtonElement>(".turn button:last-child")!.click();
+    await tick();
+    expect(text('table.caps td[data-name="Key"]')).toEqual(["REL-26"]);
+    root.querySelector<HTMLButtonElement>("table.caps th:last-child button")!.click();
+    await tick();
+    expect(text("table.caps tbody tr")).toHaveLength(25);
+    expect(text('table.caps td[data-name="Key"]')[0]).toBe("REL-26");
+  });
+
+  it("keeps budget balances accessible on a read-only record", () => {
     const data = costRead();
     data.frame = frame([PRODUCTS, LANTERN], { banner: banner({ record: { ...banner().record, state: "not_holder", read_only: true } }) });
     render(<Cost data={data} route={at} again={nothing} />, root);
@@ -318,7 +350,7 @@ describe("the cost figure", () => {
     expect(root.querySelector("form.give")).toBeNull();
     render(<Cost data={data} route={atBudgets} again={nothing} />, root);
     expect(sections(root)).toEqual(["budgets"]);
-    expect(root.querySelectorAll("table.caps tr").length).toBe(2);
+    expect(root.querySelectorAll("table.caps tbody tr").length).toBe(2);
   });
 
   it("lists the Product's own budget first among the budgets when he has set one, and marks the nearer", () => {
@@ -326,34 +358,34 @@ describe("the cost figure", () => {
     const data = costRead();
     data.frame = frame([PRODUCTS, LANTERN], { banner: banner({ product_cap: { cap_cents: 300000, room_cents: 230050, nearest: false } }) });
     render(<Cost data={data} route={atBudgets} again={nothing} />, root);
-    expect([...root.querySelectorAll("table.caps tr")].map((tr) => clean(tr.textContent))).toEqual([
-      "Lantern, its ownbudget $3,000.00$2,300.50 left",
-      "REL-1 First lightbudget $400.00$80.00 left",
-      "REL-2 Shelvesnearestbudget $1,000.00$300.50 left",
+    expect([...root.querySelectorAll("table.caps tbody tr")].map((tr) => clean(tr.textContent))).toEqual([
+      "ProductLantern$3,000.00$2,300.50 left",
+      "REL-1First light$400.00$80.00 left",
+      "REL-2Shelvesnearest$1,000.00$300.50 left",
     ]);
-    expect([...root.querySelectorAll("table.caps tr")].map((tr) => tr.className)).toEqual(["own", "", "near"]);
+    expect([...root.querySelectorAll("table.caps tbody tr")].map((tr) => tr.querySelector(".tag")?.textContent)).toEqual([undefined, undefined, "nearest"]);
 
     // The Product's own is the nearer: it is the one marked, and no Release is.
     data.frame = frame([PRODUCTS, LANTERN], { banner: banner({ product_cap: { cap_cents: 70000, room_cents: 50, nearest: true } }) });
     render(<Cost data={data} route={atBudgets} again={nothing} />, root);
-    expect([...root.querySelectorAll("table.caps tr")].map((tr) => clean(tr.textContent))).toEqual([
-      "Lantern, its ownnearestbudget $700.00$0.50 left",
-      "REL-1 First lightbudget $400.00$80.00 left",
-      "REL-2 Shelvesbudget $1,000.00$300.50 left",
+    expect([...root.querySelectorAll("table.caps tbody tr")].map((tr) => clean(tr.textContent))).toEqual([
+      "ProductLanternnearest$700.00$0.50 left",
+      "REL-1First light$400.00$80.00 left",
+      "REL-2Shelves$1,000.00$300.50 left",
     ]);
-    expect([...root.querySelectorAll("table.caps tr")].map((tr) => tr.className)).toEqual(["own near", "", ""]);
+    expect([...root.querySelectorAll("table.caps tbody tr")].map((tr) => tr.querySelector(".tag")?.textContent)).toEqual(["nearest", undefined, undefined]);
 
     // Passed, with no Release's budget beside it.
     const alone = costRead({ caps: [] });
     alone.frame = frame([PRODUCTS, LANTERN], { banner: banner({ product_cap: { cap_cents: 60000, room_cents: -9950, nearest: true } }) });
     render(<Cost data={alone} route={atBudgets} again={nothing} />, root);
-    expect([...root.querySelectorAll("table.caps tr")].map((tr) => clean(tr.textContent))).toEqual(["Lantern, its ownnearestbudget $600.00over by $99.50"]);
+    expect([...root.querySelectorAll("table.caps tbody tr")].map((tr) => clean(tr.textContent))).toEqual(["ProductLanternnearest$600.00over by $99.50"]);
     expect(text(".nocap")).toEqual(["No Release has a budget."]);
 
     // An answer with no such field (an old kernel, or no budget of its own) lists the Releases alone, as before.
     render(<Cost data={costRead()} route={atBudgets} again={nothing} />, root);
-    expect(root.querySelector("table.caps tr.own")).toBeNull();
-    expect(root.querySelectorAll("table.caps tr").length).toBe(2);
+    expect(text('table.caps td[data-name="Key"]')).toEqual(["REL-1", "REL-2"]);
+    expect(root.querySelectorAll("table.caps tbody tr").length).toBe(2);
   });
 
   it("carries no style attribute", () => {

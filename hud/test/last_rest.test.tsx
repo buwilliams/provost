@@ -87,7 +87,7 @@ describe("a token for a line other than the main one", () => {
     const calls = kernelOf({ "POST /api/token": () => made });
     const Tokens = tokensPage.View;
     render(<Tokens data={{ tokens: [], glance: TWO, lines: lineChoices(listed) }} route={parse("/tokens", "")} again={() => {}} />, root);
-    root.querySelector<HTMLButtonElement>(".secr button.make")!.click();
+    root.querySelector<HTMLButtonElement>(".overviewHead button.make")!.click();
     await tick();
     expect(text("form.tk .h")).toEqual(["For one agent, at one Product, on one line: its main line unless you pick another."]);
     expect(text('select[aria-label="Line"] option')).toEqual(["the main line", "variation A (line 2)", "variation B of FEA-9 (line 4)"]);
@@ -178,10 +178,10 @@ describe("the Product's machines, where its cost is shown", () => {
     expect(titles(root)).toEqual([]);
     expect(root.querySelector("table.pmach")).toBeNull();
     window.history.replaceState(null, "", "/");
-    expect(costPage.nav!(costRead({ machines: [] }), at)!.tabs.map((tab) => tab.label)).toEqual(["Last figure", "What it comes to", "Budgets"]);
+    expect(root.querySelector("#navbar")).toBeNull();
     // What they cost is still said here: hosting, in what it comes to.
     render(<Cost data={costRead()} route={parse("/p/lantern/cost", "?tab=comes")} again={() => {}} />, root);
-    expect(root.querySelector("dd.since")!.textContent).toContain("hosting $6.00");
+    expect(root.querySelector("dd.since")!.textContent).toContain("Hosting $6.00");
   });
 });
 
@@ -260,11 +260,13 @@ describe("the notes", () => {
     const Report = reportPage.View;
     const now = reportRead();
     render(<Report data={now} route={parse("/p/lantern/report", "")} again={() => {}} />, root);
-    expect(text("dd.record")[0]).toContain("at change " + now.change + ". No copy of a report is kept: the record keeps every fact behind it, so this address gives it again as it was.");
+    expect(text("dd.record")[0]).toContain("at change " + now.change + ".");
+    expect(text("dd.record a.again")).toEqual(["Open this snapshot"]);
     expect(root.querySelector("dd.record a.again")!.getAttribute("href")).toBe("/p/lantern/report?at=" + now.change);
     expect(root.querySelector("dd.record a.now")).toBeNull();
     render(<Report data={reportRead({ change: 120 })} route={parse("/p/lantern/report", "?at=120")} again={() => {}} />, root);
-    expect(text("dd.record")[0]).toContain("This is an earlier report. The report as it stands now");
+    expect(text("#sec-report-report-h")[0]).toContain("an earlier report");
+    expect(text("dd.record a.now")).toEqual(["Current report"]);
     expect(root.querySelector("dd.record a.now")!.getAttribute("href")).toBe("/p/lantern/report");
   });
 });

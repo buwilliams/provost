@@ -217,8 +217,7 @@ describe("Configure", () => {
     press("Save");
     await until("the row closes", () => root.querySelector("tr.ed") === null);
     expect(sent(calls)).toEqual([
-      ["/api/change", { product: "lantern", line: 3, thing: "REL-2", cap_cents: 200000, rev: 5 }],
-      ["/api/give", { product: "lantern", line: 3, what: "date", release: "REL-2", due: "2026-04-03" }],
+      ["/api/change", { product: "lantern", line: 3, thing: "REL-2", cap_cents: 200000, rev: 5, due: "2026-04-03" }],
     ]);
   });
 

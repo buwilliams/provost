@@ -19,6 +19,7 @@ import { DiffText, SeeOnDev, VetTick, changeWords, commitNote, devTag, devWords,
 import type { Route } from "../router";
 import { pageUnder } from "../router";
 import "../parts/docs.css";
+import "./detailPages.css";
 
 /** The change opened in place, from the address: `?change=<id>`. */
 export function openedOf(route: Route): string | null {
@@ -28,8 +29,8 @@ export function openedOf(route: Route): string | null {
 
 /** The page's tabs: the two lists, one at a time. */
 const TABS: readonly [Tab, ...Tab[]] = [
-  { key: "product", label: "The product itself" },
-  { key: "management", label: "The project management" },
+  { key: "product", label: "Product" },
+  { key: "management", label: "Plan" },
 ];
 type TabKey = "product" | "management";
 
@@ -200,7 +201,7 @@ function Group(props: { name: string; title: string; rows: ChangeRow[]; acts: Ro
     <Section
       page="changed"
       name={props.name}
-      title={selected ? "Change details" : props.title}
+      title={props.title}
       fact={selected ? undefined : listFact(props.rows)}
       right={selected ? undefined : props.right}
     >
@@ -304,7 +305,7 @@ function View(props: PageProps<Changed>) {
   const dev = data.dev;
   const allSeenButton =
     data.counts.not_seen > 0 ? (
-      <button class="go allseen" type="button" disabled={busy !== null} onClick={allSeen}>
+      <button class="go btn sm allseen" type="button" disabled={busy !== null} onClick={allSeen}>
         {busy === "seen" ? "Marking…" : "Mark all as seen"}
       </button>
     ) : undefined;
@@ -329,14 +330,16 @@ function View(props: PageProps<Changed>) {
   );
   return (
     <>
-      {thing !== null && product !== null && (
-        <div class="chips">
-          <a class="chip" href={pageUnder(product.href, "changed")}>
-            All of {product.name}
-          </a>
-          <span class="chip on">{thing}</span>
-        </div>
-      )}
+      <div class="overviewHead">
+        <h1>Change details{thing && " · " + thing}</h1>
+        {product && (
+          <div class="tools">
+            {thing && <a class="btn sm" href={pageUnder(product.href, "changed")}>All changes</a>}
+            <a class="btn sm" href={pageUnder(product.href, "history")}>Activity</a>
+            {devToSee(data) && <SeeOnDev product={product.id} line={lineOf(props.route)} dev={dev} view={frame.in_view} />}
+          </div>
+        )}
+      </div>
       {refusal !== null && (
         <p class="err page" role="alert">
           Provost did not take it: {refusal}
@@ -372,11 +375,5 @@ export const page: PageDef<Changed> = {
   read: (route) => read<Changed>("changed", { product: route.product, line: lineOf(route), thing: route.thing, change: openedOf(route) }),
   frame: (data) => data.frame,
   nav,
-  // The Menu's entry of this place: "See it on DEV", when there is a DEV to see. The Menu closes once the tab is on its way, and stays open on a refusal, with its words.
-  menu: (data, route, at) => {
-    const product = data.frame.banner?.product ?? null;
-    if (product === null || !devToSee(data)) return null;
-    return <SeeOnDev product={product.id} line={lineOf(route)} dev={data.dev} view={data.frame.in_view} quiet={true} done={at.close} />;
-  },
   View,
 };

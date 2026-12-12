@@ -2,7 +2,7 @@
 // variations with the one in view, its latest checks, its document), its Tasks open and finished (each tagged with
 // the pass that made it), and its runs with its passes and the Tasks each made. Its status and where it sits stand
 // above the tabs; who is at work on it is the count on the Runs tab and the fact of the Runs section.
-// See it on DEV, Open Claude Code here and "Halt what runs here" are in the Menu.
+// See it on DEV, Open Claude Code here and "Halt what runs here" are under Record actions.
 // The tabs and the variations are in the frame's navigation bar; every part of a tab is a Section.
 
 import { useState } from "preact/hooks";
@@ -118,11 +118,11 @@ function Passes(props: { page: FeaturePage; zone: string }) {
       <tbody>
         {props.page.passes.map((pass) => (
           <tr key={pass.id}>
-            <td class="id">{pass.id}</td>
-            <td class="q">{stampOf(pass.launched_ms, props.zone)}</td>
-            <td class="q">{pass.landed_ms !== null ? stampOf(pass.landed_ms, props.zone) : open?.id === pass.id ? "at work now" : "never landed"}</td>
-            <td class="n">{pass.tasks_made}</td>
-            <td class="n">{pass.tasks_open}</td>
+            <td data-name="Pass" class="id">{pass.id}</td>
+            <td data-name="Started" class="q">{stampOf(pass.launched_ms, props.zone)}</td>
+            <td data-name="Landed" class="q">{pass.landed_ms !== null ? stampOf(pass.landed_ms, props.zone) : open?.id === pass.id ? "at work now" : "never landed"}</td>
+            <td data-name="Tasks made" class="n">{pass.tasks_made}</td>
+            <td data-name="Open" class="n">{pass.tasks_open}</td>
           </tr>
         ))}
       </tbody>
@@ -243,10 +243,7 @@ function View(props: PageProps<At>) {
   );
 }
 
-/**
- * The Menu's entries about the Feature, under "Here": See it on DEV and Open Claude Code here as they stood in its
- * head, and "Halt what runs here" while a pass over it is open. An act that went through closes the Menu.
- */
+/** Actions for this Feature and its related records. */
 function menu(data: At, route: Route, at: MenuAt) {
   const { frame, page } = data;
   const thing = page.thing;

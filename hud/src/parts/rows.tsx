@@ -76,10 +76,10 @@ export function FeatureLine(props: { row: FeatureRow; show: FeatureColumns; zone
   const beside = besideState(row);
   return (
     <tr class="lk">
-      <td class="id">
+      <td data-name="Key" class="id">
         <a href={row.href}>{row.id}</a>
       </td>
-      <td>
+      <td data-name="Feature">
         {row.name} <VariationsTag count={row.variations} href={compareOf(row.href, row.id)} />
         {row.needs > 0 && props.needsHref !== null && (
           <>
@@ -90,13 +90,13 @@ export function FeatureLine(props: { row: FeatureRow; show: FeatureColumns; zone
           </>
         )}
       </td>
-      {props.show.outcome && <td class="q">{row.outcome ?? "none"}</td>}
-      {props.show.release && <td class="q">{row.release ?? "none"}</td>}
-      <td class="stt">
+      {props.show.outcome && <td data-name="Outcome" class="q">{row.outcome ?? "none"}</td>}
+      {props.show.release && <td data-name="Release" class="q">{row.release ?? "none"}</td>}
+      <td data-name="State" class="stt">
         <span class={DOT[row.status]}>{row.status}</span>
         {beside !== "" && <small>{beside}</small>}
       </td>
-      <td class="q">{dateOf(row.since_ms, props.zone)}</td>
+      <td data-name="Since" class="q">{dateOf(row.since_ms, props.zone)}</td>
       <td class="ch">&rsaquo;</td>
     </tr>
   );
@@ -150,13 +150,13 @@ export function TaskTable(props: { rows: TaskRow[]; label: string; by: Id | null
     const state = taskState(row);
     return (
       <tr key={row.id} class={(here ? "cur" : "lk") + (row.open ? " open" : "")} aria-current={here ? "true" : undefined}>
-        <td class="id">{here ? row.id : <a href={taskHref(row.href, props.by)}>{row.id}</a>}</td>
-        <td class="stt">
+        <td data-name="Key" class="id">{here ? row.id : <a href={taskHref(row.href, props.by)}>{row.id}</a>}</td>
+        <td data-name="State" class="stt">
           <span class={row.open ? "st" : state === "finished" ? "st done" : "st plan"}>{state}</span>
         </td>
-        <td>{row.name}</td>
-        <td class="q">{row.loop ?? ""}</td>
-        <td>{row.result ?? ""}</td>
+        <td data-name="Task">{row.name}</td>
+        <td data-name="Loop" class="q">{row.loop ?? ""}</td>
+        <td data-name="Result">{row.result ?? ""}</td>
         <td class="ch">{here ? "" : "›"}</td>
       </tr>
     );

@@ -26,9 +26,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RUNS = parse("/p/lantern", "?tab=runs");
 
 /** The Product's own entries of the one Menu, drawn alone, as the frame draws them under "Here". */
-function menu(data: ReturnType<typeof productPlace>, at: { again: () => void; close: () => void }) {
-  render(<div id="menu">{productPage.menu?.(data, parse("/p/lantern", ""), at)}</div>, root);
+function settings(data: ReturnType<typeof productPlace>, again: () => void) {
+  render(<productPage.View data={data} route={parse("/p/lantern", "?tab=settings")} again={again} />, root);
 }
+
 
 describe("Halt on a run", () => {
   it("posts halt with the Product and the run, with a fresh key, and reads the page again", async () => {
@@ -71,12 +72,9 @@ describe("Pause, Resume and Halt", () => {
     const k = taking(() => ({ status: 200, body: { change: 143, halted: [], terminals: [], held: true, devs_left_up: 0 } }));
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
-    const close = vi.fn();
-    menu(productPlace({ work: work({ hold, running }) }), { again, close });
-    press("#menu " + selector);
+    settings(productPlace({ work: work({ hold, running }) }), again);
+    press(".workActions " + selector);
     await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(1));
-    // It went through: the page is read again and the Menu closes.
-    expect(close).toHaveBeenCalledTimes(1);
     expect(k.calls.length).toBe(1);
     expect(k.calls[0]!.method).toBe("POST");
     expect(k.calls[0]!.headers["Idempotency-Key"]).toMatch(UUID);
@@ -108,8 +106,8 @@ describe("Pause, Resume and Halt", () => {
 
   it("offers Pause whenever the work is not held, the halt only while runs are going, nothing to start the work, and no second halt once it is held at his word", () => {
     const buttons = (hold: "none" | "paused" | "halted", running: number) => {
-      menu(productPlace({ work: work({ hold, running }) }), { again: () => {}, close: () => {} });
-      return [...root.querySelectorAll("#menu button.go")].map((b) => b.textContent);
+      settings(productPlace({ work: work({ hold, running }) }), () => {});
+      return [...root.querySelectorAll(".workActions button.go")].map((b) => b.textContent);
     };
     expect(buttons("none", 1)).toEqual(["Pause", "Halt"]);
     expect(buttons("none", 0)).toEqual(["Pause"]);
@@ -127,12 +125,9 @@ describe("Pause, Resume and Halt", () => {
     const k = taking(() => ({ status: 503, body: { error: { code: "read_only", message: "This Product can only be read here.", detail: {} } } }));
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
-    const close = vi.fn();
-    menu(productPlace({ work: work({ running: 1 }) }), { again, close });
-    press("#menu button.pause");
-    await vi.waitFor(() => expect(root.querySelector("#menu .err")?.textContent).toBe("This Product can only be read here."));
-    // A refusal leaves the Menu open, with the kernel's words in it.
+    settings(productPlace({ work: work({ running: 1 }) }), again);
+    press(".workActions button.pause");
+    await vi.waitFor(() => expect(root.querySelector(".workActions .err")?.textContent).toBe("This Product can only be read here."));
     expect(again).not.toHaveBeenCalled();
-    expect(close).not.toHaveBeenCalled();
   });
 });

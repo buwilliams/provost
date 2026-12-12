@@ -65,18 +65,18 @@ async function keepsTheRule<T>(def: PageDef<T>, data: T, address: string, page: 
 
 describe("Leaving", () => {
   it("is the verdict, then six Sections: what goes on is open, and where the work stands is figures inside it, with no sentence", async () => {
-    await keepsTheRule(leavingPage, leavingRead(), "/p/lantern/leaving", "leaving", ["goes", "stops", "bill", "thrashing", "rather", "record"], true);
+    await keepsTheRule(leavingPage, leavingRead(), "/p/lantern/leaving", "leaving", ["goes", "stops", "bill", "thrashing", "rather", "record"], false);
     window.localStorage.clear();
     visit(leavingPage, leavingRead(), "/p/lantern/leaving");
-    expect(tabs()).toEqual(["Leaving (on)"]);
-    // The verdict is the page's title: the first Section follows it at once.
-    expect(root.children[1]?.matches("h1.verdict")).toBe(true);
+    expect(tabs()).toEqual([]);
+    expect(root.querySelector(".overviewHead h1")?.textContent).toBe("Unattended work");
+    expect(root.children[1]?.matches("p.verdict")).toBe(true);
     expect(root.children[2]?.matches('section.sec[data-section="goes"]')).toBe(true);
     // No sentence of the work is said on any page, this one included (item 262): its facts are small figures.
     expect(root.querySelector("p.lede")).toBeNull();
     expect(root.querySelector('section.sec[data-section="goes"] dl.workstrip')).not.toBeNull();
     expect(root.textContent).not.toMatch(/Nothing is running\. \d+ Feature|nothing starts (it|them) again by itself|the rest goes on/);
-    expect(titles(root)).toEqual(["What goes on", "What would stop it", "The bill", "Thrashing", "If you would rather it worked while you are away", "The record"]);
+    expect(titles(root)).toEqual(["Current work", "What could stop work", "Spending", "Repeated work", "Work controls", "Product record"]);
   });
 
   it("shows each section's fact and highlights problems in the heading", () => {
@@ -101,16 +101,16 @@ describe("Leaving", () => {
 
     await tick();
     expect(clean(root.querySelector('section.sec[data-section="record"] a.rec')?.textContent)).toBe("Record stored on the remote up to change 142, 11:58. ›");
-    expect(root.querySelector('section.sec[data-section="record"] a.rec')?.getAttribute("href")).toBe("/p/lantern/history");
+    expect(root.querySelector('section.sec[data-section="record"] a.rec')?.getAttribute("href")).toBe("/p/lantern/history#record");
   });
 });
 
 describe("Limits", () => {
-  it("is four Sections, the stretch away open, each with its figure on its header line", async () => {
-    await keepsTheRule(limitsPage, leavingRead(), "/p/lantern/limits", "limits", ["stretch", "each", "budgets", "fixed"], true);
+  it("shows editable limits and fixed limits separately from budgets", async () => {
+    await keepsTheRule(limitsPage, leavingRead(), "/p/lantern/limits", "limits", ["stretch", "each", "fixed"], false);
     window.localStorage.clear();
     visit(limitsPage, leavingRead(), "/p/lantern/limits");
-    expect(tabs()).toEqual(["Limits (on)"]);
+    expect(tabs()).toEqual([]);
     expect(factOf(root, "stretch")).toBe("no limit set");
     expect(factOf(root, "each")).toMatch(/^silent \d+ min before stalled$/);
     expect(factOf(root, "fixed")).toBe("sessions closed after 30 idle min");
@@ -124,15 +124,15 @@ describe("Limits", () => {
 });
 
 describe("the cost figure", () => {
-  it("has its tabs in the bar; giving a figure is the first Section of the first tab, his last figure the second", async () => {
-    await keepsTheRule(costPage, costRead(), "/p/lantern/cost", "cost", ["give", "last"], true);
-    expect(tabs()).toEqual(["Last figure (on)", "What it comes to", "Budgets"]);
+  it("shows the bill form and latest bill without secondary navigation", async () => {
+    await keepsTheRule(costPage, costRead(), "/p/lantern/cost", "cost", ["give", "last"], false);
+    expect(tabs()).toEqual([]);
     expect(factOf(root, "last")).toBe("$596.00, as of 03-18 12:00");
   });
 
-  it("draws one Section on each other tab, open; the old address of the machines leads to the Deploy tab", async () => {
-    await keepsTheRule(costPage, costRead(), "/p/lantern/cost?tab=comes", "cost", ["comes"], true);
-    await keepsTheRule(costPage, costRead(), "/p/lantern/cost?tab=budgets", "cost", ["budgets"], true);
+  it("preserves direct links to spending, balances and machines", async () => {
+    await keepsTheRule(costPage, costRead(), "/p/lantern/cost?tab=comes", "cost", ["comes"], false);
+    await keepsTheRule(costPage, costRead(), "/p/lantern/cost?tab=budgets", "cost", ["budgets"], false);
     // The machines are no tab of the cost figure now: they are a Section of the Product's Deploy tab, and the
     // address they had goes straight there with no page of its own.
     visit(costPage, costRead({ machines: [] }), "/p/lantern/cost?tab=machines");
@@ -142,11 +142,11 @@ describe("the cost figure", () => {
 });
 
 describe("from outside", () => {
-  it("shows the form first, followed by the amount and bill", async () => {
-    const data = { talk: conversation([say(5, { text: "A date.", level: LANTERN_LINK, outside: true })]), cost: costRead() };
-    await keepsTheRule(outsidePage, data, "/p/lantern/outside", "outside", ["give", "gave", "bill"], true);
-    expect(tabs()).toEqual(["From outside (on)"]);
-    expect(titles(root)).toEqual(["Give something from outside", "What you gave", "The bill"]);
+  it("shows the form first, followed by earlier submissions", async () => {
+    const data = { talk: conversation([say(5, { text: "A date.", level: LANTERN_LINK, outside: true })]) };
+    await keepsTheRule(outsidePage, data, "/p/lantern/outside", "outside", ["give", "gave"], false);
+    expect(tabs()).toEqual([]);
+    expect(titles(root)).toEqual(["New input", "Previous submissions"]);
   });
 });
 
@@ -164,12 +164,12 @@ describe("variations, side by side", () => {
 describe("machines and tokens, which stand apart from any Product", () => {
   const GLANCE: PlaceAt<"products"> = glance([productsRow()], 0);
 
-  it("Machines is one list: a header line with its count and '+ Add a machine', and no control, bar or head", async () => {
+  it("puts Add a machine beside the page title", async () => {
     await keepsTheRule(machinesPage, { machines: [machine(0), machine(2, { name: "the loft" })], glance: GLANCE }, "/machines", "machines", ["machines"], false);
-    expect(root.firstElementChild?.matches("section.sec")).toBe(true);
+    expect(root.firstElementChild?.matches(".overviewHead")).toBe(true);
     expect(root.querySelector("section.sec button.secw")).toBeNull();
-    expect(clean(root.querySelector(".secr button.addmach")?.textContent)).toBe("+ Add a machine");
-    expect(factOf(root, "machines")).toBe("2 · where runs work · 1 other machine beside this one");
+    expect(clean(root.querySelector(".overviewHead button.addmach")?.textContent)).toBe("+ Add a machine");
+    expect(factOf(root, "machines")).toBe("2 · 1 other machine");
   });
 
   it("shows Tokens and setup links and flags a used link in the heading", async () => {

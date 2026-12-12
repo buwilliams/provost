@@ -1,0 +1,36 @@
+/* Cost and limits shares the Settings layout. The form and the balances have their own pages. */
+.costSummary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(355px,100%),1fr));gap:18px}
+.costSummary .sec{min-width:0;display:flex;flex-direction:column;margin:0}
+.costSummary .sec .secb{flex:1}
+.costSummary dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:13px}
+.costSummary dt{color:var(--ink2)}
+.costSummary dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.costPage .caps .tag{display:inline-block;margin-left:8px}
+.costPage .card.give{margin:0}
+.costPage .gl{grid-template-columns:minmax(0,1fr) 110px 130px 90px}
+.costPage .gl input,.costPage .gl select,.costPage .asof input,.limitsPage .boxes input.in{font:inherit;font-size:14px;min-height:34px}
+.costPage .card.give .h,.costPage .asof,.costPage .asof span,.limitsPage .boxes p.now,.limitsPage .lmt .fine,.limitsPage .lmt p.fixed{font-size:14px;line-height:1.45;color:var(--ink2)}
+.costPage .card.give .btns{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.costPage .card.last td{overflow-wrap:anywhere}
+.costPage .standin-cost{margin-bottom:16px}
+.limitsPage .boxes .row,.limitsPage .boxes label{flex-wrap:wrap}
+.limitsPage .lmt p.fixed .btn{margin-left:10px}
+.main p.verdict{margin:0 0 18px;font-size:16px}
+.main .workControls{margin-top:14px}
+.outside .secb .cg{grid-template-columns:repeat(auto-fit,minmax(min(355px,100%),1fr))}
+.outside .drop .ta{width:100%;min-width:0}
+@media(max-width:700px){
+  .costPage .gl{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:10px 0;border-bottom:1px solid var(--line)}
+  .costPage .gl input:first-child{grid-column:1/-1}
+  .costPage .gl.gh{display:none}
+  .costPage .gl .drop-line{grid-column:2;justify-self:end}
+  .costPage .asof{grid-template-columns:1fr}
+  .costPage .card.last .rw{overflow-x:auto}
+  #space .main .limitsPage .lmt p.fixed .btn{display:block;width:max-content;margin:8px 0 0}
+  .main .card.goes p.turn{white-space:normal;display:block}
+}
+@media(max-width:460px){
+  .costSummary dl{grid-template-columns:minmax(0,1fr);gap:4px}
+  .costSummary dd{text-align:left;margin-bottom:8px}
+  .costPage .gl{grid-template-columns:minmax(0,1fr) minmax(90px,1fr)}
+}

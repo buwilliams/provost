@@ -37,7 +37,7 @@ function wordsOf(error: unknown): string {
 
 /**
  * The top line of the panel: the Product, and whether anything runs. The panel's one focus is the conversation about
- * the screen, so the banner's figures are not repeated here: the panel's "Menu" opens the HUD, where the banner is.
+ * the screen, so the banner's figures are not repeated here: the panel's "Open HUD" opens the HUD, where the banner is.
  */
 export function Strip(props: { banner: Banner }) {
   const b = props.banner;
@@ -560,8 +560,8 @@ function Open(props: { session: WindowSession; door: Door; ended(): void }) {
           </a>
           {!folded && (
             <>
-              <a class="menub" href={here?.href ?? "/"} title="Open the HUD at this place, in a new tab">
-                <i></i>Menu
+              <a class="openHud" href={here?.href ?? "/"} title="Open the HUD at this place, in a new tab">
+                Open HUD
               </a>
               <button class="fold" type="button" title="Take Provost's window off this page" onClick={end}>
                 Close

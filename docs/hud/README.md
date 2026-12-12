@@ -18,7 +18,9 @@ In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes
 
 **Activity** shows what changed. Select an entry to inspect the details. **Runs** shows one short update per Run. Open a Run for the full report and the Features it covered.
 
-Use the arrow beside a breadcrumb to jump to another screen. The panel icon beside Menu shows or hides the Agent. Drag the panel edge to resize it. The Agent selects the current record for you. Check or change the selection above the message box before sending.
+Use the arrow beside **Products** to find coding agent sessions, machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. To stop work across all Products, use **Stop all work** on the Products screen and confirm.
+
+The panel icon at the top right shows or hides the Agent. Drag the panel edge to resize it. The Agent selects the current record for you. Check or change the selection above the message box before sending.
 
 When creating or bringing in a Product, **Load spec** reads a text or Markdown file into the draft. **Plan with Agent** starts a planning run and opens the proposed plan for review. Planning can consume subscription usage or API credits. Implementation and chat stay on hold until you resume the Product.
 

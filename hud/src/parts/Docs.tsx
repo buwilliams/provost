@@ -115,7 +115,6 @@ export function OtherDocs(props: ListProps & { page: string; name?: string; titl
     const doc = list.rows.find((row) => row.name === props.selected);
     return (
       <>
-        <a class="btn" href={documentHref(props.product, props.line)}>All documents</a>
         {error}
         {loading}
         {doc ? (

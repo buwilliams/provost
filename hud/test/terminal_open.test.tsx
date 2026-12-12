@@ -4,7 +4,7 @@
 import { render } from "preact";
 import type { ComponentChildren } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Menu } from "../src/frame/Menu";
+import { TopBar } from "../src/frame/TopBar";
 import type { PageDef } from "../src/frame/page";
 import { page as featurePage } from "../src/pages/Feature";
 import { page as productPage } from "../src/pages/Product";
@@ -39,15 +39,15 @@ const nothing = () => {};
 /** A page's own entries of the Menu, drawn the way the frame draws them: inside `#menu`. */
 const menu = <T,>(def: PageDef<T>, data: T, path: string, search = "") => render(<AgentInView.Provider value={(data as { frame?: { agent?: AgentShown | null } }).frame?.agent ?? null}><div id="menu">{def.menu?.(data, parse(path, search), { again: nothing, close: nothing }) as ComponentChildren}</div></AgentInView.Provider>, root);
 
-describe("Open Claude Code here, in the Menu", () => {
+describe("Open Claude Code from Runs and Record actions", () => {
   it("at a Product posts terminal/open with the Product and a size worked from the page, and goes to the terminal", async () => {
     const k = opening();
     vi.stubGlobal("fetch", k.fetch);
     render(<productPage.View data={productPlace()} route={parse("/p/lantern", "")} again={nothing} />, root);
     expect(root.querySelector("button.openclaude")).toBeNull();
     render(null, root);
-    menu(productPage, productPlace(), "/p/lantern");
-    expect(text("#menu button.openclaude")).toEqual(["Open Claude Code here"]);
+    render(<AgentInView.Provider value={productPlace().frame.agent ?? null}><productPage.View data={productPlace()} route={parse("/p/lantern", "?tab=runs")} again={nothing} /></AgentInView.Provider>, root);
+    expect(text("button.openclaude")).toEqual(["Open Claude Code here"]);
     root.querySelector<HTMLButtonElement>("button.openclaude")!.click();
     await vi.waitFor(() => expect(window.location.pathname).toBe("/p/lantern/terminal/RUN-12"));
     expect(k.calls.length).toBe(1);
@@ -64,12 +64,12 @@ describe("Open Claude Code here, in the Menu", () => {
     const k = opening();
     vi.stubGlobal("fetch", k.fetch);
     menu(featurePage, featurePlace(), "/p/lantern/f/FEA-8", "?v=2");
-    root.querySelector<HTMLButtonElement>("#menu button.openclaude")!.click();
+    root.querySelector<HTMLButtonElement>("button.openclaude")!.click();
     await vi.waitFor(() => expect(k.calls.length).toBe(1));
     expect(k.calls[0]!.body).toMatchObject({ product: "lantern", at: "FEA-8", line: 2 });
     render(null, root);
     menu(taskPage, taskPlace(), "/p/lantern/t/TSK-6", "?f=FEA-8");
-    root.querySelector<HTMLButtonElement>("#menu button.openclaude")!.click();
+    root.querySelector<HTMLButtonElement>("button.openclaude")!.click();
     await vi.waitFor(() => expect(k.calls.length).toBe(2));
     expect(k.calls[1]!.body).toMatchObject({ product: "lantern", at: "TSK-6" });
     expect("line" in (k.calls[1]!.body as object)).toBe(false);
@@ -78,9 +78,9 @@ describe("Open Claude Code here, in the Menu", () => {
   it("shows any other refusal in the kernel's own words, as text", async () => {
     const said = 'Only you may open a terminal. <script>window.broken = 1</script>';
     vi.stubGlobal("fetch", taking(() => ({ status: 403, body: { error: { code: "not_allowed", message: said, detail: {} } } })).fetch);
-    menu(productPage, productPlace(), "/p/lantern");
-    root.querySelector<HTMLButtonElement>("#menu button.openclaude")!.click();
-    await vi.waitFor(() => expect(text("#menu .oc .err")).toEqual([said]));
+    render(<AgentInView.Provider value={productPlace().frame.agent ?? null}><productPage.View data={productPlace()} route={parse("/p/lantern", "?tab=runs")} again={nothing} /></AgentInView.Provider>, root);
+    root.querySelector<HTMLButtonElement>("button.openclaude")!.click();
+    await vi.waitFor(() => expect(text(".oc .err")).toEqual([said]));
     expect(root.querySelector("script")).toBeNull();
   });
 });
@@ -172,7 +172,7 @@ describe("the sessions that are open", () => {
     expect(text("section.sec .sech")).toEqual(["Open coding agent sessions · none"]);
     expect(root.querySelector("section.sec button.secw")).toBeNull();
     expect(root.querySelector("table")).toBeNull();
-    expect(text(".card .fine")[0]).toContain("Open one from the Menu at a Product");
+    expect(text(".card .fine")[0]).toContain("Start a session from a Product’s Runs tab");
   });
 
   it("are on the Product's Runs tab too, when it has any", async () => {
@@ -195,12 +195,13 @@ describe("the sessions that are open", () => {
     expect(root.querySelectorAll(sessions + " button.end").length).toBe(1);
   });
 
-  it("are in the Menu at every address", () => {
-    render(<Menu frame={frame([PRODUCTS])} close={nothing} />, root);
-    expect(text('#menu a[href="/terminals"] b')).toEqual(["Coding agent sessions"]);
-    render(null, root);
-    render(<Menu frame={frame([PRODUCTS, LANTERN])} close={nothing} />, root);
-    expect(root.querySelectorAll('#menu a[href="/terminals"]').length).toBe(1);
+  it("links to all coding agent sessions from the Products breadcrumb", async () => {
+    for (const path of [[PRODUCTS], [PRODUCTS, LANTERN]]) {
+      render(<TopBar frame={frame(path)} live />, root);
+      root.querySelector<HTMLElement>('.jump summary')!.click();
+      await vi.waitFor(() => expect(text('.jump a[href="/terminals"]')).toEqual(["Coding agent sessions"]));
+      render(null, root);
+    }
   });
 
   it("keep a script tag in a name as text", () => {

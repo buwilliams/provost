@@ -34,7 +34,7 @@ const TABS: NavDef["tabs"] = [
 const bar = (def: NavDef, search = "") => render(<NavBar def={def} route={parse("/p/lantern", search)} frame={F} />, root);
 
 describe("the bar belongs to the frame", () => {
-  it("is mounted between the banner and the content, outside what scrolls, and only where the page gives one", () => {
+  it("keeps local view switches inside the page and out of the Product tab bar", () => {
     const route = parse("/p/lantern", "");
     render(
       <Shell frame={F} live={true} out={null} into={null} route={route} nav={{ def: { tabs: TABS }, route }}>
@@ -44,8 +44,8 @@ describe("the bar belongs to the frame", () => {
     );
     const space = root.querySelector("#space")!;
     const order = [...space.children].map((child) => child.id);
-    expect(order).toEqual(["","navbar","field"]);
-    expect(root.querySelector("#field #navbar, .main #navbar")).toBeNull();
+    expect(order).toEqual(["", "field"]);
+    expect(root.querySelector("#field .main .localViews #navbar")).not.toBeNull();
     expect(root.querySelector("#navbar")!.tagName).toBe("NAV");
     expect(root.querySelector("#navbar")!.getAttribute("aria-label")).toBe("This place");
     render(null, root);

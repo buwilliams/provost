@@ -145,7 +145,7 @@ export function workDot(work: Work): boolean {
 }
 
 /**
- * Pause, Resume and "Halt everything here", in the one Menu at the Product. One press each; the page then reads again.
+ * Pause, Resume and Halt in Product settings. One press each; the page then reads again.
  * A refusal is said under them, in the kernel's words.
  * Pause is offered whenever the work is not already held, with runs going or with none.
  * Resume lifts his pause and a halt's hold. With neither there is nothing for him to press: the work goes on by itself.
@@ -222,7 +222,7 @@ export function HaltMany(props: { product?: string; under?: string; label: strin
   }
   return (
     <>
-      <button class="go haltmany" type="button" disabled={busy} onClick={() => void halt()} title={props.title}>
+      <button class="btn sm go haltmany" type="button" disabled={busy} onClick={() => void halt()} title={props.title}>
         {props.label}
       </button>
       {failure !== null && (

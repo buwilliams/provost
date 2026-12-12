@@ -60,16 +60,16 @@ describe("the breadcrumb's table", () => {
 
   it("the pages about the whole Product hang under the Product, not under the place he last stood", () => {
     const rows: [string, string][] = [
-      ["/p/lantern/changed", "Changed"],
+      ["/p/lantern/changed", "Change details"],
       ["/p/lantern/history", "Activity"],
       ["/p/lantern/variations", "Variations"],
-      ["/p/lantern/outside", "From outside"],
-      ["/p/lantern/cost", "Cost figure"],
-      ["/p/lantern/report", "Report"],
-      ["/p/lantern/leaving", "Leaving"],
-      ["/p/lantern/limits", "Limits"],
     ];
     for (const [address, label] of rows) expect(shown(frame(DEEP), address), address).toEqual(["Products /", "Lantern /p/lantern", label + " " + address]);
+    expect(read(frame(DEEP), "/p/lantern/outside")).toBe("Products › Lantern › Activity › From outside");
+    expect(read(frame(DEEP), "/p/lantern/report")).toBe("Products › Lantern › Activity › Report");
+    expect(read(frame(DEEP), "/p/lantern/leaving")).toBe("Products › Lantern › Settings › Unattended work");
+    expect(read(frame(DEEP), "/p/lantern/limits")).toBe("Products › Lantern › Settings › Cost and limits › Edit limits");
+    expect(read(frame(DEEP), "/p/lantern/cost")).toBe("Products › Lantern › Settings › Cost and limits › Record a bill");
     expect(shown(frame([PRODUCTS, THIMBLE]), "/p/thimble/brought")).toEqual(["Products /", "Thimble /p/thimble", "What Provost made of it /p/thimble/brought"]);
   });
 
@@ -88,7 +88,7 @@ describe("the breadcrumb's table", () => {
   });
 
   it("the pages about one thing hang under that thing: by his path where he came by it, by its own address where he did not", () => {
-    expect(shown(frame(DEEP), "/p/lantern/changed?thing=FEA-9")).toEqual(["Products /", "Lantern /p/lantern", "OUT-2 /p/lantern/o/OUT-2", "REL-2 /p/lantern/r/REL-2", "FEA-9 /p/lantern/f/FEA-9", "Changed /p/lantern/changed?thing=FEA-9"]);
+    expect(shown(frame(DEEP), "/p/lantern/changed?thing=FEA-9")).toEqual(["Products /", "Lantern /p/lantern", "OUT-2 /p/lantern/o/OUT-2", "REL-2 /p/lantern/r/REL-2", "FEA-9 /p/lantern/f/FEA-9", "Change details /p/lantern/changed?thing=FEA-9"]);
     expect(read(frame(DEEP), "/p/lantern/history?thing=FEA-9")).toBe("Products › Lantern › OUT-2 › REL-2 › FEA-9 › Activity");
     expect(read(frame(DEEP), "/p/lantern/variations?of=FEA-9")).toBe("Products › Lantern › OUT-2 › REL-2 › FEA-9 › Variations");
     // A thing higher on his path: only as far down as it.
@@ -108,16 +108,16 @@ describe("the breadcrumb's table", () => {
   });
 
   it("the tabs of a page that is not a level are a part after the page, and the page goes back to its first tab", () => {
-    expect(shown(frame(DEEP), "/p/lantern/cost?tab=budgets")).toEqual(["Products /", "Lantern /p/lantern", "Cost figure /p/lantern/cost", "Budgets /p/lantern/cost?tab=budgets"]);
-    expect(read(frame(DEEP), "/p/lantern/cost?tab=comes")).toBe("Products › Lantern › Cost figure › What it comes to");
-    expect(read(frame(DEEP), "/p/lantern/cost?tab=machines")).toBe("Products › Lantern › Cost figure › Machines");
-    expect(read(frame(DEEP), "/p/lantern/changed?tab=management")).toBe("Products › Lantern › Changed › The project management");
+    expect(shown(frame(DEEP), "/p/lantern/cost?tab=budgets")).toEqual(["Products /", "Lantern /p/lantern", "Settings /p/lantern?tab=settings", "Cost and limits /p/lantern/cost?tab=comes", "Budget balances /p/lantern/cost?tab=budgets"]);
+    expect(read(frame(DEEP), "/p/lantern/cost?tab=comes")).toBe("Products › Lantern › Settings › Cost and limits");
+    expect(read(frame(DEEP), "/p/lantern/cost?tab=machines")).toBe("Products › Lantern › Settings › Cost and limits › Machines");
+    expect(read(frame(DEEP), "/p/lantern/changed?tab=management")).toBe("Products › Lantern › Change details › Plan");
     // About one thing, the page's part is still about that thing; a change open on the tab is left behind.
-    expect(shown(frame(DEEP), "/p/lantern/changed?thing=FEA-9&tab=management&change=41").slice(-3)).toEqual(["FEA-9 /p/lantern/f/FEA-9", "Changed /p/lantern/changed?thing=FEA-9", "The project management /p/lantern/changed?thing=FEA-9&tab=management&change=41"]);
+    expect(shown(frame(DEEP), "/p/lantern/changed?thing=FEA-9&tab=management&change=41").slice(-3)).toEqual(["FEA-9 /p/lantern/f/FEA-9", "Change details /p/lantern/changed?thing=FEA-9", "Plan /p/lantern/changed?thing=FEA-9&tab=management&change=41"]);
     // The first tab by its own name, and a tab the page has not, add no part.
-    expect(read(frame(DEEP), "/p/lantern/cost?tab=last")).toBe("Products › Lantern › Cost figure");
-    expect(read(frame(DEEP), "/p/lantern/cost?tab=pace")).toBe("Products › Lantern › Cost figure");
-    expect(placeOf(crumbsOf(frame(DEEP), at("/p/lantern/cost?tab=budgets")))).toBe("Cost figure");
+    expect(read(frame(DEEP), "/p/lantern/cost?tab=last")).toBe("Products › Lantern › Settings › Cost and limits › Record a bill");
+    expect(read(frame(DEEP), "/p/lantern/cost?tab=pace")).toBe("Products › Lantern › Settings › Cost and limits › Record a bill");
+    expect(placeOf(crumbsOf(frame(DEEP), at("/p/lantern/cost?tab=budgets")))).toBe("Budget balances");
   });
 
   it("a run's tabs after its first are a part after RUN-n", () => {

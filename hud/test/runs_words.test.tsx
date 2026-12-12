@@ -137,8 +137,8 @@ describe("a Product's work, in one sentence", () => {
     }
     expect(text("section.sec#work .sech")).toEqual(["Work details · 2 running"]);
     const here = (data: ReturnType<typeof productPlace>) => {
-      render(<div id="menu">{productPage.menu?.(data, parse("/p/lantern", ""), { again: nothing, close: nothing })}</div>, root);
-      return text("#menu button.go");
+      render(<productPage.View data={data} route={parse("/p/lantern", "?tab=settings")} again={nothing} />, root);
+      return text(".workActions button.go");
     };
     // While runs are going he can stop them; waking is offered when nothing is.
     expect(here(going)).toEqual(["Pause", "Halt"]);

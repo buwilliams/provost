@@ -53,7 +53,7 @@ describe("words from the record are drawn as text on the pages of figures", () =
     const Tokens = tokensPage.View;
     const data = { tokens: [token(1, { name: EVIL })], glance: glance([productsRow({ name: EVIL })], 0) };
     render(<Tokens data={data} route={parse("/tokens", "")} again={nothing} />, root);
-    root.querySelector<HTMLButtonElement>(".secr button.make")!.click();
+    root.querySelector<HTMLButtonElement>(".overviewHead button.make")!.click();
     await new Promise((done) => setTimeout(done, 0));
     // The name in the list, and the Product's name in the list and in the choice.
     drawnAsText(3);

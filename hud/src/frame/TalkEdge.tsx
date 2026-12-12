@@ -182,7 +182,7 @@ export interface Waits {
 }
 
 /**
- * The one toggle of "Provost Agent", in the top bar to the left of the Menu and nowhere else. Folded, the rail
+ * The one toggle of "Provost Agent", in the top bar. Folded, the rail
  * takes no room at all; this brings it back, and says what has arrived in the meantime. A reply does not open it.
  */
 export function Fold(props: { edge: Edge; waits: Waits }) {

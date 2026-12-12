@@ -80,7 +80,7 @@
  .collection td:before{content:attr(data-name);min-width:32%;color:var(--mut);font:12px var(--sans)}
  .collection td a{padding:5px 0;overflow-wrap:anywhere;flex:1}
 }
-#where .sr,.specFile{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+#where .sr,.specFile{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 #talk .sayrow textarea{order:-1}
 #talk .sayrow .send{border-radius:50%;font-size:18px;background:var(--ink);color:var(--sur)}
@@ -114,16 +114,15 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 #where{min-height:48px;background:var(--dark);color:var(--cream);padding-block:4px}
 #where .mark{font:650 14px var(--sans);letter-spacing:3px;color:var(--summary);padding-right:30px}
 #where .crumbs{gap:7px;font:15px/1.45 var(--sans);flex-wrap:wrap}
-#where .crumbs>a{color:var(--cream);text-decoration:none}
-#where .crumbs>a.here{font-weight:700}
-#where .crumbs>a:hover{text-decoration:underline}
+#where .crumbStep>a{color:var(--cream);text-decoration:none}
+#where .crumbStep>a.here{font-weight:700}
+#where .crumbStep>a:hover{text-decoration:underline}
 #where .jump summary{color:var(--summary);padding:3px 6px}
 #where .jump summary:hover,#where .jump[open] summary{background:var(--fplate);border-radius:4px}
 #where .jump div{background:var(--cream);border:1px solid var(--line);left:-14px;z-index:5;max-height:65vh;overflow:auto;min-width:195px;max-width:340px}
 #where .jump a{color:var(--ink);font:400 15px/1.45 var(--sans);padding:8px 12px;text-decoration:none;white-space:normal}
 #where .jump a:is(:hover,:focus){background:var(--canvas)}
 #where .right time{font:13px var(--sans)}
-#where .right .menub{display:inline-flex;align-items:center;height:auto;padding:6px 11px;font:600 14px var(--sans);color:var(--summary)}
 #where .right .t-fold{border:none;color:var(--summary);height:38px}
 #field,#space{background:var(--canvas)}
 #space .main{padding:24px clamp(18px,2.4vw,46px) 30px;width:100%;max-width:1360px;margin-inline:auto}
@@ -248,10 +247,7 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
  .main .collection .finders input{width:100%;padding-inline:8px;font-size:13px}
  .main .collection thead tr{background:var(--paper-warm)}
 }
-#menu.on{background:var(--cream);border-color:var(--line);font-size:14px}
-#menu.on a[role=menuitem]{padding:7px 12px}
-#menu.on a[role=menuitem] b{font-weight:500}
-#space .main .synced{display:block;text-align:left;border:none;padding:0}
+#space .main .synced{position:static;display:block;text-align:left;border:none;padding:0}
 #talk .t-c{padding:16px 20px;gap:18px}
 #talk .t-grip i{height:48px;background:var(--wall)}
 #talk .lvb{background:var(--tint);border-radius:8px}
@@ -329,9 +325,46 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
  .main .collection table.hist tr.at td.g{white-space:pre-wrap}
 }
 
-#menu.on{background:var(--cream);border:1px solid var(--line);top:calc(100% + 6px);width:min(290px,95vw)}
-#menu.on summary.gh{padding:8px 10px;color:var(--headline);font:600 14px/1.45 var(--sans);text-transform:none;letter-spacing:0;cursor:pointer}
-#menu.on summary.gh:hover,#menu.on a[role=menuitem]:hover{background:var(--hover)}
-#menu.on a[role=menuitem],#menu.on form button,#menu.on .provost button.haltmany{padding:7px 10px}
-#menu.on .provost button.haltmany{color:var(--acc);font-size:14px}
-#menu.on b{font:500 14px/1.45 var(--sans)}
+
+/* Only the Product tabs span the workspace. Other views belong to the content they change. */
+#space .localViews #navbar{border:0;background:transparent;padding:0;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;min-height:0}
+#space .localViews #navbar .tabs{gap:8px}
+#space .localViews #navbar .tabs a{padding:6px 11px;height:auto;font:600 14px/1.45 var(--sans);border:1px solid var(--ctl);border-radius:6px;background:var(--cream);color:var(--headline);text-decoration:none}
+#space .localViews #navbar .tabs a.on{background:var(--paper-warm);border-color:var(--wood);box-shadow:inset 0 -2px var(--wood)}
+#space .localViews #navbar .tabs a:hover{background:var(--hover)}
+.main .stopAll{justify-content:flex-end;margin:18px 0}
+.main .stopAll p{margin:0;flex:1 1 320px}
+#space .main .recordActions>div :is(.go,.btn){border:0;width:100%;justify-content:flex-start;font-weight:500;white-space:normal;background:transparent;padding:8px 12px;text-align:left}
+#space .main .recordActions>div :is(a,button):hover{background:var(--hover)}
+.main .recordActions>div .oc{display:block}
+.main .recordActions>div a b{font-weight:500}
+.main .recordActions>div .err{display:block;padding:6px 12px}
+.main .recordActions:not([open]){z-index:auto}
+#space .main :is(.btn.go,.workActions .go,.btn){white-space:normal}
+.main .hd{display:flow-root}
+.main .hd h1{overflow-wrap:anywhere}
+.main .hd h1 b{display:inline-block;margin-right:8px}
+.main .hd .kind{line-height:1.45}
+.main .hd>.hd-r{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+/* Respond to the width left for the page as the Agent panel is resized. */
+#space .main{container:page / inline-size}
+.main .overviewHead .vtag{display:inline-block;margin-left:8px;vertical-align:middle;letter-spacing:normal}
+.main .std .sh{flex-wrap:wrap}
+.main .std .sh b{white-space:nowrap}
+@container page (max-width:520px){
+ .main .vin{grid-template-columns:minmax(0,1fr);row-gap:8px}
+ .main .vin :is(.dvh,.chh){grid-column:1;grid-row:auto;flex-wrap:wrap;white-space:normal;gap:8px}
+}
+@container page (max-width:820px){
+ #space .main :is(table.tm,table.loops,table.feas,table.tasks,table.passes){display:block;width:100%;min-width:0;table-layout:auto}
+ #space .main :is(table.tm,table.loops,table.feas,table.tasks,table.passes) thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #space .main :is(table.tm,table.loops,table.feas,table.tasks,table.passes) tbody{display:block}
+ #space .main :is(table.tm,table.loops,table.feas,table.tasks,table.passes) tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}
+ #space .main :is(table.tm,table.loops,table.feas,table.tasks,table.passes) td{display:block;padding:4px 10px;width:auto;max-width:none;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left;border:0}
+ #space .main :is(table.tm,table.loops,table.feas,table.tasks,table.passes) td[data-name]{display:flow-root;padding-left:42%}
+ #space .main .tm td :is(b,small){white-space:normal;overflow-wrap:anywhere}
+ #space .main :is(table.tm,table.loops,table.feas,table.tasks,table.passes) td[data-name]::before{content:attr(data-name);float:left;margin-left:-67%;width:62%;font:12px/1.4 var(--sans);color:var(--mut)}
+ #space .main :is(table.tm,table.loops,table.feas,table.tasks,table.passes) td:is(.ch,:empty){display:none}
+ #space .main .msr :is(.rw,.card){min-width:0;max-width:100%}
+ #space .main .recordActions{margin-bottom:8px}
+}

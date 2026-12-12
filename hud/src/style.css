@@ -145,18 +145,8 @@ input,textarea,select{font:inherit;color:inherit}
 .crumbs a:hover{color:var(--hot)}
 .crumbs a.here{color:var(--hot);font-weight:650}
 .crumbs i{font-style:normal;color:var(--fmark)}
-.menub{margin-left:auto;flex:none;display:flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:1px solid var(--fmark);border-radius:6px;font-size:12px;color:var(--ft)}
-.menub:hover,.menub.on{border-color:var(--fm);color:var(--hot)}
 /* focus on the frame is the lamp. A crumb's ring is drawn inside it: .crumbs clips what falls outside */
-.menub:focus-visible{outline:0;border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp)}
 .crumbs a:focus-visible,#where .mark:focus-visible{outline:2px solid var(--lamp);outline-offset:-2px}
-.menub i{display:block;width:12px;height:8px;border-top:1.5px solid currentColor;border-bottom:1.5px solid currentColor;position:relative}
-.menub i::after{content:"";position:absolute;left:0;right:0;top:1.75px;border-top:1.5px solid currentColor}
-#menu{position:fixed;z-index:30;width:292px;background:var(--sur);border:1px solid var(--ink);border-radius:8px;box-shadow:var(--shadow-menu);padding:5px;display:none}
-#menu.on{display:block}
-#menu a[role=menuitem]{display:block;padding:4px 10px;border-radius:5px;text-decoration:none}
-#menu a[role=menuitem]:hover{background:var(--cur)}
-#menu b{display:block;font-size:13px;font-weight:600;line-height:20px}
 
 /* ---------- the left rail: a scale (item 141; research/variations/7-rail/a-scale.html) ----------
    One line at x = 24; one edge for every word at x = 44. Ticks hang left of the line as on a rule; the marker
@@ -362,7 +352,6 @@ button.mic:disabled{opacity:.5;cursor:default}
 /* ---------- labels: nothing under 11px ---------- */
 .mh,.kind,th,dl.form dt,.fh,.k2{font-size:11px;color:var(--ink2)}
 .mh{letter-spacing:.04em}
-#menu{width:256px}
 .tag{display:inline-block;font-size:11px;line-height:15px;padding:0 5px;border-radius:3px;background:var(--ink);color:var(--on);font-weight:600;vertical-align:1px;white-space:nowrap}
 .tag.q{background:none;border:1px solid var(--ctl);color:var(--ink2);font-weight:500}
 .words{display:inline-block;margin-top:3px;font-size:11px;line-height:15px;border-radius:3px;padding:0 5px;color:var(--frame);background:var(--ft);font-weight:600}
@@ -678,27 +667,6 @@ h1.verdict.paused{color:inherit}
 /* It stands before the notices, a part of the bar of its own: in a narrow window it is this line that gives way, never the breadcrumb. */
 #where>.update+.right{margin-left:0}
 .notlive{font-size:11px;line-height:20px;padding:0 8px;border-radius:10px;background:var(--acc);color:var(--on);font-weight:650;white-space:nowrap}
-.menuw{position:relative;display:block}
-.menub{margin-left:0}
-/* the one Menu, by place: three groups under small headings, each entry one line; it scrolls inside itself in a short window */
-#menu{position:absolute;top:34px;right:0;color:var(--ink);max-height:calc(100vh - 52px);overflow-y:auto;font-size:13px}
-#menu .grp+.grp{border-top:1px solid var(--line2);margin-top:4px;padding-top:4px}
-/* a place whose page gives nothing of its own has no "Here" */
-#menu .grp:has(>.gb:empty){display:none}
-#menu .grp:has(>.gb:empty)+.grp{border-top:0;margin-top:0;padding-top:0}
-#menu .gh{padding:5px 10px 2px;font-size:11px;line-height:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#menu form button{display:block;width:100%;text-align:left;padding:4px 10px;border-radius:5px}
-#menu form button:hover{background:var(--cur)}
-#menu .zone{margin:2px 10px 4px;font-size:11.5px;line-height:1.4;color:var(--mut)}
-/* what acts is the page's own part, drawn as an entry: the same button, its confirm and its refusal kept */
-#menu .gb button.go,#menu .gb button.btn{display:block;width:100%;height:auto;text-align:left;padding:4px 10px;border:0;border-radius:5px;background:none;font:600 13px/20px var(--sans);color:var(--ink);white-space:normal;cursor:pointer}
-#menu .gb button.go:hover,#menu .gb button.btn:hover{background:var(--cur)}
-#menu .gb button.go:disabled,#menu .gb button.btn:disabled{color:var(--mut);cursor:default;background:none}
-#menu .gb a.go{color:var(--ink)}
-#menu .gb .err{display:block;margin:0;padding:2px 10px 5px;font-size:12px;line-height:1.4;text-align:left;max-width:none}
-#menu .gb .oc{display:block}
-#menu .gb .fine,#menu .gb .seedev-off{display:block;margin:0;padding:4px 10px;font-size:12px;line-height:1.4;color:var(--ink2)}
-#menu a[role=menuitem]:focus-visible,#menu button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 .crumbs i{flex:none}
 
 

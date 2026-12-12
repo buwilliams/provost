@@ -176,7 +176,7 @@ function App() {
   const below = frame && !hanging ? stopsBelow(frame.path, into, window.sessionStorage) : [];
   // The breadcrumb's parts are made for the address drawn; what the page says of itself is its last part's hover.
   const crumbs = drawn !== null ? crumbsOf(drawn.frame, drawn.route, drawn.def.tail?.(drawn.data) ?? null) : null;
-  // The page's own entries of the Menu, under "Here": an entry that changed something reads the page again.
+  // Record actions refresh the page after a change.
   const menu = drawn?.def.menu;
   const here = drawn !== null && menu ? (close: () => void) => menu(drawn.data, drawn.route, { again, close }) : null;
   // What the navigation bar holds is the page's to say; while the next page is read, the bar of the page drawn stays.
@@ -202,7 +202,7 @@ function App() {
         </div>
       )}
       {failed ? null : drawn !== null && View ? (
-        <div class={settled ? undefined : "leaving"}>
+        <div data-address={drawn.route.address} class={settled ? undefined : "leaving"}>
           <Settled.Provider value={settled !== null}>
             <View key={placeKey(drawn.route)} data={drawn.data} route={drawn.route} again={again} />
           </Settled.Provider>

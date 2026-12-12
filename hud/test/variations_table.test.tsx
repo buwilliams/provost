@@ -49,9 +49,8 @@ describe("the side-by-side view", () => {
     draw(featureCompare(), FEA9_COMPARE);
     expect(titles(root)).toEqual(["Side by side"]);
     expect(factOf(root, "side-by-side")).toBe("FEA-9 Invite a reader by name · the main line and 2 variations");
-    // The breadcrumb's "FEA-9" goes back to the Feature: nothing stands above the first Section.
-    expect(root.querySelector(".ph")).toBeNull();
-    expect(root.firstElementChild?.matches("section.sec")).toBe(true);
+    expect(text(".overviewHead h1")).toEqual(["Compare variations"]);
+    expect([...root.querySelectorAll(".cmp tbody tr:first-child [data-line]")].map(cell => cell.getAttribute("data-line"))).toEqual(["Main line", "A", "B"]);
     expect(text("p.what")).toEqual(["A chosen one is not landed at once: agents join it with what the line did since, about one loop, and you confirm the result. The others are set aside and kept, off DEV."]);
     expect(text(".secr .newvar")).toEqual(["+ New variation"]);
     expect(text(".cmp thead th")).toEqual(["", "Main linein viewOpen FEA-9 ›", "AOpen FEA-9 in A ›", "BOpen FEA-9 in B ›"]);

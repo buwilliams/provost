@@ -170,10 +170,7 @@ function View(props: PageProps<At>) {
   );
 }
 
-/**
- * The Menu's entries about the Release, under "Here": "Halt what runs here" while anything of the Product runs, and
- * "Budget and dates", which leads to the Release tab with its form open, where the tab itself offers it.
- */
+/** Actions for this Release and its related records. */
 function menu(data: At, route: Route, at: MenuAt) {
   const { frame, page } = data;
   const banner = frame.banner;
@@ -193,7 +190,7 @@ function menu(data: At, route: Route, at: MenuAt) {
         />
       )}
       {banner !== null && page.thing.state === "open" && !banner.record.read_only && (
-        <a role="menuitem" class="budget-here" href={budgetHref(route.address)} title="When this Release starts, when it is due and what it may cost: yours to give" onClick={at.close}>
+        <a class="budget-here" href={budgetHref(route.address)} title="When this Release starts, when it is due and what it may cost: yours to give" onClick={at.close}>
           <b>Budget and dates</b>
         </a>
       )}

@@ -10,6 +10,8 @@ import { stampOf } from "../format";
 import { Section } from "../parts/Section";
 import "./figures.css";
 import "./sections-c.css";
+import { Collection } from "../parts/Collection";
+import "./detailPages.css";
 
 const PAGE = "tokens";
 
@@ -153,7 +155,7 @@ function Make(props: { products: { id: string; name: string }[]; lines: LineChoi
             <b>It is shown this once and never again.</b> Copy it now. The CLI takes it from the setting PROVOST_TOKEN, as in: PROVOST_TOKEN=&lt;the secret&gt; provost &lt;command&gt;
           </p>
           <button
-            class="go"
+            class="go btn sm"
             type="button"
             onClick={() => {
               setMade(null);
@@ -200,55 +202,56 @@ function View(props: PageProps<TokensRead>) {
   const usedLinks = links.filter((link) => link.used_ms !== null).length;
   return (
     <>
-      <Section
-        page={PAGE}
-        name="tokens"
-        title="The tokens"
-        fact={tokens.length + "; " + live + " live"}
-        right={
-          <button class="btn sm make" type="button" aria-expanded={making} disabled={secret} title={secret ? "The secret is still on the page: take it off first." : undefined} onClick={() => setMaking(!making)}>
+      <div class="overviewHead">
+        <h1>Tokens</h1>
+        <div class="tools">
+          <a class="btn sm" href="/machines">Machines</a>
+          <button class="btn sm make" type="button" aria-expanded={making} disabled={secret} title={secret ? "Hide the current secret first." : undefined} onClick={() => setMaking(!making)}>
             {making ? "Close" : "+ Make a token"}
           </button>
-        }
-      >
+        </div>
+      </div>
+      <Section page={PAGE} name="tokens" title="Agent access" fact={tokens.length + " · " + live + " live"}>
       <div class="card toks">
-        <p class="fine first what">What an agent signs in with. Each names its Product and its line; you make them and strike them. A machine's runner has one too, made at Machines.</p>
+        <p class="fine first what">Each agent token grants access to one Product line. Create runner tokens on Machines.</p>
         {making && <Make products={products} lines={lines ?? []} again={props.again} secret={setSecret} done={() => setMaking(false)} />}
         {tokens.length === 0 ? (
           <p class="fine">No token has been made.</p>
         ) : (
-          <table class="toks num">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Product</th>
-                <th class="n">Line</th>
-                <th>Made</th>
-                <th>Last used</th>
-                <th>Struck</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {tokens.map((row) => (
-                <tr key={row.id} class={row.struck_ms !== null ? "gone" : undefined}>
-                  <td class="nm">{row.name}</td>
-                  <td>{row.kind === "runner" ? <a href="/machines">a machine's runner</a> : nameOf(row.product)}</td>
-                  <td class="n">{row.kind === "runner" ? "" : row.line}</td>
-                  <td class="q">{stampOf(row.made_ms, zone)}</td>
-                  <td class="q">{row.last_used_ms !== null ? stampOf(row.last_used_ms, zone) : "never"}</td>
-                  <td class="q">{row.struck_ms !== null ? stampOf(row.struck_ms, zone) : "live"}</td>
-                  <td class="act">
+          <Collection
+            name="Tokens"
+            tableClass="toks num"
+            rows={tokens}
+            initial={-1}
+            href={(row) => row.kind === "runner" ? "/machines" : "/tokens"}
+            columns={[
+              { title: "Name", value: row => row.name },
+              { title: "Product", value: row => row.kind === "runner" ? "Runner" : nameOf(row.product) },
+              { title: "Line", value: row => row.kind === "runner" ? "" : row.line },
+              { title: "Made", value: row => row.made_ms },
+              { title: "Last used", value: row => row.last_used_ms ?? 0 },
+              { title: "Struck", value: row => row.struck_ms ?? 0 },
+            ]}
+            renderRow={(row) => (
+              <tr key={row.id} class={row.struck_ms !== null ? "gone" : undefined}>
+                <td class="nm" data-name="Name">{row.name}</td>
+                <td data-name="Product">{row.kind === "runner" ? <a href="/machines">a machine's runner</a> : nameOf(row.product)}</td>
+                <td class="n" data-name="Line">{row.kind === "runner" ? "" : row.line}</td>
+                <td class="q" data-name="Made">{stampOf(row.made_ms, zone)}</td>
+                <td class="q" data-name="Last used">{row.last_used_ms !== null ? stampOf(row.last_used_ms, zone) : "never"}</td>
+                <td class="q" data-name="Struck">
+                  <span class="tokenState">
+                    {row.struck_ms !== null ? stampOf(row.struck_ms, zone) : "live "}
                     {row.struck_ms === null && (
                       <button class="btn sm strike" type="button" disabled={busy !== null} onClick={() => void strike(row)}>
                         Strike
                       </button>
                     )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </span>
+                </td>
+              </tr>
+            )}
+          />
         )}
         {refused !== null && (
           <p class="err" role="alert">

@@ -1,5 +1,5 @@
 // An Outcome, one focus at a time, by its three tabs: the Outcome itself (its variations with the one in view, and
-// its document), its Features grouped by Release, and what ran for them. "Halt what runs here" is in the one Menu.
+// its document), its Features grouped by Release, and what ran for them. "Halt what runs here" is under Record actions.
 // The frame provides the navigation tabs.
 // Where the Outcome stands is three short words over its title, not a sentence under it.
 
@@ -186,7 +186,7 @@ function View(props: PageProps<At>) {
   );
 }
 
-/** The Menu's entries about the Outcome, under "Here"; "Halt what runs here" while anything of the Product runs, as it stood on the page. */
+/** Actions for this Outcome and its related records. */
 function menu(data: At, _route: Route, at: MenuAt) {
   const { frame, page } = data;
   const banner = frame.banner;

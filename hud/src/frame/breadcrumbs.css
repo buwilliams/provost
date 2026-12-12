@@ -1,0 +1,46 @@
+#where .crumbStep {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+#where .crumbStep > a {min-width: 0}
+#where .jump .jumpPanel {
+  position: fixed;
+  right: auto;
+  width: min(298px, calc(100vw - 20px));
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+#where .jump .nearby {
+  max-height: 28vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--canvas);
+  border-radius: 4px;
+}
+#where .jump .account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding: 4px 0;
+}
+#where .jump .account button {
+  color: var(--ink);
+  font: 400 15px/1.45 var(--sans);
+  padding: 8px 12px;
+}
+#where .jump .account button:is(:hover,:focus) {background:var(--canvas)}
+#where .jump .record {
+  margin: 4px 12px;
+  padding: 10px 0 2px;
+  color: var(--ink2);
+  font: 400 13px/1.45 var(--sans);
+  border-top: 1px solid var(--line);
+}
+#where .jump .record.loud {color: var(--acc)}

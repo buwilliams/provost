@@ -3,6 +3,7 @@
 // `compare`: every figure and every word of his here is the kernel's. The acts on a line are the same parts the
 // thing's own page draws (parts/lines.tsx).
 
+import "./detailPages.css";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { change, read } from "../api";
@@ -219,12 +220,12 @@ function KeptRow(props: { column: CompareColumn; acts: LineActs }) {
       <span class="a">
         {column.can_undo && !acts.locked && <Undo line={line} acts={acts} />}
         {column.can_bring_back && !acts.locked && (
-          <button class="vact bringback" type="button" disabled={busy} title="It stands beside the line it was made from again, and can be chosen" onClick={() => void bringBack()}>
+          <button class="btn sm vact bringback" type="button" disabled={busy} title="It stands beside the line it was made from again, and can be chosen" onClick={() => void bringBack()}>
             Bring it back
           </button>
         )}
         {column.can_delete && line.letter !== null && !acts.locked && !deleting && (
-          <button class="q delete" type="button" onClick={() => setDeleting(true)}>
+          <button class="btn sm q delete" type="button" onClick={() => setDeleting(true)}>
             Delete&hellip;
           </button>
         )}
@@ -296,7 +297,7 @@ function View(props: PageProps<At>) {
       <tr data-row={label}>
         <td class="rh">{label}</td>
         {live.map((column, i) => (
-          <td key={column.line.n} class={column.line.in_view ? "iv" : undefined}>
+          <td key={column.line.n} data-line={columnName(column.line)} class={column.line.in_view ? "iv" : undefined}>
             {cell(column, i)}
           </td>
         ))}
@@ -306,6 +307,7 @@ function View(props: PageProps<At>) {
 
   return (
     <>
+      <div class="overviewHead"><h1>Compare variations</h1></div>
       <Section
         page={PAGE}
         name="side-by-side"
@@ -350,7 +352,7 @@ function View(props: PageProps<At>) {
                       <b>{columnName(column.line)}</b>
                       {column.line.in_view && <span class="tag">in view</span>}
                     </span>
-                    <a class="vact op" href={column.line.href} title={"Open " + name + " with this line in view"}>
+                    <a class="btn sm vact op" href={column.line.href} title={"Open " + name + " with this line in view"}>
                       Open {name}
                       {column.line.main ? "" : column.line.letter !== null ? " in " + column.line.letter : " in the earlier main line"} &rsaquo;
                     </a>

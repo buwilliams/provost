@@ -10,6 +10,7 @@ import { approx, clockOf, money, releaseBudgetWords, stampOf, standingWords, vel
 import { plain } from "./Measures";
 import { Section } from "../parts/Section";
 import "./figures.css";
+import "./detailPages.css";
 import { pageUnder, productTab } from "../router";
 import { tilded } from "../parts/Approx";
 
@@ -143,7 +144,15 @@ function View(props: PageProps<Report>) {
 
   return (
     <>
-      <Section page="report" name="report" title="The report for those who fund the work" fact={"as it stood " + stampOf(report.at_ms, frame.zone) + (asked !== null ? " \u00b7 an earlier report" : "")}>
+      <div class="overviewHead">
+        <h1>Report</h1>
+        <div class="tools">
+          {product && <a class="btn sm" href={pageUnder(product.href, "history")}>Activity</a>}
+          <button class="btn sm copy" type="button" onClick={() => void copy()}>Copy report</button>
+        </div>
+      </div>
+      {copied !== "no" && <p class="fine" role="status">{copied === "yes" ? "Copied, as plain text." : "The browser did not let it be copied. Select the lines and copy them by hand."}</p>}
+      <Section page="report" name="report" title="Summary" fact={"as it stood " + stampOf(report.at_ms, frame.zone) + (asked !== null ? " \u00b7 an earlier report" : "")}>
         <div class="card lead">
           <p class="fine first as">{headOf(report)}</p>
           <dl class="form rp">
@@ -158,21 +167,9 @@ function View(props: PageProps<Report>) {
               </Fragment>
             ))}
           </dl>
-          <div class="btns">
-            <button class="btn p copy" type="button" onClick={() => void copy()}>
-              Copy
-            </button>
-            <span role="status">
-              {copied === "yes"
-                ? "Copied, as plain text."
-                : copied === "failed"
-                  ? "The browser did not let it be copied. Select the lines and copy them by hand."
-                  : "Copies these lines as plain text."}
-            </span>
-          </div>
         </div>
       </Section>
-      <Section page="report" name="rests" title="What it rests on" fact={spent.figure_as_of_ms === null ? "no cost figure given" : "your figure of " + stampOf(spent.figure_as_of_ms, frame.zone)}>
+      <Section page="report" name="rests" title="How it was calculated" fact={spent.figure_as_of_ms === null ? "no cost figure given" : "your figure of " + stampOf(spent.figure_as_of_ms, frame.zone)}>
         <div class="card rests">
           <dl class="form rest">
             <dt>The cost</dt>
@@ -180,34 +177,23 @@ function View(props: PageProps<Report>) {
               {spent.figure_as_of_ms === null
                 ? "You have given no cost figure."
                 : "Your figure of " + stampOf(spent.figure_as_of_ms, frame.zone) + ", " + ageWords(spent.figure_as_of_ms, report.at_ms) + "." + (spent.approx ? " What was spent since is an estimate." : "")}
-              {product !== null && <a href={pageUnder(product.href, "cost")}>Give a new figure</a>}
+              {product !== null && frame.agent?.billing !== "subscription" && <a class="btn sm" href={pageUnder(product.href, "cost")}>Record a bill</a>}
             </dd>
             <dt>The date</dt>
             <dd class="date">
               {estimate.reason === "ok" || estimate.reason === "no_rate"
                 ? "A rate, not a date: the last three days, in which " + features(estimate.done_3d) + " reached done and " + estimate.regressed_3d + " regressed."
                 : "There is no date to rest on."}
-              {product !== null && <a href={productTab(product.href, "velocity")}>The measures, closer</a>}
+              {product !== null && <a class="btn sm" href={productTab(product.href, "velocity")}>View measures</a>}
             </dd>
             <dt>The record</dt>
             <dd class="record">
-              As it stood {stampOf(report.at_ms, frame.zone)}, at change {report.change}. No copy of a report is kept: the record keeps every fact behind it, so{" "}
-              {product !== null ? (
-                <a class="again" href={pageUnder(product.href, "report") + "?at=" + report.change}>
-                  this address gives it again as it was
-                </a>
-              ) : (
-                "it can be given again as it was"
-              )}
-              .
-              {asked !== null && product !== null && (
-                <>
-                  {" "}
-                  This is an earlier report.{" "}
-                  <a class="now" href={pageUnder(product.href, "report")}>
-                    The report as it stands now
-                  </a>
-                </>
+              As it stood {stampOf(report.at_ms, frame.zone)}, at change {report.change}.
+              {product !== null && (
+                <div class="tools">
+                  <a class="btn sm again" href={pageUnder(product.href, "report?at=" + report.change)}>Open this snapshot</a>
+                  {asked !== null && <a class="btn sm now" href={pageUnder(product.href, "report")}>Current report</a>}
+                </div>
               )}
             </dd>
           </dl>

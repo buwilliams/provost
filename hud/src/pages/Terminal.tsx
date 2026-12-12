@@ -2,6 +2,7 @@
 // by xterm.js. The page keeps nothing: the screen comes from the kernel at every connection, so a reload or
 // another browser at this address finds the same session. What he types goes to the session and nowhere else.
 
+import "./detailPages.css";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { RunHow, RunRead, RunRow, TerminalTop } from "../api";
@@ -247,7 +248,7 @@ function Session(props: PageProps<RunRead>) {
           </h1>
         </div>
         {ended === null && (
-          <div class="hd-r">
+          <div class="hd-r tools">
             <EndButton row={run} again={props.again} failed={setEndFailure} />
           </div>
         )}
@@ -282,7 +283,7 @@ function Again(props: { run: RunRow }) {
   const [failure, setFailure] = useState<Failure>(null);
   return (
     <>
-      <button class="go openagain" type="button" onClick={() => void openTerminal({ product: props.run.product.id, run: props.run.id }).catch((error: unknown) => setFailure(failureOf(error)))}>
+      <button class="btn sm go openagain" type="button" onClick={() => void openTerminal({ product: props.run.product.id, run: props.run.id }).catch((error: unknown) => setFailure(failureOf(error)))}>
         Open it again
       </button>{" "}
       <FailureLine failure={failure} />

@@ -73,15 +73,15 @@ describe("zoom in follows the tab", () => {
 });
 
 describe("what the Menu says about the place", () => {
-  const items = () => [...root.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]')].map((a) => [a.className, a.textContent, a.getAttribute("href")]);
+  const items = () => [...root.querySelectorAll<HTMLAnchorElement>('a[href]')].map((a) => [a.className, a.textContent, a.getAttribute("href")]);
 
   it("at a Feature: needs, changed with what he has not seen, and its history, each one line", () => {
     const at = frame([PRODUCTS, LANTERN, OUT2, REL2, FEA8], { changed: { total: 6, not_seen: 2, href: "/p/lantern/changed?thing=FEA-8" } });
     render(<HereLinks frame={at} needs={3} thing="FEA-8" close={() => undefined} />, root);
     expect(items()).toEqual([
       ["needs-here", "Needs you here · 3", "/p/lantern/needs"],
-      ["changed-here", "Changed here · 6, 2 not seen", "/p/lantern/changed?thing=FEA-8"],
-      ["history", "History of FEA-8", "/p/lantern/history?thing=FEA-8"],
+      ["changed-here", "Change details · 6, 2 not seen", "/p/lantern/changed?thing=FEA-8"],
+      ["history", "Activity", "/p/lantern/history?thing=FEA-8"],
     ]);
     for (const link of root.querySelectorAll("a")) expect(link.getAttribute("title")).not.toBe("");
   });
@@ -89,7 +89,7 @@ describe("what the Menu says about the place", () => {
   it("leaves out what does not apply: nothing needs him, nothing changed", () => {
     const at = frame([PRODUCTS, LANTERN, OUT2, REL2, FEA8], { changed: { total: 0, not_seen: 0, href: "/p/lantern/changed?thing=FEA-8" } });
     render(<HereLinks frame={at} needs={0} thing="FEA-8" close={() => undefined} />, root);
-    expect(items()).toEqual([["history", "History of FEA-8", "/p/lantern/history?thing=FEA-8"]]);
+    expect(items()).toEqual([["history", "Activity", "/p/lantern/history?thing=FEA-8"]]);
   });
 
   it("at the Product: the Product's own history, and everything seen says no more than the count", () => {
@@ -97,8 +97,8 @@ describe("what the Menu says about the place", () => {
     render(<HereLinks frame={at} needs={2} thing={null} close={() => undefined} />, root);
     expect(items()).toEqual([
       ["needs-here", "Needs you here · 2", "/p/lantern/needs"],
-      ["changed-here", "Changed here · 4", "/p/lantern/changed"],
-      ["history", "History of Lantern", "/p/lantern/history"],
+      ["changed-here", "Change details · 4", "/p/lantern/changed"],
+      ["history", "Activity", "/p/lantern/history"],
     ]);
   });
 

@@ -41,11 +41,20 @@ describe("the verdict", () => {
     expect(leavingPage.frame(data)).toEqual(data.frame);
   });
 
-  it("is the first thing on the page: no head above it and no \"back\" (the breadcrumb goes back)", () => {
+  it("starts with the verdict below one screen heading and its Settings actions", () => {
     draw();
-    expect(root.firstElementChild?.matches("h1.verdict")).toBe(true);
-    expect(root.querySelector("a.back")).toBeNull();
-    expect(root.querySelector(".ph")).toBeNull();
+    expect(text(".overviewHead h1")).toEqual(["Unattended work"]);
+    expect(text(".overviewHead a")).toEqual(["Cost and limits", "Back to Settings"]);
+    expect(root.querySelector(".overviewHead + p.verdict")).not.toBeNull();
+    expect(root.querySelector("#navbar")).toBeNull();
+  });
+
+  it("shows the subscription retry time while preserving a human pause", () => {
+    const waiting = work({ subscription_wait: "Retries at 14:30" });
+    draw({ verdict: "nothing_runs", work: waiting });
+    expect(text("p.verdict")).toEqual(["Subscription limit · Retries at 14:30"]);
+    draw({ verdict: "runs_within_limits", work: { ...waiting, hold: "paused" } });
+    expect(text("p.verdict")[0]).toContain("Paused by you");
   });
 
   it("is one sentence at the head of the page, for each of the four", () => {
@@ -58,7 +67,7 @@ describe("the verdict", () => {
     expect(VERDICT).toEqual(said);
     for (const verdict of Object.keys(said) as Leaving["verdict"][]) {
       draw({ verdict });
-      expect(text("h1.verdict")).toEqual([said[verdict]]);
+      expect(text("p.verdict")).toEqual([said[verdict]]);
       expect(root.querySelectorAll("h1").length).toBe(1);
       render(null, root);
     }
@@ -91,11 +100,11 @@ describe("the verdict", () => {
 
   it("offers to stop the work while it goes on, and to start it while it does not", () => {
     draw({ verdict: "runs_within_limits", work: work({ running: 1 }) });
-    expect(text('section.sec[data-section="rather"] .sech .t')).toEqual(["If you would rather it stopped"]);
+    expect(text('section.sec[data-section="rather"] .sech .t')).toEqual(["Work controls"]);
     expect(text(".card.rather button")).toEqual(["Pause", "Halt"]);
     render(null, root);
     draw({ verdict: "nothing_runs", work: work({ hold: "halted", hold_since_ms: Date.UTC(2026, 2, 21, 11, 0) }) });
-    expect(text('section.sec[data-section="rather"] .sech .t')).toEqual(["If you would rather it worked while you are away"]);
+    expect(text('section.sec[data-section="rather"] .sech .t')).toEqual(["Work controls"]);
     expect(text(".card.rather button")).toEqual(["Resume"]);
     expect(root.querySelector("p.lede")).toBeNull();
     expect(text('dl.workstrip .wf[data-figure="hold"]')).toEqual(["Haltedby you since 11:00 Resume"]);
@@ -188,7 +197,7 @@ describe("thrashing", () => {
 
   it("stands beside the bill, as the second of his two fears", () => {
     draw({ verdict: "runs_within_limits", goes_on: [run(7)] });
-    expect(titles(root).slice(2, 4)).toEqual(["The bill", "Thrashing"]);
+    expect(titles(root).slice(2, 4)).toEqual(["Spending", "Repeated work"]);
     expect(factOf(root, "thrashing")).toBe("not thrashing");
     // Only trouble is in bold.
     expect(text(".card.thrash p.thr b")).toEqual([]);
@@ -305,7 +314,7 @@ describe("his sessions, the record, and the rule", () => {
     draw();
     // One line, the record's sentence, linking to History, where the record's own card is.
     expect(text("p.elsewhere a.rec")).toEqual(["Record stored on the remote up to change 142, 11:58. ›"]);
-    expect(root.querySelector("p.elsewhere a.rec")?.getAttribute("href")).toBe("/p/lantern/history");
+    expect(root.querySelector("p.elsewhere a.rec")?.getAttribute("href")).toBe("/p/lantern/history#record");
     expect(root.querySelector("p.elsewhere a.rec.loud")).toBeNull();
     expect(root.querySelector(".recordc")).toBeNull();
     render(null, root);

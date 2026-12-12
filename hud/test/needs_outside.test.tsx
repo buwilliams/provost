@@ -6,7 +6,6 @@ import { factOf, titles } from "./open_support";
 import { TELL } from "../src/frame/TalkEdge";
 import { page as outsidePage } from "../src/pages/Outside";
 import { parse } from "../src/router";
-import { costRead, figure } from "./figures_made_up";
 import { conversation, kernelOf, LANTERN_LINK, reply, say, type, until } from "./speak_made_up";
 
 let root: HTMLElement;
@@ -36,23 +35,23 @@ const pasted = say(5, {
 });
 
 describe("from outside", () => {
-  it("reads only what came from outside, and the cost page's read", async () => {
-    const calls = kernelOf({ "GET /api/conversation": () => conversation([pasted]), "GET /api/cost": () => costRead() });
+  it("reads only what came from outside", async () => {
+    const calls = kernelOf({ "GET /api/conversation": () => conversation([pasted]) });
     const data = await outsidePage.read(at);
-    expect(calls.map((call) => call.path + "?" + call.query.toString()).sort()).toEqual(["/api/conversation?product=lantern&outside=true&limit=100", "/api/cost?product=lantern"]);
+    expect(calls.map((call) => call.path + "?" + call.query.toString()).sort()).toEqual(["/api/conversation?product=lantern&outside=true&limit=100"]);
     expect(outsidePage.frame(data)).toBe(data.talk.frame);
   });
 
   it("lists a pasted review word for word, with where it was placed and what it became", () => {
     const waiting = say(6, { text: "A date from the printer: 2026-04-02.", level: LANTERN_LINK, outside: true, turn: { state: "working", run: "RUN-12", href: "/p/lantern/run/RUN-12" } });
-    render(<Outside data={{ talk: conversation([pasted, waiting]), cost: costRead() }} route={at} again={() => {}} />, root);
-    expect(titles(root)).toEqual(["Give something from outside", "What you gave", "The bill"]);
+    render(<Outside data={{ talk: conversation([pasted, waiting]) }} route={at} again={() => {}} />, root);
+    expect(titles(root)).toEqual(["New input", "Previous submissions"]);
     expect(factOf(root, "gave")).toBe("2");
     // Newest first.
     expect(text(".card.from .fh span")).toEqual(["you, 03-21 12:06 · SAY-6", "you, 03-21 12:05 · SAY-5"]);
     expect(root.querySelectorAll(".card.from .quote")[1]!.textContent).toBe(REVIEW);
     const review = root.querySelectorAll(".card.from")[1]!;
-    expect([...review.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Placed at", "It became", "To confirm"]);
+    expect([...review.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Placed at", "It became", "Activity"]);
     expect(review.querySelector("dd:last-child a")?.getAttribute("href")).toBe("/p/lantern/changed");
     expect(root.textContent).not.toContain("The turn");
     expect(review.querySelector("dd.placed")?.textContent).toBe("FEA-7 Share one shelf");
@@ -66,21 +65,18 @@ describe("from outside", () => {
     expect(root.querySelectorAll("[style]").length).toBe(0);
   });
 
-  it("draws the bill: his last figure, and the link to give a new one", () => {
-    render(<Outside data={{ talk: conversation([]), cost: costRead({ figures: [figure(2, { total_cents: 59600 })] }) }} route={at} again={() => {}} />, root);
-    expect(factOf(root, "bill")).toMatch(/^you, \d\d-\d\d /);
-    expect(text(".card.bill .sub2")[0]).toContain("$596.00, as of ");
-    expect(root.querySelector(".card.bill a.go")?.getAttribute("href")).toBe("/p/lantern/cost");
+  it("links to bills and Activity without repeating spending on this page", () => {
+    render(<Outside data={{ talk: conversation([]) }} route={parse("/p/lantern/outside", "?v=2")} again={() => {}} />, root);
+    const links = [...root.querySelectorAll(".overviewHead a")].map(a => a.getAttribute("href"));
+    expect(links).toEqual(["/p/lantern/cost?v=2", "/p/lantern/history?v=2"]);
+    expect(root.querySelector(".card.bill")).toBeNull();
     expect(text("p.fine")).toEqual(["Nothing from outside has been given for Lantern yet."]);
-
-    render(<Outside data={{ talk: conversation([]), cost: costRead({ figures: [] }) }} route={at} again={() => {}} />, root);
-    expect(text(".card.bill .sub2")).toEqual(["You have given no cost figure yet. Until you do, Spent holds only what is estimated."]);
   });
 
   it("gives what he pastes to Provost as words from outside, at the Product, and reads again", async () => {
     const calls = kernelOf({ "POST /api/say": (call) => ({ kind: "say", id: "SAY-7", thing: say(7, { text: String(call.body?.text), outside: true }), change: 151 }) });
     const again = vi.fn();
-    render(<Outside data={{ talk: conversation([]), cost: costRead() }} route={parse("/p/lantern/outside", "?v=2")} again={again} />, root);
+    render(<Outside data={{ talk: conversation([]) }} route={parse("/p/lantern/outside", "?v=2")} again={again} />, root);
     const box = root.querySelector<HTMLTextAreaElement>("form.out textarea")!;
     expect(root.querySelector<HTMLButtonElement>("form.out button")!.disabled).toBe(true);
     type(box, REVIEW);
@@ -94,7 +90,7 @@ describe("from outside", () => {
 
   it("keeps his words in the box when the kernel refuses them, and shows why", async () => {
     kernelOf({ "POST /api/say": () => ({ status: 503, body: { error: { code: "read_only", message: "This Product can only be read here." } } }) });
-    render(<Outside data={{ talk: conversation([]), cost: costRead() }} route={at} again={() => {}} />, root);
+    render(<Outside data={{ talk: conversation([]) }} route={at} again={() => {}} />, root);
     type(root.querySelector<HTMLTextAreaElement>("form.out textarea")!, REVIEW);
     await until("the button wakes", () => !root.querySelector<HTMLButtonElement>("form.out button")!.disabled);
     root.querySelector<HTMLFormElement>("form.out")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -103,18 +99,18 @@ describe("from outside", () => {
     expect(root.querySelector<HTMLTextAreaElement>("form.out textarea")!.value).toBe(REVIEW);
   });
 
-  it("has one way in, the box: no 'back' link (the breadcrumb goes back), and the cost figure is linked once, in the bill", () => {
-    render(<Outside data={{ talk: conversation([pasted]), cost: costRead() }} route={at} again={() => {}} />, root);
+  it("has one way in, the box: no 'back' link (the breadcrumb goes back), and the bill editor is linked once", () => {
+    render(<Outside data={{ talk: conversation([pasted]) }} route={at} again={() => {}} />, root);
     expect(root.querySelector("a.back")).toBeNull();
     expect(root.querySelector("form.out a")).toBeNull();
-    expect([...root.querySelectorAll('a[href="/p/lantern/cost"]')].map((a) => a.textContent?.trim())).toEqual(["A new cost figure"]);
+    expect([...root.querySelectorAll('a[href="/p/lantern/cost"]')].map((a) => a.textContent?.trim())).toEqual(["Record a bill"]);
   });
 
   it("says 'the Provost Agent', never 'on the right'; where the rest of the conversation is, the words open it", () => {
     const failed = say(6, { text: "A date.", outside: true, replies: [], turn: { state: "failed" } as never });
-    render(<Outside data={{ talk: conversation([pasted, failed], { more: true }), cost: costRead() }} route={at} again={() => {}} />, root);
-    expect(factOf(root, "give")).toBe("a reviewer's words, the bill, a date");
-    expect(text("form.drop.out > span")[0]).toBe("Paste it here, or say it to the Provost Agent from any page. Provost works out what it is, places it, and says where it went.");
+    render(<Outside data={{ talk: conversation([pasted, failed], { more: true }) }} route={at} again={() => {}} />, root);
+    expect(factOf(root, "give")).toBeNull();
+    expect(text("form.drop.out > span")[0]).toBe("Paste feedback, a date or other information. The Provost Agent will tell you where it belongs.");
     expect(factOf(root, "gave")).toBe("2, the newest");
     expect(text(".placed")).toContain("Provost's turn failed before it placed this. Say it again, to the Provost Agent.");
     expect(text("p.fine")).toEqual(["Only the newest 100 are listed here; the rest are in the conversation, in the Provost Agent."]);
@@ -129,7 +125,7 @@ describe("from outside", () => {
 
   it("draws pasted words and a reply as text", () => {
     const evil = '<img src=x onerror="window.struck=true"><script>window.struck=true</script>';
-    render(<Outside data={{ talk: conversation([say(5, { text: evil, outside: true, replies: [reply(5, { text: evil, will: evil, placed: { ...FEA7, name: evil } })] })]), cost: costRead() }} route={at} again={() => {}} />, root);
+    render(<Outside data={{ talk: conversation([say(5, { text: evil, outside: true, replies: [reply(5, { text: evil, will: evil, placed: { ...FEA7, name: evil } })] })]) }} route={at} again={() => {}} />, root);
     expect(root.querySelectorAll("script, img, [onerror]").length).toBe(0);
     expect(root.textContent!.split("<script>").length - 1).toBe(4);
   });

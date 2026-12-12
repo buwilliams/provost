@@ -6,10 +6,10 @@ body{background:var(--bg)}
 .win-h{background:var(--frame);color:var(--ft);padding:8px 10px 9px 14px;flex:none}
 .win-h .r1{display:flex;align-items:center;gap:8px}
 .win-h .mark{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--ft);text-decoration:none;margin-right:auto}
-.win-h .menub{height:22px;padding:0 7px;font-size:11px;gap:5px;text-decoration:none;margin-left:0}
-.win-h .r1 .fold{font-size:11px;color:var(--ft);border:1px solid var(--fmark);border-radius:5px;padding:1px 8px;height:22px}
-.win-h .r1 .fold:hover{border-color:var(--fm);color:var(--hot)}
-.win-h .r1 button:focus-visible{outline:0;border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp)}
+.win-h .openHud{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
+.win-h .r1 :is(.fold,.openHud){font-size:11px;color:var(--ft);border:1px solid var(--fmark);border-radius:5px;padding:1px 8px;height:22px}
+.win-h .r1 .fold:hover,.win-h .r1 .openHud:hover{border-color:var(--fm);color:var(--hot)}
+.win-h .r1 button:focus-visible,.win-h .r1 .openHud:focus-visible{outline:0;border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp)}
 .win-h .mark:focus-visible{outline:2px solid var(--lamp);outline-offset:1px}
 .win-h .crumbs{font-size:11.5px;margin-top:5px;gap:5px;flex-wrap:wrap;white-space:normal;line-height:1.5}
 .win-b{display:flex;flex-direction:column;min-height:0;flex:1}

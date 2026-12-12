@@ -10,7 +10,7 @@ import type { PageDef, PageProps } from "../frame/page";
 import { lineOf, variationInView } from "../frame/page";
 import { approx, money, stampOf } from "../format";
 import { askThingPreview, deleteThing, deleteThingWords } from "../parts/Delete";
-import { OtherDocs } from "../parts/Docs";
+import { documentHref, OtherDocs } from "../parts/Docs";
 import { useNew } from "../parts/NewThing";
 import { BUDGET, centsOf, GivenOwn } from "../parts/Budget";
 import { Collection } from "../parts/Collection";
@@ -160,6 +160,12 @@ function ReleaseBoxes(props: { product: string; line: number | null; row: Releas
     const ended = await props.acts.run(async () => {
       // The cap goes first: it carries the revision this page read, and is refused if the row has moved on.
       const target = { product: props.product, line: props.line ?? undefined };
+      // Only change accepts a variation. Send its dates and cap together to avoid editing the main Release.
+      if (props.line !== null) {
+        if (capMoved && cents === null) clear.push("cap_cents");
+        return change("change", { ...target, thing: row.id, rev: row.rev, ...dates,
+          ...(clear.length ? { clear } : {}), ...(capMoved && cents !== null ? { cap_cents: cents } : {}) });
+      }
       if (capMoved) await change("change", { ...target, thing: row.id, rev: row.rev, ...(cents === null ? { clear: ["cap_cents"] } : { cap_cents: cents }) });
       if (dated) await change("give", { ...target, what: "date", release: row.id, ...dates });
     });
@@ -989,9 +995,13 @@ function View(props: PageProps<Configure>) {
       {titles[tab] && (
         <div class="overviewHead">
           <h1>{titles[tab]}</h1>
-          {!(tab === "documents" && query.get("doc")) && (
-            <a class="btn sm" href={productTab(base, "settings")}>Back to Settings</a>
-          )}
+          <div class="tools">
+            {tab === "documents" && query.get("doc") ? (
+              <a class="btn sm" href={documentHref(data.product.id, line)}>All documents</a>
+            ) : (
+              <a class="btn sm" href={productTab(base, "settings")}>Back to Settings</a>
+            )}
+          </div>
         </div>
       )}
       {tab === "budget" ? (

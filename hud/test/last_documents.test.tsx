@@ -11,7 +11,7 @@ import { page as costPage } from "../src/pages/Cost";
 import { page as productPage } from "../src/pages/Product";
 import { DeleteProduct, deleteThingWords } from "../src/parts/Delete";
 import { Doc } from "../src/parts/Doc";
-import { OtherDocs, docKind, docName, hasNoOtherPlace } from "../src/parts/Docs";
+import { OtherDocs, docKind, docName, documentHref, hasNoOtherPlace } from "../src/parts/Docs";
 import { parse } from "../src/router";
 import { bring, thimblePlace } from "./bring_made_up";
 import { Whole } from "./draw_support";
@@ -116,7 +116,7 @@ describe("the documents of a line, listed", () => {
     expect(root.querySelector(".doc.md")!.textContent).toBe("One loop is one hour or less.");
     expect(calls[1]!.query.toString()).toBe("product=lantern&name=way%2Fworking.md&line=4");
     expect(root.querySelector("button.docedit")).toBeNull();
-    expect(root.querySelector("a.btn")?.getAttribute("href")).toBe("/p/lantern/configure?tab=documents&v=4");
+    expect(documentHref("lantern", 4)).toBe("/p/lantern/configure?tab=documents&v=4");
   });
 
   it("lists metadata immediately and shows an empty state when nothing matches", async () => {
@@ -383,7 +383,7 @@ describe("deleting, which is his alone and is done on the HUD", () => {
     const again = vi.fn();
     const Cost = costPage.View;
     render(<Cost data={costRead()} route={parse("/p/lantern/cost", "")} again={again} />, root);
-    expect(text("p.delfig")).toEqual(["Typed wrong? Delete this figure…"]);
+    expect(text("p.delfig")).toEqual(["Delete this figure…"]);
     press("Delete this figure…");
     await tick();
     expect(text(".delask")[0]).toContain("Delete COST-2?");

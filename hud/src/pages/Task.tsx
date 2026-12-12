@@ -3,7 +3,7 @@
 // how it closed. No agent is started for a Task: the Feature's agent takes it up on its next pass.
 // Two tabs: the Task itself (what is owed), and the runs that worked it. The Tasks beside it are the Feature's
 // Tasks tab.
-// See it on DEV and Open Claude Code here are in the one Menu.
+// See it on DEV and Open Claude Code here are under Record actions.
 // The frame provides the navigation tabs.
 
 import { read } from "../api";
@@ -85,7 +85,7 @@ function View(props: PageProps<At>) {
   );
 }
 
-/** The Menu's entries about the Task, under "Here": what changed and its history (a Task has no "Needs you"), then See it on DEV and Open Claude Code here, as they stood in its head. */
+/** Actions for this Task and its related records. */
 function menu(data: At, route: Route, at: MenuAt) {
   const { frame, page } = data;
   const banner = frame.banner;

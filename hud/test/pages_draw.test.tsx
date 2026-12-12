@@ -50,12 +50,10 @@ describe("the Product", () => {
     expect(hrefs(".requestSummary a")).toEqual(["/p/lantern?tab=needs"]);
     expect(root.querySelector("#work,#budget,.runs")).toBeNull();
   });
-  it("says what needs him here, its history and what he can do here in the Menu, each where it stood on the page", () => {
-    menu(productPage, productPlace(), at);
-    expect(text("#menu a.needs-here")).toEqual(["Needs you here · 2"]);
-    // The limits are reached from Leaving; the Menu's first entries keep to what he needs here.
-    expect(hrefs("#menu a[role=menuitem]")).toEqual(["/p/lantern/needs", "/p/lantern/history"]);
-    expect(text("#menu button")).toEqual(["Open Claude Code here", "Pause"]);
+  it("puts the work controls on Settings", () => {
+    render(<Product data={productPlace()} route={parse("/p/lantern", "?tab=settings")} again={nothing} />, root);
+    expect(text(".workActions button")).toEqual(["Pause"]);
+    expect(hrefs(".settingsGrid a")).toContain("/p/lantern/cost?tab=comes");
   });
 
   it("says it is paused when the kernel's word on its work says so", () => {
@@ -171,7 +169,7 @@ describe("the Outcome", () => {
     menu(outcomePage, outcomePlace(), at);
     expect(text("#menu a.needs-here")).toEqual(["Needs you here · 1"]);
     expect(hrefs("#menu a")).toEqual(["/p/lantern/needs", "/p/lantern/history?thing=OUT-2"]);
-    expect(text("#menu a.history")).toEqual(["History of OUT-2"]);
+    expect(text("#menu a.history")).toEqual(["Activity"]);
   });
 
   it("lists on its Runs tab what ran for its Features, read by the Outcome itself", async () => {
@@ -217,7 +215,7 @@ describe("the Release", () => {
     // The Section "Budget and dates" holds the Release tab's one act, "Change", and the Menu leads to it.
     expect(text(".budact button")).toEqual(["Change"]);
     menu(releasePage, releasePlace(), parse("/p/lantern/r/REL-2", "?tab=features"));
-    expect(text("#menu a")).toEqual(["History of REL-2", "Budget and dates"]);
+    expect(text("#menu a")).toEqual(["Activity", "Budget and dates"]);
     expect(hrefs("#menu a.budget-here")).toEqual(["/p/lantern/r/REL-2#budget"]);
   });
 
@@ -391,7 +389,7 @@ describe("the Task", () => {
     expect(root.querySelector(".hd-r")).toBeNull();
     // A Task has no "Needs you here": its history, and what its head offered.
     menu(taskPage, taskPlace(), at);
-    expect(text("#menu a")).toEqual(["History of TSK-6"]);
+    expect(text("#menu a")).toEqual(["Activity"]);
     expect(text("#menu button")).toEqual(["Open Claude Code here"]);
   });
 

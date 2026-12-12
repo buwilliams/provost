@@ -46,18 +46,18 @@ describe("the frame, drawn from a Frame", () => {
       </Shell>,
       root,
     );
-    expect(text(".crumbs a")).toEqual(["Products", "Lantern", "Cost figure"]);
-    expect(root.querySelector(".crumbs a.here")?.getAttribute("title")).toBe("Your cost figure");
+    expect(text(".crumbs a")).toEqual(["Products", "Lantern", "Settings", "Cost and limits", "Record a bill"]);
+    expect(root.querySelector(".crumbs a.here")?.getAttribute("title")).toBe("Record a bill");
     expect(root.querySelector(".crumbs a.here")?.getAttribute("aria-current")).toBe("page");
     expect(root.querySelector(".crumbs .tail")).toBeNull();
     expect(text(".productnav [aria-current]")).toEqual(["Settings"]);
   });
 
-  it("is in its order: the mark, 'You are at', the breadcrumb, the notices, 'Provost Agent', and the Menu last; no clock", () => {
+  it("keeps the breadcrumb, notices and Agent toggle in the top bar", () => {
     draw(frame([PRODUCTS, LANTERN], { stand_in: true }), false);
     const bar = root.querySelector("#where")!;
     expect([...bar.children].map((e) => e.tagName + "." + e.className)).toEqual(["A.mark", "SPAN.lbl", "NAV.crumbs", "SPAN.right"]);
-    expect([...bar.querySelector(".right")!.children].map((e) => e.className)).toEqual(["when", "standin", "notlive", "t-fold on", "t-live", "menuw"]);
+    expect([...bar.querySelector(".right")!.children].map((e) => e.className)).toEqual(["when", "standin", "notlive", "t-fold on", "t-live"]);
     expect(root.querySelector(".clock")).toBeNull();
     expect(root.querySelector("#where .mark")?.getAttribute("href")).toBe("/");
     // The toggle of the rail is here and nowhere else.
@@ -130,25 +130,25 @@ describe("the frame, drawn from a Frame", () => {
     expect(text("#banner .strip > *:nth-child(2) .mw")).toEqual(["quality not measured · behind"]);
   });
 
-  it("has no line under the banner; where the record is kept is at the foot of the Menu, and trouble with it is the banner's mark", async () => {
+  it("shows record status in the Product dropdown and flags trouble on the banner", async () => {
     const clean = (value: string | null | undefined) => (value ?? "").replace(/\s+/g, " ").trim();
     const foot = async () => {
-      root.querySelector<HTMLButtonElement>(".menub")?.click();
+      root.querySelector<HTMLElement>('.jump summary[aria-label="Jump from Lantern"]')!.click();
       await new Promise((done) => setTimeout(done, 0));
-      return [...root.querySelectorAll("#menu p.zone.record")].map((p) => [p.className, clean(p.textContent)]);
+      return [...root.querySelectorAll(".jump p.record")].map((p) => [p.className, clean(p.textContent)]);
     };
     draw(frame([PRODUCTS, LANTERN]));
     // The line that stood under the banner on every page is gone (item 263).
     expect(root.querySelector("#banner .rec, .rec")).toBeNull();
     expect(root.querySelector("#banner")!.children.length).toBe(1);
     expect(root.querySelector("#banner .stopmark")).toBeNull();
-    expect(await foot()).toEqual([["zone record", "Record stored on the remote up to change 142, 11:58."]]);
+    expect(await foot()).toEqual([["record", "Record stored on the remote up to change 142, 11:58."]]);
     render(null, root);
 
     const waiting = { ...banner().record, state: "waiting" as const, waiting: 3, waiting_since_ms: Date.UTC(2026, 2, 21, 11, 59) };
     draw(frame([PRODUCTS, LANTERN], { banner: banner({ record: waiting }) }));
     expect(root.querySelector("#banner .stopmark")).toBeNull();
-    expect(await foot()).toEqual([["zone record", "Record stored on the remote up to change 142, 11:58. 3 changes on this machine only since 11:59."]]);
+    expect(await foot()).toEqual([["record", "Record stored on the remote up to change 142, 11:58. 3 changes on this machine only since 11:59."]]);
     render(null, root);
 
     // A record that cannot be stored is trouble: said in the Needs you cell, loud, with its whole words and the way to history.
@@ -157,23 +157,23 @@ describe("the frame, drawn from a Frame", () => {
     const mark = root.querySelector<HTMLAnchorElement>("#banner .m.need .stopmark")!;
     expect([clean(mark.textContent), mark.getAttribute("href"), mark.parentElement!.getAttribute("role")]).toEqual(["record: unreachable", "/p/lantern/history", "alert"]);
     expect(mark.getAttribute("title")).toContain("The remote cannot be reached. 3 changes on this machine only since 11:59.");
-    expect((await foot())[0]![0]).toBe("zone record loud");
+    expect((await foot())[0]![0]).toBe("record loud");
     render(null, root);
 
     // No remote is one quiet line there: it is in no count, asks nothing of him, and is no mark.
     const none = { ...banner().record, state: "no_remote" as const, pushed_change: null, pushed_ms: null };
     draw(frame([PRODUCTS, LANTERN], { banner: banner({ record: none }) }));
     expect(root.querySelector("#banner .stopmark")).toBeNull();
-    expect(await foot()).toEqual([["zone record", "On this machine only: no remote is attached."]]);
+    expect(await foot()).toEqual([["record", "On this machine only: no remote is attached."]]);
   });
 
   it("keeps the time zone on the clock and out of the Products menu", async () => {
     draw(frame([PRODUCTS], { zone: "America/New_York" }));
     expect(root.querySelector("#banner")).toBeNull();
     expect(root.querySelector(".clock")).toBeNull();
-    root.querySelector<HTMLButtonElement>(".menub")?.click();
+    root.querySelector<HTMLElement>('.jump summary[aria-label="Jump from Products"]')!.click();
     await new Promise((done) => setTimeout(done, 0));
-    expect(root.querySelector("#menu")?.textContent).not.toContain("Times are in");
+    expect(root.querySelector(".jumpPanel")!.textContent).not.toContain("Times are in");
     expect(root.querySelector("time.when")?.getAttribute("title")).toBe("America/New_York");
     expect(text("time.when")[0]).toMatch(/ EDT$/);
     draw(frame([PRODUCTS]));
@@ -226,35 +226,22 @@ describe("the frame, drawn from a Frame", () => {
     expect(text("#talk .lvb .l2")).toEqual(["the Feature · selected for you"]);
   });
 
-  it("opens the Menu: the Product in view under its name, what belongs to no Product under Provost, Sign out as a form", async () => {
+  it("provides installation controls in the Products breadcrumb", async () => {
     draw(frame([PRODUCTS, LANTERN]));
-    root.querySelector<HTMLButtonElement>(".menub")?.click();
-    await new Promise((done) => setTimeout(done, 0));
-    // The frame alone was given no page: there is no "Here".
-    expect(text("#menu .gh")).toEqual(["Product tools · Lantern", "Provost"]);
-    const links = [...root.querySelectorAll<HTMLAnchorElement>("#menu a")];
-    expect(links.map((a) => [a.querySelector("b")?.textContent, a.getAttribute("href")])).toEqual([
-      ["What needs you", "/p/lantern?tab=needs"],
-      ["Change details", "/p/lantern/changed"],
-      ["Budget and dates", "/p/lantern/configure?tab=budget"],
-      ["Settings", "/p/lantern?tab=settings"],
-      ["Limits", "/p/lantern/limits"],
-      ["The measures", "/p/lantern?tab=velocity"],
-      ["Cost figure", "/p/lantern/cost"],
-      ["From outside", "/p/lantern/outside"],
-      ["Variations, side by side", "/p/lantern/variations"],
-      ["Activity", "/p/lantern/history"],
-      ["Leaving", "/p/lantern/leaving"],
-      ["Products","/"],["New Product","/#new"],["Bring in a Product","/#bring"],
+    expect(root.querySelector(".menub, #menu")).toBeNull();
+    root.querySelector<HTMLElement>('.jump summary[aria-label="Jump from Products"]')!.click();
+    await Promise.resolve();
+    const links = [...root.querySelectorAll<HTMLAnchorElement>(".jumpPanel > a, .jumpPanel .account a")];
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Your Products", "/"],
+      ["New Product", "/#new"],
+      ["Bring in a Product", "/#bring"],
       ["Coding agent sessions", "/terminals"],
       ["Machines", "/machines"],
       ["Tokens", "/tokens"],
       ["Provost guide ↗", "https://github.com/buwilliams/provost#readme"],
     ]);
-    // Each entry is one line; what it is, is said on hover.
-    expect(links.every((a) => a.children.length === 1 && (a.getAttribute("title") ?? "") !== "")).toBe(true);
-    expect(root.querySelector("#menu .later")).toBeNull();
-    const form = root.querySelector<HTMLFormElement>("#menu form");
+    const form = root.querySelector<HTMLFormElement>(".jumpPanel form");
     expect(form?.getAttribute("method")).toBe("post");
     expect(form?.getAttribute("action")).toBe("/signout");
     expect(form?.querySelector("button")?.textContent).toBe("Sign out");

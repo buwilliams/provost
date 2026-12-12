@@ -251,7 +251,7 @@ describe("contrast", () => {
     // A rule on the paper that wrote var(--lamp) itself would pass the test above. The frame is the top bar, the
     // rail and its scale, the zoom buttons, the crumbs, the Menu button and the head of the window.
     const light = /var\(--(lamp|lamp-hot|amber|hot)\)/;
-    const onFrame = /(^|[\s>+~])(#where|#rail|#stops|\.scale|\.zb|\.crumbs|\.menub|\.win-h)(?![\w-])/;
+    const onFrame = /(^|[\s>+~])(#where|#rail|#stops|\.scale|\.zb|\.crumbs|\.win-h)(?![\w-])/;
     const found: string[] = [];
     let seen = 0;
     for (const path of files("src", [".css"])) {

@@ -25,28 +25,28 @@ export interface Part {
 
 /** The tabs of each level after its first, by their `?tab=` key: the first tab is the level's own part. */
 const TABS: Partial<Record<RouteName, Record<string, string>>> = {
-  product: { settings:"Settings", vision:"Product vision",tasks:"Tasks",outcomes: "Outcomes", releases: "Releases", features: "Features", runs: "Runs", deploy: "Deploy", velocity: "Velocity", pace: "Pace", estimate: "Estimate", needs: "Needs you" },
+  product: { settings:"Settings", vision:"Product vision",tasks:"Tasks",outcomes: "Outcomes", releases: "Releases", features: "Features", runs: "Runs", deploy: "Deployment", velocity: "Velocity", pace: "Pace", estimate: "Estimate", needs: "Needs you" },
   outcome: { features: "Features", runs: "Runs" },
   release: { features: "Features", runs: "Runs" },
   feature: { tasks: "Tasks", runs: "Runs" },
   task: { runs: "Runs" },
-  cost: { comes: "What it comes to", budgets: "Budgets", machines: "Machines" },
-  changed: { management: "The project management" },
+  cost: { comes: "Cost and limits", budgets: "Budget balances", machines: "Machines" },
+  changed: { management: "Plan" },
   run: { package: "Package", commands: "Commands" },
   configure: { budget: "Budget and dates", outcomes: "Outcomes", releases: "Releases", features: "Features", tasks: "Tasks", stands: "Standing instructions", documents: "Documents", agent: "Coding agent" },
 };
 
 /** What a page that is not a stop of the rail is called in the breadcrumb. */
 const PAGES: Partial<Record<RouteName, string>> = {
-  changed: "Changed",
+  changed: "Change details",
   history: "Activity",
   variations: "Variations",
   configure: "Settings",
   outside: "From outside",
-  cost: "Cost figure",
+  cost: "Record a bill",
   report: "Report",
-  leaving: "Leaving",
-  limits: "Limits",
+  leaving: "Unattended work",
+  limits: "Edit limits",
   brought: "What Provost made of it",
   tokens: "Tokens",
   machines: "Machines",
@@ -57,19 +57,19 @@ const PAGES: Partial<Record<RouteName, string>> = {
 /** What such a page is, said on hover over its part: what stood after the bar in the top bar before. */
 const TITLES: Partial<Record<RouteName, string>> = {
   measures: "Velocity, Pace and the estimate",
-  cost: "Your cost figure",
+  cost: "Record a bill",
   report: "The report for those who fund the work",
   needs: "What needs you",
   need: "Needs you",
   outside: "From outside",
-  changed: "What changed",
+  changed: "Change details",
   configure: "Settings",
   history: "Activity",
   tokens: "Tokens",
   run: "A run, and its technical detail",
   terminal: "A coding agent, your own session",
-  leaving: "Leaving",
-  limits: "Limits",
+  leaving: "Unattended work",
+  limits: "Edit limits",
   machines: "Machines",
   terminals: "Coding agent sessions",
   variations: "Variations, side by side",
@@ -173,6 +173,17 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
         parts.push(made("Settings", productTab(product.href, "settings")));
         if (tabLabel) parts.push(made(tabLabel, route.address));
       }
+    } else if (product && (name === "cost" || name === "limits" || name === "leaving")) {
+      parts.push(made("Settings", productTab(product.href, "settings")));
+      if (name === "leaving") parts.push(made("Unattended work", route.address));
+      else {
+        parts.push(made("Cost and limits", productTab(pageUnder(product.href, "cost"), "comes")));
+        if (name === "limits") parts.push(made("Edit limits", route.address));
+        else if (tab !== "comes") parts.push(made(tabLabel ?? "Record a bill", route.address));
+      }
+    } else if (product && (name === "outside" || name === "report")) {
+      parts.push(made("Activity", pageUnder(product.href, "history")));
+      parts.push(made(PAGES[name]!, route.address, own));
     } else if (name === "need") {
       if (product !== null) parts.push(made("Needs you", productTab(product.href, "needs"), "What needs you"));
       parts.push(made(route.thing ?? "Needs you", route.address, own));
@@ -202,7 +213,7 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
 }
 
 /**
- * The place named in the Menu’s actions: the last part that is a place of its own, not a tab of one, with the
+ * The last breadcrumb that names a place, skipping its tabs, with the
  * variation in view at it as the breadcrumb says it ("FEA-9 · B"): what he does there is done on that variation.
  */
 export function placeOf(parts: Part[]): string | null {

@@ -44,11 +44,11 @@ describe("a newer Provost that is ready", () => {
     const line = root.querySelector("#where .update")!;
     expect(line.tagName).toBe("SPAN");
     expect(line.querySelector("a, button")).toBeNull();
-    // The Menu, opened, does not say it again.
-    root.querySelector<HTMLButtonElement>(".menub")!.click();
+    // Opening the Product dropdown leaves the update in the top bar.
+    root.querySelector<HTMLElement>('.jump summary[aria-label="Jump from Lantern"]')!.click();
     return Promise.resolve().then(() => {
-      expect(root.querySelector("#menu")).not.toBeNull();
-      expect(root.querySelector("#menu")!.textContent).not.toContain("is ready");
+      expect(root.querySelector(".jumpPanel")).not.toBeNull();
+      expect(root.querySelector(".jumpPanel")!.textContent).not.toContain("is ready");
     });
   });
 
@@ -65,7 +65,7 @@ describe("a newer Provost that is ready", () => {
     draw(frame([PRODUCTS, LANTERN], { stand_in: true, update: "0.2.0" }), false);
     const bar = root.querySelector("#where")!;
     expect([...bar.children].map((e) => e.tagName + "." + e.className)).toEqual(["A.mark", "SPAN.lbl", "NAV.crumbs", "SPAN.update", "SPAN.right"]);
-    expect([...bar.querySelector(".right")!.children].map((e) => e.className)).toEqual(["when", "standin", "notlive", "t-fold on", "t-live", "menuw"]);
+    expect([...bar.querySelector(".right")!.children].map((e) => e.className)).toEqual(["when", "standin", "notlive", "t-fold on", "t-live"]);
     // Cut short in a narrow window, the whole line is still its hover.
     expect(bar.querySelector(".update")?.getAttribute("title")).toBe(LINE);
     expect(root.querySelector("#the-page")?.textContent).toBe("the page");

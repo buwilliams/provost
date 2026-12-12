@@ -5,7 +5,7 @@ import { LANTERN_THING, NOT_ON_DEV, variation } from "./lines_made_up";
 import { render } from "preact";
 import type { ComponentChildren } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Menu } from "../src/frame/Menu";
+import { ProductNav } from "../src/frame/ProductNav";
 import type { PageDef } from "../src/frame/page";
 import { Rail } from "../src/frame/Rail";
 import { page as featurePage } from "../src/pages/Feature";
@@ -40,52 +40,45 @@ describe("'Changed here' at a stop of the rail", () => {
   it("counts what changed at this place and below it, with what he has not seen, and links to it", () => {
     const at = frame([PRODUCTS, LANTERN, OUT2, REL2, FEA8], { changed: { total: 3, not_seen: 1, href: "/p/lantern/changed?thing=FEA-8" } });
     render(<HereLinks frame={at} needs={0} thing="FEA-8" close={() => {}} />, root);
-    expect(text("a.changed-here")).toEqual(["Changed here · 3, 1 not seen"]);
+    expect(text("a.changed-here")).toEqual(["Change details · 3, 1 not seen"]);
     expect(root.querySelector("a.changed-here")?.getAttribute("href")).toBe("/p/lantern/changed?thing=FEA-8");
   });
 
   it("says only the count when all is seen, and is not drawn when nothing changed", () => {
     render(<HereLinks frame={frame([PRODUCTS, LANTERN], { changed: { total: 2, not_seen: 0, href: "/p/lantern/changed" } })} needs={0} thing={null} close={() => {}} />, root);
-    expect(text("a.changed-here")).toEqual(["Changed here · 2"]);
+    expect(text("a.changed-here")).toEqual(["Change details · 2"]);
     render(null, root);
     render(<HereLinks frame={frame([PRODUCTS, LANTERN], { changed: { total: 0, not_seen: 0, href: "/p/lantern/changed" } })} needs={0} thing={null} close={() => {}} />, root);
     expect(root.querySelector("a.changed-here")).toBeNull();
   });
 
-  it("is in the Menu at the Product, a Feature and a Task, from the frame of each, and not on the page", () => {
+  it("keeps scoped change links on a Feature and a Task", () => {
     const changed = { total: 4, not_seen: 2, href: "/p/lantern/changed" };
     const product = productPlace();
     const atProduct = { ...product, frame: { ...product.frame, changed } };
     render(<productPage.View data={atProduct} route={parse("/p/lantern", "")} again={() => {}} />, root);
     expect(root.querySelector("a.changed-here")).toBeNull();
     render(null, root);
-    menu(productPage, atProduct, "/p/lantern");
-    expect(text("#menu a.changed-here")).toEqual(["Changed here · 4, 2 not seen"]);
-    render(null, root);
     const feature = featurePlace();
     menu(featurePage, { ...feature, frame: { ...feature.frame, changed } }, "/p/lantern/f/FEA-8");
-    expect(text("#menu a.changed-here")).toEqual(["Changed here · 4, 2 not seen"]);
+    expect(text("#menu a.changed-here")).toEqual(["Change details · 4, 2 not seen"]);
     render(null, root);
     const task = taskPlace();
     menu(taskPage, { ...task, frame: { ...task.frame, changed } }, "/p/lantern/t/TSK-6");
-    expect(text("#menu a.changed-here")).toEqual(["Changed here · 4, 2 not seen"]);
+    expect(text("#menu a.changed-here")).toEqual(["Change details · 4, 2 not seen"]);
   });
 
-  it("the Menu's 'What changed' is the whole Product's at every level, and is not there with no Product in view", () => {
-    render(<Menu frame={frame([PRODUCTS, LANTERN, OUT2, REL2, FEA8, TSK6], { changed: { total: 1, not_seen: 0, href: "/p/lantern/changed?thing=TSK-6" } })} close={() => {}} />, root);
-    const link = [...root.querySelectorAll("#menu a")].find((a) => a.querySelector("b")?.textContent === "Change details");
-    expect(link?.getAttribute("href")).toBe("/p/lantern/changed");
-    render(null, root);
-    render(<Menu frame={frame([PRODUCTS])} close={() => {}} />, root);
-    expect(text("#menu b")).not.toContain("Change details");
-    expect(root.textContent).not.toContain("Open a Product first.");
+  it("links to Product activity even when the current changes are scoped to a Task", () => {
+    const data = frame([PRODUCTS, LANTERN, OUT2, REL2, FEA8, TSK6], { changed: { total: 1, not_seen: 0, href: "/p/lantern/changed?thing=TSK-6" } });
+    render(<ProductNav frame={data} route={parse("/p/lantern/t/TSK-6", "")} />, root);
+    expect(text('.productnav a[href="/p/lantern/history"]')).toEqual(["Activity"]);
   });
 });
 
 describe("'Show on DEV'", () => {
   it("is absent from the Menu at the Product, a Feature and a Task when the line has no DEV", () => {
     const product = productPlace();
-    menu(productPage, { ...product, frame: { ...product.frame, dev: NO_DEV } }, "/p/lantern");
+    render(<productPage.View data={{ ...product, frame: { ...product.frame, dev: NO_DEV } }} route={parse("/p/lantern", "")} again={() => {}} />, root);
     expect(root.querySelector("button.seedev")).toBeNull();
     render(null, root);
     menu(featurePage, featurePlace(), "/p/lantern/f/FEA-8");
@@ -96,14 +89,11 @@ describe("'Show on DEV'", () => {
     expect(root.querySelector("button.seedev")).toBeNull();
   });
 
-  it("is in the Menu at each of the three when the line has a DEV address, and on none of the pages", () => {
+  it("is on the Overview and in Feature and Task actions when a DEV address exists", () => {
     const product = productPlace();
     const atProduct = { ...product, frame: { ...product.frame, dev: BEHIND } };
     render(<productPage.View data={atProduct} route={parse("/p/lantern", "")} again={() => {}} />, root);
     expect(root.querySelector(".overview button.seedev")).not.toBeNull();
-    render(null, root);
-    menu(productPage, atProduct, "/p/lantern");
-    expect(text("#menu button.seedev")).toEqual(["Show on DEV"]);
     render(null, root);
     const feature = featurePlace();
     const atFeature = { ...feature, frame: { ...feature.frame, dev: BEHIND } };

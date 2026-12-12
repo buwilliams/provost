@@ -58,7 +58,7 @@ describe("the Deploy tab of a Product", () => {
     draw(lanternDeploy());
     expect(text(".productnav [aria-current]")).toEqual(["Releases"]);
     const crumbs = crumbsOf(frame([PRODUCTS, LANTERN]), parse("/p/lantern", SEARCH));
-    expect(crumbs.map((part) => part.label)).toEqual(["Products", "Lantern", "Deploy"]);
+    expect(crumbs.map((part) => part.label)).toEqual(["Products", "Lantern", "Deployment"]);
     expect(crumbs[2]!.tab).toBe(true);
   });
 

@@ -262,19 +262,15 @@ describe("what each tab holds, and only that", () => {
   });
 });
 
-describe("the Menu's entries about the place, under the condition each stood under on the page", () => {
+describe("actions for the record in view", () => {
   const needing = <T extends { frame: Frame }>(data: T): T => ({ ...data, frame: { ...data.frame, changed: CHANGED, dev: DEV } });
 
-  it("the Product: needs, changed, history, Show on DEV, Open Claude Code here, Pause and the halt", () => {
-    menu(productPage, needing(productPlace({ work: work({ running: 1 }) })), "/p/lantern", "?v=2&tab=runs");
-    expect(text("#menu [role=menuitem]")).toEqual(["Needs you here · 2", "Changed here · 6, 2 not seen", "History of Lantern"]);
-    expect(text("#menu button")).toEqual(["Show on DEV", "Open Claude Code here", "Pause", "Halt"]);
-    // With nothing to say, nothing is said: no dim lines.
-    const quiet = productPlace();
-    quiet.frame.banner = banner({ needs: { ...banner().needs, open: 0 } });
-    menu(productPage, quiet, "/p/lantern");
-    expect(text("#menu [role=menuitem]")).toEqual(["History of Lantern"]);
-    expect(text("#menu button")).toEqual(["Open Claude Code here", "Pause"]);
+  it("keeps work controls and session actions on the appropriate Product screens", () => {
+    const data = needing(productPlace({ work: work({ running: 1 }) }));
+    render(<productPage.View data={data} route={parse("/p/lantern", "?v=2&tab=settings")} again={() => {}} />, root);
+    expect(text(".workActions button")).toEqual(["Pause", "Halt"]);
+    render(<productPage.View data={data} route={parse("/p/lantern", "?v=2&tab=runs")} again={() => {}} />, root);
+    expect(text(".overviewHead button.openclaude")).toHaveLength(1);
   });
 
   it("the Outcome and the Release: needs, changed, history, and the halt while anything runs; no Show on DEV, no Open Claude Code", () => {
@@ -282,12 +278,12 @@ describe("the Menu's entries about the place, under the condition each stood und
     const out = needing(outcomePlace());
     out.frame.banner = running;
     menu(outcomePage, out, "/p/lantern/o/OUT-2");
-    expect(text("#menu [role=menuitem]")).toEqual(["Needs you here · 1", "Changed here · 6, 2 not seen", "History of OUT-2"]);
+    expect(text("#menu a")).toEqual(["Needs you here · 1", "Change details · 6, 2 not seen", "Activity"]);
     expect(text("#menu button")).toEqual(["Halt what runs here"]);
     const rel = needing(releasePlace({ thing: { ...releasePlace().page.thing, needs: 3 } }));
     rel.frame.banner = running;
     menu(releasePage, rel, "/p/lantern/r/REL-2");
-    expect(text("#menu [role=menuitem]")).toEqual(["Needs you here · 3", "Changed here · 6, 2 not seen", "History of REL-2", "Budget and dates"]);
+    expect(text("#menu a")).toEqual(["Needs you here · 3", "Change details · 6, 2 not seen", "Activity", "Budget and dates"]);
     expect(text("#menu button")).toEqual(["Halt what runs here"]);
   });
 
@@ -295,13 +291,13 @@ describe("the Menu's entries about the place, under the condition each stood und
     const passes = [{ id: "LOOP-9", launched_ms: 1, landed_ms: null, tasks_made: 0, tasks_open: 0 }];
     const data = needing(featurePlace({ thing: feature(8, { status: "building", needs: 1 }), runs: [run(7, { kind: "coordinating", task: null })], passes }));
     menu(featurePage, data, "/p/lantern/f/FEA-8", "?tab=tasks");
-    expect(text("#menu [role=menuitem]")).toEqual(["Needs you here · 1", "Changed here · 6, 2 not seen", "History of FEA-8"]);
+    expect(text("#menu a")).toEqual(["Needs you here · 1", "Change details · 6, 2 not seen", "Activity"]);
     expect(text("#menu button")).toEqual(["Show on DEV", "Open Claude Code here", "Halt what runs here"]);
   });
 
   it("the Task: changed and history, Show on DEV and Open Claude Code here; never 'Needs you here'", () => {
     menu(taskPage, needing(taskPlace()), "/p/lantern/t/TSK-6", "?f=FEA-8");
-    expect(text("#menu [role=menuitem]")).toEqual(["Changed here · 6, 2 not seen", "History of TSK-6"]);
+    expect(text("#menu a")).toEqual(["Change details · 6, 2 not seen", "Activity"]);
     expect(text("#menu button")).toEqual(["Show on DEV", "Open Claude Code here"]);
   });
 
@@ -320,11 +316,11 @@ describe("the Menu's entries about the place, under the condition each stood und
   it("an entry that is a link closes the Menu when it is followed", () => {
     const close = vi.fn();
     menu(releasePage, releasePlace(), "/p/lantern/r/REL-2", "", { again: nothing, close });
-    for (const link of root.querySelectorAll<HTMLAnchorElement>("#menu a[role=menuitem]")) {
+    for (const link of root.querySelectorAll<HTMLAnchorElement>("#menu a")) {
       link.addEventListener("click", (event) => event.preventDefault());
       link.click();
     }
-    expect(close).toHaveBeenCalledTimes(root.querySelectorAll("#menu a[role=menuitem]").length);
+    expect(close).toHaveBeenCalledTimes(root.querySelectorAll("#menu a").length);
     expect(close.mock.calls.length).toBe(2);
   });
 });

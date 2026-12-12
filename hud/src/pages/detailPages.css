@@ -1,0 +1,57 @@
+/* Installation screens use the same headings and controls as the Product lists. */
+.main .card.toks .collection{margin-top:14px}
+.main .card.toks .tablebox{margin-bottom:0}
+.main .collection table.toks td{padding:10px 14px;overflow-wrap:anywhere}
+.main .collection table.toks td a{position:static;display:inline;padding:0}
+.main .tokenState{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.main .tokenState .strike{position:relative}
+.main .sessionNote{margin-top:14px}
+.main .card.rests dd{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.main .card.rests dd .tools{gap:8px;flex-wrap:wrap}
+.main dl.form.rp dd b{white-space:normal}
+.main dl.form:is(.rp,.rest) dd{overflow-wrap:anywhere}
+.main .card.cmpw{container-type:inline-size;container-name:comparison}
+.main table.cmp th .op{margin:4px 0}
+.main table.cmp td,.main table.cmp th,.main ul.machs .mrow>*{overflow-wrap:anywhere}
+.main .card.vp .vrow .a{flex-wrap:wrap}
+.main dl.runfacts dd,.main .hd .hd-r.tools .oc{min-width:0;white-space:normal;overflow-wrap:anywhere}
+
+/* For a narrow comparison show each measure across all of its lines, with the
+   line name next to the value. All per-line controls stay on the same screen. */
+@container comparison (max-width:920px){
+ .main table.cmp{width:100%;min-width:0}
+ .main table.cmp :is(thead,tbody,tr){display:block}
+ .main table.cmp colgroup,.main table.cmp thead th:first-child{display:none}
+ .main table.cmp th,.main table.cmp td{display:block;padding:10px 12px;max-width:100%}
+ .main table.cmp td.rh{font-weight:600;background:var(--paper-warm)}
+ .main table.cmp td[data-line]::before{display:block;content:attr(data-line);font-size:12px;font-weight:600;margin-bottom:4px;color:var(--ink2)}
+ .main table.cmp th .tl,.main table.cmp td small,.main table.cmp td .dvh .vact{white-space:normal}
+ .main table.cmp .vdp{min-width:0}
+}
+@media(max-width:800px){
+ .main ul.machs .mrow,.main ul.machs .mhead .mrow{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;padding:12px 16px}
+ .main ul.machs .mrow :is(.nm,.ms,.runs){grid-column:1;text-align:left}
+ .main ul.machs .mrow .chev{grid-column:2;grid-row:1/4}
+ .main .card.vp .vrow{grid-template-columns:minmax(0,1fr);gap:6px}
+ .main .card.vp .vrow :is(.s,.a){grid-column:1;grid-row:auto}
+ .main table.sessions thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .main table.sessions,.main table.sessions tbody{display:block;width:100%;min-width:0}
+ .main table.sessions tr.lk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;padding:12px 0;border-bottom:1px solid var(--line)}
+ .main table.sessions tr.lk:last-child{border-bottom:none}
+ .main table.sessions tr.lk td{grid-column:1;width:auto;min-width:0;padding:0;white-space:normal;overflow-wrap:anywhere;border:0}
+ .main table.sessions tr.lk td.act{grid-column:2;grid-row:1/4}
+ .main dl.form.runfacts,.main ul.machs dl.form.mc{grid-template-columns:minmax(0,1fr);gap:4px}
+ .main dl.form.runfacts dd,.main ul.machs dl.form.mc dd{margin:0 0 10px;overflow-wrap:anywhere;white-space:normal}
+ .main .hd:has(.hd-r.tools){flex-wrap:wrap;gap:12px}
+ .main .hd .hd-r.tools{max-width:100%;flex-wrap:wrap}
+}
+@media(max-width:650px){
+ .main dl.form:is(.rp,.rest),.main .nf.tk dl.form{grid-template-columns:minmax(0,1fr);gap:3px}
+ .main dl.form:is(.rp,.rest) dd,.main .nf.tk dl.form dd{margin-bottom:10px}
+ .main .collection table.toks td{padding:5px 12px}
+ .main .collection table.toks td .tokenState{flex:1;min-width:0;gap:5px}
+}
+@media(max-width:400px){
+ .main .cl.chl .w,.main .cl.chl .act{grid-column:1/-1;grid-row:auto}
+ .main .cl.chl .act{margin-top:5px}
+}

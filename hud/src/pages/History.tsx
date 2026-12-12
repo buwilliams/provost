@@ -285,10 +285,10 @@ export function RecordCard(props: { record: RecordSaid; product: string; name: s
                             " gone"
                           : "") +
                         ". Runs at work for it are ended first."}{" "}
-                    <button class="lnk yes" type="button" disabled={busy} onClick={() => void rule(asking)}>
+                    <button class="btn sm lnk yes" type="button" disabled={busy} onClick={() => void rule(asking)}>
                       {asking === "ours" ? "Yes, this machine's stands" : "Yes, the remote's stands"}
                     </button>{" "}
-                    <button class="lnk" type="button" disabled={busy} onClick={() => setAsking(null)}>
+                    <button class="btn sm lnk" type="button" disabled={busy} onClick={() => setAsking(null)}>
                       No
                     </button>
                   </p>
@@ -399,7 +399,7 @@ function View(props: PageProps<History>) {
         {at !== null && all !== null && (
           <p class="fine from">
             From change {at}, as it took effect, and what came before it.{" "}
-            <a class="go" href={all}>
+            <a class="btn sm go" href={all}>
               The newest changes
             </a>
           </p>

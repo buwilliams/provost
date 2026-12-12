@@ -43,7 +43,7 @@ describe("a name that holds markup is drawn as text", () => {
       <Banner banner={b} zone="UTC"/></Shell>,
       root,
     );
-    root.querySelector<HTMLButtonElement>(".menub")?.click();
+    root.querySelectorAll<HTMLElement>(".jump summary")[1]!.click();
     await new Promise((done) => setTimeout(done, 0));
 
     noElementMade();
@@ -54,7 +54,7 @@ describe("a name that holds markup is drawn as text", () => {
     expect(root.querySelector("#banner .strip a.m")?.getAttribute("title")).toContain(SCRIPT);
     // The record's trouble is the banner's mark, with the kernel's reason in its hover, and the same words at the Menu's foot.
     expect(root.querySelector("#banner .stopmark")?.getAttribute("title")).toContain(IMAGE);
-    expect(root.querySelector("#menu p.zone.record")?.textContent).toContain(IMAGE);
+    expect(root.querySelector(".jump p.record")?.textContent).toContain(IMAGE);
     expect(root.querySelector("#talk .lvb")?.textContent).toContain(IMAGE);
     expect(root.querySelector("#talk .lvm")?.textContent).toContain(SCRIPT);
   });
