@@ -1,10 +1,10 @@
 import { LineTag, ownInView } from "../parts/lines";
 import { useState } from "preact/hooks";
 import type { Frame, ProductPage, Measures } from "../api";
-import { VelocityCell, PaceCell, EstimateCell } from "../frame/Banner";
+import { Figures } from "../parts/Figures";
 import { Mark } from "../frame/Mark";
 import { SeeOnDev } from "../parts/changes";
-import { Sparkline, Bars } from "../parts/charts";
+
 import { withLine, productTab } from "../router";
 import { velocityFigure, minutes, estimateWords, standingWords } from "../format";
 
@@ -27,7 +27,7 @@ export function Overview({ frame, page, measures, line }: { frame: Frame; page: 
     const summary = [
       page.thing.name,
       ...totals.map(([key, n, total, verb]) => key + " · " + n + " of " + total + " " + verb),
-      "Velocity · " + (velocityFigure(b.velocity.value) ?? "—") + " " + standingWords(b.velocity.standing),
+      "Velocity · " + (velocityFigure(b.velocity.value, b.velocity.standing) ?? "—") + " " + standingWords(b.velocity.standing),
       "Pace · " + (b.pace.last ? minutes(b.pace.last.minutes) : "—"),
       "Estimate · " + (b.estimate.date ?? estimateWords(b.estimate).words),
       "Needs you · " + (needs || "Nothing pending"),
@@ -60,23 +60,15 @@ export function Overview({ frame, page, measures, line }: { frame: Frame; page: 
       {page.thing.text && <p class="purpose">{page.thing.text}</p>}
       <div class="scoreboard">
         {totals.map(([title, n, total, verb]) => (
-          <a key={title} href={href(title.toLowerCase())}>
-            <div class="mh">{title}</div>
-            <div class="mv">
-              {n} of {total} <small>{verb}</small>
-            </div>
+          <a class="metric" key={title} href={href(title.toLowerCase())}>
+            <small>{title}</small>
+            <b>
+              {n} of {total} <em>{verb}</em>
+            </b>
             <progress aria-label={title} max={total || 1} value={n} />
           </a>
         ))}
-        <div>
-          <VelocityCell velocity={b.velocity} href={href("velocity")} why={b.approx_why} />
-          {measures?.trend?.length ? <Sparkline points={measures.trend.slice(-12)} width={150} /> : null}
-        </div>
-        <div>
-          <PaceCell pace={b.pace} href={href("pace")} />
-          {b.pace.loops.length > 0 && <Bars loops={b.pace.loops.slice(-12)} standard={b.pace.standard_minutes} width={150} />}
-        </div>
-        <EstimateCell estimate={b.estimate} href={href("estimate")} none={!!b.no_figures_yet} />
+        <Figures banner={b} trend={measures?.trend ?? []} href={href} />
       </div>
       {needs && (
         <div class="requestSummary">

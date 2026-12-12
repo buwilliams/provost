@@ -38,7 +38,7 @@ function titleOf(kind: NewKind, parent: NewParent, productName: string): string 
 export function AddButton(props: { kind: NewKind; open: boolean; press: () => void }) {
   return (
     <button class="add" type="button" aria-expanded={props.open} onClick={props.press}>
-      + New {WORD[props.kind]}
+      + Add {WORD[props.kind]}
     </button>
   );
 }

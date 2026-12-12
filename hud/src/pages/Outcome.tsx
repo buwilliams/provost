@@ -3,12 +3,13 @@
 // The tabs and the variations are in the frame's navigation bar; every part of a tab is a Section that folds.
 // Where the Outcome stands is three short words over its title, not a sentence under it.
 
+import { Collection } from "../parts/Collection";
 import { read } from "../api";
 import type { FeatureRow, Id, OutcomeRow, PlaceAt } from "../api";
 import { lineOf } from "../frame/page";
 import type { MenuAt, NavDef, PageDef, PageProps } from "../frame/page";
 import { DocSection } from "../parts/Doc";
-import { Head, HereLinks, tabOf } from "../parts/head";
+import { Head, historyHref, HereLinks, tabOf } from "../parts/head";
 import { LineTag, ThisVariation, hasThisVariation, ownInView } from "../parts/lines";
 import { useNew } from "../parts/NewThing";
 import { FeatureHead, FeatureLine, ofWords } from "../parts/rows";
@@ -71,16 +72,82 @@ function View(props: PageProps<At>) {
   const add = useNew({ product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { outcome: page.thing.id }, locked, again: props.again });
   return (
     <>
-      <Head kind={<span title={ACHIEVED}>{page.acceptance && page.thing.test === "none" ? "Outcome · not achieved yet · acceptance unverified" : kindOf(page.thing)}</span>} id={page.thing.id} name={page.thing.name} tag={<LineTag line={ownInView(page.lines)} />} />
+      <Head
+        kind={<span title={ACHIEVED}>{page.acceptance && page.thing.test === "none" ? "Outcome · not achieved yet · acceptance unverified" : kindOf(page.thing)}</span>}
+        id={page.thing.id}
+        name={page.thing.name}
+        tag={<LineTag line={ownInView(page.lines)} />}
+      />
       {tab === "outcome" && (
         <>
-          {page.acceptance && <p class="one"><b>Latest evidence</b> · {page.acceptance.name}</p>}
+          <section class="evidence">
+            <h2>{page.thing.achieved ? "Achieved" : page.thing.test === "failed" ? "Missed" : page.thing.test === "passed" ? "Work remaining" : "Unverified"}</h2>
+            {page.acceptance && (
+              <p class="one">
+                <b>Latest evidence</b> · {page.acceptance.name}
+              </p>
+            )}
+            <p>{ofWords(page.thing.features_done, page.thing.features_total)} Features completed.</p>
+            {product && (
+              <div class="tools">
+                {page.thing.needs > 0 && needsHref && (
+                  <a class="btn" href={needsHref}>
+                    Needs you ({page.thing.needs})
+                  </a>
+                )}
+                <a class="btn" href={historyHref(frame, page.thing.id) ?? undefined}>
+                  View activity
+                </a>
+                {!locked && (
+                  <a class="btn" href={pageUnder(product.href, "outside")}>
+                    Add evidence
+                  </a>
+                )}
+              </div>
+            )}
+          </section>
           <ThisVariation page="outcome" frame={frame} lines={page.lines} locked={locked} again={props.again} first />
-          {product !== null && <DocSection page="outcome" name="document" title="Its document" first={!hasThisVariation(frame, page.lines)} product={product.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!locked} again={props.again} />}
+          {product !== null && (
+            <DocSection
+              page="outcome"
+              name="document"
+              title="Specification"
+              first={!hasThisVariation(frame, page.lines)}
+              product={product.id}
+              doc={page.doc}
+              line={lineOf(props.route)}
+              zone={frame.zone}
+              edit={!locked}
+              again={props.again}
+            />
+          )}
+          {page.features.length > 0 && (
+            <div class="related">
+              <h2>Features</h2>
+              <Collection
+                name="Features"
+                rows={page.features}
+                href={(f) => f.href}
+                columns={[
+                  { title: "Key", value: (f) => f.id },
+                  { title: "Feature", value: (f) => f.name },
+                  { title: "Release", value: (f) => f.release ?? "Unscheduled" },
+                  { title: "Status", value: (f) => f.status },
+                ]}
+              />
+            </div>
+          )}
         </>
       )}
       {tab === "features" && (
-        <Section page="outcome" name="features" title="Features" fact={ofWords(page.thing.features_done, page.thing.features_total) + " done \u00b7 by Release"} right={add.button} first>
+        <Section
+          page="outcome"
+          name="features"
+          title="Features"
+          fact={ofWords(page.thing.features_done, page.thing.features_total) + " done \u00b7 by Release"}
+          right={add.button}
+          first
+        >
           {add.form}
           {page.features.length === 0 ? (
             <p class="fine">This Outcome has no Feature yet.</p>

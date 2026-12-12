@@ -35,7 +35,7 @@ use crate::parts::runs::Runs;
 use crate::parts::{head, rows, work};
 use crate::place::Place;
 use crate::words::budget::BUDGET;
-use crate::words::format::{approx, day_of, money, of_words, stamp_of, standing_words, term, velocity_figure};
+use crate::words::format::{approx, day_of, money, of_words, stamp_of, standing_words, term, shown_velocity};
 use crate::words::frame as words;
 use serde_json::{json, Value};
 
@@ -108,7 +108,7 @@ fn cost_words(cost: &Value) -> String {
 
 /// The Release's own Velocity, term by term: each figure, then what it is.
 fn terms(v: &Value) -> Vec<Vec<Bit>> {
-    let figure = velocity_figure(v.number("value"));
+    let figure = shown_velocity(v);
     let q = v.at("quality");
     let mut lines: Vec<Vec<Bit>> = Vec::new();
     let mut fact = |value: String, words: String| lines.push(vec![bold(value), t(format!("  {words}"))]);
@@ -189,7 +189,7 @@ impl Release {
         let velocity = Item::new("Its Velocity");
         let velocity = if page.has("velocity") {
             let v = page.at("velocity");
-            velocity.note(velocity_figure(v.number("value")).map_or_else(|| "no figures yet".to_owned(), |figure| approx(&figure, v.b("approx")))).sub("velocity")
+            velocity.note(shown_velocity(v).map_or_else(|| "no figures yet".to_owned(), |figure| approx(&figure, v.b("approx")))).sub("velocity")
         } else {
             velocity.note("none")
         };

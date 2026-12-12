@@ -120,6 +120,8 @@ export function refusalWords(error: unknown): string {
 }
 
 interface BoxProps {
+  draft?: string;
+  onDraft?:(text:string)=>void;
   agents?: AgentChoice[] | undefined;
   close: () => void;
   made: (made: Made) => void;
@@ -134,7 +136,8 @@ interface BoxProps {
  * "words": one, folded away under the box of a new Product (made halted).
  */
 function WordsBox(props: BoxProps & { title: string; aside: string; label: string; example: string | null; start: string; starting: string; empty: string; more?: "bring" | "words"; body: (words: string) => MakeProduct }) {
-  const [words, setWords] = useState("");
+  const [words, setWords] = useState(props.draft ?? "");
+  useEffect(()=>props.onDraft?.(words),[words]);
   const [billing, setBilling] = useState(props.agents?.[0]?.default_billing);
   const [model, setModel] = useState("");
   const [agent, setAgent] = useState("");
@@ -194,6 +197,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
         <span>{props.aside}</span>
       </div>
       <textarea ref={box} class="ta" aria-label={props.label} placeholder={props.label} value={words} onInput={(e) => setWords(e.currentTarget.value)} />
+      <p class="fine">Starting or planning can use your subscription or API credits.</p>
       <button type="button" class="btn sm" aria-pressed={planning} disabled={busy} onClick={()=>{setPlanning(!planning);box.current?.focus();}}>Plan with Agent</button>{" "}
       {planning&&<p class="fine">Describe your idea or include the existing project’s location. The Agent will prepare a plan for review. This can use your subscription or API credits. Implementation and chat wait until you resume the Product.</p>}
       <SpecFile append={text=>setWords(old=>old?old+"\n\n"+text:text)}/>
@@ -226,7 +230,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
           <div class="remote more">
             <label class="tick">
               <input type="checkbox" checked={planning||halted} disabled={planning} onChange={(e) => setHalted(e.currentTarget.checked)} />
-              Start it paused: no work begins until you press Resume
+              Prepare the plan now. Wait for Resume before implementation.
             </label>
           </div>
         </details>
@@ -239,7 +243,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
             <input id="bring-branch" class="in" value={branch} onInput={(e) => setBranch(e.currentTarget.value)} placeholder="none: a new branch, provost-main-line; its own main is left alone" autocomplete="off" spellcheck={false} />
             <label class="tick">
               <input type="checkbox" checked={planning||halted} disabled={planning} onChange={(e) => setHalted(e.currentTarget.checked)} />
-              Start it paused: no work begins until you press Resume
+              Prepare the plan now. Wait for Resume before implementation.
             </label>
           </div>
         </details>
@@ -273,8 +277,8 @@ export function NewProduct(props: BoxProps) {
   return (
     <WordsBox
       {...props}
-      title="A new Product"
-      aside="Type or paste the spec. Provost names it from your words. Nothing else is asked."
+      title="New Product"
+      aside="Describe what you want or paste a specification."
       label="Your words, or a spec you paste"
       example={null}
       start="Start"
@@ -291,8 +295,8 @@ export function BringIn(props: BoxProps) {
   return (
     <WordsBox
       {...props}
-      title="Bring in an existing Product"
-      aside="Say where it is and what you want. Nothing else is asked."
+      title="Bring in a Product"
+      aside="Include the repository location and what you want to accomplish."
       label="Where it is, and what you want of it, in your words."
       example={BRING_EXAMPLE}
       start="Bring it in"

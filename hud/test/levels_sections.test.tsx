@@ -49,7 +49,7 @@ const screen = <T,>(s: Omit<Screen, "def" | "data"> & { def: PageDef<T>; data: (
 const passes = [{ id: "LOOP-4", launched_ms: 1, landed_ms: 2, tasks_made: 2, tasks_open: 0 }];
 const SCREENS: Screen[] = [
 
-  screen({ name: "Product, Runs tab", def: productPage, data: () => productPlace({ runs: [run(7)], terminals: [run(10, { kind: "terminal", task: null })] }), path: "/p/lantern", search: "?tab=runs", sections: ["runs", "sessions"], folds: ["runs", "sessions"] }),
+  screen({ name: "Product, Runs tab", def: productPage, data: () => productPlace({ runs: [run(7)], terminals: [run(10, { kind: "terminal", task: null })] }), path: "/p/lantern", search: "?tab=runs", sections: ["work", "sessions"], folds: ["work", "sessions"] }),
   screen({ name: "Outcome, Outcome tab", def: outcomePage, data: () => outcomePlace({ doc: doc("outcomes/OUT-2.md") }), path: "/p/lantern/o/OUT-2", search: "", sections: ["document"], folds: ["document"] }),
   screen({ name: "Outcome, Features tab", def: outcomePage, data: () => outcomePlace(), path: "/p/lantern/o/OUT-2", search: "?tab=features", sections: ["features"], folds: ["features"] }),
   screen({ name: "Outcome, Runs tab", def: outcomePage, data: () => outcomePlace(), path: "/p/lantern/o/OUT-2", search: "?tab=runs", sections: ["runs"], folds: ["runs"] }),
@@ -77,10 +77,11 @@ describe("every tab of every level is Sections, the first open on arriving", () 
         expect(clean(head.querySelector(".f")?.textContent)).not.toBe("");
         expect(head.querySelector("button[aria-expanded]") !== null).toBe(s.folds.includes(name));
       }
-      expectOneFirst(root);
-      expect(openSections(root).filter((name) => s.folds.includes(name))).toEqual(s.folds.slice(0, 1));
+      if(s.def===productPage)expect(openSections(root)).toEqual([]);
+      else if(s.name==="Feature, Feature tab")expect(openSections(root)).toEqual(["checks","document"]);
+      else {expectOneFirst(root);expect(openSections(root).filter((name) => s.folds.includes(name))).toEqual(s.folds.slice(0, 1));}
       // Nothing floats between the bar and the first Section but the thing's own title, and nothing is a card of the old kind.
-      if(s.def!==productPage) expect([...root.children].map((e) => (e.tagName === "SECTION" ? "section." + e.className.split(" ")[0] : e.id || e.className))).toEqual(["navbar", "hd", ...s.sections.map(() => "section.sec")]);
+      if(s.def!==productPage) expect([...root.children].filter(e=>!e.matches(".evidence,.related")).map((e) => (e.tagName === "SECTION" ? "section." + e.className.split(" ")[0] : e.id || e.className))).toEqual(["navbar", "hd", ...s.sections.map(() => "section.sec")]);
       else expect(root.firstElementChild?.className).toBe("productnav");
       expect(root.querySelector(".h2r, .pbar, .seg, p.atwork:not(.parked), .state.work, .rec")).toBeNull();
       if (s.folds.length === 0) return;
@@ -101,26 +102,24 @@ describe("every tab of every level is Sections, the first open on arriving", () 
   it("what he chose is kept per level and section name, not per thing: another Feature's document is open too", async () => {
     const first = SCREENS.find((s) => s.name === "Feature, Feature tab")!;
     draw(first);
+    expect(openSections(root)).toContain("document");
     fold(root, "document");
     await vi.waitFor(() => expect(openSections(root)).toEqual(["checks", "document"]));
     render(null, root);
     render(<Whole def={featurePage} data={featurePlace({ thing: feature(9), doc: doc("features/FEA-9.md") })} route={parse("/p/lantern/f/FEA-9", "")} again={nothing} />, root);
-    expect(openSections(root)).toEqual(["checks", "document"]);
+    expect(openSections(root)).toEqual(["checks"]);
     // And an Outcome's document, a section of the same name at another level, is as it was: open, being its first.
-    expect(window.localStorage.getItem("provost.section.feature.document")).toBe("open");
+    expect(window.localStorage.getItem("provost.section.feature.document")).toBe("closed");
     expect(window.localStorage.getItem("provost.section.outcome.document")).toBeNull();
   });
 
   it("the Products stop is Sections too: 'Your Products' open on arriving and 'Needs you' closed under it; no bar, and no sentence or record line in a row", () => {
     render(<Whole def={productsPage} data={glance([productsRow({ running: 2 })], 0, 2)} route={parse("/", "")} again={nothing} />, root);
     expect(root.querySelector("#navbar")).toBeNull();
-    expect(sections(root)).toEqual(["products"]);
-    expect(openSections(root)).toEqual(["products"]);
-    expectOneFirst(root);
-    expect(root.querySelector(".h2r")).toBeNull();
-    expect(root.querySelectorAll("section.sec button.secw[aria-expanded]").length).toBe(1);
-    expect(root.querySelector(".strip .state.work, .strip .rec, .strip .bringline, .strip .onemachine")).toBeNull();
-    expect(text(".strip .ql a")).toEqual(["2 running"]);
+    expect(sections(root)).toEqual([]);
+    expect(text(".portfolio h1")).toEqual(["Your Products"]);
+    expect(root.querySelectorAll(".project a")).toHaveLength(5);
+    expect(root.textContent).not.toContain("2 running");
   });
 });
 

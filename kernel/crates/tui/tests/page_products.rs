@@ -50,10 +50,12 @@ fn with_no_product_the_first_screen_says_so() {
     // "Needs you (0)" keeps its number and opens nothing.
     walk.keys("1");
     assert_eq!(walk.way(), ["Products"]);
-    // With no Product there is nothing to speak about: Tab says the HUD's sentence.
     walk.keys("\t");
-    assert_eq!(walk.app.mode_name(), "menu");
-    walk.sees("There is no Product yet. Make one, and what").sees("you say here is about it.");
+    assert_eq!(walk.app.mode_name(), "typing");
+    walk.sees("About New Product");
+    walk.type_text("A reading app");
+    walk.keys("\n").holds();
+    walk.sees("New Product").sees("A reading app").sees("Start it");
 }
 
 #[test]

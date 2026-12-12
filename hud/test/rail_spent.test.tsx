@@ -112,6 +112,8 @@ describe("a spent budget, said by the box", () => {
       "GET /api/conversation": () => conversation([], { frame: frame([PRODUCTS, LANTERN], { banner: banner({ spent: spentOf({ release: "REL-2", cap_cents: 100000, room_cents: -1 }) }) }) }),
     });
     await draw(frame([PRODUCTS], { change: null }), "/");
+    await until("the Product can be selected",()=>root.querySelectorAll("#talk .lvm button").length===2);
+    root.querySelectorAll<HTMLButtonElement>("#talk .lvm button")[1]!.click();
     await until("the line is drawn", () => line() !== null);
     expect(clean(line()!.textContent)).toBe(WORDS);
     expect(line()!.querySelector("a")!.getAttribute("href")).toBe("/p/lantern/r/REL-2#budget");

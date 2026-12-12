@@ -118,7 +118,9 @@ quality  = correctness x speed
 
 Lantern's Release runs from 1 March to 20 March, and it is the end of 8 March: 8 / 20 = 0.400. The budget is $1,000, with $200 spent before the Release began and $600 spent now: 400 / 800 = 0.500. Four of 10 Features are done: 0.400. Three of the 4 passed: 0.750. The speed checks passed 9 of 10 and 7 of 10: 0.800. Quality is 0.750 x 0.800 = 0.600. Velocity is 0.500 - (0.400 x 0.600) = +0.260.
 
-The HUD shows "+0.260 ~" with "behind" under it. A "~" after a figure means part of it is estimated, here the money spent. Until a check has run, quality counts as 1 and the HUD says "quality not measured". With no dates and no budget, it says "no figures yet". A Product's Velocity is the same sum over all its dated Releases together.
+The HUD shows "+0.260 ~" with "behind" under it. A "~" after a figure means part of it is estimated, here the money spent. Until a check has run, quality counts as 1 and the HUD says "quality not measured". A Product's Velocity compares all its dated Releases together.
+
+When there is no dated plan, Product Velocity shows the percentage of active Features completed, including unassigned Features. A Release with neither dates nor budget uses the same calculation for its own Features. Three done out of ten reads **30% complete**. There is no ahead or behind judgment. Dropped Features are excluded. With no Features there is no percentage.
 
 Time and budget are tracked at the Product and the Release. No agent is given a budget or a time of its own. Work stops when the time or the budget is reached, and goes on when you raise the budget or move the date.
 
@@ -142,7 +144,7 @@ estimate = today + Features left / ((Features done - Features regressed) / 3 day
 
 It counts the last three days, in Releases that have both dates. A Feature has regressed when it was done and is not done any more. Lantern has 6 Features left at noon on 9 March. In the last three days 4 were done and 1 went back: (4 - 1) / 3 = 1 a day, so 6 days. The HUD shows "03-15 ~" with "due 03-20" under it: month and day, five days ahead of the due date.
 
-It always carries "~". The date is only the last three days' rate carried forward. It does not know how big each Feature is. With no net progress in three days it says "no date at this rate". With no dated Release it says "no figures yet".
+It always carries "~". The date is only the last three days' rate carried forward. It does not know how big each Feature is. With no net progress in three days it says "no date at this rate". With no dated Release it uses the same active Features as the completion percentage. It can project a finish date without a due date.
 
 The HUD also shows counts, such as "needs you" and "Features left". They are counts, not metrics.
 

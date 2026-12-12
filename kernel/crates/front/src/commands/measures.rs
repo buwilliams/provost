@@ -87,7 +87,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                     Some(Outside { id: release.id.clone(), name: release.name.clone(), href: seen.href(kind::RELEASE, &release.id)?, features })
                 })
                 .collect(),
-            features: seen.feature_rows(seen.rows.features.iter().filter(|feature| in_dated(&feature.release))),
+            features: seen.feature_rows(seen.rows.features.iter().filter(|feature| dated.is_empty() || in_dated(&feature.release))),
             no_figures_yet,
             approx_why: seen.approx_why(),
         })

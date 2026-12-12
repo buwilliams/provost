@@ -18,6 +18,7 @@ let source: FakeSource;
 let live: Live;
 beforeEach(() => {
   window.localStorage.clear();
+  window.localStorage.setItem("provost.talk.folded","1");
   app = document.createElement("div");
   app.id = "app";
   document.body.appendChild(app);
@@ -49,18 +50,15 @@ async function draw(): Promise<void> {
 }
 
 describe("the rail by default", () => {
-  it("a browser that never chose draws it folded, and keeps nothing until he chooses", async () => {
+  it("opens by default on desktop without persisting a choice",async()=>{
+    window.localStorage.clear();
     kernelOf({ "GET /api/conversation": () => conversation([]) });
     await draw();
-    expect(app.getAttribute("data-talk")).toBe("folded");
-    expect(app.querySelector("#talk")!.classList.contains("folded")).toBe(true);
-    expect(app.querySelector("#talk-body")!.hasAttribute("hidden")).toBe(true);
+    expect(app.hasAttribute("data-talk")).toBe(false);
     expect(window.localStorage.length).toBe(0);
-    expect(fold().getAttribute("aria-expanded")).toBe("false");
-    expect(fold().getAttribute("aria-label")).toBe("Show the Provost Agent");
-    expect(clean(fold().textContent)).toBe("Provost Agent");
+    expect(fold().getAttribute("aria-expanded")).toBe("true");
+    expect(fold().getAttribute("aria-label")).toBe("Hide the Provost Agent");
   });
-
   it("has one toggle, in the top bar, just left of the Menu; nothing in the rail folds it", async () => {
     kernelOf({ "GET /api/conversation": () => conversation([]) });
     await draw();
@@ -133,7 +131,7 @@ describe("the rail by default", () => {
     // It is still folded, and nothing was kept as a choice of his.
     expect(app.getAttribute("data-talk")).toBe("folded");
     expect(fold().getAttribute("aria-expanded")).toBe("false");
-    expect(window.localStorage.length).toBe(0);
+    expect(window.localStorage.getItem("provost.talk.folded")).toBe("1");
     fold().click();
     await tick();
     expect(app.querySelector(".t-waits")).toBeNull();

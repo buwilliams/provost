@@ -116,29 +116,27 @@ describe("history, as Sections", () => {
   it("with nothing about the record to say, History is the one Section, open, under the page's head", () => {
     draw(read());
     expect(text("#navbar .tabs a.on")).toEqual(["History"]);
-    expect(sections(root)).toEqual(["history"]);
-    expectOneFirst(root);
-    expect(heads()).toEqual(["▾Activity · newest: change 142"]);
-    expect(text("table.hist tbody td.id")).toEqual(["142", "141"]);
-    expect(root.querySelector(".hd")?.nextElementSibling?.matches(".tools")).toBe(true);
+    expect(sections(root)).toEqual([]);
+    expect(text(".overviewHead h1")).toEqual(["Activity"]);
+    expect(text("table.hist tbody small.id")).toEqual(["142", "141"]);
+    expect(root.querySelectorAll(".overviewHead .tools")).toHaveLength(1);
   });
 
   it("what Provost noticed is a Section under it, closed until he opens it, and it stays open on his next visit", async () => {
     draw(read({ said: SAID, said_before: 0, moved: null }));
-    expect(sections(root)).toEqual(["history", "noticed"]);
-    expectOneFirst(root);
-    expect(openSections(root)).toEqual(["history"]);
-    expect(heads()[1]).toBe("▸What Provost noticed · 1");
+    expect(sections(root)).toEqual(["noticed"]);
+    expect(openSections(root)).toEqual([]);
+    expect(heads()[0]).toBe("▸What Provost noticed · 1");
     await foldTo(root, "noticed", true);
     expect(text("ul.noticed li")).toEqual(["03-21 12:00 A file was put back from the last commit."]);
     render(null, root);
     draw(read({ said: SAID, said_before: 0, moved: null }));
-    expect(openSections(root)).toEqual(["history", "noticed"]);
+    expect(openSections(root)).toEqual(["noticed"]);
   });
 
   it("while the remote stands moved by another hand, the record is the first Section, open and loud, and History is closed under it", () => {
     draw(read({ said: SAID, said_before: 0, moved: MOVED }));
-    expect(sections(root)).toEqual(["record", "history", "noticed"]);
+    expect(sections(root)).toEqual(["record","noticed"]);
     expectOneFirst(root);
     expect(openSections(root)).toEqual(["record"]);
     expect(heads()[0]).toBe("▾The record · moved by another hand");
@@ -150,10 +148,10 @@ describe("history, as Sections", () => {
   it("one thing's history says how many changes, links the whole Product's at the header's right, and draws nothing of the record", () => {
     const data = { ...read({ said: SAID, said_before: 0, moved: MOVED }), frame: frame([PRODUCTS, { stop: "product", id: "lantern", name: "Lantern", href: "/p/lantern" }]) };
     draw(data, "?thing=FEA-8");
-    expect(sections(root)).toEqual(["history"]);
-    expect(heads()).toEqual(["▾Activity · 2 changes"]);
-    expect(text("section.sec .secr a")).toEqual(["The whole Product's history"]);
-    expect(root.querySelector("section.sec .secr a")?.getAttribute("href")).toBe("/p/lantern/history");
+    expect(sections(root)).toEqual([]);
+    expect(text(".overviewHead h1")).toEqual(["Activity · FEA-8"]);
+    expect(text(".overviewHead .tools a")).toEqual(["All activity"]);
+    expect(root.querySelector(".overviewHead .tools a")?.getAttribute("href")).toBe("/p/lantern/history");
   });
 });
 

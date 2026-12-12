@@ -173,7 +173,7 @@ describe("a thing with no document is not a blank screen", () => {
     render(<Whole def={outcomePage} data={outcomePlace()} route={parse("/p/lantern/o/OUT-2", "")} again={nothing} />, root);
     expect(sections(root)).toEqual(["document"]);
     expect(openSections(root)).toEqual(["document"]);
-    expect(text("section.sec .sech")).toEqual(["▾Its document · none written yet"]);
+    expect(text("section.sec .sech")).toEqual(["▾Specification · none written yet"]);
     expect(text("section.sec .secb")).toEqual(["No document is written for it yet."]);
     expectOneFirst(root);
   });
@@ -320,16 +320,16 @@ describe("a Feature the agents parked is said where he arrives", () => {
     expect(workFact(parked)).toBe("none running · 1 parked");
     render(<Whole def={productPage} data={productPlace({ work: parked })} route={parse("/p/lantern", "")} again={nothing} />, root);
     const runs = [...root.querySelectorAll(".productnav a")].find((a) => clean(a.textContent).startsWith("Runs"))!;
-    expect(runs.querySelector(".dot")).not.toBeNull();
+    expect(runs.querySelector(".dot")).toBeNull();
   });
 
   it("its Products row says how many, as a link to its Runs tab", () => {
     render(<productsPage.View data={glance([productsRow({ work: parked })], 0)} route={parse("/", "")} again={nothing} />, root);
-    expect(text(".strip .ql a.parked")).toEqual(["1 parked"]);
-    expect(root.querySelector(".strip .ql a.parked")!.getAttribute("href")).toBe("/p/lantern?tab=runs#work");
+    expect(text(".project .update a[href*=runs]")).toEqual(["1 parked"]);
+    expect(root.querySelector(".project .update a[href*=runs]")!.getAttribute("href")).toBe("/p/lantern?tab=runs#work");
     render(null, root);
     render(<productsPage.View data={glance([productsRow()], 0)} route={parse("/", "")} again={nothing} />, root);
-    expect(root.querySelector(".strip .ql a.parked")).toBeNull();
+    expect(root.querySelector(".project .update a[href*=runs]")).toBeNull();
   });
 });
 
@@ -340,7 +340,7 @@ describe("one loud thing for one trouble, on a Products row", () => {
     expect(loudWords(productsRow({ work: idle }), true)).toEqual([]);
     const stopped = banner({ stopped: { what: "product_cap", thing: null, since_ms: null } });
     render(<productsPage.View data={glance([productsRow({ banner: stopped, work: idle })], 0)} route={parse("/", "")} again={nothing} />, root);
-    expect(text(".strip .m.need .stopmark")).toEqual(["stopped: budget"]);
+    expect(text(".project .stopmark")).toEqual(["stopped: budget"]);
     expect(root.querySelector(".strip .state.work.loud")).toBeNull();
     // No red lead line over the list either: what needs him is a quiet fact of the second Section.
     expect(root.querySelector("p.lede .a, section.sec .f.loud")).toBeNull();

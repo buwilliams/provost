@@ -16,7 +16,7 @@ export function destinations(base: string) {
     Settings: tab("settings"),
   };
 }
-export function ProductNav({ frame, route, runs }: { frame: Frame; route: Route; runs?: { count: number; attention: boolean } }) {
+export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?: { count: number; attention: boolean } }) {
   const b = frame.banner;
   if (!b) return null;
   const items = destinations(withLine(b.product.href, { v: route.line ?? undefined }));
@@ -44,17 +44,6 @@ export function ProductNav({ frame, route, runs }: { frame: Frame; route: Route;
       {Object.entries(items).map(([name, url]) => (
         <a class="destination" key={name} href={url} aria-current={name === active ? "page" : undefined}>
           {name}
-          {name === "Runs" && runs && (
-            <>
-              {runs.count > 0 && <span class="n"> ({runs.count})</span>}
-              {runs.attention && (
-                <span class="dot" aria-label="Work needs attention">
-                  {" "}
-                  •
-                </span>
-              )}
-            </>
-          )}
           {name === "Needs you" && b.needs.open > 0 ? " (" + b.needs.open + ")" : ""}
         </a>
       ))}

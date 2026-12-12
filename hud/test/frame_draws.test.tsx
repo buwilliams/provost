@@ -57,7 +57,7 @@ describe("the frame, drawn from a Frame", () => {
     draw(frame([PRODUCTS, LANTERN], { stand_in: true }), false);
     const bar = root.querySelector("#where")!;
     expect([...bar.children].map((e) => e.tagName + "." + e.className)).toEqual(["A.mark", "SPAN.lbl", "NAV.crumbs", "SPAN.right"]);
-    expect([...bar.querySelector(".right")!.children].map((e) => e.className)).toEqual(["standin", "notlive", "t-fold", "t-live", "menuw"]);
+    expect([...bar.querySelector(".right")!.children].map((e) => e.className)).toEqual(["when", "standin", "notlive", "t-fold on", "t-live", "menuw"]);
     expect(root.querySelector(".clock")).toBeNull();
     expect(root.querySelector("#where .mark")?.getAttribute("href")).toBe("/");
     // The toggle of the rail is here and nowhere else.
@@ -230,7 +230,7 @@ describe("the frame, drawn from a Frame", () => {
     root.querySelector<HTMLButtonElement>(".menub")?.click();
     await new Promise((done) => setTimeout(done, 0));
     // The frame alone was given no page: there is no "Here".
-    expect(text("#menu .gh")).toEqual(["Lantern", "Provost"]);
+    expect(text("#menu .gh")).toEqual(["Product tools · Lantern", "Provost"]);
     const links = [...root.querySelectorAll<HTMLAnchorElement>("#menu a")];
     expect(links.map((a) => [a.querySelector("b")?.textContent, a.getAttribute("href")])).toEqual([
       ["What needs you", "/p/lantern?tab=needs"],
@@ -244,9 +244,11 @@ describe("the frame, drawn from a Frame", () => {
       ["Variations, side by side", "/p/lantern/variations"],
       ["Activity", "/p/lantern/history"],
       ["Leaving", "/p/lantern/leaving"],
+      ["Products","/"],["New Product","/#new"],["Bring in a Product","/#bring"],
       ["Coding agent sessions", "/terminals"],
       ["Machines", "/machines"],
       ["Tokens", "/tokens"],
+      ["Provost guide ↗", "https://github.com/buwilliams/provost#readme"],
     ]);
     // Each entry is one line; what it is, is said on hover.
     expect(links.every((a) => a.children.length === 1 && (a.getAttribute("title") ?? "") !== "")).toBe(true);

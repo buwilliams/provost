@@ -127,7 +127,7 @@ describe("the report for those who fund the work", () => {
     const stalled = reportRead({ estimate: estimate({ date: null, reason: "no_rate", done_3d: 0, regressed_3d: 0, rate_per_day: 0 }) });
     expect(line(stalled, "To completion")).toBe("3 Features not done. 0 a day over the last three days, against 0.15 a day needed. There is no date at this rate.");
     const done = reportRead({ estimate: estimate({ date: null, reason: "nothing_left", left: 0 }) });
-    expect(line(done, "To completion")).toBe("Nothing is left to do in the dated Releases.");
+    expect(line(done, "To completion")).toBe("All counted Features are complete.");
   });
 
   it("says what it rests on: the age of his cost figure, that the date is a rate, and when it stood", () => {

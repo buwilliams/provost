@@ -132,17 +132,16 @@ describe("a Product's work, in one sentence", () => {
       render(<Whole def={productPage} data={going} route={parse("/p/lantern", tab)} />, root);
       expect(root.querySelector(".pbar")).toBeNull();
       expect(root.textContent).not.toContain("2 agents running.");
-      expect(text(".productnav a[href$=runs]")).toEqual(["Runs (2)"]);
+      expect(text(".productnav a[href$=runs]")).toEqual(["Runs"]);
       expect(root.querySelector(".productnav .dot")).toBeNull();
     }
-    expect(text("section.sec#work .sech")).toEqual(["▾Runs · 2 running"]);
-    expect(text("dl.workstrip .wf")).toEqual(["Running2", "Features ready3"]);
+    expect(text("section.sec#work .sech")).toEqual(["▸Work details · 2 running"]);
     const here = (data: ReturnType<typeof productPlace>) => {
       render(<div id="menu">{productPage.menu?.(data, parse("/p/lantern", ""), { again: nothing, close: nothing })}</div>, root);
       return text("#menu button.go");
     };
     // While runs are going he can stop them; waking is offered when nothing is.
-    expect(here(going)).toEqual(["Pause", "Halt everything here"]);
+    expect(here(going)).toEqual(["Pause", "Halt"]);
     const held = productPlace({ work: work({ hold: "halted", hold_since_ms: T0 }) });
     render(<Whole def={productPage} data={held} route={parse("/p/lantern", "?tab=runs")} />, root);
     expect(text("dl.workstrip .wf.loud")).toEqual(["Haltedby you since 12:00 Resume"]);
@@ -180,11 +179,11 @@ describe("a Product's work, in one sentence", () => {
     expect(hrefs("dl.workstrip [data-figure=parked] a")).toEqual(["/p/lantern/f/FEA-9", "/p/lantern/f/FEA-11"]);
     expect([...root.querySelectorAll("dl.workstrip .wf.loud")].map((e) => e.getAttribute("data-figure"))).toEqual(["idle", "notpushed", "machine"]);
     // What he should not have to look for is a dot on the Runs tab, and the Section's fact is loud, open or closed.
-    expect(root.querySelector('.productnav a[href$="tab=runs"] .dot')).not.toBeNull();
+    expect(root.querySelector('.productnav a[href$="tab=runs"] .dot')).toBeNull();
     expect(root.querySelector("section.sec#work .f.loud")).not.toBeNull();
     // The Features tab's fact carries the counts the sentence gave.
     render(<Whole def={productPage} data={productPlace({ work: busy })} route={parse("/p/lantern", "?tab=features")} />, root);
-    expect(text("p")).toContain("4 · 4 ready · 2 parked · 2 need your answer · 1 waits on a due date");
+    expect(text(".overviewHead h1")).toEqual(["Features"]);
   });
 
   it("links a spent budget's figure to the Release whose budget it is", () => {
@@ -212,7 +211,7 @@ describe("a Product's work, in one sentence", () => {
     expect(text("h1.verdict")).toEqual([]);
     // The row says no sentence of it: how many run is a figure, and the hold is the same mark as the banner's.
     expect(root.querySelector(".strip .state.work")).toBeNull();
-    expect([...root.querySelectorAll(".rows > .strip")].map((strip) => [text2(strip, ".ql a.running"), text2(strip, ".m.need .stopmark")])).toEqual([[["2 running"], []], [[], ["halted"]]]);
+    expect([...root.querySelectorAll(".rows > .project")].map((strip) => [text2(strip, ".ql a.running"), text2(strip, ".stopmark")])).toEqual([[[], []], [[], ["halted"]]]);
   });
 });
 
@@ -223,11 +222,12 @@ describe("runs on the pages down the rail", () => {
     render(<productPage.View data={productPlace({ runs: rows })} route={parse("/p/lantern", "")} again={nothing} />, root);
     expect(root.querySelector(".card.runs, .runs.bare")).toBeNull();
     render(<productPage.View data={productPlace({ runs: rows })} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
-    expect(text("section.sec#work .sech .t")).toEqual(["Runs"]);
+    expect(text(".overviewHead h1")).toEqual(["Runs"]);
     expect(productPage.first?.(productPlace({ runs: rows }), parse("/p/lantern", "?tab=runs"))).toBe("/p/lantern/run/RUN-8");
     expect(hrefs(".runs.bare td.id a")).toEqual(["/p/lantern/run/RUN-8", "/p/lantern/run/RUN-7", "/p/lantern/run/RUN-5", "/p/lantern/run/RUN-3", "/p/lantern/run/RUN-9"]);
-    expect(text(".runs.bare td.st2")).toEqual(["not started: the machine is full", "at work, 4 min, running: cargo test", "ended, finishedBuilt. · 03-21 11:00", "ended: its agents were still at work03-21 11:00", "its machine is not heard from since 11:59"]);
-    expect(text(".runs.bare td.n .amount")).toEqual(["", "", "$0.42", "$0.03", ""]);
+    expect(text(".runs.bare td.st2 .badge")).toEqual(["not started: the machine is full", "at work, 4 min", "ended, finished", "ended: its agents were still at work", "its machine is not heard from since 11:59"]);
+    expect(text(".runs.bare td.update div")).toEqual(["—", "cargo test", "Built. · 03-21 11:00", "03-21 11:00", "cargo test"]);
+    expect(text(".runs.bare td.st2 .amount")).toEqual(["", "", "$0.42", "$0.03", ""]);
     expect(text(".runs.bare td.wh small")).toEqual(["worker · builder", "worker · builder", "worker · builder", "session", "worker · builder · on the loft"]);
     expect(root.querySelectorAll(".runs.bare button.halt").length).toBe(3);
     expect(root.querySelectorAll(".runs.bare tr.loud").length).toBe(1);
@@ -236,8 +236,8 @@ describe("runs on the pages down the rail", () => {
   it("opens the whole list by `runs`, a page at a time", async () => {
     const k = kernel((address) => (address.includes("before=RUN-2") ? { frame: productPlace().frame, runs: [ended(1, "finished")], more: false } : { frame: productPlace().frame, runs: [run(7), ended(2, "finished")], more: true }));
     vi.stubGlobal("fetch", k.fetch);
-    render(<productPage.View data={productPlace({ runs: [run(7)] })} route={parse("/p/lantern", "?v=2&tab=runs")} again={nothing} />, root);
-    root.querySelector<HTMLButtonElement>("button.allruns")!.click();
+    render(<productPage.View data={productPlace({ runs: [run(7), ...[6,5,4,3,2].map(n=>ended(n,"finished"))] })} route={parse("/p/lantern", "?v=2&tab=runs")} again={nothing} />, root);
+
     await vi.waitFor(() => expect(text(".runs.bare td.id")).toEqual(["RUN-7", "RUN-2"]));
     expect(k.asked).toEqual(["/api/runs?product=lantern&line=2"]);
     root.querySelector<HTMLButtonElement>("button.older")!.click();

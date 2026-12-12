@@ -47,14 +47,14 @@ export function Menu(props: { frame: Frame | null; route?: Route | null; place?:
   return (
     <div id="menu" class="on" role="menu">
       {here !== null && (
-        <div class="grp here" role="group" aria-label={"Here" + (props.place != null ? ": " + props.place : "")}>
-          <div class="gh">Here{props.place != null && <> &middot; {props.place}</>}</div>
+        <details class="grp here" open={product===null} aria-label={"Here" + (props.place != null ? ": " + props.place : "")}>
+          <summary class="gh">Here{props.place != null && <> &middot; {props.place}</>}</summary>
           <div class="gb">{here}</div>
-        </div>
+        </details>
       )}
       {product !== null && (
-        <div class="grp product" role="group" aria-label={product.name}>
-          <div class="gh">{product.name}</div>
+        <details class="grp product" aria-label={product.name}>
+          <summary class="gh">Product tools · {product.name}</summary>
           <div class="gb">
             {toConfirm !== null && <Entry title={"Confirm what Provost made of " + product.name} href={toConfirm} words="What Provost made of it from your words, or brought in: read it, and say it reads right. Nothing waits on it." close={close} />}
             {!needsHere && <Entry title="What needs you" href={productTab(product.href, "needs")} words="The open questions, those that pause work first." close={close} />}
@@ -69,14 +69,18 @@ export function Menu(props: { frame: Frame | null; route?: Route | null; place?:
             {!atProduct && <Entry title="Activity" href={pageUnder(product.href, "history")} words="Every change to the record, newest first." close={close} />}
             <Entry title="Leaving" href={pageUnder(product.href, "leaving")} words="What goes on without you, and what would stop it." close={close} />
           </div>
-        </div>
+        </details>
       )}
       <div class="grp provost" role="group" aria-label="Provost">
         <div class="gh">Provost</div>
         <div class="gb">
+          <Entry title="Products" href="/" words="Your Products" close={close}/>
+          <Entry title="New Product" href="/#new" words="Start with your words or a spec" close={close}/>
+          <Entry title="Bring in a Product" href="/#bring" words="Start with an existing project" close={close}/>
           <Entry title="Coding agent sessions" href="/terminals" words="Your own sessions that are open. Find one again, or end it." close={close} />
           <Entry title="Machines" href="/machines" words="Where runs work. Add a runner on another machine." close={close} />
           <Entry title="Tokens" href="/tokens" words="What an agent signs in with. Made and struck by you." close={close} />
+          <a role="menuitem" href="https://github.com/buwilliams/provost#readme" target="_blank" rel="noopener" title="Open the Provost guide" onClick={close}><b>Provost guide ↗</b></a>
           <form method="post" action="/signout">
             <button type="submit" role="menuitem">
               <b>Sign out</b>

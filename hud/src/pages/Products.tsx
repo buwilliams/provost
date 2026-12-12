@@ -1,26 +1,18 @@
-// The glance: the Products stop. One row for each Product, drawn from what the kernel gives.
-// It has no tabs and no bar: its two parts are Sections that fold, as on every other screen ("Your Products", open
-// on arriving, and "Needs you", every open question across the Products). "Halt everything" is in the one Menu while anything runs; a Product's Configure
-// and its variations side by side are in the Menu once he is inside the Product.
-// A row says no sentence of its work (item 262): where the work is stopped, or its record takes no change, is the
-// one short mark in the row's Needs you cell, the same mark as the banner's; what "~" means is on the "~" itself.
-
-import { useState } from "preact/hooks";
+import { useState, useEffect } from "preact/hooks";
 import { change, read } from "../api";
 import type { Made, PlaceAt, ProductsRow, ShutRow } from "../api";
 import type { MenuAt, PageDef, PageProps } from "../frame/page";
-import { estimateWords, minutes, needWords, signed, standardWords, standingWords, velocityFigure } from "../format";
+import { timeOf } from "../format";
 import { Mark, WORK, markOf } from "../frame/Mark";
-import { Approx } from "../parts/Approx";
-import { BringIn, BringLine, NewProduct, REMOTE } from "../parts/bring";
-import { Bars, Sparkline } from "../parts/charts";
+import { Figures } from "../parts/Figures";
+import { BringIn, BringLine, NewProduct } from "../parts/bring";
+
 import { tabHref } from "../parts/head";
-import { Section } from "../parts/Section";
+
 import { HaltMany } from "../parts/work";
 import { go } from "../router";
 import type { Route } from "../router";
 import "../parts/making.css";
-import "./products.css";
 
 type Glance = PlaceAt<"products">;
 
@@ -39,19 +31,17 @@ function LeavingLine(props: { products: ProductsRow[]; running: number }) {
   const noLimit = known.filter((p) => p.leaving!.unbounded);
   const thrashing = known.filter((p) => p.leaving!.thrashing);
   const safe = noLimit.length === 0 && thrashing.length === 0;
-  if (safe && props.running === 0 && known.some(p => p.work?.subscription_wait)) {
+  if (safe && props.running === 0 && known.some((p) => p.work?.subscription_wait)) {
     return <h1 class="verdict leave">Waiting for subscription usage to reset. Provost will retry automatically.</h1>;
   }
   if (safe) return null;
   return (
     <h1 class="verdict leave">
-      {noLimit.length>0?<>Work has no limit set · {named(noLimit)}</>:<>Agents are thrashing · {named(thrashing)}</>}
+      {noLimit.length > 0 ? <>Work has no limit set · {named(noLimit)}</> : <>Agents are thrashing · {named(thrashing)}</>}
       {noLimit.length > 0 && thrashing.length > 0 && <> Thrashing: {named(thrashing)}.</>}
     </h1>
   );
 }
-
-const PAGE = "products";
 
 /**
  * The three things of a Product's work that are loud and are no mark (the banner cannot know them): sessions that
@@ -70,167 +60,47 @@ export function loudWords(row: ProductsRow, stopped = false): string[] {
   return said;
 }
 
-function Figures(props: { row: ProductsRow }) {
-  const b = props.row.banner;
-  const velocity = velocityFigure(b.velocity.value);
-  const last = b.pace.last;
-  // One cell says it for all three only where none of the three has a figure: a Pace that is there is shown.
-  if (velocity === null && last === null) {
-    return (
-      <div class="m dim txt wide">
-        <div class="mh">Velocity &middot; Pace &middot; Estimate for completion</div>
-        <div class="mv">no figures yet</div>
-      </div>
-    );
-  }
-  const estimate = estimateWords(b.estimate);
-  const left = b.estimate.left === 1 ? "1 Feature left" : b.estimate.left + " Features left";
-  return (
-    <>
-      {velocity === null ? (
-        <a href={tabHref(props.row.href,"velocity","product")} class="m dim txt">
-          <div class="mh">Velocity</div>
-          <div class="mv">no figures yet</div>
-        </a>
-      ) : (
-        <a href={tabHref(props.row.href,"velocity","product")} class="m">
-          <div class="mh">Velocity</div>
-          <div class="mv">
-            {velocity}
-            {b.velocity.approx && <Approx why={b.approx_why} />}
-          </div>
-          <div class="mw">
-            {standingWords(b.velocity.standing)}
-            {b.velocity.quality.measured ? "" : " · quality not measured"}
-          </div>
-          <Sparkline points={props.row.trend} />
-        </a>
-      )}
-      {last === null ? (
-        <a href={tabHref(props.row.href,"pace","product")} class="m dim txt">
-          <div class="mh">Pace</div>
-          <div class="mv">no figures yet</div>
-        </a>
-      ) : (
-        <a href={tabHref(props.row.href,"pace","product")} class="m">
-          <div class="mh">Pace</div>
-          <div class="mv">{minutes(last.minutes)}</div>
-          <div class="mw">{standardWords(b.pace.standard_minutes)}</div>
-          <Bars loops={b.pace.loops} standard={b.pace.standard_minutes} />
-          <div class="ms">convergence {signed(last.convergence)}</div>
-        </a>
-      )}
-      {estimate.figure === null ? (
-        <a href={tabHref(props.row.href,"estimate","product")} class="m dim txt">
-          <div class="mh">Estimate for completion</div>
-          <div class="mv">{estimate.words}</div>
-        </a>
-      ) : (
-        <a href={tabHref(props.row.href,"estimate","product")} class="m">
-          <div class="mh">Estimate for completion</div>
-          <div class="mv">
-            {estimate.figure}
-            {estimate.approx && <Approx why={b.approx_why} />}
-          </div>
-          <div class="mw">{estimate.words}</div>
-          <div class="ms">{left}</div>
-        </a>
-      )}
-    </>
-  );
-}
-
-function Row(props: { row: ProductsRow; zone: string }) {
-  const row = props.row;
+function Row({ row, zone }: { row: ProductsRow; zone: string }) {
   const needs = row.banner.needs;
-  const rest = needs.open - needs.holding;
-  // What Provost made of it waits for him to confirm: said in the cell, though it is no ask.
-  const toConfirm = needs.to_vet ?? null;
-  const asks = needWords(needs.open, needs.holding);
+  const total = needs.open + (needs.to_vet ? 1 : 0);
   const runs = tabHref(row.href, "runs", "product") + "#" + WORK;
-  const mark = markOf(row.banner, props.zone);
+  const mark = markOf(row.banner, zone);
   const loud = loudWords(row, mark !== null && mark.what !== "record");
-  // Features the agents parked: nothing starts them again by itself and they are no ask, so the row says how many.
   const parked = row.work?.parked_features ?? 0;
-  // A Product on this machine only: said quietly, with the way to attach a remote (its Remote part, opened).
-  // Where a remote is already asked for, Needs you counts that and leads to it: it is not said twice.
-  const oneMachine = row.banner.record.state === "no_remote" && (needs.remote ?? null) === null;
-  // That it is his to confirm is said in the Needs you cell; the line is for what Provost is still doing with it.
-  const bring = row.bring !== null && row.bring.state !== "to_vet" ? row.bring : null;
+  const bring = row.bring?.state === "to_vet" || row.bring?.state === "vetted" ? null : row.bring;
+  const update = [row.work?.subscription_wait && "Subscription limit · " + row.work.subscription_wait, ...loud, parked && parked + " parked"].filter(Boolean).join(" · ");
   return (
-    <div class="strip">
-      <div class="subj">
-        <div class="kind">Product</div>
-        <div class="name">
-          <a href={row.href}>
-            {row.name}
-            <i>&rsaquo;</i>
-          </a>
-        </div>
-        {row.text !== null && <div class="state">{row.text}</div>}
-        {loud.length > 0 && (
-          <div class="state work loud">
-            <a href={runs} title="Open its runs.">
-              {loud.join(" \u00b7 ")}
-            </a>
-          </div>
+    <article class="project">
+      <a class="identity" href={row.href}>
+        <h2>
+          {row.name} <i>›</i>
+        </h2>
+        {row.text && <p>{row.text}</p>}
+        {row.outcomes_total ? (
+          <p>
+            <b>
+              {row.outcomes_achieved} of {row.outcomes_total} Outcomes achieved
+            </b>
+          </p>
+        ) : (
+          row.outcomes_total === 0 && <p>{row.banner.velocity.scope.of ? "No Outcomes with Features yet." : "No work planned yet."}</p>
         )}
-        {row.work?.subscription_wait && <a class="state" href={runs}>Subscription limit · {row.work.subscription_wait}</a>}
-        <BringLine bring={bring} />
-        <div class="ql chg">
-          {row.running > 0 && (
-            <a class="running" href={runs} title="Open its runs.">
-              {row.running} running
-            </a>
-          )}
-          {parked > 0 && (
-            <a class="parked" href={runs} title="Parked: no agent works them, and nothing starts them again by itself. They are named on its Runs tab.">
-              {parked} parked
-            </a>
-          )}
-
-          {oneMachine && (
-            <a class="onemachine" href={row.href + "#" + REMOTE} title="On this machine only: no remote is attached. Attach one here.">
-              this machine only &middot; attach a remote
-            </a>
-          )}
+      </a>
+      <Figures banner={row.banner} trend={row.trend} href={(key) => tabHref(row.href, key, "product")} />
+      <a class="metric need" href={needs.to_vet && !needs.open ? needs.to_vet : needs.href}>
+        <small>Needs you</small>
+        <b class={total ? "warn" : ""}>{total}</b>
+        <div>{needs.holding ? needs.holding + " holding up work" : needs.to_vet ? "1 to confirm" : needs.open ? "Can wait" : "Nothing pending"}</div>
+        {total > 0 && <p>Review →</p>}
+      </a>
+      {(mark || update || bring) && (
+        <div class="update">
+          <Mark banner={row.banner} zone={zone} />
+          {update && <a href={runs}>{update}</a>}
+          <BringLine bring={bring} />
         </div>
-      </div>
-      <Figures row={row} />
-      {/* As the banner's cell: the count and its words lead to the list, "1 to confirm" to what Provost made of it, the mark to where the work is set going again. */}
-      <div class={needs.holding > 0 ? "m need" : "m need calm"}>
-        <div class="mh">
-          <a class="nl" href={needs.href} title="Open the list of what needs you">
-            Needs you
-          </a>
-          <Mark banner={row.banner} zone={props.zone} />
-        </div>
-        <a class="mv" href={needs.href} title="Open the list of what needs you" aria-label={needs.open + " need you"}>
-          {needs.open}
-        </a>
-        <div class="mw">
-          {toConfirm !== null && (
-            <>
-              <a class="toconfirm" href={toConfirm} title={"Confirm what Provost made of " + row.name}>
-                1 to confirm
-              </a>
-              {needs.open > 0 && <span class="sep"> &middot; </span>}
-            </>
-          )}
-          {(toConfirm === null || needs.open > 0) && (
-            <a class="asks" href={needs.href}>
-              {asks}
-            </a>
-          )}
-        </div>
-        <div class="ms">{needs.holding > 0 && rest > 0 ? rest + (rest === 1 ? " pauses nothing" : " pause nothing") : ""}</div>
-        {needs.open > 0 && (
-          <a class="op" href={needs.href}>
-            Open the list
-          </a>
-        )}
-      </div>
-    </div>
+      )}
+    </article>
   );
 }
 
@@ -271,16 +141,13 @@ function ShutRowView(props: { row: ShutRow; again: () => void }) {
       <div class="m txt wide">
         <div class="mh">To bring it back</div>
         <div class="mw">
-          {row.remote !== null
-            ? "Press Bring in an existing Product and name its remote again: " + row.remote
-            : "It had no remote, so its record was on this machine only."}
+          {row.remote !== null ? "Press Bring in a Product and name its remote again: " + row.remote : "It had no remote, so its record was on this machine only."}
           {!row.missing && " What this machine still holds of it must be taken off first."}
         </div>
         {asking ? (
           <form class="off" onSubmit={submit}>
             <label>
-              Type its name, {row.name}, to take it off this machine:{" "}
-              <input class="in" value={typed} onInput={(e) => setTyped(e.currentTarget.value)} autocomplete="off" />
+              Type its name, {row.name}, to take it off this machine: <input class="in" value={typed} onInput={(e) => setTyped(e.currentTarget.value)} autocomplete="off" />
             </label>{" "}
             <button class="btn sm" type="submit" disabled={busy || typed !== row.name}>
               Take it off
@@ -306,13 +173,16 @@ function ShutRowView(props: { row: ShutRow; again: () => void }) {
 
 function View(props: PageProps<Glance>) {
   const page = props.data.page;
-  const [form, setForm] = useState<"new" | "in" | null>(null);
+  const [form, setForm] = useState<"new" | "in" | null>(() => (location.hash === "#new" ? "new" : location.hash === "#bring" ? "in" : null));
+  useEffect(() => {
+    if (location.hash === "#new" || location.hash === "#bring") setForm(location.hash === "#new" ? "new" : "in");
+  }, [props.route.address, location.hash]);
   const [made, setMade] = useState<Made | null>(null);
 
   /** Made, he is taken to what Provost is doing with it. One whose record was already at that place is said so here first. */
-  const [offset,setOffset]=useState(0);
-  const total=page.products.length+page.shut.length;
-  const start=Math.min(offset,Math.max(0,Math.floor((total-1)/25)*25));
+  const [offset, setOffset] = useState(0);
+  const total = page.products.length + page.shut.length;
+  const start = Math.min(offset, Math.max(0, Math.floor((total - 1) / 25) * 25));
   function started(answer: Made): void {
     setForm(null);
     if (answer.restored || answer.bring === null) {
@@ -323,24 +193,17 @@ function View(props: PageProps<Glance>) {
   return (
     <>
       <LeavingLine products={page.products} running={page.running} />
-      <Section
-        page={PAGE}
-        name="products"
-        title="Your Products"
-        fact={page.products.length + page.shut.length === 0 ? "none yet" : String(page.products.length + page.shut.length)}
-        first
-        bare
-        right={
-          <>
-            <button class="add new" type="button" aria-expanded={form === "new"} onClick={() => setForm("new")}>
-              + New Product
-            </button>
-            <button class="add in" type="button" aria-expanded={form === "in"} onClick={() => setForm("in")}>
-              Bring in an existing Product
-            </button>
-          </>
-        }
-      >
+      <div class="overviewHead portfolio">
+        <h1>Your Products</h1>
+        <div class="tools">
+          <button class="btn new" type="button" aria-expanded={form === "new"} onClick={() => setForm("new")}>
+            + New Product
+          </button>
+          <button class="btn in" type="button" aria-expanded={form === "in"} onClick={() => setForm("in")}>
+            Bring in a Product
+          </button>
+        </div>
+      </div>
       {page.products.length + page.shut.length === 0 && <p class="lede">There is no Product yet. Make the first one with &ldquo;+ New Product&rdquo;.</p>}
       {form === "new" && <NewProduct agents={page.agents} close={() => setForm(null)} again={props.again} made={started} />}
       {form === "in" && <BringIn agents={page.agents} close={() => setForm(null)} again={props.again} made={started} />}
@@ -353,20 +216,27 @@ function View(props: PageProps<Glance>) {
         </p>
       )}
       <div class="rows">
-        {page.products.slice(start,start+25).map((row) => (
+        {page.products.slice(start, start + 25).map((row) => (
           <Row key={row.id} row={row} zone={props.data.frame.zone} />
         ))}
-        {page.shut.slice(Math.max(0,start-page.products.length),Math.max(0,start+25-page.products.length)).map((row) => (
+        {page.shut.slice(Math.max(0, start - page.products.length), Math.max(0, start + 25 - page.products.length)).map((row) => (
           <ShutRowView key={row.id} row={row} again={props.again} />
         ))}
       </div>
-      {total>25&&<div class="turn">
-        <button class="btn" disabled={!start} onClick={()=>setOffset(start-25)}>Previous</button>
-        <span>{start+1}–{Math.min(total,start+25)} of {total}</span>
-        <button class="btn" disabled={start+25>=total} onClick={()=>setOffset(start+25)}>Next</button>
-      </div>}
-      </Section>
-
+      {total > 25 && (
+        <div class="turn">
+          <button class="btn" disabled={!start} onClick={() => setOffset(start - 25)}>
+            Previous
+          </button>
+          <span>
+            {start + 1}–{Math.min(total, start + 25)} of {total}
+          </span>
+          <button class="btn" disabled={start + 25 >= total} onClick={() => setOffset(start + 25)}>
+            Next
+          </button>
+        </div>
+      )}
+      <footer class="synced">Updated · {timeOf(props.data.frame.now_ms, "UTC")} UTC</footer>
     </>
   );
 }

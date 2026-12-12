@@ -99,6 +99,7 @@ export function Section(props: {
   loud?: boolean;
   /** It is the first section drawn on this screen: open on arriving, unless he chose otherwise. */
   first?: boolean;
+  initiallyOpen?: boolean;
   /** Its body is drawn with no card of its own: for a list whose rows are cards already (the Products). */
   bare?: boolean;
   /** An anchor: an address ending "#<id>" opens it, whatever is remembered, and goes to it. */
@@ -114,7 +115,7 @@ export function Section(props: {
 }) {
   const settled = useContext(Settled);
   const ids = [props.id, ...(props.inside ?? [])];
-  const [open, setOpen] = useState<boolean>(() => (settled && hashOf(ids) !== null) || (remembered(props.page, props.name) ?? props.first === true));
+  const [open, setOpen] = useState<boolean>(() => (settled && hashOf(ids) !== null) || (remembered(props.page, props.name) ?? props.initiallyOpen ?? props.first === true));
   const [asked, setAsked] = useState(0);
   const [held, setHeld] = useState(false);
   // Where an address asked to go: the Section itself, or a thing inside it. Gone to once its body is drawn.

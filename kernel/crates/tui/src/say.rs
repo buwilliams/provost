@@ -213,6 +213,7 @@ struct Acted {
 struct Seen {
     /// A frame has been read.
     there: bool,
+    products_page: bool,
     frame: Value,
     /// His path; on Configure, cut at the Product: his words there are about the Product or the row he has open.
     path: Vec<Crumb>,
@@ -331,8 +332,8 @@ impl Talk {
             None => product_levels(self.mine.as_deref().unwrap_or_default()),
         };
         // With no Product in view none is chosen for him, as in the UI (`Talk.tsx`, `ownAt`): his words are
-        // about the Product he picks with Tab. With one Product there is nothing to pick.
-        let own = if seen.product().is_some() { levels.len().checked_sub(1) } else { (levels.len() == 1).then_some(0) };
+        // about the Product he picks with Tab. On Products the default always starts a new draft.
+        let own = if seen.product().is_some() { levels.len().checked_sub(1) } else { (!seen.products_page && levels.len() == 1).then_some(0) };
         let here = self.where_now();
         let picked = self.pick.as_ref().filter(|(at, _)| *at == here).and_then(|(_, key)| levels.iter().position(|level| level.key == *key));
         (levels, own, picked.or(own))
@@ -366,7 +367,7 @@ impl Talk {
     }
 
     fn nothing_to_speak_of(&self) -> bool {
-        self.seen.glance() && self.mine.as_ref().is_some_and(Vec::is_empty)
+        !self.seen.products_page && self.seen.glance() && self.mine.as_ref().is_some_and(Vec::is_empty)
     }
 
     /// The address of the Product's history, which an entry's links are made from.
@@ -434,6 +435,7 @@ impl Talk {
         let is_ask = |thing: &&String| thing.strip_prefix("ASK-").is_some_and(|number| !number.is_empty() && number.bytes().all(|digit| digit.is_ascii_digit()));
         self.seen = Seen {
             there: !frame.is_null(),
+            products_page: place.name == RouteName::Products,
             frame: frame.clone(),
             path: path.to_vec(),
             ask: place.thing.as_ref().filter(|_| product_at.is_some()).filter(is_ask).cloned(),
@@ -705,6 +707,12 @@ impl Talk {
         }
     }
 
+    /// Only clear the Agent draft after the New Product form succeeds.
+    pub fn clear_draft(&mut self) {
+        self.words.clear();
+        self.file = None;
+    }
+
     /// Sends what the box holds, as it is.
     fn send(&mut self) -> Vec<Effect> {
         let text = self.words.text().to_owned();
@@ -713,6 +721,14 @@ impl Talk {
         }
         let (levels, _, at) = self.levels();
         let Some(level) = at.and_then(|at| levels.get(at)) else {
+            if self.seen.products_page {
+                let draft = match &self.file {
+                    Some((_, contents)) => format!("{text}\n\n{contents}"),
+                    None => text,
+                };
+                self.refusal = None;
+                return vec![Effect::DraftProduct(draft)];
+            }
             self.refusal = Some(if levels.is_empty() { NO_PRODUCT_TO_SPEAK } else { PICK_THE_PRODUCT }.to_owned());
             return Vec::new();
         };
@@ -862,7 +878,12 @@ impl Talk {
     /// Lantern, then round again); with no Product in view, the next of his Products.
     pub fn step(&mut self) -> Vec<Effect> {
         let (levels, own, at) = self.levels();
-        if levels.len() < 2 {
+        if self.seen.products_page && at.is_some_and(|i| i + 1 == levels.len()) {
+            self.pick = None;
+            self.refusal = None;
+            return self.follow();
+        }
+        if levels.is_empty() || (!self.seen.products_page && levels.len() < 2) {
             return Vec::new();
         }
         let next = match (self.seen.product().is_some(), at) {
@@ -896,6 +917,7 @@ impl Talk {
         let (levels, _, at) = self.levels();
         match at.and_then(|at| levels.get(at)) {
             Some(level) => vec![muted("About "), bold(level.label.clone()), muted(format!(" · {}", level.kind))],
+            None if self.seen.products_page => vec![muted("About "), bold("New Product"), muted(" · Tab changes it")],
             None => vec![muted("About "), bold(WHICH_PRODUCT), muted(PICK_NOTE)],
         }
     }
@@ -937,7 +959,7 @@ impl Talk {
             screen = screen.say(NO_PRODUCT_YET);
         } else if self.seen.glance() && self.mine.is_some() && self.key.is_empty() {
             // No Product is picked, and none is picked for him.
-            screen = screen.say(PICK_FIRST);
+            screen = screen.say(if self.seen.products_page { "Describe a new Product. Enter opens it for review. Tab picks an existing Product." } else { PICK_FIRST });
         } else if !self.seen.there || self.key.is_empty() {
             screen = screen.say(READING);
         } else {

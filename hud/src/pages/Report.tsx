@@ -73,7 +73,8 @@ function timeLine(report: Report): ReportLine {
 
 function velocityLine(report: Report): ReportLine {
   const v = report.velocity;
-  const figure = velocityFigure(v.value);
+  const figure = velocityFigure(v.value, v.standing);
+  if (figure && v.standing === "completion") return line("Velocity", figure, "of Features complete.");
   if (figure === null) return line("Velocity", "", "no figures yet.");
   return line("Velocity", approx(figure, v.approx), ": " + standingWords(v.standing) + ". 0 is on plan; below 0 is ahead." + (v.quality.measured ? "" : " Quality is not measured and is counted as 1."));
 }
@@ -82,7 +83,7 @@ function completionLine(report: Report): ReportLine {
   const e = report.estimate;
   const label = "To completion";
   if (e.reason === "no_dated_release") return line(label, "", "No Release has both its dates, so there is no estimate.");
-  if (e.reason === "nothing_left") return line(label, "", "Nothing is left to do in the dated Releases.");
+  if (e.reason === "nothing_left") return line(label, "", "All counted Features are complete.");
   const left = features(e.left) + " not done. ";
   const rate = plain(e.rate_per_day) + " a day over the last three days" + (e.needed_per_day !== null ? ", against " + plain(e.needed_per_day) + " a day needed" : "") + ". ";
   if (e.reason === "no_rate" || e.date === null) return line(label, "", left + rate + "There is no date at this rate.");

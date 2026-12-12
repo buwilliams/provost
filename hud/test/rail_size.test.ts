@@ -31,11 +31,11 @@ describe("the page beside a widened rail", () => {
 });
 
 describe("the width of Provost Agent", () => {
-  it("is the stylesheet's own where he set none: 300, and 272 in a window 1340 wide or under", () => {
-    expect(usual(1440)).toBe(300);
-    expect(usual(1341)).toBe(300);
-    expect(usual(1340)).toBe(272);
-    expect(usual(390)).toBe(272);
+  it("follows 24 percent of the window within the panel bounds", () => {
+    expect(usual(1440)).toBe(346);
+    expect(usual(1341)).toBe(322);
+    expect(usual(1340)).toBe(322);
+    expect(usual(390)).toBe(300);
   });
 
   it("is never under 240, never over 640, and never leaves the page under 780, its width in the narrowest frame", () => {
@@ -51,8 +51,8 @@ describe("the width of Provost Agent", () => {
     expect(most(390)).toBe(390);
     expect(most(1200)).toBe(420);
     expect(clamp(333.6, 1440)).toBe(334);
-    expect(clamp(Number.NaN, 1440)).toBe(300);
-    expect(clamp(Number.POSITIVE_INFINITY, 1440)).toBe(300);
+    expect(clamp(Number.NaN, 1440)).toBe(346);
+    expect(clamp(Number.POSITIVE_INFINITY, 1440)).toBe(346);
   });
 
   it("is read from what this browser keeps, and junk, a negative or nothing is no width", () => {
@@ -73,10 +73,9 @@ describe("the width of Provost Agent", () => {
     expect(kept.held.has(WIDTH_KEY)).toBe(false);
   });
 
-  it("is folded until he opens it, and his choice is kept either way: an opened rail is open after a reload", () => {
+  it("opens on desktop until the user chooses", () => {
     const kept = store();
-    // A browser that never chose: folded.
-    expect(readFolded(kept)).toBe(true);
+    expect(readFolded(kept)).toBe(false);
     writeFolded(kept, false);
     expect(kept.held.get(FOLDED_KEY)).toBe("0");
     expect(readFolded(kept)).toBe(false);

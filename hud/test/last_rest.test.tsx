@@ -1,5 +1,5 @@
 // The last pass, the rest of the HUD: a token for a line other than the main one; one rule for a variation with no
-// figures of its own; "+ New Release" as it is made; the Product's machines where its cost is shown; a change's link
+// figures of its own; "+ Add Release" as it is made; the Product's machines where its cost is shown; a change's link
 // that opens what it names; the record's notices and his ruling on the record's line; and the notes (the banner's
 // "1 to confirm", the report given again, no empty strip under the page).
 
@@ -153,7 +153,7 @@ describe("one rule for a variation that has no figures of its own", () => {
   });
 });
 
-describe("'+ New Release', as it is made", () => {
+describe("'+ Add Release', as it is made", () => {
   it("says the Release starts undated and with no cap, and where the date and cap are set", () => {
     render(<NewThing product="lantern" productName="Lantern" kind="release" close={() => {}} made={() => {}} />, root);
     expect(text("p.then")).toEqual([

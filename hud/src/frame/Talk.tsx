@@ -3,9 +3,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preac
 import { ApiError, change, read } from "../api";
 import type { Conversation, Crumb, Frame, Id, Offer, PlaceAt, Said, SayBody, SayRow, Spent, TakenBack, ThingLink } from "../api";
 import { hearChanges, hearLive, hearRuns } from "../live";
+import { NewProduct, BringIn } from "../parts/bring";
 import { Say } from "../parts/says";
 import type { SayActs } from "../parts/says";
-import { pageUnder, withLine } from "../router";
+import { go, pageUnder, withLine } from "../router";
 import type { Route } from "../router";
 import { tellWordsAt, useOpenRow } from "./about";
 import type { OpenRow } from "./about";
@@ -53,19 +54,32 @@ function levelsOf(frame: Frame | null, path: Crumb[], product: Crumb, ask: Id | 
   // "About" names the variation only when one is in view: after the thing it is a variation of, and on every level below it.
   const view = variationInView(frame);
   const viewOf = view === null ? null : view.of === null || view.of.kind === "product" ? product.name : view.of.id;
-  const viewAt = view === null ? -1 : path.findIndex((crumb) => (view.of === null || view.of.kind === "product" ? crumb.stop === "product" : crumb.stop === view.of.kind && crumb.id === view.of.id));
+  const viewAt =
+    view === null
+      ? -1
+      : path.findIndex((crumb) => (view.of === null || view.of.kind === "product" ? crumb.stop === "product" : crumb.stop === view.of.kind && crumb.id === view.of.id));
   const levels: Level[] = path.map((crumb, i) => ({
     key: crumb.href,
     product: id,
     about: crumb.stop === "products" || crumb.stop === "product" ? id : (crumb.id ?? id),
-    label: (crumb.stop === "products" ? "All Products" : crumb.stop === "product" ? crumb.name : (crumb.id ?? crumb.name)) + (crumbLine(frame, crumb) !== null ? " · " + crumbLine(frame, crumb) : ""),
+    label:
+      (crumb.stop === "products" ? "All Products" : crumb.stop === "product" ? crumb.name : (crumb.id ?? crumb.name)) +
+      (crumbLine(frame, crumb) !== null ? " · " + crumbLine(frame, crumb) : ""),
     kind: KIND[crumb.stop] + (view !== null && viewAt >= 0 && i > viewAt ? " · in " + viewOf + " " + lineShort(view) : ""),
     name: crumb.stop === "products" || crumb.stop === "product" ? null : crumb.name,
     note: crumb.stop === "products" ? "kept with " + product.name : null,
   }));
   if (ask !== null) {
     const own = path[path.length - 1];
-    levels.push({ key: "ask:" + ask, product: id, about: own?.stop === "products" ? id : (own?.id ?? id), label: question ?? ask, kind: "this one thing", name: question !== null ? ask : null, note: null });
+    levels.push({
+      key: "ask:" + ask,
+      product: id,
+      about: own?.stop === "products" ? id : (own?.id ?? id),
+      label: question ?? ask,
+      kind: "this one thing",
+      name: question !== null ? ask : null,
+      note: null,
+    });
   }
   return levels;
 }
@@ -74,7 +88,15 @@ const ROW_KIND: Record<string, string> = { OUT: "the Outcome", REL: "the Release
 
 /** The row he has open on Configure, as a level: it is selected for him while it is open. */
 function rowLevel(product: Crumb, row: OpenRow): Level {
-  return { key: "row:" + row.id, product: product.id ?? "", about: row.id, label: row.id, kind: ROW_KIND[row.id.split("-")[0] ?? ""] ?? "this row", name: row.name, note: "the row you opened" };
+  return {
+    key: "row:" + row.id,
+    product: product.id ?? "",
+    about: row.id,
+    label: row.id,
+    kind: ROW_KIND[row.id.split("-")[0] ?? ""] ?? "this row",
+    name: row.name,
+    note: "the row you opened",
+  };
 }
 
 /**
@@ -99,13 +121,28 @@ export function About(props: { levels: Level[]; at: number; own: number; none: s
       >
         <span class="l1">
           <em>About</em>
-          <b>{level ? level.label : "which Product?"}</b>
+          <b>{level ? level.label : "New Product"}</b>
         </span>
-        <span class="l2">{level ? level.kind + " · " + (props.at === props.own ? "selected for you" : "picked by you") + (level.note !== null ? ", " + level.note : "") : props.none}</span>
+        <span class="l2">
+          {level ? level.kind + " · " + (props.at === props.own ? "selected for you" : "picked by you") + (level.note !== null ? ", " + level.note : "") : props.none}
+        </span>
         <i>&#9662;</i>
       </button>
       <div class="lvm" role="listbox">
         <div class="cap">{props.cap}</div>
+        {props.own === -1 && (
+          <button
+            type="button"
+            role="option"
+            aria-selected={props.at === -1}
+            onClick={() => {
+              props.pick(null);
+              setOpen(false);
+            }}
+          >
+            New Product
+          </button>
+        )}
         {props.levels.map((entry, i) => (
           <button
             key={entry.key}
@@ -176,11 +213,16 @@ function releaseHref(productHref: string, release: string): string {
 export const FILE_MOST = 200000;
 
 /** Read the file he picked as text. One that is not text, is empty or is too long is refused here, in a sentence, and nothing is sent. */
-export async function takeFile(picked: { name: string; text(): Promise<string> }, keep: (file: { name: string; text: string }) => void, refuse: (words: string) => void): Promise<void> {
+export async function takeFile(
+  picked: { name: string; text(): Promise<string> },
+  keep: (file: { name: string; text: string }) => void,
+  refuse: (words: string) => void,
+): Promise<void> {
   const text = await picked.text();
   if (text.includes("\u0000") || text.includes("\ufffd")) return refuse(picked.name + " is not a text file. A file given with your words is text; nothing was taken.");
   if (text.length === 0) return refuse(picked.name + " is empty; nothing was taken.");
-  if (text.length > FILE_MOST) return refuse(picked.name + " is longer than " + FILE_MOST.toLocaleString("en-US") + " characters, the most a file given with words may hold; nothing was taken.");
+  if (text.length > FILE_MOST)
+    return refuse(picked.name + " is longer than " + FILE_MOST.toLocaleString("en-US") + " characters, the most a file given with words may hold; nothing was taken.");
   if (picked.name.length > 120) return refuse("The file's name is longer than 120 characters; nothing was taken.");
   keep({ name: picked.name, text });
 }
@@ -206,7 +248,7 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
   const routeThing = props.route?.thing ?? null;
   const ask = product !== null && routeThing !== null && /^ASK-\d+$/.test(routeThing) ? routeThing : null;
   const line = props.route?.line ?? null;
-  const where = (own?.href ?? "") + "|" + (ask ?? "") + "|" + (configuring ? "configure:" + (row?.id ?? "") : "");
+  const where = (props.route?.address ?? "") + "|" + (own?.href ?? "") + "|" + (ask ?? "") + "|" + (configuring ? "configure:" + (row?.id ?? "") : "");
 
   const [words, setWords] = useState("");
   // A text file he gives with his next words: kept whole by the kernel as a document, beside the words.
@@ -217,6 +259,9 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
   // His pick in About holds for the place it was made at; when he moves, the stop he is at is selected again.
   const [pick, setPick] = useState<{ where: string; key: string } | null>(null);
   const picked = pick !== null && pick.where === where ? pick.key : null;
+  const [draft, setDraft] = useState<string | null>(null);
+  const [bringing, setBringing] = useState(false);
+  const [agents, setAgents] = useState<PlaceAt<"products">["page"]["agents"]>();
   const [mine, setMine] = useState<{ id: string; name: string }[] | null>(null);
   const [kept, setKept] = useState<Kept | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -226,6 +271,7 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
   const readMine = useCallback(async (): Promise<void> => {
     try {
       const place = await read<PlaceAt<"products">>("place");
+      setAgents(place.page.agents);
       setMine(place.page.products.map((row) => ({ id: row.id, name: row.name })));
     } catch (error) {
       if (!(error instanceof ApiError && error.code === "not_signed_in")) setFailure(wordsOf(error));
@@ -240,7 +286,7 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
     product !== null
       ? [...levelsOf(frame, path, product, ask, question), ...(configuring && row !== null ? [rowLevel(product, row)] : [])]
       : (mine ?? []).map((row) => ({ key: row.id, product: row.id, about: row.id, label: row.name, kind: "the Product", name: null, note: null }));
-  const ownAt = product !== null ? levels.length - 1 : levels.length === 1 ? 0 : -1;
+  const ownAt = product !== null ? levels.length - 1 : -1;
   const pickedAt = picked !== null ? levels.findIndex((level) => level.key === picked) : -1;
   const at = pickedAt >= 0 ? pickedAt : ownAt;
   const level = levels[at] ?? null;
@@ -344,6 +390,7 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
   // Under a halt a turn is not started either, so the line does not say that Provost answers.
   const halted = product !== null ? (frame?.banner?.product.halted ?? false) : kept !== null && kept.key === key && kept.halted;
 
+  const composer = useRef<HTMLTextAreaElement>(null);
   const wordsNow = useRef(words);
   wordsNow.current = words;
   const speech = useSpeech(() => wordsNow.current, setWords);
@@ -355,7 +402,11 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
     speech.end();
     setWords(text);
     if (level === null) {
-      setRefusal(levels.length === 0 ? "There is no Product to speak about yet. Make one first; your words are still in the box." : "Pick the Product your words are about, in About above. Your words are still in the box.");
+      if (glance) {
+        setRefusal(null);
+        setDraft(file ? text + "\n\n" + file.text : text);
+        setBringing(false);
+      }
       return;
     }
     const body: SayBody = { product: level.product, text, about: level.about, at: product !== null && own !== null && own.id !== null ? own.id : level.product };
@@ -410,7 +461,7 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
 
   const subject = ask !== null ? "this one thing" : own !== null && product !== null ? (own.stop === "product" ? own.name : (own.id ?? own.name)) : (level?.label ?? "");
   const lines = Math.min(12, words.split("\n").length);
-  const nothingToSpeakOf = glance && mine !== null && mine.length === 0;
+  const Creation = bringing ? BringIn : NewProduct;
   return (
     <aside id="talk" class={folded ? "folded" : undefined} aria-label="Provost Agent" ref={props.aside}>
       <Grip edge={edge} />
@@ -427,16 +478,31 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
               </button>
             </p>
           )}
-          {frame === null ? null : nothingToSpeakOf ? (
-            <p class="hint">There is no Product yet. Make one, and what you say here is about it.</p>
-          ) : key === "" ? (
-            <p class="hint">Pick below the Product your words are about, and ask or tell Provost here.</p>
+          {frame === null ? null : key === "" ? (
+            <p class="hint">Describe a new Product or choose an existing one in About. You can review your words before starting work.</p>
           ) : says === null ? (
             failure === null && <p class="hint">Reading&hellip;</p>
           ) : says.length === 0 ? (
-            <p class="hint">
-              Nothing has been said about {subject} yet. What you say here is about {subject}, unless you pick another level below.
-            </p>
+            <div class="hint">
+              Ask about {subject} or describe what you want changed.
+              {!words && !sending && (
+                <div class="suggestions">
+                  {[ask ? "What decision do you need from me?" : "What changed?", "What’s still unfinished?"].map((prompt) => (
+                    <button
+                      key={prompt}
+                      class="btn sm"
+                      type="button"
+                      onClick={() => {
+                        setWords(prompt);
+                        composer.current?.focus();
+                      }}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
             <>
               {kept !== null && kept.more && (
@@ -447,127 +513,173 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
                 </p>
               )}
               {says.map((say) => (
-                <Say key={say.id} say={say} zone={zone} inAsk={ask !== null} acts={acts} history={of !== null ? pageUnder(product?.href ?? "/p/" + encodeURIComponent(of), "history") : null} />
+                <Say
+                  key={say.id}
+                  say={say}
+                  zone={zone}
+                  inAsk={ask !== null}
+                  acts={acts}
+                  history={of !== null ? pageUnder(product?.href ?? "/p/" + encodeURIComponent(of), "history") : null}
+                />
               ))}
             </>
           )}
         </div>
-        <div class="t-f">
-          {spent !== null && (
-            <p class="fine said spent" role="status">
-              The budget of {spent.release} is spent.{" "}
-              {halted ? "The work is halted too, and while it is, Provost does not answer you here." : "The agents' work has stopped; Provost still answers you here, and what each answer costs is counted."} Raise {halted ? "the budget" : "it"} on the {spent.own ? "Product's" : "Release's"} page, under{" "}
-              <a class="go" href={spent.href}>
-                {spent.own ? "Budget" : "Budget and dates"}
-              </a>
-              .
-            </p>
-          )}
-          <About
-            levels={levels}
-            at={at}
-            own={ownAt}
-            none={nothingToSpeakOf ? "there is no Product yet" : glance ? "pick the Product your words are about" : ""}
-            cap={product !== null ? "Your words are about" : "Your words are about the Product"}
-            pick={(to) => {
-              setPick(to !== null ? { where, key: to } : null);
-              setRefusal(null);
-            }}
-            opened={() => {
-              if (glance) void readMine();
-            }}
-          />
-          <div class="sayrow">
-            {speech.there && (
-              <button
-                class={speech.listening ? "mic on" : "mic"}
-                type="button"
-                aria-pressed={speech.listening}
-                aria-label={speech.listening ? "Stop listening" : "Speak"}
-                title={speech.listening ? "Listening. Press to stop; your words stay in the box for you to send." : "Speak instead of typing: press, say it, press again. Your words fill the box for you to send."}
-                disabled={sending}
-                onClick={() => speech.press()}
-              >
-                <svg viewBox="0 0 16 16">
-                  <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" />
-                  <path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" />
-                </svg>
-              </button>
-            )}
-            <textarea
-              rows={lines}
-              aria-label="Ask or tell Provost"
-              aria-busy={sending}
-              placeholder="Ask or tell Provost"
-              title="Enter sends. Shift and Enter makes a new line. Your words are kept exactly as you write them."
-              value={words}
-              readOnly={sending}
-              onInput={(event) => {
-                setWords(event.currentTarget.value);
-                if (refusal !== null) setRefusal(null);
+        {glance && draft !== null ? (
+          <div class="agentCreation">
+            <div class="tools">
+              {["New Product", "Bring in a Product"].map((label, index) => (
+                <button class="btn" type="button" aria-pressed={bringing === !!index} onClick={() => setBringing(!!index)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Creation
+              draft={draft}
+              onDraft={setDraft}
+              agents={agents}
+              again={() => void readMine()}
+              close={() => {
+                setWords(draft);
+                setFile(null);
+                setDraft(null);
               }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
-                event.preventDefault();
-                void send(event.currentTarget.value);
+              made={(made) => {
+                setDraft(null);
+                setWords("");
+                setFile(null);
+                void readMine();
+                go(made.product.href + (made.restored || made.bring === null ? "" : "/brought"));
               }}
             />
-            <button class="mic send" type="button" aria-label="Send" disabled={sending || nothingToSpeakOf || !words.trim()} onClick={()=>void send(words)}>↑</button>
           </div>
-          {!nothingToSpeakOf && (
-            <p class="fine said givefile">
-              {file === null ? (
-                <label class="go" title="A text file, kept whole with your words; Provost and the agents can read it. It is sent when you send your words.">
-                  Give a file with your words
-                  <input
-                    type="file"
-                    aria-label="A text file to give with your words"
-                    hidden
-                    onChange={(event) => {
-                      const picked = event.currentTarget.files?.[0] ?? null;
-                      event.currentTarget.value = "";
-                      if (picked !== null) void takeFile(picked, setFile, setRefusal);
-                    }}
-                  />
-                </label>
-              ) : (
-                <>
-                  With the file <b>{file.name}</b> ({file.text.length.toLocaleString("en-US")} characters); it goes when you send your words.{" "}
-                  <button class="go" type="button" onClick={() => setFile(null)}>
-                    Leave it out
-                  </button>
-                </>
+        ) : (
+          <div class="t-f">
+            {spent !== null && (
+              <p class="fine said spent" role="status">
+                The budget of {spent.release} is spent.{" "}
+                {halted
+                  ? "The work is halted too, and while it is, Provost does not answer you here."
+                  : "The agents' work has stopped; Provost still answers you here, and what each answer costs is counted."}{" "}
+                Raise {halted ? "the budget" : "it"} on the {spent.own ? "Product's" : "Release's"} page, under{" "}
+                <a class="go" href={spent.href}>
+                  {spent.own ? "Budget" : "Budget and dates"}
+                </a>
+                .
+              </p>
+            )}
+            <About
+              levels={levels}
+              at={at}
+              own={ownAt}
+              none={glance ? "Describe it or choose a Product" : ""}
+              cap={product !== null ? "Your words are about" : "Your words are about the Product"}
+              pick={(to) => {
+                setPick(to !== null ? { where, key: to } : null);
+                setRefusal(null);
+              }}
+              opened={() => {
+                if (glance) void readMine();
+              }}
+            />
+            <div class="sayrow">
+              {speech.there && (
+                <button
+                  class={speech.listening ? "mic on" : "mic"}
+                  type="button"
+                  aria-pressed={speech.listening}
+                  aria-label={speech.listening ? "Stop listening" : "Speak"}
+                  title={
+                    speech.listening
+                      ? "Listening. Press to stop; your words stay in the box for you to send."
+                      : "Speak instead of typing: press, say it, press again. Your words fill the box for you to send."
+                  }
+                  disabled={sending}
+                  onClick={() => speech.press()}
+                >
+                  <svg viewBox="0 0 16 16">
+                    <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" />
+                    <path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" />
+                  </svg>
+                </button>
               )}
-            </p>
-          )}
-          {speech.asking && (
-            <p class="fine said speech" role="status">
-              {SPEECH_NOTICE}{" "}
-              <button class="go" type="button" onClick={() => speech.agree()}>
-                Start listening
-              </button>{" "}
-              <button class="go" type="button" onClick={() => speech.notNow()}>
-                Not now
+              <textarea
+                ref={composer}
+                rows={lines}
+                aria-label="Ask or tell Provost"
+                aria-busy={sending}
+                placeholder="Ask or tell Provost"
+                title="Enter sends. Shift and Enter makes a new line. Your words are kept exactly as you write them."
+                value={words}
+                readOnly={sending}
+                onInput={(event) => {
+                  setWords(event.currentTarget.value);
+                  if (refusal !== null) setRefusal(null);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+                  event.preventDefault();
+                  void send(event.currentTarget.value);
+                }}
+              />
+              <button class="mic send" type="button" aria-label="Send" disabled={sending || !frame || !words.trim()} onClick={() => void send(words)}>
+                ↑
               </button>
-            </p>
-          )}
-          {speech.listening && (
-            <p class="fine said speech" role="status">
-              Listening. Chrome sends the sound to Google to be turned into words. Press the mic to stop.
-            </p>
-          )}
-          {speech.refusal !== null && (
-            <p class="err said" role="alert">
-              {speech.refusal}
-            </p>
-          )}
-          {refusal !== null && (
-            <p class="err said" role="alert">
-              {refusal}
-            </p>
-          )}
-          {nothingToSpeakOf && refusal === null && <p class="fine said">There is no Product to speak about yet. Nothing is sent from here until there is one.</p>}
-        </div>
+            </div>
+            {frame && (
+              <p class="fine said givefile">
+                {file === null ? (
+                  <label class="go" title="A text file, kept whole with your words; Provost and the agents can read it. It is sent when you send your words.">
+                    Give a file with your words
+                    <input
+                      type="file"
+                      aria-label="A text file to give with your words"
+                      hidden
+                      onChange={(event) => {
+                        const picked = event.currentTarget.files?.[0] ?? null;
+                        event.currentTarget.value = "";
+                        if (picked !== null) void takeFile(picked, setFile, setRefusal);
+                      }}
+                    />
+                  </label>
+                ) : (
+                  <>
+                    With the file <b>{file.name}</b> ({file.text.length.toLocaleString("en-US")} characters); it goes when you send your words.{" "}
+                    <button class="go" type="button" onClick={() => setFile(null)}>
+                      Leave it out
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
+            {speech.asking && (
+              <p class="fine said speech" role="status">
+                {SPEECH_NOTICE}{" "}
+                <button class="go" type="button" onClick={() => speech.agree()}>
+                  Start listening
+                </button>{" "}
+                <button class="go" type="button" onClick={() => speech.notNow()}>
+                  Not now
+                </button>
+              </p>
+            )}
+            {speech.listening && (
+              <p class="fine said speech" role="status">
+                Listening. Chrome sends the sound to Google to be turned into words. Press the mic to stop.
+              </p>
+            )}
+            {speech.refusal !== null && (
+              <p class="err said" role="alert">
+                {speech.refusal}
+              </p>
+            )}
+            {refusal !== null && (
+              <p class="err said" role="alert">
+                {refusal}
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </aside>
   );

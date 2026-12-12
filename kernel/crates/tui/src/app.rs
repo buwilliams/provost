@@ -609,6 +609,18 @@ impl App {
                     self.out.push(crate::link::copy_sequence(&text));
                     self.copied = Some(text);
                 }
+                Effect::DraftProduct(draft) => {
+                    if let Some(effects) = self.with_page(|page, cx| {
+                        let effects = page.press("form:draft", cx);
+                        if let Some(input) = page.text("make:words") {
+                            input.set(&draft);
+                        }
+                        effects
+                    }) {
+                        self.typing = false;
+                        self.run(effects);
+                    }
+                }
                 Effect::Tell(text) => {
                     if !text.is_empty() {
                         self.talk.words.set(&text);
@@ -784,7 +796,15 @@ impl App {
                     // He has left the page that asked.
                     return;
                 }
-                if let Some(effects) = self.with_page(|page, cx| page.answered(&tag, result, cx)) {
+                let tag = if tag == "make:draft" {
+                    if result.is_ok() {
+                        self.talk.clear_draft();
+                    }
+                    "make:product"
+                } else {
+                    &tag
+                };
+                if let Some(effects) = self.with_page(|page, cx| page.answered(tag, result, cx)) {
                     self.run(effects);
                 }
             }

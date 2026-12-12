@@ -61,7 +61,7 @@ describe("the breadcrumb's table", () => {
   it("the pages about the whole Product hang under the Product, not under the place he last stood", () => {
     const rows: [string, string][] = [
       ["/p/lantern/changed", "Changed"],
-      ["/p/lantern/history", "History"],
+      ["/p/lantern/history", "Activity"],
       ["/p/lantern/variations", "Variations"],
       ["/p/lantern/configure", "Configure"],
       ["/p/lantern/outside", "From outside"],
@@ -90,15 +90,15 @@ describe("the breadcrumb's table", () => {
 
   it("the pages about one thing hang under that thing: by his path where he came by it, by its own address where he did not", () => {
     expect(shown(frame(DEEP), "/p/lantern/changed?thing=FEA-9")).toEqual(["Products /", "Lantern /p/lantern", "OUT-2 /p/lantern/o/OUT-2", "REL-2 /p/lantern/r/REL-2", "FEA-9 /p/lantern/f/FEA-9", "Changed /p/lantern/changed?thing=FEA-9"]);
-    expect(read(frame(DEEP), "/p/lantern/history?thing=FEA-9")).toBe("Products › Lantern › OUT-2 › REL-2 › FEA-9 › History");
+    expect(read(frame(DEEP), "/p/lantern/history?thing=FEA-9")).toBe("Products › Lantern › OUT-2 › REL-2 › FEA-9 › Activity");
     expect(read(frame(DEEP), "/p/lantern/variations?of=FEA-9")).toBe("Products › Lantern › OUT-2 › REL-2 › FEA-9 › Variations");
     // A thing higher on his path: only as far down as it.
-    expect(read(frame(DEEP), "/p/lantern/history?thing=REL-2")).toBe("Products › Lantern › OUT-2 › REL-2 › History");
+    expect(read(frame(DEEP), "/p/lantern/history?thing=REL-2")).toBe("Products › Lantern › OUT-2 › REL-2 › Activity");
     // A pasted link, with no place kept: the thing is still a part, and goes to its page.
-    expect(shown(frame([PRODUCTS, LANTERN]), "/p/lantern/history?thing=FEA-9")).toEqual(["Products /", "Lantern /p/lantern", "FEA-9 /p/lantern/f/FEA-9", "History /p/lantern/history?thing=FEA-9"]);
+    expect(shown(frame([PRODUCTS, LANTERN]), "/p/lantern/history?thing=FEA-9")).toEqual(["Products /", "Lantern /p/lantern", "FEA-9 /p/lantern/f/FEA-9", "Activity /p/lantern/history?thing=FEA-9"]);
     expect(shown(frame([PRODUCTS, LANTERN]), "/p/lantern/changed?thing=TSK-9").at(-2)).toBe("TSK-9 /p/lantern/t/TSK-9");
     // What is no thing with a page of its own adds no part.
-    expect(read(frame([PRODUCTS, LANTERN]), "/p/lantern/history?thing=RUN-7")).toBe("Products › Lantern › History");
+    expect(read(frame([PRODUCTS, LANTERN]), "/p/lantern/history?thing=RUN-7")).toBe("Products › Lantern › Activity");
   });
 
   it("Configure's tabs after its first are a part after Configure", () => {
@@ -158,7 +158,7 @@ describe("the breadcrumb's table", () => {
     expect(shown(frame([PRODUCTS, v(LANTERN)]), "/p/lantern/history?thing=FEA-9&v=4").at(-2)).toBe("FEA-9 /p/lantern/f/FEA-9?v=4");
     // A path that came without the line (a run's page read on its own) is given it: no part drops him to the main line.
     expect(shown(frame([PRODUCTS, LANTERN, FEA9]), "/p/lantern/run/RUN-7?v=4")).toEqual(["Products /", "Lantern /p/lantern?v=4", "Runs /p/lantern?tab=runs&v=4", "RUN-7 /p/lantern/run/RUN-7?v=4"]);
-    expect(shown(frame([PRODUCTS, LANTERN]), "/p/lantern/history?thing=FEA-9&v=4").slice(1)).toEqual(["Lantern /p/lantern?v=4", "FEA-9 /p/lantern/f/FEA-9?v=4", "History /p/lantern/history?thing=FEA-9&v=4"]);
+    expect(shown(frame([PRODUCTS, LANTERN]), "/p/lantern/history?thing=FEA-9&v=4").slice(1)).toEqual(["Lantern /p/lantern?v=4", "FEA-9 /p/lantern/f/FEA-9?v=4", "Activity /p/lantern/history?thing=FEA-9&v=4"]);
   });
 
   it("with no address, is the kernel's path alone; and the place of the Menu's 'Here' is the last part that is no tab", () => {

@@ -105,11 +105,12 @@ pub fn velocity_met_with(release: &Release, met_ms: Ms, with: &crate::load::MetW
         (None, Some(cost)) => Some(cost.value),
         (None, None) => None,
     };
-    let value = used.map(|used| used - scope.value * quality.value);
+    let deviation = used.map(|used| used - scope.value * quality.value);
+    let value = deviation.or_else(|| (scope.of > 0).then_some(scope.value));
     Velocity {
         of: VelocityOf { kind: VelocityOfKind::Release, id: release.id.clone(), name: release.name.clone() },
         value,
-        standing: standing(value),
+        standing: if deviation.is_none() && value.is_some() { Standing::Completion } else { standing(value) },
         approx: false,
         frozen: true,
         time,
@@ -140,19 +141,34 @@ pub fn product_velocity(rows: &Rows, at_ms: Ms) -> Velocity {
         (Some(cap_cents), Some(began_ms)) => Some(cost_term(rows, began_ms, cap_cents, at_ms)),
         _ => None,
     };
-    let features = counted_features(rows, at_ms, |id| dated.iter().any(|release| release.id == id));
+    let features = product_features(rows, at_ms, &dated);
     let of =
         VelocityOf { kind: VelocityOfKind::Product, id: rows.product.id.clone(), name: rows.product.name.clone() };
     assemble(rows, of, time, cost, &features, false, at_ms)
 }
 
+/// Without a dated plan, include unassigned work and undated Releases.
+pub(super) fn product_features<'a>(rows: &'a Rows, at_ms: Ms, dated: &[&Release]) -> Vec<(&'a Feature, FeatureStatus)> {
+    if dated.is_empty() {
+        existing_features(rows, at_ms)
+    } else {
+        counted_features(rows, at_ms, |id| dated.iter().any(|release| release.id == id))
+    }
+}
+
 /// The Product's Velocity at each of the given moments, from what was known
 /// at each. A moment with no figure gives no point.
 pub fn velocity_trend(rows: &Rows, moments: &[Ms]) -> Vec<TrendPoint> {
+    // A signed deviation and a fraction complete never share an axis.
+    let completion = moments.last().is_some_and(|&at| dated_releases(rows, at).is_empty());
     moments
         .iter()
         .filter_map(|&at_ms| {
-            let value = product_velocity(rows, at_ms).value?;
+            let v = product_velocity(rows, at_ms);
+            if (v.standing == Standing::Completion) != completion {
+                return None;
+            }
+            let value = v.value?;
             Some(TrendPoint { at_ms, value })
         })
         .collect()
@@ -248,11 +264,12 @@ fn assemble(
         (None, Some(cost)) => Some(cost.value),
         (None, None) => None,
     };
-    let value = used.map(|used| used - scope.value * quality.value);
+    let deviation = used.map(|used| used - scope.value * quality.value);
+    let value = deviation.or_else(|| (scope.of > 0).then_some(scope.value));
     Velocity {
         of,
         value,
-        standing: standing(value),
+        standing: if deviation.is_none() && value.is_some() { Standing::Completion } else { standing(value) },
         approx: cost_is_the_larger && cost.as_ref().is_some_and(|cost| cost.approx),
         frozen,
         time,

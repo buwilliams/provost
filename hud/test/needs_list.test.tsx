@@ -72,7 +72,7 @@ describe("what needs him: the list", () => {
     expect(text("tbody td:first-child")).toEqual(["ASK-1","ASK-4","ASK-5"]);
     expect(text("tbody td:last-child")).toEqual(["Holding up work","Can wait","Can wait"]);
     expect(sections(root)).toEqual(["for-later",VET]);
-    const input=root.querySelector<HTMLInputElement>('input[placeholder$=Impact]')!;
+    const input=root.querySelector<HTMLInputElement>('input[aria-label$=Impact]')!;
     input.value="Can wait";input.dispatchEvent(new Event("input",{bubbles:true}));
     await Promise.resolve();
     expect(text("tbody td:first-child")).toEqual(["ASK-4","ASK-5"]);
@@ -206,7 +206,7 @@ describe("what needs him: the list", () => {
     expect(alert?.getAttribute("role")).toBe("alert");
     expect(alert?.textContent).toContain("The remote cannot be reached.");
     expect(hrefs(".recalert a")).toEqual(["/p/lantern/history"]);
-    expect(alert?.nextElementSibling?.matches("h1")).toBe(true);
+    expect(alert?.previousElementSibling?.matches(".overviewHead")).toBe(true);
     data.frame.banner!.record = { ...data.frame.banner!.record, state: "remote_moved" };
     render(<Needs data={data} route={at} again={() => {}} />, root);
     expect(text(".recalert a")).toEqual(["See both ends and rule which stands"]);

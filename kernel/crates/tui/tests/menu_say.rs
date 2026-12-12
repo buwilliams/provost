@@ -124,9 +124,11 @@ fn you_and_provost_lists_the_exchanges_newest_first_and_a_row_opens_one() {
 fn tab_is_offered_only_where_it_works() {
     let world = support::lantern();
     let mut walk = world.phone();
-    // On the first screen, with one Product, his words are about it: there is nothing to pick.
+    // A new Product is available even when this portfolio has just one Product.
     walk.key(KeyCode::Tab);
     assert_eq!(walk.app.mode_name(), "typing");
+    walk.sees("About New Product");
+    walk.key(KeyCode::Tab);
     walk.sees("About Lantern");
     walk.key(KeyCode::Esc);
     // In a form and on the Web screen it is not on the keys line, and does nothing.
@@ -170,11 +172,12 @@ fn on_the_first_screen_no_product_is_picked_for_him_and_enter_with_none_picked_s
     walk.key(KeyCode::Tab).holds();
     assert_eq!(walk.app.mode_name(), "typing");
     // As in the UI: with more than one Product none is chosen for him.
-    walk.sees("About which Product? · Tab picks it").sees_no("About Lantern");
+    walk.sees("About New Product · Tab changes it").sees_no("About Lantern");
     walk.type_text("hello");
     walk.key(KeyCode::Enter).holds();
-    assert_eq!(walk.app.mode_name(), "typing", "nothing was sent, and he is still on the line");
-    assert!(walk.lines().join(" ").contains("× Pick the Product your words are about (Tab). Your words are still in the box."), "{}", walk.text());
+    walk.sees("New Product").sees("hello");
+    walk.key(KeyCode::Esc).holds();
+    walk.key(KeyCode::Tab).holds();
     walk.sees("> hello");
     for product in ["lantern", "thimble", "quill"] {
         let said = world.read(&format!("/api/conversation?product={product}"));

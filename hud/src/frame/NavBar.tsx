@@ -156,7 +156,7 @@ function InView(props: { frame: Frame | null }) {
  */
 export function NavBar(props: { def: NavDef; route: Route; frame: Frame | null }) {
   const { def } = props;
-  const address = def.address ?? props.route.address;
+  const address = (def.address ?? props.route.address).replace(/&record=[A-Z]+-\d+/,"");
   const first = def.tabs[0].key;
   const on = tabOf(address, [first, ...def.tabs.slice(1).map((tab) => tab.key)]);
   return (

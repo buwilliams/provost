@@ -1,12 +1,16 @@
 # Coming back to Provost
 
-**Browser walkthrough and terminal study** · [Released design](../readme/hud.png) · [Interactive example](preview.html)
+**Browser walkthrough and terminal study** · [Browser HUD](../readme/hud.png) · [Interactive example](preview.html)
 
 Open a Product to see whether you need to act, how much is complete and when the current Release is expected. Open Outcomes to compare what you wanted with what happened.
 
 See the [current design review](review.md) for the questions behind this revision. The [screen audit](audit.md) covers the [previous walkthrough](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html). This revision puts the specification, evidence and controls on the record they describe. **Runs** is back in the Product tabs. Current activity and individual records still lead directly to the relevant Run.
 
 ## Using the HUD
+
+On **Your Products**, select a Product name for its overview, a metric for its details, or **Needs you** for its decisions. You can describe a new Product directly in the Provost Agent. Send opens a draft. Review it before starting work, or switch to **Bring in a Product** to include a repository. In the terminal, press **Tab** on Products to describe a new Product, then **Enter** to review it. Press **Tab** again to select an existing Product before sending a message.
+
+Without a dated plan, **Velocity** shows the share of active Features completed. **Estimate** uses the net rate of completions over the last three days. If there is no positive rate yet, the HUD shows the remaining work without predicting a date.
 
 In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes, completed Features and met Releases. Open a figure to see its records. **Needs you** puts blocking questions first. Select one to answer it or discuss it with the Provost Agent. Use **Activity** to look back at what happened and **Runs** to inspect an agent’s work.
 

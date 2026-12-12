@@ -28,6 +28,7 @@ function quill() {
     product: { id: "quill", name: "Quill", href: "/p/quill", paused: false, halted: false, running: 0 },
     velocity: velocity({ value: null, standing: "none", approx: false }),
     pace: { ...banner().pace, last: null, loops: [] },
+    estimate: {...banner().estimate,date:null,due:null,reason:"no_dated_release",left:0},
     needs: { open: 0, holding: 0, href: "/p/quill/needs" },
     record: { ...banner().record, state: "no_remote", pushed_change: null, pushed_ms: null },
   });
@@ -56,78 +57,64 @@ describe("the glance", () => {
     render(<View data={glance(rows,1)} route={parse("/","")} again={()=>{}}/>,root);
     expect(root.querySelector(NEEDS)).toBeNull();
     expect(root.textContent).not.toContain("Which cover?");
-    expect(root.querySelector(".strip .need a.mv")?.getAttribute("href")).toContain("needs");
+    expect(root.querySelector(".project a.need")?.getAttribute("href")).toContain("needs");
     expect(root.querySelector("h1.verdict")).toBeNull();
   });
 
   it("marks a paused or halted Product from the banner's own hold where the kernel gives no more, and says the runs at work", () => {
     const paused = banner({ product: { id: "lantern", name: "Lantern", href: "/p/lantern", paused: true, halted: false, running: 1 } });
     render(<View data={glance([productsRow({ banner: paused, running: 1 })], 0, 1)} route={parse("/", "")} again={() => {}} />, root);
-    expect(text(".strip .m.need .stopmark")).toEqual(["paused"]);
-    expect(text(".strip .ql a.running")).toEqual(["1 running"]);
+    expect(text(".project .stopmark")).toEqual(["paused"]);
+    expect(root.textContent).not.toContain("1 running");
     const halted = banner({ product: { id: "lantern", name: "Lantern", href: "/p/lantern", paused: false, halted: true, running: 0 } });
     render(<View data={glance([productsRow({ banner: halted })], 0, 0)} route={parse("/", "")} again={() => {}} />, root);
-    expect(text(".strip .m.need .stopmark")).toEqual(["halted"]);
+    expect(text(".project .stopmark")).toEqual(["halted"]);
     expect(root.querySelector(".strip .ql a.running")).toBeNull();
   });
 
-  it("the row's Needs you cell holds three links: the list, what is his to confirm, and the mark where a budget is reached", () => {
+  it("Needs you opens the queue and a budget hold has its own resolution", () => {
     const stopped = banner({ needs: { open: 4, holding: 2, href: "/p/lantern/needs", to_vet: "/p/lantern/brought" }, stopped: { what: "product_cap", thing: { id: "REL-2", name: "Shelves", href: "/p/lantern/r/REL-2" }, since_ms: null } });
     render(<View data={glance([productsRow({ banner: stopped, bring: { state: "to_vet", since_ms: 0, href: "/p/lantern/brought" } })], 0)} route={parse("/", "")} again={() => {}} />, root);
-    const cell = root.querySelector(".strip .m.need")!;
-    expect(cell.tagName).toBe("DIV");
-    expect([...cell.querySelectorAll("a")].map((a) => [a.textContent?.trim(), a.getAttribute("href")])).toEqual([
-      ["Needs you", "/p/lantern/needs"],
-      ["stopped: budget", "/p/lantern/r/REL-2#budget"],
-      ["4", "/p/lantern/needs"],
-      ["1 to confirm", "/p/lantern/brought"],
-      ["2 pause work", "/p/lantern/needs"],
-      ["Open the list", "/p/lantern/needs"],
-    ]);
+    const cell = root.querySelector(".project a.need")!;
+    expect(cell.getAttribute("href")).toBe("/p/lantern/needs");
+    expect(cell.querySelector("b")?.textContent).toBe("5");
+    expect(root.querySelector(".project .stopmark")?.getAttribute("href")).toBe("/p/lantern/r/REL-2#budget");
     // "1 to confirm" is said once: no second link beside the name repeats it.
-    expect(root.querySelector(".strip .bringline")).toBeNull();
+    expect(root.querySelector(".project .bringline")).toBeNull();
     // A record that takes no change is the mark too, told at once; the calm record line is gone from the row.
     const lost = banner({ record: { ...banner().record, state: "cannot_reach" } });
     render(<View data={glance([productsRow({ banner: lost })], 0)} route={parse("/", "")} again={() => {}} />, root);
-    expect(text(".strip .m.need [role=alert] .stopmark")).toEqual(["record: unreachable"]);
+    expect(text(".project [role=alert] .stopmark")).toEqual(["record: unreachable"]);
     expect(root.querySelector(".strip .rec")).toBeNull();
   });
 
   it("says what \"~\" means on the \"~\" itself", () => {
     render(<View data={glance([productsRow({ banner: banner({ approx_why: "brought in, not yet confirmed" }) })], 0)} route={parse("/", "")} again={() => {}} />, root);
-    const marks = [...root.querySelectorAll(".strip abbr.approx")];
+    const marks = [...root.querySelectorAll(".project abbr.approx")];
     expect(marks.length).toBeGreaterThan(0);
     for (const mark of marks) expect([mark.getAttribute("title"), mark.getAttribute("aria-label")]).toEqual(["about: brought in, not yet confirmed", "about: brought in, not yet confirmed"]);
   });
 
   it("draws one row for each Product with the figures it was given, and drawings as SVG", () => {
     render(<View data={glance([productsRow(), quill()], 1)} route={parse("/", "")} again={() => {}} />, root);
-    expect(text('section.sec[data-section="products"] .sech .f')).toEqual(["· 2"]);
-    const rows = [...root.querySelectorAll(".rows > .strip")];
+    expect(text(".portfolio h1")).toEqual(["Your Products"]);
+    const rows = [...root.querySelectorAll(".rows > .project")];
     expect(rows.length).toBe(2);
 
     const lantern = rows[0]!;
-    expect(lantern.querySelector(".name a")?.getAttribute("href")).toBe("/p/lantern");
-    expect([...lantern.querySelectorAll(".mh")].map((e) => e.textContent)).toEqual(["Velocity", "Pace", "Estimate for completion", "Needs you"]);
-    expect([...lantern.querySelectorAll(".mv")].map((e) => e.textContent)).toEqual(["+0.116\u00a0~", "55 min", "03-26\u00a0~", "2"]);
-    expect([...lantern.querySelectorAll(".mw")].map((e) => e.textContent)).toEqual(["behind", "standard 60 min", "due 04-10", "1 pauses work"]);
-    expect([...lantern.querySelectorAll(".ms")].map((e) => e.textContent)).toEqual(["convergence −1", "3 Features left", "1 pauses nothing"]);
+    expect(lantern.querySelector(".identity")?.getAttribute("href")).toBe("/p/lantern");
+    expect([...lantern.querySelectorAll(".metric>small")].map(e=>e.textContent)).toEqual(["Velocity","Pace","Estimate","Needs you"]);
+    expect([...lantern.querySelectorAll(".metric>b")].map(e=>e.textContent?.trim())).toEqual(["+0.116 ~ behind","55 min","Mar 26 ~","2"]);
+    expect(lantern.textContent).toContain("3 Features left");
     expect(lantern.querySelectorAll("svg polyline").length).toBe(1);
+    expect(lantern.querySelectorAll("svg polygon").length).toBe(1);
     expect(lantern.querySelectorAll("svg rect").length).toBe(4);
-    expect([...lantern.querySelectorAll(".need a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/needs", "/p/lantern/needs", "/p/lantern/needs", "/p/lantern/needs"]);
-    expect(lantern.querySelector(".need a.op")?.textContent).toBe("Open the list");
-    // No line of where its record is stored up to (item 263): that is at the foot of the Menu, inside the Product.
-    expect(lantern.querySelector(".rec")).toBeNull();
-
+    expect(lantern.querySelectorAll("a.need")).toHaveLength(1);
+    expect(lantern.querySelector("a.need")?.getAttribute("href")).toBe("/p/lantern/needs");
     const other = rows[1]!;
-    expect([...other.querySelectorAll(".mv")].map((e) => e.textContent)).toEqual(["no figures yet", "0"]);
-    expect(other.querySelector(".wide .mh")?.textContent).toBe("Velocity · Pace · Estimate for completion");
-    expect(other.querySelector(".need .mw")?.textContent).toBe("nothing needs you");
-    // A Product with no remote says so in a few quiet words among its row's small links, which lead to where one is
-    // attached (its "Remote" part, opened); no line of the record is on the row.
-    expect(other.querySelector(".rec")).toBeNull();
-    expect(other.querySelector(".ql a.onemachine")?.getAttribute("href")).toBe("/p/quill#remote");
-    expect(other.querySelectorAll("svg").length).toBe(0);
+    expect([...other.querySelectorAll(".metric>b")].map(e=>e.textContent?.trim())).toEqual(["—","—","—","0"]);
+    expect(other.querySelectorAll("svg")).toHaveLength(0);
+    expect(other.querySelectorAll("a")).toHaveLength(5);
   });
 
   it("writes no style by script: no element of the glance carries a style attribute", () => {
@@ -145,10 +132,10 @@ describe("the glance", () => {
     const data = glance([productsRow()], 1);
     data.page.shut = [{ id: "quill", name: "Quill", remote: "/srv/git/quill.git", missing: true, reason: "its record is not on this machine" }];
     render(<View data={data} route={parse("/", "")} again={again} />, root);
-    expect(text('section.sec[data-section="products"] .sech .f')).toEqual(["· 2"]);
+    expect(text(".portfolio h1")).toEqual(["Your Products"]);
     expect(text(".strip.shut .name")).toEqual(["Quill"]);
     expect(text(".strip.shut .rec.loud")).toEqual(["Not found: its record is not on this machine."]);
-    expect(text(".strip.shut .mw")[0]).toContain("Press Bring in an existing Product and name its remote again: /srv/git/quill.git");
+    expect(text(".strip.shut .mw")[0]).toContain("Press Bring in a Product and name its remote again: /srv/git/quill.git");
     expect(root.querySelector(".strip.shut a")).toBeNull();
 
     root.querySelector<HTMLButtonElement>(".strip.shut button.go")?.click();

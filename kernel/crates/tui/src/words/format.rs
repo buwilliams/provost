@@ -17,6 +17,13 @@ pub fn round(value: f64) -> i64 {
     (value + 0.5).floor() as i64
 }
 
+pub fn shown_velocity(v: &Value) -> Option<String> {
+    if v.s("standing") == "completion" {
+        return v.number("value").map(|value| format!("{}%", round(value * 100.0)));
+    }
+    velocity_figure(v.number("value"))
+}
+
 /// Velocity to three decimals with its sign; none where there is no figure yet.
 pub fn velocity_figure(value: Option<f64>) -> Option<String> {
     let value = value?;
@@ -35,6 +42,7 @@ pub fn term(value: f64) -> String {
 pub fn standing_words(standing: &str) -> &'static str {
     match standing {
         "on_plan" => "on plan",
+        "completion" => "complete",
         "ahead" => "ahead",
         "behind" => "behind",
         _ => "",
@@ -128,7 +136,7 @@ pub fn estimate_words(estimate: &Value) -> EstimateWords {
         "ok" => EstimateWords { figure: estimate.text("date").map(|date| day_of(date).to_owned()), approx: true, words: due },
         "no_rate" => none("no date at this rate"),
         // The estimate counts the Features of dated Releases only: work in an undated Release may still be going on.
-        "nothing_left" => none("nothing left in dated Releases"),
+        "nothing_left" => none("all counted Features complete"),
         // "no_dated_release", and a reason this TUI does not know: the kernel gave no date, and nothing is made up for it.
         _ => none("no figures yet"),
     }
@@ -253,7 +261,7 @@ mod tests {
         let ok = estimate_words(&json!({ "reason": "ok", "date": "2026-03-30", "due": "2026-03-28" }));
         assert_eq!((ok.figure.as_deref(), ok.approx, ok.words.as_str()), (Some("03-30"), true, "due 03-28"));
         assert_eq!(estimate_words(&json!({ "reason": "no_rate" })).words, "no date at this rate");
-        assert_eq!(estimate_words(&json!({ "reason": "nothing_left" })).words, "nothing left in dated Releases");
+        assert_eq!(estimate_words(&json!({ "reason": "nothing_left" })).words, "all counted Features complete");
         assert_eq!(estimate_words(&json!({ "reason": "no_dated_release" })).words, "no figures yet");
         assert_eq!(estimate_words(&json!({ "reason": "one not known" })).words, "no figures yet");
         assert_eq!(need_words(3, 1), "1 pauses work");

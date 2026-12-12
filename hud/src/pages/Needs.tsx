@@ -108,7 +108,7 @@ export function NeedsTab(props: { data: Needs; route: Route; again: () => void }
 
   return (
     <>
-      <div class="needs">
+      <div class="needs"><div class="overviewHead"><h1>Needs you</h1></div>
         {record !== null && record.loud && product !== null && (
           <p class="err recalert" role="alert">
             {record.text}{" "}
@@ -122,7 +122,7 @@ export function NeedsTab(props: { data: Needs; route: Route; again: () => void }
             Nothing pending.
           </p>
         )}
-        <h1>Needs you</h1>
+
         {holds.length+waits.length>0&&<Collection name="Needs you" initial={-1} rows={[...holds,...waits]} href={r=>r.href} columns={[
           {title:"Key",value:r=>r.id},{title:"Question",value:r=>r.question,display:r=><>{r.question}{under(r)&&<small>{under(r)}</small>}</>},
           {title:"Scope",value:r=>[whereOf(r,name),lineWords(r.line,frame)].filter(Boolean).join(" · "),filter:true},

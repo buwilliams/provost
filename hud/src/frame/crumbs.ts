@@ -39,7 +39,7 @@ const TABS: Partial<Record<RouteName, Record<string, string>>> = {
 /** What a page that is not a stop of the rail is called in the breadcrumb. */
 const PAGES: Partial<Record<RouteName, string>> = {
   changed: "Changed",
-  history: "History",
+  history: "Activity",
   variations: "Variations",
   configure: "Configure",
   outside: "From outside",
@@ -64,7 +64,7 @@ const TITLES: Partial<Record<RouteName, string>> = {
   outside: "From outside",
   changed: "What changed",
   configure: "Configure",
-  history: "History",
+  history: "Activity",
   tokens: "Tokens",
   run: "A run, and its technical detail",
   terminal: "A coding agent, your own session",

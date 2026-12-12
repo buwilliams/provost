@@ -1,4 +1,4 @@
-import {Collection} from "./Collection";
+import { Collection } from "./Collection";
 // A run in a row: what it is, what it works on, where it stands in plain words, what it has cost,
 // and Halt where it can be halted. The only figure worked out here is the minutes since a time the kernel gave.
 // A command in flight, a note and a role are an agent's words: they are drawn as text.
@@ -105,7 +105,16 @@ export function stateWords(row: RunRow, now: Ms, zone: string): string {
 export function loud(row: RunRow): boolean {
   if (row.state === "stalled" || row.state === "not_heard") return true;
   const how = row.end?.how;
-  return how === "crashed" || how === "would_not_start" || how === "dollar_cap" || how === "time_cap" || how === "stalled" || how === "machine_lost" || how === "not_signed_in" || how === "said_nothing";
+  return (
+    how === "crashed" ||
+    how === "would_not_start" ||
+    how === "dollar_cap" ||
+    how === "time_cap" ||
+    how === "stalled" ||
+    how === "machine_lost" ||
+    how === "not_signed_in" ||
+    how === "said_nothing"
+  );
 }
 
 /**
@@ -172,66 +181,83 @@ export function HaltButton(props: { row: RunRow; again: () => void; failed: (mes
   );
 }
 
+function featuresOf(row: RunRow) {
+  return row.features?.length ? row.features : row.at?.id.startsWith("FEA-") ? [row.at] : [];
+}
+function featureKeys(row: RunRow) {
+  return featuresOf(row)
+    .map((f) => f.id)
+    .join(", ");
+}
+
 /** A table of runs, as they were given. Each row goes to the run's page. `named` adds the Product's name (a list over every Product). */
 export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: () => void; named?: boolean }) {
   const [failure, setFailure] = useState<string | null>(null);
   return (
     <>
-      <Collection name="Runs" tableClass="runs" initial={-1} rows={props.rows} href={r=>r.href} columns={[
-        {title:"Run",value:r=>r.id},
-        {title:"What",value:r=>r.features?.map(f=>f.id).join(", ")||r.task?.id||r.at?.id||kindWords(r),filter:true},
-        {title:"Where it stands",value:r=>r.state,filter:true},
-        {title:"Cost",value:r=>costWords(r)}
-      ]} renderRow={row=>{
-            const under = underState(row, props.zone);
-            const subject = row.task ?? row.at;
-            return (
-              <tr key={row.id} class={"lk" + (row.state === "ended" ? " end" : "") + (loud(row) ? " loud" : "")}>
-                <td class="id">
-                  <a href={row.href}>{row.id}</a>
-                </td>
-                <td class="wh">
-                  {row.kind === "study" ? (
-                    "Studies " + row.product.name
-                  ) : row.kind === "formalize" ? (
-                    "Formalizes and configures " + row.product.name
-                  ) : subject !== null ? (
-                    <>
-                      <b>{subject.id}</b> {subject.name}
-                    </>
-                  ) : row.kind === "coordinating" ? (
-                    row.features !== undefined && row.features.length > 0 ? (
-                      <>
-                        The line&rsquo;s session, working on{" "}
-                        {row.features.map((feature, i) => (
-                          <>
-                            {i > 0 && ", "}
-                            <a key={feature.id} href={feature.href} title={feature.name}>
-                              {feature.id}
-                            </a>
-                          </>
-                        ))}
-                      </>
-                    ) : (
-                      "The line\u2019s session"
-                    )
-                  ) : (
-                    row.product.name
-                  )}
-                  <small>
-                    {kindWords(row)}
-                    {props.named === true && " · " + row.product.name}
-                    {!row.machine.here && " · on " + row.machine.name}
-                  </small>
-                </td>
-                <td class="st2">
-                  {stateWords(row, props.now, props.zone)}
-                  {under !== "" && <small>{under}</small>}
-                </td>
-                <td class="n"><span class="amount">{tilded(costWords(row), "not counted yet")}</span> {row.can.halt && <HaltButton row={row} again={props.again} failed={setFailure} />}</td>
-              </tr>
-            );
-      }}/>
+      <Collection
+        name="Runs"
+        tableClass="runs"
+        initial={-1}
+        rows={props.rows}
+        href={(r) => r.href}
+        columns={[
+          { title: "Key", value: (r) => r.id },
+          { title: "Run", value: (r) => r.task?.name ?? r.at?.name ?? kindWords(r) },
+          { title: "Features", filterLabel: "Features", value: featureKeys, filter: true },
+          { title: "Latest update", value: (r) => r.report || r.in_flight || underState(r, props.zone) },
+          { title: "State", filterLabel: "states", value: (r) => r.state, filter: true },
+        ]}
+        renderRow={(row) => {
+          const under = underState(row, props.zone);
+          const subject = row.task ?? row.at;
+          return (
+            <tr key={row.id} class={"lk" + (row.state === "ended" ? " end" : "") + (loud(row) ? " loud" : "")}>
+              <td class="id" data-name="Key">
+                <a href={row.href}>{row.id}</a>
+              </td>
+              <td class="wh" data-name="Run">
+                {row.kind === "study" ? (
+                  "Studies " + row.product.name
+                ) : row.kind === "formalize" ? (
+                  "Formalizes and configures " + row.product.name
+                ) : subject !== null ? (
+                  <>
+                    <b>{subject.id}</b> {subject.name}
+                  </>
+                ) : row.kind === "coordinating" ? (
+                  "Coordination"
+                ) : (
+                  row.product.name
+                )}
+                <small>
+                  {kindWords(row)}
+                  {props.named === true && " · " + row.product.name}
+                  {!row.machine.here && " · on " + row.machine.name}
+                </small>
+              </td>
+              <td class="features" data-name="Features">
+                {featuresOf(row).map((f) => (
+                  <a key={f.id} href={f.href} title={f.name}>
+                    {f.id}
+                  </a>
+                ))}
+              </td>
+              <td class="update" data-name="Latest update">
+                <div>{row.report || row.in_flight || under || "—"}</div>
+                {(row.report || row.in_flight) && under && <small>{under}</small>}
+              </td>
+              <td class="st2" data-name="State">
+                <span class="badge" data-value={row.state}>
+                  {stateWords({ ...row, in_flight: null }, props.now, props.zone)}
+                </span>
+                <small class="amount">{tilded(costWords(row), "not counted yet")}</small>
+                {row.can.halt && <HaltButton row={row} again={props.again} failed={setFailure} />}
+              </td>
+            </tr>
+          );
+        }}
+      />
       {failure !== null && (
         <p class="err" role="alert">
           {failure}
@@ -262,12 +288,15 @@ export function countWords(rows: RunRow[]): string {
  * `bare`: the rows only, with no card and no heading, for a Section (its fact: `countWords`); "All runs" is then under them.
  */
 export function RunsCard(
-  props: { product: string; line: number | null; now: Ms; zone: string; again: () => void; bare?: boolean } & ({ thing?: undefined; rows: RunRow[] } | { thing: string; stamp: unknown }),
+  props: { product: string; line: number | null; now: Ms; zone: string; again: () => void; bare?: boolean } & (
+    { thing?: undefined; rows: RunRow[] } | { thing: string; stamp: unknown }
+  ),
 ) {
   const thing = props.thing ?? null;
   const given = props.thing === undefined ? props.rows : null;
-  const [all, setAll] = useState<{ of: string | null; rows: RunRow[]; more: boolean } | null>(null);
-  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState<{ source: RunRow[] | null; of: string | null; rows: RunRow[]; more: boolean } | null>(null);
+  const hasOlder = (given?.filter((row) => row.state === "ended").length ?? 0) >= 5;
+  const [open, setOpen] = useState(props.bare === true && hasOlder);
   const [failure, setFailure] = useState<string | null>(null);
   const asked = useRef(0);
 
@@ -277,7 +306,7 @@ export function RunsCard(
       const answer = await read<Runs>("runs", thing !== null ? { product: props.product, line: props.line, thing, before } : { product: props.product, line: props.line, before });
       // An answer that comes late, for a thing he has left or behind a newer read, is dropped.
       if (turn !== asked.current) return;
-      setAll({ of: thing, rows: [...had, ...answer.runs], more: answer.more });
+      setAll({ source: given, of: thing, rows: [...had, ...answer.runs], more: answer.more });
       setFailure(null);
     } catch (failed) {
       if (turn !== asked.current) return;
@@ -292,12 +321,14 @@ export function RunsCard(
   }, [whole, thing, props.product, props.line, props.thing === undefined ? props.rows : props.stamp]);
 
   // A thing's list is its own read: until it has answered for this thing, nothing is listed.
-  const mine = all !== null && all.of === thing ? all : null;
-  const rows = whole ? (mine !== null ? mine.rows : (given ?? [])) : (given ?? []);
-  const last = rows[rows.length - 1];
+  const mine = all !== null && all.of === thing && all.source === given ? all : null;
+  const loaded = whole && mine ? mine.rows : (given ?? []);
+  // The Product view lists unattended Runs. Its separate coding sessions remain accessible below.
+  const rows = thing === null ? loaded.filter((row) => row.kind !== "terminal") : loaded;
+  const last = loaded[loaded.length - 1];
   const reading = thing !== null && mine === null && failure === null;
   const allRuns = (
-    <button class="go allruns" type="button" onClick={() => setOpen(!open)}>
+    <button class="btn sm allruns" type="button" onClick={() => setOpen(!open)}>
       {open ? "Only the live and the last" : "All runs"}
     </button>
   );
@@ -319,12 +350,12 @@ export function RunsCard(
       )}
       {whole && mine !== null && mine.more && last !== undefined && (
         <p class="more">
-          <button class="go older" type="button" onClick={() => void readAll(last.id, mine.rows)}>
+          <button class="btn sm older" type="button" onClick={() => void readAll(last.id, mine.rows)}>
             Older runs
           </button>
         </p>
       )}
-      {props.bare === true && thing === null && <p class="more all">{allRuns}</p>}
+      {props.bare === true && thing === null && hasOlder && <p class="more all">{allRuns}</p>}
       {failure !== null && (
         <p class="err" role="alert">
           {failure}

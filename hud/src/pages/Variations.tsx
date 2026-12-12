@@ -48,7 +48,7 @@ function figureCell(column: CompareColumn, row: number): ComponentChildren {
   const s = column.standing;
   if (s.level === "product") {
     if (row === 0) {
-      const figure = velocityFigure(s.velocity.value);
+      const figure = velocityFigure(s.velocity.value, s.velocity.standing);
       if (figure === null) return NONE;
       return (
         <Figure
@@ -122,7 +122,7 @@ function columnName(line: LineRow): string {
 function standingLine(column: CompareColumn): string {
   const s = column.standing;
   if (s.level === "product") {
-    const figure = velocityFigure(s.velocity.value);
+    const figure = velocityFigure(s.velocity.value, s.velocity.standing);
     return figure === null ? "No figures yet" : "Velocity " + figure + (s.pace.last !== null ? " · Pace " + minutes(s.pace.last.minutes) : "");
   }
   if (s.level === "outcome") return ofWords(s.features_done, s.features_total) + " Features done · acceptance check: " + CHECK[s.test].toLowerCase();

@@ -1,6 +1,6 @@
 // The width and the fold of "Provost Agent", as this browser remembers them.
 // Nothing here touches the page: the figures, their bounds, and the two keys of localStorage.
-// It is folded away until he opens it (item 247); his choice is then kept.
+// Open by default on wide screens. Remember an explicit choice at any width.
 
 /** The part of localStorage this file uses. */
 export interface Kept {
@@ -33,7 +33,7 @@ function frameWidth(windowWidth: number): number {
 
 /** The width it has when he has set none: the stylesheet's own. */
 export function usual(windowWidth: number): number {
-  return frameWidth(windowWidth) <= NARROWER_AT ? 272 : 300;
+  return Math.min(most(windowWidth), Math.max(300, Math.min(510, Math.round(frameWidth(windowWidth) * 0.24))));
 }
 
 /** On narrow screens the agent overlays the page. */
@@ -68,13 +68,12 @@ export function readWidth(kept: Kept | null): number | null {
   }
 }
 
-/**
- * Whether the rail is folded away. It is, until he opens it: only "0", which is kept when he opens it, says open.
- * A browser that never chose, one that keeps nothing and one that holds junk all draw it folded.
- */
+/** With no saved preference, leave narrow screens free for the page. */
 export function readFolded(kept: Kept | null): boolean {
   try {
-    return kept?.getItem(FOLDED_KEY) !== "0";
+    if (!kept) return true;
+    const choice = kept.getItem(FOLDED_KEY);
+    return choice === null ? window.innerWidth <= 960 : choice !== "0";
   } catch {
     return true;
   }

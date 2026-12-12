@@ -13,7 +13,7 @@ use super::measures::plain;
 use super::{bold, muted, t, Ask, Bit, Cx, Effect, Item, Page, Screen};
 use crate::json::J;
 use crate::place::{page_under, Place};
-use crate::words::format::{approx, clock_of, money, stamp_of, standing_words, velocity_figure};
+use crate::words::format::{approx, clock_of, money, stamp_of, standing_words, shown_velocity};
 use crate::words::frame::{name_of, REPORT_COPY_SENT};
 use serde_json::Value;
 
@@ -113,7 +113,10 @@ fn time_line(report: &Value) -> ReportLine {
 
 fn velocity_line(report: &Value) -> ReportLine {
     let v = report.at("velocity");
-    let Some(figure) = velocity_figure(v.number("value")) else { return line("Velocity", "", "no figures yet.") };
+    if v.s("standing") == "completion" {
+        return line("Velocity", shown_velocity(v).unwrap_or_default(), "of Features complete.");
+    }
+    let Some(figure) = shown_velocity(v) else { return line("Velocity", "", "no figures yet.") };
     line(
         "Velocity",
         approx(&figure, v.b("approx")),
@@ -126,7 +129,7 @@ fn completion_line(report: &Value) -> ReportLine {
     let label = "To completion";
     match e.s("reason") {
         "no_dated_release" => return line(label, "", "No Release has both its dates, so there is no estimate."),
-        "nothing_left" => return line(label, "", "Nothing is left to do in the dated Releases."),
+        "nothing_left" => return line(label, "", "All counted Features are complete."),
         _ => {}
     }
     let left = format!("{} not done. ", features(e.i("left")));

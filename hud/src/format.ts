@@ -5,8 +5,9 @@ import type { Cents, Day, Estimate, Ms, RecordState, Velocity } from "./api";
 const MINUS = "−";
 
 /** Velocity to three decimals with its sign; null where there is no figure yet. */
-export function velocityFigure(value: number | null): string | null {
+export function velocityFigure(value: number | null, standing?: Velocity["standing"]): string | null {
   if (value === null) return null;
+  if (standing === "completion") return Math.round(value * 100) + "%";
   const digits = Math.abs(value).toFixed(3);
   if (digits === "0.000") return "0.000";
   return (value < 0 ? MINUS : "+") + digits;
@@ -19,6 +20,7 @@ export function term(value: number): string {
 
 export function standingWords(standing: Velocity["standing"]): string {
   switch (standing) {
+    case "completion": return "complete";
     case "on_plan":
       return "on plan";
     case "ahead":
@@ -117,7 +119,7 @@ export function estimateWords(estimate: Estimate): { figure: string | null; appr
       return { figure: null, approx: false, words: "no date at this rate" };
     case "nothing_left":
       // The estimate counts the Features of dated Releases only: work in an undated Release may still be going on.
-      return { figure: null, approx: false, words: "nothing left in dated Releases" };
+      return { figure: null, approx: false, words: "all counted Features complete" };
     case "no_dated_release":
       return { figure: null, approx: false, words: "no figures yet" };
     default:

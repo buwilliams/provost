@@ -108,8 +108,8 @@ describe("words that were wrong", () => {
     const b = banner();
     b.pace.last = { ...b.pace.last!, minutes: 0 };
     render(<productsPage.View data={glance([productsRow({ banner: b })], 0)} route={parse("/", "")} again={() => {}} />, root);
-    expect(text(".strip .mv")[1]).toBe("0 sec");
-    expect(text(".strip .mw")).toContain("standard 60 min");
+    expect(text(".project .metric>b")[1]).toBe("0 sec");
+    expect(text(".project .metric p")).toContain("60 min standard");
   });
 
   it("keeps the standard's label inside the chart when the loops are far under the standard", () => {
@@ -140,8 +140,8 @@ describe("words that were wrong", () => {
   it("shows a Pace that is there though Velocity has no figure yet", () => {
     const b = banner({ velocity: velocity({ value: null, standing: "none", approx: false }) });
     render(<productsPage.View data={glance([productsRow({ banner: b })], 0)} route={parse("/", "")} again={() => {}} />, root);
-    expect(text(".strip .mh").slice(0, 3)).toEqual(["Velocity", "Pace", "Estimate for completion"]);
-    expect(text(".strip .mv").slice(0, 2)).toEqual(["no figures yet", "55 min"]);
+    expect(text(".project .metric>small").slice(0, 3)).toEqual(["Velocity", "Pace", "Estimate"]);
+    expect(text(".project .metric>b").slice(0, 2)).toEqual(["—", "55 min"]);
     expect(root.querySelector(".strip .wide")).toBeNull();
   });
 });
@@ -152,12 +152,12 @@ describe("Attach a remote, from the glance", () => {
     const withAsk = banner({ record, needs: { open: 1, holding: 0, href: "/p/lantern", remote: "/p/lantern/ASK-2" } });
     render(<productsPage.View data={glance([productsRow({ banner: withAsk })], 0)} route={parse("/", "")} again={() => {}} />, root);
     expect(root.querySelector(".strip .onemachine")).toBeNull();
-    expect([root.querySelector(".strip .m.need a.mv")!.textContent, root.querySelector(".strip .m.need a.mv")!.getAttribute("href")]).toEqual(["1", "/p/lantern"]);
+    expect([root.querySelector(".project .need>b")!.textContent, root.querySelector(".project a.need")!.getAttribute("href")]).toEqual(["1", "/p/lantern"]);
     render(null, root);
     const without = banner({ record, needs: { open: 0, holding: 0, href: "/p/lantern" } });
     render(<productsPage.View data={glance([productsRow({ banner: without })], 0)} route={parse("/", "")} again={() => {}} />, root);
-    expect(root.querySelector(".strip a.onemachine")!.getAttribute("href")).toBe("/p/lantern#remote");
-    expect(root.querySelector(".strip .name a")!.getAttribute("href")).toBe("/p/lantern");
+    expect(root.querySelector(".project a[href*=remote]")).toBeNull();
+    expect(root.querySelector(".project .identity")!.getAttribute("href")).toBe("/p/lantern");
   });
 });
 

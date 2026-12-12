@@ -57,12 +57,13 @@ function evilRun(over: Partial<RunRow> = {}): RunRow {
 }
 
 describe("a run's row is drawn as text, every field of it", () => {
-  it("in the Product's card of runs, working, ended, coordinating and a terminal", () => {
+  it("in the Product Runs list, working, ended and coordinating, excluding terminals", () => {
     const rows = [evilRun(), evilRun({ id: "RUN-6", state: "ended", ended_ms: 1 }), evilRun({ id: "RUN-5", kind: "coordinating", task: null, at: null }), evilRun({ id: "RUN-4", kind: "terminal", task: null })];
     const data = productPlace({ runs: rows, work: work({ machine: { id: "mac-2", name: EVIL, here: false, state: "lost" } }) });
     render(<productPage.View data={data} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
     // Each row: the Task's id and name (or the thing a terminal was opened at), its role, its machine, its command or note, who holds it.
-    drawnAsText(4 * 5);
+    expect([...root.querySelectorAll("table.runs td.id")].map(cell=>cell.textContent)).toEqual(["RUN-7","RUN-6","RUN-5"]);
+    drawnAsText(3 * 5);
     // The machine the line works on, in the strip of what stands above the rows.
     expect(root.querySelector('.workstrip .wf[data-figure="machine"]')?.textContent).toContain(EVIL);
   });

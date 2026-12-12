@@ -81,6 +81,7 @@
    switched off (drawn at half strength, as it was).
    (end of the table) */
 :root{
+  --trend:#275643; --trend-fill:#eae5ca; --cream:#fff9eb; --canvas:#f5e8ce; --chat:#faefd9; --summary:#ffdc9f; --headline:#261a10; --dark:#20140d;
   /* the website's names, the website's values (its own stylesheet) */
   --night:#120b08; --walnut-deep:#1c110b; --walnut:#2b1a11; --walnut-mid:#4a2e1c; --wood:#6a4429; --wall:#a87a4b;
   --paper:#f4e7cf; --paper-warm:#ecd9b6; --card:#fbf3e2; --kraft:#c39a62;
@@ -716,7 +717,7 @@ h1.verdict.paused{color:inherit}
 /* A stand-in agent is playing: one quiet line in the frame, on every page. */
 .standin{font-size:11px;line-height:20px;color:var(--fm);font-style:italic;white-space:nowrap}
 /* A newer Provost is ready: one quiet line beside it, upright, in the same grey. Never a pill, never a colour. */
-.update{font-size:11px;line-height:20px;color:var(--fm);white-space:nowrap;margin-left:auto;padding-left:16px;flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#where>.update{font-size:11px;line-height:20px;color:var(--fm);white-space:nowrap;margin-left:auto;padding-left:16px;flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* It stands before the notices, a part of the bar of its own: in a narrow window it is this line that gives way, never the breadcrumb. */
 #where>.update+.right{margin-left:0}
 .notlive{font-size:11px;line-height:20px;padding:0 8px;border-radius:10px;background:var(--acc);color:var(--on);font-weight:650;white-space:nowrap}

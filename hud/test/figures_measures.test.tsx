@@ -51,7 +51,7 @@ describe("the measures, closer", () => {
     render(<Measures data={measuresRead()} route={at} again={nothing} />, root);
     expect(titles(root)).toEqual(["Velocity"]);
     expect(factOf(root, "velocity")).toBe("+0.116 ~ · behind");
-    expect(text(".card.velocity p.formula")).toEqual(["max(time used, cost used) − scope done × quality. 0 is on plan; below 0 is ahead. Of the Releases that have their dates."]);
+    expect(text(".card.velocity p.formula")).toEqual(["max(time used, cost used) − scope done × quality. 0 is on plan. Below 0 is ahead."]);
     const svg = root.querySelector(".card.velocity .big svg")!;
     expect(svg.querySelectorAll("polyline").length).toBe(1);
     expect(svg.querySelector("polyline")!.getAttribute("points")!.split(" ").length).toBe(3);
@@ -203,8 +203,8 @@ describe("the measures, closer", () => {
     expect(text(".card.est dd.outside")).toEqual(["Nothing: every Release has its dates."]);
 
     render(<Measures data={measuresRead({ estimate: estimate({ date: null, reason: "nothing_left", left: 0 }) })} route={atEstimate} again={nothing} />, root);
-    expect(text(".card.est dd.date")).toEqual(["nothing left in dated Releases"]);
-    expect(text(".card.est dd.left")).toEqual(["Nothing is left to do in the dated Releases."]);
+    expect(text(".card.est dd.date")).toEqual(["all counted Features complete"]);
+    expect(text(".card.est dd.left")).toEqual(["All counted Features are complete."]);
 
     render(<Measures data={measuresRead({ estimate: estimate({ date: null, reason: "no_dated_release", left: 0, due: null, needed_per_day: null }) })} route={atEstimate} again={nothing} />, root);
     expect(text(".card.est dd.date")).toEqual(["no figures yet: no Release has both its dates."]);

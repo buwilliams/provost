@@ -515,8 +515,8 @@ function linesOf(data: Configure, tab: TabKey): Line[] {
   }));
 }
 
-function Things(props: TabProps & { tab: TabKey }) {
-  const [open, setOpen] = useState<Id | null>(null);
+function Things(props: TabProps & { tab: TabKey; record:string|null }) {
+  const [open, setOpen] = useState<Id | null>(()=>props.can && linesOf(props.data,props.tab).some(line=>line.id===props.record&&!line.gone)?props.record:null);
   const shape = TITLE[props.tab]!;
   const add = useAdd(props, shape.kind);
   const lines = linesOf(props.data, props.tab);
@@ -1039,6 +1039,7 @@ function Agent(props: TabProps) {
 function View(props: PageProps<Configure>) {
   const data = props.data;
   const tab = tabOf(props.route.address);
+  const record=new URLSearchParams(props.route.address.split("?")[1]).get("record");
   const acts = useActs(props.again);
   const line = lineOf(props.route);
   // A refusal said on one tab is not carried to the next.
@@ -1067,7 +1068,7 @@ function View(props: PageProps<Configure>) {
       ) : tab === "documents" ? (
         <OtherDocs key="documents" page={PAGE} name="documents" title="Documents" product={data.product.id} line={line} zone={data.frame.zone} can={!locked} note="the vision, the way of working, and each thing's own; a row opens in place" none="This Product has no document yet." stamp={data.frame.change} first />
       ) : (
-        <Things key={tab} {...share} tab={tab} />
+        <Things key={tab+record} record={record} {...share} tab={tab} />
       )}
       {/* Deleting the Product is his alone and is done here: quiet, at the foot, with what goes said first. */}
       {tab === "budget" && !locked && line === null && (

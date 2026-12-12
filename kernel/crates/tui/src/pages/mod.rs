@@ -206,6 +206,8 @@ pub enum Effect {
     Copy(String),
     /// Puts him in the box of "Provost Agent", with these words in it (empty: as it stands).
     Tell(String),
+    /// Review the Agent draft in the Products form before starting any work.
+    DraftProduct(String),
     /// Opens another screen of the page (`Page::screen(cx, name)`), or one of the frame's: a new level.
     Sub(String),
     /// "See it on DEV": the kernel is asked for the window's one-time address (`window/open` with this body),

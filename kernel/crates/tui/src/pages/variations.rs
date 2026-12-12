@@ -41,7 +41,7 @@ use crate::menu::{lowered, plain};
 use crate::parts::lines::{acts_of, choosing_words, chosen_words, dev_words, LineActs, Lines, Said};
 use crate::parts::rows::capital;
 use crate::place::Place;
-use crate::words::format::{approx, estimate_words, minutes, of_words, standard_words, standing_words, velocity_figure};
+use crate::words::format::{approx, estimate_words, minutes, of_words, standard_words, standing_words, shown_velocity};
 use crate::words::frame::{line_name, tries_words};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -80,7 +80,7 @@ fn figure_cell(column: &Value, row: usize) -> Vec<Bit> {
     let s = column.at("standing");
     match s.s("level") {
         "product" => match row {
-            0 => match velocity_figure(s.at("velocity").number("value")) {
+            0 => match shown_velocity(s.at("velocity")) {
                 Some(value) => figure(approx(&value, s.at("velocity").b("approx")), standing_words(s.at("velocity").s("standing"))),
                 None => none(),
             },
@@ -160,7 +160,7 @@ fn column_name(line: &Value) -> &str {
 fn standing_line(column: &Value) -> String {
     let s = column.at("standing");
     match s.s("level") {
-        "product" => match velocity_figure(s.at("velocity").number("value")) {
+        "product" => match shown_velocity(s.at("velocity")) {
             None => "No figures yet".to_owned(),
             Some(value) => format!("Velocity {value}{}", s.at("pace").at("last").number("minutes").map(|last| format!(" · Pace {}", minutes(last))).unwrap_or_default()),
         },

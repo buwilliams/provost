@@ -14,7 +14,7 @@ export function Tilde(props: { why?: string | null }) {
 
 export function VelocityCell(props: { velocity: Velocity; href: string; why?: string | null }) {
   const v = props.velocity;
-  const figure = velocityFigure(v.value);
+  const figure = velocityFigure(v.value, v.standing);
   // The Product's Velocity, the same on every page.
   const head = "Velocity";
   if (figure === null) {

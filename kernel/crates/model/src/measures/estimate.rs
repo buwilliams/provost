@@ -1,6 +1,6 @@
 //! The estimate for completion.
 
-use super::velocity::{counted_features, dated_releases};
+use super::velocity::{dated_releases, product_features};
 use super::{Estimate, EstimateReason, ESTIMATE_DAYS};
 use crate::days::{Days, DAY_MS};
 use crate::rows::Rows;
@@ -12,7 +12,7 @@ use crate::things::{FeatureStatus, Ms, Release, ReleaseState};
 /// its own is not counted in the rate.
 pub fn estimate(rows: &Rows, days: &dyn Days, at_ms: Ms) -> Estimate {
     let dated: Vec<&Release> = dated_releases(rows, at_ms);
-    let features = counted_features(rows, at_ms, |id| dated.iter().any(|release| release.id == id));
+    let features = product_features(rows, at_ms, &dated);
     let left = features.iter().filter(|(_, status)| *status != FeatureStatus::Done).count() as u32;
 
     let window_from = at_ms - ESTIMATE_DAYS * DAY_MS;
@@ -41,7 +41,7 @@ pub fn estimate(rows: &Rows, days: &dyn Days, at_ms: Ms) -> Estimate {
         .filter(|(_, due_end_ms)| *due_end_ms > at_ms)
         .map(|(_, due_end_ms)| left as f64 / ((due_end_ms - at_ms) as f64 / DAY_MS as f64));
 
-    let reason = if dated.is_empty() {
+    let reason = if dated.is_empty() && features.is_empty() {
         EstimateReason::NoDatedRelease
     } else if left == 0 {
         EstimateReason::NothingLeft

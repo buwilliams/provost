@@ -28,7 +28,7 @@ function qualityWords(q: Velocity["quality"]): string {
 /** One row of the table: the Product's Velocity, or a Release's, term by term. */
 function VelocityRow(props: { velocity: Velocity; href: string | null; whose?: string | null }) {
   const v = props.velocity;
-  const figure = velocityFigure(v.value);
+  const figure = velocityFigure(v.value, v.standing);
   const name = v.of.kind === "product" ? v.of.name : v.of.id + " " + v.of.name;
   return (
     <tr>
@@ -214,7 +214,7 @@ function EstimateCard(props: { data: Measures }) {
           <DateLine estimate={e} />
         </dd>
         <dt>Left</dt>
-        <dd class="left">{e.left === 0 ? "Nothing is left to do in the dated Releases." : features(e.left) + (e.left === 1 ? " is" : " are") + " not done."}</dd>
+        <dd class="left">{e.left === 0 ? "All counted Features are complete." : features(e.left) + (e.left === 1 ? " is" : " are") + " not done."}</dd>
         <dt>Last three days</dt>
         <dd class="rate">
           {features(e.done_3d)} reached done and {e.regressed_3d} regressed: {plain(e.rate_per_day)} a day, net.
@@ -267,7 +267,7 @@ function VelocityCard(props: { data: Measures; others: boolean }) {
   const whose = (cap_cents: number) => (own !== null ? releaseBudgetWords(cap_cents, [...held.map((v) => ({ release: v.of.id, cap_cents: v.cost!.cap_cents })), frame.banner?.spent.nearest_cap ?? null]) : null);
   return (
     <div class="card msr velocity">
-      <p class="fine first formula">max(time used, cost used) &minus; scope done &times; quality. 0 is on plan; below 0 is ahead. Of the Releases that have their dates.</p>
+      <p class="fine first formula">{data.velocities[0]?.standing==="completion"?"Completed Features divided by all active Features.":"max(time used, cost used) − scope done × quality. 0 is on plan. Below 0 is ahead."}</p>
       <div class="vg">
         {data.trend.length > 0 && (
           <span class="big">
@@ -296,7 +296,7 @@ function VelocityCard(props: { data: Measures; others: boolean }) {
         <summary>
           <span class="sh"></span>
         </summary>
-        <p class="rh">The Features of the dated Releases: the rows behind scope done and correctness.</p>
+        <p class="rh">Features counted toward scope and correctness.</p>
         {data.features.length === 0 ? (
           <p class="fine">No Feature is in a dated Release.</p>
         ) : (
@@ -376,7 +376,7 @@ export function MeasureTab(props: { data: Measures; tab: Measure }) {
 /** The one short fact of Velocity: the Product's figure and where it stands, of the Releases that have their dates. */
 function velocityFact(data: Measures) {
   const v = data.velocities[0];
-  const figure = v !== undefined ? velocityFigure(v.value) : null;
+  const figure = v !== undefined ? velocityFigure(v.value, v.standing) : null;
   if (v === undefined || figure === null) return "no figures yet";
   return (
     <>

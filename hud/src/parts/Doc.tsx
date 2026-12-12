@@ -69,6 +69,7 @@ export function DocSection(props: { page: string; name: string; title: string; f
       name={props.name}
       title={props.title}
       first={props.first}
+      initiallyOpen={props.page==="feature"?true:undefined}
       fact={<span title={"revision " + doc.revision + ", changed " + stampOf(doc.changed_ms, props.zone)}>{docFact(doc, props.zone)}</span>}
       right={
         props.edit === true && !editing ? (

@@ -32,8 +32,7 @@ const text = (selector: string) => [...root.querySelectorAll(selector)].map((e) 
 const hrefs = (selector: string) => [...root.querySelectorAll(selector)].map((e) => e.getAttribute("href"));
 const tick = () => new Promise((done) => setTimeout(done, 0));
 const nothing = () => {};
-/** Press the control of a Section, by its name. */
-const open = (name: string) => root.querySelector<HTMLButtonElement>("section.sec[data-section=" + name + "] .sech button")!.click();
+
 /** A page's own entries of the one Menu, drawn alone: what the frame draws inside the Menu under "Here". */
 const menu = <T,>(def: { menu?: (data: T, route: ReturnType<typeof parse>, at: { again: () => void; close: () => void }) => unknown }, data: T, route: ReturnType<typeof parse>) =>
   render(<AgentInView.Provider value={(data as { frame?: { agent?: AgentShown | null } }).frame?.agent ?? null}><div id="menu">{def.menu?.(data, route, { again: nothing, close: nothing }) as never}</div></AgentInView.Provider>, root);
@@ -63,7 +62,7 @@ describe("the Product", () => {
     const data = productPlace({ work: work({ hold: "paused", hold_since_ms: Date.UTC(2026, 2, 21, 11, 2) }) });
     // On the Runs tab, at the head of its first Section, with Resume beside it; the Section's fact says it too.
     render(<Product data={data} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
-    expect(text("section.sec#work .sech")).toEqual(["▾Runs · paused · none running"]);
+    expect(text("section.sec#work .sech")).toEqual(["▾Work details · paused · none running"]);
     expect(text("dl.workstrip [data-figure=hold]")).toEqual(["Pausedby you since 11:02 Resume"]);
     expect(text("dl.workstrip [data-figure=hold] button.resume")).toEqual(["Resume"]);
     // No sentence says it on the Product tab: there it is the banner's mark.
@@ -79,7 +78,7 @@ describe("the Product", () => {
       expect(root.querySelector("thead th button")?.textContent).toContain("Key");
     }
     for(const [filter,value] of [["Outcome","OUT-2"],["Release","REL-2"]] as const){
-      const input=root.querySelector<HTMLInputElement>("input[placeholder$="+filter+"]")!;
+      const input=root.querySelector<HTMLInputElement>("input[aria-label$="+filter+"]")!;
       input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));await Promise.resolve();
     }
     expect(text("tbody td:first-child")).toContain("FEA-9");
@@ -96,7 +95,7 @@ describe("the Product", () => {
     root.querySelector<HTMLButtonElement>(".turn button:last-child")!.click();
     await Promise.resolve();
     expect(text("tbody td:first-child")).toEqual(["FEA-26"]);
-    const filter=root.querySelector<HTMLInputElement>("input[placeholder$=Release]")!;
+    const filter=root.querySelector<HTMLInputElement>("input[aria-label$=Release]")!;
     filter.value="REL-2";filter.dispatchEvent(new Event("input",{bubbles:true}));
     await Promise.resolve();
     expect(text("tbody tr")).toHaveLength(25);
@@ -295,7 +294,7 @@ describe("the Feature", () => {
 
     // The Feature tab: whether it is done (its latest checks) and its document.
     render(<Feature data={featurePlace()} route={at} again={nothing} />, root);
-    expect(text("section.sec[data-section=checks].open .secw")).toEqual(["▾Latest checks · 1 passed"]);
+    expect(text("section.sec[data-section=checks].open .secw")).toEqual(["▾Verification · 1 passed"]);
     expect(root.querySelector(".h2r, p.atwork")).toBeNull();
     expect(text(".checks li")).toEqual(["CHK-5fullThe full check: passedby checker · 03-19 10:00 · 14 min"]);
     expect(root.querySelector("table.tasks")).toBeNull();
@@ -334,16 +333,12 @@ describe("the Feature", () => {
     vi.stubGlobal("fetch", k.fetch);
     render(<Feature data={featurePlace({ doc: doc("features/FEA-8.md") })} route={at} again={nothing} />, root);
     await tick();
-    // Closed, a document reads nothing; he opens it, and it is read and shown whole.
-    expect(k.asked).toEqual([]);
-    open("document");
-    await tick();
     await tick();
     expect(k.asked).toEqual(["/api/spec/read?product=lantern&name=features%2FFEA-8.md"]);
     expect(text(".doc.md h3.md-h1")).toEqual(["FEA-8"]);
     expect(text(".doc.md p")).toEqual(["A reader can leave a comment."]);
     // The document is a Section: its header says its file and when it changed, and "Edit" stands at its right.
-    expect(text("section.sec[data-section=document] .sech")).toEqual(["▾Its document · features/FEA-8.md · changed 03-19"]);
+    expect(text("section.sec[data-section=document] .sech")).toEqual(["▾Specification · features/FEA-8.md · changed 03-19"]);
     expect(text("section.sec[data-section=document] .secr")).toEqual(["Edit"]);
 
     render(<Feature data={featurePlace({ doc: doc("features/gone.md") })} route={at} again={nothing} />, root);
@@ -460,9 +455,9 @@ describe("history", () => {
       entry(140, { who: { kind: "owner", name: null }, happened_ms: Date.UTC(2026, 2, 18, 12, 0), changed: [{ kind: "release", id: "REL-2", field: "cap", from: null, to: "$1,000.00" }] }),
     ];
     render(<History data={historyRead(rows)} route={parse("/p/lantern/history", "")} again={nothing} />, root);
-    expect(text("table.hist tbody td.id")).toEqual(["142", "141", "140"]);
-    expect(text("table.hist tbody tr:nth-child(1) td").slice(2)).toEqual(["Provost", "ask", "ASK-1, REL-3", "", "REL-3 has no dates"]);
-    expect(text("table.hist tbody tr:nth-child(2) td").slice(2)).toEqual(["builder on the main line", "Feature's status moved", "FEA-8", "status: building → done", ""]);
+    expect(text("table.hist tbody small.id")).toEqual(["142", "141", "140"]);
+    expect(text("table.hist tbody tr:nth-child(1) td").slice(1)).toEqual(["REL-3 has no dates", "Provost", "Decision", "ASK-1, REL-3"]);
+    expect(text("table.hist tbody tr:nth-child(2) td").slice(1)).toEqual(["status: building → done", "builder on the main line", "Work", "FEA-8"]);
     expect(text("table.hist tbody tr:nth-child(3) td")[2]).toBe("you");
     expect(text("table.hist tbody tr:nth-child(3) td.g")).toEqual(["cap: nothing → $1,000.00"]);
     expect(text("table.hist .mk")).toEqual(["said to be 03-18 12:00"]);
@@ -474,7 +469,7 @@ describe("history", () => {
     const things = Array.from({ length: 9 }, (_, i) => ({ kind: "feature", id: "FEA-" + (i + 1), name: null, href: "/p/lantern/f/FEA-" + (i + 1) }));
     const changed = things.map((thing) => ({ kind: "feature", id: thing.id, field: "status", from: null, to: "planned" }));
     render(<History data={historyRead([entry(9, { command: "load", things, changed }), entry(8)])} route={parse("/p/lantern/history", "")} again={nothing} />, root);
-    expect(text("table.hist tbody tr:nth-child(1) details.many summary")).toEqual(["9 things", "9 changes"]);
+    expect(text("table.hist tbody tr:nth-child(1) details.many summary")).toEqual(["9 changes", "9 things"]);
     expect(root.querySelectorAll("table.hist tbody tr:nth-child(1) td.t details a").length).toBe(9);
     expect(root.querySelectorAll("table.hist tbody tr:nth-child(1) td.g details .chg").length).toBe(9);
     expect(root.querySelector("table.hist tbody tr:nth-child(2) details")).toBeNull();
@@ -485,18 +480,18 @@ describe("history", () => {
     vi.stubGlobal("fetch", k.fetch);
     const at = parse("/p/lantern/history", "?thing=FEA-8");
     render(<History data={historyRead([entry(141), entry(140)], true)} route={at} again={nothing} />, root);
-    expect(text(".hd h1")).toEqual(["Every change to FEA-8"]);
+    expect(text(".overviewHead h1")).toEqual(["Activity · FEA-8"]);
     root.querySelector<HTMLButtonElement>(".older button")!.click();
     await tick();
     await tick();
     expect(k.asked).toEqual(["/api/history?product=lantern&thing=FEA-8&before=140"]);
-    expect(text("table.hist tbody td.id")).toEqual(["141", "140", "139", "138"]);
+    expect(text("table.hist tbody small.id")).toEqual(["141", "140", "139", "138"]);
     expect(root.querySelector(".older")).toBeNull();
 
     // A new entry arrives and the head is read again: the older rows stay, none is drawn twice.
     render(<History data={historyRead([entry(142), entry(141), entry(140), entry(139)], true)} route={at} again={nothing} />, root);
     await tick();
-    expect(text("table.hist tbody td.id")).toEqual(["142", "141", "140", "139", "138"]);
+    expect(text("table.hist tbody small.id")).toEqual(["142", "141", "140", "139", "138"]);
   });
 
   it("asks the kernel for the history of the thing in the address", async () => {
@@ -521,7 +516,7 @@ describe("history", () => {
     await historyPage.read(parse("/p/lantern/history", "?change=141"));
     expect(k.asked).toEqual(["/api/history?product=lantern&before=142"]);
     render(<History data={historyRead([entry(141), entry(140)])} route={parse("/p/lantern/history", "?change=141")} again={nothing} />, root);
-    expect(text("table.hist tr.at td.id")).toEqual(["141"]);
+    expect(text("table.hist tr.at small.id")).toEqual(["141"]);
     expect(text("p.from")).toEqual(["From change 141, as it took effect, and what came before it. The newest changes"]);
     expect(hrefs("p.from a")).toEqual(["/p/lantern/history"]);
     // Opened at none, no row is marked and nothing is said of it.
@@ -559,7 +554,7 @@ describe("every page down the rail", () => {
       render(null, root);
     }
     // In the content: only the list of the next thing down offers one. A variation is started from the bar.
-    expect(made).toEqual(["", "+ New Outcome", "+ New Release", "+ New Feature", "", "", "+ New Feature", "", "+ New Feature", "", "+ New Task", "", "", ""]);
+    expect(made).toEqual(["", "+ Add Outcome", "+ Add Release", "+ Add Feature", "", "", "+ Add Feature", "", "+ Add Feature", "", "+ Add Task", "", "", ""]);
     // In the bar: "+ New variation" on every tab of the three levels that have variations, and nowhere else.
     const v = "+ New variation";
     expect(bar).toEqual([v, v, v, v, v, v, v, "", "", v, v, "", "", ""]);

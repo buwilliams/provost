@@ -8,7 +8,7 @@ import { page as productPage } from "../src/pages/Product";
 import { page as releasePage } from "../src/pages/Release";
 import { page as taskPage } from "../src/pages/Task";
 import { parse } from "../src/router";
-import { fold } from "./draw_support";
+
 import { ask, check, doc, entry, feature, featurePlace, historyRead, kernel, needsRead, outcome, outcomePlace, productPlace, release, releasePlace, task, taskPlace } from "./pages_made_up";
 
 // Whatever the record holds is drawn as text. These words would run, or load, if they were ever drawn as HTML.
@@ -112,14 +112,14 @@ describe("words from the record are drawn as text", () => {
     const row = entry(142, { cause: EVIL, command: EVIL, who: { kind: "agent", name: EVIL }, changed: [{ kind: "feature", id: "FEA-8", field: EVIL, from: EVIL, to: EVIL }] });
     render(<historyPage.View data={historyRead([row])} route={parse("/p/lantern/history", "")} again={nothing} />, root);
     drawnAsText(6);
-    expect(root.querySelector("td.cause")?.textContent).toBe(EVIL);
+    expect(root.querySelector("td .cause")?.textContent).toBe(EVIL);
   });
 
   it("a document is drawn as elements made from its text, never as HTML", async () => {
     const written = "# A heading\n\n" + EVIL + "\n<b>not bold</b>\n";
     vi.stubGlobal("fetch", kernel(() => ({ doc: doc("features/FEA-8.md"), text: written })).fetch);
     render(<featurePage.View data={featurePlace({ doc: doc("features/FEA-8.md") })} route={parse("/p/lantern/f/FEA-8", "")} again={nothing} />, root);
-    fold(root, "document");
+
     await tick();
     await tick();
     const block = root.querySelector(".doc.md");

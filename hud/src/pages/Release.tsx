@@ -70,7 +70,7 @@ function costWords(cost: NonNullable<Velocity["cost"]>): string {
 
 /** The one short fact of "Velocity": the figure, "~" where part of it is an estimate, and where that stands. */
 function velocityFact(v: Velocity, why: string | null | undefined) {
-  const figure = velocityFigure(v.value);
+  const figure = velocityFigure(v.value, v.standing);
   if (figure === null) return "no figures yet";
   return (
     <>
@@ -91,7 +91,7 @@ function featuresFact(row: ReleaseRow, count: number): string {
 /** The Release's own Velocity, term by term. */
 function Terms(props: { velocity: Velocity }) {
   const v = props.velocity;
-  const figure = velocityFigure(v.value);
+  const figure = velocityFigure(v.value, v.standing);
   const q = v.quality;
   return (
     <div class="facts">

@@ -100,7 +100,7 @@ export interface Banner {
 export interface Velocity {
   of: { kind: "product" | "release"; id: string; name: string };
   value: number | null;
-  standing: "on_plan" | "ahead" | "behind" | "none";
+  standing: "completion" | "on_plan" | "ahead" | "behind" | "none";
   approx: boolean;
   frozen: boolean;
   time: { value: number; days_gone: number; days_total: number; starts: Day; due: Day } | null;
@@ -342,6 +342,8 @@ export interface TrendPoint {
 }
 
 export interface ProductsRow {
+  outcomes_total?: number;
+  outcomes_achieved?: number;
   id: string;
   name: string;
   text: string | null;

@@ -66,7 +66,7 @@ describe("Halt on a run", () => {
   });
 });
 
-describe("Pause, Resume and Halt everything here", () => {
+describe("Pause, Resume and Halt", () => {
   async function pressed(hold: "none" | "paused" | "halted", selector: string, running = 1) {
     const k = taking(() => ({ status: 200, body: { change: 143, halted: [], terminals: [], held: true, devs_left_up: 0 } }));
     vi.stubGlobal("fetch", k.fetch);
@@ -101,7 +101,7 @@ describe("Pause, Resume and Halt everything here", () => {
     expect([call.url, call.body]).toEqual(["/api/pause", { product: "lantern" }]);
   });
 
-  it("Halt everything here posts halt with the Product alone", async () => {
+  it("Halt posts halt with the Product alone", async () => {
     const call = await pressed("none", "button.haltall");
     expect([call.url, call.body]).toEqual(["/api/halt", { product: "lantern" }]);
   });
@@ -111,9 +111,9 @@ describe("Pause, Resume and Halt everything here", () => {
       menu(productPlace({ work: work({ hold, running }) }), { again: () => {}, close: () => {} });
       return [...root.querySelectorAll("#menu button.go")].map((b) => b.textContent);
     };
-    expect(buttons("none", 1)).toEqual(["Pause", "Halt everything here"]);
+    expect(buttons("none", 1)).toEqual(["Pause", "Halt"]);
     expect(buttons("none", 0)).toEqual(["Pause"]);
-    expect(buttons("paused", 1)).toEqual(["Resume", "Halt everything here"]);
+    expect(buttons("paused", 1)).toEqual(["Resume", "Halt"]);
     expect(buttons("paused", 0)).toEqual(["Resume"]);
     expect(buttons("halted", 0)).toEqual(["Resume"]);
     // None of them is on the page any more, on any tab.

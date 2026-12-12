@@ -46,7 +46,7 @@ async function say(words: string): Promise<void> {
 }
 
 describe("the glance's two buttons", () => {
-  it.each([["+ New Product", "Start"], ["Bring in an existing Product", "Bring it in"]] as const)("chooses Codex before the first run from %s", async (label, submit) => {
+  it.each([["+ New Product", "Start"], ["Bring in a Product", "Bring it in"]] as const)("chooses Codex before the first run from %s", async (label, submit) => {
     const calls = kernelOf({ "POST /api/make": () => made("pebble", "Pebble") });
     const data = glance([], 0);
     data.page.agents = ["claude", "codex"].map((name) => ({
@@ -78,12 +78,12 @@ describe("the glance's two buttons", () => {
 
   it("stand side by side, and each opens one box in place with nothing else asked", async () => {
     render(<Glance data={glance([productsRow()], 1)} route={parse("/", "")} again={() => {}} />, root);
-    expect(text('section.sec[data-section="products"] .secr button.add')).toEqual(["+ New Product", "Bring in an existing Product"]);
+    expect(text('.portfolio button.btn')).toEqual(["+ New Product", "Bring in a Product"]);
     expect(root.querySelector("form.newp")).toBeNull();
 
     button("+ New Product").click();
     await tick();
-    expect(text("form.newp .h2r h2")).toEqual(["A new Product"]);
+    expect(text("form.newp .h2r h2")).toEqual(["New Product"]);
     // One box for his words and nothing else in view. Folded away: "start it paused", not ticked.
     expect(root.querySelectorAll("form.newp > textarea, form.newp > input, form.newp > select, form.newp > label:not(.btn)").length).toBe(1);
     expect(root.querySelector<HTMLDetailsElement>("form.newp details.more")!.open).toBe(false);
@@ -93,10 +93,10 @@ describe("the glance's two buttons", () => {
     expect(root.querySelector("form.newp textarea")?.getAttribute("placeholder")).toBe("Your words, or a spec you paste");
     expect(text("form.newp .btns button")).toEqual(["Start", "Cancel"]);
 
-    button("Bring in an existing Product").click();
+    button("Bring in a Product").click();
     await tick();
     expect(root.querySelectorAll("form.newp").length).toBe(1);
-    expect(text("form.newp .h2r h2")).toEqual(["Bring in an existing Product"]);
+    expect(text("form.newp .h2r h2")).toEqual(["Bring in a Product"]);
     // One box; what else he may set is folded away, closed, and asked of no one.
     expect(root.querySelectorAll("form.newp > textarea, form.newp > input, form.newp > select").length).toBe(1);
     expect(root.querySelector<HTMLDetailsElement>("form.newp details.more")!.open).toBe(false);
@@ -160,10 +160,10 @@ describe("+ New Product", () => {
   });
 });
 
-describe("Bring in an existing Product", () => {
+describe("Bring in a Product", () => {
   it("refuses an empty box in the page, and posts nothing", async () => {
     const calls = kernelOf({});
-    await open("Bring in an existing Product");
+    await open("Bring in a Product");
     button("Bring it in").click();
     await tick();
     expect(text("form.newp .err")).toEqual(["Say where it is first: a folder or a git address, and what you want of it."]);
@@ -172,7 +172,7 @@ describe("Bring in an existing Product", () => {
 
   it("posts bring_in and his words alone, and takes him to what Provost is doing with it", async () => {
     const calls = kernelOf({ "POST /api/make": () => made("thimble", "Thimble") });
-    await open("Bring in an existing Product");
+    await open("Bring in a Product");
     await say(WORDS);
     button("Bring it in").click();
     await until("he is at what Provost is doing with it", () => window.location.pathname === "/p/thimble/brought");
@@ -181,8 +181,8 @@ describe("Bring in an existing Product", () => {
 
   it("two optional lines: the branch to work on and halted are posted only where he fills them; with no branch named it is a new work branch", async () => {
     const calls = kernelOf({ "POST /api/make": () => made("thimble", "Thimble") });
-    await open("Bring in an existing Product");
-    expect(text("form.newp .more label")).toEqual(["The branch to work on", "Start it paused: no work begins until you press Resume"]);
+    await open("Bring in a Product");
+    expect(text("form.newp .more label")).toEqual(["The branch to work on", "Prepare the plan now. Wait for Resume before implementation."]);
     expect(root.querySelector<HTMLInputElement>("#bring-branch")!.placeholder).toBe("none: a new branch, provost-main-line; its own main is left alone");
     expect(root.querySelector("#bring-cap")).toBeNull();
     await say(WORDS);
@@ -211,7 +211,7 @@ describe("Bring in an existing Product", () => {
     ];
     for (const refusal of refusals) {
       kernelOf({ "POST /api/make": () => ({ status: refusal.status, body: { error: refusal.error } }) });
-      await open("Bring in an existing Product");
+      await open("Bring in a Product");
       await say("Bring in my recipe box, please.");
       button("Bring it in").click();
       await until("the refusal is shown", () => root.querySelector("form.newp .err") !== null);
@@ -228,7 +228,7 @@ describe("Bring in an existing Product", () => {
       "POST /api/make": () => (++asked === 1 ? { status: 409, body: { error: { code: "held_by_another", message: "held", detail: { holder: "provost-other" } } } } : made("quill", "Quill", { restored: true, bring: null })),
     });
     const again = vi.fn();
-    await open("Bring in an existing Product", again);
+    await open("Bring in a Product", again);
     await say("It is at /srv/git/quill.git.");
     button("Bring it in").click();
     await until("the refusal is shown", () => root.querySelector("form.newp .err") !== null);
@@ -254,15 +254,15 @@ describe("a Product's row on the glance", () => {
   it("says in one line where Provost stands with it while it is at work or could not finish, linking what it made; his to confirm is said in Needs you; confirmed, nothing is said", () => {
     for (const [state, words] of [["studying", "Provost is studying it ›"], ["formalizing", "Provost is formalizing it ›"], ["could_not", "Provost could not finish it ›"]] as const) {
       render(<Glance data={glance([row(state)], 0)} route={parse("/", "")} again={() => {}} />, root);
-      expect(text(".strip .bringline")).toEqual([words]);
-      expect(root.querySelector(".strip .bringline a")?.getAttribute("href")).toBe("/p/thimble/brought");
+      expect(text(".project .bringline")).toEqual([words]);
+      expect(root.querySelector(".project .bringline a")?.getAttribute("href")).toBe("/p/thimble/brought");
     }
     // Made, and his to confirm: the row's Needs you cell says "1 to confirm" and leads there; no link repeats it (item 262).
     const waits = banner({ needs: { open: 0, holding: 0, href: "/p/thimble/needs", to_vet: "/p/thimble/brought" } });
     render(<Glance data={glance([row("to_vet", { banner: waits })], 0)} route={parse("/", "")} again={() => {}} />, root);
     expect(root.querySelector(".bringline")).toBeNull();
-    expect(text(".strip .m.need .mw")).toEqual(["1 to confirm"]);
-    expect(root.querySelector(".strip .m.need a.toconfirm")?.getAttribute("href")).toBe("/p/thimble/brought");
+    expect(text(".project .need div")).toEqual(["1 to confirm"]);
+    expect(root.querySelector(".project a.need")?.getAttribute("href")).toBe("/p/thimble/brought");
     render(<Glance data={glance([row("vetted"), productsRow()], 0)} route={parse("/", "")} again={() => {}} />, root);
     expect(root.querySelector(".bringline")).toBeNull();
     expect(bringWords("vetted")).toBe("confirmed by you");
@@ -272,10 +272,7 @@ describe("a Product's row on the glance", () => {
     const alone = banner({ needs: { open: 1, holding: 0, href: "/p/thimble" }, record: { ...banner().record, state: "no_remote", pushed_change: null, pushed_ms: null } });
     render(<Glance data={glance([row("to_vet", { banner: alone }), productsRow()], 0)} route={parse("/", "")} again={() => {}} />, root);
     expect(root.querySelector(".strip .rec, .strip .stopmark")).toBeNull();
-    // On this machine only: said quietly among the row's small links, leading to the Product's Remote part, opened.
-    const one = root.querySelector(".strip .ql a.onemachine")!;
-    expect(one.textContent).toBe("this machine only \u00b7 attach a remote");
-    expect(one.getAttribute("href")).toBe("/p/thimble#remote");
-    expect(root.querySelector(".strip .m.need a.nl")?.getAttribute("href")).toBe("/p/thimble");
+    expect(root.querySelector(".project a[href*=remote]")).toBeNull();
+    expect(root.querySelector(".project a.need")?.getAttribute("href")).toBe("/p/thimble");
   });
 });

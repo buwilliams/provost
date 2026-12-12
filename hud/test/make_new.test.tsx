@@ -52,7 +52,7 @@ describe("+ New, at the head of each list", () => {
     const calls = kernelOf({ "POST /api/make": () => made("outcome", "OUT-4") });
     render(<productPage.View data={productPlace()} route={parse("/p/lantern", "?tab=outcomes")} again={() => {}} />, root);
     expect(root.querySelector("form.nf")).toBeNull();
-    button("+ New Outcome").click();
+    button("+ Add Outcome").click();
     await tick();
     expect(text("form.nf h3")).toEqual(["A new Outcome of Lantern"]);
     expect(text("form.nf .h")[0]).toContain("in your words");
@@ -76,35 +76,35 @@ describe("+ New, at the head of each list", () => {
   });
 
   it("sends exactly the kind, the Product and his words, kept as typed, and reads the list again", async () => {
-    const outcome = await start((again) => <productPage.View data={productPlace()} route={parse("/p/lantern", "?tab=outcomes")} again={again} />, "+ New Outcome", "OUT-4");
+    const outcome = await start((again) => <productPage.View data={productPlace()} route={parse("/p/lantern", "?tab=outcomes")} again={again} />, "+ Add Outcome", "OUT-4");
     expect(sent(outcome.calls)).toEqual([["/api/make", { kind: "outcome", product: "lantern", words: WORDS }]]);
     expect(outcome.calls[0]!.key).not.toBeNull();
     expect(outcome.again).toHaveBeenCalledTimes(1);
     render(null, root);
 
-    const release = await start((again) => <productPage.View data={productPlace()} route={parse("/p/lantern", "?tab=releases")} again={again} />, "+ New Release", "REL-5");
+    const release = await start((again) => <productPage.View data={productPlace()} route={parse("/p/lantern", "?tab=releases")} again={again} />, "+ Add Release", "REL-5");
     expect(sent(release.calls)).toEqual([["/api/make", { kind: "release", product: "lantern", words: WORDS }]]);
   });
 
   it("makes a Feature in the Outcome he is at, or in the Release he is at", async () => {
-    const inOutcome = await start((again) => <outcomePage.View data={outcomePlace()} route={parse("/p/lantern/o/OUT-2", "?tab=features")} again={again} />, "+ New Feature", "FEA-20");
+    const inOutcome = await start((again) => <outcomePage.View data={outcomePlace()} route={parse("/p/lantern/o/OUT-2", "?tab=features")} again={again} />, "+ Add Feature", "FEA-20");
     expect(text("form.nf")).toEqual([]);
     expect(sent(inOutcome.calls)).toEqual([["/api/make", { kind: "feature", product: "lantern", words: WORDS, outcome: "OUT-2" }]]);
     expect(inOutcome.again).toHaveBeenCalledTimes(1);
     render(null, root);
 
-    const inRelease = await start((again) => <releasePage.View data={releasePlace()} route={parse("/p/lantern/r/REL-2", "?tab=features")} again={again} />, "+ New Feature", "FEA-21");
+    const inRelease = await start((again) => <releasePage.View data={releasePlace()} route={parse("/p/lantern/r/REL-2", "?tab=features")} again={again} />, "+ Add Feature", "FEA-21");
     expect(sent(inRelease.calls)).toEqual([["/api/make", { kind: "feature", product: "lantern", words: WORDS, release: "REL-2" }]]);
   });
 
   it("names the place in the form's title, and makes a Task serving the Feature he is at", async () => {
     render(<outcomePage.View data={outcomePlace()} route={parse("/p/lantern/o/OUT-2", "?tab=features")} again={() => {}} />, root);
-    button("+ New Feature").click();
+    button("+ Add Feature").click();
     await tick();
     expect(text("form.nf h3")).toEqual(["A new Feature in OUT-2"]);
     render(null, root);
 
-    const task = await start((again) => <featurePage.View data={featurePlace()} route={parse("/p/lantern/f/FEA-8", "?tab=tasks")} again={again} />, "+ New Task", "TSK-30", "Put the newest page first in the list, not second.");
+    const task = await start((again) => <featurePage.View data={featurePlace()} route={parse("/p/lantern/f/FEA-8", "?tab=tasks")} again={again} />, "+ Add Task", "TSK-30", "Put the newest page first in the list, not second.");
     expect(sent(task.calls)).toEqual([["/api/make", { kind: "task", product: "lantern", words: "Put the newest page first in the list, not second.", features: ["FEA-8"] }]]);
     expect(task.again).toHaveBeenCalledTimes(1);
   });
@@ -113,7 +113,7 @@ describe("+ New, at the head of each list", () => {
     kernelOf({ "POST /api/make": () => ({ status: 400, body: { error: { code: "invalid", message: "FEA-8 is dropped.", detail: { field: "features" } } } }) });
     const again = vi.fn();
     render(<featurePage.View data={featurePlace()} route={parse("/p/lantern/f/FEA-8", "?tab=tasks")} again={again} />, root);
-    button("+ New Task").click();
+    button("+ Add Task").click();
     await tick();
     type(root.querySelector<HTMLTextAreaElement>("form.nf textarea")!, WORDS);
     await tick();

@@ -388,6 +388,11 @@ impl Drop for Serving {
 
 /// A read with what the clock alone moves taken out: the moment it was read at, and where the push stands.
 pub fn without_now(mut read: Value) -> Value {
+    // The newest trend point is sampled at read time, including undated Products.
+    if let Some(last) = read.get_mut("trend").and_then(Value::as_array_mut).and_then(|points| points.last_mut()) {
+        assert!(last["at_ms"].is_number());
+        last["at_ms"] = Value::Null;
+    }
     if let Some(frame) = read.get_mut("frame").and_then(Value::as_object_mut) {
         frame.remove("now_ms");
         // Where the record's push stands moves with the clock too: a push every second lands between two reads

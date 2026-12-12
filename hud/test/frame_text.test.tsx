@@ -74,10 +74,10 @@ describe("a name that holds markup is drawn as text", () => {
     render(<View data={glance([row], 1)} route={parse("/", "")} again={() => {}} />, root);
 
     noElementMade();
-    expect(root.querySelector(".strip .name")?.textContent).toContain(SCRIPT);
-    expect(root.querySelector(".strip .state")?.textContent).toBe(IMAGE);
+    expect(root.querySelector(".project .identity")?.textContent).toContain(SCRIPT);
+    expect(root.querySelector(".project .identity p")?.textContent).toBe(IMAGE);
     // Its record's trouble is the mark's own words, on hover: an attribute, so nothing in it is markup.
-    expect(root.querySelector(".strip .stopmark")?.getAttribute("title")).toContain(IMAGE);
+    expect(root.querySelector(".project .stopmark")?.getAttribute("title")).toContain(IMAGE);
     expect(root.querySelector("h1.verdict")?.textContent).toContain(SCRIPT);
     expect(root.querySelector("ul.allneeds")).toBeNull();
   });

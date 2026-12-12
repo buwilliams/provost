@@ -34,6 +34,8 @@ pub enum Standing {
     OnPlan,
     Ahead,
     Behind,
+    /// Fraction of Features complete when there is no plan to compare against.
+    Completion,
     /// No figures yet.
     None,
 }
@@ -56,7 +58,7 @@ pub struct VelocityOf {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Velocity {
     pub of: VelocityOf,
-    /// `None`: no dates and no cap, "no figures yet".
+    /// Signed deviation from plan, or the completed fraction for Standing::Completion.
     pub value: Option<f64>,
     pub standing: Standing,
     /// The figure rests on an estimate of spend.

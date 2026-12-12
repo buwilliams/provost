@@ -130,7 +130,7 @@ describe("the box of 'Provost Agent'", () => {
     expect(Object.fromEntries(calls[0]!.query)).toEqual({ product: "lantern", thing: "FEA-8", ask: "ASK-2", limit: "30" });
     await until("About names the question", () => text("#talk .lvb .l1")[0] === "AboutSort by title or by date added?");
     expect(text("#talk .lvb .l2")).toEqual(["this one thing · selected for you"]);
-    expect(text("#talk .hint")[0]).toContain("Nothing has been said about this one thing yet");
+    expect(text("#talk .hint")[0]).toContain("Ask about this one thing");
     type(box(), "By title.");
     enter(box());
     await until("his words are sent", () => said(calls).length === 1);
@@ -159,7 +159,7 @@ describe("the box of 'Provost Agent'", () => {
     const calls = quiet();
     await draw(frame([PRODUCTS, LANTERN]), parse("/p/lantern", ""));
     expect(Object.fromEntries(calls[0]!.query)).toEqual({ product: "lantern", limit: "30" });
-    expect(text("#talk .hint")[0]).toContain("Nothing has been said about Lantern yet");
+    expect(text("#talk .hint")[0]).toContain("Ask about Lantern");
     type(box(), "Is the reading list on DEV yet?");
     enter(box());
     await until("his words are sent", () => said(calls).length === 1);
@@ -199,20 +199,18 @@ describe("the box of 'Provost Agent'", () => {
     const two = glance([productsRow(), productsRow({ id: "quill", name: "Quill", href: "/p/quill" })], 0);
     const calls = quiet({ "GET /api/place": () => two });
     render(<Held frame={two.frame} route={parse("/", "")} />, root);
-    await until("About lists his Products", () => root.querySelectorAll("#talk .lvm button").length === 2);
+    await until("About lists his Products", () => root.querySelectorAll("#talk .lvm button").length === 3);
     expect(text("#talk .lvm button b")).toEqual(["Lantern", "Quill"]);
-    expect(text("#talk .lvb .l2")).toEqual(["pick the Product your words are about"]);
-    expect(text("#talk .hint")[0]).toContain("Pick below the Product your words are about");
-
+    expect(text("#talk .lvb .l1")).toEqual(["AboutNew Product"]);
     type(box(), "About which one?");
     enter(box());
-    await until("he is told to pick", () => root.querySelector("#talk .t-f .err") !== null);
-    expect(text("#talk .t-f .err")[0]).toContain("Pick the Product your words are about");
-    expect(box().value).toBe("About which one?");
+    await until("creation is offered",()=>!!root.querySelector(".agentCreation textarea"));
+    expect(root.querySelector<HTMLTextAreaElement>(".agentCreation textarea")!.value).toBe("About which one?");
     expect(said(calls)).toEqual([]);
-
+    root.querySelector<HTMLButtonElement>(".agentCreation .btns button[type=button]")!.click();
+    await until("the composer returns",()=>!!root.querySelector("#talk .lvb"));
     root.querySelector<HTMLButtonElement>("#talk .lvb")!.click();
-    root.querySelectorAll<HTMLButtonElement>("#talk .lvm button")[1]!.click();
+    root.querySelectorAll<HTMLButtonElement>("#talk .lvm button")[2]!.click();
     await until("About shows his pick", () => text("#talk .lvb .l1")[0] === "AboutQuill");
     await until("that Product's conversation is read", () => calls.some((call) => call.path === "/api/conversation" && call.query.get("product") === "quill"));
     enter(box());
@@ -220,25 +218,15 @@ describe("the box of 'Provost Agent'", () => {
     expect(said(calls)[0]!.body).toEqual({ product: "quill", text: "About which one?", about: "quill", at: "quill" });
   });
 
-  it("with one Product at the glance selects it for him; with none says so and sends nothing", async () => {
-    const one = glance([productsRow()], 0);
-    quiet({ "GET /api/place": () => one });
-    render(<Held frame={one.frame} route={parse("/", "")} />, root);
-    await until("the one Product is selected", () => text("#talk .lvb .l1")[0] === "AboutLantern");
-    expect(text("#talk .lvb .l2")).toEqual(["the Product · selected for you"]);
-
-    render(null, root);
-    vi.unstubAllGlobals();
-    const none = glance([], 0);
-    const calls = quiet({ "GET /api/place": () => none });
-    render(<Held frame={none.frame} route={parse("/", "")} />, root);
-    await until("the rail says there is no Product", () => (text("#talk .hint")[0] ?? "").includes("There is no Product yet"));
-    expect(text("#talk .t-f .fine")[0]).toContain("Nothing is sent from here until there is one");
-    type(box(), "Anyone there?");
+  it("can start a Product from an empty portfolio without spending on Enter",async()=>{
+    const none=glance([],0);
+    const calls=quiet({"GET /api/place":()=>none});
+    render(<Held frame={none.frame} route={parse("/","")}/>,root);
+    type(box(),"Build a library");
     enter(box());
-    await until("he is told why", () => root.querySelector("#talk .t-f .err") !== null);
-    expect(text("#talk .t-f .err")[0]).toContain("There is no Product to speak about yet");
-    expect(box().value).toBe("Anyone there?");
+    await until("new Product draft",()=>!!root.querySelector(".agentCreation textarea"));
+    expect(root.querySelector<HTMLTextAreaElement>(".agentCreation textarea")!.value).toBe("Build a library");
+    expect(calls.some(c=>c.path==="/api/make")).toBe(false);
     expect(said(calls)).toEqual([]);
   });
 });

@@ -28,7 +28,7 @@ use crate::json::J;
 use crate::menu::status;
 use crate::parts::rows;
 use crate::place::{encoded, Place};
-use crate::words::format::{approx, count_word, date_of, day_of, estimate_words, money, round, signed, stamp_of, standing_words, term, velocity_figure};
+use crate::words::format::{approx, count_word, date_of, day_of, estimate_words, money, round, signed, stamp_of, standing_words, term, velocity_figure, shown_velocity};
 use crate::words::frame::{line_name, name_of};
 use serde_json::Value;
 
@@ -94,7 +94,7 @@ fn velocity_lines(v: &Value) -> Vec<Vec<Bit>> {
         },
         term_line("Scope done", Some(term(scope.n("value"))), format!("{} of {}", scope.i("done"), scope.i("of"))),
         if quality.b("measured") { term_line("Quality", Some(term(quality.n("value"))), quality_words(quality)) } else { term_line("Quality", None, "not measured · counted as 1".to_owned()) },
-        match velocity_figure(v.number("value")) {
+        match shown_velocity(v) {
             None => term_line("Velocity", None, "no figures yet".to_owned()),
             Some(figure) => term_line("Velocity", Some(approx(&figure, v.b("approx"))), standing_words(v.s("standing")).to_owned()),
         },
@@ -192,7 +192,7 @@ fn estimate_lines(data: &Value) -> Vec<Vec<Bit>> {
             None if e.s("reason") == "no_dated_release" => vec![muted("The date  "), t("no figures yet: no Release has both its dates.")],
             None => vec![muted("The date  "), t(words.words)],
         },
-        vec![muted("Left  "), t(if left == 0.0 { "Nothing is left to do in the dated Releases.".to_owned() } else { format!("{}{} not done.", features(left), if left == 1.0 { " is" } else { " are" }) })],
+        vec![muted("Left  "), t(if left == 0.0 { "All counted Features are complete.".to_owned() } else { format!("{}{} not done.", features(left), if left == 1.0 { " is" } else { " are" }) })],
         vec![muted("Last three days  "), t(format!("{} reached done and {} regressed: {} a day, net.", features(e.n("done_3d")), plain(e.n("regressed_3d")), plain(e.n("rate_per_day"))))],
         vec![
             muted("Needed  "),
@@ -247,7 +247,7 @@ fn speed_kinds(data: &Value) -> &[Value] {
     data.list("velocities").first().map_or(&[][..], |first| first.at("quality").at("speed").list("kinds"))
 }
 
-const FEATURES_SAY: &str = "The Features of the dated Releases: the rows behind scope done and correctness.";
+const FEATURES_SAY: &str = "Features counted toward scope and correctness.";
 const SPEED_SAY: &str = "The newest complete speed check of each kind: the rows behind speed. A kind marked \"not counted\" is not in it: the Product names the kinds that count.";
 const FORMULA: &str = "max(time used, cost used) − scope done × quality. 0 is on plan; below 0 is ahead.";
 
@@ -290,9 +290,14 @@ impl Measures {
         if none.as_ref().is_some_and(|(_, others)| *others) {
             lines.push(vec![bold("Velocity · of the line it was made from")]);
         }
-        lines.push(vec![muted(FORMULA)]);
+        let completion = data.list("velocities").first().is_some_and(|v| v.s("standing") == "completion");
+        lines.push(vec![muted(if completion { "Completed Features divided by all active Features." } else { FORMULA })]);
         let after_formula = lines.len();
-        let trend = trend_lines(data.list("trend"), cx.zone);
+        let trend = if completion {
+            data.list("trend").iter().map(|p| vec![muted(date_of(p.i("at_ms"), cx.zone)), bold(format!(" {}%", round(p.n("value") * 100.0)))]).collect()
+        } else {
+            trend_lines(data.list("trend"), cx.zone)
+        };
         if !trend.is_empty() {
             lines.push(Vec::new());
             lines.extend(trend);
@@ -361,7 +366,7 @@ impl Measures {
         let items = release_velocities(cx.data, product)
             .into_iter()
             .map(|(v, _)| {
-                let figure = velocity_figure(v.number("value")).map_or_else(|| "no figures yet".to_owned(), |figure| format!("{} {}", approx(&figure, v.b("approx")), standing_words(v.s("standing"))).trim_end().to_owned());
+                let figure = shown_velocity(v).map_or_else(|| "no figures yet".to_owned(), |figure| format!("{} {}", approx(&figure, v.b("approx")), standing_words(v.s("standing"))).trim_end().to_owned());
                 Item::new(of_words(v)).note(if v.b("frozen") { format!("{figure} · as it stood when met") } else { figure }).sub(format!("release:{}", v.at("of").s("id")))
             })
             .collect();

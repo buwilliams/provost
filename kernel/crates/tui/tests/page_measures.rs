@@ -108,7 +108,7 @@ fn the_rows_behind_velocity_are_one_level_down_and_a_row_opens_its_thing() {
     let world = support::lantern();
     at_both(&world, |walk| {
         walk.keys("2611").holds();
-        says(walk, "The Features of the dated Releases: the rows behind scope done and correctness.");
+        says(walk, "Features counted toward scope and correctness.");
         walk.sees(" 1 FEA-1 Save a page · done").sees("1-9 of 12 · n next · p before");
         walk.open_item("FEA-7 Share a shelf");
         assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7");

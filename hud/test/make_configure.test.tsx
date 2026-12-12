@@ -141,7 +141,7 @@ describe("Configure", () => {
     expect(releaseSpent(release(4, { cap_cents: null, spent_cents: 28423, spent_whole_cents: null }))).toBe("$284.23");
     expect(releaseNote(release(4, { current: false, cap_cents: null, spent_cents: 28423, spent_whole_cents: null }))).toBe("spent in its own dates");
     expect(text("td", rowOf("REL-3"))).toEqual(["REL-3", "not set", "not set", "not set", "", "outside every figure until it has dates", "Set them"]);
-    expect(text(".secr .add")).toEqual(["+ New Release"]);
+    expect(text(".secr .add")).toEqual(["+ Add Release"]);
   });
 
   it("names the Product's own budget where it is the nearer, and where it is the only one", () => {
@@ -263,11 +263,11 @@ describe("Configure", () => {
     expect(root.querySelector("section.sec button.secw")!.getAttribute("aria-expanded")).toBe("true");
     expect(text("thead th")).toEqual(["Outcome", "Name", "Features done", ""]);
     expect(text("td", rowOf("OUT-2"))).toEqual(["OUT-2", "Sharing", "4 of 6", "Change"]);
-    expect(text(".secr .add")).toEqual(["+ New Outcome"]);
+    expect(text(".secr .add")).toEqual(["+ Add Outcome"]);
 
     draw("releases");
     expect(text("td", rowOf("REL-1"))).toEqual(["REL-1", "First light", "4 of 6", "Change"]);
-    expect(text(".secr .add")).toEqual(["+ New Release"]);
+    expect(text(".secr .add")).toEqual(["+ Add Release"]);
 
     draw("features");
     expect(text("thead th")).toEqual(["Feature", "Name", "Outcome", "Release", "State", ""]);
@@ -276,7 +276,7 @@ describe("Configure", () => {
     expect(rowOf("FEA-12").className).toBe("gone");
     expect(text("td.act", rowOf("FEA-12"))).toEqual(["set aside"]);
     expect(rowOf("FEA-9").querySelector("td.id a")?.getAttribute("href")).toBe("/p/lantern/f/FEA-9");
-    expect(text(".secr .add")).toEqual(["+ New Feature"]);
+    expect(text(".secr .add")).toEqual(["+ Add Feature"]);
     expect(root.querySelectorAll("select").length).toBe(0);
     expect(root.querySelector(".fine a")?.getAttribute("href")).toBe("/p/lantern/history");
 
@@ -285,14 +285,14 @@ describe("Configure", () => {
     // A Task kept as parked before agents worked Features is still owed: it reads as open, with what was said of it.
     expect(text("td", rowOf("TSK-10"))).toEqual(["TSK-10", "Invite a reader by e-mail", "FEA-9", "", "open", "it waits on your answer", "Change"]);
     expect(text(".fine").join(" ")).toContain("A Task is a note of something owed on a Feature; the Feature is done only when none is open.");
-    expect(text(".secr .add")).toEqual(["+ New Task"]);
+    expect(text(".secr .add")).toEqual(["+ Add Task"]);
   });
 
   it("makes a new row from his words alone, from a tab's + New", async () => {
     const calls = kernelOf({ "POST /api/make": () => ({ kind: "task", id: "TSK-11", thing: {}, say: "SAY-9", change: 150 }) });
     const again = vi.fn();
     draw("tasks", configure(), again);
-    press("+ New Task");
+    press("+ Add Task");
     await tick();
     expect(text("form.nf h3")).toEqual(["A new Task in Lantern"]);
     put("form.nf textarea", "Put the newest page first in the list, not second.");

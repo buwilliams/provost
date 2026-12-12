@@ -188,7 +188,7 @@ export function WorkButtons(props: { product: string; work: Work; again: () => v
       {!held && !going && pause}
       {props.work.hold !== "halted" && going && (
         <button class="go haltall" type="button" disabled={busy} onClick={() => void act("halt")} title="Stop every agent of this Product now; it is paused until you press Resume">
-          Halt everything here
+          Halt
         </button>
       )}
       {failure !== null && (

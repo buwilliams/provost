@@ -202,10 +202,10 @@ function View(props: PageProps<At>) {
             </Section>
           )}
           <ThisVariation page="feature" frame={frame} lines={page.lines} locked={locked} again={props.again} first={!parked} />
-          <Section page="feature" name="checks" id={CHECKS} title="Latest checks" fact={checksFact(page.checks)} loud={page.checks.some((row) => !row.passed)} first={!parked && !hasThisVariation(frame, page.lines)}>
+          <Section page="feature" name="checks" id={CHECKS} title="Verification" fact={checksFact(page.checks)} loud={page.checks.some((row) => !row.passed)} first={!parked && !hasThisVariation(frame, page.lines)}>
             {page.checks.length === 0 ? <p class="fine">No check has run on it yet.</p> : <CheckList rows={page.checks} zone={frame.zone} />}
           </Section>
-          {product !== null && <DocSection page="feature" name="document" title="Its document" product={product.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!locked} again={props.again} />}
+          {product !== null && <DocSection page="feature" name="document" title="Specification" product={product.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!locked} again={props.again} />}
         </>
       )}
       {tab === "tasks" && (

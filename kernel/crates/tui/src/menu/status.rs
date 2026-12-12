@@ -14,7 +14,7 @@
 
 use super::{bold, loud, muted, plain, t, wide, Bit};
 use crate::json::J;
-use crate::words::format::{estimate_words, minutes, need_words, standard_words, standing_words, velocity_figure};
+use crate::words::format::{estimate_words, minutes, need_words, standard_words, standing_words, shown_velocity};
 use crate::words::frame::{line_name, line_short, NOT_LIVE, NO_FIGURES_YET};
 use crate::words::mark;
 use serde_json::Value;
@@ -50,12 +50,12 @@ pub fn cells(banner: &Value) -> Vec<Cell> {
     let none = |head: &str| Cell { head: head.to_owned(), figure: NO_FIGURES_YET.to_owned(), words: String::new(), dim: true, loud: false };
 
     let v = banner.at("velocity");
-    all.push(match velocity_figure(v.number("value")) {
+    all.push(match shown_velocity(v) {
         None => none("Velocity"),
         Some(figure) => {
             // "Ahead" with no check behind it is not yet earned: that quality is not measured is said first.
             let words: Vec<&str> =
-                [if v.at("quality").b("measured") { "" } else { "quality not measured" }, standing_words(v.s("standing")), if v.b("frozen") { "as it stood when met" } else { "" }].into_iter().filter(|word| !word.is_empty()).collect();
+                [if v.s("standing") == "completion" || v.at("quality").b("measured") { "" } else { "quality not measured" }, standing_words(v.s("standing")), if v.b("frozen") { "as it stood when met" } else { "" }].into_iter().filter(|word| !word.is_empty()).collect();
             Cell { head: "Velocity".to_owned(), figure: format!("{figure}{}", if v.b("approx") { " ~" } else { "" }), words: words.join(" · "), dim: false, loud: false }
         }
     });

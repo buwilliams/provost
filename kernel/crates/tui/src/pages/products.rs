@@ -8,7 +8,7 @@
 //! Web http://127.0.0.1:8123
 //!
 //!  1 Needs you (4) · 1 pauses work
-//!  2 Lantern · !3 · 6 changed · 2 running
+//!  2 Lantern · !3 · 1 of 3 Outcomes achieved
 //!  3 Thimble · 1 to confirm
 //!  4 Quill
 //!  9 More
@@ -42,6 +42,7 @@ pub struct Products {
     refusal: Option<String>,
     /// The one box that is open: a new Product, or one brought in.
     form: Option<MakeBox>,
+    agent_draft: bool,
     /// What the kernel made, where he is not taken to it: said here, with the way to open it.
     made: Option<Value>,
     /// The name of the shut Product he is taking off this machine, as he types it.
@@ -51,7 +52,7 @@ pub struct Products {
 }
 
 pub fn page(_place: &Place) -> Box<dyn Page> {
-    Box::new(Products { busy: false, refusal: None, form: None, made: None, typed: TextBox::line(), off_busy: false, off_error: None })
+    Box::new(Products { busy: false, refusal: None, form: None, agent_draft: false, made: None, typed: TextBox::line(), off_busy: false, off_error: None })
 }
 
 fn running_sentence(running: i64) -> String {
@@ -136,17 +137,17 @@ fn row(product: &Value, zone: &str) -> Item {
         label.push(loud(format!(" · ! {why}")));
         narrow.push(loud(format!(" · ! {}", loud_narrow(why))));
     }
-    let changed = product.at("changed");
-    if changed.i("not_seen") > 0 {
-        notes.push(format!("{} changed", changed.i("not_seen")));
+    if product.has("outcomes_total") {
+        notes.push(format!("{} of {} Outcomes achieved", product.i("outcomes_achieved"), product.i("outcomes_total")));
     }
-    if product.i("running") > 0 {
-        notes.push(format!("{} running", product.i("running")));
+    if let Some(figure) = crate::words::format::shown_velocity(banner.at("velocity")) {
+        notes.push(format!("V {figure}"));
     }
-    // On this machine only: said quietly, as the UI's row says it. Where a remote is already asked for, Needs
-    // you counts that, and it is not said twice.
-    if banner.at("record").s("state") == "no_remote" && !needs.has("remote") {
-        notes.push("this machine only".to_owned());
+    if let Some(last) = banner.at("pace").at("last").number("minutes") {
+        notes.push(format!("P {}", crate::words::format::minutes(last)));
+    }
+    if let Some(date) = banner.at("estimate").text("date") {
+        notes.push(format!("Est. {date}"));
     }
     Item::bits(label).narrow(narrow).note(notes.join(" · ")).press(Press::go("", product.s("href")).key(format!("product:{}", product.s("id"))))
 }
@@ -303,8 +304,9 @@ impl Page for Products {
 
     fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
         match act {
-            "form:new" | "form:in" => {
-                self.form = Some(if act == "form:new" { MakeBox::new_product() } else { MakeBox::bring_in() }.with_agents(cx.data.at("page").list("agents")));
+            "form:new" | "form:in" | "form:draft" => {
+                self.agent_draft = act == "form:draft";
+                self.form = Some(if act != "form:in" { MakeBox::new_product() } else { MakeBox::bring_in() }.with_agents(cx.data.at("page").list("agents")));
                 self.made = None;
                 return vec![Effect::Sub("make".to_owned())];
             }
@@ -329,7 +331,11 @@ impl Page for Products {
             return vec![Effect::Change { tag: "shut:delete".to_owned(), name: "delete".to_owned(), body: json!({ "product": row.s("id"), "name": self.typed.text() }) }];
         }
         if let Some(effects) = self.form.as_mut().and_then(|form| form.press(act)) {
-            return effects;
+            return effects.into_iter().map(|effect| match effect {
+                Effect::Change { tag, name, body } if self.agent_draft && tag == "make:product" =>
+                    Effect::Change { tag: "make:draft".to_owned(), name, body },
+                other => other,
+            }).collect();
         }
         match work::effect(act, None, None) {
             Some(change) if !self.busy => {
@@ -393,14 +399,14 @@ mod tests {
     fn a_products_row_says_what_needs_him_first_and_carries_its_marks() {
         // Two sessions that settled nothing: said on the row in a few words.
         let product = json!({
-            "id": "lantern", "name": "Lantern", "href": "/p/lantern", "running": 2, "changed": { "total": 9, "not_seen": 6 },
+            "id": "lantern", "name": "Lantern", "href": "/p/lantern", "running": 2, "outcomes_total": 3, "outcomes_achieved": 1,
             "banner": { "product": { "name": "Lantern", "href": "/p/lantern" }, "needs": { "open": 3, "holding": 1, "href": "/p/lantern/needs" }, "record": { "state": "stored", "pushed_change": 3, "pushed_ms": 0 } },
             "work": { "hold": "none", "running": 0, "waiting": 0, "owed": { "ready": 2, "idle_sessions": 2 }, "parked_features": 1, "parked": [{ "id": "FEA-10" }], "machine": { "here": true, "state": "heard" } },
         });
         let item = row(&product, "UTC");
         // The Feature the agents parked is counted on the row, as the UI's row counts it: nothing starts it again by itself.
         assert_eq!(plain(&item.label), "Lantern · !3 · 1 parked · ! sessions settle nothing");
-        assert_eq!(item.note, "6 changed · 2 running");
+        assert_eq!(item.note, "1 of 3 Outcomes achieved");
         assert_eq!(item.press.as_ref().map(|press| press.act.clone()), Some(crate::menu::Act::Go("/p/lantern".to_owned())));
         let quiet = json!({ "id": "quill", "name": "Quill", "href": "/p/quill", "banner": { "product": {}, "needs": { "open": 0, "holding": 0 }, "record": { "state": "stored", "pushed_change": 3, "pushed_ms": 0 } } });
         assert_eq!((plain(&row(&quiet, "UTC").label), row(&quiet, "UTC").note), ("Quill".to_owned(), String::new()));
@@ -412,7 +418,7 @@ mod tests {
         stopped["banner"]["record"] = json!({ "state": "remote_moved", "pushed_change": 3, "pushed_ms": 0 });
         let item = row(&stopped, "UTC");
         assert_eq!(plain(&item.label), "Lantern · !3 · record: moved · stopped: budget · 1 parked");
-        assert_eq!(item.note, "1 to confirm · 6 changed · 2 running");
+        assert_eq!(item.note, "1 to confirm · 1 of 3 Outcomes achieved");
         // Where the name and its marks would be cut at 45 columns, each mark is said by its short word, whole.
         assert_eq!(plain(item.narrow.as_ref().unwrap()), "Lantern · !3 · record · budget · 1 parked");
         // Beside the mark, a machine not heard from and landed work not pushed are said still (the UI's rule);
@@ -426,7 +432,7 @@ mod tests {
         // A Product with no remote says so, quietly, as the UI's row does; not where a remote is already asked for.
         let mut alone = quiet.clone();
         alone["banner"]["record"] = json!({ "state": "no_remote" });
-        assert_eq!(row(&alone, "UTC").note, "this machine only");
+        assert_eq!(row(&alone, "UTC").note, "");
         alone["banner"]["needs"]["remote"] = json!("/p/quill/n/ASK-1");
         assert_eq!(row(&alone, "UTC").note, "");
         assert_eq!(plain(&leaving_line(&[], 0)), "Nothing is running.");

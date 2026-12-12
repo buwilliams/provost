@@ -81,6 +81,8 @@ struct ProductGlance {
     href: String,
     banner: Banner,
     trend: Vec<TrendPoint>,
+    outcomes_total: usize,
+    outcomes_achieved: usize,
     variations_live: u32,
     current_release: Option<ReleaseRow>,
     /// Unattended runs at work in it.
@@ -264,7 +266,10 @@ fn all_products(front: &Front) -> Result<Place, Refusal> {
             let work = front.run_rows(store, &seen)?.work();
             let mut asks: Vec<&provost_model::Ask> = seen.rows.asks.iter().filter(|ask| ask.state == provost_model::AskState::Open && !ask.ran_on_default).collect();
             asks.sort_by_key(|ask| (!ask.holds, std::cmp::Reverse(ask.raised_ms)));
+            let outcomes: Vec<_> = seen.rows.outcomes.iter().map(|o| seen.outcome_row(o)).filter(|o| o.features_total > 0).collect();
             Ok(ProductGlance {
+                outcomes_total: outcomes.len(),
+                outcomes_achieved: outcomes.iter().filter(|o| o.achieved).count(),
                 leaving: super::leaving::glance(store, &seen, &work, &machines),
                 asks: asks.into_iter().map(|ask| seen.ask_row(ask)).collect(),
                 id: product.id.clone(),

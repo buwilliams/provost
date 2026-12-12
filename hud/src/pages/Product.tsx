@@ -69,7 +69,7 @@ function Outcomes({ rows, making }: { rows: OutcomeRow[]; making: Making }) {
           { title: "Key", value: (r) => r.id },
           { title: "Outcome", value: (r) => r.name, action: (r) => <VariationsTag count={r.variations} href={compareOf(r.href, r.id)} /> },
           { title: "Features completed", value: (r) => r.features_done, display: (r) => ofWords(r.features_done, r.features_total) },
-          { title: "Check", value: (r) => (r.test === "none" ? "No result" : r.test) },
+          { title: "Latest check", value: (r) => (r.test === "none" ? "No result" : r.test) },
           {
             title: "Result",
             value: (r) => (!r.features_total ? "Outside scope" : r.achieved ? "Achieved" : r.test === "failed" ? "Missed" : r.test === "none" ? "Untested" : "Work remaining"),
@@ -112,17 +112,6 @@ function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making
     </>
   );
 }
-/** The one short fact of "All Features": how many, and of those still to do how many are ready, parked, or wait on a due date that is reached. */
-function featuresFact(page: At["page"]): string {
-  const work = page.work;
-  const said = [String(page.features.length)];
-  if (work.owed.ready > 0) said.push(work.owed.ready + " ready");
-  if (work.parked_features > 0) said.push(work.parked_features + " parked");
-  if (work.owed.his > 0) said.push(work.owed.his + " need your answer");
-  if (work.owed.stopped > 0) said.push(work.owed.stopped + (work.owed.stopped === 1 ? " waits" : " wait") + " on a due date");
-  return said.join(" \u00b7 ");
-}
-
 function View(props: PageProps<At>) {
   const { frame, page } = props.data;
   const tab = tabOf(props.route.address, TABS);
@@ -175,15 +164,24 @@ function View(props: PageProps<At>) {
       {tab === "settings" && (
         <>
           <h1>Settings</h1>
-          <div class="prefs">
-            <a href={configure}>Budget and dates</a>
-            <a href={config("stands")}>Standing instructions</a>
-            <a href={config("agent")}>Coding agent</a>
-            <a href={productTab(pageUnder(base, "cost"), "comes")}>Cost and limits</a>
-            <a href={pageUnder(base, "history") + "#record"}>Product record</a>
-            <a href={pageUnder(base, "leaving")}>Unattended work</a>
+          <div class="settingsGrid">
+            <div class="prefs">
+              <h2>Product</h2>
+              <a href={pageUnder(base, "history") + "#record"}>Product record</a>
+              <a href={config("stands")}>Standing instructions</a>
+              <a href={config("documents")}>The way of working</a>
+              <a href={configure}>Budget and dates</a>
+            </div>
+            <div class="prefs">
+              <h2>Agent</h2>
+              <a href={config("agent")}>Coding agent</a>
+              <a href={productTab(pageUnder(base, "cost"), "comes")}>Cost and limits</a>
+              <a href={pageUnder(base, "leaving")}>Unattended work</a>
+            </div>
           </div>
           <div class="workActions">
+            <h2>Work on {page.thing.name}</h2>
+            <p>Pause prevents new Runs. Halt also stops current Runs. Other Products continue.</p>
             <WorkButtons product={page.thing.id} work={page.work} again={props.again} />
           </div>
           {frame.agent?.billing === "subscription" && !own.cap && !page.releases.some((r) => r.cap_cents !== null) && location.hash !== "#budget" ? (
@@ -220,7 +218,7 @@ function View(props: PageProps<At>) {
           {tab === "features" ? (
             <>
               {add.form}
-              {workDot(page.work) && <p>{featuresFact(page)}</p>}
+
               <Collection
                 key="features"
                 name="Features"
@@ -253,7 +251,19 @@ function View(props: PageProps<At>) {
       )}
       {tab === "runs" && (
         <>
-          <Section page={PAGE} name="runs" id={WORK} title="Runs" fact={workFact(page.work)} loud={workLoud(page.work)} first>
+          <div class="overviewHead">
+            <h1>Runs</h1>
+          </div>
+          <RunsCard bare product={page.thing.id} line={lineOf(props.route) ?? frame.line} rows={page.runs} now={frame.now_ms} zone={frame.zone} again={props.again} />
+          <Section
+            page={PAGE}
+            name="work"
+            id={WORK}
+            title="Work details"
+            fact={workFact(page.work)}
+            loud={workLoud(page.work)}
+            first={page.work.hold !== "none" || workLoud(page.work) || page.work.owed.stopped > 0 || !!page.work.waiting || !!page.work.short}
+          >
             <WorkStrip
               product={page.thing.id}
               productHref={frame.banner?.product.href ?? "/p/" + encodeURIComponent(page.thing.id)}
@@ -261,7 +271,6 @@ function View(props: PageProps<At>) {
               zone={frame.zone}
               again={props.again}
             />
-            <RunsCard bare product={page.thing.id} line={lineOf(props.route)} rows={page.runs} now={frame.now_ms} zone={frame.zone} again={props.again} />
           </Section>
           {page.terminals.length > 0 && (
             <Section

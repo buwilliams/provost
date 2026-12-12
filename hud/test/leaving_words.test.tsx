@@ -92,7 +92,7 @@ describe("the verdict", () => {
   it("offers to stop the work while it goes on, and to start it while it does not", () => {
     draw({ verdict: "runs_within_limits", work: work({ running: 1 }) });
     expect(text('section.sec[data-section="rather"] .sech .t')).toEqual(["If you would rather it stopped"]);
-    expect(text(".card.rather button")).toEqual(["Pause", "Halt everything here"]);
+    expect(text(".card.rather button")).toEqual(["Pause", "Halt"]);
     render(null, root);
     draw({ verdict: "nothing_runs", work: work({ hold: "halted", hold_since_ms: Date.UTC(2026, 2, 21, 11, 0) }) });
     expect(text('section.sec[data-section="rather"] .sech .t')).toEqual(["If you would rather it worked while you are away"]);

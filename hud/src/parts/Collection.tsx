@@ -10,6 +10,7 @@ export interface Column<T> {
   display?: (item: T) => ComponentChildren;
   action?: (item: T) => ComponentChildren;
   filter?: boolean;
+  filterLabel?: string;
 }
 
 /** A shared, keyboard-accessible list. The address comes from the kernel. */
@@ -58,30 +59,37 @@ export function Collection<T>({
     <div class="collection">
       {columns.some((col) => col.filter) && (
         <div class="finders">
-          {columns.map(
-            (col, n) =>
-              col.filter && (
-                <label key={n}>
-                  <span class="sr">Filter by {col.title}</span>
-                  <input
-                    type="search"
-                    aria-label={"Filter by " + col.title}
-                    placeholder={"All · " + col.title}
-                    list={id + n}
-                    value={filters[n] || ""}
-                    onInput={(e) => {
-                      setFilters({ ...filters, [n]: e.currentTarget.value });
-                      setOffset(0);
-                    }}
-                  />
-                  <datalist id={id + n}>
-                    {[...new Set(rows.map((row) => col.value(row)))].map((value) => (
-                      <option key={value} value={value} />
-                    ))}
-                  </datalist>
-                </label>
-              ),
-          )}
+          {columns
+            .map((col, n) => ({ col, n }))
+            .sort(
+              (a, b) =>
+                Number(b.col.title === "Release" || b.col.title === "Impact" || b.col.title === "State") -
+                Number(a.col.title === "Release" || a.col.title === "Impact" || a.col.title === "State"),
+            )
+            .map(
+              ({ col, n }) =>
+                col.filter && (
+                  <label key={n}>
+                    <span class="sr">Filter by {col.title}</span>
+                    <input
+                      type="search"
+                      aria-label={"Filter by " + col.title}
+                      placeholder={"All " + (col.filterLabel ?? (col.title.endsWith("s") ? col.title : col.title + "s"))}
+                      list={id + n}
+                      value={filters[n] || ""}
+                      onInput={(e) => {
+                        setFilters({ ...filters, [n]: e.currentTarget.value });
+                        setOffset(0);
+                      }}
+                    />
+                    <datalist id={id + n}>
+                      {[...new Set(rows.map((row) => col.value(row)))].map((value) => (
+                        <option key={value} value={value} />
+                      ))}
+                    </datalist>
+                  </label>
+                ),
+            )}
           {Object.values(filters).some(Boolean) && (
             <button
               class="btn sm"
@@ -123,7 +131,13 @@ export function Collection<T>({
                   {columns.map((col, n) => (
                     <td key={n} data-name={col.title}>
                       <a href={href(row)} tabIndex={n === 0 ? 0 : -1}>
-                        {col.display?.(row) ?? col.value(row)}
+                        {["Status", "Result", "State", "Impact"].includes(col.title) ? (
+                          <span class="badge" data-value={col.value(row)}>
+                            {col.display?.(row) ?? col.value(row)}
+                          </span>
+                        ) : (
+                          (col.display?.(row) ?? col.value(row))
+                        )}
                       </a>
                       {col.action?.(row)}
                     </td>

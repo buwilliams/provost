@@ -57,6 +57,7 @@ describe("the words that open Provost Agent", () => {
   });
 
   it("pressed while the rail is folded, open it, put the cursor in its box, and keep it open as his choice", async () => {
+    window.localStorage.setItem("provost.talk.folded","1");
     await draw();
     expect(app.getAttribute("data-talk")).toBe("folded");
     expect(app.querySelector("#talk-body")!.hasAttribute("hidden")).toBe(true);

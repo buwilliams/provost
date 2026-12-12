@@ -212,7 +212,8 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
       }
       if (document.querySelector("#menu") !== null) document.querySelector<HTMLButtonElement>("#where .menub")!.click();
       await wait(5);
-      expect(seen.size, "the walk does not run away").toBeLessThan(400);
+      // Include the individual record action addresses, in addition to the read-only detail screens.
+      expect(seen.size, "the walk does not run away").toBeLessThan(550);
     }
     expect(thrown).toEqual([]);
   }, 120000);
@@ -438,11 +439,13 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     const figure = (key: string) => clean(document.querySelector('#workstrip .wf[data-figure="' + key + '"] dd')?.textContent);
     const figures = () => [...document.querySelectorAll("#workstrip .wf")].map((f) => f.getAttribute("data-figure"));
     const mark = () => clean(document.querySelector("#space a.stopmark")?.textContent);
-    const halts = () => document.querySelectorAll('section.sec[data-section="runs"] button.halt').length;
+    const halts = () => document.querySelectorAll('.runs.bare button.halt').length;
     const until = async (holds: () => boolean) => {
       for (let i = 0; i < 300 && !holds(); i++) await wait(10);
     };
-    for (let i = 0; i < 300 && document.querySelector("#workstrip") === null; i++) await wait(10);
+    await until(()=>!!document.querySelector("#work"));
+    document.querySelector<HTMLButtonElement>("#work.closed button.secw")?.click();
+    await until(()=>!!document.querySelector("#workstrip"));
     // RUN-7, the line's session, has ended above; RUN-8 waits to start one of Provost's own jobs.
     expect(figures()).toEqual(["running", "starting", "ready", "parked", "his"]);
     expect([figure("running"), figure("starting"), figure("ready"), figure("parked"), figure("his")]).toEqual(["0", "1", "2", "1: FEA-12", "1 Feature"]);
@@ -450,7 +453,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     expect(halts()).toBe(1);
 
     await menu();
-    expect(acts()).toEqual(["Pause", "Halt everything here"]);
+    expect(acts()).toEqual(["Pause", "Halt"]);
     await press("pause");
     await until(() => mark() === "paused");
     // His pause holds at once: nothing is said to be starting under it, and Resume is there beside it.
@@ -466,7 +469,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     await press("haltall");
     await until(() => mark() === "halted");
     expect(halts()).toBe(0);
-    expect(clean(document.querySelector('section.sec[data-section="runs"]')?.textContent)).toContain("halted by you");
+    expect(clean(document.querySelector(' .runs.bare')?.textContent)).toContain("halted by you");
     await menu();
     expect(acts()).toEqual(["Resume"]);
     document.querySelector<HTMLButtonElement>("#where .menub")!.click();
@@ -539,7 +542,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
 
   it("a thing's history reads the thing's whole path in the breadcrumb, wherever he last stood", async () => {
     const crumbs = () => [...document.querySelectorAll("#where .crumbs a")].map((a) => clean(a.textContent)).join(" > ");
-    const whole = "Products > Lantern > OUT-2 > REL-2 > FEA-9 > History";
+    const whole = "Products > Lantern > OUT-2 > REL-2 > FEA-9 > Activity";
     window.sessionStorage.clear();
     await open("/p/lantern/history?thing=FEA-9");
     expect(crumbs()).toBe(whole);
@@ -551,7 +554,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     expect(crumbs()).toBe(whole);
     // The whole Product's history stays under the Product.
     await open("/p/lantern/history");
-    expect(crumbs()).toBe("Products > Lantern > History");
+    expect(crumbs()).toBe("Products > Lantern > Activity");
     expect(thrown).toEqual([]);
   }, 30000);
 

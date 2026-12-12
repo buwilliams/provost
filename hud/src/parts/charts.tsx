@@ -26,19 +26,20 @@ export function Sparkline(props: { points: TrendPoint[]; width?: number; height?
   const last = points[points.length - 1]!;
   return (
     <span class="spark">
-      <svg width={W} height={H} viewBox={"0 0 " + W + " " + H} role="img" aria-label="Velocity, day by day">
+      <svg preserveAspectRatio="none" width={W} height={H} viewBox={"0 0 " + W + " " + H} role="img" aria-label="Velocity, day by day">
         <line x1="0" x2={W - 12} y1={y(0)} y2={y(0)} stroke={RULE} stroke-width="1" stroke-dasharray="2 3" />
         <text x={W} y={y(0) + 4} font-size="11" fill={LABEL} text-anchor="end">
           0
         </text>
+        <polygon fill="var(--trend-fill)" points={[x(points[0]!) + "," + y(0),...points.map(p=>x(p)+","+y(p.value)),x(last)+","+y(0)].join(" ")} />
         <polyline
           fill="none"
-          stroke={INK}
-          stroke-width="1.6"
+          stroke="var(--trend)"
+          stroke-width="2"
           stroke-linejoin="round"
           points={points.map((p) => x(p).toFixed(1) + "," + y(p.value).toFixed(1)).join(" ")}
         />
-        <circle cx={x(last)} cy={y(last.value)} r="3" fill={INK} />
+        <circle cx={x(last)} cy={y(last.value)} r="3.5" fill="var(--trend)" />
       </svg>
     </span>
   );
@@ -51,11 +52,11 @@ export function Bars(props: { loops: LoopFigure[]; standard: number; width?: num
   const loops = props.loops;
   if (loops.length === 0) return <span class="spark" />;
   const most = Math.max(props.standard, ...loops.map((l) => l.minutes)) || 1;
-  const bar = Math.min(W > 200 ? 30 : 11, (W - 22) / loops.length - 3);
+  const bar = Math.min(W > 200 ? 30 : 32, (W - 22) / loops.length - 3);
   const rule = H - ((H - 2) * props.standard) / most;
   return (
     <span class="spark">
-      <svg width={W} height={H} viewBox={"0 0 " + W + " " + H} role="img" aria-label="Minutes of the last loops, against the standard">
+      <svg preserveAspectRatio="none" width={W} height={H} viewBox={"0 0 " + W + " " + H} role="img" aria-label="Minutes of the last loops, against the standard">
         {loops.map((loop, i) => {
           const h = Math.max(2, ((H - 2) * loop.minutes) / most);
           return <rect key={loop.id} x={i * (bar + 3)} y={H - h} width={bar} height={h} rx="1" fill={i === loops.length - 1 ? INK : SOFT} />;

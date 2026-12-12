@@ -161,13 +161,12 @@ describe("the tabs of each level", () => {
   it("the Products stop has no tabs: its list is a Section, with no Configure, no Variations and no halt on the page", () => {
     render(<Whole def={productsPage} data={glance([productsRow({ running: 2, variations_live: 2 })], 0, 2)} route={parse("/", "")} again={nothing} />, root);
     expect(root.querySelector(".seg, [role=tablist], #navbar")).toBeNull();
-    expect(text("section.sec .sech .t")).toEqual(["Your Products"]);
-    expect(text('section.sec[data-section="products"] .secr .add')).toEqual(["+ New Product", "Bring in an existing Product"]);
-    // What stays on the row: its name, how many agents run (to its Runs tab), what changed, and "Open the list".
-    expect(text(".strip .name a")).toEqual(["Lantern›"]);
-    expect(hrefs(".strip .ql a")).toEqual(["/p/lantern?tab=runs#work"]);
+    expect(text(".portfolio h1")).toEqual(["Your Products"]);
+    expect(text('.portfolio button.btn')).toEqual(["+ New Product", "Bring in a Product"]);
+    expect(hrefs(".project a.identity")).toEqual(["/p/lantern"]);
+    expect(hrefs(".project a.need")).toEqual(["/p/lantern/needs"]);
     // No sentence of its work, no record line and no link that repeats Needs you (items 262, 263).
-    expect(root.querySelector(".strip .rec, .strip .bringline, .strip .onemachine, .strip .state.work")).toBeNull();
+    expect(root.querySelector(".strip .rec, .project .bringline, .strip .onemachine, .strip .state.work")).toBeNull();
     expect(root.querySelector(".strip a[href$='/configure'], .strip a.variations, button.haltmany")).toBeNull();
     expect(text("h1.verdict").length).toBe(0);
     // No lead line over the list: what needs him across the Products is the second Section's fact.
@@ -220,7 +219,7 @@ describe("what each tab holds, and only that", () => {
 
   it("the Feature: itself (parked, variations, latest checks, document); its Tasks; its runs, then its passes", () => {
     expect(at(feat, "feature", featurePlace({ doc: doc("features/FEA-8.md") }))).toEqual({ sections: ["checks", "document"], cards: [], parts: [] });
-    expect(openSections(root)).toEqual(["checks"]);
+    expect(openSections(root)).toEqual(["checks","document"]);
     expect(root.querySelector("#navbar .lines")).not.toBeNull();
     // No line of who is at work floats between the title and the first Section.
     expect(root.querySelector("p.atwork")).toBeNull();
@@ -271,7 +270,7 @@ describe("the Menu's entries about the place, under the condition each stood und
   it("the Product: needs, changed, history, Show on DEV, Open Claude Code here, Pause and the halt", () => {
     menu(productPage, needing(productPlace({ work: work({ running: 1 }) })), "/p/lantern", "?v=2&tab=runs");
     expect(text("#menu [role=menuitem]")).toEqual(["Needs you here · 2", "Changed here · 6, 2 not seen", "History of Lantern"]);
-    expect(text("#menu button")).toEqual(["Show on DEV", "Open Claude Code here", "Pause", "Halt everything here"]);
+    expect(text("#menu button")).toEqual(["Show on DEV", "Open Claude Code here", "Pause", "Halt"]);
     // With nothing to say, nothing is said: no dim lines.
     const quiet = productPlace();
     quiet.frame.banner = banner({ needs: { ...banner().needs, open: 0 } });

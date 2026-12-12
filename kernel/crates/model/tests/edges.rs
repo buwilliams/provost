@@ -73,7 +73,7 @@ fn speed_check(id: &str, kind: &str, complete: bool, passed: u32, failed: u32, a
 }
 
 #[test]
-fn no_dates_and_no_cap_gives_no_figures_yet() {
+fn no_dates_and_no_cap_uses_completed_features_once_work_is_defined() {
     let mut rows = Rows::empty(product("empty", "Empty"));
     let of_product = measures::product_velocity(&rows, T0);
     assert_eq!(of_product.value, None);
@@ -83,13 +83,23 @@ fn no_dates_and_no_cap_gives_no_figures_yet() {
     rows.releases.push(release("REL-1", at(1, 0, 0)));
     rows.features.push(feature("FEA-1", "REL-1", FeatureStatus::Done, at(1, 0, 0)));
     let of_release = measures::release_velocity(&rows, &rows.releases[0], T0);
-    assert_eq!(of_release.value, None);
-    assert_eq!(of_release.standing, Standing::None);
-    assert_eq!((of_release.scope.done, of_release.scope.of), (1, 1));
-    // A Release with no dates stays outside the Product's figure.
-    assert_eq!(measures::product_velocity(&rows, T0).value, None);
-    assert_eq!(measures::estimate(&rows, &UtcDays, T0).reason, EstimateReason::NoDatedRelease);
-    assert!(measures::velocity_trend(&rows, &[T0]).is_empty());
+    assert_eq!(of_release.value, Some(1.0));
+    assert_eq!(of_release.standing, Standing::Completion);
+    assert_eq!(measures::estimate(&rows, &UtcDays, T0).reason, EstimateReason::NothingLeft);
+    let mut next = feature("FEA-2", "REL-1", FeatureStatus::Planned, at(1, 0, 0));
+    next.release = None;
+    rows.features.push(next);
+    let v = measures::product_velocity(&rows, T0);
+    assert_eq!(v.standing, Standing::Completion);
+    assert_eq!(v.value, Some(0.5));
+    assert_eq!(measures::estimate(&rows, &UtcDays, T0).reason, EstimateReason::NoRate);
+    assert_eq!(measures::velocity_trend(&rows, &[T0])[0].value, 0.5);
+    rows.status_changes.push(StatusChange {
+        line: 1, feature: "FEA-1".into(), from: FeatureStatus::Building, to: FeatureStatus::Done, at_ms: T0, undated: false,
+    });
+    let estimate = measures::estimate(&rows, &UtcDays, T0);
+    assert_eq!((estimate.done_3d, estimate.left, estimate.reason), (1, 1, EstimateReason::Ok));
+    assert!(estimate.date.is_some() && estimate.due.is_none());
 }
 
 #[test]

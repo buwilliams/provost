@@ -1,7 +1,9 @@
 import { destinations } from "./ProductNav";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { Frame } from "../api";
+import type { Frame, PlaceAt } from "../api";
+import { read } from "../api";
+import { clockOf } from "../format";
 import type { Route } from "../router";
 import { withLine } from "../router";
 import { crumbsOf, placeOf } from "./crumbs";
@@ -15,15 +17,22 @@ import type { Edge, Waits } from "./TalkEdge";
  * its own last part, and what it says of itself is that part's hover.
  */
 function Crumbs(props: { parts: Part[]; into?: string | null; out?: string | null; frame: Frame | null }) {
+  const hovered = useRef<number | null>(null);
   const [opened, setOpened] = useState<number | null>(null);
   const menu = useRef<HTMLElement>(null);
   const product = props.frame?.banner?.product;
   useEffect(() => {
     const outside = (e: Event) => {
-      if (!menu.current?.contains(e.target as Node)) setOpened(null);
+      if (!menu.current?.contains(e.target as Node)) {
+        clearTimeout(timer.current);
+        setOpened(null);
+      }
     };
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpened(null);
+      if (e.key === "Escape") {
+        clearTimeout(timer.current);
+        setOpened(null);
+      }
     };
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
@@ -32,6 +41,32 @@ function Crumbs(props: { parts: Part[]; into?: string | null; out?: string | nul
       document.removeEventListener("keydown", escape);
     };
   }, []);
+  const [choices, setChoices] = useState<{ index: number; links: { name: string; href: string }[] } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pending = useRef(0);
+  function show(index: number | null) {
+    clearTimeout(timer.current);
+    setOpened(index);
+    const turn = ++pending.current;
+    if (index === null || index === 1) return;
+    const put = (links: { name: string; href: string }[]) => {
+      if (pending.current === turn) setChoices({ index, links });
+    };
+    if (index === 0) {
+      void read<PlaceAt<"products">>("place")
+        .then((data) => put(data.page.products))
+        .catch(() => put([]));
+    } else if (product) {
+      const label = props.parts[index]!.label;
+      void read<PlaceAt<"product">>("place", { product: product.id, line: props.frame?.line })
+        .then(({ page }) => {
+          const rows = /^(OUT-|Outcomes)/.test(label) ? page.outcomes : /^(FEA-|Features)/.test(label) ? page.features : /^(REL-|Releases)/.test(label) ? page.releases : [];
+          put(/^(RUN-|Runs)/.test(label) ? page.runs.map((r) => ({ name: r.id, href: r.href })) : rows.map((r) => ({ name: r.id + " · " + r.name, href: r.href })));
+        })
+        .catch(() => put([]));
+    }
+  }
+  useEffect(() => () => clearTimeout(timer.current), []);
   const last = props.parts.length - 1;
   return (
     <nav ref={menu} class="crumbs" aria-label="Where you are">
@@ -42,22 +77,44 @@ function Crumbs(props: { parts: Part[]; into?: string | null; out?: string | nul
             {part.label}
             {part.line !== null && <span class="ln"> &middot; {part.line}</span>}
           </a>
-          {(i === 0 || (product && i === 1)) && (
-            <details class="jump" open={opened === i}>
+          {(i === 0 || product) && (
+            <details
+              class="jump"
+              open={opened === i}
+              onMouseEnter={() => {
+                clearTimeout(timer.current);
+                if (opened !== i)
+                  timer.current = setTimeout(() => {
+                    hovered.current = i;
+                    show(i);
+                  }, 150);
+              }}
+              onMouseLeave={() => {
+                clearTimeout(timer.current);
+                timer.current = setTimeout(() => setOpened((current) => (current === i ? null : current)), 250);
+              }}
+            >
               <summary
                 aria-label={"Jump from " + part.label}
                 onClick={(e) => {
                   e.preventDefault();
-                  setOpened(opened === i ? null : i);
+                  show(opened === i && hovered.current !== i ? null : i);
+                  hovered.current = null;
                 }}
               >
                 ▾
               </summary>
               {opened === i && (
                 <div>
+                  {choices?.index === i &&
+                    choices.links.map((link) => (
+                      <a key={link.href} href={link.href} onClick={() => show(null)}>
+                        {link.name}
+                      </a>
+                    ))}
                   {Object.entries(
                     i === 0
-                      ? { "Your Products": "/", "Coding sessions": "/terminals", Machines: "/machines", Tokens: "/tokens" }
+                      ? { "Your Products": "/", "New Product": "/#new", "Bring in a Product": "/#bring", "Coding sessions": "/terminals", Machines: "/machines", Tokens: "/tokens" }
                       : destinations(withLine(product!.href, { v: props.frame?.line ?? undefined })),
                   ).map(([title, url]) => (
                     <a key={url} href={url} onClick={() => setOpened(null)}>
@@ -151,6 +208,11 @@ export function TopBar(props: {
         </span>
       )}
       <span class="right">
+        {frame && (
+          <time class="when">
+            {clockOf(frame.now_ms, frame.zone).moment} {clockOf(frame.now_ms, frame.zone).zone}
+          </time>
+        )}
         {frame?.stand_in === true && (
           <span
             class="standin"

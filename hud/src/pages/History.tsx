@@ -1,4 +1,4 @@
-import {Collection} from "../parts/Collection";
+import { Collection } from "../parts/Collection";
 // History: every change to the record of a Product, or of one thing in it, newest first.
 // As Sections (item 262): the record itself first and loud while its branch on the remote stands moved by another
 // hand, then the history, then what Provost did or found about the record unasked.
@@ -10,7 +10,7 @@ import type { Frame, History, HistoryRow, Place, RecordEnd, RecordRuled, RecordS
 import { lineOf, lineWords } from "../frame/page";
 import type { PageDef, PageProps } from "../frame/page";
 import { stampOf } from "../format";
-import { Head } from "../parts/head";
+
 import { Section } from "../parts/Section";
 import "../parts/parts.css";
 import "./sectioned.css";
@@ -57,6 +57,7 @@ const DID: Record<string, string> = {
   "finding close": "finding closed",
   "check record": "check recorded",
   "deploy record": "deploy seen",
+  ask: "Question raised",
   "ask raise": "question raised",
   make: "made",
   change: "changed",
@@ -71,6 +72,39 @@ const DID: Record<string, string> = {
 
 function didWords(command: string): string {
   return DID[command] ?? command;
+}
+
+/** Group related commands without discarding the original command on the row. */
+function activityType(command: string): string {
+  const [verb] = command.split(" ");
+  switch (verb) {
+    case "ask":
+      return "Decision";
+    case "check":
+      return "Check";
+    case "loop":
+    case "task":
+    case "feature":
+      return "Work";
+    case "finding":
+      return "Finding";
+    case "deploy":
+      return "Deployment";
+    case "spec":
+      return "Document";
+    case "make":
+    case "change":
+    case "move":
+    case "drop":
+    case "give":
+      return "Plan";
+    case "pause":
+    case "resume":
+    case "limit":
+      return "Control";
+    default:
+      return didWords(command);
+  }
 }
 
 /** The cause as written, but for the machine's own note on a load's documents. */
@@ -106,14 +140,29 @@ function Row(props: { row: HistoryRow; zone: string; frame: Frame; at?: boolean 
   const things = row.things.filter((thing) => thing.kind !== "holder");
   return (
     <tr class={props.at ? "at" : undefined} aria-current={props.at ? "true" : undefined}>
-      <td class="id">{row.n}</td>
-      <td class="q">
+      <td data-name="When" class="q">
         {stampOf(row.at_ms, props.zone)}
         {row.happened_ms !== null && <span class="mk">said to be {stampOf(row.happened_ms, props.zone)}</span>}
+        <small class="id">{row.n}</small>
       </td>
-      <td class="q">{whoWords(row.who)}</td>
-      <td class="c" title={row.command}>{didWords(row.command)}</td>
-      <td class="t">
+      <td data-name="Activity" class="g">
+        <Many count={row.changed.length} word="changes">
+          {row.changed.map((change, i) => (
+            <span key={i} class="chg">
+              {row.things.length > 1 && change.id + " "}
+              {shownWord(change.field)}: {change.from !== null ? shownWord(change.from) : NOTHING} &rarr; {change.to !== null ? shownWord(change.to) : NOTHING}
+            </span>
+          ))}
+        </Many>
+        {row.cause ? <span class="cause">{causeWords(row.cause)}</span> : row.changed.length === 0 && didWords(row.command)}
+      </td>
+      <td data-name="Who" class="q">
+        {whoWords(row.who)}
+      </td>
+      <td data-name="Type" class="c" title={row.command}>
+        {activityType(row.command)}
+      </td>
+      <td data-name="Related to" class="t">
         <Many count={things.length} word="things">
           {things.map((thing, i) => (
             <>
@@ -132,17 +181,6 @@ function Row(props: { row: HistoryRow; zone: string; frame: Frame; at?: boolean 
         </Many>
         {lineWords(row.line, props.frame) !== null && <span class="mk">{lineWords(row.line, props.frame)}</span>}
       </td>
-      <td class="g">
-        <Many count={row.changed.length} word="changes">
-          {row.changed.map((change, i) => (
-            <span key={i} class="chg">
-              {row.things.length > 1 && change.id + " "}
-              {shownWord(change.field)}: {change.from !== null ? shownWord(change.from) : NOTHING} &rarr; {change.to !== null ? shownWord(change.to) : NOTHING}
-            </span>
-          ))}
-        </Many>
-      </td>
-      <td class="cause">{row.cause !== null ? causeWords(row.cause) : ""}</td>
     </tr>
   );
 }
@@ -187,60 +225,92 @@ export function RecordCard(props: { record: RecordSaid; product: string; name: s
   return (
     <>
       {record && (
-      <Section page="history" name="record" title="The record" fact={moved !== null ? "moved by another hand" : ruled !== null ? (ruled.ruled === "ours" ? "this machine's stands" : "the remote's stands") : "nothing was changed"} loud={moved !== null} first={moved !== null} id="record">
-      <div class={moved !== null ? "recsaid moved" : "recsaid"}>
-      {moved !== null && (
-        <div class="ends" role="alert">
-          <div class="fh">
-            <b>Provost's branch on the remote was moved by another hand</b>
-            <span>nothing is written to {props.name}'s record until you rule which stands</span>
+        <Section
+          page="history"
+          name="record"
+          title="The record"
+          fact={moved !== null ? "moved by another hand" : ruled !== null ? (ruled.ruled === "ours" ? "this machine's stands" : "the remote's stands") : "nothing was changed"}
+          loud={moved !== null}
+          first={moved !== null}
+          id="record"
+        >
+          <div class={moved !== null ? "recsaid moved" : "recsaid"}>
+            {moved !== null && (
+              <div class="ends" role="alert">
+                <div class="fh">
+                  <b>Provost's branch on the remote was moved by another hand</b>
+                  <span>nothing is written to {props.name}'s record until you rule which stands</span>
+                </div>
+                <dl class="form">
+                  <dt>This machine's</dt>
+                  <dd class="ours">
+                    {endWords(moved.ours, props.zone)}. {moved.ours_only === 1 ? "1 change is" : moved.ours_only + " changes are"} here and not on the remote.
+                  </dd>
+                  <dt>The remote's</dt>
+                  <dd class="theirs">
+                    {endWords(moved.theirs, props.zone)}.{" "}
+                    {moved.theirs_only === null
+                      ? "How many changes it holds that this machine does not is not known."
+                      : (moved.theirs_only === 1 ? "1 change is" : moved.theirs_only + " changes are") + " there and not here."}
+                  </dd>
+                </dl>
+                {asking === null ? (
+                  <p class="btns">
+                    <button class="btn sm ours" type="button" onClick={() => setAsking("ours")}>
+                      Keep this machine's&hellip;
+                    </button>{" "}
+                    <button class="btn sm theirs" type="button" onClick={() => setAsking("theirs")}>
+                      Keep the remote's&hellip;
+                    </button>
+                  </p>
+                ) : (
+                  <p class="delask">
+                    {asking === "ours"
+                      ? "This machine's record is pushed over what is on the remote" +
+                        (moved.theirs_only !== null && moved.theirs_only > 0
+                          ? ", and the " +
+                            (moved.theirs_only === 1 ? "1 change" : moved.theirs_only + " changes") +
+                            " there only " +
+                            (moved.theirs_only === 1 ? "is" : "are") +
+                            " gone from the branch"
+                          : "") +
+                        ". The Product's code is not touched."
+                      : "This machine's record is replaced by the remote's" +
+                        (moved.ours_only > 0
+                          ? ", and the " +
+                            (moved.ours_only === 1 ? "1 change" : moved.ours_only + " changes") +
+                            " written here only " +
+                            (moved.ours_only === 1 ? "is" : "are") +
+                            " gone"
+                          : "") +
+                        ". Runs at work for it are ended first."}{" "}
+                    <button class="lnk yes" type="button" disabled={busy} onClick={() => void rule(asking)}>
+                      {asking === "ours" ? "Yes, this machine's stands" : "Yes, the remote's stands"}
+                    </button>{" "}
+                    <button class="lnk" type="button" disabled={busy} onClick={() => setAsking(null)}>
+                      No
+                    </button>
+                  </p>
+                )}
+              </div>
+            )}
+            {ruled !== null && (
+              <p class="fine ruled" role="status">
+                {ruled.ruled === "ours"
+                  ? "This machine's record stands, and is on the remote."
+                  : "The remote's record stands here now" +
+                    (ruled.dropped > 0
+                      ? "; " + (ruled.dropped === 1 ? "1 change" : ruled.dropped + " changes") + " written here only " + (ruled.dropped === 1 ? "was" : "were") + " dropped."
+                      : ".")}
+              </p>
+            )}
+            {failure !== null && (
+              <p class="err" role="alert">
+                {failure}
+              </p>
+            )}
           </div>
-          <dl class="form">
-            <dt>This machine's</dt>
-            <dd class="ours">
-              {endWords(moved.ours, props.zone)}. {moved.ours_only === 1 ? "1 change is" : moved.ours_only + " changes are"} here and not on the remote.
-            </dd>
-            <dt>The remote's</dt>
-            <dd class="theirs">
-              {endWords(moved.theirs, props.zone)}. {moved.theirs_only === null ? "How many changes it holds that this machine does not is not known." : (moved.theirs_only === 1 ? "1 change is" : moved.theirs_only + " changes are") + " there and not here."}
-            </dd>
-          </dl>
-          {asking === null ? (
-            <p class="btns">
-              <button class="btn sm ours" type="button" onClick={() => setAsking("ours")}>
-                Keep this machine's&hellip;
-              </button>{" "}
-              <button class="btn sm theirs" type="button" onClick={() => setAsking("theirs")}>
-                Keep the remote's&hellip;
-              </button>
-            </p>
-          ) : (
-            <p class="delask">
-              {asking === "ours"
-                ? "This machine's record is pushed over what is on the remote" + (moved.theirs_only !== null && moved.theirs_only > 0 ? ", and the " + (moved.theirs_only === 1 ? "1 change" : moved.theirs_only + " changes") + " there only " + (moved.theirs_only === 1 ? "is" : "are") + " gone from the branch" : "") + ". The Product's code is not touched."
-                : "This machine's record is replaced by the remote's" + (moved.ours_only > 0 ? ", and the " + (moved.ours_only === 1 ? "1 change" : moved.ours_only + " changes") + " written here only " + (moved.ours_only === 1 ? "is" : "are") + " gone" : "") + ". Runs at work for it are ended first."}{" "}
-              <button class="lnk yes" type="button" disabled={busy} onClick={() => void rule(asking)}>
-                {asking === "ours" ? "Yes, this machine's stands" : "Yes, the remote's stands"}
-              </button>{" "}
-              <button class="lnk" type="button" disabled={busy} onClick={() => setAsking(null)}>
-                No
-              </button>
-            </p>
-          )}
-        </div>
-      )}
-      {ruled !== null && (
-        <p class="fine ruled" role="status">
-          {ruled.ruled === "ours" ? "This machine's record stands, and is on the remote." : "The remote's record stands here now" + (ruled.dropped > 0 ? "; " + (ruled.dropped === 1 ? "1 change" : ruled.dropped + " changes") + " written here only " + (ruled.dropped === 1 ? "was" : "were") + " dropped." : ".")}
-        </p>
-      )}
-      {failure !== null && (
-        <p class="err" role="alert">
-          {failure}
-        </p>
-      )}
-      </div>
-      </Section>
+        </Section>
       )}
       {noticed && (
         <Section page="history" name="noticed" title="What Provost noticed" fact={said.length}>
@@ -301,31 +371,30 @@ function View(props: PageProps<History>) {
   const product_at = frame.banner?.product ?? null;
   return (
     <>
-      <Head
-        kind={"Activity" + (frame.banner !== null ? " · " + frame.banner.product.name : "")}
-        name={thing !== null ? "Every change to " + thing : "Every change to the record"}
-        one="Newest first. Each row is one change; none is ever rewritten."
-      />
-      {product_at&&thing===null&&<div class="tools">
-        <a class="btn sm" href={pageUnder(product_at.href,"changed")}>Change details</a>
-        <a class="btn sm" href={pageUnder(product_at.href,"outside")}>Add evidence</a>
-      </div>}
-      {record !== undefined && product_at !== null && <RecordCard part="record" record={record} product={product_at.id} name={product_at.name} zone={frame.zone} again={props.again} />}
-      <Section
-        page="history"
-        name="history"
-        title="Activity"
-        fact={rows.length === 0 ? "nothing yet" : thing === null && at === null ? "newest: change " + rows[0]!.n : rows.length + (rows.length === 1 ? " change" : " changes") + (hasMore ? ", and older" : "")}
-        first={record?.moved == null}
-        right={
-          thing !== null && all !== null ? (
-            <a class="go" href={all}>
-              The whole Product's history
+      <div class="overviewHead">
+        <h1>Activity{thing ? " · " + thing : ""}</h1>
+        <div class="tools">
+          {product_at && thing === null && (
+            <>
+              <a class="btn sm" href={pageUnder(product_at.href, "outside")}>
+                Attach evidence
+              </a>
+              <a class="btn sm" href={pageUnder(product_at.href, "changed")}>
+                Change details
+              </a>
+            </>
+          )}
+          {thing && all && (
+            <a class="btn" href={all}>
+              All activity
             </a>
-          ) : undefined
-        }
-      >
-        <div class="histcard">
+          )}
+        </div>
+      </div>
+      {record !== undefined && product_at !== null && (
+        <RecordCard part="record" record={record} product={product_at.id} name={product_at.name} zone={frame.zone} again={props.again} />
+      )}
+      <div class="histcard">
         {at !== null && all !== null && (
           <p class="fine from">
             From change {at}, as it took effect, and what came before it.{" "}
@@ -337,15 +406,30 @@ function View(props: PageProps<History>) {
         {rows.length === 0 ? (
           <p class="fine">Nothing has been recorded{thing !== null ? " about " + thing : ""} yet.</p>
         ) : (
-          <Collection name="Activity" newest tableClass="hist" rows={rows} href={r=>"#"+r.n} columns={[
-            {title:"Change",value:r=>r.n},{title:"When",value:r=>r.at_ms},
-            {title:"Who",filter:true,value:r=>whoWords(r.who)},
-            {title:"What was done",filter:true,value:r=>didWords(r.command)},
-            {title:"Things",filter:true,value:r=>r.things.filter(t=>t.kind!=="holder").map(t=>t.id).join(", ")},
-            {title:"What changed",value:r=>r.changed.map(c=>shownWord(c.field)).join(", ")},
-            {title:"Cause",value:r=>r.cause?causeWords(r.cause):""}
-          ]} renderRow={row=><Row key={row.n} row={row} zone={frame.zone} frame={frame} at={row.n===at}/>}/>
-
+          <Collection
+            name="Activity"
+            initial={-1}
+            tableClass="hist"
+            rows={rows}
+            href={(r) => "#" + r.n}
+            columns={[
+              { title: "When", value: (r) => r.at_ms },
+              { title: "Activity", value: (r) => r.cause || r.changed.map((c) => shownWord(c.field)).join(", ") || didWords(r.command) },
+              { title: "Who", filter: true, filterLabel: "actors", value: (r) => whoWords(r.who) },
+              { title: "Type", filter: true, filterLabel: "types", value: (r) => activityType(r.command) },
+              {
+                title: "Related to",
+                filter: true,
+                filterLabel: "records",
+                value: (r) =>
+                  r.things
+                    .filter((t) => t.kind !== "holder")
+                    .map((t) => t.id)
+                    .join(", "),
+              },
+            ]}
+            renderRow={(row) => <Row key={row.n} row={row} zone={frame.zone} frame={frame} at={row.n === at} />}
+          />
         )}
         {failure !== null && (
           <p class="err" role="alert">
@@ -359,13 +443,10 @@ function View(props: PageProps<History>) {
             </button>
           </p>
         )}
-        </div>
-      </Section>
-      {product_at&&thing===null&&<div class="tools">
-        <a class="btn sm" href={pageUnder(product_at.href,"changed")}>Change details</a>
-        <a class="btn sm" href={pageUnder(product_at.href,"outside")}>Add evidence</a>
-      </div>}
-      {record !== undefined && product_at !== null && <RecordCard part="noticed" record={record} product={product_at.id} name={product_at.name} zone={frame.zone} again={props.again} />}
+      </div>
+      {record !== undefined && product_at !== null && (
+        <RecordCard part="noticed" record={record} product={product_at.id} name={product_at.name} zone={frame.zone} again={props.again} />
+      )}
     </>
   );
 }

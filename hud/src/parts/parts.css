@@ -66,7 +66,7 @@ table.hist td.g{min-width:150px}
 table.tasks tr.began td{font-size:12px;color:var(--mut);padding-top:10px;border-bottom:1px solid var(--line2)}
 /* opened at one change, from a reply of Provost's: that row is marked */
 table.hist tr.at td{background:var(--tint)}
-table.hist tr.at td.id{font-weight:650;box-shadow:inset 3px 0 0 var(--acc)}
+table.hist tr.at td:first-child{font-weight:650;box-shadow:inset 3px 0 0 var(--acc)}
 
 /* the tabs of a level: links, one on; what is under them is the tab's one part */
 

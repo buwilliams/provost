@@ -70,7 +70,7 @@ describe("the rail as he left it", () => {
     expect(clean(app.querySelector("#talk .t-h")?.textContent)).toBe("Provost Agent");
     expect(grip()!.getAttribute("role")).toBe("separator");
     expect(grip()!.getAttribute("aria-orientation")).toBe("vertical");
-    expect(grip()!.getAttribute("aria-valuenow")).toBe("300");
+    expect(grip()!.getAttribute("aria-valuenow")).toBe("461");
     expect(grip()!.getAttribute("aria-valuemin")).toBe("240");
     expect(grip()!.getAttribute("aria-valuemax")).toBe("640");
     expect(grip()!.tabIndex).toBe(0);
@@ -92,13 +92,13 @@ describe("the rail as he left it", () => {
     await tick();
     // The edge went 100 to the left: 100 wider. It is drawn as he drags, and kept only when he lets go.
     expect(app.getAttribute("data-talk")).toBe("set");
-    expect(app.style.getPropertyValue("--talk-w")).toBe("400px");
+    expect(app.style.getPropertyValue("--talk-w")).toBe("561px");
     expect(keptWidth()).toBeNull();
     pointer("pointerup", 1500);
     await tick();
-    expect(app.style.getPropertyValue("--talk-w")).toBe("420px");
-    expect(window.localStorage.getItem("provost.talk.width")).toBe("420");
-    expect(grip()!.getAttribute("aria-valuenow")).toBe("420");
+    expect(app.style.getPropertyValue("--talk-w")).toBe("581px");
+    expect(window.localStorage.getItem("provost.talk.width")).toBe("581");
+    expect(grip()!.getAttribute("aria-valuenow")).toBe("581");
 
     // Narrower, past the least: it stops at 240.
     pointer("pointerdown", 1500);
@@ -130,7 +130,7 @@ describe("the rail as he left it", () => {
     pointer("pointerdown", 1140);
     pointer("pointermove", 1000);
     await tick();
-    expect(app.style.getPropertyValue("--talk-w")).toBe("440px");
+    expect(app.style.getPropertyValue("--talk-w")).toBe("601px");
     pointer("pointercancel", 1000);
     await tick();
     expect(app.hasAttribute("data-talk")).toBe(false);
@@ -143,12 +143,12 @@ describe("the rail as he left it", () => {
     await draw();
     expect(key("ArrowLeft")).toBe(true);
     await tick();
-    expect(app.style.getPropertyValue("--talk-w")).toBe("316px");
-    expect(window.localStorage.getItem("provost.talk.width")).toBe("316");
+    expect(app.style.getPropertyValue("--talk-w")).toBe("477px");
+    expect(window.localStorage.getItem("provost.talk.width")).toBe("477");
     key("ArrowRight");
     key("ArrowRight", true);
     await tick();
-    expect(app.style.getPropertyValue("--talk-w")).toBe("240px");
+    expect(app.style.getPropertyValue("--talk-w")).toBe("397px");
     key("Home");
     await tick();
     expect(app.style.getPropertyValue("--talk-w")).toBe("640px");
@@ -214,7 +214,7 @@ describe("the rail as he left it", () => {
     key("ArrowLeft", true);
     fold().click();
     await tick();
-    expect({ ...window.localStorage }).toEqual({ "provost.talk.width": "364", "provost.talk.folded": "1" });
+    expect({ ...window.localStorage }).toEqual({ "provost.talk.width": "525", "provost.talk.folded": "1" });
     render(null, app);
     // Taken away, the rail leaves nothing of its own on the frame.
     expect(app.hasAttribute("data-talk")).toBe(false);
@@ -226,8 +226,8 @@ describe("the rail as he left it", () => {
     fold().click();
     await tick();
     expect(app.getAttribute("data-talk")).toBe("set");
-    expect(app.style.getPropertyValue("--talk-w")).toBe("364px");
-    expect(grip()!.getAttribute("aria-valuenow")).toBe("364");
+    expect(app.style.getPropertyValue("--talk-w")).toBe("525px");
+    expect(grip()!.getAttribute("aria-valuenow")).toBe("525");
   });
 
   it("holds what he set inside a narrower window's bounds, and keeps the figure he set", async () => {
@@ -275,7 +275,7 @@ describe("the rail as he left it", () => {
     fold().click();
     await tick();
     expect(app.hasAttribute("data-talk")).toBe(false);
-    expect(grip()!.getAttribute("aria-valuenow")).toBe("300");
+    expect(grip()!.getAttribute("aria-valuenow")).toBe("461");
   });
 });
 

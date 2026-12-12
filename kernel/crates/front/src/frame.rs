@@ -1419,6 +1419,9 @@ impl Seen {
     /// The Releases with no dates, which stand outside the Product's figures,
     /// each with how many Features it holds.
     pub fn outside(&self) -> Vec<(&Release, u32)> {
+        if self.dated().next().is_none() {
+            return Vec::new();
+        }
         self.rows
             .releases
             .iter()
