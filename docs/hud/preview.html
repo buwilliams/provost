@@ -337,6 +337,15 @@ main .tools .record-tools .jump{z-index:4}
  .overview .metric em{display:block}
 }
 .examples h3{margin:18px 0 6px}
+.archive{border-top:1px solid var(--line)}
+.archive>summary{padding:12px 0;color:var(--ink);font-weight:600}
+.archive>summary:before{content:'▸ ';color:var(--dim)}
+.archive[open]>summary:before{content:'▾ '}
+.archive[open]>summary,.archive>summary:hover{background:transparent}
+.archive>summary:hover{text-decoration:underline}
+.need-summary{padding:14px 18px}
+.need-summary p{font-size:14px;margin-top:4px}
+.need-summary .btn{white-space:nowrap}
 .examples .muted{display:block;margin-top:4px}
 .ask+.ask,.archived{border-top:1px solid var(--line)}
 .ask summary{color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;padding:12px 16px;outline-offset:-3px}
@@ -362,7 +371,7 @@ main .tools .record-tools .jump{z-index:4}
 <span id="tour"><button id="previous" aria-label="Previous screen" title="Previous screen">←</button>
 <select id="index" aria-label="All browser screens"></select>
 <button id="next" aria-label="Next screen" title="Next screen">→</button></span>
-<select id="sample" aria-label="Situation"><option>Missed goal</option><option>Goal met</option><option>Incomplete check</option><option>Decision</option><option>Subscription wait</option><option>API cost unknown</option><option>Interrupted</option><option>Needs you · 3 examples</option></select></div>
+<select id="sample" aria-label="Situation"><option>Missed goal</option><option>Goal met</option><option>Incomplete check</option><option>Decision</option><option>Subscription wait</option><option>API cost unknown</option><option>Interrupted</option><option selected>Needs you · 3 examples</option></select></div>
 <div id="view"></div>
 <section hidden id="detail" aria-labelledby="title"></section>
 <script>
@@ -503,31 +512,41 @@ const requests=[
 ]
 const responses=new Map(),replyDrafts=new Map()
 const openRequests=()=>requests.filter(r=>!responses.has(r.id))
+function needSummary(){
+ if(!attention)return ''
+ const holding=i===7?openRequests().filter(r=>r.holds).length:attention
+ return [holding&&holding+' holding up work',attention>holding&&(attention-holding)+' can wait'].filter(Boolean).join(' · ')
+}
 function requestList(){
  const open=openRequests()
- const entries=open.map(r=>{
+ const entry=r=>{
   const draft=escapeText(replyDrafts.get(r.id)||'')
   const input=r.id==='due'?'<label>Due date<input type="date" required min="2026-03-22" name="answer" value="'+draft+'"></label>':
    '<label>Your answer<textarea name="answer" rows="2" required placeholder="Answer in your own words">'+draft+'</textarea></label>'
-  return `<details class="ask" data-ask="${r.id}"><summary><span><small class="${r.holds?'warn':''}">${r.scope} · ${r.holds?'Holding work':'Can wait'}</small>
+  return `<details class="ask" data-ask="${r.id}"><summary><span><small class="${r.holds?'warn':''}">${r.scope}</small>
    <strong>${r.question}</strong><span class="muted">${r.why}</span></span><span class="btn">${r.control}</span></summary>
    <form class="reply"><div class="fields">${input}</div>
    <p class="muted">Later keeps this for review. Dismiss removes it without an answer.</p>
    <div class="commands"><button type="button" class="btn" data-response="later">Later</button><button type="button" class="btn" data-response="dismissed">Dismiss</button>
    ${r.fallback?'<button type="button" class="btn" data-response="default">'+r.fallback+'</button>':''}
    <button class="btn primary" type="submit">${r.id==='due'?'Save date':'Send answer'}</button></div></form></details>`
+ }
+ const entries=[true,false].map(holds=>{
+  const items=open.filter(r=>!!r.holds===holds)
+  if(!items.length)return ''
+  return '<h3>'+(holds?'Holding up work':'Can wait')+' · '+items.length+'</h3><div class="sheet">'+items.map(entry).join('')+'</div>'
  }).join('')
  const groups=[['later','For later'],['dismissed','Dismissed'],['answered','Answered']].map(([state,title])=>{
   const items=requests.filter(r=>responses.get(r.id)?.state===state)
   if(!items.length)return ''
-  return '<h3>'+title+'</h3>'+items.map(r=>'<div class="split archived" data-ask="'+r.id+'"><span>'+r.question+
+  return '<details class="archive"><summary>'+title+' ('+items.length+')</summary>'+items.map(r=>'<div class="split archived" data-ask="'+r.id+'"><span>'+r.question+
    (state==='answered'?'<br><b>'+escapeText(responses.get(r.id).answer)+'</b>':'')+'</span>'+
-   (state==='answered'?'':'<button class="btn" data-response="restore">Bring it back</button>')+'</div>').join('')
+   (state==='answered'?'':'<button class="btn" data-response="restore">Bring it back</button>')+'</div>').join('')+'</details>'
  }).join('')
  return '<section class="examples"><div class="split"><h2>Needs you · '+open.length+'</h2>'+
  (responses.size?'<button class="btn" data-response="reset">Reset examples</button>':'')+'</div>'+
  '<p class="muted">Practice with sample answers. Nothing is sent or saved outside this preview.</p>'+
- (entries?'<div class="sheet">'+entries+'</div>':'<p>Nothing pending.</p>')+groups+'</section>'
+ (entries||'<p>Nothing pending.</p>')+groups+'</section>'
 }
 function respond(el,op){
  const key=el.closest('[data-ask]')?.dataset.ask
@@ -552,7 +571,7 @@ function respond(el,op){
  const terminal=$('surface').selectedIndex
  render()
  if(terminal)openPage('Needs you')
- const focus=document.querySelector('.examples summary,.examples [data-response="restore"],.examples [data-response="reset"]')
+ const focus=document.querySelector('.examples summary')||document.querySelector('.examples [data-response="reset"]')
  focus?.focus({preventScroll:true})
 }
 function needsYou(){
@@ -560,16 +579,17 @@ function needsYou(){
  if(i===7)return requestList()+history
  const review=i===3?'Decision':i===5?'Rate':'Recovery'
  const prompt=i===6?'Work stopped. Review the saved changes before restarting.':s[2]
- const pending=attention?'<div class="next split request"><div>'+prompt+'</div>'+browse(review,'Review','primary')+'</div>':'<p>Nothing pending.</p>'
+ const pending=attention?'<h3>Holding up work</h3><div class="next split request"><div>'+prompt+'</div>'+browse(review,'Review','primary')+'</div>':'<p>Nothing pending.</p>'
  return '<h2 class="heading">Needs you</h2>'+pending+history
 }
 function product(nav){
- const home=page==='Product'||page==='Needs you'
+ const home=page==='Product'
  const changes=btn(changeLabel(),unseen('Management')&&!unseen('Changes')?'Management':'Changes','btn')
  const top=nav+'<div class="split"><div class="flex"><h1>Lantern</h1>'+showDev()+'</div>'+
  (home?changes:'')+'</div>'+
  (home?'<p class="lead">Help readers keep a personal library and share books with friends.</p>'+overview():'')
- const content=home?needsYou():section()
+ const summary=attention?'<div class="sheet split need-summary"><div><h2>Needs you</h2><p>'+needSummary()+'</p></div>'+browse('Needs you','Review ('+attention+') →','primary')+'</div>':''
+ const content=home?summary:page==='Needs you'?needsYou():section()
  const control=part==='pause'?panel(paused?'Resume Lantern':'Pause Lantern',(paused?'Allow new work within the existing limits.':'Current work can finish. No new Run will start.')+commands(action(paused?'Resume work':'Pause new work','pause','btn primary'),link('Product','Cancel'))):''
  return top+control+(paused?notice('New work paused · Current Runs can finish.'):'')+content+'<footer><span>Record synced · 14:29 UTC</span>'+btn('Cost and limits')+partLink('pause',paused?'Resume':'Pause','Product')+btn('Halt','Halt','btn')+'</footer>'
 }
@@ -597,7 +617,7 @@ function portfolio(){
  '<div class="project"><div class="identity">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+'</div>'+metrics({empty:true})+'</div>'+
  '<footer>Records synced · 14:29 UTC</footer>'
 }
-const tabs=['Product','Outcomes','Releases','Features','Runs','Deploy','Docs','More']
+const tabs=['Product','Needs you','Outcomes','Releases','Features','Runs','Deploy','Docs','More']
 const docs=['Vision','Your spec','The study','The way of working']
 const labels={Sessions:'Coding sessions',Session:'Coding session',New:'New Product',Bring:'Bring in a Product',Outside:'From outside',Brought:'What Provost made of it',Changes:'What changed',Product:'Lantern',Sharing:'Share a book',Finding:'Find a book',Sync:'Sync shelves',Offline:'Offline notes',Task:'Task 1','FEA-007':'Find a friend','FEA-008':'Send a book'}
 const label=k=>state.names.has(k)?escapeText(state.names.get(k)):labels[k]||k.split('~')[0]
@@ -654,7 +674,7 @@ function headerMenu(){
 }
 function browser(){
  const crumbs=trail().map(crumb).join('<span>›</span>')
- const nav='<nav aria-label="Lantern">'+tabs.map(k=>link(k,k==='Product'?'Overview':k,k===tabOf(page)?'active':'')).join('')+'</nav>'
+ const nav='<nav aria-label="Lantern">'+tabs.map(k=>link(k,k==='Product'?'Overview':k==='Needs you'&&attention?'Needs you ('+attention+')':k,k===tabOf(page)?'active':'')).join('')+'</nav>'
  const content=all?portfolio():globalPage()?section():product(nav)
  return '<header><strong>Provost</strong><div class="path">'+crumbs+'</div><time>Mar 21 · 14:30 UTC</time>'+
  agentToggle()+headerMenu()+'</header>'+
@@ -1271,7 +1291,7 @@ function terminal(narrow){
  const lines=[btn('PROVOST','Menu')+'  /  '+btn('Products')+(all?'':'  /  Lantern  /  Overview'),
  all?'Your Products · 2':'Keep a library and share books with friends.',rule]
  if(all){
- lines.push(btn('2 Lantern','Product')+'   Library and book sharing','  V +.116 behind  P 42m  E Mar26  ! '+Number(attention),'  '+outcomeSummary(),'  '+s[3],'',btn('3 Quill','Quill')+'     Capture notes on the go','  No work planned yet              ! 0',rule,'1 Needs you    9 Menu','a New Product  b Bring   w Web')
+ lines.push(btn('2 Lantern','Product')+'   Library and book sharing','  V +.116 behind  P 42m  E Mar26  '+btn('! '+attention,'Needs you'),'  '+outcomeSummary(),'  '+s[3],'',btn('3 Quill','Quill')+'     Capture notes on the go','  No work planned yet              ! 0',rule,'1 Needs you    9 Menu','a New Product  b Bring   w Web')
  }else{
  const width=narrow?15:27
  const columns=(items,format)=>items.map((item,j)=>btn(format(item).padEnd(j===2?0:width),item[0])).join('')
@@ -1281,7 +1301,8 @@ function terminal(narrow){
  lines.push(columns(measures,([key])=>key),columns(measures,([,value])=>value))
  if(narrow)lines.push(' '.repeat(30)+btn('REL-002','Release 2'))
  else lines.push(columns([['Velocity','▇▆▆▄▅▃▄▂▂▃▁▂'],['Pace','▇█▆▇▅▄▅▄▄▃▄▃'],['Release 2','REL-002 · Due Mar 31']],([,value])=>value))
- lines.push(rule,btn('1 Needs you','Needs you')+' · '+(i===7?s[4]:attention?(i===6?'Review saved changes':s[3]):'Nothing pending'))
+ lines.push(rule,btn('1 Needs you'+(attention?' ('+attention+')':''),'Needs you'))
+ if(attention)lines.push(needSummary())
  lines.push(rule,'2 Changes ('+(unseen('Changes')+unseen('Management'))+')  3 Outcomes   t Features','4 Releases     5 Runs       6 Measures','7 Limits       8 Configure  9 More  f Docs','u Pause  h Halt  c Session  d DEV','Tab Talk     Esc Products')
  }
  return '<div id="console"><pre style="width:'+w+'ch;box-sizing:content-box;padding:1ch;background:#1e150f;min-height:'+(narrow?20:24)+'lh">'+lines.join('\n')+'</pre></div>'
@@ -1371,7 +1392,7 @@ function route(){
  const current=destination(k).split('~')
  k=current[0]
  part=current[1]||''
- if(k==='Product'&&part==='requests')$('sample').selectedIndex=7
+ if((k==='Product'||k==='Needs you')&&part==='requests')$('sample').selectedIndex=7
  if(k==='Read only'||k==='Offline state'){
   $('access').selectedIndex=k==='Read only'?1:2
   k='Product'
@@ -1469,6 +1490,7 @@ function openPage(k){
  }
  if(k==='Needs you'&&i===7){
   d.innerHTML='<div class="split">'+btn('Close ×','close')+'</div>'+requestList()
+  d.querySelector('h2').id='title'
   $('view').hidden=true
   d.hidden=false
   d.scrollTop=0
@@ -1552,8 +1574,7 @@ document.onkeydown=e=>{
 }
 $('review').onchange=e=>{
  const control=e.target
- if(control.id==='sample'&&control.selectedIndex===7)move('Product~requests')
- else if(control.id==='sample'&&part==='requests')move('Product')
+ if(control.id==='sample'&&part==='requests')move(page)
  else if(control.id==='index'||control.id==='scope')move(control.value)
  else if(control.id==='sample'&&['Decision','Allow guests','Keep sign-in','Rate','Recovery','Restart'].includes(page))move('Needs you')
  else render()

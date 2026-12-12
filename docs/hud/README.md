@@ -16,7 +16,7 @@ The white strip is for reviewing the design. Its list has **123 numbered destina
 |---|---|
 | A new installation | Choose **Welcome** in the numbered list, then choose an agent and create or bring in a Product. |
 | A missed goal | Open **Outcomes** → **Share a book** → **Find a friend** → **Match the recipient by name** → **RUN-018**. Read the package, commands and log. |
-| A question that can wait | Choose **Decision** in the situation picker, then **Review**. Try both answers. |
+| A question that can wait | Choose **Needs you · 3 examples**, open **Needs you** and select **Answer** on the offline notes question. |
 | Comparing approaches | Open **More** → **Variations** → **Open variation**. Inspect the separate DEV and selection steps. |
 | Settings and records | Open **More** for configuration, budgets, limits, evidence, history and reporting. Open **Docs** for the contract documents. |
 | Installation controls | Use **Menu** for sessions, machines, access tokens and sign-out. Each destination opens as a screen. |
@@ -47,7 +47,7 @@ The released HUD has a separate leaving verdict. This proposal removes that verd
 
 ![Lantern showing Product progress, performance and the Needs you section](browser.png)
 
-**Overview** opens first. It contains the progress and performance banner followed by **Needs you**. The other tabs open their own content without repeating the banner. Choose **Decision** and select **Review** to answer the guest sharing question. Open **Runs** for current activity, including checks the agent can retry without you. Subscription waits also appear under **Cost and limits**. **Review changes** includes links to previous decisions and the Product interpretation.
+**Overview** opens first. When requests are open, a summary below the banner shows how many hold up work and how many can wait. **Review** opens the **Needs you** tab. Its count follows you across the Product. Select **Subscription wait** to see Overview with no requests. Open **Runs** for current activity, including checks the agent can retry without you. Subscription waits also appear under **Cost and limits**. **Review changes** includes links to previous decisions and the Product interpretation.
 
 Lantern has achieved **2 of 4 Outcomes**, completed **9 of 12 Features** and met **1 of 3 Releases**. Select any count to open its list. Moving a Feature between Releases changes the scope of the estimate while leaving Product totals intact.
 
@@ -55,7 +55,7 @@ Open **Outcomes** to compare each goal with its latest check. Both sharing Featu
 
 ## Responding to requests
 
-Open [the three examples](preview.html#Product~requests) locally or select **Needs you · 3 examples** on Overview. The first question holds up sharing. The others can wait. Expand a row to respond without leaving Overview. In the terminal study, press **1** to open the list.
+Open [Overview](preview.html#Product) locally and select **Review (3)** or go straight to [Needs you](preview.html#Needs%20you~requests). The Products screen also opens this tab when you select the Needs you count. The first question holds up sharing. The others can wait. Expand a row to respond. **For later**, **Dismissed** and **Answered** start collapsed and appear when they have items. In the terminal study, press **1** to open the list.
 
 ![Three requests with Decide, Set date and Answer controls](needs.png)
 
@@ -127,7 +127,7 @@ At 45×20, shorten the labels and drop the charts first. Keep the progress count
 
 | Keep visible | Change | Where the detail goes |
 |---|---|---|
-| Velocity, Pace, Estimate | Group the readings and Needs you on Overview | Select a reading for its history, inputs or action list. Terminal keys 6 and 1 stay. |
+| Velocity, Pace, Estimate | Keep the request summary on Overview and the queue in Needs you | Select a reading for its history, inputs or action list. Terminal keys 6 and 1 stay. |
 | Product purpose and progress | Summarize Outcomes, Features and Releases | Open the Outcome for checks and individual Features. Keep the shared account on the Run. |
 | Decisions and interruptions | Keep routine activity in Runs | Changes and Runs keep history, sessions and logs. Show every urgent warning even when several apply. |
 | Breadcrumbs, tabs and conversation | Replace the zoom rail with direct jumps | Retain the full contract hierarchy, scoped files, voice and session access. |
