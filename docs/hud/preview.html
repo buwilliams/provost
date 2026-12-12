@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Returning to Bookshelf · Provost HUD proposal</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,sans-serif;background:#ebe9e3;color:#2b261e}
+main{max-width:1100px;margin:auto;padding:28px}
+h1,h2,p{margin:0}
+h1,h2,.brand{font-family:Georgia,serif;font-weight:400}
+h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.03em}
+h2{font-size:clamp(25px,3vw,34px);line-height:1.17;letter-spacing:-.02em}
+small,.eyebrow{font:700 11px/1.5 system-ui;letter-spacing:.13em;text-transform:uppercase;color:#736249}
+header,.tools,.bar,.crumb,nav,footer,.row,.links{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.tools,.bar,footer{justify-content:space-between}
+header{margin-bottom:22px}
+.tools{margin-bottom:15px}
+button,select{cursor:pointer;border:1px solid transparent;color:inherit;background:none;border-radius:5px;font:600 14px/1.35 system-ui;padding:8px 11px}
+button:hover,button:focus-visible{background:#94642c19;text-decoration:underline}
+:focus-visible{outline:3px solid #3180b0;outline-offset:2px}
+select{background:#fffdf6;border-color:#bfb6a7;max-width:100%}
+label{font-size:14px}
+.switch{background:#dcd9d1;border-radius:7px;padding:3px}
+.switch button[aria-pressed=true]{background:#fffdf7;box-shadow:0 1px 2px #51381830}
+.window{background:#fff9ec;border:1px solid #c6b9a5;border-radius:10px;box-shadow:0 5px 16px #4529080b;overflow:hidden}
+.bar{background:#24170f;color:#f9e4c1;padding:11px 22px}
+.brand{font-size:18px;letter-spacing:.13em}
+.bar button{border:1px solid #826744}
+.bar button:hover{background:#573c27}
+.crumb{padding:16px 26px 4px;font-size:14px;color:#776246}
+.crumb strong{color:#2d2117}
+nav{border-bottom:1px solid #d7c9ad;padding:0 16px;gap:3px}
+nav button{padding:13px 10px;border-bottom:3px solid transparent;border-radius:0}
+nav .active{border-bottom-color:#86551c}
+article{padding:28px;min-height:292px}
+.summary{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(200px,1fr);gap:32px}
+.fact{padding:19px 0;border-top:1px solid #e1d4bc}
+.fact:first-child{border:0;padding-top:0}
+.eyebrow{display:block;margin-bottom:8px}
+.result{font:normal 26px/1.3 Georgia,serif;color:#994420}
+.good{color:#246047}
+.soft{color:#6f614b;font-size:14px}
+aside{border-left:1px solid #ddd0b7;padding-left:26px}
+.row{margin-top:13px}
+.links{gap:6px}
+.links button,.row button,.back{border-color:#d6c5a5;background:#fffcf6}
+.links button:hover,.row button:hover{background:#eee3c9}
+footer{border-top:1px solid #d7c9ad;padding:13px 22px}
+button.primary{background:#364c38;color:white;border-color:#364c38}
+button.danger{color:#963917}
+button:disabled{cursor:default;text-decoration:none;opacity:.52}
+.note{margin:18px 0;font-size:14px;max-width:78ch;color:#5b5245}
+.detail{max-width:730px}
+.detail p{white-space:pre-line;line-height:1.6;margin:18px 0}
+.back{margin-bottom:16px}
+.term{background:#161712;color:#f3edd9;padding:20px 24px;max-width:calc(45ch + 52px);margin:auto;font:clamp(10px,1.85vw,18px)/1.34 ui-monospace,monospace;min-height:calc(26.8em + 42px)}
+.term div,.term button{white-space:pre-wrap;overflow-wrap:anywhere}
+.term button{display:block;font:inherit;padding:0;border:0;color:#f7d296;text-align:left;border-radius:0;width:100%}
+.term button:hover,.term button:focus-visible{background:#45442d;color:#fff}
+.term .hl{color:#ffc098}
+.term .ok{color:#a5deac}
+.term .dim{color:#b4b49f}
+.term .sep{height:.67em}
+.term .keys{display:flex;flex-wrap:wrap;gap:1.3ch}
+.term .keys button{width:auto}
+.term .description{font-size:.92em}
+[hidden]{display:none!important}
+@media(max-width:720px){main{padding:12px}.summary{display:block}aside{border:0;padding:15px 0 0}.bar,article,footer,.crumb{padding:14px}.bar .brand{font-size:15px}nav{padding:0 6px}nav button{font-size:13px;padding:9px 5px}.term{padding:12px;font-size:clamp(10px,3.05vw,16px);min-height:calc(26.8em + 26px)}.tools label{display:grid;gap:4px}header{margin:12px 0}.bar button{padding:6px}}
+</style>
+<main>
+<header><div><small>Provost &nbsp; / &nbsp; Design proposal</small><h1>Coming back after dinner</h1></div><span class="soft">Sample data · No live actions</span></header>
+<div class="tools">
+<label>Situation &nbsp;<select id="scenario">
+<option>Goal missed</option><option>Check passed</option><option>Check incomplete</option><option>Decision needed</option><option>Subscription limit</option><option>Spending risk</option><option>Run interrupted</option>
+</select></label>
+<div class="switch"><button id="browser" aria-pressed="true">Browser</button><button id="terminal" aria-pressed="false">Terminal</button></div>
+</div>
+<div id="view" class="window" aria-live="polite" tabindex="-1"></div>
+<p class="note" id="hint"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const cases=[
+ ['Goal missed','75 seconds','Trying a faster lookup.','Address lookup took 30 seconds. We’ll try recent contacts first, then time the whole flow again.','CHK-27 · Failed. The timer ran from opening Share to delivery. Both Feature checks passed.','Share and Send are complete.','75 s · Goal under 60 s'],
+ ['Check passed','52 seconds','Ready for you to try.','The test included address lookup and delivery. Both Features are done.','CHK-28 · Passed. A new reader shared a book in 52 seconds. All steps ran.','Sharing passed the full test.','52 s · Goal under 60 s'],
+ ['Unverified','Delivery was never timed.','Repeating the full test.','The test stopped after selecting the address. The earlier pass is out of date.','CHK-29 · Incomplete. Delivery was unmeasured. CHK-28 passed before the change.','The new lookup is in place.','Delivery time unknown'],
+ ['Decision needed','May we use recent contacts?','Waiting for your decision.','The team can use recent contacts or keep manual entry. No change to contact access without your answer.','CHK-27 · Failed. Sharing took 75 seconds. Address lookup took 30 seconds.','Manual entry still takes too long.','Allow recent contacts?'],
+ ['Subscription limit','Retry at 3:15 pm today.','Provost will retry automatically.','The agent reached its plan limit. Your progress is saved. No need to sign in or change payment.','CHK-27 · Last complete check took 75 seconds. A retest is pending.','The lookup change is saved.','Retry today at 3:15 pm'],
+ ['Spending risk','No spending limit.','Check costs before leaving.','The model rate is unknown. Set a provider limit or pause if you need a firm boundary.','CHK-27 · Failed at 75 seconds. Further work can incur charges.','The lookup change is in progress.','No cap · Model rate unknown'],
+ ['Run interrupted','Retest interrupted.','Work paused by you.','The last change is saved. Review the pending test before resuming.','CHK-30 · Incomplete. The previous check took 75 seconds. The new code has no complete result.','The lookup change is saved.','Paused · Retest incomplete']
+];
+let term=false,stack=[];
+const nav=['Needs you','What changed','Outcomes','Releases','Runs','Measures','Limits','Configure','More'];
+function render(){
+const n=$('scenario').selectedIndex,[status,result,next,why,evidence,report,short]=cases[n], decision=n===3, ok=n===1;
+const view=$('view'),page=stack.at(-1),ask=decision?'1 decision':'No decisions',goal='Share a book in under a minute';
+const info={
+ 'Products':['Bookshelf · '+status+'\n'+short+'\n'+next,['Overview','Needs you']],
+ 'Needs you':[decision?'Allow recent contacts?\nIt could save time but requires access to contacts. The agent will wait. No default answer.':'No decision is waiting for you.\n'+next,decision?['Allow','Keep manual entry','Redirect']:['Evidence']],
+ 'Allow':['Example only. Confirm access to recent contacts for Bookshelf before work resumes.',[]],
+ 'Keep manual entry':['Example only. The agent would continue within the current permissions.',[]],
+ 'What changed':[report+'\n'+evidence+'\n'+why,['Evidence','Runs']],
+ 'Outcomes':['OUT-1 · '+goal+'\n'+status+' · '+short,['Evidence','Features','Redirect']],
+ 'Evidence':[evidence+'\n\nGoal · '+goal+'.',['Features','Runs']],
+ 'Features':['FEA-8 · Find Share · Done\nFEA-9 · Send invitation · Done\nBoth Feature checks passed. Only the full test establishes the Outcome.',['FEA-9','Runs','Evidence']],
+ 'FEA-9':['Send invitation · Done\nCHK-26 · A valid address receives the invitation. The check did not measure elapsed time.',['Task','Runs','Redirect']],
+ 'Task':['TSK-32 · Verify delivery · Done\nCovered by CHK-26 on the main variation.',['Evidence','Redirect']],
+ 'Releases':['REL-2 · Share with a friend\nTwo Features done. '+(ok?'Acceptance passed.':'Acceptance still needs attention.'),['Outcomes','Features','Deploy']],
+ 'Runs':['RUN-42 · Shared agent report\n“'+report+'”\n\n'+why,['Evidence','Features','Open session']],
+ 'Measures':['Velocity · No dated baseline yet\nPace · Last pass 18 min, down from 24 min\nEstimate · Too little history\n\n'+(n===5?'Metered · Unknown model rate':'Subscription · No per-Run charge'),['Limits','Report']],
+ 'Limits':[n===5?'Metered · No limit set\nRate unknown. Check the provider before leaving.':'Subscription · '+(n===4?'Retry at 3:15 pm today.':'Usage resets automatically.')+'\nExisting hosting budgets and dates still apply.',['Leaving','Configure',n===6?'Resume':'Pause']],
+ 'Leaving':[n===5?'Spending is unbounded. Pause or check the provider limit.':next+'\n'+why,['Runs','Limits']],
+ 'Configure':['Coding agent · Codex\nPayment · '+(n===5?'Pay as you go':'Subscription')+'\nModel · Agent default\nExisting Runs keep their payment mode.',['Limits']],
+ 'More':['Product tools · Bookshelf, main variation',['History','Report','Variations','Deploy','Configure','Limits','Open session']],
+ 'History':['Yesterday · Changed the sharing flow\nToday · '+report,['What changed']],
+ 'Report':['Bookshelf · Share with a friend\n2 of 2 Features complete. '+status+'.\n'+evidence,['Measures']],
+ 'Variations':['Main is selected. A comparison would keep the same goal and label the evidence for each variation.',[]],
+ 'Try on DEV':['Open the running copy of Bookshelf to test sharing yourself. This sample has no connected application.',['Deploy','Redirect']],
+ 'Deploy':['Review what is on DEV and the checks required for production. Opening DEV never deploys changes.',['Evidence','Try on DEV']],
+ 'Redirect':['Scope · Bookshelf / Main / '+(stack.at(-2)==='FEA-9'?'FEA-9':stack.at(-2)==='Task'?'TSK-32':'OUT-1')+'\n\nExample instruction\n“Keep manual entry. Time the entire journey, including address lookup.”\n\nThis preview sends nothing.',[]],
+ 'Open session':['A direct coding session would open in the selected working copy. No agent is connected to this preview.',[]],
+ 'Pause':['Pause Bookshelf? Work can resume later. Other Products continue. This preview changes nothing.',[]],
+ 'Resume':['Resume Bookshelf on Main? The pending retest would continue. This preview changes nothing.',[]],
+ 'Halt':['Halt all work on Bookshelf? This includes its active Runs. Other Products continue. A real halt would require confirmation. This preview changes nothing.',[]]
+};
+const btn=(to,label=to,cls='')=>'<button class="'+cls+'" data-go="'+to+'">'+label+'</button>';
+const links=names=>names.map((name,i)=>btn(name,(term?(i+1)+' ':'')+name)).join('');
+const pause=n===6?'Resume':'Pause';
+const primary=decision?'Needs you':n===5?'Limits':n===4?'Runs':'Evidence';
+const [text,targets]=info[page]||['',[]];
+const title=page||'Bookshelf';
+view.className=term?'window term':'window';
+$('terminal').setAttribute('aria-pressed',term);
+$('browser').setAttribute('aria-pressed',!term);
+if(term){
+ const gap='<div class="sep"></div>';
+ view.innerHTML='<div class="dim">Products › Bookshelf · Main</div>'+gap+(page?
+ '<div>'+title+'</div>'+gap+'<div class="description">'+text+'</div>'+gap+links(targets)+gap+btn('Back','0 Esc  Back'):
+ '<div>'+goal+'</div><div class="'+(ok?'ok':'hl')+'">'+status+' · '+short+'</div><div>'+next+'</div>'+gap+
+ btn('Needs you','1 Needs you · '+ask)+btn('What changed','2 What changed · '+(primary==='Evidence'?'Latest check':'Details'))+gap+
+ '<div class="keys">'+btn('Outcomes','3 Outcomes')+btn('Releases','4 Releases')+btn('Runs','5 Runs')+'</div>'+
+ '<div class="keys">'+btn('Measures','6 Measures')+btn('Limits','7 Limits')+btn('Configure','8 Configure')+btn('More','9 More')+'</div>'+gap+
+ '<div class="keys">'+btn(pause,'u '+pause)+btn('Halt','h Halt')+btn('Open session','c Session')+btn('Try on DEV','d DEV')+'</div>'+btn('Redirect','Tab  Give direction at OUT-1'));
+}else{
+ view.innerHTML='<div class="bar"><span class="brand">PROVOST</span><div>'+btn('Products')+' '+btn('Needs you','Needs you · '+Number(decision))+' '+btn('More')+'</div></div>'+
+ '<div class="crumb"><strong>Bookshelf</strong> / Main variation</div><nav>'+['Overview','Outcomes','Releases','Features','Runs'].map(name=>btn(name,name,name===(page||'Overview')?'active':'')).join('')+'</nav><article>'+
+ (page?'<div class="detail">'+btn('Back','‹ Back','back')+'<h2>'+page+'</h2><p>'+text+'</p><div class="links">'+links(targets)+'</div></div>':
+ '<div class="summary"><div><div class="fact"><span class="eyebrow">Outcome · OUT-1</span><h2>'+goal+'</h2></div><div class="fact"><span class="eyebrow">'+status+'</span><p class="result '+(ok?'good':'')+'">'+result+'</p><div class="row">'+btn(primary,decision?'Review decision':n===5?'Review limits':n===4?'View Run':'See evidence')+btn('What changed')+'</div></div></div><aside><div class="fact"><span class="eyebrow">Next</span><h2>'+next+'</h2><p class="soft" style="margin-top:10px">'+(decision?'Release blocked until you answer.':n===5?'No provider rate available.':n===6?'Resume when ready.':'No action needed from you.')+'</p></div><div class="fact"><div class="links">'+btn('Redirect','Give direction','primary')+btn('Try on DEV')+'</div></div></aside></div>')+
+ '</article><footer><div class="links">'+btn('Measures')+btn('Limits')+'</div><div>'+btn(pause)+btn('Halt','Halt…','danger')+'</div></footer>';
+}
+$('hint').textContent=term?'Try 2 to see what changed, 3 for Outcomes or 5 for the shared Run. Use 0 or Esc to go back. Select the Tab row with a pointer to preview a correction. The browser keeps Tab for keyboard navigation.':'Try the evidence, then open the shared Run and compare the Feature results. Change the situation to see what earns attention. This prototype tests reading and navigation only.';
+view.querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.go));
+window.targets=page?targets:nav;
+}
+function go(name){
+ if(!name)return;
+ if(name==='Back')stack.pop();
+ else if(name==='Overview')stack=[];
+ else if(name!==stack.at(-1))stack.push(name);
+ render(); $('view').focus({preventScroll:true});
+}
+$('terminal').onclick=()=>{term=true;render();$('view').focus()};
+$('browser').onclick=()=>{term=false;render()};
+$('scenario').onchange=()=>{stack=[];render()};
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'||e.altKey||e.metaKey||e.ctrlKey)return;
+ if(e.key==='Escape'||e.key==='0')go('Back');
+ else if(term&&/^[1-9]$/.test(e.key))go(window.targets[Number(e.key)-1]);
+ else if(term&&!stack.length)go(({u:$('scenario').selectedIndex===6?'Resume':'Pause',h:'Halt',c:'Open session',d:'Try on DEV'})[e.key]);
+});
+render();
+</script>
+</html>

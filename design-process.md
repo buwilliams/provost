@@ -73,6 +73,8 @@ For example, a coordinating agent picks two Features that share the same invitat
 
 ### Before simplifying the HUD further
 
+[Coming back to Provost](docs/hud/README.md) proposes a first experiment for both HUDs. It includes an interactive example and a map of the controls. The proposal is open for review.
+
 Start with a person returning after a day away. Give them a Product where all Features are done, the Run report sounds positive, and the latest acceptance check missed the goal. Ask them to find the gap, inspect the evidence, and decide whether to intervene. Repeat with a healthy Product and an interrupted Run.
 
 | What the person needs to do | What must stay easy to find |
