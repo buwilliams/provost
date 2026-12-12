@@ -37,17 +37,13 @@ p,small,.label,th{color:var(--dim)}
 .metric em{font:500 13px system-ui;letter-spacing:0}
 .metric svg{width:100%;max-width:180px;height:35px}
 .metric p,.muted,footer{font-size:13px;color:var(--dim)}
-.metric:hover,.row:hover,.project>button:hover,.link:hover{background:#f6e9d0;text-decoration:none}
+.metric:hover,.project>button:hover,.link:hover{background:#f6e9d0;text-decoration:none}
 nav{gap:clamp(12px,1.7vw,34px);margin:15px 0 22px;border-bottom:1px solid #bea580;flex-wrap:wrap;font-size:14px}
 .sheet{margin:12px 0 15px}
-.row,.labels{display:grid;grid-template-columns:42% 1fr 96px 10px;gap:10px;align-items:center;padding:15px 19px;width:100%;border-top:1px solid var(--line)}
-.labels{background:#faf0db;padding-block:9px;border:0}
-.row b{font-weight:600}
-.row i,.project i{font:22px Georgia;color:#926431}
+.project i{font:22px Georgia;color:#926431}
 .badge{font-size:12px;padding:4px 9px;border-radius:5px;background:#eee5d2;justify-self:start;font-weight:600;color:var(--dim)}
 .good{color:var(--pine)}.warn{color:var(--rust)}
 .badge.good{background:#e3eddf}.badge.warn{background:#ffe4c6}
-.focus{background:#fff2dc;box-shadow:inset 3px 0 #b95818}
 .next{padding:15px 18px;border-left:3px solid #977448;background:#ecdbba88}
 .next small{display:block;margin-bottom:4px}
 a,.text{color:#70420e;text-decoration:underline;text-underline-offset:3px}
@@ -135,7 +131,6 @@ nav a:last-child{margin-left:auto}
 #grip:hover:before,#grip:focus:before{background:var(--rust)}
 @media(max-width:1250px){
 .metric{padding:12px 10px}.metric b{font-size:22px}
-.row,.labels{grid-template-columns:39% 1fr 84px 8px;padding:12px;font-size:14px}
 nav{gap:14px}.project{grid-template-columns:repeat(4,1fr)}.project .identity{grid-column:1/-1;border-bottom:1px solid var(--line)}
 header time{display:none}.path{margin-right:auto}
 }
@@ -150,7 +145,6 @@ main{padding:16px 12px}.metrics,.project{grid-template-columns:repeat(2,minmax(0
 .metric:nth-last-child(-n+2){border-top:1px solid var(--line)}
 .metric svg{height:24px}.metric{gap:3px}.lead{font-size:15px;margin-bottom:12px}
 nav{gap:12px;font-size:13px;margin:8px 0 15px}nav a{padding:5px 0}
-.row{grid-template-columns:1fr auto 8px;gap:4px}.row span:nth-child(2){grid-row:2}.row i{grid-column:3;grid-row:1}.labels{display:none}.row:first-of-type{border-top:none}
 h1{font-size:29px}h2{font-size:22px}.split{flex-wrap:wrap;gap:7px}footer button:first-of-type{margin:0}
 #console{font-size:min(2.03vw,15px);padding:.4em}
 }
@@ -237,7 +231,7 @@ main output:not(:empty){display:block;margin-top:12px;color:var(--pine)}
 #diff ins{background:#e4efda;color:#204836}
 button:disabled{opacity:.6;cursor:default}
 fieldset{border:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:6px}
-main,.row b,.record span{overflow-wrap:anywhere}
+main,.record span{overflow-wrap:anywhere}
 .heading{flex-wrap:wrap;gap:12px}
 .tools,.switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .tools{margin-left:auto;justify-content:flex-end}
@@ -306,7 +300,7 @@ main{container-type:inline-size}
 .identity button:focus-visible:after{outline:3px solid #ae6e23;outline-offset:-3px}
 .metric{position:relative}
 .metric:after{content:'›';position:absolute;right:11px;top:10px;color:#936120;font:20px Georgia}
-.metric:focus-visible,.row:focus-visible,.update:focus-visible,.record:focus-visible{outline-offset:-3px}
+.metric:focus-visible,.update:focus-visible,.record:focus-visible{outline-offset:-3px}
 main a:not(.btn){text-decoration:none}
 main :is(dd,.contextline,.block p) a{font-weight:600;color:#70420e}
 main :is(dd,.contextline,.block p) a:after{content:' ›'}
@@ -324,10 +318,24 @@ main .tools .record-tools .jump{z-index:4}
 }
 
 .block .link{padding:12px 8px}
-.row .key{display:block;font-size:12px;margin-bottom:2px}
 #view .contract td:first-child a{text-decoration:none}
 #view .contract td:last-child:after{content:'›';margin-left:10px;font:18px Georgia;color:#936120}
 @media(max-width:520px){.tools{gap:6px}.tools .btn,main .switch a{padding:6px 9px}}
+.overview{grid-template-columns:repeat(3,minmax(0,1fr))}
+.overview .metric{border-top:0}
+.overview .metric:nth-child(n+4){border-top:1px solid var(--line)}
+.overview .metric:nth-child(4){border-left:0}
+.overview progress{width:100%;height:9px;accent-color:var(--pine);margin:5px 0}
+.request{margin:0 0 16px;background:#fff2dc;border-left-color:var(--rust)}
+.request small{color:var(--rust)}
+@container (max-width:580px){
+ .overview .metric{padding:10px 7px}
+ .overview .metric:after{display:none}
+ .overview small{font-size:10px;letter-spacing:.4px}
+ .overview .metric b{font-size:18px}
+ .overview .metric em,.overview .metric p,.overview .metric div{font-size:11px}
+ .overview .metric em{display:block}
+}
 </style>
 <div id="review"><b>Design study</b> · Sample data
 <select id="access" aria-label="Browser access"><option>Owner</option><option>Read only</option><option>Offline</option></select>
@@ -351,7 +359,6 @@ const situations=[
  ['75 seconds','Missed','The agent stopped after saving its changes. Review RUN-018 before restarting.','Stopped · review RUN-018','Interrupted']
 ]
 const names=['Share a book in under 60 seconds','Find a saved book in under 10 seconds','Keep every shelf in sync','Read saved notes offline']
-const short=['Share &lt;60s','Find &lt;10s','Sync shelves','Offline notes']
 const evidenceValues=['','6 seconds','12 of 12 shelves match','No check yet']
 const keys=['Sharing','Finding','Sync','Offline']
 let i,all,attention,rows,s,stack=[]
@@ -363,8 +370,13 @@ function chart(bars){
  (bars?data.map((h,x)=>'<rect x="'+(x*14)+'" y="'+(35-h)+'" width="10" height="'+h+'" fill="'+(x===11?'#342212':'#98805b')+'"/>').join(''):
  '<polygon points="4,33 '+pts+' 158,33" fill="#eae5ca"/><polyline points="'+pts+'" fill="none" stroke="#275643" stroke-width="2"/><circle cx="158" cy="25" r="3.5" fill="#275643"/>')+'</svg>'
 }
-function metrics(empty=false){
- const values=[['Velocity','+0.116 <em>behind</em>',chart(false),'Last 12 readings'],['Pace','42 <em>min</em>',chart(true),'60 min standard'],['Estimate',forecast(),'Due Mar 31',(releaseSize()-9)+' Features left'],['Needs you',attention?'1':'0',attention?s[4]:'Nothing pending',attention?'Review →':'']]
+function metrics({empty=false,overview=false}={}){
+ const values=[
+  ['Velocity','+0.116 <em>behind</em>',chart(false),'Last 12 readings'],
+  ['Pace','42 <em>min</em>',chart(true),'60 min standard'],
+  ['Estimate',forecast(),'Due Mar 31',(overview?'REL-002 · ':'')+(releaseSize()-9)+' Features left']
+ ]
+ if(!overview)values.push(['Needs you',attention?'1':'0',attention?s[4]:'Nothing pending',attention?'Review →':''])
  return values.map(([key,value,extra,note])=>btn('<small>'+key+'</small><b class="'+(key==='Needs you'&&attention&&!empty?'warn':'')+'">'+(empty?(key==='Needs you'?'0':'—'):value)+'</b>'+(empty?'':'<div>'+extra+'</div><p>'+note+'</p>'),empty?'Quill~'+key:key,'metric')).join('')
 }
 function showDev(){
@@ -454,16 +466,24 @@ function bindDev(){
   }else if(part==='Share book')$('feedback').textContent='Sample only. Nothing was sent.'
  }
 }
+function productProgress(){
+ return [['Outcomes',countMet(),rows.length,'achieved'],['Features',9,ids.length,'completed'],['Releases',1,3,'delivered']]
+}
+function overview(){
+ const cards=productProgress().map(([key,done,total,verb])=>btn(
+  '<small>'+key+'</small><b>'+done+' of '+total+' <em>'+verb+'</em></b>'+
+  '<progress aria-hidden="true" value="'+done+'" max="'+total+'"></progress>',key,'metric')).join('')
+ const request=attention?'<div class="next split request"><div><small>Needs you</small>'+s[2]+'</div>'+btn('Review','Needs you','btn primary')+'</div>':''
+ return request+'<div class="metrics overview">'+cards+metrics({overview:true})+'</div>'
+}
 function product(nav){
- const top='<div class="split"><div class="flex"><h1>Lantern</h1>'+showDev()+'</div>'+btn('REL-002 · '+progress()+' ›','Release 2','muted')+'</div>'+
- '<p class="lead">Help readers keep a personal library and share books with friends.</p><div class="metrics">'+metrics()+'</div>'+
- nav
- const content=page==='Product'?
- '<div class="split"><h2>Outcomes</h2><span class="muted">'+countMet()+' of 4 met · '+btn(changeLabel(),unseen('Management')&&!unseen('Changes')?'Management':'Changes','text')+'</span></div>'+
- '<div class="sheet"><div class="labels"><small>What you wanted</small><small>Latest check</small><small>Result</small></div>'+
- rows.map(([goal,result,status,color],n)=>btn('<b><span class="key">'+recordKey(keys[n])+'</span>'+goal+'</b><span>'+result+'</span><span class="badge '+color+'">'+status+'</span><i>›</i>',keys[n],'row'+(!n&&i!==1?' focus':''))).join('')+'</div>'+
- '<div class="next"><small>'+btn('RUN-018 ›','RUN-018')+' &nbsp; · &nbsp; '+(attention?'Needs you':i===4?'Waiting':'Now')+'</small>'+s[2]+(attention?' '+btn('Review','Needs you','text'):'')+'</div>':
- section()
+ const home=page==='Product'
+ const changes=btn(changeLabel(),unseen('Management')&&!unseen('Changes')?'Management':'Changes','btn')
+ const top='<div class="split"><div class="flex"><h1>Lantern</h1>'+showDev()+'</div>'+
+ (home?changes:btn('REL-002 · '+progress()+' ›','Release 2','muted'))+'</div>'+
+ '<p class="lead">Help readers keep a personal library and share books with friends.</p>'+
+ (home?overview():'<div class="metrics">'+metrics()+'</div>')+nav
+ const content=home?(attention?'':'<div class="next"><small>'+btn('RUN-018 ›','RUN-018')+' &nbsp; · &nbsp; '+(i===4?'Waiting':'Now')+'</small>'+s[2]+'</div>'):section()
  const control=part==='pause'?panel(paused?'Resume Lantern':'Pause Lantern',(paused?'Allow new work within the existing limits.':'Current work can finish. No new Run will start.')+commands(action(paused?'Resume work':'Pause new work','pause','btn primary'),link('Product','Cancel'))):''
  return top+control+(paused?notice('New work paused · Current Runs can finish.'):'')+content+'<footer><span>Record synced · 14:29 UTC</span>'+btn('Cost and limits')+partLink('pause',paused?'Resume':'Pause','Product')+btn('Halt','Halt','btn')+'</footer>'
 }
@@ -488,7 +508,7 @@ function portfolio(){
  return '<div class="split"><h1>Your Products</h1><div class="flex">'+btn('+ New Product','New','btn')+btn('Bring in a Product','Bring','btn')+'</div></div>'+
  '<div class="project"><div class="identity">'+btn('<h2>Lantern <i>›</i></h2><p>Keep a personal library and share books with friends.</p><p><b>'+outcomeSummary()+'</b></p>','Product')+'</div>'+metrics()+
  btn('<small>'+(i===6?'Stopped':attention?'Paused':i===4?'Waiting':'In progress')+'</small> '+s[2],attention?'Needs you':'Runs','update')+'</div>'+
- '<div class="project"><div class="identity">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+'</div>'+metrics(true)+'</div>'+
+ '<div class="project"><div class="identity">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+'</div>'+metrics({empty:true})+'</div>'+
  '<footer>Records synced · 14:29 UTC</footer>'
 }
 const tabs=['Product','Outcomes','Releases','Features','Runs','Deploy','Docs','More']
@@ -1136,21 +1156,21 @@ $('next').onclick=()=>step(1)
 function terminal(narrow){
  const w=narrow?45:80, rule='─'.repeat(w)
  const lines=[btn('PROVOST','Menu')+'  /  '+btn('Products')+(all?'':'  /  Lantern'),
- btn('V +.116 behind','Velocity')+'  '+btn('P 42m','Pace')+'  '+btn(forecast()==='Pending'?'E —':'E Mar26','Estimate')+'  '+btn('! '+Number(attention),'Needs you'),
- rule]
+ all?'Your Products · 2':'Keep a library and share books with friends.',rule]
  if(all){
- lines.splice(1,1,'Your Products · 2')
  lines.push(btn('2 Lantern','Product')+'   Library and book sharing','  V +.116 behind  P 42m  E Mar26  ! '+Number(attention),'  '+outcomeSummary(),'  '+s[3],'',btn('3 Quill','Quill')+'     Capture notes on the go','  No work planned yet              ! 0',rule,'1 Needs you    9 Menu','a New Product  b Bring   w Web')
  }else{
- lines.push('Keep a library and share books with friends.', 'Release 2 · 9/'+releaseSize()+' Features · '+countMet()+'/4 Outcomes met','')
- if(!narrow)lines.push('VELOCITY  ▇▆▆▄▅▃▄▂▂▃▁▂      PACE  ▇█▆▇▅▄▅▄▄▃▄▃      DUE  Mar 31 · '+(releaseSize()-9)+' left','')
- lines.push(narrow?'WANTED          CHECK            RESULT':'WHAT YOU WANTED                              LATEST CHECK            RESULT')
- rows.forEach(([goal,result,status,color],n)=>{
- const name=revised(keys[n])?'Revised goal':narrow?short[n]:goal
- const value=revised(keys[n])?'Check needed':narrow&&n===2?'12/12 match':result
- lines.push(btn(name,keys[n])+' '.repeat((narrow?16:45)-name.replace('&lt;','<').length)+value.padEnd(narrow?17:24)+'<span class="'+color+'">'+status+'</span>')
- })
- lines.push('',btn('RUN-018','Runs')+' · '+s[3],s[4],rule,'1 Needs you   2 Changes ('+(unseen('Changes')+unseen('Management'))+')   3 Outcomes','4 Releases    5 Runs       6 Measures','7 Limits      8 Configure  9 More  f Docs','u Pause  h Halt  c Session  d DEV','Tab Talk     Esc Products')
+ if(attention)lines.push(btn('1 Needs you','Needs you')+' · '+s[3],rule)
+ const width=narrow?15:27
+ const columns=(items,format)=>items.map((item,j)=>btn(format(item).padEnd(j===2?0:width),item[0])).join('')
+ const totals=productProgress()
+ lines.push(columns(totals,([key])=>key),columns(totals,([,done,total,verb])=>done+' of '+total+(narrow?'':' '+verb)),rule)
+ const measures=[['Velocity','+0.116 behind'],['Pace','42 min'],['Estimate',forecast()]]
+ lines.push(columns(measures,([key])=>key),columns(measures,([,value])=>value))
+ if(narrow)lines.push(' '.repeat(30)+btn('REL-002','Release 2'))
+ else lines.push(columns([['Velocity','▇▆▆▄▅▃▄▂▂▃▁▂'],['Pace','▇█▆▇▅▄▅▄▄▃▄▃'],['Release 2','REL-002 · Due Mar 31']],([,value])=>value))
+ if(!attention)lines.push('',btn('RUN-018','RUN-018')+' · '+s[3])
+ lines.push(rule,'2 Changes ('+(unseen('Changes')+unseen('Management'))+')  3 Outcomes   t Features','4 Releases     5 Runs       6 Measures','7 Limits       8 Configure  9 More  f Docs','u Pause  h Halt  c Session  d DEV','Tab Talk     Esc Products')
  }
  return '<div id="console"><pre style="width:'+w+'ch;box-sizing:content-box;padding:1ch;background:#1e150f;min-height:'+(narrow?20:24)+'lh">'+lines.join('\n')+'</pre></div>'
 }
@@ -1211,7 +1231,7 @@ function records(){
  Measures:['Lantern · Release 2',['Velocity','Pace','Estimate']],
  Velocity:['+0.116 · Behind the standard. The gap has narrowed over the last 12 readings.',['Measures']],
  Pace:['42 minutes for the latest pass. Standard 60 minutes.',['Measures']],
- Estimate:['March 26 · Five days before the due date. Three Features remain. The estimate covers delivery. Check the Outcomes for acceptance.',['Releases','Outcomes']],
+ Estimate:[forecast()==='Pending'?'Release 2 changed scope. The estimate is pending.':'March 26 · Five days before the due date. Three Features remain. The estimate covers delivery. Check the Outcomes for acceptance.',['Releases','Outcomes']],
  'Needs you':[attention?s[2]:'No decision required. '+s[2],i===3?['Allow guests','Keep sign-in','Talk']:i===5?['Cost and limits']:['Runs']],
  'Cost and limits':[(i===5?'API · Unknown rate. Total unavailable.':'Subscription · '+(i===4?'Retry at 15:15 UTC.':'No reported hold.'))+'\n'+ (i===5?'Paid work is paused until the rate is confirmed.':i===4?'Sharing waits for the reset.':'No subscription limit is blocking work.'),['Configure','Runs']],
  More:['Lantern',['Docs','Changes','Configure','Cost and limits','Runs','Session','History','Variations','Report','Record']],
@@ -1401,7 +1421,7 @@ document.onkeydown=e=>{
  }
  if(!$('surface').selectedIndex||e.target.matches('select,input')||e.ctrlKey||e.metaKey||e.altKey)return
  const k=(all?{1:'Needs you',2:'Product',3:'Quill',9:'Menu',a:'New',b:'Bring',w:'Web'}:
- {1:'Needs you',2:'Changes',3:'Outcomes',4:'Releases',5:'Runs',6:'Measures',7:'Cost and limits',8:'Configure',9:'More',f:'Docs',u:'Pause',h:'Halt',c:'Session',d:'DEV',Tab:'Talk',Escape:'Products'})[e.key]
+ {1:'Needs you',2:'Changes',3:'Outcomes',4:'Releases',5:'Runs',6:'Measures',7:'Cost and limits',8:'Configure',9:'More',t:'Features',f:'Docs',u:'Pause',h:'Halt',c:'Session',d:'DEV',Tab:'Talk',Escape:'Products'})[e.key]
  if(k){e.preventDefault();openPage(k)}
 }
 $('review').onchange=e=>{

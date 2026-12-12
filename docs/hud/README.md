@@ -2,9 +2,7 @@
 
 **Browser walkthrough and terminal study** · [Released design](../readme/hud.png) · [Interactive example](preview.html)
 
-A reader should be able to share a book in under a minute. Both sharing Features passed. **The reader took 75 seconds.** The agent is trying a faster lookup.
-
-That’s the whole story a person should be able to pick up in one glance. The first proposal made people open a separate view to see the metrics and showed just one Outcome. This version starts with the [v0.5.0 HUD](https://github.com/buwilliams/provost/tree/v0.5.0) and changes what you see inside it.
+Open a Product to see whether you need to act, how much is complete and when the current Release is expected. Open Outcomes to compare what you wanted with what happened.
 
 The [screen audit](audit.md) covers the [previous walkthrough](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html). This revision puts the specification, evidence and controls on the record they describe. **Runs** is back in the Product tabs. Current activity and individual records still lead directly to the relevant Run.
 
@@ -17,8 +15,8 @@ The white strip is for reviewing the design. Its list has **123 numbered destina
 | To explore | Start here |
 |---|---|
 | A new installation | Choose **Welcome** in the numbered list, then choose an agent and create or bring in a Product. |
-| A missed goal | Open **Share a book** → **Find a friend** → **Match the recipient by name** → **RUN-018**. Read the package, commands and log. |
-| A question that can wait | Choose **Decision** in the situation picker, then **Needs you** → **1 decision**. Try both answers. |
+| A missed goal | Open **Outcomes** → **Share a book** → **Find a friend** → **Match the recipient by name** → **RUN-018**. Read the package, commands and log. |
+| A question that can wait | Choose **Decision** in the situation picker, then **Review** → **1 decision**. Try both answers. |
 | Comparing approaches | Open **More** → **Variations** → **Open variation**. Inspect the separate DEV and selection steps. |
 | Settings and records | Open **More** for configuration, budgets, limits, evidence, history and reporting. Open **Docs** for the contract documents. |
 | Installation controls | Use **Menu** for sessions, machines, access tokens and sign-out. Each destination opens as a screen. |
@@ -47,11 +45,13 @@ The released HUD has a separate leaving verdict. This proposal removes that verd
 
 ## One Product
 
-![Lantern with four readings, four goals and their results, current work and conversation](browser.png)
+![Lantern showing Product progress, performance, current work and conversation](browser.png)
 
-The first line gives the purpose in the owner’s words. The Release count tells you how much work is done. The rows show how much of that purpose people can actually achieve. **9 of 12 Features done** and **2 of 4 Outcomes met** answer different questions.
+**Needs you** appears above progress only when work requires your input. Choose **Decision** to review guest sharing. A missed check that the agent can address stays in current work. A subscription wait shows the automatic retry time there too.
 
-Read across any row to compare the goal with the latest check. Follow sharing to either Feature or the shared Run report. Switch to **Incomplete check**. Two trials out of five leave the result unverified. Switch to **Decision**. Sharing now waits for your decision about guest access. A failed check alone needn’t interrupt you.
+Lantern has achieved **2 of 4 Outcomes**, completed **9 of 12 Features** and delivered **1 of 3 Releases**. Select any count to open its list. Moving a Feature between Releases changes the scope of the estimate while leaving Product totals intact.
+
+Open **Outcomes** to compare each goal with its latest check. Both sharing Features passed, yet the reader took 75 seconds to share a book against a goal of under a minute. Follow sharing to either Feature or the shared Run report.
 
 ## Finding work
 
@@ -93,7 +93,7 @@ Select **Show on DEV** beside Lantern or press **d** in the terminal study. A ne
 
 ![Products with a next step on each active Product, comparable metrics and a second Product with no readings](products.png)
 
-The Product column shows the purpose and overall progress. Lantern has met two of its four Outcomes. Open Lantern to compare the sharing goal with its timed check. **Review changes (5 new)** opens three Product changes and two plan changes. Mark either group seen to update the count. This leaves the check results untouched.
+The Product column shows the purpose and overall progress. Lantern has met two of its four Outcomes. Open Lantern → Outcomes to compare the sharing goal with its timed check. **Review changes (5 new)** opens three Product changes and two plan changes. Mark either group seen to update the count. This leaves the check results untouched.
 
 **Menu → Stop all work** opens a confirmation screen for the whole installation. It explains which Runs and coding sessions would end, how to resume work and why DEV hosting charges may continue. In the terminal study, press **9** from Products to open the Menu. The Product-level Halt still applies only to that Product.
 
@@ -103,27 +103,27 @@ Select the Product column to open the Product. Velocity, Pace, Estimate and Need
 
 ![Terminal at 80 columns by 24 lines](terminal.png)
 
-At 45×20, shorten the labels and drop the charts first. Keep the readings, goal, observation, verdict and next action. Press **f** for Docs. Try **Esc** for Products, **2** for Lantern, **5** for the Run and **6** for metric details.
+At 45×20, shorten the labels and drop the charts first. Keep the progress counts, readings and next action. Press **f** for Docs. Try **Esc** for Products, **2** for Lantern, **5** for the Run and **6** for metric details.
 
-![Compact terminal with four readings and four comparisons](compact.png)
+![Compact terminal with three progress counts and three readings](compact.png)
 
 ## What gets simpler
 
 | Keep visible | Change | Where the detail goes |
 |---|---|---|
-| Velocity, Pace, Estimate, Needs you | Remove the four repeated Product tabs | Select a reading for its history, inputs or action list. Terminal keys 6 and 1 stay. |
-| Product purpose and Outcome results | Compare intent and evidence on one line | Open the Outcome for checks and individual Features. Keep the shared account on the Run. |
+| Velocity, Pace, Estimate | Show Needs you only when action is required on the Product overview | Select a reading for its history, inputs or action list. Terminal keys 6 and 1 stay. |
+| Product purpose and progress | Summarize Outcomes, Features and Releases | Open the Outcome for checks and individual Features. Keep the shared account on the Run. |
 | Current work or hold | Show one next step with its scope | Changes and Runs keep history, sessions and logs. Show every urgent warning even when several apply. |
 | Breadcrumbs, tabs and conversation | Replace the zoom rail with direct jumps | Retain the full contract hierarchy, scoped files, voice and session access. |
 | Pause, Halt, DEV and cost controls | Group less frequent Product actions under More | Keep Configure, variations, reports and record management distinct from the installation Menu. |
 
-The terminal keeps 2 Changes, 3 Outcomes including Features, 4 Releases, 5 Runs, 7 Limits, 8 Configure and 9 More. Keep Tab for direction, u for pause or resume, h for halt, c for a session and d for DEV. In a live implementation, preserve existing URLs, permissions, confirmations and scope on both surfaces.
+The terminal keeps 2 Changes, 3 Outcomes, t Features, 4 Releases, 5 Runs, 7 Limits, 8 Configure and 9 More. Keep Tab for direction, u for pause or resume, h for halt, c for a session and d for DEV. In a live implementation, preserve existing URLs, permissions, confirmations and scope on both surfaces.
 
 ## Before changing the live HUD
 
 - **Evidence.** Both views should use the same kernel records. Keep agent explanations attributed. When the contract has only check text or counts, show those. Never infer a numeric target or a pass from a Run summary. Mark stale records and unknown costs. Opening the HUD should require no agent call.
 - **Scale.** This example has four Outcomes. Try forty. Keep blocked, missed and unverified results discoverable with counts and a route to the full list. Test long names, multiple holds and a changed goal with older evidence. Never carry a pass over to a changed goal without support.
 - **Comprehension.** Compare against the released HUD with matched examples in alternating order. Before any click, ask what the owner wanted, what happened, what happens next and whether they need to act. Time correct answers and count wrong answers, prompts and missed warnings. The [owner research](../../jobs.md#1-the-owners-jobs) makes this worth testing. It doesn’t establish that this design wins.
-- **Control.** Test the comparison rows first and removal of duplicate tabs separately. Ask people to find the failed check, correct one Feature, inspect spending and stop only the affected work. Keep the existing route if removing it increases wrong turns or scope errors.
+- **Control.** Test the progress counts first and removal of duplicate tabs separately. Ask people to find the failed check, correct one Feature, inspect spending and stop only the affected work. Keep the existing route if removing it increases wrong turns or scope errors.
 
 This is a design study. The browser interactions were checked in Chrome. No user comparison has been run.
