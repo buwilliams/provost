@@ -2,6 +2,10 @@
 
 The author has been thinking about the design process for Provost. Perhaps, he says, it can be compressed into six steps. This page gives the steps, and then the kind of system he says follows from them. The words in quotation marks are his. What Provost is, and the story behind it, are in the [README](README.md).
 
+> As artificial intelligence becomes more capable, humans should be able to accomplish more with less effort while retaining their understanding and authority over the work.
+
+Understanding comes first. The contract gives the work a familiar structure. Metrics compress many events into a few signals. The HUD shows you what matters at the level you choose, with the evidence close at hand. Together they let you decide whether to act.
+
 ## The six steps
 
 ### 1. Naming the actors: person, Provost, and agents
@@ -39,6 +43,31 @@ The architecture was not started from nothing. It comes after the author's earli
 ## The AI HUD
 
 "From this a system logically follows." Here that system is Provost. The author says it could be called, as a category, an "AI HUD". He sets it against an agent. An agent is a harness around an LLM that supports tool calls. An AI HUD is "one level of abstraction higher", designed to be the interaction level for humans.
+
+## How agents choose and report work
+
+This is the design for the next change to coordination. Today the coordinating agent is instructed to start one agent per Feature.
+
+**The contract is for the human.** You decide what matters and set the limits. The coordinating agent chooses which eligible Features to take, in what order, which belong together and when to delegate. It can change the method as it learns. Grouping work leaves your scope, priorities, quality requirements, permissions, budget and dates in force.
+
+**Explain shared work once.** A Run is a record of activity. It can touch several Features, and a Feature can span several Runs. Keep Product, Outcome, Release, Feature and Task as the levels you navigate. You should be able to understand any of them without reading a Run.
+
+For example, a coordinating agent picks two Features that share the same invitation flow. The agent's write-up on RUN-42 might read like this.
+
+> New readers can now find Share immediately. Sending an invitation still takes 75 seconds against the one-minute goal. Most of the delay is in address lookup. We’ll try the existing address book next. No decision is needed from you.
+
+| Where you look | What you learn |
+|---|---|
+| Outcome | Sharing takes 75 seconds. The goal is under a minute. |
+| FEA-8 · Find Share | Done. New readers found the control in the usability check. |
+| FEA-9 · Send an invitation | Still in progress. Address lookup is slow. The remaining Task and timing check are here. |
+| RUN-42 | The shared explanation, with links to both Features and their evidence. |
+
+**Keep the facts at their source.** Each Feature keeps its own status, Tasks, checks and passes. Link it back to the Run. Attach a shared check to each Feature it covers with its individual result. Count the cost of the Run once. Measure Pace for each Feature from when its work begins. If the Run stops early, preserve recorded results and show what remains unverified.
+
+**Keep checking the Outcome.** As evidence comes in, the agent compares the result with the person's intent. Even a passing check can miss the point. If a timing test starts after address lookup, explain the gap and measure the whole job. Correct what is within scope. When a decision belongs to the person, present the tradeoff and a recommendation where the person is already looking.
+
+**Test the design by returning to the work.** Can you tell what changed, how you know, what comes next and whether you need to act? Can you see a missing measurement or a failure even if the shared summary sounds positive? Try this in both forms of the HUD, then follow the evidence down to a single check.
 
 ## Why humans need one
 

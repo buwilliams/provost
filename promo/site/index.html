@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Provost: get your life back</title>
+<meta name="description" content="Provost stands between a person who builds software products and the AI agents that build them. You see and steer everything through one heads-up display.">
+<meta property="og:title" content="Provost: get your life back">
+<meta property="og:description" content="You + Provost + Agents. One contract, one heads-up display, for the one-man software army.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Provost">
+<meta property="og:url" content="https://provost.fly.dev/">
+<meta property="og:image" content="https://provost.fly.dev/assets/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A lamplit paper-cut house at night: dinner waits on the table in one room while a developer swats at paper-dart agents in the next. Headline: Get your life back.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Provost: get your life back">
+<meta name="twitter:description" content="You + Provost + Agents. One contract, one heads-up display, for the one-man software army.">
+<meta name="twitter:image" content="https://provost.fly.dev/assets/img/og.jpg">
+<link rel="canonical" href="https://provost.fly.dev/">
+<link rel="icon" href="assets/img/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="dart" viewBox="0 0 44 32"><path d="M44 16 4 1l9 15z" fill="#f4e7cf"/><path d="M44 16 13 16 4 31z" fill="#cdbb98"/><path d="M44 16 13 16 10 23z" fill="#9c8a68"/></symbol>
+    <symbol id="mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#2b1a11"/><circle cx="16" cy="16" r="6" fill="#ffd27a"/></symbol>
+  </defs>
+</svg>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav">
+  <a class="brand" href="#top"><svg class="mark"><use href="#mark"/></svg><span>Provost</span></a>
+  <nav>
+    <a href="#story">The story</a>
+    <a href="#roles">The roles</a>
+    <a href="#contract">The contract</a>
+    <a href="#hud">The HUD</a>
+    <a href="#film">The film</a>
+    <a href="#nerd">For nerds</a>
+    <a href="https://github.com/buwilliams/provost">GitHub</a>
+    <a class="nav-cta" href="#start">Get started</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <video class="hero-bg loop" muted loop playsinline preload="metadata" poster="assets/clips/hero.jpg" src="assets/clips/hero.mp4"></video>
+  <div class="hero-shade"></div>
+  <div class="hero-copy">
+    <p class="eyebrow">For the one-man software army</p>
+    <h1>Get your life back.</h1>
+    <p class="lede">If you build software with AI agents, you’ve never worked harder in your entire life: nights and weekends, poof.</p>
+    <p class="lede">You tell the agents what you want. Provost brings their work together in one view so you can see what changed, how close you are to your goal and where you’re needed.</p>
+    <p class="cta"><a class="btn primary" href="#start">Get started</a><a class="btn" href="#film">Watch the film</a></p>
+  </div>
+  <p class="hero-caption">“Dinner’s ready.” &nbsp;·&nbsp; “One sec, honey, agents are misbehaving.”</p>
+</section>
+
+<!-- ============ THE PROBLEM ============ -->
+<section class="band paper" id="why">
+  <div class="wrap narrow center">
+    <p class="eyebrow ink">Why it exists</p>
+    <h2>All of this can already be done with coding agents.<br>The cost is the effort.</h2>
+    <p class="big">One developer and a fleet of coding agents can take on an enterprise-sized product. The agents are capable. What wears a person down is everything that stays with them: setting what the product must be, checking where the work stands, vetting what was made, correcting it when it drifts, deciding what only they can decide, answering to those who fund it, and knowing whether it is safe to leave for the night. All of it, every day, for every product.</p>
+    <p class="big">The trouble is the interface, the place where a person and the agents meet. Prompts, skills and tools leave you to invent the structure yourself, and it changes from product to product. So you are always asking the agents where things stand, just to work out what needs you.</p>
+    <p class="big">Provost takes that job. <strong>The effort is the problem, not the capability.</strong></p>
+  </div>
+</section>
+
+<!-- ============ THE STORY ============ -->
+<section class="band" id="story">
+  <div class="wrap split">
+    <div class="clip-frame">
+      <video class="loop" muted loop playsinline preload="metadata" poster="assets/clips/grind.jpg" src="assets/clips/grind.mp4"></video>
+    </div>
+    <div>
+      <p class="eyebrow">The story</p>
+      <h2>Three years of lessons, one tool at a time.</h2>
+      <p>Provost comes out of what its author learned building software with AI. Each step fixed something and left him still working day and night.</p>
+      <ol class="notes">
+        <li style="--r:-1.6deg;--c:#ffd27a"><b>Prompt engineering.</b> It started here.</li>
+        <li style="--r:1.2deg;--c:#f4e7cf"><b>Spec-based development.</b> Plain-language documents, “a sort of contract between us”. The AI lost track of them, and new sessions never had them.</li>
+        <li style="--r:-0.8deg;--c:#e9a27c"><b><a href="https://github.com/buwilliams/forge">Forge</a>, a harness plugin.</b> It kept the specs, gave each agent only the context it needed, and ran every task through implement, verify, commit.</li>
+        <li style="--r:1.5deg;--c:#c39a62"><b><a href="https://getrefine.dev">Refine</a>, orchestration.</b> The same ideas made formal and used in enterprise production. It coordinated agents well and still made the important things too hard: trying variations, always experimenting, seeing where things stand.</li>
+      </ol>
+      <p class="aside">Somehow, he was still working day and night while his health suffered.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HANDOFF: ROLES ============ -->
+<section class="band lamp" id="roles">
+  <div class="wrap split reverse">
+    <div class="clip-frame">
+      <video class="loop" muted loop playsinline preload="metadata" poster="assets/clips/handoff.jpg" src="assets/clips/handoff.mp4"></video>
+    </div>
+    <div>
+      <p class="eyebrow">So he handed that job to Provost</p>
+      <h2>You + Provost + Agents.</h2>
+      <p>As artificial intelligence becomes more capable, humans should be able to accomplish more with less effort while retaining their understanding and authority over the work.</p>
+      <p>Understanding comes first. You should be able to look in after a day away and decide whether to let the work continue or change course.</p>
+      <p class="aside small">The name is from Latin <i>praepositus</i>, “placed in charge”. In a university the president faces those who fund it, and the provost runs everything inside.</p>
+    </div>
+  </div>
+
+  <!-- the two interfaces: the joints between the roles, the direct way under them, then each opened into its parts -->
+  <div class="wrap ifs">
+    <div class="roles">
+      <article class="r-you"><h3>You</h3><p>Say what you want. Look in when you like. Decide what only you can decide: scope, money, dates, taste.</p></article>
+      <div class="joint j-human"><span>the human interface</span></div>
+      <article class="is-provost"><h3><svg class="mark sm"><use href="#mark"/></svg> Provost</h3><p>Keeps your intent, decisions and results together. Shows what changed and lets you steer the work at any level.</p></article>
+      <div class="joint j-agent"><span>the agent interface</span></div>
+      <article class="r-agents"><h3>Agents</h3><p>Plan and coordinate the work, build and run the software, and check whether it does what you wanted.</p></article>
+      <div class="direct"><span>a coding agent, opened from the HUD</span></div>
+      <div class="code-end"><b>the code</b></div>
+    </div>
+    <p class="ifs-note">The lower line is the direct way, around Provost. A button in the HUD opens your chosen coding agent in the product’s working copy, at the thing you are looking at, for manual work as needed.</p>
+
+    <div class="ifs-open">
+      <p class="brace b-human"><span>the human interface</span></p>
+      <article class="part p-hud"><h3>The HUD</h3><p>Where you see each product in the contract’s terms, and ask or tell Provost at any level.</p></article>
+      <article class="part p-contract"><h3>The Contract</h3><p>What you intend, set down as the structure and the measures. It is the same on both sides, and its levels keep the context in hand for you and for the agents alike.</p></article>
+      <article class="part p-package"><h3>The Agent package</h3><p>Everything an agent is handed for its work. It is probably the most important part of the hand-off.</p></article>
+      <article class="part p-tools"><h3>The Tools</h3><p>Provost’s own commands, which are how an agent reports back, and the tools your machine already has: Claude Code, git, gh and fly, as you set them up.</p></article>
+      <p class="brace b-agent"><span>the agent interface</span></p>
+    </div>
+
+    <div class="parcel">
+      <div class="parcel-head">
+        <h3>The agent package, opened.</h3>
+        <p>For each feature, the agent gets three things. It records what it finishes and leaves tasks for what is still owed.</p>
+      </div>
+      <ol class="carries">
+        <li class="carry">
+          <h4><i>One</i>Situational awareness</h4>
+          <p class="carry-what">what the agent is, what it is part of, and why</p>
+          <ul class="labels">
+            <li style="--r:-1.1deg"><b>The Opening</b><span>The first words the agent reads. They tell it that you are building this product and have handed its running to Provost, which holds what you intend as a contract at every level and hands the work to many agents. The agent reports back to Provost for each feature so you do not have to ask.</span></li>
+            <li style="--r:.8deg"><b>The View up</b><span>Where the feature sits: its outcome and release, and the other features being worked beside it.</span></li>
+          </ul>
+        </li>
+        <li class="carry">
+          <h4><i>Two</i>Your intent</h4>
+          <p class="carry-what">what you said, and what you set down</p>
+          <ul class="labels">
+            <li style="--r:.9deg"><b>Your words</b><span>What you said that stands at this feature and above.</span></li>
+            <li style="--r:-.7deg"><b>The Documents</b><span>Your intent written down at each level: the feature’s document, and the others named with where to read them.</span></li>
+          </ul>
+        </li>
+        <li class="carry">
+          <h4><i>Three</i>The current body of work</h4>
+          <p class="carry-what">the specifics: what has been done, what was found, and what is left</p>
+          <ul class="labels">
+            <li style="--r:-1deg"><b>The Standing</b><span>Where the work stands: open tasks, earlier passes, what stopped it before, and what keeps going wrong: the errors and findings.</span></li>
+          </ul>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============ THE CONTRACT ============ -->
+<section class="band paper" id="contract">
+  <div class="wrap">
+    <div class="center narrow">
+      <p class="eyebrow ink">The contract</p>
+      <h2>Set the outcome once.<br>Everyone works from the same page.</h2>
+      <p class="big">The contract is for you. It gives the work a familiar shape, even when agents change how they do it.</p>
+      <p class="big">You name the outcome. Agents report against it. The metrics sum up how the work is going, and the HUD lets you look closer.</p>
+    </div>
+    <div class="contract">
+      <div class="card ladder">
+        <h3>The structure</h3>
+        <p class="why">What you intend has levels, and you zoom in and out of it. So the contract has levels too.</p>
+        <ol>
+          <li><span>Product</span><em>what you are making</em></li>
+          <li><span>Outcomes</span><em>what must become true</em></li>
+          <li><span>Releases</span><em>when it lands</em></li>
+          <li><span>Features</span><em>what an agent picks up and builds</em></li>
+          <li><span>Tasks</span><em>what is still owed on a feature</em></li>
+        </ol>
+      </div>
+      <div class="lane" aria-hidden="true">
+        <svg class="d d1"><use href="#dart"/></svg><svg class="d d2"><use href="#dart"/></svg><svg class="d d3"><use href="#dart"/></svg><svg class="d d4"><use href="#dart"/></svg>
+      </div>
+      <div class="card measures">
+        <h3>The measures</h3>
+        <div class="measure">
+          <img src="assets/hud/crop-velocity-glance.webp?v=4" alt="Velocity in the Provost HUD: a signed figure, the word behind or ahead, and a sparkline over a dotted zero line" loading="lazy">
+          <div><h4>Velocity</h4><p>The outer loop. Time, cost, scope and quality in one figure: zero is on plan, below zero is ahead.</p></div>
+        </div>
+        <div class="measure">
+          <img src="assets/hud/crop-pace-glance.webp?v=4" alt="Pace in the Provost HUD: minutes per loop against your standard, six bars, and convergence" loading="lazy">
+          <div><h4>Pace</h4><p>The inner loop. How long each build-and-check loop takes against your standard, and whether the builds are converging.</p></div>
+        </div>
+      </div>
+    </div>
+    <p class="center aside ink">As the AI frontier moves, the contract stays. Provost moves with it.</p>
+  </div>
+</section>
+
+<!-- ============ THE HUD ============ -->
+<section class="band hud-band" id="hud">
+  <div class="wrap">
+    <div class="center narrow">
+      <p class="eyebrow">The heads-up display</p>
+      <h2>All of it, at a glance.</h2>
+      <p class="big">Start with what needs your attention. If a release is behind, open it to see which features are unfinished. Follow one down to a task, check the evidence or tell the agent to change course.</p>
+    </div>
+
+    <div class="hud-demo">
+      <figure class="monitor">
+        <div class="screen">
+          <img id="hud-shot" src="assets/hud/01-glance-all-products.webp?v=4" alt="The Provost HUD at the Products level" width="2400" height="1500">
+          <div class="stops">
+            <button class="stop" tabindex="-1" aria-hidden="true" data-i="0" style="top:15.0%"></button>
+            <button class="stop" tabindex="-1" aria-hidden="true" data-i="1" style="top:27.4%"></button>
+            <button class="stop" tabindex="-1" aria-hidden="true" data-i="2" style="top:40.0%"></button>
+            <button class="stop" tabindex="-1" aria-hidden="true" data-i="3" style="top:52.3%"></button>
+            <button class="stop" tabindex="-1" aria-hidden="true" data-i="4" style="top:64.8%"></button>
+            <button class="stop" tabindex="-1" aria-hidden="true" data-i="5" style="top:77.2%"></button>
+            <button class="stop" tabindex="-1" aria-hidden="true" data-i="6" style="top:89.7%"></button>
+          </div>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Zoom level">
+          <span>Zoom</span>
+          <button role="tab" aria-selected="true" data-shot="01-glance-all-products" data-title="Products" data-text="Everything you are building, at a glance. One line says whether it is safe to leave; each product shows Velocity, Pace, the estimate and what needs you.">Products</button>
+          <button role="tab" aria-selected="false" data-shot="02-product-lantern" data-title="Product" data-text="One product: its budget and what each release has spent, with tabs for its outcomes, releases, features and the agents’ runs.">Product</button>
+          <button role="tab" aria-selected="false" data-shot="02e-outcome-out2" data-title="Outcome" data-text="An outcome and the features that serve it, with the test that says whether it has been achieved.">Outcome</button>
+          <button role="tab" aria-selected="false" data-shot="02f-release-rel2" data-title="Release" data-text="A release: its features, the outcome each serves, and how far along each one is.">Release</button>
+          <button role="tab" aria-selected="false" data-shot="02g-feature-fea9" data-title="Feature" data-text="A feature: the work an agent picks up. Its tasks, and the variations being tried for it.">Feature</button>
+          <button role="tab" aria-selected="false" data-shot="02h-task-tsk8" data-title="Task" data-text="The low level: one task, a thing still owed on its feature, noted by the agent that found it.">Task</button>
+          <button role="tab" aria-selected="false" data-shot="02i-screen-on-dev" data-title="Screen on DEV" data-text="Your running product on DEV, with Provost’s window over it: what changed on this screen, and a box to point at a thing and say what you see.">Screen on DEV</button>
+        </div>
+        <figcaption><b id="hud-title">Products</b> <span id="hud-text">Everything you are building, at a glance. One line says whether it is safe to leave; each product shows Velocity, Pace, the estimate and what needs you.</span></figcaption>
+      </figure>
+    </div>
+    <p class="fineprint center">The real Provost HUD, running on demonstration data. Click a stop on its rail, or a level below, to zoom.</p>
+
+    <div class="hud-points">
+      <article class="card">
+        <h3>It holds still.</h3>
+        <p>An AI can draw any interface on demand. If the interface changes every time, finding your way costs you thought each time. The HUD’s frame stays put, so a glance is enough.</p>
+      </article>
+      <article class="card">
+        <h3>One zoom, seven stops.</h3>
+        <p>From all your products down to a single task, and on to the screen of your running product. What you say is taken at the level you are looking at.</p>
+      </article>
+      <article class="card">
+        <h3>Ask or tell, at every level.</h3>
+        <p>Speak or type to Provost wherever you are. You never address a board of agents; Provost carries your words to the work.</p>
+        <img class="inset" src="assets/hud/crop-ask-box-typed.webp?v=4" alt="The Ask or tell Provost box with a sentence typed in" loading="lazy">
+      </article>
+      <article class="card">
+        <h3>What needs you, in one place.</h3>
+        <p>The HUD’s one accent colour is kept for what needs your eye. Work through the list; picking an item takes you to the details to talk it over and decide.</p>
+      </article>
+    </div>
+
+    <figure class="banner-fig">
+      <img src="assets/hud/crop-banner-product.webp?v=4" alt="The HUD’s banner: Product, Velocity, Pace, Estimate for completion, Needs you" loading="lazy">
+      <figcaption>The banner at the top of every page of a product: the product, Velocity, Pace, the estimate for completion, and whether it needs you.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============ VARIATIONS ============ -->
+<section class="band lamp" id="variations">
+  <div class="wrap split">
+    <div class="clip-frame">
+      <video class="loop" muted loop playsinline preload="metadata" poster="assets/clips/variations.jpg" src="assets/clips/variations.mp4"></video>
+    </div>
+    <div>
+      <p class="eyebrow">Variations</p>
+      <h2>“Keep this version running. I want to try the other idea.”</h2>
+      <p>Experimenting should cost a sentence. Start a variation of a product, an outcome or a feature from your words alone. The agents build and test the alternative while the main line carries on. Look at them side by side, play with both, and choose. The others are set aside and kept.</p>
+      <a class="shot-link" href="assets/hud/03a-variations-product-side-by-side.webp?v=4"><img src="assets/hud/03a-variations-product-side-by-side.webp?v=4" alt="The HUD’s variations view: the main line and variation A side by side, with a Choose this one button" loading="lazy"></a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FILM ============ -->
+<section class="band film-band" id="film">
+  <div class="wrap center">
+    <p class="eyebrow">The film</p>
+    <h2>The whole story, in seventy seconds.</h2>
+    <div class="film-frame">
+      <video controls playsinline preload="metadata" poster="assets/img/film-poster.jpg" src="assets/provost-get-your-life-back.mp4"></video>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PRINCIPLES ============ -->
+<section class="band paper" id="principles">
+  <div class="wrap split">
+    <div>
+      <p class="eyebrow ink">What the design respects</p>
+      <h2>Less is more.</h2>
+      <ul class="principles">
+        <li>The effort is the problem, not the capability.</li>
+        <li>Do not build anything that agents can do.</li>
+        <li>The HUD holds still.</li>
+        <li>Collect nothing up front; learn it over time.</li>
+        <li>No line between experimenting and not.</li>
+        <li>Velocity and Pace stay.</li>
+      </ul>
+    </div>
+    <div class="clip-frame">
+      <video class="loop" muted loop playsinline preload="metadata" poster="assets/clips/evening.jpg" src="assets/clips/evening.mp4"></video>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FOR THE NERDS ============ -->
+<section class="band hud-band nerd-band" id="nerd">
+  <div class="wrap">
+    <div class="center narrow">
+      <p class="eyebrow">For the nerds</p>
+      <h2>Every lesson became a rule the program keeps.</h2>
+      <p class="big">Three years of lessons went into the program, so they would not have to stay in a person’s head. State that lived in a session, a retry that does the work twice, ways in that drift apart, a tool that wants setting up again: each is settled here by the machinery and not by someone staying up. One writer. One list of commands. One program. Here it is, a lesson at a time, with the hard fact right behind it.</p>
+    </div>
+
+    <div class="hud-demo nerd-demo">
+      <figure class="monitor">
+        <div class="nerd-screen">
+
+          <!-- 1 the stack -->
+          <div class="nerd-pane on" id="nerd-pane-0" role="tabpanel" aria-labelledby="nerd-tab-0">
+            <div class="dia">
+              <div class="dia-row c7 out">
+                <div class="gap"></div>
+                <div class="hud s2"><b>HUD</b><i>one surface, in two forms</i></div>
+              </div>
+              <div class="dia-row c7 out ways">
+                <div class="gap"></div>
+                <div class="bx"><b>UI</b><i>TypeScript · Vite · Preact<br>static files, beside the program</i></div>
+                <div class="bx"><b>TUI</b><i>Rust · ratatui<br>in the program, in a terminal</i></div>
+                <div class="bx"><b>cli</b><i>made by walking the list</i></div>
+                <div class="bx"><b>mcp</b><i>made by walking the list</i></div>
+                <div class="bx w2"><b>api</b><i>made by walking the list</i></div>
+                <div class="gap"></div>
+              </div>
+              <div class="wires c7 out" aria-hidden="true"><span class="none"></span><span></span><span></span><span></span><span></span><span></span><span class="none"></span></div>
+              <div class="kern">
+                <span class="kern-name">kernel</span>
+                <div class="wires c7 in" aria-hidden="true"><span class="none"></span><span></span><span></span><span></span><span></span><span></span><span class="none"></span></div>
+                <div class="dia-row c7 mid">
+                  <div class="bx side"><b>clock</b><i>every duty with a time on it</i></div>
+                  <div class="bx lit s5"><b>front door</b><i>the one list of commands, the one path</i></div>
+                  <div class="bx side"><b>runner</b><i>starts the agent</i></div>
+                </div>
+                <div class="wires c7" aria-hidden="true"><span class="none"></span><div class="halves"><span></span><span></span></div><span></span></div>
+                <div class="dia-row c7">
+                  <div class="gap"></div>
+                  <div class="halves">
+                    <div class="bx"><b>store</b><i>the only code that writes a fact</i></div>
+                    <div class="bx"><b>model</b><i>types and measures</i></div>
+                  </div>
+                  <div class="pass" aria-hidden="true"></div>
+                </div>
+                <div class="wires c7 low" aria-hidden="true"><span class="none"></span><span></span><span class="dim"></span><span class="none"></span><span class="none"></span><span class="none"></span><span></span></div>
+              </div>
+              <div class="wires c7 out low" aria-hidden="true"><span class="none"></span><span></span><span class="dim"></span><span class="none"></span><span class="none"></span><span class="none"></span><span></span></div>
+              <div class="dia-row c7 out">
+                <div class="gap"></div>
+                <div class="bx paper"><b>.provost/</b><i>on the provost branch, in your product’s git</i></div>
+                <div class="bx dim"><b>SQLite</b><i>a fast copy, built again at every start</i></div>
+                <div class="gap"></div><div class="gap"></div><div class="gap"></div>
+                <div class="bx dim"><b>claude</b><i>Claude Code, a child process</i></div>
+              </div>
+              <p class="facts">10 crates · 1 program · Rust, edition 2024 · MIT</p>
+              <p class="facts dim">cli · clock · front · mcp · model · provost · rest · runner · store · tui</p>
+              <p class="facts dim">the HUD as a UI, at runtime: preact · @xterm/xterm · @xterm/addon-fit</p>
+              <p class="facts dim">the HUD as a TUI, built on: ratatui · crossterm · vt100</p>
+            </div>
+          </div>
+
+          <!-- 2 the record -->
+          <div class="nerd-pane" id="nerd-pane-1" role="tabpanel" aria-labelledby="nerd-tab-1">
+            <div class="term">
+              <div class="term-head"><span>Lantern’s git remote</span></div>
+              <div class="term-cols">
+<pre><span class="p">$</span> git ls-tree -r --name-only provost
+.provost/facts/1.jsonl
+.provost/facts/format
+.provost/specs/1/features/FEA-8.md
+.provost/specs/1/features/FEA-9.md
+.provost/specs/1/outcomes/OUT-2.md
+.provost/specs/1/releases/REL-2.md
+.provost/specs/1/vision.md
+.provost/specs/1/way/working.md
+
+<span class="p">$</span> git log --oneline -3 provost
+ef8c703 record up to change 11
+ffe7d65 record up to change 9
+46b93ca features/FEA-9.md of line 1, revision 1 (change 8)
+
+<span class="c"># on main, with the provost branch fetched</span>
+<span class="p">$</span> git merge FETCH_HEAD
+<span class="warn">fatal: refusing to merge unrelated histories</span>
+<span class="p">$</span> <span class="cur" aria-hidden="true"></span></pre>
+                <ul class="margin">
+                  <li><b>facts/</b> one line for each change, only ever added to</li>
+                  <li><b>specs/</b> your documents, each revision a commit</li>
+                  <li><b>the refusal</b> is git’s own: the branch shares no history with your code</li>
+                  <li><b>not in git</b> your Provost password, tokens and secrets. They are made again.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3 one line -->
+          <div class="nerd-pane" id="nerd-pane-2" role="tabpanel" aria-labelledby="nerd-tab-2">
+            <div class="term">
+              <div class="term-head"><span>One command</span></div>
+<pre><span class="p">$</span> provost feature status --product lantern --feature FEA-9 --from building --to parked</pre>
+              <div class="term-head mid"><span>.provost/facts/1.jsonl · line 10</span></div>
+              <div class="rows">
+                <code>{"n":10,"line":1,"at_ms":1796764672847,</code><span>change 10, by the kernel’s clock</span>
+                <code> "who":{"kind":"agent","token":"tok-a7a969b5"},</code><span>who</span>
+                <code> "command":"feature status",</code><span>what</span>
+                <code> "key":"ae2f2165-dd27-4466-a514-f2fc2db8d8a1",</code><span>the caller’s key</span>
+                <code> "things":[{"kind":"feature","id":"FEA-9","rev":2,"gone":false,"state":{…}}],</code><span>the thing, whole, as it now stands</span>
+                <code class="hl"> "changed":[{"kind":"feature","id":"FEA-9","field":"status","from":"building","to":"parked"}],</code><span class="hl">what moved</span>
+                <code> "answer":{"change":10,"id":"FEA-9","kind":"feature","thing":{…}}}</code><span>the answer, kept whole</span>
+              </div>
+              <div class="term-head mid"><span>Asked wrong</span></div>
+              <div class="rows dimmed">
+                <span>no key</span><code>{"error":{"code":"key_missing","message":"\"feature status\" changes something, so it must carry a key the caller made"}}</code>
+                <span>a stale move</span><code>{"error":{"code":"stale","message":"FEA-9 is building, not planned"}}</code>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 four ways in -->
+          <div class="nerd-pane" id="nerd-pane-3" role="tabpanel" aria-labelledby="nerd-tab-3">
+            <div class="four">
+              <div class="term">
+                <div class="term-head"><span>CLI</span></div>
+<pre><span class="p">$</span> provost <span class="hl">make</span> --kind task --product lantern \
+    --name "Sort the reading list by date added" \
+    --features '["FEA-9"]'
+…
+ok make change 239 TSK-19</pre>
+              </div>
+              <div class="term">
+                <div class="term-head"><span>API</span></div>
+<pre><span class="p">$</span> curl -X POST $O/api/<span class="hl">make</span> -H "Authorization: Bearer $T" \
+    -H "Content-Type: application/json" \
+    -H "Idempotency-Key: 6f1c2a9e-lantern-0001" \
+    -d '{"kind":"task","product":"lantern",
+         "name":"Show the date each page was added",
+         "features":["FEA-9"]}'
+{"change":245,"id":"TSK-20","kind":"task"}</pre>
+              </div>
+              <div class="term">
+                <div class="term-head"><span>MCP</span></div>
+<pre>{"jsonrpc":"2.0","id":2,"method":"tools/call",
+ "params":{"name":"<span class="hl">make</span>",
+  "arguments":{"kind":"task","name":"Mark a page as read",
+               "features":["FEA-9"]},
+  "_meta":{"idempotencyKey":"6f1c2a9e-lantern-0002"}}}</pre>
+              </div>
+              <div class="term">
+                <div class="term-head"><span>HUD · UI</span><span class="file">hud/src/api.ts</span></div>
+<pre>await send("/api/" + <span class="hl">name</span>, {
+  method: "POST",
+  headers: { ..., "Idempotency-Key": crypto.randomUUID() },
+  body: JSON.stringify(body) })</pre>
+                <div class="term-head mid"><span>HUD · TUI</span><span class="file">kernel/<wbr>crates/<wbr>tui/<wbr>src/<wbr>client.rs</span></div>
+<pre>self.agent.post(format!("{}/api/{<span class="hl">name</span>}", self.origin))
+    ... .header("idempotency-key", key)
+    ... .send(body.to_string())</pre>
+              </div>
+            </div>
+            <ol class="path">
+              <li>who is it</li><li>may they</li><li>is the input valid</li><li>a key, seen before?</li><li>write one entry</li><li>tell the open pages</li>
+            </ol>
+            <p class="foot-note">One command, make, sent four ways; every call takes the one path above. 35 of the 56 are MCP tools. The 21 that are yours alone are done on the HUD.</p>
+          </div>
+
+          <!-- 5 the proof -->
+          <div class="nerd-pane" id="nerd-pane-4" role="tabpanel" aria-labelledby="nerd-tab-4">
+            <div class="proof">
+              <div class="term">
+                <div class="term-head"><span>Some of the tests, by name</span></div>
+<pre>a_last_line_cut_short_is_cut_off_and_said
+two_changes_inside_ten_seconds_make_one_push
+a_branch_gone_from_the_remote_is_pushed_again_and_said
+a_product_takes_one_command_at_a_time
+a_stale_move_is_refused_with_the_thing_as_it_stands
+the_1001st_entry_starts_a_second_file
+e2e_restore_from_the_remote_alone_between_two_homes
+a_surface_names_the_front_door_and_nothing_else_of_the_kernel</pre>
+              </div>
+              <dl class="tally">
+                <div><dt>450+</dt><dd>kernel tests, each named for the thing it proves</dd></div>
+                <div><dt>0</dt><dd>of them start a real agent: the stand-in is a shell script</dd></div>
+                <div><dt>25</dt><dd>libraries named directly, pinned once in the workspace</dd></div>
+                <div><dt>271</dt><dd>packages in the lock file, 261 of them third-party</dd></div>
+                <div><dt>3</dt><dd>runtime dependencies in the HUD’s UI</dd></div>
+                <div><dt>0</dt><dd>git libraries: Provost calls the git already on your machine</dd></div>
+              </dl>
+            </div>
+            <ul class="chips">
+              <li>tokio</li><li>axum</li><li>rusqlite, SQLite bundled</li><li>serde</li><li>clap</li><li>portable-pty</li><li>argon2</li><li>chacha20poly1305</li><li>chrono-tz</li><li>ureq</li>
+            </ul>
+            <p class="foot-note">Every third-party package offers a permissive licence, mostly MIT or Apache-2.0. None is GPL-only.</p>
+          </div>
+
+          <!-- 6 your tools -->
+          <div class="nerd-pane" id="nerd-pane-5" role="tabpanel" aria-labelledby="nerd-tab-5">
+            <div class="tools">
+              <div class="col">
+                <h4>Already on your machine</h4>
+                <ul class="kv">
+                  <li><code>claude</code><span>your sign-in</span></li>
+                  <li><code>git</code><span>your logins</span></li>
+                  <li><code>gh</code><span>your account</span></li>
+                  <li><code>fly</code><span>your account</span></li>
+                </ul>
+                <p class="note">Used as you set them up. Nothing to set up, nothing to give.</p>
+              </div>
+              <div class="plus" aria-hidden="true">+</div>
+              <div class="col lit">
+                <h4>Provost adds</h4>
+                <ul class="kv">
+                  <li><code>the agent package</code><span>put together by plain code, no model; kept as sent, with any secret struck</span></li>
+                  <li><code>PROVOST_TOKEN</code><span>for Provost’s own commands; in the run’s environment, never in a file, struck when the run ends</span></li>
+                  <li><code>the room left</code><span>what the work may spend</span></li>
+                </ul>
+              </div>
+            </div>
+            <div class="wires one" aria-hidden="true"><span></span></div>
+            <div class="bx lit wide run"><b>one run</b><i>the real Claude Code, a child process</i></div>
+            <div class="wires one" aria-hidden="true"><span></span></div>
+            <div class="reports">
+              <h4>It reports with fixed commands</h4>
+              <p><code>provost task finish</code><code>provost loop land</code><code>provost check record</code></p>
+              <p class="note">Provost never digs a result out of prose.</p>
+            </div>
+          </div>
+
+          <!-- 7 local or cloud -->
+          <div class="nerd-pane" id="nerd-pane-6" role="tabpanel" aria-labelledby="nerd-tab-6">
+            <div class="places">
+              <div class="term">
+                <div class="term-head"><span>Your machine</span><span class="file">deploy/provost.service</span></div>
+<pre><span class="p">$</span> provost serve
+
+<span class="c"># or kept up for you, by systemd</span>
+ExecStart=/bin/bash -lc 'exec "$HOME/.local/bin/provost" serve'
+Restart=always</pre>
+                <p class="note">Started through your login shell, so every run has the environment a terminal of yours has.</p>
+              </div>
+              <div class="term">
+                <div class="term-head"><span>Fly.io</span><span class="file">deploy/fly.toml</span></div>
+<pre>[mounts]
+  destination = "/data"
+  initial_size = "10gb"
+[http_service]
+  auto_stop_machines = "off"
+[[vm]]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1</pre>
+                <p class="note">One Machine, one volume, always running. The tools are set up on the host.</p>
+              </div>
+            </div>
+            <p class="link"><span class="arrows" aria-hidden="true">⇄</span> <b>the product’s git remote, the provost branch.</b> Moving a product is a restore from it. A product is held by one Provost at a time.</p>
+            <div class="home">
+<pre>&lt;home&gt;/
+  own/     <span class="c">Provost’s password, tokens, secrets: never in git</span>
+  repos/   <span class="c">Provost’s clone of each product, on the provost branch</span>
+  work/    <span class="c">the agents’ working copies</span></pre>
+              <p class="words"><code>provost serve</code><code>provost setup</code><code>provost runner</code><span>and a word for every command</span></p>
+            </div>
+          </div>
+
+          <!-- 8 runbooks -->
+          <div class="nerd-pane" id="nerd-pane-7" role="tabpanel" aria-labelledby="nerd-tab-7">
+            <div class="books">
+              <div class="sheets">
+                <div class="sheet back"><h4>The cloud runbook</h4><p>Sets the tools up on the host. Fly.io preferred.</p></div>
+                <div class="sheet">
+                  <h4>RUNBOOK.md</h4>
+                  <p class="sub">Its rules for the agent</p>
+                  <ul>
+                    <li>Check each “you should see” before the next step.</li>
+                    <li>On their own machine, ask before any agent starts; in the cloud, never go past a step marked “It costs from here” without the person’s yes.</li>
+                    <li>Never ask them to paste a key, a token or a password to you.</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="say">
+                <div class="term">
+                  <div class="term-head"><span>Say this to your agent</span></div>
+<pre>Follow the instructions found at:
+https://raw.githubusercontent.com/buwilliams/provost/main/RUNBOOK.md<span class="cur" aria-hidden="true"></span></pre>
+                </div>
+                <p class="note">The agent builds Provost, starts it and brings in your first product. You answer what only you can.</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+        <div class="tabs" role="tablist" aria-label="Layer">
+          <span>Layer</span>
+          <button role="tab" id="nerd-tab-0" aria-controls="nerd-pane-0" aria-selected="true" data-title="Rust underneath, HUD on top." data-text="The lesson: keep the part that must not be wrong small, and let the compiler guard it. Provost is one Rust workspace with many crates within. The HUD’s UI in Vite and TUI in Rust.">The stack</button>
+          <button role="tab" id="nerd-tab-1" aria-controls="nerd-pane-1" aria-selected="false" data-title="State lives in git, beside your code." data-text="The lesson: what a session remembers is gone by the next one. So each product’s state is kept in that product’s own git repository, on one branch named provost that shares no history with your code. Give a second machine nothing but the remote’s address and it shows the same product.">The record</button>
+          <button role="tab" id="nerd-tab-2" aria-controls="nerd-pane-2" aria-selected="false" data-title="One command, one line, written before anything answers." data-text="The lesson: a history kept beside the state drifts away from it. Here one line of JSON is the change, its history, its event and the answer given back. It is forced onto the disk before anyone hears yes, and the same key sent again gets the first answer and writes nothing.">One line</button>
+          <button role="tab" id="nerd-tab-3" aria-controls="nerd-pane-3" aria-selected="false" data-title="One list of commands, four ways in." data-text="The lesson: four ways in written four times drift apart. Provost has one list of 56 commands, each declared once in its own file. The command line, the API and the MCP tools are made by walking that list, the HUD calls the same routes, and every call takes one path through the front door.">Four ways in</button>
+          <button role="tab" id="nerd-tab-4" aria-controls="nerd-pane-4" aria-selected="false" data-title="Tests named in whole sentences, dependencies counted." data-text="The lesson: a rule nobody checks is a hope. The kernel has more than 450 tests, each named for the thing it proves, and none of them starts a real agent. Its dependencies are pinned once, 25 libraries named directly, and git is not one of them: Provost calls the git already on your machine.">The proof</button>
+          <button role="tab" id="nerd-tab-5" aria-controls="nerd-pane-5" aria-selected="false" data-title="A run starts with your environment, as it is." data-text="The lesson: every tool that wants its own set-up is one more thing to keep working. A run is the real Claude Code, started as a child process with what your machine already has: Claude Code, git, gh and fly, as you set them up. Provost adds the agent package, a token for its own commands, and the room left.">Your tools</button>
+          <button role="tab" id="nerd-tab-6" aria-controls="nerd-pane-6" aria-selected="false" data-title="One program and one folder, on your PC or in the cloud." data-text="The lesson: the work should go on whether or not you are at the desk. On your own machine there is nothing to set up, since a run uses what is already there. In the cloud it is the same Provost with the tools set up on the host, Fly.io preferred, and moving a product from one to the other is a restore from its git remote.">Local or cloud</button>
+          <button role="tab" id="nerd-tab-7" aria-controls="nerd-pane-7" aria-selected="false" data-title="The runbook is written to your agent." data-text="The lesson: do not build what agents can do, and setting software up is something agents can do. One line installs it; or hand the runbook to the coding agent you already use. It checks each step before the next, asks before any agent starts or anything spends, and never asks you to hand it a secret.">Runbooks</button>
+        </div>
+        <figcaption><b id="nerd-title">Rust underneath, HUD on top.</b> <span id="nerd-text">The lesson: keep the part that must not be wrong small, and let the compiler guard it. Provost is one Rust workspace with many crates within. The HUD’s UI in Vite and TUI in Rust.</span></figcaption>
+      </figure>
+    </div>
+    <p class="fineprint center">The terminal lines were copied from real runs on demonstration data. Lantern is a made-up product. Pick a layer, or use the arrow keys.</p>
+  </div>
+</section>
+
+<!-- ============ GET STARTED ============ -->
+<section class="band lamp start-band" id="start">
+  <div class="wrap narrow center">
+    <p class="eyebrow">Get started</p>
+    <h2>Two ways to start.</h2>
+    <p class="big">Provost is open source under the MIT licence. Paste one line and it is installed, or hand the runbook to the coding agent you already use and it will build it from source.</p>
+    <div class="prompt">
+      <div class="prompt-head"><span>Paste this into a terminal</span><button type="button" id="copy-install">Copy</button></div>
+      <pre id="install-text">curl -fsSL https://raw.githubusercontent.com/buwilliams/provost/main/install.sh | sh</pre>
+    </div>
+    <p class="prompt-note">Linux; on Windows, inside WSL. Needs git and a coding agent (Codex, Claude Code or Antigravity). Then type <code>provost</code>.</p>
+    <div class="prompt">
+      <div class="prompt-head"><span>Or say this to your agent</span><button type="button" id="copy-prompt">Copy</button></div>
+      <pre id="prompt-text">Follow the instructions found at:
+https://raw.githubusercontent.com/buwilliams/provost/main/RUNBOOK.md</pre>
+    </div>
+    <p class="prompt-note">It builds Provost from source, starts it, and brings in your first product.</p>
+    <p class="cta"><a class="btn primary" href="https://github.com/buwilliams/provost/blob/main/RUNBOOK.md">Read the runbook</a><a class="btn" href="https://github.com/buwilliams/provost">Provost on GitHub</a></p>
+  </div>
+</section>
+
+<!-- ============ CLOSE ============ -->
+<section class="close">
+  <video class="hero-bg loop" muted loop playsinline preload="metadata" poster="assets/clips/rink.jpg" src="assets/clips/rink.mp4"></video>
+  <div class="hero-shade strong"></div>
+  <div class="close-copy">
+    <svg class="mark lg"><use href="#mark"/></svg>
+    <h2>Provost</h2>
+    <p class="tag">For the one-man software army.</p>
+    <p class="tag strong">Get your life back.</p>
+    <p class="cta"><a class="btn primary" href="#start">Get started</a></p>
+    <p class="lineage">The successor to <a href="https://getrefine.dev">Refine</a>. Open source, MIT licensed.</p>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap footgrid">
+    <div>
+      <a class="brand" href="#top"><svg class="mark"><use href="#mark"/></svg><span>Provost</span></a>
+      <p>You + Provost + Agents.</p>
+    </div>
+    <div>
+      <h4>The project</h4>
+      <a href="https://github.com/buwilliams/provost">Provost on GitHub</a>
+      <a href="https://getrefine.dev">Refine</a>
+      <a href="https://github.com/buwilliams/refine">Refine on GitHub</a>
+      <a href="https://github.com/buwilliams/forge">Forge</a>
+    </div>
+    <div>
+      <h4>Further reading</h4>
+      <a href="https://buddy-williams.com/writings/frame-problem">The frame problem</a>
+      <a href="https://buddy-williams.com/writings/ai-native-software-company">The AI-native software company</a>
+      <a href="https://buddy-williams.com/writings/scm-methodology">The Metrics That Contain Their Causes</a>
+      <a href="https://buddy-williams.com/writings/moving-line">The Moving Line</a>
+      <a href="https://buddy-williams.com/writings/live-above">Living Above the Models</a>
+    </div>
+  </div>
+</footer>
+<script src="app.js?v=4"></script>
+</body>
+</html>

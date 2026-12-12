@@ -1,8 +1,10 @@
 # The jobs to be done
 
-Provost gives a person a consistent way to direct increasingly autonomous agents. As agents get better, you can leave more of the work to them. You still need to tell them what matters, understand what is happening and change course.
+> As artificial intelligence becomes more capable, humans should be able to accomplish more with less effort while retaining their understanding and authority over the work.
 
-**The contract and the human interface are equally important.** The contract preserves what you mean. The HUD lets you express it, see what the agents understood and correct them. You can start with a business ambition, look closely at one button and return to the whole Product without explaining yourself again.
+**Understanding comes before deciding.** When you return to a Product, you should be able to tell what you asked for, what changed, how close you are, what happens next and whether anything needs you.
+
+The contract is for you. It organizes the work around your intent. The metrics summarize progress, and the HUD shows you what matters first. You can follow a summary to the evidence, question it or change direction at any level.
 
 | Who | What they are responsible for |
 |---|---|
@@ -22,6 +24,10 @@ Suppose you say, “A new reader should be able to share a book in under a minut
 4. You can let that work continue or say, “Keep the reading screen free of controls.” The agent revises the approach. Provost carries both instructions forward.
 
 You can judge the result yourself at any point. You never had to turn your request into four Features or ask four agents for updates.
+
+## How to tell whether Provost helps
+
+After a period away, can you decide what to do without reconstructing the work from sessions? Look for occasions when you had to ask for an update, repeat an instruction, correct a misunderstanding or manage the agents' method. Check whether anything important escaped your notice. Use those experiences to improve the interface alongside Velocity and Pace.
 
 ## Where the evidence comes from
 
@@ -78,7 +84,7 @@ An intervention is any act of his that changes what the agents will do; looking 
 | **Build and test the software** (37), "better and sooner than any team of humans or agents could" without this framework (38, 40). | Thousands of commits and most of the product's features done in the month. A loop took well over an hour at the median against his standard of 60 minutes; most of an agent's time was inside build and check commands run one after another, and perfect context would have saved only a few percent (loop study). |
 | **Manage the infrastructure** (37). | At least 9 times an agent needed what only he could give: a login, a secret, a passkey, a restart. |
 | **Choose how to build and operate large Products** using the machines and tools available through Provost (127). | The Proprietary Project is the case he names: "it has build machines on fly.io to help with performance." |
-| **Report back to Provost as work proceeds.** Record what changed, the evidence, what remains uncertain or unfinished, the next action and what only he can settle (199, 200). | Not measured by either study. Provost's own first trials show what happens without it: agents recorded checks that named no Feature, so Velocity had nothing to count; and what a helper told the session that started it was written down nowhere. |
+| **Report back to Provost as work proceeds.** Explain shared work once [on the Run](design-process.md#how-agents-choose-and-report-work). Record each Feature’s result and evidence separately. Say what remains uncertain or unfinished, what happens next and what needs him (199, 200). | Not measured by either study. Provost's own first trials show what happens without it: agents recorded checks that named no Feature, so Velocity had nothing to count; and what a helper told the session that started it was written down nowhere. |
 
 Agents that saw a problem reported it, as their instructions ordered, and the method filed the report for a later batch; one took two batches to fix, another three (loop study). The coordinating agent weighs the finding and decides what to do next. Provost keeps it visible and brings decisions that need the owner to his attention.
 

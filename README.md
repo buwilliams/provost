@@ -19,7 +19,9 @@
 
 **You + Provost + Agents.** You decide what is worth building and how much time and money to commit. Agents interpret your intent, plan and coordinate the work, build and run the software, and check whether it does what you wanted. Provost keeps your instructions, decisions and evidence together. Its heads-up display (HUD) lets you see how each Product is going and steer the work, from a whole Outcome down to one button.
 
-It exists because all of this can already be done with coding agents, at too high a cost in effort.
+> As artificial intelligence becomes more capable, humans should be able to accomplish more with less effort while retaining their understanding and authority over the work.
+
+Understanding comes first. The **contract** organizes the work around what you want. The **metrics** condense many events into a few signals about progress. The **HUD** shows what needs attention and lets you follow a signal down to the evidence before you decide what to do.
 
 <p align="center"><img src="docs/readme/house.jpg" alt="A lamplit house in cross-section: dinner waits on the table in one room while a developer swats at paper-dart agents in the next" width="100%"><br><sub><i>"Dinner's ready." &nbsp;·&nbsp; "One sec, honey, agents are misbehaving."</i></sub></p>
 
@@ -54,7 +56,7 @@ In Provost the interface is two things, the contract and the HUD:
 
 The contract has one purpose: "The goal of the contract is to express human intent." It has levels because intent does: "User intent has levels (zoom in and out) so does the contract have levels." With a well-defined purpose, the one contract can be "human-friendly while also being an effective way to pass intent to agents".
 
-The two are equally important. As agents take on more work, you still need to see what they understood, judge the result and change direction. The [jobs](jobs.md) show how that works.
+The contract is for the human. Agents use it so you can understand the work in your own terms, however they organize it. The [jobs](jobs.md) show how that works.
 
 The contract sits under the roles and the jobs, "importantly and probably hidden". In software development it has two parts:
 
@@ -85,7 +87,7 @@ The second line is the direct way, around Provost: a button in the HUD opens you
 **The Agent package** is everything an agent is handed for its work. In the author's words: "The primary goal of the Agent Package is to transfer three things (situational awareness, user intent, and the current body of work)." Its five parts sit inside those three:
 
 1. **Situational awareness** comes first. It orients the agent to what it is, what it is part of, and why.
-   - **The Opening:** the first words the agent reads. A person is building this Product and has handed its running to Provost. Provost holds what the person intends as a contract, at every level, and hands the work to many agents. The agent is one of them, building one Feature on the person's behalf while others build other Features beside it. It reports back to Provost, so the person does not have to ask.
+   - **The Opening:** the first words the agent reads. A person is building this Product and has handed its running to Provost. Provost holds what the person intends as a contract, at every level, and hands the work to many agents. The agent sees where its Feature fits among the others. It reports back to Provost, so the person does not have to ask.
    - **The View up:** where the Feature sits: its Outcome and Release, and the other Features being worked beside it.
 2. **User intent.**
    - **Your words:** what you said that stands at this Feature and above.
@@ -109,7 +111,7 @@ Three lessons, the most powerful first:
 
 This story is a meta-lesson about working with different actors, who are also observers. It is a classic management problem, but confused by the fact that AI agents do not share all the same characteristics as humans and possess properties that humans do not, so the management practices need to be reconsidered. It is further complicated by the fact that AI agents are a moving target as intelligence and capabilities grow.
 
-What remains is the contract, up until the AI does a better job at the contract. In the author's words: "While this tool may eventually be replaced by superior AI, for now it is needed and can do real good."
+The [design for coordinating work](design-process.md#how-agents-choose-and-report-work) lets the method change while the human keeps a familiar way to understand the result. In the author's words: "While this tool may eventually be replaced by superior AI, for now it is needed and can do real good."
 
 ## The design process
 
