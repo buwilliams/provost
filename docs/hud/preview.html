@@ -29,21 +29,21 @@ h1,h2,h3,.score{font:normal 36px/1.18 Georgia,serif;letter-spacing:-.6px}
 h2{font-size:25px}h3{font-size:21px}
 p,small,.label,th{color:var(--dim)}
 .lead{margin:7px 0 21px;font-size:17px}
-.metrics,.sheet,.project{background:var(--paper);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.metrics,.sheet,.portfolio{background:var(--paper);border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .metrics{display:grid;grid-template-columns:repeat(4,1fr)}
 .metric{padding:16px 18px;display:flex;flex-direction:column;gap:5px}
-.metric+.metric,.project .metric{border-left:1px solid var(--line)}
+.metric+.metric{border-left:1px solid var(--line)}
 .metric b{font:600 26px/1.25 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.9px}
 .metric em{font:500 13px system-ui;letter-spacing:0}
 .metric svg{width:100%;max-width:180px;height:35px}
 .metric p,.muted,footer{font-size:13px;color:var(--dim)}
-.metric:hover,.row:hover,.project>button:hover,.link:hover{background:#f6e9d0;text-decoration:none}
+.metric:hover,.row:hover,.identity button:hover,.link:hover{background:#f6e9d0;text-decoration:none}
 nav{gap:clamp(12px,1.7vw,34px);margin:15px 0 22px;border-bottom:1px solid #bea580;flex-wrap:wrap;font-size:14px}
 .sheet{margin:12px 0 15px}
 .row,.labels{display:grid;grid-template-columns:42% 1fr 96px 10px;gap:10px;align-items:center;padding:15px 19px;width:100%;border-top:1px solid var(--line)}
 .labels{background:#faf0db;padding-block:9px;border:0}
 .row b{font-weight:600}
-.row i,.project i{font:22px Georgia;color:#926431}
+.row i{font:22px Georgia;color:#926431}
 .badge{font-size:12px;padding:4px 9px;border-radius:5px;background:#eee5d2;justify-self:start;font-weight:600;color:var(--dim)}
 .good{color:var(--pine)}.warn{color:var(--rust)}
 .badge.good{background:#e3eddf}.badge.warn{background:#ffe4c6}
@@ -60,14 +60,6 @@ footer button:first-of-type{margin-left:auto}
 .entry{gap:5px;margin:8px 0}
 .entry input{width:100%;min-width:0;font-weight:400}
 .primary{background:#362416;color:var(--paper)}
-.project{display:grid;grid-template-columns:1.65fr repeat(4,1fr);margin:15px 0}
-.project .identity{padding:18px}
-.identity button{display:block;width:100%}
-.identity button:hover h2{text-decoration:underline}
-.project .update{grid-column:1/-1;padding:14px 18px;border-top:1px solid var(--line)}
-.update small{margin-right:10px}
-.project p{margin-top:6px;font-size:14px}
-.project .metric{padding:17px 12px}.project .metric b{font-size:22px}
 #detail{background:var(--dark);color:var(--paper);padding:1.5em;font:15px/1.55 monospace;min-height:calc(100dvh - var(--review))}
 #detail>*{max-width:80ch;margin-inline:auto}
 #detail h2{font:inherit;font-weight:bold;letter-spacing:normal}
@@ -136,7 +128,7 @@ nav a:last-child{margin-left:auto}
 @media(max-width:1250px){
 .metric{padding:12px 10px}.metric b{font-size:22px}
 .row,.labels{grid-template-columns:39% 1fr 84px 8px;padding:12px;font-size:14px}
-nav{gap:14px}.project{grid-template-columns:repeat(4,1fr)}.project .identity{grid-column:1/-1;border-bottom:1px solid var(--line)}
+nav{gap:14px}
 header time{display:none}.path{margin-right:auto}
 }
 @media(max-width:960px){
@@ -146,7 +138,7 @@ header strong{margin-right:auto}.jump{position:fixed;top:auto;left:12px;right:12
 }
 @media(max-width:780px){
 header{font-size:13px}header strong{font-size:11px}header .btn{font-size:12px;padding:5px}
-main{padding:16px 12px}.metrics,.project{grid-template-columns:repeat(2,minmax(0,1fr))}
+main{padding:16px 12px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 .metric:nth-last-child(-n+2){border-top:1px solid var(--line)}
 .metric svg{height:24px}.metric{gap:3px}.lead{font-size:15px;margin-bottom:12px}
 nav{gap:12px;font-size:13px;margin:8px 0 15px}nav a{padding:5px 0}
@@ -298,15 +290,28 @@ main{container-type:inline-size}
  .contract td:nth-child(n+3):not(:last-child):before{content:attr(data-label) ' · ';color:#836444}
  .tools{max-width:100%}
 }
-.project .identity{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:0}
-.identity button{padding:16px 18px;flex:1}
-.identity button:after{position:absolute;inset:0;content:''}
-.identity:has(button:hover),.identity:has(button:focus-visible){background:#f6e9d0}
-.identity button:hover,.identity button:hover h2{ text-decoration:none }
-.identity button:focus-visible:after{outline:3px solid #ae6e23;outline-offset:-3px}
+.portfolio{width:100%;margin:16px 0;border-spacing:0;table-layout:fixed;text-align:left}
+.portfolio th{padding:12px 16px;background:#f5ead3}
+.project td{padding:0;border-top:1px solid var(--line)}
+.project td+td{border-left:1px solid var(--line)}
+.project button{width:100%;height:86px;justify-content:center;padding:12px 16px}
+.project .metric b,.identity button{font-size:20px;font-weight:600}
+.project .metric svg{height:24px}
+@container (max-width:760px){
+ .portfolio th,.project button{padding:6px}
+ .portfolio th{letter-spacing:0;text-transform:none}
+ .project .metric b,.identity button{font-size:15px}
+ .project .metric:after{display:none}
+}
+@container (max-width:460px){
+ .portfolio th,.project button{padding:3px}
+ .portfolio th{padding-block:9px;font-size:10px}
+ .project .metric b,.identity button{font-size:13px;letter-spacing:-.4px}
+ .project .metric em{font-size:10px}
+}
 .metric{position:relative}
 .metric:after{content:'›';position:absolute;right:11px;top:10px;color:#936120;font:20px Georgia}
-.metric:focus-visible,.row:focus-visible,.update:focus-visible,.record:focus-visible{outline-offset:-3px}
+.metric:focus-visible,.row:focus-visible,.identity button:focus-visible,.record:focus-visible{outline-offset:-3px}
 main a:not(.btn){text-decoration:none}
 main :is(dd,.contextline,.block p) a{font-weight:600;color:#70420e}
 main :is(dd,.contextline,.block p) a:after{content:' ›'}
@@ -363,9 +368,9 @@ function chart(bars){
  (bars?data.map((h,x)=>'<rect x="'+(x*14)+'" y="'+(35-h)+'" width="10" height="'+h+'" fill="'+(x===11?'#342212':'#98805b')+'"/>').join(''):
  '<polygon points="4,33 '+pts+' 158,33" fill="#eae5ca"/><polyline points="'+pts+'" fill="none" stroke="#275643" stroke-width="2"/><circle cx="158" cy="25" r="3.5" fill="#275643"/>')+'</svg>'
 }
-function metrics(empty=false){
+function metrics(){
  const values=[['Velocity','+0.116 <em>behind</em>',chart(false),'Last 12 readings'],['Pace','42 <em>min</em>',chart(true),'60 min standard'],['Estimate',forecast(),'Due Mar 31',(releaseSize()-9)+' Features left'],['Needs you',attention?'1':'0',attention?s[4]:'Nothing pending',attention?'Review →':'']]
- return values.map(([key,value,extra,note])=>btn('<small>'+key+'</small><b class="'+(key==='Needs you'&&attention&&!empty?'warn':'')+'">'+(empty?(key==='Needs you'?'0':'—'):value)+'</b>'+(empty?'':'<div>'+extra+'</div><p>'+note+'</p>'),empty?'Quill~'+key:key,'metric')).join('')
+ return values.map(([key,value,extra,note])=>btn('<small>'+key+'</small><b class="'+(key==='Needs you'&&attention?'warn':'')+'">'+value+'</b><div>'+extra+'</div><p>'+note+'</p>',key,'metric')).join('')
 }
 function showDev(){
  return '<a class="btn primary show" href="#DEV-'+i+'" target="_blank" rel="noopener" title="Open Lantern on DEV with the Provost overlay in a new tab">Show on DEV ↗</a>'
@@ -482,14 +487,22 @@ function changeTabs(){
  return '<div class="subnav">'+link('Changes','Product · '+unseen('Changes')+' unseen')+
  link('Management','Plan · '+unseen('Management')+' unseen')+'</div>'
 }
-function outcomeSummary(){return countMet()+' of '+rows.length+' Outcomes met'}
+const productColumns=['Name','Velocity','Pace','Estimate','Needs you']
+function productRow(name,values){
+ const prefix=name==='Lantern'?'':'Quill~'
+ return '<tr class="project"><td class="identity">'+btn(name,prefix?'Quill':'Product')+'</td>'+
+ values.map(([value,graph=''],j)=>{
+  const key=productColumns[j+1]
+  const warn=key==='Needs you'&&value>0?'warn':''
+  return `<td><button class="metric" data-key="${prefix+key}" aria-label="${name} ${key} ${String(value).replace(/<[^>]*>/g,'')}"><b class="${warn}">${value}</b>${graph}</button></td>`
+ }).join('')+'</tr>'
+}
 function portfolio(){
  if(part==='empty')return notice('Start with a description, a specification or an existing repository.')+commands(browse('New'),browse('Bring'))
  return '<div class="split"><h1>Your Products</h1><div class="flex">'+btn('+ New Product','New','btn')+btn('Bring in a Product','Bring','btn')+'</div></div>'+
- '<div class="project"><div class="identity">'+btn('<h2>Lantern <i>›</i></h2><p>Keep a personal library and share books with friends.</p><p><b>'+outcomeSummary()+'</b></p>','Product')+'</div>'+metrics()+
- btn('<small>'+(i===6?'Stopped':attention?'Paused':i===4?'Waiting':'In progress')+'</small> '+s[2],attention?'Needs you':'Runs','update')+'</div>'+
- '<div class="project"><div class="identity">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+'</div>'+metrics(true)+'</div>'+
- '<footer>Records synced · 14:29 UTC</footer>'
+ '<table class="portfolio"><thead><tr>'+productColumns.map(key=>'<th scope="col">'+key+'</th>').join('')+'</tr></thead><tbody>'+
+ productRow('Lantern',[['+0.116 <em>behind</em>',chart(false)],['42 <em>min</em>',chart(true)],[forecast()],[Number(attention)]])+
+ productRow('Quill',[['—'],['—'],['—'],[0]])+'</tbody></table>'
 }
 const tabs=['Product','Outcomes','Releases','Features','Runs','Deploy','Docs','More']
 const docs=['Vision','Your spec','The study','The way of working']
@@ -1139,8 +1152,14 @@ function terminal(narrow){
  btn('V +.116 behind','Velocity')+'  '+btn('P 42m','Pace')+'  '+btn(forecast()==='Pending'?'E —':'E Mar26','Estimate')+'  '+btn('! '+Number(attention),'Needs you'),
  rule]
  if(all){
- lines.splice(1,1,'Your Products · 2')
- lines.push(btn('2 Lantern','Product')+'   Library and book sharing','  V +.116 behind  P 42m  E Mar26  ! '+Number(attention),'  '+outcomeSummary(),'  '+s[3],'',btn('3 Quill','Quill')+'     Capture notes on the go','  No work planned yet              ! 0',rule,'1 Needs you    9 Menu','a New Product  b Bring   w Web')
+ const widths=narrow?[10,10,6,10,9]:[21,20,12,15,12]
+ const line=(cells,product)=>cells.map((cell,j)=>{
+  const label=cell.padEnd(widths[j])
+  return product?btn(label,j?(product==='Quill'?'Quill~':'')+productColumns[j]:product):label
+ }).join('')
+ lines[1]=line(productColumns)
+ lines.push(line(['2 Lantern',narrow?'+0.116':'+0.116 behind',narrow?'42m':'42 min',forecast(),String(Number(attention))],'Product'),
+ line(['3 Quill','—','—','—','0'],'Quill'),rule,'1 Needs you    9 Menu','a New Product  b Bring   w Web')
  }else{
  lines.push('Keep a library and share books with friends.', 'Release 2 · 9/'+releaseSize()+' Features · '+countMet()+'/4 Outcomes met','')
  if(!narrow)lines.push('VELOCITY  ▇▆▆▄▅▃▄▂▂▃▁▂      PACE  ▇█▆▇▅▄▅▄▄▃▄▃      DUE  Mar 31 · '+(releaseSize()-9)+' left','')
