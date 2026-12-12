@@ -218,20 +218,21 @@ function crumb(k){
  options.map(t=>link(t,t==='Product'?'Lantern':label(t))).join('')+'</div></details></div>'
 }
 function context(){
- if(all)return [['','Choose a Product'],['Product','Product · Lantern'],['Quill','Product · Quill']]
+ if(all)return [['Products','All Products'],['Product','Product · Lantern'],['Quill','Product · Quill']]
  if(page==='Quill')return [['Quill','Product · Quill']]
  const options=[['Product','Product · Lantern'],...keys.map(k=>[k,'Outcome · '+label(k)]),['Releases','Release · Release 2'],...features.map(k=>[k,'Feature · '+label(k)]),['Task','Task · Match recipient'],['Runs','Run · RUN-018'],...docs.map(k=>[k,'Doc · '+k])]
+ if(!options.some(([k])=>k===page))options.unshift([page,'Lantern · '+page])
  return options
 }
 function agent(){
  const choices=context()
- const own=choices.find(([k])=>k===page)?.[0]??choices[0][0]
- if(!choices.some(([k])=>k===target)||!target)target=own
+ const own=page
+ if(!target)target=own
  return '<section class="chat" id="agent"><div id="grip" tabindex="0" role="separator" aria-label="Resize Provost Agent" aria-orientation="vertical" title="Drag or use arrow keys. Double-click to reset."></div>'+
  '<h3>Provost Agent</h3>'+
- '<div class="thread">'+(all||page==='Quill'?'<p>Ask a question or give direction about the selected Product.</p>':'<div class="mine"><small>You · 14:20</small>Both sharing Features are done. Can readers share a book in under a minute?</div><div><small>Provost Agent · 14:29</small><p>'+(['The check took 75 seconds. Readers spent 32 seconds looking up a friend.','Yes. The check took 48 seconds.','We only have two of the five required trials.'][i]||'The latest complete check took 75 seconds.')+'</p><br>'+link('Sharing','See the sharing check ›','text')+'</div>')+'</div>'+
- '<form><label for="about"><small>About · '+(target!==own?'Selected by you':target?'Current context':'Choose context')+'</small></label><select required id="about">'+choices.map(([k,title])=>'<option value="'+k+'" '+(target===k?'selected':'')+'>'+title+'</option>').join('')+'</select>'+
- '<textarea required rows="2" id="draft" aria-label="Ask or tell Provost" placeholder="Ask or tell Provost"></textarea><div class="entry">'+btn('+ File','File','text')+btn('Voice','Voice','btn')+'<button class="btn primary">Send ↑</button></div></form></section>'
+ '<div class="thread">'+(all||page==='Quill'?(target==='Products'?'<p>Ask about work across all Products. Choose a Product to give it direction.</p>':'<p>Ask a question or give direction about this Product.</p>'):'<div class="mine"><small>You · 14:20</small>Both sharing Features are done. Can readers share a book in under a minute?</div><div><small>Provost Agent · 14:29</small><p>'+(['The check took 75 seconds. Readers spent 32 seconds looking up a friend.','Yes. The check took 48 seconds.','We only have two of the five required trials.'][i]||'The latest complete check took 75 seconds.')+'</p><br>'+link('Sharing','See the sharing check ›','text')+'</div>')+'</div>'+
+ '<form><label for="about"><small>About · '+(target!==own?'Selected by you':'Auto-selected')+'</small></label><select required id="about">'+choices.map(([k,title])=>'<option value="'+k+'" '+(target===k?'selected':'')+'>'+title+'</option>').join('')+'</select>'+
+ '<textarea required rows="2" id="draft" aria-label="Ask or tell Provost" placeholder="'+(target==='Products'?'Ask about all Products':'Ask or tell Provost')+'"></textarea><div class="entry">'+btn('+ File','File','text')+btn('Voice','Voice','btn')+'<button class="btn primary">Send ↑</button></div></form></section>'
 }
 function browser(){
  const crumbs=trail().map(crumb).join('<span>›</span>')
@@ -313,7 +314,7 @@ function records(){
  Halt:['Stop active work on Lantern only.',['Confirm halt']],
  'Halt everything':['Stop active work across all Products.',['Confirm halt all']],
  Quill:['Capture notes on the go. No Outcomes or work planned.',['Products']],
- Talk:['Draft direction for '+(all?'a Product':'Lantern')+'.',[]],
+ Talk:['About · '+label(stack.at(-1)||(all?'All Products':'Product')),[]],
  Deploy:['Lantern · Review the build before deploying.',['DEV']],
  DEV:['Try sharing on the development build.',['Sharing']]
  }
@@ -387,6 +388,7 @@ function openPage(k){
  const [body,links]=pages[k]||['This action ends the example. No changes were made.',[]]
  stack.push(k)
  d.innerHTML='<div class="split"><h2 id="title"></h2>'+btn('Close ×','close')+'</div><p></p>'+(k==='Talk'?'<form class="entry"><input required aria-label="Direction" placeholder="Ask or tell Provost"><button class="btn">Send</button></form>':'')+links.map(x=>btn(x+' ›',x,'link')).join('')+'<br><div class="split">'+(stack.length>1?btn('← Back','back'):'')+'<small>Sample only · No actions sent</small></div>'
+ if(pages[k]&&!actions.includes(k)&&!links.includes('Talk'))d.querySelector('p').insertAdjacentHTML('afterend',btn('Talk about '+label(k),'Talk','link'))
  if(k==='Menu')d.querySelector('p').insertAdjacentHTML('afterend','<a class="link" href="https://github.com/buwilliams/provost#readme" target="_blank" rel="noopener">Provost guide ↗</a>')
  $('title').textContent=k
  d.querySelector('p').textContent=body

@@ -34,7 +34,11 @@ This version tries removing the zoom rail. Tabs take you to a collection, breadc
 
 **Docs** opens Lantern’s vision, spec, study, working agreements and individual briefs. Try opening the lookup spec from either Docs or Find a friend. **Menu → Provost guide** opens the public README for help using Provost.
 
-**Provost Agent** follows the record you open. Use About to direct a message to a different part of the structure without leaving the page. Each context keeps its own unsent draft until reload. Voice sits beside Send and the conversation grows upward from the composer. Hide or show the Agent from the header. Drag the divider or focus it and use the arrow keys. Double-click to reset. The browser remembers the size and visibility when local storage is available. On narrow screens the panel moves below the work.
+**Provost Agent** automatically selects the current view. On Products, you can ask about all Products. Open Lantern → Features → Find a friend and the context follows you from the Product to its Features list to that specific Feature. The same applies to documents, metrics, breadcrumb jumps, direct links and Back.
+
+Use **About** to override the selection for this view. Moving to a different view restores automatic selection. Each context keeps its own unsent draft until reload. Asking about all Products grants no authority to change them.
+
+Voice sits beside Send and the conversation grows upward from the composer. Hide or show the Agent from the header. Drag the divider or focus it and use the arrow keys. Double-click to reset. The browser remembers the size and visibility when local storage is available. On narrow screens the panel moves below the work.
 
 ## All Products
 
