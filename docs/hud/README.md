@@ -91,11 +91,13 @@ Select **Show on DEV** beside Lantern or press **d** in the terminal study. A ne
 
 ## All Products
 
-![Products compared by Name, Velocity, Pace, Estimate and Needs you](products.png)
+![Products with a next step on each active Product, comparable metrics and a second Product with no readings](products.png)
 
-Select a name to open the Product or a reading to see its details for that Product. A dash means there is no reading yet. Open Lantern to compare Outcomes with their latest checks, review changes or see work in progress.
+The Product column shows the purpose and overall progress. Lantern has met two of its four Outcomes. Open Lantern to compare the sharing goal with its timed check. **Review changes (5 new)** opens three Product changes and two plan changes. Mark either group seen to update the count. This leaves the check results untouched.
 
 **Menu → Stop all work** opens a confirmation screen for the whole installation. It explains which Runs and coding sessions would end, how to resume work and why DEV hosting charges may continue. In the terminal study, press **9** from Products to open the Menu. The Product-level Halt still applies only to that Product.
+
+Select the Product column to open the Product. Velocity, Pace, Estimate and Needs you each open their own detail for that Product. Keep the owner’s order and the same four readings for each Product. Keep the next step on the Product it belongs to. Leave missing readings blank with a dash. A Product with no work has no measured velocity.
 
 ## Terminal
 
