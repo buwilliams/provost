@@ -192,6 +192,7 @@ export function TopBar(props: {
     };
   }, [open]);
   const frame = props.frame;
+  const clock = frame && clockOf(frame.now_ms, frame.zone);
   const parts = frame !== null ? (props.crumbs ?? crumbsOf(frame, null)) : [];
   const close = () => setOpen(false);
   return (
@@ -208,9 +209,9 @@ export function TopBar(props: {
         </span>
       )}
       <span class="right">
-        {frame && (
-          <time class="when">
-            {clockOf(frame.now_ms, frame.zone).moment} {clockOf(frame.now_ms, frame.zone).zone}
+        {clock && (
+          <time class="when" title={frame?.zone}>
+            {clock.moment} {clock.zone}
           </time>
         )}
         {frame?.stand_in === true && (

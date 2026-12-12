@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import type { Frame } from "../api";
-import { clockOf, recordWords } from "../format";
+import { recordWords } from "../format";
 import "./mark.css";
 import { budgetHref } from "../parts/Budget";
 import { compareHref, pageUnder, productTab } from "../router";
@@ -15,27 +15,14 @@ function Entry(props: { title: string; href: string; words: string; close: () =>
   );
 }
 
-/** The zone every time on the pages is written in: "UTC", or the place with its short name ("America/New_York (EDT)"). */
-function zoneWords(frame: Frame): string {
-  const short = clockOf(frame.now_ms, frame.zone).zone;
-  return short === frame.zone || short === "" ? frame.zone : frame.zone + " (" + short + ")";
-}
-
-/**
- * The one Menu, by place, under the top bar's button. Three groups under small headings:
- * - Here: what the page in view gives of its own (`here`: what needs him, what changed and the history at this
- *   place, and what he can do here), headed with the place. Left out where the page gives nothing.
- * - The Product in view, by its name: its pages. Left out where no Product is in view.
- * - Provost: what belongs to no one Product, Sign out, and at the foot, quiet, where the record of the Product in
- *   view is stored up to and the zone the times are in.
- * An entry is there under the condition its button or link had on the page; what does not apply is left out.
- */
+/** Group actions by record inside a Product. Installation-wide actions appear directly in the main menu. */
 export function Menu(props: { frame: Frame | null; route?: Route | null; place?: string | null; here?: ComponentChildren; close: () => void }) {
   const frame = props.frame;
   const route = props.route ?? null;
   const product = frame?.banner?.product ?? null;
   const here = props.here ?? null;
-  // At the Product itself, what "Here" says already is said once, there: the page gives it under these conditions.
+  const actions = props.place ? "Actions for " + props.place : "Page actions";
+  // Avoid repeating links already provided by the Product page.
   const atProduct = route?.name === "product" && here !== null;
   const needsHere = atProduct && (frame?.banner?.needs.open ?? 0) > 0;
   const changedHere = atProduct && (frame?.changed?.total ?? 0) > 0;
@@ -46,9 +33,9 @@ export function Menu(props: { frame: Frame | null; route?: Route | null; place?:
   const record = frame !== null && frame.banner ? recordWords(frame.banner.record, frame.zone) : null;
   return (
     <div id="menu" class="on" role="menu">
-      {here !== null && (
-        <details class="grp here" open={product===null} aria-label={"Here" + (props.place != null ? ": " + props.place : "")}>
-          <summary class="gh">Here{props.place != null && <> &middot; {props.place}</>}</summary>
+      {product !== null && here !== null && (
+        <details class="grp here">
+          <summary class="gh">{actions}</summary>
           <div class="gb">{here}</div>
         </details>
       )}
@@ -86,9 +73,9 @@ export function Menu(props: { frame: Frame | null; route?: Route | null; place?:
               <b>Sign out</b>
             </button>
           </form>
+          {product === null && here}
         </div>
         {record !== null && <p class={record.loud ? "zone record loud" : "zone record"}>{record.text}</p>}
-        {frame !== null && <p class="zone">Times are in {zoneWords(frame)}.</p>}
       </div>
     </div>
   );

@@ -11,7 +11,7 @@
 #banner .m.need a.nl:hover,#banner .m.need a.mv:hover,#banner .m.need .mw a:hover{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:3px}
 #banner .m.need a:focus-visible{outline:2px solid var(--focus2);outline-offset:1px}
 #banner .m.need .mw .sep{color:var(--mut);font-weight:400}
-/* the foot of the Menu: where the record is stored up to, quiet, beside the zone the times are in */
+/* the foot of the Menu: where the record is stored up to, when it needs attention */
 #menu p.zone.record.loud{color:var(--acc);font-weight:650}
 /* The heading "Needs you" is never the part that gives way: it names the cell and is the link to the list. The mark
    stands beside it at its right. In a narrow cell the mark says its short form ("budget" for "stopped: budget"; the

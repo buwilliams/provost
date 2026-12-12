@@ -265,7 +265,7 @@ describe("nothing an agent or a program wrote is drawn as HTML on the terminal's
   });
 });
 
-describe("the open sessions: Halt everything is in the Menu", () => {
+describe("the open sessions: Stop all work is in the Menu", () => {
   const LIST = parse("/terminals", "");
   const read = (rows = [terminal(12)]) => ({ frame: frame([PRODUCTS]), runs: rows, more: false });
   const all = (selector: string) => [...root.querySelectorAll(selector)].map((e) => e.textContent?.replace(/\s+/g, " ").trim());
@@ -287,7 +287,7 @@ describe("the open sessions: Halt everything is in the Menu", () => {
 
   it("is the Menu's entry while a session is open, and none when none is", () => {
     inMenu({ again: () => {}, close: () => {} });
-    expect(all("#menu button")).toEqual(["Halt everything"]);
+    expect(all("#menu button")).toEqual(["Stop all work"]);
     expect(root.querySelector("#menu button.haltmany")?.getAttribute("title")).toContain("End every session here, and stop every agent of every Product");
     expect(terminalsPage.menu!(read([]), LIST, { again: () => {}, close: () => {} })).toBeNull();
   });
@@ -310,6 +310,6 @@ describe("the open sessions: Halt everything is in the Menu", () => {
     root.querySelector<HTMLButtonElement>("#menu button.haltmany")!.click();
     await vi.waitFor(() => expect(all("#menu .err[role=alert]")).toEqual(["The record is read-only, so nothing can be halted from here."]));
     expect([again.mock.calls.length, close.mock.calls.length]).toEqual([0, 0]);
-    expect(all("#menu button")).toEqual(["Halt everything"]);
+    expect(all("#menu button")).toEqual(["Stop all work"]);
   });
 });

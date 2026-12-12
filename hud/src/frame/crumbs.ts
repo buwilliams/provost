@@ -189,7 +189,7 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
 }
 
 /**
- * The place the Menu's "Here" is headed with: the last part that is a place of its own, not a tab of one, with the
+ * The place named in the Menu’s actions: the last part that is a place of its own, not a tab of one, with the
  * variation in view at it as the breadcrumb says it ("FEA-9 · B"): what he does there is done on that variation.
  */
 export function placeOf(parts: Part[]): string | null {

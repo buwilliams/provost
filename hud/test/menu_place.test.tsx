@@ -64,22 +64,22 @@ function Acts(props: { close: () => void; refuse: boolean }) {
 }
 
 describe("the Menu, by place", () => {
-  it("has three groups under small headings: Here with the place, the Product by its name, Provost", async () => {
+  it("groups record actions, Product tools and Provost commands", async () => {
     await open(AT_FEA8, "/p/lantern/f/FEA-8", (close) => <HereLinks frame={AT_FEA8} needs={3} thing="FEA-8" close={close} />);
-    expect(text("#menu .gh")).toEqual(["Here · FEA-8", "Product tools · Lantern", "Provost"]);
-    expect([...root.querySelectorAll("#menu .grp")].map((g) => g.getAttribute("aria-label"))).toEqual(["Here: FEA-8", "Lantern", "Provost"]);
+    expect(text("#menu .gh")).toEqual(["Actions for FEA-8", "Product tools · Lantern", "Provost"]);
+    expect(root.querySelector("#menu .here summary")?.textContent).toBe("Actions for FEA-8");
     // Needs first, as he chose.
     expect(entries("here")).toEqual(["Needs you here · 3", "Changed here · 6, 2 not seen", "History of FEA-8"]);
     expect(entries("product")).toEqual(["What needs you", "Change details", "Budget and dates", "Configure", "Limits", "The measures", "Cost figure", "From outside", "Variations, side by side", "Activity", "Leaving"]);
     expect(entries("provost")).toEqual(["Products", "New Product", "Bring in a Product", "Coding agent sessions", "Machines", "Tokens", "Provost guide ↗", "Sign out"]);
-    // At the foot, quiet: where the record is stored up to, then the zone the times are in.
-    expect(text("#menu .grp.provost .zone")).toEqual(["Record stored on the remote up to change 142, 11:58.", "Times are in UTC."]);
+    // Only the record status remains at the foot of the menu.
+    expect(text("#menu .grp.provost .zone")).toEqual(["Record stored on the remote up to change 142, 11:58."]);
   });
 
   it("the place of a tab is the thing the tab is of", async () => {
     await open(AT_FEA8, "/p/lantern/f/FEA-8?tab=runs", (close) => <HereLinks frame={AT_FEA8} needs={0} thing="FEA-8" close={close} />);
     expect(text(".crumbs a")).toEqual(["Products", "Lantern", "OUT-2", "REL-2", "FEA-8", "Runs"]);
-    expect(text("#menu .gh")[0]).toBe("Here · FEA-8");
+    expect(text("#menu .gh")[0]).toBe("Actions for FEA-8");
   });
 
   it("the Product's entries go to its pages, the whole Product's, with the line in view kept", async () => {
@@ -103,10 +103,10 @@ describe("the Menu, by place", () => {
     ]);
   });
 
-  it("at the Product itself, what Here says is said once, there", async () => {
+  it("avoids repeating the page actions in Product tools", async () => {
     const f = frame([PRODUCTS, LANTERN], { changed: { total: 6, not_seen: 2, href: "/p/lantern/changed" } });
     await open(f, "/p/lantern", (close) => <HereLinks frame={f} needs={f.banner!.needs.open} thing={null} close={close} />);
-    expect(text("#menu .gh")).toEqual(["Here · Lantern", "Product tools · Lantern", "Provost"]);
+    expect(text("#menu .gh")).toEqual(["Actions for Lantern", "Product tools · Lantern", "Provost"]);
     expect(entries("here")).toEqual(["Needs you here · 2", "Changed here · 6, 2 not seen", "History of Lantern"]);
     expect(entries("product")).toEqual(["Budget and dates", "Configure", "Limits", "The measures", "Cost figure", "From outside", "Variations, side by side", "Leaving"]);
   });
@@ -126,14 +126,16 @@ describe("the Menu, by place", () => {
     expect(entries("provost")).toEqual(["Products", "New Product", "Bring in a Product", "Coding agent sessions", "Machines", "Tokens", "Provost guide ↗", "Sign out"]);
     expect(root.querySelector("#menu .later, #menu [aria-disabled]")).toBeNull();
     expect(menu()!.textContent).not.toContain("Open a Product first");
-    // A page with an entry of its own at the glance: Here is there, headed with the place.
-    await open(frame([PRODUCTS]), "/terminals", () => (
+  });
+
+  it.each(["/", "/terminals"])("offers Stop all work directly after Sign out on %s", async (path) => {
+    await open(frame([PRODUCTS]), path, () => (
       <button class="go haltmany" type="button">
         Stop all work
       </button>
     ));
-    expect(text("#menu .gh")).toEqual(["Here · Coding agent sessions", "Provost"]);
-    expect(text("#menu .grp.here button")).toEqual(["Stop all work"]);
+    expect(root.querySelector("#menu summary")).toBeNull();
+    expect(text("#menu .provost button")).toEqual(["Sign out", "Stop all work"]);
   });
 
   it("holds before any read has answered: Provost's own entries, and no zone to say", async () => {
@@ -170,7 +172,7 @@ describe("the Menu, by place", () => {
   it("is headed with the variation in view at the place, as the breadcrumb says it", async () => {
     const line = { n: 5, main: false, letter: "B", of: { kind: "feature", id: "FEA-8" }, made_from: null };
     await open({ ...AT_FEA8, in_view: line } as unknown as Frame, "/p/lantern/f/FEA-8?v=5", (close) => <HereLinks frame={AT_FEA8} needs={0} thing="FEA-8" close={close} />);
-    expect(text("#menu .grp.here .gh")).toEqual(["Here · FEA-8 · B"]);
+    expect(text("#menu .grp.here .gh")).toEqual(["Actions for FEA-8 · B"]);
   });
 
   it("closed with Esc from inside, he is back on its button", async () => {

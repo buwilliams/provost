@@ -142,7 +142,7 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 .main .overviewHead .seedev:after{content:'↗'}
 .main .purpose{margin:7px 0 21px}
 .main .project,.main .scoreboard,.main .requestSummary,.main .prefs,.main .tablebox,.main .card,.main .newp{background:var(--cream);border:1px solid var(--line);border-radius:9px;overflow:hidden}
-.main .project,.main .scoreboard{display:grid;grid-template-columns:1.65fr repeat(4,minmax(0,1fr));margin:15px 0;gap:0}
+.main .project,.main .scoreboard{display:grid;grid-template-columns:1.65fr repeat(4,minmax(0,1fr));gap:0}
 .main .scoreboard{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 20px}
 .main .project a,.main .scoreboard a{background:transparent;color:inherit;text-decoration:none}
 .main .project a:hover,.main .scoreboard a:hover{background:var(--hover)}
@@ -302,5 +302,6 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 #menu.on{background:var(--cream);border:1px solid var(--line);top:calc(100% + 6px);width:min(290px,95vw)}
 #menu.on summary.gh{padding:8px 10px;color:var(--headline);font:600 14px/1.45 var(--sans);text-transform:none;letter-spacing:0;cursor:pointer}
 #menu.on summary.gh:hover,#menu.on a[role=menuitem]:hover{background:var(--hover)}
-#menu.on a[role=menuitem],#menu.on form button{padding:7px 10px}
+#menu.on a[role=menuitem],#menu.on form button,#menu.on .provost button.haltmany{padding:7px 10px}
+#menu.on .provost button.haltmany{color:var(--acc);font-size:14px}
 #menu.on b{font:500 14px/1.45 var(--sans)}

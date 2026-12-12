@@ -167,16 +167,17 @@ describe("the frame, drawn from a Frame", () => {
     expect(await foot()).toEqual([["zone record", "On this machine only: no remote is attached."]]);
   });
 
-  it("draws no banner at the glance, and says the kernel's zone once, at the Menu's foot", async () => {
+  it("keeps the time zone on the clock and out of the Products menu", async () => {
     draw(frame([PRODUCTS], { zone: "America/New_York" }));
     expect(root.querySelector("#banner")).toBeNull();
     expect(root.querySelector(".clock")).toBeNull();
     root.querySelector<HTMLButtonElement>(".menub")?.click();
     await new Promise((done) => setTimeout(done, 0));
-    expect(text("#menu .zone")).toEqual(["Times are in America/New_York (EDT)."]);
-    expect(root.querySelector("#menu")?.lastElementChild?.lastElementChild?.className).toBe("zone");
+    expect(root.querySelector("#menu")?.textContent).not.toContain("Times are in");
+    expect(root.querySelector("time.when")?.getAttribute("title")).toBe("America/New_York");
+    expect(text("time.when")[0]).toMatch(/ EDT$/);
     draw(frame([PRODUCTS]));
-    expect(text("#menu .zone")).toEqual(["Times are in UTC."]);
+    expect(root.querySelector("time.when")?.getAttribute("title")).toBe("UTC");
   });
 
   it("says 'not live' when the stream has dropped, and not otherwise", () => {

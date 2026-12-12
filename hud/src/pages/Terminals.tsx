@@ -47,7 +47,7 @@ export const page: PageDef<Runs> = {
   menu: (data, _route, at) =>
     data.runs.length === 0 ? null : (
       <HaltMany
-        label="Halt everything"
+        label="Stop all work"
         title="End every session here, and stop every agent of every Product; each Product is paused until you press Resume"
         again={() => {
           at.again();

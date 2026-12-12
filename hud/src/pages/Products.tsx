@@ -241,7 +241,7 @@ function View(props: PageProps<Glance>) {
   );
 }
 
-/** The Menu's one entry at the glance, under "Here": "Halt everything", while any Product has a run at work, as it stood on the page. */
+/** Offer Stop all work in the menu while any Product has a run at work. */
 function menu(data: Glance, _route: Route, at: MenuAt) {
   if (!data.page.products.some((p) => p.running > 0)) return null;
   return (
