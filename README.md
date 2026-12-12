@@ -21,7 +21,7 @@
 
 > As artificial intelligence becomes more capable, humans should be able to accomplish more with less effort while retaining their understanding and authority over the work.
 
-Understanding comes first. The **contract** organizes the work around what you want. The **metrics** condense many events into a few signals about progress. The **HUD** shows what needs attention and lets you follow a signal down to the evidence before you decide what to do.
+Understanding comes first. The **contract** organizes information around your intent and gives you a structure you can understand and navigate. The **metrics** condense many events into a few signals about progress. The **HUD** shows what needs attention and lets you follow a signal down to the evidence before you decide what to do.
 
 <p align="center"><img src="docs/readme/house.jpg" alt="A lamplit house in cross-section: dinner waits on the table in one room while a developer swats at paper-dart agents in the next" width="100%"><br><sub><i>"Dinner's ready." &nbsp;·&nbsp; "One sec, honey, agents are misbehaving."</i></sub></p>
 
@@ -49,16 +49,14 @@ Provost comes out of the lessons its author learned over the past three years of
 
 The most powerful lesson of the story is the interface. The interface is where a person and AI meet. A person can already do anything in a coding agent, but it is effortful and often unpleasant: "I could can everything I need to right here in this Claude Code session, but it is VERY effortful in large projects."
 
-In Provost the interface is two things, the contract and the HUD:
+The human interface combines the contract and the HUD. The contract serves two purposes.
 
-- **The contract** flows from the Human to Provost to the Agents. It is the unifying structure.
-- **The HUD** is what makes the effort low and comprehension easy.
+1. **Organize information around your intent.** Connect what you asked for to the work agents undertake and the evidence that it worked.
+2. **Give you a structure you can understand and navigate.** From an Outcome, find the Features that contribute to it. From a single Task, trace the work back to the reason it matters.
 
-The contract has one purpose: "The goal of the contract is to express human intent." It has levels because intent does: "User intent has levels (zoom in and out) so does the contract have levels." With a well-defined purpose, the one contract can be "human-friendly while also being an effective way to pass intent to agents".
+Agents report in those same terms even when they change how they organize the work. The [jobs](jobs.md) show how that works.
 
-The contract is for the human. Agents use it so you can understand the work in your own terms, however they organize it. The [jobs](jobs.md) show how that works.
-
-The contract sits under the roles and the jobs, "importantly and probably hidden". In software development it has two parts:
+The contract has two parts.
 
 | The project management structure | The metrics |
 |---|---|

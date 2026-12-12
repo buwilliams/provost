@@ -4,7 +4,7 @@
 
 **Understanding comes before deciding.** When you return to a Product, you should be able to tell what you asked for, what changed, how close you are, what happens next and whether anything needs you.
 
-The contract is for you. It organizes the work around your intent. The metrics summarize progress, and the HUD shows you what matters first. You can follow a summary to the evidence, question it or change direction at any level.
+The contract organizes information around your intent and gives you a structure you can understand and navigate. The metrics summarize progress, and the HUD shows you what matters first. You can follow a summary to the evidence, question it or change direction at any level.
 
 | Who | What they are responsible for |
 |---|---|
@@ -58,7 +58,7 @@ An intervention is any act of his that changes what the agents will do; looking 
 | What Provost does | Why it matters |
 |---|---|
 | **Make the work understandable at a glance.** Show what changed, how close each Product is to its Outcomes, Velocity, Pace, estimates and what needs attention (35, 36). | Velocity and Pace both appeared during the month, because he could not see what he needed. After the note that set it, Velocity still had to be asked for at check-ins 3 more times. |
-| **Keep the structure stable.** Let him move between Product, Outcomes, Releases, Features and Tasks (49, 50). | One skeleton of the method held through every rewrite; the names changed more than the frame. |
+| **Help him find his way through the work.** Keep the structure stable so he can move between Product, Outcomes, Releases, Features and Tasks and see how they relate (49, 50). | One skeleton of the method held through every rewrite; the names changed more than the frame. |
 | **Let him inspect and steer the work.** Show what changed, where to try it and how to correct, redirect, pause or resume it at the level he chooses (41, 52, 53). | See "Vet" above. |
 | **Give him one place to work across agents, models and sessions.** Keep the same terms and controls in the browser and terminal (46, 66). | In the last week he ran several short sessions and carried between them by hand (16 of 19 hand-overs). "Ignore message from the other session, it was doing the wrong thing." |
 | **Maintain the contract and the record.** Keep his words, agent interpretations, specifications, decisions and changes distinct. Preserve what was agreed and why (36). | The agent drafted every rewrite; he chose the order. Unasked, it also added: by its own note it had "added new rules beside the old ones and created ten contradictions". |

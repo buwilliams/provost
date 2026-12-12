@@ -4,7 +4,7 @@ The author has been thinking about the design process for Provost. Perhaps, he s
 
 > As artificial intelligence becomes more capable, humans should be able to accomplish more with less effort while retaining their understanding and authority over the work.
 
-Understanding comes first. The contract gives the work a familiar structure. Metrics compress many events into a few signals. The HUD shows you what matters at the level you choose, with the evidence close at hand. Together they let you decide whether to act.
+Understanding comes first. The contract organizes information around your intent and gives you a structure you can understand and navigate. Metrics compress many events into a few signals. The HUD shows you what matters at the level you choose, with the evidence close at hand. Together they let you decide whether to act.
 
 ## The six steps
 
@@ -30,7 +30,9 @@ As agents improve, revisit who does each job. An agent can judge how to achieve 
 
 ### 4. Designing a contract that works for all actors
 
-A contract is the one structure that all the actors work in. Its purpose: "The goal of the contract is to express human intent." In Provost it is the project management structure (Product > Outcomes > Releases > Features > Tasks) and two metrics, Velocity and Pace, the same from the person to Provost and from Provost to the agents. The README has it in full, under [The contract](README.md#the-contract).
+Design the contract around two questions. Can you see how the work relates to what you asked for? From any point, can you tell where you are, find the details and return to the larger goal?
+
+In Provost, people and agents share the same levels (Product > Outcomes > Releases > Features > Tasks) and two metrics, Velocity and Pace. The README has it in full, under [The contract](README.md#the-contract).
 
 ### 5. Designing the HUD for the person
 
