@@ -174,9 +174,7 @@ pub fn velocity_trend(rows: &Rows, moments: &[Ms]) -> Vec<TrendPoint> {
         .collect()
 }
 
-/// Where an Outcome stood at `at_ms`: its Features done, the newest run of its
-/// acceptance test, and whether it is achieved: every Feature done and its
-/// acceptance test passed. One with no acceptance test is not achieved.
+/// The latest acceptance check determines achievement. Feature counts describe implementation progress independently.
 pub fn outcome_standing(rows: &Rows, outcome: &str, at_ms: Ms) -> OutcomeStanding {
     let features: Vec<(&Feature, FeatureStatus)> = existing_features(rows, at_ms)
         .into_iter()
@@ -191,8 +189,7 @@ pub fn outcome_standing(rows: &Rows, outcome: &str, at_ms: Ms) -> OutcomeStandin
         Some(check) if check.failed > 0 || !check.features.iter().all(|f| f.passed) => TestStanding::Failed,
         Some(_) => TestStanding::None,
     };
-    // With no acceptance test it is not achieved: every Feature done is shown beside it, and is not the same.
-    let achieved = features_total > 0 && features_done == features_total && test == TestStanding::Passed;
+    let achieved = test == TestStanding::Passed;
     OutcomeStanding { features_done, features_total, test, achieved }
 }
 

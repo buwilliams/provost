@@ -4,7 +4,6 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sectionsOpenHere } from "./open_support";
 import type { Configure, DocRef } from "../src/api";
 import { page as broughtPage } from "../src/pages/Brought";
 import { page as configurePage, tabOf } from "../src/pages/Configure";
@@ -15,7 +14,7 @@ import { Doc } from "../src/parts/Doc";
 import { OtherDocs, docKind, docName, hasNoOtherPlace } from "../src/parts/Docs";
 import { parse } from "../src/router";
 import { bring, thimblePlace } from "./bring_made_up";
-import { Whole, fold } from "./draw_support";
+import { Whole } from "./draw_support";
 import { costRead } from "./figures_made_up";
 import { LANTERN, PRODUCTS, T0, banner, frame } from "./frame_made_up";
 import { feature, outcome, productPlace, release, task } from "./pages_made_up";
@@ -48,10 +47,6 @@ function put(selector: string, value: string): void {
   if (!box) throw new Error("no box at " + selector);
   box.value = value;
   box.dispatchEvent(new Event("input", { bubbles: true }));
-}
-/** Open (or close) a row of a list of documents, as he does: the row itself is the control. */
-function openRow(name: string): void {
-  root.querySelector<HTMLButtonElement>('.vd[data-doc="' + name + '"] button.vdw')!.click();
 }
 
 const ref = (name: string, revision = 1): DocRef => ({ name, revision, bytes: 40, changed_ms: T0 });
@@ -99,63 +94,45 @@ describe("the documents of a line, listed", () => {
     expect(LIST.map((doc) => doc.name).filter(hasNoOtherPlace)).toEqual(["way/working.md", "spec.md"]);
   });
 
-  it("reads the list from `spec read` with no name, for the line in view, and opens a row in place as its text", async () => {
+  it("reads the list from `spec read` with no name, for the line in view, and links to the selected document", async () => {
     const calls = docsKernel();
-    render(<OtherDocs page="made-up" first product="lantern" line={4} zone="UTC" can={false} title="Documents" />, root);
+    render(<OtherDocs page="made-up" product="lantern" line={4} zone="UTC" can={false} title="Documents" />, root);
     await until("the rows", () => root.querySelectorAll(".vd").length === 5);
     expect(calls[0]!.query.toString()).toBe("product=lantern&line=4");
-    expect(text(".vd button.vdw b")).toEqual(["Vision", "The way of working", "Your spec", "FEA-8", "OUT-2"]);
+    expect(text(".vd a.vdw b")).toEqual(["Vision", "The way of working", "Your spec", "FEA-8", "OUT-2"]);
     // What each is and when it changed; a kind that only repeats the name is not said twice.
-    expect(text(".vd button.vdw .file")[1]).toMatch(/^way\/working\.md · changed \d\d-\d\d$/);
-    expect(text(".vd button.vdw .file")[3]).toMatch(/^features\/FEA-8\.md · a Feature's · changed \d\d-\d\d$/);
+    expect(text(".vd a.vdw .file")[1]).toMatch(/^way\/working\.md · changed \d\d-\d\d$/);
+    expect(text(".vd a.vdw .file")[3]).toMatch(/^features\/FEA-8\.md · a Feature's · changed \d\d-\d\d$/);
     expect(root.querySelector(".doc.md")).toBeNull();
-    openRow("way/working.md");
+    expect(root.querySelector('.vd[data-doc="way/working.md"] a.vdw')!.getAttribute("href")).toBe("/p/lantern/configure?tab=documents&doc=way%2Fworking.md&v=4");
+    expect(text("section.sec .secw .f")).toEqual(["· 5"]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("reads only the selected document on the requested line and respects read-only permissions", async () => {
+    const calls = docsKernel();
+    render(<OtherDocs page="made-up" selected="way/working.md" product="lantern" line={4} zone="UTC" can={false} title="Documents" />, root);
     await until("the text", () => root.querySelector(".doc.md") !== null);
     expect(root.querySelector(".doc.md")!.textContent).toBe("One loop is one hour or less.");
-    expect(root.querySelector("pre.doc")).toBeNull();
-    // The document stands directly under its row: no card inside the Section's card, and no second heading that
-    // repeats the file's name (the row above says it).
-    expect(root.querySelector(".docs .card, .docs .fh")).toBeNull();
-    expect(root.querySelector('.vd[data-doc="way/working.md"] button.vdw')!.getAttribute("aria-expanded")).toBe("true");
-    // The Section's fact is what is in it, by name where they are few and by count past that: never a bare "1".
-    expect(text("section.sec .secw .f")).toEqual(["· 5"]);
-    // Choosing the row again closes it.
-    openRow("way/working.md");
-    await until("it is closed", () => root.querySelector(".doc.md") === null);
-    expect(root.querySelector('.vd[data-doc="way/working.md"] button.vdw')!.getAttribute("aria-expanded")).toBe("false");
-    openRow("way/working.md");
-    await until("the text again", () => root.querySelector(".doc.md") !== null);
     expect(calls[1]!.query.toString()).toBe("product=lantern&name=way%2Fworking.md&line=4");
-    // Where he may not write, nothing offers an edit.
     expect(root.querySelector("button.docedit")).toBeNull();
+    expect(root.querySelector("a.btn")?.getAttribute("href")).toBe("/p/lantern/configure?tab=documents&v=4");
   });
 
-  it("arrives with the one document open where the address names it: a link to a document shows that document", async () => {
-    docsKernel();
-    window.history.replaceState(null, "", "/p/lantern/configure?tab=documents&doc=way%2Fworking.md");
-    render(<OtherDocs page="made-up" first product="lantern" line={4} zone="UTC" can={false} title="Documents" />, root);
-    await until("the text", () => root.querySelector(".doc.md") !== null);
-    expect([...root.querySelectorAll(".vd button.vdw")].filter((row) => row.getAttribute("aria-expanded") === "true").map((row) => row.closest(".vd")!.getAttribute("data-doc"))).toEqual(["way/working.md"]);
-    window.history.replaceState(null, "", "/");
-  });
-
-  it("reads nothing until its Section is open, and says so where there is none", async () => {
+  it("lists metadata immediately and shows an empty state when nothing matches", async () => {
     const calls = kernelOf({ "GET /api/spec/read": () => ({ docs: [ref("vision.md")] }) });
-    render(<OtherDocs page="made-up" name="closed" product="lantern" line={null} zone="UTC" can only={hasNoOtherPlace} note="the way of working" />, root);
-    await tick();
-    expect(calls).toEqual([]);
-    expect(text("section.sec .secw .f")).toEqual(["· the way of working"]);
-    fold(root, "closed");
+    render(<OtherDocs page="made-up" product="lantern" line={null} zone="UTC" can only={hasNoOtherPlace} />, root);
     await until("the words", () => root.querySelector("p.fine")?.textContent === "There is none.");
-    await until("the fact", () => text("section.sec .secw .f")[0] === "· none");
+    expect(calls).toHaveLength(1);
+    expect(text("section.sec .secw .f")).toEqual(["· none"]);
     render(null, root);
-    render(<OtherDocs page="made-up" first product="lantern" line={null} zone="UTC" can title="Documents" only={hasNoOtherPlace} none="This Product has no document yet." />, root);
+    render(<OtherDocs page="made-up" product="lantern" line={null} zone="UTC" can title="Documents" only={hasNoOtherPlace} none="This Product has no document yet." />, root);
     await until("the words", () => root.querySelector("p.fine")?.textContent === "This Product has no document yet.");
   });
 
   it("says plainly when the list could not be had", async () => {
     kernelOf({ "GET /api/spec/read": () => ({ status: 503, body: { error: { code: "internal", message: "the record could not be read" } } }) });
-    render(<OtherDocs page="made-up" first product="lantern" line={null} zone="UTC" can title="Documents" />, root);
+    render(<OtherDocs page="made-up" product="lantern" line={null} zone="UTC" can title="Documents" />, root);
     await until("the refusal", () => root.querySelector(".err") !== null);
     expect(text(".err")).toEqual(["The documents could not be listed: the record could not be read"]);
   });
@@ -247,25 +224,17 @@ describe("his plain edit of a document", () => {
 });
 
 describe("where the documents stand", () => {
-  it("the Product's page lists the way of working and his spec under its vision, and each can be edited there", async () => {
+  it("Settings lists the way of working and the spec separately from the Product vision", async () => {
     docsKernel();
     const Product = productPage.View;
     render(<Product data={productPlace({ doc: ref("vision.md", 2) })} route={parse("/p/lantern", "?tab=settings")} again={() => {}} />, root);
-    // Folded until he asks: nothing is read for it before.
     const other = 'section.sec[data-section="other-documents"]';
     expect(text(other + " .secw .t")).toEqual(["Other documents"]);
-    expect(text(other + " .secw .f")).toEqual(["· those with no page of their own"]);
-    expect(root.querySelector(other)!.classList.contains("closed")).toBe(true);
-    fold(root, "other-documents");
     await until("the list", () => root.querySelectorAll(other + " .vd").length === 2);
-    expect(text(other + " .vd button.vdw b")).toEqual(["The way of working", "Your spec"]);
+    expect(text(other + " .vd a.vdw b")).toEqual(["The way of working", "Your spec"]);
     // Read, its fact is the documents by name: what is there, no more and no less.
     await until("the fact", () => text(other + " .secw .f")[0] === "· The way of working, Your spec");
     expect(text(other + " .secw .f")).toEqual(["· The way of working, Your spec"]);
-    // And it closes again (item 262).
-    fold(root, "other-documents");
-    await until("it is closed", () => root.querySelector(other + " .vd") === null);
-    // The vision is a Section of its own, closed until he opens it; its text is not read before.
     expect(root.querySelector('section.sec[data-section="vision"] .doc.md')).toBeNull();
     render(<Product data={productPlace({ doc: ref("vision.md", 2) })} route={parse("/p/lantern", "?tab=vision")} again={() => {}} />, root);
     await until("the vision", () => root.querySelector('section.sec[data-section="vision"] .doc.md') !== null);
@@ -280,17 +249,40 @@ describe("where the documents stand", () => {
     expect(root.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute("href")).toBe("/p/lantern/configure?v=3&tab=documents");
     await until("the rows", () => root.querySelectorAll('section.sec[data-section="documents"] .docs .vd').length === 5);
     expect(calls[0]!.query.toString()).toBe("product=lantern&line=3");
-    openRow("vision.md");
+    drawConfigure("?tab=documents&v=3&doc=vision.md");
     await until("the text", () => root.querySelector(".doc.md") !== null);
     expect(root.querySelector("button.docedit")).not.toBeNull();
   });
 
+  it("keeps a variation read-only when opening a direct document link", async () => {
+    const calls = docsKernel();
+    const locked = banner({ record: { ...banner().record, read_only: true, state: "not_holder" } });
+    drawConfigure("?tab=documents&doc=way%2Fworking.md&v=4", configure({ frame: frame([PRODUCTS, LANTERN], { banner: locked }) }));
+    await until("the document", () => root.querySelector(".doc.md") !== null);
+    expect(calls.map((call) => call.query.get("line"))).toEqual(["4", "4"]);
+    expect(root.querySelector("button.docedit")).toBeNull();
+    expect(root.querySelector(".configure a.btn")?.getAttribute("href")).toBe("/p/lantern/configure?tab=documents&v=4");
+  });
+
+  it("retains a draft but stops writes if a record becomes read-only", async () => {
+    const calls = docsKernel();
+    const address = "?tab=documents&doc=vision.md&v=3";
+    drawConfigure(address);
+    await until("the document", () => root.querySelector(".doc.md") !== null);
+    press("Edit");
+    await until("the draft", () => root.querySelector("textarea.doc") !== null);
+    put("textarea.doc", "My latest draft");
+    const locked = banner({ record: { ...banner().record, read_only: true, state: "not_holder" } });
+    drawConfigure(address, configure({ frame: frame([PRODUCTS, LANTERN], { banner: locked }) }));
+    expect(root.querySelector<HTMLTextAreaElement>("textarea.doc")?.value).toBe("My latest draft");
+    expect(root.querySelector<HTMLButtonElement>("form.docform button[type=submit]")?.disabled).toBe(true);
+    root.querySelector("form.docform")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(posts(calls)).toEqual([]);
+  });
+
   it("a Product brought in: 'Documents' leads to Configure's documents and 'Tasks' to its tasks", () => {
     const Brought = broughtPage.View;
-    // What it made is a Section of the page, closed on arriving: he has opened it on an earlier visit.
-    window.localStorage.setItem("provost.section.brought.made", "open");
     render(<Brought data={thimblePlace(bring())} route={parse("/p/thimble/brought", "")} again={() => {}} />, root);
-    window.localStorage.removeItem("provost.section.brought.made");
     const link = (what: string) => root.querySelector('.vdr[data-count="' + what + '"] a')!.getAttribute("href");
     expect([link("documents"), link("tasks")]).toEqual(["/p/thimble/configure?tab=documents", "/p/thimble/configure?tab=tasks"]);
   });
@@ -298,7 +290,7 @@ describe("where the documents stand", () => {
 
 describe("deleting, which is his alone and is done on the HUD", () => {
   it("a live Product: quiet at the foot of Configure; what goes is said first; only its name typed out deletes it", async () => {
-    sectionsOpenHere();
+
     const calls = kernelOf({ "POST /api/delete": () => ({ product: "lantern", deleted: true, remote_branch: "removed", said: "Provost's branch on the remote is removed, and what Provost kept on this machine is gone; the code there is untouched." }) });
     drawConfigure("", configure({ frame: frame([PRODUCTS, LANTERN], { banner: banner({ product: { ...banner().product, running: 2 } }) }) }));
     expect(root.querySelector("form.del")).toBeNull();
@@ -390,7 +382,7 @@ describe("deleting, which is his alone and is done on the HUD", () => {
   });
 
   it("a cost figure typed wrong: deleted from under 'Your last figure', after one confirm", async () => {
-    sectionsOpenHere();
+
     const calls = kernelOf({ "POST /api/delete": () => ({ kind: "cost", id: "COST-2", deleted: true }) });
     const again = vi.fn();
     const Cost = costPage.View;

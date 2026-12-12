@@ -627,6 +627,12 @@ impl App {
                     }
                     self.start_typing();
                 }
+                Effect::ListView(view) => {
+                    self.held_list = None;
+                    let list = self.stack.top_mut();
+                    list.sub = view;
+                    list.page = 0;
+                }
                 Effect::Sub(name) => {
                     // A reply's own screen ends the typing that asked for it.
                     if name.starts_with(say::SUBS) {

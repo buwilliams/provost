@@ -51,6 +51,4 @@
 :where(#app[data-page="tight"]) .btn{padding:0 11px}
 :where(#app[data-page="tight"]) #outs td.n,:where(#app[data-page="tight"]) #outs th.n{padding-right:12px}
 :where(#app[data-page="tight"]) dl.form{grid-template-columns:98px minmax(0,1fr)}
-:where(#app[data-page="tight"]) .nr{grid-template-columns:22px minmax(0,1fr) minmax(0,210px) 12px;gap:0 10px;padding-left:12px;padding-right:12px}
-:where(#app[data-page="tight"]) details.vd .in{padding-left:0}
 :where(#app[data-page="tight"]) .vg{grid-template-columns:minmax(0,1fr)}

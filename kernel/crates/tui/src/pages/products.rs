@@ -208,32 +208,6 @@ impl Products {
         screen.act(LetterAct::new(Letter::W, "Web", Press::sub(words::WEB, WEB)))
     }
 
-    /// What needs him across every Product: those that pause work first.
-    fn needs(&self, cx: &Cx) -> Screen {
-        let products = cx.data.at("page").list("products");
-        let mut asks: Vec<(&Value, &Value)> = products.iter().flat_map(|product| product.list("asks").iter().map(move |ask| (ask, product))).collect();
-        asks.sort_by_key(|(ask, _)| !ask.b("holds"));
-        let asks_none = asks.is_empty();
-        let mut rows: Vec<Row> = Vec::new();
-        let mut section = "";
-        for (ask, product) in asks {
-            let name = if ask.b("holds") { "Pauses work" } else { "Pauses nothing" };
-            if name != section {
-                section = name;
-                rows.push(Row::Section(name.to_owned()));
-            }
-            let mut label = Vec::new();
-            if ask.b("holds") {
-                label.push(loud("! "));
-            }
-            label.push(t(ask.s("question")));
-            rows.push(Row::Item(Item::bits(label).note(product.s("name")).go(ask.s("href"))));
-        }
-        let screen = Screen::list("Needs you", rows);
-        // What pauses work is the list's first section; no sentence says it again.
-        if asks_none { screen.say("Nothing needs you.") } else { screen }
-    }
-
     /// The rest of the first screen.
     fn more(&self, cx: &Cx) -> Screen {
         let mut items = vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new(crate::words::agent::SESSIONS).go("/terminals"), Item::new("Machines").go("/machines"), Item::new("Tokens").go("/tokens")];
@@ -286,6 +260,9 @@ impl Page for Products {
     }
 
     fn screen(&self, cx: &Cx, sub: &str) -> Option<Screen> {
+        if sub.starts_with("needs:") {
+            return Some(super::needs::list(cx, sub));
+        }
         if let Some(id) = sub.strip_prefix("shut:") {
             return self.shut(cx, id);
         }
@@ -294,7 +271,7 @@ impl Page for Products {
         }
         match sub {
             "" => Some(self.first(cx)),
-            "needs" => Some(self.needs(cx)),
+            "needs" => Some(super::needs::list(cx, sub)),
             "more" => Some(self.more(cx)),
             "make" => self.form.as_ref().map(MakeBox::screen),
             "signout" => Some(Screen::confirm(words::SIGN_OUT, "Sign out of Provost in this terminal: the password is asked for again at the next start.", Press::go(words::SIGN_OUT, "/signout"))),
@@ -303,6 +280,9 @@ impl Page for Products {
     }
 
     fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
+        if let Some(change) = super::needs::selection(act) {
+            return change;
+        }
         match act {
             "form:new" | "form:in" | "form:draft" => {
                 self.agent_draft = act == "form:draft";

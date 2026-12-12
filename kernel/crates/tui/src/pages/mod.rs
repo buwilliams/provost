@@ -210,6 +210,8 @@ pub enum Effect {
     DraftProduct(String),
     /// Opens another screen of the page (`Page::screen(cx, name)`), or one of the frame's: a new level.
     Sub(String),
+    /// Switch the current list's sort or filter in place. Its view stays on the stack while a row is open.
+    ListView(String),
     /// "See it on DEV": the kernel is asked for the window's one-time address (`window/open` with this body),
     /// and the address is shown on a screen of its own, as a link and as plain text (`crate::dev`).
     Screen(Value),

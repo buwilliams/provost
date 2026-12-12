@@ -1,5 +1,5 @@
 // /p/<product>/brought: what Provost is doing with a Product started from a spec or brought in, and what it made of
-// it for him to confirm: his answer is the first Section and the one open on arriving; what he reads to give it is
+// it for him to confirm: his answer appears first; what he reads to give it is
 // in the Sections under it. Every state is drawn from made-up data; nothing on the page is a figure of its own.
 
 import { render } from "preact";
@@ -12,8 +12,7 @@ import { bring, REMOTE, thimblePlace, WORDS } from "./bring_made_up";
 import { T0 } from "./frame_made_up";
 import { kernelOf, until } from "./speak_made_up";
 import type { Called } from "./speak_made_up";
-import { Whole, expectOneFirst, openSections, sections } from "./draw_support";
-import { foldTo } from "./open_support";
+import { Whole, expectSectionsVisible, sections } from "./draw_support";
 
 let root: HTMLElement;
 beforeEach(() => {
@@ -34,12 +33,7 @@ const button = (label: string) => [...root.querySelectorAll<HTMLButtonElement>("
 const sent = (calls: Called[]) => calls.filter((call) => call.method === "POST").map((call) => [call.path, call.body]);
 const DOCS = { docs: [{ name: "way/working.md", revision: 1, bytes: 446, changed_ms: T0 }, { name: "way/numbering.md", revision: 1, bytes: 255, changed_ms: T0 }] };
 
-/** The page's Sections, in the order drawn. */
-const ALL = ["reads-right", "made", "only-you", "ready", "wrote", "counts"];
-
-/** The page as he finds it once he has opened every Section on an earlier visit: what is inside each is drawn. */
 function draw(with_: Bring | null, again: () => void = () => {}, stored = false): void {
-  for (const name of ALL) window.localStorage.setItem("provost.section.brought." + name, "open");
   render(<Brought data={thimblePlace(with_, stored)} route={parse("/p/thimble/brought", "")} again={again} />, root);
 }
 
@@ -120,21 +114,15 @@ describe("what Provost made of it, for him to vet", () => {
     expect(root.querySelectorAll(".brought [style]").length).toBe(0);
   });
 
-  it("lists the documents the study wrote, and opens one in place, drawn", async () => {
-    const calls = kernelOf({ "GET /api/spec/read": (call) => (call.query.get("name") === null ? DOCS : { doc: DOCS.docs[0], text: "# How Thimble works today\n" }) });
+  it("links directly to each document without reading the files first", () => {
+    const calls = kernelOf({});
     draw(bring());
-    expect(text('section.sec[data-section="wrote"] .sech')).toEqual(["▾What Provost wrote · 2 documents"]);
+    expect(text('section.sec[data-section="wrote"] .sech')).toEqual(["What Provost wrote · 2 documents"]);
     expect(text(".found > p.fine")).toEqual(["How it works today, as Provost wrote it down."]);
-    expect(text(".found summary b")).toEqual(["Working", "Numbering"]);
-    expect(text(".found summary span").slice(0, 2)).toEqual(["way/working.md", "way/numbering.md"]);
-    await until("the list of documents is read", () => calls.length === 1);
-    const first = root.querySelector<HTMLDetailsElement>(".found details")!;
-    first.open = true;
-    first.dispatchEvent(new Event("toggle"));
-    await until("the document is read", () => root.querySelector(".found .doc.md") !== null);
-    expect(text(".found .doc.md h3.md-h1")).toEqual(["How Thimble works today"]);
-    expect(root.querySelector(".found pre.doc")).toBeNull();
-    expect(calls[1]!.query.toString()).toBe("product=thimble&name=way%2Fworking.md");
+    expect(text(".found a b")).toEqual(["Working", "Numbering"]);
+    expect(text(".found a .file")).toEqual(["way/working.md", "way/numbering.md"]);
+    expect(root.querySelector(".found a")!.getAttribute("href")).toBe("/p/thimble/configure?tab=documents&doc=way%2Fworking.md");
+    expect(calls).toHaveLength(0);
   });
 
   it("says where the one list of what was judged is, with no ask and no tick for each", () => {
@@ -247,17 +235,14 @@ describe("what Provost made of it, for him to vet", () => {
     expect(root.querySelector(".standing")!.textContent!.trim()).toBe("Paused from the start, as you asked: no work has started. Resume starts it.");
   });
 
-  it("folds the documents of the tree into one line for each kind", () => {
+  it("lists each document without folding large groups", () => {
     kernelOf({ "GET /api/spec/read": () => DOCS });
     const features = Array.from({ length: 9 }, (_, n) => ({ name: "features/FEA-" + (n + 1) + ".md", revision: 1, bytes: 100 }));
     const found = [{ name: "way/how-it-works-today.md", revision: 1, bytes: 446 }, { name: "study.md", revision: 1, bytes: 300 }, { name: "outcomes/OUT-1.md", revision: 1, bytes: 90 }, ...features];
     draw(bring({ found }));
-    // What Provost wrote about it, and the one Outcome's document, are listed singly; nine Features are one line.
-    expect(text(".found > details > summary b")).toEqual(["How it works today", "The study", "OUT-1", "9 Features"]);
-    expect(text(".found details.fold > summary .file")).toEqual(["one document each, carried over as its files had them"]);
-    expect(text(".found details.fold > summary em")).toEqual(["List them"]);
-    expect(text(".found details.fold .in summary b")).toEqual(features.map((_, n) => "FEA-" + (n + 1)));
-    expect(root.querySelector<HTMLDetailsElement>(".found details.fold")!.open).toBe(false);
+    expect(text(".found h3")).toEqual(["1 Outcome", "9 Features"]);
+    expect(text(".found a b")).toEqual(["How it works today", "The study", "OUT-1", ...features.map((_, n) => "FEA-" + (n + 1))]);
+    expect(root.querySelector(".found details")).toBeNull();
     expect(sections(root)).toEqual(["reads-right", "made", "only-you", "wrote", "counts"]);
   });
 
@@ -269,7 +254,7 @@ describe("what Provost made of it, for him to vet", () => {
       { release: null, name: null, href: null, dated: false, features: 16 },
     ];
     draw(bring({ halted: true, halted_from_start: true, ready, runs_cents: 1107 }));
-    expect(text('section.sec[data-section="ready"] .sech')).toEqual(["▾The work that stands ready · 41 Features"]);
+    expect(text('section.sec[data-section="ready"] .sech')).toEqual(["The work that stands ready · 41 Features"]);
     expect(text(".ready > p.fine")).toEqual(["The coordinator chooses where to start. Work is paused. Resume starts it."]);
     expect([...root.querySelectorAll(".ready .vdr")].map((row) => [row.querySelector("b")!.textContent, row.querySelector(".ok")!.textContent])).toEqual([
       ["REL-2", "2 Features"],
@@ -285,29 +270,27 @@ describe("what Provost made of it, for him to vet", () => {
     expect(root.querySelector("p.cost")).toBeNull();
   });
 
-  it("on arriving his answer is the one Section open; each other says one short fact, and one he opens stays open on his next visit", async () => {
+  it("shows all sections together with a short fact on each", () => {
     kernelOf({ "GET /api/spec/read": () => DOCS });
     arrive(bring({ asks: [REMOTE] }));
     expect(text("#navbar .tabs a.on")).toEqual(["What Provost made of it"]);
     expect(sections(root)).toEqual(["reads-right", "made", "only-you", "wrote", "counts"]);
-    expectOneFirst(root);
-    expect(openSections(root)).toEqual(["reads-right"]);
+    expectSectionsVisible(root);
     expect(text("section.sec .sech")).toEqual([
-      "▾Does it read right? · to confirm",
-      "▸What Provost made · 4 Features · from commit 4c1d9e0",
-      "▸What only you can give · 1",
-      "▸What Provost wrote · 2 documents",
-      "▸Its own counts beside Provost's · 1 differs",
+      "Does it read right? · to confirm",
+      "What Provost made · 4 Features · from commit 4c1d9e0",
+      "What only you can give · 1",
+      "What Provost wrote · 2 documents",
+      "Its own counts beside Provost's · 1 differs",
     ]);
     expect(root.querySelector('section.sec[data-section="counts"] .f.loud')).not.toBeNull();
-    // Closed, a Section reads nothing: the list of documents is asked for only when he opens it.
-    expect(root.querySelector(".found")).toBeNull();
+    expect(root.querySelector(".found")).not.toBeNull();
     expect(text(".dec > b")).toEqual(["Your answer:"]);
-    await foldTo(root, "only-you", true);
-    expect(root.querySelector('section.sec[data-section="only-you"] button.secw')?.getAttribute("aria-expanded")).toBe("true");
+
+    expect(root.querySelector('section.sec[data-section="only-you"] button.secw')).toBeNull();
     render(null, root);
     render(<Whole def={broughtPage} data={thimblePlace(bring({ asks: [REMOTE] }), false)} route={parse("/p/thimble/brought", "")} />, root);
-    expect(openSections(root)).toEqual(["reads-right", "only-you"]);
+    expectSectionsVisible(root);
     expect(root.querySelectorAll(".asks .vdr").length).toBe(1);
   });
 

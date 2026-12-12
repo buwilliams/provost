@@ -1,7 +1,7 @@
 // What changed, for him to vet: what the agents made, as one list with two tabs: the product itself
 // (what he would see on DEV) and the project management (the documents and the plan), each grouped by the
 // Feature it is for. His own acts and Provost's bookkeeping are not listed. What he has not seen comes first;
-// "Open" shows a change in place with git's difference and marks it seen; the "confirmed" tick is his alone.
+// "Open" shows a single change with git's difference and marks it seen; the "confirmed" tick is his alone.
 // The two tabs are in the navigation bar; each tab is one list, so its Section has a header line and no fold.
 
 import type { ComponentChildren } from "preact";
@@ -12,6 +12,8 @@ import type { NavDef, PageDef, PageProps, Tab } from "../frame/page";
 import { lineOf } from "../frame/page";
 import { stampOf } from "../format";
 import { tabHref } from "../parts/head";
+import { usePagination } from "../parts/Collection";
+import { oneLine } from "../parts/question";
 import { Section } from "../parts/Section";
 import { DiffText, SeeOnDev, VetTick, changeWords, commitNote, devTag, devWords, movedWords, variationTag } from "../parts/changes";
 import type { Route } from "../router";
@@ -75,7 +77,13 @@ function listFact(rows: ChangeRow[]): string {
   if (rows.length === 0) return "none";
   const not_seen = rows.filter((row) => row.seen_ms === null).length;
   const not_vetted = rows.filter((row) => row.vetted_ms === null).length;
-  return rows.length + " \u00b7 " + (not_seen === 0 ? "all seen" : not_seen + " not seen") + " \u00b7 " + (not_vetted === 0 ? "all confirmed by you" : not_vetted === rows.length ? "none confirmed" : rows.length - not_vetted + " confirmed by you");
+  return (
+    rows.length +
+    " \u00b7 " +
+    (not_seen === 0 ? "all seen" : not_seen + " not seen") +
+    " \u00b7 " +
+    (not_vetted === 0 ? "all confirmed by you" : not_vetted === rows.length ? "none confirmed" : rows.length - not_vetted + " confirmed by you")
+  );
 }
 
 interface RowActs {
@@ -98,7 +106,7 @@ function Row(props: { row: ChangeRow; acts: RowActs }) {
   const open = acts.opened === row.id;
   const tag = devTag(row);
   const moved = movedWords(row);
-  const links = [...row.features, ...row.tasks];
+  const links = open ? [...row.features, ...row.tasks] : [];
   const difference = open && acts.data.difference !== undefined && acts.data.difference.change === row.id ? acts.data.difference : null;
   return (
     <li class={open ? "open" : undefined} data-change={row.id}>
@@ -108,10 +116,10 @@ function Row(props: { row: ChangeRow; acts: RowActs }) {
         {row.seen_ms === null && <span class="tag">not seen</span>}
       </span>
       <span class="t">
-        {changeWords(row)}
+        {open ? changeWords(row) : oneLine(row.kind === "commit" && row.title ? row.title : changeWords(row), 90)}
         {variationTag(row) !== null && <span class="vn">{variationTag(row)}</span>}
-        {commitNote(row) !== null ? <span class="cmt"> &middot; {commitNote(row)}</span> : row.commit !== null && <span class="ids"> &middot; {row.commit.short}</span>}
-        {moved.length > 0 && <span class="chg"> &middot; {moved.join("; ")}</span>}
+        {open && (commitNote(row) !== null ? <span class="cmt"> &middot; {commitNote(row)}</span> : row.commit !== null && <span class="ids"> &middot; {row.commit.short}</span>)}
+        {moved.length > 0 && <span class="chg"> &middot; {open ? moved.join("; ") : oneLine(moved.join("; "), 70)}</span>}
         {links.length > 0 && (
           <span class="ids">
             {" "}
@@ -135,11 +143,11 @@ function Row(props: { row: ChangeRow; acts: RowActs }) {
       </span>
       <span class="act">
         {open ? (
-          <a class="go" href={addressWith(acts.here, null)}>
-            Close
+          <a class="go btn sm" href={addressWith(acts.here, null)}>
+            Back
           </a>
         ) : (
-          <a class="go" href={addressWith(acts.here, row.id)} title="Show it here, with what was changed">
+          <a class="go btn sm" href={addressWith(acts.here, row.id)} title="View the full change">
             Open &rsaquo;
           </a>
         )}
@@ -157,7 +165,11 @@ function Row(props: { row: ChangeRow; acts: RowActs }) {
             )}
             {row.vetted_ms !== null && <> &middot; confirmed by you {stampOf(row.vetted_ms, acts.zone)}</>}
           </p>
-          {difference !== null ? <DiffText difference={difference} /> : <p class="fine nodiff">{row.has_difference ? "Reading what it changed…" : "There is no difference to show for this change."}</p>}
+          {difference !== null ? (
+            <DiffText difference={difference} />
+          ) : (
+            <p class="fine nodiff">{row.has_difference ? "Reading what it changed…" : "There is no difference to show for this change."}</p>
+          )}
         </div>
       )}
     </li>
@@ -179,16 +191,20 @@ export function byThing(rows: ChangeRow[]): { thing: ThingLink | null; rows: Cha
   return [...parts.filter((part) => part.thing !== null), ...parts.filter((part) => part.thing === null)];
 }
 
-/** One tab's list, as its Section: the rows he has not seen (and the one he has open), then the rest folded under "N more you have seen". */
+/** The address selects one change. On the list, unseen changes come first. */
 function Group(props: { name: string; title: string; rows: ChangeRow[]; acts: RowActs; right: ComponentChildren; lead?: ComponentChildren }) {
-  const [unfolded, setUnfolded] = useState(false);
-  const first = props.rows.filter((row) => row.seen_ms === null || row.id === props.acts.opened);
-  const rest = props.rows.filter((row) => !first.includes(row));
-  const fold = first.length > 0 && rest.length > 0 && !unfolded;
-  const shown = fold ? first : props.rows;
+  const selected = props.rows.find((row) => row.id === props.acts.opened);
+  const rows = selected ? [selected] : [...props.rows.filter((row) => row.seen_ms === null), ...props.rows.filter((row) => row.seen_ms !== null)];
+  const { visible: shown, pager } = usePagination(rows);
   return (
-    <Section page="changed" name={props.name} title={props.title} fact={listFact(props.rows)} right={props.right} first>
-      {props.lead}
+    <Section
+      page="changed"
+      name={props.name}
+      title={selected ? "Change details" : props.title}
+      fact={selected ? undefined : listFact(props.rows)}
+      right={selected ? undefined : props.right}
+    >
+      {!selected && props.lead}
       <ul class="cl chl">
         {shown.length === 0 && (
           <li>
@@ -215,14 +231,8 @@ function Group(props: { name: string; title: string; rows: ChangeRow[]; acts: Ro
             ))}
           </>
         ))}
-        {fold && (
-          <li class="fold">
-            <button class="more" type="button" onClick={() => setUnfolded(true)}>
-              {rest.length} more you have seen
-            </button>
-          </li>
-        )}
       </ul>
+      {pager}
     </Section>
   );
 }
@@ -302,20 +312,20 @@ function View(props: PageProps<Changed>) {
   // Nothing floats between the bar and the content.
   const devLine = (
     <div class="devline">
-        <span class={dev.state === "not_known" ? "loud" : undefined} title={dev.short !== null ? "DEV serves the commit " + dev.short : undefined}>
-          {devWords(dev, frame.zone)}
+      <span class={dev.state === "not_known" ? "loud" : undefined} title={dev.short !== null ? "DEV serves the commit " + dev.short : undefined}>
+        {devWords(dev, frame.zone)}
+      </span>
+      <span class="only" title="A commit made by hand, outside Provost's runs, is not in this list.">
+        Listed here: what the agents made.
+      </span>
+      {dev.state === "no_dev" && product !== null && (
+        <span class="r">
+          <a class="go" href={pageUnder(product.href, "configure?tab=stands")}>
+            Give its address in Configure
+          </a>
         </span>
-        <span class="only" title="A commit made by hand, outside Provost's runs, is not in this list.">
-          Listed here: what the agents made.
-        </span>
-        {dev.state === "no_dev" && product !== null && (
-          <span class="r">
-            <a class="go" href={pageUnder(product.href, "configure?tab=stands")}>
-              Give its address in Configure
-            </a>
-          </span>
-        )}
-      </div>
+      )}
+    </div>
   );
   return (
     <>

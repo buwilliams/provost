@@ -101,16 +101,16 @@ describe("words from the record are drawn as text", () => {
     expect(root.querySelector("p.asked")?.textContent).toBe(EVIL);
   });
 
-  it("an ask's question, what it means and where it is, in the list", () => {
+  it("an ask's question and scope in the list", () => {
     const data = needsRead([ask(1, { holds: true, question: EVIL, default: EVIL, means: EVIL, raised_by: EVIL, thing: { kind: "product", id: "lantern", name: EVIL, href: "/p/lantern" } })]);
     render(<needsPage.View data={data} route={parse("/p/lantern/needs", "")} again={nothing} />, root);
-    drawnAsText(3);
+    drawnAsText(2);
     expect(root.querySelector("tbody td:nth-child(2) a")?.firstChild?.textContent).toBe(EVIL);
   });
 
   it("a history row's cause, command, who, and what changed", () => {
     const row = entry(142, { cause: EVIL, command: EVIL, who: { kind: "agent", name: EVIL }, changed: [{ kind: "feature", id: "FEA-8", field: EVIL, from: EVIL, to: EVIL }] });
-    render(<historyPage.View data={historyRead([row])} route={parse("/p/lantern/history", "")} again={nothing} />, root);
+    render(<historyPage.View data={historyRead([row])} route={parse("/p/lantern/history", "?change=142")} again={nothing} />, root);
     drawnAsText(6);
     expect(root.querySelector("td .cause")?.textContent).toBe(EVIL);
   });

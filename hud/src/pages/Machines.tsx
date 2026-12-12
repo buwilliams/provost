@@ -1,5 +1,5 @@
 // Machines: where runs work. The page is the list: this machine first, then each other machine whose runner calls
-// this kernel, one row each (its name, whether it is heard, its runs). A row opens in place, by the address
+// this kernel, one row each (its name, whether it is heard, its runs). A row leads to a dedicated screen
 // (`/machines?machine=<id>`): what it has free, the lines on it, its limits, and End. "+ Add a machine" at the list's
 // head opens the form in place. A machine's token is shown once, inside the command that starts its runner, and is
 // never kept by this page.
@@ -56,7 +56,7 @@ export function startCommand(command: string, secret: string): string {
   return command.split("<the token>").join(secret);
 }
 
-/** The machine opened in place, from the address: `?machine=<id>`. */
+/** The machine selected by the address `?machine=<id>`. */
 export function openedOf(route: Route): string | null {
   const at = route.address.indexOf("?");
   return at < 0 ? null : new URLSearchParams(route.address.slice(at)).get("machine");
@@ -125,8 +125,8 @@ function LineRow(props: { line: MachineRow["lines"][number]; others: MachineRow[
   );
 }
 
-/** One machine of the list: a row, always; opened, what it has free, its lines and its limits beneath, and End. */
-function Machine(props: { machine: MachineRow; all: MachineRow[]; zone: string; open: boolean; route: Route; again: () => void }) {
+/** A list row or the selected machine's details, including its limits and End action. */
+function Machine(props: { machine: MachineRow; all: MachineRow[]; zone: string; detail: boolean; route: Route; again: () => void }) {
   const m = props.machine;
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -172,10 +172,10 @@ function Machine(props: { machine: MachineRow; all: MachineRow[]; zone: string; 
       </li>
     );
   }
-  if (!props.open) {
+  if (!props.detail) {
     return (
       <li class="mach" data-machine={m.id}>
-        <a class="mrow" href={addressWith(props.route, m.id)} aria-expanded="false" title={"Open " + m.name + ": what it has free, its lines, its limits"}>
+        <a class="mrow" href={addressWith(props.route, m.id)} title={"Open " + m.name + ": what it has free, its lines, its limits"}>
           {row}
           <span class="chev" aria-hidden="true">
             &rsaquo;
@@ -185,11 +185,9 @@ function Machine(props: { machine: MachineRow; all: MachineRow[]; zone: string; 
     );
   }
   return (
-    <li class="mach open" data-machine={m.id}>
+    <li class="mach detail" data-machine={m.id}>
       <div class="mhead">
-        <a class="mrow" href={addressWith(props.route, null)} aria-expanded="true" title={"Close " + m.name}>
-          {row}
-        </a>
+        <div class="mrow">{row}</div>
         {!m.here && m.token !== null && (
           <button class="btn sm end" type="button" disabled={busy} onClick={() => void end()} title="Strike its token: its runner is refused from then on">
             End
@@ -338,7 +336,8 @@ function View(props: PageProps<MachinesRead>) {
   // This machine first, as the kernel gives it; a machine he ended goes last.
   const rows = [...machines.filter((m) => m.state !== "ended"), ...machines.filter((m) => m.state === "ended")];
   const others = machines.filter((m) => !m.here && m.state !== "ended").length;
-  const opened = openedOf(props.route);
+  const selected = openedOf(props.route);
+  const detail = rows.find((machine) => machine.id === selected && machine.state !== "ended");
   // The form stays on the page while a token it made is still shown: that is shown once.
   const form = adding || made !== null;
   return (
@@ -346,19 +345,20 @@ function View(props: PageProps<MachinesRead>) {
       <Section
         page="machines"
         name="machines"
-        title="Machines"
-        fact={machines.length + " \u00b7 where runs work \u00b7 " + (others === 0 ? "every run works on this machine" : others + (others === 1 ? " other machine" : " other machines") + " beside this one")}
-        right={
+        title={detail ? "Machine details" : "Machines"}
+        fact={detail ? null : machines.length + " \u00b7 where runs work \u00b7 " + (others === 0 ? "every run works on this machine" : others + (others === 1 ? " other machine" : " other machines") + " beside this one")}
+        right={detail ? (
+          <a class="btn" href={addressWith(props.route, null)}>All machines</a>
+        ) : (
           <button class="add addmach" type="button" aria-expanded={form} onClick={() => setAdding(true)}>
             + Add a machine
           </button>
-        }
-        first
+        )}
       >
         {form && <Add made={made} machines={machines} setMade={setMade} close={() => setAdding(false)} again={props.again} />}
         <ul class="machs">
-          {rows.map((machine) => (
-            <Machine key={machine.id} machine={machine} all={machines} zone={zone} open={machine.id === opened} route={props.route} again={props.again} />
+          {(detail ? [detail] : rows).map((machine) => (
+            <Machine key={machine.id} machine={machine} all={machines} zone={zone} detail={!!detail} route={props.route} again={props.again} />
           ))}
         </ul>
       </Section>

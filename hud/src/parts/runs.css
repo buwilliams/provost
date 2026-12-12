@@ -32,6 +32,7 @@ p.atwork a{text-decoration:underline;text-decoration-color:var(--und);text-under
 p.atwork span+span::before{content:"·";margin:0 8px;color:var(--mut)}
 
 /* a run's page */
+dl.runfacts .report{max-width:76ch;overflow-wrap:anywhere}
 dl.form.runfacts{grid-template-columns:150px minmax(0,1fr);margin-top:2px}
 .card.part{scroll-margin-top:12px}
 .card.part .fh .n{margin-left:auto;font-weight:400;text-transform:none;letter-spacing:0;color:var(--mut)}
@@ -55,9 +56,6 @@ table.evts td.r.bad{color:var(--acc);font-weight:600}
 table.evts tr.pv td.k{color:var(--ink);font-weight:600}
 table.evts tr.pv td{background:var(--tint)}
 table.evts tr:last-child td{border-bottom:0}
-table.evts details summary{cursor:pointer;list-style:none;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-table.evts details summary::after{content:"  more";color:var(--mut);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-table.evts details[open] summary{display:none}
 table.evts .cut{color:var(--mut);font-size:11.5px}
 table.commits td.act{text-align:right;white-space:nowrap}
 table.commits td.id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:500}
@@ -68,7 +66,6 @@ table.commits button.go{background:none;border-width:0 0 1px;padding:0;font-fami
 button.go.haltmany{background:none;border-width:0 0 1px;padding:0;font-family:inherit;cursor:pointer}
 p.earlier{font-size:12px;color:var(--mut);margin:4px 0 6px 10px}
 p.earlier button.go{background:none;border-width:0 0 1px;padding:0;font-family:inherit;cursor:pointer;color:var(--ink)}
-table.evts details.res summary{font-size:11.5px;color:var(--mut);cursor:pointer}
 
 /* where the work stands: a strip of small figures at the head of the Runs section */
 dl.workstrip{display:flex;flex-wrap:wrap;gap:6px 28px;margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid var(--line2)}
@@ -80,3 +77,6 @@ dl.workstrip dd a{color:inherit;text-decoration:underline;text-decoration-color:
 dl.workstrip dd button.go{font:inherit;font-size:12.5px;font-weight:650;color:var(--ink);background:none;border-width:0 0 1px;border-style:solid;border-color:var(--und);padding:0;margin-left:8px;cursor:pointer}
 .runs.bare .more{margin-top:10px}
 .runs.bare .err{margin:8px 0 0}
+
+table.evts .res{margin-top:5px;border-left:2px solid var(--line);padding-left:8px;color:var(--ink2)}
+table.evts pre.evt{max-height:20em;overflow:auto}

@@ -3,7 +3,7 @@
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Whole, sections } from "./draw_support";
-import { everySectionOpen, factOf, titles } from "./open_support";
+import { factOf, titles } from "./open_support";
 import type { Configure, StandingRow } from "../src/api";
 import { page as configurePage, releaseNote, releaseSpent, tabOf } from "../src/pages/Configure";
 import { parse } from "../src/router";
@@ -14,7 +14,7 @@ import type { Called } from "./speak_made_up";
 
 let root: HTMLElement;
 beforeEach(() => {
-  everySectionOpen();
+
   root = document.createElement("div");
   document.body.appendChild(root);
   window.history.replaceState(null, "", "/p/lantern/configure");
@@ -260,7 +260,7 @@ describe("Configure", () => {
     // A tab that is one list: its header line has no control.
     expect(titles(root)).toEqual(["Outcomes"]);
     expect(factOf(root, "outcomes")).toBe("2");
-    expect(root.querySelector("section.sec button.secw")!.getAttribute("aria-expanded")).toBe("true");
+    expect(root.querySelector("section.sec button.secw")).toBeNull();
     expect(text("thead th")).toEqual(["Outcome", "Name", "Features done", ""]);
     expect(text("td", rowOf("OUT-2"))).toEqual(["OUT-2", "Sharing", "4 of 6", "Change"]);
     expect(text(".secr .add")).toEqual(["+ Add Outcome"]);

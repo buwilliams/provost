@@ -9,7 +9,7 @@ import { ApiError, change, read } from "../api";
 import type { DocRef, SpecRead } from "../api";
 import { stampOf } from "../format";
 import { Markdown, isMarkdown } from "./Markdown";
-import { Section, useHold } from "./Section";
+import { Section } from "./Section";
 import "./parts.css";
 import "./docs.css";
 
@@ -45,20 +45,14 @@ export function docFact(doc: DocRef, zone: string): string {
   return doc.name + " \u00b7 changed " + stampOf(doc.changed_ms, zone).slice(0, 5);
 }
 
-/**
- * A document as a Section (item 262): the header line names it and says its file and when it changed; open, the
- * document is shown whole, at the page's width, with no scrolling box around it. "Edit" stands at the header's
- * right while it is open. Closed, nothing is read. A thing with no document has the Section too, saying "none
- * written yet": its screen is never left blank, and where a document would be is where he looks for it.
- * `page` and `name` are what the Section remembers by; `title` is "Vision" on a Product and "Its document" elsewhere.
- */
-export function DocSection(props: { page: string; name: string; title: string; first?: boolean; product: string; doc: DocRef | null; line: number | null; zone: string; edit?: boolean; again?: () => void }) {
+/** A document and its edit controls, or an explicit empty state. */
+export function DocSection(props: { page: string; name: string; title: string; product: string; doc: DocRef | null; line: number | null; zone: string; edit?: boolean; again?: () => void }) {
   const [asked, setAsked] = useState(0);
   const [editing, setEditing] = useState(false);
   const doc = props.doc;
   if (doc === null) {
     return (
-      <Section page={props.page} name={props.name} title={props.title} first={props.first} fact="none written yet">
+      <Section page={props.page} name={props.name} title={props.title} fact="none written yet">
         <p class="fine nodoc">No document is written for it yet.</p>
       </Section>
     );
@@ -68,12 +62,10 @@ export function DocSection(props: { page: string; name: string; title: string; f
       page={props.page}
       name={props.name}
       title={props.title}
-      first={props.first}
-      initiallyOpen={props.page==="feature"?true:undefined}
       fact={<span title={"revision " + doc.revision + ", changed " + stampOf(doc.changed_ms, props.zone)}>{docFact(doc, props.zone)}</span>}
       right={
         props.edit === true && !editing ? (
-          <button class="lnk docedit" type="button" onClick={() => setAsked((n) => n + 1)}>
+          <button class="btn sm docedit" type="button" onClick={() => setAsked((n) => n + 1)}>
             Edit
           </button>
         ) : undefined
@@ -127,8 +119,6 @@ export function Doc(props: { product: string; doc: DocRef | null; line: number |
     if (props.edit === true && editing === null) setEditing({ text: text.text, revision: Math.max(text.doc.revision, doc.revision), theirs: null });
   }, [askEdit, text]);
   const isEditing = editing !== null;
-  // His text, not saved: a Section around this keeps it when he closes the Section.
-  useHold(isEditing);
   useEffect(() => {
     props.onEditing?.(isEditing);
   }, [isEditing]);
@@ -138,7 +128,7 @@ export function Doc(props: { product: string; doc: DocRef | null; line: number |
   const shown = text.state === "read" && text.doc.name === doc.name && text.doc.revision >= doc.revision ? text.doc : doc;
 
   async function save(): Promise<void> {
-    if (editing === null || busy) return;
+    if (editing === null || busy || !props.edit) return;
     setBusy(true);
     setRefused(null);
     try {
@@ -174,7 +164,7 @@ export function Doc(props: { product: string; doc: DocRef | null; line: number |
             revision {shown.revision} &middot; changed {stampOf(shown.changed_ms, props.zone)}
           </span>
           {props.edit === true && editing === null && text.state === "read" && (
-            <button class="lnk docedit" type="button" onClick={() => setEditing({ text: text.text, revision: shown.revision, theirs: null })}>
+            <button class="btn sm docedit" type="button" onClick={() => setEditing({ text: text.text, revision: shown.revision, theirs: null })}>
               Edit
             </button>
           )}
@@ -211,7 +201,7 @@ export function Doc(props: { product: string; doc: DocRef | null; line: number |
             </>
           )}
           <div class="btns">
-            <button class="btn p sm" type="submit" disabled={busy}>
+            <button class="btn p sm" type="submit" disabled={busy || !props.edit}>
               {editing.theirs !== null ? "Save mine again" : "Save"}
             </button>
             <button
@@ -225,7 +215,11 @@ export function Doc(props: { product: string; doc: DocRef | null; line: number |
             >
               Cancel
             </button>
-            <span class="fine">Written at once, as yours, as revision {editing.revision + 1}.</span>
+            {props.edit ? (
+              <span class="fine">Written at once, as yours, as revision {editing.revision + 1}.</span>
+            ) : (
+              <span class="fine">This Product is now read-only. You can still copy your draft.</span>
+            )}
           </div>
           {refused !== null && (
             <p class="err" role="alert">

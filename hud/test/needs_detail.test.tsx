@@ -8,8 +8,6 @@ import { parse } from "../src/router";
 import { ask, needsRead } from "./pages_made_up";
 import { kernelOf, say, type, until } from "./speak_made_up";
 import type { Called } from "./speak_made_up";
-import { expectOneFirst, openSections, sections } from "./draw_support";
-import { foldTo, openAll } from "./open_support";
 
 let root: HTMLElement;
 beforeEach(() => {
@@ -31,7 +29,6 @@ const Need = needPage.View;
 const ACTS = ".dec button:not(.tell-link)";
 const REC = 'section.sec[data-section="record-words"]';
 const TCH = 'section.sec[data-section="touches"]';
-const NOTHING = 'section.sec[data-section="say-nothing"]';
 const FEA9 = { kind: "feature", id: "FEA-9", name: "Invite a reader by name", href: "/p/lantern/f/FEA-9" };
 const TSK10 = { kind: "task", id: "TSK-10", name: "Invite a reader by e-mail", href: "/p/lantern/t/TSK-10" };
 const REL3 = { kind: "release", id: "REL-3", name: "Later", href: "/p/lantern/r/REL-3" };
@@ -61,50 +58,66 @@ describe("one thing that needs him", () => {
     expect(tailOf("REL-3 has no dates")).toBe("needs you: REL-3 has no dates");
   });
 
-  it("draws the question, whether it holds the work, where it is, the record's words, what it touches and the default", async () => {
+  it("shows a concise question, default and impact once, with the answer and links to the work", () => {
     draw(read(CHOICE));
-    // His answer is the first Section and the one open on arriving; what he reads to give it is closed under it.
-    expect(sections(root)).toEqual(["answer", "record-words", "touches", "say-nothing"]);
-    expectOneFirst(root);
-    expect(openSections(root)).toEqual(["answer"]);
-    expect(text("section.sec .sech")).toEqual(["▾Your answer · pauses nothing", "▸The record's words · raised by builder 03-20", "▸What it touches · 2 things", "▸If you say nothing · the default stands"]);
-    expect(text(ACTS)).toEqual(["Answer", "Keep the default", "Later", "Dismiss"]);
-    await openAll(root);
-    expect(text(".ph h2")).toEqual(["Sort by title or by date added?"]);
-    // The breadcrumb's "Needs" goes back to the list: the head has no link of its own.
-    expect(root.querySelector(".ph a")).toBeNull();
-    expect(text(".pbar .pill")).toEqual(["pauses nothing"]);
-    expect(text(".pbar")[0]).toBe("pauses nothing a choice · at FEA-9 Invite a reader by name · ASK-2");
+    expect(text("section.sec .sech")).toEqual(["Your answer", "Related work"]);
+    expect(text("h1")).toEqual([CHOICE.question]);
+    expect(root.textContent!.split(CHOICE.question)).toHaveLength(2);
+    expect(text(".pbar .pill")).toEqual(["Can wait"]);
+    expect(text(".askid")).toEqual(["ASK-2"]);
     expect(root.querySelector(".pbar a")?.getAttribute("href")).toBe("/p/lantern/f/FEA-9");
-    expect(text(REC + " .quote")).toEqual(["Sort by title or by date added?"]);
-    expect(text(REC + " .q1")).toEqual(["The list is built sorted by date added."]);
-    expect(text(REC + " .sub2")).toEqual(["Raised by builder, 03-20 14:20 · the run that raised it"]);
-    expect(root.querySelector(REC + " .sub2 a")?.getAttribute("href")).toBe("/p/lantern/run/RUN-7");
+    expect(text(".meaning")).toEqual([CHOICE.means]);
+    expect(text(".sub2")[0]).toContain("Raised by builder, 03-20 14:20");
+    expect(root.querySelector(".sub2 a")?.getAttribute("href")).toBe("/p/lantern/run/RUN-7");
     expect(text(TCH + " dt")).toEqual(["FEA-9", "TSK-10"]);
     expect([...root.querySelectorAll(TCH + " dd a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/f/FEA-9", "/p/lantern/t/TSK-10"]);
-    expect(text(NOTHING + " dd")).toEqual(["By date added", "The work goes on without it."]);
+    expect(text(".dflt")).toEqual(["By date added"]);
     expect(text(ACTS)).toEqual(["Answer", "Keep the default", "Later", "Dismiss"]);
     expect(root.querySelectorAll(".said textarea").length).toBe(1);
-    // Provost is named once: the one sentence at the foot, whose words open "Provost Agent".
-    expect(text(".dec > span")).toEqual(["Or say it to the Provost Agent. Answered, you are back at the list."]);
     expect(text(".dec .tell-link")).toEqual(["Provost Agent"]);
-    expect(root.textContent).not.toContain("on the right");
-    expect(root.textContent!.split("Provost").length - 1).toBe(1);
-    expect(root.querySelectorAll("[style]").length).toBe(0);
+    expect(root.querySelectorAll("[style], .sech button, details").length).toBe(0);
   });
 
-  it("says so where it holds the work, is his alone, has no default, or ran on its default", async () => {
+  it("keeps a long request after the answer, with real lists, context and no repeated title", () => {
+    const question = "Which readers can share?\n\n**Options**\n\n- Everyone\n- Invited readers only";
+    const means = "Current evidence\n\n" + "One check failed. ".repeat(30) + "Last detail.";
+    draw(read({ ...CHOICE, question, means }, { touches: [] }));
+    expect(text("h1")).toEqual(["Which readers can share?"]);
+    expect(root.textContent!.split("Which readers can share?")).toHaveLength(2);
+    expect(text("section.sec .sech")).toEqual(["Your answer", "Details", "Why it matters"]);
+    expect(text(REC + " .doc strong")).toEqual(["Options"]);
+    expect(text(REC + " .doc li")).toEqual(["Everyone", "Invited readers only"]);
+    expect(text('[data-section="meaning"] .doc')[0]).toContain("Last detail.");
+    expect(root.querySelector(TCH)).toBeNull();
+  });
+
+  it("shows the complete original as readable text when even the first sentence needs shortening", () => {
+    const question = "Should we " + "share another book with our readers ".repeat(20) + "this weekend?";
+    draw(read({ ...CHOICE, question }));
+    expect(text("h1")[0]!.length).toBeLessThanOrEqual(110);
+    expect(text("h1")[0]!.endsWith("…")).toBe(true);
+    expect(text(REC + " .doc")).toEqual([question]);
+  });
+
+  it("shows what holds up work, needs the owner, has no default, or ran on one", () => {
     draw(read(ask(1, { holds: true, his_alone: true, kind: "dates", thing: REL3 })));
-    expect(text("section.sec .f.loud")).toEqual(["· pauses work"]);
-    expect(text(NOTHING + " .sech")).toEqual(["▸If you say nothing · there is no default"]);
-    await foldTo(root, "say-nothing", true);
-    expect(text(".pbar")[0]).toBe("pauses work dates only you can set · at REL-3 Later · ASK-1");
-    expect(text(NOTHING + " dd")).toEqual(["There is none: only your word settles it.", "The work that needs this is paused until you answer."]);
+    expect(text(".pbar .pill")).toEqual(["Holding up work"]);
+    expect(text(".pbar a")).toEqual(["REL-3"]);
+    expect(text(".sub2")[0]).toContain("Only you can answer");
+    expect(text('section.sec[data-section="answer"] .f')).toEqual(["· No default"]);
     expect(text(ACTS)).toEqual(["Answer", "Later", "Dismiss"]);
     draw(read({ ...CHOICE, ran_on_default: true }));
-    expect(text(".pbar .pill")).toEqual(["yours to confirm"]);
-    expect(text('section.sec[data-section="answer"] .f')).toEqual(["· ran on its default"]);
-    expect(text(NOTHING + " dd")[1]).toBe("The work went on by the default.");
+    expect(text(".pbar .pill")).toEqual(["To confirm"]);
+    expect(text(".defaultChoice b")).toEqual(["Default used"]);
+    expect(text(".dflt")).toEqual([CHOICE.default]);
+  });
+
+  it("confirms a default already used on a variation, preserving the ability to undo it", async () => {
+    const calls = kernelOf({ "POST /api/vetted": () => ({ marked: [CHOICE.id] }) });
+    render(<Need data={read({ ...CHOICE, ran_on_default: true })} route={parse("/p/lantern/needs/ASK-2", "?v=2")} again={() => {}} />, root);
+    button("Keep the default").click();
+    await until("back at the list", atList);
+    expect(sent(calls)).toEqual([["/api/vetted", { product: "lantern", line: 2, ask: "ASK-2" }]]);
   });
 
   it("decides by the default", async () => {
@@ -144,7 +157,7 @@ describe("one thing that needs him", () => {
 
     const again = vi.fn();
     draw(read({ ...CHOICE, state: "parked" }), again);
-    expect(text(".pbar .pill")).toEqual(["for later"]);
+    expect(text(".pbar .pill")).toEqual(["For later"]);
     expect(text(ACTS)).toEqual(["Answer", "Keep the default", "Bring it back", "Dismiss"]);
     button("Bring it back").click();
     await until("the page reads again", () => again.mock.calls.length === 1);
@@ -165,9 +178,9 @@ describe("one thing that needs him", () => {
     // Dismissed, its page says so and offers only the way back; a parked one can be dismissed too.
     const again = vi.fn();
     draw(read({ ...CHOICE, state: "dismissed", decided_ms: 1_770_000_000_000 }), again);
-    expect(text(".pbar .pill")).toEqual(["dismissed by you"]);
+    expect(text(".pbar .pill")).toEqual(["Dismissed"]);
     expect(text(ACTS)).toEqual(["Bring it back"]);
-    expect(text(".dec")[0]).toContain("It was not answered, and it pauses nothing.");
+    expect(text(".dec")[0]).toContain("Work continues without an answer.");
     button("Bring it back").click();
     await until("the page reads again", () => again.mock.calls.length === 1);
     expect(sent(calls)).toEqual([
@@ -217,13 +230,13 @@ describe("one thing that needs him", () => {
   it("gives one box suited to the ask: on a dates ask the dates form, with 'Later' and the way to answer in words beside it", () => {
     draw(read(ask(1, { holds: true, his_alone: true, kind: "dates", gives: "date", thing: REL3 }), { touches: [REL3, FEA9] }));
     expect(root.querySelectorAll("form.dt").length).toBe(1);
-    expect(text("form.dt .fh")).toEqual(["Set them here"]);
+    expect(text("form.dt th")).toEqual(["Release", "Start", "Due"]);
     expect(root.querySelector("textarea")).toBeNull();
-    expect(text("form.dt button")).toEqual(["Save them"]);
+    expect(text("form.dt button")).toEqual(["Save dates"]);
     expect(text(ACTS)).toEqual(["Later", "Dismiss", "Answer in words instead"]);
     // No default and no words box: nothing "for every time" would go with.
     expect(root.querySelector(".dec label.al")).toBeNull();
-    expect(text(".dec > span")).toEqual(["Or say it to the Provost Agent. Answered, you are back at the list."]);
+    expect(text(".dec > span")).toEqual(["Or answer through the Provost Agent."]);
     expect(root.textContent).not.toContain("on the right");
   });
 
@@ -287,14 +300,18 @@ describe("one thing that needs him", () => {
     expect(sent(calls)).toEqual([["/api/decide", { product: "lantern", ask: "ASK-5", answer: "It came to about six hundred dollars." }]]);
   });
 
-  it("an ask that ran on its default sends him back to the Section it is listed in, 'Yours to confirm', on the Needs you tab", async () => {
-    const ran = ask(2, { question: "Sort by title or by date added?", default: "By date added", kind: "choice", state: "decided", ran_on_default: true, vetted_ms: null });
-    kernelOf({ "POST /api/decide": () => decided(ran) });
+  it("a new answer can replace an applied default and takes the owner back to the single list", async () => {
+    const ran = ask(2, { question: "Sort by title or by date added?", default: "By date added", kind: "choice", state: "open", ran_on_default: true, vetted_ms: null });
+    const calls = kernelOf({ "POST /api/decide": () => decided(ran) });
     draw(read(ran));
     type(root.querySelector<HTMLTextAreaElement>(".said textarea")!, "By title.");
     await until("Answer can be pressed", () => !button("Answer").disabled);
     button("Answer").click();
-    await until("he is back at the Section it is listed in", () => window.location.pathname === "/p/lantern" && window.location.search === "?tab=needs" && window.location.hash === "#yours-to-confirm");
+    await until("back at the list", atList);
+    expect(sent(calls)).toEqual([["/api/decide", { product: "lantern", ask: "ASK-2", answer: "By title." }]]);
+    draw(read({ ...ran, state: "decided", answer: "By title." }));
+    expect(text(".dec .was")).toEqual(["By title."]);
+    expect(root.querySelector(".said")).toBeNull();
   });
 
   it("an ask about dates that names no Release is answered in words", () => {
@@ -316,7 +333,8 @@ describe("one thing that needs him", () => {
   it("links to the cost page where a figure answers it", () => {
     draw(read(ask(5, { gives: "figure", kind: "figure", thing: null })));
     expect(root.querySelector(".card.fig a")?.getAttribute("href")).toBe("/p/lantern/cost?ask=ASK-5");
-    expect(text(".pbar")[0]).toBe("pauses nothing figure · at Lantern · ASK-5");
+    expect(text(".pbar .pill")).toEqual(["Can wait"]);
+    expect(text(".pbar")[0]).toContain("Lantern");
   });
 
   it("gives a secret from a password box that is emptied at once, and never draws its value", async () => {
@@ -349,8 +367,9 @@ describe("one thing that needs him", () => {
     expect(root.querySelector("textarea")).toBeNull();
     expect(text(ACTS)).toEqual(["Later", "Dismiss"]);
     expect(root.querySelector(".dec label.al")).toBeNull();
-    expect(text(".dec > span")).toEqual(["A secret is given in its own box, never in words. Anything else about it is said to the Provost Agent."]);
-    expect(text(".pbar")[0]).toBe("pauses work a secret only you have · at FEA-9 Invite a reader by name · ASK-4");
+    expect(text(".dec > span")).toEqual(["Use the secure field above. Never send secrets to the Provost Agent."]);
+    expect(text(".pbar .pill")).toEqual(["Holding up work"]);
+    expect(text(".pbar a")).toEqual(["FEA-9"]);
     expect(root.querySelector("form.secret input.sec")).not.toBeNull();
   });
 
@@ -384,9 +403,9 @@ describe("one thing that needs him", () => {
 
   it("draws one that is answered with its answer and nothing to press, and one kept on its default with a way back", async () => {
     draw(read({ ...CHOICE, state: "decided", answer: "By title", decided_ms: CHOICE.raised_ms + 3600000, settled_by: "STD-2" }));
-    expect(text(".pbar .pill")).toEqual(["answered"]);
+    expect(text(".pbar .pill")).toEqual(["Answered"]);
     expect(text(".dec .was")).toEqual(["By title"]);
-    expect(text(".dec")[0]).toContain("Settled 03-20 15:20. By what stands, STD-2.");
+    expect(text(".dec")[0]).toContain("Settled 03-20 15:20. Answered by rule STD-2.");
     expect(root.querySelector(".dec a")?.getAttribute("href")).toBe("/p/lantern/configure?tab=stands");
     expect(root.querySelectorAll(".dec button, .said, form").length).toBe(0);
 
@@ -394,24 +413,21 @@ describe("one thing that needs him", () => {
     const again = vi.fn();
     draw(read({ ...CHOICE, state: "decided", ran_on_default: true, vetted_ms: CHOICE.raised_ms + 60000 }), again);
     expect(text(".dec .was")).toEqual(["The default: By date added"]);
-    button("put it back").click();
+    button("Undo confirmation").click();
     await until("the page reads again", () => again.mock.calls.length === 1);
     expect(sent(calls)).toEqual([["/api/vetted", { product: "lantern", ask: "ASK-2", undo: true }]]);
   });
 
-  it("a Section he opens stays open on his next visit, at any ask", async () => {
+  it("ignores stale collapsed section preferences and always draws related work", () => {
+    window.localStorage.setItem("provost.section.need.touches", "closed");
     draw(read(CHOICE));
-    await foldTo(root, "touches", true);
-    render(null, root);
-    draw(read(ask(1, { holds: true, his_alone: true, kind: "dates", thing: REL3 })));
-    expect(openSections(root)).toEqual(["answer", "touches"]);
-    expect(root.querySelector(TCH + " button.secw")?.getAttribute("aria-expanded")).toBe("true");
+    expect(text(TCH + " dt")).toEqual(["FEA-9", "TSK-10"]);
+    expect(root.querySelector(TCH + " button.secw")).toBeNull();
   });
 
   it("draws every word an agent wrote as text", async () => {
     const evil = '<img src=x onerror="window.struck=true"><script>window.struck=true</script>';
     draw(read(ask(2, { question: evil, means: evil, default: evil, kind: evil, raised_by: evil, thing: { ...FEA9, name: evil } }), { raised: { by: evil, at_ms: 0, run_href: null }, touches: [{ ...TSK10, name: evil }] }));
-    await openAll(root);
     expect(root.querySelectorAll("script, img, [onerror]").length).toBe(0);
     expect(root.textContent!.split("<script>").length - 1).toBeGreaterThanOrEqual(6);
   });

@@ -12,7 +12,7 @@ import { page as taskPage } from "../src/pages/Task";
 import { parse } from "../src/router";
 import { Whole } from "./draw_support";
 import { banner } from "./frame_made_up";
-import { ask, doc, entry, feature, featurePlace, historyRead, kernel, needsRead, outcomePlace, productPlace, releasePlace, task, taskPlace } from "./pages_made_up";
+import { ask, doc, entry, feature, featurePlace, historyRead, kernel, needsRead, outcome, outcomePlace, productPlace, releasePlace, task, taskPlace } from "./pages_made_up";
 import { work } from "./runs_made_up";
 
 let root: HTMLElement;
@@ -62,7 +62,7 @@ describe("the Product", () => {
     const data = productPlace({ work: work({ hold: "paused", hold_since_ms: Date.UTC(2026, 2, 21, 11, 2) }) });
     // On the Runs tab, at the head of its first Section, with Resume beside it; the Section's fact says it too.
     render(<Product data={data} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
-    expect(text("section.sec#work .sech")).toEqual(["▾Work details · paused · none running"]);
+    expect(text("section.sec#work .sech")).toEqual(["Work details · paused · none running"]);
     expect(text("dl.workstrip [data-figure=hold]")).toEqual(["Pausedby you since 11:02 Resume"]);
     expect(text("dl.workstrip [data-figure=hold] button.resume")).toEqual(["Resume"]);
     // No sentence says it on the Product tab: there it is the banner's mark.
@@ -142,6 +142,19 @@ describe("the Outcome", () => {
     expect(hrefs("tr.lk:not(.grp) td.id a")).toEqual(["/p/lantern/f/FEA-3", "/p/lantern/f/FEA-15", "/p/lantern/f/FEA-7", "/p/lantern/f/FEA-8", "/p/lantern/f/FEA-9", "/p/lantern/f/FEA-12"]);
   });
 
+  it("counts Outcomes without Features and shows acceptance independently of Feature progress",()=>{
+    const standalone = outcome(2,{features_total:0,features_done:0,test:"passed",achieved:true});
+    const data=productPlace({outcomes:[standalone,outcome(3,{features_total:0,features_done:0,test:"failed"}),outcome(4,{test:"passed",achieved:true})]});
+    render(<productPage.View data={data} route={parse("/p/lantern","")} again={nothing}/>,root);
+    expect(text(".scoreboard .metric b")[0]).toBe("2 of 3 achieved");
+    render(<productPage.View data={data} route={parse("/p/lantern","?tab=outcomes")} again={nothing}/>,root);
+    expect(text('td[data-name=Result]')).toEqual(["Achieved","Missed","Achieved"]);
+    expect(root.textContent).not.toContain("0 of 0");
+    render(<Outcome data={outcomePlace({thing:standalone,features:[]})} route={at} again={nothing}/>,root);
+    expect(text(".evidence h2")).toEqual(["Achieved"]);
+    expect(root.textContent).not.toContain("0 of 0");
+  });
+
   it("says in one line whether it is achieved", () => {
     render(<Outcome data={outcomePlace()} route={at} again={nothing} />, root);
     // Where it stands is short words over its title; no line stands under the title (item 262), and how many
@@ -150,7 +163,7 @@ describe("the Outcome", () => {
     expect(text(".hd h1")).toEqual(["OUT-2Sharing"]);
     expect(root.querySelector(".hd .one")).toBeNull();
     expect(root.querySelector(".pbar")).toBeNull();
-    expect(root.querySelector(".hd .kind span")!.getAttribute("title")).toBe("An Outcome is achieved when every Feature is done and each acceptance test passed.");
+    expect(root.querySelector(".hd .kind span")!.getAttribute("title")).toBe("An Outcome is achieved when its latest acceptance test passes. Features are optional.");
     expect(text("#navbar .tabs a")).toEqual(["Outcome", "Features", "Runs"]);
     expect(hrefs("#navbar .tabs a")).toEqual(["/p/lantern/o/OUT-2", "/p/lantern/o/OUT-2?tab=features", "/p/lantern/o/OUT-2?tab=runs"]);
     // It has variations of its own (item 249): they are in the bar, on every tab.
@@ -168,7 +181,7 @@ describe("the Outcome", () => {
     await tick();
     await tick();
     expect(k.asked).toEqual(["/api/runs?product=lantern&thing=OUT-2"]);
-    expect(text("section.sec[data-section=runs] .secw")).toEqual(["▾Runs · of OUT-2, newest first"]);
+    expect(text("section.sec[data-section=runs] .secw")).toEqual(["Runs · of OUT-2, newest first"]);
     expect(text(".runs.bare .fine")).toEqual(["Nothing has run for OUT-2 yet."]);
     expect(outcomePage.first?.(outcomePlace(), parse("/p/lantern/o/OUT-2", "?tab=runs"))).toBeNull();
     expect(outcomePage.first?.(outcomePlace(), features)).toBe("/p/lantern/f/FEA-3");
@@ -186,19 +199,14 @@ describe("the Release", () => {
     expect(text(".hd h1")).toEqual(["REL-2Shelves"]);
     // No line under the title repeats its dates and budget: "Budget and dates", directly under, says them once.
     expect(root.querySelector(".hd .one")).toBeNull();
-    // Its Velocity is a Section, closed on arriving, with the figure as its fact; opened, it is term by term.
-    expect(text("section.sec[data-section=velocity].closed .secw")).toEqual(["▸Velocity · +0.121 ~ · behind"]);
+    // The figure and its terms are visible together.
+    expect(text("section.sec[data-section=velocity] .secw")).toEqual(["Velocity · +0.121 ~ · behind"]);
     expect(root.querySelector("section.sec[data-section=velocity] abbr.approx")?.getAttribute("title")).toMatch(/^about: /);
-    expect(root.querySelector(".facts")).toBeNull();
-    render(null, root);
-    window.localStorage.setItem("provost.section.release.velocity", "open");
-    render(<Release data={releasePlace()} route={at} again={nothing} />, root);
-    window.localStorage.removeItem("provost.section.release.velocity");
     expect(text(".facts > div > b")).toEqual(["REL-2", "+0.121 ~", "0.525", "0.558 ~", "0.667", "0.778"]);
     expect(text(".facts > div:nth-child(4)")).toEqual(["0.558 ~cost used: $699.50 spent, budget $1,000.00, $320.00 of it before it began"]);
     // No sentence under the title (item 262): how it stands is the first Section, with what it has spent and its dates as its fact.
     expect(root.querySelector(".pbar")).toBeNull();
-    expect(text("section.sec#budget .sech")).toEqual(["▾Budget and dates · $699.50 spent of $1,000.00 · 2026-03-11 to 03-30"]);
+    expect(text("section.sec#budget .sech")).toEqual(["Budget and dates · $699.50 spent of $1,000.00 · 2026-03-11 to 03-30"]);
     // Where it stands is three small figures, not a sentence.
     expect(root.querySelector("section.sec#budget p.stands")).toBeNull();
     expect(text("section.sec#budget dl.stands dt")).toEqual(["Features done", "Spent since it began", "It is"]);
@@ -294,7 +302,7 @@ describe("the Feature", () => {
 
     // The Feature tab: whether it is done (its latest checks) and its document.
     render(<Feature data={featurePlace()} route={at} again={nothing} />, root);
-    expect(text("section.sec[data-section=checks].open .secw")).toEqual(["▾Verification · 1 passed"]);
+    expect(text("section.sec[data-section=checks] .secw")).toEqual(["Verification · 1 passed"]);
     expect(root.querySelector(".h2r, p.atwork")).toBeNull();
     expect(text(".checks li")).toEqual(["CHK-5fullThe full check: passedby checker · 03-19 10:00 · 14 min"]);
     expect(root.querySelector("table.tasks")).toBeNull();
@@ -307,7 +315,7 @@ describe("the Feature", () => {
     expect(featurePage.first?.(featurePlace(), tasksAt)).toBe("/p/lantern/t/TSK-6?f=FEA-8");
 
     expect(root.querySelector(".findings")).toBeNull();
-    expect(text("section.sec[data-section=tasks] .secw")).toEqual(["▾Tasks · 0 open, 2 finished or dropped"]);
+    expect(text("section.sec[data-section=tasks] .secw")).toEqual(["Tasks · 0 open, 2 finished or dropped"]);
   });
 
   it("lists on its Runs tab all its runs, read by the Feature itself, then its passes", async () => {
@@ -317,7 +325,7 @@ describe("the Feature", () => {
     await tick();
     await tick();
     expect(k.asked).toEqual(["/api/runs?product=lantern&thing=FEA-8"]);
-    expect(text("section.sec .secw")).toEqual(["▾Runs · none at work", "▸Passes · none yet"]);
+    expect(text("section.sec .secw")).toEqual(["Runs · none at work", "Passes · none yet"]);
     expect(featurePage.first?.(featurePlace(), parse("/p/lantern/f/FEA-8", "?tab=runs"))).toBeNull();
   });
 
@@ -338,7 +346,7 @@ describe("the Feature", () => {
     expect(text(".doc.md h3.md-h1")).toEqual(["FEA-8"]);
     expect(text(".doc.md p")).toEqual(["A reader can leave a comment."]);
     // The document is a Section: its header says its file and when it changed, and "Edit" stands at its right.
-    expect(text("section.sec[data-section=document] .sech")).toEqual(["▾Specification · features/FEA-8.md · changed 03-19"]);
+    expect(text("section.sec[data-section=document] .sech")).toEqual(["Specification · features/FEA-8.md · changed 03-19"]);
     expect(text("section.sec[data-section=document] .secr")).toEqual(["Edit"]);
 
     render(<Feature data={featurePlace({ doc: doc("features/gone.md") })} route={at} again={nothing} />, root);
@@ -364,7 +372,7 @@ describe("the Task", () => {
     expect(text(".hd .one")).toEqual(["Finished · made in loop LOOP-4, which landed 03-20 08:55"]);
     expect(root.querySelector(".pbar")).toBeNull();
     // The Task tab is what is owed alone: the table of the Feature's Tasks is the Feature's Tasks tab.
-    expect(text("section.sec .secw")).toEqual(["▾What is owed · finished"]);
+    expect(text("section.sec .secw")).toEqual(["What is owed · finished"]);
     expect(text("section.sec[data-section=owed] .secb p.asked").length).toBe(1);
     expect(root.querySelector("table.tasks")).toBeNull();
     expect(root.textContent).not.toContain("The Tasks of FEA-8");
@@ -394,7 +402,7 @@ describe("the Task", () => {
     await tick();
     await tick();
     expect(k.asked).toEqual(["/api/runs?product=lantern&thing=TSK-6"]);
-    expect(text("section.sec .secw")).toEqual(["▾Runs · of TSK-6, newest first"]);
+    expect(text("section.sec .secw")).toEqual(["Runs · of TSK-6, newest first"]);
     expect(root.querySelector("table.tasks, .asked")).toBeNull();
   });
 
@@ -422,16 +430,11 @@ describe("what needs him", () => {
       ask(2, { default: "The link is enough." }),
       ask(3, { state: "parked", thing: null }),
     ];
-    // Each group is a Section; he has opened the two that come closed, on an earlier visit.
-    for (const name of ["pauses-nothing", "for-later"]) window.localStorage.setItem("provost.section.needs." + name, "open");
     render(<Needs data={needsRead(asks)} route={at} again={nothing} />, root);
-    // No heading and no sentence stand over the list; "Yours to confirm" is the Section at its foot, folded.
-    expect(root.querySelector(".ph")).toBeNull();
-    expect(text("section.sec .sech .t")).toEqual(["For later","Decisions and variations"]);
-    expect(text("tbody td:last-child")).toEqual(["Holding up work","Can wait"]);
-    expect(text("tbody small,.nr .w small")).toEqual(["It stays outside the figures.", "If you say nothing: The link is enough.", "Put off by you."]);
-    expect(hrefs("tbody td:first-child a,a.nr")).toEqual(["/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-3"]);
-    expect(text("tbody td:nth-child(3),.nr .pl")).toEqual(["REL-3 · Later", "FEA-9 · Invite a reader by name", "Lantern"]);
+    expect(text("tbody td:last-child")).toEqual(["Holding up work","Can wait","For later"]);
+    expect(text("tbody td:nth-child(2)")).toEqual(["When is REL-3 due?", "Question 2?", "Question 3?"]);
+    expect(hrefs("tbody td:first-child a")).toEqual(["/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-3"]);
+    expect(text("tbody td:nth-child(3)")).toEqual(["REL-3 · Later", "FEA-9 · Invite a reader by name", "Lantern"]);
     expect(root.textContent).not.toContain("arrive at a later step");
   });
 
@@ -440,8 +443,7 @@ describe("what needs him", () => {
     data.frame.banner = banner({ needs: { open: 0, holding: 0, href: "/p/lantern/needs" } });
     render(<Needs data={data} route={at} again={nothing} />, root);
     expect(text(".needs .fine.none")[0]).toContain("Nothing pending.");
-    expect(text("section.sec .sech .t")).toEqual(["Decisions and variations"]);
-    expect(root.querySelectorAll(".nr").length).toBe(0);
+    expect(root.querySelector("table.requests")).toBeNull();
   });
 });
 
@@ -465,14 +467,21 @@ describe("history", () => {
     expect(root.querySelector(".older")).toBeNull();
   });
 
-  it("folds a large entry's things and changes behind their count, so a load stays one row with every link kept", () => {
+  it("summarizes a large import and opens all its changes and links at a stable address", () => {
     const things = Array.from({ length: 9 }, (_, i) => ({ kind: "feature", id: "FEA-" + (i + 1), name: null, href: "/p/lantern/f/FEA-" + (i + 1) }));
     const changed = things.map((thing) => ({ kind: "feature", id: thing.id, field: "status", from: null, to: "planned" }));
-    render(<History data={historyRead([entry(9, { command: "load", things, changed }), entry(8)])} route={parse("/p/lantern/history", "")} again={nothing} />, root);
-    expect(text("table.hist tbody tr:nth-child(1) details.many summary")).toEqual(["9 changes", "9 things"]);
-    expect(root.querySelectorAll("table.hist tbody tr:nth-child(1) td.t details a").length).toBe(9);
-    expect(root.querySelectorAll("table.hist tbody tr:nth-child(1) td.g details .chg").length).toBe(9);
-    expect(root.querySelector("table.hist tbody tr:nth-child(2) details")).toBeNull();
+    const data = historyRead([entry(9, { command: "load", things, changed }), entry(8)]);
+    const path = "/p/lantern/history";
+    render(<History data={data} route={parse(path, "?thing=FEA-1")} again={nothing} />, root);
+    expect(text("tr:first-child td.g a")).toEqual(["brought in · 9 changes"]);
+    expect(hrefs("tr:first-child td.g a")).toEqual([path + "?thing=FEA-1&change=9"]);
+    expect(text("tr:first-child td.t")).toEqual(["FEA-1, FEA-2 +7"]);
+    expect(root.querySelector("td.g .chg")).toBeNull();
+
+    render(<History data={data} route={parse(path, "?thing=FEA-1&change=9")} again={nothing} />, root);
+    expect(root.querySelectorAll("table.hist tr.at td.t a").length).toBe(9);
+    expect(root.querySelectorAll("table.hist tr.at td.g .chg").length).toBe(9);
+    expect(root.querySelector("table.hist details")).toBeNull();
   });
 
   it("reads on with `before` when Older is pressed, and keeps what it read while the head is read again", async () => {

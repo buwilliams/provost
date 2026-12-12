@@ -77,13 +77,11 @@ export function marksOf(rows: ChangeRow[], screen: Screen): { marks: { n: number
 
 /** What changed on this screen, each numbered as its mark on the page is. */
 function ChangedHere(props: { rows: ChangeRow[]; numbers: (number | null)[]; named: boolean; busy: boolean; vet(row: ChangeRow): void; seen(row: ChangeRow): void }) {
-  const [hidden, setHidden] = useState(false);
   return (
-    <div class={hidden ? "ws fold" : "ws"}>
-      <button class="sec" type="button" aria-expanded={!hidden} onClick={() => setHidden(!hidden)}>
+    <div class="ws">
+      <h2 class="sec">
         {props.named ? "Changed on this screen" : "Changed, not seen"} <b>{props.rows.length}</b>
-        <i>{hidden ? "show" : "hide"}</i>
-      </button>
+      </h2>
       {!props.named && <p class="sub2">This screen names no Feature, so what you have not seen on this line is listed.</p>}
       {props.rows.length === 0 ? (
         <p class="sub2">{props.named ? "Nothing has changed on this screen that is yours to confirm." : "There is nothing you have not seen."}</p>

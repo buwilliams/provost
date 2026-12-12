@@ -75,11 +75,10 @@ fn what_needs_him_across_every_product_is_one_press_away() {
         walk.keys("1").holds();
         assert_eq!(walk.line_one(), "Products > Needs you");
         // Lantern comes with one question that holds work.
-        // No sentence counts them (item 262): the list begins under line 2, with what pauses work.
-        assert_eq!((walk.lines()[2].as_str(), walk.lines()[3].as_str()), ("", "Pauses work"));
+        walk.sees("f Filter · s Sort");
         let asked = world.read("/api/needs?product=lantern");
         let question = asked["asks"][0]["question"].as_str().expect("Lantern's open question");
-        walk.sees(&format!(" 1 ! {}", &question[..30]));
+        walk.sees(&format!(" 1 ASK-1 ! {}", &question[..30]));
         walk.keys("1");
         assert_eq!(walk.app.address(), asked["asks"][0]["href"].as_str().unwrap());
         walk.keys("<<");

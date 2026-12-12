@@ -789,12 +789,11 @@ export function thisVariationFact(frame: Frame, lines: LineRow[]): string {
 /**
  * "This variation": what stood under the line of variations inside the content, now a Section of its own. The
  * switch, Compare and "+ New variation" are in the frame's navigation bar (frame/NavBar.tsx), from the page's `nav`.
- * What he has just done to a line, and a `?put=` that cannot open here, are said above it, open or closed.
- * `lines` are the page's: the base line first, then every variation of this thing. `page` is the route's name, for
- * what the Section remembers; `first`: it is the first section this screen draws.
+ * Recent actions and any invalid `?put=` request are shown above the section.
+ * `lines` contains the base line followed by each variation of this thing.
  * Nothing is drawn where the main line is in view and was never a variation: ask `hasThisVariation` to know.
  */
-export function ThisVariation(props: { page: string; frame: Frame; lines: LineRow[]; first?: boolean; locked?: boolean; again?: () => void }) {
+export function ThisVariation(props: { page: string; frame: Frame; lines: LineRow[]; locked?: boolean; again?: () => void }) {
   const [said, setSaid] = useState<Said | null>(null);
   const acts = actsOf(props.frame, current().put, setSaid, props.again ?? (() => {}), props.locked === true);
   const base = props.lines[0] ?? null;
@@ -806,7 +805,7 @@ export function ThisVariation(props: { page: string; frame: Frame; lines: LineRo
       {acts !== null && <SaidLine said={said} acts={acts} />}
       {acts !== null && <PutNotHere lines={props.lines} put={acts.put} />}
       {hasThisVariation(props.frame, props.lines) && (
-        <Section page={props.page} name="this-variation" title="This variation" fact={thisVariationFact(props.frame, props.lines)} first={props.first}>
+        <Section page={props.page} name="this-variation" title="This variation" fact={thisVariationFact(props.frame, props.lines)}>
           {base !== null && base.main && base.letter !== null && compare !== null && (
             <p class="vsay wasvar">
               The main line was variation {base.letter}

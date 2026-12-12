@@ -18,6 +18,7 @@ beforeEach(() => {
   document.body.appendChild(root);
   window.history.replaceState(null, "", "/p/lantern");
   window.localStorage.clear();
+  budgetKernel(() => ({ status: 200, body: {} }));
 });
 afterEach(() => {
   render(null, root);
@@ -25,6 +26,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
 });
+
+// The settings screen also loads the list of documents. Keep its reads separate from the budget commands.
+function budgetKernel(answer: Parameters<typeof taking>[0]) {
+  const writes = taking(answer);
+  const listing = taking(() => ({ status: 200, body: { docs: [] } }));
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).startsWith("/api/spec/read?") ? listing.fetch(input, init) : writes.fetch(input, init));
+  return writes;
+}
 
 const clean = (value: string | null | undefined) => (value ?? "").replace(/\s+/g, " ").trim();
 const text = (selector: string) => [...root.querySelectorAll(selector)].map((e) => clean(e.textContent));
@@ -48,7 +58,7 @@ describe("the Product's budget, on its Product tab", () => {
   it("lists each open Release with what it has spent of its budget and its dates, and leaves out one that is met", () => {
     render(<Product data={productPlace()} route={at} again={nothing} />, root);
     // The Budget is a Section, the first of the tab: its fact is the nearest budget, the current Release's here.
-    expect(text("section.sec#budget .sech")).toEqual(["▾Budget · REL-2: $699.50 spent of $1,000.00"]);
+    expect(text("section.sec#budget .sech")).toEqual(["Budget · REL-2: $699.50 spent of $1,000.00"]);
     // REL-1 is met: its budget is no longer his to change.
     expect(text(".bud .n")).toEqual(["REL-2 Shelves", "REL-3 Later", "REL-4 Sync"]);
     expect(hrefs(".bud .n")).toEqual(["/p/lantern/r/REL-2", "/p/lantern/r/REL-3", "/p/lantern/r/REL-4"]);
@@ -70,13 +80,12 @@ describe("the Product's budget, on its Product tab", () => {
     expect(text(".bud button.change")).toEqual(["Set them"]);
     render(<Product data={productPlace({ releases: [release(1, { state: "met" })] })} route={at} again={nothing} />, root);
     expect(text("section.sec#budget .fine")).toEqual(["This Product has no open Release."]);
-    expect(text("section.sec#budget .sech")).toEqual(["▾Budget · no budget"]);
+    expect(text("section.sec#budget .sech")).toEqual(["Budget · no budget"]);
     expect(root.querySelector(".bud")).toBeNull();
   });
 
   it("'Change' opens the form in place, sends only what he changed, reads the page again and closes", async () => {
-    const k = taking(() => ({ status: 200, body: { change: 143 } }));
-    vi.stubGlobal("fetch", k.fetch);
+    const k = budgetKernel(() => ({ status: 200, body: { change: 143 } }));
     const again = vi.fn();
     render(<Product data={productPlace()} route={at} again={again} />, root);
     expect(root.querySelector("form.given")).toBeNull();
@@ -95,8 +104,7 @@ describe("the Product's budget, on its Product tab", () => {
   });
 
   it("gives dates from the same form, and clears a budget he empties", async () => {
-    const k = taking(() => ({ status: 200, body: { change: 143 } }));
-    vi.stubGlobal("fetch", k.fetch);
+    const k = budgetKernel(() => ({ status: 200, body: { change: 143 } }));
     render(<Product data={productPlace()} route={at} again={nothing} />, root);
     root.querySelectorAll<HTMLButtonElement>(".bud button.change")[0]!.click();
     await tick();
@@ -110,8 +118,7 @@ describe("the Product's budget, on its Product tab", () => {
   });
 
   it("keeps the form open with the kernel's words when it is refused, and refuses what is not an amount before any call", async () => {
-    const k = taking(() => ({ status: 400, body: { error: { code: "invalid", message: "A budget cannot be below what is spent.", detail: {} } } }));
-    vi.stubGlobal("fetch", k.fetch);
+    const k = budgetKernel(() => ({ status: 400, body: { error: { code: "invalid", message: "A budget cannot be below what is spent.", detail: {} } } }));
     render(<Product data={productPlace()} route={at} again={nothing} />, root);
     root.querySelectorAll<HTMLButtonElement>(".bud button.change")[0]!.click();
     await tick();
@@ -151,7 +158,7 @@ describe("the Product's own budget, first in its Budget part", () => {
   it("says what the Product has spent of it, above the Releases, with 'Change'", () => {
     render(<Product data={withOwn({ cap_cents: 300000, room_cents: 230050, nearest: false })} route={at} again={nothing} />, root);
     // The Section's fact is the Product's own budget where it has one.
-    expect(text("section.sec#budget .sech")).toEqual(["▾Budget · $699.50 spent of $3,000.00"]);
+    expect(text("section.sec#budget .sech")).toEqual(["Budget · $699.50 spent of $3,000.00"]);
     expect(text(".budown .n")).toEqual(["Lantern"]);
     // The Product's whole spend, the banner's own figure, against its own budget.
     expect(text(".budown .f")).toEqual(["$699.50 spent of $3,000.00"]);
@@ -169,8 +176,7 @@ describe("the Product's own budget, first in its Budget part", () => {
   });
 
   it("'Set one' opens one box in place, and what he types is sent as the Product's own budget", async () => {
-    const k = taking(() => ({ status: 200, body: { change: 143 } }));
-    vi.stubGlobal("fetch", k.fetch);
+    const k = budgetKernel(() => ({ status: 200, body: { change: 143 } }));
     const again = vi.fn();
     render(<Product data={productPlace()} route={at} again={again} />, root);
     root.querySelector<HTMLButtonElement>(".budown button.change")!.click();
@@ -187,8 +193,7 @@ describe("the Product's own budget, first in its Budget part", () => {
   });
 
   it("emptied, it is taken off; unchanged, nothing is sent; what is not an amount is refused before any call", async () => {
-    const k = taking(() => ({ status: 200, body: { change: 143 } }));
-    vi.stubGlobal("fetch", k.fetch);
+    const k = budgetKernel(() => ({ status: 200, body: { change: 143 } }));
     render(<Product data={withOwn({ cap_cents: 300000, room_cents: 230050, nearest: false })} route={at} again={nothing} />, root);
     root.querySelector<HTMLButtonElement>(".budown button.change")!.click();
     await tick();
@@ -218,7 +223,7 @@ describe("the Product's own budget, first in its Budget part", () => {
   });
 
   it("keeps the form open with the kernel's words when it is refused", async () => {
-    vi.stubGlobal("fetch", taking(() => ({ status: 403, body: { error: { code: "not_allowed", message: "A budget is yours alone to give.", detail: {} } } })).fetch);
+    budgetKernel(() => ({ status: 403, body: { error: { code: "not_allowed", message: "A budget is yours alone to give.", detail: {} } } }));
     render(<Product data={productPlace()} route={at} again={nothing} />, root);
     root.querySelector<HTMLButtonElement>(".budown button.change")!.click();
     await tick();
@@ -257,17 +262,16 @@ describe("the ways that lead to a budget", () => {
     expect(root.querySelector("#banner .stopmark")!.getAttribute("title")).toBe("Stopped: the budget of Shelves is reached. Raise it here.");
   });
 
-  it("an address ending #budget opens the Budget section even where he closed it, and the mark is taken off the address", async () => {
+  it("the Budget stays visible with an old preference and consumes a #budget address", async () => {
     window.localStorage.setItem("provost.section.product.budget", "closed");
     render(<Product data={productPlace()} route={at} again={nothing} />, root);
-    expect(root.querySelector("section.sec#budget")!.classList.contains("closed")).toBe(true);
+    expect(root.querySelector("section.sec#budget .secb:not([hidden])")).not.toBeNull();
     render(null, root);
     window.history.replaceState(null, "", "/p/lantern#budget");
     render(<Product data={productPlace()} route={at} again={nothing} />, root);
     await vi.waitFor(() => expect(window.location.hash).toBe(""));
-    expect(root.querySelector("section.sec#budget")!.classList.contains("open")).toBe(true);
+    expect(root.querySelector("section.sec#budget .secb:not([hidden])")).not.toBeNull();
     expect(text(".bud .n").length).toBe(3);
-    // What he chose is still what is remembered: the address opened it this once.
     expect(window.localStorage.getItem("provost.section.product.budget")).toBe("closed");
   });
 

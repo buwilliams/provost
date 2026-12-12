@@ -12,10 +12,10 @@ import { asksFact, countOf, foundWords, machinesFact, upWords, whenOf } from "..
 import { CheckList } from "../src/parts/rows";
 import { parse } from "../src/router";
 import { LANDED, NEWEST, SERVED_PASS, bar, barCheck, emptyDeploy, lanternDeploy, today } from "./deploy_made_up";
-import { Whole, expectOneFirst, openSections, sections } from "./draw_support";
+import { Whole, expectSectionsVisible, sections } from "./draw_support";
 import { LANTERN, PRODUCTS, T0, frame } from "./frame_made_up";
 import { LANTERN_THING, mainLine, variation } from "./lines_made_up";
-import { factOf, foldTo } from "./open_support";
+import { factOf } from "./open_support";
 import { check, kernel, needsRead, productPlace } from "./pages_made_up";
 import { kernelOf, until } from "./speak_made_up";
 import { devOf, devPreview } from "./variations_made_up";
@@ -65,16 +65,14 @@ describe("the Deploy tab of a Product", () => {
   it("draws three Sections, the bars open and the other two folded, each with one short fact and no sentence", async () => {
     draw(lanternDeploy());
     expect(sections(root)).toEqual(["bars", "machines", "asks"]);
-    expectOneFirst(root);
-    expect(openSections(root)).toEqual(["bars"]);
+    expectSectionsVisible(root);
     expect(text("section.sec .sech .t")).toEqual(["Bars", "Machines", "What each bar asks"]);
     expect(factOf(root, "machines")).toBe("1 up · 1 down · ~$7.11 so far");
     expect(factOf(root, "asks")).toBe("2 default · 1 its own");
     expect(root.querySelector('section.sec[data-section="bars"] .secb p')).toBeNull();
-    // The first fact is the three marks themselves, said while it is folded: open, the rows just below say the same.
+    // The rows below carry the three marks.
     expect(root.querySelector('section.sec[data-section="bars"] .sech .bmk')).toBeNull();
-    await foldTo(root, "bars", false);
-    expect([...root.querySelectorAll('section.sec[data-section="bars"] .sech .bmk')].map((mark) => mark.getAttribute("data-bar") + " " + markOf(mark))).toEqual(["main pass", "dev pass", "prod red"]);
+
   });
 
   it("says each bar's question beside its name: a bar is a question about quality, not a place", () => {
@@ -162,9 +160,8 @@ describe("the Deploy tab of a Product", () => {
     expect([...root.querySelectorAll(".bars .bar a.asks")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern?tab=deploy#asks-main", "/p/lantern?tab=deploy#asks-dev", "/p/lantern?tab=deploy#asks-prod"]);
     // The three links read the same to the eye; each says which bar it is of to a screen reader.
     expect([...root.querySelectorAll(".bars .bar a.asks")].map((a) => a.getAttribute("aria-label"))).toEqual(["What MAIN asks", "What DEV asks", "What PROD asks"]);
-    // Folded, none of the words is on the page.
-    expect(root.textContent).not.toContain("The change builds with the line");
-    await foldTo(root, "asks", true);
+    expect(root.textContent).toContain("The change builds with the line");
+
     const rows = [...root.querySelectorAll("dl.basks > div")];
     expect(rows.map((row) => [row.getAttribute("data-bar"), clean(row.querySelector("dt b")!.textContent), clean(row.querySelector("dt .q")!.textContent), clean(row.querySelector("dt .src")!.textContent)])).toEqual([
       ["main", "MAIN", "May it join the line?", "default"],
@@ -180,7 +177,7 @@ describe("the Deploy tab of a Product", () => {
     window.localStorage.clear();
     window.history.replaceState(null, "", "/p/lantern?tab=deploy#asks");
     render(<Whole def={productPage} data={{ ...productPlace({ deploy: lanternDeploy() }) }} route={parse("/p/lantern", SEARCH)} />, root);
-    await vi.waitFor(() => expect(openSections(root)).toContain("asks"));
+    await vi.waitFor(() => expect(sections(root)).toContain("asks"));
     // An address ending "#asks-prod" opens it too, and goes to PROD's own words once they are drawn: not to the
     // Section's heading, which would leave them below the window's edge.
     render(null, root);
@@ -192,7 +189,7 @@ describe("the Deploy tab of a Product", () => {
     window.history.replaceState(null, "", "/p/lantern?tab=deploy#asks-prod");
     render(<Whole def={productPage} data={{ ...productPlace({ deploy: lanternDeploy() }) }} route={parse("/p/lantern", SEARCH)} />, root);
     await vi.waitFor(() => expect(went).toEqual([["asks-prod", { block: "center" }]]));
-    expect(openSections(root)).toContain("asks");
+    expect(sections(root)).toContain("asks");
     expect(root.querySelector("#asks-prod")!.getAttribute("data-bar")).toBe("prod");
     expect(window.location.hash).toBe("");
     scroll.mockRestore();
@@ -315,7 +312,7 @@ describe("the empty states of the Deploy tab", () => {
     expect(rowOf("dev").querySelector(".seedev")).toBeNull();
     expect(root.querySelector(".dvars")).toBeNull();
     expect(factOf(root, "machines")).toBe("none recorded");
-    await foldTo(root, "machines", true);
+
     expect(text('section.sec[data-section="machines"] .secb p')).toEqual(["No machine is recorded. Its agents record the machines that build, check and host for it; Provost keeps no record of a build."]);
     expect(root.querySelector("table.pmach")).toBeNull();
   });
@@ -336,7 +333,7 @@ describe("the Product's machines, on the Deploy tab", () => {
     ];
     draw(lanternDeploy({ machines }));
     expect(factOf(root, "machines")).toBe("1 up · 1 down · ~$14.52 so far");
-    await foldTo(root, "machines", true);
+
     expect([...root.querySelectorAll("table.pmach tbody tr")].map((tr) => text("td", tr))).toEqual([
       ["build-1", "up 03-20 08:00 to 03-20 14:00", "builds and runs the full check", "made-up-host", "$0.42 an hour", "$2.52 ~"],
       ["db", "up since 03-19 09:00", "", "", "price not known", "$12.00"],
@@ -385,7 +382,7 @@ describe("the read of the Product's page", () => {
     expect(text(".productnav [aria-current]")).toEqual(["Releases"]);
     expect(sections(root)).toEqual(["bars", "machines"]);
     expect(factOf(root, "machines")).toBe("1 up · 1 down · ~$7.11 so far");
-    await foldTo(root, "machines", true);
+
     expect(text("table.pmach td.nm")).toEqual(["preview-1", "build-1"]);
     // Any other refusal is not swallowed: the page says it could not be read.
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: { code: "not_found", message: "No such Product." } }), { status: 404, headers: { "content-type": "application/json" } }));

@@ -5,7 +5,7 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sectionsOpenHere, titles } from "./open_support";
+import { titles } from "./open_support";
 import type { Banner as BannerData, Tokens as TokensRead } from "../src/api";
 import { estimateWords } from "../src/format";
 import { Banner } from "../src/frame/Banner";
@@ -72,7 +72,7 @@ describe("a token for a line other than the main one", () => {
   });
 
   it("says when a setup link was made after the password, and loud when one was used", () => {
-    sectionsOpenHere();
+
     const Tokens = tokensPage.View;
     render(<Tokens data={{ tokens: [], glance: TWO, lines: [], setup_links: [{ made_ms: T0, used_ms: T0 + 60000, good_until_ms: null }, { made_ms: T0 - 3600000, used_ms: null, good_until_ms: null }] }} route={parse("/tokens", "")} again={() => {}} />, root);
     expect(text(".card.setuplinks li")).toEqual(["Made 03-21 12:00: used 03-21 12:01; the password was replaced then.", "Made 03-21 11:00: not used; no longer good."]);
@@ -82,7 +82,7 @@ describe("a token for a line other than the main one", () => {
   });
 
   it("offers the Product's lines, sends the one he picks as `line`, and sends none for the main line", async () => {
-    sectionsOpenHere();
+
     const made = { token: token(3, { name: "on A", line: 4 }), secret: "made-up-secret-9" };
     const calls = kernelOf({ "POST /api/token": () => made });
     const Tokens = tokensPage.View;
@@ -131,7 +131,7 @@ describe("one rule for a variation that has no figures of its own", () => {
   });
 
   it("the measures page says so too, and heads figures the read still carries as the line's it was made from", () => {
-    sectionsOpenHere();
+
     const Measures = measuresPage.View;
     const at = parse("/p/lantern/measures", "?v=2");
     const carried = measuresRead({ frame: frame([PRODUCTS, LANTERN], { banner: variationBanner() }) });
@@ -171,7 +171,7 @@ describe("the Product's machines, where its cost is shown", () => {
   // (deploy_tab.test.tsx draws them there); the address is kept and leads to it, and Cost keeps their money in Spent.
   const at = parse("/p/lantern/cost", "?tab=machines");
   it("lists none itself, and goes to the Deploy tab from the address the machines had", async () => {
-    sectionsOpenHere();
+
     window.history.replaceState(null, "", "/p/lantern/cost?tab=machines");
     render(<Cost data={costRead({ machines: [{ name: "build-1", what: "builds and runs the full check", hour_cents: 42, from_ms: null, to_ms: null, cents: 252, claimed: true }] })} route={at} again={() => {}} />, root);
     await vi.waitFor(() => expect(window.location.pathname + window.location.search + window.location.hash).toBe("/p/lantern?tab=deploy#machines"));
@@ -195,7 +195,7 @@ describe("a change's link opens what it names", () => {
       tasks: [{ kind: "task", id: "TSK-16", name: "Stand-in work", href: "/p/lantern" }],
       features: [{ kind: "feature", id: "FEA-8", name: "Comments on a shared book", href: "/p/lantern/f/FEA-8" }],
     });
-    render(<Changed data={changedRead([row], [])} route={parse("/p/lantern/changed", "")} again={() => {}} />, root);
+    render(<Changed data={changedRead([row], [])} route={parse("/p/lantern/changed", "?change=" + row.id)} again={() => {}} />, root);
     const ids = root.querySelector('li[data-change="' + row.id + '"] .t > .ids')!;
     expect([...ids.querySelectorAll("a")].map((a) => [a.textContent?.trim(), a.getAttribute("href")])).toEqual([["FEA-8", "/p/lantern/f/FEA-8"]]);
     expect(text(".nolink", ids)).toEqual(["TSK-16"]);
@@ -250,7 +250,7 @@ describe("the notes", () => {
   });
 
   it("the report can be given again as it was: its address carries the change, and the read asks the kernel at it", async () => {
-    sectionsOpenHere();
+
     expect([atOf("/p/lantern/report"), atOf("/p/lantern/report?at=142"), atOf("/p/lantern/report?at=x")]).toEqual([null, 142, null]);
     const calls = kernelOf({ "GET /api/report": () => reportRead() });
     await reportPage.read(parse("/p/lantern/report", "?at=120"));

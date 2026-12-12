@@ -27,7 +27,7 @@ fn an_ask_is_its_question_and_one_menu_of_what_he_can_do_and_read() {
         walk.sees("The Release 'Later' has no dates. When does").sees("ASK-1 · ! pauses work · at REL-3");
         assert_eq!(
             items(walk),
-            [" 1 Answer", " 2 Keep the default", " 3 Later", " 4 Dismiss", " 5 And for every time: no", " 6 If you say nothing", " 7 The record's words", " 8 What it touches (2)", " 9 The run that raised it"]
+            [" 1 Answer", " 2 Keep the default", " 3 Later", " 4 Dismiss", " 5 And for every time: no", " 6 If you say nothing", " 7 Full question and context", " 8 What it touches (2)", " 9 The run that raised it"]
         );
         assert!(walk.keys_line().contains("Tab type") && walk.keys_line().contains("Esc back"), "{}", walk.keys_line());
         // What it says to read is one level down, and Esc comes back from each.
@@ -124,7 +124,7 @@ fn dismiss_puts_him_back_on_the_list_under_dismissed_and_bring_it_back_opens_it_
     // The third answer (item 275): it does not need him.
     walk.sees(" 3 Later").sees(" 4 Dismiss").sees(" 5 And for every time: no");
     walk.open_item("Dismiss");
-    // Dismissed, he is back on the list he came from; it is kept there in a group of its own (item 276).
+    // Dismissed, he is back on the list he came from; it is labeled Dismissed and can be reopened.
     assert_eq!((walk.app.address(), walk.way()), ("/p/lantern/needs", vec!["Products".to_owned(), "Lantern".to_owned(), "Needs you".to_owned()]));
     assert_eq!(ask(&world, "ASK-1")["state"], "dismissed");
     walk.sees("Dismissed").sees_no("Pauses work").sees_no("For later");

@@ -17,11 +17,8 @@ body{background:var(--bg)}
 .wstrip .sj{padding:8px 14px 8px;font-size:16px;line-height:19px;display:flex;gap:8px;align-items:baseline;text-decoration:none;white-space:nowrap;overflow:hidden}
 .wstrip .sj span{font-size:11px;color:var(--mut);font-weight:400}
 .ws{padding:8px 14px 8px;flex:0 0 auto;max-height:38%;overflow:auto;border-bottom:1px solid var(--line)}
-.ws .sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:600;margin-bottom:3px;display:flex;gap:6px;align-items:baseline;width:100%;text-align:left}
+.ws .sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:600;margin:0 0 3px;display:flex;gap:6px;align-items:baseline;width:100%;text-align:left}
 .ws .sec b{color:var(--ink);font-size:12.5px}
-.ws .sec i{margin-left:auto;font-style:normal;font-size:11px;text-transform:none;letter-spacing:0;font-weight:400;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
-.ws.fold .wl,.ws.fold .sub2{display:none}
-.ws.fold .sec{margin-bottom:0}
 .wl{list-style:none}
 .wl li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px;padding:3px 0;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 .wl .mk{width:18px;height:18px;border-radius:50%;background:var(--frame);color:var(--on);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}

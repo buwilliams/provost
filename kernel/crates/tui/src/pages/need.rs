@@ -13,7 +13,7 @@
 //!  4 Dismiss
 //!  5 And for every time: no
 //!  6 If you say nothing
-//!  7 The record's words
+//!  7 Full question and context
 //!  8 What it touches (2)
 //!  9 The run that raised it · RUN-31
 //! 1-9 open · Tab type · 0 or Esc back · q leave        (10, Provost Agent, is on the next page)
@@ -273,7 +273,7 @@ impl Need {
         let run = Item::new("The run that raised it");
         vec![
             Item::new("If you say nothing").sub("nothing"),
-            Item::new("The record's words").sub("record"),
+            Item::new("Full question and context").sub("record"),
             Item::new(format!("What it touches ({})", detail.list("touches").len())).sub("touches"),
             match detail.at("raised").text("run_href") {
                 Some(href) => run.note(href.rsplit('/').next().unwrap_or_default().split('?').next().unwrap_or_default()).go(href),
@@ -295,7 +295,7 @@ impl Need {
         if let Some(stored) = &self.stored {
             screen = screen.say(format!("Attached. Its record and its code are now stored at {stored}, and pushed there as they change."));
         }
-        screen = screen.say(ask.s("question"));
+        screen = screen.say(super::needs::preview(ask.s("question")));
         let settled = !self.done && !answerable(ask) && !matches!(ask.s("state"), "lapsed" | "dismissed");
         if settled {
             // His answer stands before the line of how it stands: it is what he came back to read.
@@ -394,7 +394,7 @@ impl Need {
         // Under the Answer screen of a dates or a figure ask this box is one level further, and takes a name of
         // its own, so that line 1 does not read "Answer > Answer".
         let under_answer = matches!(Need::gives(cx), Gives::Dates | Gives::Figure);
-        let mut screen = Screen::field(if to_vet(ask) { "Reverse" } else if under_answer { "In your words" } else { "Answer" }, Field::new("Your answer", "words").hint(hint), "answer").say(ask.s("question"));
+        let mut screen = Screen::field(if to_vet(ask) { "Reverse" } else if under_answer { "In your words" } else { "Answer" }, Field::new("Your answer", "words").hint(hint), "answer").say(super::needs::preview(ask.s("question")));
         if self.always {
             screen = screen.say("And for every time.");
         }
@@ -485,16 +485,18 @@ impl Need {
         let ask = detail.at("ask");
         let name = cx.frame.at("banner").at("product").text("name").unwrap_or("the Product");
         let at = if ask.has("thing") { thing_words(ask.at("thing")) } else { name.to_owned() };
-        let mut lines: Vec<Vec<Bit>> = vec![vec![muted(format!("{} · {} · at {at}", ask.s("id"), kind_words(ask)))], Vec::new(), vec![t(ask.s("question"))]];
+        let mut lines: Vec<Vec<Bit>> = vec![vec![muted(format!("{} · {} · at {at}", ask.s("id"), kind_words(ask)))], Vec::new()];
+        lines.extend(crate::parts::markdown::lines(ask.s("question")));
         if let Some(means) = ask.text("means") {
             lines.push(Vec::new());
-            lines.push(vec![t(means)]);
+            lines.push(vec![muted("Why it matters")]);
+            lines.extend(crate::parts::markdown::lines(means));
         }
         let raised = detail.at("raised");
         let by = if raised.s("by") == "kernel" { "Provost" } else { raised.s("by") };
         lines.push(Vec::new());
         lines.push(vec![muted(format!("Raised by {by}, {}", stamp_of(raised.i("at_ms"), cx.zone)))]);
-        let mut screen = Screen::text("The record's words", lines);
+        let mut screen = Screen::text("Full question and context", lines);
         if let Some(run) = raised.text("run_href") {
             screen = screen.with_items(vec![Item::new("The run that raised it").go(run)]);
         }
@@ -754,7 +756,7 @@ mod tests {
         assert_eq!(said, ["Which order?", "Your answer: By date", "ASK-7 · answered · at Lantern", "Settled 03-21 12:00. By what stands, STD-1."]);
         let super::super::Body::Menu(items) = &screen.body else { panic!("a menu") };
         let labels: Vec<String> = items.iter().map(|item| crate::menu::plain(&item.label)).collect();
-        assert_eq!(labels, ["Put it back", "What stands", "If you say nothing", "The record's words", "What it touches (0)", "The run that raised it", "Provost Agent"]);
+        assert_eq!(labels, ["Put it back", "What stands", "If you say nothing", "Full question and context", "What it touches (0)", "The run that raised it", "Provost Agent"]);
         // "Put it back" is of a default he kept: here it keeps its number and opens nothing.
         assert!(items[0].press.is_none());
         assert_eq!(items[1].press.as_ref().map(|press| press.act.clone()), Some(crate::menu::Act::Go("/p/lantern/configure?tab=stands".to_owned())));

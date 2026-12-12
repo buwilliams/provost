@@ -19,7 +19,7 @@ function View(props: PageProps<Runs>) {
           <p class="one">Each is its Product&rsquo;s real coding agent, held by Provost: you find it again from any browser of yours.</p>
         </div>
       </div>
-      <Section page="terminals" name="sessions" title="Open coding agent sessions" fact={runs.length === 0 ? "none" : runs.length + (more ? " and more" : "")} first>
+      <Section page="terminals" name="sessions" title="Open coding agent sessions" fact={runs.length === 0 ? "none" : runs.length + (more ? " and more" : "")}>
         <div class="card runs sessions">
           {runs.length === 0 ? (
             <p class="fine">Open one from the Menu at a Product, a Feature or a Task, or with &ldquo;Open its session&rdquo; on a run that has ended.</p>

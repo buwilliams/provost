@@ -327,11 +327,11 @@ pub enum Letter {
     A,
     /// Bring in an existing Product; Set it building again.
     B,
-    /// Open the Product's coding agent here.
+    /// Open the Product's coding agent here, or Changes from Needs you.
     C,
     /// See it on DEV.
     D,
-    /// Give a file with your words.
+    /// Give a file with your words, or filter a list.
     F,
     /// Halt …
     H,
@@ -339,6 +339,8 @@ pub enum Letter {
     M,
     /// Resume.
     R,
+    /// Sort a list.
+    S,
     /// Features on Overview.
     T,
     /// Pause.
@@ -360,6 +362,7 @@ impl Letter {
             Letter::H => 'h',
             Letter::M => 'm',
             Letter::R => 'r',
+            Letter::S => 's',
             Letter::T => 't',
             Letter::U => 'u',
             Letter::W => 'w',

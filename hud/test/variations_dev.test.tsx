@@ -3,7 +3,6 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { everySectionOpen } from "./open_support";
 import type { LineRow } from "../src/api";
 import { page } from "../src/pages/Variations";
 import { tabs } from "../src/parts/changes";
@@ -17,7 +16,7 @@ import { FEA9_COMPARE, FEA9_CRUMB, FEA9_PAGE, NOTE, column, devOf, devPreview, f
 
 let root: HTMLElement;
 beforeEach(() => {
-  everySectionOpen();
+
   root = document.createElement("div");
   document.body.appendChild(root);
 });

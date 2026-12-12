@@ -119,28 +119,12 @@ const KIND: Record<RunEvent["kind"], string> = {
   other: "",
 };
 
-const FOLD_AT = 240;
-
-/** An event's text: short text as it is, long text folded behind its first line. */
 function EventText(props: { event: RunEvent }) {
-  const text = props.event.text;
-  const cut = props.event.cut && <span class="cut"> (cut: it was longer)</span>;
-  if (text.length <= FOLD_AT && !text.includes("\n")) {
-    return (
-      <pre class="evt">
-        {text}
-        {cut}
-      </pre>
-    );
-  }
   return (
-    <details>
-      <summary>{text.split("\n", 1)[0]!.slice(0, FOLD_AT)}</summary>
-      <pre class="evt">
-        {text}
-        {cut}
-      </pre>
-    </details>
+    <pre class="evt">
+      {props.event.text}
+      {props.event.cut && <span class="cut"> (cut: it was longer)</span>}
+    </pre>
   );
 }
 
@@ -195,13 +179,9 @@ export function Ran(props: { events: RunEvent[]; zone: string }) {
                 <td>
                   <EventText event={event} />
                   {result !== null && result.text !== "" && (
-                    <details class="res">
-                      <summary>what it answered</summary>
-                      <pre class="evt">
-                        {result.text}
-                        {result.cut && <span class="cut"> (cut: it was longer)</span>}
-                      </pre>
-                    </details>
+                    <div class="res">
+                      <EventText event={result} />
+                    </div>
                   )}
                 </td>
                 <td class="s">{seconds !== null ? seconds + " s" : ""}</td>

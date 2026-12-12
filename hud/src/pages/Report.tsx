@@ -143,7 +143,7 @@ function View(props: PageProps<Report>) {
 
   return (
     <>
-      <Section page="report" name="report" title="The report for those who fund the work" fact={"as it stood " + stampOf(report.at_ms, frame.zone) + (asked !== null ? " \u00b7 an earlier report" : "")} first>
+      <Section page="report" name="report" title="The report for those who fund the work" fact={"as it stood " + stampOf(report.at_ms, frame.zone) + (asked !== null ? " \u00b7 an earlier report" : "")}>
         <div class="card lead">
           <p class="fine first as">{headOf(report)}</p>
           <dl class="form rp">

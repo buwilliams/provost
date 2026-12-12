@@ -5,7 +5,6 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sectionsOpenHere } from "./open_support";
 import { minutes, standardWords } from "../src/format";
 import { TopBar } from "../src/frame/TopBar";
 import { page as leavingPage, verdictWords } from "../src/pages/Leaving";
@@ -188,7 +187,7 @@ describe("a parked Feature", () => {
 
 describe("Limits", () => {
   it("gives no session or agent a sum or a time of its own: one box, the minutes of silence", async () => {
-    sectionsOpenHere();
+
     const calls = kernelOf({ "POST /api/limit": () => ({ change: 4 }) });
     render(<limitsPage.View data={leavingRead()} route={parse("/p/lantern/limits", "")} again={() => {}} />, root);
     expect(root.querySelector(".card.lmt.other")).toBeNull();

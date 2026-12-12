@@ -1,11 +1,4 @@
-// One thing that needs him, with what he needs to talk about it and decide: the record's words, what it touches,
-// what happens if he says nothing, and his answer: one box, suited to the kind of ask (the dates form for dates, a
-// secret's own box, a remote's, the way to the cost page for a figure, words otherwise), with "Later" beside it.
-// A dates or a figure ask can still be answered in words, kept at its default or settled for every time: "Answer in
-// words instead" puts the words box in the place of its own box, so one box is on the page at a time.
-// "Provost Agent" on this page is about this one thing. Answered, he is back at the list.
-// The page is Sections (item 262): "Your answer" first and open; the record's words, what it touches and what
-// happens if he says nothing are under it, closed until he opens them.
+// A single decision. Keep the answer and its consequences together, and show supporting detail once.
 
 import { Fragment } from "preact";
 import { useRef, useState } from "preact/hooks";
@@ -16,11 +9,14 @@ import { lineOf, lineWords } from "../frame/page";
 import { stampOf } from "../format";
 import { RemoteBox } from "../parts/bring";
 import { Tell } from "../parts/tell";
-import { TO_CONFIRM, go, pageUnder, productTab } from "../router";
+import { go, pageUnder, productTab } from "../router";
+import { questionPreview } from "../parts/question";
+import { Markdown } from "../parts/Markdown";
 import { Section } from "../parts/Section";
 import "../parts/parts.css";
 import "./needs.css";
 import "./sectioned.css";
+import "./questionPage.css";
 
 interface Need extends Needs {
   detail: NeedDetail;
@@ -40,22 +36,30 @@ export function costFor(productHref: string, ask: string): string {
 
 /** True while his word can still settle it: open, parked, or run on a default he has not looked at. */
 function answerable(ask: AskRow): boolean {
-  return ask.state === "open" || ask.state === "parked" || toVet(ask);
+  return ask.state === "open" || ask.state === "parked";
 }
 
 /** A choice that ran on its default and that he has not vetted. */
 function toVet(ask: AskRow): boolean {
-  return ask.ran_on_default && ask.vetted_ms === null && ask.state !== "parked" && ask.state !== "lapsed" && ask.state !== "dismissed";
+  return ask.ran_on_default && ask.state === "open";
 }
 
 function Pill(props: { ask: AskRow }) {
   const ask = props.ask;
-  if (ask.state === "parked") return <span class="pill k">for later</span>;
-  if (toVet(ask)) return <span class="pill k">yours to confirm</span>;
-  if (ask.state === "decided") return <span class="pill k">answered</span>;
-  if (ask.state === "lapsed") return <span class="pill k">lapsed</span>;
-  if (ask.state === "dismissed") return <span class="pill k">dismissed by you</span>;
-  return ask.holds ? <span class="pill">pauses work</span> : <span class="pill k">pauses nothing</span>;
+  if (ask.state === "parked") return <span class="pill k">For later</span>;
+  if (toVet(ask)) return <span class="pill k">To confirm</span>;
+  if (ask.state === "decided") return <span class="pill k">Answered</span>;
+  if (ask.state === "lapsed") return <span class="pill k">Expired</span>;
+  if (ask.state === "dismissed") return <span class="pill k">Dismissed</span>;
+  return ask.holds ? (
+    <span class="pill" title="Work on this item is paused until you answer.">
+      Holding up work
+    </span>
+  ) : (
+    <span class="pill k" title="Work continues without your answer.">
+      Can wait
+    </span>
+  );
 }
 
 function Thing(props: { thing: ThingLink }) {
@@ -68,45 +72,9 @@ function Thing(props: { thing: ThingLink }) {
   );
 }
 
-/** What the work does while he says nothing, in one sentence, from the row's own flags. */
-const KIND_WORDS: Record<string, string> = {
-  secrets: "a secret only you have",
-  dates: "dates only you can set",
-  money: "money only you can give",
-  choice: "a choice",
-  scope: "a choice of scope",
-  reached: "a budget, a limit of yours or a due date that is reached",
-};
-
-/** What kind of thing is asked, in plain words: "dates only you can set", "a choice". */
-export function kindWords(ask: AskRow): string {
-  const known = KIND_WORDS[ask.kind];
-  if (known !== undefined) return known;
-  return ask.his_alone ? ask.kind + ", yours alone" : ask.kind;
-}
-
-/** The one short fact beside "Your answer": whether the work waits on it, or how it was settled. */
-function answerFact(ask: AskRow): string {
-  if (ask.state === "parked") return "for later";
-  if (toVet(ask)) return "ran on its default";
-  if (ask.state === "decided") return "answered";
-  if (ask.state === "lapsed") return "lapsed";
-  if (ask.state === "dismissed") return "dismissed";
-  return ask.holds ? "pauses work" : "pauses nothing";
-}
-
-/** The one short fact beside "If you say nothing". */
-function nothingFact(ask: AskRow): string {
-  if (ask.default === null) return "there is no default";
-  return ask.ran_on_default ? "the default stood" : "the default stands";
-}
-
-function workWords(ask: AskRow): string {
-  if (ask.state === "parked") return "Put off by you. It pauses nothing.";
-  if (ask.state === "dismissed") return "Dismissed by you. It pauses nothing.";
-  if (ask.ran_on_default) return "The work went on by the default.";
-  if (ask.holds) return "The work that needs this is paused until you answer.";
-  return "The work goes on without it.";
+/** A long explanation belongs with the full question, below the decision. */
+function shortContext(text: string | null): boolean {
+  return !!text && text.length <= 180 && !text.includes("\n");
 }
 
 /** A secret's box. What he types is held by the box alone: it is taken out at once, sent, and never drawn. */
@@ -127,21 +95,27 @@ function Secret(props: { ask: AskRow; busy: boolean; give(name: string, value: s
 
   return (
     <form class="card give secret" onSubmit={submit} autocomplete="off">
-      <div class="fh">
-        <b>Give it here</b>
-        <span>It is locked away at once and written in no file of the record. It is never shown again.</span>
-      </div>
+      <p class="q1">Provost stores the secret separately from the Product record and never displays it again.</p>
       <div class="row">
         {fixed !== null ? (
           <b class="sname">{fixed}</b>
         ) : (
           <label>
-            Its name <input class="in" ref={named} name="secret-name" placeholder="MAIL_KEY" autocomplete="off" spellcheck={false} />
+            Secret name <input class="in" ref={named} name="secret-name" placeholder="MAIL_KEY" autocomplete="off" spellcheck={false} />
           </label>
         )}
-        <input class="in sec" ref={box} type="password" name="secret-value" aria-label="The secret's value" placeholder="the value" autocomplete="new-password" spellcheck={false} />
+        <input
+          class="in sec"
+          ref={box}
+          type="password"
+          name="secret-value"
+          aria-label="The secret's value"
+          placeholder="Secret value"
+          autocomplete="new-password"
+          spellcheck={false}
+        />
         <button class="btn p sm" type="submit" disabled={props.busy}>
-          Give it
+          Save secret
         </button>
       </div>
     </form>
@@ -162,7 +136,11 @@ function DatesOf(props: { releases: ThingLink[]; busy: boolean; give(dates: { re
   function submit(event: Event): void {
     event.preventDefault();
     const given = props.releases
-      .map((release) => ({ release: release.id, ...(of(release.id).starts !== "" ? { starts: of(release.id).starts } : {}), ...(of(release.id).due !== "" ? { due: of(release.id).due } : {}) }))
+      .map((release) => ({
+        release: release.id,
+        ...(of(release.id).starts !== "" ? { starts: of(release.id).starts } : {}),
+        ...(of(release.id).due !== "" ? { due: of(release.id).due } : {}),
+      }))
       .filter((row) => row.starts !== undefined || row.due !== undefined);
     if (given.length === 0) return props.refuse("Give at least one date first.");
     props.give(given);
@@ -170,9 +148,6 @@ function DatesOf(props: { releases: ThingLink[]; busy: boolean; give(dates: { re
 
   return (
     <form class="card give dt" onSubmit={submit}>
-      <div class="fh">
-        <b>Set them here</b>
-      </div>
       <table>
         <thead>
           <tr>
@@ -187,10 +162,16 @@ function DatesOf(props: { releases: ThingLink[]; busy: boolean; give(dates: { re
               <td class="id">
                 <Thing thing={release} />
               </td>
-              <td>
-                <input class="in" type="date" aria-label={"Start of " + release.id} value={of(release.id).starts} onInput={(e) => put(release.id, "starts", e.currentTarget.value)} />
+              <td data-name="Start">
+                <input
+                  class="in"
+                  type="date"
+                  aria-label={"Start of " + release.id}
+                  value={of(release.id).starts}
+                  onInput={(e) => put(release.id, "starts", e.currentTarget.value)}
+                />
               </td>
-              <td>
+              <td data-name="Due">
                 <input class="in" type="date" aria-label={"Due date of " + release.id} value={of(release.id).due} onInput={(e) => put(release.id, "due", e.currentTarget.value)} />
               </td>
             </tr>
@@ -199,7 +180,7 @@ function DatesOf(props: { releases: ThingLink[]; busy: boolean; give(dates: { re
       </table>
       <div class="btns">
         <button class="btn p sm" type="submit" disabled={props.busy}>
-          Save them
+          Save dates
         </button>
       </div>
     </form>
@@ -211,8 +192,12 @@ function View(props: PageProps<Need>) {
   const ask = detail.ask;
   const zone = frame.zone;
   const product = frame.banner?.product ?? null;
-  // The list he is back at: an ask that ran on its default is on the "Yours to vet" tab, every other on the first.
-  const list = product !== null ? productTab(product.href, "needs") + (toVet(detail.ask) ? "#" + TO_CONFIRM : "") : "/";
+  const list = product !== null ? productTab(product.href, "needs") : "/";
+  const title = questionPreview(ask.question);
+  const full = ask.question.trim();
+  // Avoid repeating a complete question. If the title is an excerpt, keep the full original below.
+  const extra = !title.endsWith("…") && full.startsWith(title) ? full.slice(title.length).trim() : full;
+  const summary = shortContext(ask.means);
   const [words, setWords] = useState("");
   const [always, setAlways] = useState(false);
   const [instead, setInstead] = useState(false);
@@ -243,39 +228,63 @@ function View(props: PageProps<Need>) {
     }
   }
 
+  const line = lineOf(props.route) ?? undefined;
   const every = always ? { always: true } : {};
-  const decide = (body: { answer: string } | { keep_default: true }) => void act((id) => change("decide", { product: id, ask: ask.id, ...body, ...every }), "list");
-  const releases = [ask.thing, ...detail.touches].filter((thing, i, all): thing is ThingLink => thing !== null && thing.kind === "release" && all.findIndex((other) => other?.id === thing.id) === i);
+  const decide = (body: { answer: string } | { keep_default: true }) => void act((id) => change("decide", { product: id, line, ask: ask.id, ...body, ...every }), "list");
+  // Reviewing an applied default is reversible. A standing answer is a new decision.
+  function keep(): void {
+    if (toVet(ask) && !always) void act((id) => change("vetted", { product: id, line, ask: ask.id }), "list");
+    else decide({ keep_default: true });
+  }
+  const releases = [ask.thing, ...detail.touches].filter(
+    (thing, i, all): thing is ThingLink => thing !== null && thing.kind === "release" && all.findIndex((other) => other?.id === thing.id) === i,
+  );
   const open = answerable(ask);
+  const answeredWithDefault = ask.state === "decided" && (ask.answer === ask.default || (ask.ran_on_default && ask.answer === null));
   const typed = words.trim() !== "";
   // A secret is given in its own box, never in words: words are kept in the record, and a secret never is.
   const secret = ask.gives === "secret" || ask.kind === "secrets";
-  // A remote is given in its own box: words, a default and "for every time" mean nothing for it.
+  // A remote is entered in a dedicated form.
   const remote = ask.kind === "remote";
   // Dates are set in their own form, and a figure is given on the cost page: each is the one box of its ask.
   const dates = ask.gives === "date" && releases.length > 0;
   const figure = ask.gives === "figure" && product !== null;
-  // Every other ask is answered in words: the words box, with "Keep the default" and "and for every time". A dates or
-  // a figure ask takes words too, once he asks for the words box in the place of its own.
+  // For dates or costs, switch between the specialized form and an answer in words.
   const own = dates || figure;
   const worded = !secret && !remote;
   const inWords = worded && (!own || instead);
-  // "and for every time" goes with an answer in words and with the default kept: it is drawn where one of them is.
+  // Only words or the default can become a standing answer.
   const everyTime = inWords || (worded && ask.default !== null);
-  const raisedBy = detail.raised.by === "kernel" ? "Provost" : detail.raised.by;
+  const raisedBy = ["kernel", "provost"].includes(detail.raised.by) ? "Provost" : detail.raised.by;
 
   return (
-    <div class="need">
-      <div class="ph">
-        <h2>{ask.question}</h2>
-      </div>
+    <div class="need questionPage">
       <div class="pbar">
+        <b class="askid">{ask.id}</b>
+        <Pill ask={ask} />
         <span>
-          <Pill ask={ask} /> &nbsp;{kindWords(ask)} &middot; at {ask.thing !== null ? <Thing thing={ask.thing} /> : (product?.name ?? "the Product")}
-          {lineWords(ask.line, frame) !== null && " · " + lineWords(ask.line, frame)} <span class="askid">&middot; {ask.id}</span>
+          {ask.thing !== null ? <Thing thing={ask.thing} /> : (product?.name ?? "the Product")}
+          {lineWords(ask.line, frame) !== null && " · " + lineWords(ask.line, frame)}
         </span>
       </div>
-      <Section page="need" name="answer" title="Your answer" fact={answerFact(ask)} loud={ask.state === "open" && ask.holds && !toVet(ask)} first>
+      <h1>{title}</h1>
+      {summary && ask.means && (
+        <div class="meaning">
+          <Markdown whole text={ask.means} />
+        </div>
+      )}
+      <Section
+        page="need"
+        name="answer"
+        title={open || ask.state === "decided" ? "Your answer" : "Status"}
+        fact={ask.state === "open" && ask.default === null ? "No default" : undefined}
+      >
+        {ask.default !== null && !answeredWithDefault && (
+          <div class="defaultChoice">
+            <b>{ask.ran_on_default ? "Default used" : "Default"}</b>
+            <p class="dflt">{ask.default}</p>
+          </div>
+        )}
         {open && dates && !instead && (
           <DatesOf
             releases={releases}
@@ -284,67 +293,90 @@ function View(props: PageProps<Need>) {
             give={(given) =>
               void act(async (id) => {
                 // The last date given carries the ask: that one decides it.
-                for (const [i, dates] of given.entries()) await change("give", { product: id, what: "date", ...dates, ...(i === given.length - 1 ? { ask: ask.id } : {}) });
+                for (const [i, dates] of given.entries()) await change("give", { product: id, line, what: "date", ...dates, ...(i === given.length - 1 ? { ask: ask.id } : {}) });
               }, "list")
             }
           />
         )}
         {open && figure && !instead && (
           <div class="card give fig">
-            <div class="fh">
-              <b>Give it on the cost page</b>
-            </div>
-            <p class="q1">
-              A figure from your bill answers this. <a class="go" href={costFor(product.href, ask.id)}>Give a cost figure</a>
-            </p>
+            <p class="q1">Enter the amount from your bill on the cost page.</p>
+            <a class="btn p" href={costFor(product.href, ask.id)}>
+              Give a cost figure
+            </a>
           </div>
         )}
-        {open && ask.gives === "secret" && <Secret ask={ask} busy={busy} refuse={setRefusal} give={(name, value) => void act((id) => change("give", { product: id, what: "secret", name, value, ask: ask.id }), "list")} />}
+        {open && secret && (
+          <Secret
+            ask={ask}
+            busy={busy}
+            refuse={setRefusal}
+            give={(name, value) => void act((id) => change("give", { product: id, line, what: "secret", name, value, ask: ask.id }), "list")}
+          />
+        )}
 
-        {remote && product !== null && <RemoteBox product={product.id} settled={!open} again={props.again} moves={frame.banner != null && frame.banner.record.state !== "no_remote"} />}
+        {remote && product !== null && (
+          <RemoteBox product={product.id} settled={!open} again={props.again} moves={frame.banner != null && frame.banner.record.state !== "no_remote"} />
+        )}
 
         {open && inWords && (
           <div class="said">
-            <textarea class="ta" rows={3} aria-label="Your answer, in your own words" placeholder={toVet(ask) ? "Reverse it: say what it should be instead" : "Your answer, in your own words"} value={words} onInput={(e) => setWords(e.currentTarget.value)} />
+            <textarea
+              class="ta"
+              rows={3}
+              aria-label="Your answer, in your own words"
+              placeholder={toVet(ask) ? "What should change?" : "Answer in your own words"}
+              value={words}
+              onInput={(e) => setWords(e.currentTarget.value)}
+            />
           </div>
         )}
         {refusal !== null && (
           <p class="err" role="alert">
             Provost did not take it: {refusal}
-            {current !== null && <span class="now"> It stands as {current.state}{current.answer !== null ? ": " + current.answer : ""}.</span>}
+            {current !== null && (
+              <span class="now">
+                {" "}
+                It stands as {current.state}
+                {current.answer !== null ? ": " + current.answer : ""}.
+              </span>
+            )}
           </p>
         )}
         <div class="dec">
           {open ? (
             <>
               {inWords && (
-                <>
-                  <b>Your answer:</b>
-                  <button class={typed || ask.default === null ? "btn p" : "btn"} type="button" disabled={busy || !typed} onClick={() => decide({ answer: words })}>
-                    Answer
-                  </button>
-                </>
+                <button class={typed || ask.default === null ? "btn p" : "btn"} type="button" disabled={busy || !typed} onClick={() => decide({ answer: words })}>
+                  Answer
+                </button>
               )}
               {worded && ask.default !== null && (
-                <button class={typed || (own && !instead) ? "btn" : "btn p"} type="button" disabled={busy} onClick={() => decide({ keep_default: true })}>
+                <button class={typed || (own && !instead) ? "btn" : "btn p"} type="button" disabled={busy} onClick={keep}>
                   Keep the default
                 </button>
               )}
               {ask.state === "parked" ? (
-                <button class="btn back-in" type="button" disabled={busy} onClick={() => void act((id) => change("park", { product: id, ask: ask.id, back: true }), "here")}>
+                <button class="btn back-in" type="button" disabled={busy} onClick={() => void act((id) => change("park", { product: id, line, ask: ask.id, back: true }), "here")}>
                   Bring it back
                 </button>
               ) : (
                 ask.state === "open" &&
                 !toVet(ask) && (
-                  <button class="btn park" type="button" disabled={busy} onClick={() => void act((id) => change("park", { product: id, ask: ask.id }), "list")}>
+                  <button class="btn park" type="button" disabled={busy} onClick={() => void act((id) => change("park", { product: id, line, ask: ask.id }), "list")}>
                     Later
                   </button>
                 )
               )}
               {/* The third answer (item 275): it does not need him. Not answered, pausing nothing, kept under "Dismissed". */}
               {!toVet(ask) && (
-                <button class="btn dismiss" type="button" disabled={busy} title="It does not need you: it is not answered, pauses nothing more, and is kept under Dismissed, where you can bring it back" onClick={() => void act((id) => change("dismiss", { product: id, ask: ask.id }), "list")}>
+                <button
+                  class="btn dismiss"
+                  type="button"
+                  disabled={busy}
+                  title="Dismiss without answering. You can reopen it from Needs you."
+                  onClick={() => void act((id) => change("dismiss", { product: id, line, ask: ask.id }), "list")}
+                >
                   Dismiss
                 </button>
               )}
@@ -355,77 +387,73 @@ function View(props: PageProps<Need>) {
               )}
               {everyTime && (
                 <label class="al">
-                  <input type="checkbox" checked={always} onChange={(e) => setAlways(e.currentTarget.checked)} /> and for every time
+                  <input type="checkbox" checked={always} onChange={(e) => setAlways(e.currentTarget.checked)} /> Remember this answer for similar questions
                 </label>
               )}
               <span>
                 {secret ? (
                   <>
-                    A secret is given in its own box, never in words. Anything else about it is said to the <Tell />.
+                    Use the secure field above. Never send secrets to the <Tell />.
                   </>
                 ) : remote ? (
                   <>
-                    Its remote is given in the box above. Anything else about it is said to the <Tell />.
+                    Need help with the remote? Ask the <Tell />.
                   </>
                 ) : (
                   <>
-                    Or say it to the <Tell />. Answered, you are back at the list.
+                    Or answer through the <Tell />.
                   </>
                 )}
               </span>
             </>
           ) : ask.state === "lapsed" ? (
-            <>
-              <b>It lapsed.</b>
-              <span>It pauses nothing any more.</span>
-            </>
+            <span>This question has expired and no longer holds up work.</span>
           ) : ask.state === "dismissed" ? (
             <>
               <b>Dismissed by you{ask.decided_ms !== null && " " + stampOf(ask.decided_ms, zone)}.</b>
-              <span>It was not answered, and it pauses nothing.</span>
-              <button class="btn back-in undismiss" type="button" disabled={busy} onClick={() => void act((id) => change("dismiss", { product: id, ask: ask.id, back: true }), "here")}>
+              <span>Work continues without an answer.</span>
+              <button
+                class="btn back-in undismiss"
+                type="button"
+                disabled={busy}
+                onClick={() => void act((id) => change("dismiss", { product: id, line, ask: ask.id, back: true }), "here")}
+              >
                 Bring it back
               </button>
             </>
           ) : (
             <>
-              <b>Your answer:</b>
               <span class="was">{ask.answer ?? (ask.ran_on_default && ask.default !== null ? "The default: " + ask.default : "Given.")}</span>
               <span>
                 {ask.decided_ms !== null && "Settled " + stampOf(ask.decided_ms, zone) + ". "}
                 {ask.settled_by !== null && product !== null && (
                   <>
-                    By what stands, <a href={product.href + "/configure?tab=stands"}>{ask.settled_by}</a>.{" "}
+                    Answered by rule <a href={productTab(pageUnder(product.href, "configure"), "stands")}>{ask.settled_by}</a>.{" "}
                   </>
                 )}
                 {ask.vetted_ms !== null && "Confirmed by you " + stampOf(ask.vetted_ms, zone) + "."}
               </span>
               {ask.ran_on_default && ask.vetted_ms !== null && (
-                <button class="back unvet" type="button" disabled={busy} onClick={() => void act((id) => change("vetted", { product: id, ask: ask.id, undo: true }), "here")}>
-                  put it back
+                <button class="btn unvet" type="button" disabled={busy} onClick={() => void act((id) => change("vetted", { product: id, line, ask: ask.id, undo: true }), "here")}>
+                  Undo confirmation
                 </button>
               )}
             </>
           )}
         </div>
       </Section>
-      <Section page="need" name="record-words" title="The record's words" fact={"raised by " + raisedBy + " " + stampOf(detail.raised.at_ms, zone).slice(0, 5)}>
-        <p class="quote">{ask.question}</p>
-        {ask.means !== null && <p class="q1">{ask.means}</p>}
-        <p class="sub2">
-          Raised by {raisedBy}, {stampOf(detail.raised.at_ms, zone)}
-          {detail.raised.run_href !== null && (
-            <>
-              {" "}
-              &middot; <a href={detail.raised.run_href}>the run that raised it</a>
-            </>
-          )}
-        </p>
-      </Section>
-      <Section page="need" name="touches" title="What it touches" fact={detail.touches.length === 0 ? "nothing below " + (product?.name ?? "the Product") : detail.touches.length === 1 ? "1 thing" : detail.touches.length + " things"}>
-        {detail.touches.length === 0 ? (
-          <p class="sub2">Nothing below {product?.name ?? "the Product"} is named by it.</p>
-        ) : (
+      {extra !== "" && (
+        <Section page="need" name="record-words" title={extra === full ? "Full question" : "Details"}>
+          <Markdown whole text={extra} />
+        </Section>
+      )}
+      {!summary && ask.means && (
+        <Section page="need" name="meaning" title="Why it matters">
+          <Markdown whole text={ask.means} />
+        </Section>
+      )}
+      {detail.touches.length > 0 && (
+        <Section page="need" name="touches" title="Related work">
           <dl class="form t">
             {detail.touches.map((thing) => (
               <Fragment key={thing.id}>
@@ -436,16 +464,18 @@ function View(props: PageProps<Need>) {
               </Fragment>
             ))}
           </dl>
+        </Section>
+      )}
+      <p class="sub2">
+        Raised by {raisedBy}, {stampOf(detail.raised.at_ms, zone)} · {ask.kind.replace(/_/g, " ")}
+        {ask.his_alone && " · Only you can answer"}
+        {detail.raised.run_href !== null && (
+          <>
+            {" "}
+            · <a href={detail.raised.run_href}>View run</a>
+          </>
         )}
-      </Section>
-      <Section page="need" name="say-nothing" title="If you say nothing" fact={nothingFact(ask)}>
-        <dl class="form">
-          <dt>The default</dt>
-          <dd class="dflt">{ask.default ?? "There is none: only your word settles it."}</dd>
-          <dt>The work</dt>
-          <dd>{workWords(ask)}</dd>
-        </dl>
-      </Section>
+      </p>
     </div>
   );
 }
@@ -457,7 +487,7 @@ export const page: PageDef<Need> = {
     return { ...answer, detail: answer.detail };
   },
   frame: (data) => data.frame,
-  tail: (data) => tailOf(data.detail.ask.question),
+  tail: (data) => tailOf(questionPreview(data.detail.ask.question)),
   // One view: the bar names the ask, so the frame does not move between the list and one row of it.
   nav: (data) => ({ tabs: [{ key: "need", label: data.detail.ask.id }] }),
   View,

@@ -782,7 +782,6 @@ fn provosts(seen: &Seen, what: &str) -> Option<i64> {
     let dated = |feature: &&provost_model::Feature| {
         feature.release.as_ref().is_some_and(|id| rows.releases.iter().any(|release| release.id == *id && release.dated().is_some() && release.state != provost_model::ReleaseState::Dropped))
     };
-    let outcomes = || rows.outcomes.iter().map(|outcome| seen.outcome_row(outcome));
     let count = match what {
         "features" => features().count(),
         "features_done" => status(FeatureStatus::Done),
@@ -791,9 +790,8 @@ fn provosts(seen: &Seen, what: &str) -> Option<i64> {
         "features_parked" => status(FeatureStatus::Parked),
         "features_dated" => features().filter(dated).count(),
         "features_dated_done" => features().filter(dated).filter(|feature| feature.status == FeatureStatus::Done).count(),
-        "outcomes" => rows.outcomes.len(),
-        "outcomes_counted" => outcomes().filter(|outcome| outcome.features_total > 0).count(),
-        "outcomes_achieved" => outcomes().filter(|outcome| outcome.achieved).count(),
+        "outcomes" | "outcomes_counted" => rows.outcomes.len(),
+        "outcomes_achieved" => seen.outcomes_achieved(),
         "releases" => rows.releases.len(),
         "releases_met" => rows.releases.iter().filter(|release| release.state == provost_model::ReleaseState::Met).count(),
         "releases_dated" => rows.releases.iter().filter(|release| release.dated().is_some() && release.state != provost_model::ReleaseState::Dropped).count(),

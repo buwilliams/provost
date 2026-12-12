@@ -13,7 +13,7 @@ export function Overview({ frame, page, measures, line }: { frame: Frame; page: 
   const b = frame.banner;
   if (!b) return null;
   const href = (key: string) => productTab(withLine(b.product.href, { v: line ?? undefined }), key);
-  const outcomes = page.outcomes.filter((o) => o.features_total > 0);
+  const outcomes = page.outcomes;
   const features = page.features.filter((f) => f.status !== "dropped");
   const releases = page.releases.filter((r) => r.state !== "dropped");
   const totals: [string, number, number, string][] = [

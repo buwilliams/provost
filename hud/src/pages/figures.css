@@ -16,9 +16,9 @@
 .cg.msr .card{padding:12px 18px 12px}
 .cg.msr .fine{margin-top:4px}
 .card.msr.pace .fine{margin-top:4px}
-details.rw .rh{font-size:12px;color:var(--mut);margin:10px 0 2px}
-details.rw .rh:first-of-type{margin-top:0}
-details.rw table{width:100%}
+.rw .rh{font-size:12px;color:var(--mut);margin:10px 0 2px}
+.rw .rh:first-of-type{margin-top:0}
+.rw table{width:100%}
 dl.form.est{grid-template-columns:104px minmax(0,1fr);font-size:13px;gap:9px 12px;margin-top:6px}
 dl.form dd a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
 

@@ -1,0 +1,33 @@
+/* Give long questions the same reading width as the answer, including a long identifier without spaces. */
+.questionPage{max-width:880px;overflow-wrap:anywhere}
+.questionPage .pbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;font-size:14px}
+.questionPage .askid{font:600 13px monospace}
+.questionPage .pill{font:600 12px var(--sans);background:var(--accbg);border:0;border-radius:5px;padding:4px 9px}
+.questionPage .pill.k{background:var(--paper-warm)}
+.questionPage h1{max-width:60ch;text-wrap:balance;font:normal 27px/1.25 Georgia,serif;letter-spacing:-.5px;margin:0}
+.questionPage .meaning{margin-top:10px}
+.questionPage .doc.md{background:none;border:0;padding:0;font-size:15px;line-height:1.6}
+.questionPage .doc.md>p{max-width:78ch}
+.questionPage .defaultChoice{margin-bottom:12px}
+.questionPage .defaultChoice b{font-size:13px}
+.questionPage .dflt,.questionPage .dec .was{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:15px}
+.questionPage .said textarea{font:15px/1.5 var(--sans);min-height:84px}
+.questionPage .dec{margin-top:4px;border:0;padding:0}
+.questionPage .dec .al{display:flex;align-items:center;gap:7px;font-size:13px}
+.questionPage .dec>span{margin:2px 0 0;flex-basis:100%;font-size:13px}
+.questionPage dl.form.t{font-size:14px}
+.questionPage .sub2{font-size:13px;margin-top:8px}
+.questionPage .sub2 a{color:var(--ink)}
+.questionPage .card.give.dt{overflow-x:auto}
+.questionPage .card.give input.sec{margin:0}
+@media(max-width:650px){
+ .questionPage h1{font-size:23px}
+ .questionPage .pbar{font-size:13px}
+ .questionPage .card.give.dt table,.questionPage .card.give.dt tbody{display:block}
+ .questionPage .card.give.dt thead{display:none}
+ .questionPage .card.give.dt tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .questionPage .card.give.dt td{padding:6px 0;min-width:0;white-space:normal}
+ .questionPage .card.give.dt td.id{grid-column:1/-1}
+ .questionPage .card.give.dt td[data-name]:before{content:attr(data-name);display:block;font-weight:600;margin-bottom:4px}
+ .questionPage .card.give.dt input{width:100%;min-width:0}
+}

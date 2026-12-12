@@ -17,7 +17,6 @@ import { capital, ofWords } from "../parts/rows";
 import { Section } from "../parts/Section";
 import "./sections-c.css";
 
-/** The route's name: what its Sections are remembered by. */
 const PAGE = "variations";
 
 const NONE = <span class="none">no figures yet</span>;
@@ -78,7 +77,7 @@ function figureCell(column: CompareColumn, row: number): ComponentChildren {
     );
   }
   if (s.level === "outcome") {
-    if (row === 0) return <Figure figure={ofWords(s.features_done, s.features_total)} words={s.achieved ? "achieved" : ""} />;
+    if (row === 0) return <Figure figure={s.features_total ? ofWords(s.features_done, s.features_total) : "—"} words={s.achieved ? "achieved" : ""} />;
     return <Figure figure={CHECK[s.test]} />;
   }
   if (row === 0) return <Figure figure={ofWords(s.tasks_done, s.tasks_total)} words={column.differs !== null ? s.tasks_own + " of its own" : ""} />;
@@ -125,7 +124,7 @@ function standingLine(column: CompareColumn): string {
     const figure = velocityFigure(s.velocity.value, s.velocity.standing);
     return figure === null ? "No figures yet" : "Velocity " + figure + (s.pace.last !== null ? " · Pace " + minutes(s.pace.last.minutes) : "");
   }
-  if (s.level === "outcome") return ofWords(s.features_done, s.features_total) + " Features done · acceptance check: " + CHECK[s.test].toLowerCase();
+  if (s.level === "outcome") return (s.features_total ? ofWords(s.features_done, s.features_total) + " Features done · acceptance check: " : "Acceptance check: ") + CHECK[s.test].toLowerCase();
   return (s.status !== null ? capital(s.status) + " · " : "") + ofWords(s.tasks_done, s.tasks_total) + " Tasks";
 }
 
@@ -319,7 +318,6 @@ function View(props: PageProps<At>) {
             </button>
           )
         }
-        first
       >
       <p class="fine what">{variations > 0 ? choosingWords(compare.level) : kept.length > 0 ? "One line now. What was set aside is kept, below." : name + " has one line, and no variation yet."}</p>
       {adding && <NewVariation product={product.id} productName={product.name} of={of.kind === "product" ? null : of.id} called={name} base={base} banner={frame.banner} close={() => setAdding(false)} />}

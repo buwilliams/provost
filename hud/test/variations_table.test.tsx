@@ -4,7 +4,7 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { everySectionOpen, factOf, titles } from "./open_support";
+import { factOf, titles } from "./open_support";
 import { FIGURE_ROWS, page } from "../src/pages/Variations";
 import { parse } from "../src/router";
 import { kernelOf, until } from "./speak_made_up";
@@ -13,7 +13,7 @@ import type { Compared } from "../src/api";
 
 let root: HTMLElement;
 beforeEach(() => {
-  everySectionOpen();
+
   root = document.createElement("div");
   document.body.appendChild(root);
 });

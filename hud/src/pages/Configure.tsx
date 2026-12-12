@@ -23,7 +23,6 @@ import "../parts/making.css";
 import "./sections-c.css";
 import { tilded } from "../parts/Approx";
 
-/** The route's name: what its Sections are remembered by. */
 const PAGE = "configure";
 
 type TabKey = "budget" | "outcomes" | "releases" | "features" | "tasks" | "stands" | "documents" | "agent";
@@ -236,7 +235,7 @@ function Budget(props: TabProps) {
   const near = own !== null && own.nearest ? { cap_cents: own.cap_cents, room_cents: own.room_cents, release: product.name + "'s own" } : own !== null ? spent.nearest_cap : nearRelease;
   return (
     <>
-      <Section page={PAGE} name="product" title="The Product" fact={<>{tilded(approx(money(spent.total_cents), spent.approx))} spent</>} first>
+      <Section page={PAGE} name="product" title="The Product" fact={<>{tilded(approx(money(spent.total_cents), spent.approx))} spent</>}>
       {props.lead}
       <p class="fine cfh">
         <span>
@@ -485,7 +484,7 @@ const TITLE: Record<string, { title: string; kind: NewKind; heads: { label: stri
 
 function linesOf(data: Configure, tab: TabKey): Line[] {
   if (tab === "outcomes") {
-    return data.outcomes.map((row) => ({ id: row.id, name: row.name, href: row.href, rev: row.rev, cells: [{ text: row.name }, { text: ofWords(row.features_done, row.features_total), number: true }], gone: false, fixed: row.achieved, feature: null }));
+    return data.outcomes.map((row) => ({ id: row.id, name: row.name, href: row.href, rev: row.rev, cells: [{ text: row.name }, { text: row.features_total ? ofWords(row.features_done, row.features_total) : "—", number: true }], gone: false, fixed: row.achieved, feature: null }));
   }
   if (tab === "releases") {
     return data.releases.map((row) => ({ id: row.id, name: row.name, href: row.href, rev: row.rev, cells: [{ text: row.name }, { text: ofWords(row.features_done, row.features_total), number: true }], gone: row.state === "dropped", fixed: row.state === "met", feature: null }));
@@ -525,7 +524,7 @@ function Things(props: TabProps & { tab: TabKey; record:string|null }) {
   const label = props.data.frame.banner?.pace.label ?? "loop";
   const history = "/p/" + encodeURIComponent(props.data.product.id) + "/history";
   return (
-    <Section page={PAGE} name={props.tab} title={shape.title} fact={String(lines.length)} right={add.button} first>
+    <Section page={PAGE} name={props.tab} title={shape.title} fact={String(lines.length)} right={add.button}>
     {props.lead}
     <div class="card cf">
       {add.form}
@@ -796,7 +795,7 @@ function Stands(props: TabProps) {
   const { product, stands, lifted, secrets, frame } = props.data;
   return (
     <>
-      <Section page={PAGE} name="stands" title="Standing instructions" fact={String(stands.length)} first>
+      <Section page={PAGE} name="stands" title="Standing instructions" fact={String(stands.length)}>
       {props.lead}
       <div class="card cf stands">
         <p class="fine first">What you said once, for every time. Each agent it bears on is told it.</p>
@@ -993,7 +992,7 @@ function Agent(props: TabProps) {
   const choices = agents ?? [];
   const own = !!product.agent_model || !(agent.default && agent.command_default);
   return (
-    <Section page={PAGE} name="agent" title="Coding agent" fact={agentFact(agent) + (product.agent_model ? " · " + product.agent_model : "")} first>
+    <Section page={PAGE} name="agent" title="Coding agent" fact={agentFact(agent) + (product.agent_model ? " · " + product.agent_model : "")}>
       {props.locked}
       <div class="card cf agents">
         <p class="fine first">It takes hold at the next session started.</p>
@@ -1039,7 +1038,8 @@ function Agent(props: TabProps) {
 function View(props: PageProps<Configure>) {
   const data = props.data;
   const tab = tabOf(props.route.address);
-  const record=new URLSearchParams(props.route.address.split("?")[1]).get("record");
+  const query = new URLSearchParams(props.route.address.split("?")[1]);
+  const record = query.get("record");
   const acts = useActs(props.again);
   const line = lineOf(props.route);
   // A refusal said on one tab is not carried to the next.
@@ -1066,7 +1066,7 @@ function View(props: PageProps<Configure>) {
       ) : tab === "agent" ? (
         <Agent key="agent" {...share} />
       ) : tab === "documents" ? (
-        <OtherDocs key="documents" page={PAGE} name="documents" title="Documents" product={data.product.id} line={line} zone={data.frame.zone} can={!locked} note="the vision, the way of working, and each thing's own; a row opens in place" none="This Product has no document yet." stamp={data.frame.change} first />
+        <OtherDocs key="documents" page={PAGE} name="documents" title="Documents" product={data.product.id} line={line} zone={data.frame.zone} can={!locked} selected={query.get("doc")} none="This Product has no document yet." stamp={data.frame.change} />
       ) : (
         <Things key={tab+record} record={record} {...share} tab={tab} />
       )}

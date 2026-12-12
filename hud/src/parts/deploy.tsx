@@ -107,7 +107,7 @@ function hostOf(address: string): string {
 
 /** What the tab needs of the Product's page. */
 export interface DeployProps {
-  /** The route's name: what the Sections are remembered by. */
+  /** The route name scopes section heading IDs. */
   page: string;
   product: { id: string; name: string; href: string };
   frame: Frame;
@@ -329,7 +329,7 @@ function Bars(props: DeployProps) {
   }
 
   return (
-    <Section page={props.page} name="bars" title="Bars" fact={<ThreeMarks main={main.standing} dev={dev.standing} prod={prod.standing} />} foldedFact first>
+    <Section page={props.page} name="bars" title="Bars">
       <div class="dq"><div class="bars">
         {empty && (
           <p class="fine nobar">
@@ -512,7 +512,7 @@ function Asks(props: DeployProps) {
   );
 }
 
-/** The tab: the bars open, the machines and the bars' words folded. */
+/** Show the bars, machines and checks together on the tab. */
 export function DeployTab(props: DeployProps) {
   return (
     <>

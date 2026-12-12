@@ -5,7 +5,6 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sectionsOpenHere } from "./open_support";
 import type { RecordSaid } from "../src/api";
 import { FILE_MOST, takeFile } from "../src/frame/Talk";
 import { RecordCard } from "../src/pages/History";
@@ -52,11 +51,8 @@ describe("the record's own card at the head of history", () => {
   it("lists what Provost did or found unasked, newest first, and is not drawn with nothing to say", async () => {
     window.localStorage.clear();
     render(<RecordCard record={{ said: SAID, said_before: 4, moved: null }} product="lantern" name="Lantern" zone="UTC" again={() => {}} />, root);
-    // A Section of its own, closed until he opens it: its header line says how many.
-    expect(text("section.sec .sech")).toEqual(["▸What Provost noticed · 2"]);
-    expect(root.querySelector("ul.noticed")).toBeNull();
-    root.querySelector<HTMLButtonElement>("section.sec button.secw")!.click();
-    await until("it opens", () => root.querySelector("ul.noticed") !== null);
+    expect(text("section.sec .sech")).toEqual(["What Provost noticed · 2"]);
+    expect(root.querySelector("ul.noticed")).not.toBeNull();
     expect(text(".recsaid p.fine")).toEqual(["What Provost did or found about this record, unasked, since it last started; newest first; 4 earlier not shown."]);
     expect(text(".recsaid ul.noticed li")).toEqual(["03-21 12:00 A file was put back from the last commit.", "03-21 11:00 1 entry was found written and not committed at the start; it is committed now."]);
     expect(root.querySelector(".ends")).toBeNull();
@@ -71,8 +67,8 @@ describe("the record's own card at the head of history", () => {
     window.localStorage.clear();
     render(<RecordCard record={{ said: [], said_before: 0, moved: MOVED }} product="lantern" name="Lantern" zone="UTC" again={again} />, root);
     // While it stands moved, "The record" is the first Section, open and loud.
-    expect(text("section.sec.open .sech")).toEqual(["▾The record · moved by another hand"]);
-    expect(root.querySelector('section.sec[data-first="true"] .f.loud')).not.toBeNull();
+    expect(text("section.sec .sech")).toEqual(["The record · moved by another hand"]);
+    expect(root.querySelector('section.sec[data-section="record"] .f.loud')).not.toBeNull();
     expect(text(".ends dd.ours")).toEqual(["change 212, commit 9b1d3e5a, 03-21 12:00. 2 changes are here and not on the remote."]);
     expect(text(".ends dd.theirs")).toEqual(["change 210, commit 4f2a91c0, 03-21 12:01. 1 change is there and not here."]);
     press("Keep this machine's…");
@@ -246,7 +242,7 @@ describe("work that is owed", () => {
 
 describe("leaving, where nothing bounds the spend", () => {
   it("says so, loud, and names the Product's machines that are up", () => {
-    sectionsOpenHere();
+
     const Leaving = leavingPage.View;
     render(<Leaving data={leavingRead({ unbounded: true, machines_up: ["build-1", "preview-1"] })} route={parse("/p/lantern/leaving", "")} again={() => {}} />, root);
     expect(text(".bill-card .unbounded")).toEqual(["No limit is set: Lantern has no budget of its own, no open Release has one, and you have set no limit for this stretch."]);

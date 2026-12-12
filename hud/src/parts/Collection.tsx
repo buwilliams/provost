@@ -9,7 +9,9 @@ export interface Column<T> {
   value: (item: T) => string | number;
   display?: (item: T) => ComponentChildren;
   action?: (item: T) => ComponentChildren;
-  filter?: boolean;
+  filter?: boolean | "search";
+  initialFilter?: string;
+  sortValue?: (item: T) => string | number;
   filterLabel?: string;
 }
 
@@ -18,6 +20,7 @@ export function Collection<T>({
   rows,
   columns,
   href,
+  rowKey = href,
   name,
   renderRow,
   tableClass,
@@ -27,6 +30,7 @@ export function Collection<T>({
   rows: T[];
   columns: Column<T>[];
   href: (row: T) => string;
+  rowKey?: (row: T) => string;
   name: string;
   newest?: boolean;
   initial?: number;
@@ -34,9 +38,8 @@ export function Collection<T>({
   tableClass?: string;
 }) {
   const id = useId();
-  const [filters, setFilters] = useState<Record<number, string>>({});
+  const [filters, setFilters] = useState<Record<number, string>>(() => Object.fromEntries(columns.map((col, index) => [index, col.initialFilter ?? ""])));
   const [sort, setSort] = useState({ index: initial, reverse: newest });
-  const [offset, setOffset] = useState(0);
   const column = columns[sort.index];
   const values = rows.filter((row) =>
     columns.every((col, n) => {
@@ -50,11 +53,12 @@ export function Collection<T>({
   );
   if (column)
     values.sort((a, b) => {
-      const left = column.value(a),
-        right = column.value(b);
+      const value = column.sortValue ?? column.value;
+      const left = value(a),
+        right = value(b);
       return (sort.reverse ? -1 : 1) * (typeof left === "number" && typeof right === "number" ? left - right : compare.compare(String(left), String(right)));
     });
-  const start = Math.min(offset, Math.max(0, Math.floor((values.length - 1) / size) * size));
+  const { visible, pager, reset } = usePagination(values);
   return (
     <div class="collection">
       {columns.some((col) => col.filter) && (
@@ -74,19 +78,21 @@ export function Collection<T>({
                     <input
                       type="search"
                       aria-label={"Filter by " + col.title}
-                      placeholder={"All " + (col.filterLabel ?? (col.title.endsWith("s") ? col.title : col.title + "s"))}
-                      list={id + n}
+                      placeholder={col.filter === "search" ? "Search " + col.filterLabel : "All " + (col.filterLabel ?? (col.title.endsWith("s") ? col.title : col.title + "s"))}
+                      list={col.filter === "search" ? undefined : id + n}
                       value={filters[n] || ""}
                       onInput={(e) => {
                         setFilters({ ...filters, [n]: e.currentTarget.value });
-                        setOffset(0);
+                        reset();
                       }}
                     />
-                    <datalist id={id + n}>
-                      {[...new Set(rows.map((row) => col.value(row)))].map((value) => (
-                        <option key={value} value={value} />
-                      ))}
-                    </datalist>
+                    {col.filter !== "search" && (
+                      <datalist id={id + n}>
+                        {[...new Set(rows.map((row) => col.value(row)))].map((value) => (
+                          <option key={value} value={value} />
+                        ))}
+                      </datalist>
+                    )}
                   </label>
                 ),
             )}
@@ -95,7 +101,7 @@ export function Collection<T>({
               class="btn sm"
               onClick={() => {
                 setFilters({});
-                setOffset(0);
+                reset();
               }}
             >
               Clear
@@ -113,7 +119,7 @@ export function Collection<T>({
                     type="button"
                     onClick={() => {
                       setSort({ index: n, reverse: n === sort.index && !sort.reverse });
-                      setOffset(0);
+                      reset();
                     }}
                   >
                     {col.title} <span aria-hidden="true">{sort.index === n ? (sort.reverse ? "↓" : "↑") : "↕"}</span>
@@ -123,11 +129,11 @@ export function Collection<T>({
             </tr>
           </thead>
           <tbody>
-            {values.slice(start, start + size).map((row) =>
+            {visible.map((row) =>
               renderRow ? (
                 renderRow(row)
               ) : (
-                <tr key={href(row)}>
+                <tr key={rowKey(row)}>
                   {columns.map((col, n) => (
                     <td key={n} data-name={col.title}>
                       <a href={href(row)} tabIndex={n === 0 ? 0 : -1}>
@@ -149,19 +155,28 @@ export function Collection<T>({
         </table>
       </div>
       {!values.length && <p role="status">No matching records.</p>}
-      {values.length > size && (
-        <div class="turn">
-          <button class="btn sm" disabled={!start} onClick={() => setOffset(start - size)}>
-            Previous
-          </button>
-          <span>
-            {start + 1}–{Math.min(values.length, start + size)} of {values.length}
-          </span>
-          <button class="btn sm" disabled={start + size >= values.length} onClick={() => setOffset(start + size)}>
-            Next
-          </button>
-        </div>
-      )}
+      {pager}
     </div>
   );
+}
+
+/** Apply the same page size and controls to tables and grouped lists. */
+export function usePagination<T>(rows: T[]) {
+  const [offset, setOffset] = useState(0);
+  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / size) * size));
+  const pager =
+    rows.length > size ? (
+      <div class="turn">
+        <button class="btn sm" disabled={!start} onClick={() => setOffset(start - size)}>
+          Previous
+        </button>
+        <span>
+          {start + 1}–{Math.min(rows.length, start + size)} of {rows.length}
+        </span>
+        <button class="btn sm" disabled={start + size >= rows.length} onClick={() => setOffset(start + size)}>
+          Next
+        </button>
+      </div>
+    ) : null;
+  return { visible: rows.slice(start, start + size), pager, reset: () => setOffset(0) };
 }

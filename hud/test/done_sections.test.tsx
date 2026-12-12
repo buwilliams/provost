@@ -1,6 +1,4 @@
-// What was done, as Sections (item 262): a run's page and the history. On arriving in a clean browser the first
-// Section of each screen is open and the rest are closed; one he opens stays open on his next visit; an address
-// ending "#<part>" opens that part. The tabs are in the navigation bar, and nothing floats over the first Section.
+// Run and history sections stay visible. A fragment scrolls to a section even with old saved preferences.
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,9 +7,8 @@ import { page as historyPage } from "../src/pages/History";
 import { page as runPage } from "../src/pages/Run";
 import { page as terminalsPage } from "../src/pages/Terminals";
 import { parse } from "../src/router";
-import { Whole, expectOneFirst, openSections, sections } from "./draw_support";
+import { Whole, expectSectionsVisible, sections } from "./draw_support";
 import { PRODUCTS, T0, frame } from "./frame_made_up";
-import { foldTo } from "./open_support";
 import { check, entry, historyRead } from "./pages_made_up";
 import { commit, ended, runRead } from "./runs_made_up";
 
@@ -35,46 +32,32 @@ describe("a run's page, as Sections", () => {
   const data = () => runRead({ commits: [commit(1), commit(2)], checks: [check(8), check(9, { passed: false })] });
   const draw = (query: string) => render(<Whole def={runPage} data={data()} route={parse("/p/lantern/run/RUN-7", query)} />, root);
 
-  it("the Run tab: the run's facts are open, and what it committed, the checks and DEV are closed, each with one short fact", () => {
+  it("the Run tab shows the facts, commits, checks and DEV together", () => {
     draw("");
     expect(text("#navbar .tabs a")).toEqual(["Run", "Package", "Commands"]);
     expect(sections(root)).toEqual(["run", "committed", "checks", "dev"]);
-    expectOneFirst(root);
-    expect(openSections(root)).toEqual(["run"]);
-    expect(heads()).toEqual(["▾The run · started 11:56", "▸What it committed · 2 commits", "▸What the checks said · 1 passed, 1 failed", "▸What DEV serves · not known yet"]);
-    // A failed check is said loud in the header line, open or closed.
+    expectSectionsVisible(root);
+    expect(heads()).toEqual(["The run · started 11:56", "What it committed · 2 commits", "What the checks said · 1 passed, 1 failed", "What DEV serves · not known yet"]);
+    // The header highlights a failed check.
     expect(text("section.sec .f.loud")).toEqual(["· 1 passed, 1 failed"]);
     expect(root.querySelector("dl.runfacts")).not.toBeNull();
-    expect(root.querySelector("table.commits")).toBeNull();
+    expect(root.querySelector("table.commits")).not.toBeNull();
     // The head stands over the Sections and nothing else does: no tabs in the content.
     expect(root.querySelector(".seg.tabs")).toBeNull();
     expect(root.querySelector(".hd")?.nextElementSibling?.matches("section.sec")).toBe(true);
-    // Each control is a real button that says whether its Section is open.
-    expect([...root.querySelectorAll("section.sec button.secw")].map((button) => button.getAttribute("aria-expanded"))).toEqual(["true", "false", "false", "false"]);
-  });
-
-  it("a Section he opens stays open on his next visit, and one he closes stays closed", async () => {
-    draw("");
-    await foldTo(root, "committed", true);
-    expect(root.querySelector("table.commits")).not.toBeNull();
-    await foldTo(root, "run", false);
-    render(null, root);
-    draw("");
-    expect(openSections(root)).toEqual(["committed"]);
-    expect(root.querySelector("dl.runfacts")).toBeNull();
   });
 
   it("an address ending in #checks opens that part, whatever is remembered", async () => {
     window.localStorage.setItem("provost.section.run.checks", "closed");
     window.history.replaceState(null, "", "/p/lantern/run/RUN-7#checks");
     draw("");
-    await vi.waitFor(() => expect(openSections(root)).toEqual(["run", "checks"]));
+    await vi.waitFor(() => expect(window.location.hash).toBe(""));
     expect(root.querySelector("#checks li")).not.toBeNull();
   });
 
   it("an ended run's fact says when it ended and what it cost; \"~\" says what it means on itself", () => {
     render(<Whole def={runPage} data={runRead({ run: ended(7, "finished", { cost_cents: 37, cost_counted: false }) })} route={parse("/p/lantern/run/RUN-7", "")} />, root);
-    expect(heads()[0]).toMatch(/^▾The run · ended \d\d:\d\d · \$0\.37 ~$/);
+    expect(heads()[0]).toMatch(/^The run · ended \d\d:\d\d · \$0\.37 ~$/);
     const marks = [...root.querySelectorAll("abbr.approx")];
     expect(marks.length).toBe(2); // in the header line, and beside the figure among the facts
     expect(marks.map((mark) => mark.getAttribute("title"))).toEqual(["about: not counted yet by the agent tool", "about: not counted yet by the agent tool"]);
@@ -88,14 +71,13 @@ describe("a run's page, as Sections", () => {
   it("Package is one Section, open; Commands is one live list with a header line and no fold", () => {
     draw("?tab=package");
     expect(sections(root)).toEqual(["package"]);
-    expectOneFirst(root);
-    expect(openSections(root)).toEqual(["package"]);
+    expectSectionsVisible(root);
     render(null, root);
     draw("?tab=commands");
     expect(sections(root)).toEqual(["commands"]);
-    expectOneFirst(root);
-    expect(root.querySelector("section.sec button.secw")!.getAttribute("aria-expanded")).toBe("true");
-    expect(heads()).toEqual(["▾What it ran · 3 events · live"]);
+    expectSectionsVisible(root);
+    expect(root.querySelector("section.sec button.secw")).toBeNull();
+    expect(heads()).toEqual(["What it ran · 3 events · live"]);
   });
 
   it("an old address ending in #told opens Package, in the bar as on the page", () => {
@@ -113,7 +95,7 @@ describe("history, as Sections", () => {
   const read = (record?: RecordSaid): History => ({ ...historyRead([entry(142), entry(141)]), ...(record !== undefined ? { record } : {}) });
   const draw = (data: History, query = "") => render(<Whole def={historyPage} data={data} route={parse("/p/lantern/history", query)} />, root);
 
-  it("with nothing about the record to say, History is the one Section, open, under the page's head", () => {
+  it("shows History without extra sections when the record has no notes", () => {
     draw(read());
     expect(text("#navbar .tabs a.on")).toEqual(["History"]);
     expect(sections(root)).toEqual([]);
@@ -122,24 +104,20 @@ describe("history, as Sections", () => {
     expect(root.querySelectorAll(".overviewHead .tools")).toHaveLength(1);
   });
 
-  it("what Provost noticed is a Section under it, closed until he opens it, and it stays open on his next visit", async () => {
+  it("shows what Provost noticed directly below History", async () => {
     draw(read({ said: SAID, said_before: 0, moved: null }));
     expect(sections(root)).toEqual(["noticed"]);
-    expect(openSections(root)).toEqual([]);
-    expect(heads()[0]).toBe("▸What Provost noticed · 1");
-    await foldTo(root, "noticed", true);
+    expect(heads()[0]).toBe("What Provost noticed · 1");
+
     expect(text("ul.noticed li")).toEqual(["03-21 12:00 A file was put back from the last commit."]);
-    render(null, root);
-    draw(read({ said: SAID, said_before: 0, moved: null }));
-    expect(openSections(root)).toEqual(["noticed"]);
+    expectSectionsVisible(root);
   });
 
-  it("while the remote stands moved by another hand, the record is the first Section, open and loud, and History is closed under it", () => {
+  it("shows a remote change at the top of History and keeps notes visible below", () => {
     draw(read({ said: SAID, said_before: 0, moved: MOVED }));
     expect(sections(root)).toEqual(["record","noticed"]);
-    expectOneFirst(root);
-    expect(openSections(root)).toEqual(["record"]);
-    expect(heads()[0]).toBe("▾The record · moved by another hand");
+    expectSectionsVisible(root);
+    expect(heads()[0]).toBe("The record · moved by another hand");
     expect(root.querySelector('section.sec[data-section="record"] .f.loud')).not.toBeNull();
     expect(root.querySelector("#record .ends")?.getAttribute("role")).toBe("alert");
     expect(text("#record .btns button")).toEqual(["Keep this machine's…", "Keep the remote's…"]);
@@ -159,9 +137,9 @@ describe("the open sessions, as one list", () => {
   it("has a header line with no fold, and it is the screen's first", () => {
     render(<terminalsPage.View data={{ frame: frame([PRODUCTS]), runs: [], more: false }} route={parse("/terminals", "")} again={() => {}} />, root);
     expect(sections(root)).toEqual(["sessions"]);
-    expectOneFirst(root);
-    expect(heads()).toEqual(["▾Open coding agent sessions · none"]);
-    expect(root.querySelector("section.sec button.secw")!.getAttribute("aria-expanded")).toBe("true");
+    expectSectionsVisible(root);
+    expect(heads()).toEqual(["Open coding agent sessions · none"]);
+    expect(root.querySelector("section.sec button.secw")).toBeNull();
     // No bar: this page belongs to no Product and has no tabs.
     expect(terminalsPage.nav).toBeUndefined();
   });

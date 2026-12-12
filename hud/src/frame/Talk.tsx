@@ -5,6 +5,7 @@ import type { Conversation, Crumb, Frame, Id, Offer, PlaceAt, Said, SayBody, Say
 import { hearChanges, hearLive, hearRuns } from "../live";
 import { NewProduct, BringIn } from "../parts/bring";
 import { Say } from "../parts/says";
+import { questionPreview } from "../parts/question";
 import type { SayActs } from "../parts/says";
 import { go, pageUnder, withLine } from "../router";
 import type { Route } from "../router";
@@ -75,7 +76,7 @@ function levelsOf(frame: Frame | null, path: Crumb[], product: Crumb, ask: Id | 
       key: "ask:" + ask,
       product: id,
       about: own?.stop === "products" ? id : (own?.id ?? id),
-      label: question ?? ask,
+      label: question ? questionPreview(question, 64) : ask,
       kind: "this one thing",
       name: question !== null ? ask : null,
       note: null,

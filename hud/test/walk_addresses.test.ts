@@ -201,14 +201,9 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
       expect(document.querySelector("#menu"), "the Menu opens at " + address).not.toBeNull();
       // A page with a variation in view is opened and checked, and the walk does not go on from it: every address
       // below would be walked once more for each line. What such a page links to is tested with the lines.
-      // What a closed Section holds is one press away: the walk opens each before it gathers the page's links.
       if (route.line === null) {
-        const closed = [...document.querySelectorAll<HTMLButtonElement>('#field section.sec.closed button.secw')];
-        for (const button of closed) button.click();
-        if (closed.length > 0) await wait(5);
+        expect(document.querySelector("#field section.sec button.secw")).toBeNull();
         for (const href of linksOnPage()) if (!seen.has(href)) queue.push(href);
-        // He left them closed: the next page of the same kind is found as he would find it.
-        for (const button of document.querySelectorAll<HTMLButtonElement>("#field section.sec.open button.secw")) if (closed.includes(button)) button.click();
       }
       if (document.querySelector("#menu") !== null) document.querySelector<HTMLButtonElement>("#where .menub")!.click();
       await wait(5);
@@ -267,9 +262,9 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     await open("/p/lantern/needs");
     expect(window.location.pathname + window.location.search + window.location.hash).toBe("/p/lantern?tab=needs");
     await open("/p/lantern/needs?tab=vet");
-    // The Section "Yours to confirm" is opened by the mark on the address, which is then taken off it (parts/Section.tsx).
+    // The legacy address now applies a filter in the shared list.
     expect(window.location.pathname + window.location.search + window.location.hash).toBe("/p/lantern?tab=needs");
-    expect(document.querySelector("#field section.sec.open#yours-to-confirm"), "the address opens the Section").not.toBeNull();
+    expect(document.querySelector<HTMLInputElement>('#field input[aria-label="Filter by Impact"]')?.value).toBe("To confirm");
     expect(clean(document.querySelector(".productnav [aria-current]")?.textContent)).toMatch(/^Needs you/);
 
     for (const [address, product] of [
@@ -306,9 +301,9 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     for (let i = 0; i < 200 && document.querySelector(".given") === null; i++) await wait(10);
     expect(clean(document.querySelector(".given")?.textContent)).toContain("$900.00 by Provost's sum. Spent is now $900.00.");
     expect(document.querySelector("#field")).toBe(drawnInto);
-    // His last figure is the second Section of the tab: closed until he opens it.
-    document.querySelector<HTMLButtonElement>('section.sec[data-section="last"] button.secw[aria-expanded="false"]')?.click();
-    for (let i = 0; i < 200 && document.querySelector(".card.last") === null; i++) await wait(10);
+    // The last figure is always visible. Wait for the stream to refresh its value.
+
+    for (let i = 0; i < 200 && !document.querySelector(".card.last")?.textContent?.includes("Model, to today"); i++) await wait(10);
     expect(clean(document.querySelector(".card.last")?.textContent)).toContain("Model, to today");
 
     await open("/p/lantern");
@@ -355,10 +350,8 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
       for (let i = 0; i < 200 && document.querySelector("section.sec[data-section=" + part + "]") === null; i++) await wait(10);
     };
     expect([...document.querySelectorAll('#navbar a[role="tab"]')].map((a) => clean(a.textContent))).toEqual(["Run", "Package", "Commands"]);
-    // The Run tab's Sections: the run's own facts open, the rest closed until he opens them.
     expect(cards()).toEqual(["run", "committed", "checks", "dev"]);
-    expect([...document.querySelectorAll("section.sec.open")].map((part) => part.getAttribute("data-section"))).toEqual(["run"]);
-    document.querySelector<HTMLButtonElement>("#committed button.secw")!.click();
+    expect(document.querySelectorAll("section.sec .secb:not([hidden])")).toHaveLength(4);
     for (let i = 0; i < 200 && document.querySelector("#committed button.diffb") === null; i++) await wait(10);
     document.querySelectorAll<HTMLButtonElement>("#committed button.diffb")[1]!.click();
     for (let i = 0; i < 200 && document.querySelector("pre.diff") === null; i++) await wait(10);
@@ -444,7 +437,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
       for (let i = 0; i < 300 && !holds(); i++) await wait(10);
     };
     await until(()=>!!document.querySelector("#work"));
-    document.querySelector<HTMLButtonElement>("#work.closed button.secw")?.click();
+
     await until(()=>!!document.querySelector("#workstrip"));
     // RUN-7, the line's session, has ended above; RUN-8 waits to start one of Provost's own jobs.
     expect(figures()).toEqual(["running", "starting", "ready", "parked", "his"]);
@@ -469,7 +462,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     await press("haltall");
     await until(() => mark() === "halted");
     expect(halts()).toBe(0);
-    expect(clean(document.querySelector(' .runs.bare')?.textContent)).toContain("halted by you");
+    expect(clean(document.querySelector(' .runs.bare')?.textContent)).toContain("Halted");
     await menu();
     expect(acts()).toEqual(["Resume"]);
     document.querySelector<HTMLButtonElement>("#where .menub")!.click();

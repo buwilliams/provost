@@ -2,7 +2,7 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { everySectionOpen, factOf, titles } from "./open_support";
+import { factOf, titles } from "./open_support";
 import { TELL } from "../src/frame/TalkEdge";
 import { page as outsidePage } from "../src/pages/Outside";
 import { parse } from "../src/router";
@@ -11,7 +11,7 @@ import { conversation, kernelOf, LANTERN_LINK, reply, say, type, until } from ".
 
 let root: HTMLElement;
 beforeEach(() => {
-  everySectionOpen();
+
   root = document.createElement("div");
   document.body.appendChild(root);
 });

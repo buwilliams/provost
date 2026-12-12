@@ -1,12 +1,16 @@
 /* What needs him: the list, one row's detail, and what came from outside. The rest is the frame's own (style.css). */
 .needs{margin-top:12px}
-.nr .w small{overflow:hidden;text-overflow:ellipsis}
-.vr.pick{grid-template-columns:76px minmax(0,1.15fr) minmax(0,1fr) 64px auto;align-items:baseline}
-.vr.pick .qn a{text-decoration:none}
-.vr.pick .qn a:hover{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
-.vr.pick .acts{display:flex;gap:12px;justify-content:flex-end;white-space:nowrap}
-.vr.pick .acts button,.vr.pick .acts a{grid-column:auto;font-size:11.5px;color:var(--ink2);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
-.vr.pick .acts button:first-child{color:var(--ink);font-weight:600}
+/* Keep long agent requests to one line at every width. The linked page has the original words. */
+.needs .collection table.requests{table-layout:fixed}
+.needs .requests td a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media(min-width:651px){
+ .needs .requests th:first-child{width:128px}
+ .needs .requests th:nth-child(3){width:24%}
+ .needs .requests th:last-child{width:178px}
+}
+@media(max-width:650px){
+ .main .needs .collection .requests td a{padding:4px 0}
+}
 .needs>.err{margin:8px 2px 0}
 
 .need .ph h2{white-space:normal;max-width:720px;line-height:1.2;font-size:20px}
@@ -39,4 +43,3 @@ form.drop.out .err{flex:0 0 100%;margin:0}
 .outside dl.form{grid-template-columns:84px minmax(0,1fr)}
 .outside dl.form dd{white-space:pre-wrap;overflow-wrap:anywhere}
 .outside ul.did{list-style:none;margin:4px 0 0;font-size:12px;color:var(--ink2)}
-.vr .nd{color:var(--mut)}

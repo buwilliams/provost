@@ -109,18 +109,20 @@ fn test_words(test: &str) -> &'static str {
     }
 }
 
-/// How many Outcomes are achieved, of those to achieve. One with no Feature holds rules only: it is listed,
-/// and is not one of those to achieve.
+/// Every Outcome counts, including those still awaiting a first Feature.
 fn achieved_words(rows: &[Value]) -> String {
-    let counted: Vec<&Value> = rows.iter().filter(|row| row.i("features_total") > 0).collect();
-    let achieved = counted.iter().filter(|row| row.b("achieved")).count() as i64;
-    format!("{} achieved", of_words(achieved, counted.len() as i64))
+    let achieved = rows.iter().filter(|row| row.b("achieved")).count() as i64;
+    format!("{} achieved", of_words(achieved, rows.len() as i64))
 }
 
 /// One Outcome's row. The HUD's dot is said as a mark: filled where it is achieved.
 fn outcome_row(row: &Value) -> Item {
     let mark = if row.b("achieved") { "● " } else { "○ " };
-    let mut note = vec![format!("{} done", of_words(row.i("features_done"), row.i("features_total"))), format!("test {}", test_words(row.s("test")))];
+    let mut note = Vec::new();
+    if row.i("features_total") > 0 {
+        note.push(format!("{} done", of_words(row.i("features_done"), row.i("features_total"))));
+    }
+    note.push(format!("test {}", test_words(row.s("test"))));
     if row.i("variations") > 0 {
         note.push(format!("{} variations", row.i("variations")));
     }
@@ -848,6 +850,8 @@ mod tests {
         let outcome = json!({ "id": "OUT-2", "name": "It dims at dusk", "href": "/p/lantern/o/OUT-2", "achieved": true, "features_done": 2, "features_total": 2, "test": "passed" });
         let item = outcome_row(&outcome);
         assert_eq!((plain(&item.label), item.note.as_str()), ("● OUT-2 It dims at dusk".to_owned(), "2 of 2 done · test passed"));
-        assert_eq!(achieved_words(&[outcome, json!({ "features_total": 0 })]), "1 of 1 achieved");
+        let empty = json!({ "features_total": 0 });
+        assert_eq!(outcome_row(&empty).note, "test none yet");
+        assert_eq!(achieved_words(&[outcome, empty]), "1 of 2 achieved");
     }
 }

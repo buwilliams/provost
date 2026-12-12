@@ -4,7 +4,7 @@
 // Two tabs: the Task itself (what is owed), and the runs that worked it. The Tasks beside it are the Feature's
 // Tasks tab.
 // See it on DEV and Open Claude Code here are in the one Menu.
-// The tabs are in the frame's navigation bar; what is owed is a Section, and the runs are one that does not fold.
+// The frame provides the navigation tabs.
 
 import { read } from "../api";
 import type { PlaceAt, TaskPage } from "../api";
@@ -66,7 +66,7 @@ function View(props: PageProps<At>) {
         }
         id={thing.id} name={thing.name} one={oneLine(page, label, frame.zone)} />
       {tab === "task" && (
-        <Section page="task" name="owed" title="What is owed" fact={state} first>
+        <Section page="task" name="owed" title="What is owed" fact={state}>
           {thing.text !== null && <p class="q1 asked">{thing.text}</p>}
           {thing.result !== null && (
             <p class="sub2 result">
@@ -77,7 +77,7 @@ function View(props: PageProps<At>) {
         </Section>
       )}
       {tab === "runs" && product !== null && (
-        <Section page="task" name="runs" title="Runs" fact={"of " + thing.id + ", newest first"} first>
+        <Section page="task" name="runs" title="Runs" fact={"of " + thing.id + ", newest first"}>
           <RunsCard bare product={product.id} line={lineOf(props.route)} thing={thing.id} stamp={props.data} now={frame.now_ms} zone={frame.zone} again={props.again} />
         </Section>
       )}

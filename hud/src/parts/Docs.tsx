@@ -1,12 +1,10 @@
-// The documents of a line, as rows that open and close in place: the vision, the way of working (way/), his spec, the
-// study, and each thing's own. The list is the kernel's (`spec read` with no name); a row opened is the Doc part,
-// which reads the text and, where he may write here, lets him edit it plainly.
-
+// A document list loads metadata only. Each document has an address of its own.
 import { useEffect, useState } from "preact/hooks";
 import { read } from "../api";
 import type { DocRef, SpecList } from "../api";
 import { stampOf } from "../format";
-import { Doc } from "./Doc";
+import { withLine } from "../router";
+import { DocSection } from "./Doc";
 import { Section } from "./Section";
 import "./parts.css";
 import "./docs.css";
@@ -77,67 +75,24 @@ function useDocs(props: ListProps): { rows: DocRef[]; read: boolean; failed: str
   return { rows: (docs ?? []).filter((doc) => props.only?.(doc.name) ?? true), read: docs !== null, failed, wrote: () => setWrote((n) => n + 1) };
 }
 
-/**
- * One row: a document by its name, what it is and when it changed. The row itself is the control: choosing it opens
- * the document, drawn whole directly under it with no box or heading of its own; choosing it again closes it.
- * "Edit" stands at the row's right while it is open. Closed while he is editing, his text is kept (hidden) and the
- * row says "not saved".
- */
-function Row(props: ListProps & { doc: DocRef; wrote: () => void }) {
-  const doc = props.doc;
-  // An address that names it (`&doc=way/bars.md`) arrives with it open: a link to one document shows that document.
-  const [open, setOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("doc") === doc.name);
-  const [editing, setEditing] = useState(false);
-  const [asked, setAsked] = useState(0);
-  const kept = !open && editing;
-  return (
-    <div class={open ? "vd open" : "vd"} data-doc={doc.name}>
-      <div class="vdh">
-        <button type="button" class="vdw" aria-expanded={open} title={open ? "Close it" : "Open it"} onClick={() => setOpen(!open)}>
-          <span class="chev" aria-hidden="true">
-            {open ? "▾" : "▸"}
-          </span>
-          <b>{docName(doc.name)}</b>
-          <span class="file">
-            {doc.name}
-            {docName(doc.name).toLowerCase() !== docKind(doc.name) && <> &middot; {docKind(doc.name)}</>} &middot; changed {stampOf(doc.changed_ms, props.zone).slice(0, 5)}
-          </span>
-          {kept && <span class="unsaved">not saved</span>}
-        </button>
-        {open && props.can && !editing && (
-          <button class="lnk docedit" type="button" onClick={() => setAsked((n) => n + 1)}>
-            Edit
-          </button>
-        )}
-      </div>
-      {(open || kept) && (
-        <div class="in" hidden={!open}>
-          <Doc product={props.product} doc={doc} line={props.line} zone={props.zone} edit={props.can} again={props.wrote} bare askEdit={asked} onEditing={setEditing} />
-        </div>
-      )}
-    </div>
-  );
+/** Keep the selected line in both the list and individual document links. */
+export function documentHref(product: string, line: number | null, name?: string): string {
+  const base = "/p/" + encodeURIComponent(product) + "/configure?tab=documents";
+  const href = name ? base + "&doc=" + encodeURIComponent(name) : base;
+  return line === null ? href : withLine(href, { v: line });
 }
 
-/** The list inside the Section: read only once the Section is open; `listed` is told what it lists. */
-function Listed(props: ListProps & { listed: (rows: DocRef[]) => void }) {
-  const list = useDocs(props);
-  const names = list.read ? list.rows.map((doc) => doc.name).join("\n") : null;
-  useEffect(() => {
-    if (list.read) props.listed(list.rows);
-  }, [names]);
+function Row(props: { doc: DocRef; product: string; line: number | null; zone: string }) {
+  const doc = props.doc;
   return (
-    <div class="docs" id="documents">
-      {list.failed !== null && (
-        <p class="err" role="alert">
-          The documents could not be listed: {list.failed}
-        </p>
-      )}
-      {list.failed === null && !list.read && <p class="fine">Reading&hellip;</p>}
-      {list.failed === null && list.read && list.rows.length === 0 && <p class="fine">{props.none ?? "There is none."}</p>}
-      {list.rows.map((doc) => (
-        <Row key={doc.name} {...props} doc={doc} wrote={list.wrote} />
-      ))}
+    <div class="vd" data-doc={doc.name}>
+      <a class="vdw" href={documentHref(props.product, props.line, doc.name)}>
+        <b>{docName(doc.name)}</b>
+        <span class="file">
+          {doc.name}
+          {docName(doc.name).toLowerCase() !== docKind(doc.name) && <> &middot; {docKind(doc.name)}</>} &middot; changed {stampOf(doc.changed_ms, props.zone).slice(0, 5)}
+        </span>
+      </a>
     </div>
   );
 }
@@ -151,22 +106,32 @@ export function docsFact(rows: DocRef[]): string {
   return rows.length <= NAMED_MOST ? rows.map((doc) => docName(doc.name)).join(", ") : String(rows.length);
 }
 
-/** What the Section says of itself until its list is read: true of any Product, and no promise of how many. */
-const NOTE = "those with no page of their own";
-
-/**
- * "Other documents", a plain Section (item 262): the documents that have no other place (the way of working, his
- * spec, the study), listed by name with what each is and when it changed. Choosing one opens it, drawn; choosing it
- * again closes it; closing the Section closes the list. Nothing is read until the Section is open: until then its
- * fact says what kind of thing is in it (`note`), and from then on what is in it: the documents by name where they
- * are few, else how many.
- */
-export function OtherDocs(props: ListProps & { page: string; first?: boolean; name?: string; title?: string; note?: string }) {
-  const [rows, setRows] = useState<DocRef[] | null>(null);
-  const fact = rows !== null ? docsFact(rows) : (props.note ?? NOTE);
+/** A selected file is read only if it belongs to the visible list. */
+export function OtherDocs(props: ListProps & { page: string; name?: string; title?: string; selected?: string | null }) {
+  const list = useDocs(props);
+  const error = list.failed && <p class="err" role="alert">The documents could not be listed: {list.failed}</p>;
+  const loading = !list.read && !list.failed && <p class="fine">Reading&hellip;</p>;
+  if (props.selected) {
+    const doc = list.rows.find((row) => row.name === props.selected);
+    return (
+      <>
+        <a class="btn" href={documentHref(props.product, props.line)}>All documents</a>
+        {error}
+        {loading}
+        {doc ? (
+          <DocSection key={doc.name} page={props.page} name="document" title={docName(doc.name)} product={props.product} line={props.line} zone={props.zone} doc={doc} edit={props.can} again={list.wrote} />
+        ) : list.read && <p class="fine">This document is no longer listed.</p>}
+      </>
+    );
+  }
   return (
-    <Section page={props.page} name={props.name ?? "other-documents"} title={props.title ?? "Other documents"} fact={fact} first={props.first}>
-      {() => <Listed {...props} listed={setRows} />}
+    <Section page={props.page} name={props.name ?? "other-documents"} title={props.title ?? "Other documents"} fact={list.read ? docsFact(list.rows) : null}>
+      <div class="docs" id="documents">
+        {error}
+        {loading}
+        {list.read && list.rows.length === 0 && <p class="fine">{props.none ?? "There is none."}</p>}
+        {list.rows.map((doc) => <Row key={doc.name} doc={doc} product={props.product} line={props.line} zone={props.zone} />)}
+      </div>
     </Section>
   );
 }

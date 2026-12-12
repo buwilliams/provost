@@ -25,7 +25,7 @@
 .brought .card{margin-top:12px}
 .brought .card.rows{padding:6px 18px 4px}
 .brought .card.rows>.fh{padding:8px 0 6px;border-bottom:1px solid var(--line2)}
-.brought .card.rows .vdr:last-child,.brought .card.rows details.vd:last-child{border-bottom:0}
+.brought .card.rows .vdr:last-child{border-bottom:0}
 .brought .vdr a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
 .brought .vdr .dflt{display:block;color:var(--mut);font-size:12px;margin-top:2px}
 .brought .vdr button.lnk,.brought .dec button.back{font-size:11.5px;color:var(--ink2);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;white-space:nowrap}
@@ -33,8 +33,8 @@
 .brought .vdr.differs b,.brought .vdr.differs .mark{color:var(--acc)}
 .brought .vdr .mark{font-size:11.5px;font-weight:650;white-space:nowrap}
 .brought .lead{font-size:14px;line-height:1.45;margin:0;padding:8px 0 8px;border-bottom:1px solid var(--line2)}
-.brought details.vd .in{padding-left:0}
-.brought details.vd .in .card{margin-top:0}
+.brought .found a.vdr{color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.brought .found a.vdr:hover{background:var(--hover)}
 .brought .cannot{border-color:var(--acc)}
 .brought .cannot .why{color:var(--acc);font-weight:650;font-size:13px;line-height:1.45;margin:0}
 .brought .dec.top0{border-top:0;padding-top:0}

@@ -16,7 +16,6 @@ import "./figures.css";
 import "../parts/docs.css";
 import "./sections-c.css";
 
-/** The route's name: what its Sections are remembered by. */
 const PAGE = "cost";
 
 /**
@@ -270,7 +269,7 @@ function View(props: PageProps<Cost>) {
   return (
     <>
       {tab === "last" && product !== null && (
-        <Section page={PAGE} name="give" title="Give a figure" fact={readOnly ? "read only" : answers !== null ? "answers " + answers : "what the bills say, in dollars"} loud={readOnly} first>
+        <Section page={PAGE} name="give" title="Give a figure" fact={readOnly ? "read only" : answers !== null ? "answers " + answers : "what the bills say, in dollars"} loud={readOnly}>
           {standIn}
           {readOnly ? (
             <p class="err" role="status">
@@ -282,7 +281,7 @@ function View(props: PageProps<Cost>) {
         </Section>
       )}
       {tab === "last" && (
-        <Section page={PAGE} name="last" title="Your last figure" fact={last === null ? "none yet" : money(last.total_cents) + ", as of " + stampOf(last.as_of_ms, frame.zone)} first={product === null}>
+        <Section page={PAGE} name="last" title="Your last figure" fact={last === null ? "none yet" : money(last.total_cents) + ", as of " + stampOf(last.as_of_ms, frame.zone)}>
         <div class="card last">
           {last === null ? (
             <p class="fine">You have given no cost figure yet. Until you do, Spent holds only what is estimated.</p>
@@ -300,10 +299,7 @@ function View(props: PageProps<Cost>) {
             </>
           )}
           {figures.length > 1 && (
-            <details class="rw">
-              <summary>
-                <span class="sh"></span>
-              </summary>
+            <div class="rw">
               <table class="mt num earlier">
                 <thead>
                   <tr>
@@ -324,7 +320,7 @@ function View(props: PageProps<Cost>) {
                   ))}
                 </tbody>
               </table>
-            </details>
+            </div>
           )}
         </div>
         </Section>
@@ -334,7 +330,7 @@ function View(props: PageProps<Cost>) {
         {frame.agent?.billing==="subscription"&&<p>Subscription · Work waits for usage to reset and retries automatically.</p>}
       </div>}
       {tab === "comes" && (
-        <Section page={PAGE} name="comes" title="What it comes to" fact={<>{money(spent.total_cents)}{spent.approx && <Approx why={frame.banner?.approx_why} />} in all</>} first>
+        <Section page={PAGE} name="comes" title="What it comes to" fact={<>{money(spent.total_cents)}{spent.approx && <Approx why={frame.banner?.approx_why} />} in all</>}>
         {standIn}
         <div class="card touches">
           <dl class="form">
@@ -365,7 +361,7 @@ function View(props: PageProps<Cost>) {
         </Section>
       )}
       {tab === "budgets" && (
-        <Section page={PAGE} name="budgets" title="The budgets, and what is left under each" fact={caps.length + (own !== null ? 1 : 0) === 0 ? "none set" : String(caps.length + (own !== null ? 1 : 0))} first>
+        <Section page={PAGE} name="budgets" title="The budgets, and what is left under each" fact={caps.length + (own !== null ? 1 : 0) === 0 ? "none set" : String(caps.length + (own !== null ? 1 : 0))}>
         {standIn}
         <div class="card budgets">
           {caps.length === 0 && own === null ? (

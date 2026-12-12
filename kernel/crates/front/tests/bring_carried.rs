@@ -74,6 +74,7 @@ fn a_load_carries_the_days_the_frozen_figures_the_checks_and_the_numbers_already
             { "act": "check_record", "kind": "full", "name": "the gate", "complete": true, "by": "gate", "happened_ms": day(1),
               "features": [{ "feature": "FEA-1", "passed": true }, { "feature": "FEA-2", "passed": true }, { "feature": "FEA-3", "passed": false }] },
             { "act": "check_record", "kind": "speed", "speed_kind": "screens", "name": "the screens", "complete": true, "by": "gate", "passed": 3, "failed": 1, "not_measured": 0, "happened_ms": day(1) },
+            { "act": "check_record", "kind": "acceptance", "outcome": "OUT-1", "name": "Rules hold", "complete": true, "by": "gate", "passed": 2, "failed": 0, "not_measured": 0, "happened_ms": day(1) },
             { "act": "check_record", "kind": "acceptance", "outcome": "OUT-2", "name": "ACC-1", "complete": true, "by": "gate", "passed": 1, "failed": 0, "not_measured": 0, "happened_ms": day(1) },
             { "act": "change", "thing": "REL-1", "state": "met", "happened_ms": day(12),
               "met_with": { "spent_cents": 290_000, "features_done": 2, "features_of": 2, "passed": 1 } },
@@ -124,12 +125,15 @@ fn a_load_carries_the_days_the_frozen_figures_the_checks_and_the_numbers_already
     let estimate = &product["frame"]["banner"]["estimate"];
     assert_eq!((&estimate["done_3d"], &estimate["left"]), (&json!(1), &json!(1)));
 
-    // An Outcome is achieved only with its acceptance test passed: OUT-2 is; OUT-1 has no Feature; OUT-3 is not done.
+    // OUT-1 has no Feature and passed. OUT-2 passed. OUT-3 has no acceptance test.
     let outcomes = product["page"]["outcomes"].as_array().unwrap();
     let achieved: Vec<bool> = outcomes.iter().map(|row| row["achieved"].as_bool().unwrap()).collect();
-    assert_eq!(achieved, [false, true, false]);
+    assert_eq!(achieved, [true, true, false]);
+    let products = world.front.call(&Caller::Owner, "place", json!({}), None, None).unwrap();
+    let card = products["page"]["products"].as_array().unwrap().iter().find(|row| row["id"] == id).unwrap();
+    assert_eq!((&card["outcomes_achieved"], &card["outcomes_total"]), (&json!(2), &json!(3)));
     let report = world.front.call(&Caller::Owner, "report", json!({ "product": id }), None, None).expect("the report reads");
-    assert_eq!((&report["progress"]["outcomes_achieved"], &report["progress"]["outcomes_total"]), (&json!(1), &json!(2)), "an Outcome with no Feature is not counted");
+    assert_eq!((&report["progress"]["outcomes_achieved"], &report["progress"]["outcomes_total"]), (&json!(2), &json!(3)));
 
     // Its own counts stand beside Provost's, and a difference is marked.
     let bring = &product["page"]["bring"];
@@ -142,8 +146,8 @@ fn a_load_carries_the_days_the_frozen_figures_the_checks_and_the_numbers_already
     assert_eq!(
         counts,
         [
-            ("outcomes_achieved".to_owned(), 1, json!(1), false),
-            ("outcomes_counted".to_owned(), 2, json!(2), false),
+            ("outcomes_achieved".to_owned(), 1, json!(2), true),
+            ("outcomes_counted".to_owned(), 2, json!(3), true),
             ("tasks_open".to_owned(), 0, json!(6), true),
             ("features_dated_done".to_owned(), 3, json!(3), false),
             ("releases_met".to_owned(), 1, json!(1), false),

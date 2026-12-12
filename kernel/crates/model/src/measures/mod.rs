@@ -254,7 +254,7 @@ pub struct NearestCap {
 pub enum TestStanding {
     Passed,
     Failed,
-    /// It has no acceptance test.
+    /// There is no acceptance check, or the latest check has no conclusive result.
     None,
 }
 
@@ -265,7 +265,7 @@ pub struct OutcomeStanding {
     pub features_total: u32,
     /// The newest run of its acceptance test.
     pub test: TestStanding,
-    /// It has Features, all are done, and its acceptance test passed. With no test it is not achieved.
+    /// The latest acceptance check passed, with or without linked Features.
     pub achieved: bool,
 }
 

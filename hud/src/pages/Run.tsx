@@ -1,8 +1,6 @@
 // A run: what it is and where it stands, and its technical detail, in three tabs. "Run" is its facts, what it
 // committed, what the checks said and what DEV serves; "Package" is what it was told; "Commands" is what it ran.
 // The head (its state, the way into its session, Halt) stands on every tab; the tabs are in the navigation bar.
-// Each part is a Section (item 262): on "Run" the run's own facts are open and the rest closed; "Commands" is one
-// live list, so its Section has a header line and no fold.
 // While it works the page is its live view on every tab: on a `run` event of the stream for this run it reads only
 // the events after the last it holds and adds them, so "Commands" has them whenever he opens it.
 
@@ -16,6 +14,7 @@ import { hearLive, hearRuns } from "../live";
 import { Approx } from "../parts/Approx";
 import { Checks, Committed, Dev, Ran, Told } from "../parts/detail";
 import { tabHref, tabOf } from "../parts/head";
+import { Markdown } from "../parts/Markdown";
 import { Section } from "../parts/Section";
 import { OpenSession } from "../parts/OpenClaude";
 import { HaltButton, STAND_IN, kindWords, madeUp, stateWords } from "../parts/runs";
@@ -97,12 +96,12 @@ function checksFact(rows: RunRead["checks"]): { words: string; loud: boolean } {
   return { words: [passed > 0 ? passed + " passed" : null, failed > 0 ? failed + " failed" : null].filter((part) => part !== null).join(", "), loud: failed > 0 };
 }
 
-/** Lead with the result. Keep the technical facts in their existing fold. */
+/** Lead with the result, followed by the technical facts. */
 function Work(props: { work?: RunRead["work"]; run: RunRow }) {
   const { run } = props;
   return (
     <>
-      {run.report && <><dt>Agent report</dt><dd class="note">{run.report}</dd></>}
+      {run.report && <><dt>Agent report</dt><dd class="report"><Markdown whole text={run.report} /></dd></>}
       <dt>{props.work?.length ? "Features now" : run.task !== null ? "Job" : run.kind === "coordinating" ? "Features" : "What"}</dt>
       <dd>
         {run.task !== null ? (
@@ -338,7 +337,7 @@ function View(props: PageProps<RunRead>) {
       {tab === "run" && (
         <>
           {run.report && <dl class="form runfacts"><Work run={run} work={latest.work} /></dl>}
-          <Section page="run" name="run" title={run.report ? "Run details" : "The run"} fact={<RunFact run={run} zone={zone} />} first={!run.report}>
+          <Section page="run" name="run" title={run.report ? "Run details" : "The run"} fact={<RunFact run={run} zone={zone} />}>
             <Facts work={latest.work} run={run} zone={zone} frame={frame} />
           </Section>
           <Section page="run" name="committed" id="committed" title="What it committed" fact={latest.commits.length === 0 ? "nothing" : plural(latest.commits.length, "commit", "commits")}>
@@ -353,7 +352,7 @@ function View(props: PageProps<RunRead>) {
         </>
       )}
       {tab === "package" && (
-        <Section page="run" name="package" title="Its agent package" fact={told !== null ? "told " + timeOf(told.sent_ms, zone) : run.started_ms !== null ? "none was kept" : "not started"} first>
+        <Section page="run" name="package" title="Its agent package" fact={told !== null ? "told " + timeOf(told.sent_ms, zone) : run.started_ms !== null ? "none was kept" : "not started"}>
           <Told package={told} started={run.started_ms !== null} zone={zone} />
         </Section>
       )}
@@ -362,7 +361,6 @@ function View(props: PageProps<RunRead>) {
           page="run"
           name="commands"
           title="What it ran"
-          first
           fact={
             <span class="ranfact">
               <span class="n">{events.length === latest.events_total ? plural(events.length, "event", "events") : events.length + " of " + latest.events_total + " events"}</span>

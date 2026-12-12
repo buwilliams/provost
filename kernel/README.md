@@ -293,8 +293,8 @@ its document, or in the text of a Task on it).
   It does not finish Tasks, land passes, change Feature status, prove an Outcome or count as progress
   for the guard against repeated work. End the turn separately with `provost turn end`.
 - **Evidence stays with the work.** A shared full check lists individual results in `--features`.
-  An acceptance check records the actual user result against the Outcome. A complete test with at least
-  one pass, no failures and nothing unmeasured is required alongside completed Features. The Run page
+  An acceptance check records the actual user result against the Outcome. The latest check must be
+  complete with at least one pass, no failures and nothing unmeasured. Features are optional. The Run page
   links to the current state of all Features it took. Its checks describe that Run. The list under
   `run.features` still means active passes. `work` on the Run detail includes past passes too.
 - **A pass is one go of an agent at a Feature.** It is a loop that names its Feature (`loop.feature`), opened when
@@ -868,8 +868,8 @@ logins the machine has.
   - `counts` under words Provost has a figure for (`provost commands` lists them under `load`): features and
     their states, those in dated Releases, outcomes counted and achieved, releases met and dated, open Tasks.
     A count under any other word is shown with "nothing yet" beside it.
-- An Outcome is achieved when every Feature of it is done and its acceptance test passed; with no acceptance
-  test it is not achieved, and one with no Feature is not counted.
+- Every Outcome counts, including one without Features. Its latest acceptance check must be complete, with at least
+  one pass, no failures and nothing unmeasured. Feature completion is tracked separately.
 - The study raises no ask for a tool, a sign-in or an account the machine has; for what truly is not on the
   machine and only he has, each is an ask of its own: a second open ask of the kind `logins` or `secrets` is
   taken where it names another secret or asks in other words.

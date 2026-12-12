@@ -1,7 +1,4 @@
-// Variations, lightly, where he vets: "ready for you to check" under "Decisions and variations" (outside the count of what
-// needs him, and saying so where one cannot be looked at), the variation named on a change in what changed, and
-// the button to DEV drawn only when what is in view is on DEV.
-
+// Variations link directly to their comparison pages from Needs you.
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChangeRow, LineDev, Needs as NeedsRead } from "../src/api";
@@ -15,7 +12,7 @@ import { FEA9_THING, LANTERN_THING, NOT_ON_DEV, OUT3_THING, mainLine, variation 
 import { ask, needsRead } from "./pages_made_up";
 import { kernelOf } from "./speak_made_up";
 import { BEHIND, FEA9_LINK, changedRead, commit, managed } from "./vet_made_up";
-import { Whole, fold } from "./draw_support";
+import { Whole } from "./draw_support";
 import type { Changed as ChangedRead } from "../src/api";
 import type { Route } from "../src/router";
 
@@ -57,31 +54,14 @@ describe("yours to confirm: variations ready for him to check", () => {
       { line: { ...B_OFF, dev: { ...NOT_ON_DEV, state: "putting" } }, thing: FEA9_THING, href: B_OFF.compare_href, ready_ms: 4 },
     ]);
     render(<Needs data={data} route={parse("/p/lantern", "?tab=needs")} again={() => {}} />, root);
-    // They are second, under the list, in the folded Section "Decisions and variations": folded, none is drawn.
-    expect(text("section.sec .sech")).toEqual(["▸Decisions and variations · 4 to confirm"]);
-    expect(root.querySelector("a.vr[data-variation]")).toBeNull();
-    fold(root, "yours-to-confirm");
-    await vi.waitFor(() => expect(root.querySelector("a.vr[data-variation]")).not.toBeNull());
-    expect(text("a.vr[data-variation] .qn")).toEqual([
-      "FEA-9 · Invite a reader by name · variation A: ready for you to check",
-      "OUT-3 · Offline · variation A: ready for you to check · where it stands: not on DEV",
-      "Lantern · variation A: ready for you to check",
-      "FEA-9 · Invite a reader by name · variation B: ready for you to check · where it stands: not on DEV",
-    ]);
-    expect([...root.querySelectorAll("a.vr[data-variation]")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/variations?of=FEA-9", "/p/lantern/variations?of=OUT-3", "/p/lantern/variations", "/p/lantern/variations?of=FEA-9"]);
-    expect(text("a.vr[data-variation] .df")[0]).toBe("It tries: Fold each list to one line");
-    // They are second, and not counted: the list's numbers are the asks' alone.
-    expect(root.querySelectorAll(".needs tbody tr")).toHaveLength(1);
-    expect(text(".needs tbody td:last-child")).toEqual(["Holding up work"]);
-  });
-
-  it("draws nothing for them when none is ready", async () => {
+    expect(text("tbody td:first-child")).toEqual(["ASK-1","Variation A","Variation A","Variation A","Variation B"]);
+    expect(text("tbody td:last-child")).toEqual(["Holding up work", ...Array(4).fill("To confirm")]);
+    expect(text("tbody td:nth-child(3)").slice(1)).toEqual(["FEA-9 · Invite a reader by name","OUT-3 · Offline","Lantern","FEA-9 · Invite a reader by name"]);
+    expect(text("td[data-name=Question]")[1]).toContain("Fold each list to one line");
+    expect(text("td[data-name=Question]").map(q=>q!.includes("Not on DEV"))).toEqual([false,false,true,false,true]);
+    expect([...root.querySelectorAll("tbody td:first-child a")].slice(1).map(a=>a.getAttribute("href"))).toEqual(["/p/lantern/variations?of=FEA-9","/p/lantern/variations?of=OUT-3","/p/lantern/variations","/p/lantern/variations?of=FEA-9"]);
     render(<Needs data={needs([])} route={parse("/p/lantern", "?tab=needs")} again={() => {}} />, root);
-    fold(root, "yours-to-confirm");
-    await vi.waitFor(() => expect(root.querySelector(".tovet")).not.toBeNull());
-    expect(root.querySelector("a.vr[data-variation]")).toBeNull();
-    expect(root.textContent).not.toContain("ready for you to check");
-    expect(text("a.vr > b")).toEqual([]);
+    expect(text("tbody td:first-child")).toEqual(["ASK-1"]);
   });
 });
 

@@ -14,7 +14,6 @@ import { page as terminalsPage } from "../src/pages/Terminals";
 import { AgentInView, OpenSession } from "../src/parts/OpenClaude";
 import type { AgentShown } from "../src/api";
 import { parse } from "../src/router";
-import { fold } from "./draw_support";
 import { taking } from "./figures_made_up";
 import { LANTERN, PRODUCTS, frame } from "./frame_made_up";
 import { featurePlace, productPlace, taskPlace } from "./pages_made_up";
@@ -150,7 +149,7 @@ describe("the sessions that are open", () => {
   it("lists each with where it was opened, since when, and a link to it", () => {
     render(<terminalsPage.View data={read()} route={parse("/terminals", "")} again={nothing} />, root);
     expect(text("h1")).toEqual(["Coding agent sessions"]);
-    expect(text("section.sec .sech")).toEqual(["▾Open coding agent sessions · 2"]);
+    expect(text("section.sec .sech")).toEqual(["Open coding agent sessions · 2"]);
     expect([...root.querySelectorAll("table.sessions td.id a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/terminal/RUN-12", "/p/quill/terminal/RUN-10"]);
     expect(text("table.sessions td.wh")).toEqual(["FEA-9 Invite a reader by nameLantern · line 1", "Quill, on the session of RUN-4Quill · line 2 · on the loft"]);
     expect(text("table.sessions td.st2")).toEqual(["03-21 11:56open, 4 min", "03-21 11:56open, 4 min"]);
@@ -170,8 +169,8 @@ describe("the sessions that are open", () => {
   it("says how to open one when none is open", () => {
     render(<terminalsPage.View data={read([])} route={parse("/terminals", "")} again={nothing} />, root);
     // The list is one Section with a header line and no fold; its fact says none is open.
-    expect(text("section.sec .sech")).toEqual(["▾Open coding agent sessions · none"]);
-    expect(root.querySelector("section.sec button.secw")!.getAttribute("aria-expanded")).toBe("true");
+    expect(text("section.sec .sech")).toEqual(["Open coding agent sessions · none"]);
+    expect(root.querySelector("section.sec button.secw")).toBeNull();
     expect(root.querySelector("table")).toBeNull();
     expect(text(".card .fine")[0]).toContain("Open one from the Menu at a Product");
   });
@@ -185,12 +184,12 @@ describe("the sessions that are open", () => {
     expect(root.querySelector(sessions)).toBeNull();
     render(null, root);
     render(<productPage.View data={productPlace({ terminals: [terminal(12)] })} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
-    // A Section of the Runs tab, closed on arriving: its header says how many.
+    // The header counts the sessions on Runs.
     expect(text(sessions + " .secw .t")).toEqual(["Open Claude Code sessions"]);
     // One short fact, how many; whose they are and how they are counted is its hover.
     expect(text(sessions + " .secw .f")).toEqual(["\u00b7 1"]);
     expect(root.querySelector(sessions + " .secw .f span[title]")!.getAttribute("title")).toBe("Yours; their cost is not counted by run");
-    fold(root, "sessions");
+
     await vi.waitFor(() => expect(root.querySelector(sessions + " td.id a")).not.toBeNull());
     expect([...root.querySelectorAll(sessions + " td.id a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/terminal/RUN-12"]);
     expect(root.querySelectorAll(sessions + " button.end").length).toBe(1);

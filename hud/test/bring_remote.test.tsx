@@ -40,17 +40,10 @@ function needs(over: Partial<Needs["vet"]> = {}): Needs {
 describe("the Product's page", () => {
   const Product = productPage.View;
   const draw = (data: ReturnType<typeof thimblePlace>) => render(<Product data={data} route={parse("/p/thimble", ["studying","could_not"].includes(data.page.bring?.state??"")?"":"?tab=settings")} again={() => {}} />, root);
-  /** The Section "Remote", which is there only while the Product has none: opened as he would. */
-  const openRemote = async () => {
-    expect(text("section.sec[data-section=remote] .sech")).toEqual(["▸Remote · none attached"]);
-    root.querySelector<HTMLButtonElement>("section.sec[data-section=remote] .sech button")!.click();
-    await tick();
-  };
-
   it("links the ask of kind remote where there is one; that it is his to confirm is no link on the page (item 262)", async () => {
     draw(thimblePlace(bring()));
     // The line under the banner is gone: the Remote Section says it once, with the way to attach one.
-    await openRemote();
+    expect(text("section.sec[data-section=remote] .sech")).toEqual(["Remote · none attached"]);
     expect(text(".onemachine")).toEqual(["On this machine only: no remote is attached. Attach a remote"]);
     expect(root.querySelector(".onemachine a")?.getAttribute("href")).toBe("/p/thimble/needs/ASK-2");
     // "awaiting your vetting ›" beside the tabs duplicated Needs you: the banner says "1 to confirm", and the Menu.
@@ -61,9 +54,8 @@ describe("the Product's page", () => {
 
   it("says first, as a Section of its own, that Provost is still bringing it in, or could not finish", () => {
     draw(thimblePlace(bring({ state: "studying" })));
-    expect(text("section.sec[data-first=true] .sech")).toEqual(["▾Bringing it in · Provost is studying it"]);
+    expect(text("section.sec[data-section=bringing] .sech")).toEqual(["Bringing it in · Provost is studying it"]);
     expect(root.querySelector("section.sec[data-section=bringing] a")?.getAttribute("href")).toBe("/p/thimble/brought");
-    // Budget is then not the first, and is closed.
     expect(root.querySelector("section.sec#budget")).toBeNull();
     draw(thimblePlace(bring({ state: "could_not" })));
     expect(text("section.sec[data-section=bringing] .f.loud")).toEqual(["· Provost could not finish it"]);
@@ -72,7 +64,7 @@ describe("the Product's page", () => {
   it("a Product with no remote says so in one quiet line, and attaches one in place: no ask, no other page", async () => {
     const calls = kernelOf({ "POST /api/change": () => ({ kind: "product", id: "thimble", thing: {}, change: 151 }) });
     draw(thimblePlace(null));
-    await openRemote();
+    expect(text("section.sec[data-section=remote] .sech")).toEqual(["Remote · none attached"]);
     expect(text(".onemachine")).toEqual(["On this machine only: no remote is attached. Attach a remote"]);
     expect(root.querySelector(".onemachine a")).toBeNull();
     expect(root.querySelector(".card.give.remote")).toBeNull();
@@ -117,7 +109,7 @@ describe("the ask for a remote", () => {
     expect(root.querySelector("textarea")).toBeNull();
     expect(text(".dec button:not(.tell-link)")).toEqual(["Later", "Dismiss"]);
     expect(root.querySelector(".dec label.al")).toBeNull();
-    expect(text(".dec > span")).toEqual(["Its remote is given in the box above. Anything else about it is said to the Provost Agent."]);
+    expect(text(".dec > span")).toEqual(["Need help with the remote? Ask the Provost Agent."]);
     button("Attach it").click();
     await tick();
     expect(text(".card.remote .err")).toEqual(["Type its remote first: a git address or a path."]);
@@ -169,19 +161,12 @@ describe("the ask for a remote", () => {
 
 describe("yours to confirm", () => {
   const List = needsPage.View;
-  it("lists what Provost made of a Product while it awaits his vetting, once, in the Section 'To confirm' of the Needs you tab, and not otherwise", async () => {
+  it("shows one row for the Product interpretation while it awaits confirmation", async () => {
     render(<List data={needs({ brought: { state: "to_vet", href: "/p/thimble/brought", since_ms: T0 } })} route={parse("/p/thimble", "?tab=needs")} again={() => {}} />, root);
-    // An ask stands before it, so the Section comes folded: opened as he would, and with it "Yours to confirm", which does not list it again.
-    for (const name of ["to-confirm", "yours-to-confirm"]) {
-      root.querySelector<HTMLButtonElement>('section.sec[data-section="' + name + '"] button.secw')!.click();
-      await until(name + " is open", () => root.querySelector('section.sec.open[data-section="' + name + '"]') !== null);
-    }
-    expect(root.querySelectorAll("a.vr.brought").length).toBe(1);
-    expect(text(".tovet a.vr.brought .qn")).toEqual(["Confirm what Provost made of Thimble"]);
-    expect(root.querySelector(".tovet a.vr.brought")?.getAttribute("href")).toBe("/p/thimble/brought");
-    expect(root.querySelector(".tovet a.vr.brought")?.closest("section.sec")?.getAttribute("data-section")).toBe("to-confirm");
+    const confirm = 'td[data-name="Question"] a[href="/p/thimble/brought"]';
+    expect(text(confirm)).toEqual(["Confirm what Provost made of Thimble"]);
     render(null, root);
     render(<List data={needs()} route={parse("/p/thimble", "?tab=needs")} again={() => {}} />, root);
-    expect(root.querySelector(".tovet a.vr.brought")).toBeNull();
+    expect(root.querySelector(confirm)).toBeNull();
   });
 });

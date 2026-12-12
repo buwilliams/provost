@@ -97,6 +97,7 @@ fn figure_cell(column: &Value, row: usize) -> Vec<Bit> {
             }
         },
         "outcome" => match row {
+            0 if s.i("features_total") == 0 => none(),
             0 => figure(of_words(s.i("features_done"), s.i("features_total")), if s.b("achieved") { "achieved" } else { "" }),
             _ => figure(check_word(s.s("test")).to_owned(), ""),
         },
@@ -164,6 +165,7 @@ fn standing_line(column: &Value) -> String {
             None => "No figures yet".to_owned(),
             Some(value) => format!("Velocity {value}{}", s.at("pace").at("last").number("minutes").map(|last| format!(" · Pace {}", minutes(last))).unwrap_or_default()),
         },
+        "outcome" if s.i("features_total") == 0 => format!("No Features yet · acceptance check: {}", check_word(s.s("test")).to_lowercase()),
         "outcome" => format!("{} Features done · acceptance check: {}", of_words(s.i("features_done"), s.i("features_total")), check_word(s.s("test")).to_lowercase()),
         _ => format!("{}{} Tasks", s.text("status").map(|status| format!("{} · ", capital(status))).unwrap_or_default(), of_words(s.i("tasks_done"), s.i("tasks_total"))),
     }

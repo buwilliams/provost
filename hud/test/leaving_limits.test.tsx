@@ -4,7 +4,7 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { everySectionOpen, titles } from "./open_support";
+import { titles } from "./open_support";
 import type { Leaving } from "../src/api";
 import { page as leavingPage } from "../src/pages/Leaving";
 import { page as limitsPage } from "../src/pages/Limits";
@@ -17,7 +17,7 @@ import { STRETCH, leavingRead } from "./leaving_made_up";
 
 let root: HTMLElement;
 beforeEach(() => {
-  everySectionOpen();
+
   root = document.createElement("div");
   document.body.appendChild(root);
 });

@@ -122,7 +122,7 @@ export function productTab(productHref: string, key: string): string {
   return (queryAt >= 0 ? whole.slice(0, queryAt) : whole) + "?" + query.toString();
 }
 
-/** The Section "Yours to confirm" on the Product's Needs you tab: an address ending in it opens it. */
+/** Older links to confirmations now filter the Needs you table. */
 export const TO_CONFIRM = "yours-to-confirm";
 
 /**

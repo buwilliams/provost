@@ -30,12 +30,6 @@ a.rel.lk{color:inherit}
 pre.doc{font:12.5px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);background:var(--tint);border:1px solid var(--line2);border-radius:6px;padding:10px 14px}
 .fh .n{margin-left:auto;font-weight:400;text-transform:none;letter-spacing:0;color:var(--mut)}
 
-/* what needs him, listed: nothing to press */
-.nr.ask{grid-template-columns:58px minmax(0,1fr) minmax(0,250px);align-items:start}
-.nr.ask .w small b{display:inline;font-size:12px;color:var(--ink2);font-weight:600}
-.nr.ask .pl small{display:block;color:var(--mut);font-size:11.5px}
-.nr.ask .pl a{text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
-
 /* history */
 table.hist td{vertical-align:top}
 table.hist td.c{white-space:nowrap;font-weight:600}
@@ -59,7 +53,10 @@ table.hist .mk{color:var(--mut);font-size:11.5px;display:block}
 .fh .nm{text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink2)}
 .needs,.histcard{margin-top:12px}
 table.hist td.t{max-width:300px}
-table.hist details.many summary{cursor:pointer;color:var(--mut)}
+table.hist tr.lk td.g{white-space:normal}
+table.hist tr.lk td.t a{position:relative;z-index:1}
+table.hist tr.at td.g{white-space:pre-wrap;line-height:1.5}
+table.hist tr.at .chg{margin-bottom:5px}
 table.hist td.g{min-width:150px}
 
 /* a Feature's Tasks with a variation in view: the row that divides its own from those it began with */

@@ -1,9 +1,9 @@
-// Machines: where runs work. The list, one row a machine; one opened in place by the address; each machine's state
+// Machines: where runs work. The list, one row a machine; one selected by the address; each machine's state
 // in words, a line moved by the contract's body, a machine's limits, a machine added (its token shown once, inside the start command) and ended; and the runner's token on the tokens page.
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { everySectionOpen, factOf, titles } from "./open_support";
+import { factOf, titles } from "./open_support";
 import type { MachineRow, PlaceAt } from "../src/api";
 import { page as machinesPage, machineWords, startCommand } from "../src/pages/Machines";
 import { page as tokensPage } from "../src/pages/Tokens";
@@ -17,7 +17,7 @@ import { run } from "./runs_made_up";
 
 let root: HTMLElement;
 beforeEach(() => {
-  everySectionOpen();
+
   root = document.createElement("div");
   document.body.appendChild(root);
 });
@@ -103,19 +103,19 @@ describe("the machines page", () => {
     draw([HERE, LOFT, SHED]);
     // One list: a header line with no control, and nothing above it.
     expect(titles(root)).toEqual(["Machines"]);
-    expect(root.querySelector("section.sec button.secw")!.getAttribute("aria-expanded")).toBe("true");
+    expect(root.querySelector("section.sec button.secw")).toBeNull();
     expect(root.querySelector(".ph")).toBeNull();
     expect(factOf(root, "machines")).toBe("3 · where runs work · 2 other machines beside this one");
     expect(text(row + " .nm")).toEqual(["this machine", "the loft", "the shed"]);
     expect(text(row + " .ms")).toEqual(["the kernel's own", "not heard from since 10:02", "refused: its runner is version 0.0.9, which is not this Provost's"]);
     expect(text(row + " .ms.loud").length).toBe(2);
     expect(text(row + " .runs")).toEqual(["2 at work, 1 waiting", "1 at work, 0 waiting", "0 at work, 0 waiting"]);
-    // Each row opens that machine in place, by the address.
-    expect([...root.querySelectorAll<HTMLAnchorElement>("ul.machs a.mrow")].map((a) => [a.getAttribute("href"), a.getAttribute("aria-expanded")])).toEqual([
-      ["/machines?machine=here", "false"],
-      ["/machines?machine=mac-2", "false"],
-      ["/machines?machine=mac-3", "false"],
+    expect([...root.querySelectorAll<HTMLAnchorElement>("ul.machs a.mrow")].map((a) => a.getAttribute("href"))).toEqual([
+      "/machines?machine=here",
+      "/machines?machine=mac-2",
+      "/machines?machine=mac-3",
     ]);
+    expect(root.querySelector("ul.machs [aria-expanded]")).toBeNull();
     expect(root.querySelector("ul.machs dl")).toBeNull();
     expect(root.querySelector("ul.machs button")).toBeNull();
     expect(root.querySelector("ul.machs input")).toBeNull();
@@ -125,13 +125,13 @@ describe("the machines page", () => {
     expect(root.querySelector("form.addm")).toBeNull();
   });
 
-  it("opens one machine in place from the address: what is free, what is not pushed, its version, its lines, its limits", () => {
+  it("shows the selected machine on its own screen with what is free, what is not pushed, its version, its lines, its limits", () => {
     draw([HERE, LOFT, SHED], () => {}, "here");
-    expect(root.querySelectorAll("ul.machs li.open").length).toBe(1);
-    expect(root.querySelector(card("here") + " a.mrow")?.getAttribute("href")).toBe("/machines");
-    expect(root.querySelector(card("here") + " a.mrow")?.getAttribute("aria-expanded")).toBe("true");
-    // The row stays as it was, opened or not.
-    expect(text(row + " .nm")).toEqual(["this machine", "the loft", "the shed"]);
+    expect(root.querySelectorAll("ul.machs li.detail")).toHaveLength(1);
+    expect(root.querySelector(".secr a")?.getAttribute("href")).toBe("/machines");
+    expect(text(".secr a")).toEqual(["All machines"]);
+    expect(root.querySelector("ul.machs a.mrow")).toBeNull();
+    expect(text(row + " .nm")).toEqual(["this machine"]);
     expect(text(card("here") + " .runs")).toEqual(["2 at work, 1 waiting"]);
     expect(text(card("here") + " dd.free")).toEqual(["memory 9,120 MB · disk 178 GB"]);
     expect(text(card("here") + " dd.unpushed")).toEqual(["1 commit on this machine only"]);
@@ -161,7 +161,7 @@ describe("the machines page", () => {
     // An address that names no machine opens none.
     render(null, root);
     draw([HERE, LOFT], () => {}, "mac-77");
-    expect(root.querySelector("ul.machs li.open")).toBeNull();
+    expect(root.querySelector("ul.machs li.detail")).toBeNull();
   });
 
   it("moves a line by posting the contract's body, and reads again", async () => {
@@ -242,13 +242,14 @@ describe("the machines page", () => {
     const k = taking(() => (refuse ? { status: 400, body: { error: { code: "invalid", message: "That token is struck already.", detail: {} } } } : { status: 200, body: { token: token(102, { kind: "runner", struck_ms: T0 }) } }));
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
-    draw([HERE, machine(4, { name: "the barn", state: "ended", token: token(104, { kind: "runner", struck_ms: Date.UTC(2026, 2, 20, 9, 0) }) }), LOFT], again, "mac-2");
+    draw([HERE, machine(4, { name: "the barn", state: "ended", token: token(104, { kind: "runner", struck_ms: Date.UTC(2026, 2, 20, 9, 0) }) }), LOFT], again);
     expect(text(row + " .nm")).toEqual(["this machine", "the loft", "the barn"]);
     expect(text(card("mac-4") + " .ms")).toEqual(["ended by you 03-20 09:00"]);
     expect(root.querySelector(card("mac-4") + " a")).toBeNull();
     expect(root.querySelector(card("mac-4") + " button")).toBeNull();
     expect(root.querySelector(card("mac-4") + " input")).toBeNull();
     expect(root.querySelector(card("mac-4") + " .runs")).toBeNull();
+    draw([HERE, LOFT], again, "mac-2");
     root.querySelector<HTMLButtonElement>(card("mac-2") + " .mhead button.end")!.click();
     await tick();
     await tick();
@@ -263,7 +264,7 @@ describe("the machines page", () => {
     // An ended machine's address opens nothing.
     render(null, root);
     draw([HERE, machine(4, { state: "ended" })], again, "mac-4");
-    expect(root.querySelector("ul.machs li.open")).toBeNull();
+    expect(root.querySelector("ul.machs li.detail")).toBeNull();
   });
 
   it("keeps a machine's name with a script tag as text, in its row, in the select and in a line's Product", () => {
@@ -272,9 +273,11 @@ describe("the machines page", () => {
     expect(root.querySelector("script")).toBeNull();
     expect(root.querySelector("img")).toBeNull();
     expect((window as unknown as { hit?: number }).hit).toBeUndefined();
-    expect(text(card("mac-2") + " .nm")).toEqual([bad]);
     expect(text(card("here") + " select option")[1]).toBe(bad);
     expect(text(card("here") + " dd.lines a")).toEqual([bad + ", line 1"]);
+    draw([HERE, machine(2, { name: bad })]);
+    expect(text(card("mac-2") + " .nm")).toEqual([bad]);
+    expect(root.querySelector("script, img")).toBeNull();
   });
 });
 
@@ -328,7 +331,7 @@ describe("adding a machine", () => {
     expect(root.textContent).not.toContain("<the token>");
     // The form stays open, with the secret, while he opens a machine of the list.
     draw([HERE, NEW], again, "mac-5");
-    expect(root.querySelector(card("mac-5") + ".open")).not.toBeNull();
+    expect(root.querySelector(card("mac-5") + ".detail")).not.toBeNull();
     expect(text("form.addm code.secret")[0]).toContain(SECRET);
 
     // He takes it off the page: it is gone with the form, and nothing the kernel gives brings it back.

@@ -4,7 +4,7 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Whole, openSections, sections } from "./draw_support";
+import { Whole, sections } from "./draw_support";
 import type { AgentChoice, AgentConfigured, Configure } from "../src/api";
 import { crumbsOf } from "../src/frame/crumbs";
 import { Menu } from "../src/frame/Menu";
@@ -131,8 +131,8 @@ describe("Configure, the coding agent", () => {
   it("is one Section, open, whose fact is the tool and its command, and that it is Provost's default where he set neither", () => {
     draw();
     expect(sections(root)).toEqual(["agent"]);
-    expect(openSections(root)).toEqual(["agent"]);
-    expect(text("section.sec .sech")).toEqual(["▾Coding agent · Claude Code · claude (Provost's default)"]);
+    expect(sections(root)).toEqual(["agent"]);
+    expect(text("section.sec .sech")).toEqual(["Coding agent · Claude Code · claude (Provost's default)"]);
     expect(agentFact(ON_CODEX)).toBe("Codex · codex");
     expect(agentFact({ ...ON_DEFAULT, command: "/opt/tools/claude", command_default: false })).toBe("Claude Code · /opt/tools/claude");
     expect(text(".card.agents p.first")).toEqual(["It takes hold at the next session started."]);
@@ -168,7 +168,7 @@ describe("Configure, the coding agent", () => {
     // Read again with Codex chosen: it is the one in use, and Provost's default can be gone back to.
     render(null, root);
     draw(configure(ON_CODEX));
-    expect(text("section.sec .sech")).toEqual(["▾Coding agent · Codex · codex"]);
+    expect(text("section.sec .sech")).toEqual(["Coding agent · Codex · codex"]);
     expect(text(".sh .tag", choice("codex"))).toEqual(["in use"]);
     expect(text("button.btn")).toEqual(["Use Claude Code"]);
     expect(text("p.acts")).toEqual(["Back to Provost’s default"]);
@@ -204,7 +204,7 @@ describe("Configure, the coding agent", () => {
     // With a command of his set: it is said as his, and emptying it clears it.
     render(null, root);
     draw(configure({ ...ON_CODEX, command: "/opt/tools/codex", command_default: false }));
-    expect(text("section.sec .sech")).toEqual(["▾Coding agent · Codex · /opt/tools/codex"]);
+    expect(text("section.sec .sech")).toEqual(["Coding agent · Codex · /opt/tools/codex"]);
     expect(text(".agcmd")).toEqual(["Its command/opt/tools/codexChangeSet by you."]);
     press("Change", choice("codex"));
     await tick();
@@ -241,13 +241,13 @@ describe("Configure, the coding agent", () => {
     window.history.replaceState(null, "", "/p/lantern/configure?tab=stands#dev");
     render(<Whole def={configurePage} data={configure()} route={parse("/p/lantern/configure", "?tab=stands")} />, root);
     await vi.waitFor(() => expect(root.querySelector('input[aria-label="The address of its DEV"]')).not.toBeNull());
-    expect(openSections(root)).toContain("ones");
+    expect(sections(root)).toContain("ones");
     expect(root.querySelector('section.sec[data-section="ones"]')!.id).toBe("dev");
   });
 
   it("the default tool with a command of his is not said to be Provost's default, and can be gone back from", () => {
     draw(configure({ ...ON_DEFAULT, command: "/opt/tools/claude", command_default: false }));
-    expect(text("section.sec .sech")).toEqual(["▾Coding agent · Claude Code · /opt/tools/claude"]);
+    expect(text("section.sec .sech")).toEqual(["Coding agent · Claude Code · /opt/tools/claude"]);
     expect(text("p.acts")).toEqual(["Back to Provost’s default"]);
   });
 

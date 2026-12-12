@@ -12,13 +12,17 @@ On **Your Products**, select a Product name for its overview, a metric for its d
 
 Without a dated plan, **Velocity** shows the share of active Features completed. **Estimate** uses the net rate of completions over the last three days. If there is no positive rate yet, the HUD shows the remaining work without predicting a date.
 
-In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes, completed Features and met Releases. Open a figure to see its records. **Needs you** puts blocking questions first. Select one to answer it or discuss it with the Provost Agent. Use **Activity** to look back at what happened and **Runs** to inspect an agent’s work.
+In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes, completed Features and met Releases. Open a figure to see its records. An Outcome is achieved when its latest acceptance test passes. It can have zero Features. Finishing every Feature leaves the Outcome unverified until there’s a test result.
+
+**Needs you** puts blocking questions first. The tab counts open questions. The list also includes confirmations, deferred questions and dismissed requests. Filter by impact or scope, or search by key or any word in the question, including text beyond the preview. Select a row to read the full request and respond.
+
+**Activity** shows what changed. Select an entry to inspect the details. **Runs** shows one short update per Run. Open a Run for the full report and the Features it covered.
 
 Use the arrow beside a breadcrumb to jump to another screen. The panel icon beside Menu shows or hides the Agent. Drag the panel edge to resize it. The Agent selects the current record for you. Check or change the selection above the message box before sending.
 
 When creating or bringing in a Product, **Load spec** reads a text or Markdown file into the draft. **Plan with Agent** starts a planning run and opens the proposed plan for review. Planning can consume subscription usage or API credits. Implementation and chat stay on hold until you resume the Product.
 
-In the terminal, open a Product and press **1** for Needs you, **2** for Activity, **3** for Outcomes, **4** for Releases, **t** for Features or **5** for Runs. **6** opens Measures, **7** opens limits, **8** opens Configure and **9** opens Settings.
+In the terminal, open a Product and press **1** for Needs you, **2** for Activity, **3** for Outcomes, **4** for Releases, **t** for Features or **5** for Runs. **6** opens Measures, **7** opens limits, **8** opens Configure and **9** opens Settings. In Needs you, press **f** to filter, **s** to sort and **Enter** to open a request.
 
 The walkthrough below preserves the design study, including scripted conversations, sample measurements and proposed terminal shortcuts. The running HUD uses your own records and the actions the kernel permits.
 
@@ -93,7 +97,7 @@ Select a filter to browse options or type a key or name. Use the arrow keys and 
 
 ![Features with keys, sortable columns, the Tasks switch and Add Feature](features.png)
 
-The Outcomes table shows completed Features, the latest observation and the result. **Missed** means a check failed. **Untested** means there is no observation. **In progress** means a check is incomplete. An Outcome needs at least one Feature, all its Features done and a passed test. Dropped Features are excluded. An Outcome with no remaining Features stays on the list but is excluded from the Overview count. Open an Outcome to see the observation behind its test.
+The Outcomes table shows completed Features, the latest observation and the result. **Missed** means a check failed. **Untested** means there is no observation. **In progress** means a check is incomplete. Every Outcome counts. Its latest acceptance test determines whether it is achieved, even when it has no linked Features. Feature completion is tracked separately. Open an Outcome to see the observation behind its test.
 
 The Releases table uses Open, Met and Dropped. The sample keeps the two completed Features from REL-001 as a historical count. Deployment is tracked separately. Feature status uses Planned, Building, Done, Parked and Dropped.
 

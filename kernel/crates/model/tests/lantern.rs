@@ -377,7 +377,7 @@ fn needs_you_counts_the_open_asks_and_those_that_hold_work() {
 }
 
 #[test]
-fn an_outcome_is_achieved_when_all_its_features_are_done_and_its_test_passed() {
+fn an_outcome_is_achieved_by_its_latest_acceptance_check() {
     let rows = lantern();
     let one = measures::outcome_standing(&rows, "OUT-1", T0);
     assert_eq!((one.features_done, one.features_total), (5, 5));
@@ -390,6 +390,29 @@ fn an_outcome_is_achieved_when_all_its_features_are_done_and_its_test_passed() {
     let three = measures::outcome_standing(&rows, "OUT-3", T0);
     assert_eq!((three.features_done, three.features_total), (0, 3));
     assert!(!three.achieved);
+}
+
+#[test]
+fn acceptance_is_independent_of_linked_features_and_can_regress() {
+    let mut rows = lantern();
+    rows.checks.iter_mut().find(|c| c.id == "CHK-3").unwrap().outcome = Some("OUT-2".into());
+    let partial = measures::outcome_standing(&rows, "OUT-2", T0);
+    assert_eq!((partial.features_done, partial.features_total), (4, 6));
+    assert!(partial.achieved);
+    assert!(!measures::outcome_standing(&rows, "OUT-1", T0).achieved);
+
+    rows.features.clear();
+    let independent = measures::outcome_standing(&rows, "OUT-2", T0);
+    assert_eq!((independent.features_done, independent.features_total), (0, 0));
+    assert!(independent.achieved);
+    let mut latest = rows.checks.iter().find(|c| c.id == "CHK-3").unwrap().clone();
+    latest.id = "CHK-99".into();
+    latest.at_ms = T0;
+    latest.failed = 1;
+    rows.checks.push(latest);
+    let missed = measures::outcome_standing(&rows, "OUT-2", T0);
+    assert_eq!(missed.test, TestStanding::Failed);
+    assert!(!missed.achieved);
 }
 
 #[test]

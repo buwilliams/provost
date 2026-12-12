@@ -117,6 +117,9 @@ fn a_new_outcome_is_made_from_his_words_and_joins_the_list() {
     assert_eq!(walk.line_one(), "Products > Lantern > Outcomes");
     walk.sees(" 4 ○ OUT-4 A reader finds a page again");
     assert_eq!(lantern_page(&world)["outcomes"][3]["id"], "OUT-4");
+    // A new Outcome counts from creation, even before it has a Feature.
+    walk.keys("4").holds().sees(" 3 Features · none yet").sees_no("0 of 0");
+    walk.keys("<<").holds().sees(" 3 Outcomes · 1 of 4 achieved");
 }
 
 #[test]

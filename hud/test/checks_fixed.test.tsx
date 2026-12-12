@@ -1,5 +1,5 @@
 // What three checks of items 262 and 263 found, each with the test that holds its fix:
-// the first-open rule when he moves between two things of one level; his unsaved text when he closes a Section;
+// sections remaining visible and drafts surviving a refresh,
 // the bar over a variation that was set aside; the heading "Needs you" beside the mark; a thing with no document;
 // what is his to confirm on the list Needs you opens; nothing floating over What changed; whose budget the
 // Product's "Budget" names; a parked Feature said where he arrives; and "~" with its meaning wherever it is drawn.
@@ -21,10 +21,9 @@ import { approxWords, tilded } from "../src/parts/Approx";
 import { budgetFact, reached } from "../src/parts/Budget";
 import { DocSection } from "../src/parts/Doc";
 import { docName, docsFact } from "../src/parts/Docs";
-import { Section, useHold } from "../src/parts/Section";
 import { workDot, workFact, workLoud } from "../src/parts/work";
 import { parse } from "../src/router";
-import { Whole, expectOneFirst, fold, openSections, sections } from "./draw_support";
+import { Whole, expectSectionsVisible, sections } from "./draw_support";
 import { LANTERN, PRODUCTS, banner, frame, glance, productsRow } from "./frame_made_up";
 import { LANTERN_THING, mainLine, variation } from "./lines_made_up";
 import { check, doc, feature, featurePlace, needsRead, outcomePlace, productPlace, release, releasePlace } from "./pages_made_up";
@@ -51,7 +50,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-describe("the first-open rule, moving between two things of one level", () => {
+describe("visible sections when moving between two things of one level", () => {
   /** The page as the frame mounts it: kept by `placeKey`, so another thing is another drawing. */
   const at = (data: ReturnType<typeof featurePlace>, path: string, search = "") => {
     const route = parse(path, search);
@@ -72,19 +71,18 @@ describe("the first-open rule, moving between two things of one level", () => {
 
   it("from a parked Feature to another, with nothing drawn away between: the first Section of the second is the one open", () => {
     at(parked(), "/p/lantern/f/FEA-12");
-    expect(openSections(root)).toEqual(["parked"]);
+    expect(sections(root)).toEqual(["parked","checks","document"]);
     // The link is followed while the page stands: no `render(null)` between, as in the app.
     at(plain(), "/p/lantern/f/FEA-8");
     expect(sections(root)).toEqual(["checks", "document"]);
-    expect(openSections(root)).toEqual(["checks"]);
-    expectOneFirst(root);
+    expectSectionsVisible(root);
     // And back: one open, the parked one, not two.
     at(parked(), "/p/lantern/f/FEA-12");
-    expect(openSections(root)).toEqual(["parked"]);
-    expectOneFirst(root);
+    expect(sections(root)).toEqual(["parked","checks","document"]);
+    expectSectionsVisible(root);
   });
 
-  it("a Section opened by an address ('#budget') on one Product is not open on the next", () => {
+  it("budget stays visible across Products even when old preferences say closed", () => {
     window.localStorage.setItem("provost.section.product.budget", "closed");
     window.history.replaceState(null, "", "/p/lantern#budget");
     const draw = (path: string) => {
@@ -92,66 +90,27 @@ describe("the first-open rule, moving between two things of one level", () => {
       render(<productPage.View key={placeKey(route)} data={productPlace()} route={route} again={nothing} />, root);
     };
     draw("/p/lantern");
-    expect(openSections(root)).toContain("budget");
+    expect(sections(root)).toContain("budget");
     window.history.replaceState(null, "", "/p/quill");
     draw("/p/quill");
-    // What he chose (closed) stands again: the address asked for it on Lantern only.
-    expect(openSections(root)).not.toContain("budget");
+    expect(sections(root)).toContain("budget");
     expect(window.localStorage.getItem("provost.section.product.budget")).toBe("closed");
   });
 
   it("the same thing read again (after a change of his) keeps what he has open", async () => {
     at(plain(), "/p/lantern/f/FEA-8");
-    fold(root, "document");
-    await vi.waitFor(() => expect(openSections(root)).toEqual(["checks", "document"]));
+
+    await vi.waitFor(() => expect(sections(root)).toEqual(["checks", "document"]));
     at(plain(), "/p/lantern/f/FEA-8", "?tab=feature");
-    expect(openSections(root)).toEqual(["checks", "document"]);
+    expect(sections(root)).toEqual(["checks", "document"]);
   });
 });
 
-describe("closing a Section never throws his unsaved words away", () => {
-  function Box() {
-    useHold(true);
-    return <textarea class="mine" />;
-  }
-
-  it("a body that holds something not saved is kept, out of sight, and the header says 'not saved'", async () => {
-    render(
-      <Section page="made-up" name="held" title="Held" fact="a fact" first>
-        <Box />
-      </Section>,
-      root,
-    );
-    const box = root.querySelector<HTMLTextAreaElement>("textarea.mine")!;
-    box.value = "his words";
-    await vi.waitFor(() => expect(root.querySelector(".secb")).not.toBeNull());
-    fold(root, "held");
-    await vi.waitFor(() => expect(root.querySelector("section.sec")!.classList.contains("closed")).toBe(true));
-    // Closed: the body is hidden, not gone, and the same box still holds his words.
-    expect(root.querySelector<HTMLElement>(".secb")!.hidden).toBe(true);
-    expect(root.querySelector<HTMLTextAreaElement>("textarea.mine")).toBe(box);
-    expect(box.value).toBe("his words");
-    expect(text("section.sec .sech .unsaved")).toEqual(["· not saved"]);
-    fold(root, "held");
-    await vi.waitFor(() => expect(root.querySelector<HTMLElement>(".secb")!.hidden).toBe(false));
-    expect(root.querySelector(".sech .unsaved")).toBeNull();
-    expect(root.querySelector<HTMLTextAreaElement>("textarea.mine")!.value).toBe("his words");
-  });
-
-  it("a Section with nothing unsaved still draws nothing while it is closed", async () => {
-    render(
-      <Section page="made-up" name="plain" title="Plain" first>
-        <p>body</p>
-      </Section>,
-      root,
-    );
-    fold(root, "plain");
-    await vi.waitFor(() => expect(root.querySelector(".secb")).toBeNull());
-  });
-
-  it("a document he is editing: Edit, type, close the Section, open it again, and his text is there", async () => {
+describe("documents stay editable", () => {
+  it("preserves the draft on refresh without a section toggle", async () => {
     kernelOf({ "GET /api/spec/read": () => ({ doc: { ...doc("vision.md"), revision: 1 }, text: "As it stood.\n" }) });
-    render(<DocSection page="made-up" name="vision" title="Vision" first product="lantern" doc={{ ...doc("vision.md"), revision: 1 }} line={null} zone="UTC" edit again={nothing} />, root);
+    const draw = () => render(<DocSection page="made-up" name="vision" title="Vision" product="lantern" doc={{ ...doc("vision.md"), revision: 1 }} line={null} zone="UTC" edit again={nothing} />, root);
+    draw();
     await until("the text", () => root.querySelector(".doc.md") !== null);
     root.querySelector<HTMLButtonElement>("button.docedit")!.click();
     await until("the box", () => root.querySelector("textarea.ta.doc") !== null);
@@ -159,11 +118,8 @@ describe("closing a Section never throws his unsaved words away", () => {
     box.value = "As he wants it.";
     box.dispatchEvent(new Event("input", { bubbles: true }));
     await until("his text", () => root.querySelector<HTMLTextAreaElement>("textarea.ta.doc")!.value === "As he wants it.");
-    fold(root, "vision");
-    await until("closed", () => root.querySelector("section.sec")!.classList.contains("closed"));
-    expect(text("section.sec .sech .unsaved")).toEqual(["· not saved"]);
-    fold(root, "vision");
-    await until("open", () => root.querySelector("section.sec")!.classList.contains("open"));
+    draw();
+    expectSectionsVisible(root);
     expect(root.querySelector<HTMLTextAreaElement>("textarea.ta.doc")!.value).toBe("As he wants it.");
   });
 });
@@ -172,10 +128,10 @@ describe("a thing with no document is not a blank screen", () => {
   it("an Outcome with no document and no variation: one Section, open, saying none is written yet", () => {
     render(<Whole def={outcomePage} data={outcomePlace()} route={parse("/p/lantern/o/OUT-2", "")} again={nothing} />, root);
     expect(sections(root)).toEqual(["document"]);
-    expect(openSections(root)).toEqual(["document"]);
-    expect(text("section.sec .sech")).toEqual(["▾Specification · none written yet"]);
+    expect(sections(root)).toEqual(["document"]);
+    expect(text("section.sec .sech")).toEqual(["Specification · none written yet"]);
     expect(text("section.sec .secb")).toEqual(["No document is written for it yet."]);
-    expectOneFirst(root);
+    expectSectionsVisible(root);
   });
 
   it("the Outcome says where it stands in short words over its title, and no line under it", () => {
@@ -243,26 +199,12 @@ describe("what is his to confirm is on the list that Needs you opens", () => {
   it("with no ask open, the list is not 'Nothing is in this list': it holds the one thing to confirm, open", () => {
     render(<needsPage.View data={brought()} route={parse("/p/lantern/needs", "")} again={nothing} />, root);
     expect(root.querySelector("p.fine.none")).toBeNull();
-    expect(sections(root)).toEqual(["to-confirm", "yours-to-confirm"]);
-    expect(openSections(root)).toEqual(["to-confirm"]);
-    expect(text('section.sec[data-section="to-confirm"] .sech')).toEqual(["▾To confirm · what Provost made of Lantern"]);
-    expect(root.querySelector('section.sec[data-section="to-confirm"] a.vr.brought')!.getAttribute("href")).toBe("/p/lantern/brought");
-  });
-
-  it("what Provost made of it is listed once, in 'To confirm'; 'Yours to confirm' under it, folded, neither lists nor counts it", async () => {
-    render(<needsPage.View data={brought()} route={parse("/p/lantern", "?tab=needs")} again={nothing} />, root);
-    expect(text("section.sec .sech .f")).toEqual(["· what Provost made of Lantern", "· no choice is left to confirm"]);
-    fold(root, "yours-to-confirm");
-    await vi.waitFor(() => expect(openSections(root)).toContain("yours-to-confirm"));
-    expect(root.querySelectorAll("a.vr.brought").length).toBe(1);
-    render(null, root);
-    window.localStorage.clear();
-    // And with nothing to confirm, the list says it is empty, as before, and that Section is the one open.
+    expect(text("td[data-name=Question]")).toEqual(["Confirm what Provost made of Lantern"]);
+    expect(text("td[data-name=Impact]")).toEqual(["To confirm"]);
+    expect(root.querySelector("td[data-name=Question] a")?.getAttribute("href")).toBe("/p/lantern/brought");
     render(<needsPage.View data={needsRead([])} route={parse("/p/lantern", "?tab=needs")} again={nothing} />, root);
-    expect(text("section.sec .sech .f")).toEqual(["· no choice is left to confirm"]);
     expect(root.querySelector("p.fine.none")).not.toBeNull();
-    expect(sections(root)).toEqual(["yours-to-confirm"]);
-    expect(openSections(root)).toEqual(["yours-to-confirm"]);
+    expect(root.querySelector("table.requests")).toBeNull();
   });
 });
 
@@ -362,7 +304,6 @@ describe("'~' says what it means wherever it is drawn", () => {
   });
 
   it("a Release's Velocity, term by term: no '~' is bare", () => {
-    window.localStorage.setItem("provost.section.release.velocity", "open");
     render(<releasePage.View data={releasePlace()} route={parse("/p/lantern/r/REL-2", "")} again={nothing} />, root);
     const bare = [...root.querySelectorAll(".facts b")].filter((b) => b.textContent!.includes("~") && b.querySelector("abbr.approx") === null);
     expect(bare).toEqual([]);

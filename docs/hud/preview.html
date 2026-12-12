@@ -943,7 +943,7 @@ const releases=[
 ]
 const releaseDue=r=>i===7&&r.key==='Release 3'?responses.get('due')?.answer||r.due:r.due
 const achievedCount=()=>outcomes.filter(o=>o.achieved).length
-const outcomeCount=()=>outcomes.filter(o=>o.features.total>0).length
+const outcomeCount=()=>outcomes.length
 function featureCounts(key){
  let done=0,total=0
  catalog.forEach(([, , , ,status],n)=>{
@@ -957,7 +957,6 @@ const completed=({done,total})=>done+' of '+total
 function outcomeResult(o){
  if(o.achieved)return 'Achieved'
  if(o.test==='Failed')return 'Missed'
- if(o.test==='Passed')return 'Work remaining'
  if(revised(o.key))return 'Needs a new check'
  return o.key==='Sharing'?'In progress':'Untested'
 }
@@ -977,7 +976,7 @@ function outcomeStanding(key,n){
  const observation=(changed?'Earlier · ':'')+(evidenceValues[n]||s[0])
  const test=changed||key==='Offline'?'None':key==='Sharing'?s[1]:'Passed'
  const features=featureCounts(key)
- const achieved=features.total>0&&features.done===features.total&&test==='Passed'
+ const achieved=test==='Passed'
  return {key,goal,observation,test,features,achieved}
 }
 const locationOf=n=>state.moves.get(fid(n))||[catalog[n][1],'Release 2']
@@ -1552,7 +1551,7 @@ function setupBrowser(){
  const runTitles={'RUN-018':'Sharing','RUN-017':'Shelf sync','RUN-016':'Library search'}
  const runNotes={'RUN-018':s[3],'RUN-017':'All 12 shelves matched after reconnecting.','RUN-016':'A saved book was found in 6 seconds.'}
  const outcomeRows=()=>contractTable('Outcomes',['Outcome','Features completed','Latest check','Result'],outcomes.map(o=>
-  [o.key,state.names.has(o.key)?label(o.key):o.goal,completed(o.features),o.observation,outcomeResult(o)]))
+  [o.key,state.names.has(o.key)?label(o.key):o.goal,o.features.total?completed(o.features):"—",o.observation,outcomeResult(o)]))
  const globalRoot='Products'
  area('Start here')
  add('Products','Your Products',null,portfolio)

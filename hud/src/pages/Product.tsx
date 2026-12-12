@@ -14,7 +14,7 @@ import { OtherDocs, hasNoOtherPlace } from "../parts/Docs";
 import { SeeOnDev } from "../parts/changes";
 import { DeployTab, Machines } from "../parts/deploy";
 import { HereLinks, tabOf } from "../parts/head";
-import { VariationsTag, ThisVariation, hasThisVariation } from "../parts/lines";
+import { VariationsTag, ThisVariation } from "../parts/lines";
 import { useNew } from "../parts/NewThing";
 import { compareOf, ofWords } from "../parts/rows";
 import { OpenClaude, SessionsCard, sessionsOf } from "../parts/OpenClaude";
@@ -38,7 +38,6 @@ type At = PlaceAt<"product"> & {
   tasks?: Configure["tasks"];
 };
 
-/** The route's name: what its Sections are remembered by. */
 const PAGE = "product";
 
 /** The tabs of a Product, the first first. */
@@ -68,11 +67,11 @@ function Outcomes({ rows, making }: { rows: OutcomeRow[]; making: Making }) {
         columns={[
           { title: "Key", value: (r) => r.id },
           { title: "Outcome", value: (r) => r.name, action: (r) => <VariationsTag count={r.variations} href={compareOf(r.href, r.id)} /> },
-          { title: "Features completed", value: (r) => r.features_done, display: (r) => ofWords(r.features_done, r.features_total) },
-          { title: "Latest check", value: (r) => (r.test === "none" ? "No result" : r.test) },
+          { title: "Features completed", value: (r) => r.features_done, display: (r) => r.features_total ? ofWords(r.features_done, r.features_total) : "—" },
+          { title: "Acceptance test", value: (r) => (r.test === "none" ? "No result" : r.test) },
           {
             title: "Result",
-            value: (r) => (!r.features_total ? "Outside scope" : r.achieved ? "Achieved" : r.test === "failed" ? "Missed" : r.test === "none" ? "Untested" : "Work remaining"),
+            value: (r) => (r.achieved ? "Achieved" : r.test === "failed" ? "Missed" : "Unverified"),
           },
         ]}
       />
@@ -125,7 +124,6 @@ function View(props: PageProps<At>) {
   // Provost is still making the Product of his words, or could not finish: said first, while it lasts. Once it is
   // his to confirm, Needs you says so (the banner's "1 to confirm", and the Menu).
   const bringing = page.bring !== null && (page.bring.state === "studying" || page.bring.state === "formalizing" || page.bring.state === "could_not") ? page.bring : null;
-  const variation = hasThisVariation(frame, page.lines);
   const noRemote = page.bring !== null ? page.bring.one_machine : frame.banner?.record.state === "no_remote";
   const own = { name: page.thing.name, cap: frame.banner?.product_cap ?? null, spent_cents: frame.banner?.spent.total_cents ?? null };
   const budget = budgetFact(own, page.releases);
@@ -135,7 +133,7 @@ function View(props: PageProps<At>) {
         <>
           <Overview page={page} frame={frame} line={lineOf(props.route)} measures={props.data.measures} />
           {bringing !== null && (
-            <Section page={PAGE} name="bringing" title="Bringing it in" fact={bringWords(bringing.state)} loud={bringing.state === "could_not"} first>
+            <Section page={PAGE} name="bringing" title="Bringing it in" fact={bringWords(bringing.state)} loud={bringing.state === "could_not"}>
               <p class="bringing">
                 {bringWords(bringing.state)}.{" "}
                 <a class="go" href={brought}>
@@ -144,7 +142,7 @@ function View(props: PageProps<At>) {
               </p>
             </Section>
           )}
-          <ThisVariation page={PAGE} frame={frame} lines={page.lines} locked={making.locked} again={props.again} first={bringing === null} />
+          <ThisVariation page={PAGE} frame={frame} lines={page.lines} locked={making.locked} again={props.again} />
         </>
       )}
       {tab === "vision" && (
@@ -152,7 +150,6 @@ function View(props: PageProps<At>) {
           page={PAGE}
           name="vision"
           title="Product vision"
-          first
           product={page.thing.id}
           doc={page.doc}
           line={lineOf(props.route)}
@@ -187,7 +184,7 @@ function View(props: PageProps<At>) {
           {frame.agent?.billing === "subscription" && !own.cap && !page.releases.some((r) => r.cap_cents !== null) && location.hash !== "#budget" ? (
             <p class="fine">Subscription · {page.work.subscription_wait ?? "Work retries automatically after a usage limit."}</p>
           ) : (
-            <Section page={PAGE} name="budget" id={BUDGET} title="Budget" fact={budget.fact} loud={budget.loud} first={bringing === null && !variation}>
+            <Section page={PAGE} name="budget" id={BUDGET} title="Budget" fact={budget.fact} loud={budget.loud}>
               <Budget bare product={page.thing.id} rows={page.releases} locked={making.locked} again={props.again} own={own} />
             </Section>
           )}
@@ -262,7 +259,6 @@ function View(props: PageProps<At>) {
             title="Work details"
             fact={workFact(page.work)}
             loud={workLoud(page.work)}
-            first={page.work.hold !== "none" || workLoud(page.work) || page.work.owed.stopped > 0 || !!page.work.waiting || !!page.work.short}
           >
             <WorkStrip
               product={page.thing.id}
@@ -305,7 +301,7 @@ function View(props: PageProps<At>) {
         ) : (
           // An older Provost, still running under newer pages: the tab says so, and still lists the machines it gives.
           <>
-            <Section page={PAGE} name="bars" title="Bars" fact="not given by this Provost" first>
+            <Section page={PAGE} name="bars" title="Bars" fact="not given by this Provost">
               <p class="fine">This Provost is older than these pages and does not say where the bars stand. They show once it is updated and started again.</p>
             </Section>
             <Machines page={PAGE} machines={props.data.machines ?? []} frame={frame} />

@@ -224,7 +224,7 @@ describe("the window on DEV: what it draws", () => {
     await opened();
     expect(asked("/api/changed")[0]!.query).toEqual({ product: "lantern", line: "1", features: "FEA-9,TSK-7" });
     // Only the product itself is listed: what was done to the plan changed nothing on this screen.
-    expect(text(".ws .sec")).toEqual(["Changed on this screen 3hide"]);
+    expect(text(".ws .sec")).toEqual(["Changed on this screen 3"]);
     // Two changes by the same Task share its one dot and its number.
     expect(text(".wl li .mk")).toEqual(["1", "2", "1"]);
     expect([...root.querySelectorAll(".wl li")].map((li) => li.getAttribute("data-change"))).toEqual(["c-4f2a91c07b3e", "c-9b1d3e5a0c11", "c-77aa00bb11cc"]);
@@ -253,11 +253,11 @@ describe("the window on DEV: what it draws", () => {
     ]);
   });
 
-  it("hides the list at 'hide'", async () => {
+  it("keeps the changes visible under a plain heading", async () => {
     await opened();
-    root.querySelector<HTMLButtonElement>(".ws .sec")!.click();
-    await until("it is hidden", () => root.querySelector(".ws.fold") !== null);
-    expect(text(".ws .sec i")).toEqual(["show"]);
+    expect(root.querySelector(".ws h2.sec")).not.toBeNull();
+    expect(root.querySelector(".ws button.sec")).toBeNull();
+    expect(root.querySelectorAll(".ws .wl li")).toHaveLength(3);
   });
 
   it("says so where the screen names no Feature, and lists what he has not seen on the line", async () => {

@@ -1,6 +1,6 @@
 // An Outcome, one focus at a time, by its three tabs: the Outcome itself (its variations with the one in view, and
 // its document), its Features grouped by Release, and what ran for them. "Halt what runs here" is in the one Menu.
-// The tabs and the variations are in the frame's navigation bar; every part of a tab is a Section that folds.
+// The frame provides the navigation tabs.
 // Where the Outcome stands is three short words over its title, not a sentence under it.
 
 import { Collection } from "../parts/Collection";
@@ -10,7 +10,7 @@ import { lineOf } from "../frame/page";
 import type { MenuAt, NavDef, PageDef, PageProps } from "../frame/page";
 import { DocSection } from "../parts/Doc";
 import { Head, historyHref, HereLinks, tabOf } from "../parts/head";
-import { LineTag, ThisVariation, hasThisVariation, ownInView } from "../parts/lines";
+import { LineTag, ThisVariation, ownInView } from "../parts/lines";
 import { useNew } from "../parts/NewThing";
 import { FeatureHead, FeatureLine, ofWords } from "../parts/rows";
 import { RunsCard } from "../parts/runs";
@@ -31,7 +31,7 @@ const TEST: Record<OutcomeRow["test"], string> = {
 };
 
 /** The rule, said on hover over where the Outcome stands. */
-const ACHIEVED = "An Outcome is achieved when every Feature is done and each acceptance test passed.";
+const ACHIEVED = "An Outcome is achieved when its latest acceptance test passes. Features are optional.";
 
 /** Where it stands, in the small line over its title: "Outcome · not achieved yet · no acceptance test yet". How many Features are done is the fact of its Features tab. */
 function kindOf(row: OutcomeRow): string {
@@ -81,13 +81,13 @@ function View(props: PageProps<At>) {
       {tab === "outcome" && (
         <>
           <section class="evidence">
-            <h2>{page.thing.achieved ? "Achieved" : page.thing.test === "failed" ? "Missed" : page.thing.test === "passed" ? "Work remaining" : "Unverified"}</h2>
+            <h2>{page.thing.achieved ? "Achieved" : page.thing.test === "failed" ? "Missed" : "Unverified"}</h2>
             {page.acceptance && (
               <p class="one">
                 <b>Latest evidence</b> · {page.acceptance.name}
               </p>
             )}
-            <p>{ofWords(page.thing.features_done, page.thing.features_total)} Features completed.</p>
+            {page.thing.features_total > 0 && <p>{ofWords(page.thing.features_done, page.thing.features_total)} Features completed.</p>}
             {product && (
               <div class="tools">
                 {page.thing.needs > 0 && needsHref && (
@@ -106,13 +106,12 @@ function View(props: PageProps<At>) {
               </div>
             )}
           </section>
-          <ThisVariation page="outcome" frame={frame} lines={page.lines} locked={locked} again={props.again} first />
+          <ThisVariation page="outcome" frame={frame} lines={page.lines} locked={locked} again={props.again} />
           {product !== null && (
             <DocSection
               page="outcome"
               name="document"
               title="Specification"
-              first={!hasThisVariation(frame, page.lines)}
               product={product.id}
               doc={page.doc}
               line={lineOf(props.route)}
@@ -144,13 +143,12 @@ function View(props: PageProps<At>) {
           page="outcome"
           name="features"
           title="Features"
-          fact={ofWords(page.thing.features_done, page.thing.features_total) + " done \u00b7 by Release"}
+          fact={page.thing.features_total ? ofWords(page.thing.features_done, page.thing.features_total) + " done · by Release" : undefined}
           right={add.button}
-          first
         >
           {add.form}
           {page.features.length === 0 ? (
-            <p class="fine">This Outcome has no Feature yet.</p>
+            <p class="fine">No Features are linked to this Outcome.</p>
           ) : (
             <table class="feas">
               <FeatureHead show={show} />
@@ -180,7 +178,7 @@ function View(props: PageProps<At>) {
         </Section>
       )}
       {tab === "runs" && product !== null && (
-        <Section page="outcome" name="runs" title="Runs" fact={"of " + page.thing.id + ", newest first"} first>
+        <Section page="outcome" name="runs" title="Runs" fact={"of " + page.thing.id + ", newest first"}>
           <RunsCard bare product={product.id} line={lineOf(props.route)} thing={page.thing.id} stamp={props.data} now={frame.now_ms} zone={frame.zone} again={props.again} />
         </Section>
       )}

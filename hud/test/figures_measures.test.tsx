@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Whole, sections } from "./draw_support";
-import { everySectionOpen, factOf, titles } from "./open_support";
+import { factOf, titles } from "./open_support";
 import { paceLine, plain } from "../src/pages/Measures";
 import { measuresPage } from "./draw_support";
 import { parse } from "../src/router";
@@ -11,7 +11,7 @@ import { kernel } from "./pages_made_up";
 
 let root: HTMLElement;
 beforeEach(() => {
-  everySectionOpen();
+
   root = document.createElement("div");
   document.body.appendChild(root);
 });
@@ -127,11 +127,10 @@ describe("the measures, closer", () => {
     expect(row("Lantern").quality).toBe("0.778correctness not measured × speed 0.875");
   });
 
-  it("keeps the rows behind scope, correctness and speed under Show the rows", () => {
+  it("shows the rows behind scope, correctness and speed directly", () => {
     render(<Measures data={measuresRead()} route={at} again={nothing} />, root);
-    const details = root.querySelector(".card.velocity details.rw")!;
-    expect(details.hasAttribute("open")).toBe(false);
-    expect(details.querySelector("summary .sh")).not.toBeNull();
+    const details = root.querySelector(".card.velocity .rw")!;
+    expect(details.querySelector("summary")).toBeNull();
     expect([...details.querySelectorAll("table.feas tbody td.id a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/f/FEA-7", "/p/lantern/f/FEA-8", "/p/lantern/f/FEA-13"]);
     expect([...details.querySelectorAll("table.speed tbody tr")].map((tr) => clean(tr.textContent))).toEqual(["screens8100.800"]);
   });

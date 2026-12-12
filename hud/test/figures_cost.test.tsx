@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Whole, sections } from "./draw_support";
-import { everySectionOpen, factOf, titles } from "./open_support";
+import { factOf, titles } from "./open_support";
 import type { Given } from "../src/api";
 import { page as costPage, toCents, toMoment } from "../src/pages/Cost";
 import { parse } from "../src/router";
@@ -11,7 +11,7 @@ import { kernel } from "./pages_made_up";
 
 let root: HTMLElement;
 beforeEach(() => {
-  everySectionOpen();
+
   root = document.createElement("div");
   document.body.appendChild(root);
 });

@@ -15,7 +15,6 @@ import { Section } from "../parts/Section";
 import "./away.css";
 import "./sections-c.css";
 
-/** The route's name: what its Sections are remembered by. */
 const PAGE = "limits";
 import { pageUnder } from "../router";
 
@@ -127,7 +126,7 @@ function View(props: PageProps<Leaving>) {
   const over = near !== null && near.room_cents <= 0;
   return (
     <>
-      <Section page={PAGE} name="stretch" title="A stretch away" fact={readOnly ? "read only" : stretch === null ? "no limit set" : money(stretch.cents) + " \u00b7 " + (stretch.room_cents > 0 ? money(stretch.room_cents) + " left" : "nothing left")} loud={readOnly || (stretch !== null && stretch.room_cents <= 0)} first>
+      <Section page={PAGE} name="stretch" title="A stretch away" fact={readOnly ? "read only" : stretch === null ? "no limit set" : money(stretch.cents) + " \u00b7 " + (stretch.room_cents > 0 ? money(stretch.room_cents) + " left" : "nothing left")} loud={readOnly || (stretch !== null && stretch.room_cents <= 0)}>
         <div class="card lmt">
         {readOnly && (
           <p class="err" role="status">

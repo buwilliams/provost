@@ -5,7 +5,6 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { everySectionOpen } from "./open_support";
 import type { LineChosen, LineRow, MainBack, MainChosen } from "../src/api";
 import { page } from "../src/pages/Variations";
 import { OFFERED, Say, offerDoes } from "../src/parts/says";
@@ -20,7 +19,7 @@ import { FEA9_COMPARE, FEA9_CRUMB, FEA9_PAGE, column, devOf, feaA, feaB, feaBase
 let root: HTMLElement;
 let again = 0;
 beforeEach(() => {
-  everySectionOpen();
+
   root = document.createElement("div");
   document.body.appendChild(root);
   again = 0;

@@ -11,7 +11,6 @@ import { Section } from "../parts/Section";
 import "./figures.css";
 import "./sections-c.css";
 
-/** The route's name: what its Sections are remembered by. */
 const PAGE = "tokens";
 
 interface TokensRead {
@@ -211,7 +210,6 @@ function View(props: PageProps<TokensRead>) {
             {making ? "Close" : "+ Make a token"}
           </button>
         }
-        first
       >
       <div class="card toks">
         <p class="fine first what">What an agent signs in with. Each names its Product and its line; you make them and strike them. A machine's runner has one too, made at Machines.</p>

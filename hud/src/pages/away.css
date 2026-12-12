@@ -9,12 +9,11 @@ ul.machs .mrow .ms.loud,ul.machs .loud{color:var(--acc);font-weight:600}
 ul.machs .mrow .runs{font-variant-numeric:tabular-nums;color:var(--ink2);text-align:right}
 ul.machs .mrow .chev{color:var(--mut);text-align:right}
 ul.machs li.gone .nm,ul.machs li.gone .ms{color:var(--mut);font-weight:400}
-ul.machs li.open{border:1px solid var(--ink);border-radius:8px;margin:-1px;position:relative;padding-bottom:12px}
-ul.machs li.open+li.mach{border-top:0}
+ul.machs li.detail{padding-bottom:12px}
 ul.machs .mhead{display:flex;align-items:center;gap:8px;padding-right:18px}
 ul.machs .mhead .mrow{flex:1;min-width:0;grid-template-columns:290px minmax(0,1fr) auto}
-ul.machs li.open>dl.form.mc,ul.machs li.open>.err,ul.machs li.open>.fine.moving{margin-left:18px;margin-right:18px}
-ul.machs li.open>.fine.moving{margin-top:12px;margin-bottom:8px}
+ul.machs li.detail>dl.form.mc,ul.machs li.detail>.err,ul.machs li.detail>.fine.moving{margin-left:18px;margin-right:18px}
+ul.machs li.detail>.fine.moving{margin-top:12px;margin-bottom:8px}
 ul.machs button.btn{cursor:pointer}
 .ph+.addm{margin-top:0}
 

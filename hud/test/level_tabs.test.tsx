@@ -17,7 +17,7 @@ import { page as productsPage } from "../src/pages/Products";
 import { page as releasePage } from "../src/pages/Release";
 import { page as taskPage } from "../src/pages/Task";
 import { parse } from "../src/router";
-import { Whole, expectOneFirst, openSections, sections } from "./draw_support";
+import { Whole, expectSectionsVisible, sections } from "./draw_support";
 import { measuresRead, taking } from "./figures_made_up";
 import { banner, glance, productsRow } from "./frame_made_up";
 import { FEA9_THING, mainLine, variation } from "./lines_made_up";
@@ -124,7 +124,7 @@ describe("the tabs of each level", () => {
     it("the " + l.name + ": on arriving, with nothing remembered, the first Section of each tab is open and the rest that fold are closed", () => {
       for (const [key] of l.tabs) {
         draw(l, searchOf(l, key));
-        expectOneFirst(root);
+        expectSectionsVisible(root);
         render(null, root);
       }
     });
@@ -174,7 +174,7 @@ describe("the tabs of each level", () => {
   });
 });
 
-const VELOCITY = "▸Velocity · +0.121 ~ · behind";
+const VELOCITY = "Velocity · +0.121 ~ · behind";
 
 describe("what each tab holds, and only that", () => {
   /** The Sections drawn, by name; the headings of the cards not yet Sections; and which of the other parts are on the page. */
@@ -203,30 +203,28 @@ describe("what each tab holds, and only that", () => {
     expect(at(outcome, "outcome", outcomePlace({ doc: doc("outcomes/OUT-2.md") }))).toEqual({ sections: ["document"], cards: [], parts: [] });
     expect(root.querySelector("#navbar .lines")).not.toBeNull();
     expect(at(outcome, "features")).toEqual({ sections: ["features"], cards: [], parts: ["table.feas"] });
-    expect(text("section.sec .secw")).toEqual(["▾Features · 4 of 6 done · by Release"]);
+    expect(text("section.sec .secw")).toEqual(["Features · 4 of 6 done · by Release"]);
     expect(at(outcome, "runs")).toEqual({ sections: ["runs"], cards: [], parts: [".runs.bare"] });
-    expect(text("section.sec .secw")).toEqual(["▾Runs · of OUT-2, newest first"]);
+    expect(text("section.sec .secw")).toEqual(["Runs · of OUT-2, newest first"]);
   });
 
   it("the Release: Budget and dates as its one act, its Velocity and its document; its Features; what ran for them", () => {
-    expect(at(release, "release", releasePlace({ doc: doc("releases/REL-2.md") }))).toEqual({ sections: ["budget", "velocity", "document"], cards: [], parts: [".budact"] });
-    expect(text("button")).toEqual(["▾Budget and dates · $699.50 spent of $1,000.00 · 2026-03-11 to 03-30", "Change", VELOCITY, "▸Its document · releases/REL-2.md · changed 03-19"]);
-    // Its Velocity, term by term, is a Section like the rest: closed on arriving (levels_sections opens it).
-    expect(openSections(root)).toEqual(["budget"]);
+    expect(at(release, "release", releasePlace({ doc: doc("releases/REL-2.md") }))).toEqual({ sections: ["budget", "velocity", "document"], cards: [], parts: [".facts", ".budact"] });
+    expect(text(".sech")).toEqual(["Budget and dates · $699.50 spent of $1,000.00 · 2026-03-11 to 03-30", VELOCITY, "Its document · releases/REL-2.md · changed 03-19"]);
+    expect(text("button")).toEqual(["Change", "Edit"]);
     expect(at(release, "features")).toEqual({ sections: ["features"], cards: [], parts: ["table.feas"] });
     expect(at(release, "runs")).toEqual({ sections: ["runs"], cards: [], parts: [".runs.bare"] });
   });
 
   it("the Feature: itself (parked, variations, latest checks, document); its Tasks; its runs, then its passes", () => {
     expect(at(feat, "feature", featurePlace({ doc: doc("features/FEA-8.md") }))).toEqual({ sections: ["checks", "document"], cards: [], parts: [] });
-    expect(openSections(root)).toEqual(["checks","document"]);
+    expect(sections(root)).toEqual(["checks","document"]);
     expect(root.querySelector("#navbar .lines")).not.toBeNull();
     // No line of who is at work floats between the title and the first Section.
     expect(root.querySelector("p.atwork")).toBeNull();
     expect(at(feat, "tasks")).toEqual({ sections: ["tasks"], cards: [], parts: ["table.tasks"] });
     const passes = [{ id: "LOOP-4", launched_ms: 1, landed_ms: 2, tasks_made: 2, tasks_open: 0 }];
-    expect(at(feat, "runs", featurePlace({ passes }))).toEqual({ sections: ["runs", "passes"], cards: [], parts: [".runs.bare"] });
-    expect(openSections(root)).toEqual(["runs"]);
+    expect(at(feat, "runs", featurePlace({ passes }))).toEqual({ sections: ["runs", "passes"], cards: [], parts: [".runs.bare","table.passes"] });
     expect(text("section.sec[data-section=passes] .f")).toEqual(["· one landed: 2"]);
   });
 
@@ -240,7 +238,7 @@ describe("what each tab holds, and only that", () => {
     render(<featurePage.View data={parked} route={parse("/p/lantern/f/FEA-8", "")} again={again} />, root);
     expect(text("p.atwork.parked b")).toEqual(["Parked"]);
     // It is the first Section of the tab, loud, and the banner's mark "parked" lands on it (#parked).
-    expect(root.querySelector("section.sec#parked[data-first=true].open p.atwork.parked")).not.toBeNull();
+    expect(root.querySelector("section.sec#parked p.atwork.parked")).not.toBeNull();
     expect(text("section.sec#parked .f.loud")).toEqual(["· nothing starts it again by itself"]);
     root.querySelector<HTMLButtonElement>("button.ready")!.click();
     await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(1));
@@ -249,7 +247,7 @@ describe("what each tab holds, and only that", () => {
 
   it("the Task: what is owed, alone (the Tasks beside it are the Feature's Tasks tab); the runs that worked it", () => {
     expect(at(tsk, "task")).toEqual({ sections: ["owed"], cards: [], parts: ["p.asked"] });
-    expect(openSections(root)).toEqual(["owed"]);
+    expect(sections(root)).toEqual(["owed"]);
     expect(at(tsk, "runs")).toEqual({ sections: ["runs"], cards: [], parts: [".runs.bare"] });
   });
 

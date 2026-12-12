@@ -292,10 +292,7 @@ function VelocityCard(props: { data: Measures; others: boolean }) {
           </tbody>
         </table>
       </div>
-      <details class="rw">
-        <summary>
-          <span class="sh"></span>
-        </summary>
+      <div class="rw">
         <p class="rh">Features counted toward scope and correctness.</p>
         {data.features.length === 0 ? (
           <p class="fine">No Feature is in a dated Release.</p>
@@ -308,7 +305,7 @@ function VelocityCard(props: { data: Measures; others: boolean }) {
             <SpeedRows velocity={data.velocities[0]} />
           </>
         )}
-      </details>
+      </div>
     </div>
   );
 }
@@ -324,12 +321,9 @@ function PaceCard(props: { data: Measures }) {
       )}
       <p class="fine">{paceLine(pace)}</p>
       {pace.loops.length > 0 && (
-        <details class="rw">
-          <summary>
-            <span class="sh"></span>
-          </summary>
+        <div class="rw">
           <LoopRows loops={pace.loops} label={pace.label} zone={frame.zone} />
-        </details>
+        </div>
       )}
     </div>
   );
@@ -352,19 +346,19 @@ export function MeasureTab(props: { data: Measures; tab: Measure }) {
   return (
     <>
       {tab === "velocity" && (
-        <Section page="measures" name="velocity" title={others ? "Velocity \u00b7 of the line it was made from" : "Velocity"} fact={velocityFact(data)} first>
+        <Section page="measures" name="velocity" title={others ? "Velocity \u00b7 of the line it was made from" : "Velocity"} fact={velocityFact(data)}>
           {note}
           <VelocityCard data={data} others={others} />
         </Section>
       )}
       {tab === "pace" && (
-        <Section page="measures" name="pace" title="Pace" fact={(pace.loops.length === 0 ? "none landed yet" : "the last " + (pace.loops.length === 1 ? "one" : countWord(pace.loops.length).toLowerCase()) + " landed, in minutes") + "; your standard is " + Math.round(pace.standard_minutes)} first>
+        <Section page="measures" name="pace" title="Pace" fact={(pace.loops.length === 0 ? "none landed yet" : "the last " + (pace.loops.length === 1 ? "one" : countWord(pace.loops.length).toLowerCase()) + " landed, in minutes") + "; your standard is " + Math.round(pace.standard_minutes)}>
           {note}
           <PaceCard data={data} />
         </Section>
       )}
       {tab === "estimate" && (
-        <Section page="measures" name="estimate" title="Estimate for completion" fact={estimateFact(data)} first>
+        <Section page="measures" name="estimate" title="Estimate for completion" fact={estimateFact(data)}>
           {note}
           <EstimateCard data={data} />
         </Section>

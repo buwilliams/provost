@@ -95,10 +95,16 @@ impl Outcome {
         let thing = page.at("thing");
         let id = thing.text("id");
         let features = page.list("features");
+        let result = if page.has("acceptance") && thing.s("test") == "none" { "acceptance unverified" } else { test_words(thing) };
+        let features_item = if features.is_empty() {
+            Item::new("Features").note(format!("none yet · {result}"))
+        } else {
+            Item::new(format!("Features ({})", features.len())).note(format!("{} done · {result}", thing.i("features_done")))
+        };
         let items = vec![
             head::needs_item(frame, thing.i("needs")),
             head::changed_item(frame),
-            Item::new(format!("Features ({})", features.len())).note(format!("{} done · {}", thing.i("features_done"), if page.has("acceptance") && thing.s("test") == "none" { "acceptance unverified" } else { test_words(thing) })).sub("features"),
+            features_item.sub("features"),
             self.doc.item(page.at("doc"), cx.zone),
             Lines::item(page.list("lines")),
             head::history_item(frame, id),

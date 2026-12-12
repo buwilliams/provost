@@ -73,7 +73,7 @@ describe("the part Variations", () => {
     expect(text("#navbar .switch a.on")).toEqual(["A"]);
     // It is a Section, the first, with which variation it is and where its DEV stands as its one fact.
     expect(sections(root)).toEqual(["this-variation"]);
-    expect(text("section.sec .sech")).toEqual(["▾This variation · variation A of FEA-9 · not on DEV"]);
+    expect(text("section.sec[data-section=this-variation] .sech")).toEqual(["This variation · variation A of FEA-9 · not on DEV"]);
     expect(text(".vin .w")).toEqual(["Variation A tries: “Fold each list to one line, so a long list fits one screen.”"]);
     expect(text(".vin .dvh")).toEqual(["Not on DEV Put it on DEV…"]);
     expect(text(".vin .s")).toEqual(["1 run at work on it · The main line has landed 2 changes since this began (03-19)."]);
@@ -130,7 +130,7 @@ describe("the part Variations", () => {
     const fea8 = mainLine("/p/lantern/f/FEA-8", { in_view: false, compare_href: "/p/lantern/variations?of=FEA-8" });
     render(<Variations frame={frame([PRODUCTS, LANTERN, OUT2, REL2, FEA8], { line: 4, in_view: a })} lines={[fea8]} of="FEA-8" />, root);
     expect(text("#navbar .lines")).toEqual(["no variations+ New variation"]);
-    expect(text("section.sec .sech")).toEqual(["▾This variation · variation A of FEA-9 · not on DEV"]);
+    expect(text("section.sec[data-section=this-variation] .sech")).toEqual(["This variation · variation A of FEA-9 · not on DEV"]);
     expect(text(".vin.elsewhere .w")).toEqual(["In variation A of FEA-9: “Fold each list to one line, so a long list fits one screen.”"]);
     expect(hrefs(".vin.elsewhere a")).toEqual([PAGE + "?v=4", "/p/lantern/f/FEA-8"]);
     expect(text(".vin.elsewhere .a")).toEqual(["Back to the main line"]);
@@ -275,7 +275,7 @@ describe("the pages that carry the part", () => {
     expect(root.querySelector(".vline, p.looking, .pbar, .seg")).toBeNull();
     // Which one is in view, and where its DEV stands, is the first Section's fact; Budget is then closed.
     expect(sections(root)).toEqual(["this-variation"]);
-    expect(text("section.sec.open .sech")).toEqual(["▾This variation · variation A of Lantern · not on DEV"]);
+    expect(text("section.sec[data-section=this-variation] .sech")).toEqual(["This variation · variation A of Lantern · not on DEV"]);
     // On another tab the title still names it, the switch is still in the bar, and the Section is not drawn.
     render(<Whole def={productPage} data={place} route={parse("/p/lantern", "?v=2&tab=releases")} />, root);
     expect(root.querySelector(".overview")).toBeNull();
@@ -291,7 +291,7 @@ describe("the pages that carry the part", () => {
     expect(text(".hd h1")).toEqual(["OUT-3Offlinevariation A"]);
     // An Outcome has variations too (item 249): in the bar, with the one in view its first Section.
     expect(text("#navbar .switch a.on")).toEqual(["A"]);
-    expect(text("section.sec.open .sech")).toEqual(["▾This variation · variation A of OUT-3 · not on DEV"]);
+    expect(text("section.sec[data-section=this-variation] .sech")).toEqual(["This variation · variation A of OUT-3 · not on DEV"]);
     // The one link the Outcome's page writes itself keeps the line in view.
     render(<Whole def={outcomePage} data={out} route={parse("/p/lantern/o/OUT-3", "?v=3&tab=features")} />, root);
     expect(hrefs("tr.grp a").every((href) => href !== null && href.endsWith("?v=3"))).toBe(true);
@@ -304,7 +304,7 @@ describe("the pages that carry the part", () => {
     render(<Whole def={featurePage} data={fea} route={parse(PAGE, "?v=4")} />, root);
     expect(text(".hd h1")).toEqual(["FEA-9Invite a reader by namevariation A"]);
     expect(text("#navbar .switch a")).toEqual(["Main line", "A", "B"]);
-    expect(text("section.sec.open .sech")).toEqual(["▾This variation · variation A of FEA-9 · not on DEV"]);
+    expect(text("section.sec[data-section=this-variation] .sech")).toEqual(["This variation · variation A of FEA-9 · not on DEV"]);
     render(<div id="menu">{featurePage.menu?.(fea, parse(PAGE, "?v=4"), { again: () => {}, close: () => {} })}</div>, root);
     expect(hrefs("#menu a.history")).toEqual(["/p/lantern/history?thing=FEA-9&v=4"]);
   });

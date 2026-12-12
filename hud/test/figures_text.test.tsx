@@ -1,6 +1,5 @@
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { everySectionOpen } from "./open_support";
 import { page as costPage } from "../src/pages/Cost";
 import { measuresPage } from "./draw_support";
 import { page as reportPage, textOf } from "../src/pages/Report";
@@ -16,7 +15,7 @@ const EVIL = SCRIPT + IMG;
 
 let root: HTMLElement;
 beforeEach(() => {
-  everySectionOpen();
+
   root = document.createElement("div");
   document.body.appendChild(root);
   delete (window as unknown as { struck?: boolean }).struck;

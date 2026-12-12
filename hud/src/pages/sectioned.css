@@ -2,7 +2,7 @@
    What Provost made of it, a run, the open sessions. Only what a Section's own card does not already give. */
 
 /* a list of rows fills its Section's card edge to edge, as it filled its own card */
-.sec .secb:has(>.nl:only-child),.sec .secb:has(>ul.cl.chl:only-child){padding:2px 0}
+.sec .secb:has(>ul.cl.chl:only-child){padding:2px 0}
 .sec .secb>ul.cl.chl{padding:0 16px}
 
 /* a record that takes no change, at the head of what needs him */

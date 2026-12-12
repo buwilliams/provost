@@ -1,5 +1,4 @@
-// Leaving: whether it is safe to go. The verdict is the head of the page; under it, each a Section (the first open
-// on arriving): what goes on without him, what would stop it, the bill, thrashing, the buttons that stop it, and the
+// The verdict comes first, followed by ongoing work, blockers, the bill, thrashing, controls, and the
 // record. His limit is said here and set on Limits; his open sessions of the Product's coding agent are one line in "What goes on".
 // Every figure is the kernel's, from `leaving`.
 
@@ -164,7 +163,6 @@ export function sessionsWords(open: number, idle: number, tool: string = "coding
   return open + (open === 1 ? " open " + tool + " session. It is yours: its cost is not counted by run. It is" : " open " + tool + " sessions. They are yours: their cost is not counted by run. Each is") + " closed after " + idle + " idle minutes.";
 }
 
-/** The route's name: what its Sections are remembered by. */
 const PAGE = "leaving";
 
 /** The record's sentence as a Section's short fact: its first sentence, in lower case at its head, with no full stop. */
@@ -219,7 +217,7 @@ function View(props: PageProps<Leaving>) {
   return (
     <>
       <h1 class={"verdict " + (pausedInFlight(data) ? "paused" : data.verdict)}>{frame.agent?.billing === "subscription" && data.verdict === "runs_within_limits" && !pausedInFlight(data) ? "Work continues on your subscription and waits when usage runs out." : verdictWords(data, zone)}</h1>
-      <Section page={PAGE} name="goes" title="What goes on" fact={data.goes_on.length === 0 ? "nothing is running" : data.goes_on.length + " running, every line"} first>
+      <Section page={PAGE} name="goes" title="What goes on" fact={data.goes_on.length === 0 ? "nothing is running" : data.goes_on.length + " running, every line"}>
         <div class="card goes">
           {/* Where the work stands, as figures: no sentence of it is said on any page (item 262). */}
           <WorkStrip product={product.id} productHref={product.href} work={work} zone={zone} again={props.again} />

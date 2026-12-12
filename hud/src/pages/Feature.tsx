@@ -17,7 +17,7 @@ import { Head, HereLinks, tabOf } from "../parts/head";
 import { Section } from "../parts/Section";
 import { PARKED } from "../frame/Mark";
 import { HaltMany } from "../parts/work";
-import { LineTag, ThisVariation, hasThisVariation, ownInView } from "../parts/lines";
+import { LineTag, ThisVariation, ownInView } from "../parts/lines";
 import { useNew } from "../parts/NewThing";
 import { CheckList, TaskTable, capital, taskHref } from "../parts/rows";
 import { OpenClaude } from "../parts/OpenClaude";
@@ -197,12 +197,12 @@ function View(props: PageProps<At>) {
       {tab === "feature" && (
         <>
           {parked && product !== null && (
-            <Section page="feature" name="parked" id={PARKED} title="Parked" fact="nothing starts it again by itself" loud first>
+            <Section page="feature" name="parked" id={PARKED} title="Parked" fact="nothing starts it again by itself" loud>
               <BuildAgain product={product.id} feature={thing.id} line={lineOf(props.route)} again={props.again} />
             </Section>
           )}
-          <ThisVariation page="feature" frame={frame} lines={page.lines} locked={locked} again={props.again} first={!parked} />
-          <Section page="feature" name="checks" id={CHECKS} title="Verification" fact={checksFact(page.checks)} loud={page.checks.some((row) => !row.passed)} first={!parked && !hasThisVariation(frame, page.lines)}>
+          <ThisVariation page="feature" frame={frame} lines={page.lines} locked={locked} again={props.again} />
+          <Section page="feature" name="checks" id={CHECKS} title="Verification" fact={checksFact(page.checks)} loud={page.checks.some((row) => !row.passed)}>
             {page.checks.length === 0 ? <p class="fine">No check has run on it yet.</p> : <CheckList rows={page.checks} zone={frame.zone} />}
           </Section>
           {product !== null && <DocSection page="feature" name="document" title="Specification" product={product.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!locked} again={props.again} />}
@@ -215,7 +215,6 @@ function View(props: PageProps<At>) {
           title="Tasks"
           fact={page.tasks.length === 0 ? "none yet" : (variation !== null ? own.length + " of its own, and the " + began.length + " it began with \u00b7 " : "") + open + " open, " + closed + " finished or dropped"}
           right={add.button}
-          first
         >
           {add.form}
           {open > 0 && thing.status !== "done" && <p class="fine stands doneonly">It is done only when none is open.</p>}
@@ -230,11 +229,11 @@ function View(props: PageProps<At>) {
       {tab === "runs" && (
         <>
           {product !== null && (
-            <Section page="feature" name="runs" title="Runs" fact={atWorkFact(page, label, frame.zone)} first>
+            <Section page="feature" name="runs" title="Runs" fact={atWorkFact(page, label, frame.zone)}>
               <RunsCard bare product={product.id} line={lineOf(props.route)} thing={thing.id} stamp={props.data} now={frame.now_ms} zone={frame.zone} again={props.again} />
             </Section>
           )}
-          <Section page="feature" name="passes" title="Passes" fact={passesFact(page.passes)} first={product === null}>
+          <Section page="feature" name="passes" title="Passes" fact={passesFact(page.passes)}>
             <p class="fine stands converge">{page.passes.length === 0 ? "No agent has taken it yet." : convergenceWords(page.passes, open)}</p>
             {page.passes.length > 0 && <Passes page={page} zone={frame.zone} />}
           </Section>

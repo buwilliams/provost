@@ -1,6 +1,6 @@
 // A Release, one focus at a time, by its three tabs: the Release itself ("Budget and dates" as its one act, its own
 // Velocity term by term, its document), its Features with their Outcome, and what ran for them.
-// The tabs are in the frame's navigation bar; every part of a tab is a Section that folds, the first open on arriving.
+// The frame provides the navigation tabs.
 // Its dates and budget are said once, by "Budget and dates"; no line under the title repeats them.
 
 import { read } from "../api";
@@ -138,13 +138,13 @@ function View(props: PageProps<At>) {
       {tab === "release" && (
         <>
           {product !== null && (
-            <Section page="release" name="budget" id={BUDGET} title="Budget and dates" fact={<>{/* only the budget is trouble when it is reached: the dates beside it stay quiet */}<span class={reached(page.thing) ? "loudpart" : undefined}>{budgetWords(page.thing)}{reached(page.thing) && ", reached"}</span> &middot; {datesWords(page.thing)}{page.thing.starts === null && page.thing.due === null && <span title="With no dates it stands outside the Product's figures">, outside the figures</span>}</>} first>
+            <Section page="release" name="budget" id={BUDGET} title="Budget and dates" fact={<>{/* only the budget is trouble when it is reached: the dates beside it stay quiet */}<span class={reached(page.thing) ? "loudpart" : undefined}>{budgetWords(page.thing)}{reached(page.thing) && ", reached"}</span> &middot; {datesWords(page.thing)}{page.thing.starts === null && page.thing.due === null && <span title="With no dates it stands outside the Product's figures">, outside the figures</span>}</>}>
               <Stands row={page.thing} zone={frame.zone} />
               <BudgetAndDates bare product={product.id} row={page.thing} locked={locked} again={props.again} />
             </Section>
           )}
           {own !== null && (
-            <Section page="release" name="velocity" title="Velocity" fact={velocityFact(own, frame.banner?.approx_why)} first={product === null}>
+            <Section page="release" name="velocity" title="Velocity" fact={velocityFact(own, frame.banner?.approx_why)}>
               <Terms velocity={own} />
             </Section>
           )}
@@ -152,7 +152,7 @@ function View(props: PageProps<At>) {
         </>
       )}
       {tab === "features" && (
-        <Section page="release" name="features" title="Features" fact={featuresFact(page.thing, page.features.length)} right={add.button} first>
+        <Section page="release" name="features" title="Features" fact={featuresFact(page.thing, page.features.length)} right={add.button}>
           {add.form}
           {page.features.length === 0 ? (
             <p class="fine">This Release has no Feature yet.</p>
@@ -162,7 +162,7 @@ function View(props: PageProps<At>) {
         </Section>
       )}
       {tab === "runs" && product !== null && (
-        <Section page="release" name="runs" title="Runs" fact={"of " + page.thing.id + ", newest first"} first>
+        <Section page="release" name="runs" title="Runs" fact={"of " + page.thing.id + ", newest first"}>
           <RunsCard bare product={product.id} line={lineOf(props.route)} thing={page.thing.id} stamp={props.data} now={frame.now_ms} zone={frame.zone} again={props.again} />
         </Section>
       )}

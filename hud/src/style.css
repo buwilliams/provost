@@ -234,11 +234,11 @@ a.wy:hover{text-decoration:underline}
 .seg{display:inline-flex;border:1px solid var(--ctl);border-radius:7px;overflow:hidden;background:var(--sur);margin:0 0 10px}
 .seg a,.seg button{font-size:12px;padding:4px 12px;color:var(--ink2);border-left:1px solid var(--ctl);white-space:nowrap;text-decoration:none}
 .seg a:first-child,.seg button:first-child{border-left:0}
-.seg .on{background:var(--ink);color:var(--on)}
+.seg .on{background:var(--paper-warm);color:var(--ink);box-shadow:inset 0 -2px var(--wood)}
 
 /* making the next thing down */
 .add{display:inline-flex;align-items:center;height:26px;padding:0 10px;border:1px solid var(--ink);border-radius:6px;font-size:12px;font-weight:600;text-decoration:none;background:var(--sur);white-space:nowrap;color:var(--ink)}
-.add:hover{background:var(--ink);color:var(--on) !important}
+.add:hover{background:var(--hover)}
 .nf{border:1px solid var(--ink);border-radius:8px;padding:12px 14px 12px;margin:0 0 12px;background:var(--sur)}
 .nf h3{font-size:17px;line-height:20px}
 .nf .h{font-size:12px;color:var(--mut);margin:1px 0 8px}
@@ -279,7 +279,7 @@ tr.off td{color:var(--mut)}
 .rel .s{color:var(--ink2);font-size:12px;white-space:nowrap;text-align:right}
 .chips{display:flex;gap:8px;margin:0 0 10px;align-items:center}
 .chip{font-size:12px;padding:3px 10px;border:1px solid var(--ctl);border-radius:14px;background:var(--sur);color:var(--ink2);text-decoration:none}
-.chip.on{background:var(--ink);border-color:var(--ink);color:var(--on)}
+.chip.on{background:var(--paper-warm);border-color:var(--wood);color:var(--ink)}
 .st{white-space:nowrap}
 .st::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--ink2);margin-right:6px}
 .st.done::before{background:var(--ink2)}
@@ -293,7 +293,6 @@ dl.form dd{min-width:0}
 .fh{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600;margin-bottom:8px;display:flex;gap:8px;align-items:center}
 .fh b{color:var(--ink);letter-spacing:.08em}
 .btn{display:inline-flex;align-items:center;height:34px;padding:0 14px;white-space:nowrap;border-radius:7px;border:1px solid var(--ctl);background:var(--sur);font-size:13px;font-weight:600;text-decoration:none}
-.btn.p{background:var(--ink);border-color:var(--ink);color:var(--on)}
 .btn:hover{border-color:var(--ink)}
 .btn.sm{height:28px;padding:0 10px;font-size:12px}
 .btns{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
@@ -550,38 +549,11 @@ a.wy.q{color:var(--ink2)}
 .vet.on{color:var(--ink)}
 .vet.on i{background:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--sur)}
 
-/* what needs you: one list, worked through */
-.nl{padding:2px 0}
-.nl ol,.nl ul{list-style:none}
-.nr{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,290px) 14px;gap:0 14px;align-items:center;padding:7px 16px 8px;border-bottom:1px solid var(--line2);text-decoration:none;font-size:12.5px;line-height:1.4}
-.nl li:last-child .nr{border-bottom:0}
-a.nr:hover{background:var(--hover)}
-.nr .n{font-variant-numeric:tabular-nums;color:var(--mut);font-weight:600}
-.nr .w b{display:block;font-size:13px;font-weight:600}
-.nr .w small{display:block;font-size:12px;color:var(--mut)}
-.nr .pl{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
-.nr .ch{color:var(--mut);font-size:15px;text-align:right}
-.nr.hold{background:var(--accbg);border-radius:7px}
-a.nr.hold:hover{background:var(--accbg2)}
-.nr.hold .n{color:var(--acc);font-weight:650}
-.nr.dn{grid-template-columns:26px minmax(0,1fr) auto auto}
-.nr.dn .w b{font-weight:500;color:var(--mut);text-decoration:line-through}
-.nr.dn .pl{color:var(--ink);font-weight:600}
-.nr.dn button,.vr button{font-size:11.5px;color:var(--ink2);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;white-space:nowrap}
 .lh2{display:flex;align-items:baseline;gap:10px;margin:14px 2px 6px}
 .lh2.f{margin-top:0}
 .lh2 h3{font-size:17px;line-height:20px;white-space:nowrap}
 .lh2 h3.a{color:var(--acc)}
 .lh2 span{font-size:12px;color:var(--mut)}
-.vr{display:grid;grid-template-columns:76px minmax(0,1.15fr) minmax(0,1fr) 64px 14px;gap:0 12px;align-items:baseline;padding:5px 16px;border-bottom:1px solid var(--line2);font-size:12.5px;text-decoration:none;line-height:1.4}
-.nl li:last-child .vr{border-bottom:0}
-a.vr:hover{background:var(--hover)}
-.vr b{font-weight:600;font-variant-numeric:tabular-nums}
-.vr .qn,.vr .df{min-width:0}
-.vr .df,.vr .fe{color:var(--mut)}
-.vr .ch{color:var(--mut);text-align:right;font-size:15px}
-.vr.dn .qn{text-decoration:line-through;color:var(--mut)}
-.vr button{grid-column:4/6;text-align:right}
 .lim{display:flex;gap:8px;align-items:center;margin-top:10px}
 .lim .ok{font-size:12px;font-weight:600;display:none}
 .lim .undo{display:none}
@@ -617,15 +589,9 @@ a.vr:hover{background:var(--hover)}
 .steps3 .now{border-color:var(--ink)}
 .steps3 .k{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
 .newp{background:var(--sur);border:1px solid var(--ink);border-radius:8px;padding:14px 18px 16px;margin:0 0 12px}
-details.vd,.vdr{border-bottom:1px solid var(--line2)}
-details.vd summary,.vdr{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:0 12px;padding:7px 0;font-size:12.5px;align-items:baseline}
-details.vd summary{cursor:pointer;list-style:none}
-details.vd summary::-webkit-details-marker{display:none}
-details.vd summary:hover{background:var(--hover)}
-.vd summary b,.vdr b{font-weight:600}
-.vd summary em{font-style:normal;color:var(--ink);font-size:12px;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
-details.vd[open] summary em{visibility:hidden}
-details.vd .in{padding:0 0 10px 162px;font-size:12.5px;color:var(--ink2);line-height:1.55}
+.vdr{border-bottom:1px solid var(--line2)}
+.vdr{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:0 12px;padding:7px 0;font-size:12.5px;align-items:baseline}
+.vdr b{font-weight:600}
 
 /* a number such as FEA-12 stays on one line */
 .idn{white-space:nowrap}
@@ -650,12 +616,6 @@ tr.nwr td{background:var(--tint);color:var(--ink2)}
 .tm td b{display:block;font-size:14px;font-weight:650;line-height:1.35}
 .tm td small{display:block;font-size:11px;color:var(--mut);line-height:1.35}
 .tm tr:last-child td{border-bottom:0}
-details.rw{margin-top:8px}
-details.rw summary{font-size:12px;cursor:pointer;list-style:none;display:inline-block;text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px}
-details.rw summary::-webkit-details-marker{display:none}
-details.rw[open] summary{margin-bottom:8px}
-details.rw .sh::after{content:"Show the rows"}
-details.rw[open] .sh::after{content:"Hide the rows"}
 
 /* the part for variations: one line, in the same place on a Product, an Outcome and a Feature */
 .vline{margin:0 2px 12px;display:flex;align-items:center;gap:10px;min-height:26px}
@@ -690,9 +650,7 @@ details.rw[open] .sh::after{content:"Hide the rows"}
   .btn{padding:0 11px}
   #outs td.n,#outs th.n{padding-right:12px}
   dl.form{grid-template-columns:98px minmax(0,1fr)}
-  .nr{grid-template-columns:22px minmax(0,1fr) minmax(0,210px) 12px;gap:0 10px;padding-left:12px;padding-right:12px}
   .t-c{padding:12px 14px 10px}
-  details.vd .in{padding-left:0}
   .vg{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-height:780px){
@@ -702,7 +660,6 @@ details.rw[open] .sh::after{content:"Hide the rows"}
   .strip>*{padding-top:10px;padding-bottom:10px}
   td{padding-top:3px;padding-bottom:3px}
   .tg .card{padding:12px 14px}
-  .nr{padding-top:5px;padding-bottom:6px}
 }
 
 /* ---------- what the real HUD adds to the picture's sheet ---------- */

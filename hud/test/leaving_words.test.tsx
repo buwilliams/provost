@@ -3,7 +3,7 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { everySectionOpen, factOf, titles } from "./open_support";
+import { factOf, titles } from "./open_support";
 import type { Leaving, LeavingStop } from "../src/api";
 import { VERDICT, page as leavingPage, rateWords, sessionsWords, stopWords, thrashWords, turnWords, verdictWords } from "../src/pages/Leaving";
 import { parse } from "../src/router";
@@ -14,7 +14,7 @@ import { ended, run, work } from "./runs_made_up";
 
 let root: HTMLElement;
 beforeEach(() => {
-  everySectionOpen();
+
   root = document.createElement("div");
   document.body.appendChild(root);
 });

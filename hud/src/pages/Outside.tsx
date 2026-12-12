@@ -14,7 +14,6 @@ import { Tell } from "../parts/tell";
 import "./needs.css";
 import "./sections-c.css";
 
-/** The route's name: what its Sections are remembered by. */
 const PAGE = "outside";
 
 interface Outside {
@@ -180,7 +179,7 @@ function View(props: PageProps<Outside>) {
   return (
     <div class="outside">
       {product !== null && (
-        <Section page={PAGE} name="give" title="Give something from outside" fact="a reviewer's words, the bill, a date" first>
+        <Section page={PAGE} name="give" title="Give something from outside" fact="a reviewer's words, the bill, a date">
           <form class="drop out" onSubmit={give}>
             <span>Paste it here, or say it to the Provost Agent from any page. Provost works out what it is, places it, and says where it went.</span>
             <textarea class="ta" rows={4} aria-label="What came from outside" placeholder="A reviewer's words, a date you were given, anything only you have" value={words} onInput={(e) => setWords(e.currentTarget.value)} />
@@ -196,7 +195,7 @@ function View(props: PageProps<Outside>) {
           </form>
         </Section>
       )}
-      <Section page={PAGE} name="gave" title="What you gave" fact={newest.length === 0 ? "nothing yet" : newest.length + (talk.more ? ", the newest" : "")} first={product === null}>
+      <Section page={PAGE} name="gave" title="What you gave" fact={newest.length === 0 ? "nothing yet" : newest.length + (talk.more ? ", the newest" : "")}>
         {newest.length === 0 && <p class="fine">Nothing from outside has been given for {product?.name ?? "this Product"} yet.</p>}
         <div class="cg">
           {newest.map((say) => (

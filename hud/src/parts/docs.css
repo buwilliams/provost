@@ -1,10 +1,4 @@
 /* Documents listed and edited, and deleting: the parts added in the last pass. The rest is the frame's own (style.css). */
-.card.docs{margin-top:12px}
-.card.docs details.vd:last-child{border-bottom:0}
-.card.docs details.vd .in{padding-left:0}
-.card.docs details.vd .in .card{margin-top:0}
-.card.docs summary .file{color:var(--mut);font-size:12px;overflow-wrap:anywhere}
-.docblock .fh button.lnk.docedit{font-size:12px;text-transform:none;letter-spacing:0;color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:2px;cursor:pointer;padding:0;margin-left:10px}
 .docform textarea.ta.doc{min-height:220px;font:12.5px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 .docform .fh.theirs{margin:12px 0 6px}
 .docform .btns{margin-top:10px}
@@ -38,8 +32,6 @@ p.fine.delfig{margin-top:8px}
 .nolink{color:var(--mut);cursor:help}
 /* a variation with no figures of its own yet */
 p.fine.nofigures{margin:0 2px 10px}
-
-/* the Product's other documents, folded until he asks */
 
 /* the record's own card at the head of history: what was noticed, and both ends while the remote's branch stands moved */
 .card.recsaid{margin-bottom:12px}

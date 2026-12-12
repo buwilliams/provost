@@ -1,3 +1,4 @@
+import { oneLine } from "./question";
 import { Collection } from "./Collection";
 // A run in a row: what it is, what it works on, where it stands in plain words, what it has cost,
 // and Halt where it can be halted. The only figure worked out here is the minutes since a time the kernel gave.
@@ -148,15 +149,52 @@ export function kindWords(row: RunRow): string {
   return row.role !== null ? "worker · " + row.role : "worker";
 }
 
-/** The small words under a run's state: its note, when it ended, how often it was started, who holds its session. */
-function underState(row: RunRow, zone: string): string {
-  const said: string[] = [];
-  // A note that only says again how it ended is not said twice.
-  if (row.end?.note != null && row.end.note !== endWords(row.end.how, row.end.turn, row)) said.push(row.end.note);
-  if (row.ended_ms !== null) said.push(stampOf(row.ended_ms, zone));
-  if (row.attempts > 1) said.push("started " + row.attempts + " times");
-  if (row.held_by !== null) said.push("its session is open in your terminal " + row.held_by);
-  return said.join(" · ");
+/** The list reports status. The Run page explains the cause, timing and attempts. */
+function stateLabel(row: RunRow): string {
+  switch (row.state) {
+    case "working":
+      return row.kind === "terminal" ? "Open" : "Running";
+    case "not_heard":
+      return "Unreachable";
+    case "stalled":
+      return "Stalled";
+    case "waiting":
+      if (row.waiting_for === "subscription") return "Usage limit";
+      if (row.waiting_for === null || row.waiting_for === "spacing") return "Starting";
+      return STOPS.includes(row.waiting_for) ? "Paused" : "Waiting";
+    case "ended":
+      switch (row.end?.how) {
+        case "finished":
+          return "Finished";
+        case "halted":
+          return "Halted";
+        case "crashed":
+        case "would_not_start":
+          return "Failed";
+        case "dollar_cap":
+        case "time_cap":
+          return "Limit reached";
+        case "not_signed_in":
+          return row.end.at_its_limit ? "Usage limit" : "Sign-in needed";
+        case "stalled":
+        case "machine_lost":
+          return "Interrupted";
+        case "parked":
+          return "Parked";
+        case "said_nothing":
+          return "No response";
+        default:
+          return "Ended";
+      }
+  }
+}
+
+function updatePreview(row: RunRow, zone: string): string {
+  const words = row.report?.trim() || row.in_flight?.trim() || row.end?.note?.trim();
+  if (words) return oneLine(words.split(/\r?\n/, 1)[0]!, 96);
+  if (row.state === "waiting" && row.waiting_for && row.waiting_for !== "spacing") return oneLine(waitingWords(row.waiting_for, row.waiting_limit), 96);
+  if (row.end?.turn) return TURN[row.end.turn];
+  return row.ended_ms !== null ? stampOf(row.ended_ms, zone) : "—";
 }
 
 /** One press halts a run; the page then reads again. Used on a row and at the head of a run's page. */
@@ -205,12 +243,12 @@ export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: 
           { title: "Key", value: (r) => r.id },
           { title: "Run", value: (r) => r.task?.name ?? r.at?.name ?? kindWords(r) },
           { title: "Features", filterLabel: "Features", value: featureKeys, filter: true },
-          { title: "Latest update", value: (r) => r.report || r.in_flight || underState(r, props.zone) },
-          { title: "State", filterLabel: "states", value: (r) => r.state, filter: true },
+          { title: "Latest update", value: (r) => updatePreview(r, props.zone) },
+          { title: "State", filterLabel: "states", value: stateLabel, filter: true },
         ]}
         renderRow={(row) => {
-          const under = underState(row, props.zone);
           const subject = row.task ?? row.at;
+          const features = featuresOf(row);
           return (
             <tr key={row.id} class={"lk" + (row.state === "ended" ? " end" : "") + (loud(row) ? " loud" : "")}>
               <td class="id" data-name="Key">
@@ -237,22 +275,26 @@ export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: 
                 </small>
               </td>
               <td class="features" data-name="Features">
-                {featuresOf(row).map((f) => (
+                {features.slice(0, features.length > 2 ? 1 : 2).map((f) => (
                   <a key={f.id} href={f.href} title={f.name}>
                     {f.id}
                   </a>
                 ))}
+                {features.length > 2 && (
+                  <a href={row.href} aria-label={`View all ${features.length} Features on ${row.id}`}>
+                    +{features.length - 1}
+                  </a>
+                )}
               </td>
               <td class="update" data-name="Latest update">
-                <div>{row.report || row.in_flight || under || "—"}</div>
-                {(row.report || row.in_flight) && under && <small>{under}</small>}
+                <div>{updatePreview(row, props.zone)}</div>
               </td>
               <td class="st2" data-name="State">
                 <span class="badge" data-value={row.state}>
-                  {stateWords({ ...row, in_flight: null }, props.now, props.zone)}
+                  {stateLabel(row)}
                 </span>
-                <small class="amount">{tilded(costWords(row), "not counted yet")}</small>
                 {row.can.halt && <HaltButton row={row} again={props.again} failed={setFailure} />}
+                <small class="amount">{tilded(costWords(row), "not counted yet")}</small>
               </td>
             </tr>
           );

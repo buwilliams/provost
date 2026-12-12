@@ -1,103 +1,197 @@
-//! What needs him at one Product: the one list he works through. `hud/src/pages/Needs.tsx`.
-//!
-//! ```text
-//! Products > Lantern > Needs you
-//! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
-//!
-//! Pauses work
-//!  1 ! Which sign-in should the lamp use?
-//! Pauses nothing
-//!  2 A figure from your bill: March
-//!  3 REL-2 has no due date
-//! Yours to confirm
-//!  4 Is a follower told? · Default: No
-//!  5 Changes · 2 changes you have not seen
-//! 1-5 open · Tab type · 0 or Esc back · q leave
-//! ```
-//!
-//! One list, the numbers its rows: what pauses the work first (each row begins with `!`), then what pauses
-//! nothing, then what he put off; and under "Yours to confirm", second and not counted: each choice that ran on a
-//! default (it opens the ask, where "Keep" and "Reverse" are), what Provost made of a Product brought in, each
-//! variation ready to check, and the changes. A row is one line; the whole of it is on the screen it opens.
+//! One queue of questions and confirmations. A row opens the original record.
+//! Filtering and sorting are view choices, kept on the list's stack level while
+//! a question is open. They never alter a record or start a run.
 
-use super::{loud, t, Ask, Bit, Cx, Item, Page, Press, Row, Screen};
+use super::{loud, muted, t, Ask, Cx, Effect, Item, Letter, LetterAct, Page, Press, Screen};
 use crate::json::J;
-use crate::place::Place;
-use crate::words::format::count_word;
+use crate::menu::cut;
+use crate::place::{with_query, Place, RouteName};
 use crate::words::frame::{dev_up, line_name, line_words};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
-#[derive(Default)]
 pub struct Needs;
 
 pub fn page(_place: &Place) -> Box<dyn Page> {
     Box::new(Needs)
 }
 
-/// Where an ask is: the thing it was raised at, by its number and name; the Product by its name.
-pub fn where_of(row: &Value, product: Option<&str>) -> String {
+/// Compact even on a wide terminal. The full text stays in the question's detail.
+pub(super) fn preview(words: &str) -> String {
+    let mut first = String::new();
+    for line in words.trim().lines().take_while(|line| !line.trim().is_empty()) {
+        for word in line.split_whitespace() {
+            if !first.is_empty() {
+                first.push(' ');
+            }
+            first.extend(word.chars().take(85));
+            if crate::menu::wide(&first) > 84 || word.ends_with(['?', '？']) {
+                return cut(&first, 84);
+            }
+        }
+    }
+    cut(&first, 84)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Impact {
+    Holding,
+    Waiting,
+    Confirm,
+    Later,
+    Dismissed,
+}
+
+impl Impact {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Holding => "Holding up work",
+            Self::Waiting => "Can wait",
+            Self::Confirm => "To confirm",
+            Self::Later => "For later",
+            Self::Dismissed => "Dismissed",
+        }
+    }
+}
+
+struct Entry<'a> {
+    key: &'a str,
+    question: String,
+    scope: String,
+    impact: Impact,
+    href: &'a str,
+}
+
+impl<'a> Entry<'a> {
+    fn ask(row: &'a Value, scope: String) -> Self {
+        let impact = match row.s("state") {
+            "dismissed" => Impact::Dismissed,
+            "parked" => Impact::Later,
+            _ if row.b("ran_on_default") => Impact::Confirm,
+            _ if row.b("holds") => Impact::Holding,
+            _ => Impact::Waiting,
+        };
+        Self { key: row.s("id"), question: preview(row.s("question")), scope, impact, href: row.s("href") }
+    }
+
+    fn item(self) -> Item {
+        let mut label = Vec::new();
+        if !self.key.is_empty() {
+            label.push(muted(format!("{} ", self.key)));
+        }
+        if self.impact == Impact::Holding {
+            label.push(loud("! "));
+        } else {
+            label.push(muted(format!("{} · ", self.impact.label())));
+        }
+        label.push(t(self.question));
+        Item::bits(label).note(self.scope).go(self.href)
+    }
+}
+
+fn scope(row: &Value, product: &str) -> String {
     let thing = row.at("thing");
-    if thing.is_null() {
-        return product.unwrap_or("the Product").to_owned();
+    if thing.is_null() || thing.s("kind") == "product" {
+        product.to_owned()
+    } else {
+        format!("{} · {}", thing.s("id"), thing.s("name"))
     }
-    if thing.s("kind") == "product" { thing.s("name").to_owned() } else { format!("{} · {}", thing.s("id"), thing.s("name")) }
 }
 
-/// Said where nothing needs him. Where something does, the list's own sections say it ("Pauses work", "Pauses
-/// nothing") and no sentence counts them again (item 262).
-fn nothing_words(product: Option<&str>) -> String {
-    format!("Nothing needs you{}", product.map_or_else(|| ".".to_owned(), |product| format!(" in {product}.")))
-}
-
-/// What "Yours to confirm" says of itself, from what the kernel listed there.
-fn vet_words(defaults: i64) -> String {
-    let lead = "Second to what needs you, and not counted above.";
-    if defaults == 0 {
-        return format!("{lead} No choice is left to confirm.");
+fn entries<'a>(cx: &'a Cx) -> Vec<Entry<'a>> {
+    if cx.place.name == RouteName::Products {
+        return cx.data.at("page").list("products").iter().flat_map(|product| {
+            product.list("asks").iter().map(|ask| Entry::ask(ask, product.s("name").to_owned()))
+        }).collect();
     }
-    format!("{lead} {}{}, and the work went on.", count_word(defaults), if defaults == 1 { " choice ran on its default" } else { " choices ran on a default" })
-}
-
-/// One ask's row: its question, loud and marked where it pauses the work, and where it is.
-fn ask_row(row: &Value, product: Option<&str>, frame: &Value) -> Item {
-    let holds = row.b("holds") && row.s("state") == "open";
-    let line = line_words(row.i("line"), frame).map(|line| format!(" · {line}")).unwrap_or_default();
-    // The mark is loud; the question is in the terminal's own colour, as it is on the first screen's list.
-    let label: Vec<Bit> = if holds { vec![loud("! "), t(row.s("question"))] } else { vec![t(row.s("question"))] };
-    Item::bits(label).note(format!("{}{line}", where_of(row, product))).press(Press::go("", row.s("href")).title(format!("Open {}", row.s("id"))))
-}
-
-/// The rows of "Yours to confirm": each choice that ran on a default, what Provost made of a Product brought in,
-/// each variation ready for him to check, and the changes.
-fn vet_rows(vet: &Value, name: Option<&str>) -> Vec<Row> {
-    let mut rows = vec![Row::Section("Yours to confirm".to_owned())];
-    for row in vet.list("defaults") {
-        let thing = row.at("thing");
-        let at = if !thing.is_null() && thing.s("kind") != "product" { format!(" · {}", thing.s("id")) } else { String::new() };
-        rows.push(Row::Item(Item::new(row.s("question")).note(format!("Default: {}{at}", row.text("default").unwrap_or("none was given"))).press(Press::go("", row.s("href")).title("Open it, and say what it should be"))));
+    let name = cx.frame.at("banner").at("product").s("name");
+    let vet = cx.data.at("vet");
+    let mut rows = Vec::new();
+    if let Some(href) = vet.at("brought").text("href") {
+        rows.push(Entry { key: "Product", question: format!("Confirm what Provost made of {name}"), scope: name.to_owned(), impact: Impact::Confirm, href });
     }
-    let brought = vet.at("brought");
-    if !brought.is_null() {
-        rows.push(Row::Item(Item::new("Brought in").note(format!("What Provost made of {}, to confirm", name.unwrap_or("it"))).press(Press::go("", brought.s("href")).title("Read what Provost made of it, and say if it reads right"))));
+    for row in cx.data.list("asks").iter().chain(vet.list("defaults")) {
+        let mut at = scope(row, name);
+        if let Some(line) = line_words(row.i("line"), cx.frame) {
+            at.push_str(&format!(" · {line}"));
+        }
+        rows.push(Entry::ask(row, at));
     }
     for row in vet.list("variations") {
-        let (thing, line) = (row.at("thing"), row.at("line"));
-        let of = if thing.s("kind") == "product" { thing.s("name").to_owned() } else { format!("{} · {}", thing.s("id"), thing.s("name")) };
-        let mut note = format!("{of} · {}: ready for you to check", line_name(line));
-        if !dev_up(line) {
-            note.push_str(" · where it stands: not on DEV");
-        }
-        rows.push(Row::Item(Item::new("Variations").note(note).press(Press::go("", row.s("href")).title("Set it side by side with the other lines"))));
+        let line = row.at("line");
+        let status = if dev_up(line) { "" } else { " · not on DEV" };
+        let purpose = line.text("words").map(|words| format!(" · {}", preview(words))).unwrap_or_default();
+        rows.push(Entry {
+            key: "",
+            question: format!("Review {}{status}{purpose}", line_name(line)),
+            scope: scope(row, name),
+            impact: Impact::Confirm,
+            href: row.s("href"),
+        });
     }
-    let changes = vet.at("changes");
-    let not_seen = match changes.i("not_seen") {
-        0 => "No change you have not seen".to_owned(),
-        1 => "1 change you have not seen".to_owned(),
-        more => format!("{more} changes you have not seen"),
-    };
-    let not_vetted = if changes.i("not_vetted") == 0 { "all confirmed".to_owned() } else { format!("{} not confirmed by you", changes.i("not_vetted")) };
-    rows.push(Row::Item(Item::new("Changes").note(format!("{not_seen} · {not_vetted}")).go(changes.s("href"))));
     rows
+}
+
+/// The sub-screen name carries the choices, escaped in the same way as HUD queries.
+/// Only the local screen uses these values. All links still come from the kernel.
+pub(super) fn list(cx: &Cx, sub: &str) -> Screen {
+    let view = Place::parse(sub);
+    let mut rows = entries(cx);
+    let impact = view.q("impact");
+    let scope = view.q("scope");
+    let sort = view.q("sort");
+    let query = sub.split_once('?').map_or("", |(_, q)| q);
+    let base = format!("needs:list?{query}");
+    let choice = |label: &str, field: &str, value: Option<&str>| {
+        let next = with_query(&base, &[(field, value.map(str::to_owned))]);
+        Item::new(label).act(next)
+    };
+    if view.path() == "needs:filter" {
+        let mut filters = vec![choice("All impacts", "impact", None)];
+        for impact in rows.iter().map(|row| row.impact).collect::<BTreeSet<_>>() {
+            filters.push(choice(impact.label(), "impact", Some(impact.label())));
+        }
+        filters.push(choice("All scopes", "scope", None));
+        for scope in rows.iter().map(|row| row.scope.as_str()).collect::<BTreeSet<_>>() {
+            filters.push(choice(scope, "scope", Some(scope)));
+        }
+        return Screen::items("Filter", filters);
+    }
+    if view.path() == "needs:sort" {
+        let mut items = vec![choice("Impact", "sort", None)];
+        for name in ["Key", "Question", "Scope"] {
+            items.push(choice(name, "sort", Some(name)));
+        }
+        return Screen::menu("Sort", items);
+    }
+
+    rows.retain(|row| impact.is_none_or(|i| i == row.impact.label()) && scope.is_none_or(|s| s == row.scope));
+    match sort {
+        Some("Key") => rows.sort_by_key(|row| row.key.strip_prefix("ASK-").and_then(|n| n.parse().ok()).unwrap_or(u64::MAX)),
+        Some("Question") => rows.sort_by_cached_key(|row| row.question.to_lowercase()),
+        Some("Scope") => rows.sort_by_cached_key(|row| row.scope.to_lowercase()),
+        _ => rows.sort_by_key(|row| row.impact),
+    }
+    let empty = rows.is_empty();
+    let options = [impact, scope, sort].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+    let mut screen = Screen::items("Needs you", rows.into_iter().map(Entry::item).collect()).flowing();
+    if !options.is_empty() {
+        screen = screen.say(options);
+    }
+    if empty {
+        screen = screen.say(if impact.is_some() || scope.is_some() { "No matching records." } else { "Nothing pending." });
+    }
+    screen = screen
+        .act(LetterAct::new(Letter::F, "Filter", Press::sub("Filter", format!("needs:filter?{query}"))))
+        .act(LetterAct::new(Letter::S, "Sort", Press::sub("Sort", format!("needs:sort?{query}"))));
+    if let Some(href) = cx.data.at("vet").at("changes").text("href") {
+        screen = screen.act(LetterAct::new(Letter::C, "Changes", Press::go("Changes", href)));
+    }
+    screen
+}
+
+pub(super) fn selection(act: &str) -> Option<Vec<Effect>> {
+    act.starts_with("needs:list").then(|| vec![Effect::Back, Effect::ListView(act.to_owned())])
 }
 
 impl Page for Needs {
@@ -106,30 +200,11 @@ impl Page for Needs {
     }
 
     fn screen(&self, cx: &Cx, sub: &str) -> Option<Screen> {
-        if !sub.is_empty() {
-            return None;
-        }
-        let (frame, asks, vet) = (cx.frame, cx.data.list("asks"), cx.data.at("vet"));
-        let name = frame.at("banner").at("product").text("name");
-        let holds: Vec<&Value> = asks.iter().filter(|row| row.s("state") == "open" && row.b("holds")).collect();
-        let waits: Vec<&Value> = asks.iter().filter(|row| row.s("state") == "open" && !row.b("holds")).collect();
-        let parked: Vec<&Value> = asks.iter().filter(|row| row.s("state") == "parked").collect();
-        // What he dismissed: kept in a group of its own, under the others, so that he can bring one back (item 276).
-        let dismissed: Vec<&Value> = asks.iter().filter(|row| row.s("state") == "dismissed").collect();
-        let nothing = holds.is_empty() && waits.is_empty();
-        let mut rows: Vec<Row> = Vec::new();
-        for (title, part) in [("Pauses work", holds), ("Pauses nothing", waits), ("For later", parked), ("Dismissed", dismissed)] {
-            if part.is_empty() {
-                continue;
-            }
-            rows.push(Row::Section(title.to_owned()));
-            rows.extend(part.into_iter().map(|row| Row::Item(ask_row(row, name, frame))));
-        }
-        rows.extend(vet_rows(vet, name));
-        // What "yours to confirm" is, whole, is one level down.
-        rows.push(Row::Item(Item::new("What is yours to confirm").detail(vec![("Yours to confirm".to_owned(), vet_words(vet.list("defaults").len() as i64))])));
-        let screen = Screen::list("Needs you", rows);
-        Some(if nothing { screen.say(nothing_words(name)) } else { screen })
+        (sub.is_empty() || sub.starts_with("needs:")).then(|| list(cx, sub))
+    }
+
+    fn press(&mut self, act: &str, _cx: &Cx) -> Vec<Effect> {
+        selection(act).unwrap_or_default()
     }
 }
 
@@ -138,11 +213,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nothing_is_said_only_where_nothing_needs_him() {
-        assert_eq!(nothing_words(Some("Lantern")), "Nothing needs you in Lantern.");
-        assert_eq!(nothing_words(None), "Nothing needs you.");
-        assert_eq!(vet_words(0), "Second to what needs you, and not counted above. No choice is left to confirm.");
-        assert_eq!(vet_words(1), "Second to what needs you, and not counted above. One choice ran on its default, and the work went on.");
-        assert_eq!(vet_words(2), "Second to what needs you, and not counted above. Two choices ran on a default, and the work went on.");
+    fn preview_keeps_the_first_question_and_uses_display_width() {
+        assert_eq!(preview(" Which    one?  More details. "), "Which one?");
+        assert_eq!(preview(" A quick\n decision.\n  \nBackground."), "A quick decision.");
+        assert_eq!(preview("どうする？ Long explanation"), "どうする？");
+        let long = preview(&"業".repeat(100));
+        assert!(long.ends_with('…') && crate::menu::wide(&long) <= 84);
     }
 }

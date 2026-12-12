@@ -1,15 +1,14 @@
 // What Provost is doing with, or made of, a Product started from a spec or brought in. He did his part when he said
 // where it is and what he wants; Provost studies, formalizes and configures; what it made comes back here for him
-// to confirm: his answer is the first Section, open, and what he reads to give it is in the Sections beneath, each
-// closed until he opens it (item 262). Nothing waits on his confirming. Every word and figure here is the kernel's.
+// to confirm. His answer appears first, followed by the information he needs to decide.
 
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { change, read } from "../api";
-import type { AskRow, Bring, DocRef, PlaceAt, RunState, SpecList, VettedBrought } from "../api";
+import type { AskRow, Bring, PlaceAt, RunState, VettedBrought } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
 import { money, stampOf } from "../format";
 import { DeleteProduct } from "../parts/Delete";
-import { Doc } from "../parts/Doc";
+import { documentHref } from "../parts/Docs";
 import { Head } from "../parts/head";
 import { Section } from "../parts/Section";
 import { Tell } from "../parts/tell";
@@ -200,69 +199,28 @@ function Ready(props: { bring: Bring }) {
   );
 }
 
-/** The documents the study and the loader wrote, each opened in place as the text it is. */
-function Found(props: { product: string; found: Bring["found"]; zone: string; fromSpec: boolean }) {
-  const [docs, setDocs] = useState<DocRef[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
-  const names = props.found.map((doc) => doc.name + "@" + doc.revision).join(" ");
-
-  useEffect(() => {
-    if (props.found.length === 0) return;
-    let current = true;
-    read<SpecList>("spec/read", { product: props.product }).then(
-      (answer) => {
-        if (current) setDocs(answer.docs);
-      },
-      (error: unknown) => {
-        if (current) setFailed(error instanceof Error ? error.message : String(error));
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [props.product, names]);
-
-  const one = (doc: Bring["found"][number]) => {
-    const ref = docs?.find((d) => d.name === doc.name) ?? null;
-    return (
-      <details class="vd" key={doc.name} open={open === doc.name} onToggle={(e) => setOpen(e.currentTarget.open ? doc.name : open === doc.name ? null : open)}>
-        <summary>
-          <b>{docTitle(doc.name)}</b>
-          <span class="file">{doc.name}</span>
-          <em>Read it</em>
-        </summary>
-        <div class="in">{open === doc.name && (ref !== null ? <Doc product={props.product} doc={ref} line={null} zone={props.zone} /> : failed === null && <p class="fine">Reading&hellip;</p>)}</div>
-      </details>
-    );
-  };
-  // What Provost wrote about the Product is listed singly. The documents of the tree, one for each thing, are one line
-  // for each kind with their count: a few are listed as they are, many are folded until he opens them.
-  const about = props.found.filter((doc) => !ofTree(doc.name));
-  const FEW = 6;
+/** Link to the documents without requesting every file in a large Product. */
+function Found(props: { product: string; found: Bring["found"]; fromSpec: boolean }) {
+  const one = (doc: Bring["found"][number]) => (
+    <a class="vdr" key={doc.name} href={documentHref(props.product, null, doc.name)}>
+      <b>{docTitle(doc.name)}</b>
+      <span class="file">{doc.name}</span>
+      <span aria-hidden="true">&rsaquo;</span>
+    </a>
+  );
   return (
     <div class="card rows found">
       <p class="fine">{props.fromSpec ? "What Provost wrote from your spec." : "How it works today, as Provost wrote it down."}</p>
       {props.found.length === 0 && <p class="fine">No document was written.</p>}
-      {failed !== null && (
-        <p class="err" role="alert">
-          The documents could not be listed: {failed}
-        </p>
-      )}
-      {about.map(one)}
+      {props.found.filter((doc) => !ofTree(doc.name)).map(one)}
       {TREE.map(([folder, single, many]) => {
-        const of = props.found.filter((doc) => doc.name.startsWith(folder));
-        if (of.length === 0) return null;
-        if (of.length <= FEW) return of.map(one);
+        const files = props.found.filter((doc) => doc.name.startsWith(folder));
+        if (!files.length) return null;
         return (
-          <details class="vd fold" key={folder} data-fold={folder}>
-            <summary>
-              <b>{count(of.length, single, many)}</b>
-              <span class="file">one document each, {props.fromSpec ? "as Provost wrote them" : "carried over as its files had them"}</span>
-              <em>List them</em>
-            </summary>
-            <div class="in">{of.map(one)}</div>
-          </details>
+          <div key={folder}>
+            <h3>{count(files.length, single, many)}</h3>
+            {files.map(one)}
+          </div>
         );
       })}
     </div>
@@ -301,7 +259,7 @@ function Made(props: { name: string; product: string; href: string; bring: Bring
         name={"What Provost made of " + name + ", for you to confirm"}
         one={(inn ? "Studied, formalized and configured." : "Formalized and configured from your spec.") + " Read each part; say what is wrong to the Provost Agent and it is changed."}
       />
-      <Section page="brought" name="reads-right" title="Does it read right?" fact={vetted ? "confirmed" + (bring.vetted_ms !== null ? " " + stampOf(bring.vetted_ms, props.zone) : "") : "to confirm"} first>
+      <Section page="brought" name="reads-right" title="Does it read right?" fact={vetted ? "confirmed" + (bring.vetted_ms !== null ? " " + stampOf(bring.vetted_ms, props.zone) : "") : "to confirm"}>
         <div class="dec top0">
           {vetted ? (
             <>
@@ -385,7 +343,7 @@ function Made(props: { name: string; product: string; href: string; bring: Bring
       </Section>
       <Ready bring={bring} />
       <Section page="brought" name="wrote" title="What Provost wrote" fact={count(bring.found.length, "document", "documents")}>
-        {() => <Found product={product} found={bring.found} zone={props.zone} fromSpec={!inn} />}
+        {() => <Found product={product} found={bring.found} fromSpec={!inn} />}
       </Section>
       {(inn || bring.counts.length > 0) && (
         <Section page="brought" name="counts" title="Its own counts beside Provost's" fact={bring.counts.length === 0 ? "its files state none" : differ === 0 ? "none differs" : differ + (differ === 1 ? " differs" : " differ")} loud={differ > 0}>

@@ -1,16 +1,11 @@
-// What needs him, the list, as the Product's tab "Needs you" draws it (item 273): its three Sections (the first
-// open, the rest closed until he opens them), "Decisions and variations" a Section at the foot, folded and not counted, and
-// a row opening its detail. The tab in the Product's bar is in level_tabs.test.tsx.
-
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Banner } from "../src/frame/Banner";
 import { needsPage } from "./draw_support";
-import { pageFile, parse } from "../src/router";
+import { parse } from "../src/router";
 import { ask, needsRead } from "./pages_made_up";
-import { kernelOf, until } from "./speak_made_up";
-import { Whole, expectOneFirst, openSections, sections } from "./draw_support";
-import { foldTo, openAll } from "./open_support";
+import { Whole } from "./draw_support";
+import { questionPreview } from "../src/parts/question";
 
 let root: HTMLElement;
 beforeEach(() => {
@@ -27,9 +22,11 @@ afterEach(() => {
 const text = (selector: string) => [...root.querySelectorAll(selector)].map((e) => e.textContent?.replace(/\s+/g, " ").trim());
 const hrefs = (selector: string) => [...root.querySelectorAll(selector)].map((e) => e.getAttribute("href"));
 /** The tab's body, as the Product draws it under its bar. */
-const Needs = (props: { data: ReturnType<typeof made>; route: ReturnType<typeof parse>; again: () => void }) => <Whole def={needsPage} data={props.data} route={props.route} again={props.again} />;
+const Needs = (props: { data: ReturnType<typeof made>; route: ReturnType<typeof parse>; again: () => void }) => (
+  <Whole def={needsPage} data={props.data} route={props.route} again={props.again} />
+);
 const at = parse("/p/lantern/needs", "");
-const VET = "yours-to-confirm";
+
 const REL3 = { kind: "release", id: "REL-3", name: "Later", href: "/p/lantern/r/REL-3" };
 
 /** Made-up asks: one that holds the work, two that hold nothing up, one parked; and two choices that ran on a default. */
@@ -41,7 +38,10 @@ function made() {
     ask(3, { state: "parked" }),
   ]);
   data.vet = {
-    defaults: [ask(2, { question: "Sort by title or by date added?", default: "By date added", ran_on_default: true }), ask(6, { question: "Show the cover?", default: "Yes", ran_on_default: true, thing: null })],
+    defaults: [
+      ask(2, { question: "Sort by title or by date added?", default: "By date added", ran_on_default: true }),
+      ask(6, { question: "Show the cover?", default: "Yes", ran_on_default: true, thing: null }),
+    ],
     changes: { not_seen: 3, not_vetted: 5, href: "/p/lantern/changed" },
     variations: [],
     brought: null,
@@ -49,151 +49,102 @@ function made() {
   return data;
 }
 
-describe("what needs him: the list", () => {
-  it("keeps what he dismissed in a group of its own, after the others and folded, each row opening its question (items 276, 277)", async () => {
-    const data = made();
-    data.asks.push(ask(7, { state: "dismissed", holds: true, question: "Which of two layouts?" }));
-    render(<Needs data={data} route={at} again={() => {}} />, root);
-    expect(text("section.sec .sech")).toEqual(["▸For later · 1", "▸Dismissed · 1", "▸Decisions and variations · 2 choices ran on a default"]);
-    // Dismissed, it is never drawn as pausing work, wherever it was raised.
-    const data2 = made();
-    data2.asks = [ask(7, { state: "dismissed", holds: true, question: "Which of two layouts?" })];
-    render(null, root);
-    render(<Needs data={data2} route={at} again={() => {}} />, root);
-    expect(text("section.sec .sech")[0]).toBe("▾Dismissed · 1");
-    expect(hrefs("a.nr")).toEqual(["/p/lantern/needs/ASK-7"]);
-    expect(root.querySelector("a.nr.hold")).toBeNull();
-    // With nothing waiting, the list says so above it.
-    expect(text(".needs .fine.none").length).toBe(1);
-  });
+async function filter(name: string, value: string) {
+  const input = root.querySelector<HTMLInputElement>('input[aria-label="Filter by ' + name + '"]')!;
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await Promise.resolve();
+}
+const keys = () => text("tbody td:first-child");
+const draw = (data = made()) => render(<Needs data={data} route={at} again={() => {}} />, root);
 
-  it("leads with blocking work, keeps deferred answers separate and filters by impact",async()=>{
-    render(<Needs data={made()} route={at} again={()=>{}}/>,root);
-    expect(text("tbody td:first-child")).toEqual(["ASK-1","ASK-4","ASK-5"]);
-    expect(text("tbody td:last-child")).toEqual(["Holding up work","Can wait","Can wait"]);
-    expect(sections(root)).toEqual(["for-later",VET]);
-    const input=root.querySelector<HTMLInputElement>('input[aria-label$=Impact]')!;
-    input.value="Can wait";input.dispatchEvent(new Event("input",{bubbles:true}));
+describe("one Needs you list", () => {
+  it("prioritizes open questions and retains direct access to every type of decision", () => {
+    const data = made();
+    data.asks.unshift(ask(7, { state: "dismissed", holds: true }));
+    data.vet.brought = { state: "to_vet", since_ms: 123, href: "/p/lantern/brought" };
+    draw(data);
+    expect(root.querySelectorAll("table")).toHaveLength(1);
+    expect(root.querySelector("details,button.secw")).toBeNull();
+    expect(keys()).toEqual(["ASK-1", "ASK-4", "ASK-5", "Product", "ASK-2", "ASK-6", "ASK-3", "ASK-7"]);
+    expect(text("tbody td:last-child")).toEqual(["Holding up work", "Can wait", "Can wait", "To confirm", "To confirm", "To confirm", "For later", "Dismissed"]);
+    expect(hrefs("tbody td:first-child a")).toEqual(keys().map((key) => (key === "Product" ? "/p/lantern/brought" : "/p/lantern/needs/" + key)));
+    expect(text("tbody td:nth-child(2)")).toContain("Sort by title or by date added?");
+    expect(root.textContent).not.toContain("By date added");
+  });
+  it("combines impact, scope and search, including keys and text beyond the preview", async () => {
+    const data = made();
+    data.asks[1]!.question = "Which service should we use?\n\nLonger details about migration.";
+    draw(data);
+    await filter("Impact", "Can wait");
+    expect(keys()).toEqual(["ASK-4", "ASK-5"]);
+    await filter("Scope", "FEA-9");
+    expect(keys()).toEqual(["ASK-4"]);
+    await filter("Question", "migration");
+    expect(keys()).toEqual(["ASK-4"]);
+    await filter("Question", "ASK-5");
+    expect(keys()).toEqual([]);
+    expect(text("[role=status]")).toContain("No matching records.");
+    root.querySelector<HTMLButtonElement>(".finders button")!.click();
     await Promise.resolve();
-    expect(text("tbody td:first-child")).toEqual(["ASK-4","ASK-5"]);
-    await foldTo(root,"for-later",true);
-    expect(text("a.nr .w > b")).toEqual(["Question 3?"]);
+    expect(keys()).toHaveLength(6);
+    await filter("Question", "ASK-5");
+    expect(keys()).toEqual(["ASK-5"]);
   });
-
-  it("a row opens its detail: its link is the row's own address, which is the page of one ask", async () => {
-    render(<Needs data={made()} route={at} again={() => {}} />, root);
-    await openAll(root);
-    expect(hrefs("tbody td:first-child a,a.nr")).toEqual(["/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-4", "/p/lantern/needs/ASK-5", "/p/lantern/needs/ASK-3"]);
-    const route = parse("/p/lantern/needs/ASK-1", "");
-    expect([route.name, route.product, route.thing]).toEqual(["need", "lantern", "ASK-1"]);
-    expect(pageFile(route.name)).toBe("Need");
-    expect(parse("/p/lantern/needs/FEA-1", "").name).toBe("notfound");
+  it("sorts and filters across all pages before showing 25 rows", async () => {
+    const data = needsRead(Array.from({ length: 31 }, (_, i) => ask(i + 1, { state: i % 2 ? "parked" : "open" })));
+    draw(data);
+    expect(keys()).toHaveLength(25);
+    const sort = root.querySelector<HTMLButtonElement>("th button")!;
+    sort.click();
+    await Promise.resolve();
+    expect(keys().slice(0, 3)).toEqual(["ASK-1", "ASK-2", "ASK-3"]);
+    root.querySelector<HTMLButtonElement>(".turn button:last-child")!.click();
+    await Promise.resolve();
+    expect(keys()).toEqual(["ASK-26", "ASK-27", "ASK-28", "ASK-29", "ASK-30", "ASK-31"]);
+    await filter("Impact", "For later");
+    expect(keys()).toHaveLength(15);
+    expect(root.querySelector(".turn")).toBeNull();
+    sort.click();
+    await Promise.resolve();
+    expect(keys()[0]).toBe("ASK-30");
   });
-
-  it("'Decisions and variations' is one Section under the list, folded on arriving and opened by its header; it is the first, and open, only where nothing else is drawn", async () => {
-    render(<Needs data={made()} route={at} again={() => {}} />, root);
-    expect(root.querySelector(".ph")).toBeNull();
-    expect(root.querySelectorAll(".tovet").length).toBe(0);
-    await foldTo(root, VET, true);
-    expect(root.querySelectorAll(".tovet").length).toBe(1);
-    expect(root.querySelector('section.sec[data-section="' + VET + '"] button.secw')?.getAttribute("aria-expanded")).toBe("true");
-    // The old address of its tab asks for nothing here: the same Sections, the same one open.
-    render(null, root);
-    window.localStorage.clear();
-    render(<Needs data={made()} route={parse("/p/lantern", "?v=2&tab=needs")} again={() => {}} />, root);
-    expect(openSections(root)).toEqual([]);
-    await openAll(root);
-    expect(root.querySelectorAll("tbody tr,a.nr").length).toBe(4);
-    // With no ask at all it is the only Section, and so the one open.
-    render(null, root);
-    window.localStorage.clear();
+  it("keeps the active count separate from reviews and deferred questions", () => {
     const data = made();
-    data.asks = [];
-    render(<Needs data={data} route={at} again={() => {}} />, root);
-    expect(sections(root)).toEqual([VET]);
-    expectOneFirst(root);
-    expect(openSections(root)).toEqual([VET]);
-  });
-
-  it("says so when nothing is in its list, and names the Section under it", () => {
-    const data = made();
-    data.asks = [];
-    render(<Needs data={data} route={at} again={() => {}} />, root);
-    expect(text(".needs .fine")).toEqual(["Nothing pending."]);
-    render(<Needs data={made()} route={at} again={() => {}} />, root);
-    expect(root.querySelector(".needs .fine")).toBeNull();
-  });
-
-  it("lists under 'Decisions and variations' each choice that ran on a default, with its default, and the changes he has not seen", async () => {
-    render(<Needs data={made()} route={at} again={() => {}} />, root);
-    await foldTo(root, VET, true);
-    expect(text('section.sec[data-section="' + VET + '"] .sech')).toEqual(["▾Decisions and variations · 2 choices ran on a default"]);
-    expect(text(".vr.pick > b")).toEqual(["ASK-2", "ASK-6"]);
-    expect(text(".vr.pick .qn")).toEqual(["Sort by title or by date added?", "Show the cover?"]);
-    expect(text(".vr.pick .df")).toEqual(["Default: By date added", "Default: Yes"]);
-    expect(text(".vr.pick .fe")).toEqual(["FEA-9", ""]);
-    expect(text(".vr.pick .acts button")).toEqual(["Keep", "Keep"]);
-    expect(hrefs(".vr.pick .acts a")).toEqual(["/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-6"]);
-    expect(hrefs("a.vr")).toEqual([]);
-  });
-
-  it("never counts what is his to confirm: the Sections and the banner's number hold whatever is listed there", async () => {
-    const data = made();
-    const drawn = async () => {
-      render(
-        <>
-          <Banner banner={data.frame.banner!} zone={data.frame.zone} />
-          <Needs data={data} route={at} again={() => {}} />
-        </>,
-        root,
-      );
-      await openAll(root);
-      return [text("#banner .need .mv")[0], text("#banner .need .mw")[0], text("section.sec .sech").join(" | "), text("tbody tr,a.nr").length];
-    };
     data.frame.banner!.needs = { open: 3, holding: 1, href: "/p/lantern/needs" };
-    const withVet = await drawn();
-    expect(withVet).toEqual(["3", "1 pauses work", "▾For later · 1 | ▾Decisions and variations · 2 choices ran on a default", 4]);
-    data.vet = { defaults: [], changes: { not_seen: 0, not_vetted: 0, href: "/p/lantern/changed" }, variations: [], brought: null };
-    expect(await drawn()).toEqual(["3", "1 pauses work", "▾For later · 1 | ▾Decisions and variations · no choice is left to confirm", 4]);
-    expect(text("a.vr .qn")).toEqual([]);
+    render(
+      <>
+        <Banner banner={data.frame.banner!} zone={data.frame.zone} />
+        <Needs data={data} route={at} again={() => {}} />
+      </>,
+      root,
+    );
+    expect(text("#banner .need .mv")).toEqual(["3"]);
+    expect(text("#banner .need .mw")).toEqual(["1 pauses work"]);
+    expect(keys()).toHaveLength(6);
   });
-
-  it("'Keep' marks the choice vetted by him and reads the list again", async () => {
-    const calls = kernelOf({ "POST /api/vetted": () => ({ marked: ["ASK-2"], counts: { total: 0, not_seen: 0, not_vetted: 0 }, change: 150 }) });
-    const again = vi.fn();
-    render(<Needs data={made()} route={at} again={again} />, root);
-    await foldTo(root, VET, true);
-    root.querySelector<HTMLButtonElement>(".vr.pick .acts button")!.click();
-    await until("the page reads again", () => again.mock.calls.length === 1);
-    expect(calls.map((call) => [call.method, call.path, call.body])).toEqual([["POST", "/api/vetted", { product: "lantern", ask: "ASK-2" }]]);
-    expect(calls[0]!.key).toMatch(/[0-9a-f-]{36}/);
-    expect(root.querySelector(".err")).toBeNull();
+  it("uses a compact excerpt and leaves context on the detail page", () => {
+    const long = "The remaining items ".repeat(500);
+    draw(needsRead([ask(1, { question: "  Can we\nuse the new rules?  " + long, means: "private detail", default: "private default" }), ask(2, { question: long })]));
+    expect(text("td[data-name=Question]")[0]).toBe("Can we use the new rules?");
+    const second = text("td[data-name=Question]")[1]!;
+    expect(second.endsWith("…")).toBe(true);
+    expect(second.length).toBeLessThanOrEqual(110);
+    expect(root.textContent).not.toContain("private");
+    expect(root.querySelector('[aria-label="Filter by Question"]')?.hasAttribute("list")).toBe(false);
+    expect(questionPreview("First paragraph.\n\nMore here.")).toBe("First paragraph.");
+    expect(questionPreview("## Question\n\n**Should I send it?**\n\nContext")).toBe("Should I send it?");
+    expect(questionPreview("Question the current rule?")).toBe("Question the current rule?");
+    expect(hrefs("td[data-name=Question] a")[1]).toBe("/p/lantern/needs/ASK-2");
   });
-
-  it("shows a refusal of 'Keep' as the kernel's own words", async () => {
-    kernelOf({ "POST /api/vetted": () => ({ status: 503, body: { error: { code: "read_only", message: "This Product can only be read here." } } }) });
-    render(<Needs data={made()} route={at} again={() => {}} />, root);
-    await foldTo(root, VET, true);
-    root.querySelector<HTMLButtonElement>(".vr.pick .acts button")!.click();
-    await until("the refusal is shown", () => root.querySelector(".err") !== null);
-    expect(text(".err")).toEqual(["Provost did not take it: This Product can only be read here."]);
-  });
-
-  it("a Section he opens stays open on his next visit, and one he closes stays closed", async () => {
-    render(<Needs data={made()} route={at} again={() => {}} />, root);
-    await foldTo(root,"for-later",true);
-    render(null,root);
-    render(<Needs data={made()} route={at} again={()=>{}}/>,root);
-    expect(openSections(root)).toEqual(["for-later"]);
-    expect(text("a.nr .n")).toEqual(["4"]);
-  });
-
-  it("a group with no row is not drawn, and the first one drawn is the one open", () => {
+  it("keeps confirmations accessible when there are no open questions", () => {
     const data = made();
-    data.asks = data.asks.filter((row) => !(row.state === "open" && row.holds));
-    render(<Needs data={data} route={at} again={() => {}} />, root);
-    expect(sections(root)).toEqual(["for-later",VET]);
-    expect(text("tbody td:last-child")).toEqual(["Can wait","Can wait"]);
+    data.asks = [];
+    draw(data);
+    expect(keys()).toEqual(["ASK-2", "ASK-6"]);
+    expect(text(".needs .none")).toEqual([]);
+    draw(needsRead([]));
+    expect(text(".needs .none")).toEqual(["Nothing pending."]);
   });
 
   it("says a record that takes no change in one line at the head of what needs him, with the way to its history; nothing while it is kept", () => {
@@ -219,8 +170,7 @@ describe("what needs him: the list", () => {
     const data = made();
     data.vet.defaults = [ask(2, { question: evil, default: evil, ran_on_default: true })];
     render(<Needs data={data} route={at} again={() => {}} />, root);
-    await foldTo(root, VET, true);
     expect(root.querySelectorAll("[style], script, img").length).toBe(0);
-    expect(text(".vr.pick .qn")).toEqual([evil]);
+    expect(text("td[data-name=Question]")).toContain(evil);
   });
 });

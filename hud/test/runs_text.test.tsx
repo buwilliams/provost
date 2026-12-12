@@ -61,9 +61,9 @@ describe("a run's row is drawn as text, every field of it", () => {
     const rows = [evilRun(), evilRun({ id: "RUN-6", state: "ended", ended_ms: 1 }), evilRun({ id: "RUN-5", kind: "coordinating", task: null, at: null }), evilRun({ id: "RUN-4", kind: "terminal", task: null })];
     const data = productPlace({ runs: rows, work: work({ machine: { id: "mac-2", name: EVIL, here: false, state: "lost" } }) });
     render(<productPage.View data={data} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
-    // Each row: the Task's id and name (or the thing a terminal was opened at), its role, its machine, its command or note, who holds it.
+    // The list contains the subject, role, machine and a short update. The full text appears on the Run.
     expect([...root.querySelectorAll("table.runs td.id")].map(cell=>cell.textContent)).toEqual(["RUN-7","RUN-6","RUN-5"]);
-    drawnAsText(3 * 5);
+    drawnAsText(2 * 5 + 2);
     // The machine the line works on, in the strip of what stands above the rows.
     expect(root.querySelector('.workstrip .wf[data-figure="machine"]')?.textContent).toContain(EVIL);
   });
@@ -88,11 +88,7 @@ describe("a run's row is drawn as text, every field of it", () => {
 });
 
 describe("what a run was told, ran and committed is drawn as text", () => {
-  // "What it committed" is a Section of the Run tab, closed on arriving: here he has opened it on an earlier visit.
-  beforeEach(() => window.localStorage.setItem("provost.section.run.committed", "open"));
-  afterEach(() => window.localStorage.removeItem("provost.section.run.committed"));
-
-  it("every field of an event, short or folded, of every kind", () => {
+  it("every field of an event, short or long, of every kind", () => {
     const kinds: RunEvent["kind"][] = ["start", "says", "command", "result", "provost", "error", "end", "other"];
     const events = [
       ...kinds.map((kind, i) => event(i + 1, { kind, tool: EVIL, text: EVIL })),
@@ -100,8 +96,8 @@ describe("what a run was told, ran and committed is drawn as text", () => {
     ];
     render(<runPage.View data={runRead({ events, events_total: 9 })} route={parse("/p/lantern/run/RUN-7", "?tab=commands")} again={nothing} />, root);
     // Each short event twice (its tool and its text), but the result, which is joined to its command's row
-    // and gives its text alone; the long one in its first line and whole.
-    drawnAsText(8 * 2 - 1 + 1 + 41);
+    // and gives its text alone. The long event is included once, in full.
+    drawnAsText(8 * 2 - 1 + 41);
     expect(root.querySelectorAll("[data-section=commands] table.evts tr").length).toBe(8);
   });
 

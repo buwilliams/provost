@@ -13,7 +13,7 @@ import { devWords, packageParts } from "../src/parts/detail";
 import { costWords, countWords, endWords, kindWords, minutesSince, stateWords } from "../src/parts/runs";
 import { WorkStrip, workLoud } from "../src/parts/work";
 import { hangs, pageFile, parse } from "../src/router";
-import { Whole, fold } from "./draw_support";
+import { Whole } from "./draw_support";
 import { T0, banner, glance, productsRow } from "./frame_made_up";
 import { check, feature, featurePlace, kernel, productPlace, task, taskPlace } from "./pages_made_up";
 import { DEV, agentPackage, commit, ended, event, run, runRead, work } from "./runs_made_up";
@@ -135,7 +135,7 @@ describe("a Product's work, in one sentence", () => {
       expect(text(".productnav a[href$=runs]")).toEqual(["Runs"]);
       expect(root.querySelector(".productnav .dot")).toBeNull();
     }
-    expect(text("section.sec#work .sech")).toEqual(["▸Work details · 2 running"]);
+    expect(text("section.sec#work .sech")).toEqual(["Work details · 2 running"]);
     const here = (data: ReturnType<typeof productPlace>) => {
       render(<div id="menu">{productPage.menu?.(data, parse("/p/lantern", ""), { again: nothing, close: nothing })}</div>, root);
       return text("#menu button.go");
@@ -178,7 +178,7 @@ describe("a Product's work, in one sentence", () => {
     ]);
     expect(hrefs("dl.workstrip [data-figure=parked] a")).toEqual(["/p/lantern/f/FEA-9", "/p/lantern/f/FEA-11"]);
     expect([...root.querySelectorAll("dl.workstrip .wf.loud")].map((e) => e.getAttribute("data-figure"))).toEqual(["idle", "notpushed", "machine"]);
-    // What he should not have to look for is a dot on the Runs tab, and the Section's fact is loud, open or closed.
+    // What he should not have to look for is a dot on the Runs tab, and the Section's fact is loud.
     expect(root.querySelector('.productnav a[href$="tab=runs"] .dot')).toBeNull();
     expect(root.querySelector("section.sec#work .f.loud")).not.toBeNull();
     // The Features tab's fact carries the counts the sentence gave.
@@ -225,12 +225,33 @@ describe("runs on the pages down the rail", () => {
     expect(text(".overviewHead h1")).toEqual(["Runs"]);
     expect(productPage.first?.(productPlace({ runs: rows }), parse("/p/lantern", "?tab=runs"))).toBe("/p/lantern/run/RUN-8");
     expect(hrefs(".runs.bare td.id a")).toEqual(["/p/lantern/run/RUN-8", "/p/lantern/run/RUN-7", "/p/lantern/run/RUN-5", "/p/lantern/run/RUN-3", "/p/lantern/run/RUN-9"]);
-    expect(text(".runs.bare td.st2 .badge")).toEqual(["not started: the machine is full", "at work, 4 min", "ended, finished", "ended: its agents were still at work", "its machine is not heard from since 11:59"]);
-    expect(text(".runs.bare td.update div")).toEqual(["—", "cargo test", "Built. · 03-21 11:00", "03-21 11:00", "cargo test"]);
+    expect(text(".runs.bare td.st2 .badge")).toEqual(["Waiting", "Running", "Finished", "Ended", "Unreachable"]);
+    expect(text(".runs.bare td.update div")).toEqual(["not started: the machine is full", "cargo test", "Built.", "its agents were still at work", "cargo test"]);
     expect(text(".runs.bare td.st2 .amount")).toEqual(["", "", "$0.42", "$0.03", ""]);
     expect(text(".runs.bare td.wh small")).toEqual(["worker · builder", "worker · builder", "worker · builder", "session", "worker · builder · on the loft"]);
     expect(root.querySelectorAll(".runs.bare button.halt").length).toBe(3);
     expect(root.querySelectorAll(".runs.bare tr.loud").length).toBe(1);
+  });
+
+  it("leaves the update blank when it would only repeat Starting", () => {
+    const row = run(7, { state: "waiting", waiting_for: "spacing", in_flight: null });
+    render(<productPage.View data={productPlace({ runs: [row] })} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
+    expect(text("td.st2 .badge")).toEqual(["Starting"]);
+    expect(text("td.update")).toEqual(["—"]);
+  });
+
+  it("limits reports to a single update, retaining the complete report on the Run", () => {
+    const report = "Updated the sharing rule.\n\nThe complete report " + "with long details ".repeat(60);
+    const features = [1, 2, 3, 4].map(n => ({ id: "FEA-" + n, name: "Title " + n, href: "/p/lantern/f/FEA-" + n }));
+    const row = run(7, { report, features, task: null });
+    render(<productPage.View data={productPlace({ runs: [row] })} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
+    expect(text("td.update")).toEqual(["Updated the sharing rule."]);
+    expect(hrefs("td.id a")).toContain(row.href);
+    expect(text("td.features a")).toEqual(["FEA-1", "+3"]);
+    expect(hrefs("td.features a")).toEqual([features[0]!.href, row.href]);
+    render(<runPage.View data={runRead({run:row})} route={parse(row.href, "")} again={nothing} />,root);
+    expect(root.textContent).toContain("The complete report");
+    expect(root.textContent).toContain("FEA-4 Title 4");
   });
 
   it("opens the whole list by `runs`, a page at a time", async () => {
@@ -313,16 +334,16 @@ describe("a Feature's passes", () => {
     ];
     const passes = [pass(4, 2, 1), pass(7, 0, 0, false), pass(9, 0)];
     const data = featurePlace({ thing: feature(8, { status: "building", tasks_open: 1, tasks_total: 3 }), tasks, passes });
-    // Runs is the first Section of the tab; Passes is closed on arriving, with which way they go as its fact.
+    // Runs appears before Passes, which shows the direction.
     window.localStorage.clear();
     render(<featurePage.View data={data} route={parse("/p/lantern/f/FEA-8", "?tab=runs")} again={nothing} />, root);
-    expect(text("section.sec[data-section=passes].closed .f")).toEqual(["· converged: 2, 0"]);
+    expect(text("section.sec[data-section=passes] .f")).toEqual(["· converged: 2, 0"]);
     expect(passesFact([])).toBe("none yet");
     expect(passesFact([pass(1, 0, 0, false)])).toBe("none has landed");
     expect(passesFact([pass(1, 5), pass(2, 3), pass(3, 1)])).toBe("converging: 5, 3, 1");
     expect(passesFact([pass(1, 2), pass(2, 3)])).toBe("growing: 2, 3");
-    fold(root, "passes");
-    await vi.waitFor(() => expect(text("section.sec[data-section=passes].open p.converge")).toEqual(["Converged to zero: the last pass made no Task. 1 Task is still open."]));
+
+    await vi.waitFor(() => expect(text("section.sec[data-section=passes] p.converge")).toEqual(["Converged to zero: the last pass made no Task. 1 Task is still open."]));
     expect(text("table.passes thead th")).toEqual(["Pass", "Started", "Landed", "Tasks it made", "Of those, still open"]);
     expect([...root.querySelectorAll("table.passes tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent))).toEqual([
       ["LOOP-4", stampOf(passes[0]!.launched_ms, "UTC"), stampOf(passes[0]!.landed_ms!, "UTC"), "2", "1"],
@@ -332,7 +353,7 @@ describe("a Feature's passes", () => {
     // The Tasks: open first, each with the pass that made it; one he made has none.
     render(<featurePage.View data={data} route={parse("/p/lantern/f/FEA-8", "?tab=tasks")} again={nothing} />, root);
     expect(root.querySelector("table.passes")).toBeNull();
-    expect(text("section.sec[data-section=tasks] .secw")).toEqual(["▾Tasks · 1 open, 2 finished or dropped"]);
+    expect(text("section.sec[data-section=tasks] .secw")).toEqual(["Tasks · 1 open, 2 finished or dropped"]);
     expect(text("p.doneonly")).toEqual(["It is done only when none is open."]);
     expect([...root.querySelectorAll("table.tasks tbody tr")].map((row) => [...row.querySelectorAll("td")].slice(0, 5).map((cell) => cell.textContent))).toEqual([
       ["TSK-8", "open", "A rule: comments are plain text", "LOOP-4", ""],
@@ -358,7 +379,7 @@ describe("a Task's page", () => {
     expect(text(".hd .kind")).toEqual(["Task · of FEA-8 and FEA-10"]);
     expect(text(".hd .one")).toEqual(["Finished · made in loop " + banner().pace.last!.id + ", which landed " + stampOf(banner().pace.last!.landed_ms, "UTC")]);
     expect(root.querySelector(".pbar")).toBeNull();
-    expect(text("section.sec[data-section=owed].open .sech .t")).toEqual(["What is owed"]);
+    expect(text("section.sec[data-section=owed] .sech .t")).toEqual(["What is owed"]);
     expect(text("section.sec[data-section=owed] .f")).toEqual(["· finished"]);
     expect(text(".result")).toEqual(["How it was finished: Built."]);
     expect(root.querySelector(".card.runs")).toBeNull();
@@ -385,10 +406,6 @@ describe("a run's page", () => {
   const at = parse("/p/lantern/run/RUN-7", "");
   const PACKAGE = 'section.sec[data-section="package"]';
   const COMMANDS = 'section.sec[data-section="commands"]';
-  // Each part of the Run tab is a Section, closed on arriving but for the first. Here he has opened them on an
-  // earlier visit, so what is inside each is drawn; arriving in a clean browser is in done_sections.test.tsx.
-  const opened = () => ["committed", "checks", "dev"].forEach((name) => window.localStorage.setItem("provost.section.run." + name, "open"));
-  beforeEach(opened);
   afterEach(() => window.localStorage.clear());
 
   it("reads `run` for its address", async () => {
@@ -439,7 +456,7 @@ describe("a run's page", () => {
     expect(root.querySelectorAll(".hd-r button.halt").length).toBe(1);
     expect(root.querySelector("dl.runfacts")).toBeNull();
     expect([...root.querySelectorAll("section.sec")].map((part) => part.getAttribute("data-section"))).toEqual(["package"]);
-    expect(text(PACKAGE + " .sech")).toEqual(["▾Its agent package · told 11:56"]);
+    expect(text(PACKAGE + " .sech")).toEqual(["Its agent package · told 11:56"]);
     expect(text(PACKAGE + " ul.madeof li")).toEqual(["Sent 03-21 11:56 · 2140 bytes · the Task TSK-8 · nothing about DEV", "features/FEA-9.md revision 3 · whole · 1200 bytes", "vision.md revision 2 · named only · 800 bytes"]);
     expect(root.querySelector(PACKAGE + " pre.told")?.textContent).toBe("# Your Task: TSK-8\n\nPut the reader's name on the link.");
 
@@ -450,16 +467,15 @@ describe("a run's page", () => {
     expect(root.querySelectorAll(".hd-r button.halt").length).toBe(1);
     expect([...root.querySelectorAll("section.sec")].map((part) => part.getAttribute("data-section"))).toEqual(["commands"]);
     // One live list: a header line with no fold, saying how many events and that it is live.
-    expect(text(COMMANDS + " .sech")).toEqual(["▾What it ran · 4 events · live"]);
-    expect(root.querySelector(COMMANDS + " button.secw")!.getAttribute("aria-expanded")).toBe("true");
+    expect(text(COMMANDS + " .sech")).toEqual(["What it ran · 4 events · live"]);
+    expect(root.querySelector(COMMANDS + " button.secw")).toBeNull();
     const rows = [...root.querySelectorAll(COMMANDS + " table.evts tr")];
     expect(rows.map((row) => clean(row.querySelector("td.k")?.textContent))).toEqual(["start", "Bash", "loop start", "result"]);
     expect(rows.map((row) => clean(row.querySelector("td.s")?.textContent))).toEqual(["", "31 s", "0 s", ""]);
     expect(rows.map((row) => clean(row.querySelector("td.r")?.textContent))).toEqual(["", "failed", "passed", ""]);
     expect(rows.map((row) => row.className)).toEqual(["", "", "pv", ""]);
-    // Long text is folded behind its first line, and says when the kernel cut it.
-    expect(text(COMMANDS + " details summary")).toEqual(["line one"]);
-    expect(root.querySelector(COMMANDS + " details pre")?.textContent).toBe("line one\nline two (cut: it was longer)");
+    expect(root.querySelector(COMMANDS + " details")).toBeNull();
+    expect(rows.at(-1)?.querySelector("pre")?.textContent).toBe("line one\nline two (cut: it was longer)");
   });
 
   it("opens the tab an address asks for; an unknown one opens the first; an old address ending in #told or #ran opens the tab that part became", () => {

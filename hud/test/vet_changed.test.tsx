@@ -1,6 +1,6 @@
 // What changed, for him to confirm: the two tabs in the navigation bar, each one list under its Section's header
-// line, what he has not seen first and the rest folded, whether a commit is on DEV, the "confirmed" tick and its
-// undo, a change opened in place with its difference, and "Mark all as seen".
+// line, unseen changes first, whether a commit is on DEV, the "confirmed" tick and its
+// undo, a selected change with its difference, and "Mark all as seen".
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,7 +13,7 @@ import { LANTERN, OUT2, PRODUCTS, T0, frame } from "./frame_made_up";
 import { kernelOf, until } from "./speak_made_up";
 import { FEA9_THING, NOT_ON_DEV, variation } from "./lines_made_up";
 import { BEHIND, changedRead, commit, managed } from "./vet_made_up";
-import { Whole, expectOneFirst, sections } from "./draw_support";
+import { Whole, expectSectionsVisible, sections } from "./draw_support";
 import type { Route } from "../src/router";
 
 let root: HTMLElement;
@@ -80,20 +80,17 @@ describe("what changed: the page", () => {
     expect(text("#navbar .tabs a")).toEqual(["The product itself", "The project management"]);
     expect([...root.querySelectorAll("#navbar .tabs a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/changed?tab=product", "/p/lantern/changed?tab=management"]);
     expect(text("#navbar .tabs a.on")).toEqual(["The product itself"]);
-    expect(text("section.sec .sech")).toEqual(["▾What you would see on DEV · 3 · 1 not seen · 1 confirmed by you"]);
-    // One list: one Section, the screen's first, and it folds like any other.
+    expect(text("section.sec .sech")).toEqual(["What you would see on DEV · 3 · 1 not seen · 1 confirmed by you"]);
     expect(sections(root)).toEqual(["on-dev"]);
-    expect(root.querySelectorAll("section.sec.open").length).toBe(1);
-    expect(root.querySelector("section.sec button.secw")!.getAttribute("aria-expanded")).toBe("true");
-    expectOneFirst(root);
-    expect([...root.querySelectorAll("li[data-change]")].map((li) => li.getAttribute("data-change"))).toEqual(["c-4f2a91c07b3e"]);
+    expectSectionsVisible(root);
+    expect([...root.querySelectorAll("li[data-change]")].map((li) => li.getAttribute("data-change"))).toEqual(["c-4f2a91c07b3e", "c-9b1d3e5a7c20", "c-07c4e11ab95d"]);
     render(null, root);
     render(<Changed data={made()} route={atManagement} again={() => {}} />, root);
     expect(text("#navbar .tabs a.on")).toEqual(["The project management"]);
-    expect(text("section.sec .sech")).toEqual(["▾The documents and the plan · 3 · 1 not seen · none confirmed"]);
+    expect(text("section.sec .sech")).toEqual(["The documents and the plan · 3 · 1 not seen · none confirmed"]);
     expect(sections(root)).toEqual(["the-plan"]);
-    expectOneFirst(root);
-    expect([...root.querySelectorAll("li[data-change]")].map((li) => li.getAttribute("data-change"))).toEqual(["d-141"]);
+    expectSectionsVisible(root);
+    expect([...root.querySelectorAll("li[data-change]")].map((li) => li.getAttribute("data-change"))).toEqual(["d-141", "e-138", "e-140"]);
     expect(root.querySelectorAll("section.sec").length).toBe(1);
   });
 
@@ -140,7 +137,7 @@ describe("what changed: the page", () => {
     expect(text("#navbar .tabs a.on")).toEqual(["The project management"]);
     expect(root.querySelector("li.open")?.getAttribute("data-change")).toBe("e-138");
     expect(root.querySelector("li.open .act a.go")?.getAttribute("href")).toBe("/p/lantern/changed?tab=management");
-    expect(root.querySelector('li[data-change="d-141"] .act a.go')?.getAttribute("href")).toBe("/p/lantern/changed?change=d-141&tab=management");
+    expect(root.querySelectorAll("li[data-change]")).toHaveLength(1);
     render(null, root);
     render(<Changed data={made()} route={parse("/p/lantern/changed", "?change=c-9b1d3e5a7c20")} again={() => {}} />, root);
     expect(text("#navbar .tabs a.on")).toEqual(["The product itself"]);
@@ -152,20 +149,18 @@ describe("what changed: the page", () => {
     expect(root.querySelector("li.open")).toBeNull();
   });
 
-  it("puts what he has not seen first and folds the rest under 'N more you have seen'", () => {
-    render(<Changed data={made()} route={at} again={() => {}} />, root);
-    const card = () => root.querySelector("section.sec")!;
-    expect([...card().querySelectorAll("li[data-change]")].map((li) => li.getAttribute("data-change"))).toEqual(["c-4f2a91c07b3e"]);
-    expect(card().querySelector(".tag")?.textContent).toBe("not seen");
-    expect(card().querySelector("button.more")?.textContent).toBe("2 more you have seen");
-    card().querySelector<HTMLButtonElement>("button.more")!.click();
-    return until("the fold opens", () => card().querySelectorAll("li[data-change]").length === 3).then(() => {
-      expect(card().querySelector("button.more")).toBeNull();
-      // The other tab is folded when he comes to it.
-      render(<Changed data={made()} route={atManagement} again={() => {}} />, root);
-      expect(card().querySelectorAll("li[data-change]").length).toBe(1);
-      expect(card().querySelector("button.more")?.textContent).toBe("2 more you have seen");
-    });
+  it("paginates seen and unseen changes together and opens a change on any page", async () => {
+    const rows = Array.from({length:30}, (_, i) => commit(String(i + 1), {seen_ms: i === 29 ? null : T0}));
+    const data = changedRead(rows, []);
+    render(<Changed data={data} route={at} again={() => {}} />, root);
+    expect(root.querySelectorAll("li[data-change]")).toHaveLength(25);
+    expect(root.querySelector("li[data-change]")?.getAttribute("data-change")).toBe("c-30");
+    expect(root.querySelector("button.more")).toBeNull();
+    root.querySelector<HTMLButtonElement>(".turn button:last-child")!.click();
+    await until("second page", () => root.querySelectorAll("li[data-change]").length === 5);
+    render(<Changed data={data} route={parse("/p/lantern/changed", "?change=c-29")} again={() => {}} />, root);
+    expect(root.querySelector('li.open')?.getAttribute("data-change")).toBe("c-29");
+    expect(root.querySelector(".turn")).toBeNull();
   });
 
   it("says of a commit 'on DEV', 'not on DEV yet' or 'DEV not heard', and nothing where the line has no DEV or it is no commit", async () => {
@@ -178,7 +173,7 @@ describe("what changed: the page", () => {
     expect(tags()).toEqual([null]);
   });
 
-  it("draws a row's time, words, moved fields and its Features and Tasks as links", () => {
+  it("keeps commit details and links to Tasks on the individual change", () => {
     render(<Changed data={changedRead([commit("4f2a91c07b3e", { title: "Show who wrote a comment", seen_ms: null })], [managed("e-138", { seen_ms: null })])} route={at} again={() => {}} />, root);
     // The commit's row as the first tab drew it, then the management row from its own tab.
     const rows = [...root.querySelectorAll("li[data-change]")].map((li) => li.cloneNode(true) as Element);
@@ -187,11 +182,11 @@ describe("what changed: the page", () => {
     render(<Changed data={changedRead([commit("4f2a91c07b3e", { title: "Show who wrote a comment", seen_ms: null })], [managed("e-138", { seen_ms: null })])} route={atManagement} again={() => {}} />, root);
     rows.push(...root.querySelectorAll("li[data-change]"));
     expect(rows[0]!.querySelector(".w b")?.textContent).toBe("03-21 11:00");
-    expect(rows[0]!.querySelector(".t")?.textContent?.replace(/\s+/g, " ").trim()).toBe("Show who wrote a comment, for Comments on a shared book · the commit “Show who wrote a comment” · 4f2a91c · FEA-8, TSK-7");
+    expect(rows[0]!.querySelector(".t")?.textContent?.replace(/\s+/g, " ").trim()).toBe("Show who wrote a comment");
     // The management row's moved field is drawn in the list's own size, not as a banner figure.
     expect(rows[1]!.querySelector(".t .mv")).toBeNull();
     expect(rows[1]!.querySelector(".t .chg")?.textContent).toContain("due: 2026-03-27");
-    expect([...rows[0]!.querySelectorAll(".ids a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/f/FEA-8", "/p/lantern/t/TSK-7"]);
+    expect(rows[0]!.querySelector(".ids")).toBeNull();
     expect(rows[1]!.querySelector(".t")?.textContent?.replace(/\s+/g, " ").trim()).toBe("REL-2 Shelves · due: 2026-03-27 → 2026-03-30");
     expect(rows[0]!.querySelector(".act a.go")?.getAttribute("href")).toBe("/p/lantern/changed?tab=product&change=c-4f2a91c07b3e");
   });
@@ -200,8 +195,6 @@ describe("what changed: the page", () => {
     const calls = kernelOf({ "POST /api/vetted": () => ({ marked: [], counts: { total: 6, not_seen: 0, not_vetted: 0 }, change: 143 }) });
     const again = vi.fn();
     render(<Changed data={made()} route={parse("/p/lantern/changed", "?v=2")} again={again} />, root);
-    [...root.querySelectorAll<HTMLButtonElement>("button.more")].forEach((b) => b.click());
-    await until("the fold opens", () => root.querySelectorAll("li[data-change]").length === 3);
     const tick = (id: string) => root.querySelector<HTMLButtonElement>('li[data-change="' + id + '"] button.vet')!;
     expect([tick("c-4f2a91c07b3e").getAttribute("aria-checked"), tick("c-07c4e11ab95d").getAttribute("aria-checked")]).toEqual(["false", "true"]);
     expect(tick("c-07c4e11ab95d").className).toBe("vet on");
@@ -240,12 +233,12 @@ describe("what changed: the page", () => {
   it("offers no 'Mark all as seen' when all is seen", () => {
     render(<Changed data={changedRead([commit("aaa")], [])} route={at} again={() => {}} />, root);
     expect(root.querySelector("button.allseen")).toBeNull();
-    expect(text("section.sec .sech")).toEqual(["▾What you would see on DEV · 1 · all seen · none confirmed"]);
+    expect(text("section.sec .sech")).toEqual(["What you would see on DEV · 1 · all seen · none confirmed"]);
   });
 
   it("says so when nothing has changed", () => {
     render(<Changed data={changedRead([], [])} route={at} again={() => {}} />, root);
-    expect(text("section.sec .sech")).toEqual(["▾What you would see on DEV · none"]);
+    expect(text("section.sec .sech")).toEqual(["What you would see on DEV · none"]);
     expect(text(".cl .none")).toEqual(["Nothing here."]);
     render(null, root);
     render(<Changed data={changedRead([], [])} route={atManagement} again={() => {}} />, root);
@@ -253,7 +246,7 @@ describe("what changed: the page", () => {
   });
 });
 
-describe("what changed: one change opened in place", () => {
+describe("what changed: selected change", () => {
   const EVIL = '<script>window.evil = 1</script><img src=x onerror="window.evil = 1">';
   const patch = "diff --git a/list.js b/list.js\n--- a/list.js\n+++ b/list.js\n@@ -1,2 +1,2 @@\n context\n-old " + EVIL + "\n+new " + EVIL + "\n";
 
@@ -271,17 +264,17 @@ describe("what changed: one change opened in place", () => {
     expect(calls.length).toBe(1);
   });
 
-  it("posts nothing for a change he had seen, and keeps it in sight above the fold", async () => {
+  it("opens a seen change with its details and related work without posting again", async () => {
     const calls = kernelOf({});
     render(<Changed data={{ ...made(), difference: { change: "c-9b1d3e5a7c20", kind: "patch", text: patch, cut: true } }} route={parse("/p/lantern/changed", "?change=c-9b1d3e5a7c20")} again={() => {}} />, root);
     await new Promise((done) => setTimeout(done, 10));
     expect(calls).toEqual([]);
     const card = root.querySelector("section.sec")!;
-    expect([...card.querySelectorAll("li[data-change]")].map((li) => li.getAttribute("data-change"))).toEqual(["c-4f2a91c07b3e", "c-9b1d3e5a7c20"]);
-    expect(card.querySelector("button.more")?.textContent).toBe("1 more you have seen");
+    expect([...card.querySelectorAll("li[data-change]")].map((li) => li.getAttribute("data-change"))).toEqual(["c-9b1d3e5a7c20"]);
+    expect([...card.querySelectorAll(".ids a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/f/FEA-8", "/p/lantern/t/TSK-7"]);
     expect(text("li.open .who")).toEqual(["Made by builder in RUN-5"]);
     expect(root.querySelector("li.open .who a")?.getAttribute("href")).toBe("/p/lantern/run/RUN-5");
-    expect(root.querySelector("li.open .act a.go")?.textContent).toBe("Close");
+    expect(root.querySelector("li.open .act a.go")?.textContent).toBe("Back");
     expect(root.querySelector("li.open .act a.go")?.getAttribute("href")).toBe("/p/lantern/changed?tab=product");
     expect(text("li.open .nodiff")).toEqual(["The difference is longer than is shown here."]);
   });

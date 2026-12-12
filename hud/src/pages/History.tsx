@@ -3,7 +3,7 @@ import { Collection } from "../parts/Collection";
 // As Sections (item 262): the record itself first and loud while its branch on the remote stands moved by another
 // hand, then the history, then what Provost did or found about the record unasked.
 
-import type { ComponentChildren } from "preact";
+import { oneLine } from "../parts/question";
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { Frame, History, HistoryRow, Place, RecordEnd, RecordRuled, RecordSaid } from "../api";
@@ -112,49 +112,52 @@ function causeWords(cause: string): string {
   return cause === 'brought in by "load"' ? "brought in" : cause;
 }
 
-/** Over this many, a row's things or changes are folded away behind their count, so one large entry (a load) stays one row. */
-const SHOWN_OPEN = 8;
-
-function Many(props: { count: number; word: string; children: ComponentChildren }) {
-  if (props.count <= SHOWN_OPEN) return <>{props.children}</>;
-  return (
-    <details class="many">
-      <summary>
-        {props.count} {props.word}
-      </summary>
-      {props.children}
-    </details>
-  );
+function changeHref(address: string, n: number): string {
+  const [path, search] = address.split("?");
+  const query = new URLSearchParams(search);
+  query.set("change", String(n));
+  return path + "?" + query;
 }
 
-/** The change the page was opened at, from the address (`?change=<n>`): a reply of Provost's links here to what it did, as it took effect. */
+function activitySummary(row: HistoryRow): string {
+  if (row.cause) return oneLine(causeWords(row.cause), 85);
+  const [change] = row.changed;
+  if (!change) return oneLine(didWords(row.command), 85);
+  if (row.changed.length > 1) return oneLine(didWords(row.command) + " · " + row.changed.length + " changes", 85);
+  return oneLine(shownWord(change.field) + ": " + (change.from === null ? NOTHING : shownWord(change.from)) + " → " + (change.to === null ? NOTHING : shownWord(change.to)), 85);
+}
+
 export function openedAt(route: Route): number | null {
   const at = route.address.indexOf("?");
   const n = at < 0 ? null : new URLSearchParams(route.address.slice(at)).get("change");
   return n !== null && /^\d+$/.test(n) ? Number(n) : null;
 }
 
-function Row(props: { row: HistoryRow; zone: string; frame: Frame; at?: boolean }) {
+function Row(props: { row: HistoryRow; zone: string; frame: Frame; href: string; at: boolean }) {
   const row = props.row;
   // The record's own mark of which Provost holds it is not a thing of his.
   const things = row.things.filter((thing) => thing.kind !== "holder");
   return (
-    <tr class={props.at ? "at" : undefined} aria-current={props.at ? "true" : undefined}>
+    <tr class={props.at ? "at" : "lk"} aria-current={props.at ? "true" : undefined}>
       <td data-name="When" class="q">
         {stampOf(row.at_ms, props.zone)}
         {row.happened_ms !== null && <span class="mk">said to be {stampOf(row.happened_ms, props.zone)}</span>}
         <small class="id">{row.n}</small>
       </td>
-      <td data-name="Activity" class="g">
-        <Many count={row.changed.length} word="changes">
-          {row.changed.map((change, i) => (
-            <span key={i} class="chg">
-              {row.things.length > 1 && change.id + " "}
-              {shownWord(change.field)}: {change.from !== null ? shownWord(change.from) : NOTHING} &rarr; {change.to !== null ? shownWord(change.to) : NOTHING}
-            </span>
-          ))}
-        </Many>
-        {row.cause ? <span class="cause">{causeWords(row.cause)}</span> : row.changed.length === 0 && didWords(row.command)}
+      <td data-name="Activity" class={props.at ? "g" : "g id"}>
+        {props.at ? (
+          <>
+            {row.changed.map((change, i) => (
+              <span key={i} class="chg">
+                {row.things.length > 1 && change.id + " "}
+                {shownWord(change.field)}: {change.from !== null ? shownWord(change.from) : NOTHING} &rarr; {change.to !== null ? shownWord(change.to) : NOTHING}
+              </span>
+            ))}
+            {row.cause ? <span class="cause">{causeWords(row.cause)}</span> : row.changed.length === 0 && didWords(row.command)}
+          </>
+        ) : (
+          <a href={props.href}>{activitySummary(row)}</a>
+        )}
       </td>
       <td data-name="Who" class="q">
         {whoWords(row.who)}
@@ -163,22 +166,21 @@ function Row(props: { row: HistoryRow; zone: string; frame: Frame; at?: boolean 
         {activityType(row.command)}
       </td>
       <td data-name="Related to" class="t">
-        <Many count={things.length} word="things">
-          {things.map((thing, i) => (
-            <>
-              {i > 0 && ", "}
-              {thing.href !== null ? (
-                <a key={thing.id} href={thing.href} title={thing.name ?? undefined}>
-                  {thing.id}
-                </a>
-              ) : (
-                <span key={thing.id} title={thing.name ?? undefined}>
-                  {thing.id}
-                </span>
-              )}
-            </>
-          ))}
-        </Many>
+        {(props.at ? things : things.slice(0, 2)).map((thing, i) => (
+          <>
+            {i > 0 && ", "}
+            {thing.href !== null ? (
+              <a key={thing.id} href={thing.href} title={thing.name ?? undefined}>
+                {thing.id}
+              </a>
+            ) : (
+              <span key={thing.id} title={thing.name ?? undefined}>
+                {thing.id}
+              </span>
+            )}
+          </>
+        ))}
+        {!props.at && things.length > 2 && <span> +{things.length - 2}</span>}
         {lineWords(row.line, props.frame) !== null && <span class="mk">{lineWords(row.line, props.frame)}</span>}
       </td>
     </tr>
@@ -231,7 +233,6 @@ export function RecordCard(props: { record: RecordSaid; product: string; name: s
           title="The record"
           fact={moved !== null ? "moved by another hand" : ruled !== null ? (ruled.ruled === "ours" ? "this machine's stands" : "the remote's stands") : "nothing was changed"}
           loud={moved !== null}
-          first={moved !== null}
           id="record"
         >
           <div class={moved !== null ? "recsaid moved" : "recsaid"}>
@@ -411,10 +412,10 @@ function View(props: PageProps<History>) {
             initial={-1}
             tableClass="hist"
             rows={rows}
-            href={(r) => "#" + r.n}
+            href={(r) => changeHref(address, r.n)}
             columns={[
               { title: "When", value: (r) => r.at_ms },
-              { title: "Activity", value: (r) => r.cause || r.changed.map((c) => shownWord(c.field)).join(", ") || didWords(r.command) },
+              { title: "Activity", value: activitySummary },
               { title: "Who", filter: true, filterLabel: "actors", value: (r) => whoWords(r.who) },
               { title: "Type", filter: true, filterLabel: "types", value: (r) => activityType(r.command) },
               {
@@ -428,7 +429,7 @@ function View(props: PageProps<History>) {
                     .join(", "),
               },
             ]}
-            renderRow={(row) => <Row key={row.n} row={row} zone={frame.zone} frame={frame} at={row.n === at} />}
+            renderRow={(row) => <Row key={row.n} row={row} zone={frame.zone} frame={frame} href={changeHref(address, row.n)} at={row.n === at} />}
           />
         )}
         {failure !== null && (

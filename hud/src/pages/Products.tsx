@@ -83,7 +83,7 @@ function Row({ row, zone }: { row: ProductsRow; zone: string }) {
             </b>
           </p>
         ) : (
-          row.outcomes_total === 0 && <p>{row.banner.velocity.scope.of ? "No Outcomes with Features yet." : "No work planned yet."}</p>
+          row.outcomes_total === 0 && <p>{row.banner.velocity.scope.of ? "No Outcomes defined yet." : "No work planned yet."}</p>
         )}
       </a>
       <Figures banner={row.banner} trend={row.trend} href={(key) => tabHref(row.href, key, "product")} />

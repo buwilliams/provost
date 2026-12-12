@@ -110,6 +110,10 @@ pub fn ended_of(row: &Value) -> String {
 
 /// Where a run stands, in plain words: "at work, 4 min, running: cargo test".
 pub fn state_words(row: &Value, now: i64, zone: &str) -> String {
+    state_with_command(row, now, zone, row.text("in_flight"))
+}
+
+fn state_with_command(row: &Value, now: i64, zone: &str, command: Option<&str>) -> String {
     match row.s("state") {
         "waiting" => row.text("waiting_for").map_or_else(|| "starting".to_owned(), |waiting_for| waiting_words(waiting_for, row.text("waiting_limit"))),
         "working" => {
@@ -117,7 +121,7 @@ pub fn state_words(row: &Value, now: i64, zone: &str) -> String {
             if row.s("kind") == "terminal" {
                 return format!("open{since}");
             }
-            format!("at work{since}{}", row.text("in_flight").map(|command| format!(", running: {command}")).unwrap_or_default())
+            format!("at work{since}{}", command.map(|command| format!(", running: {command}")).unwrap_or_default())
         }
         "stalled" => row.whole("last_heard_ms").map_or_else(|| "stalled: nothing heard from it".to_owned(), |heard| format!("stalled: nothing heard for {} min", minutes_since(heard, now))),
         "not_heard" => format!("its machine is not heard from{}", row.whole("last_heard_ms").map(|heard| format!(" since {}", time_of(heard, zone))).unwrap_or_default()),
@@ -172,13 +176,20 @@ pub fn kind_words(row: &Value) -> String {
     }
 }
 
-/// The small words under a run's state: its note, when it ended, how often it was started, who holds its session.
-fn under_state(row: &Value, zone: &str) -> String {
+/// Keep long reports, commands and notes on the Run's own screen.
+fn excerpt(words: &str) -> String {
+    let first = words.trim().lines().next().unwrap_or_default();
+    let line = first.split_whitespace().collect::<Vec<_>>().join(" ");
+    crate::menu::cut(&line.chars().take(97).collect::<String>(), 96)
+}
+
+/// Show an end note only when there is no report above it.
+fn under_state(row: &Value, zone: &str, show_note: bool) -> String {
     let mut said: Vec<String> = Vec::new();
     let end = row.at("end");
     // A note that only says again how it ended is not said twice.
-    if let Some(note) = end.text("note").filter(|note| *note != end_words(end.s("how"), end.text("turn")) && *note != ended_of(row)) {
-        said.push(note.to_owned());
+    if show_note && let Some(note) = end.text("note").filter(|note| *note != end_words(end.s("how"), end.text("turn")) && *note != ended_of(row)) {
+        said.push(excerpt(note));
     }
     if let Some(ended_ms) = row.whole("ended_ms") {
         said.push(stamp_of(ended_ms, zone));
@@ -226,18 +237,29 @@ pub fn what_words(row: &Value) -> String {
 /// it what it cost and the small words of its end. The row opens the run's own screen (a terminal's row its session).
 /// `named` adds the Product's name (a list over every Product).
 pub fn item(row: &Value, now: i64, zone: &str, named: bool) -> Item {
-    let said = state_words(row, now, zone);
+    let report = row.text("report").map(excerpt).filter(|s| !s.is_empty());
+    let said = match &report {
+        Some(report) => format!("{} · {report}", state_with_command(row, now, zone, None)),
+        None => state_words(row, now, zone),
+    };
+    let said = excerpt(&said);
     let label = vec![t(format!("{} ", row.s("id"))), if loud(row) { loud_bit(format!("! {said}")) } else { t(said) }];
-    let mut note = vec![what_words(row), kind_words(row)];
+    let features = row.list("features");
+    let subject = if row.s("kind") == "coordinating" && !row.has("task") && !row.has("at") && features.len() > 2 {
+        format!("The line’s session, working on {} +{}", features[0].s("id"), features.len() - 1)
+    } else {
+        what_words(row)
+    };
+    let mut note = vec![subject, kind_words(row)];
     if named {
         note.push(row.at("product").s("name").to_owned());
     }
     if !row.at("machine").is_null() && !row.at("machine").b("here") {
         note.push(format!("on {}", row.at("machine").s("name")));
     }
-    let under: Vec<String> = [cost_words(row), under_state(row, zone)].into_iter().filter(|part| !part.is_empty()).collect();
-    let item = Item::bits(label).note(note.join(" · ")).go(row.s("href"));
-    if under.is_empty() { item } else { item.under(under.join(" · ")) }
+    let under: Vec<String> = [cost_words(row), under_state(row, zone, report.is_none())].into_iter().filter(|part| !part.is_empty()).collect();
+    let item = Item::bits(label).note(excerpt(&note.join(" · "))).go(row.s("href"));
+    if under.is_empty() { item } else { item.under(excerpt(&under.join(" · "))) }
 }
 
 /// The letter that halts one run, on the run's own screen: it asks first, in the HUD's words for the press.
@@ -469,6 +491,33 @@ mod tests {
         assert_eq!(count_words(&[live, stopped.clone(), ended.clone()]), "1 live, 1 stopped, then the last that ended");
         assert_eq!(count_words(&[stopped, ended]), "none live, 1 stopped, then the last that ended");
         assert_eq!(halt_effect("runs:halt:lantern/RUN-3"), Some(Effect::Change { tag: "runs:halt".to_owned(), name: "halt".to_owned(), body: json!({ "product": "lantern", "run": "RUN-3" }) }));
+    }
+
+    #[test]
+    fn run_list_prefers_one_line_of_report_and_keeps_full_detail() {
+        use crate::menu::{plain, wide};
+        let command = format!("cargo test {}\nsecond step", "長".repeat(150));
+        let mut run = json!({
+            "id": "RUN-7", "kind": "coordinating", "state": "working",
+            "features": [{"id":"FEA-1"}, {"id":"FEA-2"}, {"id":"FEA-3"}],
+            "report": "\n  Saved   the draft.\r\nMore detail.", "in_flight": command,
+        });
+        let row = item(&run, 0, "UTC", false);
+        assert_eq!(plain(&row.label), "RUN-7 at work · Saved the draft.");
+        assert!(row.note.contains("FEA-1 +2"));
+        assert!(what_words(&run).contains("FEA-1, FEA-2, FEA-3"));
+        assert!(state_words(&run, 0, "UTC").contains(&command));
+
+        run["report"] = json!(" ");
+        let label = plain(&item(&run, 0, "UTC", false).label);
+        assert!(label.starts_with("RUN-7 at work, running: cargo test") && label.ends_with('…'));
+        assert!(wide(&label) <= 102 && !label.contains('\n'));
+
+        run["state"] = json!("ended");
+        run["end"] = json!({"how": "finished", "note": format!("Published {}\nMore detail.", "changes ".repeat(50))});
+        let note = item(&run, 0, "UTC", false).under.unwrap();
+        assert!(note.contains("Published") && note.ends_with('…'));
+        assert!(wide(&note) <= 96 && !note.contains('\n'));
     }
 
     #[test]

@@ -1205,6 +1205,15 @@ impl Seen {
         }
     }
 
+    /// Count acceptance results without building the Feature and Task lists for each Outcome.
+    pub fn outcomes_achieved(&self) -> usize {
+        self.rows
+            .outcomes
+            .iter()
+            .filter(|outcome| self.rows.latest_acceptance(&outcome.id, self.now_ms).is_some_and(|check| check.acceptance_passed()))
+            .count()
+    }
+
     pub fn outcome_row(&self, outcome: &Outcome) -> OutcomeRow {
         let standing = outcome_standing(&self.rows, &outcome.id, self.now_ms);
         let mut about = BTreeSet::from([outcome.id.as_str()]);

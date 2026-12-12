@@ -82,8 +82,6 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         };
         let seen = then.as_ref().unwrap_or(&now);
         let velocity = seen.product_velocity();
-        // An Outcome with no Feature holds rules only: there is nothing of it to achieve, and it is not counted.
-        let outcomes: Vec<_> = seen.rows.outcomes.iter().map(|outcome| seen.outcome_row(outcome)).filter(|outcome| outcome.features_total > 0).collect();
         Ok(Report {
             frame: now.frame(&At::Product),
             at_ms: seen.now_ms,
@@ -93,8 +91,8 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             progress: Progress {
                 done: velocity.scope.done,
                 of: velocity.scope.of,
-                outcomes_achieved: outcomes.iter().filter(|outcome| outcome.achieved).count() as u32,
-                outcomes_total: outcomes.len() as u32,
+                outcomes_achieved: seen.outcomes_achieved() as u32,
+                outcomes_total: seen.rows.outcomes.len() as u32,
                 releases: seen
                     .dated()
                     .map(|release| {

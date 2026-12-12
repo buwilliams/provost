@@ -75,7 +75,7 @@ fn letters(walk: &Walk) -> Vec<char> {
     let parts: Vec<&str> = acts.split(" · ").collect();
     let are_acts = parts.iter().all(|part| {
         let mut letters = part.chars();
-        matches!((letters.next(), letters.next()), (Some(letter), Some(' ')) if "abcdfhmruwx".contains(letter))
+        matches!((letters.next(), letters.next()), (Some(letter), Some(' ')) if "abcdfhmrsuwx".contains(letter))
     });
     if are_acts { parts.iter().filter_map(|part| part.chars().next()).collect() } else { Vec::new() }
 }
