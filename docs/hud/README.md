@@ -45,9 +45,9 @@ The released HUD has a separate leaving verdict. This proposal removes that verd
 
 ## One Product
 
-![Lantern showing Product progress, performance and the selected Needs you tab](browser.png)
+![Lantern showing Product progress, performance and the Needs you section](browser.png)
 
-**Needs you** is the default Product tab. Choose **Decision** and select **Review** to answer the guest sharing question. Open **Runs** for current activity, including checks the agent can retry without you. Subscription waits also appear under **Cost and limits**. **Review changes** includes links to previous decisions and the Product interpretation.
+**Overview** opens first. It contains the progress and performance banner followed by **Needs you**. The other tabs open their own content without repeating the banner. Choose **Decision** and select **Review** to answer the guest sharing question. Open **Runs** for current activity, including checks the agent can retry without you. Subscription waits also appear under **Cost and limits**. **Review changes** includes links to previous decisions and the Product interpretation.
 
 Lantern has achieved **2 of 4 Outcomes**, completed **9 of 12 Features** and delivered **1 of 3 Releases**. Select any count to open its list. Moving a Feature between Releases changes the scope of the estimate while leaving Product totals intact.
 
@@ -111,7 +111,7 @@ At 45×20, shorten the labels and drop the charts first. Keep the progress count
 
 | Keep visible | Change | Where the detail goes |
 |---|---|---|
-| Velocity, Pace, Estimate | Open Needs you by default | Select a reading for its history, inputs or action list. Terminal keys 6 and 1 stay. |
+| Velocity, Pace, Estimate | Group the readings and Needs you on Overview | Select a reading for its history, inputs or action list. Terminal keys 6 and 1 stay. |
 | Product purpose and progress | Summarize Outcomes, Features and Releases | Open the Outcome for checks and individual Features. Keep the shared account on the Run. |
 | Decisions and interruptions | Keep routine activity in Runs | Changes and Runs keep history, sessions and logs. Show every urgent warning even when several apply. |
 | Breadcrumbs, tabs and conversation | Replace the zoom rail with direct jumps | Retain the full contract hierarchy, scoped files, voice and session access. |

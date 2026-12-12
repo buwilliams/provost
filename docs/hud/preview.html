@@ -476,16 +476,15 @@ function overview(){
 function needsYou(){
  const review=i===3?'Decision':i===5?'Rate':'Recovery'
  const prompt=i===6?'Work stopped. Review the saved changes before restarting.':s[2]
- const pending=attention?'<div class="next split request"><div>'+prompt+'</div>'+browse(review,'Review','primary')+'</div>':'<p>Nothing needs your attention.</p>'
- return pending+(part==='answered'?panel('Mar 19 · Keep shelves private','Sharing a title never exposes the shelf.'+commands(link('What stands'),link('History'))):'')
+ const pending=attention?'<div class="next split request"><div>'+prompt+'</div>'+browse(review,'Review','primary')+'</div>':'<p>Nothing pending.</p>'
+ return '<h2 class="heading">Needs you</h2>'+pending+(part==='answered'?panel('Mar 19 · Keep shelves private','Sharing a title never exposes the shelf.'+commands(link('What stands'),link('History'))):'')
 }
 function product(nav){
  const home=page==='Product'||page==='Needs you'
  const changes=btn(changeLabel(),unseen('Management')&&!unseen('Changes')?'Management':'Changes','btn')
  const top=nav+'<div class="split"><div class="flex"><h1>Lantern</h1>'+showDev()+'</div>'+
- (home?changes:btn('REL-002 · '+progress()+' ›','Release 2','muted'))+'</div>'+
- '<p class="lead">Help readers keep a personal library and share books with friends.</p>'+
- (home?overview():'<div class="metrics">'+metrics()+'</div>')
+ (home?changes:'')+'</div>'+
+ (home?'<p class="lead">Help readers keep a personal library and share books with friends.</p>'+overview():'')
  const content=home?needsYou():section()
  const control=part==='pause'?panel(paused?'Resume Lantern':'Pause Lantern',(paused?'Allow new work within the existing limits.':'Current work can finish. No new Run will start.')+commands(action(paused?'Resume work':'Pause new work','pause','btn primary'),link('Product','Cancel'))):''
  return top+control+(paused?notice('New work paused · Current Runs can finish.'):'')+content+'<footer><span>Record synced · 14:29 UTC</span>'+btn('Cost and limits')+partLink('pause',paused?'Resume':'Pause','Product')+btn('Halt','Halt','btn')+'</footer>'
@@ -514,11 +513,11 @@ function portfolio(){
  '<div class="project"><div class="identity">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+'</div>'+metrics({empty:true})+'</div>'+
  '<footer>Records synced · 14:29 UTC</footer>'
 }
-const tabs=['Needs you','Outcomes','Releases','Features','Runs','Deploy','Docs','More']
+const tabs=['Product','Outcomes','Releases','Features','Runs','Deploy','Docs','More']
 const docs=['Vision','Your spec','The study','The way of working']
 const labels={Sessions:'Coding sessions',Session:'Coding session',New:'New Product',Bring:'Bring in a Product',Outside:'From outside',Brought:'What Provost made of it',Changes:'What changed',Product:'Lantern',Sharing:'Share a book',Finding:'Find a book',Sync:'Sync shelves',Offline:'Offline notes',Task:'Task 1','FEA-007':'Find a friend','FEA-008':'Send a book'}
 const label=k=>state.names.has(k)?escapeText(state.names.get(k)):labels[k]||k.split('~')[0]
-const tabOf=k=>k==='Product'?'Needs you':pathOf(k).find(id=>tabs.includes(id))
+const tabOf=k=>pathOf(k).reverse().find(id=>tabs.includes(id))
 const href=k=>'#'+encodeURIComponent(k)
 function link(k,title=label(k),cls=''){
  return '<a class="'+cls+'" href="'+href(k)+'"'+(page===k?' aria-current="page"':'')+'>'+title+'</a>'
@@ -571,7 +570,7 @@ function headerMenu(){
 }
 function browser(){
  const crumbs=trail().map(crumb).join('<span>›</span>')
- const nav='<nav aria-label="Lantern">'+tabs.map(k=>link(k==='Needs you'&&page==='Product'?'Product':k,k+(k==='Needs you'&&attention?' (1)':''),k===tabOf(page)?'active':'')).join('')+'</nav>'
+ const nav='<nav aria-label="Lantern">'+tabs.map(k=>link(k,k==='Product'?'Overview':k,k===tabOf(page)?'active':'')).join('')+'</nav>'
  const content=all?portfolio():globalPage()?section():product(nav)
  return '<header><strong>Provost</strong><div class="path">'+crumbs+'</div><time>Mar 21 · 14:30 UTC</time>'+
  agentToggle()+headerMenu()+'</header>'+
@@ -1157,7 +1156,7 @@ $('previous').onclick=()=>step(-1)
 $('next').onclick=()=>step(1)
 function terminal(narrow){
  const w=narrow?45:80, rule='─'.repeat(w)
- const lines=[btn('PROVOST','Menu')+'  /  '+btn('Products')+(all?'':'  /  Lantern'),
+ const lines=[btn('PROVOST','Menu')+'  /  '+btn('Products')+(all?'':'  /  Lantern  /  Overview'),
  all?'Your Products · 2':'Keep a library and share books with friends.',rule]
  if(all){
  lines.push(btn('2 Lantern','Product')+'   Library and book sharing','  V +.116 behind  P 42m  E Mar26  ! '+Number(attention),'  '+outcomeSummary(),'  '+s[3],'',btn('3 Quill','Quill')+'     Capture notes on the go','  No work planned yet              ! 0',rule,'1 Needs you    9 Menu','a New Product  b Bring   w Web')
@@ -1233,7 +1232,7 @@ function records(){
  Velocity:['+0.116 · Behind the standard. The gap has narrowed over the last 12 readings.',['Measures']],
  Pace:['42 minutes for the latest pass. Standard 60 minutes.',['Measures']],
  Estimate:[forecast()==='Pending'?'Release 2 changed scope. The estimate is pending.':'March 26 · Five days before the due date. Three Features remain. The estimate covers delivery. Check the Outcomes for acceptance.',['Releases','Outcomes']],
- 'Needs you':[attention?s[2]:'Nothing needs your attention.',i===3?['Allow guests','Keep sign-in','Talk']:i===5?['Cost and limits']:['Runs']],
+ 'Needs you':[attention?s[2]:'Nothing pending.',i===3?['Allow guests','Keep sign-in','Talk']:i===5?['Cost and limits']:['Runs']],
  'Cost and limits':[(i===5?'API · Unknown rate. Total unavailable.':'Subscription · '+(i===4?'Retry at 15:15 UTC.':'No reported hold.'))+'\n'+ (i===5?'Paid work is paused until the rate is confirmed.':i===4?'Sharing waits for the reset.':'No subscription limit is blocking work.'),['Configure','Runs']],
  More:['Lantern',['Docs','Changes','Configure','Cost and limits','Runs','Session','History','Variations','Report','Record']],
  Menu:['Products and installation',['Products','New','Bring','Coding sessions','Machines','Tokens','Sign out','Stop all work']],
