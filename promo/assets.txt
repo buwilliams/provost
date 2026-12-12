@@ -20,6 +20,7 @@ assets/hud/02i-screen-on-dev.webp
 assets/hud/03a-variations-product-side-by-side.webp
 assets/hud/crop-ask-box-typed.webp
 assets/hud/crop-banner-product.webp
+assets/hud/crop-estimate-glance.webp
 assets/hud/crop-pace-glance.webp
 assets/hud/crop-velocity-glance.webp
 assets/img/film-poster.jpg
