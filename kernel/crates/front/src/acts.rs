@@ -1007,6 +1007,7 @@ pub fn check_record(draft: &mut Draft, input: CheckRecordInput) -> Result<Value,
     }
     let id = new_id(draft, kind::CHECK, &input.id)?;
     let check = Check {
+        run: draft.by_run.clone(),
         id: id.clone(),
         line: draft.line,
         kind: input.kind,

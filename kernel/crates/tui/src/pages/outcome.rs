@@ -98,7 +98,7 @@ impl Outcome {
         let items = vec![
             head::needs_item(frame, thing.i("needs")),
             head::changed_item(frame),
-            Item::new(format!("Features ({})", features.len())).note(format!("{} done · {}", thing.i("features_done"), test_words(thing))).sub("features"),
+            Item::new(format!("Features ({})", features.len())).note(format!("{} done · {}", thing.i("features_done"), if page.has("acceptance") && thing.s("test") == "none" { "acceptance unverified" } else { test_words(thing) })).sub("features"),
             self.doc.item(page.at("doc"), cx.zone),
             Lines::item(page.list("lines")),
             head::history_item(frame, id),
@@ -107,6 +107,9 @@ impl Outcome {
             Item::new("Runs").note("of its Features and their Tasks").act("runs:show"),
         ];
         let mut screen = Screen::menu(id.or(cx.place.thing.as_deref()).unwrap_or("Outcome"), items).say_bits(head::title_with(id, thing.s("name"), lines::line_tag(page.list("lines")), if thing.b("achieved") { "achieved" } else { "not achieved yet" }));
+        if let Some(evidence) = page.at("acceptance").text("name") {
+            screen = screen.say(format!("Latest evidence · {evidence}"));
+        }
         if frame.at("banner").at("product").i("running") > 0 && !locked(frame) {
             screen = screen.act(LetterAct::new(Letter::H, "Halt", Press::act("Halt what runs here", "work:halt-under").off(self.busy)).confirm("Halt what runs here: stop every agent under this Outcome now; the rest of the Product goes on."));
         }

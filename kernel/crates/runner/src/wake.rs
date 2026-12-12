@@ -1,6 +1,6 @@
 //! When a line's coordinating session is started. A line of work is one
 //! coordinating session of the agent tool (item 103, choice 9 (b)): it
-//! starts one agent for each Feature, several at once (item 192), lands the
+//! chooses which Features to take and which to delegate, lands the
 //! work and records it to Provost as it goes. Provost starts it, tells it
 //! where the work stands, and keeps it going.
 //!

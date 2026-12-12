@@ -71,9 +71,10 @@ function View(props: PageProps<At>) {
   const add = useNew({ product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { outcome: page.thing.id }, locked, again: props.again });
   return (
     <>
-      <Head kind={<span title={ACHIEVED}>{kindOf(page.thing)}</span>} id={page.thing.id} name={page.thing.name} tag={<LineTag line={ownInView(page.lines)} />} />
+      <Head kind={<span title={ACHIEVED}>{page.acceptance && page.thing.test === "none" ? "Outcome · not achieved yet · acceptance unverified" : kindOf(page.thing)}</span>} id={page.thing.id} name={page.thing.name} tag={<LineTag line={ownInView(page.lines)} />} />
       {tab === "outcome" && (
         <>
+          {page.acceptance && <p class="one"><b>Latest evidence</b> · {page.acceptance.name}</p>}
           <ThisVariation page="outcome" frame={frame} lines={page.lines} locked={locked} again={props.again} first />
           {product !== null && <DocSection page="outcome" name="document" title="Its document" first={!hasThisVariation(frame, page.lines)} product={product.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!locked} again={props.again} />}
         </>

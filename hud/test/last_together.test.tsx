@@ -217,7 +217,7 @@ describe("work that is owed", () => {
   it("shows under the line's session the Features its agents are at: who works what", () => {
     const features = [{ id: "FEA-14", name: "Keep a page", href: "/p/lantern/f/FEA-14" }, { id: "FEA-15", name: "Say what is kept", href: "/p/lantern/f/FEA-15" }];
     render(<RunTable rows={[run(7, { kind: "coordinating", task: null, features }), run(8, { kind: "coordinating", task: null })]} now={T0} zone="UTC" again={() => {}} />, root);
-    expect(text("tbody tr:first-child td.wh")[0]).toContain("The line\u2019s session, with an agent at each of: FEA-14, FEA-15");
+    expect(text("tbody tr:first-child td.wh")[0]).toContain("The line\u2019s session, working on FEA-14, FEA-15");
     expect([...root.querySelectorAll("tbody tr:first-child td.wh a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["FEA-14", "/p/lantern/f/FEA-14"], ["FEA-15", "/p/lantern/f/FEA-15"]]);
     expect(text("tbody tr:nth-child(2) td.wh")[0]).toContain("The line\u2019s session");
   });

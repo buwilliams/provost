@@ -135,7 +135,7 @@ fn a_time_a_turn_asked_for_wakes_the_line_when_it_comes() {
 #[test]
 fn three_features_are_worked_at_once_one_is_refused_done_until_its_tasks_are_closed_and_one_says_why_it_cannot_go_on() {
     let mut world = world();
-    pebble(&world, &["fake: two", "fake: cannot", "fake: work"]);
+    pebble(&world, &["fake: two", "fake: cannot", "fake: work fake: report"]);
     world.tuning.owed_at_start = true;
     world.go();
     world.wait("the Feature that made two Tasks to be done", || world.feature("FEA-1").status == FeatureStatus::Done);
@@ -143,6 +143,7 @@ fn three_features_are_worked_at_once_one_is_refused_done_until_its_tasks_are_clo
     let place = |thing: &str| world.front.call(&provost_front::Caller::Owner, "place", json!({ "product": PEBBLE, "thing": thing }), None, None).unwrap()["page"].clone();
 
     // Each agent took its Feature and was handed its agent package by Provost, all three while the others were at work.
+    assert_eq!(world.run("RUN-1").report.as_deref(), Some("Worked FEA-1 FEA-2 FEA-3 together. The Outcome still needs a user check."));
     let first = world.events("RUN-1");
     let said: Vec<&str> = first.iter().filter(|event| event["kind"] == "provost").filter_map(|event| event["text"].as_str()).filter(|text| text.starts_with("provost feature status")).collect();
     assert_eq!(said, ["provost feature status --feature FEA-1 --to done", "provost feature status --feature FEA-2 --to parked", "provost feature status --feature FEA-3 --to done"], "{first:#?}");

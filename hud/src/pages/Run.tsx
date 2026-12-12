@@ -97,22 +97,25 @@ function checksFact(rows: RunRead["checks"]): { words: string; loud: boolean } {
   return { words: [passed > 0 ? passed + " passed" : null, failed > 0 ? failed + " failed" : null].filter((part) => part !== null).join(", "), loud: failed > 0 };
 }
 
-/** The facts of the run's row, each on a line of its own. */
-function Facts(props: { run: RunRow; zone: string; frame: Frame }) {
-  const run = props.run;
-  const named = lineWords(run.line, props.frame);
-  const times = ["made " + stampOf(run.made_ms, props.zone)];
-  if (run.started_ms !== null) times.push("started " + stampOf(run.started_ms, props.zone));
-  if (run.ended_ms !== null) times.push("ended " + stampOf(run.ended_ms, props.zone));
-  if (run.state !== "ended" && run.last_heard_ms !== null) times.push("last heard " + stampOf(run.last_heard_ms, props.zone));
+/** Lead with the result. Keep the technical facts in their existing fold. */
+function Work(props: { work?: RunRead["work"]; run: RunRow }) {
+  const { run } = props;
   return (
-    <dl class="form runfacts">
-      <dt>{run.task !== null ? "Job" : run.kind === "coordinating" ? "Features" : "What"}</dt>
+    <>
+      {run.report && <><dt>Agent report</dt><dd class="note">{run.report}</dd></>}
+      <dt>{props.work?.length ? "Features now" : run.task !== null ? "Job" : run.kind === "coordinating" ? "Features" : "What"}</dt>
       <dd>
         {run.task !== null ? (
           <a class="go" href={run.task.href}>
             {run.task.id} {run.task.name}
           </a>
+        ) : props.work?.length ? (
+          props.work.map((feature) => (
+            <div key={feature.id}>
+              <a class="go" href={feature.href}>{feature.id} {feature.name}</a>
+              {" · "}{feature.status} · {feature.check === "none" ? "no full check" : "check " + feature.check}
+            </div>
+          ))
         ) : run.features !== undefined && run.features.length > 0 ? (
           // The line's coordinating session: the Features its agents have a pass open over now.
           run.features.map((feature, i) => (
@@ -129,6 +132,21 @@ function Facts(props: { run: RunRow; zone: string; frame: Frame }) {
           kindWords(run)
         )}
       </dd>
+    </>
+  );
+}
+
+/** The facts of the run's row, each on a line of its own. */
+function Facts(props: { work?: RunRead["work"]; run: RunRow; zone: string; frame: Frame }) {
+  const run = props.run;
+  const named = lineWords(run.line, props.frame);
+  const times = ["made " + stampOf(run.made_ms, props.zone)];
+  if (run.started_ms !== null) times.push("started " + stampOf(run.started_ms, props.zone));
+  if (run.ended_ms !== null) times.push("ended " + stampOf(run.ended_ms, props.zone));
+  if (run.state !== "ended" && run.last_heard_ms !== null) times.push("last heard " + stampOf(run.last_heard_ms, props.zone));
+  return (
+    <dl class="form runfacts">
+      {!run.report && <Work run={run} work={props.work} />}
       <dt>When</dt>
       <dd>{times.join(" · ")}</dd>
       <dt>Cost</dt>
@@ -318,8 +336,9 @@ function View(props: PageProps<RunRead>) {
       )}
       {tab === "run" && (
         <>
-          <Section page="run" name="run" title="The run" fact={<RunFact run={run} zone={zone} />} first>
-            <Facts run={run} zone={zone} frame={frame} />
+          {run.report && <dl class="form runfacts"><Work run={run} work={latest.work} /></dl>}
+          <Section page="run" name="run" title={run.report ? "Run details" : "The run"} fact={<RunFact run={run} zone={zone} />} first={!run.report}>
+            <Facts work={latest.work} run={run} zone={zone} frame={frame} />
           </Section>
           <Section page="run" name="committed" id="committed" title="What it committed" fact={latest.commits.length === 0 ? "nothing" : plural(latest.commits.length, "commit", "commits")}>
             <Committed product={product} run={id} rows={latest.commits} zone={zone} />

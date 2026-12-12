@@ -73,7 +73,7 @@ fn what_provost_made_of_a_product_brought_in_is_read_confirmed_and_the_confirmin
     walk.open_item("Features done");
     walk.holds().sees("Features done: its files say 3 · Provost").sees("counts 2 · ! differs");
     walk.keys("<<6").holds();
-    walk.sees("The work that stands ready: 2 Features, an").sees("confirm it.").sees(" 1 REL-1 As brought in · 2 Features");
+    walk.sees("2 Features ready. The coordinator chooses").sees("confirm it.").sees(" 1 REL-1 As brought in · 2 Features");
     walk.keys("<7").holds();
     walk.sees("What the agents had to judge is one list,").sees("judged.md, under “What was judged”. It is not").sees(" 1 judged.md");
     walk.keys("<8").holds();

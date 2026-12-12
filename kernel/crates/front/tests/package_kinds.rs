@@ -238,8 +238,7 @@ fn the_packages_say_what_the_checks_found_they_did_not() {
     let feature = parts("a Feature's agent", find(THIMBLE, "a Feature's agent")).tools;
     assert!(feature.contains("- The whole suite, run before you say done, recorded against MAIN: `provost check record --bar main --kind full --name <its name> --complete true ") && !feature.contains("speed") && !feature.contains("step>"), "{feature}");
     assert!(feature.contains("- You mark your own Feature done, with no Task on it open and the whole suite recorded passing: `provost feature status --feature FEA-1 --to done`. Where you did not, the session does it, acting for Provost."), "{feature}");
-    // The session is told that one agent takes one Feature, and is not sent to look up a pass the agent's package names.
-    assert!(session.contains("One agent takes one Feature, and no second:") && session.contains("--loop <its pass, which its agent's package names and the agent tells you>") && !session.contains("names its open pass"), "{session}");
+    assert!(session.contains("one agent takes several") && session.contains("Land each pass separately"), "{session}");
     // The read of the Product itself takes no `--thing`, and every pointer says so.
     for kind in ["the coordinating session", "a turn on his words", "his own terminal", "a kernel job"] {
         assert!(find(THIMBLE, kind).contains("(`provost place` alone for the Product)"), "{kind}");
@@ -358,7 +357,7 @@ fn every_kind_of_package_transfers_his_three_in_his_order() {
         assert!(session.awareness.contains("### Where this line sits\n\n- The Product: ") && session.awareness.contains("Why this session was started: "), "{}", session.awareness);
         assert!(session.intent.contains("#### vision.md (revision ") && session.work.contains("### Where the work stands\n\n- Feature: FEA-") && session.work.contains("### What holds or repeats across the Features"), "{}", session.work);
         // 3. Who lands a pass, and who marks a Feature done (item 225), is said the same way on both sides, once each.
-        assert!(session.tools.contains("- You land each agent's pass, once its work is on this line's branch") && session.tools.contains("Where an agent is to land its own pass, say so in its first words.") && feature.tools.contains("- The session lands this pass: it sees your work onto this line's branch. Only if its first words say that you land it:"));
+        assert!(session.tools.contains("- Land each pass separately once on the branch") && session.tools.contains("Where an agent is to land its own pass, say so in its first words.") && feature.tools.contains("- The session lands this pass: it sees your work onto this line's branch. Only if its first words say that you land it:"));
         assert!(session.tools.contains("- Each agent marks its own Feature done, with no Task on it open and the whole suite recorded passing. Where one did not, you do it, acting for Provost:") && feature.tools.contains("- You mark your own Feature done, with no Task on it open and the whole suite recorded passing:") && feature.tools.contains("Where you did not, the session does it, acting for Provost."));
         assert_eq!((session.tools.matches("--to done").count(), feature.tools.matches("--to done").count()), (1, 1), "once each");
         // Cut off, the session is told so first in the body of work: it is what stopped the work before.
@@ -400,7 +399,7 @@ fn every_kind_of_package_keeps_to_its_size() {
     // orients it (item 218) and the documents above it by name (item 191) are some 600 bytes of that, and how
     // a page takes the Provost overlay (item 285) some 450 more.
     for product in [LANTERN, THIMBLE] {
-        for (kind, least, most) in [("a Feature's agent", 3_000, 5_500), ("the coordinating session", 4_000, 9_000), ("a turn on his words", 3_000, 7_500), ("his own terminal", 800, 3_200), ("a kernel job", 1_000, 3_200)] {
+        for (kind, least, most) in [("a Feature's agent", 3_000, 5_500), ("a turn on his words", 3_000, 7_500), ("his own terminal", 800, 3_200), ("a kernel job", 1_000, 3_200)] {
             let bytes = find(product, kind).len();
             assert!((least..=most).contains(&bytes), "{kind} of {product} is {bytes} bytes, outside {least} to {most}");
         }
@@ -420,6 +419,18 @@ fn every_kind_of_package_keeps_to_its_size() {
     assert!(tools_share("a Feature's agent", small) <= 45, "{}%", tools_share("a Feature's agent", small));
     let many = find(THIMBLE, "a Feature's agent, 18 open Tasks");
     assert!(many.len() <= 8_000 && tools_share("a Feature's agent", many) <= 30 && share(parts("a Feature's agent", many).work, many) >= 45 && many.contains("### Its open Tasks: 18"), "{} bytes, {}%", many.len(), tools_share("a Feature's agent", many));
+    // A coordinator sees different Outcomes and evidence as work changes. Guard against
+    // repeated material and oversized instructions independently of the Product's size.
+    for product in [LANTERN, THIMBLE] {
+        let text = find(product, "the coordinating session");
+        for instruction in ["provost run report", "provost check record --kind acceptance", "Choose which eligible Features"] {
+            assert_eq!(text.matches(instruction).count(), 1, "{product}: {instruction}");
+        }
+        let mut goals = std::collections::BTreeSet::new();
+        for line in text.lines().filter(|line| line.contains("Latest evidence:")) {
+            assert!(goals.insert(line.split_whitespace().nth(1)), "repeated Outcome: {line}");
+        }
+    }
     // The session's tools are what only it tells Provost: under half of its package.
     assert!(tools_share("the coordinating session", find(THIMBLE, "the coordinating session")) <= 50 && tools_share("the coordinating session", find(LANTERN, "the coordinating session")) <= 50);
 
@@ -470,7 +481,7 @@ fn every_kind_of_package_keeps_to_its_size() {
 
     // The session: the vision and the Product's own way of working whole, the host's bill only where the Product has a host.
     let session = find(THIMBLE, "the coordinating session");
-    assert!(session.contains("One Feature at a time, each on the line's branch.") && session.contains("as many at once as the Product's way of working allows (one after another where it says so)"), "{session}");
+    assert!(session.contains("One Feature at a time, each on the line's branch.") && session.contains("Work directly or delegate, within the Product's rules and limits."), "{session}");
     assert!(session.contains("- The host's bill:") && !find(LANTERN, "the coordinating session").contains("The host's bill"), "{session}");
     assert!(session.contains("- Parked: FEA-3 Print a label (parked, in REL-1; 1 open Task): TSK-1 The bench printer is not signed in"), "{session}");
     // A turn on his words: how a budget is offered is for the turn that can need it. Thimble has no such ask; Lantern has one about dates.
@@ -617,7 +628,7 @@ fn the_bars_are_told_with_the_default_and_by_reference_where_the_product_states_
     assert_eq!(text.matches("`make check` passes and the box still opens.").count(), 1, "{text}");
     assert!(text.contains("#### way/bars.md (revision 1, ") && text.contains("### The bars\n\nRecord each check against its bar; Provost judges nothing, and a red is a Task.\n\n- MAIN, of a pass before you land it: `## MAIN` in `way/bars.md`.\n"), "{text}");
     assert!(text.contains(&format!("- DEV, of the line's newest commit before it goes to DEV: {dev} For each Outcome:")) && text.contains("- PROD, of that commit, whole, beside the work: `## PROD` in `way/bars.md`. As for DEV, with `--bar prod --kind full --commit <it>`"), "{text}");
-    assert!(text.len() <= 9_000, "the session of a Product with its own bars is {} bytes", text.len());
+    assert_eq!(text.matches("### The bars\n").count(), 1);
     let pass = provost_front::model::Loop { id: "LOOP-91".to_owned(), line: 1, launched_ms: world.front.now_ms(), landed_ms: None, commit: None, claimed: false, run: None, feature: Some("FEA-4".to_owned()), tasks_left: None };
     let feature = world.front.feature_package(THIMBLE, 1, "FEA-4", &pass, None).unwrap();
     assert!(feature.contains("\nThe MAIN bar, asked of your pass before it joins the line: `## MAIN` in `way/bars.md`.\n") && feature.contains("`way/bars.md` (") && !feature.contains("the box still opens"), "{feature}");

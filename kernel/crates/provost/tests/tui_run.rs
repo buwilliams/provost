@@ -126,7 +126,7 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
     walk.keys("<");
     walk.keys("4");
     walk.holds();
-    walk.sees("No check has run on it yet.");
+    walk.sees("CHK-1 the tests: passed");
     walk.keys("<");
     assert_eq!(last(&walk), run);
 

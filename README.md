@@ -109,7 +109,7 @@ Three lessons, the most powerful first:
 
 This story is a meta-lesson about working with different actors, who are also observers. It is a classic management problem, but confused by the fact that AI agents do not share all the same characteristics as humans and possess properties that humans do not, so the management practices need to be reconsidered. It is further complicated by the fact that AI agents are a moving target as intelligence and capabilities grow.
 
-The [design for coordinating work](design-process.md#how-agents-choose-and-report-work) lets the method change while the human keeps a familiar way to understand the result. In the author's words: "While this tool may eventually be replaced by superior AI, for now it is needed and can do real good."
+An agent can [work on several Features together](design-process.md#how-agents-choose-and-report-work) and explain the result once on the Run. You can still inspect each Feature and see whether the Outcome passed its acceptance check. In the author's words: "While this tool may eventually be replaced by superior AI, for now it is needed and can do real good."
 
 ## The design process
 

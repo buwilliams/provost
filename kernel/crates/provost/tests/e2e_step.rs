@@ -137,7 +137,12 @@ fn a_run_on_lantern_is_read_back_the_same_on_every_view_and_his_session_opens_an
     let with_diff = scratch.read(&cookie, &format!("/api/run?product={LANTERN}&run={run_id}&commit={on_main}"));
     let patch = with_diff["diff"]["text"].as_str().unwrap();
     assert!(patch.contains("+made by a helper of the stand-in session for FEA-9") && with_diff["diff"]["cut"] == false, "{patch}");
-    assert_eq!((&detail["checks"], &detail["dev"]), (&json!([]), &Value::Null));
+    assert_eq!(detail["checks"].as_array().unwrap().len(), 1);
+    assert_eq!(detail["checks"][0]["name"], "the tests");
+    assert_eq!(detail["checks"][0]["passed"], true);
+    assert_eq!(detail["work"][0]["id"], "FEA-9");
+    assert_eq!(detail["work"][0]["status"], "done");
+    assert_eq!(detail["dev"], Value::Null);
 
     // THE TASK PAGE: finished, with what came of it. THE FEATURE PAGE: done, with no run that has not ended.
     let page = scratch.read(&cookie, &format!("/api/place?product={LANTERN}&thing={task}"));

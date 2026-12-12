@@ -1228,6 +1228,9 @@ case "$package" in
       runs "provost feature status --feature $feature --to done"
       case "$(cat "$taken")" in *"fake: cost "*) spent=$(sed -n 's/.*fake: cost \([0-9.]*\).*/\1/p' "$taken" | head -n 1) ;; esac
     done
+    case "$all" in
+      *"fake: report"*) runs "provost run report --text 'Worked$mine together. The Outcome still needs a user check.'" ;;
+    esac
     runs "provost turn end --state nothing_ready"
     ends "My helpers worked$mine; each is landed and recorded, or waits on him alone." "$spent"
     ;;

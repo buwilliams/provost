@@ -778,6 +778,9 @@ pub struct FeatureResult {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Check {
+    /// The authenticated Run that recorded this check. Older records only have the pass.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<Id>,
     pub id: Id,
     #[serde(default = "main_line")]
     pub line: u32,
@@ -814,6 +817,11 @@ pub struct Check {
 }
 
 impl Check {
+    /// An empty or partial acceptance run provides no proof of success.
+    pub fn acceptance_passed(&self) -> bool {
+        self.kind == CheckKind::Acceptance && self.met() && self.passed > 0
+    }
+
     /// Whether the whole run passed: nothing failed, nothing left unmeasured.
     pub fn all_passed(&self) -> bool {
         self.failed == 0 && self.not_measured == 0 && self.features.iter().all(|f| f.passed)
@@ -1197,6 +1205,9 @@ pub struct Run {
     /// What a coordinating turn said with `turn end`.
     #[serde(default)]
     pub said: Option<TurnSaid>,
+    /// Latest shared account from the coordinating agent, independent of how the process ends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub report: Option<String>,
     #[serde(default)]
     pub end: Option<RunEnd>,
     /// What the agent tool has said it cost, so far or in all. Nothing is set aside for a run and none is

@@ -158,6 +158,9 @@ fn facts(run: &Value, frame: &Value, zone: &str) -> Vec<(&'static str, String)> 
     if let Some(woke) = run.text("woke") {
         facts.push(("What woke it", woke_words(woke).to_owned()));
     }
+    if let Some(report) = run.text("report") {
+        facts.insert(0, ("Agent report", report.replace(|letter: char| letter.is_control(), " ")));
+    }
     if let Some(note) = run.at("end").text("note") {
         facts.push(("Its note", note.replace(|letter: char| letter.is_control(), " ")));
     }
@@ -223,7 +226,7 @@ impl Run {
         let going = run.s("state") != "ended";
         let package = if latest.has("package") { latest.at("package") } else { cx.data.at("package") };
         let state = state_words(run, cx.now_ms, zone);
-        let features = run.list("features");
+        let features = if latest.list("work").is_empty() { run.list("features") } else { latest.list("work") };
         // What it works on: its Task, the Features a coordinating session has agents at, or what its kind does.
         let works_on = if run.has("task") {
             Item::new("Its Task").note(format!("{} {}", run.at("task").s("id"), run.at("task").s("name"))).go(run.at("task").s("href"))
@@ -244,12 +247,15 @@ impl Run {
             detail::dev(latest.at("dev"), zone),
             works_on,
             self.open.session_item(run, "why"),
-            Item::new("Cost, model and where").sub("facts"),
+            Item::new(if run.has("report") { "Agent report, cost, model and where" } else { "Cost, model and where" }).sub("facts"),
         ];
         let mut screen = Screen::menu(run.s("id"), items)
             .say_bits(vec![bold(title(run)), muted(format!(" · {}", kind_words(run)))])
             .say_bits(vec![if run_loud(run) { loud(format!("! {state}")) } else { t(state) }])
             .say_bits(vec![muted(times(run, zone))]);
+        if let Some(report) = run.text("report") {
+            screen = screen.say(report.lines().next().unwrap_or_default().chars().take(120).collect::<String>());
+        }
         screen.refusal = self.halt_failure.clone().or_else(|| self.open.refused().map(str::to_owned));
         if run.at("can").b("halt") {
             screen = screen.act(halt_letter(run, self.halting));
@@ -331,6 +337,10 @@ impl Page for Run {
                 let screen = Screen::items("What the checks said", detail::checks(rows, zone));
                 if rows.is_empty() { screen.say("No check has run on it yet.") } else { screen }
             }
+            "features" if !latest.list("work").is_empty() => Screen::items("Its Features", latest.list("work").iter().map(|feature| {
+                let check = match feature.s("check") { "passed" => "check passed", "failed" => "check failed", _ => "no full check" };
+                Item::new(format!("{} {}", feature.s("id"), feature.s("name"))).note(format!("{} · {check}", feature.s("status"))).go(feature.s("href"))
+            }).collect()).say("Current status of the Features this Run worked on."),
             "features" => Screen::items("Its Features", run.list("features").iter().map(|feature| Item::new(format!("{} {}", feature.s("id"), feature.s("name"))).go(feature.s("href"))).collect())
                 .say("The Features its agents have a pass open over now."),
             "why" => {
@@ -338,7 +348,7 @@ impl Page for Run {
                 let items = held_in(run).map(|(held_by, href)| vec![Item::new(format!("Your terminal {held_by}")).go(href)]).unwrap_or_default();
                 Screen::menu("Open its session", items).say(why_not_words(run)?)
             }
-            "facts" => Screen::text("Cost, model and where", facts(run, cx.frame, zone).into_iter().map(|(label, value)| vec![muted(format!("{label}: ")), t(value)]).collect::<Vec<Vec<Bit>>>()),
+            "facts" => Screen::text(if run.has("report") { "Agent report, cost, model and where" } else { "Cost, model and where" }, facts(run, cx.frame, zone).into_iter().map(|(label, value)| vec![muted(format!("{label}: ")), t(value)]).collect::<Vec<Vec<Bit>>>()),
             _ => self.committed.screen(sub.strip_prefix("diff:")?, latest.list("commits"), zone),
         })
     }
@@ -572,6 +582,24 @@ mod tests {
             page.answered(TAG_HALT, Ok(json!({})), cx)
         });
         assert_eq!(done, [Effect::Again]);
+    }
+
+    #[test]
+    fn shared_report_and_feature_results_remain_after_the_run_ends() {
+        let mut data = read("ended", Vec::new(), 0, false);
+        data["run"]["task"] = Value::Null;
+        data["run"]["kind"] = json!("coordinating");
+        data["run"]["report"] = json!("Still above the one-minute target.");
+        data["work"] = json!([
+            {"id":"FEA-1","name":"Find Share","status":"done","check":"passed","href":"/p/lantern/f/FEA-1"},
+            {"id":"FEA-2","name":"Send","status":"building","check":"failed","href":"/p/lantern/f/FEA-2"}
+        ]);
+        let mut page = page(&Place::parse(AT));
+        with_cx(page.as_mut(), AT, &data, |page, cx| page.took(cx, true));
+        let main = shown(page.as_mut(), AT, &data, "").join(" ");
+        assert!(main.contains("one-minute target") && main.contains("Its Features (2)"), "{main}");
+        let features = shown(page.as_mut(), AT, &data, "features").join(" ");
+        assert!(features.contains("done · check passed") && features.contains("building · check failed"), "{features}");
     }
 
     #[test]

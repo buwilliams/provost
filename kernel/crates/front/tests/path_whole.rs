@@ -14,8 +14,8 @@ const HIS: [&str; 25] = [
     "main", "dev", "token", "delete", "terminal open", "terminal type", "make", "change", "move", "drop", "take back",
     "window open",
 ];
-const AGENTS: [&str; 15] = [
-    "run start", "turn end", "wake at", "reply", "loop start", "loop land", "task finish", "task park",
+const AGENTS: [&str; 16] = [
+    "run start", "run report", "turn end", "wake at", "reply", "loop start", "loop land", "task finish", "task park",
     "feature status", "check record", "deploy record", "ask raise", "spec write", "load",
     "stand",
 ];
@@ -23,10 +23,10 @@ const READS: [&str; 17] = [
     "place", "needs", "changed", "history", "conversation", "report", "leaving", "since", "spec read", "measures",
     "cost", "tokens", "commands", "runs", "run", "machines", "configure",
 ];
-const BUILT_HERE: [&str; 20] = [
+const BUILT_HERE: [&str; 21] = [
     "make", "change", "move", "drop", "loop start", "loop land", "task finish", "task park", "feature status",
     "check record", "deploy record", "ask raise", "spec write", "load",
-    "run start", "turn end", "wake at", "halt", "runs", "run",
+    "run start", "run report", "turn end", "wake at", "halt", "runs", "run",
 ];
 
 #[test]

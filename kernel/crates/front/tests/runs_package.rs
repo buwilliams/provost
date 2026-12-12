@@ -70,8 +70,8 @@ fn a_features_package_holds_its_document_whole_its_open_tasks_and_its_pass() {
     assert!(text.contains("\n- `provost place --thing FEA-9`: this Feature as it stands now") && text.contains("`provost spec write --name features/FEA-9.md --revision <the one you read> --file text=<a file>`.") && !text.ends_with(POINTER), "{text}");
     assert!(POINTER.contains("branch `provost`") && POINTER.contains("provost spec read"));
     // What it is part of and why, then its role; what else is on the line, so that a fault that is not its own can be seen and said.
-    assert!(text.contains("## Situational awareness\n\nA person is building Lantern and has handed its running to Provost. Provost holds what he intends as a contract, at every level from the Product down to a Task, and hands the work to many agents. You are one of them: you build one Feature on his behalf, while others build other Features beside you, and you report back to Provost so that he does not have to ask.\n"), "{text}");
-    assert!(text.contains("Your Feature is FEA-9, on line of work 1, branch `main`; this line's coordinating session started you") && text.contains("It is done when its document below is met and no Task on it is open."), "{text}");
+    assert!(text.contains("## Situational awareness\n\nA person is building Lantern and has handed its running to Provost. Provost holds what he intends as a contract, at every level from the Product down to a Task, and hands the work to many agents. You are one of them: this package covers one Feature. Keep its Tasks, checks and status separate even when working on several. Report back to Provost as you go.\n"), "{text}");
+    assert!(text.contains("Your Feature is FEA-9, on line of work 1, branch `main`; this pass belongs to the line’s coordinating session") && text.contains("It is done when its document below is met and no Task on it is open."), "{text}");
     let sits = text.split("### Where it sits").nth(1).unwrap().split("\n##").next().unwrap();
     assert!(sits.contains("- Its Outcome: OUT-2 ") && sits.contains("- Its Release: REL-2 ") && sits.contains("- Being worked beside it on this line now: FEA-10 Stop sharing."), "{sits}");
     // What he was asked about it and has not answered, with what is done meanwhile.
@@ -121,11 +121,12 @@ fn a_sessions_package_says_what_woke_it_and_where_the_line_stands() {
     // The Features it is owed, each on a line the session can read the id from.
     assert!(text.contains("- Feature: FEA-9 "), "{text}");
     assert!(text.contains(&format!("- The last session ({first}) ended \"waiting\"")), "{text}");
-    // It starts one agent for each Feature and writes none of their agent packages: each agent's first words are the one line that has it take its Feature.
-    assert!(text.contains("Start one agent for each Feature under \"Where the work stands\", as many at once as the Product's way of working allows") && text.contains("> Run `provost run start --feature <the Feature's id>` first, and work from what it prints: that is your agent package, from Provost."), "{text}");
+    for instruction in ["Choose which eligible Features", "Work directly or delegate", "provost run start --feature", "provost run report", "check record --kind acceptance", "Latest evidence:"] {
+        assert!(text.contains(instruction), "{instruction}: {text}");
+    }
     assert!(text.contains("- A job with a kernel role above (a landing, a DEV): `provost run start --task <id>`"), "{text}");
     // What an agent tells Provost of its Feature is in the agent's own agent package, and each Feature's document with it.
-    assert!(!text.contains("provost check record --kind") && !text.contains("- features/FEA-9.md") && !text.contains("The host's bill"), "{text}");
+    assert!(!text.contains("provost check record --kind full") && !text.contains("- features/FEA-9.md") && !text.contains("The host's bill"), "{text}");
     assert!(text.contains("### What holds or repeats across the Features") && text.contains("- TSK-8 \"One list of who may open a shelf\" holds FEA-9, FEA-10"), "{text}");
     assert!(!text.contains("set aside") && !text.contains("finding open") && !text.contains("which change only where a Task asks") && !text.contains("tracks its work nowhere else") && !text.contains("Once a day"), "{text}");
     assert!(text.ends_with(POINTER));
@@ -218,8 +219,8 @@ fn the_packages_say_who_lands_that_landed_is_pushed_and_whether_the_product_has_
     let session = |world: &World| world.front.package_for(PEBBLE, &turn, false).unwrap().text;
     let text = session(&world);
     assert!(text.contains("See the work landed on this line's branch and pushed to the Product's remote, and go on until nothing is left to do, or what is left is his."), "{text}");
-    assert!(text.contains("What you would tell him goes there too, or in the `turn end` note: nothing else of your reply is shown to him."), "{text}");
-    assert!(text.contains("You land each agent's pass") && text.contains("Where an agent is to land its own pass, say so in its first words."), "{text}");
+    assert!(text.contains("Use the turn note for why you stopped."), "{text}");
+    assert!(text.contains("Land each pass separately") && text.contains("Where an agent is to land its own pass, say so in its first words."), "{text}");
     // No working copy has been made yet: nothing is said of rules either way.
     assert!(!text.contains("states no way of working yet") && !text.contains("has no rules file"), "{text}");
     let (pass, feature) = take_feature(&world, &its_own, "FEA-1");
@@ -242,4 +243,44 @@ fn the_packages_say_who_lands_that_landed_is_pushed_and_whether_the_product_has_
     std::fs::write(copy.join("CLAUDE.md"), "# Pebble\n\nThrow flat.\n").unwrap();
     assert!(!session(&world).contains("states no way of working yet"));
     assert!(agent(&world).contains("the Product's own rules in its repository (your tool has loaded them)"), "{}", agent(&world));
+}
+
+#[test]
+fn one_report_survives_the_run_with_independent_feature_results() {
+    let (world, _stub) = world_with_stub();
+    let (agent, _) = lantern_with_a_task(&world);
+    let (turn, caller) = turn_at_work(&world, LANTERN, "his_word");
+    take_feature(&world, &caller, "FEA-9");
+    take_feature(&world, &caller, "FEA-10");
+    assert!(world.by(&agent, "run report", json!({"text":"wrong caller"})).is_err());
+    assert!(world.by(&caller, "run report", json!({"text":"  "})).is_err());
+    world.by(&caller, "run report", json!({"text":"Checking sharing."})).unwrap();
+    let report = "Sharing still takes 75 seconds against a minute. Checking address lookup.";
+    world.by(&caller, "run report", json!({"text":report})).unwrap();
+    world.tick(1000);
+    world.by(&caller, "check record", json!({"kind":"full","by":"suite","name":"Sharing","complete":true,
+        "features":[{"feature":"FEA-9","passed":true},{"feature":"FEA-10","passed":false}]})).unwrap();
+    world.by(&caller, "check record", json!({"kind":"acceptance","outcome":"OUT-2",
+        "by":"timer","name":"75 seconds","complete":true,"failed":1})).unwrap();
+    let shown = read(&world, "run", json!({"product":LANTERN,"run":turn}));
+    assert_eq!(shown["run"]["report"], report);
+    assert_eq!(shown["checks"].as_array().unwrap().len(), 2);
+    let outcome = read(&world, "place", json!({"product":LANTERN,"thing":"OUT-2"}));
+    assert_eq!(outcome["page"]["acceptance"]["name"], "75 seconds");
+    assert_eq!(outcome["page"]["thing"]["test"], "failed");
+    world.by(&caller, "turn end", json!({"state":"waiting"})).unwrap();
+    world.front.run_ended(LANTERN, &turn, RunHow::Finished, Some(2), None).unwrap();
+    let shown = read(&world, "run", json!({"product":LANTERN,"run":turn}));
+    assert_eq!(shown["run"]["report"], report);
+    let work = shown["work"].as_array().unwrap();
+    assert_eq!(work.len(), 2);
+    for (id, result) in [("FEA-9","passed"), ("FEA-10","failed")] {
+        let feature = work.iter().find(|item| item["id"] == id).unwrap();
+        assert_eq!(feature["check"], result);
+        assert_eq!(feature["status"], "building");
+    }
+    assert!(world.by(&caller, "run report", json!({"text":"late"})).is_err());
+    let (next, _) = turn_at_work(&world, LANTERN, "run_ended");
+    let text = world.front.package_for(LANTERN, &next, false).unwrap().text;
+    assert!(text.contains(report) && text.contains("75 seconds"), "{text}");
 }

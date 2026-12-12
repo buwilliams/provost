@@ -145,7 +145,7 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
 
     let outcome = place(&world, Some("OUT-2"));
     assert_frame(&outcome["frame"]);
-    assert_keys("outcome", &outcome["page"], &["thing", "lines", "features", "doc"]);
+    assert_keys("outcome", &outcome["page"], &["thing", "lines", "features", "doc", "intent", "acceptance"]);
     assert_keys("outcome.thing", &outcome["page"]["thing"], &OUTCOME_ROW);
     assert_each("outcome.lines", &outcome["page"]["lines"], &LINE_ROW);
     assert_each("outcome.features", &outcome["page"]["features"], &FEATURE_ROW);

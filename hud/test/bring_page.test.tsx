@@ -270,7 +270,7 @@ describe("what Provost made of it, for him to vet", () => {
     ];
     draw(bring({ halted: true, halted_from_start: true, ready, runs_cents: 1107 }));
     expect(text('section.sec[data-section="ready"] .sech')).toEqual(["▾The work that stands ready · 41 Features"]);
-    expect(text(".ready > p.fine")).toEqual(["An agent for each; it is paused: Resume starts them."]);
+    expect(text(".ready > p.fine")).toEqual(["The coordinator chooses where to start. Work is paused. Resume starts it."]);
     expect([...root.querySelectorAll(".ready .vdr")].map((row) => [row.querySelector("b")!.textContent, row.querySelector(".ok")!.textContent])).toEqual([
       ["REL-2", "2 Features"],
       ["REL-5", "23 Features"],

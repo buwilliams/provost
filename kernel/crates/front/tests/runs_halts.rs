@@ -71,6 +71,9 @@ fn he_halts_one_run_then_everything_under_a_thing() {
     let (next, its_own) = turn_at_work(&world, PEBBLE, "run_ended");
     let package = world.front.package_for(PEBBLE, &next, false).unwrap().text;
     assert!(package.contains("- Parked by his halt, and his to set building again: FEA-1 ") && !package.contains("- Feature: FEA-1 ") && package.contains("FEA-1 Skip a stone is parked: he halted the work on it, and it is his to set building again"), "{package}");
+    let held = world.by(&its_own, "run start", json!({ "feature": "FEA-2" })).unwrap_err();
+    assert!(held.message.contains("decision is holding FEA-2"), "{held}");
+    world.owner("decide", json!({ "product": PEBBLE, "ask": "ASK-1", "answer": "Continue." })).unwrap();
     // An Outcome or a Release reaches the same way: the session with an agent at a Feature under it.
     take_feature(&world, &its_own, "FEA-2");
     let under = world.owner("halt", json!({ "product": PEBBLE, "under": "REL-1" })).unwrap();

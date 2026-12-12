@@ -34,7 +34,7 @@ fn a_feature_is_one_menu_under_its_title_and_how_it_stands() {
         walk.keys("9").holds();
         // Where it sits is items 3 and 4; no sentence says it a second time.
         walk.sees_no("In OUT-2, Sharing, and in REL-2, Shelves.");
-        for item in [" 1 Provost Agent", " 2 Runs (0) · at work on it now", " 3 Its Outcome · OUT-2 Sharing", " 4 Its Release · REL-2 Shelves"] {
+        for item in [" 1 Provost Agent", " 2 Runs · 0 active · includes past work", " 3 Its Outcome · OUT-2 Sharing", " 4 Its Release · REL-2 Shelves"] {
             walk.sees(item);
         }
         walk.keys("4");

@@ -135,3 +135,15 @@ describe("what a run was told, ran and committed is drawn as text", () => {
     drawnAsText(2);
   });
 });
+
+it("keeps one shared report and links to each Feature after the Run ends", () => {
+  const data = runRead({
+    run: run(7, { kind: "coordinating", task: null, state: "ended", ended_ms: 1, report: EVIL }),
+    work: [feature(8, { status: "done", check: "passed" }), feature(9, { status: "building", check: "failed" })],
+  });
+  render(<runPage.View data={data} route={parse("/p/lantern/run/RUN-7", "")} again={nothing} />, root);
+  drawnAsText(1);
+  expect(root.querySelector(".runfacts")?.textContent).toContain("done · check passed");
+  expect(root.querySelector(".runfacts")?.textContent).toContain("building · check failed");
+  for (const row of data.work!) expect(root.querySelector(`.runfacts a[href="${row.href}"]`)).toBeTruthy();
+});

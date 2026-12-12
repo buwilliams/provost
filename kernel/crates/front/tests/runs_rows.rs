@@ -17,10 +17,10 @@ use serde_json::{json, Value};
 use support::*;
 
 #[test]
-fn the_list_is_fifty_seven_commands_and_under_its_limit() {
-    assert_eq!(commands().len(), 57);
+fn the_list_is_fifty_eight_commands_and_under_its_limit() {
+    assert_eq!(commands().len(), 58);
     assert!(commands().len() <= LIST_LIMIT);
-    for name in ["run start", "turn end", "wake at", "halt", "pause", "resume", "limit", "move", "token", "runs", "run", "place"] {
+    for name in ["run start", "run report", "turn end", "wake at", "halt", "pause", "resume", "limit", "move", "token", "runs", "run", "place"] {
         assert!(provost_front::command(name).unwrap().built, "{name} is built");
     }
     // A finding is a Task now (item 197): the two commands that opened and closed one are gone.
@@ -453,6 +453,8 @@ fn what_a_line_owes_is_counted_in_features_and_a_session_that_settled_nothing_is
     // A Feature an open ask of his holds is his, and the other is still owed.
     let (id, its_own) = turn_at_work(&world, PEBBLE, "ready_work");
     world.by(&its_own, "ask raise", json!({ "kind": "scope", "thing": "FEA-2", "question": "Count a bounce off the far bank?", "holds": true })).unwrap();
+    let held = world.by(&its_own, "run start", json!({"feature":"FEA-2"})).unwrap_err();
+    assert!(held.message.contains("holding FEA-2"), "{held:?}");
     world.front.run_ended(PEBBLE, &id, RunHow::Finished, Some(1), None).unwrap();
     assert_eq!((&work(&world)["owed"]["ready"], &work(&world)["owed"]["his"]), (&json!(1), &json!(1)));
     // His own pause is his: said as his, and nothing is due while it stands.

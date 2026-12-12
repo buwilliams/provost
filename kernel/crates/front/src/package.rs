@@ -470,9 +470,9 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
 
     // ---- one: situational awareness. The Opening, then the View up; nothing of the work's specifics (item 219).
     line(format!("{AWARENESS}\n"));
-    line(format!("{} You are one of them: you build one Feature on his behalf, while others build other Features beside you, and you report back to Provost so that he does not have to ask.\n", part_of(&rows.product.name)));
+    line(format!("{} You are one of them: this package covers one Feature. Keep its Tasks, checks and status separate even when working on several. Report back to Provost as you go.\n", part_of(&rows.product.name)));
     line(format!(
-        "Your Feature is {id}, on line of work {}{branch}; this line's coordinating session started you. It is done when {met} and no Task on it is open. What you find and do not put right in this pass (a defect, a rule, an error, a part left over), record as a Task on it: the next pass takes those up.\n",
+        "Your Feature is {id}, on line of work {}{branch}; this pass belongs to the line’s coordinating session. It is done when {met} and no Task on it is open. What you find and do not put right in this pass (a defect, a rule, an error, a part left over), record as a Task on it: the next pass takes those up.\n",
         seen.line
     ));
     if let Some(apart) = apart_words(store, seen, true) {
@@ -484,6 +484,7 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
     line("### Where it sits\n".to_owned());
     if let Some(outcome) = feature.outcome.as_deref().and_then(|outcome| rows.outcome(outcome)) {
         line(format!("- Its Outcome: {} {}.", outcome.id, outcome.name));
+        line(format!("- Check the result against {}. Tell the coordinator about gaps in the plan or the test.", outcome_context(seen, outcome)));
     }
     if let Some(release) = feature.release.as_deref().and_then(|release| rows.release(release)) {
         let due = release.due.as_ref().map(|due| format!(", due {due}")).unwrap_or_default();
@@ -821,6 +822,14 @@ fn copies_left(work: &std::path::Path, product: &str, line: u32, runs: &[Run]) -
         .collect();
     left.sort();
     left.into_iter().map(|(_, run, folder)| (run, folder)).collect()
+}
+
+fn outcome_context(seen: &Seen, outcome: &provost_model::Outcome) -> String {
+    let intent = outcome.text.as_deref().unwrap_or(&outcome.name);
+    let evidence = seen.rows.latest_acceptance(&outcome.id, seen.now_ms)
+        .map(|c| format!("{} {} ({} passed, {} failed, {} unmeasured, complete: {})", c.id, quoted(&cut(&c.name, 160)), c.passed, c.failed, c.not_measured, c.complete))
+        .unwrap_or_else(|| "no acceptance check yet".to_owned());
+    format!("{} {}. Latest evidence: {evidence}", outcome.id, quoted(&cut(intent, 320)))
 }
 
 fn shown<T: serde::Serialize>(value: &T) -> String {
@@ -1174,8 +1183,15 @@ impl<'a> Maker<'a> {
             let release = feature.release.as_deref().map(|release| format!(", in {release}")).unwrap_or_default();
             format!("{} {} ({}{release}; {open} open {})", feature.id, quoted(&feature.name), shown(&feature.status), if open == 1 { "Task" } else { "Tasks" })
         };
+        let mut goals = std::collections::BTreeSet::new();
         for feature in &work.free {
             self.line(format!("- Feature: {}", said(feature)));
+            if self.run.kind == RunKind::Coordinating && let Some(outcome) = feature.outcome.as_deref().and_then(|id| seen.rows.outcome(id)) {
+                self.line(format!("  - Serves {}", outcome.id));
+                if goals.insert(&outcome.id) {
+                    self.line(format!("  - {}", outcome_context(seen, outcome)));
+                }
+            }
         }
         for feature in &work.his {
             self.line(format!("- Held by an ask of his: {}", said(feature)));
@@ -1236,6 +1252,10 @@ impl<'a> Maker<'a> {
             let said = end.turn.map(|turn| shown(&turn)).unwrap_or_else(|| shown(&end.how));
             let note = end.note.as_ref().map(|note| format!(": {note}")).unwrap_or_default();
             self.line(format!("- The last session ({}) ended \"{said}\"{note}", run.id));
+        }
+        if let Some((previous, report)) = std::iter::once(self.run).chain(last_turn)
+            .find_map(|run| run.report.as_ref().map(|report| (run, report))) {
+            self.line(format!("- Previous agent report (verify against current evidence): {}. Full report and checks: `provost run --run {}`.", quoted(&cut(report, 320)), previous.id));
         }
         let since = last_turn.map_or(0, |run| run.made_ms);
         for run in ended.iter().filter(|run| run.kind != RunKind::Coordinating && run.ended_ms.is_some_and(|at| at >= since)).take(10) {
@@ -1338,8 +1358,8 @@ impl<'a> Maker<'a> {
     /// session tells Provost. What an agent tells Provost of its Feature is in that agent's own package.
     fn for_turn(&mut self) -> Result<(), Refusal> {
         let seen = self.seen;
-        self.head(SESSION_TITLE, "You are one of them: this line's one coordinating session, which starts an agent for each Feature and sees their work landed, on his behalf. You report back to Provost so that he does not have to ask.");
-        self.line("Start one agent for each Feature under \"Where the work stands\", as many at once as the Product's way of working allows (one after another where it says so). You do not write their agent packages: Provost hands each agent the agent package of its Feature when the agent takes it. One agent takes one Feature, and no second: a package is written for the agent that holds that Feature alone. So give each agent these first words, with the id filled in, and add only what you alone know, such as who commits and how agents here keep out of each other's files:\n");
+        self.head(SESSION_TITLE, "You are one of them, coordinating this line. Choose which eligible Features to take next, in what order, and which belong together. Use priorities, dependencies and shared work. Work directly or delegate, within the Product's rules and limits.");
+        self.line("Give each Feature one owner at a time. As work begins on each Feature, you or its owner must take it separately. Use the following first instruction for each id, even when one agent takes several. Agree who commits and avoid overlapping edits.\n");
         self.line(format!("> {FIRST_WORDS}\n"));
         let pushed = if seen.rows.product.remote.is_some() { " and pushed to the Product's remote" } else { "" };
         self.line(format!("See the work landed on this line's branch{pushed}, and go on until nothing is left to do, or what is left is his.\n"));
@@ -1355,6 +1375,7 @@ impl<'a> Maker<'a> {
         self.line("");
 
         self.part(INTENT);
+        self.line("As results change and before stopping, compare the whole user journey with each affected Outcome, even if every Feature passes. Challenge tests that miss the goal. Correct in-scope gaps, record remaining Tasks and ask about changes to scope.\n");
         self.variation_words();
         self.his_words_since()?;
         let product = ThingRef { kind: kind::PRODUCT.to_owned(), id: seen.rows.product.id.clone() };
@@ -1389,7 +1410,7 @@ impl<'a> Maker<'a> {
         let repeats = repeats(seen, self.run.line, None);
         if !repeats.is_empty() {
             self.line("### What holds or repeats across the Features\n");
-            self.line("Each agent sees its own Feature. These are on more than one, or stop one: where one cause is behind several, put the cause right once.\n");
+            self.line("Fix a shared cause once.\n");
             for repeat in repeats {
                 self.line(format!("- {repeat}"));
             }
@@ -1398,8 +1419,8 @@ impl<'a> Maker<'a> {
         self.dev();
 
         self.part(TOOLS);
-        self.line("Provost keeps the plan, the state and the measures, and its record is what he sees. A file of the Product's own that still tracks work goes on as its way of working has it. Each agent records its own Tasks and checks. What is left to you:\n");
-        self.line("- You land each agent's pass, once its work is on this line's branch: `provost loop land --loop <its pass, which its agent's package names and the agent tells you> --commit <the commit that landed it>`. Where an agent is to land its own pass, say so in its first words.");
+        self.line("Record each Feature’s Tasks and checks in Provost. Follow any Product-specific tracking rules too.\n");
+        self.line("- Land each pass separately once on the branch: `provost loop land --loop <pass id> --commit <commit>`. Where an agent is to land its own pass, say so in its first words. A shared commit can land several passes. For one shared full check, record one --features array with each Feature's own result.");
         // Who marks a Feature done (item 225): said here and in each agent's package, the same way, once each.
         self.line("- Each agent marks its own Feature done, with no Task on it open and the whole suite recorded passing. Where one did not, you do it, acting for Provost: `provost feature status --feature <id> --to done`.");
         self.line("- A Feature whose agent could not go on is parked, with why in a Task on it. Once that is put right: `provost task finish --task <id> --result <one line>` and `provost feature status --feature <id> --to building`.");
@@ -1409,10 +1430,12 @@ impl<'a> Maker<'a> {
         if !seen.rows.product.machines.is_empty() || seen.line_dev().is_some() {
             self.line("- The host's bill: read it with the host's own tool, where signed in here, and record it: `provost load --json '{\"items\": [{\"act\": \"give_figure\", \"as_of_ms\": <when>, \"parts\": [{\"label\": \"<what>\", \"kind\": \"hosting\", \"cents\": <n>}]}], \"cause\": \"<the tool>\"}'`. A figure is the whole spend to then, the other parts as `provost cost` has them.");
         }
+        self.line("- Verify the goal with `provost place --thing <OUT-id>`. Report missing evidence as unmeasured: `provost check record --kind acceptance --outcome <OUT-id> --name <observed result against target> --by <who> --complete <true|false> --passed <n> --failed <n> --not_measured <n>`.");
+        self.line("- Update one shared account after meaningful changes and before ending: `provost run report --text <what changed, evidence against the goal, uncertainty, next action and any decision needed>`. Use the person's terms. Keep each Feature's status independent. Reports never complete work.");
         self.line("- When you stop: `provost turn end --state <nothing_ready|needs_him> --note <one line>`. Provost starts the next session itself whenever work is left that is not his.\n");
         self.bars()?;
         self.line("### What is his\n");
-        self.line("Scope, money, dates and taste are his; the rest is yours and the agents'. What you can settle, settle by your best judgement, and say what you chose and why in a Task's result. What you would tell him goes there too, or in the `turn end` note: nothing else of your reply is shown to him. What is truly his: `provost ask raise --holds true --kind <scope|money|dates|choice> --thing <the Feature it holds> --question <what is asked> --default <what you would do>`; it holds that one Feature, and you go on with the rest. Write it to him as \"you\", in plain words he can answer with no file open.\n");
+        self.line("Scope, money, dates and taste are his; the rest is yours and the agents'. Explain Task decisions in their results. Use the turn note for why you stopped. What is truly his: `provost ask raise --holds true --kind <scope|money|dates|choice> --thing <the Feature it holds> --question <what is asked> --default <what you would do>`; it holds that one Feature, and you go on with the rest. Write it to him as \"you\", in plain words he can answer with no file open.\n");
         self.secrets_he_gave();
         Ok(())
     }

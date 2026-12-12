@@ -310,9 +310,9 @@ impl Brought {
             })
             .collect();
         Screen::items("What is ready", rows).say(format!(
-            "The work that stands ready: {}, an agent for each; {}.",
+            "{} ready. The coordinator chooses where to start. {}.",
             count(all, "Feature", "Features"),
-            if bring.b("halted") { "it is paused: Resume starts them" } else { "the work does not wait for you to confirm it" }
+            if bring.b("halted") { "Work is paused. Resume starts it" } else { "Work can begin before you confirm it" }
         ))
     }
 

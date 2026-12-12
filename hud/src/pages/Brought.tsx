@@ -184,7 +184,7 @@ function Ready(props: { bring: Bring }) {
   return (
     <Section page="brought" name="ready" title="The work that stands ready" fact={count(all, "Feature", "Features")}>
     <div class="card rows ready">
-      <p class="fine">An agent for each; {bring.halted ? "it is paused: Resume starts them" : "the work does not wait for you to confirm it"}.</p>
+      <p class="fine">The coordinator chooses where to start. {bring.halted ? "Work is paused. Resume starts it" : "Work can begin before you confirm it"}.</p>
       {bring.ready.map((group) => (
         <div class="vdr" key={group.release ?? "none"} data-ready={group.release ?? "none"}>
           <b>{group.release ?? "No Release"}</b>

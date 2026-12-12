@@ -204,7 +204,7 @@ export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: 
                   ) : row.kind === "coordinating" ? (
                     row.features !== undefined && row.features.length > 0 ? (
                       <>
-                        The line&rsquo;s session, with an agent at each of:{" "}
+                        The line&rsquo;s session, working on{" "}
                         {row.features.map((feature, i) => (
                           <>
                             {i > 0 && ", "}

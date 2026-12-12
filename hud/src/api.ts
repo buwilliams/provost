@@ -480,6 +480,7 @@ export interface Deploy {
 }
 
 export interface OutcomePage {
+  acceptance?: CheckRow | null;
   thing: OutcomeRow;
   lines: LineRow[];
   features: FeatureRow[];
@@ -739,6 +740,7 @@ export interface MachineRef {
 }
 
 export interface RunRow {
+  report?: string;
   id: Id;
   product: { id: string; name: string; href: string };
   /** "/p/<product>/run/RUN-12"; a terminal's: "/p/<product>/terminal/RUN-12". */
@@ -896,6 +898,7 @@ export interface AgentPackage {
 
 /** GET /api/run: one run and its technical detail. `events` are those with seq > after, oldest first. */
 export interface RunRead {
+  work?: FeatureRow[];
   frame: Frame;
   run: RunRow;
   package: AgentPackage | null;

@@ -175,6 +175,7 @@ fn lay(rows: &mut Rows, item: &LoadItem, when: Ms) {
             task.result = parked.result.clone();
         }
         LoadItem::CheckRecord(check) => rows.checks.push(Check {
+            run: None,
             id: check.id.clone().unwrap(),
             line: 1,
             kind: check.kind,

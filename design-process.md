@@ -48,7 +48,7 @@ The architecture was not started from nothing. It comes after the author's earli
 
 ## How agents choose and report work
 
-This is the design for the next change to coordination. Today the coordinating agent is instructed to start one agent per Feature.
+A Run can cover several Features. The agent chooses how to work, while the contract keeps each Feature visible.
 
 **The contract is for the human.** You decide what matters and set the limits. The coordinating agent chooses which eligible Features to take, in what order, which belong together and when to delegate. It can change the method as it learns. Grouping work leaves your scope, priorities, quality requirements, permissions, budget and dates in force.
 
@@ -70,6 +70,19 @@ For example, a coordinating agent picks two Features that share the same invitat
 **Keep checking the Outcome.** As evidence comes in, the agent compares the result with the person's intent. Even a passing check can miss the point. If a timing test starts after address lookup, explain the gap and measure the whole job. Correct what is within scope. When a decision belongs to the person, present the tradeoff and a recommendation where the person is already looking.
 
 **Test the design by returning to the work.** Can you tell what changed, how you know, what comes next and whether you need to act? Can you see a missing measurement or a failure even if the shared summary sounds positive? Try this in both forms of the HUD, then follow the evidence down to a single check.
+
+### Before simplifying the HUD further
+
+Start with a person returning after a day away. Give them a Product where all Features are done, the Run report sounds positive, and the latest acceptance check missed the goal. Ask them to find the gap, inspect the evidence, and decide whether to intervene. Repeat with a healthy Product and an interrupted Run.
+
+| What the person needs to do | What must stay easy to find |
+|---|---|
+| Decide whether to step in | The intended result, current evidence, uncertainty, spending limits and decisions waiting on them |
+| Understand a problem | The affected Outcome, individual Feature results, checks and the shared explanation |
+| Change course | Correct the work at its level, pause or halt, resume, try a variation or open a session |
+| Verify the change | See what the agent understood, what changed and how to try it |
+
+Try the same jobs in the browser and terminal. Note where the person hesitates, misses a warning, goes back or has to ask an agent. Try moving repeated detail behind an existing link first. Before removing a control, demonstrate the remaining route to the action, including on a small screen and with the keyboard. Keep a change only if people can still spot the problem, understand it and act.
 
 ## Why humans need one
 

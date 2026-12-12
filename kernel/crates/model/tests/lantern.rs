@@ -454,3 +454,17 @@ fn a_variations_line_does_not_move_the_main_lines_figures() {
     // Spent is always the Product's, every line together.
     assert_eq!(variation.costs, rows.costs);
 }
+
+#[test]
+fn a_partial_empty_or_unmeasured_acceptance_run_cannot_prove_an_outcome() {
+    let mut rows = lantern();
+    for (complete, passed, unmeasured) in [(false, 1, 0), (true, 0, 0), (true, 1, 1)] {
+        let check = rows.checks.iter_mut().find(|c| c.id == "CHK-3").unwrap();
+        check.complete = complete;
+        check.passed = passed;
+        check.not_measured = unmeasured;
+        let result = measures::outcome_standing(&rows, "OUT-1", T0);
+        assert_eq!(result.test, TestStanding::None);
+        assert!(!result.achieved);
+    }
+}

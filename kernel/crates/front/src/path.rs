@@ -481,7 +481,7 @@ fn confine(caller: &Caller, spec: &CommandSpec, input: &mut Map<String, Value>) 
 
 /// The commands by which an agent only records: each answers an agent with the kind and the id of what was
 /// recorded and the change's number, and not with the row whole.
-const ONLY_RECORDS: [&str; 10] = ["task finish", "loop land", "check record", "deploy record", "feature status", "turn end", "make", "drop", "change", "ask raise"];
+const ONLY_RECORDS: [&str; 11] = ["run report", "task finish", "loop land", "check record", "deploy record", "feature status", "turn end", "make", "drop", "change", "ask raise"];
 
 impl Front {
     /// Opens Provost's home folder and every Product in its list. A second

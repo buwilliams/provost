@@ -363,6 +363,21 @@ pub struct CheckRow {
     pub bar: Option<provost_model::Bar>,
 }
 
+impl From<&Check> for CheckRow {
+    fn from(check: &Check) -> Self {
+        Self {
+            id: check.id.clone(),
+            name: check.name.clone(),
+            kind: check.kind,
+            passed: if check.kind == CheckKind::Acceptance { check.acceptance_passed() } else { check.met() },
+            at_ms: check.at_ms,
+            by: check.by.clone(),
+            minutes: check.minutes,
+            bar: check.bar,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Link {
     pub id: Id,
@@ -1349,7 +1364,7 @@ impl Seen {
                     let result = check.features.iter().find(|result| result.feature == feature.id)?;
                     Some(row(check, result.passed))
                 }
-                CheckKind::Acceptance if check.outcome.is_some() && check.outcome == feature.outcome => Some(row(check, check.all_passed())),
+                CheckKind::Acceptance if check.outcome.is_some() && check.outcome == feature.outcome => Some(CheckRow::from(check)),
                 _ => None,
             })
             .collect()

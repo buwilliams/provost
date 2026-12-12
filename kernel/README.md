@@ -268,8 +268,8 @@ disk, the minutes after which it is lost) are not settings: they are rows, chang
 ## Runs
 
 `provost serve` starts agents itself. A Feature that is not done, or his `resume`, wakes the line's coordinating
-session: a run with an agent package the kernel puts together, which starts one agent of its own for each Feature; each
-takes its Feature with `provost run start --feature <id>` and is handed that Feature's agent package (see "What each
+session. It chooses which eligible Features belong together, which to work on directly and which to delegate.
+The agent doing the work takes each Feature with `provost run start --feature <id>` and is handed that Feature's agent package (see "What each
 agent is told" below). Each run is the agent tool started as a child process in the line's working copy
 (`<home>/work/<product>/line-<n>`, a clone of the Product's remote, or of the repository that stands
 in for one where a Product was started from his words; a Product made with a name alone and no remote has no
@@ -282,11 +282,20 @@ its document, or in the text of a Task on it).
 
 **Agents work at the Feature level, and money and time are watched at the macro level (items 189 to 197).**
 
-- **A session takes Features.** The line's one coordinating session stays and starts one agent of its own for each
-  Feature, several at once. `run start --feature <id>` from its token takes the Feature: it answers
+- **A session takes Features.** One Run can take several Features. Each Feature has its own status, checks and passes. `run start --feature <id>` from its token takes the Feature: it answers
   `{feature, loop, package}`, the Feature's own agent package (`package::feature_package`) and the pass it opened. No run of
   Provost's is made for a Feature. A Feature has one open pass at a time; taking it again from the same session
   answers the same pass.
+- **One report per coordinating Run.** `provost run report --text "…"` replaces the current account
+  on the calling Run. Only its own active coordinating token can do this. Report what changed, evidence
+  against intent, uncertainty, next action and any decision needed. The report survives interruption.
+  It does not finish Tasks, land passes, change Feature status, prove an Outcome or count as progress
+  for the guard against repeated work. End the turn separately with `provost turn end`.
+- **Evidence stays with the work.** A shared full check lists individual results in `--features`.
+  An acceptance check records the actual user result against the Outcome. A complete test with at least
+  one pass, no failures and nothing unmeasured is required alongside completed Features. The Run page
+  links to the current state of all Features it took. Its checks describe that Run. The list under
+  `run.features` still means active passes. `work` on the Run detail includes past passes too.
 - **A pass is one go of an agent at a Feature.** It is a loop that names its Feature (`loop.feature`), opened when
   the Feature is taken and landed with `loop land --loop <id> --commit <commit>`. Pace's loop is a pass.
 - **Landed work is pushed (item 225).** `loop land` looks for the commit on the Product's remote, on the line's
@@ -353,8 +362,8 @@ its document, or in the text of a Task on it).
 
 **The work goes on (items 103 choice 9(b), 128, 176 to 179; the audit of 2026-12-08, findings 1, 2, 4, 10, 11, 12).**
 
-- **One coordinating session works a line.** The run of the kind `coordinating` is the line's session. It starts
-  its own agents, one for each Feature and several at once, lands the work, tells Provost, and goes on until
+- **One coordinating session works a line.** The run of the kind `coordinating` is the line's session. It chooses
+  how to divide work, lands each pass, tells Provost what happened and goes on until
   nothing is left or what is left is his. A session that ends leaves its Features as they are: building, and
   still owed. A pass left open by a session that has ended is never landed and never counted; the next agent to
   take the Feature opens a new one.
@@ -430,6 +439,12 @@ under these heads, then the tools:
 4. `## The tools you answer with`. Provost's commands in their exact form, each once, and that the machine's own
    tools are the agent's to use as they are set up.
 
+Send what affects the next choice. The coordinator sees eligible and held work, the goal and latest
+acceptance evidence once per relevant Outcome, and a short account from the previous Run when available.
+Use `provost place --thing OUT-2` for the full intent and current evidence, `provost run --run RUN-42`
+for the report and checks, and `provost spec read --name outcomes/OUT-2.md` for a named document.
+The Feature package carries its own Tasks and instructions when the agent takes it.
+
 Documents go in by level (items 191, 216): what is at the agent's own level is put in whole (for a Feature's
 agent, that Feature's document; for the line's session, the vision and the Product's way of working), and what is
 above or beside it is named with its size and the command that reads it. No size of the package decides what an
@@ -444,7 +459,7 @@ made the Feature, whole, above its document.
 Three more things make a hand-off exact (item 216). No session is started with nothing to do: news of the record
 (`wake.rs`, `NEWS`) starts one only where the line owes work, and a Feature that an open ask of his holds is not
 work owed: an ask holds the thing it names, which for a Release is every Feature of it. A command
-that only records (`task finish`, `loop land`, `check record`, `deploy record`, `feature status`, `turn end`,
+that only records (`task finish`, `loop land`, `check record`, `deploy record`, `feature status`, `run report`, `turn end`,
 `make`, `drop`, `change`, `ask raise`) answers an agent with what was recorded and its id, and not the thing whole.
 A refusal an agent can meet says the rule it broke and what would be accepted
 (`crates/front/tests/refusals_agents.rs` meets each one); a thing that had moved on is refused an agent in the
@@ -481,9 +496,9 @@ little, a view too narrow to see a fault that is not one's own, and rules nobody
   the Feature's alone is said once, as one Task that names every Feature it holds. The tools are about 1.7 KB
   whatever the Feature, so the agent package of a small Feature is 4 KB, about two fifths of it the tools; one
   with eighteen open Tasks is under 7 KB, half of it the body of work.
-- **The coordinating session** starts one agent for each Feature, as many at once as the Product's way of working
-  allows, and writes none of their agent packages: it gives each agent one line, to run `provost run start --feature <id>`
-  first and work from what it prints. The agent package then reaches the agent whole and exact, as the answer of a command
+- **The coordinating session** chooses the order, grouping and delegation within the Product's limits.
+  Each agent starts work on each Feature with `provost run start --feature <id>`
+  and works from what it prints. The agent package then reaches the agent whole and exact, as the answer of a command
   in its own context. A session that passed an agent package on would have to type it out again, and a model that types a
   text out again shortens and rewords it (the first trials showed a document's "prints nothing, or one line"
   reach a helper as a settled wording). The session's own agent package: awareness is the Opening, its role and
@@ -627,7 +642,7 @@ copy's branch, and any other by its name. Its running count of thinking is not k
 
 ## Speaking, what needs him, and what changed
 
-The list is 57 commands, under its limit of 60 (`provost commands`), and every one is built.
+The list is 58 commands, under its limit of 60 (`provost commands`), and every one is built.
 
 - **His words.** `say` keeps them exactly, with the level and the place, and starts a turn of Provost: a short
   run (`RunKind::Conversation`) in `<home>/work/<product>/talk-<line>`,

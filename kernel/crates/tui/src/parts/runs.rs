@@ -216,7 +216,7 @@ pub fn what_words(row: &Value) -> String {
         return product.to_owned();
     }
     let features: Vec<&str> = row.list("features").iter().map(|feature| feature.s("id")).collect();
-    if features.is_empty() { "The line’s session".to_owned() } else { format!("The line’s session, with an agent at each of: {}", features.join(", ")) }
+    if features.is_empty() { "The line’s session".to_owned() } else { format!("The line’s session, working on {}", features.join(", ")) }
 }
 
 /// A run as one row of a list: its number and where it stands, then what it works on and what kind it is; under
@@ -322,7 +322,11 @@ impl Runs {
             // Its list is read when he opens it: until it has come there is nothing to say of it.
             if self.failure.is_some() { screen } else { screen.say(crate::words::frame::READING) }
         } else if let (Some(thing), true) = (&self.thing, self.open) {
-            screen.say(format!("The runs of {thing}: those of its Features and their Tasks, newest first."))
+            if thing.starts_with("FEA-") {
+                screen.say(format!("Runs for {thing} and its Tasks, newest first."))
+            } else {
+                screen.say(format!("The runs of {thing}: those of its Features and their Tasks, newest first."))
+            }
         } else if rows.is_empty() {
             // The short list holds the live runs and the last that ended; a Claude Code session of his that
             // ended is only in the whole list, which the UI's "All runs" reads.
@@ -479,7 +483,7 @@ mod tests {
         let crashed = json!({ "id": "RUN-2", "href": "/p/lantern/run/RUN-2", "product": lantern, "state": "ended", "kind": "coordinating", "features": [{ "id": "FEA-9" }, { "id": "FEA-10" }], "end": { "how": "crashed", "note": "It fell over." }, "attempts": 2, "machine": { "here": true } });
         let row = item(&crashed, now, "UTC", false);
         assert_eq!(plain(&row.label), "RUN-2 ! ended: it crashed");
-        assert_eq!(row.note, "The line’s session, with an agent at each of: FEA-9, FEA-10 · session");
+        assert_eq!(row.note, "The line’s session, working on FEA-9, FEA-10 · session");
         assert_eq!(row.under.as_deref(), Some("no cost counted · It fell over. · started 2 times"));
         let halt = halt_letter(&working, false);
         assert_eq!((halt.letter.key(), halt.short.as_str(), halt.confirm.as_deref()), ('h', "Halt", Some("Halt RUN-3 now.")));

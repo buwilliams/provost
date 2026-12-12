@@ -51,6 +51,7 @@ fn feature(id: &str, release: &str, status: FeatureStatus, made_ms: Ms) -> Featu
 
 fn speed_check(id: &str, kind: &str, complete: bool, passed: u32, failed: u32, at_ms: Ms) -> Check {
     Check {
+        run: None,
         id: id.into(),
         line: 1,
         kind: CheckKind::Speed,

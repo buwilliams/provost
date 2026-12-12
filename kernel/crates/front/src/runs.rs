@@ -864,6 +864,7 @@ pub fn make_run(draft: &mut Draft, new: NewRun) -> Result<Run, Refusal> {
         attempts: 1,
         woke: new.woke,
         said: None,
+        report: None,
         end: None,
         cost_cents: None,
         paid_by: PaidBy::SignIn,
@@ -1230,7 +1231,7 @@ pub struct Owed {
 }
 
 /// The commands a session makes that settle nothing by themselves.
-const SETTLES_NOTHING: [&str; 5] = ["turn end", "wake at", "ask raise", "loop start", "loop land"];
+const SETTLES_NOTHING: [&str; 6] = ["run report", "turn end", "wake at", "ask raise", "loop start", "loop land"];
 
 /// Whether an entry of a session settled something. Taking a Feature settles nothing by itself, and nor
 /// does landing a pass over it: a session that takes its Features and ends with no Task recorded, finished
@@ -1400,6 +1401,8 @@ pub struct RunCan {
 /// A run as the contract shows it.
 #[derive(Debug, Clone, Serialize)]
 pub struct RunRow {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub report: Option<String>,
     pub id: Id,
     pub product: ProductRef,
     pub href: String,
@@ -1666,6 +1669,7 @@ impl RunRows<'_> {
         };
         let page = if terminal { "terminal" } else { "run" };
         Ok(RunRow {
+            report: run.report.clone(),
             id: run.id.clone(),
             product: ProductRef { id: product.id.clone(), name: product.name.clone(), href: format!("/p/{}", product.id) },
             href: self.href_on(run.line, format!("/p/{}/{page}/{}", product.id, run.id)),

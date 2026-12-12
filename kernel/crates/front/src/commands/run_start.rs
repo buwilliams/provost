@@ -1,7 +1,7 @@
 //! `run start`: an agent takes a Feature (`--feature`): the Feature is
 //! building, a pass over it is open, and the answer is the Feature's agent package.
 //! No run is made for it: the line's coordinating session works its
-//! Features with agents of its own, one for each. With `--task`, one of the
+//! Features directly or with agents of its own. With `--task`, one of the
 //! kernel's own jobs (a landing, its undoing, a DEV put up or taken down)
 //! is started: taken by the session that calls, else given a run of its
 //! own, in state waiting, which the runner starts. The kernel's own parts
@@ -169,6 +169,9 @@ fn take_feature(front: &Front, call: &Call) -> Result<Value, Refusal> {
         if let Some(release) = crate::runs::past_due(&releases, draft.now_ms).into_iter().find(|release| feature.release.as_deref() == Some(release.id.as_str())) {
             let message = format!("the due date of {} ({}) is reached, so work on {id} is stopped until he moves the date, on the Release's page under \"Budget and dates\"", release.id, release.due.clone().unwrap_or_default());
             return Err(Refusal::invalid_because("feature", "due", message));
+        }
+        if crate::runs::LineWork::of(&rows, &releases, draft.line, draft.now_ms).his.iter().any(|held| held.id == id) {
+            return Err(Refusal::invalid_because("feature", "held", format!("A decision is holding {id}. Choose another ready Feature.")));
         }
         let stretch: Option<provost_model::StretchLimit> = draft.all(kind::LIMIT)?.pop();
         let own = crate::devs::product_cap(draft.store().record().copy())?;

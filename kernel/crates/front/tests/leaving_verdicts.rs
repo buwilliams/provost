@@ -190,7 +190,7 @@ fn a_budget_reached_stops_the_work_tells_him_once_and_goes_on_when_he_raises_it(
     let resumed = world.front.package_again(PEBBLE, &session, Again { started_before: true, stopped_by, resumed: true }).unwrap();
     assert!(resumed.adds && resumed.text.starts_with("# The coordinating session of this line\n"), "{}", resumed.text);
     assert!(resumed.text.contains("### The budget was reached, and he has raised it") && resumed.text.contains("### Where the work stands") && resumed.text.contains("- Feature: FEA-2"), "{}", resumed.text);
-    for whole_only in ["## Situational awareness", "## His intent", "## The tools you answer with", "### What is his", "Start one agent for each Feature"] {
+    for whole_only in ["## Situational awareness", "## His intent", "## The tools you answer with", "### What is his", "Choose which eligible Features"] {
         assert!(again.contains(whole_only) || whole_only == "## His intent", "{whole_only}");
         assert!(!resumed.text.contains(whole_only), "a resumed session is not handed \"{whole_only}\" again: {}", resumed.text);
     }

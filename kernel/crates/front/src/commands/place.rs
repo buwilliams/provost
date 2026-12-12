@@ -130,6 +130,8 @@ struct ProductPage {
 
 #[derive(Serialize)]
 struct OutcomePage {
+    acceptance: Option<CheckRow>,
+    intent: Option<String>,
     thing: OutcomeRow,
     lines: Vec<LineRow>,
     features: Vec<FeatureRow>,
@@ -319,6 +321,8 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
         Some(kind::OUTCOME) => {
             let outcome = rows.outcome(id).ok_or_else(not_here)?;
             let page = OutcomePage {
+                acceptance: rows.latest_acceptance(id, seen.now_ms).map(CheckRow::from),
+                intent: outcome.text.clone(),
                 thing: seen.outcome_row(outcome),
                 lines: seen.lines_of(kind::OUTCOME, id),
                 features: seen.feature_rows(rows.features.iter().filter(|feature| feature.outcome.as_deref() == Some(id))),

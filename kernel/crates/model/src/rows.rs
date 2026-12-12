@@ -84,6 +84,12 @@ impl Rows {
         }
     }
 
+    pub fn latest_acceptance(&self, outcome: &str, at_ms: i64) -> Option<&Check> {
+        self.checks.iter()
+            .filter(|c| c.kind == crate::CheckKind::Acceptance && c.outcome.as_deref() == Some(outcome) && c.at_ms <= at_ms)
+            .max_by_key(|c| (c.at_ms, crate::id_number(&c.id)))
+    }
+
     pub fn outcome(&self, id: &str) -> Option<&Outcome> {
         self.outcomes.iter().find(|row| row.id == id)
     }

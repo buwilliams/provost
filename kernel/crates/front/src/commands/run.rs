@@ -5,7 +5,7 @@
 
 use crate::package::words_that_stand;
 use crate::detail::{dev_of, CommitRow, DevServes, Diff};
-use crate::frame::{At, CheckRow, Frame, Seen};
+use crate::frame::{At, CheckRow, FeatureRow, Frame, Seen};
 use crate::list::{opt, req, CommandKind, CommandSpec, FieldType, Who, PRODUCT};
 use crate::path::{Call, Front};
 use crate::refusal::Refusal;
@@ -83,6 +83,8 @@ struct PackageSent {
 struct RunPage {
     frame: Frame,
     run: RunRow,
+    /// All Features touched by this Run, including landed passes. Status is current.
+    work: Vec<FeatureRow>,
     package: Option<PackageSent>,
     events: Vec<RunEvent>,
     events_total: u64,
@@ -141,7 +143,20 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             Some(commit) => Some(front.diff_of(store, &seen, &commits, commit)?),
             None => None,
         };
+        let passes: std::collections::BTreeMap<_, _> = seen.rows.loops.iter()
+            .filter(|pass| pass.run.as_deref() == Some(id)).map(|pass| (&pass.id, pass.feature.as_ref())).collect();
+        let touched: std::collections::BTreeSet<_> = passes.values().copied().flatten().collect();
+        let work = seen.feature_rows(seen.rows.features.iter().filter(|feature| touched.contains(&feature.id)));
+        let checks = match task {
+            Some(task) => seen.check_rows_of_task(task, found.made_ms),
+            None => seen.rows.checks.iter().filter(|c| match &c.run {
+                Some(run) => run == id,
+                None => c.loop_id.as_ref().is_some_and(|pass| passes.contains_key(pass)),
+            })
+                .map(CheckRow::from).collect(),
+        };
         Ok(RunPage {
+            work,
             frame: seen.frame(&at),
             run: front.run_rows(store, &seen)?.row(&found)?,
             package,
@@ -149,7 +164,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             events_total,
             events_more,
             commits,
-            checks: task.map(|task| seen.check_rows_of_task(task, found.made_ms)).unwrap_or_default(),
+            checks,
             dev: dev_of(store, &seen)?,
             diff,
         })

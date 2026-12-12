@@ -150,11 +150,10 @@ fn stand_in_walk(bar: Option<&str>) -> (Value, Value) {
 #[test]
 fn the_stand_in_walk_gives_the_same_figures_and_the_same_record_as_before_the_bars() {
     let (before, plain) = stand_in_walk(None);
-    // The check the stand-in records names no bar, and is stored as it was before there were bars: the same
-    // fields, no more. So what every measure reads of it is what it read before.
+    // The plain check identifies its Run and has no bar.
     assert_eq!(
         plain,
-        json!({ "id": "CHK-1", "line": 1, "kind": "full", "name": "the tests", "speed_kind": null, "complete": true, "features": [{ "feature": "FEA-1", "passed": true }], "passed": 3, "failed": 0, "not_measured": 0, "outcome": null, "minutes": 0.02, "loop": "LOOP-1", "by": "stand-in", "at_ms": plain["at_ms"] }),
+        json!({ "id": "CHK-1", "run": "RUN-1", "line": 1, "kind": "full", "name": "the tests", "speed_kind": null, "complete": true, "features": [{ "feature": "FEA-1", "passed": true }], "passed": 3, "failed": 0, "not_measured": 0, "outcome": null, "minutes": 0.02, "loop": "LOOP-1", "by": "stand-in", "at_ms": plain["at_ms"] }),
     );
     let velocity = &before["velocity"];
     assert!(velocity["value"].is_number() && before["features"][0]["status"] == "done", "the walk gave figures to compare: {before}");

@@ -34,7 +34,7 @@ use crate::parts::doc::Doc;
 use crate::parts::lines::{self, Lines};
 use crate::parts::newthing::NewThing;
 use crate::parts::openclaude::OpenClaude;
-use crate::parts::runs::state_words;
+use crate::parts::runs::Runs;
 use crate::parts::{head, rows, work};
 use crate::place::Place;
 use crate::words::agent;
@@ -47,6 +47,7 @@ pub struct Feature {
     add: NewThing,
     doc: Doc,
     claude: OpenClaude,
+    runs: Runs,
     /// "Halt what runs here" is in flight.
     busy: bool,
     refusal: Option<String>,
@@ -57,7 +58,7 @@ pub struct Feature {
 
 pub fn page(place: &Place) -> Box<dyn Page> {
     let add = NewThing::new("task", json!({ "features": [place.thing.clone().unwrap_or_default()] }));
-    Box::new(Feature { lines: Lines::default(), add, doc: Doc::default(), claude: OpenClaude::default(), busy: false, refusal: None, again_busy: false, again_failure: None })
+    Box::new(Feature { lines: Lines::default(), add, doc: Doc::default(), claude: OpenClaude::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()), busy: false, refusal: None, again_busy: false, again_failure: None })
 }
 
 fn check_words(check: &str) -> &'static str {
@@ -128,21 +129,6 @@ fn at_work_short(page: &Value, label: &str, zone: &str) -> String {
         Some(pass) => format!("at work · {label} {}, since {}", pass.s("id"), time_of(pass.i("launched_ms"), zone)),
         None => "at work".to_owned(),
     }
-}
-
-/// Who is at work on the Feature, read from its open pass: "An agent is at work on it · loop LOOP-9, since
-/// 14:02 · in RUN-12, at work, 4 min". Empty where nothing is to be said.
-fn at_work(page: &Value, label: &str, now: i64, zone: &str) -> String {
-    let runs = page.list("runs");
-    if runs.is_empty() {
-        return if matches!(page.at("thing").s("status"), "planned" | "building") { "No agent is at work on it now.".to_owned() } else { String::new() };
-    }
-    let mut said = vec!["An agent is at work on it".to_owned()];
-    if let Some(pass) = open_pass(page) {
-        said.push(format!("{label} {}, since {}", pass.s("id"), time_of(pass.i("launched_ms"), zone)));
-    }
-    said.extend(runs.iter().map(|row| format!("in {}, {}", row.s("id"), state_words(row, now, zone))));
-    said.join(" · ")
 }
 
 /// One pass as a row: it has nothing of its own to open, so it opens its cells.
@@ -263,16 +249,9 @@ impl Feature {
             let item = Item::new(name);
             if at.is_null() { item.note("none") } else { item.note(format!("{} {}", at.s("id"), at.s("name"))).go(at.s("href")) }
         };
-        Screen::menu("More", vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new(format!("Runs ({})", page.list("runs").len())).note("at work on it now").sub("runs"), within("Its Outcome", outcome), within("Its Release", release)])
+        Screen::menu("More", vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new("Runs").note(format!("{} active · includes past work", page.list("runs").len())).act("runs:show"), within("Its Outcome", outcome), within("Its Release", release)])
     }
 
-    fn runs(&self, cx: &Cx) -> Screen {
-        let page = cx.data.at("page");
-        let label = cx.frame.at("banner").at("pace").text("label").unwrap_or("loop");
-        let said = at_work(page, label, cx.now_ms, cx.zone);
-        let items = page.list("runs").iter().map(|row| Item::new(row.s("id")).note(state_words(row, cx.now_ms, cx.zone)).go(row.s("href"))).collect();
-        Screen::items("Runs", items).say(if said.is_empty() { "No agent is at work on it now.".to_owned() } else { said })
-    }
 }
 
 impl Page for Feature {
@@ -284,6 +263,7 @@ impl Page for Feature {
         let page = cx.data.at("page");
         let mut effects = self.lines.took(lines::acts_of(cx, false).as_ref(), page.list("lines"));
         if let Some((product, _)) = product_of(cx.frame) {
+            effects.extend(self.runs.took(product, cx.place.line));
             effects.extend(self.doc.took(product, page.at("doc"), cx.place.line));
         }
         effects
@@ -305,7 +285,7 @@ impl Page for Feature {
             "passes" => Some(self.passes(cx)),
             "checks" => Some(self.checks(cx)),
             "more" => Some(self.more(cx)),
-            "runs" => Some(self.runs(cx)),
+            "runs" => Some(self.runs.screen(page.list("runs"), cx.now_ms, cx.zone)),
             _ => None,
         }
     }
@@ -332,6 +312,7 @@ impl Page for Feature {
             .or_else(|| self.claude.press(act, product, line, thing))
             .or_else(|| self.lines.press(act, acts.as_ref(), page.list("lines"), thing))
             .or_else(|| self.add.press(act, Some(product)))
+            .or_else(|| self.runs.press(act, product, line))
             .or_else(|| self.doc.press(act, product, page.at("doc"), line));
         if let Some(effects) = pressed {
             return effects;
@@ -365,6 +346,7 @@ impl Page for Feature {
             .answered(tag, &answer)
             .or_else(|| self.lines.answered(tag, &answer, acts.as_ref()))
             .or_else(|| self.add.answered(tag, &answer))
+            .or_else(|| self.runs.answered(tag, &answer))
             .or_else(|| self.doc.answered(tag, &answer, product, page.at("doc"), cx.place.line));
         if let Some(effects) = taken {
             return effects;

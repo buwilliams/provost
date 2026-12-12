@@ -39,6 +39,7 @@ mod reply;
 mod report;
 mod resume;
 mod run;
+mod run_report;
 mod run_start;
 mod runs;
 mod say;

@@ -168,16 +168,12 @@ pub fn outcome_standing(rows: &Rows, outcome: &str, at_ms: Ms) -> OutcomeStandin
         .collect();
     let features_total = features.len() as u32;
     let features_done = features.iter().filter(|(_, status)| *status == FeatureStatus::Done).count() as u32;
-    let newest_test = rows
-        .checks
-        .iter()
-        .filter(|check| check.kind == CheckKind::Acceptance && check.at_ms <= at_ms)
-        .filter(|check| check.outcome.as_deref() == Some(outcome))
-        .max_by_key(|check| check.at_ms);
+    let newest_test = rows.latest_acceptance(outcome, at_ms);
     let test = match newest_test {
         None => TestStanding::None,
-        Some(check) if check.all_passed() => TestStanding::Passed,
-        Some(_) => TestStanding::Failed,
+        Some(check) if check.acceptance_passed() => TestStanding::Passed,
+        Some(check) if check.failed > 0 || !check.features.iter().all(|f| f.passed) => TestStanding::Failed,
+        Some(_) => TestStanding::None,
     };
     // With no acceptance test it is not achieved: every Feature done is shown beside it, and is not the same.
     let achieved = features_total > 0 && features_done == features_total && test == TestStanding::Passed;
