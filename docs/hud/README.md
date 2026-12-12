@@ -2,11 +2,19 @@
 
 **Third proposal for the browser and terminal HUDs** · [Released design](../readme/hud.png) · [Interactive example](preview.html)
 
-A reader should be able to share a book in under a minute. Both sharing Features passed. **The reader took 75 seconds.** The agent is trying a faster lookup. You can leave it working.
+A reader should be able to share a book in under a minute. Both sharing Features passed. **The reader took 75 seconds.** The agent is trying a faster lookup.
 
 That’s the whole story a person should be able to pick up in one glance. The first proposal made people open a separate view to see the metrics and showed just one Outcome. This version starts with the [v0.5.0 HUD](https://github.com/buwilliams/provost/tree/v0.5.0) and changes what you see inside it.
 
 Open `docs/hud/preview.html` locally in Chrome. On GitHub, download the raw file first. Switch levels, surfaces and situations using the white strip above the example. All records are invented. The example lets you follow evidence and try navigation. It sends nothing, and configuration, conversation and operational actions stop at previews.
+
+## You can step away at any time
+
+The owner should never have to consult the HUD before closing it. Work continues within agreed limits. When a decision is needed, Provost saves progress and pauses the affected work. Independent work can continue. Silence grants no new authority.
+
+Show what is running, what is waiting and what will restart automatically. A subscription reset has a retry time. An unknown API rate leaves paid work paused. A question stays in **Needs you** until the owner returns. Cost and limits still show spending, uncertainty and remaining room.
+
+The released HUD has a separate leaving verdict. This proposal removes that verdict. Before changing the live HUD, verify that the kernel enforces these boundaries with the HUD closed, including during retries and restarts.
 
 ## One Product
 
@@ -14,7 +22,7 @@ Open `docs/hud/preview.html` locally in Chrome. On GitHub, download the raw file
 
 The first line gives the purpose in the owner’s words. The Release count tells you how much work is done. The rows show how much of that purpose people can actually achieve. **9 of 12 Features done** and **2 of 4 Outcomes met** answer different questions.
 
-Read across any row to compare the goal with the latest check. Follow sharing to either Feature or the shared Run report. Switch to **Incomplete check**. Two trials out of five leave the result unverified. Switch to **Decision**. Now the same missed goal requires your attention. A failed check alone needn’t interrupt you.
+Read across any row to compare the goal with the latest check. Follow sharing to either Feature or the shared Run report. Switch to **Incomplete check**. Two trials out of five leave the result unverified. Switch to **Decision**. Sharing now waits for your decision about guest access. A failed check alone needn’t interrupt you.
 
 ## Moving around
 
@@ -30,9 +38,9 @@ This version tries removing the zoom rail. Tabs take you to a collection, breadc
 
 ## All Products
 
-![Products with a named next step, comparable metrics and a second Product with no readings](products.png)
+![Products with a next step on each active Product, comparable metrics and a second Product with no readings](products.png)
 
-Keep the owner’s order and the same four columns for each Product. Name the Product in the headline update. Show the result most likely to affect a decision and link to the rest through the Product name. Leave missing readings blank with a dash. A Product with no work has no measured velocity.
+Keep the owner’s order and the same four columns for each Product. Keep the next step on the Product it belongs to. Show the result most likely to affect a decision and link to the rest through the Product name. Leave missing readings blank with a dash. A Product with no work has no measured velocity.
 
 ## Terminal
 

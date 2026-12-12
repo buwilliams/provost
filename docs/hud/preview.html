@@ -62,6 +62,8 @@ footer button:first-of-type{margin-left:auto}
 .primary{background:#362416;color:var(--paper)}
 .project{display:grid;grid-template-columns:1.65fr repeat(4,1fr);margin:15px 0}
 .project>button:first-child{padding:18px}
+.project .update{grid-column:1/-1;padding:14px 18px;border-top:1px solid var(--line)}
+.update small{margin-right:10px}
 .project p{margin-top:6px;font-size:14px}
 .project .metric{padding:17px 12px}.project .metric b{font-size:22px}
 dialog{border:1px solid #b09164;border-radius:12px;color:inherit;background:var(--paper);width:min(500px,94vw);padding:24px}
@@ -139,9 +141,9 @@ const situations=[
  ['75 seconds','Missed','Testing a faster way to find a friend, then timing the whole sharing flow again.','Testing faster lookup','No action needed'],
  ['48 seconds','Met','Sharing passed. The agent is now checking offline access.','Checking offline access','No action needed'],
  ['2 of 5 trials','Unverified','Two trials finished. Three more are needed before we can judge sharing.','Running remaining trials','No action needed'],
- ['75 seconds','Missed','Should readers be able to share without signing in? Sharing is paused until you decide.','Allow guest sharing?','1 decision'],
+ ['75 seconds','Missed','Should readers be able to share without signing in? Sharing is paused until you decide.','Paused · allow guest sharing?','1 decision'],
  ['75 seconds','Missed','Subscription limit reached. Sharing will retry automatically at 15:15 UTC.','Auto-retry at 15:15 UTC','Waiting'],
- ['75 seconds','Missed','The API rate is unknown. Review the rate before resuming paid work.','Paused · check API rate','Cost unknown'],
+ ['75 seconds','Missed','Paid work is paused until the API rate is confirmed.','Paused · check API rate','Cost unknown'],
  ['75 seconds','Missed','The agent stopped after saving its changes. Review RUN-018 before restarting.','Stopped · review RUN-018','Interrupted']
 ]
 const names=['Share a book in under 60 seconds','Find a saved book in under 10 seconds','Keep every shelf in sync','Read saved notes offline']
@@ -174,8 +176,9 @@ function product(nav){
  return top+content+'<footer><span>Record synced · 14:29 UTC</span>'+btn('Cost and limits')+btn('Try on DEV','DEV')+btn('Pause','Pause','btn')+btn('Halt','Halt','btn')+'</footer>'
 }
 function portfolio(){
- return '<h1>'+(attention?'Lantern needs your attention.':'Safe to leave.')+'</h1><p class="lead"><b>Lantern</b> · '+s[2]+'</p><div class="split"><h2>Your Products</h2><div class="flex">'+btn('+ New Product','New','btn')+btn('Bring in a Product','Bring','btn')+'</div></div>'+
- '<div class="project">'+btn('<h2>Lantern <i>›</i></h2><p>Keep a library and share books with friends.</p><p><b>Share in under 60s</b><br>'+s[0]+' · '+s[1]+'</p>','Product')+metrics()+'</div>'+
+ return '<div class="split"><h1>Your Products</h1><div class="flex">'+btn('+ New Product','New','btn')+btn('Bring in a Product','Bring','btn')+'</div></div>'+
+ '<div class="project">'+btn('<h2>Lantern <i>›</i></h2><p>Keep a library and share books with friends.</p><p><b>Share in under 60s</b><br>'+s[0]+' · '+s[1]+'</p>','Product')+metrics()+
+ btn('<small>'+(i===6?'Stopped':attention?'Paused':i===4?'Waiting':'In progress')+'</small> '+s[2],attention?'Needs you':'Runs','update')+'</div>'+
  '<div class="project">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+metrics(true)+'</div>'+
  '<footer>Records synced · 14:29 UTC'+btn('What changed','Changes')+btn('Halt everything','Halt everything','btn')+'</footer>'
 }
@@ -250,7 +253,7 @@ function terminal(narrow){
  btn('V +.116 behind','Velocity')+'  '+btn('P 42m','Pace')+'  '+btn('E Mar26','Estimate')+'  '+btn('! '+Number(attention),'Needs you'),
  rule]
  if(all){
- lines.splice(1,1,attention?'One Product needs you':'Safe to leave')
+ lines.splice(1,1,'Your Products · 2')
  lines.push(btn('2 Lantern','Product')+'   Library and book sharing','  V +.116 behind  P 42m  E Mar26  ! '+Number(attention),'  Share &lt;60s · '+s[0]+' · '+s[1],'  '+s[3],'',btn('3 Quill','Quill')+'     Capture notes on the go','  No work planned yet              ! 0',rule,'1 Needs you    9 More    h Halt everything','a New Product  b Bring   w Web')
  }else{
  lines.push('Keep a library and share books with friends.', 'Release 2 · 9/12 Features · '+(i===1?3:2)+'/4 Outcomes met','')
@@ -302,7 +305,7 @@ function records(){
  Pace:['42 minutes for the latest pass. Standard 60 minutes.',['Measures']],
  Estimate:['March 26 · Five days before the due date. Three Features remain. The estimate covers delivery. Check the Outcomes for acceptance.',['Releases','Outcomes']],
  'Needs you':[attention?s[2]:'No decision required. '+s[2],i===3?['Allow guests','Keep sign-in','Talk']:i===5?['Cost and limits']:['Runs']],
- 'Cost and limits':[(i===5?'API · Unknown rate. Total unavailable.':'Subscription · '+(i===4?'Retry at 15:15 UTC.':'No reported hold.'))+'\n'+(attention?'Review the hold before leaving.':'Safe to leave.'),['Configure','Runs']],
+ 'Cost and limits':[(i===5?'API · Unknown rate. Total unavailable.':'Subscription · '+(i===4?'Retry at 15:15 UTC.':'No reported hold.'))+'\n'+ (i===5?'Paid work is paused until the rate is confirmed.':i===4?'Sharing waits for the reset.':'No subscription limit is blocking work.'),['Configure','Runs']],
  More:['Lantern',['Docs','Changes','Configure','Cost and limits','Session','History','Variations','Report','Record']],
  Menu:['Products and installation',['Products','New','Bring','Sessions','Machines','Tokens','Sign out','Halt everything']],
  Configure:['Lantern · Scope, documents, agent, model and payment settings.',['Docs','Cost and limits']],
