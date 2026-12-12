@@ -62,7 +62,6 @@ footer button:first-of-type{margin-left:auto}
 .primary{background:#362416;color:var(--paper)}
 .project{display:grid;grid-template-columns:1.65fr repeat(4,1fr);margin:15px 0}
 .project .identity{padding:18px}
-.identity a{display:inline-block;font-size:14px;margin-top:10px}
 .identity button{display:block;width:100%}
 .identity button:hover h2{text-decoration:underline}
 .project .update{grid-column:1/-1;padding:14px 18px;border-top:1px solid var(--line)}
@@ -251,7 +250,7 @@ main .commands:has([data-op=save]) [data-op=stale]{order:-1;margin-right:auto}
 main .block .commands{padding-top:10px;border-top:1px solid var(--line)}
 main .next button[data-key=RUN-018]{font-weight:700}
 
-main :is(.commands,.subnav,.switch,footer)>:is(a,button),main .tools>.btn,main .text,main .record-tools summary,.identity a{
+main :is(.commands,.subnav,.switch,footer)>:is(a,button),main .tools>.btn,main .text,main .record-tools summary{
  display:inline-flex;align-items:center;justify-content:center;padding:6px 12px;min-height:34px;
  font:600 13px/1.4 system-ui,sans-serif;border:1px solid #ae9067;border-radius:6px;
  background:var(--paper);color:var(--ink);text-decoration:none;letter-spacing:normal;text-transform:none
@@ -300,9 +299,8 @@ main{container-type:inline-size}
  .tools{max-width:100%}
 }
 .project .identity{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:0}
-.identity button{padding:16px 18px 0;flex:1}
+.identity button{padding:16px 18px;flex:1}
 .identity button:after{position:absolute;inset:0;content:''}
-.identity a{z-index:1;margin:0 18px 16px}
 .identity:has(button:hover),.identity:has(button:focus-visible){background:#f6e9d0}
 .identity button:hover,.identity button:hover h2{ text-decoration:none }
 .identity button:focus-visible:after{outline:3px solid #ae6e23;outline-offset:-3px}
@@ -461,7 +459,7 @@ function product(nav){
  '<p class="lead">Help readers keep a personal library and share books with friends.</p><div class="metrics">'+metrics()+'</div>'+
  nav
  const content=page==='Product'?
- '<div class="split"><h2>Outcomes</h2><span class="muted">'+countMet()+' of 4 met · '+btn(changeLabel(),'Changes','text')+'</span></div>'+
+ '<div class="split"><h2>Outcomes</h2><span class="muted">'+countMet()+' of 4 met · '+btn(changeLabel(),unseen('Management')&&!unseen('Changes')?'Management':'Changes','text')+'</span></div>'+
  '<div class="sheet"><div class="labels"><small>What you wanted</small><small>Latest check</small><small>Result</small></div>'+
  rows.map(([goal,result,status,color],n)=>btn('<b><span class="key">'+recordKey(keys[n])+'</span>'+goal+'</b><span>'+result+'</span><span class="badge '+color+'">'+status+'</span><i>›</i>',keys[n],'row'+(!n&&i!==1?' focus':''))).join('')+'</div>'+
  '<div class="next"><small>'+btn('RUN-018 ›','RUN-018')+' &nbsp; · &nbsp; '+(attention?'Needs you':i===4?'Waiting':'Now')+'</small>'+s[2]+(attention?' '+btn('Review','Needs you','text'):'')+'</div>':
@@ -478,18 +476,19 @@ function changesFor(k){
 function unseen(k){return seen.has(k)?0:changesFor(k).length}
 function changeLabel(){
  const count=unseen('Changes')+unseen('Management')
- return count?count+' unseen changes':'All changes seen'
+ return count?'Review changes ('+count+' new)':'Review changes'
 }
 function changeTabs(){
  return '<div class="subnav">'+link('Changes','Product · '+unseen('Changes')+' unseen')+
  link('Management','Plan · '+unseen('Management')+' unseen')+'</div>'
 }
+function outcomeSummary(){return countMet()+' of '+rows.length+' Outcomes met'}
 function portfolio(){
  if(part==='empty')return notice('Start with a description, a specification or an existing repository.')+commands(browse('New'),browse('Bring'))
  return '<div class="split"><h1>Your Products</h1><div class="flex">'+btn('+ New Product','New','btn')+btn('Bring in a Product','Bring','btn')+'</div></div>'+
- '<div class="project"><div class="identity">'+btn('<h2>Lantern <i>›</i></h2><p>Keep a library and share books with friends.</p><p><b>'+rows[0][0]+'</b><br>'+rows[0][1]+' · '+rows[0][2]+'</p>','Product')+link('Changes',changeLabel())+'</div>'+metrics()+
+ '<div class="project"><div class="identity">'+btn('<h2>Lantern <i>›</i></h2><p>Keep a personal library and share books with friends.</p><p><b>'+outcomeSummary()+'</b></p>','Product')+'</div>'+metrics()+
  btn('<small>'+(i===6?'Stopped':attention?'Paused':i===4?'Waiting':'In progress')+'</small> '+s[2],attention?'Needs you':'Runs','update')+'</div>'+
- '<div class="project"><div class="identity">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+partLink('changes','No changes yet','Quill')+'</div>'+metrics(true)+'</div>'+
+ '<div class="project"><div class="identity">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+'</div>'+metrics(true)+'</div>'+
  '<footer>Records synced · 14:29 UTC</footer>'
 }
 const tabs=['Product','Outcomes','Releases','Features','Runs','Deploy','Docs','More']
@@ -891,7 +890,7 @@ function setupBrowser(){
  add('Products','Your Products',null,portfolio)
  add('Product','Lantern','Products',()=>product(''))
  add('Quill','Quill','Products',()=>['Velocity','Pace','Estimate','Needs you'].includes(part)?
-  panel(part,(part==='Needs you'?'No decisions are waiting.':'No work planned yet. There is no '+part.toLowerCase()+' to show.')+commands(link('Quill','Back to Quill'))):part==='changes'?panel('Quill · Changes','No Product or plan changes to review yet.'+commands(link('Quill','Back to Quill'))):partLink('changes','No changes yet')+notice('Capture notes on the go. No work planned yet.')+localFields('Describe the first Outcome',fields(['Goal','','long'],['How will you check it?','']))+commands(btn('Talk to the Agent','Talk','text')))
+  panel(part,(part==='Needs you'?'No decisions are waiting.':'No work planned yet. There is no '+part.toLowerCase()+' to show.')+commands(link('Quill','Back to Quill'))):part==='changes'?panel('Quill · Changes','No Product or plan changes to review yet.'+commands(link('Quill','Back to Quill'))):commands(partLink('changes','Review changes'))+notice('Capture notes on the go. No work planned yet.')+localFields('Describe the first Outcome',fields(['Goal','','long'],['How will you check it?','']))+commands(btn('Talk to the Agent','Talk','text')))
  add('Welcome','Set up Provost',globalRoot,()=>panel('Choose an agent','Use a local agent already signed in on this machine.'+fields(['Agent',['Codex','Claude Code']],['Model',['Agent default','Custom']],['Payment',['Subscription','API']],['Start work',['Wait for my direction','Start on creation']])+commands(browse('Products~empty','Continue','primary'),link('Sign in'))))
 
  form('New','New Product','Products','Describe the result you want. Provost will draft a plan for review.',
@@ -1141,7 +1140,7 @@ function terminal(narrow){
  rule]
  if(all){
  lines.splice(1,1,'Your Products · 2')
- lines.push(btn('2 Lantern','Product')+'   Library and book sharing','  V +.116 behind  P 42m  E Mar26  ! '+Number(attention),'  '+(revised('Sharing')?'Sharing · Revised goal · Unverified':'Share &lt;60s · '+s[0]+' · '+s[1]),'  '+s[3],btn('  '+changeLabel(),'Changes'),'',btn('3 Quill','Quill')+'     Capture notes on the go','  No work planned yet              ! 0','  No changes yet',rule,'1 Needs you    9 Menu','a New Product  b Bring   w Web')
+ lines.push(btn('2 Lantern','Product')+'   Library and book sharing','  V +.116 behind  P 42m  E Mar26  ! '+Number(attention),'  '+outcomeSummary(),'  '+s[3],'',btn('3 Quill','Quill')+'     Capture notes on the go','  No work planned yet              ! 0',rule,'1 Needs you    9 Menu','a New Product  b Bring   w Web')
  }else{
  lines.push('Keep a library and share books with friends.', 'Release 2 · 9/'+releaseSize()+' Features · '+countMet()+'/4 Outcomes met','')
  if(!narrow)lines.push('VELOCITY  ▇▆▆▄▅▃▄▂▂▃▁▂      PACE  ▇█▆▇▅▄▅▄▄▃▄▃      DUE  Mar 31 · '+(releaseSize()-9)+' left','')
@@ -1151,7 +1150,7 @@ function terminal(narrow){
  const value=revised(keys[n])?'Check needed':narrow&&n===2?'12/12 match':result
  lines.push(btn(name,keys[n])+' '.repeat((narrow?16:45)-name.replace('&lt;','<').length)+value.padEnd(narrow?17:24)+'<span class="'+color+'">'+status+'</span>')
  })
- lines.push('',btn('RUN-018','Runs')+' · '+s[3],s[4],rule,'1 Needs you   2 Changes    3 Outcomes','4 Releases    5 Runs       6 Measures','7 Limits      8 Configure  9 More  f Docs','u Pause  h Halt  c Session  d DEV','Tab Talk     Esc Products')
+ lines.push('',btn('RUN-018','Runs')+' · '+s[3],s[4],rule,'1 Needs you   2 Changes ('+(unseen('Changes')+unseen('Management'))+')   3 Outcomes','4 Releases    5 Runs       6 Measures','7 Limits      8 Configure  9 More  f Docs','u Pause  h Halt  c Session  d DEV','Tab Talk     Esc Products')
  }
  return '<div id="console"><pre style="width:'+w+'ch;box-sizing:content-box;padding:1ch;background:#1e150f;min-height:'+(narrow?20:24)+'lh">'+lines.join('\n')+'</pre></div>'
 }
