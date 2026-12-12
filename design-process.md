@@ -1,6 +1,6 @@
 # The design process
 
-The author has been thinking about the design process for Provost. Perhaps, he says, it can be compressed into six steps. This page gives the steps, and then the kind of system he says follows from them. The words in quotation marks are his. What Provost is, and the story behind it, are in the [README](README.md).
+The author has been thinking about the design process for Provost. Perhaps, he says, it can be compressed into six steps. This page gives the steps, and then the kind of system he says follows from them. The words in quotation marks are his. See [what Provost does](README.md) and [the story behind it](background.md#the-story).
 
 > As artificial intelligence becomes more capable, humans should be able to accomplish more with less effort while retaining their understanding and authority over the work.
 
@@ -20,7 +20,7 @@ An interface is where two actors meet. Three actors in a row give two of them:
 Human <- (Human Interface) -> Provost <- (Agent Interface) -> Agent
 ```
 
-The human interface is between the person and Provost. The agent interface is between Provost and the agents. What each is made of is in the README, under [The two interfaces](README.md#the-two-interfaces).
+The human interface is between the person and Provost. The agent interface is between Provost and the agents. See [The two interfaces](background.md#the-two-interfaces) for what each contains.
 
 ### 3. Determining the jobs to be done, for both actors and interfaces
 
@@ -32,7 +32,7 @@ As agents improve, revisit who does each job. An agent can judge how to achieve 
 
 Design the contract around two questions. Can you see how the work relates to what you asked for? From any point, can you tell where you are, find the details and return to the larger goal?
 
-In Provost, people and agents share the same levels (Product > Outcomes > Releases > Features > Tasks) and two metrics, Velocity and Pace. The README has it in full, under [The contract](README.md#the-contract).
+In Provost, people and agents share the same levels (Product > Outcomes > Releases > Features > Tasks) and two metrics, Velocity and Pace. See [The contract](background.md#the-contract) for how they fit together.
 
 ### 5. Designing the HUD for the person
 
