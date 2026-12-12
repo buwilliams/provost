@@ -1,8 +1,31 @@
 # The jobs to be done
 
-**Read and approved by the owner on 2026-12-07 (item 68), after his corrections (items 65 to 67).** Five jobs were added afterwards at his word: Provost brings in an existing Product (item 95), he debugs technical issues and dives deep into technical details (item 98), he initiates, checks and chooses variations (item 105), Provost provides the right context for the agent (item 119; he said more of it in item 190, and the row carries his words), and Provost and the agents handle the complex development, build and infrastructure needs of large Products (item 127). A job of the agents was added at his word after that: to report back to Provost (items 199 and 200). It was written on 2026-12-07 by the session that held the conversation, as the first of the two things the conversation owes (items 35 and 61 of the record of decisions, which is kept privately). Each job he stated is given with its item number. Beside it is what a month of his real work shows (two studies kept in the project's private record: one of 1,173 of his entries in the Proprietary Project's sessions over a month, and one of its loops). Where the record adds a job he did not say, or disagrees, the page says so. Lines marked *(reading)* are the session's, not his.
+Provost gives a person a consistent way to direct increasingly autonomous agents. As agents get better, you can leave more of the work to them. You still need to tell them what matters, understand what is happening and change course.
 
-The three parts: **Human + Provost + Agents** (items 46 and 69).
+**The contract and the human interface are equally important.** The contract preserves what you mean. The HUD lets you express it, see what the agents understood and correct them. You can start with a business ambition, look closely at one button and return to the whole Product without explaining yourself again.
+
+| Who | What they are responsible for |
+|---|---|
+| **You** | Decide what is worth doing, what you will commit to it and whether the result is valuable. |
+| **Provost** | Preserve your intent and authority, keep a reliable record and make the work easy to understand and steer. |
+| **Agents** | Work out how to achieve what you want, do the work, keep checking the result against your intent and advise you. |
+
+The Provost Agent interprets what you say. A coordinating agent decides which work to start next. Provost supplies the context, applies permissions and records what started.
+
+## How the jobs fit together
+
+Suppose you say, “A new reader should be able to share a book in under a minute.”
+
+1. An agent works out how to test that promise and plans the work. Provost keeps your words alongside the agent's interpretation.
+2. All four Features are done. A new reader takes 90 seconds. The agent discovers that most of the time goes into finding the sharing controls.
+3. The HUD can now tell you, “All four Features are done. Sharing takes 90 seconds against your one-minute goal. We're moving Share onto the reading screen and will time it again.”
+4. You can let that work continue or say, “Keep the reading screen free of controls.” The agent revises the approach. Provost carries both instructions forward.
+
+You can judge the result yourself at any point. You never had to turn your request into four Features or ask four agents for updates.
+
+## Where the evidence comes from
+
+The tables describe the intended jobs. The evidence comes from a month of the owner's work on an earlier project (1,173 entries and a study of its development loops) and early Provost trials. The numbers in parentheses refer to the original decisions in the private record. The owner clarified the division of work on December 12, 2026. The studies predate that clarification.
 
 ## 1. The owner's jobs
 
@@ -26,34 +49,38 @@ An intervention is any act of his that changes what the agents will do; looking 
 
 ## 2. Provost's jobs
 
-| The job, as he stated it or took it from the record | What the record shows |
+| What Provost does | Why it matters |
 |---|---|
-| **Show the HUD:** his Products, their Velocity and Pace, their estimates for completion, at a glance, and whether an intervention is needed (35, 36). | Velocity and Pace both appeared during the month, because he could not see what he needed. After the note that set it, Velocity still had to be asked for at check-ins 3 more times. |
-| **Present the project management, organized:** Product > Outcomes > Releases > Features > Tasks (49). **Hold still** (50). | One skeleton of the method held through every rewrite; the names changed more than the frame. |
-| **Show what was changed**, so he can go and vet it (52, 53). | See "Vet" above. |
-| **Be the single counterpart** (46). | In the last week he ran several short sessions and carried between them by hand (16 of 19 hand-overs). "Ignore message from the other session, it was doing the wrong thing." |
-| **Handle the project management, the metrics, the specs and their organization** (36). | The agent drafted every rewrite; he chose the order. Unasked, it also added: by its own note it had "added new rules beside the old ones and created ten contradictions". |
-| **Coordinate the agents** (37). | Over a thousand workflow launches and a few hundred agent launches from the main sessions in the month; more than half of the turns were started by finished work, not by him. |
+| **Make the work understandable at a glance.** Show what changed, how close each Product is to its Outcomes, Velocity, Pace, estimates and what needs attention (35, 36). | Velocity and Pace both appeared during the month, because he could not see what he needed. After the note that set it, Velocity still had to be asked for at check-ins 3 more times. |
+| **Keep the structure stable.** Let him move between Product, Outcomes, Releases, Features and Tasks (49, 50). | One skeleton of the method held through every rewrite; the names changed more than the frame. |
+| **Let him inspect and steer the work.** Show what changed, where to try it and how to correct, redirect, pause or resume it at the level he chooses (41, 52, 53). | See "Vet" above. |
+| **Give him one place to work across agents, models and sessions.** Keep the same terms and controls in the browser and terminal (46, 66). | In the last week he ran several short sessions and carried between them by hand (16 of 19 hand-overs). "Ignore message from the other session, it was doing the wrong thing." |
+| **Maintain the contract and the record.** Keep his words, agent interpretations, specifications, decisions and changes distinct. Preserve what was agreed and why (36). | The agent drafted every rewrite; he chose the order. Unasked, it also added: by its own note it had "added new rules beside the old ones and created ten contradictions". |
+| **Support coordination.** Give agents the current state of shared work, carry instructions and findings between them and record who took what work (37). | Over a thousand workflow launches and a few hundred agent launches from the main sessions in the month; more than half of the turns were started by finished work, not by him. |
 | **Remember, so that he says a thing once** (66). | 88 prompts say again what was already told because the agent did or proposed otherwise; in 12 of 18 read, the agent conceded and named the document that held it. Carrying state by hand (pasting the agent's own words back, hand-overs, after a crash) is 154 prompts and a third of all the characters he sent. "we shouldn't rely on session memory." |
-| **Weigh whether a rule, a check or a step is worth its cost here** (66). | This is where the record puts the judgment he spoke of in item 30. He stepped in unasked at least 72 times; 55 were already running, for a median of 33 minutes and 10 for more than a day. The kinds: worked inside the wrong frame (16), added checks or machinery nobody asked for (15), held a rule past its purpose (15), left the agreed method (11), sat still when work was ready (9), wrote in words he could not follow (6). In 30 of the 72 his question was the same one: is this worth what it costs here. At the working agents the loop study found such misjudgment rare (1 or 2 of 65 findings): it sits with whoever plans and coordinates. |
-| **Call for him rarely, and for what is his** (66). | "Calling for an intervention" is not asking more. His notes to the agent say "do less; weigh it; no added layers" 17 times, "ask me less" 8 times, "you should have asked or stopped" 3 times. |
-| **Place what he says at its level** (35, 66). | Three rules written to cure one misjudgment later caused another: "main moves only on a green gate" later held dozens of features for a miss of a few milliseconds. The agent's own words: "when corrected I tend to flip to the opposite rule instead of holding the sensible middle". |
-| **Keep going, and keep the machine alive** (66). | 124 entries (11%) are crashes, restarts, logins, keys and settings; 53 only say "go on". One night 354 minutes passed with nothing running because the agent had decided to wait for him. |
-| **Speak in his words** (66). | See "Look closer" above. |
-| **Study, formalize and configure a Product he initiates:** a new one, or an existing one brought in (95). | Not in the record: no existing product has been brought in yet. He names the first use: "once this project is complete I'll want to use it for [the Proprietary Project] and upcoming projects." |
+| **Keep work running within the agreed limits.** Preserve the state needed to recover after interruptions (66). | 124 entries (11%) are crashes, restarts, logins, keys and settings; 53 only say "go on". One night 354 minutes passed with nothing running because the agent had decided to wait for him. |
+| **Protect his authority.** Apply permissions and agreed limits. Keep recommendations, provisional choices and his decisions distinct. | He wanted to vet choices while work continued on a default (63, 64). |
+| **Measure progress consistently.** Compute Velocity and Pace from the record. Show estimates, completed work and evidence for each Outcome separately. | He needed both a forecast for funders and a way to try the result himself. |
 | **Provide the right context for the agent**, and simple information on where to find more (119). The contract applies between Provost and the agents as it does between him and Provost, and "the context that is provided to agents is probably the most important part of the hand-off": it can determine how fast and effective the agents are (190). The ways it fails, as he names them: an incorrect understanding of the agent's role; too much context, which slows an agent down, confuses it or gives it contradictory statements; insufficient instructions; a myopic view of the situation, so that systemic issues cannot be resolved; insufficient privileges or too many rules (190). "This is part of the value of the structure having levels": the levels help context management "for both the human and the agents" (191). | Not measured by either study, and the one figure the record has points the other way: by the loop study, perfect context would have saved only a few percent of a loop's time, most of which was inside build and check commands. That figure is of time, not of whether the work was right. Provost's own first build shows several of his failure modes: an audit he ordered found that a working agent's brief was about one fifth the work and four fifths rules, with 14 to 20 prohibitions in each; that the study's agent was told to raise an ask for each of its judgements; and that agents were told not to use logins the machine already had. In the Proprietary Project the plain documents sat in the repository beside the code. He said the job when he put Provost's ordinary documents on the provost branch, in one place (items 118, 119), and said how much rests on it in item 190. |
-| **Handle the complex development, build and infrastructure needs of large Products**, with the agents (127). | The Proprietary Project is the case he names: "it has build machines on fly.io to help with performance." Neither study measured this as a job of a counterpart. |
+| **Give agents access to the machines and tools authorized for a Product** and keep the record across machines (127). | The Proprietary Project is the case he names: "it has build machines on fly.io to help with performance." Neither study measured this as a job of a counterpart. |
 
 ## 3. The agents' jobs
 
-| The job, as he stated it | What the record shows |
+| What agents do | Why it matters |
 |---|---|
-| **Implement the software** (37), "better and sooner than any team of humans or agents could" without this framework (38, 40). | Thousands of commits and most of the product's features done in the month. A loop took well over an hour at the median against his standard of 60 minutes; most of an agent's time was inside build and check commands run one after another, and perfect context would have saved only a few percent (loop study). |
+| **Understand his intent.** Interpret his words in context, place them at the right level and explain what will change (35, 66). | Three rules written to cure one misjudgment later caused another: "main moves only on a green gate" later held dozens of features for a miss of a few milliseconds. The agent's own words: "when corrected I tend to flip to the opposite rule instead of holding the sensible middle". |
+| **Study a new or existing Product.** Turn intent into specifications and configure the work for that Product (95). | Not in the record: no existing product has been brought in yet. He names the first use: "once this project is complete I'll want to use it for [the Proprietary Project] and upcoming projects." |
+| **Plan and coordinate.** Choose an approach, break the work down, sequence it, assign it to agents and bring their results together (37). | Over a thousand workflow launches and a few hundred agent launches from the main sessions in the month; more than half of the turns were started by finished work, not by him. |
+| **Choose and improve the development process.** Investigate delays and repeated failures. Weigh the cost of each rule, check and step within the agreed constraints (66). | This is where the record puts the judgment he spoke of in item 30. He stepped in unasked at least 72 times; 55 were already running, for a median of 33 minutes and 10 for more than a day. The kinds: worked inside the wrong frame (16), added checks or machinery nobody asked for (15), held a rule past its purpose (15), left the agreed method (11), sat still when work was ready (9), wrote in words he could not follow (6). In 30 of the 72 his question was the same one: is this worth what it costs here. At the working agents the loop study found such misjudgment rare (1 or 2 of 65 findings): it sits with whoever plans and coordinates. |
+| **Keep comparing the result with what he wants.** Test the Outcome as the work changes. Challenge the plan or the test if it misses the point. Investigate gaps, correct what is in scope and recommend a change of direction when needed. | He found problems by using the product. Some findings traced back to the plan itself (52, 53). |
+| **Anticipate decisions.** Explain the options, consequences and recommendation in time for him to act. Continue authorized work where possible (63, 64, 66). | "Calling for an intervention" is not asking more. His notes to the agent say "do less; weigh it; no added layers" 17 times, "ask me less" 8 times, "you should have asked or stopped" 3 times. |
+| **Communicate in his words.** Tell him what matters at the level he is looking at. Give him the detail when he asks (66). | See "Look closer" above. |
+| **Build and test the software** (37), "better and sooner than any team of humans or agents could" without this framework (38, 40). | Thousands of commits and most of the product's features done in the month. A loop took well over an hour at the median against his standard of 60 minutes; most of an agent's time was inside build and check commands run one after another, and perfect context would have saved only a few percent (loop study). |
 | **Manage the infrastructure** (37). | At least 9 times an agent needed what only he could give: a login, a secret, a passkey, a restart. |
-| **Handle the complex development, build and infrastructure needs of large Products**, with Provost (127). | The Proprietary Project is the case he names: "it has build machines on fly.io to help with performance." |
-| **Report back to Provost:** what was done, what was found, what is still owed, and what only he can settle, as the work goes, so that Provost can keep the record and the measures and he does not have to ask (199, 200). | Not measured by either study. Provost's own first trials show what happens without it: agents recorded checks that named no Feature, so Velocity had nothing to count; and what a helper told the session that started it was written down nowhere. |
+| **Choose how to build and operate large Products** using the machines and tools available through Provost (127). | The Proprietary Project is the case he names: "it has build machines on fly.io to help with performance." |
+| **Report back to Provost as work proceeds.** Record what changed, the evidence, what remains uncertain or unfinished, the next action and what only he can settle (199, 200). | Not measured by either study. Provost's own first trials show what happens without it: agents recorded checks that named no Feature, so Velocity had nothing to count; and what a helper told the session that started it was written down nowhere. |
 
-Agents that saw a problem reported it, as their instructions ordered, and the method filed the report for a later batch; one took two batches to fix, another three (loop study). *(reading: what a working agent reports is Provost's to weigh and, where it is his, to put in front of him the same day.)*
+Agents that saw a problem reported it, as their instructions ordered, and the method filed the report for a later batch; one took two batches to fix, another three (loop study). The coordinating agent weighs the finding and decides what to do next. Provost keeps it visible and brings decisions that need the owner to his attention.
 
 ## 4. What neither study could show
 

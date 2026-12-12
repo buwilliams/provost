@@ -17,7 +17,7 @@
 
 **Install:** `curl -fsSL https://raw.githubusercontent.com/buwilliams/provost/main/install.sh | sh`, then type `provost`. Or hand [RUNBOOK.md](RUNBOOK.md) to your coding agent to build it from source.
 
-Provost stands between a person who builds software products and the AI agents that build them: **You + Provost + Agents**. Provost keeps the project management, the metrics and the specs, and coordinates the agents. The agents write the software and run the infrastructure. The person sees and steers all of it through one interface, a HUD (heads-up display): each product, how it is going, and whether they need to step in.
+**You + Provost + Agents.** You decide what is worth building and how much time and money to commit. Agents interpret your intent, plan and coordinate the work, build and run the software, and check whether it does what you wanted. Provost keeps your instructions, decisions and evidence together. Its heads-up display (HUD) lets you see how each Product is going and steer the work, from a whole Outcome down to one button.
 
 It exists because all of this can already be done with coding agents, at too high a cost in effort.
 
@@ -53,6 +53,8 @@ In Provost the interface is two things, the contract and the HUD:
 - **The HUD** is what makes the effort low and comprehension easy.
 
 The contract has one purpose: "The goal of the contract is to express human intent." It has levels because intent does: "User intent has levels (zoom in and out) so does the contract have levels." With a well-defined purpose, the one contract can be "human-friendly while also being an effective way to pass intent to agents".
+
+The two are equally important. As agents take on more work, you still need to see what they understood, judge the result and change direction. The [jobs](jobs.md) show how that works.
 
 The contract sits under the roles and the jobs, "importantly and probably hidden". In software development it has two parts:
 

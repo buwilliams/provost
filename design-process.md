@@ -6,7 +6,7 @@ The author has been thinking about the design process for Provost. Perhaps, he s
 
 ### 1. Naming the actors: person, Provost, and agents
 
-An actor is anyone, or anything, that does part of the work. Here there are three: the person who builds software products, the AI agents that write the software, and Provost, the one counterpart between them. The README writes it as **You + Provost + Agents**.
+An actor is anyone, or anything, that does part of the work. Here there are three: the person who sets the direction and judges the value of the result, the agents that plan, coordinate, build and evaluate the work, and Provost, which preserves the contract and gives the person one place to understand and steer the work. The README writes it as **You + Provost + Agents**.
 
 ### 2. Naming the interfaces between actors: the human interface and the agent interface
 
@@ -21,6 +21,8 @@ The human interface is between the person and Provost. The agent interface is be
 ### 3. Determining the jobs to be done, for both actors and interfaces
 
 A job to be done is something an actor needs to get done, stated plainly, before anything is built to do it. In the author's words, "the jobs to be done illuminates where each job that needs to be done lives". For Provost they are listed in [jobs.md](jobs.md), for the person, for Provost and for the agents, each set beside a month of real work.
+
+As agents improve, revisit who does each job. An agent can judge how to achieve an Outcome and recommend changing the plan. Provost keeps the original request, the recommendation and the decision available to everyone who needs them. The human can see and change the direction at any level.
 
 ### 4. Designing a contract that works for all actors
 
