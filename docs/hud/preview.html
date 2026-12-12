@@ -30,7 +30,7 @@ h2{font-size:25px}h3{font-size:21px}
 p,small,.label,th{color:var(--dim)}
 .lead{margin:7px 0 21px;font-size:17px}
 .metrics,.sheet,.project{background:var(--paper);border:1px solid var(--line);border-radius:9px;overflow:hidden}
-.metrics{display:grid;grid-template-columns:repeat(4,1fr)}
+.metrics{margin-bottom:20px;display:grid;grid-template-columns:repeat(4,1fr)}
 .metric{padding:16px 18px;display:flex;flex-direction:column;gap:5px}
 .metric+.metric,.project .metric{border-left:1px solid var(--line)}
 .metric b{font:600 26px/1.25 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.9px}
@@ -38,7 +38,7 @@ p,small,.label,th{color:var(--dim)}
 .metric svg{width:100%;max-width:180px;height:35px}
 .metric p,.muted,footer{font-size:13px;color:var(--dim)}
 .metric:hover,.project>button:hover,.link:hover{background:#f6e9d0;text-decoration:none}
-nav{gap:clamp(12px,1.7vw,34px);margin:15px 0 22px;border-bottom:1px solid #bea580;flex-wrap:wrap;font-size:14px}
+nav{gap:clamp(12px,1.7vw,34px);margin:-14px 0 22px;border-bottom:1px solid #bea580;flex-wrap:wrap;font-size:14px}
 .sheet{margin:12px 0 15px}
 .project i{font:22px Georgia;color:#926431}
 .badge{font-size:12px;padding:4px 9px;border-radius:5px;background:#eee5d2;justify-self:start;font-weight:600;color:var(--dim)}
@@ -144,7 +144,7 @@ header{font-size:13px}header strong{font-size:11px}header .btn{font-size:12px;pa
 main{padding:16px 12px}.metrics,.project{grid-template-columns:repeat(2,minmax(0,1fr))}
 .metric:nth-last-child(-n+2){border-top:1px solid var(--line)}
 .metric svg{height:24px}.metric{gap:3px}.lead{font-size:15px;margin-bottom:12px}
-nav{gap:12px;font-size:13px;margin:8px 0 15px}nav a{padding:5px 0}
+nav{gap:4px 12px;font-size:13px;margin:-6px 0 15px}nav a{padding:5px 0}
 h1{font-size:29px}h2{font-size:22px}.split{flex-wrap:wrap;gap:7px}footer button:first-of-type{margin:0}
 #console{font-size:min(2.03vw,15px);padding:.4em}
 }
@@ -482,10 +482,10 @@ function needsYou(){
 function product(nav){
  const home=page==='Product'||page==='Needs you'
  const changes=btn(changeLabel(),unseen('Management')&&!unseen('Changes')?'Management':'Changes','btn')
- const top='<div class="split"><div class="flex"><h1>Lantern</h1>'+showDev()+'</div>'+
+ const top=nav+'<div class="split"><div class="flex"><h1>Lantern</h1>'+showDev()+'</div>'+
  (home?changes:btn('REL-002 · '+progress()+' ›','Release 2','muted'))+'</div>'+
  '<p class="lead">Help readers keep a personal library and share books with friends.</p>'+
- (home?overview():'<div class="metrics">'+metrics()+'</div>')+nav
+ (home?overview():'<div class="metrics">'+metrics()+'</div>')
  const content=home?needsYou():section()
  const control=part==='pause'?panel(paused?'Resume Lantern':'Pause Lantern',(paused?'Allow new work within the existing limits.':'Current work can finish. No new Run will start.')+commands(action(paused?'Resume work':'Pause new work','pause','btn primary'),link('Product','Cancel'))):''
  return top+control+(paused?notice('New work paused · Current Runs can finish.'):'')+content+'<footer><span>Record synced · 14:29 UTC</span>'+btn('Cost and limits')+partLink('pause',paused?'Resume':'Pause','Product')+btn('Halt','Halt','btn')+'</footer>'
