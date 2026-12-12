@@ -242,7 +242,6 @@ main .commands>.muted{order:-1;margin-right:auto}
 main .commands .primary{order:1}
 main .commands:has([data-op=save]) [data-op=stale]{order:-1;margin-right:auto}
 main .block .commands{padding-top:10px;border-top:1px solid var(--line)}
-main .next button[data-key=RUN-018]{font-weight:700}
 
 main :is(.commands,.subnav,.switch,footer)>:is(a,button),main .tools>.btn,main .text,main .record-tools summary{
  display:inline-flex;align-items:center;justify-content:center;padding:6px 12px;min-height:34px;
@@ -327,7 +326,6 @@ main .tools .record-tools .jump{z-index:4}
 .overview .metric:nth-child(4){border-left:0}
 .overview progress{width:100%;height:9px;accent-color:var(--pine);margin:5px 0}
 .request{margin:0 0 16px;background:#fff2dc;border-left-color:var(--rust)}
-.request small{color:var(--rust)}
 @container (max-width:580px){
  .overview .metric{padding:10px 7px}
  .overview .metric:after{display:none}
@@ -473,17 +471,22 @@ function overview(){
  const cards=productProgress().map(([key,done,total,verb])=>btn(
   '<small>'+key+'</small><b>'+done+' of '+total+' <em>'+verb+'</em></b>'+
   '<progress aria-hidden="true" value="'+done+'" max="'+total+'"></progress>',key,'metric')).join('')
- const request=attention?'<div class="next split request"><div><small>Needs you</small>'+s[2]+'</div>'+btn('Review','Needs you','btn primary')+'</div>':''
- return request+'<div class="metrics overview">'+cards+metrics({overview:true})+'</div>'
+ return '<div class="metrics overview">'+cards+metrics({overview:true})+'</div>'
+}
+function needsYou(){
+ const review=i===3?'Decision':i===5?'Rate':'Recovery'
+ const prompt=i===6?'Work stopped. Review the saved changes before restarting.':s[2]
+ const pending=attention?'<div class="next split request"><div>'+prompt+'</div>'+browse(review,'Review','primary')+'</div>':'<p>Nothing needs your attention.</p>'
+ return pending+(part==='answered'?panel('Mar 19 · Keep shelves private','Sharing a title never exposes the shelf.'+commands(link('What stands'),link('History'))):'')
 }
 function product(nav){
- const home=page==='Product'
+ const home=page==='Product'||page==='Needs you'
  const changes=btn(changeLabel(),unseen('Management')&&!unseen('Changes')?'Management':'Changes','btn')
  const top='<div class="split"><div class="flex"><h1>Lantern</h1>'+showDev()+'</div>'+
  (home?changes:btn('REL-002 · '+progress()+' ›','Release 2','muted'))+'</div>'+
  '<p class="lead">Help readers keep a personal library and share books with friends.</p>'+
  (home?overview():'<div class="metrics">'+metrics()+'</div>')+nav
- const content=home?(attention?'':'<div class="next"><small>'+btn('RUN-018 ›','RUN-018')+' &nbsp; · &nbsp; '+(i===4?'Waiting':'Now')+'</small>'+s[2]+'</div>'):section()
+ const content=home?needsYou():section()
  const control=part==='pause'?panel(paused?'Resume Lantern':'Pause Lantern',(paused?'Allow new work within the existing limits.':'Current work can finish. No new Run will start.')+commands(action(paused?'Resume work':'Pause new work','pause','btn primary'),link('Product','Cancel'))):''
  return top+control+(paused?notice('New work paused · Current Runs can finish.'):'')+content+'<footer><span>Record synced · 14:29 UTC</span>'+btn('Cost and limits')+partLink('pause',paused?'Resume':'Pause','Product')+btn('Halt','Halt','btn')+'</footer>'
 }
@@ -511,11 +514,11 @@ function portfolio(){
  '<div class="project"><div class="identity">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+'</div>'+metrics({empty:true})+'</div>'+
  '<footer>Records synced · 14:29 UTC</footer>'
 }
-const tabs=['Product','Outcomes','Releases','Features','Runs','Deploy','Docs','More']
+const tabs=['Needs you','Outcomes','Releases','Features','Runs','Deploy','Docs','More']
 const docs=['Vision','Your spec','The study','The way of working']
 const labels={Sessions:'Coding sessions',Session:'Coding session',New:'New Product',Bring:'Bring in a Product',Outside:'From outside',Brought:'What Provost made of it',Changes:'What changed',Product:'Lantern',Sharing:'Share a book',Finding:'Find a book',Sync:'Sync shelves',Offline:'Offline notes',Task:'Task 1','FEA-007':'Find a friend','FEA-008':'Send a book'}
 const label=k=>state.names.has(k)?escapeText(state.names.get(k)):labels[k]||k.split('~')[0]
-const tabOf=k=>pathOf(k).find(id=>id!=='Product'&&tabs.includes(id))||k
+const tabOf=k=>k==='Product'?'Needs you':pathOf(k).find(id=>tabs.includes(id))
 const href=k=>'#'+encodeURIComponent(k)
 function link(k,title=label(k),cls=''){
  return '<a class="'+cls+'" href="'+href(k)+'"'+(page===k?' aria-current="page"':'')+'>'+title+'</a>'
@@ -568,7 +571,7 @@ function headerMenu(){
 }
 function browser(){
  const crumbs=trail().map(crumb).join('<span>›</span>')
- const nav='<nav aria-label="Lantern">'+tabs.map(k=>link(k,k,k===tabOf(page)?'active':'')).join('')+'</nav>'
+ const nav='<nav aria-label="Lantern">'+tabs.map(k=>link(k==='Needs you'&&page==='Product'?'Product':k,k+(k==='Needs you'&&attention?' (1)':''),k===tabOf(page)?'active':'')).join('')+'</nav>'
  const content=all?portfolio():globalPage()?section():product(nav)
  return '<header><strong>Provost</strong><div class="path">'+crumbs+'</div><time>Mar 21 · 14:30 UTC</time>'+
  agentToggle()+headerMenu()+'</header>'+
@@ -990,8 +993,7 @@ function setupBrowser(){
    (k==='Estimate'?facts(['Scope',releaseSize()+' Features'],['Finished','9'],['Due','Mar 31']):facts(...series.slice(-4).reverse().map((v,n)=>['Pass '+(12-n),velocity?'+'+v.toFixed(3):v+' min']))))+
    (k==='Estimate'?featRows(n=>n>=9&&locationOf(n)[1]==='Release 2'):routes('Runs','Report')))
  }
- add('Needs you','Needs you','Product',()=>(attention?list([i===3?'Decision':i===5?'Rate':'Recovery',s[4],s[2],'Waiting']):notice('No open decisions. '+s[2]))+
-  '<h3>For review</h3>'+list(['Changes','Latest changes','Sharing check · '+s[0]],['Brought','Product interpretation','Lantern’s four Outcomes'],['Needs you~answered','Previous decisions','Keep shelves private by default'])+(part==='answered'?panel('Mar 19 · Keep shelves private','Sharing a title never exposes the shelf.'+commands(link('What stands'),link('History'))):''))
+ add('Needs you','Needs you','Product',needsYou)
  add('Decision','Allow guest sharing?','Needs you',()=>notice('Sharing waits for your answer. Other Features can proceed.')+
   panel('Recommendation','Keep sign-in for now. Guest links would make forwarding easier, but anyone with a link could open the title.'+
   commands(partLink('keep','Keep sign-in'),partLink('guests','Allow guests'),btn('Ask a question','Talk','text')))+
@@ -1002,7 +1004,7 @@ function setupBrowser(){
  for(const k of ['Changes','Management']){
   const product=k==='Changes'
   add(k,product?'Lantern · Changes':'Lantern · Plan changes',product?'Product':'Changes',()=>changeTabs()+
-   list(...changesFor(k))+commands(unseen(k)?action('Mark these '+unseen(k)+' seen','seen'):'All seen',product&&showDev(),link('History')))
+   list(...changesFor(k))+commands(unseen(k)?action('Mark these '+unseen(k)+' seen','seen'):'All seen',product&&showDev(),link('Brought','Product interpretation'),link('Needs you~answered','Previous decisions'),link('History')))
  }
  add('Check','Sharing check','Changes',()=>panel('From title to delivery',facts(['Goal','Under 60 seconds in every trial'],['Completed',i===2?'2 of 5':'5 of 5'],['Longest time',i===2?'Pending':s[0]],['Result',s[1]]))+commands(action('Mark reviewed','vet'),link('Sharing'),link('RUN-018')))
 
@@ -1160,7 +1162,6 @@ function terminal(narrow){
  if(all){
  lines.push(btn('2 Lantern','Product')+'   Library and book sharing','  V +.116 behind  P 42m  E Mar26  ! '+Number(attention),'  '+outcomeSummary(),'  '+s[3],'',btn('3 Quill','Quill')+'     Capture notes on the go','  No work planned yet              ! 0',rule,'1 Needs you    9 Menu','a New Product  b Bring   w Web')
  }else{
- if(attention)lines.push(btn('1 Needs you','Needs you')+' · '+s[3],rule)
  const width=narrow?15:27
  const columns=(items,format)=>items.map((item,j)=>btn(format(item).padEnd(j===2?0:width),item[0])).join('')
  const totals=productProgress()
@@ -1169,7 +1170,7 @@ function terminal(narrow){
  lines.push(columns(measures,([key])=>key),columns(measures,([,value])=>value))
  if(narrow)lines.push(' '.repeat(30)+btn('REL-002','Release 2'))
  else lines.push(columns([['Velocity','▇▆▆▄▅▃▄▂▂▃▁▂'],['Pace','▇█▆▇▅▄▅▄▄▃▄▃'],['Release 2','REL-002 · Due Mar 31']],([,value])=>value))
- if(!attention)lines.push('',btn('RUN-018','RUN-018')+' · '+s[3])
+ lines.push(rule,btn('1 Needs you','Needs you')+' · '+(attention?(i===6?'Review saved changes':s[3]):'Nothing pending'))
  lines.push(rule,'2 Changes ('+(unseen('Changes')+unseen('Management'))+')  3 Outcomes   t Features','4 Releases     5 Runs       6 Measures','7 Limits       8 Configure  9 More  f Docs','u Pause  h Halt  c Session  d DEV','Tab Talk     Esc Products')
  }
  return '<div id="console"><pre style="width:'+w+'ch;box-sizing:content-box;padding:1ch;background:#1e150f;min-height:'+(narrow?20:24)+'lh">'+lines.join('\n')+'</pre></div>'
@@ -1232,7 +1233,7 @@ function records(){
  Velocity:['+0.116 · Behind the standard. The gap has narrowed over the last 12 readings.',['Measures']],
  Pace:['42 minutes for the latest pass. Standard 60 minutes.',['Measures']],
  Estimate:[forecast()==='Pending'?'Release 2 changed scope. The estimate is pending.':'March 26 · Five days before the due date. Three Features remain. The estimate covers delivery. Check the Outcomes for acceptance.',['Releases','Outcomes']],
- 'Needs you':[attention?s[2]:'No decision required. '+s[2],i===3?['Allow guests','Keep sign-in','Talk']:i===5?['Cost and limits']:['Runs']],
+ 'Needs you':[attention?s[2]:'Nothing needs your attention.',i===3?['Allow guests','Keep sign-in','Talk']:i===5?['Cost and limits']:['Runs']],
  'Cost and limits':[(i===5?'API · Unknown rate. Total unavailable.':'Subscription · '+(i===4?'Retry at 15:15 UTC.':'No reported hold.'))+'\n'+ (i===5?'Paid work is paused until the rate is confirmed.':i===4?'Sharing waits for the reset.':'No subscription limit is blocking work.'),['Configure','Runs']],
  More:['Lantern',['Docs','Changes','Configure','Cost and limits','Runs','Session','History','Variations','Report','Record']],
  Menu:['Products and installation',['Products','New','Bring','Coding sessions','Machines','Tokens','Sign out','Stop all work']],
