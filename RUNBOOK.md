@@ -208,6 +208,7 @@ Each goes in front of the command, as `NAME=value`: in front of `./provost`, or 
 | `PROVOST_PORT` | The port, 8790 unless set. Use the port in every address. |
 | `PROVOST_HOME` | The folder Provost keeps everything in, `~/.local/share/provost` unless set. The same each time, and in front of every `provost setup`. |
 | `PROVOST_TZ` | The zone the pages count days in (`America/New_York`). This machine's own unless set. |
+| `PROVOST_BILLING` | Default for new Products. Use `subscription` or `metered` (pay as you go, the default). |
 | `PROVOST_AGENT` | Default program. Use `codex`, `claude` or `agy`, or their paths. Other executable names keep the Claude protocol. Without a setting the default is `claude`. |
 | `PROVOST_TUI_MODE` | `dark` or `light`: the TUI's colours, where the terminal does not say which it is or says it wrong. |
 | `PROVOST_UPDATE` | `off`: an installed Provost does not look for a newer release when it starts. A Provost built from source never updates itself; set this only on one new enough to know it (an older one refuses a setting it does not know). |
@@ -220,13 +221,24 @@ The interactive installer offers a default on a fresh install and saves the prog
 
 In New Product or Bring in, choose the coding agent before starting the first run. In the TUI press the Coding agent row to cycle through choices. For an existing Product, use **Configure → Coding agent → Set the model** in the TUI or edit **Model** and press **Save model** in the browser. Enter a model identifier accepted by that tool and account. Blank restores the tool’s default. Switching agents clears the previous model. A restored Product keeps its recorded settings. New sessions, including terminals and remote runs, take the change. Resuming a session keeps the original choice. Install the same version of Provost and the selected agent on each runner.
 
+### How you pay
+
+Choose **Payment** on the first install, when making or bringing in a Product, or under **Configure → Coding agent**. The terminal cycles through the choices. An existing Product keeps its setting when you upgrade or restore it. Older records use **Pay as you go** until you change it. Each Run keeps the mode it had when it was created, including while it waits.
+
+- **Subscription** uses the coding tool's signed-in plan. When the tool reports a recognized usage limit, Provost saves the Run and shows the next retry in the HUD. You can leave it running. A restart preserves the wait. Provost uses a reset time it can read, or tries again after 15 minutes. A clock time without a date uses the runner's local time. The HUD shows the retry in Provost's time zone. Other subscriptions on the same machine using the same agent command and model wait too. Unrelated work can continue. A sign-in failure still needs you.
+- **Pay as you go** records reported or estimated usage costs and applies your spending limits. With either choice, actual expenses such as hosting, past charges, budgets you set, pauses and due dates still count. Velocity uses a cost term only where a budget applies. Provost does not convert subscription tokens into a bill or try to predict your remaining allowance.
+
+**Check the coding tool's own account before starting work.** The payment choice controls how Provost runs and accounts for work. It cannot change your provider's plan. In subscription mode Provost removes the selected tool's known API key variables from the child environment and never switches to metered mode on a retry. Check saved credentials, custom wrappers and any automatic paid overage settings separately.
+
 After signing in with `provost tui`, use the owner command in a shell without an agent token. For a Product called Pebble, for example,
 
     provost agent pebble
     provost agent pebble --agent codex --model gpt-6.2-sol
     provost agent pebble --model default
+    provost agent pebble --billing subscription
+    provost agent pebble --billing metered
 
-The signed-in owner can also send `agent` and `agent_model` to `/api/make` or `/api/change`, or `clear: ["agent_model"]` to change. The agent names are `codex`, `claude` and `antigravity`. Agent tokens including MCP clients cannot change who runs the Product.
+The signed-in owner can also send `agent`, `agent_model` and `billing` (`subscription` or `metered`) to `/api/make` or `/api/change`, or `clear: ["agent_model"]` to change. The agent names are `codex`, `claude` and `antigravity`. Agent tokens including MCP clients cannot change who runs the Product.
 
 **Use trusted machines and repositories.** Unattended Codex and Antigravity sessions run without approvals or a sandbox and inherit the machine’s environment. Codex reports usage at the end of a turn. Helpers and interrupted turns can be missing. Provost estimates using the selected model’s rate when known. Without an explicit model it assumes `gpt-6.2-astra`. An unpriced model has unknown cost, so a Provost budget alone cannot reliably limit spending. Check limits with the provider.
 

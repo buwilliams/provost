@@ -340,12 +340,12 @@ fn configure_reads_the_product_its_budget_its_lists_with_revisions_and_what_stan
     let read_all = read(&world, "configure", json!({ "product": LANTERN }));
     assert_keys("configure", &read_all, &["frame", "product", "agent", "agents", "budget", "releases", "outcomes", "features", "tasks", "stands", "lifted", "standard", "secrets", "dev"]);
     assert_eq!(read_all["frame"]["banner"], needs(&world)["frame"]["banner"]);
-    assert_keys("product", &read_all["product"], &["id", "name", "text", "remote", "main_branch", "agent", "agent_command", "agent_model", "rev"]);
+    assert_keys("product", &read_all["product"], &["id", "name", "text", "remote", "main_branch", "agent", "agent_command", "agent_model", "billing", "rev"]);
     // The coding agent its sessions run on: with nothing set, Provost's default by the kernel's own command.
     assert_eq!(read_all["agent"], json!({ "name": "claude", "shown": "Claude Code", "command": "claude", "default": true, "command_default": true, "differs": [], "cost_about": false }));
     assert_eq!(read_all["agents"].as_array().map(Vec::len), Some(provost_front::tools::LIST.len()));
     for choice in read_all["agents"].as_array().unwrap() {
-        assert_keys("agents", choice, &["name", "shown", "command", "loads", "differs", "cost_about"]);
+        assert_keys("agents", choice, &["name", "shown", "command", "loads", "differs", "cost_about", "default_billing", "subscription_notes"]);
     }
     assert_eq!((&read_all["product"]["id"], &read_all["product"]["name"], &read_all["product"]["main_branch"], &read_all["product"]["remote"]), (&json!("lantern"), &json!("Lantern"), &json!("main"), &Value::Null));
 

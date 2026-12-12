@@ -63,7 +63,7 @@ export function Menu(props: { frame: Frame | null; route?: Route | null; place?:
             <Entry title="Configure" href={pageUnder(product.href, "configure")} words="The Outcomes, Releases, Features and Tasks, the documents, what stands and the coding agent, to change by hand." close={close} />
             <Entry title="Limits" href={pageUnder(product.href, "limits")} words="What the work may spend and how long it may run without you." close={close} />
             <Entry title="The measures" href={productTab(product.href, "velocity")} words="Velocity term by term, Pace loop by loop, and the rows behind them." close={close} />
-            <Entry title="Cost figure" href={pageUnder(product.href, "cost")} words="Give the figure from your bill. Spent and Velocity follow it." close={close} />
+            {frame?.agent?.billing !== "subscription" && <Entry title="Cost figure" href={pageUnder(product.href, "cost")} words="Give the figure from your bill. Spent and Velocity follow it." close={close} />}
             <Entry title="The report" href={pageUnder(product.href, "report")} words="Progress complete and time to completion, as they stand." close={close} />
             <Entry title="From outside" href={pageUnder(product.href, "outside")} words="A reviewer's words, the bill, a date: what only you have. Provost places it and says where it went." close={close} />
             <Entry title="Variations, side by side" href={compareHref(product.id, null, route?.line ?? null)} words="The Product's variations beside the main line." close={close} />

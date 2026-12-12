@@ -49,6 +49,9 @@ function LeavingLine(props: { products: ProductsRow[]; running: number }) {
   const thrashing = known.filter((p) => p.leaving!.thrashing);
   const going = known.filter((p) => p.leaving!.verdict === "runs_within_limits" || p.leaving!.verdict === "runs_without_limit").length;
   const safe = noLimit.length === 0 && thrashing.length === 0;
+  if (safe && props.running === 0 && known.some(p => p.work?.subscription_wait)) {
+    return <h1 class="verdict leave">Waiting for subscription usage to reset. Provost will retry automatically.</h1>;
+  }
   return (
     <h1 class="verdict leave">
       <span class={thrashing.length > 0 && noLimit.length === 0 ? "a" : undefined}>{safe ? "Safe to leave." : noLimit.length > 0 ? "The work goes on with no limit set:" : "Agents are thrashing:"}</span>{" "}
@@ -226,6 +229,7 @@ function Row(props: { row: ProductsRow; zone: string }) {
             </a>
           </div>
         )}
+        {row.work?.subscription_wait && <a class="state" href={runs}>Subscription limit · {row.work.subscription_wait}</a>}
         <BringLine bring={bring} />
         <div class="ql chg">
           {row.running > 0 && (

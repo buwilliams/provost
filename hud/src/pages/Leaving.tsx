@@ -218,7 +218,7 @@ function View(props: PageProps<Leaving>) {
   const leftFact = left === null ? "no budget set" : left.room_cents < 0 ? "over the nearest budget by " + money(-left.room_cents) : money(left.room_cents) + " left";
   return (
     <>
-      <h1 class={"verdict " + (pausedInFlight(data) ? "paused" : data.verdict)}>{verdictWords(data, zone)}</h1>
+      <h1 class={"verdict " + (pausedInFlight(data) ? "paused" : data.verdict)}>{frame.agent?.billing === "subscription" && data.verdict === "runs_within_limits" && !pausedInFlight(data) ? "Work continues on your subscription and waits when usage runs out." : verdictWords(data, zone)}</h1>
       <Section page={PAGE} name="goes" title="What goes on" fact={data.goes_on.length === 0 ? "nothing is running" : data.goes_on.length + " running, every line"} first>
         <div class="card goes">
           {/* Where the work stands, as figures: no sentence of it is said on any page (item 262). */}
@@ -271,7 +271,7 @@ function View(props: PageProps<Leaving>) {
           <p class="q">Nearest first.</p>
         </div>
       </Section>
-      <Section page={PAGE} name="bill" title="The bill" fact={data.unbounded === true ? "no limit is set" : rate.figure + " \u00b7 " + leftFact} loud={data.unbounded === true}>
+      {(frame.agent?.billing !== "subscription" || data.unbounded || frame.banner?.spent.total_cents) ? <Section page={PAGE} name="bill" title="The bill" fact={data.unbounded === true ? "no limit is set" : rate.figure + " \u00b7 " + leftFact} loud={data.unbounded === true}>
         <div class="card bill-card">
           <dl class="form lv">
             <dt>Rate</dt>
@@ -320,7 +320,7 @@ function View(props: PageProps<Leaving>) {
             </a>
           </p>
         </div>
-      </Section>
+      </Section> : null}
       <Section page={PAGE} name="thrashing" title="Thrashing" fact={thrashing ? "the agents are thrashing" : "not thrashing"} loud={thrashing}>
         <div class={thrashing ? "card thrash loud" : "card thrash"}>
           <p class="thr">

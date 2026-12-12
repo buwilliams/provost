@@ -997,6 +997,20 @@ function Agent(props: TabProps) {
       {props.locked}
       <div class="card cf agents">
         <p class="fine first">It takes hold at the next session started.</p>
+        {product.billing && (
+          <div class="agcmd">
+            <label class="k" for="agent-billing">Payment</label>
+            <select class="in" id="agent-billing" value={product.billing} disabled={!props.can || props.acts.busy}
+              onChange={(event) => {
+                const billing = event.currentTarget.value === "subscription" ? "subscription" : "metered";
+                void props.acts.run(() => change("change", { product: product.id, thing: product.id, rev: product.rev, billing }));
+              }}>
+              <option value="subscription">Subscription</option>
+              <option value="metered">Pay as you go</option>
+            </select>
+            <span class="nt">{product.billing === "subscription" ? "Sign in with your plan. Provost waits and retries when usage resets." : "Provost tracks reported or estimated usage costs."}</span>
+          </div>
+        )}
         {product.agent_model !== undefined && (
           <AgentModel key={agent.name + "/" + product.agent_model} {...props} />
         )}

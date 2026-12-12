@@ -24,6 +24,8 @@ pub enum HeldState {
 /// One run the runner holds, as it says it in each hello.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HeldSaid {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subscription_retry_ms: Option<i64>,
     pub product: String,
     pub run: String,
     /// Which start of the run this is, from 1.

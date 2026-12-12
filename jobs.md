@@ -27,6 +27,8 @@ You can judge the result yourself at any point. You never had to turn your reque
 
 ## How to tell whether Provost helps
 
+If your subscription runs out overnight, can you sleep through the reset? Provost should keep the work, show when it will retry and continue without asking you to restart it. An account problem or a decision about spending more still belongs to you.
+
 After a period away, can you decide what to do without reconstructing the work from sessions? Look for occasions when you had to ask for an update, repeat an instruction, correct a misunderstanding or manage the agents' method. Check whether anything important escaped your notice. Use those experiences to improve the interface alongside Velocity and Pace.
 
 ## Where the evidence comes from

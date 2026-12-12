@@ -94,6 +94,7 @@ struct Held {
     state: HeldState,
     pgid: Option<i32>,
     began: bool,
+    subscription_retry_ms: Option<i64>,
     cost_cents: Option<Cents>,
     /// The session's number as the tool itself made it, where its stream told one.
     tool_session: Option<String>,
@@ -258,6 +259,7 @@ impl FarRunner {
                 let all_sent = held.lines.is_empty() && held.kept_sent;
                 let state = if held.state == HeldState::Gone && !all_sent { HeldState::Working } else { held.state };
                 HeldSaid {
+                    subscription_retry_ms: held.subscription_retry_ms,
                     product: product.clone(),
                     run: run.clone(),
                     attempt: held.start.attempt,
@@ -323,6 +325,7 @@ impl FarRunner {
                     state: HeldState::Starting,
                     pgid: None,
                     began: false,
+                    subscription_retry_ms: None,
                     cost_cents: None,
                     tool_session: None,
                     in_flight: None,
@@ -442,6 +445,9 @@ impl FarRunner {
             .stderr(Stdio::piped())
             // Its own process group, so the whole of it can be ended.
             .process_group(0);
+        if run.paid_by == provost_front::model::PaidBy::Subscription {
+            for key in row.metered_keys() { command.env_remove(key); }
+        }
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => return would_not(format!("\"{program}\" could not be started on this machine: {error}")),
@@ -470,7 +476,7 @@ impl FarRunner {
         if let Some(stderr) = child.stderr.take() {
             let (runner, key) = (self.clone(), key.clone());
             std::thread::spawn(move || {
-                runner.read_errors(&key, stderr);
+                runner.read_errors(&key, &row, stderr);
                 let _waited_for_or_not = read_err.send(());
             });
         }
@@ -509,6 +515,10 @@ impl FarRunner {
                 if held.in_flight.as_ref().map(|(line, _)| line) != in_flight.as_ref() {
                     held.in_flight = in_flight.map(|line| (line, Instant::now()));
                 }
+                if reading.ended == Some(crate::stream::ToolEnd::AtItsLimit) {
+                    let now = now_ms();
+                    held.subscription_retry_ms = Some(crate::adaptor::reset_ms(&line, now).unwrap_or(now + 900_000));
+                }
                 held.began |= reading.began;
                 // What the run has cost, as the kernel is to count it: a figure that is one start's alone
                 // (the tool's row says which it is) is added to what the row held when this start was handed out.
@@ -520,11 +530,16 @@ impl FarRunner {
         }
     }
 
-    fn read_errors(&self, key: &RunKey, stderr: impl Read) {
+    fn read_errors(&self, key: &RunKey, row: &Adaptor, stderr: impl Read) {
         let mut kept = 0;
         for line in BufReader::new(stderr).split(b'\n') {
             let Ok(bytes) = line else { return };
             let text = String::from_utf8_lossy(&bytes).trim().to_owned();
+            if row.read_error.and_then(|read| read(&row.names, &text)) == Some(crate::stream::ToolEnd::AtItsLimit)
+                && let Some(held) = self.held().get_mut(key) {
+                let now = now_ms();
+                held.subscription_retry_ms = Some(crate::adaptor::reset_ms(&text, now).unwrap_or(now + 900_000));
+            }
             if text.is_empty() || kept > ERRORS_KEPT {
                 continue;
             }

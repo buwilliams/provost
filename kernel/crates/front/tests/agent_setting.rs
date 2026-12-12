@@ -44,8 +44,8 @@ fn he_sets_a_products_coding_agent_and_its_command_and_nobody_else_does() {
     assert_eq!(glance["page"]["agents"], shown["agents"]);
     let choices = shown["agents"].as_array().unwrap();
     assert_eq!(choices.len(), provost_front::tools::LIST.len() + 1, "Provost's own list, then this test's Pebbler");
-    assert_eq!(choices[0], json!({ "name": "claude", "shown": "Claude Code", "command": "claude", "loads": ["CLAUDE.md", ".claude/CLAUDE.md"], "differs": [], "cost_about": false }));
-    assert_eq!(choices[choices.len() - 1], json!({ "name": "pebbler", "shown": "Pebbler", "command": "pebbler", "loads": ["AGENTS.md"], "differs": [], "cost_about": false }));
+    assert_eq!(choices[0], json!({ "name": "claude", "shown": "Claude Code", "command": "claude", "subscription_notes": [], "default_billing": "metered", "loads": ["CLAUDE.md", ".claude/CLAUDE.md"], "differs": [], "cost_about": false }));
+    assert_eq!(choices[choices.len() - 1], json!({ "name": "pebbler", "shown": "Pebbler", "command": "pebbler", "subscription_notes": [], "default_billing": "metered", "loads": ["AGENTS.md"], "differs": [], "cost_about": false }));
     assert_eq!(shown["frame"]["agent"], json!({ "name": "claude", "shown": "Claude Code", "cost_about": false }));
 
     // He names a tool of the list: one change, in the record. Its command is then the tool's own name.
@@ -109,6 +109,20 @@ fn he_sets_a_products_coding_agent_and_its_command_and_nobody_else_does() {
     let not_a_products = world.owner("change", json!({ "product": PEBBLE, "thing": "FEA-1", "agent": "pebbler" })).unwrap_err();
     assert_eq!(not_a_products.code, Code::Invalid);
     assert_eq!((product(&world).agent, product(&world).agent_command), (None, None), "nothing refused was written");
+}
+
+#[test]
+fn payment_is_the_owners_choice_and_defaults_apply_only_to_new_products() {
+    let world = world_with_pebbler();
+    let agent = pebble(&world);
+    let set = |billing: &str| json!({"product": PEBBLE, "thing": PEBBLE, "billing": billing});
+    assert_eq!(configure(&world)["product"]["billing"], "metered");
+    assert_eq!(world.by(&agent, "change", set("subscription")).unwrap_err().code, Code::NotAllowed);
+    assert_eq!(world.owner("change", set("maybe")).unwrap_err().code, Code::Invalid);
+    world.owner("change", set("subscription")).unwrap();
+    assert_eq!(configure(&world)["frame"]["agent"]["billing"], "subscription");
+    world.owner("change", set("metered")).unwrap();
+    assert_eq!(configure(&world)["product"]["billing"], "metered");
 }
 
 #[test]

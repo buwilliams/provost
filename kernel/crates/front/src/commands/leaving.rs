@@ -92,7 +92,7 @@ const SHORTEST_RATED_MS: Ms = 5 * 60_000;
 /// runs at once count that time once; the idle time between runs is left out).
 pub(crate) fn rate(runs: &[Run]) -> Rate {
     let mut ended: Vec<(Ms, Ms, Cents)> =
-        runs.iter().filter(|run| run.works_the_line()).filter_map(|run| Some((run.started_ms?, run.ended_ms?, run.cost_cents.unwrap_or(0)))).collect();
+        runs.iter().filter(|run| run.works_the_line() && run.paid_by != provost_model::PaidBy::Subscription).filter_map(|run| Some((run.started_ms?, run.ended_ms?, run.cost_cents.unwrap_or(0)))).collect();
     ended.sort();
     let Some(&(mut from_ms, mut to_ms, mut cents)) = ended.first() else {
         return Rate { cents_per_hour: None, from_ms: None, to_ms: None, runs: 0 };
@@ -167,6 +167,7 @@ pub(crate) fn thrashing(seen: &Seen, idle_sessions: u32) -> Thrashing {
 
 /// What the verdict is worked from: each is read from rows.
 pub(crate) struct Standing<'a> {
+    subscription: bool,
     /// Unattended runs not ended, on every line.
     pub live: Vec<&'a Run>,
     /// Since when his halt of the whole Product holds.
@@ -234,7 +235,7 @@ impl Standing<'_> {
 
     pub fn verdict(&self) -> Verdict {
         if self.goes_on() {
-            let bounded = self.room.stretch.is_some() || self.room.cap_room().is_some() || self.due_ms.is_some();
+            let bounded = self.subscription || self.room.stretch.is_some() || self.room.cap_room().is_some() || self.due_ms.is_some();
             return if bounded { Verdict::RunsWithinLimits } else { Verdict::RunsWithoutLimit };
         }
         if !self.blocked() && self.waits_wholly() { Verdict::WaitsOnYou } else { Verdict::NothingRuns }
@@ -344,6 +345,7 @@ struct Leaving {
 /// Where the work of the line in view stands, read from rows: what the verdict is worked from.
 fn standing<'a>(store: &provost_store::ProductStore, seen: &'a Seen, room: &'a Room, work: &'a Work, on: Option<&MachineRow>) -> Standing<'a> {
     Standing {
+        subscription: !seen.agent.billing.is_metered() && !seen.runs.iter().any(|r| !r.ended() && r.paid_by != provost_model::PaidBy::Subscription),
         // A session that is stopped (his pause, a budget, a limit of his or a date reached) is not work going on.
         live: seen.runs.iter().filter(|run| run.works_the_line() && !run.ended() && crate::runs::stopped(seen, run).is_none()).collect(),
         due_ms: {
@@ -408,6 +410,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         let room = seen.room();
         let on = machines.iter().find(|machine| machine.machine.id == work.machine.machine.id);
         let standing = standing(store, &seen, &room, &work, on);
+        let subscription = standing.subscription;
         let total_cents = seen.spent().total_cents;
         // A Release's budget is the nearest only where the Product's own is not nearer.
         let nearest = room.nearest_cap.as_ref().filter(|_| room.own_nearest().is_none()).map(|cap| cap.release.clone());
@@ -446,7 +449,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             // This build starts every run as the kernel's own user; a second user for the agents comes with the host's starter.
             // Variations' DEVs come with step 6.
             devs_up: 0,
-            unbounded: room.cap_room().is_none() && room.stretch.is_none(),
+            unbounded: !subscription && room.cap_room().is_none() && room.stretch.is_none(),
             machines_up: seen.rows.product.machines.iter().filter(|machine| machine.up_ms.is_some()).map(|machine| machine.name.clone()).collect(),
         })
     })?;

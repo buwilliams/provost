@@ -16,7 +16,9 @@ export interface Crumb {
 }
 
 /** A coding agent as a page names it: the word a setting holds, the name shown, and whether its cost is an estimate (shown as "about"). */
+export type Billing = "metered" | "subscription";
 export interface AgentShown {
+  billing?: Billing;
   name: string;
   shown: string;
   cost_about: boolean;
@@ -714,7 +716,7 @@ export interface DevChanged {
 export type RunKind = "worker" | "coordinating" | "conversation" | "terminal" | "study" | "formalize";
 /** stalled: its machine is heard and the run is silent past its limit; not_heard: its machine's runner is not heard. */
 export type RunState = "waiting" | "working" | "stalled" | "not_heard" | "ended";
-export type WaitingFor = "room" | "spacing" | "pause" | "halt" | "stretch_limit" | "product_cap" | "due" | "record" | "disk" | "machine" | "first_build";
+export type WaitingFor = "room" | "spacing" | "pause" | "halt" | "stretch_limit" | "product_cap" | "due" | "record" | "disk" | "machine" | "first_build" | "subscription";
 export type RunHow =
   | "finished"
   | "parked"
@@ -779,7 +781,7 @@ export interface RunRow {
   /** A terminal: null and false ("not counted by run"). */
   cost_cents: Cents | null;
   cost_counted: boolean;
-  paid_by: "sign_in" | "api_key";
+  paid_by: "sign_in" | "api_key" | "subscription";
   /** The model the agent tool said it runs on; null until the tool has started. */
   model?: string | null;
   session: string;
@@ -793,6 +795,7 @@ export interface RunRow {
 export type MachineState = "heard" | "not_heard" | "lost" | "never" | "refused_version" | "ended";
 
 export interface Work {
+  subscription_wait?: string;
   running: number;
   waiting: number;
   hold: "none" | "paused" | "halted";
@@ -1359,6 +1362,7 @@ export interface ChangeBody {
   /** Only for the Product's own id: the coding agent its sessions run on, by its name in Provost's list, and the command it is started by. */
   agent?: string;
   agent_model?: string;
+  billing?: Billing;
   agent_command?: string;
   clear?: string[];
   rev?: number;
@@ -1381,6 +1385,8 @@ export interface AgentConfigured extends AgentShown {
 
 /** One coding agent he may choose. */
 export interface AgentChoice extends AgentShown {
+  default_billing?: Billing;
+  subscription_notes?: string[];
   /** The command it is started by where he sets none. */
   command: string;
   /** The rules files in a repository it loads by itself. */
@@ -1392,7 +1398,7 @@ export interface AgentChoice extends AgentShown {
 export interface Configure {
   frame: Frame;
   /** `agent`, `agent_command`: as he set them; null where he set none. */
-  product: { id: string; name: string; text: string | null; remote: string | null; main_branch: string; agent?: string | null; agent_command?: string | null; agent_model?: string | null; rev: number };
+  product: { id: string; name: string; text: string | null; remote: string | null; main_branch: string; agent?: string | null; agent_command?: string | null; agent_model?: string | null; billing?: Billing; rev: number };
   /** The coding agent the next session starts on, and the ones he may choose, Provost's default first. Absent from an older kernel. */
   agent?: AgentConfigured;
   agents?: AgentChoice[];
@@ -1608,6 +1614,7 @@ export interface Tokens {
 export interface MakeProduct {
   agent?: string;
   agent_model?: string;
+  billing?: Billing;
   agent_command?: string;
   kind: "product";
   /** May be left out: the first line of his words, or the last part of the place brought in. */

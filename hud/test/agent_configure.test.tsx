@@ -83,6 +83,19 @@ function put(selector: string, value: string): void {
 const choice = (name: string) => root.querySelector<HTMLElement>('li.agc[data-agent="' + name + '"]')!;
 
 describe("Configure, the coding agent", () => {
+  it("changes payment without changing the selected model", async () => {
+    const calls = kernelOf({ "POST /api/change": () => OK });
+    const data = configure(ON_CODEX);
+    data.product.billing = "subscription";
+    draw(data);
+    const select = root.querySelector<HTMLSelectElement>("#agent-billing")!;
+    expect(select.value).toBe("subscription");
+    select.value = "metered";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    expect(calls[0]!.body).toEqual({ product: "lantern", thing: "lantern", rev: 4, billing: "metered" });
+  });
+
   it("sets or clears the model for the next session", async () => {
     const calls = kernelOf({ "POST /api/change": () => OK });
     const data = configure(ON_CODEX);

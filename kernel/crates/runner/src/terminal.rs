@@ -369,6 +369,9 @@ impl Terminals {
         for (name, value) in row.env {
             command.env(name, value);
         }
+        if run.paid_by == provost_front::model::PaidBy::Subscription {
+            for key in row.metered_keys() { command.env_remove(key); }
+        }
         command.env("TERM", "xterm-256color");
         command.env("COLORTERM", "truecolor");
 

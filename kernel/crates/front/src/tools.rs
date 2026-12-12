@@ -51,29 +51,44 @@ pub const RULES_FILES: [&str; 3] = ["CLAUDE.md", "AGENTS.md", ".claude/CLAUDE.md
 /// agrees with the rows. Provost cannot see how the tool itself is signed in, so the other line says
 /// "where that is your plan" and does not state it.
 pub fn differs(tool: &str, key_pays: bool) -> Vec<&'static str> {
+    notes(tool, key_pays, provost_model::Billing::Metered)
+}
+
+pub fn notes(tool: &str, key_pays: bool, billing: provost_model::Billing) -> Vec<&'static str> {
+    let mut notes = Vec::new();
+    if billing.is_metered() {
+        match tool {
+            "codex" => notes.extend([
+                "Codex reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\". It leaves out Codex's own helpers and any session stopped and never resumed, so it runs low; it is not your bill. A model with no listed rate has unknown cost and can bypass a spending limit.",
+                if key_pays {
+                    "An API key pays here. Nothing bounds what is spent but this figure, which runs low: a budget or a limit of yours stops late."
+                } else {
+                    "Codex's own sign-in pays here. Where that is your plan, the plan's own limit bounds what is spent."
+                },
+                "Codex tells its usage only when a session ends, so a stop at a budget or at your limit lands then: the overrun can be a whole session.",
+            ]),
+            "antigravity" => notes.extend([
+                "Antigravity reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\"; it is not your bill, and your plan's five-hour and weekly limits are not in it.",
+                "Where no published rate is known for the model a session ran on, that session's cost is not known: nothing is counted for it, and no budget or limit of yours stops it.",
+            ]),
+            _ => {}
+        }
+    }
     match tool {
-        "codex" => vec![
-            "Codex reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\". It leaves out Codex's own helpers and any session stopped and never resumed, so it runs low; it is not your bill. A model with no listed rate has unknown cost and can bypass a spending limit.",
-            if key_pays {
-                "An API key pays here. Nothing bounds what is spent but this figure, which runs low: a budget or a limit of yours stops late."
-            } else {
-                "Codex's own sign-in pays here. Where that is your plan, the plan's own limit bounds what is spent."
-            },
-            "Codex tells its usage only when a session ends, so a stop at a budget or at your limit lands then: the overrun can be a whole session.",
+        "codex" => notes.extend([
             "A Feature being built by Codex's helpers is unseen: the stream shows only that the session waits for them.",
             "Codex asks once for each folder whether to trust it, and saves the answer in its own settings. A terminal may stop at that question, which is yours to answer.",
             "A terminal session begun fresh is reopened with `codex resume --last` in its folder, which can pick the wrong one where two sessions share a folder.",
             "Codex runs with its sandbox and its approvals off (`--dangerously-bypass-approvals-and-sandbox`): it refuses nothing. Claude Code's auto mode still refuses some things.",
-        ],
-        "antigravity" => vec![
-            "Antigravity reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\"; it is not your bill, and your plan's five-hour and weekly limits are not in it.",
-            "Where no published rate is known for the model a session ran on, that session's cost is not known: nothing is counted for it, and no budget or limit of yours stops it.",
+        ]),
+        "antigravity" => notes.extend([
             "Antigravity runs with its permission checks and its sandbox off (`--dangerously-skip-permissions`): it refuses only what your own deny and ask rules name. An action it refuses is skipped and the tool still ends as if all were well; Provost reads such an end as a session that did not end well.",
             "Provost's connection is a file written into the working copy for each session (`.agents/mcp_config.json`) that holds the session's token: it is kept out of commits, readable only by you, and removed when the session ends. If Provost is killed while a session works, the file stays until Provost starts again.",
             "A terminal session begun fresh is reopened with `agy --continue` in its folder, which can pick the wrong one where two sessions share a folder.",
-        ],
-        _ => Vec::new(),
+        ]),
+        _ => {}
     }
+    notes
 }
 
 /// The environment's names for each tool's own keys, by the tool's name (the runner's rows carry the same).
@@ -116,6 +131,14 @@ pub fn key_pays(tools: &[Tool], tool: &str, place: PaidBy) -> bool {
 /// of the tool's own in dollars: a page shows every such cost as "about". By the tool's name.
 pub fn cost_about(tool: &str) -> bool {
     matches!(tool, "codex" | "antigravity")
+}
+
+pub fn billing(value: &str) -> Result<provost_model::Billing, crate::Refusal> {
+    match value {
+        "subscription" => Ok(provost_model::Billing::Subscription),
+        "metered" => Ok(provost_model::Billing::Metered),
+        _ => Err(crate::Refusal::invalid("billing", "choose subscription or metered")),
+    }
 }
 
 /// A model is one argument, never an option or a shell command.

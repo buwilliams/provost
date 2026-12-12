@@ -6,7 +6,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 /// The names the kernel reads from the environment.
-const KERNEL_NAMES: [&str; 18] = [
+const KERNEL_NAMES: [&str; 19] = [
     "PROVOST_HOME",
     "PROVOST_PORT",
     "PROVOST_LISTEN",
@@ -21,6 +21,7 @@ const KERNEL_NAMES: [&str; 18] = [
     "PROVOST_DEV_SECONDS",
     "PROVOST_DEV_COST_MINUTES",
     "PROVOST_LOCK_KEY",
+    "PROVOST_BILLING",
     "PROVOST_PAID_BY",
     "PROVOST_GIT_CREDENTIAL",
     "PROVOST_UPDATE",
@@ -83,6 +84,7 @@ pub struct Settings {
     /// Who the place says pays for a run on the kernel's own machine, as each run's row records it:
     /// `SignIn`, as on his PC, the tool's own sign-in; `ApiKey`, as on a host, the key given as the host's
     /// secret. It changes nothing a run is given: a run has the kernel's environment as it is (item 171).
+    pub billing: provost_model::Billing,
     pub paid_by: provost_model::PaidBy,
     /// Whether the place is one where a key or a token in the kernel's environment pays (`api_key`,
     /// `sign_in_token`): there, a run that ends not signed in is said to lack the key, not a sign-in.
@@ -160,6 +162,7 @@ impl Settings {
             lock_key: None,
             dev_seconds: 60,
             dev_cost_minutes: 60,
+            billing: Default::default(),
             paid_by: provost_model::PaidBy::SignIn,
             keys_to_runs: false,
             stand_in: false,
@@ -291,6 +294,9 @@ impl Settings {
                     return Err(bad(name, "(not shown)", &format!("a lock key is at least {LOCK_KEY_MIN} characters")));
                 }
                 self.lock_key = Some(Hidden(value.to_owned()));
+            }
+            "PROVOST_BILLING" => {
+                self.billing = crate::tools::billing(value).map_err(|_| bad(name, value, "choose subscription or metered"))?;
             }
             "PROVOST_PAID_BY" => {
                 (self.paid_by, self.keys_to_runs) = match value {

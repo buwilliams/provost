@@ -25,12 +25,14 @@ const WAITING: Record<WaitingFor, string> = {
   record: "paused: the record cannot be written",
   disk: "paused: the disk is nearly full",
   machine: "paused: its machine is not heard from",
+  subscription: "waiting for subscription usage to reset",
   first_build: "starting: the first build",
 };
 
 /** One not started for a limit with a number says the limit: "not started: 2 runs at once". */
 const WAITING_ON: Partial<Record<WaitingFor, string>> = {
   room: "not started",
+  subscription: "subscription limit",
   spacing: "starting",
   disk: "paused: the disk is nearly full",
 };
@@ -111,6 +113,7 @@ export function loud(row: RunRow): boolean {
  * where it ended having told nothing.
  */
 export function costWords(row: RunRow): string {
+  if (row.paid_by === "subscription") return "";
   if (row.kind === "terminal") return "not counted by run";
   const about = row.agent?.cost_about === true;
   if (row.cost_cents === null) return row.state === "ended" ? (about ? "not known" : "no cost counted") : "";

@@ -301,6 +301,7 @@ pub fn read_claude(names: &Names, line: &str, now_ms: Ms, reading: &mut Reading)
             }
             if let Some(error) = text_of("error") {
                 reading.not_signed_in |= names.says_not_signed_in(error);
+                reading.at_its_limit |= names.says_at_its_limit(error);
                 events.push(StreamEvent { ok: Some(false), ..StreamEvent::new(StreamKind::Error, error) });
             }
             events
@@ -321,8 +322,7 @@ pub fn read_claude(names: &Names, line: &str, now_ms: Ms, reading: &mut Reading)
             let how = match subtype {
                 Some("success") if !failed => ToolEnd::Fine,
                 // An end that failed, with the tool's own words that it is not signed in.
-                _ if reading.not_signed_in || names.says_not_signed_in(&said) => ToolEnd::NotSignedIn,
-                _ => ToolEnd::Error,
+                _ => names.failed_end(reading, &said),
             };
             let cost_said = cost.map(|cents| format!(" (the tool says it cost {cents} cents)")).unwrap_or_default();
             vec![StreamEvent { tokens_used: message.get("usage").and_then(tokens_of), ..reading.end(&format!("{said}{cost_said}"), cost, how) }]

@@ -149,6 +149,7 @@ function Facts(props: { work?: RunRead["work"]; run: RunRow; zone: string; frame
       {!run.report && <Work run={run} work={props.work} />}
       <dt>When</dt>
       <dd>{times.join(" · ")}</dd>
+      {run.paid_by === "subscription" ? <><dt>Payment</dt><dd>Subscription</dd></> : <>
       <dt>Cost</dt>
       <dd>
         {run.kind === "terminal" ? (
@@ -167,7 +168,7 @@ function Facts(props: { work?: RunRead["work"]; run: RunRow; zone: string; frame
           "none counted yet"
         )}
         {run.model === STAND_IN ? " · paid by nobody: a stand-in agent worked it, and nothing was spent" : " · paid by " + (run.paid_by === "api_key" ? "an API key" : "your sign-in")}
-      </dd>
+      </dd></>}
       {run.agent !== undefined && (
         <>
           <dt>Coding agent</dt>

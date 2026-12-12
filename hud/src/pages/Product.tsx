@@ -195,9 +195,11 @@ function View(props: PageProps<At>) {
             </Section>
           )}
           <ThisVariation page={PAGE} frame={frame} lines={page.lines} locked={making.locked} again={props.again} first={bringing === null} />
-          <Section page={PAGE} name="budget" id={BUDGET} title="Budget" fact={budget.fact} loud={budget.loud} first={bringing === null && !variation}>
+          {frame.agent?.billing === "subscription" && !own.cap && !page.releases.some(r => r.cap_cents !== null) && location.hash !== "#budget" ? (
+            <p class="fine">Subscription · {page.work.subscription_wait ?? "Work retries automatically after a usage limit."}</p>
+          ) : <Section page={PAGE} name="budget" id={BUDGET} title="Budget" fact={budget.fact} loud={budget.loud} first={bringing === null && !variation}>
             <Budget bare product={page.thing.id} rows={page.releases} locked={making.locked} again={props.again} own={own} />
-          </Section>
+          </Section>}
           <DocSection page={PAGE} name="vision" title="Vision" product={page.thing.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!making.locked} again={props.again} />
           {/* The way of working, his spec and the study have no thing of their own: they are read, and edited, here. */}
           <OtherDocs page={PAGE} product={page.thing.id} line={lineOf(props.route)} zone={frame.zone} can={!making.locked} only={hasNoOtherPlace} stamp={frame.change} />

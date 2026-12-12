@@ -181,7 +181,17 @@ choose_agent() {
     esac
     break
   done
-  if (umask 077; set -C; mkdir -p "$home_dir" && printf '{"agent":"%s"}\n' "$selected" >"$home_dir/settings.json"); then
+  while :; do
+    printf 'Payment for new Products (1 Subscription, 2 Pay as you go, Enter for 2): '
+    IFS= read -r answer || answer=''
+    case "$answer" in
+      1|subscription) billing=subscription ;;
+      2|metered|'') billing=metered ;;
+      *) continue ;;
+    esac
+    break
+  done
+  if (umask 077; set -C; mkdir -p "$home_dir" && printf '{"agent":"%s","billing":"%s"}\n' "$selected" "$billing" >"$home_dir/settings.json"); then
     say "Default saved. Choose the agent and model for each Product in Configure."
     command -v "$selected" >/dev/null 2>&1 || say "Install $selected and sign in before starting work."
   else

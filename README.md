@@ -28,7 +28,7 @@ Suppose you're building a reading app. You asked for one thing.
 
 > A reader can share a book with a friend in under a minute.
 
-Open the heads-up display (HUD) in your browser or terminal. You can see all your projects at a glance.
+The heads-up display (HUD) shows all your projects in your browser or terminal.
 
 ![Provost showing example products, progress, completion estimates and decisions waiting for you](docs/readme/hud.png)
 
@@ -40,12 +40,14 @@ The [contract](background.md#the-contract) organizes work around your intent and
 
 ## Get started
 
-On Linux, macOS or Windows with WSL, install Git and sign in to Codex, Claude Code or Antigravity. Run these commands in a terminal and choose your agent when prompted.
+On Linux, macOS or Windows with WSL, install Git and sign in to Codex, Claude Code or Antigravity. In a terminal, run the installer and choose your agent and payment mode.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/buwilliams/provost/main/install.sh | sh
 provost
 ```
+
+With **Subscription**, Provost waits and retries automatically when your agent hits a usage limit. **Pay as you go** tracks API costs. [Check your account settings](RUNBOOK.md#how-you-pay).
 
 **Agents can begin paid work as soon as you create a Product.** Use a trusted machine and repository. Unattended Codex and Antigravity sessions run without approval prompts or sandboxing. Cost estimates can miss work. [Check permissions and spending limits](RUNBOOK.md#choosing-an-agent-and-model).
 
@@ -53,7 +55,7 @@ provost
 2. For a new Product, try the reading app example above. Choose **Start it**, then review **What Provost made of it**.
 3. When you're ready to step away, press **q**. If work is running, choose **2** to keep it going in the background. Type `provost` when you return.
 
-To change your agent or model later, open **Configure → Coding agent**. New sessions use the new choice. Resumed sessions keep their original choice.
+Change your agent, model or payment mode under **Configure → Coding agent**. New Runs use the new payment mode.
 
 Prefer Google Chrome? Press **w**, then **2** in the terminal to create a browser setup link.
 

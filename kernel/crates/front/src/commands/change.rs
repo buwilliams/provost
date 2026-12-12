@@ -32,6 +32,7 @@ inventory::submit! {
             opt("main_branch", FieldType::Text, "the Product's main branch"),
             opt("loop_label", FieldType::Text, "the Product's own word for a loop"),
             opt("agent", FieldType::Text, "the Product: the coding agent its sessions run on, by its name in Provost's list (`configure` lists them); it takes hold at the next session started. His alone"),
+            opt("billing", FieldType::Text, "Product billing for new sessions: subscription or metered (pay as you go)"),
             opt("agent_model", FieldType::Text, "the Product's model name for new sessions, set by the owner"),
             opt("agent_command", FieldType::Text, "the Product: the command that coding agent is started by, a program's name or its path; with none, the tool's own. His alone"),
             opt("speed_kinds", FieldType::Json, "the Product: the kinds of speed check that count toward quality, a list such as [\"server\", \"screens\"]; an empty list: every kind counts. His, or a turn of Provost naming his words as the cause"),

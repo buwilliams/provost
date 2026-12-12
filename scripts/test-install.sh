@@ -419,9 +419,9 @@ sed '/^main "\$@"/,$d' "$work/install.sh" > "$work/choice.sh"
 echo 'choose_agent' >> "$work/choice.sh"
 for pair in 1:codex 2:claude 3:agy; do
   h="$work/choice-${pair%:*}"
-  printf 'invalid\n%s\n' "${pair%:*}" | box "$h" "$tools" "$sh_at" "$work/choice.sh" >/dev/null
+  printf 'invalid\n%s\n1\n' "${pair%:*}" | box "$h" "$tools" "$sh_at" "$work/choice.sh" >/dev/null
   printf '1\n' | box "$h" "$tools" "$sh_at" "$work/choice.sh" >/dev/null
-  if grep -qF "\"agent\":\"${pair#*:}\"" "$h/.local/share/provost/settings.json"; then
+  if grep -qF '"billing":"subscription"' "$h/.local/share/provost/settings.json" && grep -qF "\"agent\":\"${pair#*:}\"" "$h/.local/share/provost/settings.json"; then
     ok "first install saves ${pair#*:} and leaves existing settings alone"
   else
     bad "the choice of ${pair#*:} did not persist"

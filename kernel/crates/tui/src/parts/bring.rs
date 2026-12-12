@@ -78,6 +78,7 @@ pub struct MakeBox {
     bring: bool,
     agents: Vec<Value>,
     selected: usize,
+    subscription: Option<bool>,
     model: TextBox,
     words: TextBox,
     /// "bring": the branch to work on, folded away under the box. Left as it is, nothing of it is posted.
@@ -96,7 +97,7 @@ pub struct MakeBox {
 impl MakeBox {
     /// A new Product: his words, or a spec he pastes. Provost names it from them. No remote is asked here.
     pub fn new_product() -> MakeBox {
-        MakeBox { bring: false, agents: Vec::new(), selected: 0, model: TextBox::line(), words: TextBox::lines(10), branch: TextBox::line(), halted: false, more: false, busy: false, error: None, fine: None, held: false }
+        MakeBox { bring: false, agents: Vec::new(), selected: 0, subscription: None, model: TextBox::line(), words: TextBox::lines(10), branch: TextBox::line(), halted: false, more: false, busy: false, error: None, fine: None, held: false }
     }
 
     /// Bringing an existing Product in: where it is and what he wants of it, in his words.
@@ -105,6 +106,7 @@ impl MakeBox {
     }
 
     pub fn with_agents(mut self, agents: &[Value]) -> Self {
+        self.subscription = agents.first().and_then(|a| a.text("default_billing")).map(|b| b == "subscription");
         self.agents = agents.to_vec();
         self
     }
@@ -134,6 +136,10 @@ impl MakeBox {
             let default = if self.selected == 0 { " (default)" } else { "" };
             items.insert(1, Item::new(format!("Coding agent · {}{default}", agent.s("shown"))).note("press to change").act("make:agent").off(self.busy));
         }
+        if let Some(plan) = self.subscription {
+            let name = if plan { "Subscription" } else { "Pay as you go" };
+            items.insert(2, Item::new(format!("Payment · {name}")).note("press to change").act("make:billing").off(self.busy));
+        }
         if self.held {
             items.push(Item::new("Take it over").act("make:takeover").off(self.busy));
         }
@@ -143,7 +149,8 @@ impl MakeBox {
         }
         screen = screen.say(THAT_IS_ALL);
         if let Some(agent) = self.agents.get(self.selected) {
-            for line in agent.list("differs").iter().filter_map(Value::as_str) {
+            let notes = if self.subscription == Some(true) { "subscription_notes" } else { "differs" };
+            for line in agent.list(notes).iter().filter_map(Value::as_str) {
                 screen = screen.say(line);
             }
         }
@@ -175,6 +182,10 @@ impl MakeBox {
         if self.halted {
             body["halted"] = json!(true);
         }
+        if let Some(plan) = self.subscription
+            && self.agents.first().is_some_and(|a| (a.s("default_billing") == "subscription") != plan) {
+            body["billing"] = json!(if plan { "subscription" } else { "metered" });
+        }
         if !self.model.text().trim().is_empty() {
             body["agent_model"] = json!(self.model.text().trim());
         }
@@ -196,6 +207,10 @@ impl MakeBox {
         Some(match act {
             "make:send" => self.send(false),
             "make:takeover" => self.send(true),
+            "make:billing" if !self.busy => {
+                self.subscription = self.subscription.map(|plan| !plan);
+                Vec::new()
+            }
             "make:agent" if !self.agents.is_empty() && !self.busy => {
                 self.model.clear();
                 self.selected = (self.selected + 1) % self.agents.len();
@@ -330,11 +345,12 @@ mod tests {
     #[test]
     fn choose_codex_before_the_first_run() {
         for form in [MakeBox::bring_in(), MakeBox::new_product()] {
-            let mut form = form.with_agents(&[json!({"name":"claude"}), json!({"name":"codex","shown":"Codex","differs":["estimate"]})]);
+            let mut form = form.with_agents(&[json!({"name":"claude","default_billing":"metered"}), json!({"name":"codex","shown":"Codex","differs":["estimate"]})]);
             form.text("make:words").unwrap().set("Pebble");
             form.press("make:agent");
+            form.press("make:billing");
             form.text("make:model").unwrap().set("gpt-test");
-            assert!(matches!(&form.press("make:send").unwrap()[..], [Effect::Change { body, .. }] if body["agent"] == "codex" && body["agent_model"] == "gpt-test"));
+            assert!(matches!(&form.press("make:send").unwrap()[..], [Effect::Change { body, .. }] if body["agent"] == "codex" && body["agent_model"] == "gpt-test" && body["billing"] == "subscription"));
         }
     }
 

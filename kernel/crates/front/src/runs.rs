@@ -294,7 +294,7 @@ impl Front {
         self.read(product, |store| {
             let found = stored_run(store, run)?;
             let seen = Seen::now(self, store, found.line)?;
-            if !found.unattended() || found.kind == RunKind::Conversation || lowers_spend(found.task.as_deref().and_then(|id| seen.rows.task(id))) {
+            if found.paid_by == PaidBy::Subscription || !found.unattended() || found.kind == RunKind::Conversation || lowers_spend(found.task.as_deref().and_then(|id| seen.rows.task(id))) {
                 return Ok(None);
             }
             let room = seen.room();
@@ -364,7 +364,10 @@ impl Front {
                     found.attempts += 1;
                 }
             }
-            found.paid_by = paid_by;
+            if found.paid_by != PaidBy::Subscription {
+                found.paid_by = paid_by;
+            }
+            found.retry_at_ms = None;
             if found.agent.as_deref() != Some(agent.as_str()) {
                 if found.agent.is_some() {
                     draft.changed(kind::RUN, run, "agent", found.agent.clone(), Some(agent.clone()));
@@ -447,6 +450,28 @@ impl Front {
         let ended = run_of(answer)?;
         self.after_end(product, std::slice::from_ref(&ended.id), false);
         Ok(ended)
+    }
+
+    /// Return the same Run to the queue, retaining the session, passes and report across restarts.
+    pub fn wait_for_subscription(&self, product: &str, id: &str, reset: Option<Ms>) -> Result<(), Refusal> {
+        let line = self.run(product, id)?.line;
+        let key = format!("kernel:{id}:subscription:{}", self.own_key());
+        self.kernel_change(product, line, &RUN_STARTED, key, |draft| {
+            let mut run = find_run(draft, id)?;
+            if run.ended() || run.retry_at_ms.is_some() || run.paid_by != PaidBy::Subscription {
+                return Ok(json!({}));
+            }
+            let now = draft.now_ms;
+            let retry = reset.filter(|at| *at > now).unwrap_or(now + 15 * 60_000).max(now + 60_000);
+            run.retry_at_ms = Some(retry);
+            run.state = RunState::Waiting;
+            run.attempts = run.attempts.saturating_add(1);
+            draft.changed(kind::RUN, id, "retry_at_ms", None, Some(retry.to_string()));
+            draft.put(kind::RUN, id, &run)?;
+            Ok(json!({}))
+        })?;
+        self.run_moved(product, id);
+        Ok(())
     }
 
     /// The runner's asks that an agent tool could not work (not signed in, at its limit: `kinds`) are over:
@@ -848,7 +873,10 @@ pub fn make_run(draft: &mut Draft, new: NewRun) -> Result<Run, Refusal> {
         }
     }
     let id = draft.next_id(kind::RUN)?;
+    let subscription = draft.store().record().copy().product_wide::<provost_model::Product>(kind::PRODUCT)?
+        .into_iter().max_by_key(|row| row.n).is_some_and(|row| !row.value.billing.is_metered());
     let run = Run {
+        retry_at_ms: None,
         id: id.clone(),
         kind: new.kind,
         line: draft.line,
@@ -867,7 +895,7 @@ pub fn make_run(draft: &mut Draft, new: NewRun) -> Result<Run, Refusal> {
         report: None,
         end: None,
         cost_cents: None,
-        paid_by: PaidBy::SignIn,
+        paid_by: if subscription { PaidBy::Subscription } else { PaidBy::SignIn },
         of_run: new.of_run,
         docs: new.docs,
         package_of: None,
@@ -1008,7 +1036,7 @@ pub fn close_run(draft: &mut Draft, mut run: Run, how: RunHow, note: Option<Stri
 /// than one already recorded: a larger one adds a row for the difference.
 /// His terminal's spend cannot be read by run, and is not counted by run.
 pub fn cost_run(draft: &mut Draft, run: &mut Run, cents: Cents) -> Result<(), Refusal> {
-    if !run.unattended() {
+    if !run.unattended() || run.paid_by == PaidBy::Subscription {
         return Ok(());
     }
     let cents = cents.max(0);
@@ -1327,7 +1355,7 @@ fn gate(store: &ProductStore, seen: &Seen, run: &Run) -> Option<WaitingFor> {
         return Some(WaitingFor::Halt);
     }
     // A turn on words of his is his own asking: no pause, limit or budget holds it (`stopped` answers none); a halt does.
-    stopped(seen, run)
+    stopped(seen, run).or_else(|| run.retry_at_ms.filter(|at| *at > seen.now_ms).map(|_| WaitingFor::Subscription))
 }
 
 /// A session or run that is stopped where it was: its process on this machine was stopped and no end was
@@ -1477,6 +1505,8 @@ pub struct Coordinating {
 /// Where the unattended work of one line stands.
 #[derive(Debug, Clone, Serialize)]
 pub struct Work {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subscription_wait: Option<String>,
     pub running: u32,
     pub waiting: u32,
     pub hold: HoldKind,
@@ -1598,14 +1628,22 @@ impl RunRows<'_> {
         Ok(name.map(|name| Link { id: id.to_owned(), name, href: self.href_on(line, path) }))
     }
 
-    /// The limit a waiting run waits on, in plain words with its number, where the limit is one of the
-    /// machine's or the kernel's own: he reads which one holds the run, and can change it.
+    /// Show an absolute time so the notice stays accurate between page refreshes.
+    fn retry_words(&self, at: Ms) -> String {
+        let zone = self.front.days().name().parse::<chrono_tz::Tz>().unwrap_or(chrono_tz::UTC);
+        match chrono::DateTime::from_timestamp_millis(at) {
+            Some(time) => format!("automatic retry at {}", time.with_timezone(&zone).format("%H:%M %Z on %b %d")),
+            None => "automatic retry scheduled".to_owned(),
+        }
+    }
+
     fn waiting_limit(&self, run: &Run, waiting_for: Option<WaitingFor>) -> Option<String> {
         let limits = || match run.machine.as_deref() {
             None => self.here,
             Some(id) => self.machines.iter().find(|(machine, _)| machine.id == id).map(|(_, limits)| *limits),
         };
         match waiting_for? {
+            WaitingFor::Subscription => run.retry_at_ms.map(|at| self.retry_words(at)),
             WaitingFor::Spacing => {
                 let starts = self.front.settings().starts_per_minute;
                 (starts > 0).then(|| format!("{starts} {} a minute", if starts == 1 { "start" } else { "starts" }))
@@ -1778,6 +1816,8 @@ impl RunRows<'_> {
         parked.sort_by_key(|feature| std::cmp::Reverse(feature.since_ms));
         let short = seen.short();
         Work {
+            subscription_wait: unattended().filter(|run| !run.ended() && gate(self.store, seen, run) == Some(WaitingFor::Subscription))
+                .filter_map(|run| run.retry_at_ms).min().map(|at| self.retry_words(at)),
             // A Feature the agents parked is not done: it is not "nothing left", and it is named.
             nothing_left: !open_job && parked.is_empty() && !seen.rows.features.iter().any(|feature| to_do(&feature)),
             parked_features: parked.len() as u32,

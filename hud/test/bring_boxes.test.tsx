@@ -50,7 +50,7 @@ describe("the glance's two buttons", () => {
     const calls = kernelOf({ "POST /api/make": () => made("pebble", "Pebble") });
     const data = glance([], 0);
     data.page.agents = ["claude", "codex"].map((name) => ({
-      name, shown: name, command: name, loads: [], cost_about: name === "codex", differs: name === "codex" ? ["Cost is estimated."] : [],
+      name, default_billing: "metered", shown: name, command: name, loads: [], cost_about: name === "codex", differs: name === "codex" ? ["Cost is estimated."] : [],
     }));
     render(<Glance data={data} route={parse("/", "")} again={() => {}} />, root);
     button(label).click();
@@ -62,13 +62,18 @@ describe("the glance's two buttons", () => {
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await tick();
     expect(root.textContent).toContain("Cost is estimated.");
+    const billing = root.querySelector<HTMLSelectElement>("#make-billing")!;
+    expect(billing.value).toBe("metered");
+    billing.value = "subscription";
+    billing.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
     const model = root.querySelector<HTMLInputElement>("#make-model")!;
     model.value = "test-model";
     model.dispatchEvent(new Event("input", { bubbles: true }));
     await tick();
     button(submit).click();
     await until("make", () => calls.length === 1);
-    expect(calls[0]!.body).toEqual({ kind: "product", words: SPEC, agent: "codex", agent_model: "test-model", ...(submit === "Start" ? {} : { bring_in: true }) });
+    expect(calls[0]!.body).toEqual({ kind: "product", words: SPEC, agent: "codex", agent_model: "test-model", billing: "subscription", ...(submit === "Start" ? {} : { bring_in: true }) });
   });
 
   it("stand side by side, and each opens one box in place with nothing else asked", async () => {

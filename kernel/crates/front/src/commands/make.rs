@@ -37,6 +37,7 @@ inventory::submit! {
             opt("main_branch", FieldType::Text, "a new Product's main branch; main with none. A Product brought in: the branch it is worked on; with none, a new work branch, provost-main-line, made by Provost from the one its repository names as its main (used as it is where the repository has it already). The repository's own main takes the work when a Release reaches quality, by the Product's own way"),
             opt("halted", FieldType::Bool, "a Product started from his words or brought in: it is made halted. Its study and the run that formalizes it run; no work starts and no line is woken until he resumes it"),
             opt("agent", FieldType::Text, "a new Product: the coding agent its sessions run on, by its name in Provost's list; with none, Provost's default"),
+            opt("billing", FieldType::Text, "Product billing for new sessions: subscription or metered (pay as you go)"),
             opt("agent_model", FieldType::Text, "the Product's model name for new sessions, set by the owner"),
             opt("agent_command", FieldType::Text, "a new Product: the command that coding agent is started by, a program's name or its path; with none, the tool's own"),
             opt("take_over", FieldType::Bool, "a Product whose remote already carries a record held by another Provost: take it over"),
@@ -58,7 +59,7 @@ inventory::submit! {
 }
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
-    const PRODUCTS_OWN: [&str; 8] = ["remote", "main_branch", "take_over", "bring_in", "halted", "agent_model", "agent", "agent_command"];
+    const PRODUCTS_OWN: [&str; 9] = ["billing", "remote", "main_branch", "take_over", "bring_in", "halted", "agent_model", "agent", "agent_command"];
     match call.text("kind") {
         Some("product") => make_product(front, call),
         Some("variation") => crate::lines::make(front, call),
@@ -200,7 +201,7 @@ fn make_product(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 return Err(Refusal::invalid_because(field, "restored", format!("that place carries a Product's record already, so it is restored and not brought in: it takes no \"{field}\"")));
             }
             // Its coding agent is the one its record holds; he changes it on Configure once it is here.
-            if let Some(field) = ["agent", "agent_command", "agent_model"].into_iter().find(|field| call.input.contains_key(*field)) {
+            if let Some(field) = ["billing", "agent", "agent_command", "agent_model"].into_iter().find(|field| call.input.contains_key(*field)) {
                 return Err(Refusal::invalid_because(field, "restored", format!("that place carries a Product's record already, so it is restored with the coding agent its record names: it takes no \"{field}\"; change it on Configure once it is here")));
             }
             let mut answer = restore(front, call, remote)?;
@@ -305,6 +306,7 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
         speed_kinds: None,
         cap_cents: None,
         agent: agent.map(str::to_owned),
+        billing: call.text("billing").map(crate::tools::billing).transpose()?.unwrap_or(front.settings().billing),
         agent_model: call.text("agent_model").map(crate::tools::model).transpose()?,
         agent_command: agent_command.map(str::to_owned),
     };

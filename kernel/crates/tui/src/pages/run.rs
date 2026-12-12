@@ -140,7 +140,11 @@ fn facts(run: &Value, frame: &Value, zone: &str) -> Vec<(&'static str, String)> 
         }
     };
     let paid = if stand_in { " · paid by nobody: a stand-in agent worked it, and nothing was spent".to_owned() } else { format!(" · paid by {}", if run.s("paid_by") == "api_key" { "an API key" } else { "your sign-in" }) };
-    facts.push(("Cost", format!("{cost}{paid}")));
+    if run.s("paid_by") == "subscription" {
+        facts.push(("Payment", "Subscription".to_owned()));
+    } else {
+        facts.push(("Cost", format!("{cost}{paid}")));
+    }
     if let Some(model) = run.text("model") {
         facts.push(("Model", model.to_owned()));
     }

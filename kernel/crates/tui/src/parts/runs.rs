@@ -34,6 +34,7 @@ fn waiting(waiting_for: &str) -> &'static str {
         "record" => "paused: the record cannot be written",
         "disk" => "paused: the disk is nearly full",
         "machine" => "paused: its machine is not heard from",
+        "subscription" => "waiting for subscription usage to reset",
         "first_build" => "starting: the first build",
         _ => "starting",
     }
@@ -43,6 +44,7 @@ fn waiting(waiting_for: &str) -> &'static str {
 fn waiting_on(waiting_for: &str) -> Option<&'static str> {
     match waiting_for {
         "room" => Some("not started"),
+        "subscription" => Some("subscription limit"),
         "spacing" => Some("starting"),
         "disk" => Some("paused: the disk is nearly full"),
         _ => None,
@@ -146,6 +148,7 @@ pub fn made_up(row: &Value) -> &'static str {
 /// On a tool that reports tokens and no dollars (`agent.cost_about`) the figure is Provost's estimate, said as
 /// "about $0.42"; where such a session ended and told no usage, its cost is not known.
 pub fn cost_words(row: &Value) -> String {
+    if row.s("paid_by") == "subscription" { return String::new(); }
     if row.s("kind") == "terminal" {
         return "not counted by run".to_owned();
     }

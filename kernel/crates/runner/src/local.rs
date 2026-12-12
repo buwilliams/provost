@@ -145,6 +145,7 @@ struct Held {
     fails: u32,
     /// It is at work in its line's working copy, or about to be.
     in_copy: bool,
+    reset_ms: Option<Ms>,
     tool_end: Option<ToolEnd>,
     /// Since when its Task is finished or parked while its process goes on: it is given a short grace to end by itself.
     reported: Option<Instant>,
@@ -471,6 +472,21 @@ impl Runner {
 
     // ---- starting ----
 
+    /// A wait applies to other subscription work on the same machine, tool, command and model.
+    /// Read the live rows each pass so the hold also follows a restart or a halt.
+    pub(crate) fn limited(runs: &[(String, Run)], now: Ms) -> Vec<Run> {
+        runs.iter().filter(|(_, run)| run.retry_at_ms.is_some_and(|at| at > now))
+            .map(|(_, run)| run.clone()).collect()
+    }
+
+    pub(crate) fn shares_limit(&self, limits: &[Run], product: &str, run: &Run) -> bool {
+        if limits.is_empty() || run.paid_by != PaidBy::Subscription { return false; }
+        let Ok(next) = self.choose(product, run, run.retry_at_ms.is_some(), run.machine.is_none()) else { return false };
+        limits.iter().any(|other| other.machine == run.machine
+            && other.agent.as_deref() == Some(next.row.tool.name)
+            && other.agent_command == next.set_command && other.agent_model == next.model)
+    }
+
     /// Starts the runs that wait, oldest first, while there is room; and
     /// notes of each that still waits what it waits for.
     fn start_waiting(self: &Arc<Self>, now_ms: Ms) {
@@ -482,6 +498,7 @@ impl Runner {
             Ok(limits) => limits,
             Err(error) => return self.trouble("limits", format!("this machine's limits could not be read: {error}")),
         };
+        let limited = Self::limited(&live, now_ms);
         let mut waiting: Vec<(String, Run)> =
             live.into_iter().filter(|(_, run)| run.machine.is_none() && run.unattended() && run.state == RunState::Waiting).collect();
         waiting.sort_by_key(|(product, run)| (run.made_ms, id_number(&run.id), product.clone()));
@@ -509,6 +526,10 @@ impl Runner {
                 }
             };
             // Nor is one started while its tool is not signed in: he is asked once, and his word starts them again.
+            if !held_back && self.shares_limit(&limited, &product, &run) {
+                self.state().waits.insert(key, WaitingFor::Subscription);
+                continue;
+            }
             let signed_out = self.signed_out_for(&product);
             let mut state = self.state();
             if held_back || signed_out {
@@ -522,7 +543,7 @@ impl Runner {
                 state.waits.remove(&key);
                 drop(state);
                 if !waits {
-                    self.launch(&product, &run, false, false);
+                    self.launch(&product, &run, run.retry_at_ms.is_some(), run.retry_at_ms.is_some());
                 }
                 continue;
             }
@@ -552,7 +573,7 @@ impl Runner {
                     state.waits.remove(&key);
                     state.starts_ms.push_back(now_ms);
                     drop(state);
-                    self.launch(&product, &run, false, false);
+                    self.launch(&product, &run, run.retry_at_ms.is_some(), run.retry_at_ms.is_some());
                 }
             }
         }
@@ -601,6 +622,7 @@ impl Runner {
             adaptor: None,
             fails,
             in_copy: false,
+            reset_ms: None,
             tool_end: None,
             reported: None,
             end_line: None,
@@ -823,6 +845,9 @@ impl Runner {
             .stderr(Stdio::piped())
             // Its own process group, so the whole of it can be ended.
             .process_group(0);
+        if run.paid_by == PaidBy::Subscription {
+            for key in row.metered_keys() { command.env_remove(key); }
+        }
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => return Gone::NoCommand(format!("\"{program}\" could not be started: {error}")),
@@ -915,6 +940,9 @@ impl Runner {
                     held.began |= reading.began;
                     let new_figure = reading.cost_cents.is_some() && reading.cost_cents != held.cost_cents;
                     held.cost_cents = reading.cost_cents.or(held.cost_cents);
+                    if reading.ended == Some(ToolEnd::AtItsLimit) {
+                        held.reset_ms = crate::adaptor::reset_ms(&line, now_ms).or(held.reset_ms);
+                    }
                     held.tool_end = match (reading.ended, held.tool_end) {
                         // Why the tool could not work, as it said on standard error, stands over a failed end that names no cause.
                         (Some(ToolEnd::Error), Some(told @ (ToolEnd::NotSignedIn | ToolEnd::AtItsLimit))) if row.read_error.is_some() => Some(told),
@@ -956,6 +984,9 @@ impl Runner {
                 && let Some(held) = self.state().held.get_mut(key)
                 && matches!(held.tool_end, None | Some(ToolEnd::Error))
             {
+                if how == ToolEnd::AtItsLimit {
+                    held.reset_ms = crate::adaptor::reset_ms(&text, self.front.now_ms());
+                }
                 held.tool_end = Some(how);
             }
             if text.is_empty() || kept > KEPT {
@@ -1285,6 +1316,12 @@ impl Runner {
         }
         // The tool said the limit of his plan's use is reached: no crash to try again either, and one ask.
         if held.ending.is_none() && held.tool_end == Some(ToolEnd::AtItsLimit) && matches!(gone, Gone::Exited(_)) {
+            if facts.paid_by == PaidBy::Subscription && !facts.ended() {
+                if let Err(error) = self.front.wait_for_subscription(product, id, held.reset_ms) {
+                    self.trouble(id, format!("{product} {id}: could not save subscription wait: {error}"));
+                }
+                return;
+            }
             return self.not_signed_in(product, id, total, held.adaptor.unwrap_or(*self.tools.default_row()), true);
         }
         let (how, note) = match (&held.ending, &gone) {

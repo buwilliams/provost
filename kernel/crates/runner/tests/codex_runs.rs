@@ -245,6 +245,29 @@ fn codex_at_the_limit_of_his_plan_is_not_three_quick_crashes_but_one_ask_and_sta
     assert_eq!(world.feature("FEA-1").status, FeatureStatus::Done);
 }
 
+#[test]
+fn subscription_wait_survives_restart_and_resumes_the_same_run_without_a_bill_or_an_ask() {
+    let mut world = world();
+    pebble(&world, &["fake: limit"]);
+    world.owner("change", json!({"product": PEBBLE, "thing": PEBBLE, "billing": "subscription"})).unwrap();
+    on_codex(&mut world);
+    let run = world.start_session();
+    world.wait("subscription wait", || world.run(&run).retry_at_ms.is_some());
+    world.stop_runner();
+    let waiting = world.run(&run);
+    assert_eq!(waiting.state, RunState::Waiting);
+    assert_eq!(world.front.gate(PEBBLE, &run).unwrap(), Some(provost_front::model::WaitingFor::Subscription));
+    assert!(asks_of(&world, "agent tool at its limit").is_empty());
+    let program = world.front.settings().agent.clone();
+    world.go_rows(&[CLAUDE, CODEX], &program);
+    world.tick(waiting.retry_at_ms.unwrap() - world.front.now_ms() + 1);
+    let ended = world.ended(&run);
+    assert_eq!(ended.end.unwrap().how, RunHow::Turn);
+    assert_eq!(ended.cost_cents, None);
+    assert_eq!(ended.retry_at_ms, None);
+    assert_eq!(world.feature("FEA-1").status, FeatureStatus::Done);
+}
+
 /// What a Codex session cost across a resume, end to end: a start that said its usage and then broke, and
 /// the start that resumed it by the tool's number. What the resumed start says is the thread's whole total,
 /// the first start's usage included (the real trial showed it, item 258): it is the run's cost as it

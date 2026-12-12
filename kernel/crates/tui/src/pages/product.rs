@@ -271,6 +271,9 @@ impl Product {
         // What the work's sentence held, as short marks. Features the agents parked stand first, in the label:
         // nothing starts them again by itself. Then its trouble, loud; then, quietly, what runs and what is ready.
         let work = page.at("work");
+        if let Some(when) = work.text("subscription_wait") {
+            running_note.push(format!("Subscription limit · {when}"));
+        }
         if work.at("owed").i("ready") > 0 {
             running_note.push(format!("{} ready", work.at("owed").i("ready")));
         }
@@ -299,7 +302,9 @@ impl Product {
             runs_item.sub("runs"),
             Item::new("Measures").go(under("measures")),
             // A budget that is reached is said on the way to where it is raised.
-            if reached_words(banner).is_empty() { Item::new("Cost and limits").sub("cost") } else { Item::bits(vec![t("Cost and limits"), loud(" · ! budget reached")]).sub("cost") },
+            if cx.frame.at("agent").s("billing") == "subscription" && reached_words(banner).is_empty() {
+                Item::new("Subscription and limits").sub("cost")
+            } else if reached_words(banner).is_empty() { Item::new("Cost and limits").sub("cost") } else { Item::bits(vec![t("Cost and limits"), loud(" · ! budget reached")]).sub("cost") },
             Item::new("Configure").go(under("configure")),
             Item::new("More").note(if to_confirm { brought.text("state").map(bring::bring_words).unwrap_or_default() } else { "" }).sub("more"),
         ];
@@ -430,6 +435,13 @@ impl Product {
         let banner = cx.frame.at("banner");
         let reached = reached_words(banner);
         let budgets = if reached.is_empty() { Item::new(BUDGET_AND_DATES).note(budget::own_words(banner)) } else { Item::bits(vec![t(BUDGET_AND_DATES), loud(format!(" · ! {reached}"))]) };
+        if cx.frame.at("agent").s("billing") == "subscription" && reached.is_empty() {
+            return Screen::menu("Subscription and limits", vec![
+                Item::new("Leaving").go(page_under(href, "leaving")),
+                Item::new("Limits").go(page_under(href, "limits")),
+                budgets.sub(BUDGET),
+            ]).say("When usage runs out, Provost waits and retries automatically. Budgets still cover other expenses.");
+        }
         Screen::menu(
             "Cost and limits",
             vec![Item::new("Leaving").note("is it safe to leave").go(page_under(href, "leaving")), Item::new("Cost figure").go(page_under(href, "cost")), Item::new("Limits").go(page_under(href, "limits")), budgets.sub(BUDGET)],

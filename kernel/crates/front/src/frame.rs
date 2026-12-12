@@ -67,6 +67,8 @@ pub struct Frame {
 /// An agent tool as a page names it: the word a setting holds, and the name shown.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AgentShown {
+    #[serde(skip_serializing_if = "provost_model::Billing::is_metered")]
+    pub billing: provost_model::Billing,
     pub name: String,
     pub shown: String,
     /// Its cost is an estimate worked from the tokens it reports: a page shows it as "about".
@@ -78,8 +80,8 @@ impl AgentShown {
     /// not have is shown as it is.
     pub fn of(tools: &[crate::tools::Tool], name: Option<&str>) -> AgentShown {
         match (crate::tools::of(tools, name), name) {
-            (Some(tool), _) => AgentShown { name: tool.name.to_owned(), shown: tool.shown.to_owned(), cost_about: crate::tools::cost_about(tool.name) },
-            (None, name) => AgentShown { name: name.unwrap_or_default().to_owned(), shown: name.unwrap_or("a coding agent").to_owned(), cost_about: false },
+            (Some(tool), _) => AgentShown { billing: Default::default(), name: tool.name.to_owned(), shown: tool.shown.to_owned(), cost_about: crate::tools::cost_about(tool.name) },
+            (None, name) => AgentShown { billing: Default::default(), name: name.unwrap_or_default().to_owned(), shown: name.unwrap_or("a coding agent").to_owned(), cost_about: false },
         }
     }
 }
@@ -644,7 +646,7 @@ impl Seen {
         Ok(Seen {
             cap_releases: crate::devs::main_releases(copy, &rows.lines)?,
             product_cap: rows.product.cap_cents,
-            agent: AgentShown::of(&front.settings().tools, crate::runs::agent_set(copy)?.0.as_deref()),
+            agent: AgentShown { billing: rows.product.billing, ..AgentShown::of(&front.settings().tools, crate::runs::agent_set(copy)?.0.as_deref()) },
             tools: front.settings().tools.clone(),
             origin: front.settings().origin.clone(),
             provost: front.provost().to_owned(),

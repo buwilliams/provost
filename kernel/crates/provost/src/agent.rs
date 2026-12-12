@@ -2,7 +2,7 @@
 use provost_tui::client::Client;
 use serde_json::{Value, json};
 
-const USAGE: &str = "provost agent PRODUCT [--agent NAME|default] [--model NAME|default]\nWith no options, show the current agent and model. Sign in with provost tui first.";
+const USAGE: &str = "provost agent PRODUCT [--agent NAME|default] [--model NAME|default] [--billing subscription|metered]\nWith no options, show the current agent and model. Sign in with provost tui first.";
 
 fn change(product: &str, args: &[String], rev: u64) -> Result<Value, String> {
     let mut body = json!({"product": product, "thing": product, "rev": rev});
@@ -11,6 +11,7 @@ fn change(product: &str, args: &[String], rev: u64) -> Result<Value, String> {
         let [flag, value] = pair else { return Err(USAGE.into()) };
         let field = match flag.as_str() {
             "--agent" => "agent",
+            "--billing" if matches!(value.as_str(), "metered" | "subscription") => "billing",
             "--model" => "agent_model",
             _ => return Err(USAGE.into()),
         };
@@ -52,7 +53,7 @@ pub fn run(words: &[String]) -> Result<(), String> {
         client.change("change", &change(product, args, rev)?, &Client::fresh_key()).map_err(|e| e.to_string())?;
         view = read()?;
     }
-    println!("{}", json!({"agent": view["agent"]["name"], "agent_model": view["product"]["agent_model"], "choices": view["agents"]}));
+    println!("{}", json!({"billing": view["product"]["billing"], "agent": view["agent"]["name"], "agent_model": view["product"]["agent_model"], "choices": view["agents"]}));
     Ok(())
 }
 

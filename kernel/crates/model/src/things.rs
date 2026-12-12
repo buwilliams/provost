@@ -132,6 +132,8 @@ pub struct ThingRef {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Product {
+    #[serde(default, skip_serializing_if = "Billing::is_metered")]
+    pub billing: Billing,
     /// A slug, such as "lantern".
     pub id: Id,
     pub name: String,
@@ -1069,6 +1071,7 @@ pub enum WaitingFor {
     Disk,
     Machine,
     FirstBuild,
+    Subscription,
 }
 
 /// How a run ended.
@@ -1118,6 +1121,19 @@ pub enum PaidBy {
     /// The agent tool's own sign-in on the machine it runs on.
     SignIn,
     ApiKey,
+    Subscription,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Billing {
+    #[default]
+    Metered,
+    Subscription,
+}
+
+impl Billing {
+    pub fn is_metered(&self) -> bool { *self == Self::Metered }
 }
 
 /// What a coordinating turn said with `turn end`, before its process ended.
@@ -1173,6 +1189,9 @@ pub struct PackageOf {
 /// A run: one session of an agent tool that the kernel started, or is to start.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Run {
+    /// A provider limit delays this Run without losing its work or asking the owner.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_at_ms: Option<Ms>,
     pub id: Id,
     pub kind: RunKind,
     #[serde(default = "main_line")]

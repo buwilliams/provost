@@ -54,6 +54,7 @@ struct ProductConfigured {
     agent: Option<String>,
     agent_command: Option<String>,
     agent_model: Option<String>,
+    billing: provost_model::Billing,
     rev: u64,
 }
 
@@ -77,6 +78,8 @@ struct AgentConfigured {
 /// One agent tool he may choose.
 #[derive(Serialize)]
 pub(super) struct AgentChoice {
+    default_billing: provost_model::Billing,
+    subscription_notes: Vec<&'static str>,
     name: &'static str,
     shown: &'static str,
     /// The command it is started by where he sets none.
@@ -91,6 +94,8 @@ pub(super) struct AgentChoice {
 pub(super) fn choices(front: &Front) -> Vec<AgentChoice> {
     let settings = front.settings();
     settings.tools.iter().map(|tool| AgentChoice {
+        default_billing: settings.billing,
+        subscription_notes: crate::tools::notes(tool.name, false, provost_model::Billing::Subscription),
         name: tool.name,
         shown: tool.shown,
         command: crate::tools::command(&settings.tools, &settings.agent, tool, None),
@@ -194,9 +199,16 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             Some(tool) => crate::tools::command(&settings.tools, &settings.agent, tool, command_set.as_deref()),
             None => command_set.clone().unwrap_or_default(),
         };
+        let mut agents = choices(front);
+        if !own.value.billing.is_metered() {
+            for tool in &mut agents {
+                tool.differs.clone_from(&tool.subscription_notes);
+                tool.cost_about = false;
+            }
+        }
         Ok(Configure {
-            agent: AgentConfigured { differs: crate::tools::differs(&agent.name, key_pays(&agent.name)), cost_about: agent.cost_about, name: agent.name, shown: agent.shown, command, default: agent_set.is_none(), command_default: command_set.is_none() },
-            agents: choices(front),
+            agent: AgentConfigured { differs: crate::tools::notes(&agent.name, key_pays(&agent.name), own.value.billing), cost_about: own.value.billing.is_metered() && agent.cost_about, name: agent.name, shown: agent.shown, command, default: agent_set.is_none(), command_default: command_set.is_none() },
+            agents,
             frame: seen.frame(&At::Product),
             product: ProductConfigured {
                 id: own.value.id,
@@ -207,6 +219,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 agent: agent_set,
                 agent_command: command_set,
                 agent_model: model_set,
+                billing: own.value.billing,
                 rev: own.rev,
             },
             budget: budget(&seen),

@@ -246,6 +246,7 @@ Settings, each from the environment or `<home>/settings.json`: `PROVOST_HOME` (d
 `PROVOST_PORT` (8790), `PROVOST_LISTEN` (127.0.0.1), `PROVOST_ORIGIN`, `PROVOST_HUD` (with none: a released program serves the pages it holds inside itself; one built from source looks for `hud` beside the binary, `../share/provost/hud`, then `hud/dist` of the clone it was built in),
 `PROVOST_UPDATE` (`on`; `off`: a released program does not look for a newer release when the daemon starts. One built from source never looks), `PROVOST_RELEASES` (where releases are asked for, in place of the public repository's: for proving the update against a stand-in release),
 `PROVOST_TZ` (with none: this machine's own zone, from `/etc/timezone` or where `/etc/localtime` leads; UTC if neither names one),
+`PROVOST_BILLING` (`metered` or `subscription` for new Products, see [payment and retries](../RUNBOOK.md#how-you-pay)),
 `PROVOST_PUSH_SECONDS` (10), `PROVOST_UNPUSHED_MAX` (1000), `PROVOST_AGENT` (the program the adaptor's row
 `claude` starts; `claude`), `PROVOST_TERMINAL_IDLE_MINUTES` (30),
 `PROVOST_STARTS_PER_MINUTE` (none), `PROVOST_DEV_SECONDS` (60: how often a registered

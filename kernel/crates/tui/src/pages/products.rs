@@ -76,6 +76,9 @@ fn leaving_line(products: &[Value], running: i64) -> Vec<Bit> {
     let thrashing: Vec<&Value> = known.iter().copied().filter(|product| product.at("leaving").b("thrashing")).collect();
     let going = known.iter().filter(|product| matches!(product.at("leaving").s("verdict"), "runs_within_limits" | "runs_without_limit")).count();
     if no_limit.is_empty() && thrashing.is_empty() {
+        if running == 0 && known.iter().any(|p| p.at("work").has("subscription_wait")) {
+            return vec![bold("Waiting for subscription usage to reset. Provost will retry automatically.")];
+        }
         return vec![bold("Safe to leave. "), t(match going {
             0 => running_sentence(running),
             1 => "Work goes on in 1 Product.".to_owned(),
@@ -102,6 +105,9 @@ fn row(product: &Value, zone: &str) -> Item {
     let (open, holding) = (needs.i("open"), needs.i("holding"));
     let mut label = vec![t(product.s("name"))];
     let mut notes: Vec<String> = Vec::new();
+    if let Some(when) = product.at("work").text("subscription_wait") {
+        notes.push(format!("Subscription limit · {when}"));
+    }
     if holding > 0 {
         // What pauses work is said in the label, loud: the note after it is quiet.
         label.push(loud(format!(" · !{open}")));

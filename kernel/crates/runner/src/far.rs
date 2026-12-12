@@ -383,6 +383,12 @@ fn gone(runner: &Runner, machine: &MachineOwn, held: &HeldSaid, facts: &Run, ans
         answer.start.push(start);
         return Ok(());
     }
+    if facts.paid_by == PaidBy::Subscription && let Some(at) = held.subscription_retry_ms {
+        front.wait_for_subscription(&held.product, &held.run, Some(at))?;
+        runner.far.state().machines.entry(machine.id.clone()).or_default().handed.remove(&key);
+        answer.end.push(End { product: held.product.clone(), run: held.run.clone(), how: RunHow::Halted, push: false });
+        return Ok(());
+    }
     let (how, note) = match (&held.would_not_start, held.exit) {
         (Some(why), _) => (RunHow::WouldNotStart, Some(why.clone())),
         (None, Some(0)) => (RunHow::Finished, None),
@@ -478,6 +484,7 @@ fn hand_out(runner: &Runner, machine: &MachineOwn, hello: &Hello, reported: &Has
     let front = &runner.front;
     let limits = front.own().machine_limits(&machine.id)?;
     let mut there: Vec<(String, Run)> = front.live_runs()?.into_iter().filter(|(_, run)| run.unattended() && run.machine.as_deref() == Some(machine.id.as_str())).collect();
+    let limited = Runner::limited(&there, now_ms);
     there.sort_by_key(|(product, run)| (run.made_ms, provost_front::model::id_number(&run.id), product.clone()));
     let handed_now = |key: &RunKey| runner.far.state().machines.get(&machine.id).and_then(|known| known.handed.get(key)).map(|handed| handed.start.clone());
     let mut at_work = there.iter().filter(|(product, run)| run.state == RunState::Working || handed_now(&(product.clone(), run.id.clone())).is_some()).count();
@@ -529,6 +536,10 @@ fn hand_out(runner: &Runner, machine: &MachineOwn, hello: &Hello, reported: &Has
             wait(None);
             continue;
         }
+        if runner.shares_limit(&limited, &product, &run) {
+            wait(Some(WaitingFor::Subscription));
+            continue;
+        }
         let reason = if (limits.runs_at_once > 0 && at_work >= limits.runs_at_once as usize) || short(hello.free_memory_mb, limits.memory_floor_mb) {
             Some(WaitingFor::Room)
         } else if short(hello.free_disk_mb, limits.disk_floor_mb) {
@@ -542,7 +553,7 @@ fn hand_out(runner: &Runner, machine: &MachineOwn, hello: &Hello, reported: &Has
             wait(reason);
             continue;
         }
-        if let Some(start) = hand(runner, &machine.id, &product, &run, 1, false)? {
+        if let Some(start) = hand(runner, &machine.id, &product, &run, run.attempts, run.retry_at_ms.is_some())? {
             at_work += 1;
             answer.start.push(start);
             front.run_moved(&product, &run.id);

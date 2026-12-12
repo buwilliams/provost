@@ -297,7 +297,10 @@ impl Leaving {
         let href = product.s("href");
         let goes_on = data.list("goes_on");
         let state = data.s("verdict");
-        let said = verdict_words(data, zone);
+        let plan = frame.at("agent").s("billing") == "subscription";
+        let said = if plan && state == "runs_within_limits" && !paused_in_flight(data) {
+            "Work continues on your subscription and waits when usage runs out.".to_owned()
+        } else { verdict_words(data, zone) };
         // Loud where nothing bounds the spending; said in words either way.
         let unbounded = state == "runs_without_limit" && !paused_in_flight(data);
         let mut screen = Screen::menu("Leaving", Vec::new()).say_bits(vec![if unbounded { loud(format!("! {said}")) } else { bold(said) }]);
@@ -313,7 +316,9 @@ impl Leaving {
         let items = vec![
             Item::new("What goes on").note(if goes_on.is_empty() { "nothing is running".to_owned() } else { format!("{} running, every line", goes_on.len()) }).sub("goes"),
             Item::new(format!("What would stop it ({})", stops.len())).note(holds.unwrap_or_default()).sub("stops"),
-            Item::bits(vec![if data.b("unbounded") { loud("! The bill") } else { t("The bill") }]).note(if data.b("unbounded") { "no limit is set".to_owned() } else { rate }).sub("bill"),
+            if plan && !data.b("unbounded") && frame.at("banner").at("spent").i("total_cents") == 0 {
+                Item::new("Subscription").note("automatic retry after usage resets")
+            } else { Item::bits(vec![if data.b("unbounded") { loud("! The bill") } else { t("The bill") }]).note(if data.b("unbounded") { "no limit is set".to_owned() } else { rate }).sub("bill") },
             Item::new(format!("Open {session}s ({sessions})")).sub("sessions"),
             Item::bits(vec![if record_loud { loud("! The record") } else { t("The record") }]).note(mark::record_short(data.at("record"), zone).0).detail(vec![("The record".to_owned(), record.strip_prefix("Record ").map_or(record.clone(), str::to_owned))]),
             Item::bits(vec![if thrashing { loud("! Thrashing") } else { t("Thrashing") }]).note(if thrashing { "" } else { "not thrashing" }).sub("thrashing"),

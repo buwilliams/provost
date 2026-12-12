@@ -438,6 +438,11 @@ impl Configure {
         items.push(if can { command.act("agent:command:open") } else { command });
         let back = Item::new("Back to Provost's default");
         items.push(if as_provost_has_it(now) { back.note("as it is now") } else if can { back.act("agent:default").off(self.busy) } else { back });
+        if let Some(billing) = data.at("product").text("billing") {
+            let name = if billing == "subscription" { "Subscription" } else { "Pay as you go" };
+            let item = Item::new(format!("Payment · {name}")).note("press to change for new Runs");
+            items.push(if can { item.act("agent:billing").off(self.busy) } else { item });
+        }
         if data.at("product").get("agent_model").is_some() {
             let model = Item::new("Set the model").note(data.at("product").text("agent_model").unwrap_or("agent default"));
             items.push(if can { model.act("agent:model:open").off(self.busy) } else { model });
@@ -1224,6 +1229,10 @@ impl Page for Configure {
                 return self.run(vec![("standard", json!({ "product": id, "loop_minutes": minutes }))], Then::Standard);
             }
             "agent:default" => return self.run(vec![("change", json!({ "product": id, "thing": id, "clear": ["agent"], "rev": product.at("rev") }))], Then::Nothing),
+            "agent:billing" => {
+                let billing = if product.s("billing") == "subscription" { "metered" } else { "subscription" };
+                return self.run(vec![("change", json!({ "product": id, "thing": id, "billing": billing, "rev": product.at("rev") }))], Then::Nothing);
+            }
             "agent:model:open" => {
                 self.said = None;
                 self.model.set(product.s("agent_model"));

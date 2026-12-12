@@ -359,7 +359,7 @@ pub const CLAUDE: Adaptor = Adaptor {
         // Claude Code marks the message `authentication_failed`, and says "Please run /login" (not
         // logged in, a sign-in that ran out, a key refused).
         not_signed_in: &["authentication_failed", "authentication_error", "please run /login", "not logged in", "invalid api key", "oauth token has expired"],
-        at_its_limit: &[],
+        at_its_limit: &["hit your usage limit", "hit your limit", "usage limit reached", "usage limit exceeded", "session limit reached"],
     },
     read: read_claude,
     read_error: None,
@@ -689,7 +689,41 @@ fn dollars(cents: Cents) -> String {
     format!("{}.{:02}", cents / 100, cents % 100)
 }
 
+/// Only called for a provider limit event. Prefer a Unix reset time or a relative delay.
+/// A clock without a date is interpreted in the runner's local zone.
+pub(crate) fn reset_ms(line: &str, now: i64) -> Option<i64> {
+    use chrono::{Local, TimeZone};
+    let text = line.to_ascii_lowercase();
+    for key in ["resets_at", "reset_at", "resetsat", "retry_after_seconds", "retry_after", "resets_in_seconds"] {
+        if let Some((_, rest)) = text.split_once(key) {
+            let digits = rest.trim_start_matches(['"', ':', ' ', '=']).split(|c: char| !c.is_ascii_digit()).next()?;
+            if let Ok(n) = digits.parse::<i64>() {
+                let at = if key.contains("after") || key.contains("seconds") {
+                    now.checked_add(n.checked_mul(1000)?)?
+                } else if n < 10_000_000_000 { n.checked_mul(1000)? } else { n };
+                if at > now && at - now <= 31 * 86_400_000 { return Some(at); }
+            }
+        }
+    }
+    let rest = ["try again at ", "resets at ", "resets "].iter().find_map(|s| text.split_once(s).map(|p| p.1))?;
+    let (hour, rest) = rest.split_once(':')?;
+    let mut hour = hour.parse::<u32>().ok()?;
+    let minute = rest.get(..2)?.parse::<u32>().ok()?;
+    let suffix = rest.get(2..)?.trim_start();
+    if suffix.starts_with("pm") && hour < 12 { hour += 12; }
+    if suffix.starts_with("am") && hour == 12 { hour = 0; }
+    let today = Local.timestamp_millis_opt(now).single()?.date_naive();
+    [today, today.succ_opt()?].into_iter().find_map(|day| {
+        let at = day.and_hms_opt(hour, minute, 0)?.and_local_timezone(Local).earliest()?.timestamp_millis();
+        (at > now).then_some(at)
+    })
+}
+
 impl Adaptor {
+    pub(crate) fn metered_keys(&self) -> impl Iterator<Item = &'static str> {
+        self.keys.iter().copied().filter(|name| !matches!(*name, "CLAUDE_CODE_OAUTH_TOKEN" | "CODEX_ACCESS_TOKEN"))
+    }
+
     /// The words after the program for an unattended run: a new session, or its session resumed. The
     /// prompt goes in on standard input.
     pub fn unattended_words(&self, launch: &Launch, resume: bool) -> Vec<String> {
@@ -810,6 +844,20 @@ impl Adaptor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subscription_limits_use_provider_times_and_never_inherit_metered_keys() {
+        let now = 1_800_000_000_000;
+        assert_eq!(reset_ms(r#"{"resets_at":1800000090}"#, now), Some(now + 90_000));
+        assert_eq!(reset_ms(r#"{"retry_after_seconds":180}"#, now), Some(now + 180_000));
+        assert_eq!(reset_ms("usage limit reached", now), None);
+        assert!(CODEX.metered_keys().any(|key| key == "OPENAI_API_KEY"));
+        assert!(CLAUDE.metered_keys().any(|key| key == "ANTHROPIC_API_KEY"));
+        assert!(!CLAUDE.metered_keys().any(|key| key == "CLAUDE_CODE_OAUTH_TOKEN"));
+        let mut reading = Reading::default();
+        CLAUDE.read_line(r#"{"type":"result","is_error":true,"result":"You've hit your limit"}"#, now, &mut reading);
+        assert_eq!(reading.ended, Some(ToolEnd::AtItsLimit));
+    }
 
     fn launch(file: &Path) -> Launch<'_> {
         Launch { model: None, session: "0b1e4c1e-0000-4000-8000-000000000001", tool_session: None, mcp_file: file, origin: "http://127.0.0.1:1", dir: Path::new("/made/up/copy"), cap_cents: Some(500) }

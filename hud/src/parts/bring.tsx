@@ -134,6 +134,7 @@ interface BoxProps {
  */
 function WordsBox(props: BoxProps & { title: string; aside: string; label: string; example: string | null; start: string; starting: string; empty: string; more?: "bring" | "words"; body: (words: string) => MakeProduct }) {
   const [words, setWords] = useState("");
+  const [billing, setBilling] = useState(props.agents?.[0]?.default_billing);
   const [model, setModel] = useState("");
   const [agent, setAgent] = useState("");
   const choice = props.agents?.find((tool) => tool.name === agent) ?? props.agents?.[0];
@@ -153,6 +154,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
       return;
     }
     const body = props.body(words);
+    if (billing && billing !== props.agents?.[0]?.default_billing) body.billing = billing;
     if (model.trim()) body.agent_model = model.trim();
     if (agent) body.agent = agent;
     if (branch.trim() !== "") body.main_branch = branch.trim();
@@ -200,7 +202,15 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
           </select>
           <label for="make-model">Model</label>
           <input class="in" id="make-model" value={model} disabled={busy} onInput={(e) => setModel(e.currentTarget.value)} placeholder="Agent default" autocomplete="off" spellcheck={false} />
-          {choice.differs.map((line) => <p key={line} class="sub2">{line}</p>)}
+          {billing && <>
+            <label for="make-billing">Payment</label>
+            <select class="in" id="make-billing" value={billing} disabled={busy} onChange={(e) => setBilling(e.currentTarget.value === "subscription" ? "subscription" : "metered")}>
+              <option value="subscription">Subscription</option>
+              <option value="metered">Pay as you go</option>
+            </select>
+            {billing === "subscription" && <p class="sub2">Sign in with your plan. Provost waits and retries when usage resets.</p>}
+          </>}
+          {(billing === "subscription" ? choice.subscription_notes ?? choice.differs : choice.differs).map((line) => <p key={line} class="sub2">{line}</p>)}
         </div>
       )}
       {props.more === "words" && (
