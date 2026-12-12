@@ -2,7 +2,7 @@
 
 **Design review of the [browser study at b23e6ce](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html)** · Proposed changes only
 
-Start with **Find a friend** in the [walkthrough](preview.html). Screen 49 shows the Feature, 130 shows its specification, and 183 offers a second place to change the name, status and scope. Meanwhile, the question the owner came to answer is whether a reader can share a book in under a minute.
+Start with **Find a friend** in the [audited walkthrough](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html). Screen 49 shows the Feature, 130 shows its specification, and 183 offers a second place to change the name, status and scope. Meanwhile, the question the owner came to answer is whether a reader can share a book in under a minute.
 
 I would make **49 the place to understand and redirect that Feature**. Show the specification there, alongside the latest Feature check. Link to the missed Outcome, the Tasks and the shared Run. The owner can change the specification in Markdown, give direction to the already focused Agent, or use a specific control such as Rename. Docs opens the same specification. If there is no document, show the existing words and offer to start one.
 
@@ -24,7 +24,7 @@ The four jobs below come from the [owner and agent responsibilities](../../jobs.
 | Fold | 67 | The log becomes a section of that Run |
 | Replace | 74 | A generic Feature editor becomes specification editing and specific actions |
 
-Use the numbers in the white review strip. Ranges include both ends. Grouped records share the same controls and recommendation.
+Use the numbers in the original review strip. The [revised study](README.md) has its own numbering. Ranges include both ends. Grouped records share the same controls and recommendation.
 
 | Screens | View | Job | Treatment | Destination or change |
 |---|---|---|---|---|

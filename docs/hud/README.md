@@ -6,13 +6,13 @@ A reader should be able to share a book in under a minute. Both sharing Features
 
 That’s the whole story a person should be able to pick up in one glance. The first proposal made people open a separate view to see the metrics and showed just one Outcome. This version starts with the [v0.5.0 HUD](https://github.com/buwilliams/provost/tree/v0.5.0) and changes what you see inside it.
 
-[Read the screen-by-screen audit](audit.md) for proposed simplifications. The walkthrough still shows the design that was reviewed.
+The [screen audit](audit.md) covers the [previous walkthrough](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html). This revision puts the specification, evidence and controls on the record they describe. **Runs** is under **More** and linked directly from ongoing work.
 
 ## Try the browser prototype
 
 Open [preview.html](preview.html) locally in Chrome. On GitHub, use **Download raw file** first. The single file works offline without starting Provost.
 
-The white strip is for reviewing the design. Its numbered list includes all 258 browser views, counting individual records, forms and confirmations. Use **←** and **→** to step through them, or navigate normally using the HUD. The situation picker changes the sample evidence. The browser address keeps the selected screen. The separate terminal study covers the main return-to-work paths.
+The white strip is for reviewing the design. Its list has **123 numbered destinations**, down from 258. This counts sample records separately. It excludes in-page actions like opening a Markdown editor or reading a Run log. Use **←** and **→** to step through them, or navigate normally using the HUD. The situation picker changes the sample evidence. The browser address keeps the selected screen. The separate terminal study covers the main return-to-work paths.
 
 | To explore | Start here |
 |---|---|
@@ -22,9 +22,20 @@ The white strip is for reviewing the design. Its numbered list includes all 258 
 | Comparing approaches | Open **More** → **Variations** → **Open variation**. Inspect the separate DEV and selection steps. |
 | Settings and records | Open **More** for configuration, budgets, limits, evidence, history and reporting. Open **Docs** for the contract documents. |
 | Installation controls | Use **Menu** for sessions, machines, access tokens and sign-out. Each destination opens as a screen. |
-| Exceptional states | Jump to **Read only**, **Offline state** or **Missing** at the end of the list. |
+| Exceptional states | Switch **Owner** to **Read only** or **Offline** on the page you are inspecting. Choose **Missing** for a lost address. |
 
-All records are fictional. You can edit sample fields and inspect the proposed values on the review screen. Confirmations navigate to illustrative destinations. They do not update the sample records, contact a service, run agents or spend money. Use sample text only. Drafts clear on reload. Panel width and visibility are remembered locally.
+The records are fictional. Local edits, drafts, assignments and pause state reset on reload. The browser remembers the panel width and visibility. Agent replies, external evidence, creation forms, deployments and administrative confirmations are illustrative. Nothing contacts a kernel, runs agents or spends money. Use sample text only.
+
+## Try the changes without the Agent
+
+Hide the Agent using the panel icon beside Menu. Both of these paths still work.
+
+1. **Revise a goal.** Open the sharing Outcome and choose **Edit Markdown**. Change both occurrences of 60 to 45. Review the diff and save. The new goal is unverified. The old observation still reads 75 seconds against the original 60-second goal. Open Docs and follow the sharing entry to see the same revision. To test a stale draft, choose **Simulate concurrent edit** while editing.
+2. **Move unfinished work.** Open **Features → Cache notes → Record actions → Move Feature**. Change only Release to Release 3 and apply. The Outcome stays Offline notes. Release 2 shows nine of eleven Features complete and the forecast changes to pending. Open the Task and use **Record actions → Change Features** to associate it with a second Feature.
+
+![The sharing specification and its changes before saving](editor.png)
+
+Each specification has a single editor. A record without a Markdown file shows its short description and **Start specification**. Record actions handle structural changes. Finished Features keep their assignments. To see a parked Feature, open **Reconnect**.
 
 ## You can step away at any time
 
@@ -97,4 +108,4 @@ The terminal keeps 2 Changes, 3 Outcomes including Features, 4 Releases, 5 Runs,
 - **Comprehension.** Compare against the released HUD with matched examples in alternating order. Before any click, ask what the owner wanted, what happened, what happens next and whether they need to act. Time correct answers and count wrong answers, prompts and missed warnings. The [owner research](../../jobs.md#1-the-owners-jobs) makes this worth testing. It doesn’t establish that this design wins.
 - **Control.** Test the comparison rows first and removal of duplicate tabs separately. Ask people to find the failed check, correct one Feature, inspect spending and stop only the affected work. Keep the existing route if removing it increases wrong turns or scope errors.
 
-This is a design study. No user comparison has been run.
+This is a design study. The browser interactions were checked in Chrome. No user comparison has been run.
