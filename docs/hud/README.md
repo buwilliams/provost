@@ -10,15 +10,15 @@ The [screen audit](audit.md) covers the [previous walkthrough](https://github.co
 
 Open [preview.html](preview.html) locally in Chrome. On GitHub, use **Download raw file** first. The single file works offline without starting Provost.
 
-The white strip is for reviewing the design. Its list has **123 numbered destinations**, down from 258. This counts sample records separately. It excludes in-page actions like opening a Markdown editor or reading a Run log. Use **←** and **→** to step through them, or navigate normally using the HUD. The situation picker changes the sample evidence. The browser address keeps the selected screen. The separate terminal study covers the main return-to-work paths.
+The white strip is for reviewing the design. Its list has **126 numbered destinations**, down from 258. This counts sample records separately. It excludes in-page actions like opening a Markdown editor or reading a Run log. Use **←** and **→** to step through them, or navigate normally using the HUD. The situation picker changes the sample evidence. The browser address keeps the selected screen. The separate terminal study covers the main return-to-work paths.
 
 | To explore | Start here |
 |---|---|
 | A new installation | Choose **Welcome** in the numbered list, then choose an agent and create or bring in a Product. |
 | A missed goal | Open **Outcomes** → **Share a book** → **Find a friend** → **Match the recipient by name** → **RUN-018**. Read the package, commands and log. |
-| A question that can wait | Choose **Needs you · 3 examples**, open **Needs you** and select **Answer** on the offline notes question. |
-| Comparing approaches | Open **More** → **Variations** → **Open variation**. Inspect the separate DEV and selection steps. |
-| Settings and records | Open **More** for configuration, budgets, limits, evidence, history and reporting. Open **Docs** for the contract documents. |
+| A question that can wait | Choose **Needs you · 3 examples**, open **Needs you** and open **ASK-003**. |
+| Comparing approaches | Open **Releases** → **Environments** → **Compare variations** → **Open variation**. Inspect the separate DEV and selection steps. |
+| Settings and records | Open **Settings** for budgets, limits and work controls. Open **Activity** for changes, history and reports. |
 | Installation controls | Use **Menu** for sessions, machines, access tokens and sign-out. Each destination opens as a screen. |
 | Exceptional states | Switch **Owner** to **Read only** or **Offline** on the page you are inspecting. Choose **Missing** for a lost address. |
 
@@ -28,7 +28,7 @@ The records are fictional. Local edits, drafts, assignments and pause state rese
 
 Hide the Agent using the panel icon beside Menu. Both of these paths still work.
 
-1. **Revise a goal.** Open the sharing Outcome and choose **Edit Markdown**. Change both occurrences of 60 to 45. Review the diff and save. The preview treats a revised goal as having no current test result. The old observation still reads 75 seconds against the original 60-second goal. Open Docs and follow the sharing entry to see the same revision. To test a stale draft, choose **Simulate concurrent edit** while editing.
+1. **Revise a goal.** Open the sharing Outcome and choose **Edit Markdown**. Change both occurrences of 60 to 45. Review the diff and save. The preview treats a revised goal as having no current test result. The old observation still reads 75 seconds against the original 60-second goal. Reopen the Outcome to see the same revision. To test a stale draft, choose **Simulate concurrent edit** while editing.
 2. **Move unfinished work.** Open **Features → Cache notes → Record actions → Move Feature**. Change only Release to Release 3 and apply. The Outcome stays Offline notes. Release 2 shows nine of eleven Features complete and the forecast changes to pending. Open the Task and use **Record actions → Change Features** to associate it with a second Feature.
 
 ![The sharing specification and its changes before saving](editor.png)
@@ -47,7 +47,7 @@ The released HUD has a separate leaving verdict. This proposal removes that verd
 
 ![Lantern showing Product progress, performance and the Needs you section](browser.png)
 
-**Overview** opens first. When requests are open, a summary below the banner shows how many hold up work and how many can wait. **Review** opens the **Needs you** tab. Its count follows you across the Product. Select **Subscription wait** to see Overview with no requests. Open **Runs** for current activity, including checks the agent can retry without you. Subscription waits also appear under **Cost and limits**. **Review changes** includes links to previous decisions and the Product interpretation.
+**Overview** opens first. When requests are open, a summary below the banner shows how many hold up work and how many can wait. **Review** opens the **Needs you** tab. Its count follows you across the Product. Select **Subscription wait** to see Overview with no requests. Open **Runs** for current activity, including checks the agent can retry without you. Subscription waits also appear under **Cost and limits**. **Activity → Changes** includes links to previous decisions and the Product interpretation.
 
 Lantern has achieved **2 of 4 Outcomes**, completed **9 of 12 Features** and met **1 of 3 Releases**. Select any count to open its list. Moving a Feature between Releases changes the scope of the estimate while leaving Product totals intact.
 
@@ -55,19 +55,21 @@ Open **Outcomes** to compare each goal with its latest check. Both sharing Featu
 
 ## Responding to requests
 
-Open [Overview](preview.html#Product) locally and select **Review (3)** or go straight to [Needs you](preview.html#Needs%20you~requests). The Products screen also opens this tab when you select the Needs you count. The first question holds up sharing. The others can wait. Expand a row to respond. **For later**, **Dismissed** and **Answered** start collapsed and appear when they have items. In the terminal study, press **1** to open the list.
+Open [Overview](preview.html#Product) locally and select **Review (3)** or go straight to [Needs you](preview.html#Needs%20you~requests). The Products screen also opens this tab when you select the Needs you count. The first question holds up sharing. The others can wait. Open a row to respond. **For later**, **Dismissed** and **Answered** start collapsed and appear when they have items. In the terminal study, press **1** to open the list.
 
-![Three requests with Decide, Set date and Answer controls](needs.png)
+![Three requests sorted by impact, with filters for impact and scope](needs.png)
 
-- **Decide** whether guests can share a book. Choose **Require sign-in** or write your own answer and select **Send answer**.
-- **Set date** for REL-003. Save the date and look in Releases to see it there.
-- **Answer** which notes to keep offline. Try **Later** to keep the request for review or **Dismiss** to remove it without answering. **Bring it back** reopens either one.
+- **ASK-001** asks whether guests can share a book. Choose **Require sign-in** or write your own answer and select **Send answer**.
+- **ASK-002** asks for the due date of REL-003. Save the date and look in Releases to see it there.
+- **ASK-003** asks which notes to keep offline. Try **Later** to keep the request for review or **Dismiss** to remove it without answering. **Bring it back** reopens either one.
 
 Only open requests count. Answered requests show your response. **Reset examples** clears the sample responses and restores all three. These controls simulate the response locally. They never contact an agent.
 
 ## Finding work
 
-Outcomes, Releases, Features and Tasks show their keys in the first column. Select a heading to sort, then select it again to reverse the order. Lists start in numeric key order. Each list remembers its own ordering while the tab stays open. Select anywhere on a row to open the record.
+Needs you, Outcomes, Releases, Features, Tasks and Runs show their keys in the first column. Select a heading to sort, then select it again to reverse the order. Needs you puts requests that hold work first. Runs starts with the newest key. The other tables start in numeric key order. Lists remember their sort and filters while the tab stays open. Select anywhere on a row to open the record.
+
+Select a filter to browse options or type a key or name. Use the arrow keys and Enter to choose. Escape cancels. Features filters by Release and Outcome, Needs you by impact and scope, and Runs by state and Feature. Both filters apply together. Filtering and sorting happen before pagination. Previous and Next appear only above 25 rows.
 
 ![Features with keys, sortable columns, the Tasks switch and Add Feature](features.png)
 
@@ -85,15 +87,25 @@ Collection controls sit beside the heading. Switch between **Features** and **Ta
 
 ## Moving around
 
-Try **Features → Find a friend**. The main pane changes in place. The metrics, tabs and Agent stay put. Select a breadcrumb to go up, or open its arrow to jump sideways. In the picture, the Features menu takes you straight to Send a book. Copy the address, reload or use Back to revisit a record. The standalone study uses URL fragments. A live version would keep the existing HUD addresses.
+Try **Features → Find a friend**. The main pane changes in place. The tabs and Agent stay put. Select a breadcrumb to go up, or open its arrow to jump sideways. In the picture, the Features menu takes you straight to Send a book. Copy the address, reload or use Back to revisit a record. The standalone study uses URL fragments. A live version would keep the existing HUD addresses.
 
 ![Jump between Features using the breadcrumb menu while the Agent stays in place](navigation.png)
 
-This version tries removing the zoom rail. Tabs take you to a collection, breadcrumbs show the path and menus let you jump. A Task still has an address under its Feature. Show on DEV stays beside the Product name. The tradeoff is that the full hierarchy is no longer on screen. Test whether someone new can find a Task and get back to the Product.
+This version tries removing the zoom rail. Tabs take you to a collection, breadcrumbs show the path and menus let you jump. A Task still has an address under its Feature. Only Overview shows the Product heading and Show on DEV. The tradeoff is that the full hierarchy is no longer on screen. Test whether someone new can find a Task and get back to the Product.
 
-**Docs** opens Lantern’s vision, spec, study, working agreements and individual briefs. Try opening the lookup spec from either Docs or Find a friend. The header **Menu** drops down beneath its button. Press Escape or click outside to close it. **Menu → Provost guide** opens the public README for help using Provost.
+Open **Product vision** on Overview, **Your spec** and **The study** on the sharing Outcome, and **The way of working** in Settings. Each Release and Feature keeps its own specification. Use **Record actions → Add document** to start a document in context. The header **Menu** drops down beneath its button. Press Escape or click outside to close it. **Menu → Provost guide** opens the public README for help using Provost.
 
 **Provost Agent** automatically selects the current view. On Products, you can ask about all Products. Open Lantern → Features → Find a friend and the context follows you from the Product to its Features list to that specific Feature. The same applies to documents, metrics, breadcrumb jumps, direct links and Back.
+
+Select a sample request in the Agent and press **Send**. The offline examples use scripted replies. Other wording may be unsupported. Try these in the browser or open Talk in the terminal study.
+
+| Where | Try | What happens |
+|---|---|---|
+| Overview | What changed? | Read a summary or open Changes. Nothing is marked seen. |
+| Overview | Pause new work on Lantern | The preview pauses new work. Send the resume example to undo it. |
+| Needs you | Require sign-in for sharing | The Agent offers a confirmation button. Only confirming changes the pending count. |
+| Features | Show only sharing Features | The Outcome filter changes to OUT-001. |
+| Find a friend | Delete this Feature | The Agent points to the owner’s deletion screen. Nothing is removed. |
 
 Use **About** to override the selection for this view. Moving to a different view restores automatic selection. Each context keeps its own unsent draft until reload. Asking about all Products grants no authority to change them.
 
@@ -109,7 +121,9 @@ Select **Show on DEV** beside Lantern or press **d** in the terminal study. A ne
 
 ![Products with a next step on each active Product, comparable metrics and a second Product with no readings](products.png)
 
-The Product column shows the purpose and overall progress. Lantern has achieved two of its four Outcomes. Open Lantern → Outcomes to compare the sharing goal with its timed check. **Review changes (5 new)** opens three Product changes and two plan changes. Mark either group seen to update the count. This leaves the check results untouched.
+[Quill](preview.html#Quill) is an existing Product with no planned work. Open **Add Outcome** to describe its first goal. [New Product](preview.html#New) creates a separate Product.
+
+The Product column shows the purpose and overall progress. Lantern has achieved two of its four Outcomes. Open Lantern → Outcomes to compare the sharing goal with its timed check. **Activity → Changes** holds Product and plan changes. Marking a group seen leaves the check results and request count untouched.
 
 **Menu → Stop all work** opens a confirmation screen for the whole installation. It explains which Runs and coding sessions would end, how to resume work and why DEV hosting charges may continue. In the terminal study, press **9** from Products to open the Menu. The Product-level Halt still applies only to that Product.
 
@@ -119,7 +133,7 @@ Select the Product column to open the Product. Velocity, Pace, Estimate and Need
 
 ![Terminal at 80 columns by 24 lines](terminal.png)
 
-At 45×20, shorten the labels and drop the charts first. Keep the progress counts, readings and next action. Press **f** for Docs. Try **Esc** for Products, **2** for Lantern, **5** for the Run and **6** for metric details.
+At 45×20, shorten the labels and drop the charts first. Keep the progress counts, readings and next action. Press **f** for the Product vision. Try **Esc** for Products, **2** for Lantern, **5** for Runs and **6** for metric details.
 
 ![Compact terminal with three progress counts and three readings](compact.png)
 
@@ -131,9 +145,9 @@ At 45×20, shorten the labels and drop the charts first. Keep the progress count
 | Product purpose and progress | Summarize Outcomes, Features and Releases | Open the Outcome for checks and individual Features. Keep the shared account on the Run. |
 | Decisions and interruptions | Keep routine activity in Runs | Changes and Runs keep history, sessions and logs. Show every urgent warning even when several apply. |
 | Breadcrumbs, tabs and conversation | Replace the zoom rail with direct jumps | Retain the full contract hierarchy, scoped files, voice and session access. |
-| Pause, Halt, DEV and cost controls | Group less frequent Product actions under More | Keep Configure, variations, reports and record management distinct from the installation Menu. |
+| Pause, Halt, DEV and cost controls | Open Settings for work controls and costs | Overview opens DEV. Releases → Environments shows the test build and live Release. |
 
-The terminal keeps 2 Changes, 3 Outcomes, t Features, 4 Releases, 5 Runs, 7 Limits, 8 Configure and 9 More. Keep Tab for direction, u for pause or resume, h for halt, c for a session and d for DEV. In a live implementation, preserve existing URLs, permissions, confirmations and scope on both surfaces.
+The terminal keeps 2 Changes, 3 Outcomes, t Features, 4 Releases, 5 Runs, 7 Limits, 8 Settings and 9 Activity. Keep Tab for direction, u for pause or resume, h for halt, c for a session and d for DEV. In a live implementation, preserve existing URLs, permissions, confirmations and scope on both surfaces.
 
 ## Before changing the live HUD
 
