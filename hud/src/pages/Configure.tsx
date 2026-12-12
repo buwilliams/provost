@@ -1,37 +1,35 @@
-// Configure a Product in progress: its budget and dates, its Outcomes, Releases, Features and Tasks, what stands,
-// and the coding agent its sessions run on (items 254 to 256).
-// Rows read plainly; one row opens in place. What is changed here are the same rows Provost changes at his word
-// in "Provost Agent". Every figure and every row is the kernel's; a change is sent and the page is read again.
+// Each settings screen or record editor has a direct address. The Product owns the tabs.
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { AgentChoice, AgentConfigured, ChangeBody, Configure, FeatureRow, Id, ReleaseRow, StandingBody, StandingRow } from "../api";
 import { useTellOpenRow } from "../frame/about";
-import type { NavDef, PageDef, PageProps } from "../frame/page";
-import { lineOf } from "../frame/page";
-import { approx, dayOf, money, stampOf } from "../format";
-import { DeleteProduct, askThingPreview, deleteThing, deleteThingWords } from "../parts/Delete";
+import { isRecordTab, pageUnder, productTab, replace, withLine } from "../router";
+import type { PageDef, PageProps } from "../frame/page";
+import { lineOf, variationInView } from "../frame/page";
+import { approx, money, stampOf } from "../format";
+import { askThingPreview, deleteThing, deleteThingWords } from "../parts/Delete";
 import { OtherDocs } from "../parts/Docs";
-import { AddButton, NewThing } from "../parts/NewThing";
-import type { NewKind } from "../parts/NewThing";
-import { ofWords, taskState } from "../parts/rows";
-import { centsOf } from "../parts/Budget";
+import { useNew } from "../parts/NewThing";
+import { BUDGET, centsOf, GivenOwn } from "../parts/Budget";
+import { Collection } from "../parts/Collection";
+import "./configureBudget.css";
 import { Tell } from "../parts/tell";
 import { Section, useAskedFor } from "../parts/Section";
 import "../parts/making.css";
 import "./sections-c.css";
+import "./recordEditor.css";
 import { tilded } from "../parts/Approx";
 
 const PAGE = "configure";
 
 type TabKey = "budget" | "outcomes" | "releases" | "features" | "tasks" | "stands" | "documents" | "agent";
-const THINGS: TabKey[] = ["outcomes", "releases", "features", "tasks"];
 
-/** The tab an address asks for; anything else is the first. */
+/** The router resolves old list URLs before drawing this page. */
 export function tabOf(address: string): TabKey {
-  const asked = new URLSearchParams(address.split("?")[1] ?? "").get("tab");
-  return asked !== null && (THINGS.includes(asked as TabKey) || asked === "stands" || asked === "documents" || asked === "agent") ? (asked as TabKey) : "budget";
+  const asked = new URLSearchParams(address.split("?")[1]?.split("#")[0]).get("tab");
+  return isRecordTab(asked) || asked === "stands" || asked === "documents" || asked === "agent" ? asked : "budget";
 }
 
 type Ended = "done" | "stale" | "refused";
@@ -89,7 +87,7 @@ function Said(props: { acts: Acts }) {
 /** A quiet act in a row: Change, Save, Cancel, Set aside, Lift. */
 function Lnk(props: { press: () => void; disabled?: boolean; children: ComponentChildren }) {
   return (
-    <button class="lnk" type="button" disabled={props.disabled} onClick={props.press}>
+    <button class="btn sm lnk" type="button" disabled={props.disabled} onClick={props.press}>
       {props.children}
     </button>
   );
@@ -98,37 +96,13 @@ function Lnk(props: { press: () => void; disabled?: boolean; children: Component
 const UNSET = <span class="unset">not set</span>;
 
 interface TabProps {
+  line: number | null;
   data: Configure;
   acts: Acts;
   /** False where the Product can only be read here: nothing opens. */
   can: boolean;
   again: () => void;
-  /** What is said at the head of the tab's first Section: that nothing can be changed, and how a row is changed. */
-  lead?: ComponentChildren;
-  /** That nothing can be changed, alone: for a tab whose rows are not changed "by row". */
   locked?: ComponentChildren;
-}
-
-/** The head of a card with its "+ New" and, once pressed, the form under it. */
-function useAdd(props: TabProps, kind: NewKind) {
-  const [open, setOpen] = useState(false);
-  const product = props.data.product;
-  return {
-    button: props.can ? <AddButton kind={kind} open={open} press={() => setOpen(true)} /> : null,
-    form: open ? (
-      <NewThing
-        product={product.id}
-        productName={product.name}
-        kind={kind}
-        features={kind === "task" ? props.data.features.filter((row) => row.status !== "dropped").map((row) => ({ id: row.id, name: row.name })) : undefined}
-        close={() => setOpen(false)}
-        made={() => {
-          setOpen(false);
-          props.again();
-        }}
-      />
-    ) : null,
-  };
 }
 
 // ---- budget and dates ----
@@ -142,27 +116,25 @@ export function releaseSpent(row: ReleaseRow): string {
   return row.spent_cents !== null ? money(row.spent_cents) : "";
 }
 
-/** What is said beside a Release's figures. */
+/** The amount a cap applies to can differ from the amount spent during the Release. */
 export function releaseNote(row: ReleaseRow): string {
-  if (row.state === "met") return "met; its figures are as they stood then";
-  if (row.state === "dropped") return "set aside";
-  const said: string[] = [];
-  if (row.current) said.push("current");
-  if (row.starts === null && row.due === null) said.push("outside every figure until it has dates");
-  else if (row.starts === null) said.push("outside every figure until it has a start date too");
-  else if (row.due === null) said.push("outside every figure until it has a due date too");
-  // Two figures are never left to be read as one: which is in the column is said.
   if (row.cap_cents !== null && row.spent_whole_cents !== null) {
-    said.push("spent is what counts against its budget" + (row.spent_cents !== null && row.spent_cents !== row.spent_whole_cents ? "; " + money(row.spent_cents) + " in its own dates" : ""));
-  } else if (row.spent_cents !== null) {
-    said.push("spent in its own dates");
+    const during = row.spent_cents !== null && row.spent_cents !== row.spent_whole_cents ? " · " + money(row.spent_cents) + " during this Release" : "";
+    return (row.state === "met" ? "Total when met" : "Total against budget") + during;
   }
-  return said.join("; ");
+  return row.spent_cents !== null ? "Spent during this Release" : "";
 }
 
-/** A Release's start, due date and cap, open in place. Only what he changed is sent. */
-function ReleaseBoxes(props: { product: string; row: Release; acts: Acts; close: () => void }) {
+function releaseState(row: ReleaseRow) {
+  if (row.state === "met") return "Met";
+  if (row.state === "dropped") return "Dropped";
+  return row.current ? "Current" : "Open";
+}
+
+/** Keep the edits and the Agent focused on this Release, including on a variation. */
+function ReleaseBoxes(props: { product: string; line: number | null; row: Release; acts: Acts; close: () => void }) {
   const row = props.row;
+  useTellOpenRow({ id: row.id, name: row.name });
   const capWas = row.cap_cents !== null ? (row.cap_cents / 100).toFixed(2) : "";
   const [starts, setStarts] = useState(row.starts ?? "");
   const [due, setDue] = useState(row.due ?? "");
@@ -187,145 +159,152 @@ function ReleaseBoxes(props: { product: string; row: Release; acts: Acts; close:
     if (!dated && !capMoved) return props.close();
     const ended = await props.acts.run(async () => {
       // The cap goes first: it carries the revision this page read, and is refused if the row has moved on.
-      if (capMoved) await change("change", cents === null ? { product: props.product, thing: row.id, clear: ["cap_cents"], rev: row.rev } : { product: props.product, thing: row.id, cap_cents: cents, rev: row.rev });
-      if (dated) await change("give", { product: props.product, what: "date", release: row.id, ...dates });
+      const target = { product: props.product, line: props.line ?? undefined };
+      if (capMoved) await change("change", { ...target, thing: row.id, rev: row.rev, ...(cents === null ? { clear: ["cap_cents"] } : { cap_cents: cents }) });
+      if (dated) await change("give", { ...target, what: "date", release: row.id, ...dates });
     });
     if (ended !== "refused") props.close();
   }
 
   return (
     <tr class="ed">
-      <td class="id">{row.id}</td>
-      <td>
-        <input class="in" type="date" aria-label={"Start of " + row.id} value={starts} onInput={(e) => setStarts(e.currentTarget.value)} />
-      </td>
-      <td>
-        <input class="in" type="date" aria-label={"Due date of " + row.id} value={due} onInput={(e) => setDue(e.currentTarget.value)} />
-      </td>
-      <td class="amt">
-        <input class="in amt" aria-label={"Budget of " + row.id + ", in dollars"} placeholder="budget" value={cap} onInput={(e) => setCap(e.currentTarget.value)} inputMode="decimal" autocomplete="off" />
-      </td>
-      <td class="amt">{releaseSpent(row)}</td>
-      <td class="nt">Leave one empty and it has none.</td>
-      <td class="act">
-        <Lnk press={() => void save()} disabled={props.acts.busy}>
-          Save
-        </Lnk>
-        <Lnk press={props.close}>Cancel</Lnk>
+      <td colSpan={7}>
+        <form class="releaseEdit" aria-label={"Budget and dates for " + row.id} onSubmit={(event) => { event.preventDefault(); void save(); }}>
+          <b>{row.id} · {row.name}</b>
+          <label>
+            Start
+            <input type="date" aria-label={"Start of " + row.id} value={starts} onInput={(e) => setStarts(e.currentTarget.value)} />
+          </label>
+          <label>
+            Due
+            <input type="date" aria-label={"Due date of " + row.id} value={due} onInput={(e) => setDue(e.currentTarget.value)} />
+          </label>
+          <label>
+            Budget ($)
+            <input aria-label={"Budget of " + row.id + ", in dollars"} value={cap} onInput={(e) => setCap(e.currentTarget.value)} inputMode="decimal" autocomplete="off" />
+          </label>
+          <span class="tools">
+            <button class="btn sm" type="submit" disabled={props.acts.busy}>Save</button>
+            <button class="btn sm" type="button" onClick={props.close} disabled={props.acts.busy}>Cancel</button>
+          </span>
+          <small>Clear a field to remove its value.</small>
+        </form>
       </td>
     </tr>
   );
 }
 
-function Budget(props: TabProps) {
-  const { product, budget, releases, frame } = props.data;
-  const [open, setOpen] = useState<Id | null>(null);
-  const openRelease = releases.find((row) => row.id === open) ?? null;
-  useTellOpenRow(openRelease !== null ? { id: openRelease.id, name: openRelease.name } : null);
-  const add = useAdd(props, "release");
-  const live = releases.filter((row) => row.state !== "dropped");
-  // A Release is dated when it has both its dates: with one, it is still outside every figure.
-  const undated = live.filter((row) => row.starts === null || row.due === null).length;
+/** The Section consumes #budget once and opens the same editor as the button. */
+function ProductBudget(props: TabProps & { editing: boolean; edit: () => void; close: () => void }) {
+  const { product, budget, frame } = props.data;
+  useAskedFor(() => {
+    if (props.can) props.edit();
+  });
   const spent = budget.spent;
-  // The cap shown is the one Velocity uses; where another Release's cap is nearer, the work stops there first.
-  const nearRelease = spent.nearest_cap !== null && (spent.nearest_cap.cap_cents !== budget.cap_cents || !budget.capped.includes(spent.nearest_cap.release)) ? spent.nearest_cap : null;
-  // The Product's own budget, above its Releases': where it is the nearer, it is the one the work stops at first.
   const own = frame.banner?.product_cap ?? null;
-  // With a budget of the Product's own, that is the figure under "The Product", and the nearest Release's is always said beside it.
-  const near = own !== null && own.nearest ? { cap_cents: own.cap_cents, room_cents: own.room_cents, release: product.name + "'s own" } : own !== null ? spent.nearest_cap : nearRelease;
+  const near = own?.nearest ? { ...own, release: "Product" } : spent.nearest_cap;
+  const dates = budget.starts && budget.due ? budget.starts + " to " + budget.due : budget.starts ? "From " + budget.starts : budget.due ? "Due " + budget.due : "Not set";
   return (
     <>
-      <Section page={PAGE} name="product" title="The Product" fact={<>{tilded(approx(money(spent.total_cents), spent.approx))} spent</>}>
-      {props.lead}
-      <p class="fine cfh">
-        <span>
-          {live.length - undated} of its Releases have both dates.
-          {undated > 0 && " " + undated + " without are outside every figure until they have them."}
-        </span>
-      </p>
-      <div class="facts cf">
-        <div class="cap">
-          <b>{own !== null ? money(own.cap_cents) : budget.cap_cents !== null ? money(budget.cap_cents) : "no budget"}</b>
-          {own !== null
-            ? "Budget: " + product.name + "'s own. " + (budget.cap_cents === null ? "No Release has one." : (budget.capped.length > 0 ? "That of " + budget.capped.join(", ") : "A Release's") + " is " + money(budget.cap_cents) + ".")
-            : budget.cap_cents === null
-              ? "No Release has a budget."
-              : "Budget" + (budget.capped.length > 0 ? ": that of " + budget.capped.join(", ") : "") + "."}{" "}
-          A Release's budget is changed in its row below; the Product's own, on the Product's page under Budget.
-          {near !== null && (
-            <span class="nearest">
-              {" "}
-              The work is paused first at the nearest budget, {money(near.cap_cents)} ({near.release}); {near.room_cents > 0 ? money(near.room_cents) + " is left." : "nothing is left under it."}
-            </span>
+      {props.locked}
+      <dl class="budgetOverview">
+        <div>
+          <dt>Product budget</dt>
+          <dd>{own ? money(own.cap_cents) : "Not set"}</dd>
+          {budget.cap_cents !== null && <dd>{budget.capped.join(", ") || "Release"} budget · {money(budget.cap_cents)}</dd>}
+        </div>
+        <div>
+          <dt>Spent</dt>
+          <dd>{tilded(approx(money(spent.total_cents), spent.approx))}</dd>
+          {spent.figure_as_of_ms !== null && spent.figure_cents !== null && <dd>{money(spent.figure_cents)} reported {stampOf(spent.figure_as_of_ms, frame.zone)}</dd>}
+        </div>
+        <div>
+          <dt>Release dates</dt>
+          <dd>{dates}</dd>
+        </div>
+      </dl>
+      {near && (
+        <p class={near.room_cents > 0 ? "budgetRoom" : "budgetRoom loud"}>
+          {near.room_cents > 0 ? money(near.room_cents) + " left before work pauses" : "Budget reached"} · {near.release} · {money(near.cap_cents)}
+        </p>
+      )}
+      {props.can && props.editing && (
+        <GivenOwn product={product.id} line={props.line} cap={own} again={props.again} close={props.close} />
+      )}
+    </>
+  );
+}
+
+function Budget(props: TabProps) {
+  const { product, releases, frame } = props.data;
+  const [open, setOpen] = useState<Id | null>(null);
+  const { line } = props;
+  const add = useNew({ product: product.id, productName: product.name, kind: "release", line, locked: !props.can, again: props.again });
+  const base = withLine(frame.banner?.product.href ?? "/p/" + encodeURIComponent(product.id), { v: line });
+  const releaseHref = (row: Release) => withLine(row.href, { v: line });
+  function edit(id: Id) {
+    props.acts.say(null);
+    setOpen(id);
+  }
+
+  return (
+    <>
+      <Section page={PAGE} name="product" id={BUDGET} title="Product" right={props.can ? (
+        <>
+          <a class="btn sm" href={pageUnder(base, "cost")}>Update spending</a>
+          {open !== "product" && (
+            <button class="btn sm" type="button" disabled={props.acts.busy} onClick={() => edit("product")}>
+              {frame.banner?.product_cap ? "Change budget" : "Set budget"}
+            </button>
           )}
-        </div>
-        <div class="spent">
-          <b>{tilded(approx(money(spent.total_cents), spent.approx))}</b>
-          Spent so far
-          {spent.figure_as_of_ms !== null && spent.figure_cents !== null
-            ? ", by your figure of " + stampOf(spent.figure_as_of_ms, frame.zone) + " (" + money(spent.figure_cents) + ") and what is estimated since."
-            : ": you have given no figure yet, so all of it is estimated."}
-          <br />
-          <a class="lnk" href={"/p/" + encodeURIComponent(product.id) + "/cost"}>
-            Give a new figure
-          </a>
-        </div>
-        <div class="dates">
-          <b>{budget.starts !== null && budget.due !== null ? budget.starts + " to " + budget.due : budget.due !== null ? "due " + dayOf(budget.due) : "no dates"}</b>
-          Its dates: those of its dated Releases.
-        </div>
-      </div>
+        </>
+      ) : null}>
+        <ProductBudget {...props} editing={open === "product"} edit={() => edit("product")} close={() => setOpen((current) => current === "product" ? null : current)} />
       </Section>
-      <Section page={PAGE} name="by-release" title="By Release" fact={live.filter((row) => row.state === "open").length + " open \u00b7 its start, its due date and its budget"} right={add.button}>
-      <div class="card cf">
-        {add.form}
-        <table class="bt">
-          <thead>
-            <tr>
-              <th>Release</th>
-              <th>Start</th>
-              <th>Due</th>
-              <th class="amt">Budget</th>
-              <th class="amt">Spent</th>
-              <th></th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {releases.map((row) =>
-              open === row.id ? (
-                <ReleaseBoxes key={row.id} product={product.id} row={row} acts={props.acts} close={() => setOpen(null)} />
-              ) : (
-                <tr key={row.id} class={row.state === "dropped" ? "gone" : undefined}>
-                  <td class="id">
-                    <a href={row.href}>{row.id}</a>
-                  </td>
-                  <td class="nw">{row.starts ?? UNSET}</td>
-                  <td class="nw">{row.due ?? UNSET}</td>
-                  <td class="amt">{row.cap_cents !== null ? money(row.cap_cents) : UNSET}</td>
-                  <td class="amt">{releaseSpent(row)}</td>
-                  <td class="nt">{releaseNote(row)}</td>
-                  <td class="act">
-                    {props.can && row.state !== "dropped" && (
-                      <Lnk
-                        press={() => {
-                          props.acts.say(null);
-                          setOpen(row.id);
-                        }}
-                      >
-                        {row.starts !== null || row.due !== null || row.cap_cents !== null ? "Change" : "Set them"}
-                      </Lnk>
-                    )}
+      <Section page={PAGE} name="by-release" title="Releases" bare right={add.button}>
+        {props.can && add.form}
+        <Said acts={props.acts} />
+        {releases.length === 0 ? <p class="fine">No Releases yet.</p> : (
+          <Collection<Release>
+            name="Release budgets and dates"
+            tableClass="budgetGrid"
+            rows={releases}
+            href={releaseHref}
+            columns={[
+              { title: "Key", value: (r) => r.id },
+              { title: "Release", value: (r) => r.name },
+              { title: "Start", value: (r) => r.starts ?? "" },
+              { title: "Due", value: (r) => r.due ?? "" },
+              { title: "Budget", value: (r) => r.cap_cents ?? -1 },
+              { title: "Spent", value: (r) => r.spent_whole_cents ?? r.spent_cents ?? -1 },
+              { title: "State", value: releaseState },
+            ]}
+            renderRow={(row) => {
+              const editable = props.can && row.state !== "dropped";
+              if (editable && open === row.id) return <ReleaseBoxes key={row.id} product={product.id} line={line} row={row} acts={props.acts} close={() => setOpen(null)} />;
+              return (
+                <tr class="lk" key={row.id}>
+                  <td data-name="Key" class="id"><a href={releaseHref(row)}>{row.id}</a></td>
+                  <td data-name="Release">{row.name}</td>
+                  <td data-name="Start">{row.starts ?? "—"}</td>
+                  <td data-name="Due">{row.due ?? "—"}</td>
+                  <td data-name="Budget">{row.cap_cents !== null ? money(row.cap_cents) : "—"}</td>
+                  <td data-name="Spent" title={releaseNote(row)}>{releaseSpent(row) || "—"}</td>
+                  <td data-name="State">
+                    <span class="budgetState">
+                      <span class="badge" data-value={row.state}>{releaseState(row)}</span>
+                      {editable && (
+                        <button class="btn sm" type="button" aria-label={"Change budget and dates for " + row.id} disabled={props.acts.busy} onClick={() => edit(row.id)}>
+                          Change
+                        </button>
+                      )}
+                    </span>
                   </td>
                 </tr>
-              ),
-            )}
-          </tbody>
-        </table>
-        {releases.length === 0 && <p class="fine">This Product has no Release yet.</p>}
-        <Said acts={props.acts} />
-        <p class="fine">Or say it to the Provost Agent: it changes these same rows. Every change shows in what changed, for you to confirm.</p>
-      </div>
+              );
+            }}
+          />
+        )}
       </Section>
     </>
   );
@@ -333,22 +312,59 @@ function Budget(props: TabProps) {
 
 // ---- Outcomes, Releases, Features, Tasks ----
 
-/** One row of a table of things, as the tab draws it. */
-interface Line {
+interface EditableRecord {
   id: Id;
   name: string;
   href: string;
   rev: number;
-  /** The cells after the id, in the order of the heads. */
-  cells: { text: string; quiet?: boolean; number?: boolean }[];
-  /** Set aside already: drawn struck through, with nothing to press. */
   gone: boolean;
-  /** Done work: it can be renamed, and is not moved or set aside. */
   fixed: boolean;
-  /** A Feature, whose Outcome and Release he may change. */
   feature: FeatureRow | null;
-  /** A Feature the agents parked: nothing works it until it is set building again, at one press on its row. */
-  parked?: boolean;
+}
+
+/** Only a record of the requested kind can be changed here. The lists live on the Product. */
+function recordOf(data: Configure, tab: TabKey, id: Id | null): EditableRecord | undefined {
+  if (tab === "outcomes") {
+    const row = data.outcomes.find(row => row.id === id);
+    return row && { ...row, gone: false, fixed: row.achieved, feature: null };
+  }
+  if (tab === "releases") {
+    const row = data.releases.find(row => row.id === id);
+    return row && { ...row, gone: row.state === "dropped", fixed: row.state === "met", feature: null };
+  }
+  if (tab === "features") {
+    const row = data.features.find(row => row.id === id);
+    return row && { ...row, gone: row.status === "dropped", fixed: row.status === "done", feature: row };
+  }
+  if (tab === "tasks") {
+    const row = data.tasks.find(row => row.id === id);
+    return row && { ...row, gone: row.state === "dropped", fixed: row.state === "finished", feature: null };
+  }
+}
+
+function EditRecord(props: TabProps & { tab: TabKey; record: string | null }) {
+  const row = recordOf(props.data, props.tab, props.record);
+  useTellOpenRow(row ? { id: row.id, name: row.name } : null);
+  const { line } = props;
+  const list = productTab(withLine("/p/" + encodeURIComponent(props.data.product.id), { v: line }), props.tab);
+  const detail = row ? withLine(row.href, { v: line }) : list;
+  if (!row || row.gone || !props.can) {
+    return (
+      <>
+        <div class="overviewHead">
+          <h1>{row ? row.id + " · " + row.name : "Record unavailable"}</h1>
+          <div class="tools"><a class="btn sm" href={detail}>Back to {row?.id ?? props.tab}</a></div>
+        </div>
+        {!row ? <p>This record is no longer available here.</p> : row.gone ? <p>This record was set aside.</p> : props.locked}
+      </>
+    );
+  }
+  return (
+    <>
+      <div class="overviewHead"><h1>Change {row.id}</h1></div>
+      <RecordEditor key={line + "/" + row.id} data={props.data} acts={props.acts} line={line} row={row} detail={detail} list={list} />
+    </>
+  );
 }
 
 const NONE = "";
@@ -369,228 +385,143 @@ function moveOf(feature: FeatureRow, outcome: string, release: string): { outcom
   return Object.keys(body).length > 0 ? body : null;
 }
 
-/** A row open in place: its name, its words, where a Feature sits, and setting it aside. */
-function OpenLine(props: { data: Configure; line: Line; span: number; acts: Acts; close: () => void }) {
-  const line = props.line;
-  const product = props.data.product.id;
-  const [name, setName] = useState(line.name);
+function focusRecordControl(control: HTMLElement | null) {
+  control?.focus();
+}
+
+function RecordEditor({ data, acts, line, row, detail, list }: {
+  data: Configure;
+  acts: Acts;
+  line: number | null;
+  row: EditableRecord;
+  detail: string;
+  list: string;
+}) {
+  const product = data.product.id;
+  const target = { product, thing: row.id, ...(line !== null ? { line } : {}) };
+  const [revision, setRevision] = useState(row.rev);
+  const [name, setName] = useState(row.name);
   const [words, setWords] = useState("");
-  const [outcome, setOutcome] = useState(line.feature?.outcome ?? NONE);
-  const [release, setRelease] = useState(line.feature?.release ?? NONE);
-  const [aside, setAside] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  // What the kernel says goes with it (asks that lapse, what still names it, runs it does not end).
-  const [goesWith, setGoesWith] = useState("");
-  const onLine = props.data.frame.in_view !== null && !props.data.frame.in_view.main ? props.data.frame.in_view.n : null;
+  const [outcome, setOutcome] = useState(row.feature?.outcome ?? NONE);
+  const [release, setRelease] = useState(row.feature?.release ?? NONE);
+  const [confirm, setConfirm] = useState<"drop" | "delete" | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  // A live update must neither erase a draft nor let it overwrite a newer record.
+  const stale = row.rev !== revision;
 
-  async function askDelete(): Promise<void> {
-    setDeleting(true);
-    setGoesWith(await askThingPreview(product, line.id, onLine));
-  }
-
-  async function deleteIt(): Promise<void> {
-    const ended = await props.acts.run(() => deleteThing(product, line.id, onLine));
-    if (ended !== "refused") props.close();
+  function reload() {
+    acts.say(null);
+    setConfirm(null);
+    setName(row.name);
+    setWords("");
+    setOutcome(row.feature?.outcome ?? NONE);
+    setRelease(row.feature?.release ?? NONE);
+    setRevision(row.rev);
   }
 
   async function save(): Promise<void> {
-    if (name.trim() === "") return props.acts.say("It needs a name.");
-    const named: ChangeBody = { product, thing: line.id, rev: line.rev };
-    if (name.trim() !== line.name) named.name = name.trim();
+    if (name.trim() === "") return acts.say("It needs a name.");
+    const named: ChangeBody = { ...target, rev: row.rev };
+    if (name.trim() !== row.name) named.name = name.trim();
     if (words.trim() !== "") named.text = words;
     const changed = named.name !== undefined || named.text !== undefined;
-    const moved = line.feature !== null && !line.fixed ? moveOf(line.feature, outcome, release) : null;
-    if (!changed && moved === null) return props.close();
-    const ended = await props.acts.run(async () => {
+    const moved = row.feature && !row.fixed ? moveOf(row.feature, outcome, release) : null;
+    if (!changed && !moved) return replace(detail);
+    const ended = await acts.run(async () => {
       if (changed) await change("change", named);
-      // The first change carries the revision this page read. A move that follows it at once is his same act, and carries none.
-      if (moved !== null) await change("move", { product, thing: line.id, ...moved, ...(changed ? {} : { rev: line.rev }) });
+      // The rename already checked the revision and advanced it.
+      if (moved) await change("move", { ...target, ...moved, ...(changed ? {} : { rev: row.rev }) });
     });
-    if (ended !== "refused") props.close();
+    if (ended === "done") replace(detail);
   }
 
-  async function setItAside(): Promise<void> {
-    const ended = await props.acts.run(() => change("drop", { product, thing: line.id }));
-    if (ended !== "refused") props.close();
+  async function resume(): Promise<void> {
+    const ended = await acts.run(() => change("change", { ...target, state: "building", rev: row.rev }));
+    if (ended === "done") replace(detail);
   }
 
-  const releases = props.data.releases.filter((row) => row.state === "open" || row.id === line.feature?.release);
+  async function askDelete(): Promise<void> {
+    setConfirm("delete");
+    setPreview(null);
+    setPreview(await askThingPreview(product, row.id, line));
+  }
+
+  async function remove(): Promise<void> {
+    if (!confirm) return;
+    const ended = await acts.run(() => confirm === "delete" ? deleteThing(product, row.id, line) : change("drop", target));
+    if (ended === "done") replace(list);
+  }
+
   return (
-    <tr class="ed">
-      <td class="id">{line.id}</td>
-      <td colspan={props.span}>
-        <div class="edr">
-          <input class="in w fx" aria-label={"Name of " + line.id} value={name} onInput={(e) => setName(e.currentTarget.value)} autocomplete="off" />
-          {line.feature !== null && !line.fixed && (
-            <>
-              <label for={"cf-o-" + line.id}>Outcome</label>
-              <select id={"cf-o-" + line.id} value={outcome} onChange={(e) => setOutcome(e.currentTarget.value)}>
-                <option value={NONE}>none</option>
-                {props.data.outcomes.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.id}
-                  </option>
-                ))}
-              </select>
-              <label for={"cf-r-" + line.id}>Release</label>
-              <select id={"cf-r-" + line.id} value={release} onChange={(e) => setRelease(e.currentTarget.value)}>
-                <option value={NONE}>none</option>
-                {releases.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.id}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
-          <Lnk press={() => void save()} disabled={props.acts.busy}>
-            Save
-          </Lnk>
-          <Lnk press={props.close}>Cancel</Lnk>
-          {line.fixed ? <span class="nt">Done work is not moved or set aside.</span> : !aside && <Lnk press={() => setAside(true)}>Set aside</Lnk>}
-          {!deleting && <Lnk press={() => void askDelete()}>Delete&hellip;</Lnk>}
-        </div>
-        <textarea class="ta rowwords" rows={2} aria-label={"Words of " + line.id} placeholder="Its words, if they change. Left empty, they stay as they are." value={words} onInput={(e) => setWords(e.currentTarget.value)} />
-        {aside && (
-          <p class="aside">
-            Set {line.id} aside? It is kept, as dropped, and counts in nothing.
-            <Lnk press={() => void setItAside()} disabled={props.acts.busy}>
-              Yes, set it aside
-            </Lnk>
-            <Lnk press={() => setAside(false)}>No</Lnk>
-          </p>
-        )}
-        {deleting && (
-          <p class="aside deleting">
-            {deleteThingWords(line.id)}
-            {goesWith !== "" && <span class="more"> {goesWith}</span>}
-            <Lnk press={() => void deleteIt()} disabled={props.acts.busy}>
-              Yes, delete it
-            </Lnk>
-            <Lnk press={() => setDeleting(false)}>No</Lnk>
-          </p>
-        )}
-      </td>
-    </tr>
-  );
-}
-
-const TITLE: Record<string, { title: string; kind: NewKind; heads: { label: string; number?: boolean }[]; foot: string }> = {
-  outcomes: { title: "Outcomes", kind: "outcome", heads: [{ label: "Outcome" }, { label: "Name" }, { label: "Features done", number: true }], foot: "" },
-  releases: { title: "Releases", kind: "release", heads: [{ label: "Release" }, { label: "Name" }, { label: "Features done", number: true }], foot: "Their dates and budgets are under Budget and dates. " },
-  features: { title: "Features", kind: "feature", heads: [{ label: "Feature" }, { label: "Name" }, { label: "Outcome" }, { label: "Release" }, { label: "State" }], foot: "" },
-  tasks: { title: "Tasks", kind: "task", heads: [{ label: "Task" }, { label: "What" }, { label: "Feature" }, { label: "" }, { label: "State" }, { label: "How it closed" }], foot: "A Task is a note of something owed on a Feature; the Feature is done only when none is open. " },
-};
-
-function linesOf(data: Configure, tab: TabKey): Line[] {
-  if (tab === "outcomes") {
-    return data.outcomes.map((row) => ({ id: row.id, name: row.name, href: row.href, rev: row.rev, cells: [{ text: row.name }, { text: row.features_total ? ofWords(row.features_done, row.features_total) : "—", number: true }], gone: false, fixed: row.achieved, feature: null }));
-  }
-  if (tab === "releases") {
-    return data.releases.map((row) => ({ id: row.id, name: row.name, href: row.href, rev: row.rev, cells: [{ text: row.name }, { text: ofWords(row.features_done, row.features_total), number: true }], gone: row.state === "dropped", fixed: row.state === "met", feature: null }));
-  }
-  if (tab === "features") {
-    return data.features.map((row) => ({
-      id: row.id,
-      name: row.name,
-      href: row.href,
-      rev: row.rev,
-      cells: [{ text: row.name }, { text: row.outcome ?? "none", quiet: true }, { text: row.release ?? "none", quiet: true }, { text: row.status, quiet: true }],
-      gone: row.status === "dropped",
-      fixed: row.status === "done",
-      feature: row,
-      parked: row.status === "parked",
-    }));
-  }
-  return data.tasks.map((row) => ({
-    id: row.id,
-    name: row.name,
-    href: row.href,
-    rev: row.rev,
-    cells: [{ text: row.name }, { text: row.features.join(", ") || "none", quiet: true }, { text: row.loop ?? "", quiet: true }, { text: taskState(row), quiet: true }, { text: row.result ?? "", quiet: true }],
-    gone: row.state === "dropped",
-    fixed: row.state === "finished",
-    feature: null,
-  }));
-}
-
-function Things(props: TabProps & { tab: TabKey; record:string|null }) {
-  const [open, setOpen] = useState<Id | null>(()=>props.can && linesOf(props.data,props.tab).some(line=>line.id===props.record&&!line.gone)?props.record:null);
-  const shape = TITLE[props.tab]!;
-  const add = useAdd(props, shape.kind);
-  const lines = linesOf(props.data, props.tab);
-  const openLine = lines.find((line) => line.id === open) ?? null;
-  useTellOpenRow(openLine !== null ? { id: openLine.id, name: openLine.name } : null);
-  const label = props.data.frame.banner?.pace.label ?? "loop";
-  const history = "/p/" + encodeURIComponent(props.data.product.id) + "/history";
-  return (
-    <Section page={PAGE} name={props.tab} title={shape.title} fact={String(lines.length)} right={add.button}>
-    {props.lead}
-    <div class="card cf">
-      {add.form}
-      {lines.length === 0 ? (
-        <p class="fine">This Product has none yet.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              {shape.heads.map((head, i) => (
-                <th key={i} class={head.number ? "n" : undefined}>
-                  {props.tab === "tasks" && i === 3 ? "Made in " + label : head.label}
-                </th>
-              ))}
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((line) =>
-              open === line.id ? (
-                <OpenLine key={line.id} data={props.data} line={line} span={line.cells.length + 1} acts={props.acts} close={() => setOpen(null)} />
-              ) : (
-                <tr key={line.id} class={line.gone ? "gone" : undefined}>
-                  <td class="id">
-                    <a href={line.href}>{line.id}</a>
-                  </td>
-                  {line.cells.map((cell, i) => (
-                    <td key={i} class={cell.number ? "n" : cell.quiet ? "q" : undefined}>
-                      {cell.text}
-                    </td>
+    <div class="card recordEditor">
+      <form onSubmit={event => {
+        event.preventDefault();
+        if (!confirm && !stale && !acts.busy) void save();
+      }}>
+        <fieldset disabled={acts.busy || !!confirm || stale}>
+          <label>
+            Name
+            <input class="in" aria-label={"Name of " + row.id} value={name} onInput={event => setName(event.currentTarget.value)} autocomplete="off" ref={confirm || stale ? undefined : focusRecordControl} />
+          </label>
+          <label>
+            New description (optional)
+            <textarea class="ta" rows={4} aria-label={"New description of " + row.id} placeholder="Leave blank to keep the current description." value={words} onInput={event => setWords(event.currentTarget.value)} />
+          </label>
+          {row.feature && !row.fixed && (
+            <div class="recordPlacement">
+              <label>
+                Outcome
+                <select class="in" id={"cf-o-" + row.id} value={outcome} onChange={event => setOutcome(event.currentTarget.value)}>
+                  <option value={NONE}>No Outcome</option>
+                  {data.outcomes.map(item => <option key={item.id} value={item.id}>{item.id} · {item.name}</option>)}
+                </select>
+              </label>
+              <label>
+                Release
+                <select class="in" id={"cf-r-" + row.id} value={release} onChange={event => setRelease(event.currentTarget.value)}>
+                  <option value={NONE}>No Release</option>
+                  {data.releases.filter(item => item.state === "open" || item.id === row.feature?.release).map(item => (
+                    <option key={item.id} value={item.id}>{item.id} · {item.name}</option>
                   ))}
-                  <td class="act">
-                    {line.gone ? (
-                      <span class="nt">set aside</span>
-                    ) : (
-                      props.can && (
-                        <>
-                          {line.parked === true && (
-                            <>
-                              <Lnk press={() => void props.acts.run(() => change("change", { product: props.data.product.id, thing: line.id, state: "building", rev: line.rev }))}>Set it building again</Lnk>{" "}
-                            </>
-                          )}
-                          <Lnk
-                            press={() => {
-                              props.acts.say(null);
-                              setOpen(line.id);
-                            }}
-                          >
-                            Change
-                          </Lnk>
-                        </>
-                      )
-                    )}
-                  </td>
-                </tr>
-              ),
+                </select>
+              </label>
+            </div>
+          )}
+          <div class="editorButtons">
+            <button class="btn sm" type="submit">Save</button>
+            <button class="btn sm" type="button" onClick={() => replace(detail)}>Cancel</button>
+          </div>
+        </fieldset>
+      </form>
+      {!stale && <Said acts={acts} />}
+      <div class="editorButtons recordOther">
+        {stale ? (
+          <>
+            <p role="alert">{row.id} changed while you were editing. Reloading replaces your draft with the latest version.</p>
+            <button class="btn sm" type="button" onClick={reload} disabled={acts.busy}>Reload record</button>
+            <button class="btn sm" type="button" onClick={() => replace(detail)} disabled={acts.busy}>Back to {row.id}</button>
+          </>
+        ) : confirm ? (
+          <>
+            {confirm === "delete" ? (
+              <p class="deleting" role="status">{deleteThingWords(row.id)}{preview && <span class="more"> {preview}</span>}</p>
+            ) : (
+              <p role="status">Set {row.id} aside? It will stop counting toward progress. Open requests about it will close.</p>
             )}
-          </tbody>
-        </table>
-      )}
-      <Said acts={props.acts} />
-      <p class="fine">
-        {shape.foot}Open a row with Change: it can be renamed there, and what is not yet done can be moved or set aside. Earlier values are in <a href={history}>history</a>. Or say it to the Provost Agent.
-      </p>
+            <button class="btn sm" type="button" onClick={() => void remove()} disabled={acts.busy || (confirm === "delete" && preview === null)}>
+              {confirm === "delete" ? "Yes, delete it" : "Yes, set it aside"}
+            </button>
+            <button class="btn sm" type="button" onClick={() => setConfirm(null)} disabled={acts.busy} ref={focusRecordControl}>No</button>
+          </>
+        ) : (
+          <>
+            {row.feature?.status === "parked" && <button class="btn sm" type="button" onClick={() => void resume()} disabled={acts.busy}>Resume Feature</button>}
+            {!row.fixed && <button class="btn sm" type="button" onClick={() => setConfirm("drop")} disabled={acts.busy}>Set aside</button>}
+            <button class="btn sm" type="button" onClick={() => void askDelete()} disabled={acts.busy}>Delete…</button>
+          </>
+        )}
+      </div>
     </div>
-    </Section>
   );
 }
 
@@ -795,10 +726,9 @@ function Stands(props: TabProps) {
   const { product, stands, lifted, secrets, frame } = props.data;
   return (
     <>
-      <Section page={PAGE} name="stands" title="Standing instructions" fact={String(stands.length)}>
-      {props.lead}
+      <Section page={PAGE} name="stands" title="Active" fact={String(stands.length)}>
+      {props.locked}
       <div class="card cf stands">
-        <p class="fine first">What you said once, for every time. Each agent it bears on is told it.</p>
         {stands.length === 0 ? (
           <p class="fine">Nothing stands yet.</p>
         ) : (
@@ -809,7 +739,7 @@ function Stands(props: TabProps) {
           </ul>
         )}
         <Said acts={props.acts} />
-        <p class="fine">To add one, say it to the Provost Agent, as in &ldquo;From now on, &hellip;&rdquo;. It is listed here with the words that made it.</p>
+        <p class="fine">To add an instruction, tell the <Tell /> what to do from now on.</p>
       </div>
       </Section>
       {lifted.length > 0 && (
@@ -988,14 +918,14 @@ function AgentModel(props: TabProps) {
 /** The coding agent the Product's sessions run on: each he may choose, the command, and back to Provost's default. */
 function Agent(props: TabProps) {
   const { product, agent, agents } = props.data;
-  if (agent === undefined) return null;
+  if (agent === undefined) return <p class="fine">This version of Provost doesn’t support choosing a coding agent.</p>;
   const choices = agents ?? [];
   const own = !!product.agent_model || !(agent.default && agent.command_default);
   return (
-    <Section page={PAGE} name="agent" title="Coding agent" fact={agentFact(agent) + (product.agent_model ? " · " + product.agent_model : "")}>
+    <Section page={PAGE} name="agent" title="Current agent" fact={agentFact(agent) + (product.agent_model ? " · " + product.agent_model : "")}>
       {props.locked}
       <div class="card cf agents">
-        <p class="fine first">It takes hold at the next session started.</p>
+        <p class="fine first">Changes apply to new sessions.</p>
         {product.billing && (
           <div class="agcmd">
             <label class="k" for="agent-billing">Payment</label>
@@ -1041,65 +971,46 @@ function View(props: PageProps<Configure>) {
   const query = new URLSearchParams(props.route.address.split("?")[1]);
   const record = query.get("record");
   const acts = useActs(props.again);
-  const line = lineOf(props.route);
+  const line = lineOf(props.route) ?? variationInView(data.frame)?.n ?? null;
   // A refusal said on one tab is not carried to the next.
-  useEffect(() => acts.say(null), [tab]);
+  useEffect(() => acts.say(null), [tab, record, line]);
   const locked = data.frame.banner?.record.read_only ?? false;
-  // What stood above the tabs: said at the head of the first Section of the tab on view.
   const lockedSaid = locked ? <p class="fine locked">This Product can only be read here, so nothing on this page can be changed.</p> : null;
-  const lead = (
-    <>
-      {lockedSaid}
-      <p class="fine hint">
-        Change a row here, or say it to the <Tell />: both change the same rows.
-      </p>
-    </>
-  );
-  const share: TabProps = { data, acts, can: !locked, again: props.again, lead, locked: lockedSaid };
+  const share: TabProps = { data, acts, line, can: !locked, again: props.again, locked: lockedSaid };
+  const base = withLine(data.frame.banner?.product.href ?? "/p/" + encodeURIComponent(data.product.id), { v: line ?? undefined });
+  const titles: Partial<Record<TabKey, string>> = {
+    budget: "Budget and dates",
+    stands: "Standing instructions",
+    agent: "Coding agent",
+    documents: "Documents",
+  };
   return (
     <div class="configure">
-      {/* Each tab is its own part: a row left open on one is not open on the next. */}
+      {titles[tab] && (
+        <div class="overviewHead">
+          <h1>{titles[tab]}</h1>
+          {!(tab === "documents" && query.get("doc")) && (
+            <a class="btn sm" href={productTab(base, "settings")}>Back to Settings</a>
+          )}
+        </div>
+      )}
       {tab === "budget" ? (
-        <Budget key="budget" {...share} />
+        <Budget key={data.product.id + "/" + line} {...share} />
       ) : tab === "stands" ? (
         <Stands key="stands" {...share} />
       ) : tab === "agent" ? (
         <Agent key="agent" {...share} />
       ) : tab === "documents" ? (
-        <OtherDocs key="documents" page={PAGE} name="documents" title="Documents" product={data.product.id} line={line} zone={data.frame.zone} can={!locked} selected={query.get("doc")} none="This Product has no document yet." stamp={data.frame.change} />
+        <OtherDocs key="documents" page={PAGE} name="documents" title="Files" product={data.product.id} line={line} zone={data.frame.zone} can={!locked} selected={query.get("doc")} none="No documents yet." stamp={data.frame.change} />
       ) : (
-        <Things key={tab+record} record={record} {...share} tab={tab} />
-      )}
-      {/* Deleting the Product is his alone and is done here: quiet, at the foot, with what goes said first. */}
-      {tab === "budget" && !locked && line === null && (
-        <Section page={PAGE} name="delete" title="Delete this Product" fact="cannot be taken back">
-          <DeleteProduct product={data.product.id} name={data.product.name} remote={data.product.remote !== null} running={data.frame.banner?.product.running ?? 0} />
-        </Section>
+        <EditRecord key={tab + record} record={record} {...share} tab={tab} />
       )}
     </div>
   );
 }
 
-/** What the navigation bar holds: the tabs, each list with how many it holds. */
-function nav(data: Configure): NavDef {
-  return {
-    tabs: [
-      { key: "budget", label: "Budget and dates" },
-      { key: "outcomes", label: "Outcomes", count: data.outcomes.length },
-      { key: "releases", label: "Releases", count: data.releases.length },
-      { key: "features", label: "Features", count: data.features.length },
-      { key: "tasks", label: "Tasks", count: data.tasks.length },
-      { key: "stands", label: "Standing instructions", count: data.stands.length },
-      { key: "documents", label: "Documents" },
-      // From a kernel that names the coding agent; an older one gives none, and there is no tab.
-      ...(data.agent !== undefined ? [{ key: "agent", label: "Coding agent" }] : []),
-    ],
-  };
-}
-
 export const page: PageDef<Configure> = {
   read: (route) => read<Configure>("configure", { product: route.product, line: lineOf(route) }),
   frame: (data) => data.frame,
-  nav,
   View,
 };

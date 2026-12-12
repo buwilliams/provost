@@ -82,18 +82,19 @@ describe("visible sections when moving between two things of one level", () => {
     expectSectionsVisible(root);
   });
 
-  it("budget stays visible across Products even when old preferences say closed", () => {
+  it("Budget and dates stays reachable from Settings without repeating the list of Releases", () => {
     window.localStorage.setItem("provost.section.product.budget", "closed");
-    window.history.replaceState(null, "", "/p/lantern#budget");
     const draw = (path: string) => {
       const route = parse(path, "?tab=settings");
       render(<productPage.View key={placeKey(route)} data={productPlace()} route={route} again={nothing} />, root);
     };
     draw("/p/lantern");
-    expect(sections(root)).toContain("budget");
+    expect(root.querySelector(".settingsGrid a[href$='?tab=budget']")?.textContent).toBe("Budget and dates");
+    expect(sections(root)).not.toContain("budget");
     window.history.replaceState(null, "", "/p/quill");
     draw("/p/quill");
-    expect(sections(root)).toContain("budget");
+    expect(root.querySelector(".settingsGrid a[href$='?tab=budget']")?.textContent).toBe("Budget and dates");
+    expect(sections(root)).not.toContain("budget");
     expect(window.localStorage.getItem("provost.section.product.budget")).toBe("closed");
   });
 
@@ -235,10 +236,9 @@ describe("whose budget the Product's 'Budget' names", () => {
 
   it("the row whose budget is reached is the one marked, and each row says how much of it is done", () => {
     const releases = [rel(2, { current: true, cap_cents: 100000, spent_whole_cents: 60375 }), rel(3, { cap_cents: 50000, spent_whole_cents: 60375, features_done: 1, features_total: 2 })];
-    render(<productPage.View data={productPlace({ releases })} route={parse("/p/lantern", "?tab=settings")} again={nothing} />, root);
-    expect(text(".bud .f.over")).toEqual(["$603.75 spent of $500.00 · reached"]);
-    expect(text(".bud .f").length).toBe(2);
-    expect(text(".bud .d")[1]).toContain("1 of 2 done");
+    render(<productPage.View data={productPlace({ releases })} route={parse("/p/lantern", "?tab=releases")} again={nothing} />, root);
+    expect(text('td[data-name="State"]')).toEqual(["open", "open · budget reached"]);
+    expect(text('td[data-name="Features completed"]')[1]).toContain("1 of 2");
   });
 
   it("a Release at its budget: the budget is the loud part of its fact, and its dates beside it stay quiet", () => {

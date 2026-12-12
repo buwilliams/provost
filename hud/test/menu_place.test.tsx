@@ -70,7 +70,7 @@ describe("the Menu, by place", () => {
     expect(root.querySelector("#menu .here summary")?.textContent).toBe("Actions for FEA-8");
     // Needs first, as he chose.
     expect(entries("here")).toEqual(["Needs you here · 3", "Changed here · 6, 2 not seen", "History of FEA-8"]);
-    expect(entries("product")).toEqual(["What needs you", "Change details", "Budget and dates", "Configure", "Limits", "The measures", "Cost figure", "From outside", "Variations, side by side", "Activity", "Leaving"]);
+    expect(entries("product")).toEqual(["What needs you", "Change details", "Budget and dates", "Settings", "Limits", "The measures", "Cost figure", "From outside", "Variations, side by side", "Activity", "Leaving"]);
     expect(entries("provost")).toEqual(["Products", "New Product", "Bring in a Product", "Coding agent sessions", "Machines", "Tokens", "Provost guide ↗", "Sign out"]);
     // Only the record status remains at the foot of the menu.
     expect(text("#menu .grp.provost .zone")).toEqual(["Record stored on the remote up to change 142, 11:58."]);
@@ -91,8 +91,8 @@ describe("the Menu, by place", () => {
     expect(hrefs).toEqual([
       "/p/lantern?v=3&tab=needs",
       "/p/lantern/changed?v=3",
-      "/p/lantern?v=3#budget",
-      "/p/lantern/configure?v=3",
+      "/p/lantern/configure?v=3&tab=budget",
+      "/p/lantern?v=3&tab=settings",
       "/p/lantern/limits?v=3",
       "/p/lantern?v=3&tab=velocity",
       "/p/lantern/cost?v=3",
@@ -108,7 +108,7 @@ describe("the Menu, by place", () => {
     await open(f, "/p/lantern", (close) => <HereLinks frame={f} needs={f.banner!.needs.open} thing={null} close={close} />);
     expect(text("#menu .gh")).toEqual(["Actions for Lantern", "Product tools · Lantern", "Provost"]);
     expect(entries("here")).toEqual(["Needs you here · 2", "Changed here · 6, 2 not seen", "History of Lantern"]);
-    expect(entries("product")).toEqual(["Budget and dates", "Configure", "Limits", "The measures", "Cost figure", "From outside", "Variations, side by side", "Leaving"]);
+    expect(entries("product")).toEqual(["Budget and dates", "Settings", "Limits", "The measures", "Cost figure", "From outside", "Variations, side by side", "Leaving"]);
   });
 
   it("at the Product with nothing needing him and nothing changed, the lists are still reached, from the Product's group", async () => {

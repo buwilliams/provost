@@ -8,13 +8,13 @@ import { lineOf } from "../frame/page";
 import type { MenuAt, NavDef, PageDef, PageProps } from "../frame/page";
 import { dayOf } from "../format";
 import { OneMachine, REMOTE, bringWords, remoteHref } from "../parts/bring";
-import { BUDGET, Budget, budgetFact, reached } from "../parts/Budget";
+import { reached } from "../parts/Budget";
 import { DocSection } from "../parts/Doc";
-import { OtherDocs, hasNoOtherPlace } from "../parts/Docs";
 import { SeeOnDev } from "../parts/changes";
 import { DeployTab, Machines } from "../parts/deploy";
 import { HereLinks, tabOf } from "../parts/head";
 import { VariationsTag, ThisVariation } from "../parts/lines";
+import { DeleteProduct } from "../parts/Delete";
 import { useNew } from "../parts/NewThing";
 import { compareOf, ofWords } from "../parts/rows";
 import { OpenClaude, SessionsCard, sessionsOf } from "../parts/OpenClaude";
@@ -45,6 +45,7 @@ const TABS = ["product", "outcomes", "releases", "features", "runs", "deploy", "
 
 /** What a list's "+ New" needs of the Product it is made in. */
 interface Making {
+  line: number | null;
   product: string;
   productName: string;
   locked: boolean;
@@ -88,7 +89,7 @@ function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making
           <a class="btn sm" href={productTab(base, "deploy")}>
             Environments
           </a>
-          <a class="btn sm" href={pageUnder(base, "configure")}>
+          <a class="btn sm" href={productTab(pageUnder(base, "configure"), "budget")}>
             Budget and dates
           </a>
           {add.button}
@@ -119,14 +120,17 @@ function View(props: PageProps<At>) {
   const config = (key: string) => productTab(configure, key);
   const needs = frame.banner?.needs ?? null;
   const brought = "/p/" + encodeURIComponent(page.thing.id) + "/brought";
-  const making: Making = { product: page.thing.id, productName: page.thing.name, locked: frame.banner?.record.read_only ?? false, again: props.again };
+  const making: Making = { line: lineOf(props.route), product: page.thing.id, productName: page.thing.name, locked: frame.banner?.record.read_only ?? false, again: props.again };
   const add = useNew({ ...making, kind: "feature" });
+  const task = useNew({
+    ...making,
+    kind: "task",
+    features: tab === "tasks" ? page.features.filter(f => f.status !== "dropped").map(({ id, name }) => ({ id, name })) : undefined,
+  });
   // Provost is still making the Product of his words, or could not finish: said first, while it lasts. Once it is
   // his to confirm, Needs you says so (the banner's "1 to confirm", and the Menu).
   const bringing = page.bring !== null && (page.bring.state === "studying" || page.bring.state === "formalizing" || page.bring.state === "could_not") ? page.bring : null;
   const noRemote = page.bring !== null ? page.bring.one_machine : frame.banner?.record.state === "no_remote";
-  const own = { name: page.thing.name, cap: frame.banner?.product_cap ?? null, spent_cents: frame.banner?.spent.total_cents ?? null };
-  const budget = budgetFact(own, page.releases);
   return (
     <>
       {tab === "product" && (
@@ -166,8 +170,8 @@ function View(props: PageProps<At>) {
               <h2>Product</h2>
               <a href={pageUnder(base, "history") + "#record"}>Product record</a>
               <a href={config("stands")}>Standing instructions</a>
-              <a href={config("documents")}>The way of working</a>
-              <a href={configure}>Budget and dates</a>
+              <a href={config("documents")}>Documents</a>
+              <a href={config("budget")}>Budget and dates</a>
             </div>
             <div class="prefs">
               <h2>Agent</h2>
@@ -178,20 +182,22 @@ function View(props: PageProps<At>) {
           </div>
           <div class="workActions">
             <h2>Work on {page.thing.name}</h2>
-            <p>Pause prevents new Runs. Halt also stops current Runs. Other Products continue.</p>
-            <WorkButtons product={page.thing.id} work={page.work} again={props.again} />
+            <p>Pause suspends local work and prevents new Runs. Halt ends active Runs for this Product, including remote Runs.</p>
+            <div class="tools" role="group" aria-label="Work controls">
+              <WorkButtons product={page.thing.id} work={page.work} again={props.again} />
+            </div>
           </div>
-          {frame.agent?.billing === "subscription" && !own.cap && !page.releases.some((r) => r.cap_cents !== null) && location.hash !== "#budget" ? (
+          {frame.agent?.billing === "subscription" && (
             <p class="fine">Subscription · {page.work.subscription_wait ?? "Work retries automatically after a usage limit."}</p>
-          ) : (
-            <Section page={PAGE} name="budget" id={BUDGET} title="Budget" fact={budget.fact} loud={budget.loud}>
-              <Budget bare product={page.thing.id} rows={page.releases} locked={making.locked} again={props.again} own={own} />
-            </Section>
           )}
-          <OtherDocs page={PAGE} product={page.thing.id} line={lineOf(props.route)} zone={frame.zone} can={!making.locked} only={hasNoOtherPlace} stamp={frame.change} />
           {noRemote && (
             <Section page={PAGE} name="remote" id={REMOTE} title="Remote" fact="none attached">
               <OneMachine href={needs?.remote ?? remoteHref(page.bring)} product={page.thing.id} again={props.again} />
+            </Section>
+          )}
+          {!making.locked && props.route.line === null && frame.in_view?.main !== false && (
+            <Section page={PAGE} name="delete" title="Delete this Product" fact="Cannot be undone">
+              <DeleteProduct product={page.thing.id} name={page.thing.name} remote={page.thing.remote !== null} running={frame.banner?.product.running ?? 0} />
             </Section>
           )}
         </>
@@ -203,7 +209,7 @@ function View(props: PageProps<At>) {
           <div class="overviewHead">
             <h1>{tab === "tasks" ? "Tasks" : "Features"}</h1>
             <div class="tools">
-              {tab === "features" && add.button}
+              {tab === "features" ? add.button : task.button}
               <a class="btn sm" aria-current={tab === "features" ? "page" : undefined} href={productTab(base, "features")}>
                 Features
               </a>
@@ -212,6 +218,7 @@ function View(props: PageProps<At>) {
               </a>
             </div>
           </div>
+          {tab === "tasks" && task.form}
           {tab === "features" ? (
             <>
               {add.form}

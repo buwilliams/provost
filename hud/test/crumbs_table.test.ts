@@ -63,7 +63,6 @@ describe("the breadcrumb's table", () => {
       ["/p/lantern/changed", "Changed"],
       ["/p/lantern/history", "Activity"],
       ["/p/lantern/variations", "Variations"],
-      ["/p/lantern/configure", "Configure"],
       ["/p/lantern/outside", "From outside"],
       ["/p/lantern/cost", "Cost figure"],
       ["/p/lantern/report", "Report"],
@@ -101,11 +100,11 @@ describe("the breadcrumb's table", () => {
     expect(read(frame([PRODUCTS, LANTERN]), "/p/lantern/history?thing=RUN-7")).toBe("Products › Lantern › Activity");
   });
 
-  it("Configure's tabs after its first are a part after Configure", () => {
-    expect(shown(frame(DEEP), "/p/lantern/configure?tab=releases")).toEqual(["Products /", "Lantern /p/lantern", "Configure /p/lantern/configure", "Releases /p/lantern/configure?tab=releases"]);
-    expect(read(frame(DEEP), "/p/lantern/configure?tab=stands")).toBe("Products › Lantern › Configure › What stands");
-    expect(read(frame(DEEP), "/p/lantern/configure?tab=documents")).toBe("Products › Lantern › Configure › Documents");
-    expect(read(frame(DEEP), "/p/lantern/configure?tab=budget")).toBe("Products › Lantern › Configure");
+  it("puts editors under their records and configuration pages under Settings", () => {
+    expect(shown(frame(DEEP), "/p/lantern/configure?tab=releases&record=REL-2")).toEqual(["Products /", "Lantern /p/lantern", "Releases /p/lantern?tab=releases", "REL-2 /p/lantern/r/REL-2", "Change /p/lantern/configure?tab=releases&record=REL-2"]);
+    expect(read(frame(DEEP), "/p/lantern/configure?tab=stands")).toBe("Products › Lantern › Settings › Standing instructions");
+    expect(read(frame(DEEP), "/p/lantern/configure?tab=documents")).toBe("Products › Lantern › Settings › Documents");
+    expect(read(frame(DEEP), "/p/lantern/configure?tab=budget")).toBe("Products › Lantern › Settings › Budget and dates");
   });
 
   it("the tabs of a page that is not a level are a part after the page, and the page goes back to its first tab", () => {
@@ -154,7 +153,7 @@ describe("the breadcrumb's table", () => {
     expect(shown(f, "/p/lantern/f/FEA-9?v=4&tab=runs").at(-1)).toBe("Runs /p/lantern/f/FEA-9?v=4&tab=runs");
     expect(shown(f, "/p/lantern/run/RUN-7?v=4")).toEqual(["Products /", "Lantern /p/lantern?v=4", "Runs /p/lantern?v=4&tab=runs", "RUN-7 /p/lantern/run/RUN-7?v=4"]);
     expect(shown(f, "/p/lantern/needs/ASK-1?v=4").slice(1, 3)).toEqual(["Lantern /p/lantern?v=4", "Needs you /p/lantern?v=4&tab=needs"]);
-    expect(shown(f, "/p/lantern/configure?v=4&tab=releases").slice(1, 3)).toEqual(["Lantern /p/lantern?v=4", "Configure /p/lantern/configure?v=4"]);
+    expect(shown(f, "/p/lantern/configure?v=4&tab=budget").slice(1, 3)).toEqual(["Lantern /p/lantern?v=4", "Settings /p/lantern?v=4&tab=settings"]);
     expect(shown(frame([PRODUCTS, v(LANTERN)]), "/p/lantern/history?thing=FEA-9&v=4").at(-2)).toBe("FEA-9 /p/lantern/f/FEA-9?v=4");
     // A path that came without the line (a run's page read on its own) is given it: no part drops him to the main line.
     expect(shown(frame([PRODUCTS, LANTERN, FEA9]), "/p/lantern/run/RUN-7?v=4")).toEqual(["Products /", "Lantern /p/lantern?v=4", "Runs /p/lantern?tab=runs&v=4", "RUN-7 /p/lantern/run/RUN-7?v=4"]);

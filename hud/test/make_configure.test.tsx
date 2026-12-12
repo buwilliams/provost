@@ -3,12 +3,14 @@
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Whole, sections } from "./draw_support";
-import { factOf, titles } from "./open_support";
+import { titles } from "./open_support";
 import type { Configure, StandingRow } from "../src/api";
 import { page as configurePage, releaseNote, releaseSpent, tabOf } from "../src/pages/Configure";
 import { parse } from "../src/router";
+import { useOpenRow } from "../src/frame/about";
+import { page as productPage } from "../src/pages/Product";
 import { LANTERN, PRODUCTS, T0, banner, frame } from "./frame_made_up";
-import { feature, outcome, release, task } from "./pages_made_up";
+import { feature, outcome, productPlace, release, task } from "./pages_made_up";
 import { LANTERN_LINK, kernelOf, until } from "./speak_made_up";
 import type { Called } from "./speak_made_up";
 
@@ -104,98 +106,127 @@ describe("Configure", () => {
     expect(tabOf("/p/lantern/configure?tab=nothing")).toBe("budget");
   });
 
-  it("says what the page is for, and draws a tab for each kind of row with its count", () => {
-    draw(null);
-    // Nothing stands between the bar and the first Section: what the page is for is said inside it.
-    expect(root.querySelector(".ph")).toBeNull();
-    expect(root.querySelector(".seg")).toBeNull();
-    expect(root.firstElementChild?.id).toBe("navbar");
-    expect(sections(root)).toEqual(["product", "by-release", "delete"]);
-    expect(titles(root)).toEqual(["The Product", "By Release", "Delete this Product"]);
-    expect(text('section.sec[data-section="product"] p.hint')).toEqual(["Change a row here, or say it to the Provost Agent: both change the same rows."]);
-    // The words open "Provost Agent".
-    expect(text("p.hint .tell-link")).toEqual(["Provost Agent"]);
-    expect(text("#navbar .tabs a")).toEqual(["Budget and dates", "Outcomes2", "Releases3", "Features4", "Tasks2", "Standing instructions1", "Documents"]);
-    expect([...root.querySelectorAll("#navbar .tabs a")].map((a) => a.getAttribute("href"))).toEqual([
-      "/p/lantern/configure",
-      "/p/lantern/configure?tab=outcomes",
-      "/p/lantern/configure?tab=releases",
-      "/p/lantern/configure?tab=features",
-      "/p/lantern/configure?tab=tasks",
-      "/p/lantern/configure?tab=stands",
-      "/p/lantern/configure?tab=documents",
-    ]);
-    expect(text("#navbar .tabs a.on")).toEqual(["Budget and dates"]);
-    expect(root.querySelectorAll("[style]").length).toBe(0);
+  it("shows the Budget page under Settings with no second tab bar", () => {
+    draw("budget");
+    expect(root.querySelector("#navbar")).toBeNull();
+    expect(text(".overviewHead h1")).toEqual(["Budget and dates"]);
+    expect(sections(root)).toEqual(["product", "by-release"]);
+    expect(titles(root)).toEqual(["Product", "Releases"]);
+    expect(root.querySelector(".overviewHead a")?.getAttribute("href")).toBe("/p/lantern?tab=settings");
   });
 
-  it("draws the budget's three cards and each Release's start, due date, cap and spend", () => {
-    draw(null);
-    expect(text(".facts > div b")).toEqual(["$1,000.00", "$699.50 ~", "2026-03-01 to 2026-03-30"]);
-    expect(text(".facts .cap")[0]).toContain("Budget: that of REL-2.");
-    expect(root.querySelector(".facts .spent a")?.getAttribute("href")).toBe("/p/lantern/cost");
-    expect(text(".facts .spent a")).toEqual(["Give a new figure"]);
-    expect(text("table.bt thead th")).toEqual(["Release", "Start", "Due", "Budget", "Spent", "", ""]);
-    // Beside a cap, Spent is what counts against that cap: the figure the Product's page draws for the same Release.
-    expect(text("td", rowOf("REL-2"))).toEqual(["REL-2", "2026-03-11", "2026-03-30", "$1,000.00", "$699.50", "current; spent is what counts against its budget; $379.50 in its own dates", "Change"]);
-    expect(releaseSpent(release(4, { cap_cents: null, spent_cents: 28423, spent_whole_cents: null }))).toBe("$284.23");
-    expect(releaseNote(release(4, { current: false, cap_cents: null, spent_cents: 28423, spent_whole_cents: null }))).toBe("spent in its own dates");
-    expect(text("td", rowOf("REL-3"))).toEqual(["REL-3", "not set", "not set", "not set", "", "outside every figure until it has dates", "Set them"]);
+  it("shows the Product budget separately, with spending and dates for each Release", () => {
+    draw("budget");
+    expect(text(".budgetOverview dd:first-of-type")).toEqual(["Not set", "$699.50 ~", "2026-03-01 to 2026-03-30"]);
+    expect(text(".budgetOverview > div:first-child dd")).toEqual(["Not set", "REL-2 budget · $1,000.00"]);
+    expect(root.querySelector("#budget .secr a")?.getAttribute("href")).toBe("/p/lantern/cost");
+    expect(text("#budget .secr button")).toEqual(["Set budget"]);
+    expect(text("td:not(:last-child), .badge, button", rowOf("REL-2"))).toEqual(["REL-2", "Shelves", "2026-03-11", "2026-03-30", "$1,000.00", "$699.50", "Current", "Change"]);
+    expect(rowOf("REL-2").querySelector("td[data-name=Spent]")?.getAttribute("title")).toBe("Total against budget · $379.50 during this Release");
+    const uncapped = release(4, { cap_cents: null, spent_cents: 28423, spent_whole_cents: null });
+    expect(releaseSpent(uncapped)).toBe("$284.23");
+    expect(releaseNote(uncapped)).toBe("Spent during this Release");
+    expect(text("td:not(:last-child), .badge, button", rowOf("REL-3"))).toEqual(["REL-3", "Later", "—", "—", "—", "—", "Open", "Change"]);
     expect(text(".secr .add")).toEqual(["+ Add Release"]);
   });
 
-  it("names the Product's own budget where it is the nearer, and where it is the only one", () => {
+  it("shows which budget will pause the work first and handles missing or reached budgets", () => {
     const own = (cap: { cap_cents: number; room_cents: number; nearest: boolean }) => frame([PRODUCTS, LANTERN], { banner: banner({ product_cap: cap }) });
     const releases = { cap_cents: 150000, capped: ["REL-3"], spent: { ...banner().spent, nearest_cap: { release: "REL-2", cap_cents: 100000, room_cents: 35998 } }, starts: "2026-03-01", due: "2026-03-30" };
-    // The Product's own is the nearer: it is the one named, not a Release's.
-    draw(null, configure({ frame: own({ cap_cents: 70000, room_cents: 5998, nearest: true }), budget: releases }));
-    expect(text(".facts .cap .nearest")).toEqual(["The work is paused first at the nearest budget, $700.00 (Lantern's own); $59.98 is left."]);
-    // Reached: nothing is left under it.
-    draw(null, configure({ frame: own({ cap_cents: 60000, room_cents: -373, nearest: true }), budget: releases }));
-    expect(text(".facts .cap .nearest")).toEqual(["The work is paused first at the nearest budget, $600.00 (Lantern's own); nothing is left under it."]);
-    // A Release's is the nearer: as before.
-    draw(null, configure({ frame: own({ cap_cents: 300000, room_cents: 235998, nearest: false }), budget: releases }));
-    expect(text(".facts .cap .nearest")).toEqual(["The work is paused first at the nearest budget, $1,000.00 (REL-2); $359.98 is left."]);
-    // The figure under "The Product" is the Product's own wherever it has one, never a Release's standing for it;
-    // the Release's that Velocity counts against is said beside it.
-    expect(text(".facts .cap b")).toEqual(["$3,000.00"]);
-    expect(text(".facts .cap")[0]).toContain("Budget: Lantern's own. That of REL-3 is $1,500.00. A Release's budget is changed in its row below");
-    expect(text(".facts .cap")[0]).not.toContain("Budget: that of");
-    // The nearest Release's is said even when it is the one Velocity counts against: the figure shown is no longer it.
-    draw(null, configure({ frame: own({ cap_cents: 300000, room_cents: 230050, nearest: false }), budget: { cap_cents: 100000, capped: ["REL-2"], spent: { ...banner().spent, nearest_cap: { release: "REL-2", cap_cents: 100000, room_cents: 30050 } }, starts: "2026-03-01", due: "2026-03-30" } }));
-    expect(text(".facts .cap b")).toEqual(["$3,000.00"]);
-    expect(text(".facts .cap")[0]).toContain("Budget: Lantern's own. That of REL-2 is $1,000.00.");
-    expect(text(".facts .cap .nearest")).toEqual(["The work is paused first at the nearest budget, $1,000.00 (REL-2); $300.50 is left."]);
-    // No Release has a budget and the Product has one of its own: the page does not say "no budget".
-    draw(null, configure({ frame: own({ cap_cents: 3000, room_cents: 2000, nearest: true }), budget: { cap_cents: null, capped: [], spent: { ...banner().spent, nearest_cap: null }, starts: null, due: null } }));
-    expect(text(".facts .cap b")).toEqual(["$30.00"]);
-    expect(text(".facts .cap")[0]).toContain("Budget: Lantern's own. No Release has one.");
-    expect(text(".facts .cap .nearest")).toEqual(["The work is paused first at the nearest budget, $30.00 (Lantern's own); $20.00 is left."]);
-    // Neither: as before.
-    draw(null, configure({ budget: { cap_cents: null, capped: [], spent: { ...banner().spent, nearest_cap: null }, starts: null, due: null } }));
-    expect(text(".facts .cap b")).toEqual(["no budget"]);
-    expect(text(".facts .cap")[0]).toContain("No Release has a budget.");
+    draw("budget", configure({ frame: own({ cap_cents: 70000, room_cents: 5998, nearest: true }), budget: releases }));
+    expect(text(".budgetRoom")).toEqual(["$59.98 left before work pauses · Product · $700.00"]);
+    draw("budget", configure({ frame: own({ cap_cents: 60000, room_cents: -373, nearest: true }), budget: releases }));
+    expect(text(".budgetRoom.loud")).toEqual(["Budget reached · Product · $600.00"]);
+    draw("budget", configure({ frame: own({ cap_cents: 300000, room_cents: 235998, nearest: false }), budget: releases }));
+    expect(text(".budgetRoom")).toEqual(["$359.98 left before work pauses · REL-2 · $1,000.00"]);
+    expect(text(".budgetOverview > div:first-child dd")).toEqual(["$3,000.00", "REL-3 budget · $1,500.00"]);
+    draw("budget", configure({ budget: { ...releases, spent: { ...banner().spent, nearest_cap: { release: "REL-2", cap_cents: 100000, room_cents: -4275 } } } }));
+    expect(text(".budgetRoom.loud")).toEqual(["Budget reached · REL-2 · $1,000.00"]);
+
+    const none = { cap_cents: null, capped: [], spent: { ...banner().spent, nearest_cap: null }, starts: null, due: null };
+    draw("budget", configure({ frame: own({ cap_cents: 3000, room_cents: 2000, nearest: true }), budget: none }));
+    expect(text(".budgetOverview > div:first-child dd")).toEqual(["$30.00"]);
+    expect(text(".budgetRoom")).toEqual(["$20.00 left before work pauses · Product · $30.00"]);
+    draw("budget", configure({ budget: none }));
+    expect(text(".budgetOverview dd:first-of-type")).toEqual(["Not set", "$699.50 ~", "Not set"]);
+    expect(root.querySelector(".budgetRoom")).toBeNull();
   });
 
-  it("says where the work stops first when a nearer cap than the one shown is another Release's", () => {
-    // The cap shown is the nearest: nothing more is said.
-    draw(null, configure({ budget: { cap_cents: 100000, capped: ["REL-2"], spent: { ...banner().spent, nearest_cap: { release: "REL-2", cap_cents: 100000, room_cents: 30050 } }, starts: "2026-03-01", due: "2026-03-30" } }));
-    expect(root.querySelector(".facts .cap .nearest")).toBeNull();
-    // The cap shown is REL-3's, and REL-2's is nearer.
-    draw(null, configure({ budget: { cap_cents: 150000, capped: ["REL-3"], spent: { ...banner().spent, nearest_cap: { release: "REL-2", cap_cents: 100000, room_cents: 39616 } }, starts: "2026-03-01", due: "2026-03-30" } }));
-    expect(text(".facts .cap b")).toEqual(["$1,500.00"]);
-    expect(text(".facts .cap")[0]).toContain("Budget: that of REL-3.");
-    expect(text(".facts .cap .nearest")).toEqual(["The work is paused first at the nearest budget, $1,000.00 (REL-2); $396.16 is left."]);
-    // Passed already: no room is left, and no figure below zero is drawn.
-    draw(null, configure({ budget: { cap_cents: 150000, capped: ["REL-3"], spent: { ...banner().spent, nearest_cap: { release: "REL-2", cap_cents: 100000, room_cents: -4275 } }, starts: "2026-03-01", due: "2026-03-30" } }));
-    expect(text(".facts .cap .nearest")).toEqual(["The work is paused first at the nearest budget, $1,000.00 (REL-2); nothing is left under it."]);
+  it("opens the Product budget from #budget and switches between editors without submitting either", async () => {
+    const calls = kernelOf({});
+    window.history.replaceState(null, "", "/p/lantern/configure?tab=budget#budget");
+    draw("budget");
+    await until("the Product budget opens", () => root.querySelector("#budget form.given.own") !== null);
+    expect(location.hash).toBe("");
+    expect(document.activeElement).toBe(root.querySelector("#budget input"));
+    await open("REL-2");
+    expect(root.querySelector("#budget form")).toBeNull();
+    expect(root.querySelector("form.releaseEdit")).not.toBeNull();
+    press("Set budget");
+    await tick();
+    expect(root.querySelector("form.releaseEdit")).toBeNull();
+    expect(root.querySelector("#budget form")).not.toBeNull();
+    press("Cancel");
+    await tick();
+    expect(root.querySelector("form")).toBeNull();
+    expect(calls).toEqual([]);
+  });
+
+  it("consumes #budget on a read-only Product without offering any budget edits", async () => {
+    const data = configure();
+    data.frame.banner = banner({ record: { ...banner().record, read_only: true } });
+    window.history.replaceState(null, "", "/p/lantern/configure?tab=budget#budget");
+    draw("budget", data);
+    await until("the fragment is consumed", () => location.hash === "");
+    expect(root.querySelector("#budget .secr, form, tbody button")).toBeNull();
+    expect(root.querySelector("#budget .locked")).not.toBeNull();
+  });
+
+  it("keeps the Product budget on the selected variation", async () => {
+    const calls = kernelOf({ "POST /api/change": () => OK });
+    draw("budget&v=3");
+    press("Set budget");
+    await tick();
+    put('#budget input[aria-label="Product budget in dollars"]', "2,123.45");
+    await tick();
+    press("Save");
+    await until("the Product editor closes", () => root.querySelector("#budget form") === null);
+    expect(sent(calls)).toEqual([["/api/change", { product: "lantern", line: 3, thing: "lantern", cap_cents: 212345 }]]);
+  });
+
+  it("paginates Release budgets in groups of 25 and sorts by key", async () => {
+    draw("budget", configure({ releases: Array.from({ length: 28 }, (_, i) => ({ ...release(i + 1), rev: 1 })) }));
+    expect(root.querySelectorAll("tbody tr")).toHaveLength(25);
+    press("Next");
+    await tick();
+    expect(text("td.id")).toEqual(["REL-26", "REL-27", "REL-28"]);
+    root.querySelector<HTMLButtonElement>("thead button")!.click();
+    await tick();
+    expect(text("td.id")[0]).toBe("REL-28");
+  });
+
+  it("keeps Release budget links and edits on the selected variation", async () => {
+    const calls = kernelOf({ "POST /api/give": () => OK, "POST /api/change": () => OK });
+    draw("budget&v=3");
+    expect(root.querySelector("#budget .secr a")?.getAttribute("href")).toBe("/p/lantern/cost?v=3");
+    expect(rowOf("REL-2").querySelector("a")?.getAttribute("href")).toBe("/p/lantern/r/REL-2?v=3");
+    await open("REL-2");
+    put('input[aria-label="Budget of REL-2, in dollars"]', "2000");
+    put('input[aria-label="Due date of REL-2"]', "2026-04-03");
+    await tick();
+    press("Save");
+    await until("the row closes", () => root.querySelector("tr.ed") === null);
+    expect(sent(calls)).toEqual([
+      ["/api/change", { product: "lantern", line: 3, thing: "REL-2", cap_cents: 200000, rev: 5 }],
+      ["/api/give", { product: "lantern", line: 3, what: "date", release: "REL-2", due: "2026-04-03" }],
+    ]);
   });
 
   it("saves a date by give and a cap by change, the cap first with the revision it read", async () => {
     const calls = kernelOf({ "POST /api/give": () => OK, "POST /api/change": () => OK });
     const again = vi.fn();
-    draw(null, configure(), again);
-    await open("REL-3", "Set them");
+    draw("budget", configure(), again);
+    await open("REL-3");
     expect(root.querySelectorAll("tr.ed input").length).toBe(3);
     put('input[aria-label="Due date of REL-3"]', "2026-03-20");
     put('input[aria-label="Budget of REL-3, in dollars"]', "1,500");
@@ -211,7 +242,7 @@ describe("Configure", () => {
 
   it("sends only what he changed: a date alone is one give, an emptied one is cleared, an emptied cap is cleared", async () => {
     const calls = kernelOf({ "POST /api/give": () => OK, "POST /api/change": () => OK });
-    draw(null);
+    draw("budget");
     await open("REL-2");
     put('input[aria-label="Start of REL-2"]', "2026-03-12");
     put('input[aria-label="Due date of REL-2"]', "");
@@ -241,7 +272,7 @@ describe("Configure", () => {
   it("reads again and says the row moved when the kernel answers stale, and sends nothing after it", async () => {
     const calls = kernelOf({ "POST /api/change": () => STALE, "POST /api/give": () => OK });
     const again = vi.fn();
-    draw(null, configure(), again);
+    draw("budget", configure(), again);
     await open("REL-2");
     put('input[aria-label="Budget of REL-2, in dollars"]', "2000");
     put('input[aria-label="Due date of REL-2"]', "2026-04-02");
@@ -254,44 +285,68 @@ describe("Configure", () => {
     expect(root.querySelector("tr.ed")).toBeNull();
   });
 
-  it("draws Outcomes, Releases, Features and Tasks as plain tables, each with its + New and no drop-down on a closed row", () => {
-    draw("outcomes");
-    expect(text("#navbar .tabs a.on")).toEqual(["Outcomes2"]);
-    // A tab that is one list: its header line has no control.
-    expect(titles(root)).toEqual(["Outcomes"]);
-    expect(factOf(root, "outcomes")).toBe("2");
-    expect(root.querySelector("section.sec button.secw")).toBeNull();
-    expect(text("thead th")).toEqual(["Outcome", "Name", "Features done", ""]);
-    expect(text("td", rowOf("OUT-2"))).toEqual(["OUT-2", "Sharing", "4 of 6", "Change"]);
-    expect(text(".secr .add")).toEqual(["+ Add Outcome"]);
+  function edit(tab: string, id: string, data = configure(), again = () => {}, line: number | null = null) {
+    const query = tab + "&record=" + id + (line === null ? "" : "&v=" + line);
+    window.history.replaceState(null, "", "/p/lantern/configure?tab=" + query);
+    draw(query, data, again);
+  }
 
-    draw("releases");
-    expect(text("td", rowOf("REL-1"))).toEqual(["REL-1", "First light", "4 of 6", "Change"]);
-    expect(text(".secr .add")).toEqual(["+ Add Release"]);
-
-    draw("features");
-    expect(text("thead th")).toEqual(["Feature", "Name", "Outcome", "Release", "State", ""]);
-    expect(text("td", rowOf("FEA-9"))).toEqual(["FEA-9", "Invite a reader by name", "OUT-2", "REL-2", "building", "Change"]);
-    expect(text("td", rowOf("FEA-11"))).toEqual(["FEA-11", "Read with no connection", "none", "REL-3", "planned", "Change"]);
-    expect(rowOf("FEA-12").className).toBe("gone");
-    expect(text("td.act", rowOf("FEA-12"))).toEqual(["set aside"]);
-    expect(rowOf("FEA-9").querySelector("td.id a")?.getAttribute("href")).toBe("/p/lantern/f/FEA-9");
-    expect(text(".secr .add")).toEqual(["+ Add Feature"]);
-    expect(root.querySelectorAll("select").length).toBe(0);
-    expect(root.querySelector(".fine a")?.getAttribute("href")).toBe("/p/lantern/history");
-
-    draw("tasks");
-    expect(text("thead th")).toEqual(["Task", "What", "Feature", "Made in loop", "State", "How it closed", ""]);
-    // A Task kept as parked before agents worked Features is still owed: it reads as open, with what was said of it.
-    expect(text("td", rowOf("TSK-10"))).toEqual(["TSK-10", "Invite a reader by e-mail", "FEA-9", "", "open", "it waits on your answer", "Change"]);
-    expect(text(".fine").join(" ")).toContain("A Task is a note of something owed on a Feature; the Feature is done only when none is open.");
-    expect(text(".secr .add")).toEqual(["+ Add Task"]);
+  it.each([
+    ["outcomes", "OUT-2", "Sharing", "/p/lantern/o/OUT-2"],
+    ["releases", "REL-2", "Shelves", "/p/lantern/r/REL-2"],
+    ["features", "FEA-9", "Invite a reader by name", "/p/lantern/f/FEA-9"],
+    ["tasks", "TSK-10", "Invite a reader by e-mail", "/p/lantern/t/TSK-10"],
+  ])("edits only the selected record under %s and returns to its detail on Cancel", (tab, id, name, detail) => {
+    edit(tab, id);
+    expect(text("h1")).toEqual(["Change " + id]);
+    expect(root.querySelector("table, #navbar, .add")).toBeNull();
+    expect(root.querySelector<HTMLInputElement>("form input")?.value).toBe(name);
+    expect(document.activeElement).toBe(root.querySelector("form input"));
+    press("Cancel");
+    expect(window.location.pathname).toBe(detail);
   });
 
-  it("makes a new row from his words alone, from a tab's + New", async () => {
+  it("keeps the Provost Agent on the record being edited", async () => {
+    function About() {
+      const row = useOpenRow();
+      return <span>{row ? row.id + " " + row.name : "Product"}</span>;
+    }
+    const context = document.createElement("div");
+    render(<About />, context);
+    try {
+      edit("features", "FEA-9");
+      await until("the agent follows the Feature", () => context.textContent === "FEA-9 Invite a reader by name");
+      edit("tasks", "TSK-10");
+      await until("the agent follows the Task", () => context.textContent === "TSK-10 Invite a reader by e-mail");
+      render(null, root);
+      await until("the agent leaves the editor", () => context.textContent === "Product");
+    } finally {
+      render(null, context);
+    }
+  });
+
+  it("shows no editor for missing, mismatched, set aside or read-only records", () => {
+    edit("features", "FEA-123");
+    expect(root.querySelector("form, button")).toBeNull();
+    expect(root.querySelector("a")?.getAttribute("href")).toBe("/p/lantern?tab=features");
+    edit("releases", "FEA-9");
+    expect(root.querySelector("form, button")).toBeNull();
+    edit("features", "FEA-12");
+    expect(text("p")).toEqual(["This record was set aside."]);
+    expect(root.querySelector("form, button")).toBeNull();
+    const data = configure();
+    data.frame.banner = banner({ record: { ...banner().record, read_only: true } });
+    edit("features", "FEA-9", data);
+    expect(root.querySelector(".locked")).not.toBeNull();
+    expect(root.querySelector("form, button")).toBeNull();
+  });
+
+  it("creates a Task from the Product’s Tasks tab", async () => {
     const calls = kernelOf({ "POST /api/make": () => ({ kind: "task", id: "TSK-11", thing: {}, say: "SAY-9", change: 150 }) });
     const again = vi.fn();
-    draw("tasks", configure(), again);
+    const config = configure();
+    const data = { ...productPlace({ features: config.features }), tasks: config.tasks };
+    render(<productPage.View data={data} route={parse("/p/lantern", "?tab=tasks")} again={again} />, root);
     press("+ Add Task");
     await tick();
     expect(text("form.nf h3")).toEqual(["A new Task in Lantern"]);
@@ -314,125 +369,145 @@ describe("Configure", () => {
   it("renames a row and changes its words by change, with the revision it read", async () => {
     const calls = kernelOf({ "POST /api/change": () => OK });
     const again = vi.fn();
-    draw("outcomes", configure(), again);
-    await open("OUT-2");
+    edit("outcomes", "OUT-2", configure(), again);
     expect(root.querySelector<HTMLInputElement>('input[aria-label="Name of OUT-2"]')!.value).toBe("Sharing");
     put('input[aria-label="Name of OUT-2"]', "Sharing with a friend");
-    put('textarea[aria-label="Words of OUT-2"]', "A reader can share a list.\nThe friend needs no account.");
+    put('textarea[aria-label="New description of OUT-2"]', "A reader can share a list.\nThe friend needs no account.");
     await tick();
     press("Save");
-    await until("the row closes", () => root.querySelector("tr.ed") === null);
+    await until("returns to the Outcome", () => window.location.pathname === "/p/lantern/o/OUT-2");
     expect(sent(calls)).toEqual([["/api/change", { product: "lantern", thing: "OUT-2", rev: 1, name: "Sharing with a friend", text: "A reader can share a list.\nThe friend needs no account." }]]);
     expect(again).toHaveBeenCalledTimes(1);
 
     calls.length = 0;
-    await open("OUT-2");
+    render(null, root);
+    edit("outcomes", "OUT-2");
     press("Save");
     await tick();
     expect(calls).toEqual([]);
-    expect(root.querySelector("tr.ed")).toBeNull();
+    expect(window.location.pathname).toBe("/p/lantern/o/OUT-2");
   });
 
   it("moves a Feature to another Outcome or Release by move; a rename with it goes first", async () => {
     const calls = kernelOf({ "POST /api/change": () => OK, "POST /api/move": () => OK });
-    draw("features");
-    await open("FEA-9");
-    expect(text("tr.ed select#cf-o-FEA-9 option")).toEqual(["none", "OUT-1", "OUT-2"]);
-    expect(text("tr.ed select#cf-r-FEA-9 option")).toEqual(["none", "REL-2", "REL-3"]);
+    edit("features", "FEA-9");
+    expect(text("select#cf-o-FEA-9 option")).toEqual(["No Outcome", "OUT-1 · Reading list", "OUT-2 · Sharing"]);
+    expect(text("select#cf-r-FEA-9 option")).toEqual(["No Release", "REL-2 · Shelves", "REL-3 · Later"]);
     put("#cf-r-FEA-9", "REL-3", "change");
     put("#cf-o-FEA-9", "", "change");
     await tick();
     press("Save");
-    await until("the row closes", () => root.querySelector("tr.ed") === null);
+    await until("returns to the Feature", () => window.location.pathname === "/p/lantern/f/FEA-9");
     expect(sent(calls)).toEqual([["/api/move", { product: "lantern", thing: "FEA-9", release: "REL-3", clear: ["outcome"], rev: 7 }]]);
 
     calls.length = 0;
-    await open("FEA-9");
+    render(null, root);
+    edit("features", "FEA-9", configure(), undefined, 3);
     put('input[aria-label="Name of FEA-9"]', "Invite a reader");
     put("#cf-o-FEA-9", "OUT-1", "change");
     await tick();
     press("Save");
-    await until("the row closes", () => root.querySelector("tr.ed") === null);
+    await until("returns to the Feature", () => window.location.pathname === "/p/lantern/f/FEA-9");
+    expect(window.location.search).toBe("?v=3");
     expect(sent(calls)).toEqual([
-      ["/api/change", { product: "lantern", thing: "FEA-9", rev: 7, name: "Invite a reader" }],
-      ["/api/move", { product: "lantern", thing: "FEA-9", outcome: "OUT-1" }],
+      ["/api/change", { product: "lantern", thing: "FEA-9", line: 3, rev: 7, name: "Invite a reader" }],
+      ["/api/move", { product: "lantern", thing: "FEA-9", line: 3, outcome: "OUT-1" }],
     ]);
   });
 
-  it("counts a Release as dated only with both its dates, as the Product's own page and the figures do", () => {
-    // REL-3 has no dates; give REL-4 a due date and no start: neither is dated, and each row says what it lacks.
+  it("shows partial Release dates without claiming undated work is excluded from every figure", () => {
     const data = configure();
     const releases = data.releases.map((row) => (row.id === "REL-3" ? { ...row, starts: null, due: "2026-10-31" } : row));
-    const live = releases.filter((row) => row.state !== "dropped");
-    const both = live.filter((row) => row.starts !== null && row.due !== null).length;
-    draw(null, { ...data, releases });
-    expect(text(".cfh span")[0]).toContain(both + " of its Releases have both dates.");
-    expect(text(".cfh span")[0]).toContain(live.length - both + " without are outside every figure until they have them.");
-    expect(releaseNote(release(3, { current: false, starts: null, due: "2026-10-31", cap_cents: null, spent_cents: null, spent_whole_cents: null }))).toBe("outside every figure until it has a start date too");
-    expect(releaseNote(release(3, { current: false, starts: "2026-10-01", due: null, cap_cents: null, spent_cents: null, spent_whole_cents: null }))).toBe("outside every figure until it has a due date too");
+    draw("budget", { ...data, releases });
+    expect(text("td", rowOf("REL-3")).slice(2, 4)).toEqual(["—", "2026-10-31"]);
+    expect(root.textContent).not.toContain("outside every figure");
   });
 
-  it("sets a parked Feature building again at one press on its row, with the revision it read; a Task has no such press", async () => {
+  it("resumes only a parked Feature, with the revision it read", async () => {
     const calls = kernelOf({ "POST /api/change": () => OK });
     const again = vi.fn();
     const data = configure();
     data.features = data.features.map((row) => (row.id === "FEA-11" ? { ...row, status: "parked" as const } : row));
-    draw("features", data, again);
-    expect(text("td.act", rowOf("FEA-11"))).toEqual(["Set it building again Change"]);
-    expect(text("td.act", rowOf("FEA-9"))).toEqual(["Change"]);
-    [...rowOf("FEA-11").querySelectorAll<HTMLElement>("td.act button, td.act a")].find((e) => e.textContent?.trim() === "Set it building again")!.click();
-    await until("the page is read again", () => again.mock.calls.length === 1);
+    edit("features", "FEA-11", data, again);
+    press("Resume Feature");
+    await until("returns to the Feature", () => window.location.pathname === "/p/lantern/f/FEA-11");
+    expect(again).toHaveBeenCalledTimes(1);
     expect(sent(calls)).toEqual([["/api/change", { product: "lantern", thing: "FEA-11", state: "building", rev: 1 }]]);
-    render(null, root);
-    draw("tasks", configure(), again);
-    expect(text("td.act", rowOf("TSK-10"))).toEqual(["Change"]);
+    edit("tasks", "TSK-10");
+    expect(text("button")).not.toContain("Resume Feature");
   });
 
-  it("sets a row aside by drop after one confirm in place; done work is renamed only", async () => {
+  it("sets an open record aside only after confirmation and leaves finished work in place", async () => {
     const calls = kernelOf({ "POST /api/drop": () => OK });
     const again = vi.fn();
-    draw("features", configure(), again);
-    await open("FEA-8");
-    expect(text("tr.ed .nt")).toEqual(["Done work is not moved or set aside."]);
-    expect(root.querySelectorAll("tr.ed select").length).toBe(0);
-    press("Cancel");
-    await tick();
-
-    await open("FEA-9");
+    edit("features", "FEA-8");
+    expect(text("button")).not.toContain("Set aside");
+    expect(root.querySelector("select")).toBeNull();
+    edit("features", "FEA-9", configure(), again);
     press("Set aside");
     await tick();
     expect(calls).toEqual([]);
-    expect(text("tr.ed .aside")[0]).toContain("Set FEA-9 aside? It is kept, as dropped, and counts in nothing.");
+    expect(text("p[role=status]")[0]).toContain("Set FEA-9 aside?");
+    expect(document.activeElement?.textContent).toBe("No");
+    press("No");
+    await tick();
+    expect(document.activeElement).toBe(root.querySelector("form input"));
+    expect(calls).toEqual([]);
+    press("Set aside");
+    await tick();
     press("Yes, set it aside");
-    await until("the row closes", () => root.querySelector("tr.ed") === null);
+    await until("returns to Features", () => window.location.pathname === "/p/lantern" && window.location.search === "?tab=features");
     expect(sent(calls)).toEqual([["/api/drop", { product: "lantern", thing: "FEA-9" }]]);
     expect(again).toHaveBeenCalledTimes(1);
   });
 
-  it("says a stale row moved, reads again and closes it; any other refusal keeps the row open with the kernel's words", async () => {
+  it("preserves a draft across a live update and blocks edits until the record is reloaded", async () => {
+    const calls = kernelOf({ "POST /api/change": () => OK });
+    edit("features", "FEA-9");
+    put("form input", "My draft");
+    await tick();
+    const latest = configure();
+    latest.features = [{ ...feature(9, { name: "A new name", status: "building" }), rev: 8 }];
+    edit("features", "FEA-9", latest);
+    expect(root.querySelector<HTMLInputElement>("form input")?.value).toBe("My draft");
+    expect(text("[role=alert]")[0]).toContain("FEA-9 changed");
+    press("Save");
+    await tick();
+    expect(calls).toEqual([]);
+    press("Reload record");
+    await tick();
+    expect(root.querySelector<HTMLInputElement>("form input")?.value).toBe("A new name");
+    put("form input", "A newer name");
+    await tick();
+    press("Save");
+    await until("saves with the latest revision", () => calls.length === 1);
+    expect(calls[0]?.body).toMatchObject({ rev: 8, name: "A newer name" });
+  });
+
+  it("rereads stale records and keeps refused edits in the form", async () => {
     const calls = kernelOf({ "POST /api/change": () => STALE });
     const again = vi.fn();
-    draw("features", configure(), again);
-    await open("FEA-9");
+    edit("features", "FEA-9", configure(), again);
     put('input[aria-label="Name of FEA-9"]', "Invite a reader");
     await tick();
     press("Save");
     await until("it says so", () => root.querySelector(".err") !== null);
     expect(text(".err")[0]).toBe("That row moved since this page read it, so nothing was changed. It is read again here: look, then change it. (FEA-9 has changed since it was read.)");
     expect(again).toHaveBeenCalledTimes(1);
-    expect(root.querySelector("tr.ed")).toBeNull();
+    expect(window.location.pathname).toBe("/p/lantern/configure");
     expect(calls.length).toBe(1);
 
     vi.unstubAllGlobals();
     kernelOf({ "POST /api/change": () => ({ status: 400, body: { error: { code: "invalid", message: "A name cannot be empty.", detail: { field: "name" } } } }) });
-    await open("FEA-9");
+    render(null, root);
+    edit("features", "FEA-9", configure(), again);
     expect(root.querySelector(".err")).toBeNull();
     put('input[aria-label="Name of FEA-9"]', "x");
     await tick();
     press("Save");
     await until("it says so", () => root.querySelector(".err") !== null);
     expect(text(".err")).toEqual(["Provost did not take it: A name cannot be empty."]);
-    expect(root.querySelector("tr.ed")).not.toBeNull();
+    expect(root.querySelector<HTMLInputElement>("form input")?.value).toBe("x");
     expect(again).toHaveBeenCalledTimes(1);
   });
 
@@ -523,7 +598,7 @@ describe("Configure", () => {
 
   it("names the secrets given and never a value, whatever the kernel sent", () => {
     const leaked = { name: "MAIL_KEY", given_ms: T0 - 7200000, value: "not-a-real-key-123" };
-    for (const tab of [null, "outcomes", "releases", "features", "tasks", "stands"]) {
+    for (const tab of ["budget", "outcomes&record=OUT-1", "releases&record=REL-1", "features&record=FEA-8", "tasks&record=TSK-6", "stands"]) {
       draw(tab, configure({ secrets: [leaked] }));
       expect(root.innerHTML, String(tab)).not.toContain("not-a-real-key-123");
     }
@@ -531,28 +606,27 @@ describe("Configure", () => {
     expect(root.querySelector('input[type="password"]')).toBeNull();
   });
 
-  it("offers nothing to press where the Product can only be read here", () => {
+  it("offers no edits on a read-only Product, while retaining sorting and the Provost Agent", () => {
     const locked = configure();
     locked.frame.banner = banner({ record: { ...banner().record, read_only: true } });
-    for (const tab of [null, "features", "stands"]) {
+    for (const tab of ["budget", "features&record=FEA-9", "stands"]) {
       draw(tab, locked);
-      // The words that open "Provost Agent" stay: he can still say something there.
-      expect(text("button:not(.tell-link):not(.secw)"), String(tab)).toEqual([]);
+      const actions = [...root.querySelectorAll("button:not(.tell-link)")].filter(button => !button.closest("th, .turn"));
+      expect(actions, tab).toEqual([]);
+      expect(root.querySelector("input, textarea, select"), tab).toBeNull();
     }
     expect(text(".locked")).toEqual(["This Product can only be read here, so nothing on this page can be changed."]);
   });
 
-  it("says where Provost is told by its name, 'Provost Agent', on every tab, and never 'on the right'", () => {
-    for (const tab of [null, "outcomes", "releases", "features", "tasks", "stands", "documents"]) {
+  it("offers the Provost Agent for new standing instructions without repeating the prompt on unrelated screens", () => {
+    for (const tab of ["budget", "outcomes&record=OUT-1", "releases&record=REL-1", "features&record=FEA-8", "tasks&record=TSK-6", "documents"]) {
       draw(tab);
-      expect(root.textContent, String(tab)).not.toContain("on the right");
+      expect(root.textContent, tab).not.toContain("on the right");
+      expect(root.querySelector(".tell-link"), tab).toBeNull();
     }
-    draw(null);
-    expect(text("p.fine").filter((words) => words?.includes("Provost Agent"))).toEqual(["Change a row here, or say it to the Provost Agent: both change the same rows.", "Or say it to the Provost Agent: it changes these same rows. Every change shows in what changed, for you to confirm."]);
-    draw("features");
-    expect(text("p.fine").some((words) => words?.endsWith("Or say it to the Provost Agent."))).toBe(true);
     draw("stands");
-    expect(text("p.fine").some((words) => words?.startsWith("To add one, say it to the Provost Agent, as in “From now on, …”."))).toBe(true);
+    expect(text(".tell-link")).toEqual(["Provost Agent"]);
+    expect(root.textContent).toContain("To add an instruction, tell the Provost Agent what to do from now on.");
   });
 
   it("draws every word an agent or he wrote as text, never as a page's own marks", () => {
@@ -562,7 +636,7 @@ describe("Configure", () => {
     data.tasks[0]!.name = mark;
     data.outcomes[0]!.name = mark;
     data.releases[0]!.name = mark;
-    for (const tab of [null, "outcomes", "releases", "features", "tasks", "stands"]) {
+    for (const tab of ["budget", "outcomes&record=OUT-1", "releases&record=REL-1", "features&record=FEA-8", "tasks&record=TSK-6", "stands"]) {
       draw(tab, data);
       expect(root.querySelectorAll("img, script").length, String(tab)).toBe(0);
     }

@@ -156,7 +156,7 @@ function View(props: PageProps<Leaving>) {
         <div class="card lmt">
         {own === null && limits.caps.length === 0 ? (
           <p class="fine nocap">
-            No budget is set. Give {product.name} one of its own, or a Release one, on <a href={budgetHref(product.href)}>the Product's page</a>, under "Budget".
+            No budget is set. Set a budget for {product.name} or a Release in <a href={budgetHref(product.href)}>Budget and dates</a>.
           </p>
         ) : (
           <>
@@ -187,7 +187,7 @@ function View(props: PageProps<Leaving>) {
               </tbody>
             </table>
             <p class="fine">
-              A budget is changed on <a href={budgetHref(product.href)}>the Product's page</a>, under "Budget"{own === null ? "; " + product.name + " has none of its own, and can be given one there" : ""}. When what the work has really cost reaches the nearest budget, or a Release reaches its due date, the work stops where it is until you raise or move it.
+              Change budgets in <a href={budgetHref(product.href)}>Budget and dates</a>. {own === null && product.name + " has no Product budget yet. "}When what the work has really cost reaches the nearest budget, or a Release reaches its due date, the work stops where it is until you raise or move it.
             </p>
           </>
         )}

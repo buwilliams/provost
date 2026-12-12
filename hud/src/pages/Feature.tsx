@@ -181,7 +181,7 @@ function View(props: PageProps<At>) {
   const own = page.tasks.filter((row) => row.own === true);
   const began = page.tasks.filter((row) => row.own !== true);
   const fromWords = variation === null || variation.made_from === null || variation.made_from.main ? "the main line" : "the line it was made from";
-  const add = useNew({ product: product?.id ?? null, productName: product?.name ?? "", kind: "task", parent: { features: [thing.id] }, locked: locked || thing.status === "dropped", again: props.again });
+  const add = useNew({ line: lineOf(props.route), product: product?.id ?? null, productName: product?.name ?? "", kind: "task", parent: { features: [thing.id] }, locked: locked || thing.status === "dropped", again: props.again });
   // Parked, and his to set building again: that is said on the Feature tab, in place of who is at work on it.
   const parked = thing.status === "parked" && product !== null && !locked;
   return (

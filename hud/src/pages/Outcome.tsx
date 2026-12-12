@@ -69,7 +69,7 @@ function View(props: PageProps<At>) {
   const needsHref = frame.banner?.needs.href ?? null;
   const locked = frame.banner?.record.read_only ?? false;
   const show = { release: true };
-  const add = useNew({ product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { outcome: page.thing.id }, locked, again: props.again });
+  const add = useNew({ line: lineOf(props.route), product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { outcome: page.thing.id }, locked, again: props.again });
   return (
     <>
       <Head

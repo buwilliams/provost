@@ -131,7 +131,7 @@ function View(props: PageProps<At>) {
   // The Release's own Velocity is the page's; the banner carries the Product's on every page.
   const own = page.velocity ?? null;
   // A Feature is made in a Release that is still open; one that is met or dropped takes no more.
-  const add = useNew({ product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { release: page.thing.id }, locked: locked || page.thing.state !== "open", again: props.again });
+  const add = useNew({ line: lineOf(props.route), product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { release: page.thing.id }, locked: locked || page.thing.state !== "open", again: props.again });
   return (
     <>
       <Head kind={kindOf(page.thing, frame.zone)} id={page.thing.id} name={page.thing.name} />

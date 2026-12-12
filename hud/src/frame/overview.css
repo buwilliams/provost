@@ -43,7 +43,7 @@
 .requestSummary h2{font:normal 23px Georgia,serif;margin:0 0 4px;color:var(--ink)}
 .main .prefs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px}
 .prefs a{border-radius:0;border:0;border-bottom:1px solid var(--line2);padding:18px}
-.prefs a:after{content:"›";float:right}
+.prefs a:after{content:"›" / "";float:right}
 .workActions,.finders{margin:14px 0}
 .turn{justify-content:flex-end}
 .finders input{background:var(--sur);color:var(--ink);padding:9px 12px;border:1px solid var(--ctl);border-radius:6px;font:inherit;max-width:100%}
@@ -223,6 +223,7 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 .main .prefs h2,.main .workActions h2{font:normal 21px Georgia,serif;margin:0 0 12px}
 .main .prefs a{display:flex;justify-content:space-between;border:0;border-top:1px solid var(--line);border-radius:0;padding:11px 0}
 .main .prefs a:hover{background:var(--canvas)}
+.main .workActions{margin-bottom:18px}
 .main .workActions p{margin:0 0 16px}
 .main .workActions .go,.main .secr .go,.main .secr .lnk,.main .btns .go,.main .hd-r .go{display:inline-block;border:1px solid var(--ctl);border-radius:6px;font:600 14px var(--sans);padding:7px 11px;text-decoration:none;background:var(--cream)}
 .main .hd{align-items:center;margin-bottom:16px}
@@ -271,6 +272,10 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 .recordActions summary{list-style:none}
 .recordActions>div{position:absolute;top:calc(100% + 4px);right:0;width:min(290px,90vw);max-height:65vh;overflow:auto;background:var(--cream);border:1px solid var(--line);border-radius:7px;padding:6px;box-shadow:var(--shadow-menu)}
 #space .main .recordActions #navbar,#space .main .recordActions #navbar .tabs,#space .main .recordActions #navbar .lines{display:block;padding:0;background:transparent;container-type:normal;border:none;margin:0}
+#space .main .recordActions #navbar .lines{height:auto}
+#space .main .recordActions #navbar .switch{flex-wrap:wrap;height:auto}
+#space .main .recordActions #navbar .switch a{min-height:36px}
+#space .main .recordActions #navbar .tabs .n{margin-left:6px}
 #space .main .recordActions #navbar .lines .none{display:none}
 #space .main .recordActions #navbar :is(.tabs a,.compare,button.newvar),.recordActions>div>a{display:block;width:100%;height:auto;background:transparent;color:var(--ink);text-align:left;font:500 14px/1.45 var(--sans);text-decoration:none;padding:8px 12px;border:none}
 #space .main .recordActions #navbar .tabs a:hover,.recordActions>div>a:hover{background:var(--canvas)}

@@ -224,29 +224,25 @@ describe("his plain edit of a document", () => {
 });
 
 describe("where the documents stand", () => {
-  it("Settings lists the way of working and the spec separately from the Product vision", async () => {
+  it("Settings links to Documents without loading the file list or the Product vision", async () => {
     docsKernel();
     const Product = productPage.View;
     render(<Product data={productPlace({ doc: ref("vision.md", 2) })} route={parse("/p/lantern", "?tab=settings")} again={() => {}} />, root);
-    const other = 'section.sec[data-section="other-documents"]';
-    expect(text(other + " .secw .t")).toEqual(["Other documents"]);
-    await until("the list", () => root.querySelectorAll(other + " .vd").length === 2);
-    expect(text(other + " .vd a.vdw b")).toEqual(["The way of working", "Your spec"]);
-    // Read, its fact is the documents by name: what is there, no more and no less.
-    await until("the fact", () => text(other + " .secw .f")[0] === "· The way of working, Your spec");
-    expect(text(other + " .secw .f")).toEqual(["· The way of working, Your spec"]);
+    expect(root.querySelector(".settingsGrid a[href$='?tab=documents']")?.textContent).toBe("Documents");
+    expect(root.querySelector(".docs, [data-section='other-documents']")).toBeNull();
     expect(root.querySelector('section.sec[data-section="vision"] .doc.md')).toBeNull();
     render(<Product data={productPlace({ doc: ref("vision.md", 2) })} route={parse("/p/lantern", "?tab=vision")} again={() => {}} />, root);
     await until("the vision", () => root.querySelector('section.sec[data-section="vision"] .doc.md') !== null);
     expect(root.querySelector('section.sec[data-section="vision"] button.docedit')).not.toBeNull();
   });
 
-  it("Configure has a Documents tab that lists every document of the line in view", async () => {
+  it("Settings has a Documents page that lists every document of the line in view", async () => {
     const calls = docsKernel();
     expect(tabOf("/p/lantern/configure?tab=documents")).toBe("documents");
     drawConfigure("?tab=documents&v=3");
-    expect(text('[role="tab"]').at(-1)).toBe("Documents");
-    expect(root.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute("href")).toBe("/p/lantern/configure?v=3&tab=documents");
+    expect(text(".overviewHead h1")).toEqual(["Documents"]);
+    expect(root.querySelector("#navbar")).toBeNull();
+    expect(root.querySelector(".overviewHead a")?.getAttribute("href")).toBe("/p/lantern?v=3&tab=settings");
     await until("the rows", () => root.querySelectorAll('section.sec[data-section="documents"] .docs .vd').length === 5);
     expect(calls[0]!.query.toString()).toBe("product=lantern&line=3");
     drawConfigure("?tab=documents&v=3&doc=vision.md");
@@ -284,15 +280,18 @@ describe("where the documents stand", () => {
     const Brought = broughtPage.View;
     render(<Brought data={thimblePlace(bring())} route={parse("/p/thimble/brought", "")} again={() => {}} />, root);
     const link = (what: string) => root.querySelector('.vdr[data-count="' + what + '"] a')!.getAttribute("href");
-    expect([link("documents"), link("tasks")]).toEqual(["/p/thimble/configure?tab=documents", "/p/thimble/configure?tab=tasks"]);
+    expect([link("documents"), link("tasks")]).toEqual(["/p/thimble/configure?tab=documents", "/p/thimble?tab=tasks"]);
   });
 });
 
 describe("deleting, which is his alone and is done on the HUD", () => {
-  it("a live Product: quiet at the foot of Configure; what goes is said first; only its name typed out deletes it", async () => {
+  it("a live Product: quiet at the foot of Settings; what goes is said first; only its name typed out deletes it", async () => {
 
     const calls = kernelOf({ "POST /api/delete": () => ({ product: "lantern", deleted: true, remote_branch: "removed", said: "Provost's branch on the remote is removed, and what Provost kept on this machine is gone; the code there is untouched." }) });
-    drawConfigure("", configure({ frame: frame([PRODUCTS, LANTERN], { banner: banner({ product: { ...banner().product, running: 2 } }) }) }));
+    const data = productPlace();
+    data.page.thing.remote = "https://example.test/lantern";
+    data.frame = frame([PRODUCTS, LANTERN], { banner: banner({ product: { ...banner().product, running: 2 } }) });
+    render(<productPage.View data={data} route={parse("/p/lantern", "?tab=settings")} again={() => {}} />, root);
     expect(root.querySelector("form.del")).toBeNull();
     press("Delete Lantern…");
     await tick();
@@ -331,14 +330,13 @@ describe("deleting, which is his alone and is done on the HUD", () => {
     expect(text("form.del .err")).toEqual(["Provost did not delete it: to delete the Product, type its name exactly: Quill"]);
   });
 
-  it("is not offered on Configure where the Product can only be read, on another tab, or with a variation in view", () => {
-    const locked = banner({ record: { ...banner().record, read_only: true, state: "not_holder" } });
-    drawConfigure("", configure({ frame: frame([PRODUCTS, LANTERN], { banner: locked }) }));
-    expect(root.querySelector("button.delete")).toBeNull();
-    drawConfigure("?tab=features");
-    expect(root.querySelector("p.del")).toBeNull();
-    drawConfigure("?v=3");
-    expect(root.querySelector("p.del")).toBeNull();
+  it("is absent on read-only Products, other tabs and variations", () => {
+    const locked = productPlace();
+    locked.frame.banner = banner({ record: { ...banner().record, read_only: true, state: "not_holder" } });
+    for (const [data, query] of [[locked, "?tab=settings"], [productPlace(), "?tab=features"], [productPlace(), "?v=3&tab=settings"]] as const) {
+      render(<productPage.View data={data} route={parse("/p/lantern", query)} again={() => {}} />, root);
+      expect(root.querySelector('[data-section="delete"], button.delete'), query).toBeNull();
+    }
   });
 
   it("a bring-in that could not finish can be deleted from its own page, the only way on from there", async () => {
@@ -355,7 +353,7 @@ describe("deleting, which is his alone and is done on the HUD", () => {
     expect(posts(calls)).toEqual([["/api/delete", { product: "thimble", name: "Thimble" }]]);
   });
 
-  it("a thing: 'Delete…' in its open row on Configure, one confirm that says what goes, then the one change", async () => {
+  it("previews deletion in the record editor and returns to the list after confirmation", async () => {
     // The kernel's preview is asked first and writes nothing; its words follow the page's own sentence.
     const calls = kernelOf({
       "POST /api/delete": (call) =>
@@ -364,10 +362,7 @@ describe("deleting, which is his alone and is done on the HUD", () => {
           : { kind: "feature", id: "FEA-9", deleted: true },
     });
     const again = vi.fn();
-    drawConfigure("?tab=features", configure(), again);
-    const row = [...root.querySelectorAll<HTMLTableRowElement>("tbody tr")].find((tr) => tr.querySelector("td.id")?.textContent === "FEA-9")!;
-    press("Change", row);
-    await tick();
+    drawConfigure("?tab=features&record=FEA-9", configure(), again);
     press("Delete…");
     await tick();
     expect(text("p.deleting")[0]).toContain(deleteThingWords("FEA-9"));
@@ -379,6 +374,7 @@ describe("deleting, which is his alone and is done on the HUD", () => {
     await until("the change", () => posts(calls).length === 1);
     expect(posts(calls)).toEqual([["/api/delete", { product: "lantern", thing: "FEA-9" }]]);
     await until("read again", () => again.mock.calls.length === 1);
+    expect(window.location.pathname + window.location.search).toBe("/p/lantern?tab=features");
   });
 
   it("a cost figure typed wrong: deleted from under 'Your last figure', after one confirm", async () => {

@@ -236,8 +236,8 @@ describe("the frame, drawn from a Frame", () => {
     expect(links.map((a) => [a.querySelector("b")?.textContent, a.getAttribute("href")])).toEqual([
       ["What needs you", "/p/lantern?tab=needs"],
       ["Change details", "/p/lantern/changed"],
-      ["Budget and dates", "/p/lantern#budget"],
-      ["Configure", "/p/lantern/configure"],
+      ["Budget and dates", "/p/lantern/configure?tab=budget"],
+      ["Settings", "/p/lantern?tab=settings"],
       ["Limits", "/p/lantern/limits"],
       ["The measures", "/p/lantern?tab=velocity"],
       ["Cost figure", "/p/lantern/cost"],

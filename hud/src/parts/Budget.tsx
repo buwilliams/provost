@@ -1,7 +1,5 @@
-// A Release's budget and dates, given by him: the form ("Budget and dates"), the one act of a Release's own tab,
-// and the Product's Budget part: first the Product's own budget, above its Releases' (work stops when either is
-// reached), then each open Release with what it has spent of its budget and "Change".
-// Every figure is the kernel's (ReleaseRow, the banner); nothing is worked out here but the cents of the dollars he typed.
+// The Release and Product budget editors share the same dollar validation.
+// Each displayed budget and spending figure comes from the kernel.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, change } from "../api";
@@ -23,8 +21,8 @@ export const BUDGET = "budget";
 
 /**
  * The address that opens a page at its budget: a Release's own page ("/p/lantern/r/REL-2" gives
- * "/p/lantern/r/REL-2#budget", where the form opens), or the Product's ("/p/lantern#budget", its list of open
- * Releases). The query of the address (`?v=`) is kept; a `?tab=` is dropped, since the budget is on the first tab.
+ * "/p/lantern/r/REL-2#budget", where the form opens), or the Product's ("/p/lantern#budget", routed to Budget and dates).
+ * Keep a variation (`?v=`) and drop any previous tab.
  */
 export function budgetHref(href: string): string {
   const whole = href.split("#")[0]!;
@@ -215,15 +213,9 @@ export function reached(row: ReleaseRow): boolean {
   return row.state === "open" && row.cap_cents !== null && row.spent_whole_cents !== null && row.spent_whole_cents >= row.cap_cents;
 }
 
-/** What `giving` holds while the form of the Product's own budget is open: no Release has this id. */
-const OWN = "own";
-
-/**
- * The Product's own budget, given by him: one box, in dollars. Left empty, the Product has none of its own.
- * Only a change is sent; the page is read again and every figure follows.
- */
-function GivenOwn(props: { product: string; own: OwnBudget; again: () => void; close: () => void }) {
-  const cap = props.own.cap ?? null;
+/** Set or clear the Product budget. The Release budgets remain independent. */
+export function GivenOwn(props: { product: string; line: number | null; cap: Banner["product_cap"]; again: () => void; close: () => void }) {
+  const cap = props.cap ?? null;
   const was = cap !== null ? (cap.cap_cents / 100).toFixed(2) : "";
   const [typed, setTyped] = useState(was);
   const [busy, setBusy] = useState(false);
@@ -244,7 +236,12 @@ function GivenOwn(props: { product: string; own: OwnBudget; again: () => void; c
     setBusy(true);
     setError(null);
     try {
-      await change("change", cents === null ? { product: props.product, thing: props.product, clear: ["cap_cents"] } : { product: props.product, thing: props.product, cap_cents: cents });
+      await change("change", {
+        product: props.product,
+        thing: props.product,
+        line: props.line ?? undefined,
+        ...(cents === null ? { clear: ["cap_cents"] } : { cap_cents: cents }),
+      });
       props.again();
       props.close();
     } catch (failure) {
@@ -256,96 +253,21 @@ function GivenOwn(props: { product: string; own: OwnBudget; again: () => void; c
   }
 
   return (
-    <form class="given own" onSubmit={submit}>
-      <p class="h">The budget of {props.own.name} as a whole is yours to give. Work stops when it or a Release's budget is reached, whichever comes first. Leave it empty and it has none of its own.</p>
+    <form class="given own" aria-label="Product budget" onSubmit={submit}>
       <div class="row">
         <label>
-          Budget, in dollars <input class="in" ref={box} value={typed} onInput={(e) => setTyped(e.currentTarget.value)} inputMode="decimal" autocomplete="off" />
+          Budget ($)
+          <input class="in" aria-label="Product budget in dollars" ref={box} value={typed} onInput={(e) => setTyped(e.currentTarget.value)} inputMode="decimal" autocomplete="off" />
         </label>
-        <button class="btn p sm" type="submit" disabled={busy}>
-          {busy ? "Giving…" : "Give it"}
-        </button>
-        <button class="btn sm" type="button" onClick={props.close}>
-          Cancel
-        </button>
+        <button class="btn sm" type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+        <button class="btn sm" type="button" onClick={props.close} disabled={busy}>Cancel</button>
       </div>
+      <p class="fine">Work pauses at the first budget reached. Clear this field to remove the Product budget.</p>
       {error !== null && (
         <p class="err" role="alert">
           {error}
         </p>
       )}
     </form>
-  );
-}
-
-/**
- * The Product's budget. First the Product's own (`own`), with "Change", or "Set one" where it has none; then each
- * of its open Releases with what it has spent of its budget and its dates, and "Change", which opens the form in
- * place ("Set them" for one that has neither yet). One form is open at a time.
- * `rows` is every Release of the Product, as its page read them; those met or dropped are left out.
- * `locked`: the record is read-only, and nothing can be changed.
- * `bare`: the rows only, with no card and no heading, for a Section named "budget" (its fact: `budgetFact`).
- */
-export function Budget(props: { product: string; rows: ReleaseRow[]; locked: boolean; again: () => void; route?: Route; own?: OwnBudget; bare?: boolean }) {
-  const [giving, setGiving] = useState<string | null>(null);
-  const bare = props.bare === true;
-  useAsked(props.route, () => undefined, bare);
-  const open = props.rows.filter((row) => row.state === "open");
-  const own = props.own;
-  return (
-    <div class={bare ? "budget bare" : "card budget"} id={bare ? undefined : BUDGET}>
-      {!bare && (
-        <div class="h2r">
-          <h2>Budget</h2>
-          <span>{own !== undefined ? "of " + own.name + ", and of each open Release with its dates" : "of each open Release, and its dates"}</span>
-        </div>
-      )}
-      {own !== undefined && (
-        <div class="budown">
-          <span class="n">
-            <b>{own.name}</b>
-          </span>
-          <span class={(own.cap ?? null) !== null && own.cap!.room_cents <= 0 ? "f over" : "f"}>
-            {ownWords(own)}
-            {(own.cap ?? null) !== null && own.cap!.room_cents <= 0 && <b class="reached"> &middot; reached</b>}
-          </span>
-          <span class="a">
-            {!props.locked && giving !== OWN && (
-              <button class="go change" type="button" onClick={() => setGiving(OWN)}>
-                {(own.cap ?? null) === null ? "Set one" : "Change"}
-              </button>
-            )}
-          </span>
-          {giving === OWN && <GivenOwn product={props.product} own={own} again={props.again} close={() => setGiving(null)} />}
-        </div>
-      )}
-      {open.length === 0 && <p class="fine">This Product has no open Release.</p>}
-      {open.map((row) => {
-        const none = row.cap_cents === null && row.spent_cents === null && row.starts === null && row.due === null;
-        return (
-          <div key={row.id} class="bud">
-            <a class="n" href={row.href}>
-              <b>{row.id}</b> {row.name}
-            </a>
-            <span class={reached(row) ? "f over" : "f"}>
-              {none ? "no budget, no dates" : budgetWords(row)}
-              {reached(row) && <b class="reached"> &middot; reached</b>}
-            </span>
-            <span class="d">
-              {none ? "" : datesWords(row) + " \u00b7 "}
-              {row.features_done} of {row.features_total} done
-            </span>
-            <span class="a">
-              {!props.locked && giving !== row.id && (
-                <button class="go change" type="button" onClick={() => setGiving(row.id)}>
-                  {none ? "Set them" : "Change"}
-                </button>
-              )}
-            </span>
-            {giving === row.id && <Given product={props.product} row={row} again={props.again} close={() => setGiving(null)} />}
-          </div>
-        );
-      })}
-    </div>
   );
 }

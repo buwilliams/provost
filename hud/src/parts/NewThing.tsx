@@ -4,6 +4,7 @@ import {SpecFile} from "./SpecFile";
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, change } from "../api";
+import { withLine } from "../router";
 import type { Id, MadeBelow, MakeBelow } from "../api";
 import "./making.css";
 import { Tell } from "./tell";
@@ -46,6 +47,7 @@ export function AddButton(props: { kind: NewKind; open: boolean; press: () => vo
 /** The form, open in place under the list's head. `made` is told what the kernel made; the page reads again there. */
 export function NewThing(props: {
   product: string;
+  line?: number | null;
   productName: string;
   kind: NewKind;
   parent?: NewParent;
@@ -74,7 +76,7 @@ export function NewThing(props: {
       setRefusal("A Task serves a Feature: say which.");
       return;
     }
-    const body: MakeBelow = { kind: props.kind, product: props.product, words, ...parent };
+    const body: MakeBelow = { kind: props.kind, product: props.product, line: props.line ?? undefined, words, ...parent };
     setBusy(true);
     setRefusal(null);
     try {
@@ -110,8 +112,8 @@ export function NewThing(props: {
         {props.kind === "release" && (
           <>
             {" "}
-            It starts undated and with no budget: this box sets neither. Provost reads your words and may offer a date or a budget in the Provost Agent, for you to press; or set them yourself in{" "}
-            <a href={"/p/" + encodeURIComponent(props.product) + "/configure"}>Budget and dates</a>.
+            You can set a budget and schedule after creating the Release in{" "}
+            <a href={withLine("/p/" + encodeURIComponent(props.product) + "/configure?tab=budget", { v: props.line })}>Budget and dates</a>.
           </>
         )}
       </p>
@@ -138,7 +140,7 @@ export function NewThing(props: {
  * The head of a list with its "+ New" and, once pressed, the form under it. `locked` is a Product that can only be
  * read here: nothing is offered.
  */
-export function useNew(props: { product: string | null; productName: string; kind: NewKind; parent?: NewParent; locked: boolean; again: () => void }) {
+export function useNew(props: { product: string | null; line?: number | null; productName: string; kind: NewKind; parent?: NewParent; features?: { id: Id; name: string }[]; locked: boolean; again: () => void }) {
   const [open, setOpen] = useState(false);
   const product = props.product;
   if (product === null || props.locked) return { button: null, form: null };
@@ -147,9 +149,11 @@ export function useNew(props: { product: string | null; productName: string; kin
     form: open ? (
       <NewThing
         product={product}
+        line={props.line}
         productName={props.productName}
         kind={props.kind}
         parent={props.parent}
+        features={props.features}
         close={() => setOpen(false)}
         made={() => {
           setOpen(false);

@@ -5,7 +5,7 @@
 
 import type { Crumb, Frame } from "../api";
 import { tabHref } from "../parts/head";
-import { hangs, ofAThing, pageUnder, productTab, withLine } from "../router";
+import { hangs, isRecordTab, ofAThing, pageUnder, productTab, withLine } from "../router";
 import type { Route, RouteName } from "../router";
 import { crumbLine } from "./page";
 
@@ -33,7 +33,7 @@ const TABS: Partial<Record<RouteName, Record<string, string>>> = {
   cost: { comes: "What it comes to", budgets: "Budgets", machines: "Machines" },
   changed: { management: "The project management" },
   run: { package: "Package", commands: "Commands" },
-  configure: { outcomes: "Outcomes", releases: "Releases", features: "Features", tasks: "Tasks", stands: "What stands", documents: "Documents", agent: "Coding agent" },
+  configure: { budget: "Budget and dates", outcomes: "Outcomes", releases: "Releases", features: "Features", tasks: "Tasks", stands: "Standing instructions", documents: "Documents", agent: "Coding agent" },
 };
 
 /** What a page that is not a stop of the rail is called in the breadcrumb. */
@@ -41,7 +41,7 @@ const PAGES: Partial<Record<RouteName, string>> = {
   changed: "Changed",
   history: "Activity",
   variations: "Variations",
-  configure: "Configure",
+  configure: "Settings",
   outside: "From outside",
   cost: "Cost figure",
   report: "Report",
@@ -63,7 +63,7 @@ const TITLES: Partial<Record<RouteName, string>> = {
   need: "Needs you",
   outside: "From outside",
   changed: "What changed",
-  configure: "Configure",
+  configure: "Settings",
   history: "Activity",
   tokens: "Tokens",
   run: "A run, and its technical detail",
@@ -160,6 +160,19 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
         parts.push(made(run, firstTab(route.address), own));
         parts.push(made(tabLabel, route.address, tabLabel + " of " + run, true));
       } else parts.push(made(run, route.address, own));
+    } else if (name === "configure" && product !== null) {
+      const record = new URLSearchParams(route.address.split("?")[1]).get("record");
+      if (isRecordTab(tab) && tabLabel) {
+        parts.push(made(tabLabel, productTab(product.href, tab)));
+        const href = record && thingHref(product.href, record);
+        if (record && href) {
+          parts.push(made(record, href));
+          parts.push(made("Change", route.address));
+        }
+      } else {
+        parts.push(made("Settings", productTab(product.href, "settings")));
+        if (tabLabel) parts.push(made(tabLabel, route.address));
+      }
     } else if (name === "need") {
       if (product !== null) parts.push(made("Needs you", productTab(product.href, "needs"), "What needs you"));
       parts.push(made(route.thing ?? "Needs you", route.address, own));
@@ -176,7 +189,7 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
       const label = PAGES[name] ?? name;
       if (tabLabel !== null && product !== null && hangs(name)) {
         // The page's own part goes back to its first tab, still about the thing it is of; a change open on a tab is left behind.
-        parts.push(made(label, name === "configure" ? pageUnder(product.href, name) : firstTab(route.address), own));
+        parts.push(made(label, firstTab(route.address), own));
         parts.push(made(tabLabel, route.address, tabLabel, true));
       } else parts.push(made(label, route.address, own));
     }

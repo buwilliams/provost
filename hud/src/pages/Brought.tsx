@@ -7,6 +7,7 @@ import { change, read } from "../api";
 import type { AskRow, Bring, PlaceAt, RunState, VettedBrought } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
 import { money, stampOf } from "../format";
+import { pageUnder, productTab, withLine } from "../router";
 import { DeleteProduct } from "../parts/Delete";
 import { documentHref } from "../parts/Docs";
 import { Head } from "../parts/head";
@@ -200,9 +201,9 @@ function Ready(props: { bring: Bring }) {
 }
 
 /** Link to the documents without requesting every file in a large Product. */
-function Found(props: { product: string; found: Bring["found"]; fromSpec: boolean }) {
+function Found(props: { product: string; line: number | null; found: Bring["found"]; fromSpec: boolean }) {
   const one = (doc: Bring["found"][number]) => (
-    <a class="vdr" key={doc.name} href={documentHref(props.product, null, doc.name)}>
+    <a class="vdr" key={doc.name} href={documentHref(props.product, props.line, doc.name)}>
       <b>{docTitle(doc.name)}</b>
       <span class="file">{doc.name}</span>
       <span aria-hidden="true">&rsaquo;</span>
@@ -228,7 +229,7 @@ function Found(props: { product: string; found: Bring["found"]; fromSpec: boolea
 }
 
 /** What Provost made of it, for him to vet. */
-function Made(props: { name: string; product: string; href: string; bring: Bring; zone: string; locked: boolean; again: () => void }) {
+function Made(props: { line: number | null; name: string; product: string; href: string; bring: Bring; zone: string; locked: boolean; again: () => void }) {
   const { bring, name, product, href } = props;
   const inn = bring.from === "repository";
   const made = bring.brought;
@@ -250,7 +251,7 @@ function Made(props: { name: string; product: string; href: string; bring: Bring
     }
   }
 
-  const configure = href + "/configure";
+  const documents = productTab(pageUnder(href, "configure"), "documents");
   const differ = bring.counts.filter((row) => row.differs).length;
   return (
     <>
@@ -268,7 +269,7 @@ function Made(props: { name: string; product: string; href: string; bring: Bring
               <button class="back unvet" type="button" disabled={busy || props.locked} onClick={() => void act({ product, brought: true, undo: true })}>
                 take it back
               </button>
-              <span>Any part can be changed later, by telling Provost, or in Configure.</span>
+              <span>You can ask the Provost Agent for changes later.</span>
             </>
           ) : (
             <>
@@ -277,7 +278,7 @@ function Made(props: { name: string; product: string; href: string; bring: Bring
                 It reads right
               </button>
               <Tell class="btn tell">Tell the Provost Agent what is wrong</Tell>
-              <span>Nothing waits on this. Any part can be changed later, by telling Provost, or in Configure.</span>
+              <span>Nothing waits on this. You can ask the Provost Agent for changes later.</span>
             </>
           )}
         </div>
@@ -302,34 +303,34 @@ function Made(props: { name: string; product: string; href: string; bring: Bring
               <div class="vdr" data-count="outcomes">
                 <b>Outcomes</b>
                 <span>{made.outcomes}</span>
-                <a href={href}>on its page</a>
+                <a href={productTab(href, "outcomes")}>View Outcomes</a>
               </div>
               <div class="vdr" data-count="releases">
                 <b>Releases</b>
                 <span>{made.releases}</span>
-                <a href={href}>on its page</a>
+                <a href={productTab(href, "releases")}>View Releases</a>
               </div>
               <div class="vdr" data-count="features">
                 <b>Features</b>
                 <span>{made.features}</span>
-                <a href={href}>on its page</a>
+                <a href={productTab(href, "features")}>View Features</a>
               </div>
               <div class="vdr" data-count="tasks">
                 <b>Tasks</b>
                 <span>{made.tasks}</span>
-                <a href={configure + "?tab=tasks"}>in Configure</a>
+                <a href={productTab(href, "tasks")}>View Tasks</a>
               </div>
               <div class="vdr" data-count="documents">
                 <b>Documents</b>
                 <span>{made.documents}</span>
-                <a href={configure + "?tab=documents"}>in Configure</a>
+                <a href={documents}>View documents</a>
               </div>
             </>
           )}
         </div>
         {bring.judged_doc !== null && (
           <p class="fine judged">
-            What the agents had to judge is one list, with why and what to say to change it: <a href={configure + "?tab=documents"}>{bring.judged_doc}</a>, under &ldquo;What was judged&rdquo;. It is not asked of you: tell Provost what you want changed.
+            What the agents had to judge is one list, with why and what to say to change it: <a href={documents}>{bring.judged_doc}</a>, under &ldquo;What was judged&rdquo;. It is not asked of you: tell Provost what you want changed.
           </p>
         )}
         {bring.runs_cents > 0 && (
@@ -343,7 +344,7 @@ function Made(props: { name: string; product: string; href: string; bring: Bring
       </Section>
       <Ready bring={bring} />
       <Section page="brought" name="wrote" title="What Provost wrote" fact={count(bring.found.length, "document", "documents")}>
-        {() => <Found product={product} found={bring.found} fromSpec={!inn} />}
+        {() => <Found line={props.line} product={product} found={bring.found} fromSpec={!inn} />}
       </Section>
       {(inn || bring.counts.length > 0) && (
         <Section page="brought" name="counts" title="Its own counts beside Provost's" fact={bring.counts.length === 0 ? "its files state none" : differ === 0 ? "none differs" : differ + (differ === 1 ? " differs" : " differ")} loud={differ > 0}>
@@ -371,7 +372,7 @@ function View(props: PageProps<At>) {
   const { frame, page } = props.data;
   const bring = page.bring;
   const name = page.thing.name;
-  const href = "/p/" + encodeURIComponent(page.thing.id);
+  const href = withLine("/p/" + encodeURIComponent(page.thing.id), { v: props.route.line });
   if (bring === null) {
     return (
       <div class="brought">
@@ -391,7 +392,7 @@ function View(props: PageProps<At>) {
       ) : bring.state === "could_not" ? (
         <CouldNot name={name} product={page.thing.id} remote={page.thing.remote !== null} bring={bring} />
       ) : (
-        <Made name={name} product={page.thing.id} href={href} bring={bring} zone={frame.zone} locked={frame.banner?.record.read_only ?? false} again={props.again} />
+        <Made line={props.route.line} name={name} product={page.thing.id} href={href} bring={bring} zone={frame.zone} locked={frame.banner?.record.read_only ?? false} again={props.again} />
       )}
     </div>
   );

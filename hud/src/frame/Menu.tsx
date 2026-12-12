@@ -2,7 +2,6 @@ import type { ComponentChildren } from "preact";
 import type { Frame } from "../api";
 import { recordWords } from "../format";
 import "./mark.css";
-import { budgetHref } from "../parts/Budget";
 import { compareHref, pageUnder, productTab } from "../router";
 import type { Route } from "../router";
 
@@ -46,8 +45,8 @@ export function Menu(props: { frame: Frame | null; route?: Route | null; place?:
             {toConfirm !== null && <Entry title={"Confirm what Provost made of " + product.name} href={toConfirm} words="What Provost made of it from your words, or brought in: read it, and say it reads right. Nothing waits on it." close={close} />}
             {!needsHere && <Entry title="What needs you" href={productTab(product.href, "needs")} words="The open questions, those that pause work first." close={close} />}
             {!changedHere && <Entry title="Change details" href={pageUnder(product.href, "changed")} words="Inspect changes across the Product." close={close} />}
-            <Entry title="Budget and dates" href={budgetHref(product.href)} words="The budget of the Product itself, and the budget and the dates of each open Release, to change." close={close} />
-            <Entry title="Configure" href={pageUnder(product.href, "configure")} words="The Outcomes, Releases, Features and Tasks, the documents, what stands and the coding agent, to change by hand." close={close} />
+            <Entry title="Budget and dates" href={productTab(pageUnder(product.href, "configure"), "budget")} words="The budget of the Product itself, and the budget and the dates of each open Release, to change." close={close} />
+            <Entry title="Settings" href={productTab(product.href, "settings")} words="Manage this Product, its agent and how work runs." close={close} />
             <Entry title="Limits" href={pageUnder(product.href, "limits")} words="What the work may spend and how long it may run without you." close={close} />
             <Entry title="The measures" href={productTab(product.href, "velocity")} words="Velocity term by term, Pace loop by loop, and the rows behind them." close={close} />
             {frame?.agent?.billing !== "subscription" && <Entry title="Cost figure" href={pageUnder(product.href, "cost")} words="Give the figure from your bill. Spent and Velocity follow it." close={close} />}

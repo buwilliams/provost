@@ -154,12 +154,12 @@ describe("one rule for a variation that has no figures of its own", () => {
 });
 
 describe("'+ Add Release', as it is made", () => {
-  it("says the Release starts undated and with no cap, and where the date and cap are set", () => {
+  it("links to the release budget and schedule", () => {
     render(<NewThing product="lantern" productName="Lantern" kind="release" close={() => {}} made={() => {}} />, root);
     expect(text("p.then")).toEqual([
-      "It is numbered and joins this list at once. Your words are kept with it, word for word. It starts undated and with no budget: this box sets neither. Provost reads your words and may offer a date or a budget in the Provost Agent, for you to press; or set them yourself in Budget and dates.",
+      "It is numbered and joins this list at once. Your words are kept with it, word for word. You can set a budget and schedule after creating the Release in Budget and dates.",
     ]);
-    expect(root.querySelector("p.then a")!.getAttribute("href")).toBe("/p/lantern/configure");
+    expect(root.querySelector("p.then a")!.getAttribute("href")).toBe("/p/lantern/configure?tab=budget");
     render(<NewThing product="lantern" productName="Lantern" kind="outcome" close={() => {}} made={() => {}} />, root);
     expect(text("p.then")).toEqual(["It is numbered and joins this list at once. Your words are kept with it, word for word."]);
   });

@@ -1323,6 +1323,7 @@ export interface Marked {
 
 /** POST /api/make for what is below a Product. With `words` the name may be left out: it is the first line of his words. */
 export interface MakeBelow {
+  line?: number;
   kind: "outcome" | "release" | "feature" | "task";
   product: string;
   name?: string;

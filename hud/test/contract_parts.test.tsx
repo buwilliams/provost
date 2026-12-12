@@ -1,9 +1,7 @@
-// The parts the level pages share: the runs of one thing, a Release's budget and dates, the Product's list of its
-// open Releases with "Change", and the status sentence's link to the Release whose budget is spent.
-
+// Shared record controls for Runs, Release budgets and links from work status.
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Budget, BudgetAndDates, budgetHref, budgetWords, datesWords, ownWords } from "../src/parts/Budget";
+import { BudgetAndDates, budgetHref, budgetWords, datesWords, ownWords } from "../src/parts/Budget";
 import { RunsCard } from "../src/parts/runs";
 import { WorkStrip } from "../src/parts/work";
 import { parse } from "../src/router";
@@ -105,86 +103,67 @@ describe("the runs of one thing", () => {
   });
 });
 
-describe("the Product's own budget, the first row of its Budget part", () => {
-  it("is drawn where it is given, with its words; and the part is as it was where it is not", () => {
+describe("Product budget amounts", () => {
+  it("distinguishes no budget from a budget without a reported cost", () => {
     const own = { name: "Lantern", cap: { cap_cents: 300000, room_cents: 230050, nearest: false }, spent_cents: 69950 };
     expect(ownWords(own)).toBe("$699.50 spent of $3,000.00");
     expect(ownWords({ ...own, spent_cents: null })).toBe("budget $3,000.00");
     expect(ownWords({ ...own, cap: null })).toBe("no budget of its own");
     expect(ownWords({ name: "Thimble", cap: undefined, spent_cents: 0 })).toBe("no budget of its own");
-    render(<Budget product="lantern" rows={[]} locked={false} again={() => undefined} own={own} />, root);
-    expect(text(".budown .n, .budown .f, .budown button")).toEqual(["Lantern", "$699.50 spent of $3,000.00", "Change"]);
-    expect(text(".card.budget .h2r span")).toEqual(["of Lantern, and of each open Release with its dates"]);
-    render(<Budget product="lantern" rows={[]} locked={false} again={() => undefined} />, root);
-    expect(root.querySelector(".budown")).toBeNull();
-    expect(text(".card.budget .h2r span")).toEqual(["of each open Release, and its dates"]);
   });
 });
 
-describe("the Product's budget", () => {
-  const rows = [
-    release(1, { name: "First light", state: "met" }),
-    release(2, { name: "Shelves", current: true }),
-    release(3, { name: "Later", starts: null, due: null, cap_cents: null, spent_cents: null, spent_whole_cents: null }),
-    release(4, { name: "Sync", due: null, cap_cents: null, spent_cents: 1200, spent_whole_cents: null }),
-    release(5, { name: "Gone", state: "dropped" }),
-  ];
-
-  it("lists each open Release with what it has spent of its budget and its dates", () => {
-    render(<Budget product="lantern" rows={rows} locked={false} again={() => undefined} />, root);
-    expect(root.querySelector(".card.budget")?.id).toBe("budget");
-    expect(text(".bud .n")).toEqual(["REL-2 Shelves", "REL-3 Later", "REL-4 Sync"]);
-    expect(text(".bud .f")).toEqual(["$699.50 spent of $1,000.00", "no budget, no dates", "$12.00 spent, no budget"]);
-    // Beside its dates, how much of it is done: the Product tab says it nowhere else now that no sentence does (item 262).
-    expect(text(".bud .d")).toEqual(["2026-03-11 to 03-30 · 4 of 6 done", "4 of 6 done", "from 2026-03-11, no due date · 4 of 6 done"]);
-    expect(text(".bud button")).toEqual(["Change", "Set them", "Change"]);
-    expect([...root.querySelectorAll(".bud .n")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/r/REL-2", "/p/lantern/r/REL-3", "/p/lantern/r/REL-4"]);
-  });
-
-  it("Change opens the form in place, one at a time, and gives only what he changed", async () => {
-    const k = taking(() => ({ status: 200, body: {} }));
-    vi.stubGlobal("fetch", k.fetch);
-    const again = vi.fn();
-    render(<Budget product="lantern" rows={rows} locked={false} again={again} />, root);
-    await press(".bud:nth-of-type(2) button.change");
-    expect(root.querySelectorAll("form.given").length).toBe(1);
-    await press(".bud:nth-of-type(3) button.change");
-    expect(root.querySelectorAll("form.given").length).toBe(1);
-    expect(root.querySelector(".bud:nth-of-type(3) form.given")).not.toBeNull();
-    await press(".bud:nth-of-type(2) button.change");
-    await type('form.given input[inputmode="decimal"]', "2,500");
-    root.querySelector<HTMLFormElement>("form.given")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(1));
-    expect(k.calls.map((call) => [call.method, call.url, call.body])).toEqual([["POST", "/api/change", { product: "lantern", thing: "REL-2", cap_cents: 250000 }]]);
-    await vi.waitFor(() => expect(root.querySelector("form.given")).toBeNull());
-  });
-
-  it("keeps the form open with the kernel's words when it is refused", async () => {
-    vi.stubGlobal("fetch", taking(() => ({ status: 403, body: { error: { code: "not_allowed", message: "A budget is yours alone to give.", detail: {} } } })).fetch);
-    render(<Budget product="lantern" rows={rows} locked={false} again={() => undefined} />, root);
-    await press(".bud:nth-of-type(2) button.change");
-    await type('form.given input[inputmode="decimal"]', "3000");
-    root.querySelector<HTMLFormElement>("form.given")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(text("form.given .err")).toEqual(["Provost did not take it: A budget is yours alone to give."]));
-  });
-
-  it("offers no change on a record that is read-only, and says so when no Release is open", () => {
-    render(<Budget product="lantern" rows={rows} locked={true} again={() => undefined} />, root);
-    expect(root.querySelectorAll(".bud").length).toBe(3);
-    expect(root.querySelectorAll(".bud button").length).toBe(0);
-    render(<Budget product="lantern" rows={[rows[0]!]} locked={false} again={() => undefined} />, root);
-    expect(text(".card.budget .fine")).toEqual(["This Product has no open Release."]);
-  });
-
+describe("Budget and dates, on a Release's own tab", () => {
   it("says a Release's figures in the Product's own words", () => {
     expect(budgetWords(release(2, { spent_whole_cents: null }))).toBe("budget $1,000.00");
     expect(budgetWords(release(2, { cap_cents: null, spent_cents: null, spent_whole_cents: null }))).toBe("no budget");
     expect(datesWords(release(2, { starts: null }))).toBe("due 03-30");
     expect(datesWords(release(2, { starts: null, due: null }))).toBe("no dates");
   });
-});
 
-describe("Budget and dates, on a Release's own tab", () => {
+  it("opens on the budget, submits only changed fields and closes after saving", async () => {
+    const kernel = taking(() => ({ status: 200, body: { change: 143 } }));
+    vi.stubGlobal("fetch", kernel.fetch);
+    const again = vi.fn();
+    render(<BudgetAndDates product="lantern" row={release(2)} locked={false} again={again} />, root);
+    await press("button.budget");
+    const amount = 'form.given input[inputmode="decimal"]';
+    expect(document.activeElement).toBe(root.querySelector(amount));
+    await type(amount, "2,500");
+    await press("form.given button[type=submit]");
+    expect(kernel.calls.map(call => [call.method, call.url, call.body])).toEqual([["POST", "/api/change", { product: "lantern", thing: "REL-2", cap_cents: 250000 }]]);
+    expect(again).toHaveBeenCalledTimes(1);
+    expect(root.querySelector("form.given")).toBeNull();
+  });
+
+  it("can change a due date and remove a Release budget together", async () => {
+    const kernel = taking(() => ({ status: 200, body: { change: 143 } }));
+    vi.stubGlobal("fetch", kernel.fetch);
+    render(<BudgetAndDates product="lantern" row={release(2)} locked={false} again={() => undefined} />, root);
+    await press("button.budget");
+    await type("form.given label:nth-of-type(2) input", "2026-04-02");
+    await type('form.given input[inputmode="decimal"]', "");
+    await press("form.given button[type=submit]");
+    expect(kernel.calls.map(call => [call.url, call.body])).toEqual([
+      ["/api/give", { product: "lantern", what: "date", release: "REL-2", due: "2026-04-02" }],
+      ["/api/change", { product: "lantern", thing: "REL-2", clear: ["cap_cents"] }],
+    ]);
+  });
+
+  it("keeps refused Release edits and validates amounts before submitting", async () => {
+    const kernel = taking(() => ({ status: 403, body: { error: { code: "not_allowed", message: "A budget is yours alone to give.", detail: {} } } }));
+    vi.stubGlobal("fetch", kernel.fetch);
+    render(<BudgetAndDates product="lantern" row={release(2)} locked={false} again={() => undefined} />, root);
+    await press("button.budget");
+    await type('form.given input[inputmode="decimal"]', "plenty");
+    await press("form.given button[type=submit]");
+    expect(kernel.calls).toEqual([]);
+    expect(text("form.given .err")).toEqual(["The budget is an amount in dollars, such as 1,000 or 1000.50."]);
+    await type('form.given input[inputmode="decimal"]', "3000");
+    await press("form.given button[type=submit]");
+    expect(text("form.given .err")).toEqual(["Provost did not take it: A budget is yours alone to give."]);
+  });
+
   it("is one press that opens the form, and Cancel closes it", async () => {
     render(<BudgetAndDates product="lantern" row={release(2)} locked={false} again={() => undefined} />, root);
     expect(text("#budget button.go.budget")).toEqual(["Budget and dates"]);

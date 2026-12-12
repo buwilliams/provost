@@ -85,7 +85,7 @@ describe("a page under a Product's address", () => {
     for (const key of ["velocity", "pace", "estimate", "needs"]) expect(parse("/p/lantern", "?tab=" + key).name).toBe("product");
   });
 
-  it("sends the old addresses of the measures and of what needs him to the Product's tabs (item 273), and no other address anywhere", () => {
+  it("redirects legacy lists to Product tabs and preserves direct links to details and settings", () => {
     const to = (address: string) => {
       const [path, query] = address.split("?") as [string, string | undefined];
       return moved(parse(path, query !== undefined ? "?" + query : ""));
@@ -103,7 +103,17 @@ describe("a page under a Product's address", () => {
     expect(to("/p/lantern/needs?tab=vet")).toBe("/p/lantern?tab=needs#yours-to-confirm");
     expect(to("/p/lantern/needs?v=2&tab=vet")).toBe("/p/lantern?v=2&tab=needs#yours-to-confirm");
     expect(to("/p/a%20b/needs")).toBe("/p/a%20b?tab=needs");
-    // One thing that needs him keeps its own page; every other address stays where it is.
+    expect(moved(parse("/p/lantern", "?v=3&tab=settings"), "#budget")).toBe("/p/lantern/configure?v=3&tab=budget#budget");
+    expect(moved(parse("/p/lantern", "?v=3"), "#remote")).toBe("/p/lantern?v=3&tab=settings#remote");
+    expect(moved(parse("/p/lantern", "?v=3&tab=settings"), "#remote")).toBeNull();
+    expect(to("/p/lantern/configure")).toBe("/p/lantern?tab=settings");
+    expect(to("/p/lantern/configure?v=3")).toBe("/p/lantern?v=3&tab=settings");
+    for (const tab of ["outcomes", "releases", "features", "tasks"]) {
+      expect(to("/p/lantern/configure?v=3&tab=" + tab)).toBe("/p/lantern?v=3&tab=" + tab);
+    }
+    for (const query of ["tab=budget", "tab=documents&doc=vision.md", "tab=agent", "tab=stands", "tab=features&record=FEA-9"]) {
+      expect(to("/p/lantern/configure?v=3&" + query)).toBeNull();
+    }
     for (const address of ["/", "/tokens", "/p/lantern", "/p/lantern?tab=needs", "/p/lantern?tab=pace", "/p/lantern/needs/ASK-1", "/p/lantern/cost", "/p/lantern/cost?tab=budgets", "/p/lantern/r/REL-2", "/p/lantern/history", "/p/lantern/nothing"]) {
       expect(to(address), address).toBeNull();
     }

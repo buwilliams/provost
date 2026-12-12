@@ -189,7 +189,7 @@ export function Rail(props: { frame: Frame | null; out: string | null; into: str
                   <em>{notUpWords(offDev)}</em>
                 </span>
               ) : (
-                <span class="s" title={s.stop === "screen" && product !== null ? "No DEV address yet: set it under Configure, What stands." : undefined}>
+                <span class="s" title={s.stop === "screen" && product !== null ? "Set a DEV address in Settings under Standing instructions." : undefined}>
                   <b>{s.label}</b>
                 </span>
               )}

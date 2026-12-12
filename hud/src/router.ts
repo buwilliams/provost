@@ -125,16 +125,30 @@ export function productTab(productHref: string, key: string): string {
 /** Older links to confirmations now filter the Needs you table. */
 export const TO_CONFIRM = "yours-to-confirm";
 
-/**
- * The measures and the list of what needs him were pages that hung from the Product; they are tabs of the Product
- * (item 273). An address of the old kind gives the tab it is now, with the line in view kept; any other gives null.
- */
-export function moved(route: Route): string | null {
-  if (route.product === null || (route.name !== "needs" && route.name !== "measures")) return null;
-  const queryAt = route.address.indexOf("?");
-  const asked = new URLSearchParams(queryAt >= 0 ? route.address.slice(queryAt + 1).split("#")[0] : "").get("tab");
+export function isRecordTab(tab: string | null): tab is "outcomes" | "releases" | "features" | "tasks" {
+  return tab === "outcomes" || tab === "releases" || tab === "features" || tab === "tasks";
+}
+
+/** Old addresses for Product tabs keep the variation in view. Detail pages retain their addresses. */
+export function moved(route: Route, anchor = ""): string | null {
+  if (route.product === null || !["needs", "measures", "configure", "product"].includes(route.name)) return null;
+  const query = new URLSearchParams(route.address.split("?")[1]?.split("#")[0]);
+  const asked = query.get("tab");
   const product = "/p/" + encodeURIComponent(route.product);
   const at = route.line !== null ? withLine(product, { v: route.line }) : product;
+  if (route.name === "product" || (route.name === "configure" && !asked)) {
+    if (anchor === "#budget") return productTab(pageUnder(at, "configure"), "budget") + anchor;
+    if (anchor === "#remote" && asked !== "settings") return productTab(at, "settings") + anchor;
+    if (route.name === "product") return null;
+  }
+  // The old Configure index and its collection tabs now have a single home on the Product.
+  // A record editor or an individual settings screen keeps its own address.
+  if (route.name === "configure") {
+    if (isRecordTab(asked)) {
+      return query.get("record") ? null : productTab(at, asked);
+    }
+    return asked && ["budget", "stands", "documents", "agent"].includes(asked) ? null : productTab(at, "settings");
+  }
   if (route.name === "measures") return productTab(at, asked === "pace" || asked === "estimate" ? asked : "velocity");
   return productTab(at, "needs") + (asked === "vet" ? "#" + TO_CONFIRM : "");
 }

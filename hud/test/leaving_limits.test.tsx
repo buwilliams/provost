@@ -80,8 +80,8 @@ describe("the limits page", () => {
     ]);
     expect([...root.querySelectorAll<HTMLAnchorElement>("table.caps a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/r/REL-2", "/p/lantern/r/REL-3"]);
     expect(root.querySelector("table.caps input")).toBeNull();
-    // Where a budget is changed: the Product's page, under "Budget"; and that Lantern may be given one of its own there.
-    expect(text(".card.lmt p.fine").find((said) => said.startsWith("A budget is changed"))).toContain('A budget is changed on the Product\'s page, under "Budget"; Lantern has none of its own, and can be given one there.');
+    // Both Product and Release budgets are available from the same page.
+    expect(text(".card.lmt p.fine").find((said) => said.startsWith("Change budgets"))).toContain("Change budgets in Budget and dates. Lantern has no Product budget yet.");
     expect(root.querySelector(".card.lmt p.fine a")?.getAttribute("href")).toBe("/p/lantern#budget");
     expect(text("p.fixed")[0]).toContain("At most 4 runs start a minute. An open Claude Code session of yours is closed after 30 idle minutes.");
     // The head is the page's name and its sentence: no link to Leaving (the Menu has it) and no "back" (the breadcrumb goes back).
@@ -154,7 +154,7 @@ describe("the budgets, with the Product's own", () => {
       ["REL-3 Later", "budget $1,500.00", "$795.50 left"],
     ]);
     expect(root.querySelector("table.caps tr.own a")?.getAttribute("href")).toBe("/p/lantern#budget");
-    expect(text(".card.lmt p.fine").find((said) => said.startsWith("A budget is changed"))).toMatch(/^A budget is changed on the Product's page, under "Budget"\. When what the work/);
+    expect(text(".card.lmt p.fine").find((said) => said.startsWith("Change budgets"))).toContain("Change budgets in Budget and dates. When what the work");
   });
 
   it("marks the Product's own as the nearest when it is, and no Release's then; over, it says by how much", () => {
@@ -174,7 +174,7 @@ describe("the budgets, with the Product's own", () => {
     render(null, root);
     render(<Limits data={{ ...bare, limits: { ...bare.limits, caps: [] } }} route={at} again={() => {}} />, root);
     expect(root.querySelector("table.caps")).toBeNull();
-    expect(text("p.nocap")).toEqual(['No budget is set. Give Lantern one of its own, or a Release one, on the Product\'s page, under "Budget".']);
+    expect(text("p.nocap")).toEqual(["No budget is set. Set a budget for Lantern or a Release in Budget and dates."]);
     expect(root.querySelector("p.nocap a")?.getAttribute("href")).toBe("/p/lantern#budget");
   });
 });

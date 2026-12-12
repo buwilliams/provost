@@ -223,7 +223,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     // old address, and the kernel's own address of the list ("needs", above) is walked and lands on the tab.
     expect(kinds.has("measures"), "no link leads to the old address of the measures").toBe(false);
     for (const address of ["/p/lantern?tab=velocity", "/p/lantern?tab=pace", "/p/lantern?tab=estimate", "/p/lantern?tab=needs"]) expect(addresses, address).toContain(address);
-    for (const address of ["/", "/tokens", "/p/lantern", "/p/lantern/needs", "/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-3", "/p/lantern/needs/ASK-4", "/p/lantern/needs/ASK-5", "/p/lantern/outside", "/p/lantern/configure", "/p/lantern/configure?tab=outcomes", "/p/lantern/configure?tab=releases", "/p/lantern/configure?tab=features", "/p/lantern/configure?tab=tasks", "/p/lantern/configure?tab=stands", "/p/quill/configure", "/p/lantern/changed", "/p/lantern/changed?thing=FEA-9", "/p/lantern/changed?tab=product&change=c-4f2a91c07b3e", "/p/lantern/changed?tab=management", "/p/lantern/changed?tab=management&change=d-141", "/p/quill/changed", "/p/quill/needs", "/p/quill/outside", "/p/lantern/cost", "/p/lantern/cost?tab=comes", "/p/lantern/cost?tab=budgets", "/p/lantern/report", "/p/lantern/history", "/p/lantern/leaving", "/p/lantern/limits", "/machines", "/p/quill", "/p/quill/leaving", "/p/quill?tab=velocity", "/p/quill/cost", "/p/quill/report"]) {
+    for (const address of ["/", "/tokens", "/p/lantern", "/p/lantern/needs", "/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-3", "/p/lantern/needs/ASK-4", "/p/lantern/needs/ASK-5", "/p/lantern/outside", "/p/lantern?tab=settings", "/p/lantern?tab=outcomes", "/p/lantern?tab=releases", "/p/lantern?tab=features", "/p/lantern?tab=tasks", "/p/lantern/configure?tab=stands", "/p/lantern/configure?tab=budget", "/p/lantern/configure?tab=documents", "/p/lantern/configure?tab=features&record=FEA-9", "/p/quill?tab=settings", "/p/lantern/changed", "/p/lantern/changed?thing=FEA-9", "/p/lantern/changed?tab=product&change=c-4f2a91c07b3e", "/p/lantern/changed?tab=management", "/p/lantern/changed?tab=management&change=d-141", "/p/quill/changed", "/p/quill/needs", "/p/quill/outside", "/p/lantern/cost", "/p/lantern/cost?tab=comes", "/p/lantern/cost?tab=budgets", "/p/lantern/report", "/p/lantern/history", "/p/lantern/leaving", "/p/lantern/limits", "/machines", "/p/quill", "/p/quill/leaving", "/p/quill?tab=velocity", "/p/quill/cost", "/p/quill/report"]) {
       expect(addresses, address).toContain(address);
     }
     expect(addresses.some((a) => /^\/p\/lantern\/t\/TSK-\d+\?f=FEA-\d+$/.test(a)), "a Task by the Feature he came by").toBe(true);
@@ -239,6 +239,35 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     expect(new Set(addresses.map((a) => /^\/p\/lantern\/t\/(TSK-\d+)/.exec(a)?.[1]).filter((id) => id !== undefined)).size).toBe(16);
     // Every run of the made-up Product that worked unattended was opened: in each state, a coordinating turn, one on another machine.
     expect(addresses.filter((a) => /^\/p\/lantern\/run\/RUN-\d+$/.test(a)).sort()).toEqual(["RUN-2", "RUN-3", "RUN-4", "RUN-5", "RUN-6", "RUN-7", "RUN-8", "RUN-9"].map((id) => "/p/lantern/run/" + id));
+  });
+
+  it("opens the old Configure address in Settings and keeps one Product tab bar throughout", async () => {
+    const current = (tab: string) => {
+      expect(document.querySelectorAll("nav.productnav")).toHaveLength(1);
+      expect(document.querySelector(".productnav [aria-current]")?.textContent).toBe(tab);
+      expect(document.querySelector("#space > #navbar .tabs")).toBeNull();
+    };
+    await open("/p/lantern/configure");
+    expect(window.location.pathname + window.location.search).toBe("/p/lantern?tab=settings");
+    current("Settings");
+    const controls = document.querySelector(".workActions .tools[role=group]");
+    expect(controls?.querySelector(".pause")).toBeTruthy();
+    expect(controls?.querySelector(".haltall")).toBeTruthy();
+    for (const tab of ["budget", "agent", "documents", "stands"]) {
+      await open("/p/lantern/configure?tab=" + tab);
+      current("Settings");
+      expect(document.querySelector(".configure .overviewHead a")?.getAttribute("href")).toBe("/p/lantern?tab=settings");
+    }
+    await open("/p/lantern#budget");
+    expect(window.location.pathname + window.location.search).toBe("/p/lantern/configure?tab=budget");
+    current("Settings");
+    expect(document.querySelector(".budgetOverview")).toBeTruthy();
+    await open("/p/lantern/configure?tab=features&record=FEA-9");
+    current("Features");
+    expect(document.querySelector(".configure h1")?.textContent).toBe("Change FEA-9");
+    await open("/p/lantern/configure?tab=tasks");
+    current("Features");
+    expect(window.location.pathname + window.location.search).toBe("/p/lantern?tab=tasks");
   });
 
   it("keeps the frame at an address with a line, and where there is nothing", async () => {

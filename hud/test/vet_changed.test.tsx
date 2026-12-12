@@ -329,7 +329,7 @@ describe("what changed: where DEV stands", () => {
   it("with no DEV says so, offers Configure, and no 'Show on DEV'", () => {
     render(<Changed data={changedRead([commit("aaa", { dev: "no_dev" })], [])} route={at} again={() => {}} />, root);
     expect(text(".devline > span:first-child")).toEqual(["No DEV address is registered for this line, so no change says whether it is on DEV."]);
-    expect(root.querySelector(".devline a.go")?.getAttribute("href")).toBe("/p/lantern/configure?tab=stands");
+    expect(root.querySelector(".devline a.go")?.getAttribute("href")).toBe("/p/lantern/configure?tab=stands#dev");
     expect(root.querySelector("button.seedev")).toBeNull();
   });
 

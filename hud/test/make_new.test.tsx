@@ -86,6 +86,11 @@ describe("+ New, at the head of each list", () => {
     expect(sent(release.calls)).toEqual([["/api/make", { kind: "release", product: "lantern", words: WORDS }]]);
   });
 
+  it("creates a Release on the variation being viewed", async () => {
+    const release = await start((again) => <productPage.View data={productPlace()} route={parse("/p/lantern", "?v=3&tab=releases")} again={again} />, "+ Add Release", "REL-5");
+    expect(sent(release.calls)).toEqual([["/api/make", { kind: "release", product: "lantern", line: 3, words: WORDS }]]);
+  });
+
   it("makes a Feature in the Outcome he is at, or in the Release he is at", async () => {
     const inOutcome = await start((again) => <outcomePage.View data={outcomePlace()} route={parse("/p/lantern/o/OUT-2", "?tab=features")} again={again} />, "+ Add Feature", "FEA-20");
     expect(text("form.nf")).toEqual([]);
@@ -137,10 +142,10 @@ describe("+ New, at the head of each list", () => {
     expect(text(".add")).toEqual([]);
   });
 
-  it("keeps Configure off the Product's page and off its row on the glance: it is in the one Menu", () => {
+  it("links directly to Budget and dates from Releases", () => {
     for (const tab of ["", "?tab=outcomes", "?tab=releases", "?tab=features", "?tab=runs"]) {
       render(<productPage.View data={productPlace()} route={parse("/p/lantern", tab)} again={() => {}} />, root);
-      expect(!!root.querySelector("a[href$='/configure']")).toBe(tab==="?tab=releases");
+      expect(!!root.querySelector("a[href$='/configure?tab=budget']")).toBe(tab==="?tab=releases");
       render(null, root);
     }
     render(<productsPage.View data={glance([productsRow()], 1)} route={parse("/", "")} again={() => {}} />, root);

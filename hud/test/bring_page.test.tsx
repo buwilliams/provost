@@ -104,13 +104,13 @@ describe("what Provost made of it, for him to vet", () => {
     expect(text(".hd h1")).toEqual(["What Provost made of Thimble, for you to confirm"]);
     expect(text(".made .lead")).toEqual(["Brought in from commit 4c1d9e0: 4 Features as its files had them."]);
     expect([...root.querySelectorAll(".made .vdr")].map((row) => [row.querySelector("b")!.textContent, row.querySelector("span")!.textContent, row.querySelector("a")!.getAttribute("href")])).toEqual([
-      ["Outcomes", "1", "/p/thimble"],
-      ["Releases", "1", "/p/thimble"],
-      ["Features", "4", "/p/thimble"],
-      ["Tasks", "2", "/p/thimble/configure?tab=tasks"],
+      ["Outcomes", "1", "/p/thimble?tab=outcomes"],
+      ["Releases", "1", "/p/thimble?tab=releases"],
+      ["Features", "4", "/p/thimble?tab=features"],
+      ["Tasks", "2", "/p/thimble?tab=tasks"],
       ["Documents", "2", "/p/thimble/configure?tab=documents"],
     ]);
-    expect(text(".dec span").pop()).toBe("Nothing waits on this. Any part can be changed later, by telling Provost, or in Configure.");
+    expect(text(".dec span").pop()).toBe("Nothing waits on this. You can ask the Provost Agent for changes later.");
     expect(root.querySelectorAll(".brought [style]").length).toBe(0);
   });
 

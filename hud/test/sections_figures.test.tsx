@@ -228,32 +228,22 @@ describe("Configure", () => {
     };
   }
 
-  it("has its seven tabs in the bar, each list with its count; Budget and dates is three Sections, the Product open", async () => {
-    await keepsTheRule(configurePage, configure(), "/p/lantern/configure", "configure", ["product", "by-release", "delete"], true);
-    expect(tabs()).toEqual(["Budget and dates (on)", "Outcomes1", "Releases1", "Features1", "Tasks1", "Standing instructions1", "Documents"]);
-    expect(factOf(root, "product")).toBe("$699.50 ~ spent");
-    expect(factOf(root, "delete")).toBe("cannot be taken back");
-  });
-
-  it("shows each table as one list and explains how to change a row", async () => {
-    for (const tab of ["outcomes", "releases", "features", "tasks"]) {
-      await keepsTheRule(configurePage, configure(), "/p/lantern/configure?tab=" + tab, "configure", [tab], true);
-      expect(root.querySelector("section.sec button.secw"), tab).toBeNull();
-      expect(factOf(root, tab), tab).toBe("1");
-      expect(clean(root.querySelector("section.sec p.hint")?.textContent), tab).toBe("Change a row here, or say it to the Provost Agent: both change the same rows.");
-    }
+  it("has no extra tab bar on the Budget page", async () => {
+    await keepsTheRule(configurePage, configure(), "/p/lantern/configure?tab=budget", "configure", ["product", "by-release"], false);
+    expect(tabs()).toEqual([]);
+    expect(root.querySelector(".budgetOverview")?.textContent).toContain("$699.50");
   });
 
   it("shows standing and lifted instructions, the standard, DEV and secrets", async () => {
-    await keepsTheRule(configurePage, configure(), "/p/lantern/configure?tab=stands", "configure", ["stands", "lifted", "ones"], true);
-    expect(titles(root)).toEqual(["Standing instructions", "Lifted", "The standard, DEV and secrets"]);
+    await keepsTheRule(configurePage, configure(), "/p/lantern/configure?tab=stands", "configure", ["stands", "lifted", "ones"], false);
+    expect(titles(root)).toEqual(["Active", "Lifted", "The standard, DEV and secrets"]);
     window.localStorage.clear();
-    await keepsTheRule(configurePage, configure({ lifted: [] }), "/p/lantern/configure?tab=stands", "configure", ["stands", "ones"], true);
+    await keepsTheRule(configurePage, configure({ lifted: [] }), "/p/lantern/configure?tab=stands", "configure", ["stands", "ones"], false);
   });
 
   it("Documents is one Section, open, that lists the documents once it is drawn", async () => {
     kernelOf({ "GET /api/docs": () => ({ docs: [] }) });
-    await keepsTheRule(configurePage, configure(), "/p/lantern/configure?tab=documents", "configure", ["documents"], true);
-    expect(titles(root)).toEqual(["Documents"]);
+    await keepsTheRule(configurePage, configure(), "/p/lantern/configure?tab=documents", "configure", ["documents"], false);
+    expect(titles(root)).toEqual(["Files"]);
   });
 });

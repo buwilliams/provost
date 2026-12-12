@@ -12,7 +12,7 @@ import { Settled } from "./parts/Section";
 import { keepPlace, placeAt, recallPlace, remember, stopsBelow, zoomIn, zoomKey, zoomOut } from "./frame/zoom";
 import { startLive } from "./live";
 import { page as notFound } from "./pages/NotFound";
-import { current, follow, go, productTab, hangs, listen, moved, ofAThing, pageFile, replace } from "./router";
+import { current, follow, go, hangs, listen, moved, ofAThing, pageFile, replace } from "./router";
 import type { Route, RouteName } from "./router";
 import "./style.css";
 import "./frame/overview.css";
@@ -96,10 +96,7 @@ function App() {
 
   useEffect(() => listen(setRoute), []);
   useEffect(() => {
-    // The measures and what needs him are tabs of the Product: an address of the old kind goes to its tab.
-    const anchor=window.location.hash;
-    const settings=route.name==="product"&&["#remote","#budget"].includes(anchor)&&new URLSearchParams(route.address.split("?")[1]).get("tab")!=="settings";
-    const tab = settings?productTab(route.address,"settings")+anchor:moved(route);
+    const tab = moved(route, window.location.hash);
     if (tab !== null) replace(tab);
     else void load(route);
   }, [route, load]);

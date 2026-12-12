@@ -320,8 +320,8 @@ function View(props: PageProps<Changed>) {
       </span>
       {dev.state === "no_dev" && product !== null && (
         <span class="r">
-          <a class="go" href={pageUnder(product.href, "configure?tab=stands")}>
-            Give its address in Configure
+          <a class="go btn sm" href={pageUnder(product.href, "configure?tab=stands") + "#dev"}>
+            Set DEV address
           </a>
         </span>
       )}

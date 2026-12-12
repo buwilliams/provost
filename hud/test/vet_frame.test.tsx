@@ -179,7 +179,7 @@ describe("'Show on DEV'", () => {
     render(null, root);
     render(<Rail frame={frame([PRODUCTS, LANTERN], { dev: NO_DEV })} out="/" into="/p/lantern/o/OUT-2" />, root);
     expect(root.querySelector("#stops button")).toBeNull();
-    expect(root.querySelector("#stops li:last-child span.s")?.getAttribute("title")).toBe("No DEV address yet: set it under Configure, What stands.");
+    expect(root.querySelector("#stops li:last-child span.s")?.getAttribute("title")).toBe("Set a DEV address in Settings under Standing instructions.");
     expect(root.querySelector("a#zin")?.getAttribute("href")).toBe("/p/lantern/o/OUT-2");
   });
 

@@ -3,7 +3,7 @@ import { useRef, useState } from "preact/hooks";
 import type { Frame } from "../api";
 import { AgentInView } from "../parts/OpenClaude";
 import { historyHref } from "../parts/head";
-import { pageUnder, productTab } from "../router";
+import { pageUnder, productTab, withLine } from "../router";
 import type { Route } from "../router";
 import { timeOf } from "../format";
 import { ProductNav } from "./ProductNav";
@@ -38,7 +38,8 @@ export function Shell(props: {
 }) {
   const frame = props.frame;
   const record = props.route?.thing && ["feature", "outcome", "task", "release"].includes(props.route.name) ? props.route : null;
-  const base = frame?.banner?.product.href;
+  const product = frame?.banner?.product;
+  const base = product && withLine(product.href, { v: record?.line ?? undefined });
   const nav = props.nav && <NavBar def={props.nav.def} route={props.nav.route} frame={frame} />;
   const actions = record && base && (
     <details

@@ -1,7 +1,7 @@
 import { Mark } from "./Mark";
 import type { Frame } from "../api";
 import type { Route } from "../router";
-import { withLine, productTab, pageUnder } from "../router";
+import { withLine, productTab, pageUnder, isRecordTab } from "../router";
 
 export function destinations(base: string) {
   const tab = (key: string) => productTab(base, key);
@@ -21,8 +21,12 @@ export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?
   if (!b) return null;
   const items = destinations(withLine(b.product.href, { v: route.line ?? undefined }));
   const tab = new URLSearchParams(route.address.split("?")[1]?.split("#")[0]).get("tab");
-  const key =
-    route.name === "product" ? tab : route.name === "variations" ? (route.thing?.startsWith("OUT-") ? "outcome" : route.thing?.startsWith("FEA-") ? "feature" : null) : route.name;
+  const editor = route.name === "configure" && isRecordTab(tab);
+  const key = route.name === "product" || editor
+    ? tab
+    : route.name === "variations"
+      ? (route.thing?.startsWith("OUT-") ? "outcome" : route.thing?.startsWith("FEA-") ? "feature" : null)
+      : route.name;
   const active =
     key === "needs" || key === "need"
       ? "Needs you"

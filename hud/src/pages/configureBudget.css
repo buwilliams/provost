@@ -1,0 +1,35 @@
+/* Align the budget with the Product's figures, then let each Release open its own editor. */
+.budgetOverview{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:16px;margin:0;font-variant-numeric:tabular-nums}
+.budgetOverview>div+div{border-left:1px solid var(--line);padding-left:16px}
+.budgetOverview dt,.budgetOverview dd+dd,.budgetRoom{font-size:13px;color:var(--ink2)}
+.budgetOverview dd{font-weight:600;margin:4px 0 0;overflow-wrap:anywhere}
+.budgetOverview dd+dd{font-weight:400}
+.budgetRoom{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.budgetRoom.loud{color:var(--acc);font-weight:600}
+form.given.own{margin:14px 0 0;padding:14px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+form.given.own .row{align-items:end;gap:10px}
+form.given.own .fine{color:var(--ink2)}
+.main .collection table.budgetGrid td{padding:12px 10px;vertical-align:middle;font-variant-numeric:tabular-nums}
+.main .collection table.budgetGrid th button{padding:12px 10px}
+.main .collection table.budgetGrid td.id a{position:static;padding:0}
+.budgetState{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.budgetState button{position:relative;z-index:1}
+.releaseEdit{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.releaseEdit b,.releaseEdit small{flex-basis:100%;white-space:normal;overflow-wrap:anywhere}
+.releaseEdit label,form.given.own label{display:grid;gap:4px;font-size:13px;color:var(--ink2);min-width:0;flex:1 1 146px}
+form.given.own label{max-width:220px}
+.releaseEdit input,form.given.own input{font:inherit;color:var(--ink);background:var(--cream);min-width:0;padding:6px 8px;border:1px solid var(--ctl);border-radius:6px;min-height:34px}
+.releaseEdit small{color:var(--ink2)}
+@media(min-width:651px){
+ .main .collection table.budgetGrid td:nth-child(n+3):not(:last-child){white-space:nowrap}
+ .main .collection table.budgetGrid td:nth-child(2){min-width:120px}
+ .main .collection table.budgetGrid td:last-child{min-width:164px}
+}
+@media(max-width:650px){
+ .budgetOverview{grid-template-columns:1fr;gap:10px}
+ .budgetOverview>div+div{border-left:none;padding-left:0;border-top:1px solid var(--line);padding-top:10px}
+ .main .collection table.budgetGrid td{padding:5px 12px}
+ .main .collection table.budgetGrid tr.ed td{display:block}
+ .main .collection table.budgetGrid tr.ed td:before{display:none}
+ .budgetState{flex:1}
+}
