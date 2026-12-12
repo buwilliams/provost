@@ -1,12 +1,28 @@
 # Coming back to Provost
 
-**Third proposal for the browser and terminal HUDs** · [Released design](../readme/hud.png) · [Interactive example](preview.html)
+**Browser walkthrough and terminal study** · [Released design](../readme/hud.png) · [Interactive example](preview.html)
 
 A reader should be able to share a book in under a minute. Both sharing Features passed. **The reader took 75 seconds.** The agent is trying a faster lookup.
 
 That’s the whole story a person should be able to pick up in one glance. The first proposal made people open a separate view to see the metrics and showed just one Outcome. This version starts with the [v0.5.0 HUD](https://github.com/buwilliams/provost/tree/v0.5.0) and changes what you see inside it.
 
-Open `docs/hud/preview.html` locally in Chrome. On GitHub, download the raw file first. Switch levels, surfaces and situations using the white strip above the example. All records are invented. The example lets you follow evidence and try navigation. It sends nothing, and configuration, conversation and operational actions stop at previews.
+## Try the browser prototype
+
+Open [preview.html](preview.html) locally in Chrome. On GitHub, use **Download raw file** first. The single file works offline without starting Provost.
+
+The white strip is for reviewing the design. Its numbered list includes all 258 browser views, counting individual records, forms and confirmations. Use **←** and **→** to step through them, or navigate normally using the HUD. The situation picker changes the sample evidence. The browser address keeps the selected screen. The separate terminal study covers the main return-to-work paths.
+
+| To explore | Start here |
+|---|---|
+| A new installation | Choose **Welcome** in the numbered list, then choose an agent and create or bring in a Product. |
+| A missed goal | Open **Share a book** → **Find a friend** → **Match the recipient by name** → **RUN-018**. Read the package, commands and log. |
+| A question that can wait | Choose **Decision** in the situation picker, then **Needs you** → **1 decision**. Try both answers. |
+| Comparing approaches | Open **More** → **Variations** → **Open variation**. Inspect the separate DEV and selection steps. |
+| Settings and records | Open **More** for configuration, budgets, limits, evidence, history and reporting. Open **Docs** for the contract documents. |
+| Installation controls | Use **Menu** for sessions, machines, access tokens and sign-out. Each destination opens as a screen. |
+| Exceptional states | Jump to **Read only**, **Offline state** or **Missing** at the end of the list. |
+
+All records are fictional. You can edit sample fields and inspect the proposed values on the review screen. Confirmations navigate to illustrative destinations. They do not update the sample records, contact a service, run agents or spend money. Use sample text only. Drafts clear on reload. Panel width and visibility are remembered locally.
 
 ## You can step away at any time
 
