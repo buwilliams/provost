@@ -79,6 +79,10 @@ Select **Show on DEV** beside Lantern or press **d** in the terminal study. A ne
 
 ![Products with a next step on each active Product, comparable metrics and a second Product with no readings](products.png)
 
+Each Product has its own change review. Open **5 unseen changes** on Lantern to review three Product changes and two plan changes. Mark either group seen to update the count. This leaves the check results untouched. Quill has its own empty change list.
+
+**Menu → Stop all work** opens a confirmation screen for the whole installation. It explains which Runs and coding sessions would end, how to resume work and why DEV hosting charges may continue. In the terminal study, press **9** from Products to open the Menu. The Product-level Halt still applies only to that Product.
+
 Keep the owner’s order and the same four columns for each Product. Keep the next step on the Product it belongs to. Show the result most likely to affect a decision and link to the rest through the Product name. Leave missing readings blank with a dash. A Product with no work has no measured velocity.
 
 ## Terminal

@@ -61,7 +61,10 @@ footer button:first-of-type{margin-left:auto}
 .entry input{width:100%;min-width:0;font-weight:400}
 .primary{background:#362416;color:var(--paper)}
 .project{display:grid;grid-template-columns:1.65fr repeat(4,1fr);margin:15px 0}
-.project>button:first-child{padding:18px}
+.project .identity{padding:18px}
+.identity a{display:inline-block;font-size:14px;margin-top:10px}
+.identity button{display:block;width:100%}
+.identity button:hover h2{text-decoration:underline}
 .project .update{grid-column:1/-1;padding:14px 18px;border-top:1px solid var(--line)}
 .update small{margin-right:10px}
 .project p{margin-top:6px;font-size:14px}
@@ -134,7 +137,7 @@ nav a:last-child{margin-left:auto}
 @media(max-width:1250px){
 .metric{padding:12px 10px}.metric b{font-size:22px}
 .row,.labels{grid-template-columns:39% 1fr 84px 8px;padding:12px;font-size:14px}
-nav{gap:14px}.project{grid-template-columns:repeat(4,1fr)}.project>button:first-child{grid-column:1/-1;border-bottom:1px solid var(--line)}
+nav{gap:14px}.project{grid-template-columns:repeat(4,1fr)}.project .identity{grid-column:1/-1;border-bottom:1px solid var(--line)}
 header time{display:none}.path{margin-right:auto}
 }
 @media(max-width:960px){
@@ -367,7 +370,7 @@ function product(nav){
  '<p class="lead">Help readers keep a personal library and share books with friends.</p><div class="metrics">'+metrics()+'</div>'+
  nav
  const content=page==='Product'?
- '<div class="split"><h2>Outcomes</h2><span class="muted">'+countMet()+' of 4 met · '+btn('What changed','Changes','text')+'</span></div>'+
+ '<div class="split"><h2>Outcomes</h2><span class="muted">'+countMet()+' of 4 met · '+btn(changeLabel(),'Changes','text')+'</span></div>'+
  '<div class="sheet"><div class="labels"><small>What you wanted</small><small>Latest check</small><small>Result</small></div>'+
  rows.map(([goal,result,status,color],n)=>btn('<b>'+goal+'</b><span>'+result+'</span><span class="badge '+color+'">'+status+'</span><i>›</i>',keys[n],'row'+(!n&&i!==1?' focus':''))).join('')+'</div>'+
  '<div class="next"><small>'+btn('RUN-018 ›','RUN-018')+' &nbsp; · &nbsp; '+(attention?'Needs you':i===4?'Waiting':'Now')+'</small>'+s[2]+(attention?' '+btn('Review','Needs you','text'):'')+'</div>':
@@ -375,13 +378,28 @@ function product(nav){
  const control=part==='pause'?panel(paused?'Resume Lantern':'Pause Lantern',(paused?'Allow new work within the existing limits.':'Current work can finish. No new Run will start.')+commands(action(paused?'Resume work':'Pause new work','pause','btn primary'),link('Product','Cancel'))):''
  return top+control+(paused?notice('New work paused · Current Runs can finish.'):'')+content+'<footer><span>Record synced · 14:29 UTC</span>'+btn('Cost and limits')+partLink('pause',paused?'Resume':'Pause','Product')+btn('Halt','Halt','btn')+'</footer>'
 }
+const seen=new Set()
+function changesFor(k){
+ return k==='Changes'?
+  [['Check','Sharing · End-to-end check',s[0]+' · '+s[1],'14:29'],['FEA-007','Recipient lookup','Search by name','14:12'],['FEA-008','Book delivery','Correct title received','14:10']]:
+  [['RUN-018','Sharing Run','Two Features grouped','14:02'],['Release 2','Release scope','Offline notes added','Mar 20']]
+}
+function unseen(k){return seen.has(k)?0:changesFor(k).length}
+function changeLabel(){
+ const count=unseen('Changes')+unseen('Management')
+ return count?count+' unseen changes':'All changes seen'
+}
+function changeTabs(){
+ return '<div class="subnav">'+link('Changes','Product · '+unseen('Changes')+' unseen')+
+ link('Management','Plan · '+unseen('Management')+' unseen')+'</div>'
+}
 function portfolio(){
  if(part==='empty')return notice('Start with a description, a specification or an existing repository.')+commands(browse('New'),browse('Bring'))
  return '<div class="split"><h1>Your Products</h1><div class="flex">'+btn('+ New Product','New','btn')+btn('Bring in a Product','Bring','btn')+'</div></div>'+
- '<div class="project">'+btn('<h2>Lantern <i>›</i></h2><p>Keep a library and share books with friends.</p><p><b>'+rows[0][0]+'</b><br>'+rows[0][1]+' · '+rows[0][2]+'</p>','Product')+metrics()+
+ '<div class="project"><div class="identity">'+btn('<h2>Lantern <i>›</i></h2><p>Keep a library and share books with friends.</p><p><b>'+rows[0][0]+'</b><br>'+rows[0][1]+' · '+rows[0][2]+'</p>','Product')+link('Changes',changeLabel())+'</div>'+metrics()+
  btn('<small>'+(i===6?'Stopped':attention?'Paused':i===4?'Waiting':'In progress')+'</small> '+s[2],attention?'Needs you':'Runs','update')+'</div>'+
- '<div class="project">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+metrics(true)+'</div>'+
- '<footer>Records synced · 14:29 UTC'+btn('What changed','Changes')+btn('Halt everything','Halt everything','btn')+'</footer>'
+ '<div class="project"><div class="identity">'+btn('<h2>Quill <i>›</i></h2><p>Capture notes on the go.</p><p>No work planned yet.</p>','Quill')+partLink('changes','No changes yet','Quill')+'</div>'+metrics(true)+'</div>'+
+ '<footer>Records synced · 14:29 UTC</footer>'
 }
 const tabs=['Product','Outcomes','Releases','Features','Deploy','Docs','More']
 const docs=['Vision','Your spec','The study','The way of working']
@@ -403,7 +421,7 @@ function crumb(k){
  const parent=screens.get(k).parent
  const collections={Features:ids,Outcomes:keys,Docs:docs,Releases:['Release 2','Release 3','Release 1'],Runs:['RUN-018','RUN-017','RUN-016']}
  const options=collections[k]|| (k==='Products'?['Product','Quill','New','Bring','Sessions','Machines','Tokens']:
-  k==='Product'?tabs.slice(1):[...screens.keys()].filter(id=>screens.get(id).parent===parent&&!id.endsWith(' result')&&!id.endsWith(' review')))
+  k==='Product'?tabs.slice(1):[...screens.keys()].filter(id=>id!=='Stop all work'&&screens.get(id).parent===parent&&!id.endsWith(' result')&&!id.endsWith(' review')))
  return '<div class="crumb">'+link(k)+'<details><summary aria-label="Jump from '+label(k)+'">▾</summary><div class="jump">'+
  options.map(t=>link(t,label(t))).join('')+'</div></details></div>'
 }
@@ -436,7 +454,7 @@ function agentToggle(){
 function headerMenu(){
  return '<details class="global"><summary class="btn">☰ Menu</summary><div class="jump">'+
  link('Products')+btn('New Product','New')+btn('Bring in a Product','Bring')+'<hr>'+
- btn('Sessions')+btn('Machines')+btn('Tokens')+guide+'<hr>'+btn('Sign out')+btn('Halt everything')+'</div></details>'
+ btn('Sessions')+btn('Machines')+btn('Tokens')+guide+'<hr>'+btn('Sign out')+btn('Stop all work')+'</div></details>'
 }
 function browser(){
  const crumbs=trail().map(crumb).join('<span>›</span>')
@@ -609,8 +627,12 @@ function applyLocal(op,button){
   }
  }else if(op==='pause')paused=!paused
  else if(op==='request')return message('Preview · A new check would run against the current specification.')
- else if(op==='seen'||op==='vet'){
-  button.textContent=op==='seen'?'Seen':'Reviewed'
+ else if(op==='seen'){
+  seen.add(page)
+  render()
+  return
+ }else if(op==='vet'){
+  button.textContent='Reviewed'
   button.disabled=true
   return message('Preview · The check result is unchanged.')
  }else return message('Preview only. Nothing was sent or applied.')
@@ -624,6 +646,7 @@ function variationForm(scope){
 }
 function destination(k){
  const aliases={
+  'Halt everything':'Stop all work',
   'Sharing brief':'Sharing','Lookup spec':'FEA-007','Release plan':'Release 2',
   'Plan Quill':'Quill',Setup:'Welcome',Empty:'Products~empty','Accept plan':'Brought','Correct plan':'Brought~correct',
   Tasks:'Features~tasks',Measures:'Velocity','Allow guests':'Decision~guests','Keep sign-in':'Decision~keep',Answered:'Needs you~answered',
@@ -716,7 +739,7 @@ function setupBrowser(){
  area('Start here')
  add('Products','Your Products',null,portfolio)
  add('Product','Lantern','Products',()=>product(''))
- add('Quill','Quill','Products',()=>notice('Capture notes on the go. No work planned yet.')+localFields('Describe the first Outcome',fields(['Goal','','long'],['How will you check it?','']))+commands(btn('Talk to the Agent','Talk','text')))
+ add('Quill','Quill','Products',()=>part==='changes'?panel('Quill · Changes','No Product or plan changes to review yet.'+commands(link('Quill','Back to Quill'))):partLink('changes','No changes yet')+notice('Capture notes on the go. No work planned yet.')+localFields('Describe the first Outcome',fields(['Goal','','long'],['How will you check it?','']))+commands(btn('Talk to the Agent','Talk','text')))
  add('Welcome','Set up Provost',globalRoot,()=>panel('Choose an agent','Use a local agent already signed in on this machine.'+fields(['Agent',['Codex','Claude Code']],['Model',['Agent default','Custom']],['Payment',['Subscription','API']],['Start work',['Wait for my direction','Start on creation']])+commands(browse('Products~empty','Continue','primary'),link('Sign in'))))
 
  form('New','New Product','Products','Describe the result you want. Provost will draft a plan for review.',
@@ -800,10 +823,11 @@ function setupBrowser(){
 
  add('Rate','Unknown API rate','Needs you',()=>notice('Paid work waits until the rate is known. No total can be calculated for this Run.')+routes('Coding agent','Limits','Last figure'))
  add('Recovery','Interrupted Run','Needs you',()=>panel('RUN-018 stopped','The last commit is saved. The final check needs to run again.'+commands(browse('Restart'),partLink('log','Read log','RUN-018'))))
- add('Changes','What changed','Product',()=>subnav('Changes','Management')+
-  list(['Check','Sharing · End-to-end check',s[0]+' · '+s[1],'14:29'],['FEA-007','Recipient lookup','Search by name','14:12'],['FEA-008','Book delivery','Correct title received','14:10'])+
-  commands(showDev(),action('Mark seen','seen'),link('History')))
- add('Management','Project management','Changes',()=>subnav('Changes','Management')+list(['RUN-018','Sharing Run','Two Features grouped','14:02'],['Release 2','Release scope','Offline notes added','Mar 20']))
+ for(const k of ['Changes','Management']){
+  const product=k==='Changes'
+  add(k,product?'Lantern · Changes':'Lantern · Plan changes',product?'Product':'Changes',()=>changeTabs()+
+   list(...changesFor(k))+commands(unseen(k)?action('Mark these '+unseen(k)+' seen','seen'):'All seen',product&&showDev(),link('History')))
+ }
  add('Check','Sharing check','Changes',()=>panel('From title to delivery',facts(['Goal','Under 60 seconds in every trial'],['Completed',i===2?'2 of 5':'5 of 5'],['Longest time',i===2?'Pending':s[0]],['Result',s[1]]))+commands(action('Mark reviewed','vet'),link('Sharing'),link('RUN-018')))
 
  add('Report','Progress report','More',()=>panel('Lantern · Mar 21',facts(['Outcomes met',countMet()+' of 4'],['Release 2',progress()],['Velocity',link('Velocity','+0.116 behind')],['Pace',link('Pace','42 min')],['Estimate',link('Estimate',forecast()+' · due Mar 31')],['Cost',link('Cost and limits',i===5?'Unknown API rate':'Subscription · hosting billed separately')]))+notice(s[2])+commands(partLink('copy','Copy preview'))+(part==='copy'?fields(['Select the text to copy','Lantern · Mar 21\n'+countMet()+' of 4 Outcomes met. '+progress()+'.\nVelocity +0.116 behind. Pace 42 minutes. Estimate '+forecast()+'.\n'+s[2],'long'])+commands(link('Report')):''))
@@ -862,7 +886,12 @@ function setupBrowser(){
  form('Edit limits','Edit limits','Limits','Apply the limits to future work.',[['Maximum minutes',90,'number'],['Silent minutes',10,'number'],['USD per Run',5,'number'],['Unattended USD',20,'number']])
  confirm('Halt','Halt Lantern','Product','Stop current Runs on Lantern and hold new work. Other Products remain active.','Product')
 
- confirm('Halt everything','Halt everything','Products','Stop work on all Products, including RUN-018 on Lantern. Hold new Runs until resumed.','Products')
+ add('Stop all work','Stop all work?','Products',()=>notice('This affects every Product on this installation, including Lantern and Quill.')+
+  panel('What stops', 'Active agent Runs and open coding sessions end immediately. New Runs stay on hold until you resume each Product.'+
+   facts(['Lantern',link('RUN-018')+' · '+runState+' · '+link('Session','Coding session')],['Quill','No active work']))+
+  panel('What stays running','DEV environments stay up. Hosting charges can continue until those environments are taken down.'+
+   commands(link('Deploy','Review deployments')))+
+  commands(action('Stop all work','preview','btn primary'),link('Products','Cancel'))+'<output role="status"></output>')
 
  area('Installation')
  add('Machines','Machines','Products',()=>list(['Studio','Studio · This machine','Lantern · Main line','Connected'],['Laptop','Laptop','Last heard yesterday','Offline'])+commands(browse('Add machine'),link('Tokens')))
@@ -954,7 +983,7 @@ function terminal(narrow){
  rule]
  if(all){
  lines.splice(1,1,'Your Products · 2')
- lines.push(btn('2 Lantern','Product')+'   Library and book sharing','  V +.116 behind  P 42m  E Mar26  ! '+Number(attention),'  '+(revised('Sharing')?'Sharing · Revised goal · Unverified':'Share &lt;60s · '+s[0]+' · '+s[1]),'  '+s[3],'',btn('3 Quill','Quill')+'     Capture notes on the go','  No work planned yet              ! 0',rule,'1 Needs you    9 More    h Halt everything','a New Product  b Bring   w Web')
+ lines.push(btn('2 Lantern','Product')+'   Library and book sharing','  V +.116 behind  P 42m  E Mar26  ! '+Number(attention),'  '+(revised('Sharing')?'Sharing · Revised goal · Unverified':'Share &lt;60s · '+s[0]+' · '+s[1]),'  '+s[3],btn('  '+changeLabel(),'Changes'),'',btn('3 Quill','Quill')+'     Capture notes on the go','  No work planned yet              ! 0','  No changes yet',rule,'1 Needs you    9 Menu','a New Product  b Bring   w Web')
  }else{
  lines.push('Keep a library and share books with friends.', 'Release 2 · 9/'+releaseSize()+' Features · '+countMet()+'/4 Outcomes met','')
  if(!narrow)lines.push('VELOCITY  ▇▆▆▄▅▃▄▂▂▃▁▂      PACE  ▇█▆▇▅▄▅▄▄▃▄▃      DUE  Mar 31 · '+(releaseSize()-9)+' left','')
@@ -1014,7 +1043,7 @@ function records(){
  Sync:[names[2]+'\nAll 12 shelves matched after a second device connected.',['Outcomes']],
  Offline:[names[3]+'\nPlanned for Release 2. No check recorded.',['Releases']],
  Outcomes:['Lantern · Select an Outcome.',keys],
- Changes:['14:29 · Sharing check · '+s[0]+'\n14:12 · Both sharing Features passed.',['Sharing','Runs']],
+ Changes:['Lantern · '+changeLabel()+'\n14:29 · Sharing check · '+s[0]+'\n14:12 · Both sharing Features passed.',['Sharing','Runs','Management']],
  Releases:['Release 2 · Personal library\n'+progress()+' · Due March 31.',['Release 1','Release 2','Release 3','Features','Estimate']],
  Features:['Personal library · 12 Features',ids],
  'FEA-007':['Find a friend · Done\nThe lookup returns the correct reader.',['Lookup spec','Task','Runs']],
@@ -1028,18 +1057,18 @@ function records(){
  'Needs you':[attention?s[2]:'No decision required. '+s[2],i===3?['Allow guests','Keep sign-in','Talk']:i===5?['Cost and limits']:['Runs']],
  'Cost and limits':[(i===5?'API · Unknown rate. Total unavailable.':'Subscription · '+(i===4?'Retry at 15:15 UTC.':'No reported hold.'))+'\n'+ (i===5?'Paid work is paused until the rate is confirmed.':i===4?'Sharing waits for the reset.':'No subscription limit is blocking work.'),['Configure','Runs']],
  More:['Lantern',['Docs','Changes','Configure','Cost and limits','Runs','Session','History','Variations','Report','Record']],
- Menu:['Products and installation',['Products','New','Bring','Sessions','Machines','Tokens','Sign out','Halt everything']],
+ Menu:['Products and installation',['Products','New','Bring','Sessions','Machines','Tokens','Sign out','Stop all work']],
  Configure:['Lantern · Documents, agent, model and payment settings.',['Docs','Coding agent','Budget and dates','Limits','What stands']],
  Pause:['Pause new work on Lantern. Current work can finish.',['Confirm pause']],
  Halt:['Stop active work on Lantern only.',['Confirm halt']],
- 'Halt everything':['Stop active work across all Products.',['Confirm halt all']],
+ 'Stop all work':['End active Runs and coding sessions across all Products. New work waits until you resume each Product. DEV stays up and hosting charges may continue.',['Confirm stop','Products']],
  Quill:['Capture notes on the go. No Outcomes or work planned.',['Products']],
  Talk:['About · '+label(stack.at(-1)||(all?'All Products':'Product')),[]],
  Deploy:['Lantern · Review the build before deploying.',['DEV']],
  DEV:['Try sharing on the development build.',['Sharing']]
  }
 }
-const actions=['Halt','Pause','Halt everything','Talk','Menu']
+const actions=['Halt','Pause','Stop all work','Talk','Menu']
 function route(){
  let k
  try{k=decodeURIComponent(location.hash.slice(1))}catch{}
@@ -1194,7 +1223,7 @@ document.onkeydown=e=>{
   return
  }
  if(!$('surface').selectedIndex||e.target.matches('select,input')||e.ctrlKey||e.metaKey||e.altKey)return
- const k=(all?{1:'Needs you',2:'Product',3:'Quill',9:'Menu',h:'Halt everything',a:'New',b:'Bring',w:'Web'}:
+ const k=(all?{1:'Needs you',2:'Product',3:'Quill',9:'Menu',a:'New',b:'Bring',w:'Web'}:
  {1:'Needs you',2:'Changes',3:'Outcomes',4:'Releases',5:'Runs',6:'Measures',7:'Cost and limits',8:'Configure',9:'More',f:'Docs',u:'Pause',h:'Halt',c:'Session',d:'DEV',Tab:'Talk',Escape:'Products'})[e.key]
  if(k){e.preventDefault();openPage(k)}
 }
