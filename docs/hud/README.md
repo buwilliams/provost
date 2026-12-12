@@ -6,6 +6,8 @@ A reader should be able to share a book in under a minute. Both sharing Features
 
 That’s the whole story a person should be able to pick up in one glance. The first proposal made people open a separate view to see the metrics and showed just one Outcome. This version starts with the [v0.5.0 HUD](https://github.com/buwilliams/provost/tree/v0.5.0) and changes what you see inside it.
 
+[Read the screen-by-screen audit](audit.md) for proposed simplifications. The walkthrough still shows the design that was reviewed.
+
 ## Try the browser prototype
 
 Open [preview.html](preview.html) locally in Chrome. On GitHub, use **Download raw file** first. The single file works offline without starting Provost.
