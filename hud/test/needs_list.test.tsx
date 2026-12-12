@@ -1,5 +1,5 @@
 // What needs him, the list, as the Product's tab "Needs you" draws it (item 273): its three Sections (the first
-// open, the rest closed until he opens them), "Yours to confirm" a Section at the foot, folded and not counted, and
+// open, the rest closed until he opens them), "Decisions and variations" a Section at the foot, folded and not counted, and
 // a row opening its detail. The tab in the Product's bar is in level_tabs.test.tsx.
 
 import { render } from "preact";
@@ -54,7 +54,7 @@ describe("what needs him: the list", () => {
     const data = made();
     data.asks.push(ask(7, { state: "dismissed", holds: true, question: "Which of two layouts?" }));
     render(<Needs data={data} route={at} again={() => {}} />, root);
-    expect(text("section.sec .sech")).toEqual(["▾Pauses work · 1", "▸Pauses nothing · 2", "▸For later · 1", "▸Dismissed · 1", "▸Yours to confirm · 2 choices ran on a default"]);
+    expect(text("section.sec .sech")).toEqual(["▸For later · 1", "▸Dismissed · 1", "▸Decisions and variations · 2 choices ran on a default"]);
     // Dismissed, it is never drawn as pausing work, wherever it was raised.
     const data2 = made();
     data2.asks = [ask(7, { state: "dismissed", holds: true, question: "Which of two layouts?" })];
@@ -67,42 +67,30 @@ describe("what needs him: the list", () => {
     expect(text(".needs .fine.none").length).toBe(1);
   });
 
-  it("draws 'Pauses work', 'Pauses nothing' and 'For later', numbered through, with 'Yours to confirm' a folded Section at the foot and no bar of its own", async () => {
-    render(<Needs data={made()} route={at} again={() => {}} />, root);
-    expect(text("section.sec .sech")).toEqual(["▾Pauses work · 1", "▸Pauses nothing · 2", "▸For later · 1", "▸Yours to confirm · 2 choices ran on a default"]);
-    // The tab has no bar of its own: the one bar is the Product's.
-    expect(root.querySelector("#navbar")).toBeNull();
-    // Folded, what is his to confirm draws no row.
-    expect(root.querySelector(".tovet")).toBeNull();
-    // No heading and no sentence float over the first Section: the bar and the breadcrumb name the page.
-    expect(root.querySelector(".ph")).toBeNull();
-    expect(root.querySelector(".seg.tabs")).toBeNull();
-    // On arriving the first Section is open and the rest are closed: only its row is drawn.
-    expectOneFirst(root);
-    expect(sections(root)).toEqual(["pauses-work", "pauses-nothing", "for-later", VET]);
-    expect(openSections(root)).toEqual(["pauses-work"]);
-    expect(root.querySelector('section.sec[data-section="' + VET + '"]')?.id).toBe(VET);
-    expect(text("a.nr .n")).toEqual(["1"]);
-    await openAll(root);
-    expect(text("a.nr .n")).toEqual(["1", "2", "3", "4"]);
-    expect(text("a.nr .w > b")).toEqual(["When is the second Release due?", "A key for the made-up mail sender", "A new cost figure", "Question 3?"]);
-    expect(root.querySelectorAll("a.nr.hold").length).toBe(1);
-    expect(text("section.sec .f.loud")).toEqual(["· 1"]);
-    expect(root.querySelector('section.sec[data-section="pauses-work"] .f.loud')).not.toBeNull();
-    expect(root.textContent).not.toContain("later step");
+  it("leads with blocking work, keeps deferred answers separate and filters by impact",async()=>{
+    render(<Needs data={made()} route={at} again={()=>{}}/>,root);
+    expect(text("tbody td:first-child")).toEqual(["ASK-1","ASK-4","ASK-5"]);
+    expect(text("tbody td:last-child")).toEqual(["Holding up work","Can wait","Can wait"]);
+    expect(sections(root)).toEqual(["for-later",VET]);
+    const input=root.querySelector<HTMLInputElement>('input[placeholder$=Impact]')!;
+    input.value="Can wait";input.dispatchEvent(new Event("input",{bubbles:true}));
+    await Promise.resolve();
+    expect(text("tbody td:first-child")).toEqual(["ASK-4","ASK-5"]);
+    await foldTo(root,"for-later",true);
+    expect(text("a.nr .w > b")).toEqual(["Question 3?"]);
   });
 
   it("a row opens its detail: its link is the row's own address, which is the page of one ask", async () => {
     render(<Needs data={made()} route={at} again={() => {}} />, root);
     await openAll(root);
-    expect(hrefs("a.nr")).toEqual(["/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-4", "/p/lantern/needs/ASK-5", "/p/lantern/needs/ASK-3"]);
+    expect(hrefs("tbody td:first-child a,a.nr")).toEqual(["/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-4", "/p/lantern/needs/ASK-5", "/p/lantern/needs/ASK-3"]);
     const route = parse("/p/lantern/needs/ASK-1", "");
     expect([route.name, route.product, route.thing]).toEqual(["need", "lantern", "ASK-1"]);
     expect(pageFile(route.name)).toBe("Need");
     expect(parse("/p/lantern/needs/FEA-1", "").name).toBe("notfound");
   });
 
-  it("'Yours to confirm' is one Section under the list, folded on arriving and opened by its header; it is the first, and open, only where nothing else is drawn", async () => {
+  it("'Decisions and variations' is one Section under the list, folded on arriving and opened by its header; it is the first, and open, only where nothing else is drawn", async () => {
     render(<Needs data={made()} route={at} again={() => {}} />, root);
     expect(root.querySelector(".ph")).toBeNull();
     expect(root.querySelectorAll(".tovet").length).toBe(0);
@@ -113,9 +101,9 @@ describe("what needs him: the list", () => {
     render(null, root);
     window.localStorage.clear();
     render(<Needs data={made()} route={parse("/p/lantern", "?v=2&tab=needs")} again={() => {}} />, root);
-    expect(openSections(root)).toEqual(["pauses-work"]);
+    expect(openSections(root)).toEqual([]);
     await openAll(root);
-    expect(root.querySelectorAll("a.nr").length).toBe(4);
+    expect(root.querySelectorAll("tbody tr,a.nr").length).toBe(4);
     // With no ask at all it is the only Section, and so the one open.
     render(null, root);
     window.localStorage.clear();
@@ -131,25 +119,22 @@ describe("what needs him: the list", () => {
     const data = made();
     data.asks = [];
     render(<Needs data={data} route={at} again={() => {}} />, root);
-    expect(text(".needs .fine")).toEqual(["Nothing is in this list. What ran on a default, and what changed, is under Yours to confirm."]);
-    expect(hrefs(".needs .fine a")).toEqual(["#yours-to-confirm"]);
+    expect(text(".needs .fine")).toEqual(["Nothing pending."]);
     render(<Needs data={made()} route={at} again={() => {}} />, root);
     expect(root.querySelector(".needs .fine")).toBeNull();
   });
 
-  it("lists under 'Yours to confirm' each choice that ran on a default, with its default, and the changes he has not seen", async () => {
+  it("lists under 'Decisions and variations' each choice that ran on a default, with its default, and the changes he has not seen", async () => {
     render(<Needs data={made()} route={at} again={() => {}} />, root);
     await foldTo(root, VET, true);
-    expect(text('section.sec[data-section="' + VET + '"] .sech')).toEqual(["▾Yours to confirm · 2 choices ran on a default"]);
+    expect(text('section.sec[data-section="' + VET + '"] .sech')).toEqual(["▾Decisions and variations · 2 choices ran on a default"]);
     expect(text(".vr.pick > b")).toEqual(["ASK-2", "ASK-6"]);
     expect(text(".vr.pick .qn")).toEqual(["Sort by title or by date added?", "Show the cover?"]);
     expect(text(".vr.pick .df")).toEqual(["Default: By date added", "Default: Yes"]);
     expect(text(".vr.pick .fe")).toEqual(["FEA-9", ""]);
     expect(text(".vr.pick .acts button")).toEqual(["Keep", "Keep"]);
     expect(hrefs(".vr.pick .acts a")).toEqual(["/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-6"]);
-    expect(text("a.vr .qn")).toEqual(["3 changes you have not seen"]);
-    expect(text("a.vr .df")).toEqual(["5 not confirmed by you"]);
-    expect(hrefs("a.vr")).toEqual(["/p/lantern/changed"]);
+    expect(hrefs("a.vr")).toEqual([]);
   });
 
   it("never counts what is his to confirm: the Sections and the banner's number hold whatever is listed there", async () => {
@@ -163,14 +148,14 @@ describe("what needs him: the list", () => {
         root,
       );
       await openAll(root);
-      return [text("#banner .need .mv")[0], text("#banner .need .mw")[0], text("section.sec .sech").join(" | "), text("a.nr .n").length];
+      return [text("#banner .need .mv")[0], text("#banner .need .mw")[0], text("section.sec .sech").join(" | "), text("tbody tr,a.nr").length];
     };
     data.frame.banner!.needs = { open: 3, holding: 1, href: "/p/lantern/needs" };
     const withVet = await drawn();
-    expect(withVet).toEqual(["3", "1 pauses work", "▾Pauses work · 1 | ▾Pauses nothing · 2 | ▾For later · 1 | ▾Yours to confirm · 2 choices ran on a default", 4]);
+    expect(withVet).toEqual(["3", "1 pauses work", "▾For later · 1 | ▾Decisions and variations · 2 choices ran on a default", 4]);
     data.vet = { defaults: [], changes: { not_seen: 0, not_vetted: 0, href: "/p/lantern/changed" }, variations: [], brought: null };
-    expect(await drawn()).toEqual(["3", "1 pauses work", "▾Pauses work · 1 | ▾Pauses nothing · 2 | ▾For later · 1 | ▾Yours to confirm · no choice is left to confirm", 4]);
-    expect(text("a.vr .qn")).toEqual(["No change you have not seen"]);
+    expect(await drawn()).toEqual(["3", "1 pauses work", "▾For later · 1 | ▾Decisions and variations · no choice is left to confirm", 4]);
+    expect(text("a.vr .qn")).toEqual([]);
   });
 
   it("'Keep' marks the choice vetted by him and reads the list again", async () => {
@@ -196,23 +181,19 @@ describe("what needs him: the list", () => {
 
   it("a Section he opens stays open on his next visit, and one he closes stays closed", async () => {
     render(<Needs data={made()} route={at} again={() => {}} />, root);
-    await foldTo(root, "pauses-nothing", true);
-    await foldTo(root, "pauses-work", false);
-    expect(openSections(root)).toEqual(["pauses-nothing"]);
-    render(null, root);
-    render(<Needs data={made()} route={at} again={() => {}} />, root);
-    expect(openSections(root)).toEqual(["pauses-nothing"]);
-    expect(text("a.nr .n")).toEqual(["2", "3"]);
-    expect(root.querySelector('section.sec[data-section="pauses-nothing"] button.secw')?.getAttribute("aria-expanded")).toBe("true");
+    await foldTo(root,"for-later",true);
+    render(null,root);
+    render(<Needs data={made()} route={at} again={()=>{}}/>,root);
+    expect(openSections(root)).toEqual(["for-later"]);
+    expect(text("a.nr .n")).toEqual(["4"]);
   });
 
   it("a group with no row is not drawn, and the first one drawn is the one open", () => {
     const data = made();
     data.asks = data.asks.filter((row) => !(row.state === "open" && row.holds));
     render(<Needs data={data} route={at} again={() => {}} />, root);
-    expect(sections(root)).toEqual(["pauses-nothing", "for-later", VET]);
-    expectOneFirst(root);
-    expect(openSections(root)).toEqual(["pauses-nothing"]);
+    expect(sections(root)).toEqual(["for-later",VET]);
+    expect(text("tbody td:last-child")).toEqual(["Can wait","Can wait"]);
   });
 
   it("says a record that takes no change in one line at the head of what needs him, with the way to its history; nothing while it is kept", () => {
@@ -225,11 +206,11 @@ describe("what needs him: the list", () => {
     expect(alert?.getAttribute("role")).toBe("alert");
     expect(alert?.textContent).toContain("The remote cannot be reached.");
     expect(hrefs(".recalert a")).toEqual(["/p/lantern/history"]);
-    expect(alert?.nextElementSibling?.matches("section.sec")).toBe(true);
+    expect(alert?.nextElementSibling?.matches("h1")).toBe(true);
     data.frame.banner!.record = { ...data.frame.banner!.record, state: "remote_moved" };
     render(<Needs data={data} route={at} again={() => {}} />, root);
     expect(text(".recalert a")).toEqual(["See both ends and rule which stands"]);
-    // Said once, at the head: not again inside "Yours to confirm".
+    // Said once, at the head: not again inside "Decisions and variations".
     expect(root.querySelectorAll(".recalert").length).toBe(1);
   });
 

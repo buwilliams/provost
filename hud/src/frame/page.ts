@@ -30,6 +30,8 @@ export interface Tab {
 
 /** What the navigation bar under the banner holds for a page: its tabs at the left, and at the right the variations of the thing in view. */
 export interface NavDef {
+  linesOnly?: boolean;
+  runs?: {count:number;attention:boolean};
   /** The tabs, the first first. A page with one view gives one tab: its own name. */
   tabs: readonly [Tab, ...Tab[]];
   /** The first tab's link names itself too (`?tab=`): for a page whose bare address may open another tab (Changed). */

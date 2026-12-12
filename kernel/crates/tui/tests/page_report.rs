@@ -76,7 +76,7 @@ fn the_report_says_progress_spent_time_velocity_and_what_it_rests_on() {
         walk.keys("293");
         assert_eq!(walk.app.address(), REPORT);
         assert_eq!(Place::parse(walk.app.address()).name, RouteName::Report);
-        assert_eq!(walk.line_one(), "Products > Lantern > More > The report");
+        assert_eq!(walk.line_one(), "Products > Lantern > Settings > The report");
         let all = whole(walk);
         // The figures that follow the clock are read by what does not move within a day.
         for said in [
@@ -112,7 +112,7 @@ fn the_report_says_progress_spent_time_velocity_and_what_it_rests_on() {
         assert_eq!(walk.app.address(), "/p/lantern/cost");
         esc_is_one_level(walk);
         esc_is_one_level(walk);
-        assert_eq!(walk.way(), ["Products", "Lantern", "More"]);
+        assert_eq!(walk.way(), ["Products", "Lantern", "Settings"]);
     });
 }
 
@@ -148,7 +148,7 @@ fn the_report_is_given_again_as_it_stood_at_a_change() {
     // The same report, asked at its change: another level, named so.
     walk.keys("4").holds();
     assert_eq!(walk.app.address(), "/p/lantern/report?at=10");
-    assert_eq!(walk.way(), ["Products", "Lantern", "More", "The report", "The report at change 10"]);
+    assert_eq!(walk.way(), ["Products", "Lantern", "Settings", "The report", "The report at change 10"]);
     walk.sees("This is an earlier report.").sees(" 4 The report as it stands now");
     esc_is_one_level(&mut walk);
     assert_eq!(walk.app.address(), REPORT);
@@ -159,6 +159,6 @@ fn the_report_is_given_again_as_it_stood_at_a_change() {
     // The report as it stands now is already on his way: the way is cut back to it.
     walk.open_item("The report as it stands now");
     assert_eq!(walk.app.address(), REPORT);
-    assert_eq!(walk.way(), ["Products", "Lantern", "More", "The report"]);
+    assert_eq!(walk.way(), ["Products", "Lantern", "Settings", "The report"]);
     says(&walk, ", at change 10.");
 }

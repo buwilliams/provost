@@ -115,7 +115,7 @@ describe("Configure", () => {
     expect(text('section.sec[data-section="product"] p.hint')).toEqual(["Change a row here, or say it to the Provost Agent: both change the same rows."]);
     // The words open "Provost Agent".
     expect(text("p.hint .tell-link")).toEqual(["Provost Agent"]);
-    expect(text("#navbar .tabs a")).toEqual(["Budget and dates", "Outcomes2", "Releases3", "Features4", "Tasks2", "What stands1", "Documents"]);
+    expect(text("#navbar .tabs a")).toEqual(["Budget and dates", "Outcomes2", "Releases3", "Features4", "Tasks2", "Standing instructions1", "Documents"]);
     expect([...root.querySelectorAll("#navbar .tabs a")].map((a) => a.getAttribute("href"))).toEqual([
       "/p/lantern/configure",
       "/p/lantern/configure?tab=outcomes",

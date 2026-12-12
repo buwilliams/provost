@@ -44,7 +44,7 @@ fn opening_a_screen_he_already_came_by_cuts_the_way_back_to_it() {
     let world = support::lantern();
     let mut walk = world.phone();
     walk.keys("29");
-    assert_eq!(walk.way(), ["Products", "Lantern", "More"]);
+    assert_eq!(walk.way(), ["Products", "Lantern", "Settings"]);
     walk.open_item("History");
     assert_eq!(walk.way().len(), 4);
     // A cross-link to the Product he came by: the way never loops.
@@ -92,7 +92,7 @@ fn a_key_pressed_while_a_screen_is_being_read_is_given_to_the_new_screen() {
         walk.app.event(Event::Key(KeyEvent::new(KeyCode::Char(key), KeyModifiers::NONE)), false);
     }
     walk.settle();
-    assert_eq!(walk.way(), ["Products", "Lantern", "More"]);
+    assert_eq!(walk.way(), ["Products", "Lantern", "Settings"]);
     walk.sees("From outside");
     // Esc and a digit together, the same.
     for key in [KeyCode::Esc, KeyCode::Char('3')] {

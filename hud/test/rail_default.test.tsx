@@ -144,19 +144,16 @@ describe("the rail by default", () => {
 describe("the rail folded, in the stylesheet", () => {
   const src = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
   const css = readFileSync(join(src, "frame", "rail.css"), "utf8");
-  const sheet = readFileSync(join(src, "style.css"), "utf8");
+  const sheet = readFileSync(join(src,"frame","overview.css"),"utf8");
 
   it("takes no room: no slim tab is left, and the rail is not drawn", () => {
-    expect(css).toContain('#app[data-talk="folded"]{grid-template-columns:156px minmax(0,1fr) 0;min-width:936px}');
-    expect(css).toContain('#app[data-talk="folded"]{grid-template-columns:148px minmax(0,1fr) 0;min-width:928px}');
+    expect(css).toContain('#app[data-talk="folded"]{grid-template-columns:0 minmax(0,1fr) 0;min-width:0}');
     expect(css).toContain("#talk.folded{display:none}");
     expect(css).not.toContain("34px");
     expect(css).not.toContain("writing-mode");
   });
 
-  it("lets the frame be narrower than with the rail open: the left rail and the page's 780", () => {
-    expect(sheet).toMatch(/#app\{[^}]*min-width:1200px/);
-    expect(156 + 780).toBe(936);
-    expect(148 + 780).toBe(928);
+  it("allows the Product to use the full width without a zoom column",()=>{
+    expect(sheet).toContain("#app{grid-template-columns:0 minmax(0,1fr) 300px;min-width:0");
   });
 });

@@ -339,6 +339,8 @@ pub enum Letter {
     M,
     /// Resume.
     R,
+    /// Features on Overview.
+    T,
     /// Pause.
     U,
     /// Web address.
@@ -358,6 +360,7 @@ impl Letter {
             Letter::H => 'h',
             Letter::M => 'm',
             Letter::R => 'r',
+            Letter::T => 't',
             Letter::U => 'u',
             Letter::W => 'w',
             Letter::X => 'x',

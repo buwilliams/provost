@@ -250,7 +250,7 @@ describe("where the documents stand", () => {
   it("the Product's page lists the way of working and his spec under its vision, and each can be edited there", async () => {
     docsKernel();
     const Product = productPage.View;
-    render(<Product data={productPlace({ doc: ref("vision.md", 2) })} route={parse("/p/lantern", "")} again={() => {}} />, root);
+    render(<Product data={productPlace({ doc: ref("vision.md", 2) })} route={parse("/p/lantern", "?tab=settings")} again={() => {}} />, root);
     // Folded until he asks: nothing is read for it before.
     const other = 'section.sec[data-section="other-documents"]';
     expect(text(other + " .secw .t")).toEqual(["Other documents"]);
@@ -267,7 +267,7 @@ describe("where the documents stand", () => {
     await until("it is closed", () => root.querySelector(other + " .vd") === null);
     // The vision is a Section of its own, closed until he opens it; its text is not read before.
     expect(root.querySelector('section.sec[data-section="vision"] .doc.md')).toBeNull();
-    fold(root, "vision");
+    render(<Product data={productPlace({ doc: ref("vision.md", 2) })} route={parse("/p/lantern", "?tab=vision")} again={() => {}} />, root);
     await until("the vision", () => root.querySelector('section.sec[data-section="vision"] .doc.md') !== null);
     expect(root.querySelector('section.sec[data-section="vision"] button.docedit')).not.toBeNull();
   });

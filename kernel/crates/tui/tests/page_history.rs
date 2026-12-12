@@ -103,7 +103,7 @@ fn history_is_one_menu_and_every_change_is_a_row_newest_first() {
         walk.keys("292").holds();
         assert_eq!(walk.app.address(), HISTORY);
         assert_eq!(Place::parse(walk.app.address()).name, RouteName::History);
-        assert_eq!(walk.line_one(), "Products > Lantern > More > History");
+        assert_eq!(walk.line_one(), "Products > Lantern > Settings > History");
         walk.sees("Every change to the record");
         says(walk, "Newest first. Each row is one change; none is ever rewritten.");
         walk.sees_no("was moved by another hand");
@@ -155,7 +155,7 @@ fn history_is_one_menu_and_every_change_is_a_row_newest_first() {
         esc_is_one_level(walk);
         esc_is_one_level(walk);
         esc_is_one_level(walk);
-        assert_eq!(walk.way(), ["Products", "Lantern", "More"]);
+        assert_eq!(walk.way(), ["Products", "Lantern", "Settings"]);
     });
 }
 

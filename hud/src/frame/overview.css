@@ -1,0 +1,120 @@
+/* Product navigation takes the place of the zoom column. */
+#app{grid-template-columns:0 minmax(0,1fr) 300px;min-width:0;height:100dvh}
+@media(max-width:1340px){#app{grid-template-columns:0 minmax(0,1fr) 272px}}
+#where{width:100%}
+#where .lbl,#where .t-fold i{display:none}
+#where .mark{width:auto;padding-inline:20px}
+#where .crumbs{overflow:visible}
+#where .crumbs a{overflow:hidden;text-overflow:ellipsis}
+#where .jump{position:relative}
+#where .jump summary{cursor:pointer;list-style:none;color:var(--fm);padding:4px}
+#where .jump div{position:absolute;background:var(--frame);padding:6px;min-width:190px;top:100%;left:-48px;border-radius:6px;box-shadow:var(--shadow-menu)}
+#where .jump a{display:block;padding:9px 14px;color:var(--ft)}
+#where .jump a:hover{background:var(--fplate)}
+#space .main{padding:24px clamp(16px,2.6vw,48px) 36px}
+.productnav{display:flex;gap:clamp(14px,1.7vw,30px);margin-inline:clamp(16px,2.6vw,48px);border-bottom:1px solid var(--line);overflow:auto;flex:none}
+.productnav a{font-size:14px;line-height:48px;white-space:nowrap;text-decoration:none;color:var(--ink);border-bottom:2px solid transparent}
+.productnav a:last-child{margin-left:auto}
+.productnav a[aria-current],.productnav a:hover{border-color:var(--ink);font-weight:600}
+#space #navbar:has(.lines:only-child){min-height:0;background:none;border:0}
+#space #navbar .lines:only-child .none{display:none}
+#space #navbar:has(.tabs:only-child a:only-child){display:none}
+.overviewHead,.tools,.requestSummary,.workActions,.turn,.finders{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.overviewHead{margin-bottom:16px}
+.overviewHead .tools,.overviewHead>button.add{margin-left:auto}
+.main .overviewHead h1,.main>h1{font:normal 37px/1.12 Georgia,serif;margin:0}
+.main .btn,.main .add,.prefs a{display:inline-block;font:600 13px/1.3 var(--sans);padding:8px 12px;border:1px solid var(--ctl);border-radius:7px;text-decoration:none;color:var(--ink);background:var(--sur);cursor:pointer}
+.main .btn:hover,.main .add:hover,.prefs a:hover{background:var(--hover)}
+.main .btn.p,.main .add,.main .btn[aria-current=page],.overviewHead .seedev{background:var(--ink);color:var(--sur)}
+.main button:disabled{opacity:.65;cursor:default}
+.main .purpose{font-size:17px;margin:0 0 22px;color:var(--ink2)}
+.scoreboard,.requestSummary,.prefs,.tablebox{border:1px solid var(--line);border-radius:10px;background:var(--sur);margin-bottom:18px;overflow:hidden}
+.scoreboard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line)}
+.scoreboard>*{background:var(--sur);padding:20px 24px;position:relative}
+.scoreboard a,.rows .strip a{text-decoration:none;color:inherit}
+.scoreboard>div a:after,.rows .strip .name a:after{content:"";position:absolute;inset:0}
+.scoreboard>*:hover,.rows .strip>a:hover,.rows .strip>.subj:hover{background:var(--tint)}
+.scoreboard .mh,.rows .mh{font:700 11px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2)}
+.scoreboard .mv{font:650 clamp(22px,1.9vw,32px)/1.3 var(--sans);margin:6px 0;letter-spacing:-.03em;white-space:normal}
+.scoreboard .mv small{font:400 14px var(--sans);letter-spacing:0;color:var(--ink2)}
+.scoreboard .mw{font-size:14px;margin:4px 0 8px;white-space:normal;color:var(--ink2)}
+.scoreboard progress{width:100%;height:8px;accent-color:var(--wood)}
+.scoreboard svg{max-width:100%}
+.requestSummary{padding:18px 24px;justify-content:space-between;color:var(--ink2)}
+.requestSummary h2{font:normal 23px Georgia,serif;margin:0 0 4px;color:var(--ink)}
+.main .prefs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px}
+.prefs a{border-radius:0;border:0;border-bottom:1px solid var(--line2);padding:18px}
+.prefs a:after{content:"›";float:right}
+.workActions,.finders{margin:14px 0}
+.turn{justify-content:flex-end}
+.finders input{background:var(--sur);color:var(--ink);padding:9px 12px;border:1px solid var(--ctl);border-radius:6px;font:inherit;max-width:100%}
+.collection .sr{position:absolute;clip-path:inset(50%);height:1px;width:1px}
+.tablebox{overflow:auto}
+.collection table{width:100%;border-collapse:collapse;table-layout:auto}
+.collection table :is(th,td){padding:0;text-align:left;white-space:normal;font-size:14px;border-bottom:1px solid var(--line2)}
+.collection th button{background:none;font:600 13px var(--sans);cursor:pointer;border:0;color:var(--ink2);white-space:nowrap}
+.collection td a,.collection th button{display:block;padding:14px 15px;color:inherit;text-decoration:none}
+.collection td:first-child a{font:600 13px monospace;white-space:nowrap;color:var(--ink2)}
+.collection td:nth-child(2){font-weight:600}
+.collection tbody tr:hover,.collection th{background:var(--tint)}
+.rows .strip .subj{position:relative}
+.rows .strip .subj a:not(.name a){position:relative}
+#talk .t-h b{font:normal 21px Georgia,serif}
+@media(max-width:960px){
+ #app:not([data-talk=folded]){grid-template-columns:0 minmax(0,1fr) 0}
+ #talk:not(.folded){position:absolute;z-index:15;right:0;top:44px;bottom:0;width:min(100%,var(--talk-w,360px));box-shadow:var(--shadow-menu)}
+ .rows .strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .rows .strip .subj,.rows .strip .need,.rows .strip .wide{grid-column:1/-1}
+}
+@media(max-width:650px){
+ #where .mark,#where .standin{display:none}
+ #where .crumbs{gap:3px;margin-left:8px}
+ #where .right{gap:6px}
+ .scoreboard>*{padding:12px 8px}
+ .scoreboard .mh{font-size:10px;letter-spacing:0}
+ .scoreboard .mv{font-size:18px}
+ .scoreboard .mv small,.scoreboard .mw{display:block;font-size:12px}
+ .overviewHead .tools{margin-left:0}
+ .collection table,.collection tbody,.collection thead,.collection tr{display:block}
+ .collection thead tr{display:flex;overflow:auto}
+ .collection tbody tr{border-bottom:1px solid var(--line);padding:8px 0}
+ .collection table td{display:flex;border:0;align-items:baseline;padding:0 12px;gap:8px}
+ .collection td:before{content:attr(data-name);min-width:32%;color:var(--mut);font:12px var(--sans)}
+ .collection td a{padding:5px 0;overflow-wrap:anywhere;flex:1}
+}
+#where .sr,.specFile{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
+#talk .sayrow textarea{order:-1}
+#talk .sayrow .send{border-radius:50%;font-size:18px;background:var(--ink);color:var(--sur)}
+#talk .sayrow .send:disabled{opacity:.5}
+
+#space .main button.add,#space .main .btn.p,#space .main .overviewHead .seedev{background:var(--ink);color:var(--on)}
+
+.collection td small{display:block;color:var(--mut)}.collection td .halt{margin-left:8px}.collection table.hist td a,.collection table.runs td a{display:inline;padding:0}.collection table.hist td,.collection table.runs td{padding:10px}
+
+#space .main .add{height:auto}.collection td a.vcount{display:inline-block;padding:4px}.productnav a.destination:nth-child(8){margin-left:auto}.productnav a.stopmark{margin-left:0}.collection table.runs td.n{white-space:nowrap}
+
+.main .add{box-sizing:border-box}.rows .strip .mh{white-space:normal}.rows .strip .name i{display:none}
+@media(max-width:650px){
+ .collection table:is(.hist,.runs) :is(td,tr,tbody){display:revert}
+ .collection table:is(.hist,.runs){display:table;min-width:670px}
+ .collection table:is(.hist,.runs) thead{display:table-header-group}
+ .collection table:is(.hist,.runs) td:before{content:none}
+ #where .crumbs a{min-width:24px}
+ .rows .strip .mv{font-size:18px;white-space:normal}
+ .rows .strip .m svg{max-width:100%}
+ .rows .strip .m{padding:10px}
+ .rows .strip .mh{font-size:10px}
+}
+
+@media(max-width:650px){
+ .main section.sec>.sechr{flex-wrap:wrap;height:auto;gap:6px;padding-bottom:8px}
+ .main section.sec>.sechr>.sech{flex-basis:100%}
+ .main section.sec>.sechr>.secr{max-width:100%;flex-wrap:wrap;gap:6px}
+ .main section.sec>.sechr>.secr .add{padding:8px;font-size:12px}
+ .main .scoreboard .mh,.main .rows .strip .mh{font-size:10px;letter-spacing:0;white-space:normal;line-height:1.3;height:auto}
+ .main .scoreboard .mv small{font-size:11px}
+ .main .collection tbody td:before{min-width:0;flex:0 0 28%}
+ .main .collection tbody td a{min-width:0}
+ .main .scoreboard a{overflow-wrap:anywhere}
+}

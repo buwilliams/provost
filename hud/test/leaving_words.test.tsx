@@ -50,10 +50,10 @@ describe("the verdict", () => {
 
   it("is one sentence at the head of the page, for each of the four", () => {
     const said: Record<Leaving["verdict"], string> = {
-      nothing_runs: "Safe to leave. Nothing is running, and nothing starts without your word.",
-      runs_within_limits: "Safe to leave. The work goes on, inside the budget and your limits.",
+      nothing_runs: "Nothing is running, and nothing starts without your word.",
+      runs_within_limits: "The work goes on, inside the budget and your limits.",
       runs_without_limit: "No limit is set. The work goes on, and nothing stops the spending.",
-      waits_on_you: "Safe to leave. What is left needs you; nothing runs until you answer.",
+      waits_on_you: "What is left needs you; nothing runs until you answer.",
     };
     expect(VERDICT).toEqual(said);
     for (const verdict of Object.keys(said) as Leaving["verdict"][]) {
@@ -67,7 +67,7 @@ describe("the verdict", () => {
   it("does not say nothing is left where the agents paused what is left", () => {
     const parked = work({ parked_features: 2, features_left: 2 });
     expect(verdictWords({ verdict: "nothing_runs", work: parked, stops: [stop("paused_by_agents", { holds_now: true })] }, "UTC")).toBe(
-      "Safe to leave. Nothing is running: the agents parked 2 Features, and nothing starts them again by itself.",
+      "Nothing is running: the agents parked 2 Features, and nothing starts them again by itself.",
     );
   });
 
@@ -75,7 +75,7 @@ describe("the verdict", () => {
     const heard = Date.UTC(2026, 2, 21, 23, 26);
     const loft = work({ waiting: 1, machine: { id: "mac-1", name: "the loft", here: false, state: "not_heard" } });
     expect(verdictWords({ verdict: "nothing_runs", work: loft, stops: [stop("machine_not_heard", { holds_now: true, at_ms: heard })] }, "UTC")).toBe(
-      "Safe to leave. Nothing runs: the loft is not heard from since 23:26.",
+      "Nothing runs: the loft is not heard from since 23:26.",
     );
     // Ready work with no session at it is not "held" by anything: Provost starts the next session itself, and the page says so.
     const owed = work({ owed: { ready: 1, his: 0, stopped: 0, idle_sessions: 0, last_end_ms: null } });

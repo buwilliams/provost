@@ -57,8 +57,8 @@ fn what_provost_made_of_a_product_brought_in_is_read_confirmed_and_the_confirmin
 
     // The Product's own screen says nothing of it in a sentence: line 2 and the way to it carry "to confirm".
     walk.go("/p/thimble").holds();
-    assert!(walk.lines()[1].ends_with(" · 1 to confirm") && walk.lines()[2].is_empty(), "{}", walk.text());
-    walk.sees(" 9 More · to confirm").sees_no("What Provost made of it:");
+    assert!(walk.lines()[1].ends_with(" · 1 to confirm") && walk.lines()[2].starts_with("Features · "), "{}", walk.text());
+    walk.sees(" 9 Settings · to confirm").sees_no("What Provost made of it:");
     walk.keys("9").holds();
     walk.sees(" 8 What Provost made of it · to confirm").sees(" 9 Record · ");
     walk.keys("8").holds();

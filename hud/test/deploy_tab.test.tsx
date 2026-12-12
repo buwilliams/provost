@@ -54,13 +54,9 @@ function draw(deploy: Deploy | undefined, lines: LineRow[] = [mainLine()], more:
 }
 
 describe("the Deploy tab of a Product", () => {
-  it("is the sixth tab, after Runs, at ?tab=deploy, with Deploy in the breadcrumb", () => {
+  it("keeps the Deploy deep link under Releases",()=>{
     draw(lanternDeploy());
-    expect(text("#navbar .tabs a").slice(0, 6)).toEqual(["Product", "Outcomes", "Releases", "Features", "Runs", "Deploy"]);
-    // After it stand the four the banner's cells open (item 273).
-    expect(text("#navbar .tabs a").slice(6)).toEqual(["Velocity", "Pace", "Estimate", "Needs you"]);
-    expect(text("#navbar .tabs a.on")).toEqual(["Deploy"]);
-    expect(root.querySelector("#navbar .tabs a.on")!.getAttribute("href")).toBe("/p/lantern?tab=deploy");
+    expect(text(".productnav [aria-current]")).toEqual(["Releases"]);
     const crumbs = crumbsOf(frame([PRODUCTS, LANTERN]), parse("/p/lantern", SEARCH));
     expect(crumbs.map((part) => part.label)).toEqual(["Products", "Lantern", "Deploy"]);
     expect(crumbs[2]!.tab).toBe(true);
@@ -147,7 +143,7 @@ describe("the Deploy tab of a Product", () => {
     draw({ ...deploy, bars: [deploy.bars[0]!, { ...deploy.bars[1]!, standing: "red", checks: jobs }, deploy.bars[2]!] });
     expect(said("dev").slice(0, 3)).toEqual(["red", "9b1d3e5a2 of 3 jobs · 09:18 · “Share a list by its link” did not pass", "on DEV: 9b1d3e5asince 09:20 · lantern-dev.test"]);
     // Provost shows the red and refuses nothing: the way to DEV is still there.
-    expect(text(".sub.serves .sa button", rowOf("dev"))).toEqual(["See it on DEV"]);
+    expect(text(".sub.serves .sa button", rowOf("dev"))).toEqual(["Show on DEV"]);
   });
 
   it("says a DEV that did not answer, with the kernel's reason and when it asked", () => {
@@ -220,7 +216,7 @@ describe("the Product's variations, under DEV", () => {
     expect(rows[0]!.querySelector("a.vact.put")!.getAttribute("href")).toBe("/p/lantern?tab=deploy&put=2");
     // B is on DEV and ready: see it, what it costs and has cost, the way off, and choosing it.
     expect(text(".tag.ready", rows[1]!)).toEqual(["ready to check"]);
-    // Its button names the variation: the main line's own "See it on DEV" stands a few lines above, for another DEV.
+    // Its button names the variation: the main line's own "Show on DEV" stands a few lines above, for another DEV.
     expect(text(".dvh button", rows[1]!)).toEqual(["See B on DEV"]);
     expect(text(".dvs > span", rows[1]!)).toEqual(["about $24.00 a month ~", "Take it off DEV"]);
     expect(clean(rows[1]!.querySelector(".vs")!.textContent)).toBe("1 run at work · $0.92 so far on DEV ~");
@@ -328,7 +324,7 @@ describe("the empty states of the Deploy tab", () => {
     draw(undefined);
     expect(sections(root)).toEqual(["bars", "machines"]);
     expect(factOf(root, "bars")).toBe("not given by this Provost");
-    expect(text("#navbar .tabs a.on")).toEqual(["Deploy"]);
+    expect(text(".productnav [aria-current]")).toEqual(["Releases"]);
   });
 });
 
@@ -365,7 +361,7 @@ describe("the read of the Product's page", () => {
     stood.asked.length = 0;
     await productPage.read(parse("/p/lantern", "?tab=runs"));
     await productPage.read(parse("/p/lantern", ""));
-    expect(stood.asked).toEqual(["/api/place?product=lantern", "/api/place?product=lantern"]);
+    expect(stood.asked).toEqual(["/api/place?product=lantern", "/api/place?product=lantern","/api/measures?product=lantern"]);
   });
 
   it("reads the page as an older Provost gives it where that Provost refuses 'deploy', with the machines from its cost figure", async () => {
@@ -386,7 +382,7 @@ describe("the read of the Product's page", () => {
     // Drawn, the tab stands with its navigation bar, says what this Provost does not give, and lists the machines.
     window.history.replaceState(null, "", "/p/lantern" + SEARCH);
     render(<Whole def={productPage} data={{ ...data, frame: frame([PRODUCTS, LANTERN]) }} route={parse("/p/lantern", SEARCH)} />, root);
-    expect(text("#navbar .tabs a.on")).toEqual(["Deploy"]);
+    expect(text(".productnav [aria-current]")).toEqual(["Releases"]);
     expect(sections(root)).toEqual(["bars", "machines"]);
     expect(factOf(root, "machines")).toBe("1 up · 1 down · ~$7.11 so far");
     await foldTo(root, "machines", true);

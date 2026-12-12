@@ -76,7 +76,7 @@ fn under_tmux_the_reports_copy_does_not_say_copied() {
             } else {
                 walk.open_item("Lantern");
                 walk.keys("93");
-                assert_eq!(walk.way(), ["Products", "Lantern", "More", "The report"], "{what}");
+                assert_eq!(walk.way(), ["Products", "Lantern", "Settings", "The report"], "{what}");
             }
             walk.open_item("Copy");
             let copied = walk.app.copied.clone().unwrap_or_else(|| panic!("{what}: nothing was sent"));

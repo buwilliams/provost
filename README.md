@@ -28,7 +28,7 @@ Suppose you're building a reading app. You asked for one thing.
 
 > A reader can share a book with a friend in under a minute.
 
-The heads-up display (HUD) shows all your projects in your browser or terminal.
+The heads-up display (HUD) shows all your projects in your browser or terminal. [Explore the HUD](docs/hud/README.md#using-the-hud-in-060).
 
 ![Provost showing example products, progress, completion estimates and decisions waiting for you](docs/readme/hud.png)
 

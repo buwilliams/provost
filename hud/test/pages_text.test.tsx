@@ -48,11 +48,11 @@ describe("words from the record are drawn as text", () => {
     });
     // On every tab: its name and its text above the tabs. Then the names the tab lists.
     render(<productPage.View data={data} route={parse("/p/lantern", "")} again={nothing} />, root);
-    drawnAsText(3);
+    drawnAsText(2);
     for (const tab of ["outcomes", "releases", "features"]) {
       render(<productPage.View data={data} route={parse("/p/lantern", "?tab=" + tab)} again={nothing} />, root);
       await tick();
-      drawnAsText(3);
+      drawnAsText(1);
     }
   });
 
@@ -105,7 +105,7 @@ describe("words from the record are drawn as text", () => {
     const data = needsRead([ask(1, { holds: true, question: EVIL, default: EVIL, means: EVIL, raised_by: EVIL, thing: { kind: "product", id: "lantern", name: EVIL, href: "/p/lantern" } })]);
     render(<needsPage.View data={data} route={parse("/p/lantern/needs", "")} again={nothing} />, root);
     drawnAsText(3);
-    expect(root.querySelector(".nr .w > b")?.textContent).toBe(EVIL);
+    expect(root.querySelector("tbody td:nth-child(2) a")?.firstChild?.textContent).toBe(EVIL);
   });
 
   it("a history row's cause, command, who, and what changed", () => {

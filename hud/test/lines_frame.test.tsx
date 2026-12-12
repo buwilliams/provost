@@ -1,3 +1,4 @@
+import {Banner} from "../src/frame/Banner";
 // The frame names the line in view: the breadcrumb, the rail's stop, "About" on the right, and, for a Product's
 // variation, the banner. And no page tests a line's number against 1 any more. Made-up data only.
 
@@ -41,7 +42,7 @@ async function draw(f: ReturnType<typeof frame>, address: [string, string]): Pro
   kernelOf({ "GET /api/conversation": () => conversation([]) });
   render(
     <Shell frame={f} live={true} out={null} into={null} route={parse(address[0], address[1])}>
-      <p>the page</p>
+      {f.banner&&<Banner banner={f.banner} zone={f.zone}/>}<p>the page</p>
     </Shell>,
     root,
   );
@@ -55,9 +56,6 @@ describe("the frame, with a variation in view", () => {
     expect(text(".crumbs a")).toEqual(["Products", "Lantern", "OUT-2", "REL-2", "FEA-9 · A"]);
     // The breadcrumb and the rail keep the line in view as he moves: the addresses are the kernel's, with v.
     expect(hrefs(".crumbs a")).toEqual(["/", "/p/lantern?v=4", "/p/lantern/o/OUT-2?v=4", "/p/lantern/r/REL-2?v=4", "/p/lantern/f/FEA-9?v=4"]);
-    expect(text("#stops li.here em")).toEqual(["FEA-9 · A"]);
-    expect(text("#stops li.passed em")).toEqual(["All Products", "Lantern", "OUT-2", "REL-2"]);
-    expect(hrefs("#stops li.passed a.s")).toEqual(["/", "/p/lantern?v=4", "/p/lantern/o/OUT-2?v=4", "/p/lantern/r/REL-2?v=4"]);
     expect(text("#talk .lvb .l1")).toEqual(["AboutFEA-9 · A"]);
     expect(text("#talk .lvb .l2")).toEqual(["the Feature · selected for you"]);
     // The banner is the base line's, and says nothing more.
@@ -69,7 +67,6 @@ describe("the frame, with a variation in view", () => {
     const f = frame(inLine(4, LANTERN, OUT2, REL2, FEA9, TSK8), { line: 4, in_view: { ...A_OF_FEA9, href: "/p/lantern/f/FEA-9?v=4" } });
     await draw(f, ["/p/lantern/t/TSK-8", "?v=4&f=FEA-9"]);
     expect(text(".crumbs a")).toEqual(["Products", "Lantern", "OUT-2", "REL-2", "FEA-9 · A", "TSK-8"]);
-    expect(text("#stops li.here em")).toEqual(["TSK-8"]);
     expect(text("#talk .lvb .l1")).toEqual(["AboutTSK-8"]);
     expect(text("#talk .lvb .l2")).toEqual(["the Task · in FEA-9 A · selected for you"]);
   });
@@ -78,7 +75,6 @@ describe("the frame, with a variation in view", () => {
     const f = frame(inLine(2, LANTERN, OUT2), { line: 2, in_view: { ...A_OF_LANTERN, href: "/p/lantern?v=2" }, banner: banner({ of_line: { n: 2, main: false, letter: "A" } }) });
     await draw(f, ["/p/lantern/o/OUT-2", "?v=2"]);
     expect(text(".crumbs a")).toEqual(["Products", "Lantern · A", "OUT-2"]);
-    expect(text("#stops li.passed em")).toEqual(["All Products", "Lantern · A"]);
     expect(text("#banner .subj .name")).toEqual(["Lanternvariation A"]);
     expect(root.querySelector("#banner .of-line")!.getAttribute("title")).toBe("These are the figures of variation A of Lantern.");
     expect(text("#talk .lvb .l2")).toEqual(["the Outcome · in Lantern A · selected for you"]);
@@ -94,7 +90,6 @@ describe("the frame, with a variation in view", () => {
     const f = frame([PRODUCTS, LANTERN, OUT2, REL2, FEA9]);
     await draw(f, ["/p/lantern/f/FEA-9", ""]);
     expect(text(".crumbs a")).toEqual(["Products", "Lantern", "OUT-2", "REL-2", "FEA-9"]);
-    expect(text("#stops li.here em")).toEqual(["FEA-9"]);
     expect(text("#talk .lvb .l1")).toEqual(["AboutFEA-9"]);
     expect(root.querySelector("#banner .of-line")).toBeNull();
     expect(variationInView(f)).toBeNull();

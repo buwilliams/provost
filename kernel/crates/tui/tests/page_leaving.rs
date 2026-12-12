@@ -27,7 +27,7 @@ fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
         walk.keys("271").holds();
         assert_eq!((walk.app.address(), way(walk).as_str()), (LEAVING, "Products > Lantern > Cost and limits > Leaving"));
         // The verdict, and no sentence of the work under it (item 262): the menu says the rest.
-        walk.sees("Safe to leave. The work goes on, inside the").sees_no("Nothing is running.").sees_no("Features are ready");
+        walk.sees("The work goes on, inside the").sees_no("Nothing is running.").sees_no("Features are ready");
         walk.sees(" 5 The record · this machine only");
         assert_eq!(
             items(walk),
@@ -140,7 +140,7 @@ fn the_work_is_paused_and_resumed_by_a_letter_that_asks_first() {
     walk.waits_for("r Resume", 5);
     assert_eq!(paused(&world), true);
     // Paused is line 2's mark, before the figures; no sentence says it.
-    walk.holds().sees("Safe to leave. Nothing is running, and").sees_no("Paused by you since ");
+    walk.holds().sees("Nothing is running, and").sees_no("Paused by you since ");
     assert!(walk.lines()[1].starts_with("paused · "), "{}", walk.text());
     walk.keys("2").holds();
     walk.sees(" 1 Paused by you").sees("If you would rather it worked");
@@ -152,5 +152,5 @@ fn the_work_is_paused_and_resumed_by_a_letter_that_asks_first() {
     walk.keys("1");
     walk.waits_for("u Pause", 5);
     assert_eq!(paused(&world), false);
-    walk.sees("Safe to leave.");
+    walk.sees("The work goes on, inside the budget");
 }

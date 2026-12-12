@@ -1,3 +1,4 @@
+import {SpecFile} from "./SpecFile";
 // A new Product from his words or a spec, and bringing an existing Product in: the one box of each at the glance,
 // the line that says where Provost stands with it, the notice of a Product that is on one machine only, and the
 // box that attaches its remote. He initiates; Provost studies, formalizes and configures; he vets what was made.
@@ -121,7 +122,7 @@ export function refusalWords(error: unknown): string {
 interface BoxProps {
   agents?: AgentChoice[] | undefined;
   close: () => void;
-  made: (made: Made) => void;
+  made: (made: Made, planning?:boolean) => void;
   /** The list is read again: a Product held elsewhere is still added, read only. */
   again: () => void;
 }
@@ -139,6 +140,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
   const [agent, setAgent] = useState("");
   const choice = props.agents?.find((tool) => tool.name === agent) ?? props.agents?.[0];
   const [branch, setBranch] = useState("");
+  const [planning,setPlanning]=useState(false);
   const [halted, setHalted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -158,13 +160,15 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
     if (model.trim()) body.agent_model = model.trim();
     if (agent) body.agent = agent;
     if (branch.trim() !== "") body.main_branch = branch.trim();
-    if (halted) body.halted = true;
+    if (planning||halted) body.halted = true;
     setBusy(true);
     setError(null);
     setFine(null);
     setHeld(false);
     try {
-      props.made(await change<Made>("make", takeOver ? { ...body, take_over: true } : body));
+      const made=await change<Made>("make", takeOver ? { ...body, take_over: true } : body);
+      if(planning)props.made(made,true);
+      else props.made(made);
     } catch (failure) {
       // His words stay in the box: he changes them, or presses again.
       setError(refusalWords(failure));
@@ -191,8 +195,12 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
         <span>{props.aside}</span>
       </div>
       <textarea ref={box} class="ta" aria-label={props.label} placeholder={props.label} value={words} onInput={(e) => setWords(e.currentTarget.value)} />
+      <button type="button" class="btn sm" aria-pressed={planning} disabled={busy} onClick={()=>{setPlanning(!planning);box.current?.focus();}}>Plan with Agent</button>{" "}
+      {planning&&<p class="fine">Start with a rough idea or the location of the existing project. Provost will create the Product paused and open the Agent. Resume when you’re ready for work to start.</p>}
+      <SpecFile append={text=>setWords(old=>old?old+"\n\n"+text:text)}/>
       {props.example !== null && <p class="sub2 eg">For example: &ldquo;{props.example}&rdquo;</p>}
       {choice && (
+        <details class="more"><summary>{choice.shown} · {billing==="subscription"?"Subscription":"Pay as you go"} · Change setup</summary>
         <div class="remote more">
           <label for="make-agent">Coding agent</label>
           <select class="in" id="make-agent" value={agent} disabled={busy} onChange={(e) => { setAgent(e.currentTarget.value); setModel(""); }}>
@@ -211,7 +219,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
             {billing === "subscription" && <p class="sub2">Sign in with your plan. Provost waits and retries when usage resets.</p>}
           </>}
           {(billing === "subscription" ? choice.subscription_notes ?? choice.differs : choice.differs).map((line) => <p key={line} class="sub2">{line}</p>)}
-        </div>
+        </div></details>
       )}
       {props.more === "words" && (
         <details class="more">
@@ -250,7 +258,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
       )}
       <div class="btns">
         <button class="btn p" type="submit" disabled={busy}>
-          {busy ? props.starting : props.start}
+          {busy ? props.starting : planning ? "Create paused and open Agent" : props.start}
         </button>
         <button class="btn" type="button" onClick={props.close}>
           Cancel

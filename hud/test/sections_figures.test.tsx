@@ -262,7 +262,7 @@ describe("Configure", () => {
 
   it("has its seven tabs in the bar, each list with its count; Budget and dates is three Sections, the Product open", async () => {
     await keepsTheRule(configurePage, configure(), "/p/lantern/configure", "configure", ["product", "by-release", "delete"], true);
-    expect(tabs()).toEqual(["Budget and dates (on)", "Outcomes1", "Releases1", "Features1", "Tasks1", "What stands1", "Documents"]);
+    expect(tabs()).toEqual(["Budget and dates (on)", "Outcomes1", "Releases1", "Features1", "Tasks1", "Standing instructions1", "Documents"]);
     expect(factOf(root, "product")).toBe("$699.50 ~ spent");
     expect(factOf(root, "delete")).toBe("cannot be taken back");
   });
@@ -276,9 +276,9 @@ describe("Configure", () => {
     }
   });
 
-  it("What stands: what stands is open; what was lifted, and the standard, DEV and secrets, are closed", async () => {
+  it("Standing instructions: what stands is open; what was lifted, and the standard, DEV and secrets, are closed", async () => {
     await keepsTheRule(configurePage, configure(), "/p/lantern/configure?tab=stands", "configure", ["stands", "lifted", "ones"], true);
-    expect(titles(root)).toEqual(["What stands", "Lifted", "The standard, DEV and secrets"]);
+    expect(titles(root)).toEqual(["Standing instructions", "Lifted", "The standard, DEV and secrets"]);
     window.localStorage.clear();
     await keepsTheRule(configurePage, configure({ lifted: [] }), "/p/lantern/configure?tab=stands", "configure", ["stands", "ones"], true);
   });

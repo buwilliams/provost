@@ -6,6 +6,18 @@ Open a Product to see whether you need to act, how much is complete and when the
 
 See the [current design review](review.md) for the questions behind this revision. The [screen audit](audit.md) covers the [previous walkthrough](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html). This revision puts the specification, evidence and controls on the record they describe. **Runs** is back in the Product tabs. Current activity and individual records still lead directly to the relevant Run.
 
+## Using the HUD in 0.6.0
+
+In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes, completed Features and met Releases. Open a figure to see its records. **Needs you** puts blocking questions first. Select one to answer it or discuss it with the Provost Agent. Use **Activity** to look back at what happened and **Runs** to inspect an agent’s work.
+
+Use the arrow beside a breadcrumb to jump to another screen. The panel icon beside Menu shows or hides the Agent. Drag the panel edge to resize it. The Agent selects the current record for you. Check or change the selection above the message box before sending.
+
+When creating or bringing in a Product, **Load spec** reads a text or Markdown file into the draft. **Plan with Agent** asks you to create a paused Product before opening the conversation. Resume when you want work to begin.
+
+In the terminal, open a Product and press **1** for Needs you, **2** for Activity, **3** for Outcomes, **4** for Releases, **t** for Features or **5** for Runs. **6** opens Measures, **7** opens limits, **8** opens Configure and **9** opens Settings.
+
+The walkthrough below preserves the design study, including scripted conversations, sample measurements and proposed terminal shortcuts. The running HUD uses your own records and the actions the kernel permits.
+
 ## Try the browser prototype
 
 Open [preview.html](preview.html) locally in Chrome. On GitHub, use **Download raw file** first. The single file works offline without starting Provost.
@@ -155,7 +167,7 @@ At 45×20, shorten the labels and drop the charts first. Keep the progress count
 
 The terminal keeps 2 Activity, 3 Outcomes, t Features, 4 Releases, 5 Runs, 7 Limits, 8 Settings and 9 as a second shortcut to Activity. Keep Tab for direction, u for pause or resume, h for halt, c for a session and d for DEV. In a live implementation, preserve existing URLs, permissions, confirmations and scope on both surfaces.
 
-## Before changing the live HUD
+## Questions for further evaluation
 
 - **Evidence.** Both views should use the same kernel records. Keep agent explanations attributed. When the contract has only check text or counts, show those. Never infer a numeric target or a pass from a Run summary. Mark stale records and unknown costs. Opening the HUD should require no agent call.
 - **Scale.** This example has four Outcomes. Try forty. Keep blocked, missed and unverified results discoverable with counts and a route to the full list. Test long names, multiple holds and a changed goal with older evidence. Never carry a pass over to a changed goal without support.

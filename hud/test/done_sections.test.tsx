@@ -118,9 +118,9 @@ describe("history, as Sections", () => {
     expect(text("#navbar .tabs a.on")).toEqual(["History"]);
     expect(sections(root)).toEqual(["history"]);
     expectOneFirst(root);
-    expect(heads()).toEqual(["▾History · newest: change 142"]);
+    expect(heads()).toEqual(["▾Activity · newest: change 142"]);
     expect(text("table.hist tbody td.id")).toEqual(["142", "141"]);
-    expect(root.querySelector(".hd")?.nextElementSibling?.matches("section.sec")).toBe(true);
+    expect(root.querySelector(".hd")?.nextElementSibling?.matches(".tools")).toBe(true);
   });
 
   it("what Provost noticed is a Section under it, closed until he opens it, and it stays open on his next visit", async () => {
@@ -151,7 +151,7 @@ describe("history, as Sections", () => {
     const data = { ...read({ said: SAID, said_before: 0, moved: MOVED }), frame: frame([PRODUCTS, { stop: "product", id: "lantern", name: "Lantern", href: "/p/lantern" }]) };
     draw(data, "?thing=FEA-8");
     expect(sections(root)).toEqual(["history"]);
-    expect(heads()).toEqual(["▾History · 2 changes"]);
+    expect(heads()).toEqual(["▾Activity · 2 changes"]);
     expect(text("section.sec .secr a")).toEqual(["The whole Product's history"]);
     expect(root.querySelector("section.sec .secr a")?.getAttribute("href")).toBe("/p/lantern/history");
   });

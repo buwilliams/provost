@@ -84,8 +84,8 @@ describe("the part Variations", () => {
     const states: [LineRow["dev"]["state"], string][] = [
       ["not_on_dev", "Not on DEV Put it on DEV…"],
       ["putting", "Agents are putting it on DEV, at your word"],
-      ["on_dev", "See it on DEV"],
-      ["behind", "See it on DEV"],
+      ["on_dev", "Show on DEV"],
+      ["behind", "Show on DEV"],
       ["stopping", "Stopping since 09:05"],
     ];
     for (const [state, words] of states) {
@@ -268,20 +268,20 @@ describe("the pages that carry the part", () => {
     const place = productPlace({ lines: [mainLine("/p/lantern", { in_view: false }), a] });
     place.frame = frame([PRODUCTS, LANTERN], { line: 2, in_view: a, banner: banner({ of_line: { n: 2, main: false, letter: "A" } }) });
     render(<Whole def={productPage} data={place} route={parse("/p/lantern", "?v=2")} />, root);
-    expect(text(".hd h1")).toEqual(["Lanternvariation A"]);
-    expect(text(".hd h1 .tag")).toEqual(["variation A"]);
+    expect(text(".overview h1")).toEqual(["Lanternvariation A"]);
+    expect(text(".overview h1 .tag")).toEqual(["variation A"]);
     expect(text("#navbar .switch a.on")).toEqual(["A"]);
     // No line of variations and no sentence about the one in view float in the content (item 262).
     expect(root.querySelector(".vline, p.looking, .pbar, .seg")).toBeNull();
     // Which one is in view, and where its DEV stands, is the first Section's fact; Budget is then closed.
-    expect(sections(root).slice(0, 2)).toEqual(["this-variation", "budget"]);
+    expect(sections(root)).toEqual(["this-variation"]);
     expect(text("section.sec.open .sech")).toEqual(["▾This variation · variation A of Lantern · not on DEV"]);
     // On another tab the title still names it, the switch is still in the bar, and the Section is not drawn.
     render(<Whole def={productPage} data={place} route={parse("/p/lantern", "?v=2&tab=releases")} />, root);
-    expect(text(".hd h1 .tag")).toEqual(["variation A"]);
+    expect(root.querySelector(".overview")).toBeNull();
     expect(text("#navbar .switch a.on")).toEqual(["A"]);
-    expect(sections(root)).toEqual(["releases"]);
-    expect(hrefs("#navbar .tabs a")).toEqual(["/p/lantern?v=2", "/p/lantern?v=2&tab=outcomes", "/p/lantern?v=2&tab=releases", "/p/lantern?v=2&tab=features", "/p/lantern?v=2&tab=runs", "/p/lantern?v=2&tab=deploy", "/p/lantern?v=2&tab=velocity", "/p/lantern?v=2&tab=pace", "/p/lantern?v=2&tab=estimate", "/p/lantern?v=2&tab=needs"]);
+    expect(root.querySelector("table[aria-label=Releases]")).not.toBeNull();
+    expect(hrefs(".productnav .destination").every(url=>url?.includes("v=2"))).toBe(true);
     render(null, root);
 
     const o = variation(3, "A", OUT3_THING, "Keep the whole shelf offline.", { in_view: true });
@@ -350,16 +350,16 @@ describe("the pages that carry the part", () => {
       features: [feature(8), feature(9, { variations: 2 }), feature(11, { variations: 1, href: "/p/lantern/f/FEA-11?v=2" })],
     });
     render(<productPage.View data={place} route={parse("/p/lantern", "?tab=outcomes")} again={() => {}} />, root);
-    expect(text("#outs a.vcount")).toEqual(["1 variation"]);
-    expect(hrefs("#outs a.vcount")).toEqual(["/p/lantern/variations?of=OUT-3"]);
+    expect(text(".collection a.vcount")).toEqual(["1 variation"]);
+    expect(hrefs(".collection a.vcount")).toEqual(["/p/lantern/variations?of=OUT-3"]);
     render(<productPage.View data={place} route={parse("/p/lantern", "?tab=features")} again={() => {}} />, root);
-    expect(text("table.feas a.vcount")).toEqual(["2 variations", "1 variation"]);
-    expect(hrefs("table.feas a.vcount")).toEqual(["/p/lantern/variations?of=FEA-9", "/p/lantern/variations?of=FEA-11&v=2"]);
+    expect(text(".collection a.vcount")).toEqual(["2 variations", "1 variation"]);
+    expect(hrefs(".collection a.vcount")).toEqual(["/p/lantern/variations?of=FEA-9", "/p/lantern/variations?of=FEA-11&v=2"]);
   });
 
   it("says nothing of variations on the glance's row: they are in the Menu once he is inside the Product", () => {
     render(<products.View data={glance([productsRow({ variations_live: 2 })], 0)} route={parse("/", "")} again={() => {}} />, root);
     expect(root.querySelector(".strip a.variations")).toBeNull();
-    expect(hrefs(".strip .ql a")).toEqual(["/p/lantern/changed"]);
+    expect(hrefs(".strip .ql a")).toEqual([]);
   });
 });

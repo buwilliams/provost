@@ -236,7 +236,7 @@ a.wy:hover{text-decoration:underline}
 .seg .on{background:var(--ink);color:var(--on)}
 
 /* making the next thing down */
-.add{display:inline-flex;align-items:center;height:26px;padding:0 10px;border:1px solid var(--ink);border-radius:6px;font-size:12px;font-weight:600;text-decoration:none;background:var(--sur);white-space:nowrap;color:var(--ink) !important}
+.add{display:inline-flex;align-items:center;height:26px;padding:0 10px;border:1px solid var(--ink);border-radius:6px;font-size:12px;font-weight:600;text-decoration:none;background:var(--sur);white-space:nowrap;color:var(--ink)}
 .add:hover{background:var(--ink);color:var(--on) !important}
 .nf{border:1px solid var(--ink);border-radius:8px;padding:12px 14px 12px;margin:0 0 12px;background:var(--sur)}
 .nf h3{font-size:17px;line-height:20px}

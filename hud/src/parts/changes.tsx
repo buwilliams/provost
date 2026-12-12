@@ -198,7 +198,7 @@ export async function openOnDev(body: WindowOpenBody): Promise<string | null> {
 }
 
 /**
- * "See it on DEV": shown only when what is in view is on DEV. On the main line that is where the line has a DEV
+ * "Show on DEV": shown only when what is in view is on DEV. On the main line that is where the line has a DEV
  * address; with a variation in view (`view`) it is that variation's own DEV, up at his word: until then the button
  * is not drawn, and one quiet line says so and leads to the confirm that puts it there. On the click a blank tab is
  * opened at once, the kernel is asked for the window's one-time address, and the tab is sent there; a refusal closes
@@ -242,7 +242,7 @@ export function SeeOnDev(props: { product: string; line: number | null; dev: Dev
   return (
     <>
       <button class={props.quiet ? "go seedev" : "btn sm seedev"} type="button" disabled={busy} title="Opens the product on DEV in a new tab, with Provost's window over it." onClick={() => void open()}>
-        See it on DEV
+        Show on DEV
       </button>
       {refusal !== null && (
         <span class="err seedev-no" role="alert">

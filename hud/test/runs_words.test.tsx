@@ -132,9 +132,8 @@ describe("a Product's work, in one sentence", () => {
       render(<Whole def={productPage} data={going} route={parse("/p/lantern", tab)} />, root);
       expect(root.querySelector(".pbar")).toBeNull();
       expect(root.textContent).not.toContain("2 agents running.");
-      // How many agents run is beside "Runs" in the bar, on every tab.
-      expect(text("#navbar .tabs a")).toEqual(["Product", "Outcomes", "Releases", "Features", "Runs2", "Deploy", "Velocity", "Pace", "Estimate", "Needs you"]);
-      expect(root.querySelector("#navbar .tabs a .dot")).toBeNull();
+      expect(text(".productnav a[href$=runs]")).toEqual(["Runs (2)"]);
+      expect(root.querySelector(".productnav .dot")).toBeNull();
     }
     expect(text("section.sec#work .sech")).toEqual(["▾Runs · 2 running"]);
     expect(text("dl.workstrip .wf")).toEqual(["Running2", "Features ready3"]);
@@ -181,11 +180,11 @@ describe("a Product's work, in one sentence", () => {
     expect(hrefs("dl.workstrip [data-figure=parked] a")).toEqual(["/p/lantern/f/FEA-9", "/p/lantern/f/FEA-11"]);
     expect([...root.querySelectorAll("dl.workstrip .wf.loud")].map((e) => e.getAttribute("data-figure"))).toEqual(["idle", "notpushed", "machine"]);
     // What he should not have to look for is a dot on the Runs tab, and the Section's fact is loud, open or closed.
-    expect(root.querySelector('#navbar .tabs a[href$="tab=runs"] .dot')).not.toBeNull();
+    expect(root.querySelector('.productnav a[href$="tab=runs"] .dot')).not.toBeNull();
     expect(root.querySelector("section.sec#work .f.loud")).not.toBeNull();
     // The Features tab's fact carries the counts the sentence gave.
     render(<Whole def={productPage} data={productPlace({ work: busy })} route={parse("/p/lantern", "?tab=features")} />, root);
-    expect(text("section.sec .sech")).toEqual(["▾All Features · 4 · 4 ready · 2 parked · 2 need your answer · 1 waits on a due date"]);
+    expect(text("p")).toContain("4 · 4 ready · 2 parked · 2 need your answer · 1 waits on a due date");
   });
 
   it("links a spent budget's figure to the Release whose budget it is", () => {
@@ -210,7 +209,7 @@ describe("a Product's work, in one sentence", () => {
 
     const data = glance([productsRow({ running: 2 }), productsRow({ id: "quill", name: "Quill", href: "/p/quill", banner: halted })], 0, 2);
     render(<productsPage.View data={data} route={parse("/", "")} again={nothing} />, root);
-    expect(text("h1.verdict")[0]).toContain("Two agents are running.");
+    expect(text("h1.verdict")).toEqual([]);
     // The row says no sentence of it: how many run is a figure, and the hold is the same mark as the banner's.
     expect(root.querySelector(".strip .state.work")).toBeNull();
     expect([...root.querySelectorAll(".rows > .strip")].map((strip) => [text2(strip, ".ql a.running"), text2(strip, ".m.need .stopmark")])).toEqual([[["2 running"], []], [[], ["halted"]]]);
@@ -228,7 +227,7 @@ describe("runs on the pages down the rail", () => {
     expect(productPage.first?.(productPlace({ runs: rows }), parse("/p/lantern", "?tab=runs"))).toBe("/p/lantern/run/RUN-8");
     expect(hrefs(".runs.bare td.id a")).toEqual(["/p/lantern/run/RUN-8", "/p/lantern/run/RUN-7", "/p/lantern/run/RUN-5", "/p/lantern/run/RUN-3", "/p/lantern/run/RUN-9"]);
     expect(text(".runs.bare td.st2")).toEqual(["not started: the machine is full", "at work, 4 min, running: cargo test", "ended, finishedBuilt. · 03-21 11:00", "ended: its agents were still at work03-21 11:00", "its machine is not heard from since 11:59"]);
-    expect(text(".runs.bare td.n")).toEqual(["", "", "$0.42", "$0.03", ""]);
+    expect(text(".runs.bare td.n .amount")).toEqual(["", "", "$0.42", "$0.03", ""]);
     expect(text(".runs.bare td.wh small")).toEqual(["worker · builder", "worker · builder", "worker · builder", "session", "worker · builder · on the loft"]);
     expect(root.querySelectorAll(".runs.bare button.halt").length).toBe(3);
     expect(root.querySelectorAll(".runs.bare tr.loud").length).toBe(1);

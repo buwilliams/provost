@@ -67,7 +67,7 @@ async function draw() {
 describe("the mic beside the box", () => {
   it("is not drawn where the browser has no speech recognition: nothing is drawn that does nothing", async () => {
     await draw();
-    expect(root.querySelector("#talk .mic")).toBeNull();
+    expect(root.querySelector("#talk .mic:not(.send)")).toBeNull();
   });
 
   it("says in plain words, before the first use, that Chrome sends the sound to its maker, and listens only at his press", async () => {

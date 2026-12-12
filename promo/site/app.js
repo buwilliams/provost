@@ -9,11 +9,11 @@
     loops.forEach(v => io.observe(v));
   }
 
-  // the zoom rail
+  // HUD examples
   const tabs = [...document.querySelectorAll('#hud .tabs button')], shot = document.getElementById('hud-shot'), title = document.getElementById('hud-title'), text = document.getElementById('hud-text');
   const pick = b => {
     tabs.forEach(t => t.setAttribute('aria-selected', t === b ? 'true' : 'false'));
-    const src = `assets/hud/${b.dataset.shot}.webp?v=4`, im = new Image();
+    const src = `assets/hud/${b.dataset.shot}.webp?v=6`, im = new Image();
     im.onload = () => { shot.src = src; shot.alt = `The Provost HUD at the ${b.dataset.title} level`; shot.classList.remove('zin'); void shot.offsetWidth; if (!still) shot.classList.add('zin'); };
     im.src = src; title.textContent = b.dataset.title; text.textContent = b.dataset.text;
   };
@@ -21,8 +21,7 @@
     b.addEventListener('click', () => pick(b));
     b.addEventListener('keydown', e => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); pick(n); });
   });
-  document.querySelectorAll('.stops .stop').forEach(s => s.addEventListener('click', () => pick(tabs[+s.dataset.i])));
-  addEventListener('load', () => setTimeout(() => tabs.slice(1).forEach(b => { new Image().src = `assets/hud/${b.dataset.shot}.webp?v=4`; }), 1500));
+  addEventListener('load', () => setTimeout(() => tabs.slice(1).forEach(b => { new Image().src = `assets/hud/${b.dataset.shot}.webp?v=6`; }), 1500));
 
   // the nerd slider: the same rail of tabs, changing a pane of text where the HUD's changes a picture
   const ntabs = [...document.querySelectorAll('#nerd .tabs button')], ntitle = document.getElementById('nerd-title'), ntext = document.getElementById('nerd-text');

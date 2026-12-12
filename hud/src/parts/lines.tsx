@@ -153,7 +153,7 @@ function useAct(): { busy: boolean; refusal: string | null; refuse(words: string
   return { busy, refusal, refuse: setRefusal, run };
 }
 
-/** "See it on DEV": the product on that line's DEV in a new tab, with Provost's window over it. */
+/** "Show on DEV": the product on that line's DEV in a new tab, with Provost's window over it. */
 function SeeLine(props: { product: string; line: LineRow; label?: string }) {
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -166,7 +166,7 @@ function SeeLine(props: { product: string; line: LineRow; label?: string }) {
   return (
     <>
       <button class="btn sm seedev" type="button" disabled={busy} title="Opens the product on this line's DEV in a new tab, with Provost's window over it." onClick={() => void open()}>
-        {props.label ?? "See it on DEV"}
+        {props.label ?? "Show on DEV"}
       </button>
       {refusal !== null && (
         <span class="err" role="alert">

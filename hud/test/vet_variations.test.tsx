@@ -1,4 +1,4 @@
-// Variations, lightly, where he vets: "ready for you to check" under "Yours to confirm" (outside the count of what
+// Variations, lightly, where he vets: "ready for you to check" under "Decisions and variations" (outside the count of what
 // needs him, and saying so where one cannot be looked at), the variation named on a change in what changed, and
 // the button to DEV drawn only when what is in view is on DEV.
 
@@ -57,8 +57,8 @@ describe("yours to confirm: variations ready for him to check", () => {
       { line: { ...B_OFF, dev: { ...NOT_ON_DEV, state: "putting" } }, thing: FEA9_THING, href: B_OFF.compare_href, ready_ms: 4 },
     ]);
     render(<Needs data={data} route={parse("/p/lantern", "?tab=needs")} again={() => {}} />, root);
-    // They are second, under the list, in the folded Section "Yours to confirm": folded, none is drawn.
-    expect(text("section.sec .sech")).toEqual(["▾Pauses work · 1", "▸Yours to confirm · 4 to confirm"]);
+    // They are second, under the list, in the folded Section "Decisions and variations": folded, none is drawn.
+    expect(text("section.sec .sech")).toEqual(["▸Decisions and variations · 4 to confirm"]);
     expect(root.querySelector("a.vr[data-variation]")).toBeNull();
     fold(root, "yours-to-confirm");
     await vi.waitFor(() => expect(root.querySelector("a.vr[data-variation]")).not.toBeNull());
@@ -71,8 +71,8 @@ describe("yours to confirm: variations ready for him to check", () => {
     expect([...root.querySelectorAll("a.vr[data-variation]")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/variations?of=FEA-9", "/p/lantern/variations?of=OUT-3", "/p/lantern/variations", "/p/lantern/variations?of=FEA-9"]);
     expect(text("a.vr[data-variation] .df")[0]).toBe("It tries: Fold each list to one line");
     // They are second, and not counted: the list's numbers are the asks' alone.
-    expect(root.querySelectorAll("a.nr").length).toBe(1);
-    expect(text('section.sec[data-section="pauses-work"] .sech')).toEqual(["▾Pauses work · 1"]);
+    expect(root.querySelectorAll(".needs tbody tr")).toHaveLength(1);
+    expect(text(".needs tbody td:last-child")).toEqual(["Holding up work"]);
   });
 
   it("draws nothing for them when none is ready", async () => {
@@ -81,7 +81,7 @@ describe("yours to confirm: variations ready for him to check", () => {
     await vi.waitFor(() => expect(root.querySelector(".tovet")).not.toBeNull());
     expect(root.querySelector("a.vr[data-variation]")).toBeNull();
     expect(root.textContent).not.toContain("ready for you to check");
-    expect(text("a.vr > b")).toEqual(["Changes"]);
+    expect(text("a.vr > b")).toEqual([]);
   });
 });
 
@@ -164,10 +164,10 @@ describe("a page's button to DEV shows only when what is in view is on DEV", () 
 
   it("is drawn for a variation that is on DEV, and on the main line where the line has a DEV address, as before", () => {
     render(<SeeOnDev product="lantern" line={4} dev={null} view={{ ...A_UP, in_view: true }} />, root);
-    expect(text("button.seedev")).toEqual(["See it on DEV"]);
+    expect(text("button.seedev")).toEqual(["Show on DEV"]);
     render(null, root);
     render(<SeeOnDev product="lantern" line={null} dev={BEHIND} view={mainLine()} />, root);
-    expect(text("button.seedev")).toEqual(["See it on DEV"]);
+    expect(text("button.seedev")).toEqual(["Show on DEV"]);
     render(null, root);
     render(<SeeOnDev product="lantern" line={null} dev={null} view={mainLine()} />, root);
     expect(root.textContent).toBe("");

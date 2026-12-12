@@ -85,7 +85,7 @@ describe("the glance's two buttons", () => {
     await tick();
     expect(text("form.newp .h2r h2")).toEqual(["A new Product"]);
     // One box for his words and nothing else in view. Folded away: "start it paused", not ticked.
-    expect(root.querySelectorAll("form.newp > textarea, form.newp > input, form.newp > select, form.newp > label").length).toBe(1);
+    expect(root.querySelectorAll("form.newp > textarea, form.newp > input, form.newp > select, form.newp > label:not(.btn)").length).toBe(1);
     expect(root.querySelector<HTMLDetailsElement>("form.newp details.more")!.open).toBe(false);
     expect(text("form.newp details.more summary")).toEqual(["Only if you want: start it paused"]);
     expect(root.querySelectorAll("form.newp details.more input").length).toBe(1);
@@ -114,6 +114,17 @@ describe("the glance's two buttons", () => {
 });
 
 describe("+ New Product", () => {
+  it("planning creates a paused Product only after explicit submission",async()=>{
+    const calls=kernelOf({"POST /api/make":()=>made("pebble","Pebble")});
+    await open("+ New Product");
+    await say(SPEC);
+    button("Plan with Agent").click();
+    await tick();
+    expect(calls).toEqual([]);
+    button("Create paused and open Agent").click();
+    await until("the Product opens",()=>window.location.pathname==="/p/pebble");
+    expect(sent(calls)).toEqual([["/api/make",{kind:"product",words:SPEC,halted:true}]]);
+  });
   it("refuses an empty box in the page, and posts nothing", async () => {
     const calls = kernelOf({});
     await open("+ New Product");

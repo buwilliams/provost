@@ -321,6 +321,9 @@ impl Changed {
             about.push(("DEV".to_owned(), (*words).to_owned()));
         }
         rows.push(Row::Item(Item::new("What is listed here").detail(about)));
+        if !product.is_null() {
+            rows.push(Row::Item(Item::new("Full activity history").go(page_under(product.s("href"), "history"))));
+        }
         let mut screen = Screen::list("What changed", rows);
         if data.at("counts").i("total") == 0 {
             screen = screen.say(nothing_words(thing));

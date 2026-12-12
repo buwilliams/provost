@@ -10,7 +10,7 @@ import { page as productPage } from "../src/pages/Product";
 import { page as releasePage } from "../src/pages/Release";
 import { page as taskPage } from "../src/pages/Task";
 import { parse } from "../src/router";
-import { Whole, openSections, sections } from "./draw_support";
+import { Whole } from "./draw_support";
 import { banner } from "./frame_made_up";
 import { ask, doc, entry, feature, featurePlace, historyRead, kernel, needsRead, outcomePlace, productPlace, releasePlace, task, taskPlace } from "./pages_made_up";
 import { work } from "./runs_made_up";
@@ -43,31 +43,14 @@ describe("the Product", () => {
   const Product = (props: { data: ReturnType<typeof productPlace>; route: ReturnType<typeof parse>; again: () => void }) => <Whole def={productPage} {...props} />;
   const at = parse("/p/lantern", "");
 
-  it("draws its title with no summary sentence under it, its ten tabs and its variations in the bar, and its Sections with the first open", () => {
-    render(<Product data={productPlace()} route={at} again={nothing} />, root);
-    expect(text(".hd .kind")).toEqual(["Product"]);
-    expect(text(".hd h1")).toEqual(["Lantern"]);
-    expect(text(".hd .one")).toEqual(["A made-up reading-list app."]);
-    // The summary sentence is gone (item 262): nothing stands between the title and the first Section.
-    expect(root.querySelector(".pbar")).toBeNull();
-    expect(root.textContent).not.toContain("REL-2 is 4 of 6 done");
-    expect(root.textContent).not.toContain("Nothing is running");
-    expect(root.querySelector(".hd")!.nextElementSibling!.matches("section.sec")).toBe(true);
-    // One focus: no button beside the title.
-    expect(root.querySelector(".hd-r")).toBeNull();
-    // The tabs and the variations are one bar of the frame, not a row and a line floating in the content.
-    expect(text("#navbar .tabs a")).toEqual(["Product", "Outcomes", "Releases", "Features", "Runs", "Deploy", "Velocity", "Pace", "Estimate", "Needs you"]);
-    expect(text("#navbar .tabs a.on")).toEqual(["Product"]);
-    expect(text("#navbar .lines")).toEqual(["no variations+ New variation"]);
-    expect(root.querySelector(".seg, .vline, .bringline")).toBeNull();
-    // The Product tab makes nothing but a variation: an Outcome and a Release are made on their own tabs.
-    expect(text("button.newvar, button.add")).toEqual(["+ New variation"]);
-    // Every part of the tab is a Section: a name and one short fact; the first open, the rest closed.
-    expect(text("section.sec .sech")).toEqual(["▾Budget · REL-2: $699.50 spent of $1,000.00", "▸Vision · none written yet", "▸Other documents · those with no page of their own"]);
-    expect(openSections(root)).toEqual(["budget"]);
-    expect([...root.querySelectorAll("section.sec .sech button")].map((b) => b.getAttribute("aria-expanded"))).toEqual(["true", "false", "false"]);
+  it("puts the six measures and the review link above the work",()=>{
+    render(<Product data={productPlace()} route={at} again={nothing}/>,root);
+    expect(text(".overview h1")).toEqual(["Lantern"]);
+    expect(text(".purpose")).toEqual(["A made-up reading-list app."]);
+    expect(root.querySelectorAll(".scoreboard > *")).toHaveLength(6);
+    expect(hrefs(".requestSummary a")).toEqual(["/p/lantern?tab=needs"]);
+    expect(root.querySelector("#work,#budget,.runs")).toBeNull();
   });
-
   it("says what needs him here, its history and what he can do here in the Menu, each where it stood on the page", () => {
     menu(productPage, productPlace(), at);
     expect(text("#menu a.needs-here")).toEqual(["Needs you here · 2"]);
@@ -88,56 +71,44 @@ describe("the Product", () => {
     expect(root.textContent).not.toContain("Paused by you");
   });
 
-  it("lists its Outcomes on one tab and its Releases on another, every row a link one stop down", () => {
-    render(<Product data={productPlace()} route={parse("/p/lantern", "?tab=outcomes")} again={nothing} />, root);
-    expect(text("#navbar .tabs a.on")).toEqual(["Outcomes"]);
-    // A tab that is one list: the header line with its fact, and it folds like any other Section.
-    expect(text("section.sec .sech")).toEqual(["▾Outcomes · 1 of 3 achieved"]);
-    expect(root.querySelector("section.sec .sech button")!.getAttribute("aria-expanded")).toBe("true");
-    expect(text(".add")).toEqual(["+ New Outcome"]);
-    expect(root.querySelector("a.rel")).toBeNull();
-
-    expect(hrefs("#outs tbody tr.lk td.id a")).toEqual(["/p/lantern/o/OUT-1", "/p/lantern/o/OUT-2", "/p/lantern/o/OUT-3"]);
-    expect(text("#outs tbody td.n")).toEqual(["5 of 5", "4 of 6", "1 of 2"]);
-    expect(text("#outs tbody td.xl")).toEqual(["passed", "none yet", "failed"]);
-    expect([...root.querySelectorAll("#outs tbody td.id .st")].map((e) => e.className)).toEqual(["st done", "st", "st"]);
-
-    render(<Product data={productPlace()} route={parse("/p/lantern", "?tab=releases")} again={nothing} />, root);
-    expect(text("#navbar .tabs a.on")).toEqual(["Releases"]);
-    expect(text("section.sec .sech")).toEqual(["▾Releases · 3 with both dates, 1 without"]);
-    expect(text(".add")).toEqual(["+ New Release"]);
-    expect(root.querySelector("#outs")).toBeNull();
-    expect(hrefs("a.rel")).toEqual(["/p/lantern/r/REL-1", "/p/lantern/r/REL-2", "/p/lantern/r/REL-3", "/p/lantern/r/REL-4"]);
-    expect(text("a.rel .s")).toEqual(["met 03-10", "current", "undated", "due 04-10"]);
-    expect(root.querySelector("a.rel.cur .tag")?.textContent).toBe("current");
-    expect(text("a.rel .d")).toEqual([
-      "2026-03-01 to 03-10 · 4 of 4 done · $320.00 of $400.00 · as it stood when met",
-      "2026-03-11 to 03-30 · 4 of 6 done · $699.50 of $1,000.00 · needs you",
-      "0 of 2 done · $699.50 of $1,500.00",
-      "2026-03-15 to 04-10 · 1 of 2 done · no budget",
-    ]);
+  it("links every Outcome, Release and Feature and filters Features by scope",async()=>{
+    const data=productPlace();
+    for (const tab of ["outcomes","releases","features"] as const){
+      render(<Product data={data} route={parse("/p/lantern","?tab="+tab)} again={nothing}/>,root);
+      expect(hrefs("tbody td:first-child a").sort()).toEqual(data.page[tab].map(r=>r.href).sort());
+      expect(root.querySelector("thead th button")?.textContent).toContain("Key");
+    }
+    for(const [filter,value] of [["Outcome","OUT-2"],["Release","REL-2"]] as const){
+      const input=root.querySelector<HTMLInputElement>("input[placeholder$="+filter+"]")!;
+      input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));await Promise.resolve();
+    }
+    expect(text("tbody td:first-child")).toContain("FEA-9");
+    expect(text("tbody td:nth-child(3)").every(t=>t.startsWith("OUT-2"))).toBe(true);
+    expect(text("tbody td:nth-child(4)").every(t=>t.startsWith("REL-2"))).toBe(true);
   });
-
-  it("shows every Feature on the Features tab, with how many there are", () => {
-    render(<Product data={productPlace()} route={at} again={nothing} />, root);
-    expect(root.querySelector("table.feas")).toBeNull();
-    expect(hrefs("#navbar .tabs a")).toEqual(["/p/lantern", "/p/lantern?tab=outcomes", "/p/lantern?tab=releases", "/p/lantern?tab=features", "/p/lantern?tab=runs", "/p/lantern?tab=deploy", "/p/lantern?tab=velocity", "/p/lantern?tab=pace", "/p/lantern?tab=estimate", "/p/lantern?tab=needs"]);
-    render(<Product data={productPlace()} route={parse("/p/lantern", "?tab=features")} again={nothing} />, root);
-    expect(text("section.sec .sech")).toEqual(["▾All Features · 4"]);
-    expect(sections(root)).toEqual(["features"]);
-    expect(root.querySelector("#outs, a.rel")).toBeNull();
-    expect(hrefs("table.feas tr.lk td.id a")).toEqual(["/p/lantern/f/FEA-7", "/p/lantern/f/FEA-8", "/p/lantern/f/FEA-9", "/p/lantern/f/FEA-11"]);
-    expect(text("table.feas thead th")).toEqual(["Feature", "", "Outcome", "Release", "State", "Since", ""]);
-    expect(text("table.feas tbody tr:nth-child(3) td")).toEqual(["FEA-9", "Feature 9 needs you ›", "OUT-2", "REL-2", "building1 Task open", "03-19", "›"]);
-    expect(text("table.feas .stt small")).toEqual(["no full check yet", "1 Task open"]);
-    expect([...root.querySelectorAll("table.feas .stt .st")].map((e) => e.className)).toEqual(["st done", "st done", "st", "st plan"]);
+  it("pages by 25, sorts numeric keys, and resets the page on filtering",async()=>{
+    const data=productPlace();
+    const first=data.page.features[0]!;
+    data.page.features=Array.from({length:26},(_,i)=>({...first,id:"FEA-"+(i+1),href:"/p/lantern/f/FEA-"+(i+1),release:i===25?"REL-3":"REL-2"}));
+    render(<Product data={data} route={parse("/p/lantern","?tab=features")} again={nothing}/>,root);
+    expect(text("tbody tr")).toHaveLength(25);
+    expect(text("tbody td:first-child").at(-1)).toBe("FEA-25");
+    root.querySelector<HTMLButtonElement>(".turn button:last-child")!.click();
+    await Promise.resolve();
+    expect(text("tbody td:first-child")).toEqual(["FEA-26"]);
+    const filter=root.querySelector<HTMLInputElement>("input[placeholder$=Release]")!;
+    filter.value="REL-2";filter.dispatchEvent(new Event("input",{bubbles:true}));
+    await Promise.resolve();
+    expect(text("tbody tr")).toHaveLength(25);
+    root.querySelector<HTMLButtonElement>("thead th button")!.click();
+    await Promise.resolve();
+    expect(text("tbody td:first-child")[0]).toBe("FEA-25");
   });
-
   it("reads the place of its address, with the line passed through", async () => {
     const k = kernel(() => productPlace());
     vi.stubGlobal("fetch", k.fetch);
     await productPage.read(parse("/p/lantern", "?v=2"));
-    expect(k.asked).toEqual(["/api/place?product=lantern&line=2"]);
+    expect(k.asked.sort()).toEqual(["/api/measures?product=lantern&line=2","/api/place?product=lantern&line=2"]);
     expect(productPage.first?.(productPlace())).toBe("/p/lantern/o/OUT-1");
     // Zoom in follows the tab on view.
     const down = (search: string) => productPage.first?.(productPlace(), parse("/p/lantern", search));
@@ -461,14 +432,11 @@ describe("what needs him", () => {
     render(<Needs data={needsRead(asks)} route={at} again={nothing} />, root);
     // No heading and no sentence stand over the list; "Yours to confirm" is the Section at its foot, folded.
     expect(root.querySelector(".ph")).toBeNull();
-    expect(text("section.sec .sech .t")).toEqual(["Pauses work", "Pauses nothing", "For later", "Yours to confirm"]);
-    expect(text("section.sec .sech .f")).toEqual(["· 1", "· 1", "· 1", "· no choice is left to confirm"]);
-    expect(text(".nr .n")).toEqual(["1", "2", "3"]);
-    expect(root.querySelectorAll(".nr.hold").length).toBe(1);
-    expect(text(".nr .w > b")).toEqual(["When is REL-3 due?", "Question 2?", "Question 3?"]);
-    expect(text(".nr .w small")).toEqual(["It stays outside the figures.", "If you say nothing: The link is enough.", "Put off by you."]);
-    expect(hrefs("a.nr")).toEqual(["/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-3"]);
-    expect(text(".nr .pl")).toEqual(["REL-3 · Later", "FEA-9 · Invite a reader by name", "Lantern"]);
+    expect(text("section.sec .sech .t")).toEqual(["For later","Decisions and variations"]);
+    expect(text("tbody td:last-child")).toEqual(["Holding up work","Can wait"]);
+    expect(text("tbody small,.nr .w small")).toEqual(["It stays outside the figures.", "If you say nothing: The link is enough.", "Put off by you."]);
+    expect(hrefs("tbody td:first-child a,a.nr")).toEqual(["/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-3"]);
+    expect(text("tbody td:nth-child(3),.nr .pl")).toEqual(["REL-3 · Later", "FEA-9 · Invite a reader by name", "Lantern"]);
     expect(root.textContent).not.toContain("arrive at a later step");
   });
 
@@ -476,8 +444,8 @@ describe("what needs him", () => {
     const data = needsRead([]);
     data.frame.banner = banner({ needs: { open: 0, holding: 0, href: "/p/lantern/needs" } });
     render(<Needs data={data} route={at} again={nothing} />, root);
-    expect(text(".needs .fine.none")[0]).toContain("Nothing is in this list.");
-    expect(text("section.sec .sech .t")).toEqual(["Yours to confirm"]);
+    expect(text(".needs .fine.none")[0]).toContain("Nothing pending.");
+    expect(text("section.sec .sech .t")).toEqual(["Decisions and variations"]);
     expect(root.querySelectorAll(".nr").length).toBe(0);
   });
 });
@@ -591,7 +559,7 @@ describe("every page down the rail", () => {
       render(null, root);
     }
     // In the content: only the list of the next thing down offers one. A variation is started from the bar.
-    expect(made).toEqual(["", "+ New Outcome", "+ New Release", "", "", "", "+ New Feature", "", "+ New Feature", "", "+ New Task", "", "", ""]);
+    expect(made).toEqual(["", "+ New Outcome", "+ New Release", "+ New Feature", "", "", "+ New Feature", "", "+ New Feature", "", "+ New Task", "", "", ""]);
     // In the bar: "+ New variation" on every tab of the three levels that have variations, and nowhere else.
     const v = "+ New variation";
     expect(bar).toEqual([v, v, v, v, v, v, v, "", "", v, v, "", "", ""]);

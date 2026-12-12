@@ -13,7 +13,7 @@ fn the_first_screen_reads_top_to_bottom_with_a_row_for_each_product() {
         assert_eq!(lines[0], "Products");
         assert_eq!(lines[1], "1 Product · 0 running · !1 need you");
         // The Leaving answer is one short line, and the only sentence of the work on the screen.
-        assert_eq!(lines[2], "Safe to leave. Work goes on in 1 Product.");
+        assert_eq!(lines[2], "Work goes on in 1 Product.");
         walk.sees(&format!("Web {}", world.origin));
         walk.sees(" 1 Needs you (1) · 1 pauses work").sees(" 2 Lantern · !1").sees(" 9 More");
         walk.sees("a New · b Bring in · w Web").sees_no("h Halt all");
@@ -46,7 +46,7 @@ fn a_newer_provost_that_is_ready_is_said_in_one_quiet_line_on_the_first_screen()
 fn with_no_product_the_first_screen_says_so() {
     let world = support::empty();
     let mut walk = world.phone();
-    walk.holds().sees("0 Products · 0 running · 0 need you").sees("Safe to leave. Nothing is running.").sees("There is no Product yet. Make the first one:").sees(" 1 Needs you (0)").sees(" 9 More");
+    walk.holds().sees("0 Products · 0 running · 0 need you").sees("Nothing is running.").sees("There is no Product yet. Make the first one:").sees(" 1 Needs you (0)").sees(" 9 More");
     // "Needs you (0)" keeps its number and opens nothing.
     walk.keys("1");
     assert_eq!(walk.way(), ["Products"]);

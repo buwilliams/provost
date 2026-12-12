@@ -270,7 +270,7 @@ fn the_two_real_screens_hold_at_both_sizes_and_under_the_floor_one_sentence_show
         assert_eq!(walk.keys_line(), "1-9 open · Tab type · q leave");
         walk.keys("2").holds();
         assert_eq!(walk.line_one(), "Products > Lantern");
-        for (n, item) in ["Needs you (1)", "What changed (", "Outcomes", "Releases (4)", "Runs and sessions", "Measures", "Cost and limits", "Configure", "More"].iter().enumerate() {
+        for (n, item) in ["Needs you (1)", "Activity", "Outcomes", "Releases", "Runs and sessions", "Measures", "Cost and limits", "Configure", "Settings"].iter().enumerate() {
             assert_eq!(walk.digit_of(item), char::from_digit(n as u32 + 1, 10), "{item}\n{}", walk.text());
         }
         assert_eq!(walk.keys_line(), "1-9 open · Tab type · 0 or Esc back · q leave");

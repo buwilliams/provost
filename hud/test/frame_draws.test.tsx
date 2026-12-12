@@ -1,3 +1,4 @@
+import {Banner} from "../src/frame/Banner";
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { crumbsOf } from "../src/frame/crumbs";
@@ -22,7 +23,7 @@ const text = (selector: string) => [...root.querySelectorAll(selector)].map((e) 
 function draw(f: ReturnType<typeof frame> | null, live = true, out: string | null = null, into: string | null = null) {
   render(
     <Shell frame={f} live={live} out={out} into={into}>
-      <p id="the-page">the page</p>
+      {f?.banner && <Banner banner={f.banner} zone={f.zone}/>}<p id="the-page">the page</p>
     </Shell>,
     root,
   );
@@ -49,7 +50,7 @@ describe("the frame, drawn from a Frame", () => {
     expect(root.querySelector(".crumbs a.here")?.getAttribute("title")).toBe("Your cost figure");
     expect(root.querySelector(".crumbs a.here")?.getAttribute("aria-current")).toBe("page");
     expect(root.querySelector(".crumbs .tail")).toBeNull();
-    expect(root.querySelector("#stops li.here b")?.textContent).toBe("Feature");
+    expect(text(".productnav [aria-current]")).toEqual(["Settings"]);
   });
 
   it("is in its order: the mark, 'You are at', the breadcrumb, the notices, 'Provost Agent', and the Menu last; no clock", () => {
@@ -64,56 +65,17 @@ describe("the frame, drawn from a Frame", () => {
     expect(root.querySelector("#talk .t-fold")).toBeNull();
   });
 
-  it("draws the seven stops: those on his path linked with their thing under the label, the one he is at marked as where he is, Screen on DEV no link", () => {
-    draw(frame([PRODUCTS, LANTERN, REL2, FEA8]));
-    const stops = [...root.querySelectorAll("#stops li")];
-    expect(stops.map((li) => li.querySelector("b")?.textContent)).toEqual(["Products", "Product", "Outcome", "Release", "Feature", "Task", "Screen on DEV"]);
-    expect(stops.map((li) => li.className)).toEqual(["passed", "passed", "passed", "passed", "here", "", ""]);
-    expect(stops.map((li) => li.getAttribute("aria-current"))).toEqual([null, null, null, null, "step", null, null]);
-    // Each stop is one box of words, a link or plain: the scale is drawn beside the list, not in it.
-    expect(stops.map((li) => li.firstElementChild?.tagName + "." + li.firstElementChild?.className)).toEqual(["A.s", "A.s", "A.s", "A.s", "A.s", "SPAN.s", "SPAN.s"]);
-    expect(root.querySelector("#stops svg")).toBeNull();
-    expect(stops.map((li) => li.querySelector("em")?.textContent ?? null)).toEqual(["All Products", "Lantern", "All Outcomes", "REL-2", "FEA-8", null, null]);
-    expect(stops.map((li) => li.querySelector("a")?.getAttribute("href") ?? null)).toEqual(["/", "/p/lantern", "/p/lantern", "/p/lantern/r/REL-2", "/p/lantern/f/FEA-8", null, null]);
-  });
-
-  it("makes the stops below him links: to what he last opened there with its number under the label, or the first one down with none", () => {
-    const below = [
-      { href: "/p/lantern/o/OUT-2", opened: true },
-      { href: "/p/lantern/r/REL-2", opened: true },
-      { href: "/p/lantern/f/FEA-8?v=3", opened: true },
-    ];
-    render(
-      <Shell frame={frame([PRODUCTS, LANTERN])} live={true} out="/" into="/p/lantern/o/OUT-2" below={below}>
-        <p>the page</p>
-      </Shell>,
-      root,
-    );
-    const stops = [...root.querySelectorAll("#stops li")];
-    expect(stops.map((li) => li.className)).toEqual(["passed", "here", "", "", "", "", ""]);
-    expect(stops.map((li) => li.querySelector("a")?.getAttribute("href") ?? null)).toEqual(["/", "/p/lantern", "/p/lantern/o/OUT-2", "/p/lantern/r/REL-2", "/p/lantern/f/FEA-8?v=3", null, null]);
-    expect(stops.map((li) => li.querySelector("em")?.textContent ?? null)).toEqual(["All Products", "Lantern", "OUT-2", "REL-2", "FEA-8", null, null]);
-    expect(stops.slice(2, 5).map((li) => li.querySelector("a")?.getAttribute("title"))).toEqual(["Zoom in to OUT-2", "Zoom in to REL-2", "Zoom in to FEA-8"]);
-
-    // The first row down, which he has not opened: a link, with no number claimed as his.
-    render(
-      <Shell frame={frame([PRODUCTS, LANTERN])} live={true} out="/" into="/p/lantern/o/OUT-1" below={[{ href: "/p/lantern/o/OUT-1", opened: false }]}>
-        <p>the page</p>
-      </Shell>,
-      root,
-    );
-    const first = root.querySelectorAll("#stops li")[2]!;
-    expect(first.querySelector("a")?.getAttribute("href")).toBe("/p/lantern/o/OUT-1");
-    expect(first.querySelector("em")).toBeNull();
-  });
-
-  it("gives Zoom out and Zoom in the addresses it is handed, and none when there is nowhere to go", () => {
-    draw(frame([PRODUCTS, LANTERN]), true, "/", "/p/lantern/o/OUT-2");
-    expect(root.querySelector("#zout")?.getAttribute("href")).toBe("/");
-    expect(root.querySelector("#zin")?.getAttribute("href")).toBe("/p/lantern/o/OUT-2");
-    draw(frame([PRODUCTS]), true, null, null);
-    expect(root.querySelector("#zout")?.hasAttribute("href")).toBe(false);
-    expect(root.querySelector("#zin")?.hasAttribute("href")).toBe(false);
+  it("opens navigation at the breadcrumb and keeps zoom shortcuts available",async()=>{
+    draw(frame([PRODUCTS,LANTERN]),true,"/",OUT2.href);
+    expect(root.querySelector("#rail")).toBeNull();
+    const menus=root.querySelectorAll<HTMLElement>(".jump summary");
+    menus[0]!.click();await Promise.resolve();
+    expect(root.querySelector(".jump [rel=up]")?.getAttribute("href")).toBe("/");
+    expect(root.querySelector(".jump [rel=next]")?.getAttribute("href")).toBe(OUT2.href);
+    menus[1]!.click();await Promise.resolve();
+    expect(text(".jump a")).toEqual(["Overview","Needs you","Outcomes","Releases","Features","Runs","Activity","Settings"]);
+    document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));await Promise.resolve();
+    expect(text(".jump a")).toEqual([]);
   });
 
   it("draws the banner from frame.banner: the five places, each opening a tab of the Product (item 273): the Product, Velocity, Pace, Estimate, Needs you", () => {
@@ -254,12 +216,9 @@ describe("the frame, drawn from a Frame", () => {
     root.querySelectorAll<HTMLButtonElement>("#talk .lvm button")[2]?.click();
     await new Promise((done) => setTimeout(done, 0));
     expect(text("#talk .lvb .l1")).toEqual(["AboutOUT-2"]);
-    const marked = [...root.querySelectorAll("#stops li")].map((li) => li.querySelector(".words")?.textContent ?? null);
-    expect(marked).toEqual([null, null, "your words", null, null, null, null]);
-    // The mark stands beside the stop's link, not inside it.
-    expect(root.querySelector("#stops a .words")).toBeNull();
-
-    root.querySelector<HTMLButtonElement>("#stops button.words")!.click();
+    root.querySelector<HTMLButtonElement>("#talk .lvb")!.click();
+    await Promise.resolve();
+    root.querySelectorAll<HTMLButtonElement>("#talk .lvm button")[4]!.click();
     await new Promise((done) => setTimeout(done, 0));
     expect(root.querySelector("#stops .words")).toBeNull();
     expect(text("#talk .lvb .l1")).toEqual(["AboutFEA-8"]);
@@ -275,16 +234,15 @@ describe("the frame, drawn from a Frame", () => {
     const links = [...root.querySelectorAll<HTMLAnchorElement>("#menu a")];
     expect(links.map((a) => [a.querySelector("b")?.textContent, a.getAttribute("href")])).toEqual([
       ["What needs you", "/p/lantern?tab=needs"],
-      ["What changed", "/p/lantern/changed"],
+      ["Change details", "/p/lantern/changed"],
       ["Budget and dates", "/p/lantern#budget"],
       ["Configure", "/p/lantern/configure"],
       ["Limits", "/p/lantern/limits"],
       ["The measures", "/p/lantern?tab=velocity"],
       ["Cost figure", "/p/lantern/cost"],
-      ["The report", "/p/lantern/report"],
       ["From outside", "/p/lantern/outside"],
       ["Variations, side by side", "/p/lantern/variations"],
-      ["History", "/p/lantern/history"],
+      ["Activity", "/p/lantern/history"],
       ["Leaving", "/p/lantern/leaving"],
       ["Coding agent sessions", "/terminals"],
       ["Machines", "/machines"],
@@ -302,7 +260,7 @@ describe("the frame, drawn from a Frame", () => {
   it("holds its parts before any read has answered", () => {
     draw(null);
     expect(root.querySelector("#where .mark")?.textContent).toBe("Provost");
-    expect(root.querySelectorAll("#stops li").length).toBe(7);
+    expect(root.querySelector("#rail")).toBeNull();
     expect(root.querySelector("#talk textarea")).not.toBeNull();
   });
 });

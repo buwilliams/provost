@@ -1,3 +1,4 @@
+import {openTalk} from "../parts/tell";
 // The glance: the Products stop. One row for each Product, drawn from what the kernel gives.
 // It has no tabs and no bar: its two parts are Sections that fold, as on every other screen ("Your Products", open
 // on arriving, and "Needs you", every open question across the Products). "Halt everything" is in the one Menu while anything runs; a Product's Configure
@@ -9,7 +10,7 @@ import { useState } from "preact/hooks";
 import { change, read } from "../api";
 import type { Made, PlaceAt, ProductsRow, ShutRow } from "../api";
 import type { MenuAt, PageDef, PageProps } from "../frame/page";
-import { countWord, estimateWords, minutes, needWords, signed, standardWords, standingWords, velocityFigure } from "../format";
+import { estimateWords, minutes, needWords, signed, standardWords, standingWords, velocityFigure } from "../format";
 import { Mark, WORK, markOf } from "../frame/Mark";
 import { Approx } from "../parts/Approx";
 import { BringIn, BringLine, NewProduct, REMOTE } from "../parts/bring";
@@ -24,16 +25,7 @@ import "./products.css";
 
 type Glance = PlaceAt<"products">;
 
-function runningSentence(running: number): string {
-  if (running === 0) return "Nothing is running.";
-  if (running === 1) return "One agent is running.";
-  return countWord(running) + " agents are running.";
-}
-
-/**
- * "Is it safe to leave", for all his Products at once, from each one's own verdict (the bill and thrashing):
- * the answer first, then the Products that are the reason, each a link to its own Leaving page.
- */
+/** Keep exceptional holds visible without asking for a routine review. */
 function LeavingLine(props: { products: ProductsRow[]; running: number }) {
   const known = props.products.filter((p) => p.leaving !== undefined);
   const named = (rows: ProductsRow[]) =>
@@ -47,64 +39,19 @@ function LeavingLine(props: { products: ProductsRow[]; running: number }) {
     ));
   const noLimit = known.filter((p) => p.leaving!.unbounded);
   const thrashing = known.filter((p) => p.leaving!.thrashing);
-  const going = known.filter((p) => p.leaving!.verdict === "runs_within_limits" || p.leaving!.verdict === "runs_without_limit").length;
   const safe = noLimit.length === 0 && thrashing.length === 0;
   if (safe && props.running === 0 && known.some(p => p.work?.subscription_wait)) {
     return <h1 class="verdict leave">Waiting for subscription usage to reset. Provost will retry automatically.</h1>;
   }
+  if (safe) return null;
   return (
     <h1 class="verdict leave">
-      <span class={thrashing.length > 0 && noLimit.length === 0 ? "a" : undefined}>{safe ? "Safe to leave." : noLimit.length > 0 ? "The work goes on with no limit set:" : "Agents are thrashing:"}</span>{" "}
-      {safe ? (going === 0 ? runningSentence(props.running) : going === 1 ? "The work goes on in one Product, inside its limits." : "The work goes on in " + going + " Products, inside their limits.") : noLimit.length > 0 ? <>{named(noLimit)}.</> : <>{named(thrashing)}.</>}
+      {noLimit.length>0?<>Work has no limit set · {named(noLimit)}</>:<>Agents are thrashing · {named(thrashing)}</>}
       {noLimit.length > 0 && thrashing.length > 0 && <> Thrashing: {named(thrashing)}.</>}
     </h1>
   );
 }
 
-/** Every open question across the Products, as the glance lists them: each with its Product and whether it pauses work. */
-function asksOf(products: ProductsRow[]) {
-  return products.flatMap((p) => (p.asks ?? []).map((ask) => ({ ask, product: p })));
-}
-
-/**
- * What needs him across every Product, as the glance's second Section: its fact is how many and how many pause
- * work (quiet: each row above says its own in the accent), and open it lists them, each a link to the question.
- */
-function NeedsSection(props: { products: ProductsRow[] }) {
-  const rows = asksOf(props.products);
-  // A Product whose row lists no questions is counted by its own Needs you figure, and leads to its own list.
-  const unlisted = props.products.filter((p) => p.asks === undefined && p.banner.needs.open > 0);
-  const total = rows.length + unlisted.reduce((sum, p) => sum + p.banner.needs.open, 0);
-  const pausing = rows.filter((row) => row.ask.holds).length + unlisted.reduce((sum, p) => sum + p.banner.needs.holding, 0);
-  return (
-    <Section page={PAGE} name="needs" title="Needs you" fact={total === 0 ? "nothing" : total + " \u00b7 " + (pausing > 0 ? needWords(total, pausing) : "none pauses work")}>
-      {total === 0 ? (
-        <p class="fine needsline">Nothing needs you.</p>
-      ) : (
-        <ul class="allneeds">
-          {unlisted.map((product) => (
-            <li key={product.id}>
-              <a href={product.banner.needs.href}>
-                <b>{product.name}</b> {product.banner.needs.open === 1 ? "1 open question" : product.banner.needs.open + " open questions"}
-              </a>
-              <span class={product.banner.needs.holding > 0 ? "pill" : "pill k"}>{needWords(product.banner.needs.open, product.banner.needs.holding)}</span>
-            </li>
-          ))}
-          {rows.map(({ ask, product }) => (
-            <li key={product.id + ask.id}>
-              <a href={ask.href}>
-                <b>{product.name}</b> {ask.question}
-              </a>
-              <span class={ask.holds ? "pill" : "pill k"}>{ask.holds ? "pauses work" : "pauses nothing"}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Section>
-  );
-}
-
-/** The route's name: what its Sections are remembered by. */
 const PAGE = "products";
 
 /**
@@ -142,12 +89,12 @@ function Figures(props: { row: ProductsRow }) {
   return (
     <>
       {velocity === null ? (
-        <div class="m dim txt">
+        <a href={tabHref(props.row.href,"velocity","product")} class="m dim txt">
           <div class="mh">Velocity</div>
           <div class="mv">no figures yet</div>
-        </div>
+        </a>
       ) : (
-        <div class="m">
+        <a href={tabHref(props.row.href,"velocity","product")} class="m">
           <div class="mh">Velocity</div>
           <div class="mv">
             {velocity}
@@ -158,29 +105,29 @@ function Figures(props: { row: ProductsRow }) {
             {b.velocity.quality.measured ? "" : " · quality not measured"}
           </div>
           <Sparkline points={props.row.trend} />
-        </div>
+        </a>
       )}
       {last === null ? (
-        <div class="m dim txt">
+        <a href={tabHref(props.row.href,"pace","product")} class="m dim txt">
           <div class="mh">Pace</div>
           <div class="mv">no figures yet</div>
-        </div>
+        </a>
       ) : (
-        <div class="m">
+        <a href={tabHref(props.row.href,"pace","product")} class="m">
           <div class="mh">Pace</div>
           <div class="mv">{minutes(last.minutes)}</div>
           <div class="mw">{standardWords(b.pace.standard_minutes)}</div>
           <Bars loops={b.pace.loops} standard={b.pace.standard_minutes} />
           <div class="ms">convergence {signed(last.convergence)}</div>
-        </div>
+        </a>
       )}
       {estimate.figure === null ? (
-        <div class="m dim txt">
+        <a href={tabHref(props.row.href,"estimate","product")} class="m dim txt">
           <div class="mh">Estimate for completion</div>
           <div class="mv">{estimate.words}</div>
-        </div>
+        </a>
       ) : (
-        <div class="m">
+        <a href={tabHref(props.row.href,"estimate","product")} class="m">
           <div class="mh">Estimate for completion</div>
           <div class="mv">
             {estimate.figure}
@@ -188,7 +135,7 @@ function Figures(props: { row: ProductsRow }) {
           </div>
           <div class="mw">{estimate.words}</div>
           <div class="ms">{left}</div>
-        </div>
+        </a>
       )}
     </>
   );
@@ -242,9 +189,7 @@ function Row(props: { row: ProductsRow; zone: string }) {
               {parked} parked
             </a>
           )}
-          <a href={row.changed.href}>
-            Changed: {row.changed.total}, {row.changed.not_seen} not seen
-          </a>
+
           {oneMachine && (
             <a class="onemachine" href={row.href + "#" + REMOTE} title="On this machine only: no remote is attached. Attach one here.">
               this machine only &middot; attach a remote
@@ -366,8 +311,12 @@ function View(props: PageProps<Glance>) {
   const [made, setMade] = useState<Made | null>(null);
 
   /** Made, he is taken to what Provost is doing with it. One whose record was already at that place is said so here first. */
-  function started(answer: Made): void {
+  const [offset,setOffset]=useState(0);
+  const total=page.products.length+page.shut.length;
+  const start=Math.min(offset,Math.max(0,Math.floor((total-1)/25)*25));
+  function started(answer: Made,planning=false): void {
     setForm(null);
+    if(planning&&!answer.restored){go(answer.product.href);openTalk();return;}
     if (answer.restored || answer.bring === null) {
       setMade(answer);
       props.again();
@@ -406,15 +355,20 @@ function View(props: PageProps<Glance>) {
         </p>
       )}
       <div class="rows">
-        {page.products.map((row) => (
+        {page.products.slice(start,start+25).map((row) => (
           <Row key={row.id} row={row} zone={props.data.frame.zone} />
         ))}
-        {page.shut.map((row) => (
+        {page.shut.slice(Math.max(0,start-page.products.length),Math.max(0,start+25-page.products.length)).map((row) => (
           <ShutRowView key={row.id} row={row} again={props.again} />
         ))}
       </div>
+      {total>25&&<div class="turn">
+        <button class="btn" disabled={!start} onClick={()=>setOffset(start-25)}>Previous</button>
+        <span>{start+1}–{Math.min(total,start+25)} of {total}</span>
+        <button class="btn" disabled={start+25>=total} onClick={()=>setOffset(start+25)}>Next</button>
+      </div>}
       </Section>
-      {page.products.length > 0 && <NeedsSection products={page.products} />}
+
     </>
   );
 }
@@ -424,7 +378,7 @@ function menu(data: Glance, _route: Route, at: MenuAt) {
   if (!data.page.products.some((p) => p.running > 0)) return null;
   return (
     <HaltMany
-      label="Halt everything"
+      label="Stop all work"
       title="Stop every agent of every Product now, and every coding agent session of yours; each Product is paused until you press Resume"
       again={() => {
         at.again();

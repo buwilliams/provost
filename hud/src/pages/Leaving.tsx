@@ -20,13 +20,13 @@ import "./sections-c.css";
 
 /** The verdict, as the one sentence at the head of the page: first whether it is safe to leave, then why. */
 export const VERDICT: Record<Leaving["verdict"], string> = {
-  nothing_runs: "Safe to leave. Nothing is running, and nothing starts without your word.",
-  runs_within_limits: "Safe to leave. The work goes on, inside the budget and your limits.",
+  nothing_runs: "Nothing is running, and nothing starts without your word.",
+  runs_within_limits: "The work goes on, inside the budget and your limits.",
   runs_without_limit: "No limit is set. The work goes on, and nothing stops the spending.",
-  waits_on_you: "Safe to leave. What is left needs you; nothing runs until you answer.",
+  waits_on_you: "What is left needs you; nothing runs until you answer.",
 };
 
-const PAUSED_IN_FLIGHT = "Safe to leave. Paused by you: what runs on another machine finishes, and nothing new starts until you press Resume.";
+const PAUSED_IN_FLIGHT = "Paused by you: what runs on another machine finishes, and nothing new starts until you press Resume.";
 
 /** Runs are still at work under his pause (on another machine, which a pause does not reach): they finish, and nothing follows them. */
 export function pausedInFlight(data: Pick<Leaving, "verdict" | "work">): boolean {
@@ -41,12 +41,12 @@ export function verdictWords(data: Pick<Leaving, "verdict" | "work" | "stops">, 
   const machine = data.stops.find((stop) => stop.holds_now && (stop.what === "machine_not_heard" || stop.what === "machine_lost"));
   if (machine !== undefined) {
     const since = machine.at_ms !== null ? " since " + timeOf(machine.at_ms, zone) : "";
-    return "Safe to leave. Nothing runs: " + data.work.machine.name + " is not heard from" + since + ".";
+    return "Nothing runs: " + data.work.machine.name + " is not heard from" + since + ".";
   }
   // The agents parked what is left, with no question for him: said as that, not as nothing left to do.
   if (data.stops.some((stop) => stop.holds_now && stop.what === "paused_by_agents")) {
     const n = data.work.parked_features;
-    return "Safe to leave. Nothing is running: the agents parked " + (n === 1 ? "1 Feature" : n + " Features") + ", and nothing starts " + (n === 1 ? "it" : "them") + " again by itself.";
+    return "Nothing is running: the agents parked " + (n === 1 ? "1 Feature" : n + " Features") + ", and nothing starts " + (n === 1 ? "it" : "them") + " again by itself.";
   }
   return VERDICT.nothing_runs;
 }

@@ -16,7 +16,7 @@ export const FOLDED_KEY = "provost.talk.folded";
 export const LEAST = 240;
 /** The widest, where the window has the room. */
 export const MOST = 640;
-/** What the page between the two rails always keeps: its width in the narrowest frame the stylesheet draws (1200 - 148 - 272), so it is never narrower than it can be today. */
+/** Minimum working area beside the agent when both are visible. */
 export const PAGE_LEAST = 780;
 /** Under this the page is drawn as the stylesheet draws it in a window 1340 wide or under, where it is at most 920: the top strip's labels need it. */
 export const PAGE_ROOMY = 985;
@@ -24,13 +24,11 @@ export const PAGE_ROOMY = 985;
 export const STEP = 16;
 export const STEP_LARGE = 64;
 
-/** With the rail open the frame is never drawn narrower than this (style.css), so the bounds are not either. Folded, the frame's least is the left rail and PAGE_LEAST (rail.css). */
-const FRAME_LEAST = 1200;
 /** At this width and under, the frame's own columns are the narrower pair (style.css). */
 const NARROWER_AT = 1340;
 
 function frameWidth(windowWidth: number): number {
-  return Math.max(FRAME_LEAST, Number.isFinite(windowWidth) ? windowWidth : FRAME_LEAST);
+  return Math.max(LEAST, Number.isFinite(windowWidth) ? windowWidth : 1200);
 }
 
 /** The width it has when he has set none: the stylesheet's own. */
@@ -38,14 +36,10 @@ export function usual(windowWidth: number): number {
   return frameWidth(windowWidth) <= NARROWER_AT ? 272 : 300;
 }
 
-/** The left rail's width, as the stylesheet has it. */
-function leftRail(windowWidth: number): number {
-  return frameWidth(windowWidth) <= NARROWER_AT ? 148 : 156;
-}
-
-/** The widest it may be in a window this wide: the page keeps PAGE_LEAST. */
+/** On narrow screens the agent overlays the page. */
 export function most(windowWidth: number): number {
-  return Math.max(LEAST, Math.min(MOST, frameWidth(windowWidth) - leftRail(windowWidth) - PAGE_LEAST));
+  const width = frameWidth(windowWidth);
+  return Math.max(LEAST, Math.min(MOST, width <= 960 ? width : width - PAGE_LEAST));
 }
 
 /**
@@ -53,7 +47,7 @@ export function most(windowWidth: number): number {
  * narrower window's (rail.css). In a window 1340 wide or under the stylesheet has done so already.
  */
 export function pageTight(width: number, windowWidth: number): boolean {
-  return frameWidth(windowWidth) > NARROWER_AT && frameWidth(windowWidth) - leftRail(windowWidth) - width < PAGE_ROOMY;
+  return frameWidth(windowWidth) > NARROWER_AT && frameWidth(windowWidth) - width < PAGE_ROOMY;
 }
 
 /** A width held inside the bounds of a window this wide, in whole pixels. */

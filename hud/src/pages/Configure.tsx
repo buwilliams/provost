@@ -796,7 +796,7 @@ function Stands(props: TabProps) {
   const { product, stands, lifted, secrets, frame } = props.data;
   return (
     <>
-      <Section page={PAGE} name="stands" title="What stands" fact={String(stands.length)} first>
+      <Section page={PAGE} name="stands" title="Standing instructions" fact={String(stands.length)} first>
       {props.lead}
       <div class="card cf stands">
         <p class="fine first">What you said once, for every time. Each agent it bears on is told it.</p>
@@ -1088,7 +1088,7 @@ function nav(data: Configure): NavDef {
       { key: "releases", label: "Releases", count: data.releases.length },
       { key: "features", label: "Features", count: data.features.length },
       { key: "tasks", label: "Tasks", count: data.tasks.length },
-      { key: "stands", label: "What stands", count: data.stands.length },
+      { key: "stands", label: "Standing instructions", count: data.stands.length },
       { key: "documents", label: "Documents" },
       // From a kernel that names the coding agent; an older one gives none, and there is no tab.
       ...(data.agent !== undefined ? [{ key: "agent", label: "Coding agent" }] : []),

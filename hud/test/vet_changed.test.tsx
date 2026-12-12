@@ -321,7 +321,7 @@ describe("what changed: one change opened in place", () => {
 });
 
 describe("what changed: where DEV stands", () => {
-  it("says in one line where DEV stands; 'See it on DEV' is in the Menu and not on the page", () => {
+  it("says in one line where DEV stands; 'Show on DEV' is in the Menu and not on the page", () => {
     render(<Changed data={made()} route={at} again={() => {}} />, root);
     expect(text(".devline > span:first-child")).toEqual(["DEV is behind: the newest changes are not on DEV yet. Asked 03-21 12:00."]);
     // Behind is the usual state between a run and its deploy: it is said quietly; the accent is kept for DEV not heard.
@@ -333,7 +333,7 @@ describe("what changed: where DEV stands", () => {
     expect(root.querySelector(".devline button")).toBeNull();
   });
 
-  it("with no DEV says so, offers Configure, and no 'See it on DEV'", () => {
+  it("with no DEV says so, offers Configure, and no 'Show on DEV'", () => {
     render(<Changed data={changedRead([commit("aaa", { dev: "no_dev" })], [])} route={at} again={() => {}} />, root);
     expect(text(".devline > span:first-child")).toEqual(["No DEV address is registered for this line, so no change says whether it is on DEV."]);
     expect(root.querySelector(".devline a.go")?.getAttribute("href")).toBe("/p/lantern/configure?tab=stands");
@@ -359,9 +359,9 @@ describe("what changed: its entry of the Menu", () => {
     );
   }
 
-  it("is 'See it on DEV' when the line has a DEV address, and nothing when it has none", () => {
+  it("is 'Show on DEV' when the line has a DEV address, and nothing when it has none", () => {
     inMenu(made());
-    expect(text("#menu button")).toEqual(["See it on DEV"]);
+    expect(text("#menu button")).toEqual(["Show on DEV"]);
     expect(root.querySelector("#menu button.seedev")?.className).toBe("go seedev");
     expect(devToSee(made())).toBe(true);
     const none = changedRead([commit("aaa", { dev: "no_dev" })], []);

@@ -1,3 +1,4 @@
+import {SpecFile} from "./SpecFile";
 // Making the next thing down, from his words alone: "+ New Outcome", "+ New Release", "+ New Feature", "+ New Task"
 // at the head of a list, and the one box that opens in place. Nothing but his words is asked.
 
@@ -126,9 +127,8 @@ export function NewThing(props: {
         <button class="btn sm" type="button" onClick={props.close}>
           Cancel
         </button>
-        <span>
-          Or tell the <Tell />.
-        </span>
+        <SpecFile append={text=>setWords(old=>old?old+"\n\n"+text:text)}/>
+        <Tell class="btn sm">Plan with Agent</Tell>
       </div>
     </form>
   );

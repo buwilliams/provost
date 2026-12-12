@@ -68,7 +68,7 @@ describe("Halt what runs here", () => {
   });
 });
 
-describe("Halt everything", () => {
+describe("Stop all work", () => {
   it("is in the Menu at the glance while any Product has a run at work, not on the page, and posts halt with nothing named", async () => {
     const k = taking(() => HALTED);
     vi.stubGlobal("fetch", k.fetch);
@@ -82,7 +82,7 @@ describe("Halt everything", () => {
     render(<productsPage.View data={going} route={parse("/", "")} again={again} />, root);
     expect(root.querySelector("button.haltmany, p.everything")).toBeNull();
     here(going);
-    expect(root.querySelector("#menu button.haltmany")?.textContent).toBe("Halt everything");
+    expect(root.querySelector("#menu button.haltmany")?.textContent).toBe("Stop all work");
     root.querySelector<HTMLButtonElement>("#menu button.haltmany")!.click();
     await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(1));
     expect(close).toHaveBeenCalledTimes(1);

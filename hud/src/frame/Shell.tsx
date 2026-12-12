@@ -3,11 +3,11 @@ import { useRef, useState } from "preact/hooks";
 import type { Frame } from "../api";
 import { AgentInView } from "../parts/OpenClaude";
 import type { Route } from "../router";
-import { Banner } from "./Banner";
+import { ProductNav } from "./ProductNav";
 import { NavBar } from "./NavBar";
 import type { NavDef } from "./page";
 import type { Part } from "./crumbs";
-import { Rail } from "./Rail";
+
 import { Talk } from "./Talk";
 import { useEdge } from "./TalkEdge";
 import type { Waits } from "./TalkEdge";
@@ -41,10 +41,10 @@ export function Shell(props: {
   const [waits, setWaits] = useState<Waits>({ fresh: 0, answering: false });
   return (
     <AgentInView.Provider value={frame?.agent ?? null}>
-      <TopBar frame={frame} live={props.live} crumbs={props.crumbs} route={props.route ?? null} here={props.here} rail={{ edge, waits }} />
-      <Rail frame={frame} out={props.out} into={props.into} below={props.below} />
+      <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} route={props.route ?? null} here={props.here} rail={{ edge, waits }} />
+
       <div id="space">
-        {frame?.banner && <Banner banner={frame.banner} zone={frame.zone} />}
+        {frame?.banner && props.route && <ProductNav runs={props.nav?.def?.runs} frame={frame} route={props.route}/>}
         {props.nav != null && <NavBar def={props.nav.def} route={props.nav.route} frame={frame} />}
         <div id="field">
           <div class="main">{props.children}</div>

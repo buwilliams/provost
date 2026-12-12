@@ -1,3 +1,4 @@
+import {Banner} from "../src/frame/Banner";
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Crumb } from "../src/api";
@@ -39,7 +40,7 @@ describe("a name that holds markup is drawn as text", () => {
     render(
       <Shell frame={frame([PRODUCTS, product, feature], { provost: SCRIPT, banner: b })} live={false} out={null} into={null}>
         <p>the page</p>
-      </Shell>,
+      <Banner banner={b} zone="UTC"/></Shell>,
       root,
     );
     root.querySelector<HTMLButtonElement>(".menub")?.click();
@@ -48,8 +49,7 @@ describe("a name that holds markup is drawn as text", () => {
     noElementMade();
     expect(root.querySelector(".crumbs")?.textContent).toContain(SCRIPT);
     expect(root.querySelector(".crumbs")?.textContent).toContain(IMAGE);
-    expect(root.querySelector("#stops")?.textContent).toContain(SCRIPT);
-    expect(root.querySelector("#stops")?.textContent).toContain(IMAGE);
+    expect(root.querySelector("#stops")).toBeNull();
     expect(root.querySelector("#banner .name")?.textContent).toBe(SCRIPT);
     expect(root.querySelector("#banner .strip a.m")?.getAttribute("title")).toContain(SCRIPT);
     // The record's trouble is the banner's mark, with the kernel's reason in its hover, and the same words at the Menu's foot.
@@ -79,10 +79,6 @@ describe("a name that holds markup is drawn as text", () => {
     // Its record's trouble is the mark's own words, on hover: an attribute, so nothing in it is markup.
     expect(root.querySelector(".strip .stopmark")?.getAttribute("title")).toContain(IMAGE);
     expect(root.querySelector("h1.verdict")?.textContent).toContain(SCRIPT);
-    root.querySelector<HTMLButtonElement>('section.sec[data-section="needs"] button.secw')!.click();
-    await new Promise((done) => setTimeout(done, 0));
-    noElementMade();
-    expect(root.querySelector("ul.allneeds")?.textContent).toContain(SCRIPT);
-    expect(root.querySelector("ul.allneeds")?.textContent).toContain(IMAGE);
+    expect(root.querySelector("ul.allneeds")).toBeNull();
   });
 });

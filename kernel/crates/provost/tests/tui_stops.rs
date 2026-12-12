@@ -141,7 +141,7 @@ fn halt_everything_on_the_first_screen_stops_every_product_after_it_asks() {
     walk.keys("h1");
     all_ended(&scratch, &cookie, &serving);
     comes(&mut walk, "0 running");
-    comes(&mut walk, "Safe to leave. Nothing is running.");
+    comes(&mut walk, "Nothing is running.");
     walk.sees_no("h Halt all");
     assert_eq!(scratch.read(&cookie, "/api/place?product=thimble")["page"]["work"]["hold"], "halted");
 }

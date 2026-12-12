@@ -1,7 +1,9 @@
+import { destinations } from "./ProductNav";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Frame } from "../api";
 import type { Route } from "../router";
+import { withLine } from "../router";
 import { crumbsOf, placeOf } from "./crumbs";
 import type { Part } from "./crumbs";
 import { Menu } from "./Menu";
@@ -12,10 +14,27 @@ import type { Edge, Waits } from "./TalkEdge";
  * The breadcrumb: every part a link going back, the last one where he is. Nothing follows it: what a page is, is
  * its own last part, and what it says of itself is that part's hover.
  */
-function Crumbs(props: { parts: Part[] }) {
+function Crumbs(props: { parts: Part[]; into?: string | null; out?: string | null; frame: Frame | null }) {
+  const [opened, setOpened] = useState<number | null>(null);
+  const menu = useRef<HTMLElement>(null);
+  const product = props.frame?.banner?.product;
+  useEffect(() => {
+    const outside = (e: Event) => {
+      if (!menu.current?.contains(e.target as Node)) setOpened(null);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpened(null);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
   const last = props.parts.length - 1;
   return (
-    <nav class="crumbs" aria-label="Where you are">
+    <nav ref={menu} class="crumbs" aria-label="Where you are">
       {props.parts.map((part, i) => (
         <>
           {i > 0 && <i>&rsaquo;</i>}
@@ -23,6 +42,42 @@ function Crumbs(props: { parts: Part[] }) {
             {part.label}
             {part.line !== null && <span class="ln"> &middot; {part.line}</span>}
           </a>
+          {(i === 0 || (product && i === 1)) && (
+            <details class="jump" open={opened === i}>
+              <summary
+                aria-label={"Jump from " + part.label}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setOpened(opened === i ? null : i);
+                }}
+              >
+                ▾
+              </summary>
+              {opened === i && (
+                <div>
+                  {Object.entries(
+                    i === 0
+                      ? { "Your Products": "/", "Coding sessions": "/terminals", Machines: "/machines", Tokens: "/tokens" }
+                      : destinations(withLine(product!.href, { v: props.frame?.line ?? undefined })),
+                  ).map(([title, url]) => (
+                    <a key={url} href={url} onClick={() => setOpened(null)}>
+                      {title}
+                    </a>
+                  ))}
+                  {i === 0 && props.out && (
+                    <a href={props.out} rel="up" onClick={() => setOpened(null)}>
+                      Up one level (−)
+                    </a>
+                  )}
+                  {i === 0 && props.into && (
+                    <a href={props.into} rel="next" onClick={() => setOpened(null)}>
+                      Open next level (+)
+                    </a>
+                  )}
+                </div>
+              )}
+            </details>
+          )}
         </>
       ))}
     </nav>
@@ -41,6 +96,8 @@ function Crumbs(props: { parts: Part[] }) {
 export function TopBar(props: {
   frame: Frame | null;
   live: boolean;
+  into?: string | null;
+  out?: string | null;
   crumbs?: Part[] | null;
   route?: Route | null;
   here?: ((close: () => void) => ComponentChildren) | null;
@@ -86,7 +143,7 @@ export function TopBar(props: {
         Provost
       </a>
       <span class="lbl">You are at</span>
-      <Crumbs parts={parts} />
+      <Crumbs into={props.into} out={props.out} key={props.route?.address} frame={frame} parts={parts} />
       {/* A newer Provost is ready: said once, here, in the frame's own grey. Nothing on the page is moved by it and nothing is pressed. */}
       {frame?.update !== undefined && (
         <span class="update" role="status" title={"Provost " + frame.update + " is ready. Quit and start provost again to use it."}>
@@ -95,7 +152,11 @@ export function TopBar(props: {
       )}
       <span class="right">
         {frame?.stand_in === true && (
-          <span class="standin" role="status" title="The kernel was started with a stand-in for the agent tool. It reaches no model: nothing is spent, the costs its runs report are made up, and its replies are canned.">
+          <span
+            class="standin"
+            role="status"
+            title="The kernel was started with a stand-in for the agent tool. It reaches no model: nothing is spent, the costs its runs report are made up, and its replies are canned."
+          >
             A stand-in agent is playing
           </span>
         )}

@@ -42,7 +42,7 @@ fn a_file_is_given_by_its_path_and_goes_when_he_sends_his_words() {
     support::at_both(&world, |walk| {
         // The Product, More, Provost Agent.
         walk.keys("291").holds();
-        assert_eq!(walk.way(), ["Products", "Lantern", "More", "Provost Agent"]);
+        assert_eq!(walk.way(), ["Products", "Lantern", "Settings", "Provost Agent"]);
         walk.sees("f File");
         let before = says(&world).len();
         // The letter changes nothing by itself: it opens the one field the path is typed in.
@@ -65,7 +65,7 @@ fn a_file_is_given_by_its_path_and_goes_when_he_sends_his_words() {
         assert!(sent["file"]["name"].as_str().is_some_and(|name| name.ends_with("/notes.txt")), "{sent}");
         // Sent, the file is not held for the next words.
         walk.keys("<");
-        assert_eq!(walk.way(), ["Products", "Lantern", "More", "Provost Agent"]);
+        assert_eq!(walk.way(), ["Products", "Lantern", "Settings", "Provost Agent"]);
         walk.sees("f File").sees_no("With the file");
     });
 }

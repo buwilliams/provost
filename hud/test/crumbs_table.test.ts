@@ -47,7 +47,7 @@ describe("the breadcrumb's table", () => {
     expect(shown(frame([...DEEP, TSK9]), "/p/lantern/t/TSK-9?tab=runs").slice(-2)).toEqual(["TSK-9 /p/lantern/t/TSK-9", "Runs /p/lantern/t/TSK-9?tab=runs"]);
     // The first tab by its own name, and a tab the level has not, add no part.
     expect(read(frame([PRODUCTS, LANTERN]), "/p/lantern?tab=product")).toBe("Products › Lantern");
-    expect(read(frame([PRODUCTS, LANTERN]), "/p/lantern?tab=tasks")).toBe("Products › Lantern");
+    expect(read(frame([PRODUCTS, LANTERN]), "/p/lantern?tab=tasks")).toBe("Products › Lantern › Tasks");
     expect(read(frame([...DEEP, TSK9]), "/p/lantern/t/TSK-9?tab=features")).toBe("Products › Lantern › OUT-2 › REL-2 › FEA-9 › TSK-9");
   });
 

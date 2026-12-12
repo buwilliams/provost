@@ -1,9 +1,6 @@
-// What needs him at one Product, the Product's tab "Needs you" (item 273): the one list he works through, as
-// Sections: what pauses the work first, then what pauses nothing, then what he put off; a row opens its detail.
-// Under them, second and not counted, folded: "Yours to confirm", the choices that ran on a default and the changes
-// he has not seen. What he dismissed (items 275, 276) is a group of its own after "For later", kept so that he can
-// bring one back. A record that takes no change is said in one line at the head (item 263).
-
+import {Collection} from "../parts/Collection";
+// Open questions come first, followed by deferred questions, decisions and variations.
+// Change history is available from Activity.
 import { useState } from "preact/hooks";
 import { change, read } from "../api";
 import type { AskRow, Frame, Needs } from "../api";
@@ -89,7 +86,7 @@ export function NeedsTab(props: { data: Needs; route: Route; again: () => void }
   // What he dismissed: kept in a group of its own, under the others, so that he can bring one back (item 276).
   const dismissed = asks.filter((row) => row.state === "dismissed");
   const waiting = holds.length + waits.length + parked.length;
-  const changes = vet.changes;
+
 
   /** "Keep": the default it ran on is his now; the row leaves the list. */
   async function keep(row: AskRow): Promise<void> {
@@ -122,11 +119,15 @@ export function NeedsTab(props: { data: Needs; route: Route; again: () => void }
         )}
         {waiting === 0 && vet.brought === null && (
           <p class="fine none">
-            Nothing is in this list. What ran on a default, and what changed, is under <a href={"#" + TO_CONFIRM}>Yours to confirm</a>.
+            Nothing pending.
           </p>
         )}
-        <Group frame={frame} name="pauses-work" title="Pauses work" words="The work on each is paused until you answer." rows={holds} from={1} product={name} first={true} loud={true} />
-        <Group frame={frame} name="pauses-nothing" title="Pauses nothing" words="The work goes on without them." rows={waits} from={holds.length + 1} product={name} first={holds.length === 0} />
+        <h1>Needs you</h1>
+        {holds.length+waits.length>0&&<Collection name="Needs you" initial={-1} rows={[...holds,...waits]} href={r=>r.href} columns={[
+          {title:"Key",value:r=>r.id},{title:"Question",value:r=>r.question,display:r=><>{r.question}{under(r)&&<small>{under(r)}</small>}</>},
+          {title:"Scope",value:r=>[whereOf(r,name),lineWords(r.line,frame)].filter(Boolean).join(" · "),filter:true},
+          {title:"Impact",value:r=>r.holds?"Holding up work":"Can wait",filter:true}
+        ]}/>}
         <Group frame={frame} name="for-later" title="For later" words="Put off by you; they pause nothing." rows={parked} from={holds.length + waits.length + 1} product={name} first={holds.length + waits.length === 0} />
         <Group frame={frame} name="dismissed" title="Dismissed" words="Dismissed by you: not answered, and pausing nothing. Open one to bring it back." rows={dismissed} from={waiting + 1} product={name} first={waiting === 0} />
         {/* What Provost made of the Product is his to confirm: the banner says "1 to confirm" in Needs you, so it is on this list. */}
@@ -148,7 +149,7 @@ export function NeedsTab(props: { data: Needs; route: Route; again: () => void }
           </Section>
         )}
         {/* Second to the list and not counted in it: folded on arriving, unless nothing else is drawn or the address asks for it. */}
-        <Section page="needs" name="yours-to-confirm" id={TO_CONFIRM} title="Yours to confirm" fact={vetFact(vet.defaults.length, vet.variations.length)} first={asks.length === 0 && vet.brought === null}>
+        <Section page="needs" name="yours-to-confirm" id={TO_CONFIRM} title="Decisions and variations" fact={vetFact(vet.defaults.length, vet.variations.length)} first={asks.length === 0 && vet.brought === null}>
           <div class="nl tovet" title="Second to what needs you, and not counted there.">
             <ul>
               {vet.defaults.map((row) => (
@@ -185,15 +186,6 @@ export function NeedsTab(props: { data: Needs; route: Route; again: () => void }
                   </a>
                 </li>
               ))}
-              <li>
-                <a class="vr" href={changes.href}>
-                  <b>Changes</b>
-                  <span class="qn">{changes.not_seen === 0 ? "No change you have not seen" : changes.not_seen === 1 ? "1 change you have not seen" : changes.not_seen + " changes you have not seen"}</span>
-                  <span class="df">{changes.not_vetted === 0 ? "all confirmed" : changes.not_vetted + " not confirmed by you"}</span>
-                  <span class="fe"></span>
-                  <span class="ch">&rsaquo;</span>
-                </a>
-              </li>
             </ul>
           </div>
         </Section>

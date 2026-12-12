@@ -83,7 +83,7 @@ const menu = <T,>(def: PageDef<T>, data: T, path: string, search = "", at = { ag
   render(<AgentInView.Provider value={(data as { frame?: { agent?: AgentShown | null } }).frame?.agent ?? null}><div id="menu">{def.menu?.(data, parse(path, search), at) as ComponentChildren}</div></AgentInView.Provider>, root);
 
 describe("the tabs of each level", () => {
-  for (const l of LEVELS) {
+  for (const l of LEVELS.slice(1)) {
     it("the " + l.name + ": its tabs as links, the first with no parameter, one on at a time", () => {
       draw(l, searchOf(l, l.tabs[0]![0]));
       expect(text("#navbar .tabs a")).toEqual(l.tabs.map(([, label]) => label));
@@ -130,33 +130,14 @@ describe("the tabs of each level", () => {
     });
   }
 
-  it("the Product's ten tabs stand in their order, the four the banner's cells open last; each of those draws its own Sections under the Product's title (item 273)", () => {
-    const product = LEVELS[0]!;
-    draw(product, "");
-    expect(text("#navbar .tabs a")).toEqual(["Product", "Outcomes", "Releases", "Features", "Runs", "Deploy", "Velocity", "Pace", "Estimate", "Needs you"]);
-    expect(hrefs("#navbar .tabs a").slice(6)).toEqual(["/p/lantern?tab=velocity", "/p/lantern?tab=pace", "/p/lantern?tab=estimate", "/p/lantern?tab=needs"]);
-    const head = text(".hd");
-    const held: [string, string, string[], string][] = [
-      ["velocity", "Velocity", ["velocity"], ".card.velocity"],
-      ["pace", "Pace", ["pace"], ".card.pace"],
-      ["estimate", "Estimate", ["estimate"], ".card.est"],
-      ["needs", "Needs you", ["pauses-work", "pauses-nothing", "yours-to-confirm"], ".needs a.nr"],
-    ];
-    for (const [key, label, names, part] of held) {
-      draw(product, "?tab=" + key);
-      expect(text("#navbar .tabs a.on"), key).toEqual([label]);
-      expect(text(".hd"), key).toEqual(head);
-      expect(sections(root), key).toEqual(names);
-      expect(openSections(root), key).toEqual([names[0]]);
-      expect(root.querySelector(part), key).not.toBeNull();
-      // One focus: nothing of the Product's own first tab is drawn beside it.
-      expect(root.querySelector('section.sec[data-section="budget"], section.sec[data-section="vision"]'), key).toBeNull();
-      // The variation switch stands in the bar on these tabs too, and the line in view is kept by every tab.
-      expect(root.querySelector("#navbar .lines"), key).not.toBeNull();
-      render(null, root);
+  it("keeps one product navigation above the overview and the lists",()=>{
+    const product=LEVELS[0]!;
+    for(const [search,label] of [["","Overview"],["?tab=features","Features"],["?tab=needs","Needs you"],["?tab=settings","Settings"]] as const){
+      draw(product,search);
+      expect(text(".productnav .destination").map(n=>n.split(" (")[0])).toEqual(["Overview","Needs you","Outcomes","Releases","Features","Runs","Activity","Settings"]);
+      expect(text(".productnav [aria-current]")[0]).toContain(label);
+      expect(!!root.querySelector(".scoreboard")).toBe(!search);
     }
-    draw(product, "?v=4&tab=pace");
-    expect(hrefs("#navbar .tabs a").slice(6)).toEqual(["/p/lantern?v=4&tab=velocity", "/p/lantern?v=4&tab=pace", "/p/lantern?v=4&tab=estimate", "/p/lantern?v=4&tab=needs"]);
   });
 
   it("the Product's read asks for the measures only on Velocity, Pace and Estimate, and for what needs him only on Needs you, each beside the place", async () => {
@@ -166,7 +147,7 @@ describe("the tabs of each level", () => {
       const data = (await productPage.read(parse("/p/lantern", search))) as { measures?: unknown; needs?: unknown };
       return [[...k.asked].sort(), data.measures !== undefined, data.needs !== undefined];
     };
-    expect(await asked("")).toEqual([["/api/place?product=lantern"], false, false]);
+    expect(await asked("")).toEqual([["/api/measures?product=lantern","/api/place?product=lantern"], true, false]);
     expect(await asked("?tab=runs")).toEqual([["/api/place?product=lantern"], false, false]);
     expect(await asked("?tab=velocity")).toEqual([["/api/measures?product=lantern", "/api/place?product=lantern"], true, false]);
     expect(await asked("?tab=pace")).toEqual([["/api/measures?product=lantern", "/api/place?product=lantern"], true, false]);
@@ -180,15 +161,15 @@ describe("the tabs of each level", () => {
   it("the Products stop has no tabs: its list is a Section, with no Configure, no Variations and no halt on the page", () => {
     render(<Whole def={productsPage} data={glance([productsRow({ running: 2, variations_live: 2 })], 0, 2)} route={parse("/", "")} again={nothing} />, root);
     expect(root.querySelector(".seg, [role=tablist], #navbar")).toBeNull();
-    expect(text("section.sec .sech .t")).toEqual(["Your Products", "Needs you"]);
+    expect(text("section.sec .sech .t")).toEqual(["Your Products"]);
     expect(text('section.sec[data-section="products"] .secr .add')).toEqual(["+ New Product", "Bring in an existing Product"]);
     // What stays on the row: its name, how many agents run (to its Runs tab), what changed, and "Open the list".
     expect(text(".strip .name a")).toEqual(["Lantern›"]);
-    expect(hrefs(".strip .ql a")).toEqual(["/p/lantern?tab=runs#work", "/p/lantern/changed"]);
+    expect(hrefs(".strip .ql a")).toEqual(["/p/lantern?tab=runs#work"]);
     // No sentence of its work, no record line and no link that repeats Needs you (items 262, 263).
     expect(root.querySelector(".strip .rec, .strip .bringline, .strip .onemachine, .strip .state.work")).toBeNull();
     expect(root.querySelector(".strip a[href$='/configure'], .strip a.variations, button.haltmany")).toBeNull();
-    expect(text("h1.verdict").length).toBe(1);
+    expect(text("h1.verdict").length).toBe(0);
     // No lead line over the list: what needs him across the Products is the second Section's fact.
     expect(root.querySelector("p.lede.needsline")).toBeNull();
   });
@@ -209,23 +190,16 @@ describe("what each tab holds, and only that", () => {
   };
   const [product, outcome, release, feat, tsk] = LEVELS as [Level<unknown>, Level<unknown>, Level<unknown>, Level<unknown>, Level<unknown>];
 
-  it("the Product: itself, its Outcomes, its Releases, all its Features, what runs", () => {
-    const data = productPlace({ doc: doc("vision.md"), runs: [run(7)], terminals: [run(10, { kind: "terminal", task: null })] });
-    expect(at(product, "product", data)).toEqual({ sections: ["budget", "vision", "other-documents"], cards: [], parts: [] });
-    // Budget is the first, and so the one open; the documents are closed until he opens them.
-    expect(openSections(root)).toEqual(["budget"]);
-    expect(text("section.sec .sech .t")).toEqual(["Budget", "Vision", "Other documents"]);
-    expect(at(product, "outcomes", data)).toEqual({ sections: ["outcomes"], cards: [], parts: ["#outs"] });
-    expect(at(product, "releases", data)).toEqual({ sections: ["releases"], cards: [], parts: ["a.rel"] });
-    expect(at(product, "features", data)).toEqual({ sections: ["features"], cards: [], parts: ["table.feas"] });
-    // A tab that is one list folds like any other Section (his words: all content sections expand and collapse).
-    expect(root.querySelector("section.sec button[aria-expanded]")!.getAttribute("aria-expanded")).toBe("true");
-    const runs = at(product, "runs", data);
-    expect(runs).toEqual({ sections: ["runs", "sessions"], cards: [], parts: [".runs.bare", "dl.workstrip"] });
-    expect(openSections(root)).toEqual(["runs"]);
-    expect(root.querySelector("button.allruns")).not.toBeNull();
+  it("keeps work and budget details off Overview",()=>{
+    expect(at(product,"product").sections).toEqual([]);
+    for (const key of ["outcomes","releases","features"]){
+      at(product,key);
+      expect(root.querySelector("table")?.getAttribute("aria-label")?.toLowerCase()).toBe(key);
+      expect(root.querySelector(".scoreboard")).toBeNull();
+    }
+    at(product,"runs",productPlace({runs:[run(7)]}));
+    expect(text("table.runs td.id")).toEqual(["RUN-7"]);
   });
-
   it("the Outcome: itself with its variations (item 249), its Features, what ran for them", () => {
     expect(at(outcome, "outcome", outcomePlace({ doc: doc("outcomes/OUT-2.md") }))).toEqual({ sections: ["document"], cards: [], parts: [] });
     expect(root.querySelector("#navbar .lines")).not.toBeNull();
@@ -294,10 +268,10 @@ describe("what each tab holds, and only that", () => {
 describe("the Menu's entries about the place, under the condition each stood under on the page", () => {
   const needing = <T extends { frame: Frame }>(data: T): T => ({ ...data, frame: { ...data.frame, changed: CHANGED, dev: DEV } });
 
-  it("the Product: needs, changed, history, See it on DEV, Open Claude Code here, Pause and the halt", () => {
+  it("the Product: needs, changed, history, Show on DEV, Open Claude Code here, Pause and the halt", () => {
     menu(productPage, needing(productPlace({ work: work({ running: 1 }) })), "/p/lantern", "?v=2&tab=runs");
     expect(text("#menu [role=menuitem]")).toEqual(["Needs you here · 2", "Changed here · 6, 2 not seen", "History of Lantern"]);
-    expect(text("#menu button")).toEqual(["See it on DEV", "Open Claude Code here", "Pause", "Halt everything here"]);
+    expect(text("#menu button")).toEqual(["Show on DEV", "Open Claude Code here", "Pause", "Halt everything here"]);
     // With nothing to say, nothing is said: no dim lines.
     const quiet = productPlace();
     quiet.frame.banner = banner({ needs: { ...banner().needs, open: 0 } });
@@ -306,7 +280,7 @@ describe("the Menu's entries about the place, under the condition each stood und
     expect(text("#menu button")).toEqual(["Open Claude Code here", "Pause"]);
   });
 
-  it("the Outcome and the Release: needs, changed, history, and the halt while anything runs; no See it on DEV, no Open Claude Code", () => {
+  it("the Outcome and the Release: needs, changed, history, and the halt while anything runs; no Show on DEV, no Open Claude Code", () => {
     const running = banner({ product: { ...banner().product, running: 1 } });
     const out = needing(outcomePlace());
     out.frame.banner = running;
@@ -320,21 +294,21 @@ describe("the Menu's entries about the place, under the condition each stood und
     expect(text("#menu button")).toEqual(["Halt what runs here"]);
   });
 
-  it("the Feature: needs, changed, history, See it on DEV, Open Claude Code here, and the halt while a pass over it is open", () => {
+  it("the Feature: needs, changed, history, Show on DEV, Open Claude Code here, and the halt while a pass over it is open", () => {
     const passes = [{ id: "LOOP-9", launched_ms: 1, landed_ms: null, tasks_made: 0, tasks_open: 0 }];
     const data = needing(featurePlace({ thing: feature(8, { status: "building", needs: 1 }), runs: [run(7, { kind: "coordinating", task: null })], passes }));
     menu(featurePage, data, "/p/lantern/f/FEA-8", "?tab=tasks");
     expect(text("#menu [role=menuitem]")).toEqual(["Needs you here · 1", "Changed here · 6, 2 not seen", "History of FEA-8"]);
-    expect(text("#menu button")).toEqual(["See it on DEV", "Open Claude Code here", "Halt what runs here"]);
+    expect(text("#menu button")).toEqual(["Show on DEV", "Open Claude Code here", "Halt what runs here"]);
   });
 
-  it("the Task: changed and history, See it on DEV and Open Claude Code here; never 'Needs you here'", () => {
+  it("the Task: changed and history, Show on DEV and Open Claude Code here; never 'Needs you here'", () => {
     menu(taskPage, needing(taskPlace()), "/p/lantern/t/TSK-6", "?f=FEA-8");
     expect(text("#menu [role=menuitem]")).toEqual(["Changed here · 6, 2 not seen", "History of TSK-6"]);
-    expect(text("#menu button")).toEqual(["See it on DEV", "Open Claude Code here"]);
+    expect(text("#menu button")).toEqual(["Show on DEV", "Open Claude Code here"]);
   });
 
-  it("See it on DEV: nothing with no DEV address; a variation not on DEV says so and offers to put it there", () => {
+  it("Show on DEV: nothing with no DEV address; a variation not on DEV says so and offers to put it there", () => {
     menu(featurePage, featurePlace(), "/p/lantern/f/FEA-8");
     expect(root.querySelector("#menu button.seedev, #menu .seedev-off")).toBeNull();
     const a = variation(4, "A", FEA9_THING, "Fold each list to one line.", { in_view: true });

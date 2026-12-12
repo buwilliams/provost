@@ -129,16 +129,9 @@ function frameHolds(address: string, product: boolean): void {
   expect(document.querySelector(".err.page"), "a read failed" + at + ": " + clean(document.querySelector(".err.page")?.textContent)).toBeNull();
   expect(document.querySelectorAll("#where nav.crumbs a").length, "the breadcrumb" + at).toBeGreaterThanOrEqual(1);
   expect(clean(document.querySelector("#where nav.crumbs a")?.textContent), "the breadcrumb starts at Products" + at).toBe("Products");
-  expect(document.querySelectorAll("#rail #stops > li").length, "the rail's seven stops" + at).toBe(7);
-  expect(document.querySelector("#rail #zout"), "Zoom out" + at).not.toBeNull();
-  expect(document.querySelector("#rail #zin"), "Zoom in" + at).not.toBeNull();
-  expect(document.querySelectorAll("#rail #stops > li[aria-current]").length, "one stop is where he is" + at).toBe(1);
-  if (product) {
-    expect(document.querySelectorAll("#banner .strip > *").length, "the banner's five places" + at).toBe(5);
-    expect(clean(document.querySelector("#banner")?.textContent), "the banner names its measures" + at).toMatch(/Product.*Velocity.*Pace.*Estimate for completion.*Needs you/i);
-  } else {
-    expect(document.querySelector("#banner"), "no banner where no one Product is in view" + at).toBeNull();
-  }
+  expect(document.querySelector("#rail")).toBeNull();
+  expect(document.querySelectorAll(".productnav .destination").length,at).toBe(product?8:0);
+  expect(document.querySelectorAll(".productnav [aria-current]").length,at).toBe(product?1:0);
   expect(document.querySelector("#talk .lvb"), "the About drop-down" + at).not.toBeNull();
   expect(document.querySelector("#talk textarea"), "the many-line box" + at).not.toBeNull();
   expect(clean(document.querySelector("#talk")?.textContent), "Provost Agent" + at).toContain("Provost Agent");
@@ -184,7 +177,8 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
   const seen = new Map<string, RouteName>();
 
   it("draws every address a link leads to, starting at the glance, with the frame holding at each", async () => {
-    const queue = ["/"];
+    // Old report bookmarks remain readable even though the menu no longer promotes them.
+    const queue = ["/","/p/lantern/report","/p/quill/report"];
     while (queue.length > 0) {
       const address = queue.shift()!;
       if (seen.has(address)) continue;
@@ -257,16 +251,16 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     expect(window.location.pathname + window.location.search).toBe("/p/lantern?v=1&tab=velocity");
     frameHolds("/p/lantern?v=1&tab=velocity", true);
     expect(clean(document.querySelector("#field .main")?.textContent)).toContain("max(time used, cost used)");
-    expect(clean(document.querySelector("#navbar .tabs a.on")?.textContent)).toBe("Velocity");
+    expect(clean(document.querySelector(".productnav [aria-current]")?.textContent)).toBe("Overview");
 
     // From inside a Release, the banner's Needs you goes to the Product's tab, and the zoom stands at the Product (item 273).
     await open("/p/lantern/r/REL-2");
-    expect(clean(document.querySelector("#rail #stops > li[aria-current] b")?.textContent)).toBe("Release");
-    const needs = document.querySelector<HTMLAnchorElement>("#banner .m.need a.nl")!;
+    expect(clean(document.querySelector(".productnav [aria-current]")?.textContent)).toBe("Releases");
+    const needs = document.querySelector<HTMLAnchorElement>(".productnav a[href$='tab=needs']")!;
     expect(needs.getAttribute("href")).toBe("/p/lantern?tab=needs");
     await open(needs.getAttribute("href")!);
-    expect(clean(document.querySelector("#navbar .tabs a.on")?.textContent)).toBe("Needs you");
-    expect(clean(document.querySelector("#rail #stops > li[aria-current] b")?.textContent)).toBe("Product");
+    expect(clean(document.querySelector(".productnav [aria-current]")?.textContent)).toMatch(/^Needs you/);
+    expect(clean(document.querySelector(".productnav [aria-current]")?.textContent)).toMatch(/^Needs you/);
     expect(document.querySelectorAll("#where nav.crumbs a").length).toBe(3);
     // The list's old address, and its old second tab, land there too.
     await open("/p/lantern/needs");
@@ -275,7 +269,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     // The Section "Yours to confirm" is opened by the mark on the address, which is then taken off it (parts/Section.tsx).
     expect(window.location.pathname + window.location.search + window.location.hash).toBe("/p/lantern?tab=needs");
     expect(document.querySelector("#field section.sec.open#yours-to-confirm"), "the address opens the Section").not.toBeNull();
-    expect(clean(document.querySelector("#rail #stops > li[aria-current] b")?.textContent)).toBe("Product");
+    expect(clean(document.querySelector(".productnav [aria-current]")?.textContent)).toMatch(/^Needs you/);
 
     for (const [address, product] of [
       ["/p/lantern/f/FEA-999", true],
@@ -292,10 +286,11 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
   }, 30000);
 
   it("moves the banner on every page when a cost figure is given, by the stream and with no reload", async () => {
-    await open("/p/lantern/cost");
-    const before = clean(document.querySelector("#banner")?.textContent);
+    await open("/p/lantern");
+    const before = clean(document.querySelector(".scoreboard")?.textContent);
     expect(before).toContain("+0.116");
-    const drawnInto = document.querySelector("#banner");
+    await open("/p/lantern/cost");
+    const drawnInto=document.querySelector("#field");
 
     const boxes = document.querySelectorAll<HTMLInputElement>("form.give .gl:not(.gh) input");
     boxes[0]!.value = "Model, to today";
@@ -309,14 +304,14 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
 
     for (let i = 0; i < 200 && document.querySelector(".given") === null; i++) await wait(10);
     expect(clean(document.querySelector(".given")?.textContent)).toContain("$900.00 by Provost's sum. Spent is now $900.00.");
-    for (let i = 0; i < 200 && clean(document.querySelector("#banner")?.textContent) === before; i++) await wait(10);
-    expect(clean(document.querySelector("#banner")?.textContent)).not.toBe(before);
-    expect(document.querySelector("#banner")).toBe(drawnInto);
+    expect(document.querySelector("#field")).toBe(drawnInto);
     // His last figure is the second Section of the tab: closed until he opens it.
     document.querySelector<HTMLButtonElement>('section.sec[data-section="last"] button.secw[aria-expanded="false"]')?.click();
     for (let i = 0; i < 200 && document.querySelector(".card.last") === null; i++) await wait(10);
     expect(clean(document.querySelector(".card.last")?.textContent)).toContain("Model, to today");
 
+    await open("/p/lantern");
+    expect(clean(document.querySelector(".scoreboard")?.textContent)).not.toBe(before);
     // Another page of the same Product shows the same new figure.
     await open("/p/lantern/report");
     expect(clean(document.querySelector("dl.rp")?.textContent)).toContain("$900.00 of $1,000.00");
@@ -442,7 +437,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     // the work is held is one short mark in the banner's Needs you cell.
     const figure = (key: string) => clean(document.querySelector('#workstrip .wf[data-figure="' + key + '"] dd')?.textContent);
     const figures = () => [...document.querySelectorAll("#workstrip .wf")].map((f) => f.getAttribute("data-figure"));
-    const mark = () => clean(document.querySelector("#banner a.stopmark")?.textContent);
+    const mark = () => clean(document.querySelector("#space a.stopmark")?.textContent);
     const halts = () => document.querySelectorAll('section.sec[data-section="runs"] button.halt').length;
     const until = async (holds: () => boolean) => {
       for (let i = 0; i < 300 && !holds(); i++) await wait(10);
@@ -462,7 +457,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     expect(figures()).toEqual(["hold", "running", "ready", "parked", "his"]);
     expect(figure("hold")).toMatch(/^by you since \d\d:\d\d Resume$/);
     expect(mark()).toBe("paused");
-    expect(document.querySelector("#banner a.stopmark")!.getAttribute("href")).toBe("/p/lantern?tab=runs#work");
+    expect(document.querySelector("#space a.stopmark")!.getAttribute("href")).toBe("/p/lantern?tab=runs#work");
 
     await press("resume");
     await until(() => mark() === "");
@@ -491,40 +486,54 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
   }, 30000);
 
   it("Zoom in follows the tab on view, over the thing he last opened below", async () => {
-    const zin = () => document.querySelector("#rail #zin")?.getAttribute("href") ?? null;
+    const zin = async () => {
+      document.querySelector<HTMLElement>(".jump summary")!.click();
+      await wait(5);
+      const link=document.querySelector(".jump a[rel=next]")?.getAttribute("href")??null;
+      document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
+      await wait(5);
+      return link;
+    };
     // He opens a Feature: its Outcome is now the thing he last opened under the Product.
     await open("/p/lantern/f/FEA-9");
     await open("/p/lantern");
-    expect(zin()).toBe("/p/lantern/o/OUT-2");
+    expect(await zin()).toBe("/p/lantern/o/OUT-2");
     await open("/p/lantern?tab=releases");
-    expect(zin()).toBe("/p/lantern/r/REL-1");
+    expect(await zin()).toBe("/p/lantern/r/REL-1");
     await open("/p/lantern?tab=features");
-    expect(zin()).toBe("/p/lantern/f/FEA-1");
+    expect(await zin()).toBe("/p/lantern/f/FEA-1");
     // A tab with no row of its own to open (an Outcome's runs are read by their card) keeps the thing he last opened.
     await open("/p/lantern/o/OUT-2?tab=runs");
-    expect(zin()).toBe("/p/lantern/r/REL-2");
+    expect(await zin()).toBe("/p/lantern/r/REL-2");
     // A `?tab=` the level does not have opens the first tab, and is the first tab for Zoom in too.
     await open("/p/lantern?tab=zzz");
-    expect(zin()).toBe("/p/lantern/o/OUT-2");
+    expect(await zin()).toBe("/p/lantern/o/OUT-2");
     expect(thrown).toEqual([]);
   }, 30000);
 
   it("Zoom in has somewhere to go on a tab with no row of its own, with nothing opened below: where the first tab goes", async () => {
-    const zin = () => document.querySelector("#rail #zin")?.getAttribute("href") ?? null;
+    const zin = async () => {
+      document.querySelector<HTMLElement>(".jump summary")!.click();
+      await wait(5);
+      const link=document.querySelector(".jump a[rel=next]")?.getAttribute("href")??null;
+      document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
+      await wait(5);
+      return link;
+    };
     window.sessionStorage.clear();
     await open("/p/lantern/f/FEA-8");
-    const task = zin();
+    const task = await zin();
     expect(task).toMatch(/^\/p\/lantern\/t\/TSK-\d+/);
     // No run is at work on FEA-8: its Runs tab has no row to open, and Zoom in goes to its first Task, as it did.
     await open("/p/lantern/f/FEA-8?tab=runs");
-    expect(zin()).toBe(task);
+    expect(await zin()).toBe(task);
     window.sessionStorage.clear();
     await open("/p/lantern/o/OUT-2");
-    const feature = zin();
+    const feature = await zin();
     expect(feature).toMatch(/^\/p\/lantern\/f\/FEA-\d+/);
     window.sessionStorage.clear();
     await open("/p/lantern/o/OUT-2?tab=runs");
-    expect(zin()).toBe(feature);
+    expect(await zin()).toBe(feature);
     expect(thrown).toEqual([]);
   }, 30000);
 

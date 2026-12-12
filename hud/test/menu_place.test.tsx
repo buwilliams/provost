@@ -70,7 +70,7 @@ describe("the Menu, by place", () => {
     expect([...root.querySelectorAll("#menu .grp")].map((g) => g.getAttribute("aria-label"))).toEqual(["Here: FEA-8", "Lantern", "Provost"]);
     // Needs first, as he chose.
     expect(entries("here")).toEqual(["Needs you here · 3", "Changed here · 6, 2 not seen", "History of FEA-8"]);
-    expect(entries("product")).toEqual(["What needs you", "What changed", "Budget and dates", "Configure", "Limits", "The measures", "Cost figure", "The report", "From outside", "Variations, side by side", "History", "Leaving"]);
+    expect(entries("product")).toEqual(["What needs you", "Change details", "Budget and dates", "Configure", "Limits", "The measures", "Cost figure", "From outside", "Variations, side by side", "Activity", "Leaving"]);
     expect(entries("provost")).toEqual(["Coding agent sessions", "Machines", "Tokens", "Sign out"]);
     // At the foot, quiet: where the record is stored up to, then the zone the times are in.
     expect(text("#menu .grp.provost .zone")).toEqual(["Record stored on the remote up to change 142, 11:58.", "Times are in UTC."]);
@@ -96,7 +96,6 @@ describe("the Menu, by place", () => {
       "/p/lantern/limits?v=3",
       "/p/lantern?v=3&tab=velocity",
       "/p/lantern/cost?v=3",
-      "/p/lantern/report?v=3",
       "/p/lantern/outside?v=3",
       "/p/lantern/variations?v=3",
       "/p/lantern/history?v=3",
@@ -109,7 +108,7 @@ describe("the Menu, by place", () => {
     await open(f, "/p/lantern", (close) => <HereLinks frame={f} needs={f.banner!.needs.open} thing={null} close={close} />);
     expect(text("#menu .gh")).toEqual(["Here · Lantern", "Lantern", "Provost"]);
     expect(entries("here")).toEqual(["Needs you here · 2", "Changed here · 6, 2 not seen", "History of Lantern"]);
-    expect(entries("product")).toEqual(["Budget and dates", "Configure", "Limits", "The measures", "Cost figure", "The report", "From outside", "Variations, side by side", "Leaving"]);
+    expect(entries("product")).toEqual(["Budget and dates", "Configure", "Limits", "The measures", "Cost figure", "From outside", "Variations, side by side", "Leaving"]);
   });
 
   it("at the Product with nothing needing him and nothing changed, the lists are still reached, from the Product's group", async () => {
@@ -117,8 +116,8 @@ describe("the Menu, by place", () => {
     const f = frame([PRODUCTS, LANTERN], { banner: { ...b, needs: { ...b.needs, open: 0, holding: 0 } }, changed: { total: 0, not_seen: 0, href: "/p/lantern/changed" } });
     await open(f, "/p/lantern", (close) => <HereLinks frame={f} needs={0} thing={null} close={close} />);
     expect(entries("here")).toEqual(["History of Lantern"]);
-    expect(entries("product").slice(0, 2)).toEqual(["What needs you", "What changed"]);
-    expect(entries("product")).not.toContain("History");
+    expect(entries("product").slice(0, 2)).toEqual(["What needs you", "Change details"]);
+    expect(entries("product")).not.toContain("Activity");
   });
 
   it("leaves out what does not apply: no Product in view, no Product's group, and no dim lines", async () => {
@@ -130,11 +129,11 @@ describe("the Menu, by place", () => {
     // A page with an entry of its own at the glance: Here is there, headed with the place.
     await open(frame([PRODUCTS]), "/terminals", () => (
       <button class="go haltmany" type="button">
-        Halt everything
+        Stop all work
       </button>
     ));
     expect(text("#menu .gh")).toEqual(["Here · Coding agent sessions", "Provost"]);
-    expect(text("#menu .grp.here button")).toEqual(["Halt everything"]);
+    expect(text("#menu .grp.here button")).toEqual(["Stop all work"]);
   });
 
   it("holds before any read has answered: Provost's own entries, and no zone to say", async () => {

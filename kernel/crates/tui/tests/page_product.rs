@@ -21,16 +21,16 @@ fn the_product_is_one_menu_in_his_order_under_where_he_is_and_one_status_line() 
         // One status line: Velocity, Pace, Estimate and what needs him, in short.
         assert!(lines[1].starts_with("V +") && lines[1].contains(" · P ") && lines[1].ends_with(" · !1"), "{}", lines[1]);
         // No sentence stands between line 2 and the menu (items 262, 263): not the work's, not the record's.
-        assert_eq!(lines[2], "");
-        assert!(lines[3].starts_with(" 1 "), "{}", walk.text());
+        assert_eq!(lines[2], "Features · 9 of 14 done");
+        assert!(lines[4].starts_with(" 1 "), "{}", walk.text());
         walk.sees_no("Nothing is running.").sees_no("On this machine only").sees_no("Record stored");
         // His order, and each keeps its number.
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
         let said: Vec<&str> = lines[first..first + 9].iter().map(|line| line.split(" · ").next().unwrap()).collect();
-        assert_eq!(said, [" 1 Needs you (1)", " 2 What changed (0)", " 3 Outcomes", " 4 Releases (4)", " 5 Runs and sessions", " 6 Measures", " 7 Cost and limits", " 8 Configure", " 9 More"]);
+        assert_eq!(said, [" 1 Needs you (1)", " 2 Activity", " 3 Outcomes", " 4 Releases", " 5 Runs and sessions", " 6 Measures", " 7 Cost and limits", " 8 Configure", " 9 Settings"]);
         walk.sees(" 1 Needs you (1) · 1 pauses work").sees(" 3 Outcomes · 1 of 3 achieved");
         // The acts sit on one fixed line of letters under the numbers, and the keys under them.
-        assert_eq!(lines[first + 9], "u Pause · c Claude");
+        assert_eq!(lines[first + 9], "u Pause · c Claude · t Features");
         assert_eq!(lines[first + 10], "1-9 open · Tab type · 0 or Esc back · q leave");
     });
 }
@@ -60,7 +60,7 @@ fn each_item_opens_where_the_hud_goes_and_esc_comes_back_to_the_menu() {
     walk.sees("   Attach a remote");
     // An item that does not apply keeps its number, and opens nothing.
     walk.keys("8");
-    assert_eq!(walk.way(), ["Products", "Lantern", "More"]);
+    assert_eq!(walk.way(), ["Products", "Lantern", "Settings"]);
     walk.keys("6").holds().sees("See it on DEV").sees("Give its address").sees("Variations on DEV");
     walk.keys("<<5").holds().sees(" 1 Runs (0)").sees(" 2 Your Claude Code sessions (0)").sees("c Claude");
 }
@@ -165,7 +165,7 @@ fn a_remote_git_cannot_reach_is_refused_with_the_address_kept_and_one_it_can_is_
     // Back under More, the Record says where it is stored up to, and opens the whole of it; the Product's own
     // screen says nothing of the record.
     walk.keys("<");
-    assert_eq!(walk.way(), ["Products", "Lantern", "More"]);
+    assert_eq!(walk.way(), ["Products", "Lantern", "Settings"]);
     walk.sees(" 9 Record · up to change ").sees_no("this machine only").sees_no("Attach a remote");
     walk.keys("9").holds();
     assert_eq!(walk.way().last().map(String::as_str), Some("Record"));
@@ -190,7 +190,7 @@ fn its_documents_are_a_list_and_each_is_read_a_screenful_at_a_time() {
     let world = support::lantern();
     support::at_both(&world, |walk| {
         walk.keys("294").holds();
-        assert_eq!(walk.line_one(), "Products > Lantern > More > Documents");
+        assert_eq!(walk.line_one(), "Products > Lantern > Settings > Documents");
         // The vision first, then those with no other place.
         walk.sees(" 1 Vision · vision.md · the Product's ·").sees(" 2 Working · way/working.md · the way of");
         walk.keys("1").holds();
@@ -200,7 +200,7 @@ fn its_documents_are_a_list_and_each_is_read_a_screenful_at_a_time() {
         assert_eq!(walk.way().last().map(String::as_str), Some("Working"));
         walk.sees("way/working.md · revision ").sees("One loop builds, checks and lands on main.").sees(" 1 Edit");
         walk.keys("<<");
-        assert_eq!(walk.line_one(), "Products > Lantern > More");
+        assert_eq!(walk.line_one(), "Products > Lantern > Settings");
     });
 }
 

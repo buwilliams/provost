@@ -88,7 +88,7 @@ describe("the first-open rule, moving between two things of one level", () => {
     window.localStorage.setItem("provost.section.product.budget", "closed");
     window.history.replaceState(null, "", "/p/lantern#budget");
     const draw = (path: string) => {
-      const route = parse(path, "");
+      const route = parse(path, "?tab=settings");
       render(<productPage.View key={placeKey(route)} data={productPlace()} route={route} again={nothing} />, root);
     };
     draw("/p/lantern");
@@ -293,7 +293,7 @@ describe("whose budget the Product's 'Budget' names", () => {
 
   it("the row whose budget is reached is the one marked, and each row says how much of it is done", () => {
     const releases = [rel(2, { current: true, cap_cents: 100000, spent_whole_cents: 60375 }), rel(3, { cap_cents: 50000, spent_whole_cents: 60375, features_done: 1, features_total: 2 })];
-    render(<productPage.View data={productPlace({ releases })} route={parse("/p/lantern", "")} again={nothing} />, root);
+    render(<productPage.View data={productPlace({ releases })} route={parse("/p/lantern", "?tab=settings")} again={nothing} />, root);
     expect(text(".bud .f.over")).toEqual(["$603.75 spent of $500.00 · reached"]);
     expect(text(".bud .f").length).toBe(2);
     expect(text(".bud .d")[1]).toContain("1 of 2 done");
@@ -319,7 +319,7 @@ describe("a Feature the agents parked is said where he arrives", () => {
     expect(workDot(work())).toBe(false);
     expect(workFact(parked)).toBe("none running · 1 parked");
     render(<Whole def={productPage} data={productPlace({ work: parked })} route={parse("/p/lantern", "")} again={nothing} />, root);
-    const runs = [...root.querySelectorAll("#navbar .tabs a")].find((a) => clean(a.textContent).startsWith("Runs"))!;
+    const runs = [...root.querySelectorAll(".productnav a")].find((a) => clean(a.textContent).startsWith("Runs"))!;
     expect(runs.querySelector(".dot")).not.toBeNull();
   });
 

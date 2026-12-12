@@ -1,3 +1,4 @@
+import {Collection} from "./Collection";
 // A run in a row: what it is, what it works on, where it stands in plain words, what it has cost,
 // and Halt where it can be halted. The only figure worked out here is the minutes since a time the kernel gave.
 // A command in flight, a note and a role are an agent's words: they are drawn as text.
@@ -176,18 +177,12 @@ export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: 
   const [failure, setFailure] = useState<string | null>(null);
   return (
     <>
-      <table class="runs">
-        <thead>
-          <tr>
-            <th>Run</th>
-            <th>What</th>
-            <th>Where it stands</th>
-            <th class="n">Cost</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {props.rows.map((row) => {
+      <Collection name="Runs" tableClass="runs" initial={-1} rows={props.rows} href={r=>r.href} columns={[
+        {title:"Run",value:r=>r.id},
+        {title:"What",value:r=>r.features?.map(f=>f.id).join(", ")||r.task?.id||r.at?.id||kindWords(r),filter:true},
+        {title:"Where it stands",value:r=>r.state,filter:true},
+        {title:"Cost",value:r=>costWords(r)}
+      ]} renderRow={row=>{
             const under = underState(row, props.zone);
             const subject = row.task ?? row.at;
             return (
@@ -233,13 +228,10 @@ export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: 
                   {stateWords(row, props.now, props.zone)}
                   {under !== "" && <small>{under}</small>}
                 </td>
-                <td class="n">{tilded(costWords(row), "not counted yet")}</td>
-                <td class="act">{row.can.halt && <HaltButton row={row} again={props.again} failed={setFailure} />}</td>
+                <td class="n"><span class="amount">{tilded(costWords(row), "not counted yet")}</span> {row.can.halt && <HaltButton row={row} again={props.again} failed={setFailure} />}</td>
               </tr>
             );
-          })}
-        </tbody>
-      </table>
+      }}/>
       {failure !== null && (
         <p class="err" role="alert">
           {failure}

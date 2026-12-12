@@ -1,3 +1,4 @@
+import {ProductNav} from "../src/frame/ProductNav";
 // A page drawn as the frame draws it: the navigation bar its `nav` gives (frame/NavBar.tsx), then its View.
 // And the first-open rule of Sections, as a check any page's test can make.
 
@@ -19,6 +20,7 @@ export function Whole<T>(props: { def: PageDef<T>; data: T; route: Route; again?
   const nav = def.nav?.(data, route) ?? null;
   return (
     <>
+      {nav?.linesOnly&&def.frame(data)&&<ProductNav runs={nav?.runs} frame={def.frame(data)!} route={route}/>}
       {nav !== null && <NavBar def={nav} route={route} frame={def.frame(data)} />}
       <def.View data={data} route={route} again={again} />
     </>

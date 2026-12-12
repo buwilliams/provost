@@ -21,10 +21,10 @@ const REFUSES: Kept = {
 
 describe("the page beside a widened rail", () => {
   it("takes the narrower window's rules where the rail leaves it under 985 in a wide window", () => {
-    // 1440 wide: 1440 - 156 - 300 = 984 is under it by one, and so is every wider rail to the greatest.
+    // The center column gets the entire width left by the agent.
     expect(PAGE_ROOMY).toBe(985);
-    expect([pageTight(299, 1440), pageTight(300, 1440), pageTight(340, 1440), pageTight(504, 1440)]).toEqual([false, true, true, true]);
-    expect([pageTight(240, 1341), pageTight(640, 1920), pageTight(640, 1780), pageTight(300, 1600)]).toEqual([true, false, true, false]);
+    expect([pageTight(455,1440),pageTight(456,1440),pageTight(640,1440)]).toEqual([false,true,true]);
+    expect([pageTight(240,1341),pageTight(640,1920),pageTight(640,1780)]).toEqual([false,false,false]);
     // In a window 1340 wide or under the stylesheet's own rules are the narrower ones already.
     expect([pageTight(372, 1340), pageTight(272, 1200), pageTight(272, 390)]).toEqual([false, false, false]);
   });
@@ -41,18 +41,15 @@ describe("the width of Provost Agent", () => {
   it("is never under 240, never over 640, and never leaves the page under 780, its width in the narrowest frame", () => {
     expect(clamp(10, 1440)).toBe(LEAST);
     expect(clamp(-500, 1440)).toBe(LEAST);
-    expect(PAGE_LEAST).toBe(1200 - 148 - 272);
+    expect(PAGE_LEAST).toBe(780);
     expect(clamp(5000, 1920)).toBe(MOST);
     expect(clamp(5000, 2560)).toBe(MOST);
-    // 1440 wide: 1440 - 156 (the left rail) - 780 (the page) = 504.
-    expect(most(1440)).toBe(504);
-    expect(clamp(5000, 1440)).toBe(504);
-    expect(1440 - 156 - clamp(5000, 1440)).toBe(PAGE_LEAST);
-    // 1300 wide: 1300 - 148 - 780 = 372.
-    expect(most(1300)).toBe(372);
-    // The frame is never drawn under 1200 wide, so a phone's width has the bounds of 1200: no wider than it is today.
-    expect(most(390)).toBe(272);
-    expect(most(1200)).toBe(272);
+    expect(most(1440)).toBe(640);
+    expect(clamp(5000,1440)).toBe(MOST);
+    expect(1300-clamp(5000,1300)).toBe(PAGE_LEAST);
+    expect(most(1300)).toBe(520);
+    expect(most(390)).toBe(390);
+    expect(most(1200)).toBe(420);
     expect(clamp(333.6, 1440)).toBe(334);
     expect(clamp(Number.NaN, 1440)).toBe(300);
     expect(clamp(Number.POSITIVE_INFINITY, 1440)).toBe(300);
@@ -108,11 +105,11 @@ describe("the width of Provost Agent", () => {
     expect(keyWidth("ArrowLeft", true, 300, 1440)).toBe(364);
     expect(keyWidth("ArrowRight", true, 300, 1440)).toBe(LEAST);
     expect(keyWidth("ArrowLeft", false, 636, 1920)).toBe(MOST);
-    expect(keyWidth("ArrowLeft", false, 500, 1440)).toBe(504);
+    expect(keyWidth("ArrowLeft", false, 500, 1440)).toBe(516);
     expect(keyWidth("ArrowRight", false, 244, 1440)).toBe(LEAST);
     expect(keyWidth("Home", false, 300, 1920)).toBe(MOST);
-    expect(keyWidth("Home", false, 300, 1440)).toBe(504);
-    expect(keyWidth("Home", false, 272, 1200)).toBe(272);
+    expect(keyWidth("Home", false, 300, 1440)).toBe(640);
+    expect(keyWidth("Home", false, 272, 1200)).toBe(420);
     expect(keyWidth("End", false, 300, 1440)).toBe(LEAST);
     expect(keyWidth("Enter", false, 500, 1440)).toBe("usual");
     for (const other of ["a", "Tab", " ", "ArrowUp", "ArrowDown", "Escape"]) expect(keyWidth(other, false, 300, 1440), other).toBeNull();

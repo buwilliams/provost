@@ -129,7 +129,7 @@ describe("words that were wrong", () => {
   it("does not say work goes on while he has it paused", () => {
     const paused = work({ hold: "paused", running: 1 });
     for (const verdict of ["runs_within_limits", "runs_without_limit"] as const) {
-      expect(verdictWords({ verdict, work: paused, stops: [] }, "UTC")).toBe("Safe to leave. Paused by you: what runs on another machine finishes, and nothing new starts until you press Resume.");
+      expect(verdictWords({ verdict, work: paused, stops: [] }, "UTC")).toBe("Paused by you: what runs on another machine finishes, and nothing new starts until you press Resume.");
     }
     render(<leavingPage.View data={leavingRead({ verdict: "runs_without_limit", work: paused })} route={parse("/p/lantern/leaving", "")} again={() => {}} />, root);
     expect(root.querySelector("h1.verdict")!.className).toBe("verdict paused");

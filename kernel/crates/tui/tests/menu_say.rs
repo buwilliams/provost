@@ -107,14 +107,14 @@ fn you_and_provost_lists_the_exchanges_newest_first_and_a_row_opens_one() {
     assert_eq!(walk.way(), ["Products", "Lantern"]);
     // Its place is fixed: item 1 of More.
     walk.keys("91").holds();
-    assert_eq!(walk.line_one(), "Products > Lantern > More > Provost Agent");
+    assert_eq!(walk.line_one(), "Products > Lantern > Settings > Provost Agent");
     let lines = walk.lines();
     let (second, first) = (lines.iter().position(|line| line.contains("the second thing said")).expect("the newer"), lines.iter().position(|line| line.contains("the first thing said")).expect("the older"));
     assert!(second < first && lines[second].starts_with(" 1 "), "newest first\n{}", walk.text());
     walk.sees("f File");
     walk.keys("2").holds();
     // Opened from the list it has a name of its own: line 1 never says "Provost Agent" twice.
-    assert_eq!(walk.line_one(), "… > More > Provost Agent > What was said");
+    assert_eq!(walk.line_one(), "… > Settings > Provost Agent > What was said");
     walk.sees("the first thing said").sees("Provost · ").sees_no("the second thing said");
     walk.keys("<<<");
     assert_eq!(walk.way(), ["Products", "Lantern"]);

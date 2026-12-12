@@ -57,8 +57,8 @@ describe("where a variation's DEV stands, drawn the same in both places", () => 
   const states: [string, LineRow, string[], string[]][] = [
     ["not on DEV", feaB(), ["Not on DEV Put it on DEV…"], []],
     ["putting", feaB({ dev: devOf("putting") }), ["Agents are putting it on DEV, at your word"], ["Small, sample data, about $24.00 a month ~", "you pressed 03-20 13:05", "Agents deploy it by Lantern's own steps; it reads on DEV when its address answers.", "Stop it"]],
-    ["on DEV", feaA(), ["See it on DEV"], ["about $24.00 a month ~", "Take it off DEV"]],
-    ["behind", feaA({ dev: devOf("behind", { form: null, month_cents: null, hour_cents: null }) }), ["See it on DEV"], ["price not known", "DEV behind its own work", "Take it off DEV"]],
+    ["on DEV", feaA(), ["Show on DEV"], ["about $24.00 a month ~", "Take it off DEV"]],
+    ["behind", feaA({ dev: devOf("behind", { form: null, month_cents: null, hour_cents: null }) }), ["Show on DEV"], ["price not known", "DEV behind its own work", "Take it off DEV"]],
     ["stopping", feaA({ dev: devOf("stopping") }), ["Stopping since 13:05"], ["still counted until its address no longer answers", "about $24.00 a month ~"]],
   ];
   for (const [name, line, head, more] of states) {
@@ -77,14 +77,14 @@ describe("where a variation's DEV stands, drawn the same in both places", () => 
     });
   }
 
-  it("the main line's own DEV has neither act: 'See it on DEV' or 'No DEV yet'", () => {
+  it("the main line's own DEV has neither act: 'Show on DEV' or 'No DEV yet'", () => {
     inColumn(feaB());
     expect(text('.cmp tr[data-row="On DEV"] td')[1]).toBe("No DEV yet");
     render(null, root);
     const up = feaBase({ dev: { ...MAIN_DEV, state: "behind", address: "http://127.0.0.1:8792" } });
     window.history.replaceState(null, "", FEA9_COMPARE);
     render(<page.View data={featureCompare([column(up, featureStanding()), column(feaB(), featureStanding())])} route={parse("/p/lantern/variations", "?of=FEA-9")} again={() => {}} />, root);
-    expect(text('.cmp tr[data-row="On DEV"] td')[1]).toBe("See it on DEVDEV behind its own work");
+    expect(text('.cmp tr[data-row="On DEV"] td')[1]).toBe("Show on DEVDEV behind its own work");
     expect(root.querySelectorAll('.cmp tr[data-row="On DEV"] td')[1]!.querySelector(".takeoff, .stop, a.put")).toBeNull();
   });
 
@@ -96,7 +96,7 @@ describe("where a variation's DEV stands, drawn the same in both places", () => 
     expect(root.querySelector(".dvp a.put")!.getAttribute("href")).toBe("/p/lantern/variations?of=FEA-9&put=5");
   });
 
-  it("'See it on DEV' asks for the window on that line's DEV", async () => {
+  it("'Show on DEV' asks for the window on that line's DEV", async () => {
     const went: string[] = [];
     vi.spyOn(tabs, "open").mockReturnValue({ go: (address) => went.push(address), close: () => {} });
     const calls = kernelOf({ "POST /api/window/open": () => ({ address: "http://127.0.0.1:8797/#provost=one", expires_ms: 1 }) });

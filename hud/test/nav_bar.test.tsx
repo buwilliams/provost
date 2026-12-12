@@ -44,7 +44,7 @@ describe("the bar belongs to the frame", () => {
     );
     const space = root.querySelector("#space")!;
     const order = [...space.children].map((child) => child.id);
-    expect(order.slice(order.indexOf("banner"))).toEqual(["banner", "navbar", "field"]);
+    expect(order).toEqual(["","navbar","field"]);
     expect(root.querySelector("#field #navbar, .main #navbar")).toBeNull();
     expect(root.querySelector("#navbar")!.tagName).toBe("NAV");
     expect(root.querySelector("#navbar")!.getAttribute("aria-label")).toBe("This place");

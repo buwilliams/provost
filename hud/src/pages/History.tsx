@@ -1,3 +1,4 @@
+import {Collection} from "../parts/Collection";
 // History: every change to the record of a Product, or of one thing in it, newest first.
 // As Sections (item 262): the record itself first and loud while its branch on the remote stands moved by another
 // hand, then the history, then what Provost did or found about the record unasked.
@@ -301,15 +302,19 @@ function View(props: PageProps<History>) {
   return (
     <>
       <Head
-        kind={"History" + (frame.banner !== null ? " · " + frame.banner.product.name : "")}
+        kind={"Activity" + (frame.banner !== null ? " · " + frame.banner.product.name : "")}
         name={thing !== null ? "Every change to " + thing : "Every change to the record"}
         one="Newest first. Each row is one change; none is ever rewritten."
       />
+      {product_at&&thing===null&&<div class="tools">
+        <a class="btn sm" href={pageUnder(product_at.href,"changed")}>Change details</a>
+        <a class="btn sm" href={pageUnder(product_at.href,"outside")}>Add evidence</a>
+      </div>}
       {record !== undefined && product_at !== null && <RecordCard part="record" record={record} product={product_at.id} name={product_at.name} zone={frame.zone} again={props.again} />}
       <Section
         page="history"
         name="history"
-        title="History"
+        title="Activity"
         fact={rows.length === 0 ? "nothing yet" : thing === null && at === null ? "newest: change " + rows[0]!.n : rows.length + (rows.length === 1 ? " change" : " changes") + (hasMore ? ", and older" : "")}
         first={record?.moved == null}
         right={
@@ -332,24 +337,15 @@ function View(props: PageProps<History>) {
         {rows.length === 0 ? (
           <p class="fine">Nothing has been recorded{thing !== null ? " about " + thing : ""} yet.</p>
         ) : (
-          <table class="hist">
-            <thead>
-              <tr>
-                <th>Change</th>
-                <th>When</th>
-                <th>Who</th>
-                <th>What was done</th>
-                <th>Things</th>
-                <th>What changed</th>
-                <th>Cause</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <Row key={row.n} row={row} zone={frame.zone} frame={frame} at={row.n === at} />
-              ))}
-            </tbody>
-          </table>
+          <Collection name="Activity" newest tableClass="hist" rows={rows} href={r=>"#"+r.n} columns={[
+            {title:"Change",value:r=>r.n},{title:"When",value:r=>r.at_ms},
+            {title:"Who",filter:true,value:r=>whoWords(r.who)},
+            {title:"What was done",filter:true,value:r=>didWords(r.command)},
+            {title:"Things",filter:true,value:r=>r.things.filter(t=>t.kind!=="holder").map(t=>t.id).join(", ")},
+            {title:"What changed",value:r=>r.changed.map(c=>shownWord(c.field)).join(", ")},
+            {title:"Cause",value:r=>r.cause?causeWords(r.cause):""}
+          ]} renderRow={row=><Row key={row.n} row={row} zone={frame.zone} frame={frame} at={row.n===at}/>}/>
+
         )}
         {failure !== null && (
           <p class="err" role="alert">
@@ -365,6 +361,10 @@ function View(props: PageProps<History>) {
         )}
         </div>
       </Section>
+      {product_at&&thing===null&&<div class="tools">
+        <a class="btn sm" href={pageUnder(product_at.href,"changed")}>Change details</a>
+        <a class="btn sm" href={pageUnder(product_at.href,"outside")}>Add evidence</a>
+      </div>}
       {record !== undefined && product_at !== null && <RecordCard part="noticed" record={record} product={product_at.id} name={product_at.name} zone={frame.zone} again={props.again} />}
     </>
   );

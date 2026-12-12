@@ -1,12 +1,7 @@
 /* "Provost Agent": the handle that makes it wider or narrower, and the toggle that folds it away.
    It is folded until he opens it. Open with no width set by him, the columns are the stylesheet's. */
-#app[data-talk="set"]{grid-template-columns:156px minmax(0,1fr) var(--talk-w)}
-/* Folded, it takes no room at all, and the page needs less: the frame's least is the left rail and the page's 780. */
-#app[data-talk="folded"]{grid-template-columns:156px minmax(0,1fr) 0;min-width:936px}
-@media (max-width:1340px){
-  #app[data-talk="set"]{grid-template-columns:148px minmax(0,1fr) var(--talk-w)}
-  #app[data-talk="folded"]{grid-template-columns:148px minmax(0,1fr) 0;min-width:928px}
-}
+#app[data-talk="set"]{grid-template-columns:0 minmax(0,1fr) var(--talk-w)}
+#app[data-talk="folded"]{grid-template-columns:0 minmax(0,1fr) 0;min-width:0}
 #talk{position:relative}
 #talk.folded{display:none}
 #talk-body{display:contents}

@@ -39,7 +39,7 @@ fn while_provost_formalizes_a_spec_nothing_is_asked_and_the_step_at_work_is_mark
         // The Product, More, What Provost made of it.
         walk.keys("298").holds();
         assert_eq!(walk.app.address(), "/p/thimble/brought");
-        assert_eq!(walk.way(), ["Products", "Thimble", "More", "What Provost made of it"]);
+        assert_eq!(walk.way(), ["Products", "Thimble", "Settings", "What Provost made of it"]);
         walk.sees("Provost is formalizing Thimble.").sees("Nothing is asked of you meanwhile.");
         // Every item keeps its number; while Provost is at work only its run and his part open.
         assert_eq!(
@@ -64,6 +64,6 @@ fn while_provost_formalizes_a_spec_nothing_is_asked_and_the_step_at_work_is_mark
         walk.keys("<");
         assert_eq!(walk.way().last().map(String::as_str), Some("What Provost made of it"));
         walk.keys("<");
-        assert_eq!(walk.way(), ["Products", "Thimble", "More"]);
+        assert_eq!(walk.way(), ["Products", "Thimble", "Settings"]);
     });
 }

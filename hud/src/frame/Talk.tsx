@@ -512,6 +512,7 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
                 void send(event.currentTarget.value);
               }}
             />
+            <button class="mic send" type="button" aria-label="Send" disabled={sending || nothingToSpeakOf || !words.trim()} onClick={()=>void send(words)}>↑</button>
           </div>
           {!nothingToSpeakOf && (
             <p class="fine said givefile">

@@ -56,11 +56,10 @@ describe("+ New, at the head of each list", () => {
     await tick();
     expect(text("form.nf h3")).toEqual(["A new Outcome of Lantern"]);
     expect(text("form.nf .h")[0]).toContain("in your words");
-    expect(root.querySelectorAll("form.nf textarea, form.nf input, form.nf select").length).toBe(1);
+    expect(root.querySelectorAll("form.nf textarea, form.nf input:not(.specFile), form.nf select").length).toBe(1);
     expect(root.querySelector("form.nf textarea")?.getAttribute("aria-label")).toBe("In your words");
-    expect(text("form.nf .btns span")).toEqual(["Or tell the Provost Agent."]);
-    // The words open the rail when pressed: it is folded away by default.
-    expect(root.querySelector("form.nf .btns span button.tell-link")?.textContent).toBe("Provost Agent");
+    expect(root.querySelector("form.nf input.specFile")).not.toBeNull();
+    expect(root.querySelector("form.nf button.tell-link")).toBeNull();
 
     button("Start it").click();
     await tick();
@@ -141,10 +140,10 @@ describe("+ New, at the head of each list", () => {
   it("keeps Configure off the Product's page and off its row on the glance: it is in the one Menu", () => {
     for (const tab of ["", "?tab=outcomes", "?tab=releases", "?tab=features", "?tab=runs"]) {
       render(<productPage.View data={productPlace()} route={parse("/p/lantern", tab)} again={() => {}} />, root);
-      expect(root.querySelector("a.configure, a[href$='/configure']")).toBeNull();
+      expect(!!root.querySelector("a[href$='/configure']")).toBe(tab==="?tab=releases");
       render(null, root);
     }
     render(<productsPage.View data={glance([productsRow()], 1)} route={parse("/", "")} again={() => {}} />, root);
-    expect([...root.querySelectorAll(".strip .ql a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Changed: 0, 0 not seen", "/p/lantern/changed"]]);
+    expect([...root.querySelectorAll(".strip .ql a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([]);
   });
 });

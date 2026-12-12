@@ -567,7 +567,7 @@ fn at_a_phones_size_the_built_program_is_driven_by_real_bytes() {
     let lantern = tty.digit_of("Lantern");
     tty.send(&[lantern]);
     tty.waits_for("Products > Lantern", 20);
-    tty.waits_for(" 9 More", 10);
+    tty.waits_for(" 9 Settings", 10);
     assert!(tty.screen().lines().nth(1).unwrap_or_default().starts_with("halted · "), "{}", tty.screen());
 
     // Tab, his words, Enter: the kernel holds them and the reply opens on its own screen.

@@ -39,7 +39,7 @@ function needs(over: Partial<Needs["vet"]> = {}): Needs {
 
 describe("the Product's page", () => {
   const Product = productPage.View;
-  const draw = (data: ReturnType<typeof thimblePlace>) => render(<Product data={data} route={parse("/p/thimble", "")} again={() => {}} />, root);
+  const draw = (data: ReturnType<typeof thimblePlace>) => render(<Product data={data} route={parse("/p/thimble", ["studying","could_not"].includes(data.page.bring?.state??"")?"":"?tab=settings")} again={() => {}} />, root);
   /** The Section "Remote", which is there only while the Product has none: opened as he would. */
   const openRemote = async () => {
     expect(text("section.sec[data-section=remote] .sech")).toEqual(["▸Remote · none attached"]);
@@ -64,7 +64,7 @@ describe("the Product's page", () => {
     expect(text("section.sec[data-first=true] .sech")).toEqual(["▾Bringing it in · Provost is studying it"]);
     expect(root.querySelector("section.sec[data-section=bringing] a")?.getAttribute("href")).toBe("/p/thimble/brought");
     // Budget is then not the first, and is closed.
-    expect(root.querySelector("section.sec#budget")!.classList.contains("closed")).toBe(true);
+    expect(root.querySelector("section.sec#budget")).toBeNull();
     draw(thimblePlace(bring({ state: "could_not" })));
     expect(text("section.sec[data-section=bringing] .f.loud")).toEqual(["· Provost could not finish it"]);
   });

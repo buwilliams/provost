@@ -5,7 +5,7 @@
 //! ```text
 //! … > Lantern > Cost and limits > Leaving
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
-//! Safe to leave. The work goes on, inside
+//! The work goes on, inside
 //! the budget and your limits.
 //!
 //!  1 What goes on · 2 running, every line
@@ -59,14 +59,14 @@ pub fn page(_place: &Place) -> Box<dyn Page> {
 /// The verdict, as the one sentence at the head of the page: first whether it is safe to leave, then why.
 pub fn verdict(verdict: &str) -> &'static str {
     match verdict {
-        "runs_within_limits" => "Safe to leave. The work goes on, inside the budget and your limits.",
+        "runs_within_limits" => "The work goes on, inside the budget and your limits.",
         "runs_without_limit" => "No limit is set. The work goes on, and nothing stops the spending.",
-        "waits_on_you" => "Safe to leave. What is left needs you; nothing runs until you answer.",
-        _ => "Safe to leave. Nothing is running, and nothing starts without your word.",
+        "waits_on_you" => "What is left needs you; nothing runs until you answer.",
+        _ => "Nothing is running, and nothing starts without your word.",
     }
 }
 
-const PAUSED_IN_FLIGHT: &str = "Safe to leave. Paused by you: what runs on another machine finishes, and nothing new starts until you press Resume.";
+const PAUSED_IN_FLIGHT: &str = "Paused by you: what runs on another machine finishes, and nothing new starts until you press Resume.";
 
 /// Runs are still at work under his pause (on another machine, which a pause does not reach): they finish, and
 /// nothing follows them.
@@ -86,13 +86,13 @@ pub fn verdict_words(data: &Value, zone: &str) -> String {
     let (stops, work) = (data.list("stops"), data.at("work"));
     if let Some(machine) = stops.iter().find(|stop| stop.b("holds_now") && matches!(stop.s("what"), "machine_not_heard" | "machine_lost")) {
         let since = machine.whole("at_ms").map(|ms| format!(" since {}", time_of(ms, zone))).unwrap_or_default();
-        return format!("Safe to leave. Nothing runs: {} is not heard from{since}.", work.at("machine").s("name"));
+        return format!("Nothing runs: {} is not heard from{since}.", work.at("machine").s("name"));
     }
     // The agents parked what is left, with no question for him: said as that, not as nothing left to do.
     if stops.iter().any(|stop| stop.b("holds_now") && stop.s("what") == "paused_by_agents") {
         let n = work.i("parked_features");
         return format!(
-            "Safe to leave. Nothing is running: the agents parked {}, and nothing starts {} again by itself.",
+            "Nothing is running: the agents parked {}, and nothing starts {} again by itself.",
             if n == 1 { "1 Feature".to_owned() } else { format!("{n} Features") },
             if n == 1 { "it" } else { "them" }
         );
@@ -619,17 +619,17 @@ mod tests {
     #[test]
     fn the_verdict_is_one_sentence() {
         let none = json!({ "verdict": "nothing_runs", "work": { "hold": "none", "machine": { "name": "a made-up machine" }, "parked_features": 2 }, "stops": [] });
-        assert_eq!(verdict_words(&none, "UTC"), "Safe to leave. Nothing is running, and nothing starts without your word.");
+        assert_eq!(verdict_words(&none, "UTC"), "Nothing is running, and nothing starts without your word.");
         let mut machine = none.clone();
         machine["stops"] = json!([{ "what": "machine_not_heard", "holds_now": true, "at_ms": NOON }]);
-        assert_eq!(verdict_words(&machine, "UTC"), "Safe to leave. Nothing runs: a made-up machine is not heard from since 12:00.");
+        assert_eq!(verdict_words(&machine, "UTC"), "Nothing runs: a made-up machine is not heard from since 12:00.");
         let mut parked = none.clone();
         parked["stops"] = json!([{ "what": "paused_by_agents", "holds_now": true, "at_ms": null }]);
-        assert_eq!(verdict_words(&parked, "UTC"), "Safe to leave. Nothing is running: the agents parked 2 Features, and nothing starts them again by itself.");
+        assert_eq!(verdict_words(&parked, "UTC"), "Nothing is running: the agents parked 2 Features, and nothing starts them again by itself.");
         let paused = json!({ "verdict": "runs_within_limits", "work": { "hold": "paused" }, "stops": [] });
         assert_eq!(verdict_words(&paused, "UTC"), PAUSED_IN_FLIGHT);
         assert_eq!(verdict_words(&json!({ "verdict": "runs_without_limit", "work": { "hold": "none" } }), "UTC"), "No limit is set. The work goes on, and nothing stops the spending.");
-        assert_eq!(verdict_words(&json!({ "verdict": "waits_on_you", "work": { "hold": "none" } }), "UTC"), "Safe to leave. What is left needs you; nothing runs until you answer.");
+        assert_eq!(verdict_words(&json!({ "verdict": "waits_on_you", "work": { "hold": "none" } }), "UTC"), "What is left needs you; nothing runs until you answer.");
     }
 
     #[test]

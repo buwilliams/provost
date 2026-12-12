@@ -48,10 +48,7 @@ interface Screen {
 const screen = <T,>(s: Omit<Screen, "def" | "data"> & { def: PageDef<T>; data: () => T }) => s as unknown as Screen;
 const passes = [{ id: "LOOP-4", launched_ms: 1, landed_ms: 2, tasks_made: 2, tasks_open: 0 }];
 const SCREENS: Screen[] = [
-  screen({ name: "Product, Product tab", def: productPage, data: () => productPlace({ doc: doc("vision.md") }), path: "/p/lantern", search: "", sections: ["budget", "vision", "other-documents"], folds: ["budget", "vision", "other-documents"] }),
-  screen({ name: "Product, Outcomes tab", def: productPage, data: () => productPlace(), path: "/p/lantern", search: "?tab=outcomes", sections: ["outcomes"], folds: ["outcomes"] }),
-  screen({ name: "Product, Releases tab", def: productPage, data: () => productPlace(), path: "/p/lantern", search: "?tab=releases", sections: ["releases"], folds: ["releases"] }),
-  screen({ name: "Product, Features tab", def: productPage, data: () => productPlace(), path: "/p/lantern", search: "?tab=features", sections: ["features"], folds: ["features"] }),
+
   screen({ name: "Product, Runs tab", def: productPage, data: () => productPlace({ runs: [run(7)], terminals: [run(10, { kind: "terminal", task: null })] }), path: "/p/lantern", search: "?tab=runs", sections: ["runs", "sessions"], folds: ["runs", "sessions"] }),
   screen({ name: "Outcome, Outcome tab", def: outcomePage, data: () => outcomePlace({ doc: doc("outcomes/OUT-2.md") }), path: "/p/lantern/o/OUT-2", search: "", sections: ["document"], folds: ["document"] }),
   screen({ name: "Outcome, Features tab", def: outcomePage, data: () => outcomePlace(), path: "/p/lantern/o/OUT-2", search: "?tab=features", sections: ["features"], folds: ["features"] }),
@@ -83,7 +80,8 @@ describe("every tab of every level is Sections, the first open on arriving", () 
       expectOneFirst(root);
       expect(openSections(root).filter((name) => s.folds.includes(name))).toEqual(s.folds.slice(0, 1));
       // Nothing floats between the bar and the first Section but the thing's own title, and nothing is a card of the old kind.
-      expect([...root.children].map((e) => (e.tagName === "SECTION" ? "section." + e.className.split(" ")[0] : e.id || e.className))).toEqual(["navbar", "hd", ...s.sections.map(() => "section.sec")]);
+      if(s.def!==productPage) expect([...root.children].map((e) => (e.tagName === "SECTION" ? "section." + e.className.split(" ")[0] : e.id || e.className))).toEqual(["navbar", "hd", ...s.sections.map(() => "section.sec")]);
+      else expect(root.firstElementChild?.className).toBe("productnav");
       expect(root.querySelector(".h2r, .pbar, .seg, p.atwork:not(.parked), .state.work, .rec")).toBeNull();
       if (s.folds.length === 0) return;
 
@@ -116,13 +114,13 @@ describe("every tab of every level is Sections, the first open on arriving", () 
   it("the Products stop is Sections too: 'Your Products' open on arriving and 'Needs you' closed under it; no bar, and no sentence or record line in a row", () => {
     render(<Whole def={productsPage} data={glance([productsRow({ running: 2 })], 0, 2)} route={parse("/", "")} again={nothing} />, root);
     expect(root.querySelector("#navbar")).toBeNull();
-    expect(sections(root)).toEqual(["products", "needs"]);
+    expect(sections(root)).toEqual(["products"]);
     expect(openSections(root)).toEqual(["products"]);
     expectOneFirst(root);
     expect(root.querySelector(".h2r")).toBeNull();
-    expect(root.querySelectorAll("section.sec button.secw[aria-expanded]").length).toBe(2);
+    expect(root.querySelectorAll("section.sec button.secw[aria-expanded]").length).toBe(1);
     expect(root.querySelector(".strip .state.work, .strip .rec, .strip .bringline, .strip .onemachine")).toBeNull();
-    expect(text(".strip .ql a")).toEqual(["2 running", "Changed: " + productsRow().changed.total + ", " + productsRow().changed.not_seen + " not seen"]);
+    expect(text(".strip .ql a")).toEqual(["2 running"]);
   });
 });
 

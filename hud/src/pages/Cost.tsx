@@ -7,7 +7,7 @@ import { ApiError, change, read } from "../api";
 import type { Cents, Cost, Figure, FigurePart, GiveFigure, Given, Ms } from "../api";
 import type { NavDef, PageDef, PageProps } from "../frame/page";
 import { approx, money, stampOf } from "../format";
-import { go, productTab, replace } from "../router";
+import { pageUnder, go, productTab, replace } from "../router";
 import { DeleteThing } from "../parts/Delete";
 import { Approx, tilded } from "../parts/Approx";
 import { tabHref, tabOf } from "../parts/head";
@@ -329,6 +329,10 @@ function View(props: PageProps<Cost>) {
         </div>
         </Section>
       )}
+      {tab==="comes"&&frame.banner&&<div class="overviewHead"><h1>Cost and limits</h1>
+        <a class="btn" href={pageUnder(frame.banner.product.href,"limits")}>Work limits</a>
+        {frame.agent?.billing==="subscription"&&<p>Subscription · Work waits for usage to reset and retries automatically.</p>}
+      </div>}
       {tab === "comes" && (
         <Section page={PAGE} name="comes" title="What it comes to" fact={<>{money(spent.total_cents)}{spent.approx && <Approx why={frame.banner?.approx_why} />} in all</>} first>
         {standIn}

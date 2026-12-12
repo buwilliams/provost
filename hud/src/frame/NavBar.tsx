@@ -161,7 +161,7 @@ export function NavBar(props: { def: NavDef; route: Route; frame: Frame | null }
   const on = tabOf(address, [first, ...def.tabs.slice(1).map((tab) => tab.key)]);
   return (
     <nav id="navbar" aria-label="This place">
-      <div class="tabs" role="tablist">
+      {!props.def.linesOnly && <div class="tabs" role="tablist">
         {def.tabs.map((tab) => (
           <a key={tab.key} role="tab" aria-selected={tab.key === on} class={tab.key === on ? "on" : undefined} href={tabHref(address, tab.key, def.named === true ? "" : first)}>
             {tab.label}
@@ -173,7 +173,7 @@ export function NavBar(props: { def: NavDef; route: Route; frame: Frame | null }
             )}
           </a>
         ))}
-      </div>
+      </div>}
       {def.lines != null ? <Lines lines={def.lines} frame={props.frame} /> : <InView frame={props.frame} />}
     </nav>
   );

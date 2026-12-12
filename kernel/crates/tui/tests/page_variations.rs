@@ -58,7 +58,7 @@ fn with_no_variation_it_says_so_and_one_is_started_from_his_words() {
         to_variations(walk);
         walk.holds();
         assert_eq!(Place::parse(walk.app.address()).name, RouteName::Variations);
-        assert_eq!(walk.way(), ["Products", "Lantern", "More", "Variations"]);
+        assert_eq!(walk.way(), ["Products", "Lantern", "Settings", "Variations"]);
         // A Product is in view: line 2 is its figures.
         assert!(walk.lines()[1].starts_with("V "), "{}", walk.text());
         walk.sees("The variations of Lantern, one under another").sees("Lantern has one line, and no variation yet.");
@@ -70,7 +70,7 @@ fn with_no_variation_it_says_so_and_one_is_started_from_his_words() {
         assert!(text.contains("A variation is another line for Lantern, beside the main line. It has all its own data. It goes on DEV only when you put it there."), "{}", walk.text());
         assert!(text.contains("Once there is one, the lines are set one under another on this screen: what each tries, where it stands, what differs, and whether it is on DEV."), "{}", walk.text());
         walk.keys("<");
-        assert_eq!(walk.way(), ["Products", "Lantern", "More", "Variations"]);
+        assert_eq!(walk.way(), ["Products", "Lantern", "Settings", "Variations"]);
         // The form of a new one: a field of its own, ready.
         walk.keys("a");
         walk.holds();
@@ -78,9 +78,9 @@ fn with_no_variation_it_says_so_and_one_is_started_from_his_words() {
         assert_eq!(walk.way().last().map(String::as_str), Some("New variation"));
         walk.sees("A new variation of Lantern");
         walk.keys("<");
-        assert_eq!(walk.way(), ["Products", "Lantern", "More", "Variations"]);
+        assert_eq!(walk.way(), ["Products", "Lantern", "Settings", "Variations"]);
         walk.keys("<");
-        assert_eq!(walk.way(), ["Products", "Lantern", "More"]);
+        assert_eq!(walk.way(), ["Products", "Lantern", "Settings"]);
     });
 
     let mut walk = world.phone();

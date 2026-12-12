@@ -5,15 +5,16 @@
 //! Products > Lantern
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
 //!
+//! Features · 9 of 14 done
 //!  1 Needs you (3) · 1 pauses work
-//!  2 What changed (6) · 2 not seen
+//!  2 Activity · 2 not seen
 //!  3 Outcomes · 2 of 5 achieved
-//!  4 Releases (3)
+//!  4 Releases · 1 of 3 met
 //!  5 Runs and sessions · 2 running
 //!  6 Measures
 //!  7 Cost and limits
 //!  8 Configure
-//!  9 More
+//!  9 Settings
 //! u Pause · h Halt · c Claude · d DEV      (c names the Product's coding agent: `frame.agent`)
 //! 1-9 open · Tab type · 0 or Esc back · q leave
 //! ```
@@ -294,11 +295,15 @@ impl Product {
         let brought = page.at("bring");
         // What Provost made of it waits for him: said on the way to it.
         let to_confirm = brought.text("state").is_some_and(|state| state != "vetted");
+        let features = page.list("features").iter().filter(|f| f.s("status") != "dropped").collect::<Vec<_>>();
+        let releases = page.list("releases").iter().filter(|r| r.s("state") != "dropped").collect::<Vec<_>>();
+        let completed = features.iter().filter(|f| f.s("status") == "done").count();
+        let met = releases.iter().filter(|r| r.s("state") == "met").count();
         let items = vec![
             Item::new(format!("Needs you ({open})")).note(if open > 0 { need_words(open, holding) } else { String::new() }).go(needs.text("href").map_or_else(|| under("needs"), str::to_owned)),
-            Item::new(format!("What changed ({})", changed.i("total"))).note(if changed.i("not_seen") > 0 { format!("{} not seen", changed.i("not_seen")) } else { String::new() }).go(changed.text("href").map_or_else(|| under("changed"), str::to_owned)),
+            Item::new("Activity").note(if changed.i("not_seen") > 0 { format!("{} not seen", changed.i("not_seen")) } else { String::new() }).go(changed.text("href").map_or_else(|| under("changed"), str::to_owned)),
             Item::new("Outcomes").note(achieved_words(page.list("outcomes"))).sub("outcomes"),
-            Item::new(format!("Releases ({})", page.list("releases").len())).sub("releases"),
+            Item::new("Releases").note(format!("{met} of {} met", releases.len())).sub("releases"),
             runs_item.sub("runs"),
             Item::new("Measures").go(under("measures")),
             // A budget that is reached is said on the way to where it is raised.
@@ -306,18 +311,18 @@ impl Product {
                 Item::new("Subscription and limits").sub("cost")
             } else if reached_words(banner).is_empty() { Item::new("Cost and limits").sub("cost") } else { Item::bits(vec![t("Cost and limits"), loud(" · ! budget reached")]).sub("cost") },
             Item::new("Configure").go(under("configure")),
-            Item::new("More").note(if to_confirm { brought.text("state").map(bring::bring_words).unwrap_or_default() } else { "" }).sub("more"),
+            Item::new("Settings").note(if to_confirm { brought.text("state").map(bring::bring_words).unwrap_or_default() } else { "" }).sub("more"),
         ];
         // A variation in view follows the Product's name on line 1: "Lantern · B".
         let named = match words::variation_in_view(frame) {
             Some(line) => format!("{} · {}", thing.s("name"), words::line_short(line)),
             None => thing.s("name").to_owned(),
         };
-        let mut screen = Screen::menu(named, items);
+        let mut screen = Screen::menu(named, items).say(format!("Features · {completed} of {} done", features.len()));
         // No sentence stands between line 2 and the menu (items 262, 263): what stops the work is line 2's mark,
         // and the rest is said by the items that lead to it.
         screen.refusal = self.refusal.clone().or_else(|| self.claude.refused().map(str::to_owned));
-        self.acts(cx, screen)
+        self.acts(cx, screen).act(LetterAct::new(Letter::T, "Features", Press::sub("Features", "features")))
     }
 
     fn outcomes(&self, cx: &Cx) -> Screen {
@@ -444,7 +449,7 @@ impl Product {
         }
         Screen::menu(
             "Cost and limits",
-            vec![Item::new("Leaving").note("is it safe to leave").go(page_under(href, "leaving")), Item::new("Cost figure").go(page_under(href, "cost")), Item::new("Limits").go(page_under(href, "limits")), budgets.sub(BUDGET)],
+            vec![Item::new("Leaving").note("unattended work").go(page_under(href, "leaving")), Item::new("Cost figure").go(page_under(href, "cost")), Item::new("Limits").go(page_under(href, "limits")), budgets.sub(BUDGET)],
         )
     }
 
@@ -543,7 +548,7 @@ impl Product {
         // In trouble the item is marked, and the word "record" is said once: "! Record · unreachable".
         let record = if trouble { Item::bits(vec![loud("! Record")]).note(stored.strip_prefix("record: ").unwrap_or(&stored).to_owned()) } else { Item::new("Record").note(stored) };
         items.push(if no_remote && !locked(cx.frame) { record.under("Attach a remote").sub("remote") } else { record.detail(vec![("Record".to_owned(), whole)]) });
-        Screen::menu("More", items)
+        Screen::menu("Settings", items)
     }
 
     /// What DEV serves for the line in view, and the way to see it.

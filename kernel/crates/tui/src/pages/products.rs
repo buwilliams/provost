@@ -79,7 +79,7 @@ fn leaving_line(products: &[Value], running: i64) -> Vec<Bit> {
         if running == 0 && known.iter().any(|p| p.at("work").has("subscription_wait")) {
             return vec![bold("Waiting for subscription usage to reset. Provost will retry automatically.")];
         }
-        return vec![bold("Safe to leave. "), t(match going {
+        return vec![t(match going {
             0 => running_sentence(running),
             1 => "Work goes on in 1 Product.".to_owned(),
             more => format!("Work goes on in {more} Products."),
@@ -429,10 +429,10 @@ mod tests {
         assert_eq!(row(&alone, "UTC").note, "this machine only");
         alone["banner"]["needs"]["remote"] = json!("/p/quill/n/ASK-1");
         assert_eq!(row(&alone, "UTC").note, "");
-        assert_eq!(plain(&leaving_line(&[], 0)), "Safe to leave. Nothing is running.");
+        assert_eq!(plain(&leaving_line(&[], 0)), "Nothing is running.");
         let going = [json!({ "name": "Lantern", "leaving": { "verdict": "runs_within_limits" } }), json!({ "name": "Quill", "leaving": { "verdict": "runs_within_limits" } })];
-        assert_eq!(plain(&leaving_line(&going[..1], 1)), "Safe to leave. Work goes on in 1 Product.");
-        assert_eq!(plain(&leaving_line(&going, 2)), "Safe to leave. Work goes on in 2 Products.");
+        assert_eq!(plain(&leaving_line(&going[..1], 1)), "Work goes on in 1 Product.");
+        assert_eq!(plain(&leaving_line(&going, 2)), "Work goes on in 2 Products.");
     }
 
     /// Runs `with` with the first screen's page and its context, drawn from `data`. No kernel is called.

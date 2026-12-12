@@ -1,5 +1,5 @@
 // What the frame and the pages of the rail say of changes and of DEV: "Changed here" in the Menu at each stop,
-// the Menu's "What changed" for the whole Product, and "See it on DEV" in the Menu, only where the line has a DEV.
+// the Menu's "Change details" for the whole Product, and "Show on DEV" in the Menu, only where the line has a DEV.
 
 import { LANTERN_THING, NOT_ON_DEV, variation } from "./lines_made_up";
 import { render } from "preact";
@@ -73,16 +73,16 @@ describe("'Changed here' at a stop of the rail", () => {
 
   it("the Menu's 'What changed' is the whole Product's at every level, and is not there with no Product in view", () => {
     render(<Menu frame={frame([PRODUCTS, LANTERN, OUT2, REL2, FEA8, TSK6], { changed: { total: 1, not_seen: 0, href: "/p/lantern/changed?thing=TSK-6" } })} close={() => {}} />, root);
-    const link = [...root.querySelectorAll("#menu a")].find((a) => a.querySelector("b")?.textContent === "What changed");
+    const link = [...root.querySelectorAll("#menu a")].find((a) => a.querySelector("b")?.textContent === "Change details");
     expect(link?.getAttribute("href")).toBe("/p/lantern/changed");
     render(null, root);
     render(<Menu frame={frame([PRODUCTS])} close={() => {}} />, root);
-    expect(text("#menu b")).not.toContain("What changed");
+    expect(text("#menu b")).not.toContain("Change details");
     expect(root.textContent).not.toContain("Open a Product first.");
   });
 });
 
-describe("'See it on DEV'", () => {
+describe("'Show on DEV'", () => {
   it("is absent from the Menu at the Product, a Feature and a Task when the line has no DEV", () => {
     const product = productPlace();
     menu(productPage, { ...product, frame: { ...product.frame, dev: NO_DEV } }, "/p/lantern");
@@ -100,10 +100,10 @@ describe("'See it on DEV'", () => {
     const product = productPlace();
     const atProduct = { ...product, frame: { ...product.frame, dev: BEHIND } };
     render(<productPage.View data={atProduct} route={parse("/p/lantern", "")} again={() => {}} />, root);
-    expect(root.querySelector("button.seedev")).toBeNull();
+    expect(root.querySelector(".overview button.seedev")).not.toBeNull();
     render(null, root);
     menu(productPage, atProduct, "/p/lantern");
-    expect(text("#menu button.seedev")).toEqual(["See it on DEV"]);
+    expect(text("#menu button.seedev")).toEqual(["Show on DEV"]);
     render(null, root);
     const feature = featurePlace();
     const atFeature = { ...feature, frame: { ...feature.frame, dev: BEHIND } };
@@ -111,7 +111,7 @@ describe("'See it on DEV'", () => {
     expect(root.querySelector("button.seedev")).toBeNull();
     render(null, root);
     menu(featurePage, atFeature, "/p/lantern/f/FEA-8");
-    expect(text("#menu button.seedev")).toEqual(["See it on DEV"]);
+    expect(text("#menu button.seedev")).toEqual(["Show on DEV"]);
     render(null, root);
     const task = taskPlace();
     const atTask = { ...task, frame: { ...task.frame, dev: BEHIND } };
@@ -119,7 +119,7 @@ describe("'See it on DEV'", () => {
     expect(root.querySelector("button.seedev")).toBeNull();
     render(null, root);
     menu(taskPage, atTask, "/p/lantern/t/TSK-6");
-    expect(text("#menu button.seedev")).toEqual(["See it on DEV"]);
+    expect(text("#menu button.seedev")).toEqual(["Show on DEV"]);
   });
 
   it("tells the Menu it went through once the tab is on its way, and not on a refusal", async () => {

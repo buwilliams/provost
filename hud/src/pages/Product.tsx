@@ -1,26 +1,22 @@
-// The Product, one focus at a time, by its ten tabs: the Product itself (the variation in view, its budget, its
-// vision, its other documents), its Outcomes, its Releases, all its Features, what runs for it, Deploy (where
-// each of its three bars stands, what is on DEV, its variations' DEVs and its machines: parts/deploy.tsx), and the
-// four the banner's cells open (item 273): Velocity, Pace, Estimate (pages/Measures.tsx) and Needs you (pages/Needs.tsx).
-// The tabs and the variations are in the frame's navigation bar (`nav`); every part of a tab is a Section, the
-// first open on arriving. What he can do at the place (See it on DEV, Open Claude Code here, Pause, Resume, Halt)
-// is in the one Menu; where the work is stopped is the banner's mark, and in figures on the Runs tab.
-
+import { Collection } from "../parts/Collection";
+import { Overview } from "./Overview";
+import { withLine, productTab, pageUnder } from "../router";
+import type { Configure } from "../api";
 import { ApiError, read } from "../api";
 import type { Cost, Measures, Needs, OutcomeRow, PlaceAt, ProductMachine, ReleaseRow } from "../api";
 import { lineOf } from "../frame/page";
 import type { MenuAt, NavDef, PageDef, PageProps } from "../frame/page";
-import { dayOf, money } from "../format";
+import { dayOf } from "../format";
 import { OneMachine, REMOTE, bringWords, remoteHref } from "../parts/bring";
-import { BUDGET, Budget, budgetFact } from "../parts/Budget";
+import { BUDGET, Budget, budgetFact, reached } from "../parts/Budget";
 import { DocSection } from "../parts/Doc";
 import { OtherDocs, hasNoOtherPlace } from "../parts/Docs";
 import { SeeOnDev } from "../parts/changes";
 import { DeployTab, Machines } from "../parts/deploy";
-import { Head, HereLinks, tabOf } from "../parts/head";
-import { LineTag, ThisVariation, VariationsTag, hasThisVariation, ownInView } from "../parts/lines";
+import { HereLinks, tabOf } from "../parts/head";
+import { VariationsTag, ThisVariation, hasThisVariation } from "../parts/lines";
 import { useNew } from "../parts/NewThing";
-import { FeatureTable, compareOf, dateOf, ofWords } from "../parts/rows";
+import { compareOf, ofWords } from "../parts/rows";
 import { OpenClaude, SessionsCard, sessionsOf } from "../parts/OpenClaude";
 import { RunsCard } from "../parts/runs";
 import { Section } from "../parts/Section";
@@ -39,15 +35,14 @@ type At = PlaceAt<"product"> & {
   measures?: Measures;
   /** On the Needs you tab: the list. */
   needs?: Needs;
+  tasks?: Configure["tasks"];
 };
 
 /** The route's name: what its Sections are remembered by. */
 const PAGE = "product";
 
 /** The tabs of a Product, the first first. */
-const TABS = ["product", "outcomes", "releases", "features", "runs", "deploy", "velocity", "pace", "estimate", "needs"] as const;
-
-const TEST: Record<OutcomeRow["test"], string> = { passed: "passed", failed: "failed", none: "none yet" };
+const TABS = ["product", "outcomes", "releases", "features", "runs", "deploy", "velocity", "pace", "estimate", "needs", "settings", "vision", "tasks"] as const;
 
 /** What a list's "+ New" needs of the Product it is made in. */
 interface Making {
@@ -57,104 +52,66 @@ interface Making {
   again: () => void;
 }
 
-function Outcomes(props: { rows: OutcomeRow[]; making: Making }) {
-  // An Outcome with no Feature holds rules only: it is listed, and is not one of those to achieve.
-  const counted = props.rows.filter((row) => row.features_total > 0);
-  const achieved = counted.filter((row) => row.achieved).length;
-  const add = useNew({ ...props.making, kind: "outcome" });
+function Outcomes({ rows, making }: { rows: OutcomeRow[]; making: Making }) {
+  const add = useNew({ ...making, kind: "outcome" });
   return (
-    <Section page={PAGE} name="outcomes" title="Outcomes" fact={ofWords(achieved, counted.length) + " achieved"} right={add.button} first>
+    <>
+      <div class="overviewHead">
+        <h1>Outcomes</h1>
+        {add.button}
+      </div>
       {add.form}
-      {props.rows.length === 0 ? (
-        <p class="fine">This Product has no Outcome yet.</p>
-      ) : (
-        <>
-          <table id="outs">
-            <thead>
-              <tr>
-                <th>Outcome</th>
-                <th></th>
-                <th class="n">Features done</th>
-                <th class="xl">Test</th>
-                <th class="ch"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {props.rows.map((row) => (
-                <tr key={row.id} class="lk">
-                  <td class="id">
-                    <span class={row.achieved ? "st done" : "st"} title={row.achieved ? "achieved" : "not achieved yet"}></span>
-                    <a href={row.href}>{row.id}</a>
-                  </td>
-                  <td>
-                    {row.name} <VariationsTag count={row.variations} href={compareOf(row.href, row.id)} />
-                  </td>
-                  <td class="n">{ofWords(row.features_done, row.features_total)}</td>
-                  <td class="q xl">{TEST[row.test]}</td>
-                  <td class="ch">&rsaquo;</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p class="fine">
-            <span class="st done"></span>achieved: every Feature done and each acceptance test passed. One with no acceptance test is not achieved; one with no Feature is not counted.
-          </p>
-        </>
-      )}
-    </Section>
+      <Collection
+        name="Outcomes"
+        rows={rows}
+        href={(r) => r.href}
+        columns={[
+          { title: "Key", value: (r) => r.id },
+          { title: "Outcome", value: (r) => r.name, action: (r) => <VariationsTag count={r.variations} href={compareOf(r.href, r.id)} /> },
+          { title: "Features completed", value: (r) => r.features_done, display: (r) => ofWords(r.features_done, r.features_total) },
+          { title: "Check", value: (r) => (r.test === "none" ? "No result" : r.test) },
+          {
+            title: "Result",
+            value: (r) => (!r.features_total ? "Outside scope" : r.achieved ? "Achieved" : r.test === "failed" ? "Missed" : r.test === "none" ? "Untested" : "Work remaining"),
+          },
+        ]}
+      />
+    </>
   );
 }
-
-/** What stands to the right of a Release's name: that it is the current one, when it was met, when it is due. */
-function standing(row: ReleaseRow, zone: string) {
-  if (row.current) return <span class="tag">current</span>;
-  if (row.state === "met") return row.met_ms !== null ? "met " + dateOf(row.met_ms, zone) : "met";
-  if (row.state === "dropped") return "dropped";
-  if (row.due !== null) return "due " + dayOf(row.due);
-  return row.starts !== null ? "no due date" : "undated";
-}
-
-/** The second line of a Release: its dates, how much of it is done, and what it has spent of its cap. */
-function detail(row: ReleaseRow): string {
-  const said: string[] = [];
-  if (row.starts !== null && row.due !== null) said.push(row.starts + " to " + dayOf(row.due));
-  else if (row.starts !== null) said.push("from " + row.starts);
-  else if (row.due !== null) said.push("due " + row.due);
-  said.push(ofWords(row.features_done, row.features_total) + " done");
-  // A cap is on the Product's whole spend, so that is what stands beside it: the same pair the measures and the cost page show.
-  if (row.spent_whole_cents !== null && row.cap_cents !== null) said.push(money(row.spent_whole_cents) + " of " + money(row.cap_cents));
-  else if (row.cap_cents !== null) said.push("budget " + money(row.cap_cents));
-  else if (row.spent_cents !== null) said.push(money(row.spent_cents) + " spent, no budget");
-  else said.push("no budget");
-  if (row.state === "met") said.push("as it stood when met");
-  // Its dates and its cap are his alone to give: until then it stands outside the Product's figures.
-  if (row.state === "open" && row.starts === null && row.due === null && row.cap_cents === null) said.push("yours to give: its dates and budget");
-  return said.join(" · ");
-}
-
-function Releases(props: { rows: ReleaseRow[]; zone: string; making: Making }) {
-  const dated = props.rows.filter((row) => row.starts !== null && row.due !== null).length;
-  const add = useNew({ ...props.making, kind: "release" });
+function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making: Making; base: string; estimate: string | null }) {
+  const add = useNew({ ...making, kind: "release" });
   return (
-    <Section page={PAGE} name="releases" title="Releases" fact={dated + " with both dates, " + (props.rows.length - dated) + " without"} right={add.button} first>
+    <>
+      <div class="overviewHead">
+        <h1>Releases</h1>
+        <div class="tools">
+          <a class="btn sm" href={productTab(base, "deploy")}>
+            Environments
+          </a>
+          <a class="btn sm" href={pageUnder(base, "configure")}>
+            Budget and dates
+          </a>
+          {add.button}
+        </div>
+      </div>
       {add.form}
-      {props.rows.length === 0 && <p class="fine">This Product has no Release yet.</p>}
-      {props.rows.map((row) => (
-        <a key={row.id} class={row.current ? "rel lk cur" : "rel lk"} href={row.href}>
-          <b>{row.id}</b>
-          <span>{row.name}</span>
-          <span class="s">{standing(row, props.zone)}</span>
-          <span class="ch">&rsaquo;</span>
-          <span class="d">
-            {detail(row)}
-            {row.needs > 0 && <span class="wy"> &middot; needs you</span>}
-          </span>
-        </a>
-      ))}
-    </Section>
+      <Collection
+        name="Releases"
+        rows={rows}
+        href={(r) => r.href}
+        columns={[
+          { title: "Key", value: (r) => r.id },
+          { title: "Release", value: (r) => r.name },
+          { title: "Features completed", value: (r) => r.features_done, display: (r) => ofWords(r.features_done, r.features_total) },
+          { title: "Estimate", value: (r) => (r.current && estimate ? estimate : "—") },
+          { title: "Due", value: (r) => r.due ?? "", display: (r) => (r.due ? dayOf(r.due) : "—") },
+          { title: "State", value: (r) => r.state + (reached(r) ? " · budget reached" : "") },
+        ]}
+      />
+    </>
   );
 }
-
 /** The one short fact of "All Features": how many, and of those still to do how many are ready, parked, or wait on a due date that is reached. */
 function featuresFact(page: At["page"]): string {
   const work = page.work;
@@ -169,9 +126,13 @@ function featuresFact(page: At["page"]): string {
 function View(props: PageProps<At>) {
   const { frame, page } = props.data;
   const tab = tabOf(props.route.address, TABS);
+  const base = withLine(frame.banner?.product.href ?? "/p/" + encodeURIComponent(page.thing.id), { v: props.route.line ?? undefined });
+  const configure = pageUnder(base, "configure");
+  const config = (key: string) => productTab(configure, key);
   const needs = frame.banner?.needs ?? null;
   const brought = "/p/" + encodeURIComponent(page.thing.id) + "/brought";
   const making: Making = { product: page.thing.id, productName: page.thing.name, locked: frame.banner?.record.read_only ?? false, again: props.again };
+  const add = useNew({ ...making, kind: "feature" });
   // Provost is still making the Product of his words, or could not finish: said first, while it lasts. Once it is
   // his to confirm, Needs you says so (the banner's "1 to confirm", and the Menu).
   const bringing = page.bring !== null && (page.bring.state === "studying" || page.bring.state === "formalizing" || page.bring.state === "could_not") ? page.bring : null;
@@ -181,9 +142,9 @@ function View(props: PageProps<At>) {
   const budget = budgetFact(own, page.releases);
   return (
     <>
-      <Head kind="Product" name={page.thing.name} tag={<LineTag line={ownInView(page.lines)} />} one={page.thing.text} />
       {tab === "product" && (
         <>
+          <Overview page={page} frame={frame} line={lineOf(props.route)} measures={props.data.measures} />
           {bringing !== null && (
             <Section page={PAGE} name="bringing" title="Bringing it in" fact={bringWords(bringing.state)} loud={bringing.state === "could_not"} first>
               <p class="bringing">
@@ -195,13 +156,43 @@ function View(props: PageProps<At>) {
             </Section>
           )}
           <ThisVariation page={PAGE} frame={frame} lines={page.lines} locked={making.locked} again={props.again} first={bringing === null} />
-          {frame.agent?.billing === "subscription" && !own.cap && !page.releases.some(r => r.cap_cents !== null) && location.hash !== "#budget" ? (
+        </>
+      )}
+      {tab === "vision" && (
+        <DocSection
+          page={PAGE}
+          name="vision"
+          title="Product vision"
+          first
+          product={page.thing.id}
+          doc={page.doc}
+          line={lineOf(props.route)}
+          zone={frame.zone}
+          edit={!making.locked}
+          again={props.again}
+        />
+      )}
+      {tab === "settings" && (
+        <>
+          <h1>Settings</h1>
+          <div class="prefs">
+            <a href={configure}>Budget and dates</a>
+            <a href={config("stands")}>Standing instructions</a>
+            <a href={config("agent")}>Coding agent</a>
+            <a href={productTab(pageUnder(base, "cost"), "comes")}>Cost and limits</a>
+            <a href={pageUnder(base, "history") + "#record"}>Product record</a>
+            <a href={pageUnder(base, "leaving")}>Unattended work</a>
+          </div>
+          <div class="workActions">
+            <WorkButtons product={page.thing.id} work={page.work} again={props.again} />
+          </div>
+          {frame.agent?.billing === "subscription" && !own.cap && !page.releases.some((r) => r.cap_cents !== null) && location.hash !== "#budget" ? (
             <p class="fine">Subscription · {page.work.subscription_wait ?? "Work retries automatically after a usage limit."}</p>
-          ) : <Section page={PAGE} name="budget" id={BUDGET} title="Budget" fact={budget.fact} loud={budget.loud} first={bringing === null && !variation}>
-            <Budget bare product={page.thing.id} rows={page.releases} locked={making.locked} again={props.again} own={own} />
-          </Section>}
-          <DocSection page={PAGE} name="vision" title="Vision" product={page.thing.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!making.locked} again={props.again} />
-          {/* The way of working, his spec and the study have no thing of their own: they are read, and edited, here. */}
+          ) : (
+            <Section page={PAGE} name="budget" id={BUDGET} title="Budget" fact={budget.fact} loud={budget.loud} first={bringing === null && !variation}>
+              <Budget bare product={page.thing.id} rows={page.releases} locked={making.locked} again={props.again} own={own} />
+            </Section>
+          )}
           <OtherDocs page={PAGE} product={page.thing.id} line={lineOf(props.route)} zone={frame.zone} can={!making.locked} only={hasNoOtherPlace} stamp={frame.change} />
           {noRemote && (
             <Section page={PAGE} name="remote" id={REMOTE} title="Remote" fact="none attached">
@@ -211,24 +202,74 @@ function View(props: PageProps<At>) {
         </>
       )}
       {tab === "outcomes" && <Outcomes rows={page.outcomes} making={making} />}
-      {tab === "releases" && <Releases rows={page.releases} zone={frame.zone} making={making} />}
-      {tab === "features" && (
-        <Section page={PAGE} name="features" title="All Features" fact={featuresFact(page)} first>
-          {page.features.length === 0 ? (
-            <p class="fine">This Product has no Feature yet.</p>
+      {tab === "releases" && <Releases rows={page.releases} base={base} estimate={frame.banner?.estimate.date ?? null} making={making} />}
+      {(tab === "features" || tab === "tasks") && (
+        <>
+          <div class="overviewHead">
+            <h1>{tab === "tasks" ? "Tasks" : "Features"}</h1>
+            <div class="tools">
+              {tab === "features" && add.button}
+              <a class="btn sm" aria-current={tab === "features" ? "page" : undefined} href={productTab(base, "features")}>
+                Features
+              </a>
+              <a class="btn sm" aria-current={tab === "tasks" ? "page" : undefined} href={productTab(base, "tasks")}>
+                Tasks
+              </a>
+            </div>
+          </div>
+          {tab === "features" ? (
+            <>
+              {add.form}
+              {workDot(page.work) && <p>{featuresFact(page)}</p>}
+              <Collection
+                key="features"
+                name="Features"
+                rows={page.features}
+                href={(f) => f.href}
+                columns={[
+                  { title: "Key", value: (f) => f.id },
+                  { title: "Feature", value: (f) => f.name, action: (f) => <VariationsTag count={f.variations} href={compareOf(f.href, f.id)} /> },
+                  { title: "Outcome", filter: true, value: (f) => (f.outcome ? f.outcome + " · " + (page.outcomes.find((o) => o.id === f.outcome)?.name ?? "") : "Unassigned") },
+                  { title: "Release", filter: true, value: (f) => (f.release ? f.release + " · " + (page.releases.find((r) => r.id === f.release)?.name ?? "") : "Unscheduled") },
+                  { title: "Status", value: (f) => f.status },
+                ]}
+              />
+            </>
           ) : (
-            <FeatureTable rows={page.features} show={{ outcome: true, release: true }} zone={frame.zone} needsHref={needs?.href ?? null} />
+            <Collection
+              key="tasks"
+              name="Tasks"
+              rows={props.data.tasks ?? []}
+              href={(t) => t.href}
+              columns={[
+                { title: "Key", value: (t) => t.id },
+                { title: "Task", value: (t) => t.name },
+                { title: "Features", filter: true, value: (t) => t.features.join(", ") },
+                { title: "State", value: (t) => t.state },
+              ]}
+            />
           )}
-        </Section>
+        </>
       )}
       {tab === "runs" && (
         <>
           <Section page={PAGE} name="runs" id={WORK} title="Runs" fact={workFact(page.work)} loud={workLoud(page.work)} first>
-            <WorkStrip product={page.thing.id} productHref={frame.banner?.product.href ?? "/p/" + encodeURIComponent(page.thing.id)} work={page.work} zone={frame.zone} again={props.again} />
+            <WorkStrip
+              product={page.thing.id}
+              productHref={frame.banner?.product.href ?? "/p/" + encodeURIComponent(page.thing.id)}
+              work={page.work}
+              zone={frame.zone}
+              again={props.again}
+            />
             <RunsCard bare product={page.thing.id} line={lineOf(props.route)} rows={page.runs} now={frame.now_ms} zone={frame.zone} again={props.again} />
           </Section>
           {page.terminals.length > 0 && (
-            <Section page={PAGE} name="sessions" title={"Open " + sessionsOf(frame.agent)} fact={<span title="Yours; their cost is not counted by run">{page.terminals.length}</span>}>
+            <Section
+              page={PAGE}
+              name="sessions"
+              title={"Open " + sessionsOf(frame.agent)}
+              fact={<span title="Yours; their cost is not counted by run">{page.terminals.length}</span>}
+            >
               <SessionsCard bare rows={page.terminals} now={frame.now_ms} zone={frame.zone} again={props.again} />
             </Section>
           )}
@@ -265,23 +306,12 @@ function View(props: PageProps<At>) {
   );
 }
 
-/** What the navigation bar holds: the six tabs (Runs with how many agents run, and a dot where something there needs a look), and the Product's variations. */
-function nav(data: At): NavDef {
-  const { frame, page } = data;
+/** ProductNav owns the tabs. Keep the variation selector in the shared frame. */
+function nav({ frame, page }: At): NavDef {
   return {
-    tabs: [
-      { key: "product", label: "Product" },
-      { key: "outcomes", label: "Outcomes" },
-      { key: "releases", label: "Releases" },
-      { key: "features", label: "Features" },
-      { key: "runs", label: "Runs", count: page.work.running, loud: workDot(page.work) },
-      { key: "deploy", label: "Deploy" },
-      // What the banner's cells open (item 273): the banner is no second way around.
-      { key: "velocity", label: "Velocity" },
-      { key: "pace", label: "Pace" },
-      { key: "estimate", label: "Estimate" },
-      { key: "needs", label: "Needs you" },
-    ],
+    tabs: [{ key: "product", label: "Overview" }],
+    linesOnly: true,
+    runs: { count: page.work.running, attention: workDot(page.work) },
     lines: { lines: page.lines, of: null, locked: frame.banner?.record.read_only ?? false },
   };
 }
@@ -331,6 +361,15 @@ async function readPage(route: Route): Promise<At> {
   if (tab === "needs") {
     const [place, needs] = await Promise.all([read<At>("place", { product: route.product, line: lineOf(route) }), readNeeds(route)]);
     return { ...place, needs };
+  }
+  if (tab === "tasks") {
+    const args = { product: route.product, line: lineOf(route) };
+    const [place, configured] = await Promise.all([read<At>("place", args), read<Configure>("configure", args)]);
+    return { ...place, tasks: configured.tasks };
+  }
+  if (tab === "product") {
+    const [place, measures] = await Promise.all([read<At>("place", { product: route.product, line: lineOf(route) }), readMeasures(route).catch(() => undefined)]);
+    return { ...place, measures };
   }
   if (tab !== "deploy") return read<At>("place", { product: route.product, line: lineOf(route) });
   const ready = read<Needs>("needs", { product: route.product }).then(

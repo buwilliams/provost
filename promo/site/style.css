@@ -200,9 +200,6 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 .screen img { width: 100%; height: 100%; object-fit: cover; object-position: 0 0; transform-origin: 50% 40%; }
 .screen img.zin { animation: zin .28s ease-out; }
 @keyframes zin { from { transform: scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
-/* the stops on the HUD's own rail are live */
-.stops .stop { all: unset; position: absolute; left: 0; width: 9.75%; height: 11%; transform: translateY(-50%); cursor: pointer; border-radius: 4px; }
-.stops .stop:hover { background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
 .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 6px 0; }
 .tabs span { font: 600 .66rem/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--kraft); margin-right: 6px; }
 .tabs button { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--walnut-mid); font: 600 .85rem/1 var(--sans); color: var(--kraft); }
@@ -269,7 +266,6 @@ p { margin: 0 0 1em; text-wrap: pretty; }
   .hud-points { grid-template-columns: 1fr 1fr; }
   .screen { overflow-x: auto; aspect-ratio: auto; }
   .screen img { width: 900px; max-width: none; height: auto; }
-  .stops { display: none; }
   .hero .hero-bg { object-position: 70% 62%; }
   .nav nav { gap: 14px; } .nav nav a { font-size: .8rem; }
   .nav nav a:nth-child(1) { display: none; }

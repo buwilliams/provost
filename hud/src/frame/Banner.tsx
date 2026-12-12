@@ -12,7 +12,7 @@ export function Tilde(props: { why?: string | null }) {
   return <Approx why={props.why} />;
 }
 
-function VelocityCell(props: { velocity: Velocity; href: string; why?: string | null }) {
+export function VelocityCell(props: { velocity: Velocity; href: string; why?: string | null }) {
   const v = props.velocity;
   const figure = velocityFigure(v.value);
   // The Product's Velocity, the same on every page.
@@ -39,7 +39,7 @@ function VelocityCell(props: { velocity: Velocity; href: string; why?: string | 
   );
 }
 
-function PaceCell(props: { pace: Pace; href: string }) {
+export function PaceCell(props: { pace: Pace; href: string }) {
   const last = props.pace.last;
   if (last === null) {
     return (
@@ -61,7 +61,7 @@ function PaceCell(props: { pace: Pace; href: string }) {
   );
 }
 
-function EstimateCell(props: { estimate: Estimate; href: string; none: boolean }) {
+export function EstimateCell(props: { estimate: Estimate; href: string; none: boolean }) {
   const words = estimateWords(props.estimate);
   if (words.figure === null) {
     return (

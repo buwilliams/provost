@@ -42,7 +42,7 @@ const submit = async () => {
   for (let i = 0; i < 5; i++) await tick();
 };
 const Product = productPage.View;
-const at = parse("/p/lantern", "");
+const at = parse("/p/lantern", "?tab=settings");
 
 describe("the Product's budget, on its Product tab", () => {
   it("lists each open Release with what it has spent of its budget and its dates, and leaves out one that is met", () => {
@@ -263,7 +263,7 @@ describe("the ways that lead to a budget", () => {
     expect(root.querySelector("section.sec#budget")!.classList.contains("closed")).toBe(true);
     render(null, root);
     window.history.replaceState(null, "", "/p/lantern#budget");
-    render(<Product data={productPlace()} route={parse("/p/lantern", "")} again={nothing} />, root);
+    render(<Product data={productPlace()} route={at} again={nothing} />, root);
     await vi.waitFor(() => expect(window.location.hash).toBe(""));
     expect(root.querySelector("section.sec#budget")!.classList.contains("open")).toBe(true);
     expect(text(".bud .n").length).toBe(3);

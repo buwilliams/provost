@@ -191,11 +191,11 @@
       <div class="card measures">
         <h3>The measures</h3>
         <div class="measure">
-          <img src="assets/hud/crop-velocity-glance.webp?v=4" alt="Velocity in the Provost HUD: a signed figure, the word behind or ahead, and a sparkline over a dotted zero line" loading="lazy">
+          <img src="assets/hud/crop-velocity-glance.webp?v=6" alt="Velocity in the Provost HUD: a signed figure, the word behind or ahead, and a sparkline over a dotted zero line" loading="lazy">
           <div><h4>Velocity</h4><p>The outer loop. Time, cost, scope and quality in one figure: zero is on plan, below zero is ahead.</p></div>
         </div>
         <div class="measure">
-          <img src="assets/hud/crop-pace-glance.webp?v=4" alt="Pace in the Provost HUD: minutes per loop against your standard, six bars, and convergence" loading="lazy">
+          <img src="assets/hud/crop-pace-glance.webp?v=6" alt="Pace in the Provost HUD: minutes per loop against your standard, six bars, and convergence" loading="lazy">
           <div><h4>Pace</h4><p>The inner loop. How long each build-and-check loop takes against your standard, and whether the builds are converging.</p></div>
         </div>
       </div>
@@ -216,31 +216,22 @@
     <div class="hud-demo">
       <figure class="monitor">
         <div class="screen">
-          <img id="hud-shot" src="assets/hud/01-glance-all-products.webp?v=4" alt="The Provost HUD at the Products level" width="2400" height="1500">
-          <div class="stops">
-            <button class="stop" tabindex="-1" aria-hidden="true" data-i="0" style="top:15.0%"></button>
-            <button class="stop" tabindex="-1" aria-hidden="true" data-i="1" style="top:27.4%"></button>
-            <button class="stop" tabindex="-1" aria-hidden="true" data-i="2" style="top:40.0%"></button>
-            <button class="stop" tabindex="-1" aria-hidden="true" data-i="3" style="top:52.3%"></button>
-            <button class="stop" tabindex="-1" aria-hidden="true" data-i="4" style="top:64.8%"></button>
-            <button class="stop" tabindex="-1" aria-hidden="true" data-i="5" style="top:77.2%"></button>
-            <button class="stop" tabindex="-1" aria-hidden="true" data-i="6" style="top:89.7%"></button>
-          </div>
+          <img id="hud-shot" src="assets/hud/01-glance-all-products.webp?v=6" alt="The Provost HUD at the Products level" width="2400" height="1500">
         </div>
-        <div class="tabs" role="tablist" aria-label="Zoom level">
-          <span>Zoom</span>
-          <button role="tab" aria-selected="true" data-shot="01-glance-all-products" data-title="Products" data-text="Everything you are building, at a glance. One line says whether it is safe to leave; each product shows Velocity, Pace, the estimate and what needs you.">Products</button>
-          <button role="tab" aria-selected="false" data-shot="02-product-lantern" data-title="Product" data-text="One product: its budget and what each release has spent, with tabs for its outcomes, releases, features and the agents’ runs.">Product</button>
+        <div class="tabs" role="tablist" aria-label="Example views">
+          <span>View</span>
+          <button role="tab" aria-selected="true" data-shot="01-glance-all-products" data-title="Products" data-text="Compare Velocity, Pace and the completion estimate across products. Open Needs you to see which decisions are holding up work.">Products</button>
+          <button role="tab" aria-selected="false" data-shot="02-product-lantern" data-title="Product" data-text="See how many outcomes, features and releases are complete. Check the estimate and open the decisions that need your attention.">Product</button>
           <button role="tab" aria-selected="false" data-shot="02e-outcome-out2" data-title="Outcome" data-text="An outcome and the features that serve it, with the test that says whether it has been achieved.">Outcome</button>
           <button role="tab" aria-selected="false" data-shot="02f-release-rel2" data-title="Release" data-text="A release: its features, the outcome each serves, and how far along each one is.">Release</button>
           <button role="tab" aria-selected="false" data-shot="02g-feature-fea9" data-title="Feature" data-text="A feature: the work an agent picks up. Its tasks, and the variations being tried for it.">Feature</button>
           <button role="tab" aria-selected="false" data-shot="02h-task-tsk8" data-title="Task" data-text="The low level: one task, a thing still owed on its feature, noted by the agent that found it.">Task</button>
           <button role="tab" aria-selected="false" data-shot="02i-screen-on-dev" data-title="Screen on DEV" data-text="Your running product on DEV, with Provost’s window over it: what changed on this screen, and a box to point at a thing and say what you see.">Screen on DEV</button>
         </div>
-        <figcaption><b id="hud-title">Products</b> <span id="hud-text">Everything you are building, at a glance. One line says whether it is safe to leave; each product shows Velocity, Pace, the estimate and what needs you.</span></figcaption>
+        <figcaption><b id="hud-title">Products</b> <span id="hud-text">Compare Velocity, Pace and the completion estimate across products. Open Needs you to see which decisions are holding up work.</span></figcaption>
       </figure>
     </div>
-    <p class="fineprint center">The real Provost HUD, running on demonstration data. Click a stop on its rail, or a level below, to zoom.</p>
+    <p class="fineprint center">The real Provost HUD, running on demonstration data. Choose a view below the screenshot to explore the example.</p>
 
     <div class="hud-points">
       <article class="card">
@@ -248,23 +239,23 @@
         <p>An AI can draw any interface on demand. If the interface changes every time, finding your way costs you thought each time. The HUD’s frame stays put, so a glance is enough.</p>
       </article>
       <article class="card">
-        <h3>One zoom, seven stops.</h3>
-        <p>From all your products down to a single task, and on to the screen of your running product. What you say is taken at the level you are looking at.</p>
+        <h3>From goal to evidence.</h3>
+        <p>Follow an outcome to the features and tasks behind it. Use the breadcrumb menu to jump back, or open the running product on DEV.</p>
       </article>
       <article class="card">
         <h3>Ask or tell, at every level.</h3>
-        <p>Speak or type to Provost wherever you are. You never address a board of agents; Provost carries your words to the work.</p>
-        <img class="inset" src="assets/hud/crop-ask-box-typed.webp?v=4" alt="The Ask or tell Provost box with a sentence typed in" loading="lazy">
+        <p>Speak or type to the Provost Agent. It selects the record you’re looking at. You can change that selection before you send.</p>
+        <img class="inset" src="assets/hud/crop-ask-box-typed.webp?v=6" alt="The Provost Agent with a question about the next release" loading="lazy">
       </article>
       <article class="card">
         <h3>What needs you, in one place.</h3>
-        <p>The HUD’s one accent colour is kept for what needs your eye. Work through the list; picking an item takes you to the details to talk it over and decide.</p>
+        <p>Needs you puts blocking questions first. Open a question to see what happens if you wait, discuss it with the Agent or answer now.</p>
       </article>
     </div>
 
     <figure class="banner-fig">
-      <img src="assets/hud/crop-banner-product.webp?v=4" alt="The HUD’s banner: Product, Velocity, Pace, Estimate for completion, Needs you" loading="lazy">
-      <figcaption>The banner at the top of every page of a product: the product, Velocity, Pace, the estimate for completion, and whether it needs you.</figcaption>
+      <img src="assets/hud/crop-banner-product.webp?v=6" alt="Product Overview with outcome, feature and release totals above Velocity, Pace and Estimate" loading="lazy">
+      <figcaption>Overview shows what’s complete and how quickly the work is moving. Open a figure to see what went into it.</figcaption>
     </figure>
   </div>
 </section>
@@ -279,7 +270,7 @@
       <p class="eyebrow">Variations</p>
       <h2>“Keep this version running. I want to try the other idea.”</h2>
       <p>Experimenting should cost a sentence. Start a variation of a product, an outcome or a feature from your words alone. The agents build and test the alternative while the main line carries on. Look at them side by side, play with both, and choose. The others are set aside and kept.</p>
-      <a class="shot-link" href="assets/hud/03a-variations-product-side-by-side.webp?v=4"><img src="assets/hud/03a-variations-product-side-by-side.webp?v=4" alt="The HUD’s variations view: the main line and variation A side by side, with a Choose this one button" loading="lazy"></a>
+      <a class="shot-link" href="assets/hud/03a-variations-product-side-by-side.webp?v=6"><img src="assets/hud/03a-variations-product-side-by-side.webp?v=6" alt="The HUD’s variations view: the main line and variation A side by side, with a Choose this one button" loading="lazy"></a>
     </div>
   </div>
 </section>
@@ -686,6 +677,6 @@ https://raw.githubusercontent.com/buwilliams/provost/main/RUNBOOK.md</pre>
     </div>
   </div>
 </footer>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

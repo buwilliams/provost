@@ -237,12 +237,12 @@ describe("the rail as he left it", () => {
     expect(app.style.getPropertyValue("--talk-w")).toBe("640px");
     // 1920 wide the page beside it has 1124: the wide window's own rules.
     expect(app.hasAttribute("data-page")).toBe(false);
-    // 1440 wide: the page keeps 780, so the rail has 1440 - 156 - 780 = 504.
+    // 1440 wide: the page keeps 780, so the rail has up to 640.
     viewport(1440, 900);
     window.dispatchEvent(new Event("resize"));
     await tick();
-    expect(app.style.getPropertyValue("--talk-w")).toBe("504px");
-    expect(grip()!.getAttribute("aria-valuemax")).toBe("504");
+    expect(app.style.getPropertyValue("--talk-w")).toBe("640px");
+    expect(grip()!.getAttribute("aria-valuemax")).toBe("640");
     // The page is as narrow there as in a narrower window, and is drawn by that window's rules: its top strip's labels fit.
     expect(app.getAttribute("data-page")).toBe("tight");
     // Folded, the page has the room again; brought back, it has not.
@@ -256,7 +256,7 @@ describe("the rail as he left it", () => {
     viewport(390, 800);
     window.dispatchEvent(new Event("resize"));
     await tick();
-    expect(app.style.getPropertyValue("--talk-w")).toBe("272px");
+    expect(app.style.getPropertyValue("--talk-w")).toBe("390px");
     expect(app.hasAttribute("data-page")).toBe(false);
     expect(window.localStorage.getItem("provost.talk.width")).toBe("640");
     viewport(1920, 1000);
