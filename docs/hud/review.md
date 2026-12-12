@@ -1,6 +1,6 @@
 # Where the HUD still asks too much
 
-This is a design proposal based on the [122-destination prototype](preview.html). The questions below predict feedback. They group repeated records and confirmation screens by the job someone is doing.
+This review informed the [current prototype](preview.html). The original tour had 122 destinations. Consolidating costs and limits leaves 118. The questions below predict feedback. They group repeated records and confirmation screens by the job someone is doing.
 
 **Can I understand what happened and get back to my day?** The best test is the sharing example. Both Features passed. Sharing took 75 seconds against a target of under a minute. A decision about guest access is holding up further work. Those are three different facts. The human should be able to tell which one requires an answer without opening three screens.
 
@@ -8,7 +8,7 @@ This is a design proposal based on the [122-destination prototype](preview.html)
 
 1. **Give each decision one home.** Answer the guest question in Needs you or through the Agent. Wherever else it appears, show its impact and take the human to that same request. Once answered, every reference should reflect the answer. A failed check alone creates no obligation to acknowledge it.
 2. **Make the first line of a record worth opening.** On OUT-001 show “75 seconds to share a book. Target under 60. Both Features passed.” On RUN-018 explain what the Agent tried and learned. On Activity say when the check happened. Keep one underlying piece of evidence.
-3. **Let the Agent do the organizing.** Try a messy spec, a repo URL and one sentence. A useful next screen shows the Agent’s interpretation, assumptions and any decision that changes the plan. The prototype currently repeats the request and opens a fixed example. A real conversation should skip questions already answered in the input.
+3. **Let the Agent do the organizing.** Try a messy spec, a repo URL and one sentence. A useful next screen shows the Agent’s interpretation, assumptions and any decision that changes the plan. The prototype uses scripted questions and a local draft before opening a fixed example. A real conversation should skip questions already answered in the input.
 
 ## Predicted feedback by screen
 

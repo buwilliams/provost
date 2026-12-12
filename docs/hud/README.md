@@ -4,13 +4,13 @@
 
 Open a Product to see whether you need to act, how much is complete and when the current Release is expected. Open Outcomes to compare what you wanted with what happened.
 
-See the [current design review](review.md) for proposed improvements. The [screen audit](audit.md) covers the [previous walkthrough](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html). This revision puts the specification, evidence and controls on the record they describe. **Runs** is back in the Product tabs. Current activity and individual records still lead directly to the relevant Run.
+See the [current design review](review.md) for the questions behind this revision. The [screen audit](audit.md) covers the [previous walkthrough](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html). This revision puts the specification, evidence and controls on the record they describe. **Runs** is back in the Product tabs. Current activity and individual records still lead directly to the relevant Run.
 
 ## Try the browser prototype
 
 Open [preview.html](preview.html) locally in Chrome. On GitHub, use **Download raw file** first. The single file works offline without starting Provost.
 
-The white strip is for reviewing the design. Its list has **122 numbered destinations**, down from 258. This counts sample records separately. It excludes in-page actions like opening a Markdown editor or reading a Run log. Use **←** and **→** to step through them, or navigate normally using the HUD. The situation picker changes the sample evidence. The browser address keeps the selected screen. The separate terminal study covers the main return-to-work paths.
+The white strip is for reviewing the design. Its list has **118 numbered destinations**, down from 258. This counts sample records separately. It excludes in-page actions like opening a Markdown editor or reading a Run log. Use **←** and **→** to step through them, or navigate normally using the HUD. The situation picker changes the sample evidence. The browser address keeps the selected screen. The separate terminal study covers the main return-to-work paths.
 
 | To explore | Start here |
 |---|---|
@@ -53,6 +53,10 @@ Lantern has achieved **2 of 4 Outcomes**, completed **9 of 12 Features** and met
 
 Open **Outcomes** to compare each goal with its latest check. Both sharing Features passed, yet the reader took 75 seconds to share a book against a goal of under a minute. Follow sharing to either Feature or the shared Run report.
 
+Open [RUN-018](preview.html#RUN-018) or [OUT-001](preview.html#Sharing) and choose **Decide guest access**. Answer once, then revisit both records. The answer appears in Activity. The original 75-second check stays unchanged. Deferring leaves sharing paused.
+
+Open [Cost and limits](preview.html#Cost%20and%20limits) and switch between **Subscription wait** and **API cost unknown**. A temporary subscription hold retries automatically. An unknown API rate requires input. Recorded bills, remaining budgets and Run limits share this screen.
+
 ## Responding to requests
 
 Open [Overview](preview.html#Product) locally and select **Review (3)** or go straight to [Needs you](preview.html#Needs%20you~requests). The Products screen also opens this tab when you select the Needs you count. The first question holds up sharing. The others can wait. Open a row to respond. **For later**, **Dismissed** and **Answered** start collapsed and appear when they have items. In the terminal study, press **1** to open the list.
@@ -73,7 +77,7 @@ Select a filter to browse options or type a key or name. Use the arrow keys and 
 
 ![Features with keys, sortable columns, the Tasks switch and Add Feature](features.png)
 
-The Outcomes table separates completed Features, acceptance test and achievement. An Outcome needs at least one Feature, all its Features done and a passed test. Dropped Features are excluded. An Outcome with no remaining Features stays on the list but is excluded from the Overview count. Open an Outcome to see the observation behind its test.
+The Outcomes table shows completed Features, the latest observation and the result. **Missed** means a check failed. **Untested** means there is no observation. **In progress** means a check is incomplete. An Outcome needs at least one Feature, all its Features done and a passed test. Dropped Features are excluded. An Outcome with no remaining Features stays on the list but is excluded from the Overview count. Open an Outcome to see the observation behind its test.
 
 The Releases table uses Open, Met and Dropped. The sample keeps the two completed Features from REL-001 as a historical count. Deployment is tracked separately. Feature status uses Planned, Building, Done, Parked and Dropped.
 
@@ -123,7 +127,7 @@ Select **Show on DEV** beside Lantern or press **d** in the terminal study. A ne
 
 [Quill](preview.html#Quill) is an existing Product with no planned work. Open **Add Outcome** to describe its first goal. [New Product](preview.html#New) starts a separate draft. For [Bring in a Product](preview.html#Bring), include the repository path or URL in your notes.
 
-Write a description, paste text or use **Load spec** to read a local text or Markdown file. **Plan with Agent** offers scripted questions one at a time. Add answers to your draft. **Set details manually** lets you specify constraints. Review the request before continuing to Lantern’s fictional example. The same drafting controls appear when adding work, documents, evidence and variations.
+Write a description, paste text or use **Load spec** to read a local text or Markdown file. **Plan with Agent** uses the existing conversation. Scripted questions skip some details already in your notes. Answers join the draft. **See proposed plan** shows a suggested next step, open questions and the original words. **Set details manually** lets you specify constraints. Review the proposed plan before continuing to Lantern’s fictional example. The same drafting controls appear when adding work, documents, evidence and variations.
 
 The Product column shows the purpose and overall progress. Lantern has achieved two of its four Outcomes. Open Lantern → Outcomes to compare the sharing goal with its timed check. Filter **Activity** by who acted, type or related record. Opening an entry leaves the check result and request count untouched.
 
