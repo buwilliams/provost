@@ -11,6 +11,7 @@
 html { scroll-behavior: smooth; scroll-padding-top: 72px; }
 body { margin: 0; background: var(--walnut-deep); color: var(--paper); font: 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
 img, video { max-width: 100%; display: block; }
+img[loading="lazy"] { height: auto; }
 a { color: inherit; text-decoration-color: rgba(255,210,122,.6); text-underline-offset: 3px; }
 a:hover { text-decoration-color: var(--lamp); }
 h1, h2, h3, h4 { font-family: var(--serif); font-weight: 400; line-height: 1.12; margin: 0 0 .5em; letter-spacing: -.01em; text-wrap: balance; }
@@ -212,8 +213,8 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 .close .cta { margin-top: 1.8em; }
 
 /* film */
-.film-band { background: radial-gradient(50% 60% at 50% 55%, rgba(255,190,90,.2), rgba(255,190,90,0) 70%), var(--walnut-deep); }
-.film-frame { width: min(680px, 100%); margin: 2.4em auto 0; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow), 0 0 0 12px #20130c, 0 0 0 13px rgba(255,210,122,.2), 0 40px 120px rgba(0,0,0,.6); aspect-ratio: 1; background: var(--night); }
+.film-band { padding-top: clamp(32px, 4vh, 72px); background: radial-gradient(50% 60% at 50% 55%, rgba(255,190,90,.2), rgba(255,190,90,0) 70%), var(--walnut-deep); }
+.film-frame { width: min(680px, 100%, max(320px, 100svh - 260px)); margin: 2.4em auto 0; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow), 0 0 0 12px #20130c, 0 0 0 13px rgba(255,210,122,.2), 0 40px 120px rgba(0,0,0,.6); aspect-ratio: 1; background: var(--night); }
 .film-frame video { width: 100%; height: 100%; }
 
 .principles { list-style: none; padding: 0; margin: 1.4em 0 0; }

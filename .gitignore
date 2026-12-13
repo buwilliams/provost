@@ -7,3 +7,4 @@ serve.pid
 serve.log
 provost.jar
 /promo/site/assets/
+/promo/production/
