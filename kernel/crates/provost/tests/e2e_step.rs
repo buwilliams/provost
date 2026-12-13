@@ -34,7 +34,7 @@ fn unattended(scratch: &Scratch, cookie: &str) -> Vec<Value> {
 fn settled(scratch: &Scratch, cookie: &str, serving: &Serving) -> Vec<Value> {
     let kept = std::cell::RefCell::new(Vec::new());
     wait("every session to end", serving, || {
-        let ended = |runs: &[Value]| runs.iter().any(|run| run["kind"] == "coordinating") && runs.iter().all(|run| run["state"] == "ended");
+        let ended = |runs: &[Value]| runs.iter().any(|run| run["kind"] == "coordinating") && runs.iter().all(|run| run["end"].is_object());
         let first = unattended(scratch, cookie);
         if !ended(&first) {
             return false;

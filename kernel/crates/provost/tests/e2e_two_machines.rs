@@ -127,7 +127,7 @@ fn a_line_moved_to_a_second_runner_process_runs_there_through_a_restart_of_the_k
     scratch.his_ok(&cookie, "/api/make", json!({ "product": "pebble", "kind": "feature", "name": "Skip a stone" }));
     scratch.his_ok(&cookie, "/api/make", json!({ "product": "pebble", "kind": "task", "name": "Throw one stone", "text": "Make one small file. fake: busy 8", "features": ["FEA-1"] }));
     let worker_of = |cookie: &str| runs(&scratch, cookie).into_iter().find(|run| run["kind"] == "coordinating");
-    wait("the session's command in flight on the loft", &serving, &loft, || worker_of(&cookie).is_some_and(|run| run["in_flight"] == "Bash: sleep 8" && run["state"] == "working"));
+    wait("the session's command in flight on the loft", &serving, &loft, || worker_of(&cookie).is_some_and(|run| run["in_flight"] == "Bash: sleep 8" && run["state"] == "running"));
     let worker = worker_of(&cookie).unwrap();
     let run = worker["id"].as_str().unwrap().to_owned();
     assert_eq!((&worker["machine"]["id"], &worker["machine"]["name"]), (&json!(id), &json!("the loft")));
@@ -138,7 +138,7 @@ fn a_line_moved_to_a_second_runner_process_runs_there_through_a_restart_of_the_k
     // The kernel is stopped for a moment and started. The run on the loft goes on, and is not started again.
     serving.stop();
     let serving = scratch.serve_with(&[("PROVOST_AGENT", &agent)]);
-    wait("the run to finish", &serving, &loft, || worker_of(&cookie).is_some_and(|run| run["state"] == "ended"));
+    wait("the run to finish", &serving, &loft, || worker_of(&cookie).is_some_and(|run| run["state"] == "finished"));
     let worker = worker_of(&cookie).unwrap();
     assert_eq!((&worker["end"]["how"], &worker["attempts"], &worker["cost_cents"]), (&json!("turn"), &json!(1), &json!(10)), "{worker}");
 
@@ -154,7 +154,7 @@ fn a_line_moved_to_a_second_runner_process_runs_there_through_a_restart_of_the_k
     assert!(!scratch.home().join("work/pebble/line-1").exists());
     assert_eq!(git(&remote, &["log", "-1", "--format=%cn", "main"]), format!("Provost run {run}"));
     wait("every run to end and the Task to be finished", &serving, &loft, || {
-        runs(&scratch, &cookie).iter().all(|run| run["state"] == "ended") && scratch.read(&cookie, "/api/place?product=pebble&thing=TSK-1")["page"]["thing"]["state"] == "finished"
+        runs(&scratch, &cookie).iter().all(|run| run["end"].is_object()) && scratch.read(&cookie, "/api/place?product=pebble&thing=TSK-1")["page"]["thing"]["state"] == "finished"
     });
 
     // A runner's token makes the runner's two calls and nothing else; an agent's token cannot make them.

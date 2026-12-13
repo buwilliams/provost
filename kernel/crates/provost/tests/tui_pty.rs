@@ -261,7 +261,7 @@ fn waits_until_held(tty: &Tty, scratch: &Scratch, cookie: &str, words: &str) {
 }
 
 fn open_sessions(scratch: &Scratch, cookie: &str) -> Vec<Value> {
-    scratch.read(cookie, "/api/runs?product=lantern")["runs"].as_array().expect("runs").iter().filter(|run| run["kind"] == "terminal" && run["state"] != "ended").cloned().collect()
+    scratch.read(cookie, "/api/runs?product=lantern")["runs"].as_array().expect("runs").iter().filter(|run| run["kind"] == "terminal" && run["end"].is_null()).cloned().collect()
 }
 
 /// Holds that nothing in what was written paints a ground, reverses the colours or asks for the mouse. Read

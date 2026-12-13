@@ -58,7 +58,7 @@ function evilRun(over: Partial<RunRow> = {}): RunRow {
 
 describe("a run's row is drawn as text, every field of it", () => {
   it("in the Product Runs list, working, ended and coordinating, excluding terminals", () => {
-    const rows = [evilRun(), evilRun({ id: "RUN-6", state: "ended", ended_ms: 1 }), evilRun({ id: "RUN-5", kind: "coordinating", task: null, at: null }), evilRun({ id: "RUN-4", kind: "terminal", task: null })];
+    const rows = [evilRun(), evilRun({ id: "RUN-6", state: "finished", ended_ms: 1 }), evilRun({ id: "RUN-5", kind: "coordinating", task: null, at: null }), evilRun({ id: "RUN-4", kind: "terminal", task: null })];
     const data = productPlace({ runs: rows, work: work({ machine: { id: "mac-2", name: EVIL, here: false, state: "lost" } }) });
     render(<productPage.View data={data} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
     // The list contains the subject, role, machine and a short update. The full text appears on the Run.
@@ -77,12 +77,12 @@ describe("a run's row is drawn as text, every field of it", () => {
   });
 
   it("at the head of its own page, with its note, what woke it and its session", () => {
-    render(<runPage.View data={runRead({ run: evilRun({ state: "ended", ended_ms: 1 }) })} route={parse("/p/lantern/run/RUN-7", "")} again={nothing} />, root);
+    render(<runPage.View data={runRead({ run: evilRun({ state: "finished", ended_ms: 1 }) })} route={parse("/p/lantern/run/RUN-7", "")} again={nothing} />, root);
     // The Task in the title and in the facts, its role, its machine, what woke it, its note, its session, who holds it.
     drawnAsText(8);
     render(null, root);
     render(<runPage.View data={runRead({ run: evilRun() })} route={parse("/p/lantern/run/RUN-7", "")} again={nothing} />, root);
-    expect(root.querySelector(".hd .state")?.textContent).toContain("running: " + EVIL);
+    expect(root.querySelector(".hd .state")?.textContent).toContain("Running · 4 min · " + EVIL);
     drawnAsText(8);
   });
 });
@@ -135,7 +135,7 @@ describe("what a run was told, ran and committed is drawn as text", () => {
 
 it("keeps one shared report and links to each Feature after the Run ends", () => {
   const data = runRead({
-    run: run(7, { kind: "coordinating", task: null, state: "ended", ended_ms: 1, report: EVIL }),
+    run: run(7, { kind: "coordinating", task: null, state: "finished", ended_ms: 1, report: EVIL }),
     work: [feature(8, { status: "done", check: "passed" }), feature(9, { status: "building", check: "failed" })],
   });
   render(<runPage.View data={data} route={parse("/p/lantern/run/RUN-7", "")} again={nothing} />, root);

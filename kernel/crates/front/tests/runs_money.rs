@@ -61,7 +61,7 @@ fn a_run_started_again_keeps_what_it_cost_and_its_cost_is_never_taken_as_lower()
     pebble(&world);
     let (run, _its_own) = turn_at_work(&world, PEBBLE, "ready_work");
     let so_far = world.front.run_cost_so_far(PEBBLE, &run, 120).unwrap();
-    assert_eq!((so_far.state, so_far.cost_cents), (RunState::Working, Some(120)));
+    assert_eq!((so_far.state, so_far.cost_cents), (RunState::Running, Some(120)));
     assert_eq!(spent(&world), 120);
     // Nothing is set aside beside it while it lives: the room is the budget less what it really cost.
     assert_eq!(read(&world, "leaving", json!({ "product": PEBBLE }))["room"]["nearest_cap"]["room_cents"], 4_880);

@@ -39,6 +39,7 @@ use crate::client::Refusal;
 use crate::json::J;
 use crate::menu::plain;
 use crate::parts::openclaude::{opened_at, OpenClaude};
+use crate::parts::runs::is_ended;
 use crate::place::{encoded, Place};
 use crate::session::{self, Session, Took};
 use crate::words::agent;
@@ -95,7 +96,7 @@ impl Terminal {
             return Some(if ended == "unknown" { run.at("end").text("how").map(str::to_owned) } else { Some(ended) });
         }
         // The row says it ended before the stream has said anything (he arrived at a session that is over).
-        (run.s("state") == "ended").then(|| run.at("end").text("how").map(str::to_owned))
+        is_ended(run).then(|| run.at("end").text("how").map(str::to_owned))
     }
 
     /// The kernel's refusal of what he last did here, or what did not reach the session.
@@ -171,7 +172,7 @@ impl Page for Terminal {
         if first && self.session.is_none() && run.s("kind") == "terminal" {
             self.session = Some(Session::open(cx.client.clone(), cx.wake.clone(), run.at("product").s("id"), run.s("id")));
             // He is inside it at once; one that has ended already has nothing to type into.
-            self.inside = run.s("state") != "ended";
+            self.inside = !is_ended(run);
         }
         Vec::new()
     }
@@ -278,15 +279,15 @@ mod tests {
         json!({
             "frame": { "zone": "UTC", "now_ms": 0 },
             "run": { "id": "RUN-7", "kind": kind, "state": state, "href": if kind == "terminal" { AT } else { "/p/lantern/run/RUN-7" }, "product": { "id": "lantern", "name": "Lantern", "href": "/p/lantern" },
-                "at": { "id": "FEA-9", "name": "Sort the reading list" }, "task": null, "of_run": of_run, "end": if state == "ended" { json!({ "how": "halted" }) } else { json!(null) },
-                "can": { "halt": state != "ended", "open_session": state == "ended" }, "agent": { "name": "codex", "shown": "Codex", "cost_about": true } },
+                "at": { "id": "FEA-9", "name": "Sort the reading list" }, "task": null, "of_run": of_run, "end": if state == "stopped" { json!({ "how": "halted" }) } else { json!(null) },
+                "can": { "halt": state != "stopped", "open_session": state == "stopped" }, "agent": { "name": "codex", "shown": "Codex", "cost_about": true } },
         })
     }
 
     #[test]
     fn the_sessions_menu_says_it_is_still_open_and_ending_it_asks_first() {
         // No session is opened here: the page is given its row and nothing is read from a kernel.
-        let data = row("terminal", "working", Some("RUN-3"));
+        let data = row("terminal", "running", Some("RUN-3"));
         let mut page = page(&Place::parse(AT));
         assert_eq!(
             shown(page.as_mut(), AT, &data, ""),
@@ -310,7 +311,7 @@ mod tests {
 
     #[test]
     fn an_ended_session_says_how_it_ended_and_a_run_of_another_kind_leads_to_its_page() {
-        let data = row("terminal", "ended", None);
+        let data = row("terminal", "stopped", None);
         let mut page = page(&Place::parse(AT));
         assert_eq!(
             shown(page.as_mut(), AT, &data, ""),
@@ -319,7 +320,7 @@ mod tests {
         assert_eq!(screen(page.as_mut(), AT, &data, "").unwrap().name, "RUN-7");
         // Nothing is left to end.
         assert!(screen(page.as_mut(), AT, &data, "end").is_none());
-        let worker = row("worker", "working", None);
+        let worker = row("worker", "running", None);
         assert_eq!(shown(page.as_mut(), AT, &worker, ""), ["RUN-7 is not a terminal of yours.", " 1 Open its page"]);
         assert!(!page.takes_keys());
     }

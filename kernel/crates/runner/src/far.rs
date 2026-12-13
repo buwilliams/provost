@@ -487,7 +487,7 @@ fn hand_out(runner: &Runner, machine: &MachineOwn, hello: &Hello, reported: &Has
     let limited = Runner::limited(&there, now_ms);
     there.sort_by_key(|(product, run)| (run.made_ms, provost_front::model::id_number(&run.id), product.clone()));
     let handed_now = |key: &RunKey| runner.far.state().machines.get(&machine.id).and_then(|known| known.handed.get(key)).map(|handed| handed.start.clone());
-    let mut at_work = there.iter().filter(|(product, run)| run.state == RunState::Working || handed_now(&(product.clone(), run.id.clone())).is_some()).count();
+    let mut at_work = there.iter().filter(|(product, run)| run.state == RunState::Running || handed_now(&(product.clone(), run.id.clone())).is_some()).count();
     let short = |free: Option<i64>, floor: u32| free.is_some_and(|free| free < i64::from(floor));
 
     for (product, run) in there {
@@ -515,7 +515,7 @@ fn hand_out(runner: &Runner, machine: &MachineOwn, hello: &Hello, reported: &Has
             wait(Some(WaitingFor::FirstBuild));
             continue;
         }
-        if run.state == RunState::Working {
+        if run.state == RunState::Running {
             // Its runner no longer holds it: that runner was stopped and started. It is started there again, or ended.
             if run.attempts >= runner.tuning.tries {
                 let note = Some("its runner stopped while it was at work, after its last attempt".to_owned());

@@ -338,9 +338,9 @@ impl<'a> Talk<'a> {
             (true, _) => "answered",
             (false, None) => "none",
             (false, Some(run)) => match run.state {
-                RunState::Ended => "failed",
-                RunState::Waiting => "waiting",
-                RunState::Working | RunState::Stalled | RunState::NotHeard => "working",
+                RunState::Finished | RunState::Stopped | RunState::Failed => "failed",
+                RunState::Waiting | RunState::Paused => "waiting",
+                RunState::Running => "working",
             },
         };
         let did = turn.as_deref().map(|turn| self.did(turn)).unwrap_or_default();

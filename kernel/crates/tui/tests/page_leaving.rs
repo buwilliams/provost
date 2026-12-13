@@ -39,7 +39,7 @@ fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
         // What goes on: the sentences, then what is ready next, each a way to its Feature.
         walk.keys("1").holds();
         assert_eq!(walk.way().last().map(String::as_str), Some("What goes on"));
-        walk.sees("No session or agent is running or starting.").sees("No session has run yet.").sees("It works on this machine (the kernel's own).");
+        walk.sees("No session or agent is running or waiting.").sees("No session has run yet.").sees("It works on this machine (the kernel's own).");
         walk.sees("Ready next").sees(" 1 FEA-9 Follow a shared shelf").sees(" 2 FEA-10 Stop sharing").sees(" 3 FEA-14 Offline changes kept");
         walk.keys("<");
         assert_eq!(way(walk), "Products > Lantern > Cost and limits > Leaving");

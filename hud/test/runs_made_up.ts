@@ -14,7 +14,7 @@ export function run(n: number, over: Partial<RunRow> = {}): RunRow {
     at: null,
     role: "builder",
     machine: { id: "here", name: "this machine", here: true },
-    state: "working",
+    state: "running",
     waiting_for: null,
     made_ms: T0 - 5 * 60000,
     started_ms: T0 - 4 * 60000,
@@ -38,7 +38,8 @@ export function run(n: number, over: Partial<RunRow> = {}): RunRow {
 /** A run that has ended, with a cost. */
 export function ended(n: number, how: NonNullable<RunRow["end"]>["how"], over: Partial<RunRow> = {}): RunRow {
   return run(n, {
-    state: "ended",
+    state: how === "finished" || how === "turn" ? "finished"
+      : over.end?.at_its_limit || ["halted", "parked", "idle", "closed", "dollar_cap", "time_cap"].includes(how) ? "stopped" : "failed",
     in_flight: null,
     ended_ms: T0 - 60 * 60000,
     end: { how, turn: null, note: null },

@@ -324,7 +324,7 @@ fn two_messages_are_answered_one_after_the_other() {
     while !both_ended() {
         world.tick(10);
         let runs = world.runs();
-        assert!(runs[1].state != RunState::Working || runs[0].ended(), "the second turn started while the first was at work");
+        assert!(runs[1].state != RunState::Running || runs[0].ended(), "the second turn started while the first was at work");
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     let runs = world.runs();

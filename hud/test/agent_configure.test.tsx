@@ -326,11 +326,11 @@ describe("the tool, named as the frame names it", () => {
   });
 
   it("not signed in names the run's tool, and an end at the plan's limit is said as that, not as signed out", () => {
-    expect(endWords("not_signed_in", null)).toBe("ended: the agent tool is not signed in on this machine");
+    expect(endWords("not_signed_in", null)).toBe("agent tool is not signed in on this machine");
     const out = ended(5, "not_signed_in", { agent: CODEX });
-    expect(stateWords(out, T0, "UTC")).toBe("ended: Codex is not signed in on this machine");
+    expect(stateWords(out, T0, "UTC")).toBe("Failed · Codex is not signed in on this machine");
     const limit = ended(6, "not_signed_in", { agent: CODEX, end: { how: "not_signed_in", turn: null, note: null, at_its_limit: true } });
-    expect(stateWords(limit, T0, "UTC")).toBe("ended: Codex is at the limit of your plan's use");
+    expect(stateWords(limit, T0, "UTC")).toBe("Stopped · Codex reached your plan's usage limit");
   });
 
   it("a cost that is an estimate reads about; one not known reads not known; a counted one is as it was", () => {

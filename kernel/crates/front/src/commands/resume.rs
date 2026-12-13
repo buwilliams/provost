@@ -46,7 +46,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         // A session his pause stopped goes on where it was, and is the line's session: no second one is woken
         // beside it. With none, the line is woken with his word.
         let (product, line) = (call.product()?, call.line());
-        let goes_on = front.live_runs()?.iter().any(|(of, run)| of == product && run.line == line && run.kind == RunKind::Coordinating && run.state == RunState::Working);
+        let goes_on = front.live_runs()?.iter().any(|(of, run)| of == product && run.line == line && run.kind == RunKind::Coordinating && run.state == RunState::Running);
         runner.resume(product);
         // With nothing owed on the line the runner starts no session for his word: work made later wakes it.
         if !goes_on {

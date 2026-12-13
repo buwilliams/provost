@@ -217,7 +217,7 @@ impl Front {
             // Runs of the line that work on this machine work in its working copy; a clone of what was pushed is his alone.
             let at_work: Vec<&str> = runs
                 .iter()
-                .filter(|other| !found.pushed_only && other.works_the_line() && other.line == found.line && other.machine.is_none() && other.state == RunState::Working)
+                .filter(|other| !found.pushed_only && other.works_the_line() && other.line == found.line && other.machine.is_none() && other.state == RunState::Running)
                 // A run that works one Task is in a copy of its own, not in the line's.
                 .filter(|other| !crate::lines::works_apart(other, &rows.tasks))
                 .map(|other| other.id.as_str())

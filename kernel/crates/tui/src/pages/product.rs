@@ -258,16 +258,8 @@ impl Product {
         let under = |name: &str| page_under(&href, name);
         let (open, holding) = (needs.i("open"), needs.i("holding"));
         let changed = frame.at("changed");
-        // The same count as the list it opens says: a run his pause or a limit stopped is not one that runs.
-        let (running, stopped) = runs::live_and_stopped(page.list("runs"));
         let sessions = page.list("terminals").len();
-        let mut running_note = Vec::new();
-        if running > 0 {
-            running_note.push(format!("{running} running"));
-        }
-        if stopped > 0 {
-            running_note.push(format!("{stopped} stopped"));
-        }
+        let mut running_note = runs::active_counts(page.list("runs"));
         if sessions > 0 {
             running_note.push(format!("{sessions} open"));
         }
@@ -753,7 +745,7 @@ mod tests {
 
     /// One open session of his at Lantern, on the tool named.
     fn session(id: &str, tool: (&str, &str)) -> Value {
-        json!({ "id": id, "href": format!("/p/lantern/run/{id}"), "kind": "terminal", "state": "working", "product": { "id": "lantern", "name": "Lantern" }, "at": null, "task": null, "of_run": null, "started_ms": null, "agent": { "name": tool.0, "shown": tool.1, "cost_about": false } })
+        json!({ "id": id, "href": format!("/p/lantern/run/{id}"), "kind": "terminal", "state": "running", "product": { "id": "lantern", "name": "Lantern" }, "at": null, "task": null, "of_run": null, "started_ms": null, "agent": { "name": tool.0, "shown": tool.1, "cost_about": false } })
     }
 
     #[test]

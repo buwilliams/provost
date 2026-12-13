@@ -148,7 +148,7 @@ describe("the terminal's page", () => {
     const opened = terminal(13);
     const k = taking((call) => (call.url === "/api/terminal/open" ? { status: 200, body: { terminal: opened, existing: false } } : OK()));
     vi.stubGlobal("fetch", k.fetch);
-    const row = terminal(12, { state: "ended", end: { how: "halted", turn: null, note: null }, can: { halt: false, open_session: true, open_session_why: null } });
+    const row = terminal(12, { state: "stopped", end: { how: "halted", turn: null, note: null }, can: { halt: false, open_session: true, open_session_why: null } });
     const stream = await draw(vi.fn(), terminalRead(row));
     stream.screen("as it was left", { ended: true });
     await tick();

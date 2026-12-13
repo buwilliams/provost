@@ -16,51 +16,58 @@ export function minutesSince(from: Ms, now: Ms): number {
   return Math.max(0, Math.floor((now - from) / 60000));
 }
 
-const WAITING: Record<WaitingFor, string> = {
-  room: "not started: the machine is full",
-  spacing: "starting",
-  pause: "paused by you",
-  halt: "paused by you: you stopped everything",
-  stretch_limit: "stopped: your limit for this stretch is reached",
-  product_cap: "stopped: the budget is reached",
-  due: "stopped: the Release's due date is reached",
-  record: "paused: the record cannot be written",
-  disk: "paused: the disk is nearly full",
-  machine: "paused: its machine is not heard from",
-  subscription: "waiting for subscription usage to reset",
-  first_build: "starting: the first build",
-};
-
-/** One not started for a limit with a number says the limit: "not started: 2 runs at once". */
-const WAITING_ON: Partial<Record<WaitingFor, string>> = {
-  room: "not started",
-  subscription: "subscription limit",
-  spacing: "starting",
-  disk: "paused: the disk is nearly full",
-};
-
-function waitingWords(waitingFor: WaitingFor, limit: string | null | undefined): string {
-  const on = WAITING_ON[waitingFor];
-  // The memory floor is no "place": it is said as the limit it is.
-  if (limit == null || limit === "" || on === undefined) return WAITING[waitingFor];
-  return on + ": " + limit;
+/** Display the state the kernel sent. Reasons never change the label or filter. */
+export function stateLabel(row: Pick<RunRow, "state">): string {
+  return row.state.charAt(0).toUpperCase() + row.state.slice(1);
 }
 
+export function hasEnded(row: RunRow): boolean {
+  return row.state === "finished" || row.state === "stopped" || row.state === "failed";
+}
+
+const WAITING: Record<WaitingFor, string> = {
+  room: "machine is full",
+  spacing: "starting shortly",
+  pause: "by you",
+  halt: "you halted work on this Product",
+  stretch_limit: "unattended spending limit reached",
+  product_cap: "budget reached",
+  due: "Release due date reached",
+  record: "cannot write to the record",
+  disk: "disk nearly full",
+  machine: "machine unreachable",
+  subscription: "subscription usage reset pending",
+  first_build: "first build in progress",
+};
+
+function waitingWords(row: RunRow): string {
+  const why = row.waiting_for;
+  if (!why) return "";
+  const limit = row.waiting_limit;
+  if (limit) {
+    if (why === "room" || why === "spacing") return limit;
+    if (why === "subscription") return "subscription limit · " + limit;
+    if (why === "disk") return WAITING.disk + " · " + limit;
+  }
+  return WAITING[why];
+}
+
+/** These describe why a Run ended, even on records that predate the current limits. */
 const ENDED: Record<RunHow, string> = {
-  finished: "ended, finished",
-  parked: "ended: it could not do its job",
-  said_nothing: "ended, said nothing",
-  turn: "ended",
-  crashed: "ended: it crashed",
-  would_not_start: "would not start",
+  finished: "work completed",
+  parked: "agent parked the Task",
+  said_nothing: "no result reported",
+  turn: "coordination complete",
+  crashed: "agent crashed",
+  would_not_start: "agent could not start",
   halted: "halted by you",
-  dollar_cap: "ended at its dollar limit",
-  time_cap: "ended at its time limit",
-  stalled: "ended: stalled, and interrupted",
-  machine_lost: "ended: its machine was lost",
-  not_signed_in: "ended: the agent tool is not signed in on this machine",
-  idle: "closed after sitting idle",
-  closed: "closed",
+  dollar_cap: "spending limit reached",
+  time_cap: "time limit reached",
+  stalled: "interrupted after no updates",
+  machine_lost: "machine lost",
+  not_signed_in: "agent tool is not signed in on this machine",
+  idle: "session closed after inactivity",
+  closed: "session closed",
 };
 
 const TURN: Record<TurnState, string> = {
@@ -70,52 +77,35 @@ const TURN: Record<TurnState, string> = {
   held: "it settled nothing",
 };
 
-/**
- * How a run ended, in plain words; a coordinating turn's says what it came to. `row` names its tool where the end is
- * the tool's own (not signed in, or at the limit of his plan's use, which is stored as not signed in with `at_its_limit`).
- */
 export function endWords(how: RunHow, turn: TurnState | null, row?: Pick<RunRow, "agent" | "end">): string {
-  if (how === "turn" && turn !== null) return "ended: " + TURN[turn];
-  if (how === "not_signed_in") {
-    const tool = row?.agent?.shown ?? "the agent tool";
-    return row?.end?.at_its_limit === true ? "ended: " + tool + " is at the limit of your plan's use" : "ended: " + tool + " is not signed in on this machine";
+  if (how === "turn" && turn !== null) return TURN[turn];
+  if (how === "not_signed_in" && row) {
+    const tool = row.agent?.shown ?? "the agent tool";
+    return row.end?.at_its_limit ? tool + " reached your plan's usage limit" : tool + " is not signed in on this machine";
   }
   return ENDED[how];
 }
 
-/** Where a run stands, in plain words: "at work, 4 min, running: cargo test". */
-export function stateWords(row: RunRow, now: Ms, zone: string): string {
-  switch (row.state) {
-    case "waiting":
-      return row.waiting_for !== null ? waitingWords(row.waiting_for, row.waiting_limit) : "starting";
-    case "working": {
-      const since = row.started_ms !== null ? ", " + minutesSince(row.started_ms, now) + " min" : "";
-      if (row.kind === "terminal") return "open" + since;
-      return "at work" + since + (row.in_flight !== null ? ", running: " + row.in_flight : "");
-    }
-    case "stalled":
-      return row.last_heard_ms !== null ? "stalled: nothing heard for " + minutesSince(row.last_heard_ms, now) + " min" : "stalled: nothing heard from it";
-    case "not_heard":
-      return "its machine is not heard from" + (row.last_heard_ms !== null ? " since " + timeOf(row.last_heard_ms, zone) : "");
-    case "ended":
-      return row.end !== null ? endWords(row.end.how, row.end.turn, row) : "ended";
-  }
+function warningWords(row: RunRow, now: Ms, zone: string): string {
+  if (row.warning === "not_heard") return "machine unreachable" + (row.last_heard_ms !== null ? " since " + timeOf(row.last_heard_ms, zone) : "");
+  if (row.warning === "stalled") return row.last_heard_ms !== null ? "no update for " + minutesSince(row.last_heard_ms, now) + " min" : "no updates received";
+  return "";
 }
 
-/** True for a state he should not have to look for: stalled, a machine not heard, an end that was not a plain one. */
+export function stateWords(row: RunRow, now: Ms, zone: string): string {
+  const label = stateLabel(row);
+  if (row.state === "running") {
+    const since = row.started_ms !== null ? minutesSince(row.started_ms, now) + " min" : "";
+    const warning = warningWords(row, now, zone);
+    return warning ? label + " · " + warning : [label, since, row.in_flight].filter(Boolean).join(" · ");
+  }
+  if (row.end?.how === "finished") return label;
+  const reason = row.end ? endWords(row.end.how, row.end.turn, row) : waitingWords(row);
+  return reason ? label + " · " + reason : label;
+}
+
 export function loud(row: RunRow): boolean {
-  if (row.state === "stalled" || row.state === "not_heard") return true;
-  const how = row.end?.how;
-  return (
-    how === "crashed" ||
-    how === "would_not_start" ||
-    how === "dollar_cap" ||
-    how === "time_cap" ||
-    how === "stalled" ||
-    how === "machine_lost" ||
-    how === "not_signed_in" ||
-    how === "said_nothing"
-  );
+  return row.warning != null || row.state === "failed" || row.end?.how === "dollar_cap" || row.end?.how === "time_cap" || row.end?.at_its_limit === true;
 }
 
 /**
@@ -127,7 +117,7 @@ export function costWords(row: RunRow): string {
   if (row.paid_by === "subscription") return "";
   if (row.kind === "terminal") return "not counted by run";
   const about = row.agent?.cost_about === true;
-  if (row.cost_cents === null) return row.state === "ended" ? (about ? "not known" : "no cost counted") : "";
+  if (row.cost_cents === null) return hasEnded(row) ? (about ? "not known" : "no cost counted") : "";
   return (about ? "about " : "") + money(row.cost_cents) + (row.cost_counted ? "" : " ~") + madeUp(row);
 }
 
@@ -149,50 +139,14 @@ export function kindWords(row: RunRow): string {
   return row.role !== null ? "worker · " + row.role : "worker";
 }
 
-/** The list reports status. The Run page explains the cause, timing and attempts. */
-function stateLabel(row: RunRow): string {
-  switch (row.state) {
-    case "working":
-      return row.kind === "terminal" ? "Open" : "Running";
-    case "not_heard":
-      return "Unreachable";
-    case "stalled":
-      return "Stalled";
-    case "waiting":
-      if (row.waiting_for === "subscription") return "Usage limit";
-      if (row.waiting_for === null || row.waiting_for === "spacing") return "Starting";
-      return STOPS.includes(row.waiting_for) ? "Paused" : "Waiting";
-    case "ended":
-      switch (row.end?.how) {
-        case "finished":
-          return "Finished";
-        case "halted":
-          return "Halted";
-        case "crashed":
-        case "would_not_start":
-          return "Failed";
-        case "dollar_cap":
-        case "time_cap":
-          return "Limit reached";
-        case "not_signed_in":
-          return row.end.at_its_limit ? "Usage limit" : "Sign-in needed";
-        case "stalled":
-        case "machine_lost":
-          return "Interrupted";
-        case "parked":
-          return "Parked";
-        case "said_nothing":
-          return "No response";
-        default:
-          return "Ended";
-      }
-  }
-}
-
-function updatePreview(row: RunRow, zone: string): string {
-  const words = row.report?.trim() || row.in_flight?.trim() || row.end?.note?.trim();
+/** Surface a current block, warning or failure before an earlier report. */
+function updatePreview(row: RunRow, now: Ms, zone: string): string {
+  let reason = "";
+  if (row.warning) reason = warningWords(row, now, zone);
+  else if (row.waiting_for) reason = row.waiting_for === "pause" ? "you paused work" : waitingWords(row);
+  else if (row.end && (row.state === "failed" || row.state === "stopped")) reason = endWords(row.end.how, row.end.turn, row);
+  const words = reason || row.report?.trim() || row.in_flight?.trim() || row.end?.note?.trim();
   if (words) return oneLine(words.split(/\r?\n/, 1)[0]!, 96);
-  if (row.state === "waiting" && row.waiting_for && row.waiting_for !== "spacing") return oneLine(waitingWords(row.waiting_for, row.waiting_limit), 96);
   if (row.end?.turn) return TURN[row.end.turn];
   return row.ended_ms !== null ? stampOf(row.ended_ms, zone) : "—";
 }
@@ -243,14 +197,14 @@ export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: 
           { title: "Key", value: (r) => r.id },
           { title: "Run", value: (r) => r.task?.name ?? r.at?.name ?? kindWords(r) },
           { title: "Features", filterLabel: "Features", value: featureKeys, filter: true },
-          { title: "Latest update", value: (r) => updatePreview(r, props.zone) },
+          { title: "Latest update", value: (r) => updatePreview(r, props.now, props.zone) },
           { title: "State", filterLabel: "states", value: stateLabel, filter: true },
         ]}
         renderRow={(row) => {
           const subject = row.task ?? row.at;
           const features = featuresOf(row);
           return (
-            <tr key={row.id} class={"lk" + (row.state === "ended" ? " end" : "") + (loud(row) ? " loud" : "")}>
+            <tr key={row.id} class={"lk" + (hasEnded(row) ? " end" : "") + (loud(row) ? " loud" : "")}>
               <td class="id" data-name="Key">
                 <a href={row.href}>{row.id}</a>
               </td>
@@ -287,7 +241,7 @@ export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: 
                 )}
               </td>
               <td class="update" data-name="Latest update">
-                <div>{updatePreview(row, props.zone)}</div>
+                <div>{updatePreview(row, props.now, props.zone)}</div>
               </td>
               <td class="st2" data-name="State">
                 <span class="badge" data-value={row.state}>
@@ -309,16 +263,12 @@ export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: 
   );
 }
 
-/** What stops a run where it is, or holds it from starting, until he acts: such a run is not live. */
-const STOPS: WaitingFor[] = ["pause", "halt", "stretch_limit", "product_cap", "due"];
-
 export function countWords(rows: RunRow[]): string {
-  const open = rows.filter((row) => row.state !== "ended");
-  const stopped = open.filter((row) => row.state === "waiting" && row.waiting_for !== null && STOPS.includes(row.waiting_for)).length;
-  const live = open.length - stopped;
-  if (rows.length === 0) return "None yet.";
-  const first = (live === 0 ? "none live" : live + " live") + (stopped > 0 ? ", " + stopped + " stopped" : "");
-  return live === 0 && stopped === 0 ? "none live; the last that ended" : first + ", then the last that ended";
+  const parts = (["running", "waiting", "paused"] as const).flatMap((state) => {
+    const count = rows.filter((row) => row.state === state).length;
+    return count ? [count + " " + state] : [];
+  });
+  return parts.join(" · ") || (rows.length ? "No active Runs" : "None yet.");
 }
 
 /**
@@ -337,7 +287,7 @@ export function RunsCard(
   const thing = props.thing ?? null;
   const given = props.thing === undefined ? props.rows : null;
   const [all, setAll] = useState<{ source: RunRow[] | null; of: string | null; rows: RunRow[]; more: boolean } | null>(null);
-  const hasOlder = (given?.filter((row) => row.state === "ended").length ?? 0) >= 5;
+  const hasOlder = (given?.filter(hasEnded).length ?? 0) >= 5;
   const [open, setOpen] = useState(props.bare === true && hasOlder);
   const [failure, setFailure] = useState<string | null>(null);
   const asked = useRef(0);

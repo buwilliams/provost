@@ -44,7 +44,7 @@ fn a_feature_owed_is_taken_by_the_session_landed_and_done_and_no_further_session
     let parts: Vec<(String, i64)> = costs.iter().flat_map(|cost| cost.parts.iter().map(|part| (part.label.clone(), part.cents))).collect();
     assert_eq!(parts, [("RUN-1".to_owned(), 10)]);
     let row = world.row("RUN-1");
-    assert_eq!((&row["state"], &row["cost_cents"], &row["cost_counted"], &row["end"]["how"], &row["paid_by"]), (&json!("ended"), &json!(10), &json!(true), &json!("turn"), &json!("sign_in")));
+    assert_eq!((&row["state"], &row["cost_cents"], &row["cost_counted"], &row["end"]["how"], &row["paid_by"]), (&json!("finished"), &json!(10), &json!(true), &json!("turn"), &json!("sign_in")));
 
     // The kept stream reads back as events: started in the line's working copy, what it said, each command with its seconds.
     let stream = world.stream("RUN-1");

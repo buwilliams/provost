@@ -73,13 +73,13 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
     assert_eq!(last(&walk), run);
     // The head: what it is, where it stands, and the parts of its detail, each a numbered item.
     walk.sees("A session of Thimble · session");
-    assert!(said(&walk).contains("running: Bash: sleep 6"), "{}", walk.text());
+    assert!(said(&walk).contains("min · Bash: sleep 6"), "{}", walk.text());
     walk.sees(" 1 Its agent package").sees(" 2 What it ran · live · ").sees(" 3 What it committed (0)").sees(" 4 What the checks said (0)").sees(" 5 What DEV serves").sees(" 8 Cost, model and where");
     // It must be halted before its session is opened: the item says why one level down, and Halt is its letter.
     walk.sees(" 7 Open its session · not now: why").sees("h Halt");
     walk.keys("7");
     walk.holds();
-    assert!(said(&walk).contains("It is at work. Halt it, then open it."), "{}", walk.text());
+    assert!(said(&walk).contains("Halt this Run before opening its session."), "{}", walk.text());
     walk.keys("<");
     assert_eq!(last(&walk), run);
 
@@ -108,7 +108,7 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
     assert_eq!(last(&walk), run);
 
     // Its head says how it ended, Halt is gone, and the session may now be opened.
-    walk.waits_for("ended: nothing was ready", 60);
+    walk.waits_for("Finished · nothing was ready", 60);
     walk.waits_gone("h Halt", 20);
     walk.sees(" 7 Open its session · the same conversation").sees_no("not now: why");
 
@@ -151,7 +151,7 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
     let mut wide = Walk::sized(&scratch.origin(), 100, 30, Some(TYPED), true);
     wide.go(&format!("/p/thimble/run/{run}"));
     wide.holds();
-    wide.sees("ended: nothing was ready").sees(" 1 Its agent package · sent ").sees(" 7 Open its session · the same conversation, in a terminal");
+    wide.sees("Finished · nothing was ready").sees(" 1 Its agent package · sent ").sees(" 7 Open its session · the same conversation, in a terminal");
     for key in ["1", "2", "3", "4", "8"] {
         wide.keys(key);
         wide.holds();
@@ -195,7 +195,7 @@ fn halt_asks_first_and_then_stops_the_run() {
 
     let mut walk = Walk::sized(&scratch.origin(), 45, 19, Some(TYPED), true);
     walk.go(&format!("/p/thimble/run/{run}"));
-    assert!(said(&walk).contains("running: Bash: sleep 300"), "{}", walk.text());
+    assert!(said(&walk).contains("min · Bash: sleep 300"), "{}", walk.text());
     // The letter changes nothing by itself: it asks, in the HUD's words. No, and the run goes on.
     walk.keys("h");
     walk.holds();
@@ -203,15 +203,15 @@ fn halt_asks_first_and_then_stops_the_run() {
     walk.keys("2");
     assert_eq!(last(&walk), run);
     let held = scratch.read(&cookie, &format!("/api/run?product=thimble&run={run}"));
-    assert_ne!(held["run"]["state"], "ended");
+    assert_eq!(held["run"]["state"], "running");
     walk.keys("h1");
-    walk.waits_for("halted by you", 30);
+    walk.waits_for("Stopped · halted by you", 30);
     walk.waits_gone("h Halt", 20);
     assert_eq!(last(&walk), run);
     walk.sees(" 7 Open its session · the same conversation");
     let held = scratch.read(&cookie, &format!("/api/run?product=thimble&run={run}"));
-    assert_eq!((held["run"]["state"].as_str(), held["run"]["end"]["how"].as_str()), (Some("ended"), Some("halted")));
+    assert_eq!((held["run"]["state"].as_str(), held["run"]["end"]["how"].as_str()), (Some("stopped"), Some("halted")));
     // Nothing of the stand-in is left going.
     scratch.his_ok(&cookie, "/api/halt", json!({ "product": "thimble" }));
-    wait("every run ended", &serving, || runs(&scratch, &cookie).iter().all(|run| run["state"] == "ended"));
+    wait("every run ended", &serving, || runs(&scratch, &cookie).iter().all(|run| run["end"].is_object()));
 }

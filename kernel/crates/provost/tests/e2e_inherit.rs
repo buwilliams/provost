@@ -50,7 +50,7 @@ fn a_run_sees_the_machines_environment_and_home_as_a_shell_does_and_the_tool_is_
     let began = Instant::now();
     let run = loop {
         let runs = scratch.read(&cookie, "/api/runs?product=pebble")["runs"].as_array().expect("runs").clone();
-        if let Some(run) = runs.iter().find(|run| run["state"] == "ended") {
+        if let Some(run) = runs.iter().find(|run| run["state"] == "finished") {
             break run["id"].as_str().unwrap().to_owned();
         }
         assert!(began.elapsed() < Duration::from_secs(60), "waited a minute for a run to end; the kernel said: {}", serving.said());

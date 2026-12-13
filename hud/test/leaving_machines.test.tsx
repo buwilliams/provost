@@ -70,21 +70,9 @@ describe("a machine's state, in words", () => {
     expect(said({ state: "ended", token: token(102, { kind: "runner", struck_ms: Date.UTC(2026, 2, 20, 9, 0) }) })).toEqual({ text: "ended by you 03-20 09:00", loud: false });
   });
 
-  it("never shares a word between a machine not heard from and a run that is stalled", () => {
-    const wordsOf = (said: string) => new Set(said.toLowerCase().match(/[a-z]+/g) ?? []);
-    const notHeard = [
-      machineWords(machine(2, { state: "not_heard", heard_ms: HEARD }), "UTC").text,
-      machineWords(machine(2, { state: "lost", heard_ms: HEARD }), "UTC").text,
-      stateWords(run(9, { state: "not_heard", last_heard_ms: HEARD }), T0, "UTC"),
-    ];
-    const stalled = stateWords(run(6, { state: "stalled", last_heard_ms: T0 - 16 * 60000 }), T0, "UTC");
-    expect(stalled).toBe("stalled: nothing heard for 16 min");
-    for (const said of notHeard) {
-      expect(said).not.toContain("stall");
-      // "heard" is the one word both need (heard from, nothing heard); the word that names each state is its own.
-      const shared = [...wordsOf(said)].filter((word) => wordsOf(stalled).has(word));
-      expect(shared.filter((word) => word !== "heard")).toEqual([]);
-    }
+  it("distinguishes an unreachable machine from a silent Run on a reachable machine", () => {
+    expect(stateWords(run(9, { warning: "not_heard", last_heard_ms: HEARD }), T0, "UTC")).toBe("Running · machine unreachable since 10:02");
+    expect(stateWords(run(6, { warning: "stalled", last_heard_ms: T0 - 16 * 60000 }), T0, "UTC")).toBe("Running · no update for 16 min");
     draw([HERE, LOFT], () => {}, "mac-2");
     expect(clean(root.querySelector(card("mac-2"))?.textContent).toLowerCase()).not.toContain("stall");
   });

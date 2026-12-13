@@ -21,12 +21,12 @@ fn he_opens_a_terminal_types_and_reads_it_back_as_bytes_and_finds_it_again_from_
     let terminal = &opened["terminal"];
     let id = terminal["id"].as_str().unwrap().to_owned();
     assert_eq!(opened["existing"], false);
-    assert_eq!((&terminal["kind"], &terminal["state"], &terminal["href"]), (&json!("terminal"), &json!("working"), &json!(format!("/p/pebble/terminal/{id}"))));
+    assert_eq!((&terminal["kind"], &terminal["state"], &terminal["href"]), (&json!("terminal"), &json!("running"), &json!(format!("/p/pebble/terminal/{id}"))));
     // It has no dollar cap, and its cost is not counted by run.
     assert_eq!((&terminal["cost_cents"], &terminal["cost_counted"]), (&json!(null), &json!(false)));
     assert_eq!((&terminal["at"]["id"], &terminal["machine"]["here"], &terminal["can"]["halt"]), (&json!(PEBBLE), &json!(true), &json!(true)));
     let row = world.run(&id);
-    assert_eq!((row.kind, row.state), (RunKind::Terminal, RunState::Working));
+    assert_eq!((row.kind, row.state), (RunKind::Terminal, RunState::Running));
 
     // The screen comes first, with its size and the line above it.
     let mut watch = him.watch(&id);
@@ -150,7 +150,7 @@ fn a_terminal_opens_at_a_feature_or_a_task_and_refuses_what_is_neither() {
     // Halting everything under the Task ends the terminal opened at it, and not the other.
     let halted = world.owner("halt", json!({ "product": PEBBLE, "under": "TSK-1" })).unwrap();
     assert_eq!((&halted["terminals"], &halted["halted"]), (&json!([id]), &json!([])));
-    assert_eq!(world.run(at_feature["terminal"]["id"].as_str().unwrap()).state, RunState::Working);
+    assert_eq!(world.run(at_feature["terminal"]["id"].as_str().unwrap()).state, RunState::Running);
 }
 
 /// His terminal on a Product set to another agent tool (`support::PEBBLER`): the tool's own words for a

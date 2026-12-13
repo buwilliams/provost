@@ -264,26 +264,26 @@ describe("what goes on", () => {
       work: work({ running: 1, waiting: 1, owed: { ready: 3, his: 0, stopped: 0, idle_sessions: 0, last_end_ms: null }, coordinating: { at_work: null, last: { run: "RUN-3", turn: "waiting", how: "turn", note: "Started RUN-7 for TSK-8.", ended_ms: Date.UTC(2026, 2, 21, 11, 56) }, wake_at_ms: Date.UTC(2026, 2, 21, 12, 30), wake_reason: "asked_time" } }),
     });
     expect(text(".card.goes table.runs td.id")).toEqual(["RUN-7", "RUN-8"]);
-    expect(factOf(root, "goes")).toBe("2 running, every line");
+    expect(factOf(root, "goes")).toBe("1 running · 1 waiting across all variations");
     expect([...root.querySelectorAll<HTMLAnchorElement>(".card.goes p.next a")].map((a) => [clean(a.textContent), a.getAttribute("href")])).toEqual([["FEA-9 Check invitations by hand", "/p/lantern/f/FEA-9"]]);
     expect(text(".card.goes p.next .q2")).toEqual(["and 2 more"]);
     expect(text(".card.goes p.turn")).toEqual([
-      "The last session (RUN-3, 03-21 11:56): ended: its agents were still at work. It said: Started RUN-7 for TSK-8. The next starts at 12:30 (asked_time).",
+      "The last session (RUN-3, 03-21 11:56): its agents were still at work. It said: Started RUN-7 for TSK-8. The next starts at 12:30 (asked_time).",
     ]);
   });
 
   it("says so when nothing goes on, and when no turn has run", () => {
     draw();
-    expect(text(".card.goes .fine")).toEqual(["No session or agent is running or starting."]);
+    expect(text(".card.goes .fine")).toEqual(["No session or agent is running or waiting."]);
     expect(text(".card.goes p.next")).toEqual(["Ready nextNo Feature is ready to be worked."]);
     expect(turnWords(work(), "UTC")).toBe("No session has run yet.");
-    expect(turnWords(work({ coordinating: { at_work: "RUN-12", last: null, wake_at_ms: null, wake_reason: null } }), "UTC")).toBe("The session is running now (RUN-12).");
+    expect(turnWords(work({ coordinating: { at_work: "RUN-12", last: null, wake_at_ms: null, wake_reason: null } }), "UTC")).toBe("The session is running (RUN-12).");
   });
 
-  it("says a session that a budget stopped is stopped, not running: it is not among what goes on", () => {
+  it("describes a budget hold as a pause while the session can resume", () => {
     draw({ work: work({ coordinating: { at_work: "RUN-12", last: null, wake_at_ms: null, wake_reason: null } }), goes_on: [] });
-    expect(text(".card.goes .fine")).toEqual(["No session or agent is running or starting."]);
-    expect(text(".card.goes p.turn")).toEqual(["The session is stopped where it was (RUN-12)."]);
+    expect(text(".card.goes .fine")).toEqual(["No session or agent is running or waiting."]);
+    expect(text(".card.goes p.turn")).toEqual(["The session is paused (RUN-12)."]);
   });
 
   it("says where it works, and a machine not heard from loudly and never as stalled", () => {

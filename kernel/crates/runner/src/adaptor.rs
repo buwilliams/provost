@@ -1307,7 +1307,7 @@ mod tests {
     fn a_session_is_resumed_by_the_tools_own_number_only_once_that_number_is_on_the_row() {
         let other = Adaptor { numbers_itself: true, cost_is_whole_on_resume: false, ..CLAUDE };
         let mut run: Run = serde_json::from_value(serde_json::json!({
-            "id": "RUN-1", "kind": "coordinating", "session": "made-up-session", "state": "working", "attempts": 1, "paid_by": "sign_in", "made_ms": 0,
+            "id": "RUN-1", "kind": "coordinating", "session": "made-up-session", "state": "running", "attempts": 1, "paid_by": "sign_in", "made_ms": 0,
         }))
         .unwrap();
         // A row recorded before there was a choice reads, with no tool and no number of the tool's.

@@ -268,6 +268,18 @@ disk, the minutes after which it is lost) are not settings: they are rows, chang
 
 ## Runs
 
+The kernel supplies the same six Run states to every client. Filter `runs` by
+`waiting`, `running`, `paused`, `finished`, `stopped` or `failed`. The group
+filters `live` (first three), `ended` (last three) and `all` still work.
+See [Run states in the HUD](../docs/hud/README.md#using-the-hud) for examples.
+
+- `waiting_for` explains a queue or hold. A subscription retry keeps the same Run waiting.
+  The kernel reports a held Run as paused and preserves its place so work can resume.
+- While work is running, `warning` can be `stalled` or `not_heard`. A warning alone does not mean the Run has ended.
+- `end.how` records the cause of a terminal state. A normal coordinating turn finishes even if
+  its agents are still working. Older records with `working` read as `running`. For an older
+  `ended` record, the kernel uses the recorded reason and falls back to `stopped` if none was saved.
+
 `provost serve` starts agents itself. A Feature that is not done, or his `resume`, wakes the line's coordinating
 session. It chooses which eligible Features belong together, which to work on directly and which to delegate.
 The agent doing the work takes each Feature with `provost run start --feature <id>` and is handed that Feature's agent package (see "What each
@@ -342,17 +354,15 @@ its document, or in the text of a Task on it).
   runs, its latest reported figure), against the Release's budget and dates and the Product's, and against a limit
   he set for a stretch. When a budget, a limit of his or a Release's due date is reached, the work it covers
   stops: the sessions at work on it are stopped where they are, as his pause stops them (resumable by session
-  id), nothing new starts on it (a run made meanwhile waits, `waiting_for: "product_cap"`, `"stretch_limit"` or `"due"`), and
+  id), nothing new starts on it (a Run made meanwhile reads as Paused, `waiting_for: "product_cap"`, `"stretch_limit"` or `"due"`), and
   he is told once, by one ask of the kind `reached` that names the one place to raise or move it. When he raises
   the budget or moves the date they go on from where they were, with no further press, and the ask lapses with
   his act. The stop comes at the first cost report at or past the budget. The real tool says what a session cost
   only as it ends, so each unattended session is also started with the room really left under the budget and his
   limit as the tool's own bound (`--max-budget-usd`, to the cent, nothing set aside; none where neither is set):
-  the tool ends itself there, and the session reads as stopped at the budget and is resumed by its session id
+  the tool ends itself there, and the session reads as Paused at the budget and is resumed by its session id
   like any other. A session on a second machine is handed the same bound; ended by it there, its run is ended
-  with that as its note, he is told, and the next session starts when he gives the work room. A session
-  interrupted by a stop that then ends with the tool's own failed result is still stopped, not ended: it is not
-  written "ended, said nothing", and no new session with a new agent package takes its place. A budget and a limit of his cover the whole Product; a due date covers its Release's Features, and
+  with that as its note, he is told, and the next session starts when he gives the work room. If the tool reports failure during a pause, the Run stays Paused and keeps its session. A budget and a limit of his cover the whole Product; a due date covers its Release's Features, and
   work on another Release goes on. His own pause and halt still stop at once. A second line's session does not
   wait on the first.
 - **A repository brought in with no branch named is worked on a new work branch**, `provost-main-line` (used as it
@@ -377,8 +387,7 @@ its document, or in the text of a Task on it).
   done, and a parked Feature he sets building again are each work owed, and wake the line where no session is
   at work.
 - **His pause holds at once.** `pause` stops the process of each session and run at work on the kernel's own
-  machine, where it is, and writes no end: the run stays at work in the facts, reads as waiting on his pause
-  (`waiting_for: "pause"`), and is not counted as running. The answer names what was stopped (`stopped`) and any
+  machine and preserves its session. Affected Runs read as Paused (`waiting_for: "pause"`) and leave both the running and waiting counts. The answer names what was stopped (`stopped`) and any
   run on another machine, which a pause does not reach (`goes_on`). `resume` starts each again by its own
   session id (`--resume`), handed only what stopped it (his pause, named as that) and which Features its agents had
   taken and not landed, since it still holds the package it began with; no second session is started beside it. Where nothing is left to do (no Feature left)

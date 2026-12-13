@@ -743,7 +743,7 @@ walk_one() {
   waits "Type ./provost to come back." 20 || missing "Keep: the last words were not said"
   shot kept-running menu "Provost is still running at" "Type ./provost to come back."
   alive || missing "Keep: Provost stopped"
-  [ -n "$(read_his '/api/runs?product=lantern' | pick 'v.runs.some(r => r.state !== "ended") ? "yes" : null')" ] || missing "Keep: the work did not stay running"
+  [ -n "$(read_his '/api/runs?product=lantern' | pick 'v.runs.some(r => r.state === "running") ? "yes" : null')" ] || missing "Keep: the work did not stay running"
 
   # Coming back: it says Provost was left running; leaving now asks again, and Stop ends the work and Provost.
   keys C-l

@@ -5,7 +5,7 @@
 //! … > Runs and sessions > Runs > RUN-31
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
 //! Sort by date added · worker · builder
-//! at work, 4 min, running: cargo test
+//! Running · 4 min · cargo test
 //! made 03-21 11:59 · started 03-21 12:00 · last
 //! heard 03-21 12:03
 //!
@@ -36,7 +36,7 @@ use crate::client::{Refusal, StreamEvent};
 use crate::json::J;
 use crate::parts::detail::{self, Committed, Ran};
 use crate::parts::openclaude::{held_in, why_not_words, OpenClaude};
-use crate::parts::runs::{halt_effect, halt_letter, kind_words, loud as run_loud, made_up, state_words, STAND_IN};
+use crate::parts::runs::{halt_effect, halt_letter, is_ended, kind_words, loud as run_loud, made_up, state_words, STAND_IN};
 use crate::place::Place;
 use crate::words::agent;
 use crate::words::format::{money, stamp_of};
@@ -112,7 +112,7 @@ pub fn with_events(held: &mut Vec<Value>, more: &[Value]) -> usize {
 fn facts(run: &Value, frame: &Value, zone: &str) -> Vec<(&'static str, String)> {
     let mut facts: Vec<(&'static str, String)> = Vec::new();
     let kind = run.s("kind");
-    let ended = run.s("state") == "ended";
+    let ended = is_ended(run);
     let features = run.list("features");
     if run.has("task") {
         facts.push(("Job", format!("{} {}", run.at("task").s("id"), run.at("task").s("name"))));
@@ -182,7 +182,7 @@ fn times(run: &Value, zone: &str) -> String {
     if let Some(ended_ms) = run.whole("ended_ms") {
         times.push(format!("ended {}", stamp_of(ended_ms, zone)));
     }
-    if let (false, Some(heard)) = (run.s("state") == "ended", run.whole("last_heard_ms")) {
+    if let (false, Some(heard)) = (is_ended(run), run.whole("last_heard_ms")) {
         times.push(format!("last heard {}", stamp_of(heard, zone)));
     }
     times.join(" · ")
@@ -227,7 +227,7 @@ impl Run {
         let run = self.run(cx);
         let latest = self.latest.as_ref().unwrap_or(cx.data);
         let zone = cx.zone;
-        let going = run.s("state") != "ended";
+        let going = !is_ended(run);
         let package = if latest.has("package") { latest.at("package") } else { cx.data.at("package") };
         let state = state_words(run, cx.now_ms, zone);
         let features = if latest.list("work").is_empty() { run.list("features") } else { latest.list("work") };
@@ -279,7 +279,7 @@ impl Run {
     fn ran(&self, cx: &Cx) -> Screen {
         let run = self.run(cx);
         let latest = self.latest.as_ref().unwrap_or(cx.data);
-        let going = run.s("state") != "ended";
+        let going = !is_ended(run);
         let mut items: Vec<Item> = Vec::new();
         if Ran::folds(&self.events) {
             items.push(self.ran.whole_item());
@@ -454,10 +454,10 @@ mod tests {
                 "id": "RUN-3", "product": { "id": "lantern", "name": "Lantern", "href": "/p/lantern" }, "href": AT, "kind": "worker", "line": 1,
                 "task": { "id": "TSK-31", "name": "Sort by date added", "href": "/p/lantern/t/TSK-31" }, "at": null, "role": "builder",
                 "machine": { "id": "here", "name": "this machine", "here": true }, "state": state, "waiting_for": null,
-                "made_ms": NOON - 60_000, "started_ms": NOON, "ended_ms": if state == "ended" { json!(NOON + 200_000) } else { json!(null) }, "last_heard_ms": NOON + 180_000,
-                "in_flight": "cargo test", "attempts": 2, "woke": "ready_work", "end": if state == "ended" { json!({ "how": "finished", "turn": null, "note": "All of it is done." }) } else { json!(null) },
+                "made_ms": NOON - 60_000, "started_ms": NOON, "ended_ms": if state == "finished" { json!(NOON + 200_000) } else { json!(null) }, "last_heard_ms": NOON + 180_000,
+                "in_flight": "cargo test", "attempts": 2, "woke": "ready_work", "end": if state == "finished" { json!({ "how": "finished", "turn": null, "note": "All of it is done." }) } else { json!(null) },
                 "cost_cents": 42, "cost_counted": false, "paid_by": "sign_in", "model": "stand-in", "session": "ses-3", "of_run": null, "held_by": null,
-                "can": { "halt": state != "ended", "open_session": state == "ended", "open_session_why": if state == "ended" { json!(null) } else { json!("live") } },
+                "can": { "halt": state != "finished", "open_session": state == "finished", "open_session_why": if state == "finished" { json!(null) } else { json!("live") } },
             },
             "package": null, "events": events, "events_total": total, "events_more": more, "commits": [], "checks": [], "dev": null, "diff": null,
         })
@@ -473,7 +473,7 @@ mod tests {
 
     #[test]
     fn an_estimated_cost_says_on_the_runs_own_page_whose_tokens_it_is_worked_from() {
-        let mut data = read("ended", Vec::new(), 0, false);
+        let mut data = read("finished", Vec::new(), 0, false);
         data["run"]["agent"] = json!({ "name": "codex", "shown": "Codex", "cost_about": true });
         data["run"]["cost_counted"] = json!(true);
         data["run"]["model"] = json!("a-made-up-model");
@@ -486,14 +486,14 @@ mod tests {
 
     #[test]
     fn a_run_at_work_says_where_it_stands_and_each_part_of_its_detail_is_an_item() {
-        let data = read("working", vec![event(1, "It begins.")], 1, false);
+        let data = read("running", vec![event(1, "It begins.")], 1, false);
         let mut page = page(&Place::parse(AT));
         assert!(with_cx(page.as_mut(), AT, &data, |page, cx| page.took(cx, true)).is_empty());
         assert_eq!(
             shown(page.as_mut(), AT, &data, ""),
             [
                 "Sort by date added · worker · builder",
-                "at work, 4 min, running: cargo test",
+                "Running · 4 min · cargo test",
                 "made 03-21 11:59 · started 03-21 12:00 · last heard 03-21 12:03",
                 " 1 Its agent package · none kept",
                 " 2 What it ran · live · 1 event",
@@ -507,7 +507,7 @@ mod tests {
             ]
         );
         assert_eq!(screen(page.as_mut(), AT, &data, "").unwrap().name, "RUN-3");
-        assert_eq!(shown(page.as_mut(), AT, &data, "why"), ["It is at work. Halt it, then open it."]);
+        assert_eq!(shown(page.as_mut(), AT, &data, "why"), ["Halt this Run before opening its session."]);
         assert_eq!(
             shown(page.as_mut(), AT, &data, "facts"),
             [
@@ -532,7 +532,7 @@ mod tests {
 
     #[test]
     fn its_events_are_added_in_place_as_the_stream_says_and_one_read_goes_at_a_time() {
-        let data = read("working", vec![event(1, "It begins.")], 1, false);
+        let data = read("running", vec![event(1, "It begins.")], 1, false);
         let mut page = page(&Place::parse(AT));
         with_cx(page.as_mut(), AT, &data, |page, cx| {
             page.took(cx, true);
@@ -543,10 +543,10 @@ mod tests {
             assert_eq!(page.heard(&heard(2, "RUN-3"), cx), [Effect::Read { tag: TAG_FOLLOW.to_owned(), name: "run".to_owned(), query: query("1") }]);
             // A second event while that read is on its way asks nothing yet; it is read when the first has answered.
             assert!(page.heard(&heard(3, "RUN-3"), cx).is_empty());
-            let next = page.answered(TAG_FOLLOW, Ok(read("working", vec![event(2, "It goes on.")], 2, false)), cx);
+            let next = page.answered(TAG_FOLLOW, Ok(read("running", vec![event(2, "It goes on.")], 2, false)), cx);
             assert_eq!(next, [Effect::Read { tag: TAG_FOLLOW.to_owned(), name: "run".to_owned(), query: query("2") }]);
             // The kernel says there are more: the next read follows at once. The run has ended meanwhile.
-            let next = page.answered(TAG_FOLLOW, Ok(read("ended", vec![event(3, "It ends.")], 4, true)), cx);
+            let next = page.answered(TAG_FOLLOW, Ok(read("finished", vec![event(3, "It ends.")], 4, true)), cx);
             assert_eq!(next, [Effect::Read { tag: TAG_FOLLOW.to_owned(), name: "run".to_owned(), query: query("3") }]);
             // A read that failed is said, with the way to read it again.
             assert!(page.answered(TAG_FOLLOW, Err(refusal("unreadable", "The kernel could not be reached.", Value::Null)), cx).is_empty());
@@ -557,7 +557,7 @@ mod tests {
         );
         // The row is the newest answer's: it has ended, so its session can be opened and Halt is gone.
         let menu = shown(page.as_mut(), AT, &data, "");
-        assert_eq!(menu[1], "ended, finished");
+        assert_eq!(menu[1], "Finished");
         assert_eq!(menu[4], " 2 What it ran · 3 of 4 events");
         assert_eq!(menu[9], " 7 Open its session · the same conversation, in a terminal");
         assert!(!menu.contains(&"h Halt".to_owned()), "{menu:?}");
@@ -568,7 +568,7 @@ mod tests {
 
     #[test]
     fn halt_asks_first_is_sent_once_and_its_refusal_is_said_on_the_runs_screen() {
-        let data = read("working", Vec::new(), 0, false);
+        let data = read("running", Vec::new(), 0, false);
         let mut page = page(&Place::parse(AT));
         let halt = screen(page.as_mut(), AT, &data, "").unwrap().acts.remove(0);
         // A letter never changes anything by itself: the frame asks first, in these words.
@@ -590,7 +590,7 @@ mod tests {
 
     #[test]
     fn shared_report_and_feature_results_remain_after_the_run_ends() {
-        let mut data = read("ended", Vec::new(), 0, false);
+        let mut data = read("finished", Vec::new(), 0, false);
         data["run"]["task"] = Value::Null;
         data["run"]["kind"] = json!("coordinating");
         data["run"]["report"] = json!("Still above the one-minute target.");
@@ -608,7 +608,7 @@ mod tests {
 
     #[test]
     fn an_ended_run_starts_at_its_start_and_says_what_it_left() {
-        let data = read("ended", Vec::new(), 0, false);
+        let data = read("finished", Vec::new(), 0, false);
         let mut page = page(&Place::parse(AT));
         assert!(with_cx(page.as_mut(), AT, &data, |page, cx| page.took(cx, true)).is_empty());
         let ran = screen(page.as_mut(), AT, &data, "ran").unwrap();

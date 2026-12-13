@@ -334,10 +334,10 @@ fn while_paused_the_menu_and_the_list_it_opens_count_the_runs_the_same() {
     let item = walk.lines().iter().find(|line| line.starts_with(" 5 Runs and sessions")).cloned().expect("the item");
     walk.keys("5").holds();
     let inside = walk.lines().iter().find(|line| line.starts_with(" 1 Runs (")).cloned().expect("the runs");
-    // A run his pause stopped is "stopped" on both, and never "running" on one and "none live" on the other.
-    let stopped = runs.iter().filter(|run| run["state"] == "waiting" && ["pause", "halt", "stretch_limit", "product_cap", "due"].contains(&run["waiting_for"].as_str().unwrap_or_default())).count();
-    let live = runs.iter().filter(|run| run["state"] != "ended").count() - stopped;
-    assert_eq!(item.contains(" running"), live > 0, "{item} / {inside}");
-    assert_eq!(item.contains(" stopped"), stopped > 0, "{item} / {inside}");
-    assert_eq!(inside.contains("none live"), live == 0 && !runs.is_empty(), "{item} / {inside}");
+    for state in ["running", "waiting", "paused"] {
+        let count = runs.iter().filter(|run| run["state"] == state).count();
+        let note = format!("{count} {state}");
+        assert_eq!(item.contains(&note), count > 0, "{item} / {inside}");
+        assert_eq!(inside.contains(&note), count > 0, "{item} / {inside}");
+    }
 }

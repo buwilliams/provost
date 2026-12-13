@@ -101,13 +101,13 @@ describe("Open its session, on a run's page", () => {
   it("a run at work: no button; the words to halt it first, with Halt beside them", () => {
     render(<runPage.View data={runRead()} route={parse("/p/lantern/run/RUN-7", "")} again={nothing} />, root);
     expect(root.querySelector("button.openclaude")).toBeNull();
-    expect(text(".hd-r .oc.why")).toEqual(["It is at work. Halt it, then open it."]);
+    expect(text(".hd-r .oc.why")).toEqual(["Halt this Run before opening its session."]);
     expect(root.querySelectorAll(".hd-r .oc.why + button.halt").length).toBe(1);
   });
 
   it("a run stopped where it was (a budget reached) is not said to be at work", () => {
-    render(<OpenSession run={run(7, { state: "waiting", waiting_for: "product_cap", can: { halt: true, open_session: false, open_session_why: "live" } })} />, root);
-    expect(text(".oc.why")).toEqual(["It is stopped where it was, and has not ended. Halt it, then open it."]);
+    render(<OpenSession run={run(7, { state: "paused", waiting_for: "product_cap", can: { halt: true, open_session: false, open_session_why: "live" } })} />, root);
+    expect(text(".oc.why")).toEqual(["Halt this Run before opening its session."]);
   });
 
   it("a run that worked on another machine: its session is there", () => {
@@ -152,7 +152,7 @@ describe("the sessions that are open", () => {
     expect(text("section.sec .sech")).toEqual(["Open coding agent sessions · 2"]);
     expect([...root.querySelectorAll("table.sessions td.id a")].map((a) => a.getAttribute("href"))).toEqual(["/p/lantern/terminal/RUN-12", "/p/quill/terminal/RUN-10"]);
     expect(text("table.sessions td.wh")).toEqual(["FEA-9 Invite a reader by nameLantern · line 1", "Quill, on the session of RUN-4Quill · line 2 · on the loft"]);
-    expect(text("table.sessions td.st2")).toEqual(["03-21 11:56open, 4 min", "03-21 11:56open, 4 min"]);
+    expect(text("table.sessions td.st2")).toEqual(["03-21 11:56Running · 4 min", "03-21 11:56Running · 4 min"]);
   });
 
   it("End halts that one session, in its own Product, and reads the list again", async () => {

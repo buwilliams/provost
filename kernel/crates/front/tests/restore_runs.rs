@@ -45,7 +45,7 @@ fn runs_the_restored_facts_show_as_live_are_closed_as_lost_and_their_features_ar
     for run in &all {
         let ended = stored_run(&second, PEBBLE, run);
         let end = ended.end.clone().unwrap();
-        assert_eq!((ended.state, end.how), (RunState::Ended, RunHow::MachineLost), "{run}");
+        assert_eq!((ended.state, end.how), (RunState::Failed, RunHow::MachineLost), "{run}");
         assert!(end.note.unwrap().starts_with("lost with the machine that held this Product when it was taken over"));
     }
     // The one that had started cost what its tool had said, nothing set aside on top; the one that never started spent nothing.

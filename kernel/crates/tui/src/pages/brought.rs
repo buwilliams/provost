@@ -31,6 +31,7 @@ use super::{bold, loud, muted, t, Ask, Bit, Cx, Effect, Field, Item, Letter, Let
 use crate::client::Refusal;
 use crate::input::TextBox;
 use crate::json::J;
+use crate::parts::rows::capital;
 use crate::parts::delete::{preview_words, DeleteProduct};
 use crate::place::{encoded, Place};
 use crate::words::format::{money, stamp_of};
@@ -54,16 +55,6 @@ pub struct Brought {
 
 pub fn page(_place: &Place) -> Box<dyn Page> {
     Box::new(Brought { busy: false, refusal: None, open: None, text: None, delete: DeleteProduct::new(), preview: None, delete_refusal: None })
-}
-
-fn run_words(state: &str) -> &str {
-    match state {
-        "waiting" => "starting",
-        "working" => "at work",
-        "stalled" => "stalled",
-        "not_heard" => "not heard from",
-        other => other,
-    }
 }
 
 fn count(n: i64, one: &str, many: &str) -> String {
@@ -127,7 +118,7 @@ fn run_item(run: &Value) -> Option<Item> {
     if run.is_null() {
         return None;
     }
-    Some(Item::new(run.s("run")).note(run_words(run.s("state"))).go(run.s("href")))
+    Some(Item::new(run.s("run")).note(capital(run.s("state"))).go(run.s("href")))
 }
 
 /// Where it is worked and whether his halt holds it: one quiet line, said only where there is something to say.
@@ -381,7 +372,7 @@ impl Brought {
         let step = |when: &str, now: bool, title: &str, words: String, run: &Value| {
             let item = Item::new(format!("{}{when} · {title}", if now { "▶ " } else { "" })).under(words);
             // A step with no run yet still opens its own words.
-            if run.is_null() { let said = item.under.clone().unwrap_or_default(); item.detail(vec![(title.to_owned(), said)]) } else { item.note(format!("{} · {}", run.s("run"), run_words(run.s("state")))).go(run.s("href")) }
+            if run.is_null() { let said = item.under.clone().unwrap_or_default(); item.detail(vec![(title.to_owned(), said)]) } else { item.note(format!("{} · {}", run.s("run"), capital(run.s("state")))).go(run.s("href")) }
         };
         let rows = vec![
             step(

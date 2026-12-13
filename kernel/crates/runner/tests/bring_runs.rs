@@ -130,7 +130,7 @@ fn a_product_brought_in_is_studied_formalized_vetted_and_deleted_with_its_code_a
     let runs = runs_of(&world, THIMBLE);
     let kinds: Vec<RunKind> = runs.iter().map(|run| run.kind).collect();
     assert_eq!(&kinds[..2], &[RunKind::Study, RunKind::Formalize], "{kinds:?}");
-    assert!(runs[..2].iter().all(|run| run.state == RunState::Ended), "{runs:#?}");
+    assert!(runs[..2].iter().all(|run| run.state == RunState::Finished), "{runs:#?}");
     let woke: Vec<&str> = runs.iter().filter(|run| run.kind == RunKind::Coordinating).filter_map(|run| run.woke.as_deref()).collect();
     assert_eq!(woke, vec!["brought_in"], "the main line is woken once, after it is brought in");
     assert_eq!((&shown["study"]["run"], &shown["formalize"]["run"]), (&json!(runs[0].id), &json!(runs[1].id)));
@@ -261,7 +261,7 @@ fn a_product_from_a_spec_is_formalized_with_no_study_and_worked_on_its_stand_in(
     quiet(&world, &id);
     let runs = runs_of(&world, &id);
     assert!(!runs.iter().any(|run| run.kind == RunKind::Study), "a spec has nothing to study");
-    assert!(runs.iter().any(|run| run.kind == RunKind::Coordinating && run.state == RunState::Ended), "{runs:#?}");
+    assert!(runs.iter().any(|run| run.kind == RunKind::Coordinating && run.state == RunState::Finished), "{runs:#?}");
     let stand_in = world.front.home().work().join(&id).join("stand-in.git");
     let on_main = git(&stand_in, &["ls-tree", "-r", "--name-only", "main"]);
     assert!(on_main.contains("fake-FEA-1.txt"), "{on_main}");

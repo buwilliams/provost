@@ -218,7 +218,7 @@ fn every_view_of_speaking_and_vetting_shows_the_same_figures() {
     // (his words and the replies, what stands, the marks, the secret's name), and the start says nothing false
     // about entries it does not know.
     world.his("/api/give", json!({ "product": LANTERN, "what": "secret", "name": "MAIL_KEY", "value": "not-a-real-key-123" }));
-    let quiet = || world.read(&format!("/api/runs?product={LANTERN}&limit=200"))["runs"].as_array().unwrap().iter().all(|run| run["state"] == "ended");
+    let quiet = || world.read(&format!("/api/runs?product={LANTERN}&limit=200"))["runs"].as_array().unwrap().iter().all(|run| run["end"].is_object());
     wait("every run to end", &world.serving, quiet);
     std::thread::sleep(std::time::Duration::from_millis(1_500));
     wait("every run to end", &world.serving, quiet);

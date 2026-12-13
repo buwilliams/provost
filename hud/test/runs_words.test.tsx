@@ -10,7 +10,7 @@ import { page as productsPage } from "../src/pages/Products";
 import { page as runPage, runTab } from "../src/pages/Run";
 import { page as taskPage } from "../src/pages/Task";
 import { devWords, packageParts } from "../src/parts/detail";
-import { costWords, countWords, endWords, kindWords, minutesSince, stateWords } from "../src/parts/runs";
+import { RunTable, costWords, countWords, endWords, kindWords, minutesSince, stateWords } from "../src/parts/runs";
 import { WorkStrip, workLoud } from "../src/parts/work";
 import { hangs, pageFile, parse } from "../src/router";
 import { Whole } from "./draw_support";
@@ -44,49 +44,52 @@ describe("where a run stands, in plain words", () => {
   });
 
   it("says each state", () => {
-    expect(words(run(7))).toBe("at work, 4 min, running: cargo test");
-    expect(words(run(7, { in_flight: null }))).toBe("at work, 4 min");
-    expect(words(run(8, { state: "waiting", waiting_for: "room", started_ms: null }))).toBe("not started: the machine is full");
-    expect(words(run(8, { state: "waiting", waiting_for: null, started_ms: null }))).toBe("starting");
-    expect(words(run(6, { state: "stalled", last_heard_ms: T0 - 16 * 60000 }))).toBe("stalled: nothing heard for 16 min");
-    expect(words(run(9, { state: "not_heard", last_heard_ms: Date.UTC(2026, 2, 21, 10, 2) }))).toBe("its machine is not heard from since 10:02");
-    expect(words(ended(4, "said_nothing"))).toBe("ended, said nothing");
-    expect(words(ended(2, "dollar_cap"))).toBe("ended at its dollar limit");
-    expect(words(run(10, { kind: "terminal", in_flight: null }))).toBe("open, 4 min");
+    expect(words(run(7))).toBe("Running · 4 min · cargo test");
+    expect(words(run(7, { in_flight: null }))).toBe("Running · 4 min");
+    expect(words(run(8, { state: "waiting", waiting_for: "room", started_ms: null }))).toBe("Waiting · machine is full");
+    expect(words(run(8, { state: "waiting", waiting_for: null, started_ms: null }))).toBe("Waiting");
+    expect(words(run(6, { warning: "stalled", last_heard_ms: T0 - 16 * 60000 }))).toBe("Running · no update for 16 min");
+    expect(words(run(9, { warning: "not_heard", last_heard_ms: Date.UTC(2026, 2, 21, 10, 2) }))).toBe("Running · machine unreachable since 10:02");
+    expect(words(ended(4, "said_nothing"))).toBe("Failed · no result reported");
+    expect(words(ended(2, "dollar_cap"))).toBe("Stopped · spending limit reached");
+    expect(words(run(10, { kind: "terminal", in_flight: null }))).toBe("Running · 4 min");
   });
 
-  it("counts a run that a budget, a limit, a due date or his pause stopped as stopped, not live", () => {
+  it("counts Running, Waiting and Paused separately from terminal Runs", () => {
     expect(countWords([])).toBe("None yet.");
-    expect(countWords([run(7), ended(5, "finished")])).toBe("1 live, then the last that ended");
-    expect(countWords([run(7, { state: "waiting", waiting_for: "product_cap" }), ended(5, "finished")])).toBe("none live, 1 stopped, then the last that ended");
-    expect(countWords([run(8), run(7, { state: "waiting", waiting_for: "due" })])).toBe("1 live, 1 stopped, then the last that ended");
-    expect(countWords([run(7, { state: "waiting", waiting_for: "room" })])).toBe("1 live, then the last that ended");
-    expect(countWords([ended(5, "finished")])).toBe("none live; the last that ended");
+    expect(countWords([run(7), ended(5, "finished")])).toBe("1 running");
+    expect(countWords([run(7, { state: "paused", waiting_for: "product_cap" }), ended(5, "finished")])).toBe("1 paused");
+    expect(countWords([run(8), run(7, { state: "paused", waiting_for: "due" })])).toBe("1 running · 1 paused");
+    expect(countWords([run(7, { state: "waiting", waiting_for: "room" })])).toBe("1 waiting");
+    expect(countWords([ended(5, "finished"), ended(6, "halted"), ended(7, "crashed")])).toBe("No active Runs");
   });
 
   it("says which limit a run waits on, where the kernel names one", () => {
-    const waiting = (waiting_for: "room" | "spacing" | "disk" | "pause", waiting_limit: string | null) => words(run(8, { state: "waiting", waiting_for, waiting_limit, started_ms: null }));
-    expect(waiting("spacing", "4 starts a minute")).toBe("starting: 4 starts a minute");
-    expect(waiting("room", "2 runs at once")).toBe("not started: 2 runs at once");
-    expect(waiting("room", "1536 MB of memory kept free")).toBe("not started: 1536 MB of memory kept free");
-    expect(waiting("disk", "5000 MB of disk kept free")).toBe("paused: the disk is nearly full: 5000 MB of disk kept free");
-    // With no limit named (an older kernel, or a wait that has no number) the words are as they were.
-    expect(waiting("spacing", null)).toBe("starting");
-    expect(waiting("pause", null)).toBe("paused by you");
+    const waiting = (waiting_for: "room" | "spacing" | "disk" | "subscription", waiting_limit: string | null) => words(run(8, { state: "waiting", waiting_for, waiting_limit, started_ms: null }));
+    expect(waiting("spacing", "4 starts a minute")).toBe("Waiting · 4 starts a minute");
+    expect(waiting("room", "2 runs at once")).toBe("Waiting · 2 runs at once");
+    expect(waiting("room", "1536 MB of memory kept free")).toBe("Waiting · 1536 MB of memory kept free");
+    expect(waiting("disk", "5000 MB of disk kept free")).toBe("Waiting · disk nearly full · 5000 MB of disk kept free");
+    expect(waiting("spacing", null)).toBe("Waiting · starting shortly");
+    expect(waiting("subscription", "retry at 4pm")).toBe("Waiting · subscription limit · retry at 4pm");
+    expect(words(run(8, { state: "paused", waiting_for: "pause" }))).toBe("Paused · by you");
   });
 
-  it("says every reason a run waits and every way a run ends, each differently", () => {
-    const waits = ["room", "spacing", "pause", "halt", "stretch_limit", "product_cap", "due", "record", "disk", "machine", "first_build"] as const;
-    const waiting = waits.map((waiting_for) => words(run(8, { state: "waiting", waiting_for })));
-    expect(new Set(waiting).size).toBe(waits.length);
-    for (const said of waiting) expect(said).toMatch(/^(paused|stopped|starting|not started)/);
+  it("keeps each reason available in Run details", () => {
+    const waiting = (["room", "spacing", "record", "disk", "machine", "first_build", "subscription"] as const)
+      .map((waiting_for) => words(run(8, { state: "waiting", waiting_for })));
+    const paused = (["pause", "halt", "stretch_limit", "product_cap", "due"] as const)
+      .map((waiting_for) => words(run(8, { state: "paused", waiting_for })));
+    expect(new Set([...waiting, ...paused]).size).toBe(12);
+    for (const said of waiting) expect(said).toMatch(/^Waiting · /);
+    for (const said of paused) expect(said).toMatch(/^Paused · /);
     const hows = ["finished", "parked", "said_nothing", "turn", "crashed", "would_not_start", "halted", "dollar_cap", "time_cap", "stalled", "machine_lost", "idle", "closed"] as const;
     const ends = hows.map((how) => endWords(how, null));
     expect(new Set(ends).size).toBe(hows.length);
-    expect(endWords("turn", "waiting")).toBe("ended: its agents were still at work");
-    expect(endWords("turn", "nothing_ready")).toBe("ended: nothing was ready");
-    expect(endWords("turn", "needs_him")).toBe("ended: what is left needs you");
-    expect(endWords("turn", "held")).toBe("ended: it settled nothing");
+    expect(endWords("turn", "waiting")).toBe("its agents were still at work");
+    expect(endWords("turn", "nothing_ready")).toBe("nothing was ready");
+    expect(endWords("turn", "needs_him")).toBe("what is left needs you");
+    expect(endWords("turn", "held")).toBe("it settled nothing");
   });
 
   it("says what a run has cost, with no sum of its own beside it, and that a terminal's is not counted by run", () => {
@@ -112,7 +115,7 @@ describe("a Product's work, in one sentence", () => {
   it("says what runs, what is held, and what is ready, each as a figure", () => {
     expect(figures(work())).toEqual(["Running: 0"]);
     expect(figures(work({ running: 2 }))).toEqual(["Running: 2"]);
-    expect(figures(work({ running: 1, waiting: 1 }))).toEqual(["Running: 1", "Starting: 1"]);
+    expect(figures(work({ running: 1, waiting: 1 }))).toEqual(["Running: 1", "Waiting: 1"]);
     expect(figures(work({ hold: "halted", hold_since_ms: Date.UTC(2026, 2, 21, 14, 2) }))).toEqual(["Halted: by you since 14:02 Resume", "Running: 0"]);
     expect(figures(work({ hold: "halted", hold_from_start: true, hold_since_ms: Date.UTC(2026, 2, 21, 14, 2) }))[0]).toBe("Not started: by you since 14:02 Resume");
     // His pause holds at once: what it stopped waits, and nothing is said to be starting.
@@ -166,7 +169,7 @@ describe("a Product's work, in one sentence", () => {
     render(<Whole def={productPage} data={productPlace({ work: busy })} route={parse("/p/lantern", "?tab=runs")} />, root);
     expect(text("dl.workstrip .wf")).toEqual([
       "Running1",
-      "Starting1",
+      "Waiting1",
       "Features ready4",
       "Next session14:30",
       "Settled nothingthe last 3 sessions",
@@ -189,7 +192,7 @@ describe("a Product's work, in one sentence", () => {
   it("links a spent budget's figure to the Release whose budget it is", () => {
     const short = { what: "product_cap" as const, release: { id: "REL-2", name: "Shelves", href: "/p/lantern/r/REL-2" } };
     render(<Whole def={productPage} data={productPlace({ work: work({ short }) })} route={parse("/p/lantern", "?tab=runs")} />, root);
-    expect(text("dl.workstrip [data-figure=short]")).toEqual(["Stoppedbudget of Shelves reached"]);
+    expect(text("dl.workstrip [data-figure=short]")).toEqual(["Pausedbudget of Shelves reached"]);
     expect(hrefs("dl.workstrip a.tobudget")).toEqual(["/p/lantern/r/REL-2#budget"]);
     // His limit for the stretch is lifted on Limits.
     render(<Whole def={productPage} data={productPlace({ work: work({ short: { what: "stretch_limit", release: null } }) })} route={parse("/p/lantern", "?tab=runs")} />, root);
@@ -216,7 +219,7 @@ describe("a Product's work, in one sentence", () => {
 });
 
 describe("runs on the pages down the rail", () => {
-  const rows = [run(8, { state: "waiting", waiting_for: "room", started_ms: null, in_flight: null }), run(7), ended(5, "finished", { end: { how: "finished", turn: null, note: "Built." } }), ended(3, "turn", { kind: "coordinating", role: null, task: null, end: { how: "turn", turn: "waiting", note: null }, cost_cents: 3 }), run(9, { state: "not_heard", machine: { id: "mac-2", name: "the loft", here: false } })];
+  const rows = [run(8, { state: "waiting", waiting_for: "room", started_ms: null, in_flight: null }), run(7), ended(5, "finished", { end: { how: "finished", turn: null, note: "Built." } }), ended(3, "turn", { kind: "coordinating", role: null, task: null, end: { how: "turn", turn: "waiting", note: null }, cost_cents: 3 }), run(9, { warning: "not_heard", machine: { id: "mac-2", name: "the loft", here: false } })];
 
   it("are the first Section of the Product's Runs tab: each row a link to its page, Halt only where it can be halted", () => {
     render(<productPage.View data={productPlace({ runs: rows })} route={parse("/p/lantern", "")} again={nothing} />, root);
@@ -225,19 +228,45 @@ describe("runs on the pages down the rail", () => {
     expect(text(".overviewHead h1")).toEqual(["Runs"]);
     expect(productPage.first?.(productPlace({ runs: rows }), parse("/p/lantern", "?tab=runs"))).toBe("/p/lantern/run/RUN-8");
     expect(hrefs(".runs.bare td.id a")).toEqual(["/p/lantern/run/RUN-8", "/p/lantern/run/RUN-7", "/p/lantern/run/RUN-5", "/p/lantern/run/RUN-3", "/p/lantern/run/RUN-9"]);
-    expect(text(".runs.bare td.st2 .badge")).toEqual(["Waiting", "Running", "Finished", "Ended", "Unreachable"]);
-    expect(text(".runs.bare td.update div")).toEqual(["not started: the machine is full", "cargo test", "Built.", "its agents were still at work", "cargo test"]);
+    expect(text(".runs.bare td.st2 .badge")).toEqual(["Waiting", "Running", "Finished", "Finished", "Running"]);
+    expect(text(".runs.bare td.update div")).toEqual(["machine is full", "cargo test", "Built.", "its agents were still at work", "machine unreachable since 11:59"]);
     expect(text(".runs.bare td.st2 .amount")).toEqual(["", "", "$0.42", "$0.03", ""]);
     expect(text(".runs.bare td.wh small")).toEqual(["worker · builder", "worker · builder", "worker · builder", "session", "worker · builder · on the loft"]);
     expect(root.querySelectorAll(".runs.bare button.halt").length).toBe(3);
     expect(root.querySelectorAll(".runs.bare tr.loud").length).toBe(1);
   });
 
-  it("leaves the update blank when it would only repeat Starting", () => {
+  it("filters on exactly the six states and shows reasons instead of stale reports", async () => {
+    const stale = { report: "Old update" };
+    const mixed = [
+      run(1, { ...stale, state: "waiting", waiting_for: "subscription", waiting_limit: "retry at 13:00" }),
+      run(2, { ...stale, warning: "stalled", last_heard_ms: T0 - 16 * 60000 }),
+      run(3, { ...stale, state: "paused", waiting_for: "product_cap" }),
+      ended(4, "turn", { kind: "coordinating", report: "Reviewed the release" }),
+      ended(5, "parked", stale),
+      ended(6, "crashed", stale),
+      ended(7, "said_nothing"),
+      ended(8, "halted"),
+      run(9, { ...stale, warning: "not_heard", last_heard_ms: null }),
+      run(10, { ...stale, state: "paused", waiting_for: "pause" }),
+    ];
+    render(<RunTable rows={mixed} now={T0} zone="UTC" again={nothing} />, root);
+    const states = root.querySelector<HTMLInputElement>('input[aria-label="Filter by State"]')!;
+    expect([...states.list!.options].map(option => option.value)).toEqual(["Waiting", "Running", "Paused", "Finished", "Stopped", "Failed"]);
+    expect(text("td.update")).toEqual([
+      "subscription limit · retry at 13:00", "no update for 16 min", "budget reached", "Reviewed the release",
+      "agent parked the Task", "agent crashed", "no result reported", "halted by you", "machine unreachable", "you paused work",
+    ]);
+    states.value = "Failed";
+    states.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() => expect(text("td.id")).toEqual(["RUN-6", "RUN-7"]));
+  });
+
+  it("shows startup delays in the update without inventing a Starting state", () => {
     const row = run(7, { state: "waiting", waiting_for: "spacing", in_flight: null });
     render(<productPage.View data={productPlace({ runs: [row] })} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
-    expect(text("td.st2 .badge")).toEqual(["Starting"]);
-    expect(text("td.update")).toEqual(["—"]);
+    expect(text("td.st2 .badge")).toEqual(["Waiting"]);
+    expect(text("td.update")).toEqual(["starting shortly"]);
   });
 
   it("limits reports to a single update, retaining the complete report on the Run", () => {
@@ -426,7 +455,7 @@ describe("a run's page", () => {
     render(<Whole def={runPage} data={data} route={at} again={nothing} />, root);
     expect(text(".hd .kind")).toEqual(["Run · worker · builder"]);
     expect(text(".hd h1")).toEqual(["RUN-7Invitations: the reader's name on the link"]);
-    expect(text(".hd .state")).toEqual(["at work, 4 min, running: cargo test"]);
+    expect(text(".hd .state")).toEqual(["Running · 4 min · cargo test"]);
     expect(root.querySelectorAll(".hd-r button.halt").length).toBe(1);
     // No "back" link in the head: the breadcrumb goes back.
     expect(root.querySelector(".hd a.back")).toBeNull();
@@ -528,7 +557,7 @@ describe("a run's page", () => {
     const turn = ended(3, "turn", { kind: "coordinating", role: null, task: null, woke: "run_ended", end: { how: "turn", turn: "nothing_ready", note: "All Tasks are finished." }, cost_cents: 3 });
     render(<Whole def={runPage} data={runRead({ run: turn })} route={parse("/p/lantern/run/RUN-3", "")} again={nothing} />, root);
     expect(text(".hd h1")).toEqual(["RUN-3A session of Lantern"]);
-    expect(text(".hd .state")).toEqual(["ended: nothing was ready"]);
+    expect(text(".hd .state")).toEqual(["Finished · nothing was ready"]);
     expect(text("dl.runfacts dt")).toEqual(["Features", "When", "Cost", "Where", "What woke it", "Its note", "Session"]);
     expect(text("dl.runfacts dd")[4]).toBe("a run ended");
     expect(text("dl.runfacts dd")[5]).toBe("All Tasks are finished.");

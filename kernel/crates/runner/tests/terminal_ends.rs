@@ -101,7 +101,7 @@ fn a_pause_a_hold_and_a_full_limit_on_runs_at_once_do_not_hold_his_terminal() {
     // The limit is full: his terminal opens all the same, at once, and the line above it names the session at work in the same copy.
     let first = him.open(json!({ "product": PEBBLE }));
     let beside = first["terminal"]["id"].as_str().unwrap().to_owned();
-    assert_eq!(first["terminal"]["state"], "working");
+    assert_eq!(first["terminal"]["state"], "running");
     let mut watch = him.watch(&beside);
     watch.until_text("stand-in agent");
     assert_eq!((&watch.screen["top"]["runs_at_work"], &watch.screen["top"]["working_copy"]), (&json!([stalled]), &json!(world.working_copy().display().to_string())));
@@ -112,7 +112,7 @@ fn a_pause_a_hold_and_a_full_limit_on_runs_at_once_do_not_hold_his_terminal() {
     world.owner("pause", json!({ "product": PEBBLE })).unwrap();
     let opened = him.open(json!({ "product": PEBBLE }));
     let id = opened["terminal"]["id"].as_str().unwrap().to_owned();
-    assert_eq!(opened["terminal"]["state"], "working");
+    assert_eq!(opened["terminal"]["state"], "running");
     let mut watch = him.watch(&id);
     watch.until_text("stand-in agent");
 
@@ -156,7 +156,7 @@ fn an_idle_terminal_is_ended_and_its_whole_process_group_with_it() {
     watch.until_text("you typed: still here");
     world.tick(20 * 60_000);
     std::thread::sleep(std::time::Duration::from_millis(300));
-    assert_eq!(world.run(&id).state, RunState::Working);
+    assert_eq!(world.run(&id).state, RunState::Running);
     assert_eq!(carrying(&session), 1);
 
     // Past thirty minutes with no key and no output: ended, and said.
@@ -165,7 +165,7 @@ fn an_idle_terminal_is_ended_and_its_whole_process_group_with_it() {
     let ended = world.ended(&id);
     assert_eq!(ended.end.unwrap().how, RunHow::Idle);
     world.wait("its process to be gone", || carrying(&session) == 0);
-    assert_eq!(world.row(&id)["state"], "ended");
+    assert_eq!(world.row(&id)["state"], "stopped");
 }
 
 #[test]
@@ -182,7 +182,7 @@ fn a_stop_of_the_kernel_ends_a_terminal_and_he_opens_it_again_by_its_run() {
     // The kernel stops: the process is ended and no fact is written.
     world.stop_runner();
     assert_eq!(carrying(&session), 0);
-    assert_eq!(world.run(&id).state, RunState::Working);
+    assert_eq!(world.run(&id).state, RunState::Running);
 
     // It starts again: the terminal is not started by the kernel; the facts say it was closed.
     world.go();
@@ -254,7 +254,7 @@ fn for_a_line_that_works_on_another_machine_it_opens_in_a_clone_of_what_that_lin
     let opened = him.open(json!({ "product": PEBBLE }));
     let id = opened["terminal"]["id"].as_str().unwrap().to_owned();
     // It runs on the kernel's own machine, and is not waiting on the other one.
-    assert_eq!((&opened["terminal"]["machine"]["here"], &opened["terminal"]["state"]), (&json!(true), &json!("working")));
+    assert_eq!((&opened["terminal"]["machine"]["here"], &opened["terminal"]["state"]), (&json!(true), &json!("running")));
     let mut watch = him.watch(&id);
     let clone = world.front.home().work().join(PEBBLE).join("pushed-1");
     assert_eq!((&watch.screen["top"]["pushed_only"], &watch.screen["top"]["working_copy"]), (&json!(true), &json!(clone.to_str().unwrap())));

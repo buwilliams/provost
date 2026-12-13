@@ -22,122 +22,93 @@ pub fn minutes_since(from: i64, now: i64) -> i64 {
     ((now - from).max(0)) / 60_000
 }
 
-fn waiting(waiting_for: &str) -> &'static str {
-    match waiting_for {
-        "room" => "not started: the machine is full",
-        "spacing" => "starting",
-        "pause" => "paused by you",
-        "halt" => "paused by you: you stopped everything",
-        "stretch_limit" => "stopped: your limit for this stretch is reached",
-        "product_cap" => "stopped: the budget is reached",
-        "due" => "stopped: the Release's due date is reached",
-        "record" => "paused: the record cannot be written",
-        "disk" => "paused: the disk is nearly full",
-        "machine" => "paused: its machine is not heard from",
-        "subscription" => "waiting for subscription usage to reset",
-        "first_build" => "starting: the first build",
-        _ => "starting",
-    }
-}
-
-/// One not started for a limit with a number says the limit: "not started: 2 runs at once".
-fn waiting_on(waiting_for: &str) -> Option<&'static str> {
-    match waiting_for {
-        "room" => Some("not started"),
-        "subscription" => Some("subscription limit"),
-        "spacing" => Some("starting"),
-        "disk" => Some("paused: the disk is nearly full"),
-        _ => None,
-    }
-}
-
+/// The kernel supplies the state. The wait reason only explains it.
 fn waiting_words(waiting_for: &str, limit: Option<&str>) -> String {
-    // The memory floor is no "place": it is said as the limit it is.
-    match (limit.filter(|limit| !limit.is_empty()), waiting_on(waiting_for)) {
-        (Some(limit), Some(on)) => format!("{on}: {limit}"),
-        _ => waiting(waiting_for).to_owned(),
+    let detail = match waiting_for {
+        "room" => "machine is full",
+        "spacing" => "starting shortly",
+        "pause" => "by you",
+        "halt" => "you halted work on this Product",
+        "stretch_limit" => "unattended spending limit reached",
+        "product_cap" => "budget reached",
+        "due" => "Release due date reached",
+        "record" => "cannot write to the record",
+        "disk" => "disk nearly full",
+        "machine" => "machine unreachable",
+        "subscription" => "subscription usage reset pending",
+        "first_build" => "first build in progress",
+        _ => "",
+    };
+    match (waiting_for, limit.filter(|text| !text.is_empty())) {
+        ("room" | "spacing", Some(limit)) => limit.to_owned(),
+        ("subscription", Some(limit)) => format!("subscription limit · {limit}"),
+        ("disk", Some(limit)) => format!("{detail} · {limit}"),
+        _ => detail.to_owned(),
     }
 }
 
-fn ended(how: &str) -> &'static str {
-    match how {
-        "finished" => "ended, finished",
-        "parked" => "ended: it could not do its job",
-        "said_nothing" => "ended, said nothing",
-        "turn" => "ended",
-        "crashed" => "ended: it crashed",
-        "would_not_start" => "would not start",
-        "halted" => "halted by you",
-        "dollar_cap" => "ended at its dollar limit",
-        "time_cap" => "ended at its time limit",
-        "stalled" => "ended: stalled, and interrupted",
-        "machine_lost" => "ended: its machine was lost",
-        "not_signed_in" => "ended: the agent tool is not signed in on this machine",
-        "idle" => "closed after sitting idle",
-        "closed" => "closed",
-        _ => "ended",
-    }
-}
-
-fn turn(state: &str) -> Option<&'static str> {
-    match state {
-        "waiting" => Some("its agents were still at work"),
-        "nothing_ready" => Some("nothing was ready"),
-        "needs_him" => Some("what is left needs you"),
-        "held" => Some("it settled nothing"),
-        _ => None,
-    }
-}
-
-/// How a run ended, in plain words; a coordinating turn's says what it came to.
+/// Additional context for a Run that has ended, including a coordinator's conclusion.
 pub fn end_words(how: &str, turn_state: Option<&str>) -> String {
-    match (how, turn_state.and_then(turn)) {
-        ("turn", Some(came_to)) => format!("ended: {came_to}"),
-        _ => ended(how).to_owned(),
-    }
+    match how {
+        "finished" => "work completed",
+        "parked" => "agent parked the Task",
+        "said_nothing" => "no result reported",
+        "turn" => match turn_state {
+            Some("waiting") => "its agents were still at work",
+            Some("nothing_ready") => "nothing was ready",
+            Some("needs_him") => "what is left needs you",
+            Some("held") => "it settled nothing",
+            _ => "coordination complete",
+        },
+        "crashed" => "agent crashed",
+        "would_not_start" => "agent could not start",
+        "halted" => "halted by you",
+        "dollar_cap" => "spending limit reached",
+        "time_cap" => "time limit reached",
+        "stalled" => "interrupted after no updates",
+        "machine_lost" => "machine lost",
+        "not_signed_in" => "agent tool is not signed in on this machine",
+        "idle" => "session closed after inactivity",
+        "closed" => "session closed",
+        _ => "",
+    }.to_owned()
 }
 
-/// How a run's row says it ended. Where its coding agent was not signed in, or was at the limit of his plan's
-/// use (`end.at_its_limit`, stored beside the same `how`), the tool is named as the row names it.
-pub fn ended_of(row: &Value) -> String {
+fn ended_of(row: &Value) -> String {
     let end = row.at("end");
     if end.s("how") == "not_signed_in" {
-        let tool = crate::words::agent::shown(row).unwrap_or("the agent tool");
-        return if end.b("at_its_limit") { format!("ended: {tool} is at the limit of your plan's use") } else { format!("ended: {tool} is not signed in on this machine") };
+        let tool = agent::shown(row).unwrap_or("the agent tool");
+        return if end.b("at_its_limit") { format!("{tool} reached your plan's usage limit") } else { format!("{tool} is not signed in on this machine") };
     }
     end_words(end.s("how"), end.text("turn"))
 }
 
-/// Where a run stands, in plain words: "at work, 4 min, running: cargo test".
+/// All three terminal states close the live event stream and the Run's controls.
+pub fn is_ended(row: &Value) -> bool {
+    matches!(row.s("state"), "finished" | "stopped" | "failed")
+}
+
 pub fn state_words(row: &Value, now: i64, zone: &str) -> String {
-    state_with_command(row, now, zone, row.text("in_flight"))
-}
-
-fn state_with_command(row: &Value, now: i64, zone: &str, command: Option<&str>) -> String {
-    match row.s("state") {
-        "waiting" => row.text("waiting_for").map_or_else(|| "starting".to_owned(), |waiting_for| waiting_words(waiting_for, row.text("waiting_limit"))),
-        "working" => {
-            let since = row.whole("started_ms").map(|started| format!(", {} min", minutes_since(started, now))).unwrap_or_default();
-            if row.s("kind") == "terminal" {
-                return format!("open{since}");
+    let state = row.s("state");
+    let label = super::rows::capital(state);
+    let detail = match state {
+        "waiting" | "paused" => waiting_words(row.s("waiting_for"), row.text("waiting_limit")),
+        "running" => match row.s("warning") {
+            "stalled" => row.whole("last_heard_ms").map_or_else(|| "no updates received".to_owned(), |heard| format!("no update for {} min", minutes_since(heard, now))),
+            "not_heard" => row.whole("last_heard_ms").map_or_else(|| "machine unreachable".to_owned(), |heard| format!("machine unreachable since {}", time_of(heard, zone))),
+            _ => {
+                let elapsed = row.whole("started_ms").map(|started| format!("{} min", minutes_since(started, now)));
+                [elapsed.as_deref(), row.text("in_flight")].into_iter().flatten().collect::<Vec<_>>().join(" · ")
             }
-            format!("at work{since}{}", command.map(|command| format!(", running: {command}")).unwrap_or_default())
-        }
-        "stalled" => row.whole("last_heard_ms").map_or_else(|| "stalled: nothing heard from it".to_owned(), |heard| format!("stalled: nothing heard for {} min", minutes_since(heard, now))),
-        "not_heard" => format!("its machine is not heard from{}", row.whole("last_heard_ms").map(|heard| format!(" since {}", time_of(heard, zone))).unwrap_or_default()),
-        _ => {
-            let end = row.at("end");
-            if end.is_null() { "ended".to_owned() } else { ended_of(row) }
-        }
-    }
+        },
+        _ if row.at("end").s("how") != "finished" => ended_of(row),
+        _ => String::new(),
+    };
+    if detail.is_empty() { label } else { format!("{label} · {detail}") }
 }
 
-/// True for a state he should not have to look for: stalled, a machine not heard, an end that was not a plain one.
 pub fn loud(row: &Value) -> bool {
-    if matches!(row.s("state"), "stalled" | "not_heard") {
-        return true;
-    }
-    matches!(row.at("end").s("how"), "crashed" | "would_not_start" | "dollar_cap" | "time_cap" | "stalled" | "machine_lost" | "not_signed_in" | "said_nothing")
+    row.s("state") == "failed" || row.has("warning") || row.at("end").b("at_its_limit") || matches!(row.at("end").s("how"), "dollar_cap" | "time_cap")
 }
 
 /// The model a stand-in for the agent tool names itself by.
@@ -157,7 +128,7 @@ pub fn cost_words(row: &Value) -> String {
         return "not counted by run".to_owned();
     }
     match row.whole("cost_cents") {
-        None if row.s("state") == "ended" => if agent::cost_about(row) { "cost not known" } else { "no cost counted" }.to_owned(),
+        None if is_ended(row) => if agent::cost_about(row) { "cost not known" } else { "no cost counted" }.to_owned(),
         None => String::new(),
         Some(cents) if agent::cost_about(row) => format!("{}{}", agent::about(&money(cents), true), made_up(row)),
         Some(cents) => format!("{}{}{}", money(cents), if row.b("cost_counted") { "" } else { " ~" }, made_up(row)),
@@ -238,9 +209,10 @@ pub fn what_words(row: &Value) -> String {
 /// `named` adds the Product's name (a list over every Product).
 pub fn item(row: &Value, now: i64, zone: &str, named: bool) -> Item {
     let report = row.text("report").map(excerpt).filter(|s| !s.is_empty());
+    // Prefer a current warning, hold or failure to an earlier report.
     let said = match &report {
-        Some(report) => format!("{} · {report}", state_with_command(row, now, zone, None)),
-        None => state_words(row, now, zone),
+        Some(report) if matches!(row.s("state"), "running" | "finished") && !row.has("warning") => format!("{} · {report}", super::rows::capital(row.s("state"))),
+        _ => state_words(row, now, zone),
     };
     let said = excerpt(&said);
     let label = vec![t(format!("{} ", row.s("id"))), if loud(row) { loud_bit(format!("! {said}")) } else { t(said) }];
@@ -267,25 +239,20 @@ pub fn halt_letter(row: &Value, busy: bool) -> LetterAct {
     LetterAct::new(Letter::H, "Halt", Press::act(format!("Halt {}", row.s("id")), halt_act(row)).off(busy)).confirm(format!("Halt {} now.", row.s("id")))
 }
 
-/// What stops a run where it is, or holds it from starting, until he acts: such a run is not live.
-const STOPS: [&str; 5] = ["pause", "halt", "stretch_limit", "product_cap", "due"];
-
-/// How many of the runs are live, and how many are stopped where they are until he acts.
-pub fn live_and_stopped(rows: &[Value]) -> (usize, usize) {
-    let open: Vec<&Value> = rows.iter().filter(|row| row.s("state") != "ended").collect();
-    let stopped = open.iter().filter(|row| row.s("state") == "waiting" && row.text("waiting_for").is_some_and(|waiting_for| STOPS.contains(&waiting_for))).count();
-    (open.len() - stopped, stopped)
+/// Use the same counts on the Product and the Runs list, including paused Runs.
+pub fn active_counts(rows: &[Value]) -> Vec<String> {
+    ["running", "waiting", "paused"].into_iter().filter_map(|state| {
+        let count = rows.iter().filter(|row| row.s("state") == state).count();
+        (count > 0).then(|| format!("{count} {state}"))
+    }).collect()
 }
 
 pub fn count_words(rows: &[Value]) -> String {
-    let (live, stopped) = live_and_stopped(rows);
     if rows.is_empty() {
         return "None yet.".to_owned();
     }
-    if live == 0 && stopped == 0 {
-        return "none live; the last that ended".to_owned();
-    }
-    format!("{}{}, then the last that ended", if live == 0 { "none live".to_owned() } else { format!("{live} live") }, if stopped > 0 { format!(", {stopped} stopped") } else { String::new() })
+    let counts = active_counts(rows);
+    if counts.is_empty() { "No active Runs".to_owned() } else { counts.join(" · ") }
 }
 
 /// The card "Runs" of a Product: the live ones first, then the last that ended, as the page's own read gave
@@ -445,22 +412,32 @@ impl Runs {
 mod tests {
     use super::*;
 
-    /// The cases of `hud/test/runs_words`, as far as the row's own words go.
     #[test]
-    fn a_run_stands_in_plain_words() {
+    fn the_six_labels_are_the_kernel_states_and_only_the_last_three_close_a_run() {
+        for (state, label, closed) in [
+            ("waiting", "Waiting", false),
+            ("running", "Running", false),
+            ("paused", "Paused", false),
+            ("finished", "Finished", true),
+            ("stopped", "Stopped", true),
+            ("failed", "Failed", true),
+        ] {
+            let row = json!({ "state": state });
+            assert_eq!(state_words(&row, 0, "UTC"), label);
+            assert_eq!(is_ended(&row), closed);
+            assert_eq!(cost_words(&row), if closed { "no cost counted" } else { "" });
+        }
+    }
+
+    #[test]
+    fn a_live_warning_preserves_the_run_state_and_outranks_the_previous_update() {
         let now = 1_000_000_000;
-        let working = json!({ "state": "working", "kind": "worker", "started_ms": now - 4 * 60_000 - 5, "in_flight": "cargo test" });
-        assert_eq!(state_words(&working, now, "UTC"), "at work, 4 min, running: cargo test");
-        assert_eq!(state_words(&json!({ "state": "working", "kind": "terminal", "started_ms": now - 60_000 }), now, "UTC"), "open, 1 min");
-        assert_eq!(state_words(&json!({ "state": "waiting", "waiting_for": "room", "waiting_limit": "2 runs at once" }), now, "UTC"), "not started: 2 runs at once");
-        assert_eq!(state_words(&json!({ "state": "waiting", "waiting_for": "room" }), now, "UTC"), "not started: the machine is full");
-        assert_eq!(state_words(&json!({ "state": "waiting", "waiting_for": "pause", "waiting_limit": "x" }), now, "UTC"), "paused by you");
-        assert_eq!(state_words(&json!({ "state": "waiting" }), now, "UTC"), "starting");
-        assert_eq!(state_words(&json!({ "state": "stalled", "last_heard_ms": now - 600_000 }), now, "UTC"), "stalled: nothing heard for 10 min");
-        assert_eq!(state_words(&json!({ "state": "ended", "end": { "how": "turn", "turn": "needs_him" } }), now, "UTC"), "ended: what is left needs you");
-        assert_eq!(state_words(&json!({ "state": "ended", "end": { "how": "halted", "turn": null } }), now, "UTC"), "halted by you");
-        assert!(loud(&json!({ "state": "ended", "end": { "how": "crashed" } })));
-        assert!(!loud(&json!({ "state": "ended", "end": { "how": "finished" } })));
+        let row = json!({ "id": "RUN-8", "state": "running", "report": "Last step passed", "warning": "stalled", "last_heard_ms": now - 600_000 });
+        assert!(loud(&row));
+        assert!(!is_ended(&row));
+        assert_eq!(crate::menu::plain(&item(&row, now, "UTC", false).label), "RUN-8 ! Running · no update for 10 min");
+        assert_eq!(state_words(&json!({ "state": "finished", "end": { "how": "turn", "turn": "needs_him" } }), now, "UTC"), "Finished · what is left needs you");
+        assert_eq!(state_words(&json!({ "state": "stopped", "end": { "how": "halted", "turn": null } }), now, "UTC"), "Stopped · halted by you");
     }
 
     /// The UI's "All runs" is offered whether or not the short list holds anything: a session of his that
@@ -476,20 +453,16 @@ mod tests {
     #[test]
     fn a_cost_says_what_it_is_and_the_card_counts_what_is_live() {
         assert_eq!(cost_words(&json!({ "kind": "terminal" })), "not counted by run");
-        assert_eq!(cost_words(&json!({ "kind": "worker", "state": "ended", "cost_cents": null })), "no cost counted");
-        assert_eq!(cost_words(&json!({ "kind": "worker", "state": "working", "cost_cents": null })), "");
+        assert_eq!(cost_words(&json!({ "kind": "worker", "state": "finished", "cost_cents": null })), "no cost counted");
+        assert_eq!(cost_words(&json!({ "kind": "worker", "state": "running", "cost_cents": null })), "");
         assert_eq!(cost_words(&json!({ "kind": "worker", "cost_cents": 42, "cost_counted": true })), "$0.42");
         assert_eq!(cost_words(&json!({ "kind": "worker", "cost_cents": 42, "cost_counted": false, "model": "stand-in" })), "$0.42 ~ (made up)");
         assert_eq!(kind_words(&json!({ "kind": "worker", "role": "builder" })), "worker · builder");
         assert_eq!(kind_words(&json!({ "kind": "coordinating" })), "session");
         assert_eq!(count_words(&[]), "None yet.");
-        let ended = json!({ "state": "ended" });
-        let live = json!({ "state": "working" });
-        let stopped = json!({ "state": "waiting", "waiting_for": "pause" });
-        assert_eq!(count_words(std::slice::from_ref(&ended)), "none live; the last that ended");
-        assert_eq!(count_words(&[live.clone(), ended.clone()]), "1 live, then the last that ended");
-        assert_eq!(count_words(&[live, stopped.clone(), ended.clone()]), "1 live, 1 stopped, then the last that ended");
-        assert_eq!(count_words(&[stopped, ended]), "none live, 1 stopped, then the last that ended");
+        let rows = ["waiting", "running", "paused", "finished", "stopped", "failed"].map(|state| json!({ "state": state }));
+        assert_eq!(count_words(&rows), "1 running · 1 waiting · 1 paused");
+        assert_eq!(count_words(&rows[3..]), "No active Runs");
         assert_eq!(halt_effect("runs:halt:lantern/RUN-3"), Some(Effect::Change { tag: "runs:halt".to_owned(), name: "halt".to_owned(), body: json!({ "product": "lantern", "run": "RUN-3" }) }));
     }
 
@@ -498,22 +471,22 @@ mod tests {
         use crate::menu::{plain, wide};
         let command = format!("cargo test {}\nsecond step", "長".repeat(150));
         let mut run = json!({
-            "id": "RUN-7", "kind": "coordinating", "state": "working",
+            "id": "RUN-7", "kind": "coordinating", "state": "running",
             "features": [{"id":"FEA-1"}, {"id":"FEA-2"}, {"id":"FEA-3"}],
             "report": "\n  Saved   the draft.\r\nMore detail.", "in_flight": command,
         });
         let row = item(&run, 0, "UTC", false);
-        assert_eq!(plain(&row.label), "RUN-7 at work · Saved the draft.");
+        assert_eq!(plain(&row.label), "RUN-7 Running · Saved the draft.");
         assert!(row.note.contains("FEA-1 +2"));
         assert!(what_words(&run).contains("FEA-1, FEA-2, FEA-3"));
         assert!(state_words(&run, 0, "UTC").contains(&command));
 
         run["report"] = json!(" ");
         let label = plain(&item(&run, 0, "UTC", false).label);
-        assert!(label.starts_with("RUN-7 at work, running: cargo test") && label.ends_with('…'));
+        assert!(label.starts_with("RUN-7 Running · cargo test") && label.ends_with('…'));
         assert!(wide(&label) <= 102 && !label.contains('\n'));
 
-        run["state"] = json!("ended");
+        run["state"] = json!("finished");
         run["end"] = json!({"how": "finished", "note": format!("Published {}\nMore detail.", "changes ".repeat(50))});
         let note = item(&run, 0, "UTC", false).under.unwrap();
         assert!(note.contains("Published") && note.ends_with('…'));
@@ -525,16 +498,16 @@ mod tests {
         use crate::menu::{plain, Act, Body, Row};
         let now = 1_000_000_000;
         let lantern = json!({ "id": "lantern", "name": "Lantern" });
-        let working = json!({ "id": "RUN-3", "href": "/p/lantern/run/RUN-3", "product": lantern, "state": "working", "kind": "worker", "role": "builder", "started_ms": now - 4 * 60_000, "in_flight": "cargo test",
+        let working = json!({ "id": "RUN-3", "href": "/p/lantern/run/RUN-3", "product": lantern, "state": "running", "kind": "worker", "role": "builder", "started_ms": now - 4 * 60_000, "in_flight": "cargo test",
             "task": { "id": "TSK-31", "name": "Sort by date added" }, "machine": { "here": false, "name": "the loft" }, "cost_cents": 42, "cost_counted": true });
         let row = item(&working, now, "UTC", true);
-        assert_eq!(plain(&row.label), "RUN-3 at work, 4 min, running: cargo test");
+        assert_eq!(plain(&row.label), "RUN-3 Running · 4 min · cargo test");
         assert_eq!(row.note, "TSK-31 Sort by date added · worker · builder · Lantern · on the loft");
         assert_eq!(row.under.as_deref(), Some("$0.42"));
         assert!(row.press.as_ref().is_some_and(|press| press.act == Act::Go("/p/lantern/run/RUN-3".to_owned())));
-        let crashed = json!({ "id": "RUN-2", "href": "/p/lantern/run/RUN-2", "product": lantern, "state": "ended", "kind": "coordinating", "features": [{ "id": "FEA-9" }, { "id": "FEA-10" }], "end": { "how": "crashed", "note": "It fell over." }, "attempts": 2, "machine": { "here": true } });
+        let crashed = json!({ "id": "RUN-2", "href": "/p/lantern/run/RUN-2", "product": lantern, "state": "failed", "kind": "coordinating", "features": [{ "id": "FEA-9" }, { "id": "FEA-10" }], "end": { "how": "crashed", "note": "It fell over." }, "attempts": 2, "machine": { "here": true } });
         let row = item(&crashed, now, "UTC", false);
-        assert_eq!(plain(&row.label), "RUN-2 ! ended: it crashed");
+        assert_eq!(plain(&row.label), "RUN-2 ! Failed · agent crashed");
         assert_eq!(row.note, "The line’s session, working on FEA-9, FEA-10 · session");
         assert_eq!(row.under.as_deref(), Some("no cost counted · It fell over. · started 2 times"));
         let halt = halt_letter(&working, false);
@@ -554,7 +527,7 @@ mod tests {
         runs.answered("runs:all", &Ok(json!({ "runs": [working, crashed], "more": true })));
         let asked = runs.press("runs:older", "lantern", None).unwrap();
         assert_eq!(asked, [Effect::Read { tag: "runs:older".to_owned(), name: "runs".to_owned(), query: vec![("product".to_owned(), "lantern".to_owned()), ("before".to_owned(), "RUN-2".to_owned())] }]);
-        runs.answered("runs:older", &Ok(json!({ "runs": [{ "id": "RUN-1", "href": "/p/lantern/run/RUN-1", "product": lantern, "state": "ended", "kind": "worker", "end": { "how": "finished" } }], "more": false })));
+        runs.answered("runs:older", &Ok(json!({ "runs": [{ "id": "RUN-1", "href": "/p/lantern/run/RUN-1", "product": lantern, "state": "finished", "kind": "worker", "end": { "how": "finished" } }], "more": false })));
         let screen = runs.screen(&given, now, "UTC");
         let Body::List(rows) = &screen.body else { panic!("a list") };
         assert_eq!(rows.iter().filter(|row| matches!(row, Row::Item(_))).count(), 3);

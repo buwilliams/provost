@@ -1165,7 +1165,7 @@ impl Runner {
                 }
                 Err(_) => continue,
             };
-            if run.ended() || run.machine.is_some() || run.state != RunState::Working {
+            if run.machine.is_some() || run.state != RunState::Running {
                 self.state().stopped.remove(&key);
                 continue;
             }
@@ -1219,7 +1219,7 @@ impl Runner {
     /// the stopped, and goes on when that is no longer so.
     pub(crate) fn stands_stopped(&self, product: &str, run: &str) -> bool {
         let why = self.front.stopped(product, run).ok().flatten();
-        if let Some(why) = why.filter(|_| self.front.run(product, run).is_ok_and(|facts| facts.state == RunState::Working && !facts.ended())) {
+        if let Some(why) = why.filter(|_| self.front.run(product, run).is_ok_and(|facts| facts.state == RunState::Running)) {
             self.state().stopped.insert((product.to_owned(), run.to_owned()), why);
         }
         why.is_some()

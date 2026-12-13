@@ -58,7 +58,7 @@ fn a_session_and_a_job_go_from_waiting_to_ended_and_their_tokens_die_with_them()
     assert_eq!(events.try_recv().unwrap(), Event::Change { product: PEBBLE.into(), n: world.last(PEBBLE).n, line: 1, command: "run started".into(), things: vec!["RUN-1".into()] });
     assert_eq!(events.try_recv().unwrap(), Event::Run { product: PEBBLE.into(), run: "RUN-1".into(), seq: 0, moved: true });
     let at_work = row(&world, PEBBLE, "RUN-1");
-    assert_eq!((&at_work["state"], &at_work["started_ms"], &at_work["paid_by"]), (&json!("working"), &json!(T0), &json!("sign_in")));
+    assert_eq!((&at_work["state"], &at_work["started_ms"], &at_work["paid_by"]), (&json!("running"), &json!(T0), &json!("sign_in")));
     assert_eq!(at_work["can"], json!({ "halt": true, "open_session": false, "open_session_why": "live" }));
 
     // With its own token the session takes a Feature (item 192): the Feature is building, a pass over it is
@@ -74,7 +74,7 @@ fn a_session_and_a_job_go_from_waiting_to_ended_and_their_tokens_die_with_them()
     world.by(&turn, "turn end", json!({ "state": "waiting" })).unwrap();
     let ended = world.front.run_ended(PEBBLE, "RUN-1", RunHow::Finished, Some(3), None).unwrap();
     let end = ended.end.clone().unwrap();
-    assert_eq!((ended.state, end.how, end.turn, ended.cost_cents, ended.ended_ms), (RunState::Ended, RunHow::Turn, Some(TurnState::Waiting), Some(3), Some(T0 + 1_000)));
+    assert_eq!((ended.state, end.how, end.turn, ended.cost_cents, ended.ended_ms), (RunState::Finished, RunHow::Turn, Some(TurnState::Waiting), Some(3), Some(T0 + 1_000)));
     // A session that ends gives no Feature back: it stays building, and stays owed.
     assert_eq!(world.json(PEBBLE, "feature", "FEA-1")["status"], "building");
     // Its token died with it: the same secret can call nothing after.
@@ -93,7 +93,7 @@ fn a_session_and_a_job_go_from_waiting_to_ended_and_their_tokens_die_with_them()
         .unwrap();
     assert_eq!((kept, world.front.stream_seq(PEBBLE, "RUN-2").unwrap()), (2, 2));
     let heard = row(&world, PEBBLE, "RUN-2");
-    assert_eq!((&heard["state"], &heard["last_heard_ms"], &heard["task"]["id"]), (&json!("working"), &json!(T0 + 3_000), &json!(land)));
+    assert_eq!((&heard["state"], &heard["last_heard_ms"], &heard["task"]["id"]), (&json!("running"), &json!(T0 + 3_000), &json!(land)));
     // While it works, the figure its stream gives is what it has cost so far: counted at once.
     assert_eq!(world.front.run_cost_so_far(PEBBLE, "RUN-2", 7).unwrap().cost_cents, Some(7));
     world.by(&worker, "task park", json!({ "task": land, "result": "The two lines do not fit." })).unwrap();
@@ -170,7 +170,7 @@ fn a_run_reads_whole_with_what_it_was_told_and_what_it_ran_as_text() {
     (result.tool, result.seconds, result.ok) = (Some("Bash".to_owned()), Some(1.5), Some(true));
     world.front.keep_stream(PEBBLE, &run, vec![StreamEvent::new(StreamKind::Start, "started"), StreamEvent::new(StreamKind::Says, script), result]).unwrap();
     let whole = read(&world, "run", json!({ "product": PEBBLE, "run": run }));
-    assert_eq!((&whole["run"]["id"], &whole["run"]["state"]), (&json!(run), &json!("working")));
+    assert_eq!((&whole["run"]["id"], &whole["run"]["state"]), (&json!(run), &json!("running")));
     let package = &whole["package"];
     assert_eq!((&package["sent_ms"], &package["made_of"]["words"], &package["made_of"]["on_dev"]), (&json!(T0), &json!([]), &json!(false)));
     assert_eq!(package["bytes"], package["text"].as_str().unwrap().len());
@@ -315,22 +315,25 @@ fn a_run_silent_past_its_limit_shows_stalled_unless_a_command_is_in_flight() {
     let run = session(&world, PEBBLE);
     start(&world, PEBBLE, &run);
     world.tick(minutes(15));
-    assert_eq!(row(&world, PEBBLE, &run)["state"], "working", "fifteen minutes is the limit, not past it");
+    assert_eq!(row(&world, PEBBLE, &run)["state"], "running", "fifteen minutes is the limit, not past it");
     world.tick(1);
-    assert_eq!(row(&world, PEBBLE, &run)["state"], "stalled");
+    let silent = row(&world, PEBBLE, &run);
+    assert_eq!((&silent["state"], &silent["warning"]), (&json!("running"), &json!("stalled")));
     assert_eq!(read(&world, "place", json!({ "product": PEBBLE }))["page"]["work"]["running"], 1, "a stalled run is still a run at work");
     // A command in flight is work, however long it is silent; it is shown in one line.
     stub.live.lock().unwrap().insert(run.clone(), provost_front::Live { alive: true, in_flight: Some("cargo build\n  --release".to_owned()), waiting_for: None });
     let busy = row(&world, PEBBLE, &run);
-    assert_eq!((&busy["state"], &busy["in_flight"]), (&json!("working"), &json!("cargo build --release")));
+    assert!(busy.get("warning").is_none());
+    assert_eq!((&busy["state"], &busy["in_flight"]), (&json!("running"), &json!("cargo build --release")));
     stub.live.lock().unwrap().clear();
     // Heard again, it works again.
     world.front.keep_stream(PEBBLE, &run, vec![StreamEvent::new(StreamKind::Says, "still here")]).unwrap();
-    assert_eq!(row(&world, PEBBLE, &run)["state"], "working");
+    assert_eq!(row(&world, PEBBLE, &run)["state"], "running");
     // He sets the limit himself.
     world.owner("limit", json!({ "product": PEBBLE, "stall_minutes": 1 })).unwrap();
     world.tick(minutes(1) + 1);
-    assert_eq!(row(&world, PEBBLE, &run)["state"], "stalled");
+    let silent = row(&world, PEBBLE, &run);
+    assert_eq!((&silent["state"], &silent["warning"]), (&json!("running"), &json!("stalled")));
 }
 
 #[test]
@@ -356,7 +359,7 @@ fn a_run_that_says_nothing_or_cannot_go_on_leaves_its_job_parked_with_why_and_a_
     world.front.run_cost_so_far(PEBBLE, &crashing, 9).unwrap();
     let package = world.front.package_for(PEBBLE, &crashing, true).unwrap();
     let again = world.front.run_started(PEBBLE, &crashing, PaidBy::ApiKey, &package).unwrap();
-    assert_eq!((again.attempts, again.state, again.paid_by, again.started_ms), (2, RunState::Working, PaidBy::ApiKey, Some(T0)));
+    assert_eq!((again.attempts, again.state, again.paid_by, again.started_ms), (2, RunState::Running, PaidBy::ApiKey, Some(T0)));
     let crashed = world.front.run_ended(PEBBLE, &crashing, RunHow::Crashed, None, Some("exit status 2".to_owned())).unwrap();
     let end = crashed.end.clone().unwrap();
     assert_eq!((end.how, end.note.as_deref(), crashed.cost_cents), (RunHow::Crashed, Some("exit status 2"), Some(9)));
@@ -483,6 +486,12 @@ fn runs_are_listed_newest_first_by_thing_kind_state_and_page() {
     assert_eq!(list(json!({})), (vec!["RUN-4".to_owned(), "RUN-3".into(), "RUN-2".into(), "RUN-1".into()], false));
     assert_eq!(list(json!({ "state": "live" })).0, ["RUN-4", "RUN-3", "RUN-1"]);
     assert_eq!(list(json!({ "state": "ended" })).0, ["RUN-2"]);
+    assert_eq!(list(json!({ "state": "running" })).0, ["RUN-1"]);
+    assert_eq!(list(json!({ "state": "failed", "limit": 1 })), (vec![words], false));
+    assert_eq!(list(json!({ "state": "waiting", "limit": 1 })), (vec![last], true));
+    for state in ["finished", "stopped", "paused"] {
+        assert!(list(json!({ "state": state })).0.is_empty());
+    }
     assert_eq!(list(json!({ "kind": "coordinating" })).0, [turn.as_str()]);
     assert_eq!(list(json!({ "kind": "terminal" })).0, Vec::<String>::new());
     // A Feature's runs are the sessions with a pass over it; a job's, the run that works it.

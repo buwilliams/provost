@@ -184,7 +184,7 @@ fn on_a_host_the_kernel_and_its_runs_reach_a_private_remote_by_the_credential_gi
 
     // A run reaches it too: the session's own push of its commit to main went through the same login.
     wait("the session's commit on the private remote", &serving, || git(&remote, &["log", "-1", "--format=%s", "main"]) == "stand-in work for FEA-1");
-    wait("the session ended", &serving, || runs(&scratch, &cookie).iter().any(|run| run["kind"] == "coordinating" && run["state"] == "ended"));
+    wait("the session ended", &serving, || runs(&scratch, &cookie).iter().any(|run| run["kind"] == "coordinating" && run["state"] == "finished"));
     let worker = runs(&scratch, &cookie).into_iter().find(|run| run["kind"] == "coordinating").unwrap();
     assert_eq!(worker["end"]["how"], "turn", "{worker}");
     wait("the record on the private remote", &serving, || Command::new("git").current_dir(&remote).args(["rev-parse", "--verify", "--quiet", "refs/heads/provost"]).output().unwrap().status.success());

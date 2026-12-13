@@ -19,7 +19,7 @@ fn run(n: i64, over: Value) -> Value {
         "at": null,
         "role": "builder",
         "machine": { "id": "here", "name": "this machine", "here": true },
-        "state": "working",
+        "state": "running",
         "waiting_for": null,
         "made_ms": T0 - 5 * 60000,
         "started_ms": T0 - 4 * 60000,
@@ -42,9 +42,9 @@ fn run(n: i64, over: Value) -> Value {
     row
 }
 
-/// `ended(n, how, over)` of `runs_made_up.ts`.
-fn ended(n: i64, how: &str, over: Value) -> Value {
-    let mut row = run(n, json!({ "state": "ended", "in_flight": null, "ended_ms": T0 - 60 * 60000, "end": { "how": how, "turn": null, "note": null }, "cost_cents": 42, "cost_counted": true, "can": { "halt": false, "open_session": true, "open_session_why": null } }));
+/// `ended(n, state, how, over)` of `runs_made_up.ts`.
+fn ended(n: i64, state: &str, how: &str, over: Value) -> Value {
+    let mut row = run(n, json!({ "state": state, "in_flight": null, "ended_ms": T0 - 60 * 60000, "end": { "how": how, "turn": null, "note": null }, "cost_cents": 42, "cost_counted": true, "can": { "halt": false, "open_session": true, "open_session_why": null } }));
     for (name, value) in over.as_object().expect("an object").clone() {
         row[name] = value;
     }
@@ -63,78 +63,80 @@ fn nothing_is_worked_out_but_the_whole_minutes_since_a_time_the_kernel_gave() {
 }
 
 #[test]
-fn each_state_is_said() {
-    assert_eq!(words(run(7, json!({}))), "at work, 4 min, running: cargo test");
-    assert_eq!(words(run(7, json!({ "in_flight": null }))), "at work, 4 min");
-    assert_eq!(words(run(8, json!({ "state": "waiting", "waiting_for": "room", "started_ms": null }))), "not started: the machine is full");
-    assert_eq!(words(run(8, json!({ "state": "waiting", "waiting_for": null, "started_ms": null }))), "starting");
-    assert_eq!(words(run(6, json!({ "state": "stalled", "last_heard_ms": T0 - 16 * 60000 }))), "stalled: nothing heard for 16 min");
-    // 2026-03-21 10:02 UTC.
-    assert_eq!(words(run(9, json!({ "state": "not_heard", "last_heard_ms": T0 - 118 * 60000 }))), "its machine is not heard from since 10:02");
-    assert_eq!(words(ended(4, "said_nothing", json!({}))), "ended, said nothing");
-    assert_eq!(words(ended(2, "dollar_cap", json!({}))), "ended at its dollar limit");
-    assert_eq!(words(run(10, json!({ "kind": "terminal", "in_flight": null }))), "open, 4 min");
+fn reasons_and_warnings_preserve_the_state_the_kernel_supplied() {
+    assert_eq!(words(run(7, json!({}))), "Running · 4 min · cargo test");
+    assert_eq!(words(run(7, json!({ "in_flight": null }))), "Running · 4 min");
+    assert_eq!(words(run(8, json!({ "state": "waiting", "waiting_for": "room", "started_ms": null }))), "Waiting · machine is full");
+    assert_eq!(words(run(8, json!({ "state": "waiting", "waiting_for": null, "started_ms": null }))), "Waiting");
+    assert_eq!(words(run(6, json!({ "warning": "stalled", "started_ms": T0 - 20 * 60000, "last_heard_ms": T0 - 16 * 60000 }))), "Running · no update for 16 min");
+    assert_eq!(words(run(9, json!({ "warning": "not_heard", "started_ms": T0 - 120 * 60000, "last_heard_ms": T0 - 118 * 60000 }))), "Running · machine unreachable since 10:02");
+    assert_eq!(words(ended(4, "failed", "said_nothing", json!({}))), "Failed · no result reported");
+    assert_eq!(words(ended(2, "stopped", "dollar_cap", json!({}))), "Stopped · spending limit reached");
+    assert_eq!(words(run(10, json!({ "kind": "terminal", "in_flight": null }))), "Running · 4 min");
 }
 
 #[test]
-fn a_run_that_a_budget_a_limit_a_due_date_or_his_pause_stopped_is_counted_as_stopped_not_live() {
+fn a_paused_run_is_counted_separately_from_running_or_waiting() {
     assert_eq!(count_words(&[]), "None yet.");
-    assert_eq!(count_words(&[run(7, json!({})), ended(5, "finished", json!({}))]), "1 live, then the last that ended");
-    assert_eq!(count_words(&[run(7, json!({ "state": "waiting", "waiting_for": "product_cap" })), ended(5, "finished", json!({}))]), "none live, 1 stopped, then the last that ended");
-    assert_eq!(count_words(&[run(8, json!({})), run(7, json!({ "state": "waiting", "waiting_for": "due" }))]), "1 live, 1 stopped, then the last that ended");
-    assert_eq!(count_words(&[run(7, json!({ "state": "waiting", "waiting_for": "room" }))]), "1 live, then the last that ended");
-    assert_eq!(count_words(&[ended(5, "finished", json!({}))]), "none live; the last that ended");
+    assert_eq!(count_words(&[run(7, json!({})), ended(5, "finished", "finished", json!({}))]), "1 running");
+    assert_eq!(count_words(&[run(7, json!({ "state": "paused", "waiting_for": "product_cap" })), ended(5, "finished", "finished", json!({}))]), "1 paused");
+    assert_eq!(count_words(&[run(8, json!({})), run(7, json!({ "state": "paused", "waiting_for": "due" }))]), "1 running · 1 paused");
+    assert_eq!(count_words(&[run(7, json!({ "state": "waiting", "waiting_for": "room" }))]), "1 waiting");
+    assert_eq!(count_words(&[ended(5, "finished", "finished", json!({}))]), "No active Runs");
 }
 
 #[test]
 fn the_limit_a_run_waits_on_is_said_where_the_kernel_names_one() {
     let waiting = |waiting_for: &str, waiting_limit: Option<&str>| words(run(8, json!({ "state": "waiting", "waiting_for": waiting_for, "waiting_limit": waiting_limit, "started_ms": null })));
-    assert_eq!(waiting("spacing", Some("4 starts a minute")), "starting: 4 starts a minute");
-    assert_eq!(waiting("room", Some("2 runs at once")), "not started: 2 runs at once");
-    assert_eq!(waiting("room", Some("1536 MB of memory kept free")), "not started: 1536 MB of memory kept free");
-    assert_eq!(waiting("disk", Some("5000 MB of disk kept free")), "paused: the disk is nearly full: 5000 MB of disk kept free");
-    // With no limit named the words are as they were.
-    assert_eq!(waiting("spacing", None), "starting");
-    assert_eq!(waiting("pause", None), "paused by you");
+    assert_eq!(waiting("spacing", Some("4 starts a minute")), "Waiting · 4 starts a minute");
+    assert_eq!(waiting("room", Some("2 runs at once")), "Waiting · 2 runs at once");
+    assert_eq!(waiting("room", Some("1536 MB of memory kept free")), "Waiting · 1536 MB of memory kept free");
+    assert_eq!(waiting("disk", Some("5000 MB of disk kept free")), "Waiting · disk nearly full · 5000 MB of disk kept free");
+    assert_eq!(waiting("subscription", Some("retry at 14:00")), "Waiting · subscription limit · retry at 14:00");
+    assert_eq!(waiting("spacing", None), "Waiting · starting shortly");
+    assert_eq!(words(run(7, json!({ "state": "paused", "waiting_for": "pause" }))), "Paused · by you");
+    assert_eq!(words(run(7, json!({ "state": "paused", "waiting_for": "product_cap" }))), "Paused · budget reached");
 }
 
 #[test]
 fn every_reason_a_run_waits_and_every_way_a_run_ends_is_said_differently() {
-    let waits = ["room", "spacing", "pause", "halt", "stretch_limit", "product_cap", "due", "record", "disk", "machine", "first_build"];
-    let waiting: Vec<String> = waits.iter().map(|waiting_for| words(run(8, json!({ "state": "waiting", "waiting_for": waiting_for })))).collect();
-    assert_eq!(waiting.iter().collect::<std::collections::BTreeSet<_>>().len(), waits.len(), "{waiting:?}");
-    for said in &waiting {
-        assert!(["paused", "stopped", "starting", "not started"].iter().any(|begins| said.starts_with(begins)), "{said}");
+    for (state, reasons) in [
+        ("waiting", &["room", "spacing", "record", "disk", "machine", "first_build", "subscription"][..]),
+        ("paused", &["pause", "halt", "stretch_limit", "product_cap", "due"][..]),
+    ] {
+        let details: Vec<String> = reasons.iter().map(|why| words(run(8, json!({ "state": state, "waiting_for": why })))).collect();
+        assert_eq!(details.iter().collect::<std::collections::BTreeSet<_>>().len(), reasons.len(), "{details:?}");
+        assert!(details.iter().all(|detail| detail.contains(" · ")));
     }
-    let hows = ["finished", "parked", "said_nothing", "turn", "crashed", "would_not_start", "halted", "dollar_cap", "time_cap", "stalled", "machine_lost", "idle", "closed"];
+    let hows = ["finished", "parked", "said_nothing", "turn", "crashed", "would_not_start", "halted", "dollar_cap", "time_cap", "stalled", "machine_lost", "idle", "closed", "not_signed_in"];
     let ends: Vec<String> = hows.iter().map(|how| end_words(how, None)).collect();
     assert_eq!(ends.iter().collect::<std::collections::BTreeSet<_>>().len(), hows.len(), "{ends:?}");
-    assert_eq!(end_words("turn", Some("waiting")), "ended: its agents were still at work");
-    assert_eq!(end_words("turn", Some("nothing_ready")), "ended: nothing was ready");
-    assert_eq!(end_words("turn", Some("needs_him")), "ended: what is left needs you");
-    assert_eq!(end_words("turn", Some("held")), "ended: it settled nothing");
+    assert_eq!(end_words("turn", Some("waiting")), "its agents were still at work");
+    assert_eq!(end_words("turn", Some("nothing_ready")), "nothing was ready");
+    assert_eq!(end_words("turn", Some("needs_him")), "what is left needs you");
+    assert_eq!(end_words("turn", Some("held")), "it settled nothing");
 }
 
 #[test]
 fn what_a_run_has_cost_is_said_and_that_a_terminals_is_not_counted_by_run() {
-    assert_eq!(cost_words(&ended(5, "finished", json!({ "cost_cents": 42 }))), "$0.42");
+    assert_eq!(cost_words(&ended(5, "finished", "finished", json!({ "cost_cents": 42 }))), "$0.42");
     assert_eq!(cost_words(&run(7, json!({ "cost_cents": null }))), "");
     assert_eq!(cost_words(&run(7, json!({ "cost_cents": 12, "cost_counted": false }))), "$0.12 ~");
     assert_eq!(cost_words(&run(10, json!({ "kind": "terminal" }))), "not counted by run");
-    assert_eq!(cost_words(&ended(6, "halted", json!({ "cost_cents": null, "cost_counted": false }))), "no cost counted");
+    assert_eq!(cost_words(&ended(6, "stopped", "halted", json!({ "cost_cents": null, "cost_counted": false }))), "no cost counted");
     // A tool that reports tokens and no dollars: the figure is an estimate, said as "about"; a session of it
     // that ended telling no usage has a cost that is not known.
     let codex = json!({ "name": "codex", "shown": "Codex", "cost_about": true });
-    assert_eq!(cost_words(&ended(5, "finished", json!({ "cost_cents": 42, "cost_counted": true, "agent": codex }))), "about $0.42");
-    assert_eq!(cost_words(&ended(6, "halted", json!({ "cost_cents": null, "agent": codex }))), "cost not known");
+    assert_eq!(cost_words(&ended(5, "finished", "finished", json!({ "cost_cents": 42, "cost_counted": true, "agent": codex }))), "about $0.42");
+    assert_eq!(cost_words(&ended(6, "stopped", "halted", json!({ "cost_cents": null, "agent": codex }))), "cost not known");
     assert_eq!(cost_words(&run(7, json!({ "cost_cents": null, "agent": codex }))), "");
-    assert_eq!(cost_words(&ended(5, "finished", json!({ "cost_cents": 42, "cost_counted": true, "agent": { "name": "claude", "shown": "Claude Code", "cost_about": false } }))), "$0.42");
+    assert_eq!(cost_words(&ended(5, "finished", "finished", json!({ "cost_cents": 42, "cost_counted": true, "agent": { "name": "claude", "shown": "Claude Code", "cost_about": false } }))), "$0.42");
     // An end the tool's sign-in made names the tool; one at the limit of his plan's use is told apart.
-    assert_eq!(state_words(&ended(5, "not_signed_in", json!({ "agent": codex })), 0, "UTC"), "ended: Codex is not signed in on this machine");
-    let mut limit = ended(5, "not_signed_in", json!({ "agent": codex }));
+    assert_eq!(state_words(&ended(5, "failed", "not_signed_in", json!({ "agent": codex })), 0, "UTC"), "Failed · Codex is not signed in on this machine");
+    let mut limit = ended(5, "stopped", "not_signed_in", json!({ "agent": codex }));
     limit["end"]["at_its_limit"] = json!(true);
-    assert_eq!(state_words(&limit, 0, "UTC"), "ended: Codex is at the limit of your plan's use");
-    assert_eq!(state_words(&ended(5, "not_signed_in", json!({})), 0, "UTC"), "ended: the agent tool is not signed in on this machine");
+    assert_eq!(state_words(&limit, 0, "UTC"), "Stopped · Codex reached your plan's usage limit");
+    assert_eq!(state_words(&ended(5, "failed", "not_signed_in", json!({})), 0, "UTC"), "Failed · the agent tool is not signed in on this machine");
     assert_eq!(kind_words(&run(7, json!({}))), "worker · builder");
     assert_eq!(kind_words(&run(3, json!({ "kind": "coordinating", "role": null }))), "session");
     assert_eq!(kind_words(&run(10, json!({ "kind": "terminal", "role": null }))), "your terminal");

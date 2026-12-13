@@ -632,7 +632,7 @@ function product(nav){
  const summary=attention?'<div class="sheet split need-summary"><div><h2>Needs you</h2><p>'+needSummary()+'</p></div>'+browse('Needs you','Review ('+attention+') →','primary')+'</div>':''
  const deferred=[3,7].includes(i)&&guestWaiting()&&responses.has('guest')?notice('Guest access deferred. Sharing stays paused. '+sharingStatus()):''
  const content=home?summary+deferred:page==='Needs you'?needsYou():section()
- const hold=paused&&part!=='pause'?'<div class="next split">New work paused · Current Runs can finish.'+browse('Settings~pause','Resume')+'</div>':''
+ const hold=paused&&part!=='pause'?'<div class="next split">Work paused.'+browse('Settings~pause','Resume')+'</div>':''
  return top+(home?'<div id="copied" role="status"></div>':'')+hold+content+'<footer>Record synced · 14:29 UTC</footer>'
 }
 function summaryText(){
@@ -721,7 +721,7 @@ function context(){
 const exchanges=new Map()
 function examplesFor(scope){
  const changes='What changed?'
- const pause=paused?'Resume work on Lantern':'Pause new work on Lantern'
+ const pause=paused?'Resume work on Lantern':'Pause work on Lantern'
  const needs='What needs me?'
  if(scope==='Products')return ['Which Products need me?']
  if(scope==='Quill')return ['What is planned for Quill?']
@@ -751,10 +751,10 @@ function sampleReply(scope,text){
   case 'Which Products need me?':return [attention?'Lantern · '+needSummary()+'. Quill has no requests.':'Neither Product has open requests.','Needs you','Lantern requests']
   case 'What is planned for Quill?':return ['No work is planned yet.','Quill','Open Quill']
   case 'What changed?':return ['The sharing check recorded '+s[0]+'. Recipient lookup and delivery passed their individual checks. Two Features share RUN-018.','Activity','See changes']
-  case 'Pause new work on Lantern':
+  case 'Pause work on Lantern':
   case 'Resume work on Lantern':
    paused=match.startsWith('Pause')
-   return [paused?'New work on Lantern is paused. Current Runs can finish.':'Lantern can start new work within its limits.','Settings','Work controls']
+   return [paused?'Work on Lantern is paused.':'Lantern can start new work within its limits.','Settings','Work controls']
   case 'What needs me?':return [attention?needSummary()+'. '+(i===7?openRequests()[0].question:s[2]):'No open requests.','Needs you','Open requests']
   case 'Require sign-in for sharing':return ['Guest links would stay disabled. Confirm your answer for Sharing.',null,null,'guest']
   case 'Defer ASK-002':
@@ -1302,9 +1302,10 @@ function keyed(k){
 const filterKeys={Activity:['actor','type','record'],Features:['release','outcome'],Runs:['state','feature'],'Needs you':['impact','scope']}
 const filters=Object.fromEntries(Object.values(filterKeys).flat().map(k=>[k,'']))
 function runStatus(key){
- if(key!=='RUN-018'||i===6)return 'Ended'
- const waiting=[3,7].includes(i)?guestWaiting():[4,5].includes(i)
- return waiting?'Waiting':'Working'
+ if(key!=='RUN-018')return 'Finished'
+ if(i===6)return 'Stopped'
+ if(paused||i===5||([3,7].includes(i)&&guestWaiting()))return 'Paused'
+ return i===4?'Waiting':'Running'
 }
 function matchesRun(key){
  return (!filters.state||runStatus(key)===filters.state)&&(!filters.feature||runFor(ids.indexOf(filters.feature))===key)
@@ -1329,7 +1330,7 @@ function filterBar(scope='Features'){
   actor:['actors',distinct(2)],type:['types',distinct(3)],record:['records',distinct(5)],
   release:['Releases',[...releases.map(r=>[r.key,recordKey(r.key)+' · '+(state.names.get(r.key)||r.name)]),['Unscheduled','Unscheduled']]],
   outcome:['Outcomes',outcomes.map(o=>[o.key,recordKey(o.key)+' · '+(state.names.get(o.key)||label(o.key))])],
-  state:['states',choices(['Working','Waiting','Stalled','Not heard','Ended'])],
+  state:['states',choices(['Waiting','Running','Paused','Finished','Stopped','Failed'])],
   feature:['Features',ids.map(id=>[id,id+' · '+(state.names.get(id)||labels[id])])],
   impact:['impacts',choices(['Holding up work','Can wait'])],
   scope:['scopes',choices([...new Set(requests.map(r=>r.scope))])]
@@ -1534,7 +1535,7 @@ function setupBrowser(){
   add(k,title,parent,()=>panel('Review',meaning+'<div id="values"></div>'+
    commands('<button class="btn primary" data-preview="'+destination+'">Confirm · preview</button>',link(parent,'Cancel'))))
  }
- const runState=['Running','Running','Running',guestWaiting()?'Waiting for a decision':'Running','Waiting for reset','Paused','Interrupted',guestWaiting()?'Waiting for a decision':'Running'][i]
+ const runState=runStatus('RUN-018')
  const runLink=link('RUN-018','RUN-018')
  const featRows=(filter=()=>true)=>contractTable('Features',['Feature','Outcome','Release','Status'],catalog.flatMap((_,n)=>{
   const [o,r]=locationOf(n)
@@ -1680,7 +1681,7 @@ function setupBrowser(){
  area('Configuration')
  add('Activity','Activity','Product',activity)
  add('Settings','Settings','Product',()=>{
-  const control=part==='pause'?panel(paused?'Resume Lantern':'Pause Lantern',(paused?'Allow new work within the existing limits.':'Current work can finish. No new Run will start.')+commands(action(paused?'Resume work':'Pause new work','pause','btn primary'),link('Settings','Cancel'))):''
+  const control=part==='pause'?panel(paused?'Resume Lantern':'Pause Lantern',(paused?'Allow new work within the existing limits.':'Pause local Runs and hold new work until you resume.')+commands(action(paused?'Resume work':'Pause new work','pause','btn primary'),link('Settings','Cancel'))):''
   return control+'<div class="columns">'+
    panel('Product',routes('Record','What stands','The way of working','Budget and dates'))+
    panel('Agent',routes('Coding agent','Cost and limits'))+'</div>'+
@@ -1872,7 +1873,7 @@ function records(){
 
  Settings:['Lantern',[paused?'Resume':'Pause','Halt','Record','What stands','The way of working','Budget and dates','Coding agent','Cost and limits']],
  Menu:['Products and installation',['Products','New','Bring','Coding sessions','Machines','Tokens','Sign out','Stop all work']],
- Pause:['Pause new work on Lantern. Current work can finish.',['Confirm pause']],
+ Pause:['Pause work on Lantern until you resume.',['Confirm pause']],
  Halt:['Stop active work on Lantern only.',['Confirm halt']],
  'Stop all work':['End active Runs and coding sessions across all Products. New work waits until you resume each Product. DEV stays up and hosting charges may continue.',['Confirm stop','Products']],
  Quill:['Capture notes on the go. No Outcomes or work planned.',['Products']],

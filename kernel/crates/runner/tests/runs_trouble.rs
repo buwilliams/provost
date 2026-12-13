@@ -49,18 +49,19 @@ fn a_silent_session_shows_as_stalled_and_at_twice_the_limit_is_interrupted() {
     world.go();
     let run = world.start_session();
     world.wait("it to say it will say nothing", || world.stream(&run).iter().any(|line| line.contains("I will now say nothing")));
-    assert_eq!(world.row(&run)["state"], "working");
+    assert_eq!(world.row(&run)["state"], "running");
 
     // Past the limit: shown as stalled, and left alone.
     world.tick(61_000);
     std::thread::sleep(std::time::Duration::from_millis(300));
     let row = world.row(&run);
-    assert_eq!((&row["state"], world.run(&run).state), (&json!("stalled"), RunState::Working));
+    assert_eq!((&row["state"], &row["warning"], world.run(&run).state), (&json!("running"), &json!("stalled"), RunState::Running));
 
     // At twice the limit: interrupted. However long it runs, no minutes of its own end it before that.
     world.tick(60_000);
     let ended = world.ended(&run);
-    assert_eq!((ended.end.unwrap().how, ended.attempts), (RunHow::Stalled, 1));
+    assert_eq!((ended.state, ended.end.unwrap().how, ended.attempts), (RunState::Failed, RunHow::Stalled, 1));
+    assert!(world.row(&run).get("warning").is_none());
     assert_eq!(world.feature("FEA-1").status, FeatureStatus::Building);
     world.settled();
 }
@@ -76,12 +77,14 @@ fn a_command_in_flight_is_not_silence_until_its_own_limit_has_passed() {
     // Five minutes of nothing heard, with a command in flight: at work, not stalled.
     world.tick(5 * 60_000);
     std::thread::sleep(std::time::Duration::from_millis(300));
-    assert_eq!((&world.row(&run)["state"], world.run(&run).state), (&json!("working"), RunState::Working));
+    let row = world.row(&run);
+    assert_eq!((&row["state"], world.run(&run).state), (&json!("running"), RunState::Running));
+    assert!(row.get("warning").is_none());
     // Past the command's own ten minutes it is silence like any other: stalled, then interrupted.
     world.tick(6 * 60_000 + 1_000);
     std::thread::sleep(std::time::Duration::from_millis(300));
     let row = world.row(&run);
-    assert_eq!((&row["state"], &row["in_flight"]), (&json!("stalled"), &json!(null)));
+    assert_eq!((&row["state"], &row["warning"], &row["in_flight"]), (&json!("running"), &json!("stalled"), &json!(null)));
     world.tick(2 * 60_000);
     assert_eq!(world.ended(&run).end.unwrap().how, RunHow::Stalled);
     world.settled();
@@ -100,7 +103,9 @@ fn the_clocks_own_missed_time_is_a_gap_and_not_a_stall() {
     world.tick(3_600_000);
     world.wait("the gap in its stream", || world.stream(&run).iter().any(|line| line.starts_with("other: a gap of 3600 seconds")));
     std::thread::sleep(std::time::Duration::from_millis(300));
-    assert_eq!((&world.row(&run)["state"], world.run(&run).state), (&json!("working"), RunState::Working));
+    let row = world.row(&run);
+    assert_eq!((&row["state"], world.run(&run).state), (&json!("running"), RunState::Running));
+    assert!(row.get("warning").is_none());
     world.owner("halt", json!({ "product": PEBBLE })).unwrap();
     world.settled();
 }

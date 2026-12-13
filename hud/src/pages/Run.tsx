@@ -18,7 +18,7 @@ import { tabHref, tabOf } from "../parts/head";
 import { Markdown } from "../parts/Markdown";
 import { Section } from "../parts/Section";
 import { OpenSession } from "../parts/OpenClaude";
-import { HaltButton, STAND_IN, kindWords, madeUp, stateWords } from "../parts/runs";
+import { HaltButton, STAND_IN, hasEnded, kindWords, madeUp, stateWords } from "../parts/runs";
 import type { Route } from "../router";
 import "./sectioned.css";
 
@@ -127,7 +127,7 @@ function Work(props: { work?: RunRead["work"]; run: RunRow }) {
             </>
           ))
         ) : run.kind === "coordinating" ? (
-          run.state === "ended" ? "none now: it has ended" : "none taken yet"
+          hasEnded(run) ? "none now: it has ended" : "none taken yet"
         ) : (
           kindWords(run)
         )}
@@ -143,7 +143,7 @@ function Facts(props: { work?: RunRead["work"]; run: RunRow; zone: string; frame
   const times = ["made " + stampOf(run.made_ms, props.zone)];
   if (run.started_ms !== null) times.push("started " + stampOf(run.started_ms, props.zone));
   if (run.ended_ms !== null) times.push("ended " + stampOf(run.ended_ms, props.zone));
-  if (run.state !== "ended" && run.last_heard_ms !== null) times.push("last heard " + stampOf(run.last_heard_ms, props.zone));
+  if (!hasEnded(run) && run.last_heard_ms !== null) times.push("last heard " + stampOf(run.last_heard_ms, props.zone));
   return (
     <dl class="form runfacts">
       {!run.report && <Work run={run} work={props.work} />}
@@ -162,7 +162,7 @@ function Facts(props: { work?: RunRead["work"]; run: RunRow; zone: string; frame
             {madeUp(run)}
             {run.agent?.cost_about === true && " (an estimate from the tokens " + run.agent.shown + " reported, not your bill)"}
           </>
-        ) : run.agent?.cost_about === true && run.state === "ended" ? (
+        ) : run.agent?.cost_about === true && hasEnded(run) ? (
           "not known"
         ) : (
           "none counted yet"
@@ -230,7 +230,7 @@ function View(props: PageProps<RunRead>) {
   const eventsNow = useRef(events);
   eventsNow.current = events;
   const box = useRef<HTMLDivElement>(null);
-  const atEnd = useRef(props.data.run.state !== "ended");
+  const atEnd = useRef(!hasEnded(props.data.run));
 
   function take(answer: RunRead): void {
     eventsNow.current = withEvents(eventsNow.current, answer.events);
@@ -271,7 +271,7 @@ function View(props: PageProps<RunRead>) {
     if (reading.current.of !== of) {
       reading.current = { now: false, wanted: false, of };
       eventsNow.current = [];
-      atEnd.current = props.data.run.state !== "ended";
+      atEnd.current = !hasEnded(props.data.run);
     }
     take(props.data);
     if (props.data.events_more) void follow();
@@ -311,7 +311,7 @@ function View(props: PageProps<RunRead>) {
   const run = latest.run.id === id ? latest.run : props.data.run;
   const frame = props.data.frame;
   const zone = frame.zone;
-  const going = run.state !== "ended";
+  const going = !hasEnded(run);
   const checked = checksFact(latest.checks);
   const told = latest.package ?? props.data.package;
   return (

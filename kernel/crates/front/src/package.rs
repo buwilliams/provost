@@ -27,7 +27,7 @@ use crate::refusal::Refusal;
 use crate::words::{self, say_of_turn, still_handed, SayRow};
 use provost_model::measures::EstimateReason;
 use provost_model::{
-    id_number, kind, AskState, Bring, PackageDoc, PackageOf, Deploy, DocRef, Feature, FeatureStatus, Line, Ms, ReplyBy, Run, RunKind, RunState, Say, SayFrom, StandingDoc, StandingKind,
+    id_number, kind, AskState, Bring, PackageDoc, PackageOf, Deploy, DocRef, Feature, FeatureStatus, Line, Ms, ReplyBy, Run, RunKind, Say, SayFrom, StandingDoc, StandingKind,
     StandingState, Task, TaskState, ThingRef, WaitingFor,
 };
 use provost_store::ProductStore;
@@ -1245,7 +1245,7 @@ impl<'a> Maker<'a> {
                 .collect();
             self.line(format!("- Working copies left on this machine by runs that ended, each holding something that is nowhere else: {}. Push what is worth keeping to this line's branch, then remove the folder.", named.join("; ")));
         }
-        let mut ended: Vec<&Run> = others().filter(|run| run.state == RunState::Ended).collect();
+        let mut ended: Vec<&Run> = others().filter(|run| run.ended()).collect();
         ended.sort_by_key(|run| std::cmp::Reverse(run.ended_ms));
         let last_turn = ended.iter().find(|run| run.kind == RunKind::Coordinating).copied();
         if let Some((run, end)) = last_turn.and_then(|run| run.end.as_ref().map(|end| (run, end))) {

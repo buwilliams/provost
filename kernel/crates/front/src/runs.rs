@@ -350,10 +350,10 @@ impl Front {
         let answer = self.kernel_change(product, line, &RUN_STARTED, key, |draft| {
             let mut found = find_run(draft, run)?;
             match found.state {
-                RunState::Ended => return Err(Refusal::stale(format!("{run} has ended"), json!(found))),
+                state if state.ended() => return Err(Refusal::stale(format!("{run} has ended"), json!(found))),
                 RunState::Waiting => {
-                    draft.changed(kind::RUN, run, "state", Some(word(&found.state)), Some(word(&RunState::Working)));
-                    found.state = RunState::Working;
+                    draft.changed(kind::RUN, run, "state", Some(word(&found.state)), Some(word(&RunState::Running)));
+                    found.state = RunState::Running;
                     found.started_ms = Some(draft.now_ms);
                     if found.works_the_line() {
                         lapse_stood_still(draft, found.line)?;
@@ -438,12 +438,8 @@ impl Front {
         let line = self.run(product, run)?.line;
         let key = format!("kernel:{run}:ended:{}", self.own_key());
         let answer = self.kernel_change(product, line, &RUN_ENDED, key, |draft| {
-            let was_ended = find_run(draft, run)?.ended();
-            let mut found = close_run(draft, find_run(draft, run)?, RunHow::NotSignedIn, note, TaskAfter::Ready)?;
-            if let Some(end) = found.end.as_mut().filter(|_| at_its_limit && !was_ended) {
-                end.at_its_limit = true;
-                draft.put(kind::RUN, run, &found)?;
-            }
+            let end = RunEnd { how: RunHow::NotSignedIn, turn: None, note, at_its_limit };
+            let mut found = close_with_end(draft, find_run(draft, run)?, end, TaskAfter::Ready)?;
             cost_run(draft, &mut found, cost_cents.unwrap_or(0))?;
             shown(&found)
         })?;
@@ -464,7 +460,10 @@ impl Front {
             let now = draft.now_ms;
             let retry = reset.filter(|at| *at > now).unwrap_or(now + 15 * 60_000).max(now + 60_000);
             run.retry_at_ms = Some(retry);
-            run.state = RunState::Waiting;
+            if run.state != RunState::Waiting {
+                draft.changed(kind::RUN, id, "state", Some(word(&run.state)), Some(word(&RunState::Waiting)));
+                run.state = RunState::Waiting;
+            }
             run.attempts = run.attempts.saturating_add(1);
             draft.changed(kind::RUN, id, "retry_at_ms", None, Some(retry.to_string()));
             draft.put(kind::RUN, id, &run)?;
@@ -956,11 +955,15 @@ fn why_parked(how: RunHow) -> &'static str {
 /// taken stays building and stays owed, and its open pass is left unlanded.
 /// One of the kernel's own jobs that its run left running is parked with
 /// why, or made ready again. A run that has already ended is left as it is.
-pub fn close_run(draft: &mut Draft, mut run: Run, how: RunHow, note: Option<String>, task_after: TaskAfter) -> Result<Run, Refusal> {
+pub fn close_run(draft: &mut Draft, run: Run, how: RunHow, note: Option<String>, task_after: TaskAfter) -> Result<Run, Refusal> {
+    close_with_end(draft, run, RunEnd { how, turn: None, note, at_its_limit: false }, task_after)
+}
+
+fn close_with_end(draft: &mut Draft, mut run: Run, mut end: RunEnd, task_after: TaskAfter) -> Result<Run, Refusal> {
     if run.ended() {
         return Ok(run);
     }
-    let mut end = RunEnd { how, turn: None, note, at_its_limit: false };
+    let how = end.how;
     match run.kind {
         // What a study or a formalizing run left is read from the entries, by the step that follows it.
         RunKind::Terminal | RunKind::Study | RunKind::Formalize => {}
@@ -1022,9 +1025,10 @@ pub fn close_run(draft: &mut Draft, mut run: Run, how: RunHow, note: Option<Stri
             }
         }
     }
-    draft.changed(kind::RUN, &run.id, "state", Some(word(&run.state)), Some(word(&RunState::Ended)));
+    let state = end.state();
+    draft.changed(kind::RUN, &run.id, "state", Some(word(&run.state)), Some(word(&state)));
     draft.changed(kind::RUN, &run.id, "how", None, Some(word(&end.how)));
-    run.state = RunState::Ended;
+    run.state = state;
     run.ended_ms = Some(draft.now_ms);
     run.end = Some(end);
     draft.put(kind::RUN, &run.id.clone(), &run)?;
@@ -1233,7 +1237,7 @@ impl<'a> LineWork<'a> {
 
 /// The Release whose due date stops a line's work: every Feature the line has left to work, that nothing of
 /// his holds, is of a Release whose date is reached. Work of another Release goes on.
-fn due_stops<'a>(rows: &Rows, releases: &'a [Release], line: u32, now_ms: Ms) -> Option<&'a Release> {
+pub(crate) fn due_stops<'a>(rows: &Rows, releases: &'a [Release], line: u32, now_ms: Ms) -> Option<&'a Release> {
     let work = LineWork::of(rows, releases, line, now_ms);
     if !work.free.is_empty() {
         return None;
@@ -1338,8 +1342,7 @@ pub fn stopped(seen: &Seen, run: &Run) -> Option<WaitingFor> {
     }
     // A date covers the Features of its Release. A line's session is stopped by it where that is all the
     // line has left to work; one of the kernel's own jobs is his press, and no date holds it.
-    let of_line = run.kind == RunKind::Coordinating && run.line == seen.line;
-    (of_line && due_stops(&seen.rows, &seen.cap_releases, run.line, seen.now_ms).is_some()).then_some(WaitingFor::Due)
+    (run.kind == RunKind::Coordinating && seen.due_lines.contains(&run.line)).then_some(WaitingFor::Due)
 }
 
 /// Why a waiting run may not start now, from the facts alone.
@@ -1358,11 +1361,10 @@ fn gate(store: &ProductStore, seen: &Seen, run: &Run) -> Option<WaitingFor> {
     stopped(seen, run).or_else(|| run.retry_at_ms.filter(|at| *at > seen.now_ms).map(|_| WaitingFor::Subscription))
 }
 
-/// A session or run that is stopped where it was: its process on this machine was stopped and no end was
-/// written, so the facts still hold it as at work. It reads as waiting on what stopped it, not as running.
+/// A paused local process retains its session and has no recorded end.
 /// One on another machine is not reached; a turn on his words is his own asking and is not stopped.
 pub fn stopped_at_work(seen: &Seen, run: &Run) -> Option<WaitingFor> {
-    if run.state != RunState::Working || run.machine.is_some() {
+    if run.state != RunState::Running || run.machine.is_some() {
         return None;
     }
     stopped(seen, run)
@@ -1426,6 +1428,14 @@ pub struct RunCan {
     pub open_session_why: Option<&'static str>,
 }
 
+/// A live observation. Losing contact does not prove the process has ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunWarning {
+    Stalled,
+    NotHeard,
+}
+
 /// A run as the contract shows it.
 #[derive(Debug, Clone, Serialize)]
 pub struct RunRow {
@@ -1445,6 +1455,8 @@ pub struct RunRow {
     pub role: Option<String>,
     pub machine: MachineRef,
     pub state: RunState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warning: Option<RunWarning>,
     pub waiting_for: Option<WaitingFor>,
     /// The limit it waits on, where it waits on one with a number: "4 starts a minute", "2 runs at once".
     pub waiting_limit: Option<String>,
@@ -1675,22 +1687,25 @@ impl RunRows<'_> {
         // The command in flight is the tool's own text: a secret handed to the run is struck from it.
         let in_flight = live.as_ref().and_then(|live| live.in_flight.clone()).filter(|_| !run.ended()).map(|text| self.front.strike(&product.id, &text));
         let now_ms = self.seen.now_ms;
-        let (state, waiting_for) = match run.state {
-            RunState::Ended => (RunState::Ended, None),
-            RunState::Waiting => {
-                let facts = gate(self.store, self.seen, run);
-                let machines = (machine_state != MachineState::Heard).then_some(WaitingFor::Machine);
-                let runners = live.as_ref().and_then(|live| live.waiting_for);
-                // With no reason known it only waits to start: "room" is said when the runner said so.
-                (RunState::Waiting, facts.or(machines).or(runners))
-            }
-            _ if stopped_at_work(self.seen, run).is_some() => (RunState::Waiting, stopped_at_work(self.seen, run)),
-            _ if machine_state != MachineState::Heard => (RunState::NotHeard, None),
-            _ => {
-                let silent_since = heard.or(run.started_ms).unwrap_or(run.made_ms);
-                let stalled = run.unattended() && in_flight.is_none() && now_ms - silent_since > Ms::from(self.seen.caps.stall_minutes) * 60_000;
-                (if stalled { RunState::Stalled } else { RunState::Working }, None)
-            }
+        let waiting_for = if run.state == RunState::Waiting {
+            gate(self.store, self.seen, run)
+                .or_else(|| (machine_state != MachineState::Heard).then_some(WaitingFor::Machine))
+                .or_else(|| live.as_ref().and_then(|live| live.waiting_for))
+        } else {
+            stopped_at_work(self.seen, run)
+        };
+        let state = match waiting_for {
+            Some(WaitingFor::Pause | WaitingFor::Halt | WaitingFor::StretchLimit | WaitingFor::ProductCap | WaitingFor::Due) => RunState::Paused,
+            _ => run.state,
+        };
+        let warning = if state != RunState::Running {
+            None
+        } else if machine_state != MachineState::Heard {
+            Some(RunWarning::NotHeard)
+        } else {
+            let silent_since = heard.or(run.started_ms).unwrap_or(run.made_ms);
+            let stalled = run.unattended() && in_flight.is_none() && now_ms - silent_since > Ms::from(self.seen.caps.stall_minutes) * 60_000;
+            stalled.then_some(RunWarning::Stalled)
         };
         let held_by = self.held_by(run);
         let terminal = run.kind == RunKind::Terminal;
@@ -1734,6 +1749,7 @@ impl RunRows<'_> {
             role: run.role.clone(),
             machine: self.machine_ref(run.machine.as_deref()),
             state,
+            warning,
             waiting_limit: self.waiting_limit(run, waiting_for),
             waiting_for,
             made_ms: run.made_ms,
@@ -1827,7 +1843,7 @@ impl RunRows<'_> {
             not_pushed: self.front.not_pushed(&seen.rows.product.id, line).map(Box::new),
             owed,
             again_at_ms,
-            running: unattended().filter(|run| run.state == RunState::Working && stopped_at_work(seen, run).is_none()).count() as u32,
+            running: unattended().filter(|run| run.state == RunState::Running && stopped_at_work(seen, run).is_none()).count() as u32,
             // One that a budget, a limit of his, a due date or his pause stops is neither: `short` and `hold` say it.
             waiting: unattended().filter(|run| run.state == RunState::Waiting && stopped(seen, run).is_none()).count() as u32,
             hold,

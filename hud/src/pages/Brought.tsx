@@ -11,6 +11,7 @@ import { pageUnder, productTab, withLine } from "../router";
 import { DeleteProduct } from "../parts/Delete";
 import { documentHref } from "../parts/Docs";
 import { Head } from "../parts/head";
+import { stateLabel } from "../parts/runs";
 import { Section } from "../parts/Section";
 import { Tell } from "../parts/tell";
 import "../parts/bring.css";
@@ -18,15 +19,13 @@ import "./sectioned.css";
 
 type At = PlaceAt<"product">;
 
-const RUN: Record<RunState, string> = { waiting: "starting", working: "at work", stalled: "stalled", not_heard: "not heard from", ended: "ended" };
-
 const count = (n: number, one: string, many: string) => n + " " + (n === 1 ? one : many);
 
 function RunLink(props: { run: { run: string; href: string; state: RunState } | null }) {
   if (props.run === null) return null;
   return (
     <a class="run" href={props.run.href}>
-      {props.run.run} &middot; {RUN[props.run.state]}
+      {props.run.run} &middot; {stateLabel(props.run)}
     </a>
   );
 }

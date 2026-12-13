@@ -92,7 +92,7 @@ describe("the stand-in kernel: bringing a Product in", () => {
     expect(made.body.product).toEqual({ id: "thimble", name: "Thimble", href: "/p/thimble" });
     const bring = made.body.bring!;
     expect([bring.from, bring.where, bring.words, bring.state, bring.one_machine, bring.brought, bring.formalize]).toEqual(["repository", "../thimble", WORDS, "studying", true, null, null]);
-    expect(bring.study).toMatchObject({ href: "/p/thimble/run/" + bring.study!.run, state: "working" });
+    expect(bring.study).toMatchObject({ href: "/p/thimble/run/" + bring.study!.run, state: "running" });
     expect((await rowOf("thimble")).bring).toMatchObject({ state: "studying", href: "/p/thimble/brought" });
     const place = await get<PlaceAt<"product">>("place?product=thimble");
     expect([place.frame.banner!.velocity.value, place.frame.banner!.record.state, place.page.features.length]).toEqual([null, "no_remote", 0]);
@@ -102,7 +102,7 @@ describe("the stand-in kernel: bringing a Product in", () => {
 
   it("moves to formalizing (the study's documents and what it judged) and to vet (the tree, the counts)", async () => {
     const formalizing = (await post<Bring>("/dev/bring?product=thimble&state=formalizing", {})).body;
-    expect([formalizing.state, formalizing.study!.state, formalizing.formalize!.state, formalizing.brought]).toEqual(["formalizing", "ended", "working", null]);
+    expect([formalizing.state, formalizing.study!.state, formalizing.formalize!.state, formalizing.brought]).toEqual(["formalizing", "finished", "running", null]);
     expect(formalizing.found.map((doc) => doc.name)).toEqual(["way/working.md", "way/numbering.md"]);
     // What the study judged is one list in its document, and no ask.
     expect(formalizing.judged_doc).not.toBeNull();
@@ -152,7 +152,7 @@ describe("the stand-in kernel: a new Product from his words", () => {
     expect(made.body.product).toEqual({ id: "pebble", name: "Pebble", href: "/p/pebble" });
     expect(made.body.record.state).toBe("no_remote");
     const bring = made.body.bring!;
-    expect([bring.from, bring.where, bring.state, bring.study, bring.formalize!.state, bring.one_machine]).toEqual(["spec", null, "formalizing", null, "working", true]);
+    expect([bring.from, bring.where, bring.state, bring.study, bring.formalize!.state, bring.one_machine]).toEqual(["spec", null, "formalizing", null, "running", true]);
     // No remote is one quiet line on the page: it is no ask.
     expect(bring.asks).toEqual([]);
     const early = await post("/api/vetted", { product: "pebble", brought: true });

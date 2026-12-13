@@ -103,8 +103,7 @@ export function OpenSession(props: { run: RunRow }) {
   }
   switch (run.can.open_session_why) {
     case "live":
-      // One stopped where it was (a budget, a limit, a due date, your pause) is not at work, and has not ended either.
-      return <span class="oc why">{run.state === "waiting" && run.started_ms !== null ? "It is stopped where it was, and has not ended. Halt it, then open it." : "It is at work. Halt it, then open it."}</span>;
+      return <span class="oc why">{run.started_ms === null ? "This Run has no session yet." : "Halt this Run before opening its session."}</span>;
     case "elsewhere":
       return <span class="oc why">It worked on another machine; its session is there.</span>;
     case "held":

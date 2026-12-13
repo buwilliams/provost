@@ -96,7 +96,7 @@ fn a_codex_session_stopped_mid_turn_says_nothing_of_cost_and_is_resumed_by_the_n
     world.owner("pause", json!({ "product": PEBBLE })).unwrap();
     world.wait("its process to be stopped", || world.stream(&run).iter().any(|line| line.contains("paused by you")));
     let stopped = world.run(&run);
-    assert_eq!((stopped.state, stopped.ended(), stopped.cost_cents, stopped.attempts), (RunState::Working, false, None, 1));
+    assert_eq!((stopped.state, stopped.ended(), stopped.cost_cents, stopped.attempts), (RunState::Running, false, None, 1));
     assert!(!world.stream(&run).iter().any(|line| line.starts_with("end: ")), "it said no end: {:#?}", world.stream(&run));
 
     assert_eq!(stopped.agent_model.as_deref(), Some(rates::CODEX_COUNTED_AS));
@@ -128,7 +128,7 @@ fn a_codex_run_in_flight_when_the_kernel_stops_is_resumed_by_the_tools_number_at
     world.stop_runner();
     let left = world.run(&run);
     let number = left.tool_session.clone().expect("the number the tool made");
-    assert_eq!((left.state, left.attempts, left.cost_cents), (RunState::Working, 1, None));
+    assert_eq!((left.state, left.attempts, left.cost_cents), (RunState::Running, 1, None));
 
     // The next start: resumed on Codex by that number, told it was cut off.
     let program = world.front.settings().agent.clone();
@@ -227,6 +227,7 @@ fn codex_at_the_limit_of_his_plan_is_not_three_quick_crashes_but_one_ask_and_sta
     // A page tells it from a tool that is signed out by this, in the run's row as every reader is answered it.
     assert!(end.at_its_limit);
     let row = world.front.call(&provost_front::Caller::Owner, "run", json!({ "product": PEBBLE, "run": run }), None, None).unwrap();
+    assert_eq!(row["run"]["state"], "stopped");
     assert_eq!((&row["run"]["end"]["how"], &row["run"]["end"]["at_its_limit"]), (&json!("not_signed_in"), &json!(true)), "{:#}", row["run"]["end"]);
     let stream = world.stream(&run);
     assert!(stream.iter().any(|line| line.starts_with("end: You have hit your usage limit.")) && !stream.iter().any(|line| line.contains("it is started again")), "{stream:#?}");
@@ -256,13 +257,15 @@ fn subscription_wait_survives_restart_and_resumes_the_same_run_without_a_bill_or
     world.stop_runner();
     let waiting = world.run(&run);
     assert_eq!(waiting.state, RunState::Waiting);
+    let row = world.row(&run);
+    assert_eq!((&row["state"], &row["waiting_for"]), (&json!("waiting"), &json!("subscription")));
     assert_eq!(world.front.gate(PEBBLE, &run).unwrap(), Some(provost_front::model::WaitingFor::Subscription));
     assert!(asks_of(&world, "agent tool at its limit").is_empty());
     let program = world.front.settings().agent.clone();
     world.go_rows(&[CLAUDE, CODEX], &program);
     world.tick(waiting.retry_at_ms.unwrap() - world.front.now_ms() + 1);
     let ended = world.ended(&run);
-    assert_eq!(ended.end.unwrap().how, RunHow::Turn);
+    assert_eq!((ended.state, ended.end.unwrap().how), (RunState::Finished, RunHow::Turn));
     assert_eq!(ended.cost_cents, None);
     assert_eq!(ended.retry_at_ms, None);
     assert_eq!(world.feature("FEA-1").status, FeatureStatus::Done);
@@ -368,7 +371,8 @@ fn a_silent_codex_session_shows_as_stalled_and_at_twice_the_limit_is_interrupted
     world.wait("it to say it will say nothing", || world.stream(&run).iter().any(|line| line.contains("I will now say nothing")));
     world.tick(61_000);
     std::thread::sleep(std::time::Duration::from_millis(300));
-    assert_eq!((&world.row(&run)["state"], world.run(&run).state), (&json!("stalled"), RunState::Working));
+    let row = world.row(&run);
+    assert_eq!((&row["state"], &row["warning"], world.run(&run).state), (&json!("running"), &json!("stalled"), RunState::Running));
     world.tick(60_000);
     let ended = world.ended(&run);
     assert_eq!((ended.end.unwrap().how, ended.attempts, ended.cost_cents, ended.agent.as_deref()), (RunHow::Stalled, 1, None, Some("codex")));

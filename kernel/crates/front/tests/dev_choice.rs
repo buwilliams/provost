@@ -199,7 +199,7 @@ fn his_press_is_one_task_for_the_agents_and_stop_it_takes_it_back_at_once() {
     // A run had begun to put it up, and may have started something that costs: it reads "stopping", and stopping it is one Task.
     assert_eq!(off["line"]["dev"]["state"], "stopping");
     assert_eq!(task_on(&world, n, &id).state, TaskState::Dropped);
-    assert_eq!(stored_run(&world, LANTERN, &run).state, RunState::Ended);
+    assert_eq!(stored_run(&world, LANTERN, &run).state, RunState::Stopped);
     assert!(stub.take().iter().any(|told| told.starts_with(&format!("end {LANTERN} {run}"))));
     let stop = stored_line(&world, n).unwrap().dev_choice.expect("its stop is owed").task.expect("as a Task");
     let stop = task_on(&world, n, &stop);

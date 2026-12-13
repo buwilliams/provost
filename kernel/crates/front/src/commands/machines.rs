@@ -90,10 +90,10 @@ pub(crate) fn machine_rows(front: &Front, only: Option<&str>) -> Result<Vec<Mach
             lines.push((line.machine, LineOn { product: product.clone(), product_name: name.clone(), line: line.n, href }));
         }
     }
-    // A run stopped where it was (his pause, a budget, a limit, a due date) is not running: it is left out.
+    // Exclude paused work from both counts. A remote process already running continues.
     let mut runs: Vec<Run> = Vec::new();
     for (product, run) in front.live_runs()?.into_iter().filter(|(product, run)| shown(product) && run.unattended()) {
-        if run.state != RunState::Working || run.machine.is_some() || front.stopped(&product, &run.id)?.is_none() {
+        if (run.state == RunState::Running && run.machine.is_some()) || front.stopped(&product, &run.id)?.is_none() {
             runs.push(run);
         }
     }
@@ -120,7 +120,7 @@ pub(crate) fn machine_rows(front: &Front, only: Option<&str>) -> Result<Vec<Mach
         free_memory_mb: live.free_memory_mb,
         free_disk_mb: live.free_disk_mb,
         unpushed_commits: live.unpushed_commits,
-        running: count(None, RunState::Working),
+        running: count(None, RunState::Running),
         waiting: count(None, RunState::Waiting),
         limits: own.machine_limits(HERE)?,
         lines: lines_on(None),
@@ -139,7 +139,7 @@ pub(crate) fn machine_rows(front: &Front, only: Option<&str>) -> Result<Vec<Mach
             free_memory_mb: machine.free_memory_mb,
             free_disk_mb: machine.free_disk_mb,
             unpushed_commits: machine.unpushed_commits,
-            running: count(id, RunState::Working),
+            running: count(id, RunState::Running),
             waiting: count(id, RunState::Waiting),
             limits,
             lines: lines_on(id),

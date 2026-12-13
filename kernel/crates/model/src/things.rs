@@ -1041,18 +1041,27 @@ pub enum RunKind {
     Formalize,
 }
 
-/// Where a run stands. A fact holds `waiting`, `working` or `ended`; a read
-/// also says `stalled` (its machine is heard and the run is silent past its
-/// limit) and `not_heard` (its machine's runner is not heard), from what is
-/// seen at that moment.
+/// Run lifecycle shared by the record, the API and both HUDs. A pause is
+/// projected from the current hold so lifting it restores the prior state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RunState {
     Waiting,
-    Working,
-    Stalled,
-    NotHeard,
-    Ended,
+    #[serde(alias = "working")]
+    Running,
+    Paused,
+    Finished,
+    // A legacy end without a result is stopped. Run decoding recovers its
+    // precise outcome when the old record includes an end reason.
+    #[serde(alias = "ended")]
+    Stopped,
+    Failed,
+}
+
+impl RunState {
+    pub fn ended(self) -> bool {
+        matches!(self, Self::Finished | Self::Stopped | Self::Failed)
+    }
 }
 
 /// What a run that has not started waits for.
@@ -1157,6 +1166,19 @@ pub struct RunEnd {
     pub at_its_limit: bool,
 }
 
+impl RunEnd {
+    /// The outcome of one Run. A coordinating turn can finish normally
+    /// while other work is still outstanding.
+    pub fn state(&self) -> RunState {
+        match self.how {
+            RunHow::Finished | RunHow::Turn => RunState::Finished,
+            RunHow::Halted | RunHow::Parked | RunHow::DollarCap | RunHow::TimeCap | RunHow::Idle | RunHow::Closed => RunState::Stopped,
+            RunHow::NotSignedIn if self.at_its_limit => RunState::Stopped,
+            RunHow::SaidNothing | RunHow::Crashed | RunHow::WouldNotStart | RunHow::Stalled | RunHow::MachineLost | RunHow::NotSignedIn => RunState::Failed,
+        }
+    }
+}
+
 /// One document as an agent package held it: whole, or only named with its size.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackageDoc {
@@ -1188,6 +1210,7 @@ pub struct PackageOf {
 
 /// A run: one session of an agent tool that the kernel started, or is to start.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct Run {
     /// A provider limit delays this Run without losing its work or asking the owner.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1209,7 +1232,7 @@ pub struct Run {
     pub machine: Option<String>,
     /// The session's number, made by the kernel: the tool is started with it and resumed by it.
     pub session: String,
-    /// `waiting`, `working` or `ended`.
+    /// Execution state before applying the Product's current pause or limits.
     pub state: RunState,
     pub made_ms: Ms,
     #[serde(default)]
@@ -1294,9 +1317,27 @@ pub struct TokensUsed {
     pub cache_written: u64,
 }
 
+// Serde's remote derive lets us reuse the field definitions above and
+// normalize legacy records without rewriting their immutable history.
+impl Serialize for Run {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Run::serialize(self, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Run {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut run = Run::deserialize(deserializer)?;
+        if let Some(end) = &run.end {
+            run.state = end.state();
+        }
+        Ok(run)
+    }
+}
+
 impl Run {
     pub fn ended(&self) -> bool {
-        self.state == RunState::Ended
+        self.state.ended()
     }
 
     /// A run nobody sits at: a worker or a coordinating turn.

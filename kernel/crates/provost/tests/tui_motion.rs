@@ -125,5 +125,5 @@ fn resumed_on_a_phone_the_work_is_followed_live_in_every_window_and_read_by_numb
         walk.holds();
     }
     scratch.his_ok(&cookie, "/api/halt", json!({ "product": product }));
-    wait("every run ended", &serving, || runs(&scratch, &cookie).iter().all(|run| run["state"] == "ended"));
+    wait("every run ended", &serving, || runs(&scratch, &cookie).iter().all(|run| run["end"].is_object()));
 }

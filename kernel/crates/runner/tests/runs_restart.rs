@@ -21,7 +21,7 @@ fn a_run_in_flight_at_a_stop_is_resumed_by_its_session_at_the_next_start() {
     // The kernel stops: the process is ended, and the facts still hold the run as at work.
     world.stop_runner();
     let left = world.run(&run);
-    assert_eq!((left.state, left.attempts), (RunState::Working, 1));
+    assert_eq!((left.state, left.attempts), (RunState::Running, 1));
     // A stale lock, as a git that was ended in the middle leaves one.
     std::fs::write(world.working_copy().join(".git/index.lock"), "").unwrap();
 
@@ -109,14 +109,14 @@ fn a_product_set_to_another_tool_runs_on_it_and_a_stopped_session_is_resumed_by_
     world.wait("the tool's own number on the run's row", || world.run(&run).tool_session.is_some());
     let at_work = world.run(&run);
     let number = at_work.tool_session.clone().unwrap();
-    assert_eq!((at_work.agent.as_deref(), at_work.state), (Some("pebbler"), RunState::Working));
+    assert_eq!((at_work.agent.as_deref(), at_work.state), (Some("pebbler"), RunState::Running));
     assert_eq!(world.row(&run)["agent"]["shown"], json!("Pebbler"));
 
     // His pause stops it where it is. The tool says nothing of cost as it goes: none is written.
     world.owner("pause", json!({ "product": PEBBLE })).unwrap();
     world.wait("its process to be stopped", || world.stream(&run).iter().any(|line| line.contains("paused by you")));
     let stopped = world.run(&run);
-    assert_eq!((stopped.state, stopped.cost_cents, stopped.attempts, stopped.tool_session.as_deref()), (RunState::Working, None, 1, Some(number.as_str())));
+    assert_eq!((stopped.state, stopped.cost_cents, stopped.attempts, stopped.tool_session.as_deref()), (RunState::Running, None, 1, Some(number.as_str())));
 
     // He resumes: the session goes on by the tool's own number, in the tool's own order of words.
     world.owner("resume", json!({ "product": PEBBLE })).unwrap();

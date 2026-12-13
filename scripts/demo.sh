@@ -386,7 +386,7 @@ all_ended() {
   local now=""
   for _ in $(seq 1 120); do
     now="$(runs_now)"
-    if ! printf '%s\n' "${now}" | grep -qv ' ended '; then
+    if ! printf '%s\n' "${now}" | grep -Eqv ' (finished|stopped|failed) '; then
       sleep 1
       [ "$(runs_now)" = "${now}" ] && return 0
     fi
@@ -520,7 +520,7 @@ settled() {
   local product="$1" now=""
   for _ in $(seq 1 120); do
     now="$(read_his "/api/runs?product=${product}&limit=200" | pick "v.runs.map(r => r.id + ' ' + r.state).join(';')")"
-    if ! printf '%s' "${now}" | tr ';' '\n' | grep -qv ' ended$'; then
+    if ! printf '%s' "${now}" | tr ';' '\n' | grep -Eqv ' (finished|stopped|failed)$'; then
       sleep 1
       [ "$(read_his "/api/runs?product=${product}&limit=200" | pick "v.runs.map(r => r.id + ' ' + r.state).join(';')")" = "${now}" ] && return 0
     fi

@@ -17,6 +17,23 @@ function answers(status: number, body: unknown) {
 }
 
 describe("a read", () => {
+  it("can read Runs while the previous server is still running, leaving current states and other records alone", async () => {
+    const ended = (how: string) => ({ state: "ended", end: { how } });
+    answers(200, { runs: [
+      { state: "working" }, { state: "stalled" }, { state: "not_heard" },
+      { state: "waiting", waiting_for: "pause" }, { state: "waiting", waiting_for: "subscription" },
+      ended("turn"), ended("halted"), ended("crashed"),
+      { state: "stopped", end: { how: "crashed" } },
+    ] });
+    const { runs } = await read<import("../src/api").Runs>("runs");
+    expect(runs.map(row => row.state)).toEqual(["running", "running", "running", "paused", "waiting", "finished", "stopped", "failed", "stopped"]);
+    expect(runs[1]?.warning).toBe("stalled");
+    expect(runs[2]?.warning).toBe("not_heard");
+    const page = { thing: { state: "working" }, runs: [ended("finished")] };
+    answers(200, { page });
+    expect(await read("place")).toMatchObject({ page: { thing: page.thing, runs: [{ state: "finished" }] } });
+  });
+
   it("is a GET under /api with its query, sent with the cookie and nothing else", async () => {
     const calls = answers(200, { ok: 1 });
     expect(await read("place", { product: "lantern", thing: "FEA-8", line: null, f: undefined })).toEqual({ ok: 1 });

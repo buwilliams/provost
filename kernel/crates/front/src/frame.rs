@@ -16,7 +16,7 @@ use provost_model::measures::{
 use provost_model::{
     kind, Ask, AskState, Cents, Check, CheckKind, ChosenState, Cost, CostPart, CostSource, Day, Days, DocRef, Feature,
     FeatureStatus, Hold, Id, Line, LineState, Loop, Ms, Outcome, Release,
-    ReleaseState, Rows, Run, RunCaps, RunState, StretchLimit, Task, TaskState, Wake, DAY_MS,
+    ReleaseState, Rows, Run, RunCaps, RunKind, RunState, StretchLimit, Task, TaskState, Wake, DAY_MS,
 };
 use crate::changes::{ChangedHere, Dev, Vet};
 use provost_store::{Copy, ProductStore, RecordState};
@@ -527,6 +527,8 @@ pub struct Seen {
     pub caps: RunCaps,
     /// The Releases whose caps are the Product's: the main line's, whichever line is in view.
     pub cap_releases: Vec<Release>,
+    /// A deadline can hold one variation while work on another continues.
+    pub(crate) due_lines: BTreeSet<u32>,
     /// The Product's own budget: the same whichever line is in view.
     pub product_cap: Option<provost_model::Cents>,
     /// The agent tool the Product's sessions start on: the same whichever line is in view.
@@ -643,8 +645,21 @@ impl Seen {
             _ => None,
         };
         let devs = crate::devs::DevsNow::read(copy, &rows.lines)?;
+        let runs: Vec<Run> = wide(copy, kind::RUN)?;
+        let cap_releases = crate::devs::main_releases(copy, &rows.lines)?;
+        let mut due_lines = BTreeSet::new();
+        if !crate::runs::past_due(&cap_releases, now_ms).is_empty() {
+            for session in runs.iter().filter(|run| !run.ended() && run.kind == RunKind::Coordinating) {
+                let other;
+                let scope = if session.line == line { &rows } else { other = copy.rows(session.line)?; &other };
+                if crate::runs::due_stops(scope, &cap_releases, session.line, now_ms).is_some() {
+                    due_lines.insert(session.line);
+                }
+            }
+        }
         Ok(Seen {
-            cap_releases: crate::devs::main_releases(copy, &rows.lines)?,
+            cap_releases,
+            due_lines,
             product_cap: rows.product.cap_cents,
             agent: AgentShown { billing: rows.product.billing, ..AgentShown::of(&front.settings().tools, crate::runs::agent_set(copy)?.0.as_deref()) },
             tools: front.settings().tools.clone(),
@@ -658,7 +673,7 @@ impl Seen {
             change,
             docs: copy.docs(line)?,
             rows,
-            runs: wide(copy, kind::RUN)?,
+            runs,
             wakes: wide(copy, kind::WAKE)?,
             hold: wide::<Hold>(copy, kind::HOLD)?.into_iter().find(|hold| hold.to_ms.is_none()),
             stretch: wide(copy, kind::LIMIT)?.pop(),
@@ -989,7 +1004,7 @@ impl Seen {
 
     /// Unattended runs at work, on every line of the Product. One stopped where it was is not running.
     pub fn running(&self) -> u32 {
-        self.runs.iter().filter(|run| run.works_the_line() && run.state == RunState::Working && crate::runs::stopped_at_work(self, run).is_none()).count() as u32
+        self.runs.iter().filter(|run| run.works_the_line() && run.state == RunState::Running && crate::runs::stopped_at_work(self, run).is_none()).count() as u32
     }
 
     /// The checks made since a moment that speak of a Task: those of its loop
@@ -1107,7 +1122,7 @@ impl Seen {
             made_ms: line.made_ms,
             made_from,
             in_view: line.n == self.line,
-            running: self.runs.iter().filter(|run| run.line == line.n && run.works_the_line() && run.state == RunState::Working && crate::runs::stopped_at_work(self, run).is_none()).count() as u32,
+            running: self.runs.iter().filter(|run| run.line == line.n && run.works_the_line() && run.state == RunState::Running && crate::runs::stopped_at_work(self, run).is_none()).count() as u32,
             waiting_for_room: line.state == LineState::Live && self.waiting_for_room.contains(&line.n),
             behind: self.behind.get(&line.n).cloned(),
             chosen: line.chosen.as_ref().map(|chosen| LineChosen {

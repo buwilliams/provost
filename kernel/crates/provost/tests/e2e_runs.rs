@@ -55,7 +55,7 @@ fn his_resume_starts_a_session_that_takes_the_feature_lands_it_and_ends_with_not
     // The runs are read once they have all ended and stay so.
     let settled = std::cell::RefCell::new(Vec::new());
     wait("the Feature to be done and every run ended", &serving, || {
-        let ended = |runs: &[Value]| !runs.is_empty() && runs.iter().all(|run| run["state"] == "ended");
+        let ended = |runs: &[Value]| !runs.is_empty() && runs.iter().all(|run| run["end"].is_object());
         let first = runs(&scratch, &cookie);
         if !ended(&first) || scratch.read(&cookie, "/api/place?product=pebble&thing=FEA-1")["page"]["thing"]["status"] != "done" {
             return false;
@@ -70,6 +70,7 @@ fn his_resume_starts_a_session_that_takes_the_feature_lands_it_and_ends_with_not
     // No run of Provost's was made for the Task or the Feature: the line's session did the work.
     let shown: Vec<(&str, &str, &str)> = all.iter().map(|run| (run["kind"].as_str().unwrap(), run["end"]["how"].as_str().unwrap(), run["end"]["turn"].as_str().unwrap_or("-"))).collect();
     assert!(shown.iter().all(|run| run == &("coordinating", "turn", "nothing_ready")), "{shown:?}");
+    assert!(all.iter().all(|run| run["state"] == "finished"));
     let worker = &all[0];
     assert_eq!((&worker["cost_cents"], &worker["machine"]["id"], &worker["attempts"]), (&json!(10), &json!("here"), &json!(1)), "{worker}");
 
@@ -122,13 +123,13 @@ fn a_kernel_killed_with_a_session_in_flight_ends_the_leftover_and_resumes_it_at_
 
     // The next start ends the leftover and resumes the session by its id; the stand-in then does its work at once.
     let mut serving = scratch.serve_with(&[("PROVOST_AGENT", &agent)]);
-    wait("the run to finish", &serving, || runs(&scratch, &cookie).iter().any(|run| run["id"] == id.as_str() && run["state"] == "ended"));
+    wait("the run to finish", &serving, || runs(&scratch, &cookie).iter().any(|run| run["id"] == id.as_str() && run["state"] == "finished"));
     let resumed = runs(&scratch, &cookie).into_iter().find(|run| run["id"] == id.as_str()).unwrap();
     assert_eq!((&resumed["end"]["how"], &resumed["attempts"], &resumed["session"]), (&json!("turn"), &json!(2), &json!(session)));
     assert_eq!(carrying(), 0, "nothing of the run is left");
     let detail = scratch.read(&cookie, &format!("/api/run?product=pebble&run={id}"));
     assert!(detail["package"]["text"].as_str().unwrap().contains("### You were cut off"), "{}", detail["package"]["text"]);
-    wait("every run to end", &serving, || runs(&scratch, &cookie).iter().all(|run| run["state"] == "ended"));
+    wait("every run to end", &serving, || runs(&scratch, &cookie).iter().all(|run| run["end"].is_object()));
     serving.stop();
 }
 
@@ -170,8 +171,8 @@ fn a_kernel_killed_with_an_antigravity_session_in_flight_puts_the_repositorys_ow
 
     // The next start resumes the session, which does its work; when it has ended the file is the repository's own.
     let mut serving = scratch.serve_with(&[("PROVOST_AGENT", &agent)]);
-    wait("the run to finish", &serving, || runs(&scratch, &cookie).iter().any(|run| run["id"] == id.as_str() && run["state"] == "ended"));
-    wait("every run to end", &serving, || runs(&scratch, &cookie).iter().all(|run| run["state"] == "ended"));
+    wait("the run to finish", &serving, || runs(&scratch, &cookie).iter().any(|run| run["id"] == id.as_str() && run["state"] == "finished"));
+    wait("every run to end", &serving, || runs(&scratch, &cookie).iter().all(|run| run["end"].is_object()));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), theirs, "letter for letter, and never the killed session's with its token");
     assert_eq!(git(&copy, &["status", "--porcelain", "--", ".agents"]), "");
     assert!(git(&copy, &["ls-files", "-v", "--", ".agents"]).starts_with("H "), "counted by git again");

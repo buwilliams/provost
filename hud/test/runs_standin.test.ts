@@ -87,7 +87,7 @@ describe("the stand-in's runs of one thing, before anything is changed", () => {
     expect(await ids("product=lantern&thing=FEA-8&state=live")).toEqual([]);
     // The row of an ended session still goes out with no Features: it has no pass open.
     const rows = (await runs("product=lantern&thing=FEA-8")).runs;
-    expect(rows.every((row) => row.state === "ended" && (row.features ?? []).length === 0)).toBe(true);
+    expect(rows.every((row) => row.state === "finished" && (row.features ?? []).length === 0)).toBe(true);
   });
 
   it("an Outcome's are those of its Features and their Tasks", async () => {
@@ -152,7 +152,7 @@ describe("the stand-in's runs of one thing, after a run ends", () => {
     expect(await ids("product=lantern&thing=OUT-2&state=ended")).toEqual(["RUN-7", "RUN-5", "RUN-3"]);
     expect(await ids("product=lantern&thing=REL-2&state=ended")).toEqual(["RUN-7", "RUN-5", "RUN-3"]);
     const row = (await runs("product=lantern&thing=FEA-10")).runs[0]!;
-    expect(row.state).toBe("ended");
+    expect(row.state).toBe("stopped");
     expect(row.features ?? []).toEqual([]);
   });
 });

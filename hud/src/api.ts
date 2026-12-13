@@ -716,8 +716,8 @@ export interface DevChanged {
 
 /** conversation: a turn of Provost's judgement on his words. */
 export type RunKind = "worker" | "coordinating" | "conversation" | "terminal" | "study" | "formalize";
-/** stalled: its machine is heard and the run is silent past its limit; not_heard: its machine's runner is not heard. */
-export type RunState = "waiting" | "working" | "stalled" | "not_heard" | "ended";
+/** The kernel supplies the state separately from the reason and any live warning. */
+export type RunState = "waiting" | "running" | "paused" | "finished" | "stopped" | "failed";
 export type WaitingFor = "room" | "spacing" | "pause" | "halt" | "stretch_limit" | "product_cap" | "due" | "record" | "disk" | "machine" | "first_build" | "subscription";
 export type RunHow =
   | "finished"
@@ -760,7 +760,8 @@ export interface RunRow {
   role: string | null;
   machine: MachineRef;
   state: RunState;
-  /** Only while state is "waiting". */
+  warning?: "stalled" | "not_heard";
+  /** Why the Run is waiting or paused. */
   waiting_for: WaitingFor | null;
   /** The limit it waits on, where that is one with a number: "4 starts a minute", "2 runs at once". */
   waiting_limit?: string | null;
@@ -1827,7 +1828,54 @@ function address(name: string, query: Query): string {
   return "/api/" + name + (tail ? "?" + tail : "");
 }
 
-async function answer<T>(response: Response): Promise<T> {
+// A running 0.7.0 server can pick up a new HUD before its next restart.
+// Translate its old wire values here so a closed Run never acquires live controls.
+// Current kernels already send the final state, including the reason for any hold.
+function legacyRun(row: { state: string } & Partial<Pick<RunRow, "warning" | "waiting_for" | "end">>) {
+  switch (row.state) {
+    case "stalled":
+    case "not_heard":
+      row.warning = row.state;
+      row.state = "running";
+      break;
+    case "working":
+      row.state = "running";
+      break;
+    case "waiting":
+      if (row.waiting_for && ["pause", "halt", "stretch_limit", "product_cap", "due"].includes(row.waiting_for)) row.state = "paused";
+      break;
+    case "ended": {
+      const how = row.end?.how;
+      if (how === "finished" || how === "turn") row.state = "finished";
+      else if (how === "not_signed_in") row.state = row.end?.at_its_limit ? "stopped" : "failed";
+      else if (how && ["crashed", "would_not_start", "stalled", "machine_lost", "said_nothing"].includes(how)) row.state = "failed";
+      else row.state = "stopped";
+    }
+  }
+}
+
+function legacyRuns(name: string, body: unknown) {
+  if (name === "runs") (body as Runs).runs?.forEach(legacyRun);
+  if (name === "run") legacyRun((body as RunRead).run);
+  if (name === "terminal/open") legacyRun((body as TerminalOpened).terminal);
+  if (name === "leaving") {
+    const leaving = body as Leaving;
+    leaving.goes_on?.forEach(legacyRun);
+    leaving.terminals?.forEach(legacyRun);
+  }
+  if (name === "place") {
+    const page = (body as { page?: Partial<ProductPage> }).page;
+    page?.runs?.forEach(legacyRun);
+    page?.terminals?.forEach(legacyRun);
+    for (const ref of [page?.bring?.study, page?.bring?.formalize]) {
+      if (!ref) continue;
+      if (String(ref.state) === "ended") ref.state = page?.runs?.find(row => row.id === ref.run)?.state ?? "stopped";
+      legacyRun(ref);
+    }
+  }
+}
+
+async function answer<T>(name: string, response: Response): Promise<T> {
   if (response.status === 401) {
     browser.go("/signin?next=" + encodeURIComponent(browser.here()));
     throw new ApiError(401, "not_signed_in", "You are not signed in.");
@@ -1838,7 +1886,10 @@ async function answer<T>(response: Response): Promise<T> {
   } catch {
     throw new ApiError(response.status, "unreadable", "The kernel's answer could not be read (status " + response.status + ").");
   }
-  if (response.ok) return body as T;
+  if (response.ok) {
+    legacyRuns(name, body);
+    return body as T;
+  }
   const error = (body as { error?: { code?: ErrorCode; message?: string; detail?: Record<string, unknown> } }).error;
   if (!error || typeof error.code !== "string" || typeof error.message !== "string") {
     throw new ApiError(response.status, "unreadable", "The kernel refused without saying why (status " + response.status + ").");
@@ -1856,12 +1907,13 @@ async function send(input: string, init: RequestInit): Promise<Response> {
 
 /** A read: GET /api/<name> with its query. */
 export async function read<T>(name: string, query: Query = {}): Promise<T> {
-  return answer<T>(await send(address(name, query), { method: "GET", headers: { Accept: "application/json" } }));
+  return answer<T>(name, await send(address(name, query), { method: "GET", headers: { Accept: "application/json" } }));
 }
 
 /** A change: POST /api/<name> with a JSON body and a fresh Idempotency-Key. */
 export async function change<T>(name: string, body: object): Promise<T> {
   return answer<T>(
+    name,
     await send("/api/" + name, {
       method: "POST",
       headers: {

@@ -35,7 +35,7 @@
     "name": "this machine",
     "here": true
    },
-   "state": "working",
+   "state": "running",
    "waiting_for": null,
    "made_ms": "2026-03-21T11:40Z",
    "started_ms": "2026-03-21T11:40Z",
@@ -69,7 +69,8 @@
     "name": "the loft",
     "here": false
    },
-   "state": "not_heard",
+   "state": "running",
+   "warning": "not_heard",
    "waiting_for": null,
    "made_ms": "2026-03-21T09:40Z",
    "started_ms": "2026-03-21T09:41Z",
@@ -138,7 +139,7 @@
     "name": "this machine",
     "here": true
    },
-   "state": "working",
+   "state": "running",
    "waiting_for": null,
    "made_ms": "2026-03-21T11:55Z",
    "started_ms": "2026-03-21T11:56Z",
@@ -176,7 +177,8 @@
     "name": "this machine",
     "here": true
    },
-   "state": "stalled",
+   "state": "running",
+   "warning": "stalled",
    "waiting_for": null,
    "made_ms": "2026-03-21T11:20Z",
    "started_ms": "2026-03-21T11:21Z",
@@ -213,7 +215,7 @@
     "name": "this machine",
     "here": true
    },
-   "state": "ended",
+   "state": "finished",
    "waiting_for": null,
    "made_ms": "2026-03-20T09:02Z",
    "started_ms": "2026-03-20T09:03Z",
@@ -252,7 +254,7 @@
     "name": "this machine",
     "here": true
    },
-   "state": "ended",
+   "state": "failed",
    "waiting_for": null,
    "made_ms": "2026-03-20T08:10Z",
    "started_ms": "2026-03-20T08:11Z",
@@ -291,7 +293,7 @@
     "name": "this machine",
     "here": true
    },
-   "state": "ended",
+   "state": "finished",
    "waiting_for": null,
    "made_ms": "2026-03-20T08:05Z",
    "started_ms": "2026-03-20T08:05Z",
@@ -330,7 +332,7 @@
     "name": "this machine",
     "here": true
    },
-   "state": "ended",
+   "state": "failed",
    "waiting_for": null,
    "made_ms": "2026-03-19T13:00Z",
    "started_ms": "2026-03-19T13:01Z",

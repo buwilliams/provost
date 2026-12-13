@@ -77,10 +77,10 @@ export function WorkStrip(props: { product: string; productHref: string; work: W
     const what = short.what === "product_cap" ? "budget" : short.what === "due" ? "due date" : "your limit for this stretch";
     const href = short.what === "stretch_limit" ? pageUnder(props.productHref, "limits") : at !== null ? budgetHref(at.href) : null;
     const words = what + (short.what !== "stretch_limit" && at !== null ? " of " + at.name : "") + " reached";
-    figures.push({ key: "short", label: "Stopped", loud: true, value: href !== null ? <a class="tobudget" href={href}>{words}</a> : words });
+    figures.push({ key: "short", label: "Paused", loud: true, value: href !== null ? <a class="tobudget" href={href}>{words}</a> : words });
   }
   figures.push({ key: "running", label: "Running", value: String(work.running) });
-  if (work.waiting > 0 && work.hold === "none") figures.push({ key: "starting", label: "Starting", value: String(work.waiting) });
+  if (work.waiting > 0 && work.hold === "none") figures.push({ key: "waiting", label: "Waiting", value: String(work.waiting) });
   if (work.owed.ready > 0) figures.push({ key: "ready", label: "Features ready", value: String(work.owed.ready) });
   if (work.again_at_ms !== null) figures.push({ key: "next", label: "Next session", value: timeOf(work.again_at_ms, props.zone) });
   if (work.owed.idle_sessions >= 2) figures.push({ key: "idle", label: "Settled nothing", loud: true, value: "the last " + work.owed.idle_sessions + " sessions" });

@@ -140,7 +140,7 @@ describe("a run's page, live", () => {
     expect(again).not.toHaveBeenCalled();
     expect(root.querySelector("[data-section=commands] .sech .n")?.textContent).toBe("5 events");
     // The same answer carries the run's row: the head follows it.
-    expect(root.querySelector(".hd .state")?.textContent).toBe("at work, 4 min, running: npm test");
+    expect(root.querySelector(".hd .state")?.textContent).toBe("Running · 4 min · npm test");
     live.stop();
   });
 
@@ -160,7 +160,7 @@ describe("a run's page, live", () => {
     expect(root.querySelectorAll("button.halt").length).toBe(1);
     expect(root.querySelector("[data-section=commands] .lv")?.textContent).toBe("live");
     source.say("run", { product: "lantern", run: "RUN-7", seq: 4, moved: true });
-    await vi.waitFor(() => expect(root.querySelector(".hd .state")?.textContent).toBe("ended, finished"));
+    await vi.waitFor(() => expect(root.querySelector(".hd .state")?.textContent).toBe("Finished"));
     expect(k.asked).toEqual(["/api/run?product=lantern&run=RUN-7&after=3&limit=2000"]);
     expect(root.querySelectorAll("button.halt").length).toBe(0);
     expect(root.querySelector("[data-section=commands] .lv")).toBeNull();
@@ -168,7 +168,7 @@ describe("a run's page, live", () => {
     render(<Whole def={runPage} data={runRead({ run: ended(7, "finished", { cost_cents: 37 }), events_total: 4 })} route={onRun} again={() => {}} />, root);
     await tick();
     expect(root.querySelector("dl.runfacts")?.textContent).toContain("$0.37");
-    expect(root.querySelector(".hd .state")?.textContent).toBe("ended, finished");
+    expect(root.querySelector(".hd .state")?.textContent).toBe("Finished");
     expect(k.asked.length).toBe(1);
     live.stop();
   });
@@ -186,7 +186,7 @@ describe("a run's page, live", () => {
     expect(root.querySelector("[data-section=commands]")).toBeNull();
     upTo = 4;
     source.say("run", { product: "lantern", run: "RUN-7", seq: 4, moved: false });
-    await vi.waitFor(() => expect(root.querySelector(".hd .state")?.textContent).toBe("at work, 4 min, running: step 4"));
+    await vi.waitFor(() => expect(root.querySelector(".hd .state")?.textContent).toBe("Running · 4 min · step 4"));
     expect(k.asked).toEqual(["/api/run?product=lantern&run=RUN-7&after=3&limit=2000"]);
     // A press on a tab is a move: the frame draws the same page at the tab's address, with its own read done again
     // (the first three events only, as the kernel gives a whole read). What was held is kept.

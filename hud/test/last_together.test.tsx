@@ -199,9 +199,9 @@ describe("work that is owed", () => {
   it("where a budget, his limit or a date is reached, the first figure says what is reached", () => {
     const owed = { ready: 1, his: 0, stopped: 0, idle_sessions: 0, last_end_ms: null };
     const release = { id: "REL-1", name: "First throw", href: "/p/lantern/r/REL-1" };
-    expect(figures(work({ owed, short: { what: "product_cap", release } }))[0]).toBe("Stopped: budget of First throw reached");
-    expect(figures(work({ owed, short: { what: "stretch_limit", release: null } }))[0]).toBe("Stopped: your limit for this stretch reached");
-    expect(figures(work({ owed: { ...owed, ready: 0, stopped: 2 }, short: { what: "due", release } }))[0]).toBe("Stopped: due date of First throw reached");
+    expect(figures(work({ owed, short: { what: "product_cap", release } }))[0]).toBe("Paused: budget of First throw reached");
+    expect(figures(work({ owed, short: { what: "stretch_limit", release: null } }))[0]).toBe("Paused: your limit for this stretch reached");
+    expect(figures(work({ owed: { ...owed, ready: 0, stopped: 2 }, short: { what: "due", release } }))[0]).toBe("Paused: due date of First throw reached");
   });
 
   it("names the Features the agents parked, which nothing starts again by itself", () => {
@@ -219,7 +219,7 @@ describe("work that is owed", () => {
   });
 
   it("says a sign-in that ran out as that, loud, and not as a crash", () => {
-    expect(endWords("not_signed_in", null)).toBe("ended: the agent tool is not signed in on this machine");
+    expect(endWords("not_signed_in", null)).toBe("agent tool is not signed in on this machine");
     expect(loud(ended(4, "not_signed_in"))).toBe(true);
   });
 

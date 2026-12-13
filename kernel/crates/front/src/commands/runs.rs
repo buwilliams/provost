@@ -5,7 +5,7 @@ use crate::list::{opt, CommandKind, CommandSpec, FieldType, Who, LINE};
 use crate::path::{Call, Front};
 use crate::refusal::Refusal;
 use crate::runs::RunRow;
-use provost_model::{id_number, kind, kind_of_id, Run, RunKind};
+use provost_model::{id_number, kind, kind_of_id, Run, RunKind, RunState};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -20,7 +20,7 @@ inventory::submit! {
             LINE,
             opt("thing", FieldType::Id, "only runs of this Outcome, Release, Feature or Task"),
             opt("kind", FieldType::Text, "worker, coordinating or terminal"),
-            opt("state", FieldType::Text, "live (not ended), ended, or all; all with none"),
+            opt("state", FieldType::Text, "waiting, running, paused, finished, stopped or failed. Groups: live, ended, all (default)"),
             opt("limit", FieldType::Number, "how many, 1 to 200; 50 with none"),
             opt("before", FieldType::Id, "only runs made before this run, for the next page"),
         ],
@@ -41,6 +41,7 @@ enum Which {
     Live,
     Ended,
     All,
+    State(RunState),
 }
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
@@ -52,13 +53,27 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         None | Some("all") => Which::All,
         Some("live") => Which::Live,
         Some("ended") => Which::Ended,
-        Some(_) => return Err(Refusal::invalid("state", "\"state\" is live, ended or all")),
+        Some(value) => {
+            let state = serde_json::from_value::<RunState>(json!(value))
+                .ok().filter(|state| crate::acts::word(state) == value)
+                .ok_or_else(|| Refusal::invalid("state", "Use waiting, running, paused, finished, stopped, failed, live, ended or all"))?;
+            Which::State(state)
+        }
     };
     let limit = match call.input.get("limit") {
         None => 50,
         Some(limit) => limit.as_u64().filter(|limit| (1..=200).contains(limit)).ok_or_else(|| Refusal::invalid("limit", "\"limit\" is a whole number from 1 to 200"))? as usize,
     };
-    let passes = |run: &Run| of_kind.is_none_or(|kind| run.kind == kind) && (which == Which::All || (which == Which::Ended) == run.ended());
+    // A hold can make either a queued or a running Run appear paused. Match
+    // the state of the projected row before counting it towards a page.
+    let passes = |run: &Run| of_kind.is_none_or(|kind| run.kind == kind) && match which {
+        Which::All => true,
+        Which::Live => !run.ended(),
+        Which::Ended => run.ended(),
+        Which::State(state) if state.ended() => state == run.state,
+        Which::State(_) => !run.ended(),
+    };
+    let matches_state = |row: &RunRow| !matches!(which, Which::State(state) if row.state != state);
 
     let Some(product) = call.text("product") else {
         if let Some(field) = ["thing", "line", "before"].into_iter().find(|field| call.input.contains_key(*field)) {
@@ -72,6 +87,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 front.run_rows(store, &seen)?.rows(passes)
             })?);
         }
+        rows.retain(matches_state);
         rows.sort_by(|a, b| b.made_ms.cmp(&a.made_ms).then_with(|| a.product.id.cmp(&b.product.id)).then_with(|| id_number(&b.id).cmp(&id_number(&a.id))));
         let more = rows.len() > limit;
         rows.truncate(limit);
@@ -128,8 +144,18 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             .filter(|run| on_line.is_none_or(|line| run.line == line) && before.is_none_or(|before| id_number(&run.id) < before))
             .collect();
         found.sort_by_key(|run| std::cmp::Reverse(id_number(&run.id)));
-        let more = found.len() > limit;
-        let runs = found.into_iter().take(limit).map(|run| rows.row(run)).collect::<Result<Vec<_>, _>>()?;
+        let mut runs = Vec::new();
+        for run in found {
+            let row = rows.row(run)?;
+            if matches_state(&row) {
+                runs.push(row);
+                if runs.len() > limit {
+                    break;
+                }
+            }
+        }
+        let more = runs.len() > limit;
+        runs.truncate(limit);
         Ok(Runs { frame: seen.frame(&At::Product), runs, more })
     })?;
     serde_json::to_value(answer).map_err(Refusal::internal)

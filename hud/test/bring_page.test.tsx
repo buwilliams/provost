@@ -51,7 +51,7 @@ describe("what Provost is doing with it", () => {
   });
 
   it("studying: he has done his part, his words are quoted, and the first step is the one at work, with its run", () => {
-    draw(bring({ state: "studying", study: { run: "RUN-1", href: "/p/thimble/run/RUN-1", state: "working" }, formalize: null, brought: null, judged_doc: null, counts: [], found: [] }));
+    draw(bring({ state: "studying", study: { run: "RUN-1", href: "/p/thimble/run/RUN-1", state: "running" }, formalize: null, brought: null, judged_doc: null, counts: [], found: [] }));
     expect(text(".hd .kind")).toEqual(["Product · being brought in"]);
     expect(text(".hd h1")).toEqual(["Provost is studying Thimble"]);
     expect(text(".hd .one")).toEqual(["You have done your part: you said where it is and what you want. Nothing is asked of you meanwhile, and nothing in the product itself is changed."]);
@@ -60,17 +60,17 @@ describe("what Provost is doing with it", () => {
     expect(text(".steps3 > div .k")).toEqual(["now", "then", "then"]);
     expect(root.querySelectorAll(".steps3 > div.now").length).toBe(1);
     expect(root.querySelector(".steps3 > div.now")?.getAttribute("data-step")).toBe("study");
-    expect([...root.querySelectorAll(".steps3 a.run")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["RUN-1 · at work", "/p/thimble/run/RUN-1"]]);
+    expect([...root.querySelectorAll(".steps3 a.run")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["RUN-1 · Running", "/p/thimble/run/RUN-1"]]);
     expect(text(".btns span")).toEqual(["It is a row among your Products meanwhile."]);
     expect(root.querySelector("button.right")).toBeNull();
   });
 
   it("formalizing: the second step is the one at work, and both runs are linked", () => {
-    draw(bring({ state: "formalizing", formalize: { run: "RUN-2", href: "/p/thimble/run/RUN-2", state: "working" }, brought: null }));
+    draw(bring({ state: "formalizing", formalize: { run: "RUN-2", href: "/p/thimble/run/RUN-2", state: "running" }, brought: null }));
     expect(text(".hd h1")).toEqual(["Provost is formalizing Thimble"]);
     expect(text(".steps3 > div .k")).toEqual(["done", "now", "then"]);
     expect(root.querySelector(".steps3 > div.now")?.getAttribute("data-step")).toBe("formalize");
-    expect(text(".steps3 a.run")).toEqual(["RUN-1 · ended", "RUN-2 · at work"]);
+    expect(text(".steps3 a.run")).toEqual(["RUN-1 · Finished", "RUN-2 · Running"]);
   });
 
   it("a Product from a spec: the first box reads 'Reads your spec', and nothing is said of a product being changed", () => {
@@ -78,7 +78,7 @@ describe("what Provost is doing with it", () => {
     expect(text(".hd .kind")).toEqual(["Product · being started"]);
     expect(text(".hd .one")).toEqual(["You have done your part: you said what it is. Nothing is asked of you meanwhile."]);
     expect(text(".steps3 > div b")).toEqual(["Reads your spec", "Formalizes it", "Configures it"]);
-    expect(text(".steps3 a.run")).toEqual(["RUN-1 · starting"]);
+    expect(text(".steps3 a.run")).toEqual(["RUN-1 · Waiting"]);
   });
 
   it("could not: the reason in plain words, loud, and what is asked of him", () => {

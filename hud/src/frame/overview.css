@@ -237,8 +237,8 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 .main .collection th{background:var(--paper-warm)}
 .main .collection td .badge{font:600 12px var(--sans);padding:4px 9px;background:var(--paper);border-radius:5px;display:inline-block;white-space:nowrap}
 .main .badge:first-letter{text-transform:uppercase}
-.main .collection .badge:is([data-value=done],[data-value=met],[data-value=Achieved]){background:var(--added);color:var(--trend)}
-.main .collection .badge:is([data-value=Missed],[data-value="Holding up work"],[data-value=parked]){background:var(--accbg);color:var(--acc)}
+.main .collection .badge:is([data-value=done],[data-value=finished],[data-value=met],[data-value=Achieved]){background:var(--added);color:var(--trend)}
+.main .collection .badge:is([data-value=Missed],[data-value=failed],[data-value="Holding up work"],[data-value=parked]){background:var(--accbg);color:var(--acc)}
 .main .finders{gap:8px}
 .main .finders input{font:600 14px var(--sans);width:clamp(194px,20vw,280px);padding:8px 11px}
 .main .collection .tablebox{margin-bottom:16px;overflow-x:auto}

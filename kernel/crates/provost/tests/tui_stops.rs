@@ -46,7 +46,7 @@ fn session_at_work(scratch: &Scratch, cookie: &str, serving: &Serving, command: 
 }
 
 fn all_ended(scratch: &Scratch, cookie: &str, serving: &Serving) {
-    wait("every run ended", serving, || runs(scratch, cookie).iter().all(|run| run["state"] == "ended"));
+    wait("every run ended", serving, || runs(scratch, cookie).iter().all(|run| run["end"].is_object()));
 }
 
 /// The screen as one run of words: its lines joined, so that a sentence folded over two lines is found.
@@ -183,7 +183,7 @@ fn open_claude_code_here_opens_a_session_which_is_found_again_by_numbers_and_end
     walk.open_item("End it");
     walk.sees(" 1 Yes, ").sees(" 2 No");
     walk.keys("1");
-    wait("the session ended", &serving, || runs(&scratch, &cookie).iter().any(|run| run["id"] == terminal.as_str() && run["state"] == "ended"));
+    wait("the session ended", &serving, || runs(&scratch, &cookie).iter().any(|run| run["id"] == terminal.as_str() && run["end"].is_object()));
     scratch.his_ok(&cookie, "/api/halt", json!({ "product": "thimble" }));
     all_ended(&scratch, &cookie, &serving);
 }

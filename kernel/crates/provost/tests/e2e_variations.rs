@@ -90,7 +90,7 @@ impl World {
 
     /// Every run has ended, and that is still so a moment later.
     fn quiet(&self) {
-        let ended = || self.read(&format!("/api/runs?product={LANTERN}&limit=200"))["runs"].as_array().unwrap().iter().all(|run| run["state"] == "ended");
+        let ended = || self.read(&format!("/api/runs?product={LANTERN}&limit=200"))["runs"].as_array().unwrap().iter().all(|run| run["end"].is_object());
         self.wait("every run to end", || {
             if !ended() {
                 return false;

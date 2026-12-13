@@ -51,7 +51,7 @@ pub(crate) fn recover(runner: &Arc<Runner>) {
                     runner.trouble(&run.id, format!("{product} {}: the terminal a restart left could not be ended: {refusal}", run.id));
                 }
             }
-            (_, RunState::Working) if run.attempts >= runner.tuning.tries => {
+            (_, RunState::Running) if run.attempts >= runner.tuning.tries => {
                 let note = Some("cut off by a restart of Provost after its last attempt".to_owned());
                 match front.run_ended(&product, &run.id, RunHow::Crashed, None, note) {
                     Ok(ended) => wake::after_end(runner, &product, &ended),
@@ -60,8 +60,8 @@ pub(crate) fn recover(runner: &Arc<Runner>) {
             }
             // His pause stands, or a budget, a limit of his or a due date is reached: what it stopped stays
             // stopped, and goes on when that is no longer so (`Runner::go_on`).
-            (_, RunState::Working) if runner.stands_stopped(&product, &run.id) => {}
-            (_, RunState::Working) => {
+            (_, RunState::Running) if runner.stands_stopped(&product, &run.id) => {}
+            (_, RunState::Running) => {
                 // Its session began if the tool was ever heard; for a tool that numbers its own sessions, only
                 // if that number reached the run's row (`Runner::choose`, by the tool's row).
                 let began = front.stream_seq(&product, &run.id).is_ok_and(|seq| seq > 0);

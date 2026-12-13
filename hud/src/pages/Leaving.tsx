@@ -3,11 +3,11 @@
 // Every figure is the kernel's, from `leaving`.
 
 import { read } from "../api";
-import type { Leaving, LeavingStop, MachineRow, Work } from "../api";
+import type { Leaving, LeavingStop, MachineRow, RunState, Work } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
 import { money, recordWords, stampOf, timeOf } from "../format";
 import { tabHref } from "../parts/head";
-import { RunTable, endWords } from "../parts/runs";
+import { RunTable, countWords, endWords } from "../parts/runs";
 import { Section } from "../parts/Section";
 import { WorkButtons, WorkStrip } from "../parts/work";
 import { pageUnder, productTab, withLine } from "../router";
@@ -108,11 +108,11 @@ export function stopWords(stop: LeavingStop, data: { work?: Work }, zone: string
   }
 }
 
-/** What the line's session last came to, and when the next starts. `now`: a session not ended is running, starting, or stopped where it was. */
-export function turnWords(work: Work, zone: string, now: "running" | "starting" | "stopped" = "running"): string {
+/** What the line's session last came to, and when the next starts. */
+export function turnWords(work: Work, zone: string, now: RunState = "running"): string {
   const c = work.coordinating;
   const said: string[] = [];
-  if (c.at_work !== null) said.push(now === "stopped" ? "The session is stopped where it was (" + c.at_work + ")." : now === "starting" ? "The session is starting (" + c.at_work + ")." : "The session is running now (" + c.at_work + ").");
+  if (c.at_work !== null) said.push("The session is " + now + " (" + c.at_work + ").");
   if (c.last !== null) {
     said.push("The last session (" + c.last.run + ", " + stampOf(c.last.ended_ms, zone) + "): " + endWords(c.last.how, c.last.turn) + "." + (c.last.note !== null ? " It said: " + c.last.note : ""));
   } else if (c.at_work === null) said.push("No session has run yet.");
@@ -214,7 +214,7 @@ function View(props: PageProps<Leaving>) {
   const thrashing = thrash.figure === "Thrashing";
   // A session that a budget, a limit, a due date or your pause stopped is not among what goes on.
   const session = data.goes_on.find((row) => row.id === work.coordinating.at_work);
-  const turnNow = session === undefined ? "stopped" : session.state === "waiting" ? "starting" : "running";
+  const turnNow = session?.state ?? "paused";
   const holding = data.stops.filter((stop) => stop.holds_now).map((stop) => stopWords(stop, data, zone).name.toLowerCase());
   const stopsFact = data.stops.length === 0 ? "nothing given" : holding.length > 0 ? "paused now by: " + holding.join(", ") : data.stops.length + ", nearest first";
   const leftFact = left === null ? "no budget set" : left.room_cents < 0 ? "over the nearest budget by " + money(-left.room_cents) : money(left.room_cents) + " left";
@@ -230,11 +230,11 @@ function View(props: PageProps<Leaving>) {
       <p class={"verdict " + (pausedInFlight(data) ? "paused" : data.verdict)}>
         {verdictWords(data, zone, frame.agent?.billing === "subscription")}
       </p>
-      <Section page={PAGE} name="goes" title="Current work" fact={data.goes_on.length === 0 ? "nothing is running" : data.goes_on.length + " running, every line"}>
+      <Section page={PAGE} name="goes" title="Current work" fact={data.goes_on.length === 0 ? "nothing is running" : countWords(data.goes_on) + " across all variations"}>
         <div class="card goes">
           {/* Where the work stands, as figures: no sentence of it is said on any page (item 262). */}
           <WorkStrip product={product.id} productHref={base} work={work} zone={zone} again={props.again} />
-          {data.goes_on.length === 0 ? <p class="fine first">No session or agent is running or starting.</p> : <RunTable rows={data.goes_on} now={frame.now_ms} zone={zone} again={props.again} />}
+          {data.goes_on.length === 0 ? <p class="fine first">No session or agent is running or waiting.</p> : <RunTable rows={data.goes_on} now={frame.now_ms} zone={zone} again={props.again} />}
           <p class="next">
             <b>Ready next</b>
             {data.ready.length === 0

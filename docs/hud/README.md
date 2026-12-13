@@ -18,6 +18,15 @@ In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes
 
 **Activity** shows what changed. Select an entry to inspect the details. **Runs** shows one short update per Run. Open a Run for the full report and the Features it covered.
 
+| Run state | What it means |
+| --- | --- |
+| Waiting | Provost will start or retry when it can. A subscription reset is one example. |
+| Running | The session is underway. Look in Latest update for warnings about silence or an unreachable machine. |
+| Paused | A pause, budget, spending limit or due date is holding work. Resume the Product or adjust the limit to continue. |
+| Finished | The Run completed its job. A coordinator can finish a turn while Features are still in progress. |
+| Stopped | Work ended early or the session was closed. Open the Run to see why. |
+| Failed | The Run could not start, crashed, lost its machine or ended without a required result. Open the Run to see what happened. |
+
 Use the arrow beside **Products** to find coding agent sessions, machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. To stop work across all Products, use **Stop all work** on the Products screen and confirm.
 
 The panel icon at the top right shows or hides the Agent. Drag the panel edge to resize it. The Agent selects the current record for you. Check or change the selection above the message box before sending.

@@ -35,12 +35,12 @@ fn a_halt_ends_the_sessions_whole_group_and_what_it_let_out_within_seconds() {
     assert_eq!(halted["halted"], json!([run]));
     // The facts say so at once; the processes follow within seconds.
     let ended = world.run(&run);
-    assert_eq!((ended.state, ended.end.unwrap().how), (RunState::Ended, RunHow::Halted));
+    assert_eq!((ended.state, ended.end.unwrap().how), (RunState::Stopped, RunHow::Halted));
     world.wait("every process of the run to be gone", || children.iter().all(|pid| !alive(*pid)));
     assert!(began.elapsed() < Duration::from_secs(5), "took {:?}", began.elapsed());
     // The Feature it had taken is still building: a halt parks nothing.
     assert_eq!(world.feature("FEA-1").status, FeatureStatus::Building);
-    world.wait("its row to say it is no longer alive", || world.row(&run)["state"] == "ended");
+    world.wait("its row to say it is no longer alive", || world.row(&run)["state"] == "stopped");
     world.settled();
 }
 
@@ -98,7 +98,7 @@ fn a_halt_of_the_whole_product_ends_everything_and_holds_it_until_he_resumes() {
     world.wait("it to take its Feature", || world.feature("FEA-1").status == FeatureStatus::Building);
     let halted = world.owner("halt", json!({ "product": PEBBLE })).unwrap();
     assert_eq!((&halted["halted"], &halted["held"]), (&json!([run]), &json!(true)));
-    world.wait("its process to be gone", || world.row(&run)["state"] == "ended" && world.runner.as_ref().is_some_and(|runner| provost_front::RunnerPort::live(runner.as_ref(), PEBBLE, &run).is_none()));
+    world.wait("its process to be gone", || world.row(&run)["state"] == "stopped" && world.runner.as_ref().is_some_and(|runner| provost_front::RunnerPort::live(runner.as_ref(), PEBBLE, &run).is_none()));
     // Held: nothing is woken, and nothing starts.
     std::thread::sleep(Duration::from_millis(400));
     assert_eq!(world.runs().len(), 1);
@@ -127,13 +127,13 @@ fn his_pause_stops_the_session_at_work_at_once_and_his_resume_goes_on_with_the_s
     assert_eq!((&paused["stopped"], &paused["goes_on"]), (&json!([session]), &json!([])), "{paused}");
     world.wait("its process to be stopped", || world.stream(&session).iter().any(|line| line.contains("paused by you")));
     std::thread::sleep(std::time::Duration::from_millis(1_500));
-    // Where he looks it reads as waiting on his pause, and Leaving does not call it work going on.
+    // The row is paused while the Run keeps its session for Resume.
     let row = world.row(&session);
-    assert_eq!((&row["state"], &row["waiting_for"]), (&json!("waiting"), &json!("pause")));
+    assert_eq!((&row["state"], &row["waiting_for"]), (&json!("paused"), &json!("pause")));
     let leaving = world.front.call(&provost_front::Caller::Owner, "leaving", json!({ "product": PEBBLE }), None, None).unwrap();
     assert_eq!((&leaving["verdict"], &leaving["work"]["running"], &leaving["stops"][0]["what"]), (&json!("nothing_runs"), &json!(0), &json!("pause")), "{leaving:#}");
     let stopped = world.run(&session);
-    assert_eq!((stopped.state, stopped.ended(), world.feature("FEA-1").status), (RunState::Working, false, FeatureStatus::Building), "stopped, not ended: {stopped:?}");
+    assert_eq!((stopped.state, stopped.ended(), world.feature("FEA-1").status), (RunState::Running, false, FeatureStatus::Building), "paused with a resumable session: {stopped:?}");
     assert!(!world.working_copy().join("fake-FEA-1.txt").exists(), "nothing was made while paused");
     assert_eq!(world.runs().len(), 1);
 
@@ -169,7 +169,7 @@ fn a_session_his_pause_stopped_and_he_then_halts_keeps_what_it_said_it_cost() {
     let halted = world.run(&session);
     assert_eq!((halted.ended(), halted.end.as_ref().unwrap().how, halted.cost_cents), (true, RunHow::Halted, Some(30)), "{halted:?}");
     std::thread::sleep(std::time::Duration::from_millis(500));
-    let working = world.runs().iter().filter(|run| run.state == RunState::Working).count();
+    let working = world.runs().iter().filter(|run| run.state == RunState::Running).count();
     assert_eq!(working, 0, "his pause stands: nothing else is at work: {:#?}", world.runs());
 }
 
@@ -188,7 +188,7 @@ fn a_session_that_ends_politely_at_the_interrupt_stays_stopped_and_is_resumed_as
     world.wait("its process to say it ended at the interrupt", || world.stream(&session.id).iter().any(|line| line.contains("error_during_execution")));
     std::thread::sleep(std::time::Duration::from_millis(1_500));
     let stopped = world.run(&session.id);
-    assert_eq!((stopped.state, stopped.ended(), world.row(&session.id)["waiting_for"].clone()), (RunState::Working, false, json!("pause")), "stopped, not ended: {stopped:?}");
+    assert_eq!((stopped.state, stopped.ended(), world.row(&session.id)["waiting_for"].clone()), (RunState::Running, false, json!("pause")), "paused with a resumable session: {stopped:?}");
     assert_eq!((world.runs().len(), stopped.cost_cents), (1, Some(7)), "what it said it cost at the interrupt is kept");
 
     world.owner("resume", json!({ "product": PEBBLE })).unwrap();

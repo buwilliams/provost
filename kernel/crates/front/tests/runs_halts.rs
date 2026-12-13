@@ -44,7 +44,7 @@ fn he_halts_one_run_then_everything_under_a_thing() {
     assert_eq!(one, json!({ "halted": ["RUN-2"], "terminals": [], "held": false, "devs_left_up": 0 }));
     let ended = stored_run(&world, PEBBLE, "RUN-2");
     let end = ended.end.unwrap();
-    assert_eq!((ended.state, end.how, end.note.as_deref(), ended.ended_ms), (RunState::Ended, RunHow::Halted, Some("halted by you"), Some(T0)));
+    assert_eq!((ended.state, end.how, end.note.as_deref(), ended.ended_ms), (RunState::Stopped, RunHow::Halted, Some("halted by you"), Some(T0)));
     let task = world.json(PEBBLE, "task", &land);
     assert_eq!((&task["state"], &task["result"]), (&json!("parked"), &json!("halted by you")));
     assert_eq!(stub.take(), ["changed pebble 1 halt", "end pebble RUN-2 Halted", "wake pebble 1 run_ended"]);
@@ -174,16 +174,46 @@ fn his_pause_starts_no_waiting_run_stops_the_one_at_work_and_ends_none() {
     let page = read(&world, "place", json!({ "product": PEBBLE }));
     assert_eq!((&page["page"]["work"]["hold"], &page["page"]["work"]["running"], &page["page"]["work"]["waiting"]), (&json!("paused"), &json!(0), &json!(0)));
     assert_eq!(row(&world, PEBBLE, &run)["waiting_for"], "pause");
-    assert_eq!((&row(&world, PEBBLE, &at_work)["state"], &row(&world, PEBBLE, &at_work)["waiting_for"]), (&json!("waiting"), &json!("pause")));
+    assert_eq!(row(&world, PEBBLE, &run)["state"], "paused");
+    let machines = read(&world, "machines", json!({}));
+    let here = &machines["machines"][0];
+    assert_eq!((&here["running"], &here["waiting"]), (&json!(0), &json!(0)));
+    for mut input in [json!({ "product": PEBBLE }), json!({})] {
+        input["state"] = json!("paused");
+        let paused = read(&world, "runs", input.clone());
+        assert_eq!(paused["runs"].as_array().unwrap().len(), 2);
+        input["state"] = json!("running");
+        assert!(read(&world, "runs", input)["runs"].as_array().unwrap().is_empty());
+    }
+    assert_eq!((&row(&world, PEBBLE, &at_work)["state"], &row(&world, PEBBLE, &at_work)["waiting_for"]), (&json!("paused"), &json!("pause")));
     stub.take();
     world.tick(60_000);
     world.owner("resume", json!({ "product": PEBBLE })).unwrap();
     // The session his pause stopped goes on where it was: no second one is woken beside it.
     assert_eq!(stub.take(), ["changed pebble 1 resume", "resume pebble"]);
     assert_eq!(world.front.gate(PEBBLE, &run).unwrap(), None);
+    let machines = read(&world, "machines", json!({}));
+    let here = &machines["machines"][0];
+    assert_eq!((&here["running"], &here["waiting"]), (&json!(1), &json!(1)));
     // With nothing paused or held, resume is his word to wake the line, and no more.
     let woken = world.owner("resume", json!({ "product": PEBBLE })).unwrap();
     assert_eq!((&woken["woken"], woken.get("hold_lifted")), (&json!(true), None));
+}
+
+#[test]
+fn a_deadline_on_a_variation_is_visible_in_the_products_and_global_run_lists() {
+    let (world, _) = world_with_stub();
+    pebble(&world);
+    world.owner("make", json!({ "product": PEBBLE, "kind": "variation", "of": "FEA-1", "words": "Try another approach" })).unwrap();
+    let run = id_of(&kernel(&world, "run start", json!({ "product": PEBBLE, "kind": "coordinating", "line": 2, "woke": "made" })).unwrap());
+    let due = world.thing::<provost_front::model::Release>(PEBBLE, "release", "REL-1").unwrap().due_end_ms.unwrap();
+    world.tick(due - world.front.now_ms());
+    for mut input in [json!({ "product": PEBBLE, "line": 2 }), json!({ "product": PEBBLE }), json!({})] {
+        input["state"] = json!("paused");
+        let rows = read(&world, "runs", input);
+        assert_eq!(rows["runs"][0]["id"], run);
+        assert_eq!(rows["runs"][0]["waiting_for"], "due");
+    }
 }
 
 #[test]

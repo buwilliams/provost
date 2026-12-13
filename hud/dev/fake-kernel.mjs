@@ -324,7 +324,8 @@ function docRef(p, name) {
 // ---- runs ----
 
 const unattended = (r) => r.kind !== "terminal";
-const going = (r) => r.state !== "ended";
+const going = (r) => ["waiting", "running", "paused"].includes(r.state);
+const paused = (p, r) => going(r) && unattended(r) && r.kind !== "conversation" && p.work.hold === "paused" && (r.state === "waiting" || r.machine.here);
 const numberOf = (r) => Number(r.id.split("-")[1]);
 
 /** A run's row as the contract gives it: its Product, its address, the Features a session has an agent at, the job it works, or the thing a terminal was opened at. */
@@ -338,6 +339,7 @@ function runRow(p, r) {
     // The model the tool named when it started; none before that, and none for a terminal.
     model: r.started_ms !== null && r.kind !== "terminal" ? "claude-made-up-1" : null,
     ...r,
+    ...(paused(p, r) ? { state: "paused", waiting_for: "pause", warning: undefined } : {}),
     product: { id: p.product.id, name: p.product.name, href: hrefOf(p) },
     href: hrefOf(p) + (r.kind === "terminal" ? "/terminal/" : "/run/") + r.id,
     task: link(r.task),
@@ -350,8 +352,8 @@ function runRow(p, r) {
 /** Work as it stands, counted in Features: the counts follow the rows; the rest is as the fixture or his commands left it. */
 function workOf(p) {
   const mine = p.runs.filter((r) => unattended(r) && r.line === 1);
-  // As the kernel says it: his pause stops what is at work where it is, so under a pause it waits and does not run.
-  const stopped = p.work.hold === "paused" ? mine.filter((r) => r.state === "working" || r.state === "stalled").length : 0;
+  // A pause holds the work in place. It is counted separately from queued Runs.
+  const active = mine.filter((r) => !paused(p, r));
   const left = p.features.filter((f) => f.status === "planned" || f.status === "building");
   const parked = p.features.filter((f) => f.status === "parked");
   // A Feature an ask of his holds: the ask is at it, or at its Release or Outcome, and no agent is at work on it.
@@ -363,8 +365,8 @@ function workOf(p) {
   const going_ = mine.find(going);
   return {
     ...p.work,
-    running: mine.filter((r) => r.state === "working" || r.state === "stalled").length - stopped,
-    waiting: mine.filter((r) => r.state === "waiting").length + stopped,
+    running: active.filter((r) => r.state === "running").length,
+    waiting: active.filter((r) => r.state === "waiting").length,
     coordinating: { ...p.work.coordinating, at_work: going_?.kind === "coordinating" ? going_.id : null },
     // `hold_from_start`: the halt is the one the Product was made with, and no work has started on it yet.
     hold_from_start: p.work.hold === "halted" && p.work.hold_from_start === true,
@@ -409,7 +411,7 @@ function runs(query) {
   const from = id ? [productOf(id)] : [...products.values()];
   const thing = query.get("thing");
   const state = query.get("state") ?? "all";
-  if (!["live", "ended", "all"].includes(state)) throw new Refusal(400, "invalid", "state is live, ended or all.", { field: "state" });
+  if (!["waiting", "running", "paused", "finished", "stopped", "failed", "live", "ended", "all"].includes(state)) throw new Refusal(400, "invalid", "Unknown Run state.", { field: "state" });
   const limit = Math.min(200, Math.max(1, Number(query.get("limit") ?? 50)));
   const before = query.get("before") ? Number(query.get("before").split("-")[1]) : Infinity;
   if (thing && !id) throw new Refusal(400, "invalid", "\"thing\" goes with one Product: which Product?", { field: "thing" });
@@ -422,10 +424,10 @@ function runs(query) {
       p.runs
         .filter((r) => !query.get("line") || r.line === Number(query.get("line")))
         .filter((r) => !query.get("kind") || r.kind === query.get("kind"))
-        .filter((r) => state === "all" || going(r) === (state === "live"))
         .filter(atThing)
         .filter((r) => numberOf(r) < before)
-        .map((r) => runRow(p, r)),
+        .map((r) => runRow(p, r))
+        .filter((r) => state === "all" || (state === "live" ? going(r) : state === "ended" ? !going(r) : r.state === state)),
     )
     .sort((a, b) => numberOf(b) - numberOf(a));
   return { frame: frame(id ? from[0] : null), runs: rows.slice(0, limit), more: rows.length > limit };
@@ -1206,7 +1208,7 @@ function say(body, from = "hud") {
   const session = randomUUID();
   const run = {
     id: "RUN-" + (Math.max(0, ...p.runs.map(numberOf)) + 1), kind: "conversation", line: body.line ?? 1, task: null, at: null, role: null,
-    machine: { id: "here", name: "this machine", here: true }, state: "working", waiting_for: null, made_ms: own.now_ms, started_ms: own.now_ms, ended_ms: null, last_heard_ms: own.now_ms,
+    machine: { id: "here", name: "this machine", here: true }, state: "running", waiting_for: null, made_ms: own.now_ms, started_ms: own.now_ms, ended_ms: null, last_heard_ms: own.now_ms,
     in_flight: null, attempts: 1, woke: null, end: null, cost_cents: 0, cost_counted: true, paid_by: "sign_in", session, of_run: null, held_by: null,
     can: { halt: true, open_session: false, open_session_why: "live" },
   };
@@ -1919,7 +1921,7 @@ function bringRun(p, kind, state) {
 }
 function endBringRun(p, id) {
   const r = p.runs.find((row) => row.id === id);
-  if (r && r.state !== "ended") Object.assign(r, { state: "ended", ended_ms: own.now_ms, end: { how: "finished", turn: null, note: null }, can: { halt: false, open_session: true, open_session_why: null } });
+  if (r && going(r)) Object.assign(r, { state: "finished", ended_ms: own.now_ms, end: { how: "finished", turn: null, note: null }, can: { halt: false, open_session: true, open_session_why: null } });
 }
 
 /** The Features a resume would start, by their Release; last, those in no Release. */
@@ -1973,7 +1975,7 @@ function bringMoves(p, state) {
     // The study is over: its documents are written, and what it had to judge is one list in them, and no ask.
     endBringRun(p, b.study);
     Object.assign(p.docs, b.made.docs);
-    b.formalize = bringRun(p, "formalize", "working");
+    b.formalize = bringRun(p, "formalize", "running");
   }
   if (reached("to_vet") && b.loaded_change === null) {
     endBringRun(p, b.formalize);
@@ -2067,8 +2069,8 @@ function make(body) {
       p.product.halted = true;
       p.work = { ...p.work, hold: "halted", hold_since_ms: own.now_ms, hold_from_start: true };
     }
-    if (bringIn) p.bring.study = bringRun(p, "study", "working");
-    else p.bring.formalize = bringRun(p, "formalize", "working");
+    if (bringIn) p.bring.study = bringRun(p, "study", "running");
+    else p.bring.formalize = bringRun(p, "formalize", "running");
   }
   // A new Product with no remote raises no ask: its page says so in one quiet line.
   products.set(id, p);
@@ -2383,7 +2385,8 @@ function token(body) {
 
 /** A run is ended as halted by him; the event tells open pages its row moved. */
 function endRun(p, r, how, note = null) {
-  r.state = "ended";
+  r.state = how === "finished" ? "finished" : how === "halted" ? "stopped" : "failed";
+  delete r.warning;
   r.waiting_for = null;
   r.in_flight = null;
   r.ended_ms = own.now_ms;
@@ -2518,7 +2521,7 @@ function topOf(p, r) {
     line: r.line,
     branch: r.line === 1 ? "main" : "provost/line-" + r.line,
     pushed_only: !r.machine.here,
-    runs_at_work: p.runs.filter((row) => unattended(row) && row.line === r.line && row.state === "working").map((row) => row.id),
+    runs_at_work: p.runs.filter((row) => unattended(row) && row.line === r.line && row.state === "running").map((row) => row.id),
     of_run: r.of_run,
     idle_minutes: 30,
     deploy_soon: false,
@@ -2566,7 +2569,7 @@ function terminalOpen(body) {
   const r = {
     id, kind: "terminal", line: body.line ?? 1, task: null, at, role: null,
     machine: { id: "here", name: "this machine", here: true },
-    state: "working", waiting_for: null, made_ms: own.now_ms, started_ms: own.now_ms, ended_ms: null, last_heard_ms: own.now_ms,
+    state: "running", waiting_for: null, made_ms: own.now_ms, started_ms: own.now_ms, ended_ms: null, last_heard_ms: own.now_ms,
     in_flight: null, attempts: 1, woke: null, end: null, cost_cents: null, cost_counted: false,
     paid_by: "sign_in", session, of_run: of, held_by: null,
     can: { halt: true, open_session: false, open_session_why: "live" },

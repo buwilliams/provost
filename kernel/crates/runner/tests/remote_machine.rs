@@ -102,7 +102,7 @@ fn asks(world: &World) -> Vec<(AskState, String)> {
 
 /// The line's session that has not ended, on a machine (`None`: the kernel's own), once it is at work.
 fn worker_at_work(world: &World, machine: Option<&str>) -> String {
-    let found = || world.runs().into_iter().find(|run| run.kind == RunKind::Coordinating && run.state == RunState::Working && run.machine.as_deref() == machine);
+    let found = || world.runs().into_iter().find(|run| run.kind == RunKind::Coordinating && run.state == RunState::Running && run.machine.as_deref() == machine);
     world.wait("a session at work there", || found().is_some());
     found().unwrap().id
 }
@@ -190,13 +190,14 @@ fn a_runner_that_stops_is_not_heard_then_lost_and_heard_again_or_moved_here_answ
     let first = worker_at_work(&world, Some(&loft));
     let session = world.run(&first).session;
     world.wait("its process on the loft", || carrying(&session) >= 1);
-    assert_eq!(world.row(&first)["state"], "working");
+    assert_eq!(world.row(&first)["state"], "running");
 
     // The runner stops (he stopped it, or the machine went): two calls missed, and it is "not heard", not "stalled".
     far.stop();
     assert_eq!(carrying(&session), 0, "a runner that stops ends its runs' processes");
     world.tick(13_000);
-    world.wait("the run to show not heard", || world.row(&first)["state"] == "not_heard");
+    world.wait("the run to warn about its machine", || world.row(&first)["warning"] == "not_heard");
+    assert_eq!(world.row(&first)["state"], "running");
     assert_eq!(machine_row(&world, &loft)["state"], "not_heard");
     let place = world.front.call(&Caller::Owner, "place", json!({ "product": PEBBLE }), None, None).unwrap();
     assert_eq!(place["page"]["work"]["machine"]["state"], "not_heard");
@@ -208,7 +209,8 @@ fn a_runner_that_stops_is_not_heard_then_lost_and_heard_again_or_moved_here_answ
     // After its 30 minutes it is lost: the run's token dies, it is counted at what it had said it cost (nothing), and the line raises one ask.
     world.tick(11 * 60_000);
     let lost = world.ended(&first);
-    assert_eq!((lost.end.as_ref().unwrap().how, lost.cost_cents), (RunHow::MachineLost, None));
+    assert_eq!((lost.state, lost.end.as_ref().unwrap().how, lost.cost_cents), (RunState::Failed, RunHow::MachineLost, None));
+    assert!(world.row(&first).get("warning").is_none());
     let own = world.front.own();
     let tokens = own.run_token_ids(PEBBLE, &first).unwrap();
     assert!(!tokens.is_empty() && tokens.iter().all(|id| own.token_by_id(id).unwrap().unwrap().struck_ms.is_some()), "its token is dead");

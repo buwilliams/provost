@@ -65,7 +65,7 @@ fn runs(scratch: &Scratch, cookie: &str, product: &str) -> Vec<(String, String)>
 }
 
 fn quiet(scratch: &Scratch, cookie: &str, serving: &Serving, product: &str) {
-    let ended = || runs(scratch, cookie, product).iter().all(|(_, state)| state == "ended");
+    let ended = || runs(scratch, cookie, product).iter().all(|(_, state)| matches!(state.as_str(), "finished" | "stopped" | "failed"));
     wait("every run to end", serving, || {
         if !ended() {
             return false;
@@ -102,7 +102,7 @@ fn e2e_a_product_is_brought_in_through_the_one_box_vetted_and_deleted_with_its_c
     assert!(places.windows(2).all(|pair| pair[0] < pair[1]) && seen.last().map(String::as_str) == Some("to_vet"), "{seen:?}");
     quiet(&scratch, &cookie, &serving, THIMBLE);
     let ran = runs(&scratch, &cookie, THIMBLE);
-    assert_eq!(&ran[..2], [("study".to_owned(), "ended".to_owned()), ("formalize".to_owned(), "ended".to_owned())], "{ran:?}");
+    assert_eq!(&ran[..2], [("study".to_owned(), "finished".to_owned()), ("formalize".to_owned(), "finished".to_owned())], "{ran:?}");
     assert_eq!(ran.iter().filter(|(kind, _)| kind == "coordinating").count(), 1, "work does not wait on the vetting: the line is woken once it is brought in");
 
     // What Provost made of it: the tree under its own numbers, the documents, its count beside Provost's.

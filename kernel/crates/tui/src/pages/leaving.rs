@@ -8,7 +8,7 @@
 //! The work goes on, inside
 //! the budget and your limits.
 //!
-//!  1 What goes on · 2 running, every line
+//!  1 What goes on · 2 running
 //!  2 What would stop it (4)
 //!  3 The bill · $4.12 an hour
 //!  4 Open Claude Code sessions (1)
@@ -151,15 +151,14 @@ pub fn stop_words(stop: &Value, data: &Value, zone: &str) -> (String, String) {
     }
 }
 
-/// What the line's session last came to, and when the next starts. `now`: a session not ended is running,
-/// starting, or stopped where it was.
+/// What the line's session last came to, and when the next starts.
 pub fn turn_words(work: &Value, zone: &str, now: &str) -> String {
     let c = work.at("coordinating");
     let mut said: Vec<String> = Vec::new();
     if let Some(at_work) = c.text("at_work") {
         said.push(match now {
-            "stopped" => format!("The session is stopped where it was ({at_work})."),
-            "starting" => format!("The session is starting ({at_work})."),
+            "paused" => format!("The session is paused ({at_work})."),
+            "waiting" => format!("The session is waiting ({at_work})."),
             _ => format!("The session is running now ({at_work})."),
         });
     }
@@ -314,7 +313,7 @@ impl Leaving {
         let (machines, machines_loud) = machines_words(data.list("machines"), zone);
         let (sessions, session) = (data.list("terminals").len(), agent::session_of(data.list("terminals"), frame));
         let items = vec![
-            Item::new("What goes on").note(if goes_on.is_empty() { "nothing is running".to_owned() } else { format!("{} running, every line", goes_on.len()) }).sub("goes"),
+            Item::new("What goes on").note(if goes_on.is_empty() { "nothing is running".to_owned() } else { runs::active_counts(goes_on).join(" · ") }).sub("goes"),
             Item::new(format!("What would stop it ({})", stops.len())).note(holds.unwrap_or_default()).sub("stops"),
             if plan && !data.b("unbounded") && frame.at("banner").at("spent").i("total_cents") == 0 {
                 Item::new("Subscription").note("automatic retry after usage resets")
@@ -395,17 +394,13 @@ impl Leaving {
                 None => item,
             }));
         }
-        let mut screen = Screen::list("What goes on", rows).say(if goes_on.is_empty() { "No session or agent is running or starting.".to_owned() } else { format!("{} running, every line.", goes_on.len()) });
+        let mut screen = Screen::list("What goes on", rows).say(if goes_on.is_empty() { "No session or agent is running or waiting.".to_owned() } else { runs::active_counts(goes_on).join(" · ") });
         if ready.is_empty() {
             screen = screen.say("Ready next: no Feature is ready to be worked.");
         }
         // A session that a budget, a limit, a due date or your pause stopped is not among what goes on.
         let session = goes_on.iter().find(|row| Some(row.s("id")) == given.at("coordinating").text("at_work"));
-        let now = match session {
-            None => "stopped",
-            Some(session) if session.s("state") == "waiting" => "starting",
-            Some(_) => "running",
-        };
+        let now = session.map_or("paused", |run| run.s("state"));
         screen = screen.say_bits(vec![muted(turn_words(given, zone, now))]);
         if !data.list("machines").is_empty() {
             let (said, is_loud) = machines_words(data.list("machines"), zone);
@@ -636,7 +631,7 @@ mod tests {
     fn open_sessions_are_named_by_the_tool_they_were_started_on() {
         use super::super::tokens::testing::{screen, shown};
         const AT: &str = "/p/lantern/leaving";
-        let session = |id: &str, tool: &str| json!({ "id": id, "href": format!("/p/lantern/run/{id}"), "state": "working", "product": { "id": "lantern", "name": "Lantern" }, "at": null, "task": null, "of_run": null, "machine": { "here": true }, "agent": { "name": tool, "shown": tool, "cost_about": false } });
+        let session = |id: &str, tool: &str| json!({ "id": id, "href": format!("/p/lantern/run/{id}"), "state": "running", "product": { "id": "lantern", "name": "Lantern" }, "at": null, "task": null, "of_run": null, "machine": { "here": true }, "agent": { "name": tool, "shown": tool, "cost_about": false } });
         // Lantern is back on Claude Code with a session still open that was started on Codex.
         let with = |rows: Vec<Value>| json!({ "frame": { "zone": "UTC", "now_ms": 0, "banner": { "product": { "id": "lantern", "name": "Lantern", "href": "/p/lantern" } }, "agent": { "name": "claude", "shown": "Claude Code", "cost_about": false } }, "limits": { "terminal_idle_minutes": 30 }, "terminals": rows });
         let mut page = page(&Place::parse(AT));
@@ -707,10 +702,10 @@ mod tests {
             ("$4.12 an hour".to_owned(), "while agents were running in the last stretch of work, 03-21 12:00 to 13:00, 1 session.".to_owned())
         );
         let work = json!({ "coordinating": { "at_work": "RUN-7", "last": { "run": "RUN-6", "ended_ms": NOON, "how": "finished", "turn": null, "note": "two Features landed" }, "wake_at_ms": NOON + 600_000, "wake_reason": "a Feature is ready" } });
-        let said = turn_words(&work, "UTC", "starting");
-        assert!(said.starts_with("The session is starting (RUN-7). The last session (RUN-6, 03-21 12:00): "), "{said}");
+        let said = turn_words(&work, "UTC", "waiting");
+        assert!(said.starts_with("The session is waiting (RUN-7). The last session (RUN-6, 03-21 12:00): "), "{said}");
         assert!(said.ends_with(" It said: two Features landed The next starts at 12:10 (a Feature is ready)."), "{said}");
-        assert_eq!(turn_words(&json!({ "coordinating": { "at_work": null, "last": null, "wake_at_ms": null } }), "UTC", "stopped"), "No session has run yet.");
+        assert_eq!(turn_words(&json!({ "coordinating": { "at_work": null, "last": null, "wake_at_ms": null } }), "UTC", "paused"), "No session has run yet.");
         assert_eq!(
             thrash_words(&json!({ "open_tasks": 0, "features": [], "idle_sessions": 0, "problem": false }), false),
             ("Not thrashing", "Nothing is running now. No Feature's passes keep making as many Tasks as before or more, or leave as many open. No Task is open on a Feature that is not done.".to_owned())

@@ -112,8 +112,7 @@ impl OpenClaude {
 /// it, where one does, as a press. Nothing where the kernel gives no reason.
 pub fn why_not(run: &Value) -> Vec<Bit> {
     match run.at("can").text("open_session_why") {
-        // One stopped where it was (a budget, a limit, a due date, your pause) is not at work, and has not ended either.
-        Some("live") => vec![muted(if run.s("state") == "waiting" && run.has("started_ms") { "It is stopped where it was, and has not ended. Halt it, then open it." } else { "It is at work. Halt it, then open it." })],
+        Some("live") => vec![muted(if run.has("started_ms") { "Halt this Run before opening its session." } else { "This Run has no session yet." })],
         Some("elsewhere") => vec![muted("It worked on another machine; its session is there.")],
         Some("held") => match run.text("held_by") {
             Some(held_by) => vec![muted("Its session is open in "), Press::go(format!("your terminal {held_by}"), format!("{}/terminal/{}", run.at("product").s("href"), crate::place::encoded(held_by))).into()],
@@ -230,11 +229,13 @@ mod tests {
         let open = OpenClaude::default();
         let can = json!({ "id": "RUN-3", "product": lantern, "can": { "open_session": true } });
         assert!(open.session_item(&can, "why").press.is_some_and(|press| press.act == Act::Page("claude:session".to_owned())));
-        let live = json!({ "id": "RUN-3", "product": lantern, "state": "working", "can": { "open_session": false, "open_session_why": "live" } });
+        let live = json!({ "id": "RUN-3", "product": lantern, "state": "running", "started_ms": 1, "can": { "open_session": false, "open_session_why": "live" } });
         let item = open.session_item(&live, "why");
         assert_eq!(item.note, "not now: why");
         assert!(item.press.is_some_and(|press| press.act == Act::Sub("why".to_owned())));
-        assert_eq!(why_not_words(&live).as_deref(), Some("It is at work. Halt it, then open it."));
+        assert_eq!(why_not_words(&live).as_deref(), Some("Halt this Run before opening its session."));
+        let queued = json!({ "state": "waiting", "started_ms": null, "can": { "open_session": false, "open_session_why": "live" } });
+        assert_eq!(why_not_words(&queued).as_deref(), Some("This Run has no session yet."));
         let held = json!({ "id": "RUN-3", "product": lantern, "held_by": "RUN-7", "can": { "open_session": false, "open_session_why": "held" } });
         assert_eq!(why_not_words(&held).as_deref(), Some("Its session is open in your terminal RUN-7"));
         assert_eq!(held_in(&held), Some(("RUN-7".to_owned(), "/p/lantern/terminal/RUN-7".to_owned())));
@@ -242,10 +243,10 @@ mod tests {
         let none = json!({ "id": "RUN-3", "product": lantern, "can": { "open_session": false, "open_session_why": null } });
         assert!(open.session_item(&none, "why").press.is_none());
 
-        let row = json!({ "id": "RUN-7", "href": "/p/lantern/terminal/RUN-7", "product": lantern, "at": { "id": "FEA-9", "name": "Sort the reading list" }, "line": 1, "kind": "terminal", "state": "working", "started_ms": 1_774_094_400_000i64, "machine": { "here": true } });
+        let row = json!({ "id": "RUN-7", "href": "/p/lantern/terminal/RUN-7", "product": lantern, "at": { "id": "FEA-9", "name": "Sort the reading list" }, "line": 1, "kind": "terminal", "state": "running", "started_ms": 1_774_094_400_000i64, "machine": { "here": true } });
         let item = session_item(&row, 1_774_094_400_000 + 120_000, "UTC", true);
         assert_eq!(plain(&item.label), "RUN-7 FEA-9 Sort the reading list");
-        assert_eq!(item.note, "since 03-21 12:00 · open, 2 min · Lantern · line 1");
+        assert_eq!(item.note, "since 03-21 12:00 · Running · 2 min · Lantern · line 1");
         assert!(item.press.is_some_and(|press| press.act == Act::Go("/p/lantern/terminal/RUN-7".to_owned())));
     }
 }

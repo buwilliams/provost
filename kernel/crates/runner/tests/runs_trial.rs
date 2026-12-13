@@ -205,7 +205,7 @@ fn his_answer_after_a_formalizing_run_ended_not_signed_in_starts_that_run_again_
     world.wait("the run made again", || runs_of(&world, &id).len() == 2);
     std::thread::sleep(std::time::Duration::from_millis(500));
     let runs = runs_of(&world, &id);
-    assert_eq!(runs.iter().map(|run| (run.kind, run.state)).collect::<Vec<_>>(), [(RunKind::Formalize, RunState::Ended), (RunKind::Formalize, RunState::Waiting)], "{runs:#?}");
+    assert_eq!(runs.iter().map(|run| (run.kind, run.state)).collect::<Vec<_>>(), [(RunKind::Formalize, RunState::Failed), (RunKind::Formalize, RunState::Waiting)], "{runs:#?}");
     assert_eq!(runs[0].end.as_ref().unwrap().how, RunHow::NotSignedIn);
     let shown = bring(&world, &id);
     assert_eq!(shown["state"], "formalizing", "it is still being put into Provost's format, not \"could not\": {shown:#}");

@@ -89,7 +89,7 @@ fn set_aside_takes_the_lines_made_from_it_ends_their_runs_and_keeps_everything()
     let task = id_of(&world.by(&on_a, "make", json!({ "kind": "task", "name": "Lay out the week", "features": ["FEA-9"] })).unwrap());
     let run = session_on(&world, LANTERN, a);
     start(&world, LANTERN, &run);
-    assert_eq!(stored_run(&world, LANTERN, &run).state, RunState::Working);
+    assert_eq!(stored_run(&world, LANTERN, &run).state, RunState::Running);
     let raise = |agent: &provost_front::Caller| id_of(&world.by(agent, "ask raise", json!({ "holds": true, "kind": "choice", "question": "Seven days or five?", "thing": "FEA-9" })).unwrap());
     let (ask_a, ask_under, ask_main) = (raise(&on_a), raise(&agent_on(&world, under)), raise(&world.agent(LANTERN)));
     let ask_on = |line: u32, id: &str| on_line::<Ask>(&world, line, kind::ASK, id).unwrap().state;
@@ -116,7 +116,7 @@ fn set_aside_takes_the_lines_made_from_it_ends_their_runs_and_keeps_everything()
 
     // Its run is ended in the facts and the runner told to end the process; its Task is ready for when it is brought back.
     let ended = stored_run(&world, LANTERN, &run);
-    assert_eq!((ended.state, ended.end.as_ref().map(|end| end.how)), (RunState::Ended, Some(RunHow::Halted)));
+    assert_eq!((ended.state, ended.end.as_ref().map(|end| end.how)), (RunState::Stopped, Some(RunHow::Halted)));
     assert_eq!(on_line::<Task>(&world, a, kind::TASK, &task).unwrap().state, TaskState::Ready);
     let told = stub.take();
     assert!(told.contains(&format!("end lantern {run} Halted")), "{told:?}");

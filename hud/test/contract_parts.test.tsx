@@ -98,7 +98,7 @@ describe("the runs of one thing", () => {
     vi.stubGlobal("fetch", taking(() => answer([])).fetch);
     render(<RunsCard product="lantern" line={null} rows={[run(7), ended(5, "finished")]} now={T0} zone="UTC" again={() => undefined} />, root);
     expect(root.querySelectorAll(".card.runs tbody tr").length).toBe(2);
-    expect(text(".card.runs .h2r span:not(.r)")).toEqual(["1 live, then the last that ended"]);
+    expect(text(".card.runs .h2r span:not(.r)")).toEqual(["1 running"]);
     expect(text("button.allruns")).toEqual(["All runs"]);
   });
 });

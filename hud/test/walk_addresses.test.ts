@@ -423,7 +423,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     for (let i = 0; i < 300 && rows() === 24; i++) await wait(10);
     expect(rows()).toBe(25);
     expect(document.querySelector("[data-section=commands] table.evts tr")).toBe(firstRow);
-    expect(clean(document.querySelector(".hd .state")?.textContent)).toContain("at work");
+    expect(clean(document.querySelector(".hd .state")?.textContent)).toContain("Running");
 
     // A tab followed drops nothing: an event that arrives while he reads another tab is there when he comes back,
     // and the stream goes on being followed after.
@@ -439,8 +439,8 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     expect(rows()).toBe(27);
 
     expect((await call("/dev/run?end=1", { method: "POST" })).status).toBe(200);
-    for (let i = 0; i < 300 && !clean(document.querySelector(".hd .state")?.textContent).includes("ended"); i++) await wait(10);
-    expect(clean(document.querySelector(".hd .state")?.textContent)).toBe("ended, finished");
+    for (let i = 0; i < 300 && !clean(document.querySelector(".hd .state")?.textContent).includes("Finished"); i++) await wait(10);
+    expect(clean(document.querySelector(".hd .state")?.textContent)).toBe("Finished");
     expect(rows()).toBe(28);
     expect(document.querySelector(".hd-r button.halt")).toBeNull();
     await tab("Run", "dl.runfacts");
@@ -471,8 +471,8 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
 
     await until(()=>!!document.querySelector("#workstrip"));
     // RUN-7, the line's session, has ended above; RUN-8 waits to start one of Provost's own jobs.
-    expect(figures()).toEqual(["running", "starting", "ready", "parked", "his"]);
-    expect([figure("running"), figure("starting"), figure("ready"), figure("parked"), figure("his")]).toEqual(["0", "1", "2", "1: FEA-12", "1 Feature"]);
+    expect(figures()).toEqual(["running", "waiting", "ready", "parked", "his"]);
+    expect([figure("running"), figure("waiting"), figure("ready"), figure("parked"), figure("his")]).toEqual(["0", "1", "2", "1: FEA-12", "1 Feature"]);
     expect(mark()).toBe("");
     expect(halts()).toBe(1);
 
@@ -493,7 +493,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     await press("haltall");
     await until(() => mark() === "halted");
     expect(halts()).toBe(0);
-    expect(clean(document.querySelector(' .runs.bare')?.textContent)).toContain("Halted");
+    expect(clean(document.querySelector(' .runs.bare')?.textContent)).toContain("Stopped");
     await settings();
     expect(acts()).toEqual(["Resume"]);
     await open("/");

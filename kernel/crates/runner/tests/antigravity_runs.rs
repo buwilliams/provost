@@ -116,7 +116,7 @@ fn an_antigravity_session_has_its_file_for_the_owner_alone_while_it_works_and_is
     world.owner("pause", json!({ "product": PEBBLE })).unwrap();
     world.wait("its process to be stopped", || world.stream(&run).iter().any(|line| line.contains("paused by you")));
     let stopped = world.run(&run);
-    assert_eq!((stopped.state, stopped.ended(), stopped.cost_cents, stopped.attempts), (RunState::Working, false, None, 1));
+    assert_eq!((stopped.state, stopped.ended(), stopped.cost_cents, stopped.attempts), (RunState::Running, false, None, 1));
     assert!(!file.exists() && !copy.join(".agents").exists(), "removed when the session's process ended");
 
     // He resumes: the same session, by the tool's own number, with the file written again, and the work is done.

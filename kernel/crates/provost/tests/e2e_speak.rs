@@ -72,7 +72,7 @@ impl World {
     fn worked(&self, task: &str) -> Value {
         let sessions = |runs: &[Value]| runs.iter().filter(|run| run["kind"] == "coordinating").cloned().collect::<Vec<_>>();
         wait(&format!("{task} to be finished"), &self.serving, || {
-            self.read(&format!("/api/place?product={LANTERN}&thing={task}"))["page"]["thing"]["state"] == "finished" && sessions(&self.runs()).iter().all(|run| run["state"] == "ended")
+            self.read(&format!("/api/place?product={LANTERN}&thing={task}"))["page"]["thing"]["state"] == "finished" && sessions(&self.runs()).iter().all(|run| run["end"].is_object())
         });
         // The newest that was started: one made and ended before it started was sent no agent package.
         sessions(&self.runs()).into_iter().rfind(|run| self.read(&format!("/api/run?product={LANTERN}&run={}", run["id"].as_str().unwrap()))["package"]["text"].is_string()).expect("a session that was started")

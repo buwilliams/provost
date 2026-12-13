@@ -521,3 +521,44 @@ fn a_halt_is_waited_on_him_and_stretches_that_overlap_count_once() {
     rows.ask_changes = vec![turned("ASK-1", AskState::Open, at(20, 10, 15)), turned("ASK-1", AskState::Decided, at(20, 11, 0))];
     assert_eq!(last_figure(&rows), (120.0, 120.0));
 }
+
+#[test]
+fn run_states_round_trip_and_legacy_ends_keep_their_reasons() {
+    use serde_json::json;
+    let stored = |state| json!({
+        "id": "RUN-7", "kind": "coordinating", "state": state, "made_ms": T0,
+        "session": "made-up-session", "attempts": 1, "paid_by": "sign_in"
+    });
+    for (name, ended) in [
+        ("waiting", false), ("running", false), ("paused", false),
+        ("finished", true), ("stopped", true), ("failed", true),
+    ] {
+        let run: Run = serde_json::from_value(stored(name)).unwrap();
+        assert_eq!(run.ended(), ended);
+        assert_eq!(serde_json::to_value(run).unwrap()["state"], name);
+    }
+    for (old, state) in [("working", RunState::Running), ("ended", RunState::Stopped)] {
+        let run: Run = serde_json::from_value(stored(old)).unwrap();
+        assert_eq!(run.state, state);
+    }
+    for (how, limit, state) in [
+        ("turn", false, "finished"), ("finished", false, "finished"),
+        ("parked", false, "stopped"), ("halted", false, "stopped"),
+        ("dollar_cap", false, "stopped"), ("time_cap", false, "stopped"),
+        ("idle", false, "stopped"), ("closed", false, "stopped"),
+        ("not_signed_in", true, "stopped"), ("not_signed_in", false, "failed"),
+        ("said_nothing", false, "failed"), ("would_not_start", false, "failed"),
+        ("crashed", false, "failed"), ("stalled", false, "failed"),
+        ("machine_lost", false, "failed"),
+    ] {
+        let mut old = stored("ended");
+        old["end"] = json!({ "how": how, "at_its_limit": limit, "note": "the recorded reason" });
+        let run: Run = serde_json::from_value(old).unwrap();
+        assert!(run.ended(), "{how}");
+        let written = serde_json::to_value(&run).unwrap();
+        assert_eq!(written["state"], state, "{how}");
+        assert_eq!(written["end"]["how"], how);
+        assert_eq!(written["end"]["note"], "the recorded reason");
+        assert_eq!(serde_json::from_value::<Run>(written).unwrap(), run);
+    }
+}
