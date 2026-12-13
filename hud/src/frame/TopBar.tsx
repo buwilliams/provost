@@ -58,13 +58,23 @@ function Crumbs(props: { parts: Part[]; line?: number | null; into?: string | nu
   const [choices, setChoices] = useState<{ index: number; links: { name: string; href: string }[] } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pending = useRef(0);
-  function show(index: number | null) {
+  function show(index: number | null, focusFrom?: HTMLElement) {
     clearTimeout(timer.current);
     setOpened(index);
     const turn = ++pending.current;
+    const focusFirst = () => {
+      if (focusFrom) queueMicrotask(() => {
+        if (turn === pending.current && document.activeElement === focusFrom) panel.current?.querySelector("a")?.focus();
+      });
+    };
+    // On first open, ArrowDown waits for the Product links that precede Your Products.
+    const waitForProducts = index === 0 && choices?.index !== 0;
+    if (!waitForProducts) focusFirst();
     if (index === null || index === 1) return;
     const put = (links: { name: string; href: string }[]) => {
-      if (pending.current === turn) setChoices({ index, links });
+      if (pending.current !== turn) return;
+      setChoices({ index, links });
+      if (waitForProducts) focusFirst();
     };
     if (index === 0) {
       void read<PlaceAt<"products">>("place")
@@ -139,8 +149,7 @@ function Crumbs(props: { parts: Part[]; line?: number | null; into?: string | nu
                   if (e.key !== "ArrowDown") return;
                   e.preventDefault();
                   hovered.current = null;
-                  show(i);
-                  queueMicrotask(() => panel.current?.querySelector("a")?.focus());
+                  show(i, e.currentTarget);
                 }}
                 onClick={(e) => {
                   e.preventDefault();
@@ -152,7 +161,8 @@ function Crumbs(props: { parts: Part[]; line?: number | null; into?: string | nu
               </summary>
               {opened === i && (
                 <div class="jumpPanel" ref={panel}>
-                  {i !== 0 && nearby}
+                  {nearby}
+                  {nearby && <hr />}
                   {Object.entries(i === 0 ? installation : destinations(withLine(product!.href, { v: line }))).map(([title, url]) => (
                     <a key={url} href={url} onClick={() => show(null)}>
                       {title}
@@ -178,7 +188,6 @@ function Crumbs(props: { parts: Part[]; line?: number | null; into?: string | nu
                       </form>
                     </section>
                   )}
-                  {i === 0 && nearby}
                   {i === 1 && record && <p class={record.loud ? "record loud" : "record"}>{record.text}</p>}
                 </div>
               )}

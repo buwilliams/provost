@@ -19,8 +19,11 @@
   max-height: 28vh;
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--canvas);
-  border-radius: 4px;
+}
+#where .jump .nearby + hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
 }
 #where .jump .account {
   display: flex;

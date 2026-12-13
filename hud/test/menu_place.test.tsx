@@ -39,6 +39,7 @@ describe("breadcrumb navigation", () => {
     await tick();
     expect(arrow("Products").getAttribute("aria-expanded")).toBe("true");
     expect(links()).toEqual(["/", "/#new", "/#bring", "/agents", "/terminals", "/machines", "/tokens", "/emergency-stop", "https://github.com/buwilliams/provost#readme"]);
+    expect(panel()?.querySelector("hr")).toBeNull();
     expect(panel()?.querySelector('a[target="_blank"][rel="noopener"]')).not.toBeNull();
     expect(panel()?.querySelector('form[method="post"][action="/signout"] button[type="submit"]')?.textContent).toBe("Sign out");
   });
@@ -72,15 +73,29 @@ describe("breadcrumb navigation", () => {
     expect(panel()?.querySelector(".record")).toBeNull();
   });
 
-  it("keeps installation controls ahead of a long list of Products", async () => {
+  it("puts the Product list above a separator and Your Products, even for a long list", async () => {
     const products = Array.from({ length: 55 }, (_, i) => ({ name: "Product " + i, href: "/p/product-" + i }));
     kernelOf({ "GET /api/place": () => ({ page: { products } }) });
     draw();
     arrow("Products").click();
     await until("quick jumps", () => links(".nearby a").length === products.length);
-    expect(links().indexOf("/tokens")).toBeLessThan(links().indexOf("/p/product-0"));
-    expect(links().at(-1)).toBe("/p/product-54");
+    expect(links().slice(0, products.length)).toEqual(products.map((product) => product.href));
+    expect(panel()?.firstElementChild?.getAttribute("aria-label")).toBe("Switch Product");
+    expect(panel()?.querySelector(".nearby + hr + a")?.textContent).toBe("Your Products");
     expect(panel()?.querySelectorAll("form")).toHaveLength(1);
+  });
+
+  it.each([
+    { products: [{ name: "Lantern", href: "/p/lantern" }], first: "/p/lantern" },
+    { products: [], first: "/" },
+  ])("opens on $first with the keyboard", async ({ products, first }) => {
+    kernelOf({ "GET /api/place": () => ({ page: { products } }) });
+    draw();
+    const trigger = arrow("Products");
+    trigger.focus();
+    trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    await until("first link focused", () => document.activeElement === panel()?.querySelector("a"));
+    expect(document.activeElement?.getAttribute("href")).toBe(first);
   });
 
   it("closes after choosing a link, clicking outside, or navigating away and back", async () => {
