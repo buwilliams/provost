@@ -608,6 +608,42 @@ const TOOLS = [
     cost_about: true,
   },
 ];
+// Owner-local profiles survive navigation and remain independent of existing Products.
+const profiles = TOOLS.map(tool => ({ id: tool.name, name: tool.shown, command: tool.command }));
+function profileOf(id) {
+  const profile = profiles.find(item => item.id === id);
+  if (!profile) throw new Refusal(404, "not_found", "That agent profile is no longer available.");
+  return profile;
+}
+function profileSettings(command) {
+  const [, program, model] = /^(\S+)(?:\s+(?:--model|-m)(?:=|\s+)([^\s;&|`$<>]+))?$/.exec(command) ?? [];
+  const tool = TOOLS.find(item => item.command === program || (program?.startsWith("/") && program.endsWith("/" + item.command)));
+  if (!tool) throw new Refusal(400, "invalid", "Use a supported program and an optional model.", { field: "command" });
+  return { agent: tool.name, agent_model: model ?? null, agent_command: tool.command === program ? null : program };
+}
+function saveProfile(body) {
+  const name = body.name?.trim(), command = body.command?.trim();
+  if (!name || profiles.some(item => item.id !== body.id && item.name.toLowerCase() === name.toLowerCase())) {
+    throw new Refusal(400, "invalid", "Choose a unique name for this profile.", { field: "name" });
+  }
+  profileSettings(command);
+  const profile = { id: body.id ?? randomUUID(), name, command };
+  if (body.id) profiles[profiles.indexOf(profileOf(body.id))] = profile;
+  else profiles.push(profile);
+  send("products", {});
+  return { profile };
+}
+function deleteProfile({ id }) {
+  profiles.splice(profiles.indexOf(profileOf(id)), 1);
+  send("products", {});
+  return { deleted: id };
+}
+function draftProfile(body) {
+  const old = body.id ? profileOf(body.id) : {};
+  const name = body.name || old.name || "Quick";
+  const command = /sonnet/i.test(body.words) ? "claude --model sonnet" : "codex --model gpt-test";
+  return { profile: { id: body.id, name, command }, message: "Review the name and command, then save the profile." };
+}
 /** The tool a Product's next session starts on: its own setting, else the first of the list. */
 const toolOf = (p) => TOOLS.find((tool) => tool.name === p.product.agent) ?? TOOLS[0];
 /** `frame.agent`: the coding agent of the Product in view. */
@@ -691,7 +727,7 @@ function glance() {
   });
   const running = rows.reduce((sum, row) => sum + row.running, 0);
   const holding = rows.reduce((sum, row) => sum + row.banner.needs.holding, 0);
-  return { frame: frame(null), stop: "products", page: { holding, running, products: rows, shut: [] } };
+  return { frame: frame(null), stop: "products", page: { profiles, holding, running, products: rows, shut: [] } };
 }
 
 /** A page of a Product on the line asked for: with a variation in view its rows' addresses carry it; the lines' own are theirs. */
@@ -1681,7 +1717,7 @@ function tokensRead() {
   return { tokens: own.tokens, lines, setup_links: [] };
 }
 
-const READS = { changed, configure, conversation, place, needs, measures, cost, report, history, "spec/read": specRead, since, tokens: tokensRead, runs, run, machines: machinesRead, leaving };
+const READS = { agents: () => ({ frame: frame(null), profiles }), changed, configure, conversation, place, needs, measures, cost, report, history, "spec/read": specRead, since, tokens: tokensRead, runs, run, machines: machinesRead, leaving };
 
 // ---- the changes ----
 
@@ -2053,6 +2089,7 @@ function make(body) {
   p.history[0].at_ms = own.now_ms;
   const held = remote !== null && remote.includes("held") && body.take_over !== true;
   const restored = remote !== null && remote.includes("held");
+  if (!restored && body.agent_profile) Object.assign(p.product, profileSettings(profileOf(body.agent_profile).command));
   p.record = held
     ? { state: "not_holder", pushed_change: 1, pushed_ms: own.now_ms, waiting: 0, waiting_since_ms: null, reason: null, read_only: true, holder: "provost-other" }
     : remote
@@ -2652,7 +2689,7 @@ function terminalEnded(p, r, how) {
   r.can = { halt: false, open_session: true, open_session_why: null };
 }
 
-const CHANGES = { say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move, "terminal/open": terminalOpen, "terminal/type": terminalType };
+const CHANGES = { "agent/save": saveProfile, "agent/delete": deleteProfile, "agent/draft": draftProfile, say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move, "terminal/open": terminalOpen, "terminal/type": terminalType };
 
 /** For trying the live view by hand: RUN-7 runs one more command, or (end) ends as finished with a made-up cost. */
 function devRun(query) {
@@ -2745,7 +2782,7 @@ function bodyOf(req) {
   });
 }
 
-const HUD_ADDRESS = /^\/($|(tokens|machines|terminals)$|p\/[^/]+($|\/(needs|measures|cost|report|history|leaving|limits|changed|configure|outside|variations|brought)$|\/needs\/ASK-\d+$|\/([ortf]|run|terminal)\/[A-Z]+-\d+$))/;
+const HUD_ADDRESS = /^\/($|(agents|tokens|machines|terminals)$|p\/[^/]+($|\/(needs|measures|cost|report|history|leaving|limits|changed|configure|outside|variations|brought)$|\/needs\/ASK-\d+$|\/([ortf]|run|terminal)\/[A-Z]+-\d+$))/;
 
 async function handle(req, res) {
   const url = new URL(req.url, "http://127.0.0.1");

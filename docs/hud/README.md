@@ -27,7 +27,7 @@ In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes
 | Stopped | Work ended early or the session was closed. Open the Run to see why. |
 | Failed | The Run could not start, crashed, lost its machine or ended without a required result. Open the Run to see what happened. |
 
-Use the arrow beside **Products** to find coding agent sessions, machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. To stop work across all Products, use **Stop all work** on the Products screen and confirm.
+The arrow beside **Products** opens **Agent profiles**. Save a name and command yourself or ask the Provost Agent to draft them. Choose the saved profile when you start a Product or bring in a repository. See [Agent profiles](../../RUNBOOK.md#agent-profiles) for examples. The same arrow leads to coding agent sessions, machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. To stop work across all Products, use **Stop all work** on the Products screen and confirm.
 
 The panel icon at the top right shows or hides the Agent. Drag the panel edge to resize it. The Agent selects the current record for you. Check or change the selection above the message box before sending.
 

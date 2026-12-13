@@ -1,11 +1,12 @@
-//! The pages: one file for each of the HUD's 25 routes (`hud/src/pages/<Name>.tsx` is `pages/<name>.rs`), and
+//! The pages: one file for each of the HUD's routes (`hud/src/pages/<Name>.tsx` is `pages/<name>.rs`), and
 //! what a page is to the frame.
 //!
 //! # What a screen builder writes (fixed; write your page against this and nothing else)
 //!
 //! A page is a value that implements [`Page`]. The frame makes one when he arrives at an address
 //! ([`page_for`] calls the file's `pub fn page(place: &Place) -> Box<dyn Page>`), keeps it while he stays at
-//! that address, and drops it when he leaves. What a page shows only while it is open (words typed in a box,
+//! that address, and normally drops it when he leaves. A Product draft survives a visit to Agent profiles.
+//! What a page shows only while it is open (words typed in a box,
 //! the kernel's refusal of a press, a call in flight) is held in the page's own fields.
 //!
 //! 1. **Its read.** [`Page::read`] names the read (or reads) the HUD's page does:
@@ -59,6 +60,7 @@
 //!
 //! A page file's test is `tests/page_<name>.rs`; `tests/support/mod.rs` says how it starts a kernel and walks.
 
+pub mod agents;
 pub mod brought;
 pub mod changed;
 pub mod configure;
@@ -316,6 +318,7 @@ pub fn page_for(place: &Place) -> Box<dyn Page> {
         RouteName::Report => report::page(place),
         RouteName::History => history::page(place),
         RouteName::Tokens => tokens::page(place),
+        RouteName::Agents => agents::page(place),
         RouteName::Run => run::page(place),
         RouteName::Terminal => terminal::page(place),
         RouteName::Leaving => leaving::page(place),

@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-/// The 25 pages.
+/// The HUD pages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RouteName {
     Products,
@@ -23,6 +23,7 @@ pub enum RouteName {
     Report,
     History,
     Tokens,
+    Agents,
     Run,
     Terminal,
     Leaving,
@@ -36,7 +37,7 @@ pub enum RouteName {
 
 impl RouteName {
     /// Every page, in the order `router.ts` names them.
-    pub const ALL: [RouteName; 25] = [
+    pub const ALL: [RouteName; 26] = [
         RouteName::Products,
         RouteName::Product,
         RouteName::Outcome,
@@ -53,6 +54,7 @@ impl RouteName {
         RouteName::Report,
         RouteName::History,
         RouteName::Tokens,
+        RouteName::Agents,
         RouteName::Run,
         RouteName::Terminal,
         RouteName::Leaving,
@@ -82,6 +84,7 @@ impl RouteName {
             RouteName::Report => "report",
             RouteName::History => "history",
             RouteName::Tokens => "tokens",
+            RouteName::Agents => "agents",
             RouteName::Run => "run",
             RouteName::Terminal => "terminal",
             RouteName::Leaving => "leaving",
@@ -120,7 +123,7 @@ const HANGING: [RouteName; 12] = [
     RouteName::Brought,
 ];
 const OF_A_THING: [RouteName; 2] = [RouteName::History, RouteName::Changed];
-const APART: [RouteName; 3] = [RouteName::Tokens, RouteName::Machines, RouteName::Terminals];
+const APART: [RouteName; 4] = [RouteName::Tokens, RouteName::Agents, RouteName::Machines, RouteName::Terminals];
 
 /// Where he is: one of the HUD's addresses, read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -396,6 +399,7 @@ mod tests {
         let some = |text: &str| Some(text.to_owned());
         assert_eq!(at("/"), (RouteName::Products, None, None));
         assert_eq!(at("/tokens"), (RouteName::Tokens, None, None));
+        assert_eq!(at("/agents"), (RouteName::Agents, None, None));
         assert_eq!(at("/machines"), (RouteName::Machines, None, None));
         assert_eq!(at("/terminals"), (RouteName::Terminals, None, None));
         assert_eq!(at("/needs"), (RouteName::NotFound, None, None));

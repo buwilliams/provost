@@ -1,7 +1,7 @@
 import type { RefObject } from "preact";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
-import type { Conversation, Crumb, Frame, Id, Offer, PlaceAt, Said, SayBody, SayRow, Spent, TakenBack, ThingLink } from "../api";
+import type { Conversation, Crumb, Frame, Id, Offer, PlaceAt, ProductsPage, Said, SayBody, SayRow, Spent, TakenBack, ThingLink } from "../api";
 import { hearChanges, hearLive, hearRuns } from "../live";
 import { NewProduct, BringIn } from "../parts/bring";
 import { Say } from "../parts/says";
@@ -14,6 +14,7 @@ import type { OpenRow } from "./about";
 import { crumbLine, lineShort, variationInView } from "./page";
 import { SPEECH_NOTICE, useSpeech } from "./speak";
 import { budgetHref } from "../parts/Budget";
+import { ProfileEditor } from "./Drafts";
 import { Grip, useFresh } from "./TalkEdge";
 import type { Edge, Waits } from "./TalkEdge";
 
@@ -234,7 +235,7 @@ export async function takeFile(
  * Its width and fold are the frame's (`edge`, on `aside`); what waits while it is folded is told up (`waits`),
  * for the toggle in the top bar to say.
  */
-export function Talk(props: { frame: Frame | null; route?: Route | null; edge: Edge; aside: RefObject<HTMLElement | null>; waits?: (waits: Waits) => void }) {
+export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; route?: Route | null; edge: Edge; aside: RefObject<HTMLElement | null>; waits?: (waits: Waits) => void }) {
   const frame = props.frame;
   // On Configure his words are about the Product, or about the row he has open there: not about the stop he came from.
   const configuring = props.route?.name === "configure";
@@ -245,13 +246,18 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
   const zone = frame?.zone ?? "UTC";
   const own = path[path.length - 1] ?? null;
   const product = path.find((crumb) => crumb.stop === "product") ?? null;
-  const glance = frame !== null && product === null;
+  const profiles = useContext(ProfileEditor);
+  const editor = props.route?.name === "agents" ? profiles : null;
+  const glance = frame !== null && product === null && !editor;
   const routeThing = props.route?.thing ?? null;
   const ask = product !== null && routeThing !== null && /^ASK-\d+$/.test(routeThing) ? routeThing : null;
   const line = props.route?.line ?? null;
   const where = (props.route?.address ?? "") + "|" + (own?.href ?? "") + "|" + (ask ?? "") + "|" + (configuring ? "configure:" + (row?.id ?? "") : "");
 
-  const [words, setWords] = useState("");
+  const [productWords, setProductWords] = useState("");
+  const [profileWords, setProfileWords] = useState("");
+  const words = editor ? profileWords : productWords;
+  const setWords = editor ? setProfileWords : setProductWords;
   // A text file he gives with his next words: kept whole by the kernel as a document, beside the words.
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
   const [sending, setSending] = useState(false);
@@ -262,8 +268,9 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
   const picked = pick !== null && pick.where === where ? pick.key : null;
   const [draft, setDraft] = useState<string | null>(null);
   const [bringing, setBringing] = useState(false);
-  const [agents, setAgents] = useState<PlaceAt<"products">["page"]["agents"]>();
-  const [mine, setMine] = useState<{ id: string; name: string }[] | null>(null);
+  const [mine, setMine] = useState<ProductsPage | null>(null);
+  // Use the same live read for both creation forms, including profile removals in another tab.
+  const portfolio = props.portfolio ?? mine;
   const [kept, setKept] = useState<Kept | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [earlier, setEarlier] = useState(false);
@@ -272,21 +279,22 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
   const readMine = useCallback(async (): Promise<void> => {
     try {
       const place = await read<PlaceAt<"products">>("place");
-      setAgents(place.page.agents);
-      setMine(place.page.products.map((row) => ({ id: row.id, name: row.name })));
+      setMine(place.page);
+      setFailure(null);
     } catch (error) {
       if (!(error instanceof ApiError && error.code === "not_signed_in")) setFailure(wordsOf(error));
     }
   }, []);
   useEffect(() => {
-    if (glance) void readMine();
-  }, [glance, where, readMine]);
+    if (glance && !props.portfolio) void readMine();
+    else setMine(null);
+  }, [glance, where, readMine, !!props.portfolio]);
 
   const question = kept !== null && kept.about !== null && kept.about.kind === "ask" ? kept.about.name : null;
   const levels: Level[] =
     product !== null
       ? [...levelsOf(frame, path, product, ask, question), ...(configuring && row !== null ? [rowLevel(product, row)] : [])]
-      : (mine ?? []).map((row) => ({ key: row.id, product: row.id, about: row.id, label: row.name, kind: "the Product", name: null, note: null }));
+      : (portfolio?.products ?? []).map((row) => ({ key: row.id, product: row.id, about: row.id, label: row.name, kind: "the Product", name: null, note: null }));
   const ownAt = product !== null ? levels.length - 1 : -1;
   const pickedAt = picked !== null ? levels.findIndex((level) => level.key === picked) : -1;
   const at = pickedAt >= 0 ? pickedAt : ownAt;
@@ -336,7 +344,7 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
     setFailure(null);
     setRefusal(null);
     if (key !== "") void readNow();
-  }, [key, readNow]);
+  }, [key, !!editor, readNow]);
 
   // It stays current from the stream: his words and Provost's replies as they are written, a turn as it moves.
   useEffect(() => {
@@ -367,7 +375,7 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
   const folded = edge.folded;
   useLayoutEffect(() => {
     if (conv.current !== null) conv.current.scrollTop = conv.current.scrollHeight;
-  }, [mark, folded]);
+  }, [mark, folded, editor?.reply]);
   // What arrives while it is folded is said on the toggle that brings it back.
   const fresh = useFresh(folded, key, says === null || of === null ? null : says.flatMap((say) => say.replies.map((reply) => of + " " + reply.id)));
   const answering = (says ?? []).some((say) => say.taken_back_ms === null && (say.turn.state === "waiting" || say.turn.state === "working"));
@@ -398,10 +406,25 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
 
   /** Send what the box holds, as it is. */
   async function send(text: string): Promise<void> {
-    if (flying.current || text.trim() === "") return;
+    if (flying.current || editor?.busy || text.trim() === "") return;
     // The mic left on would bring the words just sent back into the box at the next word heard.
     speech.end();
     setWords(text);
+    if (editor) {
+      flying.current = true;
+      setSending(true);
+      setRefusal(null);
+      try {
+        await editor.ask(text);
+        setProfileWords("");
+      } catch (error) {
+        setRefusal(wordsOf(error));
+      } finally {
+        flying.current = false;
+        setSending(false);
+      }
+      return;
+    }
     if (level === null) {
       if (glance) {
         setRefusal(null);
@@ -471,7 +494,7 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
           <b>Provost Agent</b>
         </div>
         <div class="t-c" id="conv" ref={conv}>
-          {failure !== null && (
+          {!editor && failure !== null && (
             <p class="err" role="alert">
               {failure}{" "}
               <button class="go" type="button" onClick={() => void (key !== "" ? readNow() : readMine())}>
@@ -479,7 +502,21 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
               </button>
             </p>
           )}
-          {frame === null ? null : key === "" ? (
+          {editor ? (
+            <div class="profilePrompt">
+              <p class="hint">Describe the command you want and I’ll draft it for you to review. Only Save changes your Agent profiles.</p>
+              {editor.reply ? (
+                <>
+                  <p class="profileRequest">{editor.reply.words}</p>
+                  <p role="status">{editor.reply.message}</p>
+                  {edge.window <= 960 && <button type="button" class="btn sm" onClick={() => edge.fold(true)}>Review draft</button>}
+                </>
+              ) : (
+                <p class="fine">{editor.draft?.id ? "Try “Change the model to sonnet”" : "Try “Call it Quick and use codex”"}</p>
+              )}
+              {sending && <p role="status">Preparing a draft…</p>}
+            </div>
+          ) : frame === null ? null : key === "" ? (
             <p class="hint">Describe a new Product or choose an existing one in About. You can review your words before starting work.</p>
           ) : says === null ? (
             failure === null && <p class="hint">Reading&hellip;</p>
@@ -538,7 +575,7 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
             <Creation
               draft={draft}
               onDraft={setDraft}
-              agents={agents}
+              profiles={portfolio ? portfolio.profiles : null}
               again={() => void readMine()}
               close={() => {
                 setWords(draft);
@@ -569,20 +606,29 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
                 .
               </p>
             )}
-            <About
-              levels={levels}
-              at={at}
-              own={ownAt}
-              none={glance ? "Describe it or choose a Product" : ""}
-              cap={product !== null ? "Your words are about" : "Your words are about the Product"}
-              pick={(to) => {
-                setPick(to !== null ? { where, key: to } : null);
-                setRefusal(null);
-              }}
-              opened={() => {
-                if (glance) void readMine();
-              }}
-            />
+            {editor ? (
+              <div class="lvc">
+                <div class="lvb profileContext">
+                  <span class="l1"><em>About</em><b>Agent profiles</b></span>
+                  <span class="l2">{editor.draft?.name || "New profile"} · selected for you</span>
+                </div>
+              </div>
+            ) : (
+              <About
+                levels={levels}
+                at={at}
+                own={ownAt}
+                none={glance ? "Describe it or choose a Product" : ""}
+                cap={product !== null ? "Your words are about" : "Your words are about the Product"}
+                pick={(to) => {
+                  setPick(to !== null ? { where, key: to } : null);
+                  setRefusal(null);
+                }}
+                opened={() => {
+                  if (glance && !props.portfolio) void readMine();
+                }}
+              />
+            )}
             <div class="sayrow">
               {speech.there && (
                 <button
@@ -623,11 +669,13 @@ export function Talk(props: { frame: Frame | null; route?: Route | null; edge: E
                   void send(event.currentTarget.value);
                 }}
               />
-              <button class="mic send" type="button" aria-label="Send" disabled={sending || !frame || !words.trim()} onClick={() => void send(words)}>
+              <button class="mic send" type="button" aria-label="Send" disabled={sending || editor?.busy || !frame || !words.trim()} onClick={() => void send(words)}>
                 ↑
               </button>
             </div>
-            {frame && (
+            {editor ? (
+              <p class="fine said">Requests can use your default agent’s subscription or API credits.</p>
+            ) : frame && (
               <p class="fine said givefile">
                 {file === null ? (
                   <label class="go" title="A text file, kept whole with your words; Provost and the agents can read it. It is sent when you send your words.">

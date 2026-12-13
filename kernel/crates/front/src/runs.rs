@@ -87,7 +87,7 @@ pub struct Heard {
 /// program sets it on the front door (`Front::set_runner`).
 ///
 /// Every method is called from inside a command, some while a Product is
-/// held: none may block for long, and none may call back into the front door
+/// held: those calls must return promptly and may not call back into the front door
 /// on the calling thread. `changed`, `own_changed`, `wake` and `end` only
 /// leave word; the runner's own task does the work.
 pub trait RunnerPort: Send + Sync {
@@ -119,6 +119,12 @@ pub trait RunnerPort: Send + Sync {
 
     /// This machine's free memory and disk.
     fn machine(&self) -> MachineLive;
+
+    /// An owner request outside any Product. No Product or record lock is
+    /// held while the default tool suggests a name and command for review.
+    fn draft_profile(&self, _prompt: &str) -> Result<String, Refusal> {
+        Err(Refusal::internal("This runner cannot draft an Agent profile. You can enter the name and command yourself."))
+    }
 
     /// Starts a terminal's program in a pseudo-terminal of this size. The run's row is made already.
     fn terminal_open(&self, _product: &str, _run: &str, _cols: u16, _rows: u16) -> Result<(), Refusal> {

@@ -238,5 +238,20 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             dev: dev_of_line(&seen),
         })
     })?;
-    serde_json::to_value(configure).map_err(Refusal::internal)
+    let mut answer = serde_json::to_value(configure).map_err(Refusal::internal)?;
+    // An agent can see its tool and model. Local executable paths belong to the owner.
+    if call.caller.is_agent() {
+        if let Some(product) = answer["product"].as_object_mut() {
+            product.remove("agent_command");
+        }
+        if let Some(agent) = answer["agent"].as_object_mut() {
+            agent.remove("command");
+        }
+        if let Some(choices) = answer["agents"].as_array_mut() {
+            for choice in choices.iter_mut().filter_map(Value::as_object_mut) {
+                choice.remove("command");
+            }
+        }
+    }
+    Ok(answer)
 }

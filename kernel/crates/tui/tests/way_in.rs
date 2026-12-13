@@ -39,12 +39,12 @@ fn he_signs_in_with_his_password_and_a_wrong_one_is_said() {
 fn sign_out_asks_first_and_leaves_him_at_the_sign_in() {
     let world = support::lantern();
     let mut walk = world.phone();
-    walk.keys("95").holds();
+    walk.keys("96").holds();
     walk.sees(" 1 Yes, sign out").sees(" 2 No");
     assert!(!walk.app.at_sign_in());
     walk.keys("2");
     assert_eq!(walk.way(), ["Products", "More"]);
-    walk.keys("51");
+    walk.keys("61");
     assert!(walk.app.at_sign_in());
     walk.sees(words::sign::TITLE);
     // The session is ended at the kernel, not only forgotten here.

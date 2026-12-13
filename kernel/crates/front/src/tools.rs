@@ -150,6 +150,65 @@ pub fn model(value: &str) -> Result<String, crate::Refusal> {
     Ok(value.to_owned())
 }
 
+/// An Agent profile can name an executable and a model. The runner supplies
+/// the protocol-specific arguments itself and never invokes a shell.
+pub(crate) struct ProfileCommand {
+    pub tool: Tool,
+    pub program: String,
+    pub model: Option<String>,
+}
+
+/// The initial profile for each tool uses this home's configured executable.
+/// A stand-in belongs to the trial, not to the list of real tools.
+pub(crate) fn initial_profiles(settings: &crate::Settings) -> impl Iterator<Item = provost_store::own::AgentProfile> + '_ {
+    settings.tools.iter().map(|tool| {
+        let program = if settings.stand_in { tool.program.to_owned() } else { command(&settings.tools, &settings.agent, tool, None) };
+        let command = if program.contains(char::is_whitespace) { format!("\"{program}\"") } else { program };
+        provost_store::own::AgentProfile { id: tool.name.to_owned(), name: tool.shown.to_owned(), command }
+    })
+}
+
+pub(crate) fn profile_command(settings: &crate::Settings, command: &str) -> Result<ProfileCommand, crate::Refusal> {
+    let invalid = || crate::Refusal::invalid("command", "Enter one program and an optional model, for example claude --model sonnet. Quote paths containing spaces.");
+    if command.chars().any(char::is_control) || command.contains([';', '|', '&', '$', '`', '<', '>']) {
+        return Err(invalid());
+    }
+    let command = command.trim();
+    let (program, args) = match command.chars().next() {
+        Some(quote @ ('"' | '\'')) => {
+            let (program, rest) = command[1..].split_once(quote).ok_or_else(invalid)?;
+            if !rest.is_empty() && !rest.starts_with(char::is_whitespace) {
+                return Err(invalid());
+            }
+            (program, rest)
+        }
+        _ => command.split_once(char::is_whitespace).unwrap_or((command, "")),
+    };
+    let mut args = args.split_whitespace();
+    let model = match (args.next(), args.next(), args.next()) {
+        (None, None, None) => None,
+        (Some("--model" | "-m"), Some(value), None) => Some(value),
+        (Some(flag), None, None) => Some(flag.strip_prefix("--model=").or_else(|| flag.strip_prefix("-m=")).ok_or_else(invalid)?),
+        _ => return Err(invalid()),
+    };
+    if program.is_empty() || program.starts_with('-') || program.contains(['"', '\'']) || model.is_some_and(|value| value.contains(['"', '\''])) {
+        return Err(invalid());
+    }
+    let model = model.map(self::model).transpose().map_err(|_| invalid())?;
+    // A relative path could execute code from the Product's own repository.
+    let path = std::path::Path::new(program);
+    let tool = if program == settings.agent {
+        settings.tools.first()
+    } else {
+        settings.tools.iter().find(|tool| program == tool.program || (path.is_absolute() && path.file_name().is_some_and(|name| name == tool.program)))
+    };
+    let tool = tool.ok_or_else(|| {
+        let programs = settings.tools.iter().map(|tool| tool.program).collect::<Vec<_>>().join(", ");
+        crate::Refusal::invalid("command", format!("Use a supported program ({programs}), its absolute path, or the configured wrapper."))
+    })?;
+    Ok(ProfileCommand { tool: *tool, program: program.to_owned(), model })
+}
+
 /// A known executable selects its own protocol, including when given by path.
 /// Custom wrappers keep the first row. Use the same order for pages and runners.
 pub fn order_for_program<T>(rows: &mut [T], program: &str, tool: impl Fn(&T) -> Tool) {

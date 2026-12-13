@@ -720,6 +720,16 @@ pub(crate) fn reset_ms(line: &str, now: i64) -> Option<i64> {
 }
 
 impl Adaptor {
+    /// A single text reply for Agent profiles. No Product, session resume,
+    /// Provost tools or unattended execution permissions are needed.
+    pub(crate) fn profile_args(&self) -> &'static [&'static str] {
+        match self.tool.name {
+            "codex" => &["exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "-"],
+            "antigravity" => &["--print", "--disable-slash-commands"],
+            _ => &["--print", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--disable-slash-commands"],
+        }
+    }
+
     pub(crate) fn metered_keys(&self) -> impl Iterator<Item = &'static str> {
         self.keys.iter().copied().filter(|name| !matches!(*name, "CLAUDE_CODE_OAUTH_TOKEN" | "CODEX_ACCESS_TOKEN"))
     }

@@ -463,7 +463,8 @@ fn a_product_restored_keeps_the_coding_agent_its_record_names() {
         assert!(refused.message.contains("change it on Configure once it is here"), "{}", refused.message);
     }
     assert!(second.front.own().product("thimble").unwrap().is_none());
-    let made = second.owner("make", json!({ "kind": "product", "name": "Thimble", "remote": place, "take_over": true })).expect("it is restored");
+    // The profile preselected by the creation screen cannot replace the restored choice.
+    let made = second.owner("make", json!({ "kind": "product", "name": "Thimble", "remote": place, "take_over": true, "agent_profile": "codex" })).expect("it is restored");
     assert_eq!(made["restored"], json!(true));
     assert_eq!(second.front.agent_set("thimble").unwrap(), (Some("pebbler".to_owned()), Some("/made/up/bin/pebbler".to_owned())));
     assert_eq!(second.front.product_tool("thimble").unwrap(), PEBBLER);

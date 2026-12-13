@@ -189,6 +189,7 @@ pub fn name_of(name: RouteName) -> &'static str {
         RouteName::Report => "The report",
         RouteName::History => "History",
         RouteName::Tokens => "Tokens",
+        RouteName::Agents => "Agent profiles",
         RouteName::Leaving => "Leaving",
         RouteName::Limits => "Limits",
         RouteName::Machines => "Machines",

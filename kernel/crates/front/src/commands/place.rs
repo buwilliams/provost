@@ -64,6 +64,7 @@ enum Page {
 #[derive(Serialize)]
 struct ProductsPage {
     agents: Vec<super::configure::AgentChoice>,
+    profiles: Vec<provost_store::own::AgentProfile>,
     /// Asks that hold work, over every Product.
     holding: u32,
     /// Unattended runs at work, over every Product.
@@ -289,7 +290,9 @@ fn all_products(front: &Front) -> Result<Place, Refusal> {
     }
     let holding = products.iter().map(|product| product.banner.needs.holding).sum();
     let running = products.iter().map(|product| product.running).sum();
-    Ok(Place { frame: frame_of_all(front), stop: "products", page: Page::Products(ProductsPage { agents: if front.settings().stand_in { Vec::new() } else { super::configure::choices(front) }, holding, running, products, shut: front.shut() }), compare: None })
+    let agents = if front.settings().stand_in { Vec::new() } else { super::configure::choices(front) };
+    let profiles = front.own().agent_profiles()?;
+    Ok(Place { frame: frame_of_all(front), stop: "products", page: Page::Products(ProductsPage { agents, profiles, holding, running, products, shut: front.shut() }), compare: None })
 }
 
 fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, thing: Option<&str>, came_by: Option<&str>) -> Result<Place, Refusal> {

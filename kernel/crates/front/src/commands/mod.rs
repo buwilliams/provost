@@ -1,6 +1,8 @@
 //! The commands, one file each. A file declares its command once and
 //! registers it with the list; nothing else lists commands.
 
+mod agent_draft;
+pub(super) mod agents;
 mod ask_raise;
 mod change;
 mod changed;

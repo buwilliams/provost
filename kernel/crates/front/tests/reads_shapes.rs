@@ -112,7 +112,8 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
     assert_keys("place", &glance, &["frame", "stop", "page"]);
     assert_keys("frame", &glance["frame"], &FRAME);
     assert_each("frame.path", &glance["frame"]["path"], &CRUMB);
-    assert_keys("products", &glance["page"], &["holding", "running", "products", "shut", "agents"]);
+    assert_keys("products", &glance["page"], &["holding", "running", "products", "shut", "agents", "profiles"]);
+    assert_each("products.profiles", &glance["page"]["profiles"], &["id", "name", "command"]);
     assert_each("products.products", &glance["page"]["products"], &["id", "name", "text", "href", "banner", "trend", "outcomes_total", "outcomes_achieved", "variations_live", "current_release", "running", "work", "changed", "bring", "leaving", "asks"]);
     let row = &glance["page"]["products"][0];
     // The glance's row carries the work state the Product's own page shows, whole.

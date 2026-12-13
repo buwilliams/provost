@@ -1732,6 +1732,10 @@ impl RunnerPort for Runner {
         talk::turn_on_words(self, product, line, say)
     }
 
+    fn draft_profile(&self, prompt: &str) -> Result<String, Refusal> {
+        crate::profile::draft(&self.tools, self.front.settings().billing, prompt)
+    }
+
     fn terminal_open(&self, product: &str, run: &str, cols: u16, rows: u16) -> Result<(), Refusal> {
         self.terminals.open(self, product, run, cols, rows)
     }

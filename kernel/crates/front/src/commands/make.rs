@@ -36,6 +36,7 @@ inventory::submit! {
             opt("remote", FieldType::Text, "a new Product's remote: a git address or path; none: a repository of Provost's stands in and it is on this machine only"),
             opt("main_branch", FieldType::Text, "a new Product's main branch; main with none. A Product brought in: the branch it is worked on; with none, a new work branch, provost-main-line, made by Provost from the one its repository names as its main (used as it is where the repository has it already). The repository's own main takes the work when a Release reaches quality, by the Product's own way"),
             opt("halted", FieldType::Bool, "a Product started from his words or brought in: it is made halted. Its study and the run that formalizes it run; no work starts and no line is woken until he resumes it"),
+            opt("agent_profile", FieldType::Id, "a new Product: copy this Agent profile's settings. A restored Product keeps its own settings"),
             opt("agent", FieldType::Text, "a new Product: the coding agent its sessions run on, by its name in Provost's list; with none, Provost's default"),
             opt("billing", FieldType::Text, "Product billing for new sessions: subscription or metered (pay as you go)"),
             opt("agent_model", FieldType::Text, "the Product's model name for new sessions, set by the owner"),
@@ -59,7 +60,7 @@ inventory::submit! {
 }
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
-    const PRODUCTS_OWN: [&str; 9] = ["billing", "remote", "main_branch", "take_over", "bring_in", "halted", "agent_model", "agent", "agent_command"];
+    const PRODUCTS_OWN: [&str; 10] = ["billing", "remote", "main_branch", "take_over", "bring_in", "halted", "agent_model", "agent", "agent_command", "agent_profile"];
     match call.text("kind") {
         Some("product") => make_product(front, call),
         Some("variation") => crate::lines::make(front, call),
@@ -200,7 +201,8 @@ fn make_product(front: &Front, call: &Call) -> Result<Value, Refusal> {
             if let Some(field) = BRINGS_OWN.into_iter().find(|field| call.input.contains_key(*field)) {
                 return Err(Refusal::invalid_because(field, "restored", format!("that place carries a Product's record already, so it is restored and not brought in: it takes no \"{field}\"")));
             }
-            // Its coding agent is the one its record holds; he changes it on Configure once it is here.
+            // A profile is a default for new Products only. A restore ignores
+            // the form's selection and preserves the whole recorded choice.
             if let Some(field) = ["billing", "agent", "agent_command", "agent_model"].into_iter().find(|field| call.input.contains_key(*field)) {
                 return Err(Refusal::invalid_because(field, "restored", format!("that place carries a Product's record already, so it is restored with the coding agent its record names: it takes no \"{field}\"; change it on Configure once it is here")));
             }
@@ -286,14 +288,28 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
     let halted = call.flag("halted");
     // The coding agent its sessions run on, where he names one as he makes it: the study starts before
     // Configure can be reached. Checked before anything is made.
-    let agent = call.text("agent").map(str::trim).filter(|agent| !agent.is_empty());
-    if let Some(agent) = agent {
-        crate::tools::known(&front.settings().tools, agent)?;
-    }
-    let agent_command = call.text("agent_command").map(str::trim).filter(|command| !command.is_empty());
-    if agent_command.is_some_and(|command| command.contains(['\n', '\r', '\0'])) {
-        return Err(Refusal::invalid("agent_command", "the command a coding agent is started by is one line: a program's name or its path"));
-    }
+    let (agent, agent_command, agent_model) = if let Some(id) = call.text("agent_profile") {
+        if let Some(field) = ["agent", "agent_command", "agent_model", "billing"].into_iter().find(|field| call.input.contains_key(*field)) {
+            return Err(Refusal::invalid(field, format!("Choose an Agent profile or supply \"{field}\" separately.")));
+        }
+        let profile = super::agents::profile(front, id)?;
+        let settings = front.settings();
+        let selected = crate::tools::profile_command(settings, &profile.command)?;
+        // The stand-in speaks every supported protocol. A selection in a
+        // trial must never start a real executable, even for another tool.
+        let command = if settings.stand_in { settings.agent.clone() } else { selected.program };
+        (Some(selected.tool.name.to_owned()), Some(command), selected.model)
+    } else {
+        let agent = call.text("agent").map(str::trim).filter(|agent| !agent.is_empty());
+        if let Some(agent) = agent {
+            crate::tools::known(&front.settings().tools, agent)?;
+        }
+        let command = call.text("agent_command").map(str::trim).filter(|command| !command.is_empty());
+        if command.is_some_and(|command| command.contains(['\n', '\r', '\0'])) {
+            return Err(Refusal::invalid("agent_command", "the command a coding agent is started by is one line: a program's name or its path"));
+        }
+        (agent.map(str::to_owned), command.map(str::to_owned), call.text("agent_model").map(crate::tools::model).transpose()?)
+    };
     let product = Product {
         id: id.clone(),
         name: name.to_owned(),
@@ -305,10 +321,10 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
         machines: Vec::new(),
         speed_kinds: None,
         cap_cents: None,
-        agent: agent.map(str::to_owned),
+        agent,
         billing: call.text("billing").map(crate::tools::billing).transpose()?.unwrap_or(front.settings().billing),
-        agent_model: call.text("agent_model").map(crate::tools::model).transpose()?,
-        agent_command: agent_command.map(str::to_owned),
+        agent_model,
+        agent_command,
     };
     let main_line = Line::first(&main_branch);
 

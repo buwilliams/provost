@@ -91,8 +91,8 @@ fn more_holds_the_rest_and_each_item_goes_where_the_huds_menu_goes() {
     let world = support::lantern();
     let mut walk = world.phone();
     walk.keys("9").holds();
-    walk.sees(" 1 Provost Agent").sees(" 2 Coding agent sessions").sees(" 3 Machines").sees(" 4 Tokens").sees(" 5 Sign out");
-    for (digit, address) in [("2", "/terminals"), ("3", "/machines"), ("4", "/tokens")] {
+    walk.sees(" 1 Provost Agent").sees(" 2 Coding agent sessions").sees(" 3 Machines").sees(" 4 Tokens").sees(" 5 Agent profiles").sees(" 6 Sign out");
+    for (digit, address) in [("2", "/terminals"), ("3", "/machines"), ("4", "/tokens"), ("5", "/agents")] {
         walk.keys(digit);
         assert_eq!(walk.app.address(), address);
         walk.keys("<");
@@ -106,12 +106,11 @@ fn a_new_product_is_started_from_his_words_alone() {
     let mut walk = world.phone();
     walk.keys("a").holds();
     // The form is a menu of its fields, then what starts it.
-    walk.sees(" 1 Its words · none").sees(" 2 Model · none").sees(" 3 Start it paused: no").sees(" 4 Coding agent").sees(" 5 Payment · Pay as you go").sees(" 6 Start it");
-    walk.open_item("Payment").sees("Payment · Subscription");
+    walk.sees(" 1 Its words · none").sees(" 2 Agent profile · ").sees(" 3 Plan with Agent · no").sees(" 4 Start it");
     assert_eq!(walk.app.mode_name(), "menu");
     // Started empty, it is refused here, before any call.
-    walk.open_item("Start it paused").sees("Start it paused: yes");
-    walk.open_item("Start it paused").sees("Start it paused: no");
+    walk.open_item("Plan with Agent").sees("Plan with Agent · yes").sees("Prepare plan for review");
+    walk.open_item("Plan with Agent").sees("Plan with Agent · no");
     let start = walk.lines().iter().filter(|line| line.contains("Start it") && !line.contains("paused")).find_map(|line| line.trim_start().chars().next()).expect("the item that starts it");
     walk.key(KeyCode::Char(start));
     walk.sees("× Say what it is first: a line is enough.");
@@ -122,9 +121,6 @@ fn a_new_product_is_started_from_his_words_alone() {
     assert_eq!(walk.keys_line(), "Enter keep · Ctrl+J line · Esc leave");
     walk.type_text("Quill: a made-up notebook for recipes - quick to open.");
     walk.sees("> Quill: a made-up notebook for recipes");
-    walk.key(KeyCode::Enter);
-    // Enter advances to the optional model. Leaving it empty uses the agent default.
-    assert_eq!(walk.app.mode_name(), "field");
     walk.key(KeyCode::Enter);
     assert_eq!(walk.app.mode_name(), "menu");
     walk.sees(" 1 Its words · Quill: a made-up notebook");
@@ -149,7 +145,7 @@ fn a_product_brought_in_with_no_place_in_his_words_is_refused_with_his_words_kep
     let world = support::lantern();
     let mut walk = world.phone();
     walk.keys("b").holds();
-    walk.sees(" 2 The branch to work on · none").sees(" 6 Payment · Pay as you go").sees(" 7 Bring it in");
+    walk.sees(" 2 The branch to work on · none").sees(" 3 Agent profile · ").sees(" 4 Plan with Agent").sees(" 5 Bring it in");
     walk.keys("1");
     walk.type_text("Bring in the made-up almanac, wherever it is.");
     // Enter keeps the field and opens the next; Esc puts that one down.

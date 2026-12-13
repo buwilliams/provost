@@ -1,0 +1,59 @@
+//! The Provost Agent can draft a profile before any Product exists.
+mod support;
+use provost_front::{Caller, Code};
+use provost_runner::adaptor::{ANTIGRAVITY, CLAUDE, CODEX};
+use serde_json::json;
+use support::*;
+
+#[test]
+fn only_saving_a_reviewed_draft_changes_a_profile() {
+    let mut world = world();
+    world.go();
+    let profiles = || world.owner("agents", json!({})).unwrap()["profiles"].clone();
+    let before = profiles();
+    let first = world.owner("agent draft", json!({"words":"Call it Quick and use codex --model gpt-test"})).unwrap();
+    assert_eq!(first["profile"], json!({"name":"Quick","command":"codex --model gpt-test"}));
+    assert_eq!(profiles(), before);
+    let saved = world.owner("agent save", first["profile"].clone()).unwrap();
+    let id = &saved["profile"]["id"];
+    let inputs = json!({"id": id, "words":"Change the model to sonnet"});
+    let key = Some(world.key());
+    let draft = world.front.call(&Caller::Owner, "agent draft", inputs.clone(), key.clone(), None).unwrap();
+    assert_eq!(draft["profile"], json!({"id":id, "name":"Quick", "command":"claude --model sonnet"}));
+    assert_eq!(profiles().as_array().unwrap().last().unwrap(), &saved["profile"]);
+    assert_eq!(world.front.call(&Caller::Owner, "agent draft", inputs, key, None).unwrap(), draft);
+    assert_eq!(world.owner("agent draft", json!({"words":"fake: invalid draft"})).unwrap_err().code, Code::Invalid);
+    assert_eq!(world.owner("agent draft", json!({"words":"fake: no draft"})).unwrap_err().code, Code::RemoteFailed);
+    assert_eq!(world.owner("agent draft", json!({"words":"try again","id":"not-saved"})).unwrap_err().code, Code::NotFound);
+    assert!(world.front.product_ids().is_empty());
+}
+
+#[test]
+fn concurrent_retries_share_one_agent_reply() {
+    let mut world = world();
+    world.go();
+    let key = world.key();
+    let front = &world.front;
+    let ready = std::sync::Barrier::new(2);
+    let send = || {
+        ready.wait();
+        // Each stand-in process puts its own process ID in this reply.
+        front.call(&Caller::Owner, "agent draft", json!({"words":"fake: unique draft"}), Some(key.clone()), None).unwrap()
+    };
+    std::thread::scope(|scope| {
+        let first = scope.spawn(send);
+        let retry = send();
+        assert!(retry["profile"]["name"].as_str().unwrap().starts_with("Draft "));
+        assert_eq!(first.join().unwrap(), retry);
+    });
+}
+
+#[test]
+fn all_supported_default_tools_can_draft_without_a_product() {
+    for row in [CLAUDE, CODEX, ANTIGRAVITY] {
+        let mut world = world();
+        world.go_with(row, fake_agent().to_str().unwrap());
+        let reply = world.owner("agent draft", json!({"words":"Make a Codex profile"})).unwrap();
+        assert_eq!(reply["profile"]["name"], "Quick");
+    }
+}

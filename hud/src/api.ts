@@ -377,8 +377,20 @@ export interface ShutRow {
   reason: string;
 }
 
+export interface AgentProfile {
+  id: string;
+  name: string;
+  command: string;
+}
+
+export interface AgentProfiles {
+  frame: Frame;
+  profiles: AgentProfile[];
+}
+
 export interface ProductsPage {
-  agents?: AgentChoice[];
+  /** An older kernel may omit this. An empty list means all profiles were removed. */
+  profiles?: AgentProfile[];
   holding: number;
   running: number;
   products: ProductsRow[];
@@ -1616,10 +1628,7 @@ export interface Tokens {
  * Bringing one in: `bring_in` and `words` only (where it is and what he wants); the kernel takes the place from his words.
  */
 export interface MakeProduct {
-  agent?: string;
-  agent_model?: string;
-  billing?: Billing;
-  agent_command?: string;
+  agent_profile?: string;
   kind: "product";
   /** May be left out: the first line of his words, or the last part of the place brought in. */
   name?: string;

@@ -30,6 +30,7 @@ mod far;
 mod host;
 mod lines;
 mod local;
+mod profile;
 pub mod machine;
 pub mod rates;
 pub mod remote;

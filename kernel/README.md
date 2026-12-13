@@ -266,6 +266,12 @@ that still carries it starts. The limits he sets
 (a sum for a stretch away, the minutes a run may be silent, a machine's runs at once, its floors of memory and
 disk, the minutes after which it is lost) are not settings: they are rows, changed with `limit`.
 
+## Agent profiles
+
+The owner manages reusable commands in [Agent profiles](../RUNBOOK.md#agent-profiles). Provost seeds the local list once, even if the owner later deletes every entry. `GET /api/agents` lists the profiles. `POST /api/agent/save` takes `name` and `command`, plus the profile ID for an edit. `POST /api/agent/delete` takes its ID.
+
+`POST /api/agent/draft` asks the default agent for a suggested name and command, using the current form and the owner's words. It runs in a temporary directory without a Product token. The kernel validates the suggestion and returns it for review. Only saving writes the profile. `make` accepts `agent_profile` for a new Product and copies the executable, tool and model. Billing comes from the installation default. Restores keep their recorded settings.
+
 ## Runs
 
 The kernel supplies the same six Run states to every client. Filter `runs` by
@@ -652,7 +658,7 @@ copy's branch, and any other by its name. Its running count of thinking is not k
 
 ## Speaking, what needs him, and what changed
 
-The list is 58 commands, under its limit of 60 (`provost commands`), and every one is built.
+The list is 62 commands, under its limit of 64 (`provost commands`), and every one is built.
 
 - **His words.** `say` keeps them exactly, with the level and the place, and starts a turn of Provost: a short
   run (`RunKind::Conversation`) in `<home>/work/<product>/talk-<line>`,

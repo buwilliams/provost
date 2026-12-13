@@ -1,7 +1,8 @@
-import { useState, useEffect } from "preact/hooks";
+import { useContext, useState, useEffect } from "preact/hooks";
 import { change, read } from "../api";
 import type { Made, PlaceAt, ProductsRow, ShutRow } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
+import { Creations } from "../frame/Drafts";
 import { timeOf } from "../format";
 import { Mark, WORK, markOf } from "../frame/Mark";
 import { Figures } from "../parts/Figures";
@@ -190,7 +191,11 @@ function StopAllWork({ again }: { again: () => void }) {
 
 function View(props: PageProps<Glance>) {
   const page = props.data.page;
-  const [form, setForm] = useState<"new" | "in" | null>(() => (location.hash === "#new" ? "new" : location.hash === "#bring" ? "in" : null));
+  const drafts = useContext(Creations);
+  const [form, setForm] = useState<"new" | "in" | null>(() => {
+    if (location.hash === "#new" || location.hash === "#bring") return location.hash === "#new" ? "new" : "in";
+    return drafts?.main ? (drafts.main.from === "bring" ? "in" : "new") : null;
+  });
   useEffect(() => {
     if (location.hash === "#new" || location.hash === "#bring") setForm(location.hash === "#new" ? "new" : "in");
   }, [props.route.address, location.hash]);
@@ -221,9 +226,9 @@ function View(props: PageProps<Glance>) {
           </button>
         </div>
       </div>
-      {page.products.length + page.shut.length === 0 && <p class="lede">There is no Product yet. Make the first one with &ldquo;+ New Product&rdquo;.</p>}
-      {form === "new" && <NewProduct agents={page.agents} close={() => setForm(null)} again={props.again} made={started} />}
-      {form === "in" && <BringIn agents={page.agents} close={() => setForm(null)} again={props.again} made={started} />}
+      {!form && total === 0 && <p class="lede">There is no Product yet. Make the first one with &ldquo;+ New Product&rdquo;.</p>}
+      {form === "new" && <NewProduct profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
+      {form === "in" && <BringIn profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
       {made !== null && (
         <p class="fine made" role="status">
           <b>{made.product.name}</b> is made.{made.restored && " Its record was already on the remote; it was taken from there and built again here."}{" "}

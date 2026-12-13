@@ -400,16 +400,18 @@ walk_menus() {
   fi
   waits "Lantern" 10 || true
   lantern="$(digit_of "Lantern")"
-  thimble="$(digit_of "Thimble")"
+  thimble="$(digit_of "himble")"
   quill="$(digit_of "Quill")"
   local L="${lantern:-2}" T="${thimble:-4}" Q="${quill:-3}"
 
   # The first screen, and what is on it.
-  shot products menu "Products" "3 Products" "Safe to leave. " "Web ${ORIGIN}" " · halted" " 1 Needs you" " 9 More" "a New" "b Bring in" "w Web" "1-9 open" "Tab type" "q leave"
+  shot products menu "Products" "3 Products" "Nothing is running." "Web ${ORIGIN}" " · halted" " 1 Needs you" " 9 More" "a New" "b Bring in" "w Web" "1-9 open" "Tab type" "q leave"
   at products-needs "1" "Needs you"
-  at products-more "9" "More" " 1 You and Provost" "Coding agent sessions" "Machines" "Tokens"
-  at products-new "a" "New Product" "Its words"
-  at products-bring "b" "Bring in"
+  at products-more "9" "More" " 1 Provost Agent" "Coding agent sessions" "Machines" "Tokens" "Agent profiles"
+  at agent-profiles "9 5" "Agent profiles" "Add profile" "Provost Agent"
+  at agent-profile-new "9 5 1" "Add profile" "Name" "Command" "Save"
+  at products-new "a" "New Product" "Its words" "Agent profile" "Plan with Agent"
+  at products-bring "b" "Bring in a Product" "Agent profile" "Plan with Agent"
   # A refusal: "Start it" with nothing said. The kernel's or the form's words stand on the says' last line, marked ×.
   keys a
   waits_last "New Product" || missing "the refusal: New Product did not open"
@@ -425,19 +427,19 @@ walk_menus() {
   at tokens "9 4" "Tokens" "Make a token"
   at tokens-make "9 4 1" "Make a token"
   at tokens-list "9 4 2" "The tokens"
-  at you-and-provost "9 1" "You and Provost"
+  at provost-agent "9 1" "Provost Agent"
 
   # A Product.
-  at product "${L}" "Lantern" "halted · V " " 1 Needs you" " 2 What changed" " 3 Outcomes" " 4 Releases" " 5 Runs and sessions" " 6 Measures" " 7 Cost and limits" " 8 Configure" " 9 More" "r Resume" "Esc back"
-  at needs "${L} 1" "Needs you" "Pauses work"
-  at need "${L} 1 1" "ASK-1" " 1 Answer" " 3 Later" " 9 You and Provost"
+  at product "${L}" "Lantern" "halted · V " " 1 Needs you" " 2 Activity" " 3 Outcomes" " 4 Releases" " 5 Runs and sessions" " 6 Measures" " 7 Cost and limits" " 8 Configure" " 9 Settings" "r Resume" "t Features" "Esc back"
+  at needs "${L} 1" "Needs you" " 1 ASK-1 !" "f Filter" "s Sort"
+  at need "${L} 1 1" "ASK-1" " 1 Answer" " 3 Later" " 9 The run that raised it" "Or say it to the Provost Agent (Tab)."
   at need-answer "${L} 1 1 1" "Answer"
-  at need-nothing "${L} 1 1 5" "If you say nothing"
-  at need-record "${L} 1 1 6" "The record's words"
-  at need-touches "${L} 1 1 7" "What it touches"
+  at need-nothing "${L} 1 1 6" "If you say nothing"
+  at need-record "${L} 1 1 7" "Full question and context"
+  at need-touches "${L} 1 1 8" "What it touches"
   at changed "${L} 2" "What changed"
   at outcomes "${L} 3" "Outcomes" "a New"
-  at outcome "${L} 3 1" "OUT-1" " 1 Needs you here" " 2 Changed here" " 3 Features" " 4 Its document" " 5 Variations" " 6 History" " 7 You and Provost"
+  at outcome "${L} 3 1" "OUT-1" " 1 Needs you here" " 2 Changed here" " 3 Features" " 4 Its document" " 5 Variations" " 6 History" " 7 Provost Agent"
   at outcome-features "${L} 3 1 3" "Features"
   at outcome-document "${L} 3 2 4" "Its document"
   at feature "${L} 3 1 3 1" "FEA-1" " 3 Tasks" " 4 Passes" " 5 Latest checks" " 9 More"
@@ -445,7 +447,7 @@ walk_menus() {
   at feature-passes "${L} 3 1 3 1 4" "Passes"
   at feature-checks "${L} 3 1 3 1 5" "Latest checks"
   at feature-variations "${L} 3 1 3 1 7" "Variations"
-  at feature-more "${L} 3 1 3 1 9" "More" "You and Provost" "Runs" "Its Outcome" "Its Release"
+  at feature-more "${L} 3 1 3 1 9" "More" "Provost Agent" "Runs" "Its Outcome" "Its Release"
   at releases "${L} 4" "Releases" "a New"
   at release "${L} 4 1" "REL-1" " 3 Features" " 4 Budget and dates"
   at release-dates "${L} 4 2 4" "Budget and dates" "Starts" "Due" "Budget"
@@ -453,6 +455,7 @@ walk_menus() {
   at release-runs "${L} 4 1 9" "Runs"
   at runs-and-sessions "${L} 5" "Runs and sessions" " 1 Runs" " 2 Your Claude Code sessions"
   at runs "${L} 5 1" "Runs"
+  at all-runs "${L} 5 1 1" "Runs" "RUN-" "Stopped"
   at product-sessions "${L} 5 2" "Your Claude Code sessions"
   at measures "${L} 6" "Measures" "Velocity" "Pace" "Estimate for completion" "~ about: " " 1 Velocity, term by term" " 2 Pace, loop by loop"
   at measures-velocity "${L} 6 1" "Velocity"
@@ -460,7 +463,7 @@ walk_menus() {
   at measures-estimate "${L} 6 3" "Estimate"
   at cost-and-limits "${L} 7" "Cost and limits" " 1 Leaving" " 2 Cost figure" " 3 Limits" " 4 Budget and dates"
   at budget-and-dates "${L} 7 4" "Budget and dates" " 1 Lantern" "of its own" "REL-2"
-  at leaving "${L} 7 1" "Leaving" "Safe to leave." "What goes on" "What would stop it" "The bill" " 5 The record · up to change "
+  at leaving "${L} 7 1" "Leaving" "Nothing is running, and nothing starts without your word." "What goes on" "What would stop it" "The bill" " 5 The record · up to change "
   at leaving-goes-on "${L} 7 1 1" "What goes on"
   at leaving-stops "${L} 7 1 2" "What would stop it"
   at leaving-bill "${L} 7 1 3" "The bill"
@@ -476,7 +479,7 @@ walk_menus() {
   at limits-silence "${L} 7 3 2" "Each session and agent"
   at limits-budgets "${L} 7 3 3" "The budgets"
   at limits-fixed "${L} 7 3 4" "Fixed"
-  at configure "${L} 8" "Configure" "You and Provost (Tab)" " 1 Budget and dates" " 6 What stands" " 7 Documents" " 8 Coding agent · Claude Code" "(Provost's default)" "x Delete"
+  at configure "${L} 8" "Configure" "Provost Agent (Tab)" " 1 Budget and dates" " 6 What stands" " 7 Documents" " 8 Coding agent · Claude Code" "(Provost's default)" "x Delete"
   at configure-budget "${L} 8 1" "Budget and dates"
   at configure-by-release "${L} 8 1 3" "By Release"
   at configure-outcomes "${L} 8 2" "Outcomes"
@@ -505,9 +508,9 @@ walk_menus() {
   at agent-other-choice "${Q} 8 8 2" "Codex" "7 things differ for a Product on Codex:" " 1 Use Codex · in use"
   at agent-other-named "${Q} 5" "Runs and sessions" " 2 Your Codex sessions" "c Codex"
   at agent-other-sessions "${Q} 5 2" "Your Codex sessions" "No Codex session of yours is open here."
-  at product-more "${L} 9" "More" " 1 You and Provost" " 2 History" " 3 The report" " 4 Documents" " 5 Variations" " 6 DEV" " 7 From outside" " 9 Record · up to change "
+  at product-settings "${L} 9" "Settings" " 1 Provost Agent" " 2 History" " 3 The report" " 4 Documents" " 5 Variations" " 6 DEV" " 7 From outside" " 9 Record · up to change "
   at product-record "${L} 9 9" "Record" "Record: stored on the remote up to"
-  at product-says "${L} 9 1" "You and Provost" "What was said about Lantern, newest first."
+  at product-says "${L} 9 1" "Provost Agent" "What was said about Lantern, newest first."
   at product-said "${L} 9 1 1" "What was said" "You · " "always say the day a Release is due" "Provost · "
   at history "${L} 9 2" "History" "Every change, newest first"
   at history-changes "${L} 9 2 2" "Changes"
@@ -524,8 +527,8 @@ walk_menus() {
   at outside-given "${L} 9 7 2" "What was given"
   at product-pause-or-resume "${L} r" "Resume" " 1 Yes, " " 2 No"
   # A Product brought in, and what Provost made of it.
-  at thimble "${T}" "himble" "1 to confirm" " 9 More · to confirm"
-  at thimble-more "${T} 9" "More" " 8 What Provost made of it · to confirm"
+  at thimble "${T}" "himble" "1 to confirm" " 9 Settings · to confirm"
+  at thimble-settings "${T} 9" "Settings" " 8 What Provost made of it · to confirm"
   at brought "${T} 9 8" "What Provost made of it" "for you to confirm"
   at quill "${Q}" "Quill"
 
@@ -536,7 +539,7 @@ walk_menus() {
   typed "dim it over ten minutes, not at once"
   shot typing menu "About Lantern" "> dim it over ten minutes, not at once" "Enter send" "Esc keep, leave"
   keys Enter
-  waits_last "You and Provost" || missing "the reply: line 1 does not end with \"You and Provost\""
+  waits_last "Provost Agent" || missing "the reply: line 1 does not end with \"Provost Agent\""
   shot reply menu "You · " "dim it over ten minutes, not at once" "Provost · " "Esc back"
   keys Escape
   waits_last "Lantern" || missing "the reply: Esc did not return to the menu he was on; line 1 is \"$(line_one)\""
@@ -551,7 +554,7 @@ walk_menus() {
     keys "C-]"
     shot session-menu menu "The session is still open." "Type in it" "Read its screen" "End it"
     keys 2
-    waits_last "Read its screen" || true
+    waits_last "Its screen" || missing "the session's screen did not open"
     shot session-read menu "you typed: hello q 9"
     keys Escape
     waits "The session is still open." || true

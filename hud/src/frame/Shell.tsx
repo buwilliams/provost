@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Frame } from "../api";
+import type { Frame, ProductsPage } from "../api";
 import { AgentInView } from "../parts/OpenClaude";
 import { pageUnder, productTab, withLine } from "../router";
 import type { Route } from "../router";
@@ -10,6 +10,7 @@ import { NavBar } from "./NavBar";
 import type { NavDef } from "./page";
 import type { Part } from "./crumbs";
 
+import { Drafts } from "./Drafts";
 import { Talk } from "./Talk";
 import { useEdge } from "./TalkEdge";
 import type { Waits } from "./TalkEdge";
@@ -24,6 +25,7 @@ import type { Below } from "./zoom";
  */
 export function Shell(props: {
   frame: Frame | null;
+  portfolio?: ProductsPage;
   live: boolean;
   out: string | null;
   into: string | null;
@@ -82,28 +84,30 @@ export function Shell(props: {
   const [waits, setWaits] = useState<Waits>({ fresh: 0, answering: false });
   return (
     <AgentInView.Provider value={frame?.agent ?? null}>
-      <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} route={props.route ?? null} rail={{ edge, waits }} />
+      <Drafts>
+        <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} route={props.route ?? null} rail={{ edge, waits }} />
 
-      <div id="space">
-        {frame?.banner && props.route && <ProductNav runs={props.nav?.def?.runs} frame={frame} route={props.route} />}
-        <div id="field">
-          <div class="main">
-            {actions}
-            {!record && props.nav && !props.nav.def.linesOnly && props.nav.def.tabs.length > 1 && (
-              <div class="localViews">{nav}</div>
-            )}
-            {!record && props.nav?.def.linesOnly && frame?.in_view && !frame.in_view.main && (
-              <div class="variationsPanel">{nav}</div>
-            )}
-            {props.children}
-            {props.nav?.def.linesOnly && new URLSearchParams(props.route?.address.split("?")[1]).get("tab") === "settings" && frame?.in_view?.main !== false && (
-              <div class="variationsPanel">{nav}</div>
-            )}
-            {frame?.banner && <footer class="synced">Updated · {timeOf(frame.now_ms, "UTC")} UTC</footer>}
+        <div id="space">
+          {frame?.banner && props.route && <ProductNav runs={props.nav?.def?.runs} frame={frame} route={props.route} />}
+          <div id="field">
+            <div class="main">
+              {actions}
+              {!record && props.nav && !props.nav.def.linesOnly && props.nav.def.tabs.length > 1 && (
+                <div class="localViews">{nav}</div>
+              )}
+              {!record && props.nav?.def.linesOnly && frame?.in_view && !frame.in_view.main && (
+                <div class="variationsPanel">{nav}</div>
+              )}
+              {props.children}
+              {props.nav?.def.linesOnly && new URLSearchParams(props.route?.address.split("?")[1]).get("tab") === "settings" && frame?.in_view?.main !== false && (
+                <div class="variationsPanel">{nav}</div>
+              )}
+              {frame?.banner && <footer class="synced">Updated · {timeOf(frame.now_ms, "UTC")} UTC</footer>}
+            </div>
           </div>
         </div>
-      </div>
-      <Talk frame={frame} route={props.route ?? null} edge={edge} aside={aside} waits={setWaits} />
+        <Talk frame={frame} portfolio={props.portfolio} route={props.route ?? null} edge={edge} aside={aside} waits={setWaits} />
+      </Drafts>
     </AgentInView.Provider>
   );
 }

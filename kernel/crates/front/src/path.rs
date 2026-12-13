@@ -333,6 +333,8 @@ pub struct Front {
     said: Mutex<VecDeque<(String, Said)>>,
     /// Held while a Product is made or restored, so two are not made at once.
     making: Mutex<()>,
+    /// Serialize profile drafts without holding the owner's database during an agent call.
+    pub(crate) drafting: Mutex<()>,
     /// The runner, once the program has set one. With none, commands write their facts and nothing else happens.
     pub(crate) runner: RwLock<Option<Arc<dyn RunnerPort>>>,
     /// The kept stream and package of each run.
@@ -494,6 +496,7 @@ impl Front {
         let streams = Streams::under(&home.work());
         let mut own = Own::open(&home.own_db())?;
         let provost = own.provost_name(None)?;
+        own.seed_agent_profiles(crate::tools::initial_profiles(&settings))?;
         let limits = Limits { push_ms: settings.push_seconds as Ms * 1_000, unpushed_max: settings.unpushed_max };
         let now_ms = now.now_ms();
         let mut products = BTreeMap::new();
@@ -542,6 +545,7 @@ impl Front {
             home_answers: Mutex::new(VecDeque::new()),
             said: Mutex::new(said),
             making: Mutex::new(()),
+            drafting: Mutex::new(()),
             runner: RwLock::new(None),
             streams,
             heard: Mutex::new(HashMap::new()),

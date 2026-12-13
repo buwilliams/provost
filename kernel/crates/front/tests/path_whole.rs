@@ -9,19 +9,19 @@ use serde_json::json;
 use std::collections::BTreeSet;
 use support::*;
 
-const HIS: [&str; 25] = [
+const HIS: [&str; 28] = [
     "say", "decide", "park", "dismiss", "give", "seen", "vetted", "halt", "pause", "resume", "limit", "standard", "standing",
     "main", "dev", "token", "delete", "terminal open", "terminal type", "make", "change", "move", "drop", "take back",
-    "window open",
+    "window open", "agent save", "agent delete", "agent draft",
 ];
 const AGENTS: [&str; 16] = [
     "run start", "run report", "turn end", "wake at", "reply", "loop start", "loop land", "task finish", "task park",
     "feature status", "check record", "deploy record", "ask raise", "spec write", "load",
     "stand",
 ];
-const READS: [&str; 17] = [
+const READS: [&str; 18] = [
     "place", "needs", "changed", "history", "conversation", "report", "leaving", "since", "spec read", "measures",
-    "cost", "tokens", "commands", "runs", "run", "machines", "configure",
+    "cost", "tokens", "commands", "runs", "run", "machines", "configure", "agents",
 ];
 const BUILT_HERE: [&str; 21] = [
     "make", "change", "move", "drop", "loop start", "loop land", "task finish", "task park", "feature status",
@@ -43,7 +43,7 @@ fn the_list_is_one_list_small_enough_to_read() {
         assert!(!spec.about.is_empty(), "{} says what it is", spec.name);
         assert!(spec.fields.iter().all(|field| !field.about.is_empty()), "{} says what each field is", spec.name);
         assert_eq!(READS.contains(&spec.name), spec.kind == CommandKind::Reads, "{}", spec.name);
-        if READS.contains(&spec.name) && spec.name != "tokens" {
+        if READS.contains(&spec.name) && !matches!(spec.name, "tokens" | "agents") {
             assert_eq!(spec.who, Who::AnyoneSignedIn, "{}", spec.name);
         }
         let shown = spec.to_json();
@@ -54,7 +54,7 @@ fn the_list_is_one_list_small_enough_to_read() {
         assert!(provost_front::command(name).unwrap().built, "{name} is built");
     }
     // What is his alone is never an agent's, and the reverse.
-    for name in ["say", "take back", "standing", "decide", "give", "pause", "resume", "limit", "standard", "token", "delete", "dev", "main", "terminal open", "terminal type", "tokens"] {
+    for name in ["say", "take back", "standing", "decide", "give", "pause", "resume", "limit", "standard", "token", "delete", "dev", "main", "terminal open", "terminal type", "tokens", "agents", "agent save", "agent delete", "agent draft"] {
         assert_eq!(provost_front::command(name).unwrap().who, Who::Owner, "{name}");
     }
 }

@@ -46,34 +46,30 @@ async function say(words: string): Promise<void> {
 }
 
 describe("the glance's two buttons", () => {
-  it.each([["+ New Product", "Start"], ["Bring in a Product", "Bring it in"]] as const)("chooses Codex before the first run from %s", async (label, submit) => {
+  it.each([["+ New Product", "Start"], ["Bring in a Product", "Bring it in"]] as const)("chooses one specific profile before the first run from %s", async (label, submit) => {
     const calls = kernelOf({ "POST /api/make": () => made("pebble", "Pebble") });
     const data = glance([], 0);
-    data.page.agents = ["claude", "codex"].map((name) => ({
-      name, default_billing: "metered", shown: name, command: name, loads: [], cost_about: name === "codex", differs: name === "codex" ? ["Cost is estimated."] : [],
-    }));
+    data.page.profiles = [
+      { id: "first", name: "Careful", command: "codex --model gpt-a" },
+      { id: "quick", name: "Quick", command: "codex --model gpt-b" },
+    ];
     render(<Glance data={data} route={parse("/", "")} again={() => {}} />, root);
     button(label).click();
     await tick();
     await say(SPEC);
-    const select = root.querySelector<HTMLSelectElement>("#make-agent")!;
-    expect(select.value).toBe("");
-    select.value = "codex";
+    const select = root.querySelector<HTMLSelectElement>(".profilePicker select")!;
+    expect(select.value).toBe("first");
+    expect(root.querySelector(".lede")).toBeNull();
+    expect(root.querySelector(".newp .h2r .specFile")).not.toBeNull();
+    expect(root.querySelector(".profilePicker a")).toBeNull();
+    expect(text(".profilePicker option")).toEqual(["Careful", "Quick", "Agent profiles…"]);
+    expect(root.querySelector("#make-agent,#make-model,#make-billing")).toBeNull();
+    select.value = "quick";
     select.dispatchEvent(new Event("change", { bubbles: true }));
-    await tick();
-    expect(root.textContent).toContain("Cost is estimated.");
-    const billing = root.querySelector<HTMLSelectElement>("#make-billing")!;
-    expect(billing.value).toBe("metered");
-    billing.value = "subscription";
-    billing.dispatchEvent(new Event("change", { bubbles: true }));
-    await tick();
-    const model = root.querySelector<HTMLInputElement>("#make-model")!;
-    model.value = "test-model";
-    model.dispatchEvent(new Event("input", { bubbles: true }));
     await tick();
     button(submit).click();
     await until("make", () => calls.length === 1);
-    expect(calls[0]!.body).toEqual({ kind: "product", words: SPEC, agent: "codex", agent_model: "test-model", billing: "subscription", ...(submit === "Start" ? {} : { bring_in: true }) });
+    expect(calls[0]!.body).toEqual({ kind: "product", words: SPEC, agent_profile: "quick", ...(submit === "Start" ? {} : { bring_in: true }) });
   });
 
   it("stand side by side, and each opens one box in place with nothing else asked", async () => {
@@ -84,12 +80,10 @@ describe("the glance's two buttons", () => {
     button("+ New Product").click();
     await tick();
     expect(text("form.newp .h2r h2")).toEqual(["New Product"]);
-    // One box for his words and nothing else in view. Folded away: "start it paused", not ticked.
+    // Plan with Agent is the only way to request a pause before implementation.
     expect(root.querySelectorAll("form.newp > textarea, form.newp > input, form.newp > select, form.newp > label:not(.btn)").length).toBe(1);
-    expect(root.querySelector<HTMLDetailsElement>("form.newp details.more")!.open).toBe(false);
-    expect(text("form.newp details.more summary")).toEqual(["Only if you want: start it paused"]);
-    expect(root.querySelectorAll("form.newp details.more input").length).toBe(1);
-    expect(root.querySelector<HTMLInputElement>("form.newp details.more label.tick input")!.checked).toBe(false);
+    expect(root.querySelector("form.newp details, form.newp input[type=checkbox]")).toBeNull();
+    expect(button("Plan with Agent").getAttribute("aria-pressed")).toBe("false");
     expect(root.querySelector("form.newp textarea")?.getAttribute("placeholder")).toBe("Your words, or a spec you paste");
     expect(text("form.newp .btns button")).toEqual(["Start", "Cancel"]);
 
@@ -100,11 +94,11 @@ describe("the glance's two buttons", () => {
     // One box; what else he may set is folded away, closed, and asked of no one.
     expect(root.querySelectorAll("form.newp > textarea, form.newp > input, form.newp > select").length).toBe(1);
     expect(root.querySelector<HTMLDetailsElement>("form.newp details.more")!.open).toBe(false);
-    expect(root.querySelectorAll("form.newp details.more input").length).toBe(2);
+    expect(root.querySelectorAll("form.newp details.more input").length).toBe(1);
     expect(root.querySelector("form.newp textarea")?.getAttribute("placeholder")).toBe("Where it is, and what you want of it, in your words.");
     expect(text("form.newp .eg")).toEqual(["For example: “" + BRING_EXAMPLE + "”"]);
     expect(text("form.newp .btns button")).toEqual(["Bring it in", "Cancel"]);
-    expect(text("form.newp .btns span")).toEqual(["That is all you do. Provost studies it, formalizes it and configures it; what it makes of it is then yours to confirm."]);
+    expect(text("form.newp .btns span")).toEqual(["Starting or planning can use your subscription or API credits."]);
     expect(root.querySelectorAll("form.newp [style]").length).toBe(0);
 
     button("Cancel").click();
@@ -147,17 +141,6 @@ describe("+ New Product", () => {
     expect(calls[0]!.key).not.toBeNull();
   });
 
-  it("only if he wants: ticked, it is made halted; no run is given a sum of its own, so there is no box for one", async () => {
-    const calls = kernelOf({ "POST /api/make": () => made("pebble", "Pebble", { bring: bring({ from: "spec", state: "formalizing" }) }) });
-    await open("+ New Product");
-    await say(SPEC);
-    expect(root.querySelector("#new-cap")).toBeNull();
-    root.querySelector<HTMLInputElement>("form.newp details.more label.tick input")!.click();
-    await tick();
-    button("Start").click();
-    await until("he is at what Provost is doing with it", () => window.location.pathname === "/p/pebble/brought");
-    expect(sent(calls)).toEqual([["/api/make", { kind: "product", words: SPEC, halted: true }]]);
-  });
 });
 
 describe("Bring in a Product", () => {
@@ -179,20 +162,20 @@ describe("Bring in a Product", () => {
     expect(sent(calls)).toEqual([["/api/make", { kind: "product", bring_in: true, words: WORDS }]]);
   });
 
-  it("two optional lines: the branch to work on and halted are posted only where he fills them; with no branch named it is a new work branch", async () => {
+  it("can choose a branch and request a plan before working", async () => {
     const calls = kernelOf({ "POST /api/make": () => made("thimble", "Thimble") });
     await open("Bring in a Product");
-    expect(text("form.newp .more label")).toEqual(["The branch to work on", "Prepare the plan now. Wait for Resume before implementation."]);
-    expect(root.querySelector<HTMLInputElement>("#bring-branch")!.placeholder).toBe("none: a new branch, provost-main-line; its own main is left alone");
+    expect(text("form.newp .more label")).toEqual(["The branch to work on"]);
+    expect(root.querySelector<HTMLInputElement>("form.newp .more input")!.placeholder).toBe("provost-main-line");
     expect(root.querySelector("#bring-cap")).toBeNull();
     await say(WORDS);
-    const box = root.querySelector<HTMLInputElement>("#bring-branch")!;
+    const box = root.querySelector<HTMLInputElement>("form.newp .more input")!;
     box.value = " side-work ";
     box.dispatchEvent(new Event("input", { bubbles: true }));
     await tick();
-    root.querySelector<HTMLInputElement>("form.newp .more input[type=checkbox]")!.click();
+    button("Plan with Agent").click();
     await tick();
-    button("Bring it in").click();
+    button("Prepare plan for review").click();
     await until("he is at what Provost is doing with it", () => window.location.pathname === "/p/thimble/brought");
     expect(sent(calls)).toEqual([["/api/make", { kind: "product", bring_in: true, words: WORDS, main_branch: "side-work", halted: true }]]);
   });

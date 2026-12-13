@@ -21,6 +21,7 @@ export type RouteName =
   | "terminal"
   | "leaving"
   | "limits"
+  | "agents"
   | "machines"
   | "terminals"
   | "variations"
@@ -52,7 +53,7 @@ const OF_A_THING: RouteName[] = ["history", "changed"];
 /** What the side-by-side view may be of, below the Product: an Outcome or a Feature. */
 const COMPARED = /^(OUT|FEA)-\d+$/;
 /** The pages that belong to no one Product. */
-const APART: RouteName[] = ["tokens", "machines", "terminals"];
+const APART: RouteName[] = ["tokens", "agents", "machines", "terminals"];
 const LOWER: Record<string, { name: RouteName; id: RegExp }> = {
   o: { name: "outcome", id: /^OUT-\d+$/ },
   r: { name: "release", id: /^REL-\d+$/ },

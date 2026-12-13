@@ -17,7 +17,7 @@
 //! ```
 //!
 //! Its screens: `""` (the above), `"needs"` (every Product's asks, those that pause work first), `"more"`
-//! ("Provost Agent", Coding agent sessions, Machines, Tokens, Sign out), `"make"` (a new Product, or one
+//! ("Provost Agent", Coding agent sessions, Machines, Tokens, Agent profiles, Sign out), `"make"` (a new Product, or one
 //! brought in: `make`, with "Take it over"), `"shut:<id>"` (a Product not found on this machine) and
 //! `"off:<id>"` (taking it off this machine: `delete`, its name typed). Its acts: `a`, `b`, `h` ("Halt
 //! everything": `halt`) and `w`.
@@ -210,7 +210,7 @@ impl Products {
 
     /// The rest of the first screen.
     fn more(&self, cx: &Cx) -> Screen {
-        let mut items = vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new(crate::words::agent::SESSIONS).go("/terminals"), Item::new("Machines").go("/machines"), Item::new("Tokens").go("/tokens")];
+        let mut items = vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new(crate::words::agent::SESSIONS).go("/terminals"), Item::new("Machines").go("/machines"), Item::new("Tokens").go("/tokens"), Item::new("Agent profiles").go("/agents")];
         if cx.way.by_password {
             items.push(Item::new(words::SIGN_OUT).sub("signout"));
         }
@@ -259,6 +259,13 @@ impl Page for Products {
         vec![Ask::of("place")]
     }
 
+    fn took(&mut self, cx: &Cx, _first: bool) -> Vec<Effect> {
+        if let Some(form) = &mut self.form {
+            form.set_profiles(cx.data.at("page").list("profiles"));
+        }
+        Vec::new()
+    }
+
     fn screen(&self, cx: &Cx, sub: &str) -> Option<Screen> {
         if sub.starts_with("needs:") {
             return Some(super::needs::list(cx, sub));
@@ -274,6 +281,7 @@ impl Page for Products {
             "needs" => Some(super::needs::list(cx, sub)),
             "more" => Some(self.more(cx)),
             "make" => self.form.as_ref().map(MakeBox::screen),
+            "make:profiles" => self.form.as_ref().map(MakeBox::picker),
             "signout" => Some(Screen::confirm(words::SIGN_OUT, "Sign out of Provost in this terminal: the password is asked for again at the next start.", Press::go(words::SIGN_OUT, "/signout"))),
             _ => None,
         }
@@ -286,9 +294,15 @@ impl Page for Products {
         match act {
             "form:new" | "form:in" | "form:draft" => {
                 self.agent_draft = act == "form:draft";
-                self.form = Some(if act != "form:in" { MakeBox::new_product() } else { MakeBox::bring_in() }.with_agents(cx.data.at("page").list("agents")));
+                let mut form = if act != "form:in" { MakeBox::new_product() } else { MakeBox::bring_in() };
+                form.set_profiles(cx.data.at("page").list("profiles"));
+                self.form = Some(form);
                 self.made = None;
                 return vec![Effect::Sub("make".to_owned())];
+            }
+            "make:draft" => {
+                self.agent_draft = true;
+                return Vec::new();
             }
             "make:cancel" => {
                 self.form = None;
@@ -469,7 +483,7 @@ mod tests {
     #[test]
     fn halt_everything_asks_first_and_a_product_held_elsewhere_offers_take_it_over() {
         let running = json!({ "id": "lantern", "name": "Lantern", "href": "/p/lantern", "running": 2, "banner": { "product": {}, "needs": { "open": 0, "holding": 0 }, "record": { "state": "stored", "pushed_change": 3, "pushed_ms": 0 } } });
-        let data = json!({ "frame": {}, "page": { "products": [running], "running": 2, "shut": [] } });
+        let data = json!({ "frame": {}, "page": { "products": [running], "running": 2, "shut": [], "profiles":[{"id":"first", "name":"First"}] } });
         let way = crate::pages::Way { web: "http://127.0.0.1:1".to_owned(), left_running_since_ms: Some(9 * 3_600_000 + 14 * 60_000), ..crate::pages::Way::default() };
         with_cx(&data, &way, |page, cx| {
             let first = page.screen(cx, "").expect("the first screen");
@@ -491,7 +505,7 @@ mod tests {
             let form = page.screen(cx, "make").expect("the form");
             assert_eq!(form.refusal.as_deref(), Some("The record at that place is held by another Provost, named a made-up desk. The Product was added here to be read only."));
             let crate::pages::Body::Form { items, .. } = &form.body else { panic!("a form") };
-            assert_eq!(items.iter().map(|item| plain(&item.label)).collect::<Vec<_>>(), ["Start it paused: no", "Bring it in", "Take it over"]);
+            assert_eq!(items.iter().map(|item| plain(&item.label)).collect::<Vec<_>>(), ["Agent profile", "Plan with Agent", "Bring it in", "Take it over"]);
             let sent = page.press("make:takeover", cx);
             assert!(matches!(&sent[..], [Effect::Change { body, .. }] if body["take_over"] == true && body["words"] == "It is at a made-up place. Bring it in."), "{sent:?}");
         });

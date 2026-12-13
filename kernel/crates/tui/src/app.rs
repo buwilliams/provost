@@ -157,6 +157,8 @@ pub struct App {
     /// The levels he came by: line 1, and what Esc goes back through.
     stack: Stack,
     shown: Option<Shown>,
+    /// Preserve the intent, profile and branch while managing profiles from a Product form.
+    making_product: Option<Box<dyn Page>>,
     loading: Option<Loading>,
     /// A read that failed, in the kernel's words.
     failure: Option<String>,
@@ -235,6 +237,7 @@ impl App {
             place: Place::parse("/"),
             stack: Stack::default(),
             shown: None,
+            making_product: None,
             loading: None,
             failure: None,
             turn: 0,
@@ -524,11 +527,16 @@ impl App {
         let first = page.is_some();
         let page = match (page, self.shown.take()) {
             (Some(page), before) => {
+                let returning = self.making_product.take();
                 if let Some(mut before) = before {
-                    before.page.left();
+                    if place.name == RouteName::Agents && before.place.name == RouteName::Products && self.stack.top().sub.starts_with("make") {
+                        self.making_product = Some(before.page);
+                    } else {
+                        before.page.left();
+                    }
                 }
                 self.pages_made += 1;
-                page
+                if place.name == RouteName::Products && matches!(nav, Nav::Back) { returning.unwrap_or(page) } else { page }
             }
             (None, Some(before)) => before.page,
             (None, None) => return,
@@ -610,8 +618,9 @@ impl App {
                     self.copied = Some(text);
                 }
                 Effect::DraftProduct(draft) => {
+                    let act = if self.stack.top().sub == "make" { "make:draft" } else { "form:draft" };
                     if let Some(effects) = self.with_page(|page, cx| {
-                        let effects = page.press("form:draft", cx);
+                        let effects = page.press(act, cx);
                         if let Some(input) = page.text("make:words") {
                             input.set(&draft);
                         }
@@ -622,6 +631,11 @@ impl App {
                     }
                 }
                 Effect::Tell(text) => {
+                    if self.stack.top().sub == "make" {
+                        // Planning a Product always starts in the draft, even after asking about an existing Product.
+                        let effects = self.talk.press("yours");
+                        self.run(effects);
+                    }
                     if !text.is_empty() {
                         self.talk.words.set(&text);
                     }
@@ -924,7 +938,7 @@ impl App {
         LiveView {
             product: at.product.clone(),
             every: name == RouteName::Products,
-            products: matches!(name, RouteName::Products | RouteName::Tokens | RouteName::Machines),
+            products: matches!(name, RouteName::Products | RouteName::Tokens | RouteName::Machines | RouteName::Agents),
             runs: matches!(name, RouteName::Product | RouteName::Feature | RouteName::Task | RouteName::Leaving),
             machines: matches!(name, RouteName::Product | RouteName::Machines | RouteName::Leaving | RouteName::Limits),
             terminals: matches!(name, RouteName::Product | RouteName::Terminals | RouteName::Leaving),
@@ -1134,7 +1148,15 @@ impl App {
             }
             Key::Before => self.turn_page(false),
             Key::After => self.turn_page(true),
-            Key::Type => self.start_typing(),
+            Key::Type => match self.screen.as_ref().map(|screen| &screen.tab) {
+                Some(Tab::Act(act)) => {
+                    let act = *act;
+                    if let Some(effects) = self.with_page(|page, cx| page.press(act, cx)) {
+                        self.run(effects);
+                    }
+                }
+                _ => self.start_typing(),
+            },
             // On a menu Enter does nothing: nothing is highlighted for it to open.
             Key::Enter | Key::Nothing => {}
             Key::Digit(digit) => {
@@ -1503,7 +1525,7 @@ impl App {
         } else if let Some(said) = &self.said {
             screen.refusal = Some(said.clone());
         }
-        if !self.typing && self.talk.words_kept() && screen.tab != Tab::No {
+        if !self.typing && self.talk.words_kept() && matches!(screen.tab, Tab::Place | Tab::About { .. }) {
             // First of what the screen says, so that it shows however much the screen has to say.
             screen.says.insert(0, vec![muted(say::WORDS_KEPT)]);
         }

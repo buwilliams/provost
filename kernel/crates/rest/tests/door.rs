@@ -6,7 +6,7 @@ mod support;
 use serde_json::json;
 use support::{fresh_key, kernel, PASSWORD};
 
-const PAGES: [&str; 22] = [
+const PAGES: [&str; 23] = [
     "/",
     "/p/lantern",
     "/p/lantern/o/OUT-2",
@@ -26,6 +26,7 @@ const PAGES: [&str; 22] = [
     "/p/lantern/terminal/RUN-9",
     "/p/lantern/leaving",
     "/p/lantern/limits?v=2",
+    "/agents",
     "/tokens",
     "/machines",
     "/terminals",
@@ -57,6 +58,46 @@ fn every_signed_in_route_answers_401_or_303_without_a_credential() {
     // A path nobody knows is 404 with or without a credential.
     assert_eq!(kernel.get("/p/lantern/x/1", &[]).status, 404);
     assert_eq!(kernel.get("/p", &[]).status, 404);
+}
+
+#[test]
+fn agent_profiles_and_local_commands_are_only_for_the_owner() {
+    let kernel = kernel();
+    let cookie = kernel.set_up();
+    let first = kernel.his_read(&cookie, "/api/place").json();
+    let agents = kernel.his_read(&cookie, "/api/agents").json();
+    assert!(agents["frame"].is_object());
+    assert_eq!(agents["profiles"], first["page"]["profiles"]);
+    let command = "/private/example/codex --model gpt-test";
+    let input = json!({"name":"Work", "command":command});
+    let saved = kernel.his(&cookie, "/api/agent/save", input.clone());
+    assert_eq!(saved.status, 200, "{}", saved.body);
+    let saved = saved.json();
+    let id = saved["profile"]["id"].as_str().unwrap();
+    assert_eq!(saved, json!({"profile":{"id":id,"name":"Work","command":command}}));
+    let made = kernel.his(&cookie, "/api/make", json!({"kind":"product","name":"Stone","agent_profile":id}));
+    assert_eq!(made.status, 200, "{}", made.body);
+    let token = kernel.token(&cookie, "stone");
+    assert_eq!(kernel.agents_read(&token, "/api/agents").status, 403);
+    for (path, input) in [("/api/agent/save", input), ("/api/agent/delete", json!({"id":id})), ("/api/agent/draft", json!({"words":"Change the model"}))] {
+        let got = kernel.agents(&token, path, input);
+        assert_eq!((got.status, got.code().as_str()), (403, "not_allowed"), "{path}");
+    }
+    let place = kernel.agents_read(&token, "/api/place").json();
+    assert_eq!(place["stop"], "product");
+    assert!(place["page"].get("profiles").is_none());
+    let configure = kernel.agents_read(&token, "/api/configure").json();
+    assert_eq!(configure["agent"]["name"], "codex");
+    assert!(configure["agent"].get("command").is_none());
+    assert!(configure["product"].get("agent_command").is_none());
+    assert!(configure["agents"].as_array().unwrap().iter().all(|choice| choice.get("command").is_none()));
+    let deleted = kernel.his(&cookie, "/api/agent/delete", json!({"id":id}));
+    assert_eq!(deleted.json(), json!({"deleted":id}));
+    assert_eq!(kernel.his_read(&cookie, "/api/configure?product=stone").json()["agent"]["command"], "/private/example/codex");
+    let changed = kernel.his(&cookie, "/api/change", json!({"product":"stone","thing":"stone","agent_command":"/private/new/codex"}));
+    assert_eq!(changed.status, 200, "{}", changed.body);
+    assert!(!kernel.agents_read(&token, "/api/history").body.contains("/private/"));
+    assert!(kernel.his_read(&cookie, "/api/history?product=stone").body.contains("/private/"));
 }
 
 #[test]

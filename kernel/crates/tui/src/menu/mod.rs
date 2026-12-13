@@ -404,6 +404,8 @@ pub enum Tab {
     Place,
     /// His words are about this one thing of the screen (a row of Configure): its id and its name.
     About { id: String, name: String },
+    /// The page has its own Provost Agent context and submission.
+    Act(&'static str),
 }
 
 /// What stands under the says.

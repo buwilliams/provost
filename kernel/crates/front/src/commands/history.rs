@@ -139,6 +139,11 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         let mut entries = store.record().copy().history(call.text("thing"), before, limit as u32 + 1)?;
         let more = entries.len() as u64 > limit;
         entries.truncate(limit as usize);
+        if call.caller.is_agent() {
+            for entry in &mut entries {
+                entry.changed.retain(|change| change.field != "agent_command");
+            }
+        }
         let entries = entries.into_iter().map(|entry| row(&seen, &token_names, entry)).collect::<Result<Vec<_>, _>>()?;
         Ok(History { frame: seen.frame(&At::Product), entries, more, record: front.record_said(call.product()?, store)? })
     })?;

@@ -231,6 +231,25 @@ if [ "$1" = "--version" ]; then
 fi
 
 all="$*"
+# A single profile draft reads the current form and has no Product token.
+case " $all " in
+  *" --no-session-persistence "*|*" --ephemeral "*|" --print --disable-slash-commands ")
+    [ -z "$PROVOST_TOKEN" ] && [ -z "$PROVOST_PRODUCT" ] || exit 2
+    draft=$(cat)
+    case "$draft" in
+      *"Draft one Provost Agent profile."*) ;;
+      *) exit 2 ;;
+    esac
+    case "$draft" in
+      *"fake: invalid draft"*) echo '{"name":"Invalid","command":"codex ; echo invalid"}' ;;
+      *"fake: no draft"*) echo 'Unable to draft' ;;
+      *"fake: unique draft"*) printf '{"name":"Draft %s","command":"codex"}\n' "$$" ;;
+      *'"name":"Quick"'*sonnet*) echo '{"name":"Quick","command":"claude --model sonnet"}' ;;
+      *) echo '{"name":"Quick","command":"codex --model gpt-test"}' ;;
+    esac
+    exit 0
+    ;;
+esac
 # Where the program that started the kernel set STAND_IN_NOTES to a folder, the stand-in notes there how it
 # was started: its arguments one to a line, its whole environment, and, where STAND_IN_READS names a file
 # under its home, what that file holds. A test reads them to see what a run is given.

@@ -18,6 +18,14 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
+/// An Agent profile belongs to the owner of this home. Products copy the settings they use.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AgentProfile {
+    pub id: String,
+    pub name: String,
+    pub command: String,
+}
+
 /// One Product in this Provost's list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ProductRow {
@@ -149,6 +157,8 @@ pub enum SignIn {
 
 const SHAPE: &str = "
 CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS agent_profile (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, command TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS product (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, remote TEXT, dir TEXT NOT NULL, made_ms INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS person (
@@ -322,6 +332,49 @@ impl Own {
         };
         self.db.execute("INSERT OR IGNORE INTO meta (name, value) VALUES ('provost_name', ?1)", [&made])?;
         Ok(self.db.query_row("SELECT value FROM meta WHERE name = 'provost_name'", [], |row| row.get(0))?)
+    }
+
+    // ---- Agent profiles ----
+
+    /// Seed once, even if the owner later deletes every profile.
+    pub fn seed_agent_profiles(&mut self, profiles: impl IntoIterator<Item = AgentProfile>) -> Result<(), StoreError> {
+        let tx = self.db.transaction()?;
+        if tx.execute("INSERT OR IGNORE INTO meta (name, value) VALUES ('agent_profiles_seeded', '1')", [])? != 0 {
+            for profile in profiles {
+                tx.execute("INSERT INTO agent_profile (id, name, command) VALUES (?1, ?2, ?3)", params![profile.id, profile.name, profile.command])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Creation order keeps the default first, even after renames.
+    pub fn agent_profiles(&self) -> Result<Vec<AgentProfile>, StoreError> {
+        let mut read = self.db.prepare("SELECT id, name, command FROM agent_profile ORDER BY rowid")?;
+        let rows = read.query_map([], |row| Ok(AgentProfile { id: row.get(0)?, name: row.get(1)?, command: row.get(2)? }))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// A supplied id is an edit. A stale edit cannot recreate a deleted profile.
+    pub fn save_agent_profile(&self, id: Option<&str>, name: &str, command: &str) -> Result<AgentProfile, StoreError> {
+        let id = match id {
+            Some(id) => {
+                if self.db.execute("UPDATE agent_profile SET name = ?2, command = ?3 WHERE id = ?1", params![id, name, command])? == 0 {
+                    return Err(StoreError::NotFound("Agent profile".to_owned()));
+                }
+                id.to_owned()
+            }
+            None => {
+                let id = format!("agent-{}", random_hex(8));
+                self.db.execute("INSERT INTO agent_profile (id, name, command) VALUES (?1, ?2, ?3)", params![id, name, command])?;
+                id
+            }
+        };
+        Ok(AgentProfile { id, name: name.to_owned(), command: command.to_owned() })
+    }
+
+    pub fn delete_agent_profile(&self, id: &str) -> Result<bool, StoreError> {
+        Ok(self.db.execute("DELETE FROM agent_profile WHERE id = ?1", [id])? != 0)
     }
 
     // ---- the list of Products ----

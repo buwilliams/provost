@@ -131,15 +131,23 @@ fn tab_is_offered_only_where_it_works() {
     walk.key(KeyCode::Tab);
     walk.sees("About Lantern");
     walk.key(KeyCode::Esc);
-    // In a form and on the Web screen it is not on the keys line, and does nothing.
-    for keys in ["a", "w"] {
+    // Planning starts a new draft, even if the last conversation was about an existing Product.
+    for keys in ["a", "b"] {
         walk.keys(keys);
-        assert!(!walk.keys_line().contains("Tab"), "{}", walk.text());
+        assert!(walk.keys_line().contains("Tab"), "{}", walk.text());
         walk.key(KeyCode::Tab);
-        assert_eq!(walk.app.mode_name(), "menu");
-        walk.key(KeyCode::Esc);
+        assert_eq!(walk.app.mode_name(), "typing");
+        walk.sees("About New Product").sees_no("About Lantern");
+        walk.keys("<<");
         assert_eq!(walk.way(), ["Products"]);
     }
+    // On the Web screen Tab does nothing and has no hint.
+    walk.keys("w");
+    assert!(!walk.keys_line().contains("Tab"), "{}", walk.text());
+    walk.key(KeyCode::Tab);
+    assert_eq!(walk.app.mode_name(), "menu");
+    walk.key(KeyCode::Esc);
+    assert_eq!(walk.way(), ["Products"]);
 }
 
 #[test]
