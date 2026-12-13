@@ -24,6 +24,7 @@ pub enum RouteName {
     History,
     Tokens,
     Agents,
+    EmergencyStop,
     Run,
     Terminal,
     Leaving,
@@ -37,7 +38,7 @@ pub enum RouteName {
 
 impl RouteName {
     /// Every page, in the order `router.ts` names them.
-    pub const ALL: [RouteName; 26] = [
+    pub const ALL: [RouteName; 27] = [
         RouteName::Products,
         RouteName::Product,
         RouteName::Outcome,
@@ -55,6 +56,7 @@ impl RouteName {
         RouteName::History,
         RouteName::Tokens,
         RouteName::Agents,
+        RouteName::EmergencyStop,
         RouteName::Run,
         RouteName::Terminal,
         RouteName::Leaving,
@@ -85,6 +87,7 @@ impl RouteName {
             RouteName::History => "history",
             RouteName::Tokens => "tokens",
             RouteName::Agents => "agents",
+            RouteName::EmergencyStop => "emergency-stop",
             RouteName::Run => "run",
             RouteName::Terminal => "terminal",
             RouteName::Leaving => "leaving",
@@ -123,7 +126,7 @@ const HANGING: [RouteName; 12] = [
     RouteName::Brought,
 ];
 const OF_A_THING: [RouteName; 2] = [RouteName::History, RouteName::Changed];
-const APART: [RouteName; 4] = [RouteName::Tokens, RouteName::Agents, RouteName::Machines, RouteName::Terminals];
+const APART: [RouteName; 5] = [RouteName::Tokens, RouteName::Agents, RouteName::EmergencyStop, RouteName::Machines, RouteName::Terminals];
 
 /// Where he is: one of the HUD's addresses, read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -400,6 +403,7 @@ mod tests {
         assert_eq!(at("/"), (RouteName::Products, None, None));
         assert_eq!(at("/tokens"), (RouteName::Tokens, None, None));
         assert_eq!(at("/agents"), (RouteName::Agents, None, None));
+        assert_eq!(at("/emergency-stop"), (RouteName::EmergencyStop, None, None));
         assert_eq!(at("/machines"), (RouteName::Machines, None, None));
         assert_eq!(at("/terminals"), (RouteName::Terminals, None, None));
         assert_eq!(at("/needs"), (RouteName::NotFound, None, None));

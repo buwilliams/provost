@@ -19,6 +19,60 @@ fn almanac(scratch: &Scratch) -> (String, String) {
 }
 
 #[test]
+fn a_signed_in_owner_can_choose_an_agent_profile_and_an_agent_token_cannot_use_that_session() {
+    let scratch = Scratch::new();
+    let fake = e2e_support::fake_agent();
+    let _serving = scratch.serve_with(&[("PROVOST_AGENT", &fake)]);
+    let cookie = scratch.sign_in_first();
+    let call = |args: &[&str], token: Option<&str>| {
+        let mut cli = std::process::Command::new(e2e_support::PROVOST);
+        cli.args(args).env_remove("PROVOST_TOKEN")
+            .env("XDG_STATE_HOME", scratch.path()).env("PROVOST_URL", scratch.origin())
+            .env("PROVOST_KEEP", scratch.keep()).env("PROVOST_HOME", scratch.home())
+            .env("PROVOST_AGENT", &fake);
+        if let Some(token) = token {
+            cli.env("PROVOST_TOKEN", token);
+        }
+        cli.output().unwrap()
+    };
+    assert!(!call(&["agents"], None).status.success());
+    let client = provost_tui::client::Client::keeping(&scratch.origin(), &scratch.path().join("provost/tui-session")).unwrap();
+    client.sign_in("a made-up password").unwrap();
+    let owner = |args: &[&str]| -> Value {
+        let out = call(args, None);
+        assert!(out.status.success(), "{args:?} {}", e2e_support::text(&out.stderr));
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let saved = owner(&["agent", "save", "--name", "Calendar editor", "--command", "claude --model sonnet"]);
+    let id = saved["profile"]["id"].as_str().unwrap();
+    assert!(owner(&["agents"])["profiles"].as_array().unwrap().contains(&saved["profile"]));
+    owner(&["make", "--kind", "product", "--name", "Almanac", "--agent-profile", "codex"]);
+    assert_eq!(owner(&["agent", "almanac"])["agent_profile"], "codex");
+    let selected = owner(&["agent", "almanac", "--profile", id, "--billing", "subscription"]);
+    assert_eq!(selected["agent_profile"], id);
+    assert_eq!(selected["agent_model"], "sonnet");
+    assert_eq!(selected["billing"], "subscription");
+
+    let token = scratch.token(&cookie, "almanac");
+    let change = ["change", "--product", "almanac", "--thing", "almanac", "--agent-profile", "codex"];
+    for args in [&["agents"][..], &["agent", "almanac", "--profile", "codex"], &change] {
+        let denied = call(args, Some(&token));
+        assert!(!denied.status.success(), "{args:?}");
+        assert!(!e2e_support::text(&denied.stdout).contains("Calendar editor"));
+    }
+    assert_eq!(owner(&["agent", "almanac"])["agent_profile"], id);
+    owner(&["agent", "delete", "--id", id]);
+    let retained = owner(&["agent", "almanac"]);
+    assert!(retained["agent_profile"].is_null());
+    assert_eq!(retained["agent_model"], "sonnet");
+    owner(&change);
+    let switched = owner(&["agent", "almanac"]);
+    assert_eq!(switched["agent_profile"], "codex");
+    assert!(switched["agent_model"].is_null());
+    assert_eq!(switched["billing"], "subscription");
+}
+
+#[test]
 fn e2e_cli_and_rest_give_the_same_answer_and_the_last_line_is_fixed() {
     let scratch = Scratch::new();
     let mut serving = scratch.serve();

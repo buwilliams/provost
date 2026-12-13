@@ -67,7 +67,7 @@ describe("the breadcrumb's table", () => {
     for (const [address, label] of rows) expect(shown(frame(DEEP), address), address).toEqual(["Products /", "Lantern /p/lantern", label + " " + address]);
     expect(read(frame(DEEP), "/p/lantern/outside")).toBe("Products › Lantern › Activity › From outside");
     expect(read(frame(DEEP), "/p/lantern/report")).toBe("Products › Lantern › Activity › Report");
-    expect(read(frame(DEEP), "/p/lantern/leaving")).toBe("Products › Lantern › Settings › Unattended work");
+    expect(read(frame(DEEP), "/p/lantern/leaving")).toBe("Products › Lantern › Runs › Work details");
     expect(read(frame(DEEP), "/p/lantern/limits")).toBe("Products › Lantern › Settings › Cost and limits › Edit limits");
     expect(read(frame(DEEP), "/p/lantern/cost")).toBe("Products › Lantern › Settings › Cost and limits › Record a bill");
     expect(shown(frame([PRODUCTS, THIMBLE]), "/p/thimble/brought")).toEqual(["Products /", "Thimble /p/thimble", "What Provost made of it /p/thimble/brought"]);

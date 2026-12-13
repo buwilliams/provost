@@ -17,7 +17,7 @@
 //!  6 Its Task · TSK-31 Sort by date added
 //!  7 Open its session · not now: why
 //!  8 Cost, model and where
-//! h Halt
+//! s Stop Run
 //! 1-8 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
@@ -27,7 +27,7 @@
 //!
 //! Its screens: `""` (the above); `"package"`, `"ran"`, `"commits"` (a row reads that commit's diff and opens
 //! `"diff:<commit>"`), `"checks"`, `"features"` (a coordinating session's), `"why"` (why its session cannot be
-//! opened), `"facts"`. The acts: `h` Halt (`runs:halt:<product>/<run>`, asked first), "Open its session"
+//! opened), `"facts"`. The acts: `s` Stop Run (`runs:halt:<product>/<run>`, asked first), "Open its session"
 //! (`claude:session`), "Read it again" where a read of more events failed (`follow`), and those of the parts
 //! (`crate::parts::detail`).
 
@@ -165,7 +165,7 @@ fn facts(run: &Value, frame: &Value, zone: &str) -> Vec<(&'static str, String)> 
     if let Some(report) = run.text("report") {
         facts.insert(0, ("Agent report", report.replace(|letter: char| letter.is_control(), " ")));
     }
-    if let Some(note) = run.at("end").text("note") {
+    if let Some(note) = crate::parts::runs::end_note(run.at("end")) {
         facts.push(("Its note", note.replace(|letter: char| letter.is_control(), " ")));
     }
     let held = run.text("held_by").map(|held_by| format!(" · open in your terminal {held_by}")).unwrap_or_default();
@@ -503,11 +503,11 @@ mod tests {
                 " 6 Its Task · TSK-31 Sort by date added",
                 " 7 Open its session · not now: why",
                 " 8 Cost, model and where",
-                "h Halt",
+                "s Stop Run",
             ]
         );
         assert_eq!(screen(page.as_mut(), AT, &data, "").unwrap().name, "RUN-3");
-        assert_eq!(shown(page.as_mut(), AT, &data, "why"), ["Halt this Run before opening its session."]);
+        assert_eq!(shown(page.as_mut(), AT, &data, "why"), ["Stop this Run before opening its session."]);
         assert_eq!(
             shown(page.as_mut(), AT, &data, "facts"),
             [
@@ -555,12 +555,12 @@ mod tests {
             shown(page.as_mut(), AT, &data, "ran"),
             ["3 of 4 events", "× The kernel could not be reached.", "12:00:01 says", "│ It begins.", "12:00:02 says", "│ It goes on.", "12:00:03 says", "│ It ends.", " 1 Read it again"]
         );
-        // The row is the newest answer's: it has ended, so its session can be opened and Halt is gone.
+        // The row is the newest answer's: it has ended, so its session can be opened and Stop Run is gone.
         let menu = shown(page.as_mut(), AT, &data, "");
         assert_eq!(menu[1], "Finished");
         assert_eq!(menu[4], " 2 What it ran · 3 of 4 events");
         assert_eq!(menu[9], " 7 Open its session · the same conversation, in a terminal");
-        assert!(!menu.contains(&"h Halt".to_owned()), "{menu:?}");
+        assert!(!menu.contains(&"s Stop Run".to_owned()), "{menu:?}");
         assert!(shown(page.as_mut(), AT, &data, "facts").contains(&"Its note: All of it is done.".to_owned()));
         let again = with_cx(page.as_mut(), AT, &data, |page, cx| page.press("follow", cx));
         assert_eq!(again.len(), 1);
@@ -572,7 +572,7 @@ mod tests {
         let mut page = page(&Place::parse(AT));
         let halt = screen(page.as_mut(), AT, &data, "").unwrap().acts.remove(0);
         // A letter never changes anything by itself: the frame asks first, in these words.
-        assert_eq!(halt.confirm.as_deref(), Some("Halt RUN-3 now."));
+        assert_eq!(halt.confirm.as_deref(), Some("Stop RUN-3 now? Other work can continue."));
         with_cx(page.as_mut(), AT, &data, |page, cx| {
             page.took(cx, true);
             assert_eq!(page.press("runs:halt:lantern/RUN-3", cx), [Effect::Change { tag: TAG_HALT.to_owned(), name: "halt".to_owned(), body: json!({ "product": "lantern", "run": "RUN-3" }) }]);

@@ -35,8 +35,8 @@ fn show(screen: &Screen, size: (u16, u16), page: usize, foot: Option<Foot>, role
 
 fn acts(screen: Screen) -> Screen {
     screen
-        .act(LetterAct::new(Letter::U, "Pause", Press::act("Pause", "work:pause")).confirm("Pause: start nothing until you press Resume."))
-        .act(LetterAct::new(Letter::H, "Halt", Press::act("Halt everything here", "work:halt")).confirm("Halt everything here."))
+        .act(LetterAct::new(Letter::U, "Pause", Press::act("Pause", "work:pause")).confirm("Pause work on Lantern until you resume it?"))
+        .act(LetterAct::new(Letter::T, "Features", Press::sub("Features", "features")))
         .act(LetterAct::new(Letter::C, "Claude", Press::act("Open Claude Code here", "claude:open")))
         .act(LetterAct::new(Letter::D, "DEV", Press::act("See it on DEV", "lines:seedev")))
 }
@@ -75,7 +75,7 @@ fn text() -> Screen {
 }
 
 fn confirm() -> Screen {
-    Screen::confirm("Features", "Halt everything here: stop every agent of Lantern; it is paused until you press Resume.", Press::act("Halt everything here", "work:halt"))
+    Screen::confirm("Features", "Stop RUN-1 now? Other work can continue.", Press::act("Stop Run", "runs:halt:lantern/RUN-1"))
 }
 
 fn kinds() -> Vec<(&'static str, Screen)> {
@@ -113,7 +113,7 @@ fn every_kind_of_screen_keeps_its_fixed_lines_whole_at_a_phone_the_floor_and_a_d
             assert_eq!(shown.lines[last], KEYS, "{what} at {size:?}\n{text}");
             match what {
                 "menu" => {
-                    assert_eq!(shown.lines[last - 1], "u Pause · h Halt · c Claude · d DEV", "{size:?}\n{text}");
+                    assert_eq!(shown.lines[last - 1], "u Pause · t Features · c Claude · d DEV", "{size:?}\n{text}");
                     // An item keeps its number: every one of the nine is there where the window has the room.
                     if size.1 >= 19 {
                         for n in 1..=9 {
@@ -138,7 +138,7 @@ fn every_kind_of_screen_keeps_its_fixed_lines_whole_at_a_phone_the_floor_and_a_d
                     assert!(shown.drawn.pages > 1);
                 }
                 "confirm" => {
-                    assert!(text.contains(" 1 Yes, halt everything here") && text.contains(" 2 No"), "{size:?}\n{text}");
+                    assert!(text.contains(" 1 Yes, stop Run") && text.contains(" 2 No"), "{size:?}\n{text}");
                 }
                 _ => {}
             }

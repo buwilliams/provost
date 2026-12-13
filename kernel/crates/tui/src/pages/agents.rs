@@ -54,6 +54,12 @@ pub fn page(_place: &Place) -> Box<dyn Page> {
     Box::<Agents>::default()
 }
 
+/// The same editor can start from a Product's existing command without
+/// putting a local executable path in a link or changing the Product.
+pub(super) fn copy_command(command: &str) -> Box<dyn Page> {
+    Box::new(Agents { edit: Some(Editor::new(&json!({ "command": command }))), ..Agents::default() })
+}
+
 impl Agents {
     fn list(&self, profiles: &[Value]) -> Screen {
         let mut items = vec![
@@ -69,7 +75,7 @@ impl Agents {
             .say("Choose a profile to edit it. Existing Products keep their settings.")
             .tab(Tab::Act("profile:ask-new"));
         if profiles.is_empty() {
-            screen = screen.say("Add a profile to start a Product.");
+            screen = screen.say("Add a profile to choose it for a Product.");
         }
         screen
     }

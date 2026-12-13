@@ -209,7 +209,7 @@ fn his_words_are_answered_under_a_pause_by_the_program_under_a_halt_and_past_the
     let kept = say(&world, CORRECTION, "FEA-1");
     assert_eq!(kept["thing"]["turn"], json!({ "state": "none", "run": null, "href": null }));
     let reply = &kept["thing"]["replies"][0];
-    assert_eq!((&reply["by"], &reply["text"]), (&json!("program"), &json!("Kept at Skip a stone. Provost's turn could not be started: the work is halted, and Provost's turns with it, until you resume it.")));
+    assert_eq!((&reply["by"], &reply["text"]), (&json!("program"), &json!("Kept at Skip a stone. Provost's turn could not be started: work is stopped. Resume the Product to continue.")));
     assert_eq!(reply["offers"], json!([{ "label": "Resume the work", "command": "resume", "input": { "product": PEBBLE }, "spends": false }]));
     // He presses it: the offer's input, sent exactly. The words he said under the halt get their turn of Provost now.
     world.owner("resume", reply["offers"][0]["input"].clone()).unwrap();

@@ -22,7 +22,7 @@ inventory::submit! {
         kind: CommandKind::Reads,
         built: true,
         fields: &[PRODUCT, LINE],
-        about: "Whether it is safe to leave: what goes on without him, what would halt it, the rate of the last unattended stretch, and the room under the caps and his limits.",
+        about: "Work details, including limits, remaining budget and what will continue automatically.",
         run,
     }
 }
@@ -347,7 +347,8 @@ fn standing<'a>(store: &provost_store::ProductStore, seen: &'a Seen, room: &'a R
     Standing {
         subscription: !seen.agent.billing.is_metered() && !seen.runs.iter().any(|r| !r.ended() && r.paid_by != provost_model::PaidBy::Subscription),
         // A session that is stopped (his pause, a budget, a limit of his or a date reached) is not work going on.
-        live: seen.runs.iter().filter(|run| run.works_the_line() && !run.ended() && crate::runs::stopped(seen, run).is_none()).collect(),
+        live: seen.runs.iter().filter(|run| run.works_the_line() && !run.ended()
+            && if run.state == provost_model::RunState::Running { crate::runs::stopped_at_work(seen, run).is_none() } else { crate::runs::stopped(seen, run).is_none() }).collect(),
         due_ms: {
             let left = |release: &&provost_model::Release| seen.rows.features.iter().any(|feature| feature.release.as_deref() == Some(release.id.as_str()) && matches!(feature.status, provost_model::FeatureStatus::Planned | provost_model::FeatureStatus::Building) && crate::runs::feature_in_scope(&seen.rows, seen.line, feature));
             seen.cap_releases.iter().filter(|release| release.state == ReleaseState::Open).filter(left).filter_map(|release| release.due_end_ms).min()

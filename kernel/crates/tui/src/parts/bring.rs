@@ -11,7 +11,7 @@
 use crate::client::Refusal;
 use crate::input::TextBox;
 use crate::json::J;
-use crate::pages::Effect;
+use crate::pages::{Effect, Item};
 use serde_json::{json, Value};
 
 /// The example under the bring-in box: a made-up folder, and what he might want of it.
@@ -72,6 +72,17 @@ pub fn refusal_words(refusal: &Refusal) -> String {
     }
 }
 
+/// Shared picker for new, imported and existing Products. A command can belong to
+/// several profiles, so both the selection and the action refer to the profile ID.
+pub fn profile_items(profiles: &[Value], selected: Option<&str>, action: &str, enabled: bool) -> Vec<Item> {
+    let mut items = profiles.iter().map(|row| {
+        let current = if selected == row.text("id") { " · selected" } else { "" };
+        Item::new(format!("{}{current}", row.s("name"))).note(row.s("command")).act(format!("{action}:{}", row.s("id"))).off(!enabled)
+    }).collect::<Vec<_>>();
+    items.push(Item::new("Manage Agent profiles").go("/agents"));
+    items
+}
+
 /// Intent and profile for a new Product or one brought in.
 pub struct MakeBox {
     /// Bringing an existing Product in; else a new one.
@@ -115,19 +126,15 @@ impl MakeBox {
     }
 
     pub fn picker(&self) -> crate::pages::Screen {
-        use crate::pages::{Item, Screen, Tab};
-        let mut items = self.profiles.iter().map(|row| {
-            let current = if self.selected.as_deref() == row.text("id") { " · selected" } else { "" };
-            Item::new(format!("{}{current}", row.s("name"))).note(row.s("command")).act(format!("make:profile:{}", row.s("id")))
-        }).collect::<Vec<_>>();
-        items.push(Item::new("Manage Agent profiles").go("/agents"));
+        use crate::pages::{Screen, Tab};
+        let items = profile_items(&self.profiles, self.selected.as_deref(), "make:profile", true);
         Screen::items("Agent profiles", items).tab(Tab::No)
     }
 
     /// The box as a screen of its own: a form whose fields are his words and, bringing one in, the branch to
     /// work on. The same profile picker and planning option appear in both forms.
     pub fn screen(&self) -> crate::pages::Screen {
-        use crate::pages::{Field, Item, Screen, Tab};
+        use crate::pages::{Field, Screen, Tab};
         let (title, aside, label, start, starting) = if self.bring {
             ("Bring in a Product", "Say where it is and what you want.", "Where it is, and what you want of it", "Bring it in", "Bringing it in…")
         } else {

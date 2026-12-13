@@ -20,9 +20,10 @@ fn the_product_is_one_menu_in_his_order_under_where_he_is_and_one_status_line() 
         assert_eq!(lines[0], "Products > Lantern");
         // One status line: Velocity, Pace, Estimate and what needs him, in short.
         assert!(lines[1].starts_with("V +") && lines[1].contains(" · P ") && lines[1].ends_with(" · !1"), "{}", lines[1]);
-        // No sentence stands between line 2 and the menu (items 262, 263): not the work's, not the record's.
-        assert_eq!(lines[2], "Features · 9 of 14 done");
-        assert!(lines[4].starts_with(" 1 "), "{}", walk.text());
+        // One work status above progress and navigation.
+        assert_eq!(lines[2], "Work is ready to start.");
+        assert_eq!(lines[3], "Features · 9 of 14 done");
+        assert!(lines[5].starts_with(" 1 "), "{}", walk.text());
         walk.sees_no("Nothing is running.").sees_no("On this machine only").sees_no("Record stored");
         // His order, and each keeps its number.
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
@@ -40,7 +41,7 @@ fn each_item_opens_where_the_hud_goes_and_esc_comes_back_to_the_menu() {
     let world = support::lantern();
     let mut walk = world.phone();
     walk.keys("2");
-    for (keys, address) in [("1", "/p/lantern/needs"), ("2", "/p/lantern/changed"), ("6", "/p/lantern/measures"), ("8", "/p/lantern/configure"), ("71", "/p/lantern/leaving"), ("72", "/p/lantern/cost"), ("73", "/p/lantern/limits"), ("92", "/p/lantern/history"), ("93", "/p/lantern/report"), ("95", "/p/lantern/variations"), ("97", "/p/lantern/outside")] {
+    for (keys, address) in [("1", "/p/lantern/needs"), ("2", "/p/lantern/changed"), ("6", "/p/lantern/measures"), ("8", "/p/lantern/configure"), ("53", "/p/lantern/leaving"), ("72", "/p/lantern/cost"), ("73", "/p/lantern/limits"), ("92", "/p/lantern/history"), ("93", "/p/lantern/report"), ("95", "/p/lantern/variations"), ("97", "/p/lantern/outside")] {
         walk.keys(keys);
         assert_eq!(walk.app.address(), address, "{keys}\n{}", walk.text());
         walk.holds();
@@ -50,16 +51,17 @@ fn each_item_opens_where_the_hud_goes_and_esc_comes_back_to_the_menu() {
         assert_eq!(walk.way(), ["Products", "Lantern"], "{keys}");
     }
     // The screens under it that are the Product's own.
-    walk.keys("7").holds().sees(" 1 Leaving").sees(" 2 Cost figure").sees(" 3 Limits");
+    walk.keys("7").holds().sees(" 1 Budget and dates").sees(" 2 Cost figure").sees(" 3 Limits");
     assert_eq!(walk.line_one(), "Products > Lantern > Cost and limits");
     walk.keys("<9").holds();
-    for item in [" 1 Provost Agent", " 2 History", " 3 The report", " 4 Documents", " 5 Variations", " 6 DEV", " 7 From outside", " 8 What Provost made of it", " 9 Record · this machine only"] {
+    for item in [" 1 Provost Agent", " 2 History", " 3 The report", " 4 Documents", " 5 Variations", " 6 DEV", " 7 From outside", " 8 Standing instructions", " 9 Record · this machine only"] {
         walk.sees(item);
     }
     // Where the record is stored up to is said here and nowhere else; with no remote, it is the way to attach one.
     walk.sees("   Attach a remote");
-    // An item that does not apply keeps its number, and opens nothing.
     walk.keys("8");
+    assert_eq!(walk.app.address(), "/p/lantern/configure?tab=stands");
+    walk.keys("<");
     assert_eq!(walk.way(), ["Products", "Lantern", "Settings"]);
     walk.keys("6").holds().sees("See it on DEV").sees("Give its address").sees("Variations on DEV");
     walk.keys("<<5").holds().sees(" 1 Runs (0)").sees(" 2 Your Claude Code sessions (0)").sees("c Claude");
@@ -86,15 +88,15 @@ fn pause_and_resume_ask_first_and_are_then_sent() {
     let world = support::lantern();
     let mut walk = world.phone();
     walk.keys("2u");
-    walk.sees("Pause: start nothing until you press Resume.");
+    walk.sees("Pause work on Lantern until you resume it?");
     assert_eq!(lantern_page(&world)["work"]["hold"], "none");
     walk.keys("1");
-    // Paused is one short mark on line 2, before the figures; no sentence says it (item 262).
     walk.sees("r Resume").sees_no("h Halt").sees_no("Paused by you since ");
-    assert!(walk.lines()[1].starts_with("paused · V "), "{}", walk.text());
+    walk.sees("Paused by you.");
+    assert!(!walk.lines()[1].starts_with("paused · V "), "{}", walk.text());
     assert_eq!(lantern_page(&world)["work"]["hold"], "paused");
     walk.keys("r");
-    walk.sees("Resume: let the work go on.");
+    walk.sees("Resume work on Lantern within its limits?");
     walk.keys("1");
     assert_eq!(lantern_page(&world)["work"]["hold"], "none");
 }

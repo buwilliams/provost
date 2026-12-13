@@ -10,7 +10,7 @@ import { read } from "../api";
 import type { PlaceAt, TaskPage } from "../api";
 import { lineOf } from "../frame/page";
 import type { MenuAt, NavDef, PageDef, PageProps } from "../frame/page";
-import { stampOf } from "../format";
+import { stampOf, workNote } from "../format";
 import { SeeOnDev } from "../parts/changes";
 import { Head, HereLinks, tabOf } from "../parts/head";
 import { capital, isJob, taskState } from "../parts/rows";
@@ -70,7 +70,7 @@ function View(props: PageProps<At>) {
           {thing.text !== null && <p class="q1 asked">{thing.text}</p>}
           {thing.result !== null && (
             <p class="sub2 result">
-              <b>{state === "finished" ? "How it was finished:" : "Said of it before:"}</b> {thing.result}
+              <b>{state === "finished" ? "How it was finished:" : "Said of it before:"}</b> {workNote(thing.result)}
             </p>
           )}
           {thing.text === null && thing.result === null && <p class="fine nothing">Nothing is written of what is owed.</p>}

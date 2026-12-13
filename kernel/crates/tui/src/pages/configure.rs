@@ -16,21 +16,15 @@
 //!  5 Tasks (12)
 //!  6 What stands (2)
 //!  7 Documents
-//!  8 Coding agent · Claude Code · claude
-//!    (Provost's default)
+//!  8 Agent profiles · Claude Code
 //! x Delete
 //! 1-8 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
-//! The HUD's seven tabs are the seven numbered items; the eighth is the coding agent the Product's sessions
-//! run on (items 254 to 256, 259). A tab is in the address (`?tab=`), as the HUD has it, so
-//! another page's link to one arrives at it: with no tab the screen is the menu above, and with one it is that
-//! tab's own screen.
+//! The eighth item opens the shared profile picker at `?tab=agent`. The current profile is
+//! selected by ID, and its command stays visible even when no saved profile matches.
 //!
-//! Its screens. With no tab: `""` (the menu), `"agent"` ("Coding agent": the tools Provost can
-//! start, each a numbered row, then "Set the command" and "Back to Provost's default"), `"agent:at:<name>"`
-//! (one tool: its name, its command and what differs for a Product on it, all read before "Use …" is
-//! pressed), `"agent:command"` (one field: a program's name or its path); `"budget"` ("Budget and dates": the standard, the DEV address,
+//! Its screens. With no tab: `""` (the menu), `"budget"` ("Budget and dates": the standard, the DEV address,
 //! "By Release", "Give a new figure", the Product's figures), `"byrelease"` (a row opens `"rel"`, a form of its
 //! start, due date and budget with "Save"; `a` makes a Release), `"figures"`, `"delete"` and `"delete:name"`
 //! (the part's). With `?tab=outcomes|releases|features|tasks`: `""` (the list; `a` makes one), `"about"`,
@@ -50,8 +44,7 @@
 //! empty id: none), `row:aside:yes`, `row:delete:yes`, `row:build:<id>` (boxes `rel:starts`, `rel:due`,
 //! `rel:cap`, `row:name`, `row:words`); `stand:change:<id>`, `stand:lift:<id>`, `stand:save`, `stand:yes` (box
 //! `stand:text`); `standard:open`, `standard:save` (box `standard:minutes`); `address:open`, `address:save` (box
-//! `dev:address`); `agent:open:<name>`, `agent:use:<name>`, `agent:default`, `agent:command:open`,
-//! `agent:command:save` (box `agent:command`); and those of the parts (`new:…`, `docs:…`, `delete:…`).
+//! `dev:address`); `agent:open:<id>`, `agent:use:<id>`, `agent:billing` and the shared parts' acts.
 
 use super::release::cents_of;
 use super::{bold, muted, t, Ask, Bit, Cx, Effect, Field, Item, Letter, LetterAct, Page, Press, Row, Screen, Tab};
@@ -68,15 +61,29 @@ use crate::words::format::{approx, day_of, money, of_words, stamp_of};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 
-/// Said beside the coding agent where he has set none.
-const PROVOSTS_DEFAULT: &str = "(Provost's default)";
+const TABS: [&str; 8] = ["budget", "outcomes", "releases", "features", "tasks", "stands", "documents", "agent"];
 
-/// Whether the coding agent is as Provost has it: neither the tool nor its command is one he set.
-fn as_provost_has_it(agent: &Value) -> bool {
-    agent.b("default") && agent.b("command_default")
+/// The Product keeps the settings it copied even if the original profile was changed or removed.
+fn assigned(data: &Value) -> Option<&Value> {
+    let id = data.text("agent_profile")?;
+    data.list("profiles").iter().find(|row| row.s("id") == id)
 }
 
-const TABS: [&str; 7] = ["budget", "outcomes", "releases", "features", "tasks", "stands", "documents"];
+fn assignment(data: &Value) -> String {
+    assigned(data).map_or_else(|| format!("{} · no matching profile", data.at("agent").s("shown")), |profile| profile.s("name").to_owned())
+}
+
+fn current_command(data: &Value) -> String {
+    if let Some(profile) = assigned(data) {
+        return profile.s("command").to_owned();
+    }
+    let program = data.at("agent").s("command");
+    let mut command = if program.contains(char::is_whitespace) { format!("\"{program}\"") } else { program.to_owned() };
+    if let Some(model) = data.at("product").text("agent_model") {
+        command.push_str(&format!(" --model {model}"));
+    }
+    command
+}
 
 /// The answer to one change of the chain he sent.
 const TAG: &str = "configure:run";
@@ -226,9 +233,8 @@ enum Then {
     Stand,
     Standard,
     Dev,
-    /// The tool he was looking at: taken, he is back at the list of them.
+    /// The saved profile was applied. Return to the list.
     Agent,
-    Command,
 }
 
 /// How one thing that stands is open.
@@ -269,12 +275,9 @@ pub struct Configure {
     standard: TextBox,
     dev_open: bool,
     dev: TextBox,
-    /// The coding agent he is looking at, by its name in the kernel's list.
+    /// The profile being reviewed, identified by its saved ID.
     agent_open: Option<String>,
-    command_open: bool,
-    model_open: bool,
-    model: TextBox,
-    command: TextBox,
+    profile_editor: Option<Box<dyn Page>>,
 }
 
 pub fn page(place: &Place) -> Box<dyn Page> {
@@ -306,10 +309,7 @@ pub fn page(place: &Place) -> Box<dyn Page> {
         dev_open: false,
         dev: TextBox::line(),
         agent_open: None,
-        command_open: false,
-        model_open: false,
-        model: TextBox::line(),
-        command: TextBox::line(),
+        profile_editor: None,
     })
 }
 
@@ -328,7 +328,7 @@ fn pace_label(frame: &Value) -> &str {
 }
 
 /// The address of a tab: the first carries no `tab`, and the line in view is kept.
-fn tab_href(product: &str, tab: &str, line: Option<u64>) -> String {
+pub(super) fn tab_href(product: &str, tab: &str, line: Option<u64>) -> String {
     let mut query: Vec<String> = Vec::new();
     if tab != "budget" {
         query.push(format!("tab={tab}"));
@@ -365,11 +365,10 @@ impl Configure {
             Then::Standard => self.standard_open = false,
             Then::Dev => self.dev_open = false,
             Then::Agent => self.agent_open = None,
-            Then::Command => { self.command_open = false; self.model_open = false; }
         }
     }
 
-    // ---- the menu of the seven ----
+    // ---- Configure ----
 
     fn menu(&self, cx: &Cx, can: bool) -> Screen {
         let data = cx.data;
@@ -385,11 +384,8 @@ impl Configure {
             Item::new(format!("What stands ({})", count("stands"))).go(to("stands")),
             Item::new("Documents").go(to("documents")),
         ];
-        // The coding agent its sessions run on: said here in one line, and changed one level down.
-        let agent = data.at("agent");
-        if !agent.is_null() {
-            let item = Item::new("Coding agent").note(format!("{} · {}", agent.s("shown"), agent.s("command"))).sub("agent");
-            items.push(if as_provost_has_it(agent) { item.under(PROVOSTS_DEFAULT) } else { item });
+        if data.has("agent") {
+            items.push(Item::new("Agent profiles").note(assignment(data)).go(to("agent")));
         }
         let mut screen = Screen::menu("Configure", items).say_bits(vec![bold(format!("Configure {}", product.s("name")))]).say("Change a row here, or say it to the Provost Agent (Tab): both change the same rows.");
         if !can {
@@ -402,91 +398,48 @@ impl Configure {
         screen.refused(self.said.as_ref())
     }
 
-    // ---- the coding agent ----
+    // ---- Agent profiles ----
 
-    /// The coding agent the Product's sessions run on, and the ones he may choose: each a numbered row with
-    /// its command, which opens what differs for it before anything is changed; then the command, and the
-    /// way back to Provost's default.
     fn agent(&self, cx: &Cx, can: bool) -> Screen {
         let data = cx.data;
-        let now = data.at("agent");
-        let mut items: Vec<Item> = data
-            .list("agents")
-            .iter()
-            .enumerate()
-            .map(|(at, tool)| {
-                let used = tool.s("name") == now.s("name");
-                // What he most needs of a row comes first: the command is last, for a path is long and a line is cut at its end.
-                let mut note = Vec::new();
-                if used {
-                    note.push("in use".to_owned());
-                }
-                if at == 0 {
-                    note.push("Provost's default".to_owned());
-                }
-                note.push(if used { now.s("command") } else { tool.s("command") }.to_owned());
-                let differs = tool.list("differs").len();
-                let under = match differs {
-                    0 => "nothing differs for a Product on it".to_owned(),
-                    1 => "1 thing differs: open it to read it".to_owned(),
-                    more => format!("{more} things differ: open it to read them"),
-                };
-                Item::new(tool.s("shown")).note(note.join(" · ")).under(under).act(format!("agent:open:{}", tool.s("name")))
-            })
-            .collect();
-        let command = Item::new("Set the command").note(format!("{} · {}", if now.b("command_default") { format!("{}'s own", now.s("shown")) } else { "set by you".to_owned() }, now.s("command")));
-        items.push(if can { command.act("agent:command:open") } else { command });
-        let back = Item::new("Back to Provost's default");
-        items.push(if as_provost_has_it(now) { back.note("as it is now") } else if can { back.act("agent:default").off(self.busy) } else { back });
+        let profiles = data.list("profiles");
+        let mut items = crate::parts::bring::profile_items(profiles, data.text("agent_profile"), "agent:open", can && !self.busy);
+        if can && data.has("profiles") && assigned(data).is_none() {
+            items.push(Item::new("Save as profile").act("agent:copy").off(self.busy));
+        }
+        // Payment is independent of the profile. Switching an agent never writes billing.
         if let Some(billing) = data.at("product").text("billing") {
             let name = if billing == "subscription" { "Subscription" } else { "Pay as you go" };
             let item = Item::new(format!("Payment · {name}")).note("press to change for new Runs");
             items.push(if can { item.act("agent:billing").off(self.busy) } else { item });
         }
-        if data.at("product").get("agent_model").is_some() {
-            let model = Item::new("Set the model").note(data.at("product").text("agent_model").unwrap_or("agent default"));
-            items.push(if can { model.act("agent:model:open").off(self.busy) } else { model });
-        }
-        let mut head = vec![bold(now.s("shown")), t(format!(" · command {}", now.s("command")))];
-        if as_provost_has_it(now) {
-            head.push(muted(format!(" {PROVOSTS_DEFAULT}")));
-        }
-        // A pick changes which row says what: read again, the rows are laid out afresh, never held in their slots.
-        let mut screen = Screen::items("Coding agent", items).flowing().say_bits(head).say(agent_words::TAKES_HOLD);
-        if !can {
-            screen = screen.say("This Product can only be read here, so nothing on this page can be changed.");
-        }
+        let message = if !can {
+            "This Product is read only."
+        } else if !data.has("profiles") {
+            "Update Provost to choose an Agent profile."
+        } else if profiles.is_empty() {
+            "Add a profile to switch agents."
+        } else {
+            agent_words::TAKES_HOLD
+        };
+        let screen = Screen::items("Agent profiles", items).flowing()
+            .say_bits(vec![bold(format!("Current · {}", assignment(data)))])
+            .say(current_command(data))
+            .say(message);
         screen.refused(self.said.as_ref())
     }
 
-    /// One coding agent he may choose: its name, its command and every line of what differs for a Product
-    /// on it, read before "Use …" is pressed. None once it is taken, or where the kernel lists no such tool.
-    fn agent_choice(&self, cx: &Cx, name: &str, can: bool) -> Option<Screen> {
+    /// Review the full saved command before applying it to an existing Product.
+    fn agent_choice(&self, cx: &Cx, id: &str, can: bool) -> Option<Screen> {
         let data = cx.data;
-        let now = data.at("agent");
-        let (at, tool) = data.list("agents").iter().enumerate().find(|(_, tool)| tool.s("name") == name)?;
-        let (shown, used) = (tool.s("shown"), now.s("name") == name);
-        let mut head = vec![bold(shown), t(format!(" · command {}", if used { now.s("command") } else { tool.s("command") }))];
-        if at == 0 {
-            head.push(muted(format!(" {PROVOSTS_DEFAULT}")));
-        }
-        let mut lines = vec![head, Vec::new()];
-        let differs = tool.list("differs");
-        // How many is said first: on a short window the last of them is a page on, past "Use …".
-        lines.push(vec![muted(match differs.len() {
-            0 => format!("Nothing differs for a Product on {shown}."),
-            1 => format!("1 thing differs for a Product on {shown}:"),
-            more => format!("{more} things differ for a Product on {shown}:"),
-        })]);
-        for line in differs.iter().filter_map(Value::as_str) {
-            lines.push(Vec::new());
-            lines.push(vec![t(line)]);
-        }
-        lines.push(Vec::new());
-        lines.push(vec![muted(agent_words::TAKES_HOLD)]);
-        let use_it = Item::new(format!("Use {shown}"));
-        let item = if used { use_it.note("in use") } else if can { use_it.act(format!("agent:use:{name}")).off(self.busy) } else { use_it };
-        Some(Screen::text(shown, lines).with_items(vec![item]).refused(self.said.as_ref()))
+        let row = data.list("profiles").iter().find(|row| row.s("id") == id)?;
+        let name = row.s("name");
+        let item = if data.text("agent_profile") == Some(id) {
+            Item::new("Selected")
+        } else {
+            Item::new(format!("Use {name}")).act(format!("agent:use:{id}")).off(!can || self.busy)
+        };
+        Some(Screen::menu(name, vec![item]).say(row.s("command")).say(agent_words::TAKES_HOLD).refused(self.said.as_ref()))
     }
 
     // ---- budget and dates ----
@@ -948,19 +901,6 @@ impl Configure {
                     .say(format!("Your standard for a {}, in minutes. Pace holds every one against it.", pace_label(cx.frame)))
                     .refused(self.said.as_ref()),
             ),
-            "agent:model" if self.model_open => Some(
-                Screen::field("Set the model", Field::new("Model", "agent:model").hint("model name or blank"), "agent:model:save")
-                    .say(format!("Enter a model name for {}. Leave it blank for the agent’s default. {}", cx.data.at("agent").s("shown"), agent_words::TAKES_HOLD))
-                    .refused(self.said.as_ref()),
-            ),
-            "agent:command" if self.command_open => {
-                let shown = cx.data.at("agent").s("shown");
-                Some(
-                    Screen::field("Set the command", Field::new("Its command", "agent:command").hint("one program's name or path"), "agent:command:save")
-                        .say(format!("The command {shown} is started by: one program's name, or its path. Left empty, it is {shown}'s own. {}", agent_words::TAKES_HOLD))
-                        .refused(self.said.as_ref()),
-                )
-            }
             "dev" if self.dev_open => {
                 Some(Screen::field("Its DEV address", Field::new("The address of its DEV", "dev:address").hint("https://dev.example.test"), "address:save").say(format!("Its DEV address. {} Left empty, it has none.", Configure::dev_words(cx))).refused(self.said.as_ref()))
             }
@@ -998,15 +938,18 @@ impl Page for Configure {
         let data = cx.data;
         let product = data.at("product");
         let can = !locked(cx.frame);
-        if sub == "standard" || sub == "dev" || sub == "agent:command" || sub == "agent:model" {
+        if sub == "standard" || sub == "dev" {
             return self.field_screen(cx, sub);
         }
-        if sub == "agent" {
-            return Some(self.agent(cx, can));
-        }
-        if let Some(name) = sub.strip_prefix("agent:at:") {
-            // The tool he took to look at: none once it is in use, and he is back at the list.
-            return if self.agent_open.as_deref() == Some(name) { self.agent_choice(cx, name, can) } else { None };
+        if self.tab == "agent" {
+            if sub.is_empty() {
+                return Some(self.agent(cx, can));
+            }
+            if matches!(sub, "edit" | "ask") {
+                return self.profile_editor.as_ref()?.screen(cx, sub);
+            }
+            let id = sub.strip_prefix("agent:at:")?;
+            return if self.agent_open.as_deref() == Some(id) { self.agent_choice(cx, id, can) } else { None };
         }
         if sub.starts_with("new:") {
             return self.add.screen(product.s("name"));
@@ -1080,17 +1023,26 @@ impl Page for Configure {
         if locked(cx.frame) {
             return self.docs.press(act).unwrap_or_default();
         }
+        if act == "agent:copy" && data.has("profiles") && assigned(data).is_none() {
+            self.profile_editor = Some(super::agents::copy_command(&current_command(data)));
+            return vec![Effect::Sub("edit".to_owned())];
+        }
+        if act.starts_with("profile:") && let Some(editor) = &mut self.profile_editor {
+            return editor.press(act, cx);
+        }
         if let Some(effects) = self.add.press(act, Some(id)).or_else(|| self.docs.press(act)).or_else(|| self.delete.press(act, id, product.s("name"))) {
             return effects;
         }
-        // ---- the coding agent ----
-        if let Some(name) = act.strip_prefix("agent:open:") {
+        if let Some(profile) = act.strip_prefix("agent:open:") {
             self.said = None;
-            self.agent_open = Some(name.to_owned());
-            return vec![Effect::Sub(format!("agent:at:{name}"))];
+            self.agent_open = Some(profile.to_owned());
+            return vec![Effect::Sub(format!("agent:at:{profile}"))];
         }
-        if let Some(name) = act.strip_prefix("agent:use:") {
-            return self.run(vec![("change", json!({ "product": id, "thing": id, "agent": name, "rev": product.at("rev") }))], Then::Agent);
+        if let Some(profile) = act.strip_prefix("agent:use:") {
+            if self.agent_open.as_deref() != Some(profile) || data.text("agent_profile") == Some(profile) {
+                return Vec::new();
+            }
+            return self.run(vec![("change", json!({ "product": id, "thing": id, "agent_profile": profile, "rev": product.at("rev") }))], Then::Agent);
         }
         // ---- budget and dates ----
         if let Some(release) = act.strip_prefix("rel:open:") {
@@ -1228,43 +1180,9 @@ impl Page for Configure {
                 }
                 return self.run(vec![("standard", json!({ "product": id, "loop_minutes": minutes }))], Then::Standard);
             }
-            "agent:default" => return self.run(vec![("change", json!({ "product": id, "thing": id, "clear": ["agent"], "rev": product.at("rev") }))], Then::Nothing),
             "agent:billing" => {
                 let billing = if product.s("billing") == "subscription" { "metered" } else { "subscription" };
                 return self.run(vec![("change", json!({ "product": id, "thing": id, "billing": billing, "rev": product.at("rev") }))], Then::Nothing);
-            }
-            "agent:model:open" => {
-                self.said = None;
-                self.model.set(product.s("agent_model"));
-                self.model_open = true;
-                return vec![Effect::Sub("agent:model".to_owned())];
-            }
-            "agent:model:save" => {
-                let typed = self.model.text().trim();
-                if typed == product.s("agent_model") {
-                    self.model_open = false;
-                    return Vec::new();
-                }
-                let mut body = json!({ "product": id, "thing": id, "rev": product.at("rev") });
-                if typed.is_empty() { body["clear"] = json!(["agent_model"]); } else { body["agent_model"] = json!(typed); }
-                return self.run(vec![("change", body)], Then::Command);
-            }
-            "agent:command:open" => {
-                self.said = None;
-                self.command.set(data.at("agent").s("command"));
-                self.command_open = true;
-                return vec![Effect::Sub("agent:command".to_owned())];
-            }
-            "agent:command:save" => {
-                let now = data.at("agent");
-                let typed = self.command.text().trim().to_owned();
-                // As it stands, or emptied where it is the tool's own already: nothing to change.
-                if typed == now.s("command") || (typed.is_empty() && now.b("command_default")) {
-                    self.command_open = false;
-                    return Vec::new();
-                }
-                let body = if typed.is_empty() { json!({ "product": id, "thing": id, "clear": ["agent_command"], "rev": product.at("rev") }) } else { json!({ "product": id, "thing": id, "agent_command": typed, "rev": product.at("rev") }) };
-                return self.run(vec![("change", body)], Then::Command);
             }
             "address:open" => {
                 self.said = None;
@@ -1287,7 +1205,10 @@ impl Page for Configure {
         Vec::new()
     }
 
-    fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, _cx: &Cx) -> Vec<Effect> {
+    fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, cx: &Cx) -> Vec<Effect> {
+        if tag.starts_with("agent/") && let Some(editor) = &mut self.profile_editor {
+            return editor.answered(tag, answer, cx);
+        }
         if let Some(effects) = self.add.answered(tag, &answer).or_else(|| self.docs.answered(tag, &answer)).or_else(|| self.delete.answered(tag, &answer)) {
             return effects;
         }
@@ -1329,6 +1250,9 @@ impl Page for Configure {
     }
 
     fn text(&mut self, id: &str) -> Option<&mut TextBox> {
+        if id.starts_with("profile:") {
+            return self.profile_editor.as_mut()?.text(id);
+        }
         match id {
             "rel:starts" => Some(&mut self.starts),
             "rel:due" => Some(&mut self.due),
@@ -1338,8 +1262,6 @@ impl Page for Configure {
             "stand:text" => Some(&mut self.stand_text),
             "standard:minutes" => Some(&mut self.standard),
             "dev:address" => Some(&mut self.dev),
-            "agent:model" => Some(&mut self.model),
-            "agent:command" => Some(&mut self.command),
             _ if id.starts_with("new:") => self.add.text(id),
             _ if id.starts_with("delete:") => self.delete.text(id),
             _ => self.docs.text(id),
@@ -1354,6 +1276,7 @@ mod tests {
     #[test]
     fn the_tab_is_the_one_the_address_asks_for_and_anything_else_is_the_first() {
         assert_eq!(tab_of(&Place::parse("/p/lantern/configure")), "budget");
+        assert_eq!(tab_of(&Place::parse("/p/lantern/configure?tab=agent")), "agent");
         assert_eq!(tab_of(&Place::parse("/p/lantern/configure?tab=features")), "features");
         assert_eq!(tab_of(&Place::parse("/p/lantern/configure?tab=documents&v=2")), "documents");
         assert_eq!(tab_of(&Place::parse("/p/lantern/configure?tab=budget")), "budget");
@@ -1391,158 +1314,68 @@ mod tests {
         assert!(shown(outcomes.as_mut(), "/p/lantern/configure?tab=outcomes", &data, "row").is_empty());
     }
 
-    /// Configure of a made-up Product whose kernel lists three tools; `set` is the tool he set, if any.
-    fn with_agents(set: Option<&str>, command: Option<&str>) -> Value {
-        let tools = [("claude", "Claude Code", "claude", json!([])), ("codex", "Codex", "codex", json!(["Codex reports tokens, not dollars.", "Codex tells its usage only when a session ends."])), ("pebbler", "Pebbler", "pebble", json!(["Pebbler numbers its own sessions."]))];
-        let name = set.unwrap_or("claude");
-        let (_, shown, own, differs) = tools.iter().find(|tool| tool.0 == name).unwrap().clone();
+    const AGENT: &str = "/p/lantern/configure?tab=agent";
+
+    fn profiles() -> Value {
         json!({
-            "product": { "id": "lantern", "name": "Lantern", "remote": null, "agent": set, "agent_command": command, "rev": 7 },
-            "agent": { "name": name, "shown": shown, "command": command.unwrap_or(own), "default": set.is_none(), "command_default": command.is_none(), "differs": differs, "cost_about": name == "codex" },
-            "agents": tools.iter().map(|(name, shown, command, differs)| json!({ "name": name, "shown": shown, "command": command, "loads": [], "differs": differs, "cost_about": *name == "codex" })).collect::<Vec<_>>(),
-            "outcomes": [], "releases": [], "features": [], "tasks": [], "stands": [], "lifted": [], "secrets": [],
-            "standard": { "loop_minutes": 60 }, "dev": { "address": null }, "budget": { "spent": { "total_cents": 0 } },
+            "product":{"id":"lantern", "rev":7, "billing":"subscription", "agent_model":"test-small"},
+            "agent":{"shown":"Codex","command":"codex"},
+            "agent_profile":"quick",
+            "profiles":[
+                {"id":"quick","name":"Quick","command":"codex --model test-small"},
+                {"id":"thorough","name":"Thorough","command":"codex --model test-large"}
+            ]
         })
     }
 
-    const AT: &str = "/p/lantern/configure";
-
     #[test]
-    fn the_coding_agent_is_one_line_of_configure_and_its_choices_say_what_differs_before_one_is_picked() {
+    fn configure_switches_profiles_by_id_even_when_both_run_the_same_tool() {
         use super::super::tokens::testing::{shown, with_cx};
-        let data = with_agents(None, None);
-        let mut page = page(&Place::parse(AT));
-        let menu = shown(page.as_mut(), AT, &data, "");
-        assert_eq!(menu[9..], [" 8 Coding agent · Claude Code · claude", "   (Provost's default)", "x Delete"]);
-        assert_eq!(shown(page.as_mut(), AT, &data, "agent"), [
-            "Claude Code · command claude (Provost's default)",
-            "It takes hold at the next session started.",
-            " 1 Claude Code · in use · Provost's default · claude",
-            "   nothing differs for a Product on it",
-            " 2 Codex · codex",
-            "   2 things differ: open it to read them",
-            " 3 Pebbler · pebble",
-            "   1 thing differs: open it to read it",
-            " 4 Set the command · Claude Code's own · claude",
-            " 5 Back to Provost's default · as it is now",
+        let data = profiles();
+        let mut page = page(&Place::parse(AGENT));
+        assert_eq!(shown(page.as_mut(), AGENT, &data, ""), [
+            "Current · Quick",
+            "codex --model test-small",
+            agent_words::TAKES_HOLD,
+            " 1 Quick · selected · codex --model test-small",
+            " 2 Thorough · codex --model test-large",
+            " 3 Manage Agent profiles",
+            " 4 Payment · Subscription · press to change for new Runs",
         ]);
-        // A tool's own screen is of the one he took: before that there is none.
-        assert!(shown(page.as_mut(), AT, &data, "agent:at:codex").is_empty());
-        with_cx(page.as_mut(), AT, &data, |page, cx| assert_eq!(page.press("agent:open:codex", cx), [Effect::Sub("agent:at:codex".to_owned())]));
-        assert_eq!(shown(page.as_mut(), AT, &data, "agent:at:codex"), [
-            "Codex · command codex",
-            "",
-            "2 things differ for a Product on Codex:",
-            "",
-            "Codex reports tokens, not dollars.",
-            "",
-            "Codex tells its usage only when a session ends.",
-            "",
-            "It takes hold at the next session started.",
-            " 1 Use Codex",
-        ]);
-        // Picking it is one change of the Product, with the revision this page read.
-        let sent = with_cx(page.as_mut(), AT, &data, |page, cx| page.press("agent:use:codex", cx));
-        assert_eq!(sent, [Effect::Change { tag: TAG.to_owned(), name: "change".to_owned(), body: json!({ "product": "lantern", "thing": "lantern", "agent": "codex", "rev": 7 }) }]);
-        // Taken: the page is read again and he is back at the list, where it is in use.
-        assert_eq!(with_cx(page.as_mut(), AT, &data, |page, cx| page.answered(TAG, Ok(json!({})), cx)), [Effect::Again]);
-        let data = with_agents(Some("codex"), None);
-        assert!(shown(page.as_mut(), AT, &data, "agent:at:codex").is_empty());
-        let list = shown(page.as_mut(), AT, &data, "agent");
-        assert_eq!(list[0], "Codex · command codex");
-        assert_eq!(list[2..6], [" 1 Claude Code · Provost's default · claude", "   nothing differs for a Product on it", " 2 Codex · in use · codex", "   2 things differ: open it to read them"]);
-        assert_eq!(list[8..], [" 4 Set the command · Codex's own · codex", " 5 Back to Provost's default"]);
-        assert_eq!(shown(page.as_mut(), AT, &data, "")[9..], [" 8 Coding agent · Codex · codex", "x Delete"]);
-        // The one in use has nothing to press on its own screen.
-        with_cx(page.as_mut(), AT, &data, |page, cx| {
-            page.press("agent:open:codex", cx);
+        with_cx(page.as_mut(), AGENT, &data, |page,cx| {
+            assert_eq!(page.press("agent:open:thorough",cx), [Effect::Sub("agent:at:thorough".to_owned())]);
+            assert!(page.press("agent:use:quick",cx).is_empty());
+            assert_eq!(page.press("agent:use:thorough", cx), [Effect::Change {
+                tag: TAG.to_owned(), name: "change".to_owned(),
+                body: json!({"product":"lantern","thing":"lantern","agent_profile":"thorough","rev":7})
+            }]);
+            assert!(page.press("agent:use:thorough",cx).is_empty());
+            assert_eq!(page.answered(TAG, Ok(json!({})),cx), [Effect::Again]);
         });
-        assert_eq!(shown(page.as_mut(), AT, &data, "agent:at:codex").last().map(String::as_str), Some(" 1 Use Codex · in use"));
-        // Back to Provost's default empties the tool, and its command with it.
-        let sent = with_cx(page.as_mut(), AT, &data, |page, cx| page.press("agent:default", cx));
-        assert_eq!(sent, [Effect::Change { tag: TAG.to_owned(), name: "change".to_owned(), body: json!({ "product": "lantern", "thing": "lantern", "clear": ["agent"], "rev": 7 }) }]);
+        assert!(shown(page.as_mut(), AGENT, &data, "agent:at:thorough").is_empty());
     }
 
     #[test]
-    fn provosts_default_is_said_only_where_neither_the_tool_nor_its_command_is_his() {
+    fn a_custom_assignment_survives_a_missing_profile_and_read_only_products_cannot_switch() {
         use super::super::tokens::testing::{shown, with_cx};
-        // The tool is left as Provost has it, and the command is one he set: it is not Provost's default.
-        let data = with_agents(None, Some("/made/up/bin/claude-next"));
-        let mut page = page(&Place::parse(AT));
-        assert_eq!(shown(page.as_mut(), AT, &data, "")[9..], [" 8 Coding agent · Claude Code · /made/up/bin/claude-next", "x Delete"]);
-        let list = shown(page.as_mut(), AT, &data, "agent");
-        assert_eq!(list[0], "Claude Code · command /made/up/bin/claude-next");
-        // The marks come before the command, so a path cut at the line's end cuts none of them.
-        assert_eq!(list[2], " 1 Claude Code · in use · Provost's default · /made/up/bin/claude-next");
-        assert_eq!(list[8..], [" 4 Set the command · set by you · /made/up/bin/claude-next", " 5 Back to Provost's default"]);
-        // The way back is live, and empties both.
-        let sent = with_cx(page.as_mut(), AT, &data, |page, cx| page.press("agent:default", cx));
-        assert_eq!(sent, [Effect::Change { tag: TAG.to_owned(), name: "change".to_owned(), body: json!({ "product": "lantern", "thing": "lantern", "clear": ["agent"], "rev": 7 }) }]);
-        // One thing differs, none differs: the heading counts them.
-        with_cx(page.as_mut(), AT, &data, |page, cx| {
-            page.press("agent:open:pebbler", cx);
+        let mut data = profiles();
+        data["agent_profile"] = Value::Null;
+        data["agent"]["command"] = json!("/made-up/bin/codex");
+        let mut page = page(&Place::parse(AGENT));
+        let lines = shown(page.as_mut(), AGENT, &data, "");
+        assert_eq!(lines[0..2], ["Current · Codex · no matching profile", "/made-up/bin/codex --model test-small"]);
+        assert!(!lines.iter().any(|line| line.contains("selected")));
+        data["agent"]["command"] = json!("/custom tools/codex");
+        assert_eq!(current_command(&data), "\"/custom tools/codex\" --model test-small");
+        data["frame"] = json!({"banner":{"record":{"read_only":true}}});
+        with_cx(page.as_mut(), AGENT, &data, |page,cx| {
+            assert!(page.press("agent:open:thorough",cx).is_empty());
+            assert!(page.press("agent:use:thorough",cx).is_empty());
+            assert!(page.press("agent:billing",cx).is_empty());
         });
-        assert_eq!(shown(page.as_mut(), AT, &data, "agent:at:pebbler")[2], "1 thing differs for a Product on Pebbler:");
-        with_cx(page.as_mut(), AT, &data, |page, cx| {
-            page.press("agent:open:claude", cx);
-        });
-        assert_eq!(shown(page.as_mut(), AT, &data, "agent:at:claude")[2], "Nothing differs for a Product on Claude Code.");
-    }
-
-    #[test]
-    fn the_model_is_set_for_the_next_session() {
-        use super::super::tokens::testing::{shown, with_cx};
-        let mut page = page(&Place::parse(AT));
-        let mut data = with_agents(Some("codex"), None);
-        data["product"]["agent_model"] = Value::Null;
-        assert!(shown(page.as_mut(), AT, &data, "agent").last().unwrap().contains("Set the model"));
-        with_cx(page.as_mut(), AT, &data, |page, cx| page.press("agent:model:open", cx));
-        page.text("agent:model").unwrap().set("test-model");
-        let sent = with_cx(page.as_mut(), AT, &data, |page, cx| page.press("agent:model:save", cx));
-        assert!(matches!(&sent[..], [Effect::Change { body, .. }] if body["agent_model"] == "test-model"));
-    }
-
-    #[test]
-    fn the_command_is_a_line_he_types_and_a_refusal_is_said_in_the_kernels_words_with_his_kept() {
-        use super::super::tokens::testing::{refusal, shown, with_cx};
-        let data = with_agents(Some("codex"), None);
-        let mut page = page(&Place::parse(AT));
-        assert!(shown(page.as_mut(), AT, &data, "agent:command").is_empty());
-        with_cx(page.as_mut(), AT, &data, |page, cx| assert_eq!(page.press("agent:command:open", cx), [Effect::Sub("agent:command".to_owned())]));
-        assert_eq!(shown(page.as_mut(), AT, &data, "agent:command"), [
-            "The command Codex is started by: one program's name, or its path. Left empty, it is Codex's own. It takes hold at the next session started.",
-            " 1 Its command",
-        ]);
-        // The box holds the command as it stands; sent as it stands, nothing is changed.
-        assert_eq!(page.text("agent:command").unwrap().text(), "codex");
-        assert!(with_cx(page.as_mut(), AT, &data, |page, cx| page.press("agent:command:save", cx)).is_empty());
-        assert!(shown(page.as_mut(), AT, &data, "agent:command").is_empty());
-        with_cx(page.as_mut(), AT, &data, |page, cx| {
-            page.press("agent:command:open", cx);
-        });
-        page.text("agent:command").unwrap().set("  /made/up/bin/codex-next ");
-        let sent = with_cx(page.as_mut(), AT, &data, |page, cx| page.press("agent:command:save", cx));
-        assert_eq!(sent, [Effect::Change { tag: TAG.to_owned(), name: "change".to_owned(), body: json!({ "product": "lantern", "thing": "lantern", "agent_command": "/made/up/bin/codex-next", "rev": 7 }) }]);
-        // Refused: the kernel's own words, on the screen he typed on, with what he typed kept.
-        let words = "the command a coding agent is started by is one line: a program's name or its path";
-        assert!(with_cx(page.as_mut(), AT, &data, |page, cx| page.answered(TAG, Err(refusal("invalid", words, json!({ "field": "agent_command" }))), cx)).is_empty());
-        assert_eq!(shown(page.as_mut(), AT, &data, "agent:command")[1], format!("× Provost did not take it: {words}"));
-        assert_eq!(page.text("agent:command").unwrap().text(), "  /made/up/bin/codex-next ");
-        // A command of his own, emptied: back to the tool's own.
-        let data = with_agents(Some("codex"), Some("/made/up/bin/codex-next"));
-        assert!(shown(page.as_mut(), AT, &data, "agent").contains(&" 4 Set the command · set by you · /made/up/bin/codex-next".to_owned()));
-        page.text("agent:command").unwrap().set("");
-        let sent = with_cx(page.as_mut(), AT, &data, |page, cx| page.press("agent:command:save", cx));
-        assert_eq!(sent, [Effect::Change { tag: TAG.to_owned(), name: "change".to_owned(), body: json!({ "product": "lantern", "thing": "lantern", "clear": ["agent_command"], "rev": 7 }) }]);
-        // A refusal of a tool the kernel does not know is said on the tool's own screen.
-        let mut page = super::page(&Place::parse(AT));
-        with_cx(page.as_mut(), AT, &data, |page, cx| {
-            page.press("agent:open:pebbler", cx);
-            page.press("agent:use:pebbler", cx);
-        });
-        let unknown = "\"pebbler\" is not a coding agent Provost can start; it can start: claude, codex";
-        with_cx(page.as_mut(), AT, &data, |page, cx| page.answered(TAG, Err(refusal("invalid", unknown, json!({ "field": "agent" }))), cx));
-        assert!(shown(page.as_mut(), AT, &data, "agent:at:pebbler").contains(&format!("× Provost did not take it: {unknown}")));
+        data["profiles"] = json!([]);
+        let lines = shown(page.as_mut(), AGENT, &data, "");
+        assert!(lines.contains(&" 1 Manage Agent profiles".to_owned()));
     }
 
     #[test]

@@ -9,7 +9,7 @@ import { ApiError, change, read } from "../api";
 import type { Frame, History, HistoryRow, Place, RecordEnd, RecordRuled, RecordSaid } from "../api";
 import { lineOf, lineWords } from "../frame/page";
 import type { PageDef, PageProps } from "../frame/page";
-import { stampOf } from "../format";
+import { stampOf, workNote } from "../format";
 
 import { Section } from "../parts/Section";
 import "../parts/parts.css";
@@ -21,10 +21,10 @@ import type { Route } from "../router";
  * The record's own names for his confirming, as he reads them. The record keeps its names (`vetted`, `to_vet`); only
  * what is drawn here says "confirmed". Any other field or value is drawn as the record has it.
  */
-const SHOWN: Record<string, string> = { vetted: "confirmed", to_vet: "to confirm", vetted_ms: "confirmed at" };
+const SHOWN: Record<string, string> = { halt: "stop", halted: "stopped", vetted: "confirmed", to_vet: "to confirm", vetted_ms: "confirmed at" };
 
 function shownWord(word: string): string {
-  return SHOWN[word] ?? word;
+  return SHOWN[word] ?? workNote(word);
 }
 
 function whoWords(who: HistoryRow["who"]): string {
@@ -64,6 +64,7 @@ const DID: Record<string, string> = {
   move: "moved",
   drop: "dropped",
   delete: "deleted",
+  halt: "work stopped",
   pause: "paused",
   resume: "pause lifted",
   standard: "standard set",
@@ -98,6 +99,7 @@ function activityType(command: string): string {
     case "drop":
     case "give":
       return "Plan";
+    case "halt":
     case "pause":
     case "resume":
     case "limit":
@@ -109,7 +111,7 @@ function activityType(command: string): string {
 
 /** The cause as written, but for the machine's own note on a load's documents. */
 function causeWords(cause: string): string {
-  return cause === 'brought in by "load"' ? "brought in" : cause;
+  return cause === 'brought in by "load"' ? "brought in" : shownWord(cause);
 }
 
 function changeHref(address: string, n: number): string {
@@ -162,7 +164,7 @@ function Row(props: { row: HistoryRow; zone: string; frame: Frame; href: string;
       <td data-name="Who" class="q">
         {whoWords(row.who)}
       </td>
-      <td data-name="Type" class="c" title={row.command}>
+      <td data-name="Type" class="c" title={row.command === "halt" ? "Stop" : row.command}>
         {activityType(row.command)}
       </td>
       <td data-name="Related to" class="t">

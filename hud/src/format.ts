@@ -193,3 +193,10 @@ export function releaseBudgetWords(cap_cents: number, known: ({ release: string;
   const holding = new Set(known.filter((one) => one !== null && one.cap_cents === cap_cents).map((one) => one!.release));
   return (holding.size === 1 ? [...holding][0] + "'s" : "a Release's") + " budget";
 }
+
+/** Older records used these exact built-in notes. Leave free-form reports and commands untouched. */
+export function workNote(text: string): string {
+  if (text === "halted by you") return "stopped by you";
+  if (text === "closed by your halt") return "closed by you";
+  return text;
+}

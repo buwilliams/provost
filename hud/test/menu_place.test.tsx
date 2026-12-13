@@ -38,7 +38,7 @@ describe("breadcrumb navigation", () => {
     arrow("Products").click();
     await tick();
     expect(arrow("Products").getAttribute("aria-expanded")).toBe("true");
-    expect(links()).toEqual(["/", "/#new", "/#bring", "/agents", "/terminals", "/machines", "/tokens", "https://github.com/buwilliams/provost#readme"]);
+    expect(links()).toEqual(["/", "/#new", "/#bring", "/agents", "/terminals", "/machines", "/tokens", "/emergency-stop", "https://github.com/buwilliams/provost#readme"]);
     expect(panel()?.querySelector('a[target="_blank"][rel="noopener"]')).not.toBeNull();
     expect(panel()?.querySelector('form[method="post"][action="/signout"] button[type="submit"]')?.textContent).toBe("Sign out");
   });

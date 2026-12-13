@@ -44,8 +44,7 @@ pub struct Live {
     pub alive: bool,
     /// The command it has in flight, in one line.
     pub in_flight: Option<String>,
-    /// Why the runner has not started it yet, where the reason is the runner's own
-    /// (room, spacing, disk, its machine, a first build).
+    /// Why the runner has not started it yet, or the hold a remote machine confirms.
     pub waiting_for: Option<WaitingFor>,
 }
 
@@ -855,7 +854,7 @@ pub fn make_run(draft: &mut Draft, new: NewRun) -> Result<Run, Refusal> {
         // A Product made halted still has its study and its formalizing run: that hold is on the work that follows.
         let brings_in = matches!(new.kind, RunKind::Study | RunKind::Formalize);
         if open_hold(draft)?.is_some_and(|hold| !(brings_in && hold.lets_bring)) {
-            let message = if new.kind == RunKind::Conversation { "the work is halted, and Provost's turns with it, until you resume it" } else { "the Product is halted: nothing unattended starts until he resumes it" };
+            let message = if new.kind == RunKind::Conversation { "work is stopped. Resume the Product to continue" } else { "work is stopped. Resume the Product to continue" };
             return Err(Refusal::invalid_because("product", "halted", message));
         }
         // The run that takes a variation's DEV off starts past a budget and under his limit: it lowers the spend.
@@ -946,7 +945,7 @@ pub enum TaskAfter {
 
 fn why_parked(how: RunHow) -> &'static str {
     match how {
-        RunHow::Halted => "halted by you",
+        RunHow::Halted => "stopped by you",
         RunHow::Crashed => "its run crashed and could not be started again",
         RunHow::WouldNotStart => "its run would not start",
         RunHow::Stalled => "its run stalled and was interrupted",
@@ -1340,7 +1339,9 @@ pub fn stopped(seen: &Seen, run: &Run) -> Option<WaitingFor> {
     if lowers_spend(run.task.as_deref().and_then(|id| seen.rows.task(id))) {
         return None;
     }
-    if seen.rows.paused_at(seen.now_ms) {
+    if seen.rows.pauses.iter().any(|pause| pause.from_ms <= seen.now_ms
+        && pause.to_ms.is_none_or(|end| end > seen.now_ms)
+        && !(run.state == RunState::Running && pause.finishing.contains(&run.id))) {
         return Some(WaitingFor::Pause);
     }
     if let Some(short) = seen.room().short() {
@@ -1367,11 +1368,14 @@ fn gate(store: &ProductStore, seen: &Seen, run: &Run) -> Option<WaitingFor> {
     stopped(seen, run).or_else(|| run.retry_at_ms.filter(|at| *at > seen.now_ms).map(|_| WaitingFor::Subscription))
 }
 
-/// A paused local process retains its session and has no recorded end.
-/// One on another machine is not reached; a turn on his words is his own asking and is not stopped.
+/// A requested pause takes effect on a remote machine only when it acknowledges the hold.
+/// On resume, wait for that machine to report the session running again.
 pub fn stopped_at_work(seen: &Seen, run: &Run) -> Option<WaitingFor> {
-    if run.state != RunState::Running || run.machine.is_some() {
+    if run.state != RunState::Running {
         return None;
+    }
+    if run.machine.is_some() {
+        return seen.remote_pauses.get(&run.id).copied();
     }
     stopped(seen, run)
 }
@@ -1520,9 +1524,34 @@ pub struct Coordinating {
     pub wake_reason: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct WorkOverview {
+    pub text: String,
+    pub action: Option<WorkAction>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkAction {
+    Pause,
+    Resume,
+    Budget,
+    Limit,
+    Due,
+    Needs,
+}
+
+impl WorkOverview {
+    fn say(text: impl Into<String>, action: Option<WorkAction>) -> Self {
+        Self { text: text.into(), action }
+    }
+}
+
 /// Where the unattended work of one line stands.
 #[derive(Debug, Clone, Serialize)]
 pub struct Work {
+    /// One explanation and at most one appropriate control, shared by both HUDs.
+    pub overview: WorkOverview,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub subscription_wait: Option<String>,
     pub running: u32,
@@ -1647,12 +1676,12 @@ impl RunRows<'_> {
     }
 
     /// Show an absolute time so the notice stays accurate between page refreshes.
+    fn at_time(&self, at: Ms) -> String {
+        self.front.days().local_time(at, "at %H:%M %Z on %b %d").unwrap_or_else(|| "as scheduled".to_owned())
+    }
+
     fn retry_words(&self, at: Ms) -> String {
-        let zone = self.front.days().name().parse::<chrono_tz::Tz>().unwrap_or(chrono_tz::UTC);
-        match chrono::DateTime::from_timestamp_millis(at) {
-            Some(time) => format!("automatic retry at {}", time.with_timezone(&zone).format("%H:%M %Z on %b %d")),
-            None => "automatic retry scheduled".to_owned(),
-        }
+        format!("automatic retry {}", self.at_time(at))
     }
 
     fn waiting_limit(&self, run: &Run, waiting_for: Option<WaitingFor>) -> Option<String> {
@@ -1811,6 +1840,105 @@ impl RunRows<'_> {
         self.rows(|run| run.kind == RunKind::Terminal && !run.ended())
     }
 
+    /// A hold is Product-wide, even when this page shows just one variation.
+    fn overview(&self, owed: &Owed, short: Option<&Short>, retry: Option<Ms>, again: Option<Ms>) -> WorkOverview {
+        use WorkAction::*;
+        use WorkOverview as Status;
+        let seen = self.seen;
+        let working = || seen.runs.iter().filter(|run| run.works_the_line() && run.state == RunState::Running);
+        let remote_pending = seen.runs.iter().any(|run| {
+            if run.machine.is_none() || stopped(seen, run).is_none() { return false; }
+            // The start may already be in transit before we see its first heartbeat.
+            if run.state == RunState::Waiting {
+                return self.runner.as_ref().and_then(|runner| runner.live(&seen.rows.product.id, &run.id))
+                    .is_some_and(|live| live.waiting_for == Some(WaitingFor::FirstBuild));
+            }
+            run.state == RunState::Running && stopped_at_work(seen, run).is_none()
+        });
+        if let Some(hold) = &seen.hold {
+            let text = if hold.lets_bring { "Waiting for you to start work." } else { "Work stopped. Resume when you’re ready." };
+            return Status::say(text, Some(Resume));
+        }
+        if let Some(pause) = seen.rows.pauses.iter().find(|pause| pause.from_ms <= seen.now_ms && pause.to_ms.is_none()) {
+            let finishing = working().any(|run| pause.finishing.contains(&run.id) && stopped(seen, run).is_none());
+            let mut text = if remote_pending {
+                "Pausing. Waiting for the remote machine to confirm."
+            } else if finishing {
+                "Finishing current work. Nothing new will start."
+            } else {
+                "Paused by you."
+            }.to_owned();
+            if let Some(at) = pause.resume_at_ms {
+                text.push_str(&format!(" Work resumes {}.", self.at_time(at)));
+            }
+            return Status::say(text, Some(Resume));
+        }
+        if let Some(short) = short {
+            let (what, action) = match short.what {
+                WaitingFor::Due => ("Release due date reached.", Due),
+                WaitingFor::StretchLimit => ("Spending limit reached.", Limit),
+                _ => ("Budget reached.", Budget),
+            };
+            let text = if remote_pending { format!("{what} Waiting for the remote machine to confirm the pause.") } else { what.to_owned() };
+            return Status::say(text, Some(action));
+        }
+        if working().any(|run| stopped_at_work(seen, run).is_some() && stopped(seen, run).is_none()) {
+            return Status::say("Resuming. Waiting for the remote machine to confirm.", Some(Pause));
+        }
+        let active: Vec<_> = working().filter(|run| run.line == seen.line && stopped_at_work(seen, run).is_none()).collect();
+        if !active.is_empty() {
+            if active.iter().any(|run| self.machine_state(run.machine.as_deref()) != MachineState::Heard) {
+                return Status::say("Waiting to hear from the remote machine.", Some(Pause));
+            }
+            let mut features = std::collections::BTreeSet::new();
+            for run in active {
+                features.extend(seen.rows.loops.iter().filter(|pass| pass.run.as_ref() == Some(&run.id) && pass.landed_ms.is_none()).filter_map(|pass| pass.feature.as_ref()));
+                if let Some(task) = run.task.as_deref().and_then(|id| seen.rows.task(id)) {
+                    features.extend(&task.features);
+                }
+            }
+            let text = match features.len() {
+                0 => "Work is underway.".to_owned(),
+                1 => "Working on 1 Feature.".to_owned(),
+                n => format!("Working on {n} Features."),
+            };
+            return Status::say(text, Some(Pause));
+        }
+        if let Some(at) = retry {
+            return Status::say(format!("Subscription limit reached. Work retries automatically {}.", self.at_time(at)), None);
+        }
+        if let Some(at) = again {
+            return Status::say(format!("Work retries automatically {}.", self.at_time(at)), None);
+        }
+        if seen.runs.iter().any(|run| run.works_the_line() && run.line == seen.line && run.state == RunState::Waiting) {
+            return Status::say("Waiting to start. Provost will retry automatically.", Some(Pause));
+        }
+        if owed.ready > 0 {
+            return Status::say("Work is ready to start.", Some(Pause));
+        }
+        if owed.his > 0 {
+            return Status::say("Work is waiting for your answer.", Some(Needs));
+        }
+        if working().any(|run| run.line != seen.line && stopped_at_work(seen, run).is_none()) {
+            return Status::say("Work is underway on another variation.", Some(Pause));
+        }
+        let done = seen.rows.features.iter().any(|feature| feature.status == FeatureStatus::Done)
+            && seen.rows.features.iter().all(|feature| matches!(feature.status, FeatureStatus::Done | FeatureStatus::Dropped));
+        if done {
+            if seen.rows.tasks.iter().any(|task| task.open()) {
+                return Status::say("Features complete. Tasks remain open.", None);
+            }
+            if seen.rows.outcomes.iter().any(|outcome| !seen.rows.latest_acceptance(&outcome.id, seen.now_ms).is_some_and(|c| c.acceptance_passed())) {
+                return Status::say("Features complete. Some Outcomes still need verification.", None);
+            }
+            if seen.rows.releases.iter().any(|release| release.state == provost_model::ReleaseState::Open) {
+                return Status::say("Features complete. A Release is still open.", None);
+            }
+            return Status::say("All planned work is complete.", None);
+        }
+        Status::say("No work scheduled.", None)
+    }
+
     /// Where the unattended work of the line in view stands.
     pub fn work(&self) -> Work {
         let seen = self.seen;
@@ -1837,9 +1965,11 @@ impl RunRows<'_> {
         let mut parked: Vec<&Feature> = seen.rows.features.iter().filter(|feature| feature.status == FeatureStatus::Parked && feature_in_scope(&seen.rows, line, feature) && !asked(feature)).collect();
         parked.sort_by_key(|feature| std::cmp::Reverse(feature.since_ms));
         let short = seen.short();
+        let retry = unattended().filter(|run| !run.ended() && gate(self.store, seen, run) == Some(WaitingFor::Subscription))
+            .filter_map(|run| run.retry_at_ms).min();
         Work {
-            subscription_wait: unattended().filter(|run| !run.ended() && gate(self.store, seen, run) == Some(WaitingFor::Subscription))
-                .filter_map(|run| run.retry_at_ms).min().map(|at| self.retry_words(at)),
+            overview: self.overview(&owed, short.as_ref(), retry, again_at_ms),
+            subscription_wait: retry.map(|at| self.retry_words(at)),
             // A Feature the agents parked is not done: it is not "nothing left", and it is named.
             nothing_left: !open_job && parked.is_empty() && !seen.rows.features.iter().any(|feature| to_do(&feature)),
             parked_features: parked.len() as u32,

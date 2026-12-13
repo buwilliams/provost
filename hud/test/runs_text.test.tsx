@@ -126,7 +126,7 @@ describe("what a run was told, ran and committed is drawn as text", () => {
   it("a refusal's words when a halt or a read fails", async () => {
     vi.stubGlobal("fetch", (async () => new Response(JSON.stringify({ error: { code: "invalid", message: EVIL, detail: {} } }), { status: 400 })) as typeof fetch);
     render(<runPage.View data={runRead({ commits: [commit(1)] })} route={parse("/p/lantern/run/RUN-7", "")} again={nothing} />, root);
-    root.querySelector<HTMLButtonElement>("button.halt")!.click();
+    root.querySelector<HTMLButtonElement>("button.stopRun")!.click();
     root.querySelector<HTMLButtonElement>("button.diffb")!.click();
     await vi.waitFor(() => expect(root.querySelectorAll(".err").length).toBe(2));
     drawnAsText(2);

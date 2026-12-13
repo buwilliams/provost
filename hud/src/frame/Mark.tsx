@@ -30,7 +30,7 @@ declare module "../api" {
   }
 }
 
-/** The section of the Product's Runs tab where a pause or a halt is lifted (Resume). */
+/** The section of the Product’s Runs tab with detailed work figures. */
 export const WORK = "work";
 /** The section of a Feature's own tab where a parked Feature is set building again. */
 export const PARKED = "parked";
@@ -77,14 +77,13 @@ function stoppedOf(banner: Banner, zone: string): MarkOf | null {
   const since = stopped.since_ms !== null ? " since " + timeOf(stopped.since_ms, zone) : "";
   const also = stopped.also != null ? " Also: " + ALSO[stopped.also] + "." : "";
   const of = stopped.thing !== null ? " of " + stopped.thing.name : "";
-  const runs = tabHref(product.href, "runs", "product") + "#" + WORK;
   switch (stopped.what) {
     case "halted":
       return stopped.from_start === true
-        ? { what: "not_started", word: "not started", href: runs, title: "Paused by you" + since + ", from the start: no work has started. Resume starts it." + also }
-        : { what: "halted", word: "halted", href: runs, title: "Halted by you" + since + ": everything was stopped. Resume lets the work go on." + also };
+        ? { what: "not_started", word: "not started", href: product.href, title: "Paused by you" + since + ", from the start: no work has started. Resume starts it." + also }
+        : { what: "halted", word: "stopped", href: product.href, title: "Stopped by you" + since + ". Resume work from Overview." + also };
     case "paused":
-      return { what: "paused", word: "paused", href: runs, title: "Paused by you" + since + ". What runs on another machine finishes. Resume lets the work go on." + also };
+      return { what: "paused", word: "paused", href: product.href, title: "Paused by you" + since + ". Review the pause or resume work from Overview." + also };
     case "product_cap":
       return { what: "product_cap", word: "stopped: budget", href: budgetHref(stopped.thing?.href ?? product.href), title: "Stopped: the budget" + of + " is reached. Raise it here." };
     case "stretch_limit":

@@ -20,7 +20,7 @@ import { OpenClaude, SessionsCard, sessionsOf } from "../parts/OpenClaude";
 import { RunsCard } from "../parts/runs";
 import { Section } from "../parts/Section";
 import { WORK } from "../frame/Mark";
-import { WorkButtons, WorkStrip, workDot, workFact, workLoud } from "../parts/work";
+import { WorkStrip, workDot, workFact, workLoud } from "../parts/work";
 import type { Route } from "../router";
 import { MeasureTab, readMeasures } from "./Measures";
 import { NeedsTab, readNeeds } from "./Needs";
@@ -133,7 +133,7 @@ function View(props: PageProps<At>) {
     <>
       {tab === "product" && (
         <>
-          <Overview page={page} frame={frame} line={lineOf(props.route)} measures={props.data.measures} />
+          <Overview again={props.again} page={page} frame={frame} line={lineOf(props.route)} measures={props.data.measures} />
           {bringing !== null && (
             <Section page={PAGE} name="bringing" title="Bringing it in" fact={bringWords(bringing.state)} loud={bringing.state === "could_not"}>
               <p class="bringing">
@@ -180,21 +180,10 @@ function View(props: PageProps<At>) {
             </div>
             <div class="prefs">
               <h2>Agent</h2>
-              <a href={config("agent")}>Coding agent</a>
+              <a href={config("agent")}>Agent profiles</a>
               <a href={productTab(pageUnder(base, "cost"), "comes")}>Cost and limits</a>
-              <a href={pageUnder(base, "leaving")}>Unattended work</a>
             </div>
           </div>
-          <div class="workActions">
-            <h2>Work on {page.thing.name}</h2>
-            <p>Pause suspends local work and prevents new Runs. Halt ends active Runs for this Product, including remote Runs.</p>
-            <div class="tools" role="group" aria-label="Work controls">
-              <WorkButtons product={page.thing.id} work={page.work} again={props.again} />
-            </div>
-          </div>
-          {frame.agent?.billing === "subscription" && (
-            <p class="fine">Subscription · {page.work.subscription_wait ?? "Work retries automatically after a usage limit."}</p>
-          )}
           {noRemote && (
             <Section page={PAGE} name="remote" id={REMOTE} title="Remote" fact="none attached">
               <OneMachine href={needs?.remote ?? remoteHref(page.bring)} product={page.thing.id} again={props.again} />
@@ -262,24 +251,21 @@ function View(props: PageProps<At>) {
         <>
           <div class="overviewHead">
             <h1>Runs</h1>
-            <div class="tools"><OpenClaude product={page.thing.id} line={lineOf(props.route)} /></div>
+            <div class="tools">
+              <a class="btn sm" href={pageUnder(base, "leaving")}>Work details</a>
+              <OpenClaude product={page.thing.id} line={lineOf(props.route)} />
+            </div>
           </div>
           <RunsCard bare product={page.thing.id} line={lineOf(props.route) ?? frame.line} rows={page.runs} now={frame.now_ms} zone={frame.zone} again={props.again} />
           <Section
             page={PAGE}
             name="work"
             id={WORK}
-            title="Work details"
+            title="Current work"
             fact={workFact(page.work)}
             loud={workLoud(page.work)}
           >
-            <WorkStrip
-              product={page.thing.id}
-              productHref={frame.banner?.product.href ?? "/p/" + encodeURIComponent(page.thing.id)}
-              work={page.work}
-              zone={frame.zone}
-              again={props.again}
-            />
+            <WorkStrip productHref={base} work={page.work} zone={frame.zone} />
           </Section>
           {page.terminals.length > 0 && (
             <Section

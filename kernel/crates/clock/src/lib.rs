@@ -27,7 +27,7 @@ use provost_front::model::Ms;
 use provost_front::store::PushOutcome;
 use provost_front::{Caller, Event, Front, Refusal};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast::{self, error::TryRecvError};
@@ -124,35 +124,52 @@ impl Clock {
             }
             self.watch_devs(&mut tick);
         }
-        self.ask_devs(&mut tick);
+        let moved = self.changes(&mut tick);
+        self.ask_devs(&mut tick, moved);
         self.say_what_the_store_said(&mut tick);
         tick
     }
 
-    /// Whether something happened since the last look after which a DEV may
-    /// serve another commit: a deploy recorded, a loop landed, a line's DEV
-    /// registered or moved. News that was missed counts as such.
-    fn dev_may_have_moved(&mut self) -> bool {
+    /// Drain the stream once. Check each changed Product at most once per tick,
+    /// including work that finished while this clock was offline.
+    fn changes(&mut self, tick: &mut Tick) -> bool {
         let mut moved = false;
+        let mut all = self.devs_asked_ms.is_none();
+        let mut changed = BTreeSet::new();
         loop {
             match self.news.try_recv() {
-                Ok(Event::Change { command, things, .. }) => {
+                Ok(Event::Change { product, command, things, .. }) => {
                     // A line is named by its number alone: `change` names one only where it said where DEV is.
                     let of_a_line = command == "change" && things.iter().any(|thing| thing.parse::<u32>().is_ok());
                     moved |= of_a_line || ASK_DEV_AFTER.contains(&command.as_str());
+                    if command != "release met" {
+                        changed.insert(product);
+                    }
                 }
+                Ok(Event::Record { product }) => { changed.insert(product); }
+                Ok(Event::Products) => all = true,
                 Ok(_) => {}
-                Err(TryRecvError::Lagged(_)) => moved = true,
-                Err(TryRecvError::Empty) | Err(TryRecvError::Closed) => return moved,
+                Err(TryRecvError::Lagged(_)) => {
+                    moved = true;
+                    all = true;
+                }
+                Err(TryRecvError::Empty) | Err(TryRecvError::Closed) => break,
             }
         }
+        for product in self.front.product_ids() {
+            if all || changed.contains(&product) {
+                if let Err(error) = self.front.settle_releases(&product) {
+                    tick.lines.push(format!("{product}: could not check for completed Releases: {error}"));
+                }
+            }
+        }
+        moved
     }
 
     /// Asks each live line's registered DEV which commit it serves, and
     /// tells the front door, which writes it down only where it is not what
     /// it last knew. A DEV that does not answer is said once, and written nowhere.
-    fn ask_devs(&mut self, tick: &mut Tick) {
-        let moved = self.dev_may_have_moved();
+    fn ask_devs(&mut self, tick: &mut Tick, moved: bool) {
         let now_ms = self.front.now_ms();
         let every_ms = self.front.settings().dev_seconds as Ms * 1_000;
         if !moved && !self.front.devs_opened() && self.devs_asked_ms.is_some_and(|asked| now_ms - asked < every_ms) {

@@ -14,10 +14,10 @@ fn a_release_is_one_menu_under_its_title_with_its_figures_under_budget_and_dates
         walk.holds();
         assert_eq!(walk.app.address(), "/p/lantern/r/REL-2");
         assert_eq!(walk.way(), ["Products", "Lantern", "Releases", "REL-2"]);
-        // Its title, and no sentence under it (item 262): where it stands is the Features' count and the figures
-        // under "Budget and dates".
+        // The Release can explain what remains, in the kernel's words directly under the title.
         let lines = walk.lines();
-        assert_eq!((lines[2].as_str(), lines[3].as_str()), ("REL-2 Shelves · Release · current", ""));
+        assert_eq!(lines[2], "REL-2 Shelves · Release · current");
+        assert_eq!(lines[3], "4 of 6 Features complete.");
         walk.sees(&format!("   {} to {} · $", support::md("2026-03-11"), support::md("2026-03-30"))).sees(" of $1,000.00").sees_no("Features done.");
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
         let said: Vec<&str> = lines[first..first + 9].iter().map(|line| line.split(" · ").next().unwrap()).collect();

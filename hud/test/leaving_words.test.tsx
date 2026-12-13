@@ -41,10 +41,10 @@ describe("the verdict", () => {
     expect(leavingPage.frame(data)).toEqual(data.frame);
   });
 
-  it("starts with the verdict below one screen heading and its Settings actions", () => {
+  it("starts with the verdict below one screen heading and links back to Runs", () => {
     draw();
-    expect(text(".overviewHead h1")).toEqual(["Unattended work"]);
-    expect(text(".overviewHead a")).toEqual(["Cost and limits", "Back to Settings"]);
+    expect(text(".overviewHead h1")).toEqual(["Work details"]);
+    expect(text(".overviewHead a")).toEqual(["Cost and limits", "Back to Runs"]);
     expect(root.querySelector(".overviewHead + p.verdict")).not.toBeNull();
     expect(root.querySelector("#navbar")).toBeNull();
   });
@@ -92,25 +92,15 @@ describe("the verdict", () => {
     // No sentence of the work (item 262, on this page too): each fact is a small figure of its own.
     expect(root.querySelector("p.lede")).toBeNull();
     expect(text("dl.workstrip .wf")).toEqual(["Running0", "Features ready1"]);
-    // Nothing is offered to start it; Pause is offered with nothing running, since the next session would start by itself.
-    expect(text(".card.rather button")).toEqual(["Pause"]);
+    expect(root.querySelector("button.pause")).toBeNull();
     render(null, root);
     expect(verdictWords({ verdict: "nothing_runs", work: work(), stops: [stop("nothing_left", { holds_now: true })] }, "UTC")).toBe(VERDICT.nothing_runs);
   });
 
-  it("offers to stop the work while it goes on, and to start it while it does not", () => {
-    draw({ verdict: "runs_within_limits", work: work({ running: 1 }) });
-    expect(text('section.sec[data-section="rather"] .sech .t')).toEqual(["Work controls"]);
-    expect(text(".card.rather button")).toEqual(["Pause", "Halt"]);
-    render(null, root);
+  it("shows why the work stopped and leaves Resume on the Product Overview", () => {
     draw({ verdict: "nothing_runs", work: work({ hold: "halted", hold_since_ms: Date.UTC(2026, 2, 21, 11, 0) }) });
-    expect(text('section.sec[data-section="rather"] .sech .t')).toEqual(["Work controls"]);
-    expect(text(".card.rather button")).toEqual(["Resume"]);
-    expect(root.querySelector("p.lede")).toBeNull();
-    expect(text('dl.workstrip .wf[data-figure="hold"]')).toEqual(["Haltedby you since 11:00 Resume"]);
-    render(null, root);
-    draw({ verdict: "waits_on_you" });
-    expect(root.querySelector(".card.rather a.toneeds")?.getAttribute("href")).toBe("/p/lantern/needs");
+    expect(root.querySelector(".workControls, button.resume, button.pause")).toBeNull();
+    expect(text('dl.workstrip .wf[data-figure="hold"]')).toEqual(["Stoppedby you since 11:00"]);
   });
 });
 

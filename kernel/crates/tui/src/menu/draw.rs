@@ -8,7 +8,7 @@
 //! | blank | One empty line. |
 //! | items | One a line: ` 1 Label · note`, cut with `…`. A line under an item is indented and quiet. |
 //! | marker | Only when there is more than one page: `10-18 of 23 · n next · p before`. |
-//! | acts | Only when the screen has acts: `u Pause · h Halt · c Claude · d DEV`. |
+//! | acts | Only when the screen has acts: `u Pause · t Features · c Claude · d DEV`. |
 //! | last | The keys of the mode he is in. |
 //!
 //! The fit rule: when the window is too short these give way, in order: the blank line; section names and the
@@ -241,7 +241,7 @@ fn item_line(number: usize, item: &Item, width: u16, roles: Roles) -> Line {
     }
 }
 
-/// The acts line: `u Pause · h Halt · c Claude · d DEV`.
+/// The acts line: `u Pause · t Features · c Claude · d DEV`.
 fn acts_line(acts: &[LetterAct], width: u16, roles: Roles) -> Line {
     let mut bits: Vec<Bit> = Vec::new();
     for (at, act) in acts.iter().take(4).enumerate() {

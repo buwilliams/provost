@@ -508,7 +508,7 @@ pub struct Seen {
     provost: String,
     stand_in: bool,
     update: Option<String>,
-    days: ZoneDays,
+    pub(crate) days: ZoneDays,
     pub now_ms: Ms,
     pub line: u32,
     /// The Product's newest change number.
@@ -529,6 +529,8 @@ pub struct Seen {
     pub cap_releases: Vec<Release>,
     /// A deadline can hold one variation while work on another continues.
     pub(crate) due_lines: BTreeSet<u32>,
+    /// A requested pause is distinct from the last acknowledgement by a reachable runner.
+    pub(crate) remote_pauses: BTreeMap<Id, provost_model::WaitingFor>,
     /// The Product's own budget: the same whichever line is in view.
     pub product_cap: Option<provost_model::Cents>,
     /// The agent tool the Product's sessions start on: the same whichever line is in view.
@@ -594,6 +596,26 @@ impl Seen {
             let waits = |run: &&Run| run.works_the_line() && run.state == RunState::Waiting;
             let for_room = |run: &Run| runner.live(&product, &run.id).and_then(|live| live.waiting_for) == Some(provost_model::WaitingFor::Room);
             seen.waiting_for_room = seen.runs.iter().filter(waits).filter(|run| for_room(run)).map(|run| run.line).collect();
+            let remote = seen.runs.iter().filter(|run| run.works_the_line() && run.machine.is_some() && run.state == RunState::Running);
+            for run in remote {
+                use provost_model::WaitingFor::{Due, Pause, ProductCap, StretchLimit};
+                let Some(why @ (Pause | ProductCap | StretchLimit | Due)) = runner.live(&product, &run.id).and_then(|live| live.waiting_for) else { continue };
+                seen.remote_pauses.insert(run.id.clone(), why);
+            }
+            if !seen.remote_pauses.is_empty() {
+                let own = front.own();
+                let mut heard = BTreeSet::new();
+                for machine in own.machines()? {
+                    if crate::runs::machine_state(&machine, &own.machine_limits(&machine.id)?, seen.now_ms) == crate::runs::MachineState::Heard {
+                        heard.insert(machine.id);
+                    }
+                }
+                for run in &seen.runs {
+                    if run.machine.as_ref().is_some_and(|machine| !heard.contains(machine)) {
+                        seen.remote_pauses.remove(&run.id);
+                    }
+                }
+            }
         }
         Ok(seen)
     }
@@ -684,6 +706,7 @@ impl Seen {
             of_names,
             behind,
             waiting_for_room: BTreeSet::new(),
+            remote_pauses: BTreeMap::new(),
             bring_to_vet: false,
             unvetted: None,
             devs,
@@ -1297,13 +1320,7 @@ impl Seen {
     }
 
     pub fn feature_row(&self, feature: &Feature) -> FeatureRow {
-        let latest_full = self
-            .rows
-            .checks
-            .iter()
-            .filter(|check| check.kind == CheckKind::Full && check.at_ms <= self.now_ms)
-            .filter_map(|check| Some((check.at_ms, check.features.iter().find(|result| result.feature == feature.id)?.passed)))
-            .max_by_key(|(at_ms, _)| *at_ms);
+        let latest_full = Check::latest_full(&self.rows.checks, &feature.id, self.now_ms);
         let tasks = || self.tasks_of(&feature.id).filter(|task| task.state != TaskState::Dropped);
         let mut about = BTreeSet::new();
         self.with_tasks(std::iter::once(feature), &mut about);

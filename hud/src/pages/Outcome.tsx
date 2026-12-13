@@ -1,5 +1,5 @@
 // An Outcome, one focus at a time, by its three tabs: the Outcome itself (its variations with the one in view, and
-// its document), its Features grouped by Release, and what ran for them. "Halt what runs here" is under Record actions.
+// its document), its Features grouped by Release, and what ran for them.
 // The frame provides the navigation tabs.
 // Where the Outcome stands is three short words over its title, not a sentence under it.
 
@@ -15,7 +15,6 @@ import { useNew } from "../parts/NewThing";
 import { FeatureHead, FeatureLine, ofWords } from "../parts/rows";
 import { RunsCard } from "../parts/runs";
 import { Section } from "../parts/Section";
-import { HaltMany } from "../parts/work";
 import { pageUnder, withLine } from "../router";
 import type { Route } from "../router";
 
@@ -189,24 +188,7 @@ function View(props: PageProps<At>) {
 /** Actions for this Outcome and its related records. */
 function menu(data: At, _route: Route, at: MenuAt) {
   const { frame, page } = data;
-  const banner = frame.banner;
-  return (
-    <>
-      <HereLinks frame={frame} needs={page.thing.needs} thing={page.thing.id} close={at.close} />
-      {banner !== null && banner.product.running > 0 && (
-        <HaltMany
-          product={banner.product.id}
-          under={page.thing.id}
-          label="Halt what runs here"
-          title="Stop every agent under this Outcome now; the rest of the Product goes on"
-          again={() => {
-            at.again();
-            at.close();
-          }}
-        />
-      )}
-    </>
-  );
+  return <HereLinks frame={frame} needs={page.thing.needs} thing={page.thing.id} close={at.close} />;
 }
 
 export const page: PageDef<At> = {

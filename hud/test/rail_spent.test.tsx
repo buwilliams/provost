@@ -124,7 +124,7 @@ describe("a spent budget, said by the box", () => {
     const halted = banner({ spent: spentOf({ release: "REL-2", cap_cents: 100000, room_cents: 0 }) });
     halted.product = { ...halted.product, halted: true };
     await draw(frame([PRODUCTS, LANTERN, OUT2, REL2, FEA8], { banner: halted }));
-    expect(clean(line()!.textContent)).toBe("The budget of REL-2 is spent. The work is halted too, and while it is, Provost does not answer you here. Raise the budget on the Release's page, under Budget and dates.");
+    expect(clean(line()!.textContent)).toBe("The budget of REL-2 is spent. Work is also stopped. Resume it from Overview to get a reply. Raise the budget on the Release's page, under Budget and dates.");
     expect(line()!.querySelector("a")!.getAttribute("href")).toBe("/p/lantern/r/REL-2#budget");
     // Resumed, it says again that he is answered.
     render(<Held frame={at({ release: "REL-2", cap_cents: 100000, room_cents: 0 })} route={parse("/p/lantern/f/FEA-8", "")} />, root);

@@ -65,18 +65,18 @@ async function keepsTheRule<T>(def: PageDef<T>, data: T, address: string, page: 
 
 describe("Leaving", () => {
   it("is the verdict, then six Sections: what goes on is open, and where the work stands is figures inside it, with no sentence", async () => {
-    await keepsTheRule(leavingPage, leavingRead(), "/p/lantern/leaving", "leaving", ["goes", "stops", "bill", "thrashing", "rather", "record"], false);
+    await keepsTheRule(leavingPage, leavingRead(), "/p/lantern/leaving", "leaving", ["goes", "stops", "bill", "thrashing", "record"], false);
     window.localStorage.clear();
     visit(leavingPage, leavingRead(), "/p/lantern/leaving");
     expect(tabs()).toEqual([]);
-    expect(root.querySelector(".overviewHead h1")?.textContent).toBe("Unattended work");
+    expect(root.querySelector(".overviewHead h1")?.textContent).toBe("Work details");
     expect(root.children[1]?.matches("p.verdict")).toBe(true);
     expect(root.children[2]?.matches('section.sec[data-section="goes"]')).toBe(true);
     // No sentence of the work is said on any page, this one included (item 262): its facts are small figures.
     expect(root.querySelector("p.lede")).toBeNull();
     expect(root.querySelector('section.sec[data-section="goes"] dl.workstrip')).not.toBeNull();
     expect(root.textContent).not.toMatch(/Nothing is running\. \d+ Feature|nothing starts (it|them) again by itself|the rest goes on/);
-    expect(titles(root)).toEqual(["Current work", "What could stop work", "Spending", "Repeated work", "Work controls", "Product record"]);
+    expect(titles(root)).toEqual(["Current work", "What could stop work", "Spending", "Repeated work", "Product record"]);
   });
 
   it("shows each section's fact and highlights problems in the heading", () => {

@@ -355,6 +355,17 @@ impl Own {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// A local display preference disambiguates profiles with identical
+    /// commands. The Product record remains the sole source of execution settings.
+    pub fn selected_profile(&self, product: &str) -> Result<Option<String>, StoreError> {
+        Ok(self.db.query_row("SELECT value FROM meta WHERE name = ?1", [format!("agent_profile:{product}")], |row| row.get(0)).optional()?)
+    }
+
+    pub fn select_profile(&self, product: &str, profile: &str) -> Result<(), StoreError> {
+        self.db.execute("INSERT OR REPLACE INTO meta (name, value) VALUES (?1, ?2)", params![format!("agent_profile:{product}"), profile])?;
+        Ok(())
+    }
+
     /// A supplied id is an edit. A stale edit cannot recreate a deleted profile.
     pub fn save_agent_profile(&self, id: Option<&str>, name: &str, command: &str) -> Result<AgentProfile, StoreError> {
         let id = match id {
@@ -423,6 +434,7 @@ impl Own {
         tx.execute("DELETE FROM secret WHERE product = ?1", [id])?;
         tx.execute("DELETE FROM window_code WHERE product = ?1", [id])?;
         tx.execute("DELETE FROM window_session WHERE product = ?1", [id])?;
+        tx.execute("DELETE FROM meta WHERE name = ?1", [format!("agent_profile:{id}")])?;
         let removed = tx.execute("DELETE FROM product WHERE id = ?1", [id])? == 1;
         tx.commit()?;
         Ok(removed)

@@ -357,6 +357,11 @@ pub fn process_alive(pid: i32) -> bool {
     listed().iter().any(|(listed, state, _)| *listed == pid && !state.starts_with('Z'))
 }
 
+/// T is a suspended process on Linux and macOS.
+pub fn process_stopped(pid: i32) -> bool {
+    listed().iter().any(|(listed, state, _)| *listed == pid && state.starts_with('T'))
+}
+
 /// A second agent tool, made up, as a second row of the adaptor's table: its own order of words on its
 /// command line (a resume names the session before the mode, as some tools do), a stream of its own
 /// read by its own reader, and session numbers of its own making, which the kernel learns only from

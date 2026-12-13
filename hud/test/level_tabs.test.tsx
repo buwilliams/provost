@@ -268,31 +268,33 @@ describe("actions for the record in view", () => {
   it("keeps work controls and session actions on the appropriate Product screens", () => {
     const data = needing(productPlace({ work: work({ running: 1 }) }));
     render(<productPage.View data={data} route={parse("/p/lantern", "?v=2&tab=settings")} again={() => {}} />, root);
-    expect(text(".workActions button")).toEqual(["Pause", "Halt"]);
+    expect(root.querySelector(".workStatus, .workActions")).toBeNull();
+    render(<productPage.View data={data} route={parse("/p/lantern", "?v=2")} again={() => {}} />, root);
+    expect(text(".workStatus button")).toEqual(["Pause"]);
     render(<productPage.View data={data} route={parse("/p/lantern", "?v=2&tab=runs")} again={() => {}} />, root);
     expect(text(".overviewHead button.openclaude")).toHaveLength(1);
   });
 
-  it("the Outcome and the Release: needs, changed, history, and the halt while anything runs; no Show on DEV, no Open Claude Code", () => {
+  it("the Outcome and the Release: needs, changes and history during active Runs; no Show on DEV, no Open Claude Code", () => {
     const running = banner({ product: { ...banner().product, running: 1 } });
     const out = needing(outcomePlace());
     out.frame.banner = running;
     menu(outcomePage, out, "/p/lantern/o/OUT-2");
     expect(text("#menu a")).toEqual(["Needs you here · 1", "Change details · 6, 2 not seen", "Activity"]);
-    expect(text("#menu button")).toEqual(["Halt what runs here"]);
+    expect(text("#menu button")).toEqual([]);
     const rel = needing(releasePlace({ thing: { ...releasePlace().page.thing, needs: 3 } }));
     rel.frame.banner = running;
     menu(releasePage, rel, "/p/lantern/r/REL-2");
     expect(text("#menu a")).toEqual(["Needs you here · 3", "Change details · 6, 2 not seen", "Activity", "Budget and dates"]);
-    expect(text("#menu button")).toEqual(["Halt what runs here"]);
+    expect(text("#menu button")).toEqual([]);
   });
 
-  it("the Feature: needs, changed, history, Show on DEV, Open Claude Code here, and the halt while a pass over it is open", () => {
+  it("the Feature: needs, changed, history, Show on DEV, Open Claude Code here while a pass over it is open", () => {
     const passes = [{ id: "LOOP-9", launched_ms: 1, landed_ms: null, tasks_made: 0, tasks_open: 0 }];
     const data = needing(featurePlace({ thing: feature(8, { status: "building", needs: 1 }), runs: [run(7, { kind: "coordinating", task: null })], passes }));
     menu(featurePage, data, "/p/lantern/f/FEA-8", "?tab=tasks");
     expect(text("#menu a")).toEqual(["Needs you here · 1", "Change details · 6, 2 not seen", "Activity"]);
-    expect(text("#menu button")).toEqual(["Show on DEV", "Open Claude Code here", "Halt what runs here"]);
+    expect(text("#menu button")).toEqual(["Show on DEV", "Open Claude Code here"]);
   });
 
   it("the Task: changed and history, Show on DEV and Open Claude Code here; never 'Needs you here'", () => {

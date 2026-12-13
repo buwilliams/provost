@@ -38,6 +38,7 @@ pub mod money;
 pub mod path;
 pub mod record;
 pub mod refusal;
+mod release;
 pub mod runs;
 pub mod settings;
 pub mod strike;

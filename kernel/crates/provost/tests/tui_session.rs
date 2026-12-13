@@ -103,7 +103,7 @@ fn a_session_is_found_typed_into_left_read_found_again_and_ended() {
     walk.holds();
     assert_eq!(walk.app.address(), "/terminals");
     assert!(said(&walk).contains("One is open. Each is the real coding agent of its Product, held by Provost: you find it again from any browser of yours."), "{}", walk.text());
-    walk.sees(&format!(" 1 {run} Lantern · since ")).sees(" 9 What a session is").sees("h Halt all");
+    walk.sees(&format!(" 1 {run} Lantern · since ")).sees(" 9 What a session is").sees_no("h Halt all");
 
     // The row opens the session, and he is inside it at once: line 1 is the TUI's only line.
     walk.open_item(&run);
@@ -198,13 +198,18 @@ fn a_session_is_found_typed_into_left_read_found_again_and_ended() {
     assert_eq!(walk.app.mode_name(), "session");
     leave(&mut walk);
 
-    // "Halt everything" on the list asks first, then ends every session.
+    // Only Emergency stop can stop work across Products.
     walk.go("/terminals");
     walk.sees("One is open.");
     walk.keys("h");
     walk.holds();
-    assert!(said(&walk).contains("Halt everything: end every session here, and stop every agent of every Product; each Product is paused until you press Resume."), "{}", walk.text());
+    assert_eq!(walk.app.address(), "/terminals");
+    walk.sees("One is open.").sees_no("Emergency stop");
+    walk.go("/emergency-stop");
+    assert!(said(&walk).contains("ends all Runs and coding sessions"), "{}", walk.text());
     walk.keys("1");
+    walk.waits_for("Work stopped.", 30);
+    walk.go("/terminals");
     walk.waits_for("None is open.", 30);
     assert!(said(&walk).contains("Open one with c at a Product, a Feature or a Task"), "{}", walk.text());
     assert!(scene.open_sessions().is_empty());

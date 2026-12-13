@@ -16,14 +16,14 @@
 //!  7 Variations (2)
 //!  8 History
 //!  9 More
-//! h Halt · c Claude · d DEV      (c names the Product's coding agent: `frame.agent`)
+//! c Claude · d DEV      (c names the Product's coding agent: `frame.agent`)
 //! 1-9 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
 //! Its screens: `""` (the above); `"tasks"` (`a` makes one for this Feature: `"new:task"`); `"passes"` and
 //! `"checks"` (rows that open their cells); `"doc"` and `"doc:edit"`; `"lines…"` (the Variations part);
 //! `"more"` (Provost Agent, the runs at work on it: `"runs"`, its Outcome, its Release). Its acts: `h`
-//! "Halt what runs here" and `b` "Set it building again" (each asks first), `c` "Open Claude Code here" (the Product's coding agent, by its name),
+//! `b` "Set it building again" (asks first), `c` "Open Claude Code here" (the Product's coding agent, by its name),
 //! `d` "See it on DEV".
 
 use super::{muted, Ask, Cx, Effect, Item, Letter, LetterAct, Page, Press, Row, Screen, SAY};
@@ -35,7 +35,7 @@ use crate::parts::lines::{self, Lines};
 use crate::parts::newthing::NewThing;
 use crate::parts::openclaude::OpenClaude;
 use crate::parts::runs::Runs;
-use crate::parts::{head, rows, work};
+use crate::parts::{head, rows};
 use crate::place::Place;
 use crate::words::agent;
 use crate::words::format::{stamp_of, time_of};
@@ -48,17 +48,13 @@ pub struct Feature {
     doc: Doc,
     claude: OpenClaude,
     runs: Runs,
-    /// "Halt what runs here" is in flight.
-    busy: bool,
-    refusal: Option<String>,
-    /// "Set it building again" is in flight.
     again_busy: bool,
     again_failure: Option<String>,
 }
 
 pub fn page(place: &Place) -> Box<dyn Page> {
     let add = NewThing::new("task", json!({ "features": [place.thing.clone().unwrap_or_default()] }));
-    Box::new(Feature { lines: Lines::default(), add, doc: Doc::default(), claude: OpenClaude::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()), busy: false, refusal: None, again_busy: false, again_failure: None })
+    Box::new(Feature { lines: Lines::default(), add, doc: Doc::default(), claude: OpenClaude::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()), again_busy: false, again_failure: None })
 }
 
 fn check_words(check: &str) -> &'static str {
@@ -181,11 +177,6 @@ impl Feature {
             screen = screen.say_bits(vec![muted(dev)]);
         }
         if product.is_some() && !locked {
-            if open_pass(page).is_some() {
-                screen = screen.act(LetterAct::new(Letter::H, "Halt", Press::act("Halt what runs here", "work:halt-under").off(self.busy)).confirm(
-                    "Halt what runs here: end the session with an agent at this Feature now, and park the Feature until you set it building again; the rest of the Product goes on.",
-                ));
-            }
             screen = screen.act(LetterAct::new(Letter::C, agent::short(frame), Press::act(agent::open_here(frame), "claude:open")));
         }
         if let Some(dev) = lines::dev_act(cx).filter(|_| product.is_some()) {
@@ -194,7 +185,7 @@ impl Feature {
         if parked {
             screen = screen.act(LetterAct::new(Letter::B, "Build", Press::act("Set it building again", "again").off(self.again_busy)).confirm("Set it building again: set this Feature building again; Provost starts a session for it."));
         }
-        let refusal = self.refusal.clone().or(self.again_failure.clone()).or(self.claude.refused().map(str::to_owned));
+        let refusal = self.again_failure.clone().or(self.claude.refused().map(str::to_owned));
         screen.refused(refusal.as_ref())
     }
 
@@ -314,17 +305,7 @@ impl Page for Feature {
             .or_else(|| self.add.press(act, Some(product)))
             .or_else(|| self.runs.press(act, product, line))
             .or_else(|| self.doc.press(act, product, page.at("doc"), line));
-        if let Some(effects) = pressed {
-            return effects;
-        }
-        match work::effect(act, Some(product), thing) {
-            Some(change) if !self.busy => {
-                self.busy = true;
-                self.refusal = None;
-                vec![change]
-            }
-            _ => Vec::new(),
-        }
+        pressed.unwrap_or_default()
     }
 
     fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, cx: &Cx) -> Vec<Effect> {
@@ -348,20 +329,7 @@ impl Page for Feature {
             .or_else(|| self.add.answered(tag, &answer))
             .or_else(|| self.runs.answered(tag, &answer))
             .or_else(|| self.doc.answered(tag, &answer, product, page.at("doc"), cx.place.line));
-        if let Some(effects) = taken {
-            return effects;
-        }
-        if tag != work::TAG {
-            return Vec::new();
-        }
-        self.busy = false;
-        match answer {
-            Ok(_) => vec![Effect::Again],
-            Err(refusal) => {
-                self.refusal = Some(refusal.message);
-                Vec::new()
-            }
-        }
+        taken.unwrap_or_default()
     }
 
     fn text(&mut self, id: &str) -> Option<&mut TextBox> {

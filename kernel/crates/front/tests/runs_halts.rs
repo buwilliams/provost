@@ -44,9 +44,9 @@ fn he_halts_one_run_then_everything_under_a_thing() {
     assert_eq!(one, json!({ "halted": ["RUN-2"], "terminals": [], "held": false, "devs_left_up": 0 }));
     let ended = stored_run(&world, PEBBLE, "RUN-2");
     let end = ended.end.unwrap();
-    assert_eq!((ended.state, end.how, end.note.as_deref(), ended.ended_ms), (RunState::Stopped, RunHow::Halted, Some("halted by you"), Some(T0)));
+    assert_eq!((ended.state, end.how, end.note.as_deref(), ended.ended_ms), (RunState::Stopped, RunHow::Halted, Some("stopped by you"), Some(T0)));
     let task = world.json(PEBBLE, "task", &land);
-    assert_eq!((&task["state"], &task["result"]), (&json!("parked"), &json!("halted by you")));
+    assert_eq!((&task["state"], &task["result"]), (&json!("parked"), &json!("stopped by you")));
     assert_eq!(stub.take(), ["changed pebble 1 halt", "end pebble RUN-2 Halted", "wake pebble 1 run_ended"]);
     assert_eq!(world.front.caller(None, Some(&secret)).unwrap_err().code, Code::NotSignedIn);
     // Nothing is held: the next run starts.
@@ -272,4 +272,90 @@ fn a_line_moves_to_a_machine_he_made_and_its_runs_end_with_their_work_owed_again
     assert!(world.front.runner_machine(&secret).is_err());
     world.owner("move", json!({ "product": PEBBLE, "machine": "here" })).unwrap();
     assert_eq!(world.owner("move", json!({ "product": PEBBLE, "machine": machine })).unwrap_err().code, Code::Invalid);
+}
+
+fn overview(world: &World) -> serde_json::Value {
+    read(world, "place", json!({"product": PEBBLE}))["page"]["work"]["overview"].clone()
+}
+
+#[test]
+fn overview_counts_features_and_a_deferred_pause_only_lets_existing_work_finish() {
+    let (world, stub) = world_with_stub();
+    let agent = pebble(&world);
+    let land = landing(&world, PEBBLE, "FEA-2");
+    let (active, turn) = turn_at_work(&world, PEBBLE, "ready_work");
+    take_feature(&world, &turn, "FEA-1");
+    take_feature(&world, &turn, "FEA-2");
+    assert_eq!(overview(&world), json!({"text":"Working on 2 Features.", "action":"pause"}));
+    let waiting = job(&world, &agent, &land);
+    stub.take();
+    let answer = world.owner("pause", json!({"product":PEBBLE, "after_current":true})).unwrap();
+    assert_eq!(answer["goes_on"], json!([active]));
+    assert!(!stub.take().contains(&"pause pebble".to_owned()));
+    assert_eq!(row(&world, PEBBLE, &active)["state"], "running");
+    assert_eq!(row(&world, PEBBLE, &waiting)["state"], "paused");
+    assert!(overview(&world)["text"].as_str().unwrap().starts_with("Finishing current work"));
+    world.front.run_ended(PEBBLE, &active, RunHow::Finished, None, None).unwrap();
+    assert_eq!(overview(&world), json!({"text":"Paused by you.", "action":"resume"}));
+    assert_eq!(world.front.gate(PEBBLE, &waiting).unwrap(), Some(WaitingFor::Pause));
+    world.owner("resume", json!({"product":PEBBLE})).unwrap();
+    assert_eq!(row(&world, PEBBLE, &waiting)["state"], "waiting");
+}
+
+#[test]
+fn a_scheduled_resume_cannot_override_a_later_instruction_or_emergency_stop() {
+    use provost_front::model::Pause;
+    let (world, _) = world_with_stub();
+    pebble(&world);
+    let scheduled = |until: &str| -> Pause {
+        serde_json::from_value(world.owner("pause", json!({"product":PEBBLE, "until":until})).unwrap()["thing"].clone()).unwrap()
+    };
+    let early = scheduled("2026-03-21 12:01");
+    assert_eq!(early.resume_at_ms, Some(T0+60_000));
+    assert!(overview(&world)["text"].as_str().unwrap().contains("12:01 UTC"));
+    let later = scheduled("2026-03-21 12:02");
+    world.tick(60_000);
+    world.front.resume_due(PEBBLE, &early).unwrap();
+    world.front.resume_due(PEBBLE, &later).unwrap();
+    assert!(overview(&world)["text"].as_str().unwrap().contains("12:02 UTC"));
+    world.tick(60_000);
+    world.front.resume_due(PEBBLE, &later).unwrap();
+    assert_eq!(overview(&world)["action"], "pause");
+    let newer = scheduled("2026-03-21 12:03");
+    world.owner("halt", json!({})).unwrap();
+    world.tick(60_000);
+    world.front.resume_due(PEBBLE, &newer).unwrap();
+    assert_eq!(overview(&world)["action"], "resume");
+    assert_eq!(read(&world, "place", json!({"product":PEBBLE}))["page"]["work"]["hold"], "halted");
+    assert!(world.owner("pause", json!({"product":PEBBLE, "until":"2026-03-21 12:30"})).is_err());
+}
+
+#[test]
+fn scheduling_uses_the_installation_clock_and_rejects_a_past_or_ambiguous_time() {
+    let world = world_with(|settings| settings.tz = "America/New_York".into());
+    pebble(&world);
+    for until in ["2026-03-21 07:59", "2026-11-01 01:30", "tomorrow", "2027-03-14 02:30"] {
+        assert!(world.owner("pause", json!({"product":PEBBLE,"until":until})).is_err());
+    }
+    let answer = world.owner("pause", json!({"product":PEBBLE,"until":"2026-03-21 08:01"})).unwrap();
+    assert_eq!(answer["thing"]["resume_at_ms"], T0+60_000);
+}
+
+#[test]
+fn the_provost_agent_can_set_aside_unscheduled_work_and_pause_only_its_product() {
+    let (world, _) = world_with_stub();
+    let worker = pebble(&world);
+    let second = world.product("Other");
+    let conversation = turn_on_words(&world, PEBBLE, "Set aside skipping a stone and resume tomorrow morning.");
+    let agent = start(&world, PEBBLE, &conversation);
+    assert_eq!(world.by(&worker, "halt", json!({"under":"FEA-1","park":true})).unwrap_err().code, Code::NotAllowed);
+    assert!(world.by(&agent, "halt", json!({"park":true})).is_err());
+    assert_eq!(world.by(&agent, "halt", json!({"under":"FEA-1","park":true})).unwrap()["parked"], json!(["FEA-1"]));
+    assert_eq!(world.json(PEBBLE, "feature", "FEA-1")["status"], "parked");
+    assert_eq!(world.json(PEBBLE, "feature", "FEA-2")["status"], "planned");
+    assert!(world.by(&agent, "pause", json!({"product":second})).is_err());
+    world.by(&agent, "pause", json!({"until":"2026-03-22 09:00"})).unwrap();
+    assert!(overview(&world)["text"].as_str().unwrap().contains("09:00 UTC"));
+    assert_eq!(row(&world, PEBBLE, &conversation)["state"], "running");
+    assert_eq!(read(&world, "place", json!({"product":second}))["page"]["work"]["hold"], "none");
 }

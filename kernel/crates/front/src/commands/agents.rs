@@ -1,5 +1,5 @@
 //! Agent profiles are local to the owner. A Product keeps the settings copied
-//! at creation, so editing a profile never changes a running session.
+//! when selected, so editing a profile never changes a running session.
 
 use crate::events::Event;
 use crate::frame::frame_of_all;
@@ -16,7 +16,7 @@ inventory::submit! {
         kind: CommandKind::Reads,
         built: true,
         fields: &[],
-        about: "List local Agent profiles for new Products.",
+        about: "List local Agent profiles for new or existing Products.",
         run: list,
     }
 }
@@ -32,7 +32,7 @@ inventory::submit! {
             req("name", FieldType::Text, "a unique display name"),
             req("command", FieldType::Text, "the agent program and optional --model or -m argument"),
         ],
-        about: "Create or edit a local Agent profile for new Products.",
+        about: "Create or edit a local Agent profile for new or existing Products.",
         run: change,
     }
 }
@@ -56,6 +56,18 @@ fn list(front: &Front, _: &Call) -> Result<Value, Refusal> {
 
 pub(super) fn profile(front: &Front, id: &str) -> Result<AgentProfile, Refusal> {
     front.own().agent_profiles()?.into_iter().find(|row| row.id == id).ok_or_else(|| Refusal::not_found("Agent profile"))
+}
+
+/// Creation, reassignment and the current selection in Configure must agree.
+/// Only the resolved command is copied into a Product. Stand-in trials must
+/// never launch a real tool, including when the profile switches protocols.
+pub(super) fn resolve(front: &Front, profile: &AgentProfile) -> Result<crate::tools::ProfileCommand, Refusal> {
+    let settings = front.settings();
+    let mut selection = crate::tools::profile_command(settings, &profile.command)?;
+    if settings.stand_in {
+        selection.program.clone_from(&settings.agent);
+    }
+    Ok(selection)
 }
 
 pub(super) fn validate(front: &Front, name: &str, command: &str) -> Result<(), Refusal> {

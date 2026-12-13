@@ -136,7 +136,7 @@ fn a_pause_a_hold_and_a_full_limit_on_runs_at_once_do_not_hold_his_terminal() {
     assert_eq!(ended.end.as_ref().unwrap().how, RunHow::Closed);
     world.wait("its process to be gone", || carrying(&ended.session) == 0);
     // What the halted session had written and not committed is still there, and the note says so.
-    world.wait("what it left to be written", || world.run(&in_hold).end.unwrap().note.as_deref() == Some("closed by your halt; nothing was committed there; 1 left uncommitted, as git status has them (?? fake-FEA-1.txt)"));
+    world.wait("what it left to be written", || world.run(&in_hold).end.unwrap().note.as_deref() == Some("closed by you; nothing was committed there; 1 left uncommitted, as git status has them (?? fake-FEA-1.txt)"));
 }
 
 #[test]

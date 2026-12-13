@@ -33,7 +33,7 @@ const SHOWS_RUNS: RouteName[] = ["product", "outcome", "release", "feature", "ta
 const SHOWS_MACHINES: RouteName[] = ["product", "machines", "leaving", "limits"];
 const SHOWS_TERMINALS: RouteName[] = ["product", "terminals", "leaving"];
 /** The pages that belong to no one Product: their frame is the glance's and they keep no place. */
-const APART: RouteName[] = ["tokens", "agents", "machines", "terminals"];
+const APART: RouteName[] = ["tokens", "agents", "emergency-stop", "machines", "terminals"];
 
 /** A page that is not a stop of the rail and stands under one: the pages that hang from the Product, a run, a terminal. */
 function under(name: RouteName): boolean {
@@ -113,8 +113,8 @@ function App() {
         const at = routeNow.current;
         return {
           product: at.product,
-          every: at.name === "products",
-          products: at.name === "products" || at.name === "agents" || at.name === "tokens" || at.name === "machines",
+          every: at.name === "products" || at.name === "emergency-stop",
+          products: at.name === "products" || at.name === "emergency-stop" || at.name === "agents" || at.name === "tokens" || at.name === "machines",
           runs: SHOWS_RUNS.includes(at.name),
           machines: SHOWS_MACHINES.includes(at.name),
           terminals: SHOWS_TERMINALS.includes(at.name),
@@ -184,7 +184,7 @@ function App() {
   const nav = drawn !== null && navDef !== null ? { def: navDef, route: drawn.route } : null;
   // A read that failed belongs to the address asked for; once another page is drawn it is not shown over it.
   const failed = failure !== null && settled === null;
-  const portfolio = drawn?.route.name === "products" ? (drawn.data as PlaceAt<"products">).page : undefined;
+  const portfolio = drawn?.route.name === "products" || drawn?.route.name === "emergency-stop" ? (drawn.data as PlaceAt<"products">).page : undefined;
   return (
     <Shell frame={frame} portfolio={portfolio} live={live} out={out} into={into} below={below} route={drawn?.route ?? null} crumbs={crumbs} here={here} nav={nav}>
       {failure !== null && (

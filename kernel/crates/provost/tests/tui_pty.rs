@@ -326,7 +326,7 @@ fn the_built_program_is_driven_by_real_bytes_in_a_terminal_and_the_kernel_holds_
     tty.send(&[lantern]);
     tty.waits_for("Products > Lantern", 20);
     tty.waits_for(" 8 Configure", 10);
-    tty.waits_for("halted · ", 10);
+    tty.waits_for("Work stopped.", 10);
 
     // Tab opens the line to type to Provost at this level. A line feed (Ctrl+J) makes a new line; Enter sends.
     tty.send(b"\t");
@@ -563,12 +563,12 @@ fn at_a_phones_size_the_built_program_is_driven_by_real_bytes() {
     tty.send(b"\x1b[?64;1;2c");
     assert_eq!(tty.line_one(), "Products", "a late answer opened something:\n{}", tty.screen());
 
-    // One digit opens Lantern: line 2 says it is halted, whole, before the figures.
+    // One digit opens Lantern: its work status appears above the menu.
     let lantern = tty.digit_of("Lantern");
     tty.send(&[lantern]);
     tty.waits_for("Products > Lantern", 20);
     tty.waits_for(" 9 Settings", 10);
-    assert!(tty.screen().lines().nth(1).unwrap_or_default().starts_with("halted · "), "{}", tty.screen());
+    assert!(tty.screen().contains("Work stopped."), "{}", tty.screen());
 
     // Tab, his words, Enter: the kernel holds them and the reply opens on its own screen.
     tty.send(b"\t");

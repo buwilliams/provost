@@ -12,34 +12,28 @@
 //!  3 Thimble · 1 to confirm
 //!  4 Quill
 //!  9 More
-//! a New · b Bring in · h Halt all · w Web
+//! a New · b Bring in · w Web
 //! 1-9 open · Tab type · q leave
 //! ```
 //!
 //! Its screens: `""` (the above), `"needs"` (every Product's asks, those that pause work first), `"more"`
-//! ("Provost Agent", Coding agent sessions, Machines, Tokens, Agent profiles, Sign out), `"make"` (a new Product, or one
+//! ("Provost Agent", Coding agent sessions, Machines, Tokens, Agent profiles, Emergency stop, Sign out), `"make"` (a new Product, or one
 //! brought in: `make`, with "Take it over"), `"shut:<id>"` (a Product not found on this machine) and
-//! `"off:<id>"` (taking it off this machine: `delete`, its name typed). Its acts: `a`, `b`, `h` ("Halt
-//! everything": `halt`) and `w`.
+//! `"off:<id>"` (taking it off this machine: `delete`, its name typed). Its acts are `a`, `b` and `w`.
 
 use super::{bold, link, loud, muted, t, Ask, Bit, Cx, Effect, Field, Item, Letter, LetterAct, Page, Press, Row, Screen, Tab, SAY, WEB};
 use crate::client::Refusal;
 use crate::input::TextBox;
 use crate::json::J;
 use crate::parts::bring::MakeBox;
-use crate::parts::work;
 use crate::place::Place;
 use crate::words::format::{count_word, need_words};
 use crate::words::mark;
 use crate::words::frame as words;
-use crate::words::work::{loud_narrow, work_loud, HALT_EVERYTHING};
+use crate::words::work::{loud_narrow, work_loud};
 use serde_json::{json, Value};
 
 pub struct Products {
-    /// A press of "Halt everything" is in flight.
-    busy: bool,
-    /// The kernel's refusal of it, in its words.
-    refusal: Option<String>,
     /// The one box that is open: a new Product, or one brought in.
     form: Option<MakeBox>,
     agent_draft: bool,
@@ -52,7 +46,7 @@ pub struct Products {
 }
 
 pub fn page(_place: &Place) -> Box<dyn Page> {
-    Box::new(Products { busy: false, refusal: None, form: None, agent_draft: false, made: None, typed: TextBox::line(), off_busy: false, off_error: None })
+    Box::new(Products { form: None, agent_draft: false, made: None, typed: TextBox::line(), off_busy: false, off_error: None })
 }
 
 fn running_sentence(running: i64) -> String {
@@ -63,8 +57,8 @@ fn running_sentence(running: i64) -> String {
     }
 }
 
-/// The names of the Products that are the reason, with commas between. Each one's own Leaving is at the
-/// Product, under "Cost and limits".
+/// The names of the Products that are the reason, with commas between. Each Product has Work details
+/// under Runs and sessions.
 fn named(rows: &[&Value]) -> String {
     rows.iter().map(|row| row.s("name")).collect::<Vec<_>>().join(", ")
 }
@@ -197,20 +191,16 @@ impl Products {
             let product = made.at("product");
             screen = screen.say(format!("{} is made.{}", product.s("name"), if made.b("restored") { " Its record was already on the remote; it was taken from there and built again here." } else { "" }));
         }
-        screen.refusal = self.refusal.clone();
         let needs_note = if open == 0 { String::new() } else { need_words(open, holding) };
         let needs = Item::new(format!("Needs you ({open})")).note(needs_note);
         screen.pinned = (Some(if open > 0 { needs.sub("needs") } else { needs }), Some(Item::new("More").sub("more")));
         screen = screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Product", "form:new"))).act(LetterAct::new(Letter::B, "Bring in", Press::act("Bring in an existing Product", "form:in")));
-        if products.iter().any(|product| product.i("running") > 0) || page.i("running") > 0 {
-            screen = screen.act(LetterAct::new(Letter::H, "Halt all", Press::act(HALT_EVERYTHING.0, "work:halt-everything").off(self.busy)).confirm(format!("{}: {}.", HALT_EVERYTHING.0, crate::menu::lowered(HALT_EVERYTHING.1))));
-        }
         screen.act(LetterAct::new(Letter::W, "Web", Press::sub(words::WEB, WEB)))
     }
 
     /// The rest of the first screen.
     fn more(&self, cx: &Cx) -> Screen {
-        let mut items = vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new(crate::words::agent::SESSIONS).go("/terminals"), Item::new("Machines").go("/machines"), Item::new("Tokens").go("/tokens"), Item::new("Agent profiles").go("/agents")];
+        let mut items = vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new(crate::words::agent::SESSIONS).go("/terminals"), Item::new("Machines").go("/machines"), Item::new("Tokens").go("/tokens"), Item::new("Agent profiles").go("/agents"), Item::new("Emergency stop").go("/emergency-stop")];
         if cx.way.by_password {
             items.push(Item::new(words::SIGN_OUT).sub("signout"));
         }
@@ -331,14 +321,7 @@ impl Page for Products {
                 other => other,
             }).collect();
         }
-        match work::effect(act, None, None) {
-            Some(change) if !self.busy => {
-                self.busy = true;
-                self.refusal = None;
-                vec![change]
-            }
-            _ => Vec::new(),
-        }
+        Vec::new()
     }
 
     fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, _cx: &Cx) -> Vec<Effect> {
@@ -362,17 +345,7 @@ impl Page for Products {
                 }
             };
         }
-        if tag != work::TAG {
-            return Vec::new();
-        }
-        self.busy = false;
-        match answer {
-            Ok(_) => vec![Effect::Again],
-            Err(refusal) => {
-                self.refusal = Some(refusal.message);
-                Vec::new()
-            }
-        }
+        Vec::new()
     }
 
     fn text(&mut self, id: &str) -> Option<&mut TextBox> {
@@ -481,7 +454,7 @@ mod tests {
     }
 
     #[test]
-    fn halt_everything_asks_first_and_a_product_held_elsewhere_offers_take_it_over() {
+    fn no_stop_shortcut_and_a_product_held_elsewhere_offers_take_it_over() {
         let running = json!({ "id": "lantern", "name": "Lantern", "href": "/p/lantern", "running": 2, "banner": { "product": {}, "needs": { "open": 0, "holding": 0 }, "record": { "state": "stored", "pushed_change": 3, "pushed_ms": 0 } } });
         let data = json!({ "frame": {}, "page": { "products": [running], "running": 2, "shut": [], "profiles":[{"id":"first", "name":"First"}] } });
         let way = crate::pages::Way { web: "http://127.0.0.1:1".to_owned(), left_running_since_ms: Some(9 * 3_600_000 + 14 * 60_000), ..crate::pages::Way::default() };
@@ -490,11 +463,8 @@ mod tests {
             // That Provost was left running is said before the lines that give way first.
             assert_eq!(says(&first)[1], "Provost was left running since 09:14.");
             let letters: Vec<(char, &str)> = first.acts.iter().map(|act| (act.letter.key(), act.short.as_str())).collect();
-            assert_eq!(letters, [('a', "New"), ('b', "Bring in"), ('h', "Halt all"), ('w', "Web")]);
-            // A letter never changes anything by itself: the frame asks with these words first.
-            let halt = &first.acts[2];
-            assert_eq!(halt.confirm.as_deref(), Some(format!("{}: {}.", HALT_EVERYTHING.0, crate::menu::lowered(HALT_EVERYTHING.1)).as_str()));
-            assert_eq!(page.press("work:halt-everything", cx), [Effect::Change { tag: work::TAG.to_owned(), name: "halt".to_owned(), body: json!({}) }]);
+            assert_eq!(letters, [('a', "New"), ('b', "Bring in"), ('w', "Web")]);
+            assert!(page.press("work:halt-everything", cx).is_empty());
             // Bringing one in whose record another Provost holds: "Take it over" is a numbered item of the form.
             assert_eq!(page.press("form:in", cx), [Effect::Sub("make".to_owned())]);
             page.text("make:words").expect("the box").set("It is at a made-up place. Bring it in.");

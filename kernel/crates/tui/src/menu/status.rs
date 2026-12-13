@@ -120,6 +120,11 @@ enum What {
 
 /// Line 2 with a Product in view, in `width` columns. `live`: the live stream is up.
 pub fn product(frame: &Value, zone: &str, live: bool, width: u16) -> Vec<Bit> {
+    product_line(frame, zone, live, width, false)
+}
+
+/// Overview has its own status. Keep the record warning but do not repeat the hold there.
+pub fn product_line(frame: &Value, zone: &str, live: bool, width: u16, overview: bool) -> Vec<Bit> {
     let banner = frame.at("banner");
     let all = cells(banner);
     let needs = banner.at("needs");
@@ -134,7 +139,8 @@ pub fn product(frame: &Value, zone: &str, live: bool, width: u16) -> Vec<Bit> {
         said.push((vec![bold(line_name(line))], What::Line));
     }
     // A record that takes no change first, then what stops the work: each a short mark, before the figures.
-    for word in [mark::record_word(banner.at("record"), zone), mark::stopped_word(banner)].into_iter().flatten() {
+    let hold = if overview { None } else { mark::stopped_word(banner) };
+    for word in [mark::record_word(banner.at("record"), zone), hold].into_iter().flatten() {
         said.push((vec![loud(word)], What::Mark(word)));
     }
     let nothing = all[1].dim && all[2].dim && all[3].dim;

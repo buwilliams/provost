@@ -3,7 +3,7 @@
 //! The same binary, given the kernel's address and a runner's token he
 //! made. It holds no record, opens no database and listens on nothing: it
 //! dials out with two calls (`wire`). Every five seconds it asks "what is
-//! there for me to start or end", saying its version, what the machine has
+//! there for me to start, pause, resume or end", saying its version, what the machine has
 //! free and what it holds; and it passes each run's stream on, each line
 //! numbered and stamped by this machine's clock, sending on after a break
 //! from the number the kernel has.
@@ -25,8 +25,9 @@ use crate::local::{end_carrying, end_group, environment_of, kernels_own};
 use crate::stream::Reading;
 use crate::wire::{self, Answer, End, HeldSaid, HeldState, Hello, Lines, Start};
 use crate::{copies, machine};
-use nix::sys::signal::Signal;
-use provost_front::model::{Cents, Ms};
+use nix::sys::signal::{killpg, Signal};
+use nix::unistd::Pid;
+use provost_front::model::{Cents, Ms, WaitingFor};
 use provost_front::store::{StreamEvent, StreamKind};
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -93,6 +94,8 @@ struct Held {
     start: Start,
     state: HeldState,
     pgid: Option<i32>,
+    /// Set only once the process group is frozen or its launch is blocked.
+    paused: Option<(WaitingFor, Instant)>,
     began: bool,
     subscription_retry_ms: Option<i64>,
     cost_cents: Option<Cents>,
@@ -111,6 +114,30 @@ struct Held {
     kept_sent: bool,
     /// It is at work in its line's working copy, or about to be.
     in_copy: bool,
+}
+
+impl Held {
+    /// The same process continues after a hold. A failed signal leaves the
+    /// previous acknowledgement intact so the kernel will ask again.
+    fn set_pause(&mut self, reason: Option<WaitingFor>) -> bool {
+        if self.state == HeldState::Gone || self.ending.is_some() || self.paused.map(|p| p.0) == reason {
+            return false;
+        }
+        if self.paused.is_some() != reason.is_some() && let Some(pgid) = self.pgid {
+            let signal = if reason.is_some() { Signal::SIGSTOP } else { Signal::SIGCONT };
+            if killpg(Pid::from_raw(pgid), signal).is_err() {
+                return false;
+            }
+            // Include helpers the agent started outside its process group.
+            end_carrying(&self.start.run.id, &self.start.run.session, signal);
+        }
+        let now = Instant::now();
+        if reason.is_none() && let (Some((_, paused)), Some((_, since))) = (self.paused, &mut self.in_flight) {
+            *since += now.saturating_duration_since(paused.max(*since));
+        }
+        self.paused = reason.map(|why| (why, self.paused.map_or(now, |p| p.1)));
+        true
+    }
 }
 
 pub struct FarRunner {
@@ -214,7 +241,10 @@ impl FarRunner {
                         linked = true;
                         heard = SystemTime::now();
                         alone_for = self.tuning.alone_for.unwrap_or(Duration::from_secs(u64::from(answer.lost_minutes) * 60));
-                        self.take(answer);
+                        if self.take(answer) {
+                            // Confirm a pause or a resume on the next tick.
+                            next_hello = Instant::now();
+                        }
                     }
                     Err(why) => {
                         linked = false;
@@ -264,8 +294,11 @@ impl FarRunner {
                     run: run.clone(),
                     attempt: held.start.attempt,
                     state,
+                    paused: held.paused.map(|p| p.0),
                     in_flight: held.in_flight.as_ref().map(|(line, _)| line.clone()),
-                    in_flight_ms: held.in_flight.as_ref().map(|(_, since)| since.elapsed().as_millis() as i64),
+                    in_flight_ms: held.in_flight.as_ref().map(|(_, since)| {
+                        held.paused.map_or_else(Instant::now, |p| p.1).saturating_duration_since(*since).as_millis() as i64
+                    }),
                     began: held.began,
                     cost_cents: held.cost_cents,
                     tool_session: held.tool_session.clone(),
@@ -304,8 +337,8 @@ impl FarRunner {
         }
     }
 
-    /// What the kernel answered: runs to start, and runs to end or forget.
-    fn take(self: &Arc<Self>, answer: Answer) {
+    /// Apply the response. A changed pause state needs a prompt acknowledgement.
+    fn take(self: &Arc<Self>, answer: Answer) -> bool {
         for start in answer.start {
             let key = (start.product.clone(), start.run.id.clone());
             let mut held = self.held();
@@ -324,6 +357,7 @@ impl FarRunner {
                     start,
                     state: HeldState::Starting,
                     pgid: None,
+                    paused: None,
                     began: false,
                     subscription_retry_ms: None,
                     cost_cents: None,
@@ -356,6 +390,14 @@ impl FarRunner {
                 }
             }
         }
+        let mut changed = false;
+        for pause in answer.pause {
+            if let Some(held) = self.held().get_mut(&(pause.product, pause.run))
+                && held.start.attempt == pause.attempt {
+                changed |= held.set_pause(pause.reason);
+            }
+        }
+        changed
     }
 
     // ---- one run ----
@@ -379,6 +421,7 @@ impl FarRunner {
     fn gone(&self, key: &RunKey, exit: Option<i32>, would_not_start: Option<String>) {
         if let Some(held) = self.held().get_mut(key) {
             held.state = HeldState::Gone;
+            held.paused = None;
             held.exit = exit;
             held.would_not_start = would_not_start;
             held.in_flight = None;
@@ -448,15 +491,32 @@ impl FarRunner {
         if run.paid_by == provost_front::model::PaidBy::Subscription {
             for key in row.metered_keys() { command.env_remove(key); }
         }
-        let mut child = match command.spawn() {
-            Ok(child) => child,
-            Err(error) => return would_not(format!("\"{program}\" could not be started on this machine: {error}")),
+        // Check the hold and publish the process group under the same lock
+        // that takes a pause. A pause during clone cannot race past spawn.
+        let mut child = loop {
+            let mut runs = self.held();
+            let Some(held) = runs.get_mut(key).filter(|held| held.start.attempt == start.attempt) else { return };
+            if held.ending.is_some() {
+                drop(runs);
+                return self.gone(key, None, None);
+            }
+            if held.paused.is_some() {
+                drop(runs);
+                std::thread::sleep(self.tuning.tick);
+                continue;
+            }
+            let child = match command.spawn() {
+                Ok(child) => child,
+                Err(error) => {
+                    drop(runs);
+                    return would_not(format!("\"{program}\" could not be started on this machine: {error}"));
+                }
+            };
+            held.pgid = Some(child.id() as i32);
+            held.state = HeldState::Working;
+            break child;
         };
         let pgid = child.id() as i32;
-        if let Some(held) = self.held().get_mut(key) {
-            held.pgid = Some(pgid);
-            held.state = HeldState::Working;
-        }
         if let Some(mut stdin) = child.stdin.take() {
             let text = row.stdin_text(&start.package);
             std::thread::spawn(move || {
@@ -562,6 +622,9 @@ impl FarRunner {
             let (Some(pgid), Some((stage, since))) = (held.pgid, held.ending.as_mut()) else { continue };
             let waited = since.elapsed();
             let next = match *stage {
+                // A frozen process cannot handle an interrupt. Never resume
+                // unattended work just to halt it or move the line elsewhere.
+                Stage::Asked if held.paused.is_some() => Some((Stage::Killed, Signal::SIGKILL)),
                 Stage::Asked => Some((Stage::Interrupted, Signal::SIGINT)),
                 Stage::Interrupted if waited >= self.tuning.interrupt_wait => Some((Stage::Terminated, Signal::SIGTERM)),
                 Stage::Terminated if waited >= self.tuning.kill_wait => Some((Stage::Killed, Signal::SIGKILL)),
@@ -631,12 +694,12 @@ impl FarRunner {
 
     /// Every process is ended: at a stop, or after too long without the kernel.
     fn end_all(&self) {
-        let alive: Vec<(i32, String, String)> =
-            self.held().values().filter(|held| held.state != HeldState::Gone).filter_map(|held| Some((held.pgid?, held.start.run.id.clone(), held.start.run.session.clone()))).collect();
-        for held in self.held().values_mut() {
-            // One still making its copy ready does not start afterwards.
+        // Mark launches and collect process groups together so none can
+        // start between checking the group and blocking new launches.
+        let alive: Vec<_> = self.held().values_mut().filter(|held| held.state != HeldState::Gone).filter_map(|held| {
             held.ending.get_or_insert((Stage::Killed, Instant::now()));
-        }
+            Some((held.pgid?, held.start.run.id.clone(), held.start.run.session.clone()))
+        }).collect();
         if alive.is_empty() {
             return;
         }

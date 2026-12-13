@@ -1,6 +1,4 @@
-//! A Product's unattended work: the presses on it and the few words of its trouble (`hud/src/parts/work.tsx`),
-//! from what the kernel gave (`Work`). The status sentence that stood here is gone (item 262): what stops the
-//! work is line 2's mark (`super::mark`).
+//! Short warnings for Products and the Runs menu. The kernel supplies the work status shown on Overview.
 
 use crate::json::J;
 use serde_json::Value;
@@ -34,30 +32,6 @@ pub fn loud_narrow(word: &'static str) -> &'static str {
         other => other,
     }
 }
-
-/// Which of Pause, Resume and "Halt everything here" are offered, in the order they stand (`WorkButtons`).
-/// Each is the command, the press's words, and its `title`.
-pub fn work_presses(work: &Value) -> Vec<(&'static str, &'static str, &'static str)> {
-    let held = work.s("hold") != "none";
-    // Halt is for work that is going; Resume for work he holds. Pause is offered whenever nothing holds the work,
-    // going or not: with nothing running, the next session would start by itself.
-    let going = work.i("running") + work.i("waiting") > 0;
-    let mut presses = Vec::new();
-    if !held {
-        presses.push(("pause", "Pause", if going { "Stop the agents where they are, at once; Resume goes on from there" } else { "Start nothing until you press Resume" }));
-    }
-    if held {
-        presses.push(("resume", "Resume", "Let the work go on"));
-    }
-    if work.s("hold") != "halted" && going {
-        presses.push(("halt", "Halt everything here", "Stop every agent of this Product now; it is paused until you press Resume"));
-    }
-    presses
-}
-
-/// The one press that halts everything of every Product, on the glance: its words and its `title` (`Products.tsx`).
-pub const HALT_EVERYTHING: (&str, &str) =
-    ("Halt everything", "Stop every agent of every Product now, and every coding agent session of yours; each Product is paused until you press Resume");
 
 #[cfg(test)]
 mod tests {
@@ -96,15 +70,5 @@ mod tests {
         }));
         assert_eq!(work_loud(&all, false), ["sessions settle nothing", "its machine is not heard from", "landed work is not pushed"]);
         assert_eq!(work_loud(&all, true), ["its machine is not heard from", "landed work is not pushed"]);
-    }
-
-    #[test]
-    fn pause_resume_and_halt_are_offered_by_the_huds_rule() {
-        let names = |work: &Value| work_presses(work).iter().map(|press| press.1).collect::<Vec<_>>();
-        assert_eq!(names(&work(json!({}))), ["Pause"]);
-        assert_eq!(names(&work(json!({ "running": 1 }))), ["Pause", "Halt everything here"]);
-        assert_eq!(names(&work(json!({ "hold": "paused", "running": 1 }))), ["Resume", "Halt everything here"]);
-        assert_eq!(names(&work(json!({ "hold": "halted" }))), ["Resume"]);
-        assert_eq!(work_presses(&work(json!({})))[0].2, "Start nothing until you press Resume");
     }
 }

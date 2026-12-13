@@ -3,7 +3,7 @@
 //! A line of work that he moved to another machine has its runs started
 //! there by that machine's `provost runner`, which calls the kernel; the
 //! kernel calls no machine. Each hello is answered with what to start (a
-//! run's row, its agent package, its token, where its code is) and what to end; the
+//! run's row, its agent package, its token, where its code is), pause, resume or end. The
 //! same start is answered until the runner says it holds the run. The stall
 //! clock stays here; no run carries a sum or a time of its own.
 //!
@@ -17,7 +17,7 @@
 //! module's own state.
 
 use crate::local::Runner;
-use crate::wire::{Answer, End, HeldSaid, HeldState, Hello, Lines, Start};
+use crate::wire::{Answer, End, HeldSaid, HeldState, Hello, Lines, Pause, Start};
 use crate::{copies, wake};
 use provost_front::model::{kind, Ms, PaidBy, Run, RunCaps, RunHow, RunState, WaitingFor};
 use provost_front::store::{MachineHeard, MachineOwn, StreamEvent, StreamKind};
@@ -32,6 +32,8 @@ type RunKey = (String, String);
 struct Reported {
     line: u32,
     state: HeldState,
+    /// The runner confirmed the hold. Sending a request alone is not enough.
+    paused: Option<WaitingFor>,
     /// The command in flight, and since when by the kernel's clock.
     in_flight: Option<(String, Ms)>,
 }
@@ -101,13 +103,13 @@ impl Far {
             if let Some(reported) = machine.reported.get(key) {
                 let in_flight = reported.in_flight.as_ref().filter(|(_, since)| now_ms - since <= command_limit_ms).map(|(line, _)| line.clone());
                 let starting = reported.state == HeldState::Starting;
-                return Some(Live { alive: reported.state == HeldState::Working, in_flight, waiting_for: starting.then_some(WaitingFor::FirstBuild) });
-            }
-            if machine.handed.contains_key(key) {
-                return Some(Live { alive: false, in_flight: None, waiting_for: Some(WaitingFor::FirstBuild) });
+                return Some(Live { alive: reported.state == HeldState::Working, in_flight, waiting_for: reported.paused.or(starting.then_some(WaitingFor::FirstBuild)) });
             }
             if let Some(reason) = machine.waits.get(key) {
                 return Some(Live { alive: false, in_flight: None, waiting_for: Some(*reason) });
+            }
+            if machine.handed.contains_key(key) {
+                return Some(Live { alive: false, in_flight: None, waiting_for: Some(WaitingFor::FirstBuild) });
             }
         }
         None
@@ -153,6 +155,7 @@ pub(crate) fn look(runner: &Runner, now_ms: Ms) {
             if let Some(known) = runner.far.state().machines.get_mut(&machine.id) {
                 known.reported.clear();
                 known.handed.clear();
+                known.waits.clear();
             }
         }
         let up_long_enough = now_ms - runner.far.up_since_ms >= Ms::from(limits.lost_minutes) * 60_000;
@@ -266,7 +269,7 @@ pub(crate) fn hello(runner: &Runner, machine: &MachineOwn, said: Value) -> Resul
     }
     let now_ms = front.now_ms();
     let limits = front.own().machine_limits(&machine.id)?;
-    let mut answer = Answer { lost_minutes: limits.lost_minutes, start: Vec::new(), end: Vec::new() };
+    let mut answer = Answer { lost_minutes: limits.lost_minutes, start: Vec::new(), end: Vec::new(), pause: Vec::new() };
     let mut reported: HashMap<RunKey, Reported> = HashMap::new();
 
     for held in &hello.runs {
@@ -281,12 +284,8 @@ pub(crate) fn hello(runner: &Runner, machine: &MachineOwn, said: Value) -> Resul
             Err(refusal) => return Err(refusal),
         };
         let in_flight = held.in_flight.clone().map(|line| (line, now_ms - held.in_flight_ms.unwrap_or(0).max(0)));
-        // The pages are told where what is live of it changed: its state there, or the command in flight.
-        let before = runner.far.state().machines.get(&machine.id).and_then(|known| known.reported.get(&key)).map(|known| (known.state, known.in_flight.as_ref().map(|(line, _)| line.clone())));
-        if before != Some((held.state, held.in_flight.clone())) {
-            front.run_moved(&held.product, &held.run);
-        }
-        reported.insert(key.clone(), Reported { line: facts.line, state: held.state, in_flight });
+        let paused = held.paused.filter(|_| facts.machine.as_deref() == Some(machine.id.as_str()) && held.attempt >= facts.attempts);
+        let report = reported.entry(key.clone()).or_insert(Reported { line: facts.line, state: held.state, paused, in_flight });
         // The number the tool itself gave the session, where its runner read one: onto the run's row, by
         // which the session is resumed. Written before the run is looked at, so a start again carries it.
         let facts = match held.tool_session.as_deref().filter(|number| !facts.ended() && held.attempt >= facts.attempts && facts.tool_session.as_deref() != Some(*number)) {
@@ -314,7 +313,9 @@ pub(crate) fn hello(runner: &Runner, machine: &MachineOwn, said: Value) -> Resul
             continue;
         }
         match held.state {
-            HeldState::Starting => {}
+            HeldState::Starting => {
+                hold(runner, held, &mut answer)?;
+            }
             HeldState::Working => {
                 if (facts.state == RunState::Waiting || held.attempt > facts.attempts)
                     && let Err(refusal) = started(runner, &machine.id, held, &key) {
@@ -322,7 +323,16 @@ pub(crate) fn hello(runner: &Runner, machine: &MachineOwn, said: Value) -> Resul
                         continue;
                     }
                 runner.far.state().machines.entry(machine.id.clone()).or_default().handed.remove(&key);
-                if let Some(how) = over(runner, &held.product, &facts, &reported[&key], now_ms) {
+                // A tool can report cost before it exits. Apply it before
+                // checking the same spending and date gates as local work.
+                if let Some(cents) = held.cost_cents.filter(|cents| facts.paid_by != PaidBy::Subscription && facts.cost_cents.is_none_or(|before| *cents > before))
+                    && let Err(refusal) = front.run_cost_so_far(&held.product, &held.run, cents) {
+                    runner.trouble(&held.run, format!("{} {}: what it cost so far could not be written: {refusal}", held.product, held.run));
+                }
+                if hold(runner, held, &mut answer)? {
+                    continue;
+                }
+                if let Some(how) = over(runner, &held.product, &facts, report, now_ms) {
                     match front.run_ended(&held.product, &held.run, how, None, None) {
                         Ok(ended) => {
                             wake::after_end(runner, &held.product, &ended);
@@ -332,18 +342,45 @@ pub(crate) fn hello(runner: &Runner, machine: &MachineOwn, said: Value) -> Resul
                     }
                 }
             }
-            HeldState::Gone => gone(runner, machine, held, &facts, &mut answer)?,
+            HeldState::Gone => gone(runner, machine, held, &facts, &mut answer, report)?,
         }
     }
 
     hand_out(runner, machine, &hello, &reported, now_ms, &mut answer)?;
     let mut state = runner.far.state();
     let known = state.machines.entry(machine.id.clone()).or_default();
+    // Publish the new acknowledgement before telling the HUD to reread it.
+    let moved: Vec<_> = reported.iter().filter(|(key, current)| {
+        known.reported.get(*key).is_none_or(|before| before.state != current.state || before.paused != current.paused
+            || before.in_flight.as_ref().map(|p| &p.0) != current.in_flight.as_ref().map(|p| &p.0))
+    }).map(|(key, _)| key).chain(known.reported.keys().filter(|key| !reported.contains_key(*key))).cloned().collect();
     known.reported = reported;
     known.free_memory_mb = hello.free_memory_mb;
     known.free_disk_mb = hello.free_disk_mb;
     drop(state);
+    for (product, run) in moved {
+        front.run_moved(&product, &run);
+    }
     serde_json::to_value(answer).map_err(Refusal::internal)
+}
+
+/// Only the kernel decides whether a Run should stop. Repeat the requested
+/// change until the runner confirms it. Neither a hold nor a pending resume
+/// counts toward the stall clock.
+fn hold(runner: &Runner, held: &HeldSaid, answer: &mut Answer) -> Result<bool, Refusal> {
+    let front = &runner.front;
+    let reason = front.stopped(&held.product, &held.run)?;
+    if reason != held.paused {
+        answer.pause.push(Pause { product: held.product.clone(), run: held.run.clone(), attempt: held.attempt, reason });
+        if reason.is_none() {
+            front.heard_now(&held.product, &held.run);
+        }
+        if [reason, held.paused].into_iter().flatten().any(|why| why != WaitingFor::Pause)
+            && let Err(refusal) = front.tell_reached(&held.product) {
+            runner.trouble(&held.run, format!("{}: its budget or date notice could not be updated: {refusal}", held.product));
+        }
+    }
+    Ok(reason.is_some() || held.paused.is_some())
 }
 
 /// The runner says a run's process is at work: the facts take its start,
@@ -356,6 +393,9 @@ fn started(runner: &Runner, machine: &str, held: &HeldSaid, key: &RunKey) -> Res
         None => (runner.front.package_for(&held.product, &held.run, held.attempt > 1)?, None),
     };
     runner.front.run_started_on(&held.product, &held.run, on.as_ref().map(|(agent, command, model)| (agent.as_str(), command.as_deref(), model.as_deref())), PaidBy::SignIn, &package)?;
+    // Time spent waiting for a launch, including a hold during a clone,
+    // must not count as the first attempt's silence.
+    runner.front.heard_now(&held.product, &held.run);
     Ok(())
 }
 
@@ -374,13 +414,16 @@ fn over(runner: &Runner, product: &str, facts: &Run, reported: &Reported, now_ms
 
 /// A run's process is gone on its machine, and all of its stream is here:
 /// its end is written, or it is started there again.
-fn gone(runner: &Runner, machine: &MachineOwn, held: &HeldSaid, facts: &Run, answer: &mut Answer) -> Result<(), Refusal> {
+fn gone(runner: &Runner, machine: &MachineOwn, held: &HeldSaid, facts: &Run, answer: &mut Answer, reported: &mut Reported) -> Result<(), Refusal> {
     let front = &runner.front;
     let key = (held.product.clone(), held.run.clone());
     // A start again was handed out already: the same answer.
     let again = runner.far.state().machines.get(&machine.id).and_then(|known| known.handed.get(&key)).filter(|handed| handed.start.attempt > held.attempt).map(|handed| handed.start.clone());
     if let Some(start) = again {
-        answer.start.push(start);
+        reported.paused = front.stopped(&held.product, &held.run)?;
+        if reported.paused.is_none() {
+            answer.start.push(start);
+        }
         return Ok(());
     }
     if facts.paid_by == PaidBy::Subscription && let Some(at) = held.subscription_retry_ms {
@@ -412,6 +455,12 @@ fn gone(runner: &Runner, machine: &MachineOwn, held: &HeldSaid, facts: &Run, ans
     }
     let may_clear = matches!(how, RunHow::Crashed | RunHow::WouldNotStart);
     if may_clear && held.attempt < runner.tuning.tries {
+        // The process exited in the gap before a pause arrived. The runner
+        // will report it again. Do not spend another attempt during the hold.
+        reported.paused = front.stopped(&held.product, &held.run)?;
+        if reported.paused.is_some() {
+            return Ok(());
+        }
         let why = note.clone().unwrap_or_default();
         let event = StreamEvent { ok: Some(false), ..StreamEvent::new(StreamKind::Error, format!("{why}; it is started again (attempt {} of {})", held.attempt + 1, runner.tuning.tries)) };
         if let Err(refusal) = front.keep_stream(&held.product, &held.run, vec![event]) {
@@ -466,8 +515,7 @@ fn hand(runner: &Runner, machine: &str, product: &str, run: &Run, attempt: u32, 
         Err(refusal) => return would_not(format!("its agent package could not be put together: {refusal}")),
     };
     let have = runner.far.have(runner, &key)?;
-    // The run is handed out with what is left under the budget and his limit now, which is the
-    // sum the tool itself stops at. The kernel's watch does not reach a process on another machine.
+    // The tool's own bound applies between polls as well.
     let cap_cents = front.room_left(product, &run.id)?;
     let start = Start { product: product.to_owned(), run: run.clone(), cap_cents, attempt, resume, agent: Some(chosen.row.tool.name.to_owned()), agent_command: chosen.set_command, agent_model: chosen.model, package: package.text.clone(), token, remote: place.remote, branch: place.branch, have };
     let mut state = runner.far.state();
@@ -495,10 +543,6 @@ fn hand_out(runner: &Runner, machine: &MachineOwn, hello: &Hello, reported: &Has
         if reported.contains_key(&key) || answer.start.iter().any(|start| start.product == product && start.run.id == run.id) {
             continue;
         }
-        if let Some(start) = handed_now(&key) {
-            answer.start.push(start);
-            continue;
-        }
         let wait = |reason: Option<WaitingFor>| {
             let mut state = runner.far.state();
             let waits = &mut state.machines.entry(machine.id.clone()).or_default().waits;
@@ -515,6 +559,18 @@ fn hand_out(runner: &Runner, machine: &MachineOwn, hello: &Hello, reported: &Has
             wait(Some(WaitingFor::FirstBuild));
             continue;
         }
+        // This poll confirms no process is held. Check the gate before
+        // repeating a lost start or restarting a run after a runner restart.
+        let gate = if run.state == RunState::Running { front.stopped(&product, &run.id)? } else { front.gate(&product, &run.id)? };
+        if gate.is_some() {
+            wait(gate);
+            continue;
+        }
+        if let Some(start) = handed_now(&key) {
+            wait(None);
+            answer.start.push(start);
+            continue;
+        }
         if run.state == RunState::Running {
             // Its runner no longer holds it: that runner was stopped and started. It is started there again, or ended.
             if run.attempts >= runner.tuning.tries {
@@ -529,11 +585,6 @@ fn hand_out(runner: &Runner, machine: &MachineOwn, hello: &Hello, reported: &Has
             if let Some(start) = hand(runner, &machine.id, &product, &run, run.attempts + 1, began)? {
                 answer.start.push(start);
             }
-            continue;
-        }
-        // What the facts hold against it (his pause, his halt, the money, the record) the front door says itself.
-        if front.gate(&product, &run.id)?.is_some() {
-            wait(None);
             continue;
         }
         if runner.shares_limit(&limited, &product, &run) {

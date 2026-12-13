@@ -12,6 +12,10 @@ The contract organizes information around your intent and gives you a structure 
 | **Provost** | Preserve your intent and authority, keep a reliable record and make the work easy to understand and steer. |
 | **Agents** | Work out how to achieve what you want, do the work, keep checking the result against your intent and advise you. |
 
+**You set direction and limits. Provost manages execution.** You should be able to tell what is happening, what happens next and whether you need to act. You can intervene at any time without having to manage individual Runs.
+
+A completed Release is a useful test. Once the work and checks demonstrate that the agreed scope is met, Provost records that result and keeps the figures. If evidence is missing, the agent should obtain it or explain the specific obstacle. Asking you for a routine sign-off, or treating every unread change as a decision, gives you work back. Publishing still follows your instructions.
+
 The Provost Agent interprets what you say. A coordinating agent decides which work to start next. Provost supplies the context, applies permissions and records what started.
 
 ## How the jobs fit together

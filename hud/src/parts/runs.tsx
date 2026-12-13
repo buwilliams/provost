@@ -1,13 +1,13 @@
 import { oneLine } from "./question";
 import { Collection } from "./Collection";
 // A run in a row: what it is, what it works on, where it stands in plain words, what it has cost,
-// and Halt where it can be halted. The only figure worked out here is the minutes since a time the kernel gave.
+// and the latest update. The only figure worked out here is the minutes since a time the kernel gave.
 // A command in flight, a note and a role are an agent's words: they are drawn as text.
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { change, read } from "../api";
 import type { Halted, Ms, RunHow, RunRow, Runs, TurnState, WaitingFor } from "../api";
-import { money, stampOf, timeOf } from "../format";
+import { money, stampOf, timeOf, workNote } from "../format";
 import "./runs.css";
 import { tilded } from "./Approx";
 
@@ -29,7 +29,7 @@ const WAITING: Record<WaitingFor, string> = {
   room: "machine is full",
   spacing: "starting shortly",
   pause: "by you",
-  halt: "you halted work on this Product",
+  halt: "you stopped work on this Product",
   stretch_limit: "unattended spending limit reached",
   product_cap: "budget reached",
   due: "Release due date reached",
@@ -60,7 +60,7 @@ const ENDED: Record<RunHow, string> = {
   turn: "coordination complete",
   crashed: "agent crashed",
   would_not_start: "agent could not start",
-  halted: "halted by you",
+  halted: "stopped by you",
   dollar_cap: "spending limit reached",
   time_cap: "time limit reached",
   stalled: "interrupted after no updates",
@@ -100,6 +100,7 @@ export function stateWords(row: RunRow, now: Ms, zone: string): string {
     return warning ? label + " · " + warning : [label, since, row.in_flight].filter(Boolean).join(" · ");
   }
   if (row.end?.how === "finished") return label;
+  if (row.end?.how === "halted") return label + " · by you";
   const reason = row.end ? endWords(row.end.how, row.end.turn, row) : waitingWords(row);
   return reason ? label + " · " + reason : label;
 }
@@ -145,16 +146,16 @@ function updatePreview(row: RunRow, now: Ms, zone: string): string {
   if (row.warning) reason = warningWords(row, now, zone);
   else if (row.waiting_for) reason = row.waiting_for === "pause" ? "you paused work" : waitingWords(row);
   else if (row.end && (row.state === "failed" || row.state === "stopped")) reason = endWords(row.end.how, row.end.turn, row);
-  const words = reason || row.report?.trim() || row.in_flight?.trim() || row.end?.note?.trim();
+  const words = reason || row.report?.trim() || row.in_flight?.trim() || workNote(row.end?.note?.trim() ?? "");
   if (words) return oneLine(words.split(/\r?\n/, 1)[0]!, 96);
   if (row.end?.turn) return TURN[row.end.turn];
   return row.ended_ms !== null ? stampOf(row.ended_ms, zone) : "—";
 }
 
-/** One press halts a run; the page then reads again. Used on a row and at the head of a run's page. */
-export function HaltButton(props: { row: RunRow; again: () => void; failed: (message: string | null) => void }) {
+/** Only the Run detail page offers this action. It always names the Product and one Run. */
+export function StopRun(props: { row: RunRow; again: () => void; failed: (message: string | null) => void }) {
   const [busy, setBusy] = useState(false);
-  async function halt(): Promise<void> {
+  async function stop(): Promise<void> {
     setBusy(true);
     props.failed(null);
     try {
@@ -167,8 +168,8 @@ export function HaltButton(props: { row: RunRow; again: () => void; failed: (mes
     }
   }
   return (
-    <button class="btn sm halt" type="button" disabled={busy} onClick={() => void halt()} title={"Halt " + props.row.id + " now"}>
-      Halt
+    <button class="btn sm stopRun" type="button" disabled={busy} onClick={() => void stop()} title={"Stop " + props.row.id + " now"}>
+      Stop Run
     </button>
   );
 }
@@ -184,9 +185,7 @@ function featureKeys(row: RunRow) {
 
 /** A table of runs, as they were given. Each row goes to the run's page. `named` adds the Product's name (a list over every Product). */
 export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: () => void; named?: boolean }) {
-  const [failure, setFailure] = useState<string | null>(null);
   return (
-    <>
       <Collection
         name="Runs"
         tableClass="runs"
@@ -247,19 +246,12 @@ export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: 
                 <span class="badge" data-value={row.state}>
                   {stateLabel(row)}
                 </span>
-                {row.can.halt && <HaltButton row={row} again={props.again} failed={setFailure} />}
                 <small class="amount">{tilded(costWords(row), "not counted yet")}</small>
               </td>
             </tr>
           );
         }}
       />
-      {failure !== null && (
-        <p class="err" role="alert">
-          {failure}
-        </p>
-      )}
-    </>
   );
 }
 

@@ -1,16 +1,10 @@
-// Where a Product's unattended work stands, and the three things he can do about it: Pause, Resume and "Halt
-// everything here". It is a strip of small figures (WorkStrip) at the head of the Product's Runs section and of
-// Leaving's "What goes on"; it is said as a sentence nowhere (item 262 took the sentence away, on every page).
-// The figures are what the kernel gave (Work).
-// Where a budget is spent, its figure links to where it is raised: the Release whose budget it is, or the
-// Product's page where the budget reached is the Product's own.
-
+// The Overview offers one action. Runs and the full work details show what is happening.
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { change } from "../api";
-import type { Halted, Work } from "../api";
+import type { Work } from "../api";
 import { timeOf } from "../format";
-import { pageUnder } from "../router";
+import { pageUnder, productTab, withLine } from "../router";
 import { budgetHref } from "./Budget";
 import "./runs.css";
 
@@ -31,43 +25,17 @@ interface Figure {
   loud?: boolean;
 }
 
-/**
- * Where the unattended work stands, as a strip of small figures at the head of the Product's Runs section: what the
- * one sentence under the title said (item 262 took the sentence away), each fact in a place of its own. While the
- * work is held, the first figure says so and Resume stands beside it, so the banner's mark has a place to land.
- * `productHref` is the Product's address on the line in view.
- */
-export function WorkStrip(props: { product: string; productHref: string; work: Work; zone: string; again: () => void }) {
+/** Details stay read-only here. Pause and Resume belong to the Product Overview. */
+export function WorkStrip(props: { productHref: string; work: Work; zone: string }) {
   const work = props.work;
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  async function resume(): Promise<void> {
-    setBusy(true);
-    setFailure(null);
-    try {
-      await change<object>("resume", { product: props.product });
-      props.again();
-    } catch (failed) {
-      setFailure(failed instanceof Error ? failed.message : String(failed));
-    } finally {
-      setBusy(false);
-    }
-  }
   const figures: Figure[] = [];
   const since = work.hold_since_ms !== null ? " since " + timeOf(work.hold_since_ms, props.zone) : "";
   if (work.hold !== "none") {
     figures.push({
       key: "hold",
-      label: work.hold === "halted" ? (work.hold_from_start ? "Not started" : "Halted") : "Paused",
+      label: work.hold === "halted" ? (work.hold_from_start ? "Not started" : "Stopped") : "Paused",
       loud: true,
-      value: (
-        <>
-          by you{since}{" "}
-          <button class="go resume" type="button" disabled={busy} onClick={() => void resume()} title="Let the work go on">
-            Resume
-          </button>
-        </>
-      ),
+      value: "by you" + since,
     });
   }
   const short = work.short;
@@ -119,18 +87,13 @@ export function WorkStrip(props: { product: string; productHref: string; work: W
           </div>
         ))}
       </dl>
-      {failure !== null && (
-        <p class="err" role="alert">
-          {failure}
-        </p>
-      )}
     </>
   );
 }
 
 /** The one short fact of the Product's Runs section: how many agents are running, or that the work is held. */
 export function workFact(work: Work): string {
-  const held = work.hold === "halted" ? (work.hold_from_start ? "not started" : "halted") : work.hold === "paused" ? "paused" : null;
+  const held = work.hold === "halted" ? (work.hold_from_start ? "not started" : "stopped") : work.hold === "paused" ? "paused" : null;
   const running = work.running > 0 ? work.running + " running" : "none running";
   const parked = work.parked_features > 0 ? " \u00b7 " + work.parked_features + " parked" : "";
   return (held !== null ? held + " \u00b7 " + running : running) + parked;
@@ -144,75 +107,31 @@ export function workDot(work: Work): boolean {
   return workLoud(work) || work.parked_features > 0;
 }
 
-/**
- * Pause, Resume and Halt in Product settings. One press each; the page then reads again.
- * A refusal is said under them, in the kernel's words.
- * Pause is offered whenever the work is not already held, with runs going or with none.
- * Resume lifts his pause and a halt's hold. With neither there is nothing for him to press: the work goes on by itself.
- */
-export function WorkButtons(props: { product: string; work: Work; again: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+type Overview = NonNullable<Work["overview"]>;
 
-  async function act(command: "pause" | "resume" | "halt"): Promise<void> {
-    setBusy(true);
-    setFailure(null);
-    try {
-      if (command === "halt") await change<Halted>("halt", { product: props.product });
-      else await change<object>(command, { product: props.product });
-      props.again();
-    } catch (failed) {
-      setFailure(failed instanceof Error ? failed.message : String(failed));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const held = props.work.hold !== "none";
-  // Halt is for work that is going; Resume for work he holds. Pause is offered whenever nothing holds the work,
-  // going or not: with nothing running, the next session would start by itself.
-  const going = props.work.running + props.work.waiting > 0;
-  const pause = (
-    <button class="go pause" type="button" disabled={busy} onClick={() => void act("pause")} title={going ? "Stop the agents where they are, at once; Resume goes on from there" : "Start nothing until you press Resume"}>
-      Pause
-    </button>
-  );
-  return (
-    <>
-      {!held && going && pause}
-      {held && (
-        <button class="go resume" type="button" disabled={busy} onClick={() => void act("resume")} title="Let the work go on">
-          Resume
-        </button>
-      )}
-      {!held && !going && pause}
-      {props.work.hold !== "halted" && going && (
-        <button class="go haltall" type="button" disabled={busy} onClick={() => void act("halt")} title="Stop every agent of this Product now; it is paused until you press Resume">
-          Halt
-        </button>
-      )}
-      {failure !== null && (
-        <span class="err" role="alert">
-          {failure}
-        </span>
-      )}
-    </>
-  );
+/** Older kernels supplied individual facts instead of the shared Overview. */
+export function overviewOf(work: Work): Overview {
+  if (work.overview) return work.overview;
+  if (work.hold !== "none") return { text: "Work is paused.", action: "resume" };
+  if (work.short?.what === "product_cap") return { text: "The budget has been reached.", action: "budget" };
+  if (work.short?.what === "due") return { text: "The Release due date has been reached.", action: "due" };
+  if (work.short?.what === "stretch_limit") return { text: "The spending limit has been reached.", action: "limit" };
+  if (work.running) return { text: count(work.running, "Run is active.", "Runs are active."), action: "pause" };
+  if (work.subscription_wait) return { text: "Waiting for subscription usage to reset. " + work.subscription_wait, action: null };
+  if (work.nothing_left) return { text: "No work is queued.", action: null };
+  return { text: "Work starts automatically when ready.", action: "pause" };
 }
 
-/**
- * One quiet press that halts more than one run: everything under the thing in view ("Halt what runs here"),
- * or everything of every Product, every terminal too ("Halt everything"). The page then reads again.
- */
-export function HaltMany(props: { product?: string; under?: string; label: string; title: string; again: () => void }) {
+export function WorkStatus(props: { product: string; base: string; work: Work; again: () => void; readOnly?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  async function halt(): Promise<void> {
+  const { action, text } = overviewOf(props.work);
+
+  async function act(command: "pause" | "resume") {
     setBusy(true);
     setFailure(null);
     try {
-      const body = props.product !== undefined && props.under !== undefined ? { product: props.product, under: props.under } : {};
-      await change<Halted>("halt", body);
+      await change(command, { product: props.product });
       props.again();
     } catch (failed) {
       setFailure(failed instanceof Error ? failed.message : String(failed));
@@ -220,16 +139,23 @@ export function HaltMany(props: { product?: string; under?: string; label: strin
       setBusy(false);
     }
   }
+
+  const target = props.work.short?.release?.href ?? props.base;
+  const variation = new URLSearchParams(props.base.split("?")[1]).get("v");
+  const budget = budgetHref(variation ? withLine(target, { v: Number(variation) }) : target);
   return (
-    <>
-      <button class="btn sm go haltmany" type="button" disabled={busy} onClick={() => void halt()} title={props.title}>
-        {props.label}
-      </button>
-      {failure !== null && (
-        <span class="err" role="alert">
-          {failure}
-        </span>
+    <div class="workStatus">
+      <span role="status">{text}</span>
+      {(action === "pause" || action === "resume") && !props.readOnly && (
+        <button class={"btn sm " + action} type="button" disabled={busy} onClick={() => void act(action)}
+          title={action === "pause" ? "Pause work across all variations of this Product" : "Resume work across all variations of this Product"}>
+          {action === "pause" ? "Pause" : "Resume"}
+        </button>
       )}
-    </>
+      {action === "limit" && <a class="btn sm" href={pageUnder(props.base, "limits")}>Review limit</a>}
+      {(action === "budget" || action === "due") && <a class="btn sm" href={budget}>{action === "due" ? "Review date" : "Review budget"}</a>}
+      {action === "needs" && <a class="btn sm" href={productTab(props.base, "needs")}>Needs you</a>}
+      {failure && <p class="err" role="alert">{failure}</p>}
+    </div>
   );
 }

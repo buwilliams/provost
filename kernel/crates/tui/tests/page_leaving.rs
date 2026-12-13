@@ -1,8 +1,8 @@
-//! Is it safe to leave: `/p/lantern/leaving`. `hud/src/pages/Leaving.tsx`.
+//! Work details: `/p/lantern/leaving`. `hud/src/pages/Leaving.tsx`.
 
 mod support;
 
-use serde_json::{json, Value};
+use serde_json::Value;
 
 const LEAVING: &str = "/p/lantern/leaving";
 
@@ -23,9 +23,9 @@ fn items(walk: &provost_tui::walk::Walk) -> Vec<String> {
 fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
     let world = support::lantern();
     support::at_both(&world, |walk| {
-        // The Product, Cost and limits, Leaving.
-        walk.keys("271").holds();
-        assert_eq!((walk.app.address(), way(walk).as_str()), (LEAVING, "Products > Lantern > Cost and limits > Leaving"));
+        // The Product, Runs and sessions, Work details.
+        walk.keys("253").holds();
+        assert_eq!((walk.app.address(), way(walk).as_str()), (LEAVING, "Products > Lantern > Runs and sessions > Work details"));
         // The verdict, and no sentence of the work under it (item 262): the menu says the rest.
         walk.sees("The work goes on, inside the").sees_no("Nothing is running.").sees_no("Features are ready");
         walk.sees(" 5 The record · this machine only");
@@ -33,7 +33,7 @@ fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
             items(walk),
             [" 1 What goes on", " 2 What would stop it (4)", " 3 The bill", " 4 Open Claude Code sessions (0)", " 5 The record", " 6 Thrashing", " 7 What needs you (1)", " 8 All the limits", " 9 Machines"]
         );
-        walk.sees(" 1 What goes on · nothing is running").sees(" 3 The bill · not known yet").sees(" 6 Thrashing · not thrashing").sees("u Pause");
+        walk.sees(" 1 What goes on · nothing is running").sees(" 3 The bill · not known yet").sees(" 6 Thrashing · not thrashing").sees_no("u Pause");
         assert!(walk.keys_line().contains("Tab type") && walk.keys_line().contains("Esc back"), "{}", walk.keys_line());
 
         // What goes on: the sentences, then what is ready next, each a way to its Feature.
@@ -42,7 +42,7 @@ fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
         walk.sees("No session or agent is running or waiting.").sees("No session has run yet.").sees("It works on this machine (the kernel's own).");
         walk.sees("Ready next").sees(" 1 FEA-9 Follow a shared shelf").sees(" 2 FEA-10 Stop sharing").sees(" 3 FEA-14 Offline changes kept");
         walk.keys("<");
-        assert_eq!(way(walk), "Products > Lantern > Cost and limits > Leaving");
+        assert_eq!(way(walk), "Products > Lantern > Runs and sessions > Work details");
 
         // What would stop it, nearest first; each row opens its sentence.
         walk.keys("2").holds();
@@ -51,9 +51,9 @@ fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
         walk.keys("1").holds();
         walk.sees("The nearest budget: When what the work has").sees(" is left.");
         walk.keys("<5").holds();
-        walk.sees("If you would rather it stopped: Pause stops").sees("Either way it is paused until you press");
+        assert!(walk.lines().join(" ").contains("ask the Provost Agent to pause after the current Runs finish."));
         walk.keys("<<");
-        assert_eq!(way(walk), "Products > Lantern > Cost and limits > Leaving");
+        assert_eq!(way(walk), "Products > Lantern > Runs and sessions > Work details");
 
         // The bill: the rate, what is left, and his limit.
         walk.keys("3").holds();
@@ -66,7 +66,7 @@ fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
         walk.keys("<6").holds();
         walk.sees("Not thrashing. Nothing is running now.").sees("as many open. 4");
         walk.keys("<");
-        assert_eq!(way(walk), "Products > Lantern > Cost and limits > Leaving");
+        assert_eq!(way(walk), "Products > Lantern > Runs and sessions > Work details");
     });
 }
 
@@ -126,31 +126,24 @@ fn a_limit_the_kernel_refuses_is_said_under_the_field_and_what_he_typed_stays() 
 }
 
 #[test]
-fn the_work_is_paused_and_resumed_by_a_letter_that_asks_first() {
+fn work_details_explains_the_pause_and_leaves_the_controls_on_overview() {
     let world = support::lantern();
-    let paused = |world: &support::World| world.read("/api/place?product=lantern")["frame"]["banner"]["product"]["paused"].clone();
+    let paused = || world.read("/api/place?product=lantern")["frame"]["banner"]["product"]["paused"].clone();
     let mut walk = world.phone();
-    walk.go(LEAVING).keys("u").holds();
-    // The letter changes nothing by itself: it says what will happen, in the UI's words.
-    walk.sees("Pause: start nothing until you press Resume.").sees(" 1 Yes, pause").sees(" 2 No");
-    assert_eq!(paused(&world), false);
-    walk.keys("2");
-    assert_eq!((paused(&world), walk.way().last().map(String::as_str)), (json!(false), Some("Leaving")));
-    walk.keys("u1");
+    walk.go(LEAVING).keys("u").holds().sees_no("u Pause").sees_no(" 1 Yes");
+    assert_eq!(paused(), false);
+    walk.go("/p/lantern").keys("u1");
     walk.waits_for("r Resume", 5);
-    assert_eq!(paused(&world), true);
-    // Paused is line 2's mark, before the figures; no sentence says it.
-    walk.holds().sees("Nothing is running, and").sees_no("Paused by you since ");
+    assert_eq!(paused(), true);
+    walk.go(LEAVING).keys("r").holds().sees_no("r Resume").sees_no(" 1 Yes");
+    walk.sees("Nothing is running, and").sees_no("Paused by you since ");
     assert!(walk.lines()[1].starts_with("paused · "), "{}", walk.text());
     walk.keys("2").holds();
     walk.sees(" 1 Paused by you").sees("If you would rather it worked");
     walk.open_item("If you would rather it worked");
-    walk.holds().sees("If you would rather it worked while you are").sees("It is paused by you. Resume lifts that;");
-    assert_eq!(walk.line_one(), "… > If you would rather it worked");
-    walk.keys("<<r").holds();
-    walk.sees(" 1 Yes, resume");
-    walk.keys("1");
+    assert!(walk.lines().join(" ").contains("Choose Resume on the Product to continue within these limits."));
+    assert_eq!(paused(), true);
+    walk.go("/p/lantern").keys("r1");
     walk.waits_for("u Pause", 5);
-    assert_eq!(paused(&world), false);
-    walk.sees("The work goes on, inside the budget");
+    assert_eq!(paused(), false);
 }

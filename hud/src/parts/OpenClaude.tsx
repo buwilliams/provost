@@ -94,7 +94,7 @@ export function OpenClaude(props: { product: string; line: number | null; at?: I
 
 /**
  * On a run's page: "Open its session" when the kernel says it can be, else why not, in plain words.
- * A run still at work is halted first (Halt stands beside this in the page's head).
+ * A live Run must stop before its session opens.
  */
 export function OpenSession(props: { run: RunRow }) {
   const run = props.run;
@@ -103,7 +103,7 @@ export function OpenSession(props: { run: RunRow }) {
   }
   switch (run.can.open_session_why) {
     case "live":
-      return <span class="oc why">{run.started_ms === null ? "This Run has no session yet." : "Halt this Run before opening its session."}</span>;
+      return <span class="oc why">{run.started_ms === null ? "This Run has no session yet." : "Stop this Run before opening its session."}</span>;
     case "elsewhere":
       return <span class="oc why">It worked on another machine; its session is there.</span>;
     case "held":

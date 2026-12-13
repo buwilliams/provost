@@ -11,7 +11,7 @@ pub const ANY: &str = "a coding agent";
 /// His own sessions over every Product, as a name: "Coding agent sessions".
 pub const SESSIONS: &str = "Coding agent sessions";
 /// Under the setting, on Configure.
-pub const TAKES_HOLD: &str = "It takes hold at the next session started.";
+pub const TAKES_HOLD: &str = "Changes apply to new sessions. Open sessions keep their agent and model.";
 
 /// The tool's name as it is shown, where the kernel names one.
 pub fn shown(frame: &Value) -> Option<&str> {

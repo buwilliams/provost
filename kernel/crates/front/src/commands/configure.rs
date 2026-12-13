@@ -5,7 +5,7 @@
 
 use crate::frame::{At, FeatureRow, Frame, OutcomeRow, ReleaseRow, Seen, TaskRow};
 use crate::list::{CommandKind, CommandSpec, Who, LINE, PRODUCT};
-use crate::path::{Call, Front};
+use crate::path::{Call, Caller, Front};
 use crate::refusal::Refusal;
 use crate::words::{self, StandingRow};
 use provost_model::measures::Spent;
@@ -142,6 +142,10 @@ struct Configure {
     /// The coding agent its sessions run on, and the ones he may choose, Provost's default first.
     agent: AgentConfigured,
     agents: Vec<AgentChoice>,
+    // The owner's local list never travels with the Product or reaches an agent token.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    profiles: Option<Vec<provost_store::own::AgentProfile>>,
+    agent_profile: Option<Id>,
     budget: Budget,
     releases: Vec<WithRev<ReleaseRow>>,
     outcomes: Vec<WithRev<OutcomeRow>>,
@@ -180,6 +184,12 @@ fn budget(seen: &Seen) -> Budget {
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     let product = call.product()?;
     let secrets = front.secrets(product)?;
+    let (profiles, preferred) = if call.caller == Caller::Owner {
+        let own = front.own();
+        (Some(own.agent_profiles()?), own.selected_profile(product)?)
+    } else {
+        (None, None)
+    };
     let configure = front.read(product, |store: &ProductStore| {
         let seen = Seen::now(front, store, call.line())?;
         let copy = store.record().copy();
@@ -206,7 +216,19 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 tool.cost_about = false;
             }
         }
+        // Older Products can match a profile without any migration. If it was
+        // edited or deleted, the saved settings still work and the selection is empty.
+        let mut matching = profiles.iter().flatten().filter(|profile| {
+            super::agents::resolve(front, profile).is_ok_and(|chosen| {
+                chosen.tool.name == agent.name && chosen.program == command && chosen.model == model_set
+            })
+        });
+        let agent_profile = matching.next().map(|first| {
+            matching.find(|p| preferred.as_ref() == Some(&p.id)).unwrap_or(first).id.clone()
+        });
         Ok(Configure {
+            profiles,
+            agent_profile,
             agent: AgentConfigured { differs: crate::tools::notes(&agent.name, key_pays(&agent.name), own.value.billing), cost_about: own.value.billing.is_metered() && agent.cost_about, name: agent.name, shown: agent.shown, command, default: agent_set.is_none(), command_default: command_set.is_none() },
             agents,
             frame: seen.frame(&At::Product),
@@ -241,6 +263,9 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     let mut answer = serde_json::to_value(configure).map_err(Refusal::internal)?;
     // An agent can see its tool and model. Local executable paths belong to the owner.
     if call.caller.is_agent() {
+        if let Some(fields) = answer.as_object_mut() {
+            fields.remove("agent_profile");
+        }
         if let Some(product) = answer["product"].as_object_mut() {
             product.remove("agent_command");
         }

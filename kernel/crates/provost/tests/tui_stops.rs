@@ -1,10 +1,10 @@
 //! The stops of the TUI with work in motion: `provost serve` with the stand-in agent
 //! (`fixtures/fake-agent.sh`), and the TUI walked by its keys over the live stream, in a phone's window. What
-//! the kernel inside the TUI crate's own tests cannot show, because it has no runner: `h` Halt on a Product,
-//! on a Feature and on the first screen, each asking first; a parked Feature set building again; `c` Open
+//! the kernel inside the TUI crate's own tests cannot show, because it has no runner: Product Pause,
+//! Emergency stop with explicit confirmation, a parked Feature set building again, and `c` Open
 //! Claude Code here, with the session found again by numbers and ended; and a Product whose record is gone
 //! from this machine, taken off it by typing its name. No model is reached and nothing is spent.
-//! (A run's own Halt is `tui_run.rs`; a session's keys are `tui_session.rs`.)
+//! (Stop Run is `tui_run.rs`; a session's keys are `tui_session.rs`.)
 
 mod e2e_support;
 
@@ -65,7 +65,7 @@ fn comes(walk: &mut Walk, words: &str) {
 }
 
 #[test]
-fn halt_on_a_feature_parks_it_and_halt_on_the_product_stops_everything_each_asking_first() {
+fn a_parked_feature_can_restart_and_overview_offers_pause_only() {
     let scratch = Scratch::new();
     let agent = fake_agent();
     let serving = scratch.serve_with(&[("PROVOST_AGENT", agent.as_str())]);
@@ -83,15 +83,11 @@ fn halt_on_a_feature_parks_it_and_halt_on_the_product_stops_everything_each_aski
     walk.holds();
     assert_eq!(walk.app.address(), "/p/thimble/f/FEA-1");
     comes(&mut walk, " · at work");
-    walk.sees("h Halt");
-    // The letter asks first, in the HUD's words for the press; No changes nothing.
-    walk.keys("h");
-    walk.holds();
-    assert!(said(&walk).contains("park the Feature until you set it building again"), "{}", walk.text());
-    walk.sees(" 1 Yes, ").sees(" 2 No");
-    walk.keys("2");
+    walk.sees_no("h Halt");
+    walk.keys("h").holds().sees_no(" 1 Yes");
     assert_eq!(scratch.read(&cookie, "/api/place?product=thimble&thing=FEA-1")["page"]["thing"]["status"], "building");
-    walk.keys("h1");
+    // An Agent can still park the Feature. The user can restart it from its screen.
+    scratch.his_ok(&cookie, "/api/halt", json!({"product":"thimble", "under":"FEA-1"}));
     wait("the Feature parked", &serving, || scratch.read(&cookie, "/api/place?product=thimble&thing=FEA-1")["page"]["thing"]["status"] == "parked");
     // Parked is the word after its title and line 2's mark.
     comes(&mut walk, " · parked");
@@ -102,25 +98,23 @@ fn halt_on_a_feature_parks_it_and_halt_on_the_product_stops_everything_each_aski
     wait("the Feature building", &serving, || scratch.read(&cookie, "/api/place?product=thimble&thing=FEA-1")["page"]["thing"]["status"] == "building");
     session_at_work(&scratch, &cookie, &serving, "Bash: sleep 300");
 
-    // The Product: everything of it is stopped at one confirm, and it is paused until Resume.
+    // The Product has a single action for work in progress.
     walk.keys("<<<<");
     assert_eq!(walk.way(), ["Products", "Thimble"]);
     comes(&mut walk, " 5 Runs and sessions · 1 running");
-    walk.sees("h Halt").sees("u Pause");
-    walk.keys("h");
-    walk.holds();
-    assert!(said(&walk).contains("stop every agent of Thimble now; it is paused until you press Resume"), "{}", walk.text());
+    walk.sees_no("h Halt").sees("u Pause");
+    walk.keys("u").holds();
+    assert!(said(&walk).contains("Pause work on Thimble until you resume it?"), "{}", walk.text());
     walk.keys("1");
-    all_ended(&scratch, &cookie, &serving);
-    // Halted by him: line 2's mark, before the figures, and no sentence (item 262).
     comes(&mut walk, "r Resume");
-    walk.sees_no("h Halt").sees_no("u Pause").sees_no("everything was stopped");
-    assert!(walk.lines()[1].starts_with("halted · "), "{}", walk.text());
-    assert_eq!(scratch.read(&cookie, "/api/place?product=thimble")["page"]["work"]["hold"], "halted");
+    walk.sees_no("h Halt").sees_no("u Pause").sees("Paused by you.");
+    assert_eq!(scratch.read(&cookie, "/api/place?product=thimble")["page"]["work"]["hold"], "paused");
+    scratch.his_ok(&cookie, "/api/halt", json!({"product":"thimble"}));
+    all_ended(&scratch, &cookie, &serving);
 }
 
 #[test]
-fn halt_everything_on_the_first_screen_stops_every_product_after_it_asks() {
+fn emergency_stop_is_only_in_more_and_confirms_every_product_including_idle() {
     let scratch = Scratch::new();
     let agent = fake_agent();
     let serving = scratch.serve_with(&[("PROVOST_AGENT", agent.as_str())]);
@@ -131,15 +125,22 @@ fn halt_everything_on_the_first_screen_stops_every_product_after_it_asks() {
     let mut walk = Walk::sized(&scratch.origin(), 45, 19, Some(TYPED), true);
     comes(&mut walk, "1 running");
     walk.holds();
-    walk.sees("h Halt all");
-    walk.keys("h");
-    walk.holds();
-    assert!(said(&walk).contains("stop every agent of every Product now, and every coding agent session of yours; each Product is paused until you press Resume"), "{}", walk.text());
-    // Esc is No: nothing is stopped.
-    walk.keys("<");
+    scratch.his_ok(&cookie, "/api/make", json!({"kind":"product","name":"Idle"}));
+    walk.sees_no("h Halt all").sees_no("Emergency stop");
+    walk.keys("h").holds().sees_no(" 1 Yes");
+    walk.keys("96").holds();
+    assert_eq!(walk.app.address(), "/emergency-stop");
+    for phrase in ["including idle Products", "DEV stays up", "Resume each Product separately", "1 Yes, stop every Product", "2 No"] {
+        assert!(said(&walk).contains(phrase), "{phrase}\n{}", walk.text());
+    }
+    // Both No and Esc leave all Products untouched.
+    walk.keys("26<");
     assert_eq!(scratch.read(&cookie, "/api/place?product=thimble")["page"]["work"]["hold"], "none");
-    walk.keys("h1");
+    walk.keys("61");
     all_ended(&scratch, &cookie, &serving);
+    comes(&mut walk, "Work stopped.");
+    assert_eq!(scratch.read(&cookie, "/api/place?product=idle")["page"]["work"]["hold"], "halted");
+    walk.keys("<<");
     comes(&mut walk, "0 running");
     comes(&mut walk, "Nothing is running.");
     walk.sees_no("h Halt all");

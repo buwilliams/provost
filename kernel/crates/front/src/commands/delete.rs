@@ -71,7 +71,7 @@ fn delete_thing(front: &Front, call: &Call, id: &str) -> Result<Value, Refusal> 
         let last: Value = draft.need(thing_kind, id)?;
         // A run's row is all that caps and costs its process: it goes only once the run has ended.
         if thing_kind == kind::RUN && !<Run as serde::Deserialize>::deserialize(&last).map_err(Refusal::internal)?.ended() {
-            return Err(Refusal::invalid("thing", format!("{id} has not ended: halt it first, then delete its row")));
+            return Err(Refusal::invalid("thing", format!("{id} has not ended: stop it first, then delete its row")));
         }
         draft.changed(thing_kind, id, "deleted", None, Some("true".to_owned()));
         draft.remove(thing_kind, id, &last)?;

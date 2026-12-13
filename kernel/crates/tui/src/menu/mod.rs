@@ -333,13 +333,11 @@ pub enum Letter {
     D,
     /// Give a file with your words, or filter a list.
     F,
-    /// Halt …
-    H,
     /// Mark all as seen.
     M,
-    /// Resume.
+    /// Resume or review a limit.
     R,
-    /// Sort a list.
+    /// Sort a list or stop one Run.
     S,
     /// Features on Overview.
     T,
@@ -359,7 +357,6 @@ impl Letter {
             Letter::C => 'c',
             Letter::D => 'd',
             Letter::F => 'f',
-            Letter::H => 'h',
             Letter::M => 'm',
             Letter::R => 'r',
             Letter::S => 's',
@@ -560,7 +557,7 @@ impl Screen {
     }
 }
 
-/// Words with their first letter small: "Halt everything here" after "Yes, ".
+/// Words with their first letter small: "Stop Run" after "Yes, ".
 pub fn lowered(words: &str) -> String {
     let mut letters = words.chars();
     match letters.next() {
@@ -632,6 +629,6 @@ mod tests {
         assert_eq!(cut("Carry it without spilling", 10), "Carry it …");
         assert_eq!(cut_left("Products > Lantern > Needs you", 14), "…n > Needs you");
         assert_eq!(cut_left("short", 14), "short");
-        assert_eq!(lowered("Halt everything here"), "halt everything here");
+        assert_eq!(lowered("Stop Run"), "stop Run");
     }
 }

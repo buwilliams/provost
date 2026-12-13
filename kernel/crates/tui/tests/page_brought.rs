@@ -24,10 +24,10 @@ fn a_product_made_by_hand_has_nothing_here_to_confirm() {
         walk.keys("1");
         assert_eq!(walk.app.address(), "/p/lantern");
     });
-    // The Product's More keeps the number and opens nothing: it is only for a Product brought in.
+    // Products without an import review use this Settings slot for their standing instructions.
     let mut walk = world.phone();
     walk.keys("298");
-    assert_eq!(walk.app.address(), "/p/lantern");
+    assert_eq!(walk.app.address(), "/p/lantern/configure?tab=stands");
 }
 
 #[test]

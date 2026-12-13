@@ -2,7 +2,7 @@
 // variations with the one in view, its latest checks, its document), its Tasks open and finished (each tagged with
 // the pass that made it), and its runs with its passes and the Tasks each made. Its status and where it sits stand
 // above the tabs; who is at work on it is the count on the Runs tab and the fact of the Runs section.
-// See it on DEV, Open Claude Code here and "Halt what runs here" are under Record actions.
+// See it on DEV and Open Claude Code here are under Record actions.
 // The tabs and the variations are in the frame's navigation bar; every part of a tab is a Section.
 
 import { useState } from "preact/hooks";
@@ -16,7 +16,6 @@ import { SeeOnDev } from "../parts/changes";
 import { Head, HereLinks, tabOf } from "../parts/head";
 import { Section } from "../parts/Section";
 import { PARKED } from "../frame/Mark";
-import { HaltMany } from "../parts/work";
 import { LineTag, ThisVariation, ownInView } from "../parts/lines";
 import { useNew } from "../parts/NewThing";
 import { CheckList, TaskTable, capital, taskHref } from "../parts/rows";
@@ -154,7 +153,7 @@ export function BuildAgain(props: { product: string; feature: string; line: numb
   return (
     <p class="atwork parked">
       <b>Parked</b>
-      <span>No agent works it: you halted it, or its open Tasks say why.</span>
+      <span>Work on this Feature has stopped. Check its open Tasks for details.</span>
       <button class="go ready" type="button" disabled={busy} onClick={() => void press()} title="Set this Feature building again; Provost starts a session for it">
         Set it building again
       </button>
@@ -255,18 +254,6 @@ function menu(data: At, route: Route, at: MenuAt) {
         <>
           <SeeOnDev product={product.id} line={lineOf(route)} dev={frame.dev} view={frame.in_view} quiet done={at.close} />
           <OpenClaude product={product.id} line={lineOf(route)} at={thing.id} />
-          {openPass(page) !== null && (
-            <HaltMany
-              product={product.id}
-              under={thing.id}
-              label="Halt what runs here"
-              title="End the session with an agent at this Feature now, and park the Feature until you set it building again; the rest of the Product goes on"
-              again={() => {
-                at.again();
-                at.close();
-              }}
-            />
-          )}
         </>
       )}
     </>

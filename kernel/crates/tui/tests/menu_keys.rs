@@ -141,7 +141,7 @@ fn a_letter_never_changes_the_record_without_its_screen() {
     walk.keys("u");
     // It asks first, in the HUD's words for the press.
     assert_eq!(walk.line_one(), "Products > Lantern > Pause");
-    walk.sees("Pause: start nothing until you press Resume.").sees(" 1 Yes, pause").sees(" 2 No");
+    walk.sees("Pause work on Lantern until you resume it?").sees(" 1 Yes, pause").sees(" 2 No");
     assert_eq!(walk.keys_line(), "1-2 choose · 0 or Esc back");
     assert_eq!(hold_of(&world), json!("none"), "nothing changed at the letter");
     // Tab is not offered on a confirm, and does nothing there.
@@ -157,7 +157,8 @@ fn a_letter_never_changes_the_record_without_its_screen() {
     assert_eq!(hold_of(&world), json!("paused"));
     assert_eq!(walk.way(), ["Products", "Lantern"]);
     walk.sees("r Resume").sees_no("u Pause");
-    assert!(walk.lines()[1].starts_with("paused · "), "{}", walk.text());
+    walk.sees("Paused by you.");
+    assert!(!walk.lines()[1].starts_with("paused · "), "{}", walk.text());
     walk.keys("r1");
     assert_eq!(hold_of(&world), json!("none"));
     walk.sees("u Pause");

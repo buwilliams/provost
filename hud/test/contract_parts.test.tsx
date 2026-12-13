@@ -50,7 +50,7 @@ describe("the runs of one thing", () => {
     expect(text(".card.runs .h2r span")).toEqual(["of FEA-9, newest first"]);
     // The whole list is on view: there is nothing to switch to.
     expect(root.querySelector("button.allruns")).toBeNull();
-    expect(root.querySelectorAll("button.halt").length).toBe(1);
+    expect(root.querySelector(".runs td button")).toBeNull();
   });
 
   it("says so when nothing has run for it", async () => {
@@ -217,7 +217,7 @@ describe("where a budget, a due date or his limit is reached: the strip's figure
   const owed = { ready: 2, his: 0, stopped: 0, idle_sessions: 0, last_end_ms: null };
   const strip = (w: ReturnType<typeof work>) => {
     render(null, root);
-    render(<WorkStrip product="lantern" productHref="/p/lantern" work={w} zone="UTC" again={() => undefined} />, root);
+    render(<WorkStrip productHref="/p/lantern" work={w} zone="UTC" />, root);
     return [text('dl.workstrip [data-figure="short"] dd')[0] ?? null, root.querySelector("a.tobudget")?.getAttribute("href") ?? null];
   };
 

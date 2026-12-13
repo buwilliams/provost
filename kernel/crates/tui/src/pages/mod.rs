@@ -65,6 +65,7 @@ pub mod brought;
 pub mod changed;
 pub mod configure;
 pub mod cost;
+pub mod emergency_stop;
 pub mod feature;
 pub mod history;
 pub mod leaving;
@@ -319,6 +320,7 @@ pub fn page_for(place: &Place) -> Box<dyn Page> {
         RouteName::History => history::page(place),
         RouteName::Tokens => tokens::page(place),
         RouteName::Agents => agents::page(place),
+        RouteName::EmergencyStop => emergency_stop::page(place),
         RouteName::Run => run::page(place),
         RouteName::Terminal => terminal::page(place),
         RouteName::Leaving => leaving::page(place),

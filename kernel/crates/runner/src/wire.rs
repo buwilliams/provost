@@ -1,9 +1,9 @@
 //! The two calls of a runner on another machine, as both sides write and
-//! read them. `POST /runner/hello`: "what is there for me to start or end",
+//! read them. `POST /runner/hello`: "what should I start, pause, resume or end",
 //! with what the runner holds. `POST /runner/stream`: "here is this run's
 //! stream", each line numbered by the runner and stamped by its clock.
 
-use provost_front::model::{Cents, Run, RunHow};
+use provost_front::model::{Cents, Run, RunHow, WaitingFor};
 use provost_front::store::StreamEvent;
 use serde::{Deserialize, Serialize};
 
@@ -31,6 +31,9 @@ pub struct HeldSaid {
     /// Which start of the run this is, from 1.
     pub attempt: u32,
     pub state: HeldState,
+    /// Confirmed by this machine after it stopped the group or blocked its launch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paused: Option<WaitingFor>,
     /// The command in flight, in one line, and for how many milliseconds.
     #[serde(default)]
     pub in_flight: Option<String>,
@@ -108,6 +111,15 @@ pub struct End {
     pub push: bool,
 }
 
+/// Set or lift the hold on exactly this attempt. Repeated until acknowledged.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Pause {
+    pub product: String,
+    pub run: String,
+    pub attempt: u32,
+    pub reason: Option<WaitingFor>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Answer {
     /// How long runs there go on without the kernel before their runner ends them itself.
@@ -116,6 +128,8 @@ pub struct Answer {
     pub start: Vec<Start>,
     #[serde(default)]
     pub end: Vec<End>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pause: Vec<Pause>,
 }
 
 /// Lines of one run's stream. Each carries `runner_n` and `runner_ms`.

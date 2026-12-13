@@ -106,3 +106,87 @@ fn a_trial_uses_its_stand_in_even_when_a_different_profile_is_selected() {
     world.owner("make", json!({"kind":"product", "name":"Trial", "agent_profile":"codex"})).unwrap();
     assert_eq!(world.front.agent_selection("trial").unwrap(), (Some("codex".into()), Some(fake.into()), Some("gpt-test".into())));
 }
+
+#[test]
+fn an_existing_product_can_switch_profiles_without_losing_its_payment_choice_or_keeping_a_stale_model() {
+    let world = world_with(|settings| settings.billing = Billing::Subscription);
+    let product = world.product("Calendar");
+    let configure = || world.owner("configure", json!({"product": product})).unwrap();
+    let original = configure();
+    assert_eq!(original["agent_profile"], "claude");
+    let saved = world.owner("agent save", json!({"name":"Editor","command":"codex --model tidy"})).unwrap();
+    let id = &saved["profile"]["id"];
+    assert_eq!(configure()["profiles"], world.owner("agents", json!({})).unwrap()["profiles"]);
+    let key = world.key();
+    let choose = || world.front.call(&Caller::Owner, "change", json!({
+        "product": product, "thing":product, "rev":original["product"]["rev"], "agent_profile":id
+    }), Some(key.clone()), None);
+    let applied = choose().unwrap();
+    let now = configure();
+    assert_eq!(now["agent_profile"], *id);
+    assert_eq!(now["product"]["agent_model"], "tidy");
+    assert_eq!(now["product"]["billing"], "subscription");
+    assert_eq!(now["agent"]["name"], "codex");
+    assert_eq!(world.owner("change", json!({
+        "product":product, "thing":product, "agent_profile":"claude", "rev":original["product"]["rev"]
+    })).unwrap_err().code, Code::Stale);
+    world.owner("agent save", json!({"id":id, "name":"Editor", "command":"codex --model another"})).unwrap();
+    assert!(configure()["agent_profile"].is_null());
+    world.owner("agent delete", json!({"id":id})).unwrap();
+    assert_eq!(choose().unwrap(), applied);
+    assert_eq!(configure()["product"]["agent_model"], "tidy");
+    world.owner("change", json!({"product":product, "thing":product, "agent_profile":"codex", "billing":"metered"})).unwrap();
+    let current = configure();
+    assert_eq!(current["agent_profile"], "codex");
+    assert!(current["product"]["agent_model"].is_null());
+    assert_eq!(current["product"]["billing"], "metered");
+}
+
+#[test]
+fn assigning_a_profile_is_an_owner_choice_for_one_product_and_never_leaks_the_local_list() {
+    let world = world();
+    let product = world.product("Calendar");
+    let caller = world.agent(&product);
+    let read = world.by(&caller, "configure", json!({})).unwrap();
+    for field in ["profiles", "agent_profile"] {
+        assert!(read.get(field).is_none());
+    }
+    let input = json!({"product":product,"thing":product,"agent_profile":"codex"});
+    assert_eq!(world.by(&caller, "change", input.clone()).unwrap_err().code, Code::NotAllowed);
+    for field in ["agent", "agent_command", "agent_model"] {
+        let mut mixed = input.clone();
+        mixed[field] = json!("other");
+        assert_eq!(world.owner("change", mixed).unwrap_err().code, Code::Invalid);
+        let mut mixed = input.clone();
+        mixed["clear"] = json!([field]);
+        assert_eq!(world.owner("change", mixed).unwrap_err().code, Code::Invalid);
+    }
+    for (field, value, code) in [("thing", "FEA-1", Code::Invalid), ("agent_profile", "missing", Code::NotFound)] {
+        let mut invalid = input.clone();
+        invalid[field] = json!(value);
+        assert_eq!(world.owner("change", invalid).unwrap_err().code, code);
+    }
+}
+
+#[test]
+fn profiles_with_the_same_command_keep_the_selected_name_only_in_this_home() {
+    let world = world();
+    let other = world.owner("agent save", json!({"name":"Writing", "command":"codex"})).unwrap()["profile"]["id"].clone();
+    world.owner("make", json!({"kind":"product", "name":"Diary", "agent_profile":other})).unwrap();
+    let selected = || world.owner("configure", json!({"product":"diary"})).unwrap()["agent_profile"].clone();
+    assert_eq!(selected(), other);
+    let count = world.count("diary");
+    for profile in [json!("codex"), other.clone()] {
+        world.owner("change", json!({"product":"diary", "thing":"diary", "agent_profile":profile})).unwrap();
+        assert_eq!(selected(), profile);
+        assert_eq!(world.count("diary"), count);
+    }
+    let key = world.key();
+    let apply = || world.front.call(&Caller::Owner, "change", json!({"product":"diary", "thing":"diary", "agent_profile":"codex"}), Some(key.clone()), None).unwrap();
+    let first = apply();
+    world.owner("change", json!({"product":"diary", "thing":"diary", "agent_profile":other})).unwrap();
+    world.owner("agent save", json!({"id":"codex", "name":"Codex", "command":"codex --model new"})).unwrap();
+    assert_eq!(apply(), first);
+    assert_eq!(selected(), other);
+    assert_eq!(world.count("diary"), count);
+}

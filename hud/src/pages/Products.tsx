@@ -10,7 +10,6 @@ import { BringIn, BringLine, NewProduct } from "../parts/bring";
 
 import { tabHref } from "../parts/head";
 
-import { HaltMany } from "../parts/work";
 import { go } from "../router";
 import "../parts/making.css";
 
@@ -171,24 +170,6 @@ function ShutRowView(props: { row: ShutRow; again: () => void }) {
   );
 }
 
-/** Keep a global stop separate from actions for any one Product. */
-function StopAllWork({ again }: { again: () => void }) {
-  const [confirm, setConfirm] = useState(false);
-  return (
-    <div class="tools stopAll">
-      {confirm ? (
-        <>
-          <p role="alert">Stop all Runs and coding sessions across every Product? Work stays paused until you resume it.</p>
-          <button class="btn sm" type="button" onClick={() => setConfirm(false)}>Cancel</button>
-          <HaltMany label="Yes, stop all work" title="Stop agents and sessions for every Product" again={() => { setConfirm(false); again(); }} />
-        </>
-      ) : (
-        <button class="btn sm" type="button" onClick={() => setConfirm(true)}>Stop all work</button>
-      )}
-    </div>
-  );
-}
-
 function View(props: PageProps<Glance>) {
   const page = props.data.page;
   const drafts = useContext(Creations);
@@ -258,7 +239,6 @@ function View(props: PageProps<Glance>) {
           </button>
         </div>
       )}
-      {(page.running > 0 || page.products.some(p => p.running > 0)) && <StopAllWork again={props.again} />}
       <footer class="synced">Updated · {timeOf(props.data.frame.now_ms, "UTC")} UTC</footer>
     </>
   );

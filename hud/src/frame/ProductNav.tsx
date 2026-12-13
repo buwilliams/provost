@@ -36,11 +36,11 @@ export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?
           ? "Releases"
           : ["feature", "features", "task", "tasks"].includes(key || "")
             ? "Features"
-            : ["runs", "run", "terminal"].includes(key || "")
+            : ["runs", "run", "terminal", "leaving"].includes(key || "")
               ? "Runs"
               : ["history", "changed", "outside", "report"].includes(key || "")
                 ? "Activity"
-                : ["settings", "configure", "cost", "limits", "leaving"].includes(key || "")
+                : ["settings", "configure", "cost", "limits"].includes(key || "")
                   ? "Settings"
                   : "Overview";
   return (

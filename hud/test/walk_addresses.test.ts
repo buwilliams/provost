@@ -221,7 +221,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
 
   it("has been to every kind of address the contract names, for the full Product and the empty one", () => {
     const kinds = new Set(seen.values());
-    for (const kind of ["products", "product", "outcome", "release", "feature", "task", "needs", "need", "outside", "configure", "changed", "cost", "report", "history", "tokens", "run", "leaving", "limits", "agents", "machines", "terminals", "terminal", "variations"]) {
+    for (const kind of ["products", "product", "outcome", "release", "feature", "task", "needs", "need", "outside", "configure", "changed", "cost", "report", "history", "tokens", "run", "leaving", "limits", "agents", "emergency-stop", "machines", "terminals", "terminal", "variations"]) {
       expect(kinds.has(kind as RouteName), "an address of kind " + kind).toBe(true);
     }
     const addresses = [...seen.keys()];
@@ -229,7 +229,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     // old address, and the kernel's own address of the list ("needs", above) is walked and lands on the tab.
     expect(kinds.has("measures"), "no link leads to the old address of the measures").toBe(false);
     for (const address of ["/p/lantern?tab=velocity", "/p/lantern?tab=pace", "/p/lantern?tab=estimate", "/p/lantern?tab=needs"]) expect(addresses, address).toContain(address);
-    for (const address of ["/", "/agents", "/tokens", "/p/lantern", "/p/lantern/needs", "/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-3", "/p/lantern/needs/ASK-4", "/p/lantern/needs/ASK-5", "/p/lantern/outside", "/p/lantern?tab=settings", "/p/lantern?tab=outcomes", "/p/lantern?tab=releases", "/p/lantern?tab=features", "/p/lantern?tab=tasks", "/p/lantern/configure?tab=stands", "/p/lantern/configure?tab=budget", "/p/lantern/configure?tab=documents", "/p/lantern/configure?tab=features&record=FEA-9", "/p/quill?tab=settings", "/p/lantern/changed", "/p/lantern/changed?thing=FEA-9", "/p/lantern/changed?tab=product&change=c-4f2a91c07b3e", "/p/lantern/changed?tab=management", "/p/lantern/changed?tab=management&change=d-141", "/p/quill/changed", "/p/quill/needs", "/p/quill/outside", "/p/lantern/cost", "/p/lantern/cost?tab=comes", "/p/lantern/cost?tab=budgets", "/p/lantern/report", "/p/lantern/history", "/p/lantern/leaving", "/p/lantern/limits", "/machines", "/p/quill", "/p/quill/leaving", "/p/quill?tab=velocity", "/p/quill/cost", "/p/quill/report"]) {
+    for (const address of ["/", "/agents", "/emergency-stop", "/tokens", "/p/lantern", "/p/lantern/needs", "/p/lantern/needs/ASK-1", "/p/lantern/needs/ASK-2", "/p/lantern/needs/ASK-3", "/p/lantern/needs/ASK-4", "/p/lantern/needs/ASK-5", "/p/lantern/outside", "/p/lantern?tab=settings", "/p/lantern?tab=outcomes", "/p/lantern?tab=releases", "/p/lantern?tab=features", "/p/lantern?tab=tasks", "/p/lantern/configure?tab=stands", "/p/lantern/configure?tab=budget", "/p/lantern/configure?tab=documents", "/p/lantern/configure?tab=features&record=FEA-9", "/p/quill?tab=settings", "/p/lantern/changed", "/p/lantern/changed?thing=FEA-9", "/p/lantern/changed?tab=product&change=c-4f2a91c07b3e", "/p/lantern/changed?tab=management", "/p/lantern/changed?tab=management&change=d-141", "/p/quill/changed", "/p/quill/needs", "/p/quill/outside", "/p/lantern/cost", "/p/lantern/cost?tab=comes", "/p/lantern/cost?tab=budgets", "/p/lantern/report", "/p/lantern/history", "/p/lantern/leaving", "/p/lantern/limits", "/machines", "/p/quill", "/p/quill/leaving", "/p/quill?tab=velocity", "/p/quill/cost", "/p/quill/report"]) {
       expect(addresses, address).toContain(address);
     }
     expect(addresses.some((a) => /^\/p\/lantern\/t\/TSK-\d+\?f=FEA-\d+$/.test(a)), "a Task by the Feature he came by").toBe(true);
@@ -256,9 +256,8 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     await open("/p/lantern/configure");
     expect(window.location.pathname + window.location.search).toBe("/p/lantern?tab=settings");
     current("Settings");
-    const controls = document.querySelector(".workActions .tools[role=group]");
-    expect(controls?.querySelector(".pause")).toBeTruthy();
-    expect(controls?.querySelector(".haltall")).toBeTruthy();
+    expect(document.querySelector(".workActions, button.pause, button.resume")).toBeNull();
+    expect(document.querySelector('.settingsGrid a[href$="/leaving"]')).toBeNull();
     for (const tab of ["budget", "agent", "documents", "stands"]) {
       await open("/p/lantern/configure?tab=" + tab);
       current("Settings");
@@ -442,72 +441,58 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     for (let i = 0; i < 300 && !clean(document.querySelector(".hd .state")?.textContent).includes("Finished"); i++) await wait(10);
     expect(clean(document.querySelector(".hd .state")?.textContent)).toBe("Finished");
     expect(rows()).toBe(28);
-    expect(document.querySelector(".hd-r button.halt")).toBeNull();
+    expect(document.querySelector(".hd-r button.stopRun")).toBeNull();
     await tab("Run", "dl.runfacts");
     expect(clean(document.querySelector("dl.runfacts")?.textContent)).toContain("$0.37");
     expect(thrown).toEqual([]);
   }, 30000);
 
-  it("pauses, resumes and halts from Settings, updating the Runs screen", async () => {
-    await open("/p/lantern?tab=runs");
-    const acts = () => [...document.querySelectorAll(".workActions .tools button")].map((b) => b.textContent);
-    const settings = () => open("/p/lantern?tab=settings");
-    const press = async (selector: string) => {
-      await settings();
-      document.querySelector<HTMLButtonElement>(".workActions button." + selector)!.click();
-      await until(() => document.querySelector(".workActions button." + selector) === null);
-      await open("/p/lantern?tab=runs");
+  it("pauses and resumes from Overview, with a separate emergency confirmation covering idle Products too", async () => {
+    const until = async (holds: () => boolean) => {
+      for (let i = 0; i < 300 && !holds(); i++) await wait(10);
+      expect(holds()).toBe(true);
     };
-    // What stands is a strip of figures at the head of the Runs section (the sentence is gone, item 262), and where
-    // the work is held is one short mark in the banner's Needs you cell.
+    const act = async (action: "pause" | "resume") => {
+      await open("/p/lantern");
+      const selector = ".workStatus button." + action;
+      document.querySelector<HTMLButtonElement>(selector)!.click();
+      await until(() => document.querySelector(selector) === null);
+      await open("/p/lantern?tab=runs");
+      await until(() => !!document.querySelector("#workstrip"));
+    };
     const figure = (key: string) => clean(document.querySelector('#workstrip .wf[data-figure="' + key + '"] dd')?.textContent);
     const figures = () => [...document.querySelectorAll("#workstrip .wf")].map((f) => f.getAttribute("data-figure"));
     const mark = () => clean(document.querySelector("#space a.stopmark")?.textContent);
-    const halts = () => document.querySelectorAll('.runs.bare button.halt').length;
-    const until = async (holds: () => boolean) => {
-      for (let i = 0; i < 300 && !holds(); i++) await wait(10);
-    };
-    await until(()=>!!document.querySelector("#work"));
-
-    await until(()=>!!document.querySelector("#workstrip"));
-    // RUN-7, the line's session, has ended above; RUN-8 waits to start one of Provost's own jobs.
+    await open("/p/lantern?tab=runs");
+    expect(document.querySelector(".runs.bare td button")).toBeNull();
+    expect(document.querySelector('a[href="/p/lantern/leaving"]')?.textContent).toBe("Work details");
     expect(figures()).toEqual(["running", "waiting", "ready", "parked", "his"]);
     expect([figure("running"), figure("waiting"), figure("ready"), figure("parked"), figure("his")]).toEqual(["0", "1", "2", "1: FEA-12", "1 Feature"]);
-    expect(mark()).toBe("");
-    expect(halts()).toBe(1);
-
-    await settings();
-    expect(acts()).toEqual(["Pause", "Halt"]);
-    await press("pause");
-    await until(() => mark() === "paused");
-    // His pause holds at once: nothing is said to be starting under it, and Resume is there beside it.
-    expect(figures()).toEqual(["hold", "running", "ready", "parked", "his"]);
-    expect(figure("hold")).toMatch(/^by you since \d\d:\d\d Resume$/);
+    await act("pause");
     expect(mark()).toBe("paused");
-    expect(document.querySelector("#space a.stopmark")!.getAttribute("href")).toBe("/p/lantern?tab=runs#work");
-
-    await press("resume");
-    await until(() => mark() === "");
+    expect(figures()).toEqual(["hold", "running", "ready", "parked", "his"]);
+    expect(figure("hold")).toMatch(/^by you since \d\d:\d\d$/);
+    expect(document.querySelector("#space a.stopmark")!.getAttribute("href")).toBe("/p/lantern");
+    await act("resume");
+    expect(mark()).toBe("");
     expect(figures()).not.toContain("hold");
 
-    await press("haltall");
-    await until(() => mark() === "halted");
-    expect(halts()).toBe(0);
-    expect(clean(document.querySelector(' .runs.bare')?.textContent)).toContain("Stopped");
-    await settings();
-    expect(acts()).toEqual(["Resume"]);
     await open("/");
-    // The Products row says it as the banner does: the one mark, a link to where Resume is.
-    const rowMark = document.querySelector<HTMLAnchorElement>("#field .main a.stopmark");
-    expect([clean(rowMark?.textContent), rowMark?.getAttribute("href")]).toEqual(["halted", "/p/lantern?tab=runs#work"]);
-
+    expect(document.querySelector(".stopAll")).toBeNull();
+    await open("/emergency-stop");
+    document.querySelector<HTMLButtonElement>(".emergency button.stopAll")!.click();
+    await until(() => !!document.querySelector(".emergency [role=status]"));
     await open("/p/lantern?tab=runs");
-    for (let i = 0; i < 300 && document.querySelector("#workstrip .resume") === null; i++) await wait(10);
-    // The mark's landing place holds the act: Resume, in the strip.
-    document.querySelector<HTMLButtonElement>("#workstrip button.resume")!.click();
-    await until(() => mark() === "" && !figures().includes("hold"));
+    expect(mark()).toBe("stopped");
+    expect(clean(document.querySelector(".runs.bare")?.textContent)).toContain("Stopped");
+    await open("/");
+    const rowMark = document.querySelector<HTMLAnchorElement>('#field .main a.stopmark[href="/p/lantern"]');
+    expect(rowMark?.textContent).toBe("stopped");
+    await act("resume");
     expect(figures()).toEqual(["running", "ready", "parked", "his"]);
     expect([figure("running"), figure("ready")]).toEqual(["0", "2"]);
+    await open("/p/quill");
+    expect(document.querySelector(".workStatus button.resume")?.textContent).toBe("Resume");
     expect(thrown).toEqual([]);
   }, 30000);
 

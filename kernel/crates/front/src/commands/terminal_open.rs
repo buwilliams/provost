@@ -89,7 +89,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                     return Ok(json!({ "id": open.id, "existing": true }));
                 }
                 if !target.ended() {
-                    return Err(Refusal::invalid_because("run", "live", format!("{id} is still going: halt it first, then open its session")));
+                    return Err(Refusal::invalid_because("run", "live", format!("{id} is still going: stop it first, then open its session")));
                 }
                 if target.machine.is_some() {
                     return Err(Refusal::invalid_because("run", "elsewhere", format!("{id} worked on another machine, and its session is there")));

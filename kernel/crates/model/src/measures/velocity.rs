@@ -306,21 +306,11 @@ fn share(part: f64, whole: f64, if_none: f64) -> f64 {
 /// Done Features whose latest full check passed / done Features. 1 before the
 /// first full check; after it, a done Feature with no full check is not passed.
 fn correctness(checks: &[Check], done: &[&Feature], at_ms: Ms) -> Correctness {
-    let full: Vec<&Check> =
-        checks.iter().filter(|check| check.kind == CheckKind::Full && check.at_ms <= at_ms).collect();
     let done_count = done.len() as u32;
-    if full.is_empty() {
+    if !checks.iter().any(|check| check.kind == CheckKind::Full && check.at_ms <= at_ms) {
         return Correctness { value: 1.0, passed: 0, done: done_count, measured: false };
     }
-    let passed_latest = |feature: &&&Feature| {
-        full.iter()
-            .filter_map(|check| {
-                let result = check.features.iter().find(|result| result.feature == feature.id)?;
-                Some((check.at_ms, result.passed))
-            })
-            .max_by_key(|(at, _)| *at)
-            .is_some_and(|(_, passed)| passed)
-    };
+    let passed_latest = |feature: &&&Feature| Check::latest_full(checks, &feature.id, at_ms).is_some_and(|(_, passed)| passed);
     let passed = done.iter().filter(passed_latest).count() as u32;
     Correctness { value: share(passed as f64, done_count as f64, 1.0), passed, done: done_count, measured: true }
 }

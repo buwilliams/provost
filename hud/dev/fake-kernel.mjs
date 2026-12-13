@@ -363,7 +363,7 @@ function workOf(p) {
   // What the line owes: Provost starts the next session itself. Nothing waits for a press of his.
   const owed = { ready: left.length - his.length, his: his.length, stopped: 0, idle_sessions: 0, last_end_ms: p.work.coordinating.last?.ended_ms ?? null };
   const going_ = mine.find(going);
-  return {
+  const work = {
     ...p.work,
     running: active.filter((r) => r.state === "running").length,
     waiting: active.filter((r) => r.state === "waiting").length,
@@ -387,6 +387,21 @@ function workOf(p) {
     // The stand-in pushes nothing, so no push of its fails.
     not_pushed: null,
   };
+  work.overview = workOverview(work);
+  return work;
+}
+
+function workOverview(work) {
+  if (work.hold === "halted") return { text: work.hold_from_start ? "Waiting for you to start work." : "Work stopped. Resume when you’re ready.", action: "resume" };
+  if (work.hold === "paused") return { text: work.running ? "Pausing. Waiting for the remote machine to confirm." : "Paused by you.", action: "resume" };
+  if (work.short?.what === "product_cap") return { text: "Budget reached.", action: "budget" };
+  if (work.short?.what === "stretch_limit") return { text: "Spending limit reached.", action: "limit" };
+  if (work.running > 0) return { text: "Work is underway.", action: "pause" };
+  if (work.subscription_wait) return { text: "Waiting for subscription usage to reset. " + work.subscription_wait, action: null };
+  if (work.waiting > 0) return { text: "Waiting to start. Provost will retry automatically.", action: "pause" };
+  if (work.owed.ready > 0) return { text: "Work is ready to start.", action: "pause" };
+  if (work.owed.his) return { text: "Work is waiting for your answer.", action: "needs" };
+  return { text: "No work scheduled.", action: null };
 }
 
 function findRun(p, id) {
@@ -616,7 +631,8 @@ function profileOf(id) {
   return profile;
 }
 function profileSettings(command) {
-  const [, program, model] = /^(\S+)(?:\s+(?:--model|-m)(?:=|\s+)([^\s;&|`$<>]+))?$/.exec(command) ?? [];
+  const [, quoted, single, bare, model] = /^(?:"([^"]+)"|'([^']+)'|(\S+))(?:\s+(?:--model|-m)(?:=|\s+)([^\s;&|`$<>]+))?$/.exec(command) ?? [];
+  const program = quoted ?? single ?? bare;
   const tool = TOOLS.find(item => item.command === program || (program?.startsWith("/") && program.endsWith("/" + item.command)));
   if (!tool) throw new Refusal(400, "invalid", "Use a supported program and an optional model.", { field: "command" });
   return { agent: tool.name, agent_model: model ?? null, agent_command: tool.command === program ? null : program };
@@ -653,7 +669,11 @@ const agentShown = (p) => (({ name, shown, cost_about }) => ({ name, shown, cost
 function setAgent(p, body) {
   notStale(p, p.product.id, body.rev, p.product);
   const clear = body.clear ?? [];
-  const before = [p.product.agent ?? null, p.product.agent_command ?? null];
+  const before = { agent: p.product.agent ?? null, agent_command: p.product.agent_command ?? null, agent_model: p.product.agent_model ?? null, billing: p.product.billing ?? "metered" };
+  if (body.billing !== undefined && !["subscription", "metered"].includes(body.billing)) throw new Refusal(400, "invalid", "Choose a payment method.", { field: "billing" });
+  if (body.agent_profile !== undefined && (body.agent !== undefined || body.agent_command !== undefined || body.agent_model !== undefined || clear.some(key => key.startsWith("agent")))) {
+    throw new Refusal(400, "invalid", "Choose one Agent profile.", { field: "agent_profile" });
+  }
   if (body.agent !== undefined && !TOOLS.some((tool) => tool.name === String(body.agent).trim())) {
     throw new Refusal(400, "invalid", "\"" + String(body.agent).trim() + "\" is not a coding agent Provost can start; it can start: " + TOOLS.map((tool) => tool.name).join(", "), { field: "agent" });
   }
@@ -662,14 +682,20 @@ function setAgent(p, body) {
   if (command !== undefined && /[\n\r\0]/.test(String(body.agent_command))) throw new Refusal(400, "invalid", "the command a coding agent is started by is one line: a program's name or its path", { field: "agent_command" });
   if (clear.includes("agent")) {
     delete p.product.agent;
+    delete p.product.agent_model;
     delete p.product.agent_command;
   } else if (body.agent !== undefined) {
-    if (p.product.agent !== String(body.agent).trim()) delete p.product.agent_command;
+    if (p.product.agent !== String(body.agent).trim()) {
+      delete p.product.agent_command;
+      delete p.product.agent_model;
+    }
     p.product.agent = String(body.agent).trim();
   }
   if (clear.includes("agent_command")) delete p.product.agent_command;
   else if (command !== undefined) p.product.agent_command = command;
-  const changed = [["agent", before[0], p.product.agent ?? null], ["agent_command", before[1], p.product.agent_command ?? null]].filter(([, from, to]) => from !== to).map(([field, from, to]) => ({ kind: "product", id: p.product.id, field, from, to }));
+  if (body.agent_profile !== undefined) Object.assign(p.product, profileSettings(profileOf(body.agent_profile).command));
+  if (body.billing !== undefined) p.product.billing = body.billing;
+  const changed = Object.entries(before).map(([key, value]) => [key, value, p.product[key] ?? (key === "billing" ? "metered" : null)]).filter(([, from, to]) => from !== to).map(([field, from, to]) => ({ kind: "product", id: p.product.id, field, from, to }));
   moved(p, p.product.id);
   const change = wrote(p, "change", [{ kind: "product", id: p.product.id, name: p.product.name, href: hrefOf(p) }], changed);
   return { kind: "product", id: p.product.id, thing: p.product, change };
@@ -1346,11 +1372,17 @@ function configure(query) {
   const withRev = (row) => ({ ...row, rev: revOf(p, row.id) });
   // The coding agent: what he set (null where none), the one the next session starts on, and the ones he may choose.
   const tool = toolOf(p);
-  const set = { agent: p.product.agent ?? null, agent_command: p.product.agent_command ?? null };
+  const set = { agent: p.product.agent ?? null, agent_command: p.product.agent_command ?? null, agent_model: p.product.agent_model ?? null, billing: p.product.billing ?? "metered" };
+  const match = profiles.find(({ command }) => {
+    const profile = profileSettings(command);
+    return profile.agent === tool.name && (profile.agent_command ?? tool.command) === (set.agent_command ?? tool.command) && profile.agent_model === set.agent_model;
+  });
   return {
     frame: frame(p),
     product: withRev({ ...about, ...set }),
     agent: { name: tool.name, shown: tool.shown, command: set.agent_command ?? tool.command, default: set.agent === null, command_default: set.agent_command === null, differs: tool.differs, cost_about: tool.cost_about },
+    profiles,
+    agent_profile: match?.id ?? null,
     agents: TOOLS,
     budget: { cap_cents: null, capped: [], starts: null, due: null, ...(p.budget ?? {}), spent: p.spent },
     releases: p.releases.map((r) => withRev(releaseRow(p, r))),
@@ -1799,7 +1831,7 @@ function changeThing(body) {
   notReadOnly(p);
   const own_ = body.thing === p.product.id;
   if (own_ && body.remote !== undefined) return attachRemote(p, body);
-  if (own_ && (body.agent !== undefined || body.agent_command !== undefined || (body.clear ?? []).some((field) => field === "agent" || field === "agent_command"))) return setAgent(p, body);
+  if (own_ && (body.agent_profile !== undefined || body.billing !== undefined || body.agent !== undefined || body.agent_command !== undefined || (body.clear ?? []).some((field) => field === "agent" || field === "agent_command"))) return setAgent(p, body);
   // A Feature the agents parked is set building again by him: the line then owes it, and Provost starts a session.
   if (String(body.thing).startsWith("FEA-") && body.state !== undefined) {
     const feature = find(p, "features", body.thing);
@@ -2590,7 +2622,7 @@ function terminalOpen(body) {
     const from = findRun(p, body.run);
     const holder = from.kind === "terminal" && going(from) ? from : p.runs.find((row) => going(row) && row.kind === "terminal" && row.of_run === from.id);
     if (holder) return { terminal: runRow(p, holder), existing: true };
-    if (going(from)) throw new Refusal(400, "invalid", from.id + " is still going. Halt it first, then open its session.", { field: "run", reason: "live" });
+    if (going(from)) throw new Refusal(400, "invalid", from.id + " is still going. Stop it first, then open its session.", { field: "run", reason: "live" });
     if (!from.machine.here) throw new Refusal(400, "invalid", from.id + " worked on " + from.machine.name + "; its session is there.", { field: "run", reason: "elsewhere" });
     if (from.started_ms === null) throw new Refusal(400, "invalid", from.id + " never started, so it has no session.", { field: "run", reason: "never_started" });
     // A terminal of his that ended is opened again as it was; a run's own session is held while the terminal is open.
@@ -2782,7 +2814,7 @@ function bodyOf(req) {
   });
 }
 
-const HUD_ADDRESS = /^\/($|(agents|tokens|machines|terminals)$|p\/[^/]+($|\/(needs|measures|cost|report|history|leaving|limits|changed|configure|outside|variations|brought)$|\/needs\/ASK-\d+$|\/([ortf]|run|terminal)\/[A-Z]+-\d+$))/;
+const HUD_ADDRESS = /^\/($|(agents|emergency-stop|tokens|machines|terminals)$|p\/[^/]+($|\/(needs|measures|cost|report|history|leaving|limits|changed|configure|outside|variations|brought)$|\/needs\/ASK-\d+$|\/([ortf]|run|terminal)\/[A-Z]+-\d+$))/;
 
 async function handle(req, res) {
   const url = new URL(req.url, "http://127.0.0.1");

@@ -48,8 +48,8 @@ fn the_products_own_budget_is_set_changed_and_lifted_under_budget_and_dates() {
     let mut walk = world.phone();
     // "Budget and dates" is two presses from the Product: Cost and limits, then its own item.
     walk.keys("27").holds();
-    walk.sees(" 4 Budget and dates · no budget of its own");
-    walk.keys("4").holds();
+    walk.sees(" 1 Budget and dates · no budget of its own");
+    walk.keys("1").holds();
     assert_eq!(walk.way().last().map(String::as_str), Some("Budget and dates"));
     says(&walk, "Budget of Lantern, and of each open Release with its dates. Work stops when either is reached, whichever comes first.");
     walk.sees(" 1 Lantern · no budget of its own").sees("   Set one");
@@ -158,10 +158,11 @@ fn a_spent_budget_is_said_by_the_box_with_where_it_is_raised_and_his_words_are_s
     // Its row on the first screen carries the mark its own line 2 does.
     walk.holds().sees(" 2 Lantern · !2 · stopped: budget");
     walk.keys("2").holds();
-    // Line 2 says it has stopped, and why, as one short mark before the figures; the menu marks the way to
-    // where it is raised. No sentence says it (item 262).
-    assert!(walk.lines()[1].starts_with("stopped: budget · V "), "{}", walk.text());
-    walk.sees(" 7 Cost and limits · ! budget reached").sees_no("Stopped: the budget");
+    walk.sees("Budget reached.").sees("r Review budget").sees_no("u Pause");
+    assert!(!walk.lines()[1].starts_with("stopped: budget"), "{}", walk.text());
+    walk.keys("r").sees(" 1 Lantern");
+    walk.keys("<");
+    walk.sees(" 7 Cost and limits").sees_no("· ! budget reached").sees_no("Stopped: the budget");
     // The mark stands on line 2 of every screen under the Product, and the line still fits the phone.
     walk.keys("6").holds();
     assert!(walk.lines()[1].starts_with("stopped: budget · ") && walk.lines()[1].chars().count() <= 45, "{}", walk.text());
@@ -200,7 +201,7 @@ fn under_a_halt_the_line_does_not_say_provost_answers_and_a_releases_budget_is_r
     world.his_ok("/api/halt", json!({ "product": "lantern" }));
     let mut walk = world.phone();
     walk.keys("291").holds();
-    says(&walk, "The budget of REL-2 is spent. The work is halted too, and while it is, Provost does not answer you here.");
+    says(&walk, "The budget of REL-2 is spent. The work is stopped too, and while it is, Provost does not answer you here.");
     walk.sees(" 1 ! Budget and dates").sees("   Raise the budget on the Release's page.");
     // Its first item is the Release's form, open, at the UI's address: one level, and Esc leaves it.
     let before = walk.way().len();

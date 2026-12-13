@@ -5,7 +5,7 @@ import {SpecFile} from "./SpecFile";
 
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, change } from "../api";
-import { go } from "../router";
+import { ProfilePicker } from "./ProfilePicker";
 import { Creations } from "../frame/Drafts";
 import type { AgentProfile, Bring, ChangeRemote, Made, MakeProduct } from "../api";
 import "./making.css";
@@ -207,35 +207,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
       <textarea ref={box} class="ta" aria-label={props.label} placeholder={props.label} value={words} onInput={(e) => setWords(e.currentTarget.value)} />
       <div class="tools creationOptions">
         {props.profiles !== undefined && (
-          <div class="profilePicker">
-            {props.profiles?.length ? (
-              <>
-                <label for={id}>Agent profile</label>
-                <select
-                  class="in"
-                  id={id}
-                  value={choice?.id ?? ""}
-                  disabled={busy}
-                  onChange={(event) => {
-                    const select = event.currentTarget;
-                    if (select.value) setProfile(select.value);
-                    else if (choice) {
-                      select.value = choice.id;
-                      go("/agents");
-                    }
-                  }}
-                >
-                  {!choice && <option value="" disabled>Choose another profile</option>}
-                  {props.profiles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                  {choice && <option value="">Agent profiles…</option>}
-                </select>
-                {!choice && <span role="alert">Your selected profile was deleted. Choose another to continue.</span>}
-              </>
-            ) : (
-              <span>{props.profiles === null ? "Loading Agent profiles…" : "Add an Agent profile to start."}</span>
-            )}
-            {!choice && props.profiles !== null && <a class="btn sm" href="/agents">Agent profiles</a>}
-          </div>
+          <ProfilePicker profiles={props.profiles} value={profile || choice?.id || ""} onChange={setProfile} disabled={busy} />
         )}
         {scope === "panel" && spec}
         <button type="button" class="btn sm" aria-pressed={planning} disabled={busy} onClick={() => { setPlanning(!planning); box.current?.focus(); }}>

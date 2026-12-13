@@ -64,8 +64,9 @@ const WORDS = "A reader can lend a book to a friend.\nIt comes back after two we
 describe("the stand-in kernel, asked to configure", () => {
   it("gives every row with its revision, the budget, what stands, the standard, the secrets' names and the DEV address", async () => {
     const c = await configure();
-    expect(c.product).toEqual({ id: "lantern", name: "Lantern", text: expect.any(String), remote: "/scratch/lantern.git", main_branch: "main", agent: null, agent_command: null, rev: 1 });
-    // The coding agent: Provost's default with none set, and the two he may choose, each with what differs said before he picks.
+    expect(c.product).toEqual({ id: "lantern", name: "Lantern", text: expect.any(String), remote: "/scratch/lantern.git", main_branch: "main", agent: null, agent_command: null, agent_model: null, billing: "metered", rev: 1 });
+    expect(c.agent_profile).toBe("claude");
+    expect(c.profiles?.map((item) => item.command)).toEqual(["claude", "codex"]);
     expect(c.agent).toEqual({ name: "claude", shown: "Claude Code", command: "claude", default: true, command_default: true, differs: [], cost_about: false });
     expect(c.agents!.map((tool) => [tool.name, tool.shown, tool.command, tool.differs.length, tool.cost_about])).toEqual([["claude", "Claude Code", "claude", 0, false], ["codex", "Codex", "codex", 7, true]]);
     expect(c.frame.agent).toEqual({ name: "claude", shown: "Claude Code", cost_about: false });
@@ -77,6 +78,25 @@ describe("the stand-in kernel, asked to configure", () => {
     expect([c.lifted, c.standard, c.secrets, c.dev]).toEqual([[], { loop_minutes: 60 }, [], { address: null, commit_at: null }]);
     expect(c.frame.path.map((crumb) => crumb.stop)).toEqual(["products", "product"]);
     expect((await fetch(base + "/api/configure?product=nothing")).status).toBe(404);
+  });
+
+  it("copies the profile into this Product and keeps its settings when that profile is deleted", async () => {
+    const target = { product: "quill", thing: "quill" };
+    const read = () => get<Configure>("configure?product=quill");
+    const { body: { profile } } = await post<{ profile: { id: string } }>("agent/save", { name: "Review", command: '"/tools with spaces/codex" --model gpt-test' });
+    expect((await post("change", { ...target, billing: "subscription" })).status).toBe(200);
+    const rev = (await read()).product.rev;
+    expect((await post("change", { ...target, rev, agent_profile: profile.id })).status).toBe(200);
+    const picked = await read();
+    expect(picked.agent_profile).toBe(profile.id);
+    expect(picked.product).toMatchObject({ agent: "codex", agent_command: "/tools with spaces/codex", agent_model: "gpt-test", billing: "subscription" });
+    expect((await configure()).agent_profile).toBe("claude");
+    expect((await post("agent/delete", { id: profile.id })).status).toBe(200);
+    expect((await read()).agent_profile).toBeNull();
+    expect((await post("change", { ...target, agent_profile: profile.id })).status).toBe(404);
+    expect((await read()).product).toEqual(picked.product);
+    expect((await post("change", { ...target, agent_profile: "claude" })).status).toBe(200);
+    expect((await read()).product).toMatchObject({ agent: "claude", agent_command: null, agent_model: null, billing: "subscription" });
   });
 
   it("sets a Product's coding agent and its command, refuses a tool it cannot start in the kernel's words, and goes back to the default", async () => {

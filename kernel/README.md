@@ -114,7 +114,7 @@ machine one may fail; it passes when run again alone: `cargo test -p provost-run
                                                              # the side-by-side pages and what Provost made of Thimble
     node hud/dev/browser-check.mjs http://127.0.0.1:8791 <the password> /tmp/provost-shots-last last=/p/lantern
                                                              # what the last pass added, used by the pages' own controls: the glance saying
-                                                             # whose work is held, Pause and Resume, a stop pressed in the rail, the mic's
+                                                             # whose work is held, Pause and Resume, Emergency stop with confirmation, the mic's
                                                              # notice, a file given with words, a document edited and saved, "Delete…" opened
                                                              # to the kernel's preview and cancelled, the machines on Cost, the record's
                                                              # notices on History, a token's line, a run's model, Leaving (it changes that Lantern)
@@ -270,7 +270,15 @@ disk, the minutes after which it is lost) are not settings: they are rows, chang
 
 The owner manages reusable commands in [Agent profiles](../RUNBOOK.md#agent-profiles). Provost seeds the local list once, even if the owner later deletes every entry. `GET /api/agents` lists the profiles. `POST /api/agent/save` takes `name` and `command`, plus the profile ID for an edit. `POST /api/agent/delete` takes its ID.
 
-`POST /api/agent/draft` asks the default agent for a suggested name and command, using the current form and the owner's words. It runs in a temporary directory without a Product token. The kernel validates the suggestion and returns it for review. Only saving writes the profile. `make` accepts `agent_profile` for a new Product and copies the executable, tool and model. Billing comes from the installation default. Restores keep their recorded settings.
+`POST /api/agent/draft` asks the default agent for a suggested name and command, using the current form and the owner's words. It runs in a temporary directory without a Product token. The kernel validates the suggestion and returns it for review. Only saving writes the profile.
+
+The owner’s `configure` returns `profiles` and the matching `agent_profile` ID, or null if the current settings have no match. Both `make` and `change` accept `agent_profile` and copy the tool, executable and optional model. A profile with no model clears any previous model. Local profile names and IDs stay out of the Product record. Agent tokens cannot select a profile or read the owner’s list. Billing defaults apply at creation. Switching profiles preserves billing unless the owner also changes it. Restores keep their recorded settings.
+
+## Release completion
+
+The clock checks open Releases when it starts and after a Product changes. On the main line, at least one Feature must remain in scope. Each must be done, have a complete passing full check and have no open Task. Linked Outcomes must pass their latest acceptance tests. A blocking question about the work, a red PROD check, an unreviewed import or an active Run doing the work keeps it open. `place --thing REL-1` returns the first blocker as `page.open_reason`.
+
+The kernel records `release met` and freezes the figures under the same lock as a manual change. Reopening waits for a new relevant passing result. This action never deploys or publishes anything.
 
 ## Runs
 
@@ -392,16 +400,8 @@ its document, or in the text of a Task on it).
   (`thrashing.idle_sessions`). His own words pass the brake. A Feature made, a Task made on a Feature that is
   done, and a parked Feature he sets building again are each work owed, and wake the line where no session is
   at work.
-- **His pause holds at once.** `pause` stops the process of each session and run at work on the kernel's own
-  machine and preserves its session. Affected Runs read as Paused (`waiting_for: "pause"`) and leave both the running and waiting counts. The answer names what was stopped (`stopped`) and any
-  run on another machine, which a pause does not reach (`goes_on`). `resume` starts each again by its own
-  session id (`--resume`), handed only what stopped it (his pause, named as that) and which Features its agents had
-  taken and not landed, since it still holds the package it began with; no second session is started beside it. Where nothing is left to do (no Feature left)
-  `resume` lifts the pause and wakes no session. A halt is as it was: it ends the runs. `halt --under <id>`
-  reaches everything under the thing named: the kernel's own jobs there, and the session with an agent at a
-  Feature under it (the Feature itself, or one in the Outcome or Release). That Feature is parked
-  (`halted`, and `parked` with the Features), so the next session does not take it up again; it is his to set
-  building again, and the agent packages say so.
+- **Pause and Resume.** The kernel supplies one status and action in `work.overview`. The owner can still talk to the Provost Agent during a pause. `pause` reports local Runs in `stopped` and remote Runs awaiting confirmation in `pausing`. Remote runners acknowledge the pause on their heartbeat. The runner and kernel must both use the new protocol (0.8.0). `pause --after-current true` lets the Runs already working finish and lists them in `goes_on`. No new autonomous work starts. `--until 'YYYY-MM-DD HH:MM'` schedules a resume in the configured time zone, including for an existing pause. The stored schedule survives a restart. `resume` lifts the pause now.
+- **Stopping work.** `halt --run <id>` ends one attempt. `halt --under <id> --park true` also sets aside unfinished Features in scope, including ones that have yet to start. Interrupting a shared Run leaves unrelated work eligible. The owner can confirm an installation-wide stop on `/emergency-stop`. This holds every Product, including idle ones, until each is resumed separately. It leaves DEV running.
 - **What the agents parked is said.** A Feature an agent parked with no ask of his is not started again by
   itself. `work.parked_features`, `work.parked` (the newest five) and `work.features_left` name them, and
   `leaving` gives the stop `paused_by_agents` in place of `nothing_left`. `work.short` says what is reached
@@ -592,10 +592,7 @@ environment, with the same address. So a commit a run makes carries no person's 
 itself. His own terminal is him: its process is given his name and address from his own git settings as the
 author, for that process only, and its committer still names the terminal's run.
 
-**Three agent tools.** A Product's sessions run on Claude Code unless its Configure page sets it to Codex
-(`codex`) or Antigravity (`agy`); the tool must be installed and signed in on the machine. Codex has had one
-real trial: its cost is an estimate from the tokens it reports, shown as "about", and Configure lists what else
-differs. Antigravity is built to its help and its documentation and has had no real trial yet.
+**Three agent tools.** Choose a saved profile for Claude Code, Codex or Antigravity. The tool must be installed and signed in on the machine. The runner reads the selected tool, command and model when starting a new session. A resumed session keeps its original selection.
 
 **A run's model, and a sign-in that ran out.** The agent tool names its model when it starts: the run's row keeps it
 (`model`, in `runs` and `run`), and a start that names another is an entry. A run that ends with the tool's own words

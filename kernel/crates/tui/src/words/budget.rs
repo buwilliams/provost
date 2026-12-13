@@ -111,7 +111,7 @@ pub fn spent_of(banner: &Value, product_href: &str) -> Option<Spent> {
     let halted = banner.at("product").b("halted");
     let short = format!("The budget of {named} is spent.");
     let label = if own { "Budget" } else { BUDGET_AND_DATES };
-    let said = format!("{short} {}", if halted { "The work is halted too, and while it is, Provost does not answer you here." } else { "The agents' work has stopped; Provost still answers you here, and what each answer costs is counted." });
+    let said = format!("{short} {}", if halted { "The work is stopped too, and while it is, Provost does not answer you here." } else { "The agents' work has stopped; Provost still answers you here, and what each answer costs is counted." });
     let raise = format!("Raise {} on the {} page", if halted { "the budget" } else { "it" }, if own { "Product's" } else { "Release's" });
     let words = format!("{said} {raise}, under {label}.");
     Some(Spent { words, short, said, raise: format!("{raise}."), label, href })
@@ -158,7 +158,7 @@ mod tests {
         assert_eq!((spent.short.as_str(), spent.label, spent.href.as_str()), ("The budget of REL-2 is spent.", "Budget and dates", "/p/lantern/r/REL-2#budget"));
         assert_eq!(format!("{} {}", spent.said, spent.raise.replace('.', &format!(", under {}.", spent.label))), spent.words);
         let halted = spent_of(&banner(Value::Null, release.clone(), true), "/p/lantern").expect("it is spent");
-        assert_eq!(halted.words, "The budget of REL-2 is spent. The work is halted too, and while it is, Provost does not answer you here. Raise the budget on the Release's page, under Budget and dates.");
+        assert_eq!(halted.words, "The budget of REL-2 is spent. The work is stopped too, and while it is, Provost does not answer you here. Raise the budget on the Release's page, under Budget and dates.");
         // The Product's own, where it is the nearer: named, and raised on the Product's page.
         let own = spent_of(&banner(json!({ "cap_cents": 60_000, "room_cents": -9_950, "nearest": true }), release.clone(), false), "/p/lantern").expect("it is spent");
         assert_eq!(own.words, "The budget of Lantern is spent. The agents' work has stopped; Provost still answers you here, and what each answer costs is counted. Raise it on the Product's page, under Budget.");

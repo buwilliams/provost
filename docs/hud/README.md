@@ -14,6 +14,10 @@ Without a dated plan, **Velocity** shows the share of active Features completed.
 
 In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes, completed Features and met Releases. Open a figure to see its records. An Outcome is achieved when its latest acceptance test passes. It can have zero Features. Finishing every Feature leaves the Outcome unverified until there’s a test result.
 
+Overview tells you what is happening and offers the action that fits. Use **Pause** or **Resume**, or review a limit. A subscription wait shows when Provost will retry. Open **Runs → Work details** for more. To end one attempt, open the Run and choose **Stop Run**. Its unfinished work remains eligible.
+
+Open a Release to see what is keeping it open. Provost marks it met automatically when the work and checks pass on the main line, including acceptance for linked Outcomes. An unread change or a separate variation can wait. Meeting a Release does not publish it. If you reopen one, Provost waits for fresh evidence.
+
 **Needs you** puts blocking questions first. The tab counts open questions. The list also includes confirmations, deferred questions and dismissed requests. Filter by impact or scope, or search by key or any word in the question, including text beyond the preview. Select a row to read the full request and respond.
 
 **Activity** shows what changed. Select an entry to inspect the details. **Runs** shows one short update per Run. Open a Run for the full report and the Features it covered.
@@ -27,7 +31,7 @@ In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes
 | Stopped | Work ended early or the session was closed. Open the Run to see why. |
 | Failed | The Run could not start, crashed, lost its machine or ended without a required result. Open the Run to see what happened. |
 
-The arrow beside **Products** opens **Agent profiles**. Save a name and command yourself or ask the Provost Agent to draft them. Choose the saved profile when you start a Product or bring in a repository. See [Agent profiles](../../RUNBOOK.md#agent-profiles) for examples. The same arrow leads to coding agent sessions, machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. To stop work across all Products, use **Stop all work** on the Products screen and confirm.
+The arrow beside **Products** opens **Agent profiles**. Save a name and command yourself or ask the Provost Agent to draft them. Choose the saved profile when you start a Product or bring in a repository. For an existing Product, choose **Settings → Agent profiles** or press **8** then **8** in the terminal. The new command applies to new sessions. Payment stays separate. See [Agent profiles](../../RUNBOOK.md#agent-profiles) for examples. The same arrow leads to coding agent sessions, machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. For an emergency across all Products, use the arrow beside **Products** and select **Emergency stop**. In the terminal choose **Products → 9 More → Emergency stop**. Confirm to end Runs and coding sessions. Each Product stays stopped until you resume it. DEV hosting may still incur costs.
 
 The panel icon at the top right shows or hides the Agent. Drag the panel edge to resize it. The Agent selects the current record for you. Check or change the selection above the message box before sending.
 
@@ -72,7 +76,7 @@ The owner should never have to consult the HUD before closing it. Work continues
 
 Show what is running, what is waiting and what will restart automatically. A subscription reset has a retry time. An unknown API rate leaves paid work paused. A question stays in **Needs you** until the owner returns. Cost and limits still show spending, uncertainty and remaining room.
 
-The released HUD has a separate leaving verdict. This proposal removes that verdict. Before changing the live HUD, verify that the kernel enforces these boundaries with the HUD closed, including during retries and restarts.
+In the live HUD, the Product Overview shows the immediate status. **Runs → Work details** carries the detail. You can leave without visiting either screen.
 
 ## One Product
 
@@ -162,7 +166,7 @@ Write a description, paste text or use **Load spec** to read a local text or Mar
 
 The Product column shows the purpose and overall progress. Lantern has achieved two of its four Outcomes. Open Lantern → Outcomes to compare the sharing goal with its timed check. Filter **Activity** by who acted, type or related record. Opening an entry leaves the check result and request count untouched.
 
-**Menu → Stop all work** opens a confirmation screen for the whole installation. It explains which Runs and coding sessions would end, how to resume work and why DEV hosting charges may continue. In the terminal study, press **9** from Products to open the Menu. The Product-level Halt still applies only to that Product.
+The prototype predates the current work controls. See [Using the HUD](#using-the-hud) for the live controls in both interfaces.
 
 Select the Product column to open the Product. Velocity, Pace, Estimate and Needs you each open their own detail for that Product. Keep the owner’s order and the same four readings for each Product. Keep the next step on the Product it belongs to. Leave missing readings blank with a dash. A Product with no work has no measured velocity.
 
@@ -182,9 +186,9 @@ At 45×20, shorten the labels and drop the charts first. Keep the progress count
 | Product purpose and progress | Summarize Outcomes, Features and Releases | Open the Outcome for checks and individual Features. Keep the shared account on the Run. |
 | Decisions and interruptions | Keep routine activity in Runs | Activity and Runs keep history, sessions and logs. Show every urgent warning even when several apply. |
 | Breadcrumbs, tabs and conversation | Replace the zoom rail with direct jumps | Retain the full contract hierarchy, scoped files, voice and session access. |
-| Pause, Halt, DEV and cost controls | Open Settings for work controls and costs | Overview opens DEV. Releases → Environments shows the test build and live Release. |
+| Work and cost controls | Use Overview to pause, resume or review a limit | Runs holds Work details. Settings holds costs. Overview opens DEV. |
 
-The terminal keeps 2 Activity, 3 Outcomes, t Features, 4 Releases, 5 Runs, 7 Limits, 8 Settings and 9 as a second shortcut to Activity. Keep Tab for direction, u for pause or resume, h for halt, c for a session and d for DEV. In a live implementation, preserve existing URLs, permissions, confirmations and scope on both surfaces.
+In the terminal, press Tab to give direction. Use the action shown on Overview to pause or resume, **c** for a coding session and **d** for DEV.
 
 ## Questions for further evaluation
 

@@ -1,6 +1,6 @@
 /* What runs, the status line's buttons and the technical detail add to the hybrid's sheet. Classes only: nothing is styled by script. */
 
-/* a table of runs: each row a link to the run's page, with Halt above the link */
+/* a table of runs: each row a link to the run's page */
 table.runs td.st2{min-width:220px}
 table.runs td.st2 small,table.runs td.wh small{display:block;font-size:11.5px;color:var(--mut);overflow-wrap:anywhere}
 table.runs td.act{text-align:right;white-space:nowrap;width:1%}
@@ -62,8 +62,6 @@ table.commits td.id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monos
 table.commits button.go{background:none;border-width:0 0 1px;padding:0;font-family:inherit}
 .hd-r+.err,.hd+.err{margin:0 0 10px}
 
-/* one quiet press that halts more than one run */
-button.go.haltmany{background:none;border-width:0 0 1px;padding:0;font-family:inherit;cursor:pointer}
 p.earlier{font-size:12px;color:var(--mut);margin:4px 0 6px 10px}
 p.earlier button.go{background:none;border-width:0 0 1px;padding:0;font-family:inherit;cursor:pointer;color:var(--ink)}
 

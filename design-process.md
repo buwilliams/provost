@@ -71,9 +71,11 @@ For example, a coordinating agent picks two Features that share the same invitat
 
 **Test the design by returning to the work.** Can you tell what changed, how you know, what comes next and whether you need to act? Can you see a missing measurement or a failure even if the shared summary sounds positive? Try this in both forms of the HUD, then follow the evidence down to a single check.
 
+**Replace a workflow everywhere people use it.** Follow the same job through creation, import, an existing Product and recovery after a restart. Check the browser, terminal, commands and documentation. When Agent profiles replace editing a command and model, a person should choose a saved profile the same way on an existing Product as on a new one. Keep previously saved settings usable.
+
 ### Before simplifying the HUD further
 
-[Coming back to Provost](docs/hud/README.md) proposes a first experiment for both HUDs. It includes an interactive example and a map of the controls. The proposal is open for review.
+[Coming back to Provost](docs/hud/README.md) describes both HUDs and includes the earlier interactive design study.
 
 Start with a person returning after a day away. Give them a Product where all Features are done, the Run report sounds positive, and the latest acceptance check missed the goal. Ask them to find the gap, inspect the evidence, and decide whether to intervene. Repeat with a healthy Product and an interrupted Run.
 
@@ -81,7 +83,7 @@ Start with a person returning after a day away. Give them a Product where all Fe
 |---|---|
 | Decide whether to step in | The intended result, current evidence, uncertainty, spending limits and decisions waiting on them |
 | Understand a problem | The affected Outcome, individual Feature results, checks and the shared explanation |
-| Change course | Correct the work at its level, pause or halt, resume, try a variation or open a session |
+| Change course | Correct the work at its level, pause, resume, stop a Run, try a variation or open a session |
 | Verify the change | See what the agent understood, what changed and how to try it |
 
 Try the same jobs in the browser and terminal. Note where the person hesitates, misses a warning, goes back or has to ask an agent. Try moving repeated detail behind an existing link first. Before removing a control, demonstrate the remaining route to the action, including on a small screen and with the keyboard. Keep a change only if people can still spot the problem, understand it and act.

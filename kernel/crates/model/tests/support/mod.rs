@@ -213,7 +213,7 @@ fn lay(rows: &mut Rows, item: &LoadItem, when: Ms) {
             vetted_ms: None,
             secret: None,
         }),
-        LoadItem::Pause(_) => rows.pauses.push(Pause { from_ms: when, to_ms: None }),
+        LoadItem::Pause(_) => rows.pauses.push(Pause { from_ms: when, to_ms: None, ..Pause::default() }),
         LoadItem::Resume(_) => rows.pauses.last_mut().unwrap().to_ms = Some(when),
         LoadItem::GiveFigure(figure) => rows.costs.push(Cost {
             id: figure.id.clone().unwrap(),

@@ -819,6 +819,19 @@ pub struct Check {
 }
 
 impl Check {
+    /// The Feature's own result, even when a suite also checks unrelated work.
+    /// An older record can contain conflicting results for the same Feature.
+    /// A failure takes precedence within one check.
+    pub fn latest_full<'a>(checks: &'a [Self], feature: &str, now: Ms) -> Option<(&'a Self, bool)> {
+        checks.iter()
+            .filter(|check| check.kind == CheckKind::Full && check.at_ms <= now)
+            .filter_map(|check| {
+                let passed = check.features.iter().filter(|r| r.feature == feature).map(|r| r.passed).reduce(|a, b| a && b)?;
+                Some((check, passed))
+            })
+            .max_by_key(|(check, _)| (check.at_ms, id_number(&check.id)))
+    }
+
     /// An empty or partial acceptance run provides no proof of success.
     pub fn acceptance_passed(&self) -> bool {
         self.kind == CheckKind::Acceptance && self.met() && self.passed > 0
@@ -974,11 +987,17 @@ pub struct Deploy {
 }
 
 /// A pause of his. `to_ms` is `None` while it lasts.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pause {
     pub from_ms: Ms,
     #[serde(default)]
     pub to_ms: Option<Ms>,
+    /// A requested restart is separate from the actual end of the pause.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume_at_ms: Option<Ms>,
+    /// Only these already running sessions may finish when new work is paused.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub finishing: Vec<Id>,
 }
 
 /// His standards.

@@ -55,10 +55,10 @@ fn what_provost_made_of_a_product_brought_in_is_read_confirmed_and_the_confirmin
     walk.sees(" 1 It reads right").sees(" 2 Tell Provost what is wrong").sees(" 3 What only you can give (0)").sees(" 5 Its own counts beside Provost's");
     walk.sees(" 6 What is ready · 2 Features").sees(" 7 Why · what the agents had to judge").sees(" 8 Its run").sees(" 9 Your part");
 
-    // The Product's own screen says nothing of it in a sentence: line 2 and the way to it carry "to confirm".
+    // The work status can wrap on a phone. The import review stays on line 2 and in Settings.
     walk.go("/p/thimble").holds();
-    assert!(walk.lines()[1].ends_with(" · 1 to confirm") && walk.lines()[2].starts_with("Features · "), "{}", walk.text());
-    walk.sees(" 9 Settings · to confirm").sees_no("What Provost made of it:");
+    assert!(walk.lines()[1].ends_with(" · 1 to confirm"), "{}", walk.text());
+    walk.sees("Features · 2 of 4 done").sees(" 9 Settings · to confirm").sees_no("What Provost made of it:");
     walk.keys("9").holds();
     walk.sees(" 8 What Provost made of it · to confirm").sees(" 9 Record · ");
     walk.keys("8").holds();

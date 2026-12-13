@@ -1,11 +1,13 @@
 // Each settings screen or record editor has a direct address. The Product owns the tabs.
 
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
-import type { AgentChoice, AgentConfigured, ChangeBody, Configure, FeatureRow, Id, ReleaseRow, StandingBody, StandingRow } from "../api";
+import type { ChangeBody, Configure, FeatureRow, Id, ReleaseRow, StandingBody, StandingRow } from "../api";
 import { useTellOpenRow } from "../frame/about";
-import { isRecordTab, pageUnder, productTab, replace, withLine } from "../router";
+import { ProfileEditor } from "../frame/Drafts";
+import { ProfilePicker } from "../parts/ProfilePicker";
+import { go, isRecordTab, pageUnder, productTab, replace, withLine } from "../router";
 import type { PageDef, PageProps } from "../frame/page";
 import { lineOf, variationInView } from "../frame/page";
 import { approx, money, stampOf } from "../format";
@@ -787,183 +789,77 @@ function Stands(props: TabProps) {
 
 // ---- the coding agent ----
 
-/** The Section's one short fact: the tool in use and the command it is started by, and that it is Provost's default where he set neither. */
-export function agentFact(agent: AgentConfigured): string {
-  return agent.shown + " \u00b7 " + agent.command + (agent.default && agent.command_default ? " (Provost's default)" : "");
-}
-
-/** A line of the kernel's with what it wrote between backticks drawn as code. */
-function Coded(props: { line: string }) {
-  return <>{props.line.split("`").map((part, i) => (i % 2 === 1 ? <code key={i}>{part}</code> : part))}</>;
-}
-
-/** The command of the tool in use, open in place: one program's name or its path. Emptied, it is the tool's own again. */
-function AgentCommand(props: TabProps & { agent: AgentConfigured; own: string }) {
-  const { product } = props.data;
-  const agent = props.agent;
-  const was = agent.command_default ? "" : agent.command;
-  const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState(was);
-
-  async function save(): Promise<void> {
-    const command = typed.trim();
-    if (command === was) return setOpen(false);
-    const body: ChangeBody = command === "" ? { product: product.id, thing: product.id, clear: ["agent_command"], rev: product.rev } : { product: product.id, thing: product.id, agent_command: command, rev: product.rev };
-    const ended = await props.acts.run(() => change("change", body));
-    if (ended !== "refused") setOpen(false);
-  }
-
-  return (
-    <p class="agcmd">
-      <span class="k">Its command</span>
-      {open ? (
-        <>
-          <input class="in wide" aria-label={"The command " + agent.shown + " is started by"} placeholder={props.own}
-            value={typed}
-            onInput={(e) => setTyped(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              // The keyboard does what the two links do: Enter saves, Escape leaves it as it was.
-              if (e.key === "Enter") void save();
-              else if (e.key === "Escape") setOpen(false);
-            }}
-            autocomplete="off"
-            spellcheck={false}
-          />
-          <Lnk press={() => void save()} disabled={props.acts.busy}>
-            Save
-          </Lnk>
-          <Lnk press={() => setOpen(false)}>Cancel</Lnk>
-          <span class="nt">One program&rsquo;s name or its path. Left empty, it is {agent.shown}&rsquo;s own.</span>
-        </>
-      ) : (
-        <>
-          <code>{agent.command}</code>
-          {props.can && (
-            <Lnk
-              press={() => {
-                props.acts.say(null);
-                setTyped(was);
-                setOpen(true);
-              }}
-            >
-              Change
-            </Lnk>
-          )}
-          <span class="nt">{agent.command_default ? "The command " + agent.shown + " comes with." : "Set by you."}</span>
-        </>
-      )}
-    </p>
-  );
-}
-
-/** One coding agent he may choose: its name, its command and what differs with it, all readable before he picks it. */
-function Choice(props: TabProps & { choice: AgentChoice; agent: AgentConfigured; first: boolean }) {
-  const { product } = props.data;
-  const { choice, agent } = props;
-  const used = choice.name === agent.name;
-  return (
-    <li class={used ? "agc on" : "agc"} data-agent={choice.name}>
-      <div class="sh">
-        <span class="pick" aria-hidden="true"></span>
-        <b>{choice.shown}</b>
-        {!used && <code>{choice.command}</code>}
-        {props.first && <span class="tag q">Provost&rsquo;s default</span>}
-        {used ? (
-          <span class="tag used">in use</span>
-        ) : (
-          props.can && (
-            <span class="r">
-              <button class="btn sm" type="button" disabled={props.acts.busy} onClick={() => void props.acts.run(() => change("change", { product: product.id, thing: product.id, agent: choice.name, rev: product.rev }))}>
-                Use {choice.shown}
-              </button>
-            </span>
-          )
-        )}
-      </div>
-      {used && <AgentCommand {...props} agent={agent} own={choice.command} />}
-      {choice.differs.length === 0 ? (
-        // The first is what the others are compared with: it has no difference to list, and says nothing.
-        !props.first && <p class="from">Nothing differs with it.</p>
-      ) : (
-        <>
-          <p class="from">What differs with it:</p>
-          <ul class="dif">
-            {choice.differs.map((line, i) => (
-              <li key={i}>
-                <Coded line={line} />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </li>
-  );
-}
-
-function AgentModel(props: TabProps) {
-  const { product } = props.data;
-  const was = product.agent_model ?? "";
-  const [typed, setTyped] = useState(was);
-  const model = typed.trim();
-  async function save() {
-    if (props.acts.busy || model === was) return;
-    const body = { product: product.id, thing: product.id, rev: product.rev };
-    await props.acts.run(() => change("change", model ? { ...body, agent_model: model } : { ...body, clear: ["agent_model"] }));
-  }
-  return (
-    <form class="agcmd" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <label class="k" for="agent-model">Model</label>
-      <input id="agent-model" class="in wide" value={typed} placeholder="Agent default" autocomplete="off" spellcheck={false}
-        disabled={!props.can || props.acts.busy} onInput={(e) => setTyped(e.currentTarget.value)} />
-      {props.can && model !== was && <button type="submit" class="btn sm" disabled={props.acts.busy}>Save model</button>}
-      <span class="nt">Leave blank for the agent’s default. Switching agents clears this choice.</span>
-    </form>
-  );
-}
-
-/** The coding agent the Product's sessions run on: each he may choose, the command, and back to Provost's default. */
 function Agent(props: TabProps) {
-  const { product, agent, agents } = props.data;
-  if (agent === undefined) return <p class="fine">This version of Provost doesn’t support choosing a coding agent.</p>;
-  const choices = agents ?? [];
-  const own = !!product.agent_model || !(agent.default && agent.command_default);
+  const { product, agent, profiles, agent_profile } = props.data;
+  const editor = useContext(ProfileEditor);
+  const [pending, setPending] = useState("");
+  if (!agent) return <p class="fine">This version of Provost doesn’t support choosing a coding agent.</p>;
+
+  const current = profiles?.find((item) => item.id === agent_profile);
+  const next = profiles?.find((item) => item.id === pending && item.id !== agent_profile);
+  const manage = withLine("/agents?for=" + encodeURIComponent(product.id), { v: props.line });
+  const program = /\s/.test(agent.command) ? '"' + agent.command + '"' : agent.command;
+  const command = current?.command ?? program + (product.agent_model ? " --model " + product.agent_model : "");
+  const target = { product: product.id, thing: product.id, rev: product.rev };
+
+  async function apply() {
+    if (!props.can || !next || props.acts.busy) return;
+    const ended = await props.acts.run(() => change("change", { ...target, agent_profile: next.id }));
+    if (ended !== "refused") setPending("");
+  }
+
   return (
-    <Section page={PAGE} name="agent" title="Current agent" fact={agentFact(agent) + (product.agent_model ? " · " + product.agent_model : "")}>
+    <Section page={PAGE} name="agent" title="Current agent" fact={agent.shown}>
       {props.locked}
-      <div class="card cf agents">
-        <p class="fine first">Changes apply to new sessions.</p>
+      <div class="agentSettings">
+        <div class="tools">
+          <code>{command}</code>
+          {profiles && !current && editor && !editor.draft && props.can && (
+            <button class="btn sm" type="button" disabled={editor.busy || props.acts.busy} onClick={() => {
+              editor.open({ name: "", command });
+              go(manage);
+            }}>Save as profile</button>
+          )}
+        </div>
+        {profiles ? (
+          <>
+            <div class="tools">
+              <ProfilePicker
+                profiles={profiles}
+                value={pending || current?.id || ""}
+                manage={manage}
+                disabled={!props.can || props.acts.busy}
+                onChange={(id) => { setPending(id); props.acts.say(null); }}
+              />
+              {props.can && next && (
+                <>
+                  <code>{next.command}</code>
+                  <button class="btn" type="button" disabled={props.acts.busy} onClick={() => void apply()}>Apply profile</button>
+                </>
+              )}
+            </div>
+            {props.can && <p class="fine">Changes apply to new sessions for this Product. Resumed sessions keep their original agent.</p>}
+          </>
+        ) : (
+          <p class="fine">Update Provost to choose an Agent profile for this Product.</p>
+        )}
         {product.billing && (
-          <div class="agcmd">
-            <label class="k" for="agent-billing">Payment</label>
-            <select class="in" id="agent-billing" value={product.billing} disabled={!props.can || props.acts.busy}
-              onChange={(event) => {
-                const billing = event.currentTarget.value === "subscription" ? "subscription" : "metered";
-                void props.acts.run(() => change("change", { product: product.id, thing: product.id, rev: product.rev, billing }));
-              }}>
-              <option value="subscription">Subscription</option>
-              <option value="metered">Pay as you go</option>
-            </select>
-            <span class="nt">{product.billing === "subscription" ? "Sign in with your plan. Provost waits and retries when usage resets." : "Provost tracks reported or estimated usage costs."}</span>
-          </div>
+          <>
+            <div class="agentField payment">
+              <label for="agent-billing">Payment</label>
+              <select class="in" id="agent-billing" value={product.billing} disabled={!props.can || props.acts.busy}
+                onChange={(event) => {
+                  const billing = event.currentTarget.value === "subscription" ? "subscription" : "metered";
+                  void props.acts.run(() => change("change", { ...target, billing }));
+                }}>
+                <option value="subscription">Subscription</option>
+                <option value="metered">Pay as you go</option>
+              </select>
+            </div>
+            <p class="fine">{product.billing === "subscription" ? "Provost waits and retries when your plan’s usage resets." : "Provost tracks reported or estimated usage costs."}</p>
+          </>
         )}
-        {product.agent_model !== undefined && (
-          <AgentModel key={agent.name + "/" + product.agent_model} {...props} />
-        )}
-        <ul class="agl">
-          {choices.map((choice, i) => (
-            <Choice key={choice.name} {...props} choice={choice} agent={agent} first={i === 0} />
-          ))}
-        </ul>
-        {/* A tool set by another hand that this list does not hold is still said, with its command. */}
-        {!choices.some((choice) => choice.name === agent.name) && <AgentCommand {...props} agent={agent} own="" />}
         <Said acts={props.acts} />
-        {props.can && own && (
-          <p class="acts">
-            <Lnk press={() => void props.acts.run(() => change("change", { product: product.id, thing: product.id, clear: ["agent"], rev: product.rev }))} disabled={props.acts.busy}>
-              Back to Provost&rsquo;s default
-            </Lnk>
-          </p>
-        )}
       </div>
     </Section>
   );
@@ -987,7 +883,7 @@ function View(props: PageProps<Configure>) {
   const titles: Partial<Record<TabKey, string>> = {
     budget: "Budget and dates",
     stands: "Standing instructions",
-    agent: "Coding agent",
+    agent: "Agent profiles",
     documents: "Documents",
   };
   return (
@@ -1009,7 +905,7 @@ function View(props: PageProps<Configure>) {
       ) : tab === "stands" ? (
         <Stands key="stands" {...share} />
       ) : tab === "agent" ? (
-        <Agent key="agent" {...share} />
+        <Agent key={data.product.id + "/" + data.agent_profile} {...share} />
       ) : tab === "documents" ? (
         <OtherDocs key="documents" page={PAGE} name="documents" title="Files" product={data.product.id} line={line} zone={data.frame.zone} can={!locked} selected={query.get("doc")} none="No documents yet." stamp={data.frame.change} />
       ) : (

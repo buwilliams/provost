@@ -101,13 +101,13 @@ describe("Open its session, on a run's page", () => {
   it("a run at work: no button; the words to halt it first, with Halt beside them", () => {
     render(<runPage.View data={runRead()} route={parse("/p/lantern/run/RUN-7", "")} again={nothing} />, root);
     expect(root.querySelector("button.openclaude")).toBeNull();
-    expect(text(".hd-r .oc.why")).toEqual(["Halt this Run before opening its session."]);
-    expect(root.querySelectorAll(".hd-r .oc.why + button.halt").length).toBe(1);
+    expect(text(".hd-r .oc.why")).toEqual(["Stop this Run before opening its session."]);
+    expect(root.querySelectorAll(".hd-r .oc.why + button.stopRun").length).toBe(1);
   });
 
   it("a run stopped where it was (a budget reached) is not said to be at work", () => {
     render(<OpenSession run={run(7, { state: "paused", waiting_for: "product_cap", can: { halt: true, open_session: false, open_session_why: "live" } })} />, root);
-    expect(text(".oc.why")).toEqual(["Halt this Run before opening its session."]);
+    expect(text(".oc.why")).toEqual(["Stop this Run before opening its session."]);
   });
 
   it("a run that worked on another machine: its session is there", () => {
@@ -129,10 +129,10 @@ describe("Open its session, on a run's page", () => {
   });
 
   it("the kernel's refusal to open one (it went live meanwhile) is shown in its words", async () => {
-    vi.stubGlobal("fetch", taking(() => ({ status: 400, body: { error: { code: "invalid", message: "RUN-5 is still going. Halt it first, then open its session.", detail: { reason: "live" } } } })).fetch);
+    vi.stubGlobal("fetch", taking(() => ({ status: 400, body: { error: { code: "invalid", message: "RUN-5 is still going. Stop it first, then open its session.", detail: { reason: "live" } } } })).fetch);
     render(<OpenSession run={ended(5, "finished")} />, root);
     root.querySelector<HTMLButtonElement>("button.openclaude")!.click();
-    await vi.waitFor(() => expect(text(".oc .err")).toEqual(["RUN-5 is still going. Halt it first, then open its session."]));
+    await vi.waitFor(() => expect(text(".oc .err")).toEqual(["RUN-5 is still going. Stop it first, then open its session."]));
   });
 });
 

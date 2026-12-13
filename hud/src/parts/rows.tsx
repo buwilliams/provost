@@ -2,7 +2,7 @@
 // A row is a real link to the address the kernel gave it. Nothing is worked out here.
 
 import type { CheckRow, FeatureRow, Id, TaskRow } from "../api";
-import { stampOf } from "../format";
+import { stampOf, workNote } from "../format";
 import { compareHref, parse } from "../router";
 import { VariationsTag } from "./lines";
 import "./parts.css";
@@ -156,7 +156,7 @@ export function TaskTable(props: { rows: TaskRow[]; label: string; by: Id | null
         </td>
         <td data-name="Task">{row.name}</td>
         <td data-name="Loop" class="q">{row.loop ?? ""}</td>
-        <td data-name="Result">{row.result ?? ""}</td>
+        <td data-name="Result">{workNote(row.result ?? "")}</td>
         <td class="ch">{here ? "" : "›"}</td>
       </tr>
     );

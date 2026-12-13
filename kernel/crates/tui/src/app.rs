@@ -938,7 +938,7 @@ impl App {
         LiveView {
             product: at.product.clone(),
             every: name == RouteName::Products,
-            products: matches!(name, RouteName::Products | RouteName::Tokens | RouteName::Machines | RouteName::Agents),
+            products: matches!(name, RouteName::Products | RouteName::Tokens | RouteName::Machines | RouteName::Agents | RouteName::EmergencyStop),
             runs: matches!(name, RouteName::Product | RouteName::Feature | RouteName::Task | RouteName::Leaving),
             machines: matches!(name, RouteName::Product | RouteName::Machines | RouteName::Leaving | RouteName::Limits),
             terminals: matches!(name, RouteName::Product | RouteName::Terminals | RouteName::Leaving),
@@ -1764,7 +1764,11 @@ impl App {
         }
 
         let status = match &self.shown {
-            Some(shown) if !shown.frame.at("banner").is_null() => Some(status::product(&shown.frame, shown.frame.text("zone").unwrap_or("UTC"), self.live, width)),
+            Some(shown) if !shown.frame.at("banner").is_null() => {
+                let overview = shown.place.name == RouteName::Product && self.stack.top().sub.is_empty()
+                    && shown.place.hash.is_empty() && shown.data.at("page").at("work").at("overview").has("text");
+                Some(status::product_line(&shown.frame, shown.frame.text("zone").unwrap_or("UTC"), self.live, width, overview))
+            }
             Some(_) => Some(status::glance(&self.glance, self.live, width)),
             None => None,
         };

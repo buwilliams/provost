@@ -1,6 +1,4 @@
-// His commands over what runs: Halt on a run (on the Product's Runs tab), and Pause, Resume and "Halt everything
-// here" on a Product (in the one Menu), each posted as the contract says, once, and the page read again after it.
-
+// A single Run can be stopped on its detail page. Product-wide actions live on Overview.
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page as productPage } from "../src/pages/Product";
@@ -25,20 +23,22 @@ const press = (selector: string) => root.querySelector<HTMLButtonElement>(select
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RUNS = parse("/p/lantern", "?tab=runs");
 
-/** The Product's own entries of the one Menu, drawn alone, as the frame draws them under "Here". */
-function settings(data: ReturnType<typeof productPlace>, again: () => void) {
-  render(<productPage.View data={data} route={parse("/p/lantern", "?tab=settings")} again={again} />, root);
+function overview(data: ReturnType<typeof productPlace>, again: () => void) {
+  render(<productPage.View data={data} route={parse("/p/lantern", "")} again={again} />, root);
 }
 
 
-describe("Halt on a run", () => {
+describe("Stop Run", () => {
   it("posts halt with the Product and the run, with a fresh key, and reads the page again", async () => {
     const k = taking(() => ({ status: 200, body: { halted: ["RUN-7"], terminals: [], held: false, devs_left_up: 0 } }));
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
     render(<productPage.View data={productPlace({ runs: [run(7), ended(5, "finished")] })} route={RUNS} again={again} />, root);
-    expect(root.querySelectorAll("button.halt").length).toBe(1);
-    press("button.halt");
+    expect(root.querySelector(".runs td button")).toBeNull();
+    expect(k.calls).toHaveLength(0);
+    render(<runPage.View data={runRead({ run: run(7) })} route={parse("/p/lantern/run/RUN-7", "")} again={again} />, root);
+    expect(root.querySelector("button.stopRun")?.textContent).toBe("Stop Run");
+    press("button.stopRun");
     await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(1));
     expect(k.calls.length).toBe(1);
     expect([k.calls[0]!.method, k.calls[0]!.url]).toEqual(["POST", "/api/halt"]);
@@ -51,29 +51,29 @@ describe("Halt on a run", () => {
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
     render(<runPage.View data={runRead({ run: run(8, { product: { id: "quill", name: "Quill", href: "/p/quill" } }) })} route={parse("/p/quill/run/RUN-8", "")} again={again} />, root);
-    press(".hd-r button.halt");
+    press(".hd-r button.stopRun");
     await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(1));
     expect(k.calls[0]!.body).toEqual({ product: "quill", run: "RUN-8" });
   });
 
   it("shows the kernel's words when it is refused, and does not read again", async () => {
-    const k = taking(() => ({ status: 403, body: { error: { code: "not_allowed", message: "Only you may halt a run.", detail: {} } } }));
+    const k = taking(() => ({ status: 403, body: { error: { code: "not_allowed", message: "Only you may stop a Run.", detail: {} } } }));
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
-    render(<productPage.View data={productPlace({ runs: [run(7)] })} route={RUNS} again={again} />, root);
-    press("button.halt");
-    await vi.waitFor(() => expect(root.querySelector(".runs.bare .err")?.textContent).toBe("Only you may halt a run."));
+    render(<runPage.View data={runRead({ run: run(7) })} route={parse("/p/lantern/run/RUN-7", "")} again={again} />, root);
+    press("button.stopRun");
+    await vi.waitFor(() => expect(root.querySelector(".err")?.textContent).toBe("Only you may stop a Run."));
     expect(again).not.toHaveBeenCalled();
   });
 });
 
-describe("Pause, Resume and Halt", () => {
+describe("Pause and Resume on Overview", () => {
   async function pressed(hold: "none" | "paused" | "halted", selector: string, running = 1) {
     const k = taking(() => ({ status: 200, body: { change: 143, halted: [], terminals: [], held: true, devs_left_up: 0 } }));
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
-    settings(productPlace({ work: work({ hold, running }) }), again);
-    press(".workActions " + selector);
+    overview(productPlace({ work: work({ hold, running }) }), again);
+    press(".workStatus " + selector);
     await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(1));
     expect(k.calls.length).toBe(1);
     expect(k.calls[0]!.method).toBe("POST");
@@ -99,25 +99,45 @@ describe("Pause, Resume and Halt", () => {
     expect([call.url, call.body]).toEqual(["/api/pause", { product: "lantern" }]);
   });
 
-  it("Halt posts halt with the Product alone", async () => {
-    const call = await pressed("none", "button.haltall");
-    expect([call.url, call.body]).toEqual(["/api/halt", { product: "lantern" }]);
+  it("shows exactly the kernel status and suggested action, even when the local counts are ambiguous", () => {
+    for (const [text, action, control] of [
+      ["Pausing. Waiting for the remote machine to confirm.", "resume", "Resume"],
+      ["Resuming. Waiting for the remote machine to confirm.", "pause", "Pause"],
+      ["Work is waiting for your answer.", "needs", "Needs you"],
+      ["Subscription limit reached. Work retries automatically at 14:00.", null, null],
+      ["All planned work is complete.", null, null],
+    ] as const) {
+      overview(productPlace({ work: work({ overview: { text, action }, running: 2, subscription_wait: "Old wait" }) }), () => {});
+      expect(root.querySelector(".workStatus [role=status]")?.textContent).toBe(text);
+      expect(root.querySelector(".workStatus button,.workStatus a")?.textContent ?? null).toBe(control);
+      expect(root.textContent).not.toContain("Old wait");
+      if (action === "needs") {
+        expect(root.querySelector(".workStatus a")?.getAttribute("href")).toBe("/p/lantern?tab=needs");
+        expect(root.querySelector(".requestSummary")).toBeNull();
+      }
+    }
   });
 
-  it("offers Pause whenever the work is not held, the halt only while runs are going, nothing to start the work, and no second halt once it is held at his word", () => {
-    const buttons = (hold: "none" | "paused" | "halted", running: number) => {
-      settings(productPlace({ work: work({ hold, running }) }), () => {});
-      return [...root.querySelectorAll(".workActions button.go")].map((b) => b.textContent);
-    };
-    expect(buttons("none", 1)).toEqual(["Pause", "Halt"]);
-    expect(buttons("none", 0)).toEqual(["Pause"]);
-    expect(buttons("paused", 1)).toEqual(["Resume", "Halt"]);
-    expect(buttons("paused", 0)).toEqual(["Resume"]);
-    expect(buttons("halted", 0)).toEqual(["Resume"]);
-    // None of them is on the page any more, on any tab.
-    for (const tab of ["", "?tab=outcomes", "?tab=releases", "?tab=features", "?tab=runs"]) {
-      render(<productPage.View data={productPlace({ work: work({ running: 1 }) })} route={parse("/p/lantern", tab)} again={() => {}} />, root);
-      expect(root.querySelector("button.pause, button.resume, button.haltall")).toBeNull();
+  it("leads to the relevant budget, limit or Release due date on this variation", () => {
+    const release = { id: "REL-2", name: "Shelves", href: "/p/lantern/r/REL-2" };
+    for (const [action, short, label, href] of [
+      ["budget", { what: "product_cap", release: null }, "Review budget", "/p/lantern?v=4#budget"],
+      ["budget", { what: "product_cap", release }, "Review budget", "/p/lantern/r/REL-2?v=4#budget"],
+      ["due", { what: "due", release }, "Review date", "/p/lantern/r/REL-2?v=4#budget"],
+      ["limit", { what: "stretch_limit", release: null }, "Review limit", "/p/lantern/limits?v=4"],
+    ] as const) {
+      const data = productPlace({ work: work({ overview: { text: "Paused.", action }, short }) });
+      render(<productPage.View data={data} route={parse("/p/lantern", "?v=4")} again={() => {}} />, root);
+      const link = root.querySelector(".workStatus a");
+      expect([link?.textContent, link?.getAttribute("href")]).toEqual([label, href]);
+      expect(root.querySelector(".workStatus button")).toBeNull();
+    }
+  });
+
+  it("keeps Product controls off the other tabs", () => {
+    for (const tab of ["settings", "outcomes", "releases", "features", "runs"]) {
+      render(<productPage.View data={productPlace({ work: work({ running: 1 }) })} route={parse("/p/lantern", "?tab=" + tab)} again={() => {}} />, root);
+      expect(root.querySelector("button.pause, button.resume, button.stopAll, button.stopRun")).toBeNull();
     }
   });
 
@@ -125,9 +145,9 @@ describe("Pause, Resume and Halt", () => {
     const k = taking(() => ({ status: 503, body: { error: { code: "read_only", message: "This Product can only be read here.", detail: {} } } }));
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
-    settings(productPlace({ work: work({ running: 1 }) }), again);
-    press(".workActions button.pause");
-    await vi.waitFor(() => expect(root.querySelector(".workActions .err")?.textContent).toBe("This Product can only be read here."));
+    overview(productPlace({ work: work({ running: 1 }) }), again);
+    press(".workStatus button.pause");
+    await vi.waitFor(() => expect(root.querySelector(".workStatus .err")?.textContent).toBe("This Product can only be read here."));
     expect(again).not.toHaveBeenCalled();
   });
 });

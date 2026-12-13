@@ -388,7 +388,7 @@ pub(crate) mod testing {
 
     /// A screen as plain lines, top to bottom: what it says, its refusal (`× …`), its text, its items
     /// (` 1 Label · note`, a section's name on a line of its own, the line under an item indented), then its
-    /// acts (`h Halt`).
+    /// acts (`s Stop Run`).
     pub fn lines_of(screen: &crate::pages::Screen) -> Vec<String> {
         use crate::menu::{plain, Body, Row};
         let mut lines: Vec<String> = screen.says.iter().map(|line| plain(line)).collect();

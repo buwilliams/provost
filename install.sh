@@ -192,10 +192,10 @@ choose_agent() {
     break
   done
   if (umask 077; set -C; mkdir -p "$home_dir" && printf '{"agent":"%s","billing":"%s"}\n' "$selected" "$billing" >"$home_dir/settings.json"); then
-    say "Default saved. Choose the agent and model for each Product in Configure."
+    say "Default saved. Use Agent profiles to choose an agent and model for each Product."
     command -v "$selected" >/dev/null 2>&1 || say "Install $selected and sign in before starting work."
   else
-    say "Could not save a default. Choose the agent when making a Product."
+    say "Could not save a default. Choose an Agent profile when making a Product."
   fi
 }
 

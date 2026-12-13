@@ -179,6 +179,135 @@ fn a_line_moved_to_a_second_runner_runs_its_task_there_and_is_moved_back() {
 }
 
 #[test]
+fn remote_pause_freezes_and_resumes_the_same_processes_and_keeps_conversation_open() {
+    let mut world = world();
+    pebble(&world, &["fake: child"]);
+    world.owner("limit", json!({ "product": PEBBLE, "stall_minutes": 1 })).unwrap();
+    world.go();
+    let (loft, _, secret) = make_loft(&world);
+    world.owner("limit", json!({ "machine": loft, "memory_floor_mb": 1, "disk_floor_mb": 1 })).unwrap();
+    let _far = start_loft(&world, &secret, tuning(&world));
+    world.owner("move", json!({ "product": PEBBLE, "machine": loft })).unwrap();
+    let run = worker_at_work(&world, Some(&loft));
+    world.wait("the group and its detached helper", || world.stream(&run).iter().any(|line| line.contains("I started two children")));
+    let children = std::fs::read_to_string(loft_home(&world).join("work/pebble/line-1/.git/fake-children")).unwrap();
+    let children: Vec<i32> = children.split_whitespace().map(|pid| pid.parse().unwrap()).collect();
+    assert_eq!(children.len(), 2);
+    let detail = || world.owner("run", json!({"product":PEBBLE, "run":run})).unwrap()["run"].clone();
+    let paused = || children.iter().all(|pid| process_stopped(*pid));
+    world.owner("pause", json!({"product":PEBBLE})).unwrap();
+    world.wait("the loft's acknowledgement and both children to freeze", || world.row(&run)["state"] == "paused" && paused());
+    let row = detail();
+    assert_eq!((&row["state"], &row["waiting_for"]), (&json!("paused"), &json!("pause")));
+    let page = world.owner("place", json!({"product":PEBBLE})).unwrap();
+    assert_eq!(page["page"]["work"]["running"], 0);
+    assert_eq!(page["page"]["work"]["overview"]["text"], "Paused by you.");
+
+    // Stay paused for longer than twice the stall limit. The remote keeps
+    // polling and the owner can ask a question in the meantime.
+    world.tick(3 * 60_000);
+    let reply = world.owner("say", json!({"product":PEBBLE, "about":PEBBLE, "text":"Is the first throw on DEV yet?"})).unwrap();
+    let turn = world.ended(reply["thing"]["turn"]["run"].as_str().unwrap());
+    assert_eq!((turn.kind, turn.end.unwrap().how), (RunKind::Conversation, RunHow::Finished));
+    world.wait("new heartbeat after advancing the clock", || world.row(&run)["state"] == "paused");
+    assert!(paused() && !world.run(&run).ended());
+    assert_eq!(world.runs().len(), 2, "only the original session and the reply");
+    world.owner("resume", json!({"product":PEBBLE})).unwrap();
+    world.wait("the same child processes to continue", || children.iter().all(|pid| process_alive(*pid) && !process_stopped(*pid)));
+    world.wait("the resumed session to be heard", || world.row(&run)["state"] == "running");
+    let resumed = detail();
+    assert_eq!(resumed["state"], "running");
+    assert!(resumed.get("warning").is_none(), "{resumed}");
+    assert_eq!(world.run(&run).attempts, 1);
+
+    world.owner("pause", json!({"product":PEBBLE})).unwrap();
+    world.wait("the second pause", paused);
+    world.owner("halt", json!({"product":PEBBLE})).unwrap();
+    world.wait("the frozen group and detached helper to end", || children.iter().all(|pid| !process_alive(*pid)));
+    assert_eq!(world.run(&run).end.unwrap().how, RunHow::Halted);
+}
+
+#[test]
+fn remote_pause_repeats_until_confirmed_and_an_old_confirmation_expires() {
+    let mut world = world();
+    pebble(&world, &["fake: work"]);
+    world.go();
+    let (loft, _, secret) = make_loft(&world);
+    // Speak the runner protocol directly to lose specific replies.
+    let poll = |runs: Value| world.front.runner_hello(&secret, json!({"version":env!("CARGO_PKG_VERSION"), "runs":runs})).unwrap();
+    poll(json!([]));
+    world.owner("move", json!({"product":PEBBLE, "machine":loft})).unwrap();
+    world.wait("the first offer of work", || !poll(json!([]))["start"].as_array().unwrap().is_empty());
+    let run = world.runs().into_iter().find(|run| run.machine.as_deref() == Some(&loft) && !run.ended()).unwrap();
+    world.owner("pause", json!({"product":PEBBLE})).unwrap();
+    assert_eq!(poll(json!([]))["start"], json!([]), "a lost start should not be repeated during a pause");
+    world.tick(1_000);
+    world.owner("resume", json!({"product":PEBBLE})).unwrap();
+    assert_eq!(poll(json!([]))["start"][0]["run"]["id"], run.id);
+    let report = |paused: bool| poll(json!([{"product":PEBBLE, "run":run.id, "attempt":run.attempts, "state":"working", "paused":paused.then_some("pause")}]));
+    let overview = || world.owner("place", json!({"product":PEBBLE})).unwrap()["page"]["work"]["overview"]["text"].clone();
+    report(false);
+    world.tick(1_000);
+    let answer = world.owner("pause", json!({"product":PEBBLE, "after_current":true})).unwrap();
+    assert_eq!(answer["goes_on"], json!([run.id]));
+    assert!(report(false).get("pause").is_none(), "the current session is allowed to finish");
+    assert_eq!(overview(), "Finishing current work. Nothing new will start.");
+    world.owner("resume", json!({"product":PEBBLE})).unwrap();
+
+    world.tick(1_000);
+    world.owner("pause", json!({"product":PEBBLE})).unwrap();
+    for _ in 0..2 {
+        assert_eq!(report(false)["pause"][0]["reason"], "pause");
+        assert_eq!(overview(), "Pausing. Waiting for the remote machine to confirm.");
+    }
+    assert!(report(true).get("pause").is_none());
+    assert_eq!(overview(), "Paused by you.");
+    world.tick(13_000);
+    assert_eq!(overview(), "Pausing. Waiting for the remote machine to confirm.");
+    world.wait("a fresh acknowledgement", || { report(true); overview() == "Paused by you." });
+    world.owner("resume", json!({"product":PEBBLE})).unwrap();
+    for _ in 0..2 {
+        assert_eq!(report(true)["pause"][0].get("reason"), Some(&Value::Null));
+        assert_eq!(overview(), "Resuming. Waiting for the remote machine to confirm.");
+    }
+    assert!(report(false).get("pause").is_none());
+    assert_eq!(world.row(&run.id)["state"], "running");
+
+    // A process that exited between polls must not be retried during a hold.
+    world.tick(1_000);
+    world.owner("pause", json!({"product":PEBBLE})).unwrap();
+    let gone = || poll(json!([{"product":PEBBLE, "run":run.id, "attempt":run.attempts, "state":"gone", "exit":1}]));
+    assert_eq!(gone()["start"], json!([]));
+    world.owner("resume", json!({"product":PEBBLE})).unwrap();
+    assert_eq!(gone()["start"][0]["attempt"], run.attempts + 1);
+    world.owner("halt", json!({"product":PEBBLE})).unwrap();
+}
+
+#[test]
+fn a_budget_reached_while_remote_work_is_running_stops_it_until_the_limit_is_raised() {
+    let mut world = world();
+    pebble(&world, &["fake: spend 0.70"]);
+    world.owner("give", json!({"product":PEBBLE, "what":"figure", "parts":[{"label":"Model","kind":"model","cents":4940}]})).unwrap();
+    world.tick(1_000);
+    world.go();
+    let (loft, _, secret) = make_loft(&world);
+    world.owner("limit", json!({"machine":loft, "memory_floor_mb":1, "disk_floor_mb":1})).unwrap();
+    let _far = start_loft(&world, &secret, tuning(&world));
+    world.owner("move", json!({"product":PEBBLE,"machine":loft})).unwrap();
+    let run = worker_at_work(&world, Some(&loft));
+    world.wait("the interim cost to hold its process", || world.row(&run)["waiting_for"] == "product_cap");
+    assert_eq!(world.run(&run).cost_cents, Some(70));
+    let reached = || world.front.read(PEBBLE, |store| Ok(store.record().copy().rows(1)?.asks)).unwrap()
+        .into_iter().filter(|ask| ask.kind == "reached" && ask.state == AskState::Open).count();
+    assert_eq!(reached(), 1);
+    world.owner("change", json!({"product":PEBBLE, "thing":"REL-1", "cap_cents":6000})).unwrap();
+    world.wait("the limit to clear and process to resume", || world.row(&run)["state"] == "running" && reached() == 0);
+    assert_eq!(world.run(&run).attempts, 1);
+    world.owner("halt", json!({"product":PEBBLE})).unwrap();
+    world.wait("the process to end", || carrying(&world.run(&run).session) == 0);
+}
+
+#[test]
 fn a_runner_that_stops_is_not_heard_then_lost_and_heard_again_or_moved_here_answers_the_ask() {
     let mut world = world();
     pebble(&world, &["fake: stall"]);
@@ -257,6 +386,9 @@ fn a_runner_that_cannot_reach_the_kernel_ends_its_runs_itself_and_a_struck_token
     let session = world.run(&run).session;
     world.wait("its process on the loft", || carrying(&session) >= 1);
 
+    // A frozen process must still be cleaned up if its runner loses contact.
+    world.owner("pause", json!({"product":PEBBLE})).unwrap();
+    world.wait("the loft to acknowledge the pause", || world.row(&run)["state"] == "paused");
     // He strikes the runner's token: the kernel answers that runner no more, and the machine is ended.
     world.owner("token", json!({ "act": "strike", "id": token })).expect("the token is struck");
     let began = Instant::now();
@@ -314,9 +446,12 @@ fn a_runner_of_another_version_is_refused_and_shown_and_its_token_does_nothing_e
     pebble(&world, &["fake: work"]);
     world.go();
     let (loft, _, secret) = make_loft(&world);
-    let _far = start_loft(&world, &secret, FarTuning { version: "0.0.0-another".to_owned(), ..tuning(&world) });
+    // The last version without pause acknowledgements would ignore the
+    // instruction and continue working. It must be refused before any starts.
+    let _far = start_loft(&world, &secret, FarTuning { version: "0.7.0".to_owned(), ..tuning(&world) });
     world.wait("the refusal to show", || machine_row(&world, &loft)["state"] == "refused_version");
-    assert_eq!(machine_row(&world, &loft)["version"], "0.0.0-another");
+    assert_eq!(machine_row(&world, &loft)["version"], "0.7.0");
+    assert!(world.runs().is_empty());
 
     // A runner's token makes the runner's two calls and nothing else; and nothing else makes them.
     let origin = world.front.settings().origin.clone();

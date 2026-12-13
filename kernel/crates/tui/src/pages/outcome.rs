@@ -13,13 +13,12 @@
 //!  5 Variations (0)
 //!  6 History
 //!  7 Provost Agent
-//! h Halt
 //! 1-7 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
 //! Its screens: `""` (the above); `"features"` (its Features, a section for each Release; `a` makes one in
 //! this Outcome: `"new:feature"`); `"doc"` and `"doc:edit"` (its document, read and edited); `"lines…"` (the
-//! Variations part). Its act: `h` "Halt what runs here", which asks first.
+//! Variations part).
 
 use super::{Ask, Cx, Effect, Item, Letter, LetterAct, Page, Press, Row, Screen, SAY};
 use crate::client::Refusal;
@@ -29,7 +28,7 @@ use crate::parts::doc::Doc;
 use crate::parts::lines::{self, Lines};
 use crate::parts::newthing::NewThing;
 use crate::parts::runs::Runs;
-use crate::parts::{head, rows, work};
+use crate::parts::{head, rows};
 use crate::place::Place;
 use crate::words::frame as words;
 use serde_json::{json, Value};
@@ -40,15 +39,11 @@ pub struct Outcome {
     doc: Doc,
     /// The runs of its Features and their Tasks.
     runs: Runs,
-    /// "Halt what runs here" is in flight.
-    busy: bool,
-    /// The kernel's refusal of it, in its words.
-    refusal: Option<String>,
 }
 
 pub fn page(place: &Place) -> Box<dyn Page> {
     let add = NewThing::new("feature", json!({ "outcome": place.thing.clone().unwrap_or_default() }));
-    Box::new(Outcome { lines: Lines::default(), add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()), busy: false, refusal: None })
+    Box::new(Outcome { lines: Lines::default(), add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()) })
 }
 
 /// Its acceptance test, in two words, beside its Features.
@@ -116,10 +111,7 @@ impl Outcome {
         if let Some(evidence) = page.at("acceptance").text("name") {
             screen = screen.say(format!("Latest evidence · {evidence}"));
         }
-        if frame.at("banner").at("product").i("running") > 0 && !locked(frame) {
-            screen = screen.act(LetterAct::new(Letter::H, "Halt", Press::act("Halt what runs here", "work:halt-under").off(self.busy)).confirm("Halt what runs here: stop every agent under this Outcome now; the rest of the Product goes on."));
-        }
-        screen.refused(self.refusal.as_ref())
+        screen
     }
 
     /// Its Features, a section for each Release in the order of their numbers; those in no Release come last.
@@ -183,17 +175,7 @@ impl Page for Outcome {
             .or_else(|| self.add.press(act, Some(product)))
             .or_else(|| self.runs.press(act, product, cx.place.line))
             .or_else(|| self.doc.press(act, product, page.at("doc"), cx.place.line));
-        if let Some(effects) = pressed {
-            return effects;
-        }
-        match work::effect(act, Some(product), thing) {
-            Some(change) if !self.busy => {
-                self.busy = true;
-                self.refusal = None;
-                vec![change]
-            }
-            _ => Vec::new(),
-        }
+        pressed.unwrap_or_default()
     }
 
     fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, cx: &Cx) -> Vec<Effect> {
@@ -201,20 +183,7 @@ impl Page for Outcome {
         let product = product_of(cx.frame).map_or("", |product| product.0);
         let acts = lines::acts_of(cx, false);
         let taken = self.lines.answered(tag, &answer, acts.as_ref()).or_else(|| self.add.answered(tag, &answer)).or_else(|| self.runs.answered(tag, &answer)).or_else(|| self.doc.answered(tag, &answer, product, page.at("doc"), cx.place.line));
-        if let Some(effects) = taken {
-            return effects;
-        }
-        if tag != work::TAG {
-            return Vec::new();
-        }
-        self.busy = false;
-        match answer {
-            Ok(_) => vec![Effect::Again],
-            Err(refusal) => {
-                self.refusal = Some(refusal.message);
-                Vec::new()
-            }
-        }
+        taken.unwrap_or_default()
     }
 
     fn text(&mut self, id: &str) -> Option<&mut TextBox> {

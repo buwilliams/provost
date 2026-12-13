@@ -4,7 +4,7 @@
 import { useState } from "preact/hooks";
 import { read } from "../api";
 import type { DidRow, Offer, Place, ReplyRow, SayRow, TakenBack, ThingLink } from "../api";
-import { stampOf } from "../format";
+import { stampOf, workNote } from "../format";
 import { go, withLine } from "../router";
 
 /** How a thing is named in a line: a Product by its name, an ask as "this one thing", anything else by its number. */
@@ -29,6 +29,7 @@ export function sayMeta(say: SayRow, zone: string, inAsk: boolean): string {
 }
 
 const DID: Record<string, string> = {
+  halt: "Stopped",
   make: "Made",
   change: "Changed",
   move: "Moved",
@@ -46,7 +47,8 @@ export function didVerb(row: DidRow): string {
 /** The field that moved, where one did: "due: 2026-03-30 → 2026-03-20". */
 export function didField(row: DidRow): string | null {
   if (row.field === null) return null;
-  return row.field + ": " + (row.from === null ? (row.to ?? "changed") : row.from + " → " + (row.to ?? "none"));
+  const field = row.field === "halted" ? "stopped" : row.field;
+  return field + ": " + (row.from === null ? workNote(row.to ?? "changed") : workNote(row.from) + " → " + workNote(row.to ?? "none"));
 }
 
 const PLACED: Record<ReplyRow["intervention"], string | null> = {

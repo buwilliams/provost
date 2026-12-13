@@ -20,6 +20,16 @@ impl ZoneDays {
         self.zone.name()
     }
 
+    /// Use the installation clock. Do not guess which occurrence of a repeated hour was meant.
+    pub(crate) fn local_minute(&self, value: &str) -> Option<Ms> {
+        let local = NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M").ok()?;
+        self.zone.from_local_datetime(&local).single().map(|time| time.timestamp_millis())
+    }
+
+    pub(crate) fn local_time(&self, at: Ms, format: &str) -> Option<String> {
+        self.zone.timestamp_millis_opt(at).single().map(|t| t.format(format).to_string())
+    }
+
     /// The first instant of a day. Where the clocks jump over midnight, the
     /// first instant that exists that day.
     fn first_instant(&self, day: NaiveDate) -> Option<Ms> {

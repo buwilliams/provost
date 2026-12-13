@@ -597,7 +597,7 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
               <p class="fine said spent" role="status">
                 The budget of {spent.release} is spent.{" "}
                 {halted
-                  ? "The work is halted too, and while it is, Provost does not answer you here."
+                  ? "Work is also stopped. Resume it from Overview to get a reply."
                   : "The agents' work has stopped; Provost still answers you here, and what each answer costs is counted."}{" "}
                 Raise {halted ? "the budget" : "it"} on the {spent.own ? "Product's" : "Release's"} page, under{" "}
                 <a class="go" href={spent.href}>

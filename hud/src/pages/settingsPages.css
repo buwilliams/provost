@@ -16,7 +16,6 @@
 .limitsPage .boxes .row,.limitsPage .boxes label{flex-wrap:wrap}
 .limitsPage .lmt p.fixed .btn{margin-left:10px}
 .main p.verdict{margin:0 0 18px;font-size:16px}
-.main .workControls{margin-top:14px}
 .outside .secb .cg{grid-template-columns:repeat(auto-fit,minmax(min(355px,100%),1fr))}
 .outside .drop .ta{width:100%;min-width:0}
 @media(max-width:700px){

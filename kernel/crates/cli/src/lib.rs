@@ -137,6 +137,12 @@ fn send_kept(queue: &Queue, kernel: &Kernel) -> Result<bool, String> {
 
 /// The command line. `words` are what followed `provost`. Answers the exit code.
 pub fn run(words: &[String]) -> u8 {
+    run_with_owner(words, |_, _| None)
+}
+
+/// The full binary also has the owner's signed-in client for Agent profiles.
+/// Never borrow that session when invoked with an agent token, even an empty one.
+pub fn run_with_owner(words: &[String], owner: impl FnOnce(&str, &serde_json::Map<String, Value>) -> Option<Result<Value, String>>) -> u8 {
     let matches = match tree().try_get_matches_from(std::iter::once("provost".to_owned()).chain(words.iter().cloned())) {
         Ok(matches) => matches,
         Err(error) => {
@@ -157,6 +163,13 @@ pub fn run(words: &[String]) -> u8 {
     let name = asked.spec.name;
     if name == "commands" {
         return if print(&list()) && said("ok commands") { DONE } else { NOT_DONE };
+    }
+    if std::env::var_os("PROVOST_TOKEN").is_none()
+        && let Some(result) = owner(name, &asked.input) {
+        return match result {
+            Ok(answer) => if print(&format!("{}\n", pretty(&answer))) && said(&format!("ok {name}")) { DONE } else { NOT_DONE },
+            Err(why) => { complain(&why); REFUSED }
+        };
     }
 
     let Some(token) = setting("PROVOST_TOKEN") else {

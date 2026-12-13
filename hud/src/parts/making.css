@@ -64,23 +64,3 @@
 .configure .locked{margin:0 2px 10px}
 .std .acts .nt{margin-left:12px}
 .cf td.q{white-space:normal}
-
-/* Configure, the coding agent: each choice with what differs, readable before he picks */
-.cf.agents .agl{list-style:none;margin:8px 0 0;padding:0}
-.agc{padding:11px 0 12px 26px;border-top:1px solid var(--line2);position:relative}
-.agc:first-child{border-top:1px solid var(--line)}
-.agc .pick{position:absolute;left:2px;top:14px;width:12px;height:12px;border-radius:50%;border:1.5px solid var(--mut);box-sizing:border-box}
-.agc.on .pick{border-color:var(--ink);background:radial-gradient(circle,var(--ink) 0 3px,transparent 3.5px)}
-.agc .sh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-.agc .sh b{font-size:14px;font-weight:600}
-.agc .sh .r{margin-left:auto}
-.agc .tag.used{font-weight:600}
-.agc code,.cf.agents .agcmd code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
-.cf.agents .agcmd{display:flex;gap:6px 10px;align-items:baseline;flex-wrap:wrap;font-size:12.5px;margin:6px 0 2px}
-.cf.agents .agcmd .k{color:var(--mut)}
-.cf.agents .agcmd input.in.wide{width:320px;max-width:100%}
-.agc .from{font-size:12px;color:var(--mut);line-height:1.5;margin:6px 0 0}
-.agc .dif{margin:2px 0 0;padding:0 0 0 16px;font-size:12.5px;line-height:1.5;max-width:78ch}
-.agc .dif li{margin:3px 0}
-.cf.agents .acts{margin:10px 0 0;font-size:12.5px}
-.cf.agents .acts .lnk:first-child{margin-left:0}

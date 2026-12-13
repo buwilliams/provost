@@ -293,12 +293,8 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
             return Err(Refusal::invalid(field, format!("Choose an Agent profile or supply \"{field}\" separately.")));
         }
         let profile = super::agents::profile(front, id)?;
-        let settings = front.settings();
-        let selected = crate::tools::profile_command(settings, &profile.command)?;
-        // The stand-in speaks every supported protocol. A selection in a
-        // trial must never start a real executable, even for another tool.
-        let command = if settings.stand_in { settings.agent.clone() } else { selected.program };
-        (Some(selected.tool.name.to_owned()), Some(command), selected.model)
+        let selected = super::agents::resolve(front, &profile)?;
+        (Some(selected.tool.name.to_owned()), Some(selected.program), selected.model)
     } else {
         let agent = call.text("agent").map(str::trim).filter(|agent| !agent.is_empty());
         if let Some(agent) = agent {
@@ -549,6 +545,9 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
     answer["record"] = json!(store.record_state());
     front.note_said(&id, &mut store);
     front.hold(&id, store);
+    if let Some(profile) = call.text("agent_profile") {
+        front.own().select_profile(&id, profile)?;
+    }
     answer["bring"] = front.read(&id, |store| {
         let seen = crate::frame::Seen::now(front, store, MAIN_LINE)?;
         serde_json::to_value(crate::bring::shown(front, store, &seen)?).map_err(Refusal::internal)

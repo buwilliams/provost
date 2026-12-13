@@ -68,7 +68,7 @@ describe("the glance", () => {
     expect(root.textContent).not.toContain("1 running");
     const halted = banner({ product: { id: "lantern", name: "Lantern", href: "/p/lantern", paused: false, halted: true, running: 0 } });
     render(<View data={glance([productsRow({ banner: halted })], 0, 0)} route={parse("/", "")} again={() => {}} />, root);
-    expect(text(".project .stopmark")).toEqual(["halted"]);
+    expect(text(".project .stopmark")).toEqual(["stopped"]);
     expect(root.querySelector(".strip .ql a.running")).toBeNull();
   });
 

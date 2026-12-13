@@ -50,22 +50,22 @@ describe("the Product", () => {
     expect(hrefs(".requestSummary a")).toEqual(["/p/lantern?tab=needs"]);
     expect(root.querySelector("#work,#budget,.runs")).toBeNull();
   });
-  it("puts the work controls on Settings", () => {
+  it("keeps Settings free of operational controls", () => {
     render(<Product data={productPlace()} route={parse("/p/lantern", "?tab=settings")} again={nothing} />, root);
-    expect(text(".workActions button")).toEqual(["Pause"]);
+    expect(root.querySelector(".workActions, .workStatus, button.pause, button.resume")).toBeNull();
+    expect(hrefs(".settingsGrid a")).not.toContain("/p/lantern/leaving");
     expect(hrefs(".settingsGrid a")).toContain("/p/lantern/cost?tab=comes");
   });
 
   it("says it is paused when the kernel's word on its work says so", () => {
     const data = productPlace({ work: work({ hold: "paused", hold_since_ms: Date.UTC(2026, 2, 21, 11, 2) }) });
-    // On the Runs tab, at the head of its first Section, with Resume beside it; the Section's fact says it too.
+    // On the Runs tab, at the head of its first Section. Resume belongs to Overview.
     render(<Product data={data} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
-    expect(text("section.sec#work .sech")).toEqual(["Work details · paused · none running"]);
-    expect(text("dl.workstrip [data-figure=hold]")).toEqual(["Pausedby you since 11:02 Resume"]);
-    expect(text("dl.workstrip [data-figure=hold] button.resume")).toEqual(["Resume"]);
-    // No sentence says it on the Product tab: there it is the banner's mark.
+    expect(text("section.sec#work .sech")).toEqual(["Current work · paused · none running"]);
+    expect(text("dl.workstrip [data-figure=hold]")).toEqual(["Pausedby you since 11:02"]);
+    expect(root.querySelector("dl.workstrip button")).toBeNull();
     render(<Product data={data} route={at} again={nothing} />, root);
-    expect(root.textContent).not.toContain("Paused by you");
+    expect(text(".workStatus button")).toEqual(["Resume"]);
   });
 
   it("links every Outcome, Release and Feature and filters Features by scope",async()=>{
@@ -217,6 +217,28 @@ describe("the Release", () => {
     menu(releasePage, releasePlace(), parse("/p/lantern/r/REL-2", "?tab=features"));
     expect(text("#menu a")).toEqual(["Activity", "Budget and dates"]);
     expect(hrefs("#menu a.budget-here")).toEqual(["/p/lantern/r/REL-2#budget"]);
+  });
+
+  it("shows why a Release is still open once under its title, only on the Release tab", () => {
+    const reason = "Two Features still need to pass their checks.";
+    const data = releasePlace({ open_reason: reason });
+    render(<Release data={data} route={at} again={nothing} />, root);
+    expect(text(".hd .one")).toEqual([reason]);
+    render(<Release data={data} route={parse("/p/lantern/r/REL-2", "?tab=features")} again={nothing} />, root);
+    expect(root.textContent).not.toContain(reason);
+    const met = releasePlace({ thing: { ...data.page.thing, state: "met", current: false }, open_reason: reason });
+    render(<Release data={met} route={at} again={nothing} />, root);
+    expect(root.querySelector(".hd .one")).toBeNull();
+  });
+
+  it("distinguishes 100% of Features complete from a Release still awaiting an acceptance test", () => {
+    const data = releasePlace({ open_reason: "OUT-1 needs an acceptance test." });
+    data.page.velocity = { ...data.page.velocity!, time: null, cost: null, value: 1, standing: "completion", approx: false, scope: { value: 1, done: 6, of: 6 } };
+    data.page.thing.features_done = data.page.thing.features_total;
+    render(<Release data={data} route={at} again={nothing} />, root);
+    expect(text(".hd .one")).toEqual([data.page.open_reason]);
+    expect(text("section[data-section=velocity] .secw")).toEqual(["Velocity · 100% · Features complete"]);
+    expect(text(".facts > div:nth-child(2)")).toEqual(["100%Features complete"]);
   });
 
   it("offers Budget and dates for an open Release only, on a record that can be written", () => {
@@ -463,6 +485,16 @@ describe("history", () => {
     expect(text("table.hist .mk")).toEqual(["said to be 03-18 12:00"]);
     expect(hrefs("table.hist td.t a")).toEqual(["/p/lantern/r/REL-3", "/p/lantern/f/FEA-8", "/p/lantern/f/FEA-8"]);
     expect(root.querySelector(".older")).toBeNull();
+  });
+
+  it("uses Stop language for old History commands, fields and built-in notes", () => {
+    const row = entry(140, { command: "halt", cause: "halted by you", changed: [{ kind: "product", id: "lantern", field: "halted", from: "false", to: "true" }] });
+    render(<History data={historyRead([row])} route={parse("/p/lantern/history", "?change=140")} again={nothing} />, root);
+    expect(text("td.c")).toEqual(["Control"]);
+    expect(root.querySelector("td.c")?.getAttribute("title")).toBe("Stop");
+    expect(text(".chg")).toEqual(["stopped: false → true"]);
+    expect(text(".cause")).toEqual(["stopped by you"]);
+    expect(row.cause).toBe("halted by you");
   });
 
   it("summarizes a large import and opens all its changes and links at a stable address", () => {

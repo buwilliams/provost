@@ -22,7 +22,8 @@ Beside these:
                    PROVOST_TUI_MODE=dark or light sets the TUI's colours where the terminal does not say.
   provost serve    run the kernel alone, with no terminal: on a host, or by an agent (set by PROVOST_HOME,
                    PROVOST_PORT and the other settings)
-  provost agent PRODUCT [--agent NAME] [--model NAME]    show or change the choice using a signed-in TUI session
+  provost agents   list saved Agent profiles using your signed-in TUI session
+  provost agent PRODUCT [--profile ID] [--billing subscription|metered]    show or change a Product’s Agent profile
   provost setup    print the one-time link that sets the password
   provost tui      the TUI as a client of a kernel that runs elsewhere, signed in by his password (set by PROVOST_URL)
 
@@ -52,6 +53,11 @@ fn flag(spec: &'static CommandSpec) -> Vec<Arg> {
         if field.name.contains('_') {
             arg = arg.alias(field.name.replace('_', "-"));
         }
+        // Existing integrations may still send individual fields. Present the
+        // saved profile as the single choice on the Product commands.
+        if matches!(spec.name, "make" | "change") && matches!(field.name, "agent" | "agent_command" | "agent_model") {
+            arg = arg.hide(true);
+        }
         arg = match field.ty {
             // A bare `--take_over` is true.
             FieldType::Bool => arg.num_args(0..=1).default_missing_value("true"),
@@ -72,6 +78,7 @@ fn flag(spec: &'static CommandSpec) -> Vec<Arg> {
 
 fn leaf(word: &'static str, spec: &'static CommandSpec) -> Command {
     let who = match spec.who.as_str() {
+        "owner" if spec.name == "agents" || spec.name.starts_with("agent ") => "Owner only. Sign in with provost tui first.",
         "owner" => "His alone, on the HUD: a token is refused.",
         "agent" => "An agent's, with its token.",
         "agent_or_owner" => "An agent's or his.",
@@ -262,6 +269,18 @@ mod tests {
         assert!(ask(&["make", "--features", "[FEA-1"]).unwrap_err().0.contains("--features is not JSON"));
         assert!(ask(&["make", "--nothing", "1"]).is_err());
         assert!(ask(&["loop"]).is_err());
+    }
+
+    #[test]
+    fn product_commands_accept_agent_profile_ids_in_either_flag_spelling() {
+        for command in ["make", "change"] {
+            let help = tree().find_subcommand_mut(command).unwrap().render_help().to_string();
+            assert!(help.contains("--agent_profile") && !help.contains("--agent_model") && !help.contains("--agent_command"));
+            for flag in ["--agent-profile", "--agent_profile"] {
+                assert_eq!(ask(&[command, flag, "agent-17"]).unwrap().input["agent_profile"], "agent-17");
+            }
+            assert_eq!(ask(&[command, "--agent-model", "sonnet"]).unwrap().input["agent_model"], "sonnet");
+        }
     }
 
     #[test]

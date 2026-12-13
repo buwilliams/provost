@@ -33,7 +33,7 @@ fn main() -> ExitCode {
             let (after_stand_in, for_terminal) = serve::flags(&words[1..]).unwrap_or_default();
             serve::run(after_stand_in, for_terminal)
         }
-        Some("agent") => agent::run(&words[1..]),
+        Some("agent") if !agent::profile_command(&words[1..]) => agent::run(&words[1..]),
         Some("setup") if words.len() == 1 => setup::run(),
         Some("runner") if words.len() == 1 => runner::run(),
         Some("tui") if words.len() == 1 => provost_tui::run(),
@@ -43,7 +43,7 @@ fn main() -> ExitCode {
         Some("setup") => Err("\"provost setup\" takes no more words; it is set by PROVOST_HOME, PROVOST_PORT and the other settings".to_owned()),
         // The command line: a subcommand for every command of the one list,
         // made from the list by the CLI's own crate. This is its one call site.
-        _ => return ExitCode::from(provost_cli::run(&words)),
+        _ => return ExitCode::from(provost_cli::run_with_owner(&words, agent::owner_call)),
     };
     match ended {
         Ok(()) => ExitCode::SUCCESS,

@@ -16,14 +16,13 @@
 //!  7 Provost Agent
 //!  8 Its Velocity · +0.260 ~
 //!  9 Runs · of its Features and their Tasks
-//! h Halt
 //! 1-9 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
 //! Its screens: `""` (the above); `"features"` (`a` makes one in this Release while it is open:
 //! `"new:feature"`); `"given"` (Budget and dates: a form of three fields and "Give them"; `give` for the
 //! dates, `change` for the budget, and only what he changed is sent); `"velocity"` (the Release's own
-//! Velocity, term by term); `"doc"` and `"doc:edit"`. Its act: `h` "Halt what runs here", which asks first.
+//! Velocity, term by term); `"doc"` and `"doc:edit"`.
 
 use super::{bold, muted, t, Ask, Bit, Cx, Effect, Field, Item, Letter, LetterAct, Page, Press, Screen, SAY};
 use crate::client::Refusal;
@@ -32,7 +31,7 @@ use crate::json::J;
 use crate::parts::doc::Doc;
 use crate::parts::newthing::NewThing;
 use crate::parts::runs::Runs;
-use crate::parts::{head, rows, work};
+use crate::parts::{head, rows};
 use crate::place::Place;
 use crate::words::budget::BUDGET;
 use crate::words::format::{approx, day_of, money, of_words, stamp_of, standing_words, term, shown_velocity};
@@ -53,14 +52,11 @@ pub struct Release {
     doc: Doc,
     /// The runs of its Features and their Tasks.
     runs: Runs,
-    /// "Halt what runs here" is in flight.
-    busy: bool,
-    refusal: Option<String>,
 }
 
 pub fn page(place: &Place) -> Box<dyn Page> {
     let add = NewThing::new("feature", json!({ "release": place.thing.clone().unwrap_or_default() }));
-    Box::new(Release { giving: false, starts: TextBox::line(), due: TextBox::line(), cap: TextBox::line(), give_busy: false, give_error: None, cap_next: None, add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()), busy: false, refusal: None })
+    Box::new(Release { giving: false, starts: TextBox::line(), due: TextBox::line(), cap: TextBox::line(), give_busy: false, give_error: None, cap_next: None, add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()) })
 }
 
 /// A count of days, to two places at most: "11.05", "20".
@@ -82,7 +78,7 @@ fn kind_of(row: &Value, zone: &str) -> String {
 }
 
 /// Its dates and what it has spent of its budget, as figures under "Budget and dates": "03-10 to 03-30 ·
-/// $712.36 of $1,000.00". Where it stands is these figures and the Features' count, not a sentence (item 262).
+/// $712.36 of $1,000.00".
 fn given_words(row: &Value) -> String {
     let dates = match (row.text("starts"), row.text("due")) {
         (Some(starts), Some(due)) => format!("{} to {}", day_of(starts), day_of(due)),
@@ -207,10 +203,10 @@ impl Release {
         ];
         let mut screen = Screen::menu(id.or(cx.place.thing.as_deref()).unwrap_or("Release"), items)
             .say_bits(head::title(id, thing.s("name"), vec![muted(kind_of(thing, cx.zone))]));
-        if frame.at("banner").at("product").i("running") > 0 && !locked(frame) {
-            screen = screen.act(LetterAct::new(Letter::H, "Halt", Press::act("Halt what runs here", "work:halt-under").off(self.busy)).confirm("Halt what runs here: stop every agent under this Release now; the rest of the Product goes on."));
+        if open && let Some(reason) = page.text("open_reason").filter(|reason| !reason.is_empty()) {
+            screen = screen.say(reason);
         }
-        screen.refused(self.refusal.as_ref())
+        screen
     }
 
     /// Its Features, each with the Outcome it sits in.
@@ -361,14 +357,7 @@ impl Page for Release {
         if let Some(effects) = self.add.press(act, Some(product)).or_else(|| self.runs.press(act, product, cx.place.line)).or_else(|| self.doc.press(act, product, page.at("doc"), cx.place.line)) {
             return effects;
         }
-        match work::effect(act, Some(product), thing.text("id")) {
-            Some(change) if !self.busy => {
-                self.busy = true;
-                self.refusal = None;
-                vec![change]
-            }
-            _ => Vec::new(),
-        }
+        Vec::new()
     }
 
     fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, cx: &Cx) -> Vec<Effect> {
@@ -392,17 +381,7 @@ impl Page for Release {
         if let Some(effects) = self.add.answered(tag, &answer).or_else(|| self.runs.answered(tag, &answer)).or_else(|| self.doc.answered(tag, &answer, product, page.at("doc"), cx.place.line)) {
             return effects;
         }
-        if tag != work::TAG {
-            return Vec::new();
-        }
-        self.busy = false;
-        match answer {
-            Ok(_) => vec![Effect::Again],
-            Err(refusal) => {
-                self.refusal = Some(refusal.message);
-                Vec::new()
-            }
-        }
+        Vec::new()
     }
 
     fn text(&mut self, id: &str) -> Option<&mut TextBox> {
@@ -419,6 +398,23 @@ impl Page for Release {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_kernel_explains_an_open_release_once_under_its_title() {
+        use super::super::tokens::testing::screen;
+        use crate::menu::plain;
+        let address = "/p/lantern/r/REL-2";
+        let mut page = page(&Place::parse(address));
+        let mut data = json!({"frame": {}, "page": {"thing": {"id":"REL-2","name":"Shelves","state":"open","current":true}}});
+        let mut heading = |data: &Value| screen(page.as_mut(), address, data, "").unwrap().says.iter().map(|line| plain(line)).collect::<Vec<_>>();
+        let title = "REL-2 Shelves · Release · current";
+        assert_eq!(heading(&data), [title]);
+        let reason = "Two Features are still in progress.";
+        data["page"]["open_reason"] = json!(reason);
+        assert_eq!(heading(&data), [title, reason]);
+        data["page"]["thing"] = json!({"id":"REL-2","name":"Shelves","state":"met"});
+        assert_eq!(heading(&data), ["REL-2 Shelves · Release · met"]);
+    }
 
     #[test]
     fn dollars_as_typed_are_whole_cents_or_no_amount() {

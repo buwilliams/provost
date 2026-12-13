@@ -15,7 +15,7 @@
 //!  7 Cost and limits
 //!  8 Configure
 //!  9 Settings
-//! u Pause · h Halt · c Claude · d DEV      (c names the Product's coding agent: `frame.agent`)
+//! u Pause · c Claude · d DEV      (c names the Product's coding agent: `frame.agent`)
 //! 1-9 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
@@ -24,14 +24,14 @@
 //! where there is one, each fact the work's sentence held: the next session, sessions that settled nothing, the
 //! Features the agents parked, named in `"runs:parked"`, those that need his answer or wait on a due date, landed
 //! work not on the remote, a machine not heard from); `"cost"`
-//! (Leaving, Cost figure, Limits, Budget and dates); `"budget"` (the UI's Budget part: the Product's own budget,
+//! (Budget and dates, Cost figure, Limits); `"budget"` (the UI's Budget part: the Product's own budget,
 //! which `"budget:own"` sets, changes and takes off, then each open Release, whose row opens that Release's
 //! "Budget and dates"; the address `/p/lantern#budget` opens here, as the UI's does); `"more"` (Provost Agent, History, The report, Documents, Variations, DEV,
-//! From outside, What Provost made of it, Record: where its record is stored up to, the one place that says
+//! From outside, Standing instructions or What Provost made of it, Record: where its record is stored up to, the one place that says
 //! it, and with no remote the way to attach one), with `"docs"` (its documents: the vision, `"doc"`,
 //! and those with no other place, `"docs:doc"`, each read and edited), `"dev"` and `"remote"` under it; and
 //! `"lines:put:<n>"`, the prices of a variation's DEV, where the address names one (`?put=`).
-//! Its acts: `u` Pause or `r` Resume, `h` Halt, `c` Open its coding agent here ("Open Claude Code here"), `d` See it on DEV.
+//! Its acts: `u` Pause or `r` Resume or review a limit, `c` Open its coding agent here ("Open Claude Code here"), `d` See it on DEV.
 
 use super::{bold, loud, muted, t, Ask, Bit, Cx, Effect, Field, Item, Letter, LetterAct, Page, Press, Screen, SAY};
 use crate::client::Refusal;
@@ -51,7 +51,7 @@ use crate::words::format::{date_of, day_of, money, need_words, of_words, record_
 use crate::words::frame as words;
 use crate::words::mark;
 use crate::words::agent;
-use crate::words::work::{loud_narrow, work_loud, work_presses};
+use crate::words::work::{loud_narrow, work_loud};
 use serde_json::{json, Value};
 
 pub struct Product {
@@ -220,19 +220,12 @@ fn reached_words(banner: &Value) -> &'static str {
 
 impl Product {
     /// The acts on the work, and the coding agent and DEV: the same letters wherever they stand.
-    fn acts(&self, cx: &Cx, mut screen: Screen) -> Screen {
+    fn acts(&self, cx: &Cx, mut screen: Screen, href: &str) -> Screen {
         let page = cx.data.at("page");
         let name = page.at("thing").s("name");
         if !locked(cx.frame) {
-            for (command, label, title) in work_presses(page.at("work")) {
-                let (letter, short) = match command {
-                    "pause" => (Letter::U, "Pause"),
-                    "resume" => (Letter::R, "Resume"),
-                    _ => (Letter::H, "Halt"),
-                };
-                // What will happen, in the HUD's own words for the press, with the Product named.
-                let asks = format!("{label}: {}.", crate::menu::lowered(title).replace("this Product", name));
-                screen = screen.act(LetterAct::new(letter, short, Press::act(label, format!("work:{command}")).off(self.busy)).confirm(asks));
+            if let Some(action) = work::action(page.at("work"), href, name, self.busy) {
+                screen = screen.act(action);
             }
             screen = screen.act(LetterAct::new(Letter::C, agent::short(cx.frame), Press::act(agent::open_here(cx.frame), "claude:open")));
         }
@@ -240,10 +233,6 @@ impl Product {
             if let Bit::Press(press) = bit {
                 screen = screen.act(LetterAct::new(Letter::D, "DEV", press));
             }
-        }
-        // The acts line holds four: with all five, the coding agent is the one reached another way (Runs and sessions).
-        if screen.acts.len() > 4 {
-            screen.acts.retain(|act| act.letter != Letter::C);
         }
         screen
     }
@@ -266,10 +255,10 @@ impl Product {
         // What the work's sentence held, as short marks. Features the agents parked stand first, in the label:
         // nothing starts them again by itself. Then its trouble, loud; then, quietly, what runs and what is ready.
         let work = page.at("work");
-        if let Some(when) = work.text("subscription_wait") {
+        if !work.has("overview") && let Some(when) = work.text("subscription_wait") {
             running_note.push(format!("Subscription limit · {when}"));
         }
-        if work.at("owed").i("ready") > 0 {
+        if !work.has("overview") && work.at("owed").i("ready") > 0 {
             running_note.push(format!("{} ready", work.at("owed").i("ready")));
         }
         let mut label = vec![t("Runs and sessions")];
@@ -300,10 +289,7 @@ impl Product {
             Item::new("Releases").note(format!("{met} of {} met", releases.len())).sub("releases"),
             runs_item.sub("runs"),
             Item::new("Measures").go(under("measures")),
-            // A budget that is reached is said on the way to where it is raised.
-            if cx.frame.at("agent").s("billing") == "subscription" && reached_words(banner).is_empty() {
-                Item::new("Subscription and limits").sub("cost")
-            } else if reached_words(banner).is_empty() { Item::new("Cost and limits").sub("cost") } else { Item::bits(vec![t("Cost and limits"), loud(" · ! budget reached")]).sub("cost") },
+            Item::new(if cx.frame.at("agent").s("billing") == "subscription" { "Subscription and limits" } else { "Cost and limits" }).sub("cost"),
             Item::new("Configure").go(under("configure")),
             Item::new("Settings").note(if to_confirm { brought.text("state").map(bring::bring_words).unwrap_or_default() } else { "" }).sub("more"),
         ];
@@ -312,11 +298,13 @@ impl Product {
             Some(line) => format!("{} · {}", thing.s("name"), words::line_short(line)),
             None => thing.s("name").to_owned(),
         };
-        let mut screen = Screen::menu(named, items).say(format!("Features · {completed} of {} done", features.len()));
-        // No sentence stands between line 2 and the menu (items 262, 263): what stops the work is line 2's mark,
-        // and the rest is said by the items that lead to it.
+        let mut screen = Screen::menu(named, items);
+        if let Some(status) = work.at("overview").text("text") {
+            screen = screen.say(status);
+        }
+        screen = screen.say(format!("Features · {completed} of {} done", features.len()));
         screen.refusal = self.refusal.clone().or_else(|| self.claude.refused().map(str::to_owned));
-        self.acts(cx, screen).act(LetterAct::new(Letter::T, "Features", Press::sub("Features", "features")))
+        self.acts(cx, screen, &href).act(LetterAct::new(Letter::T, "Features", Press::sub("Features", "features")))
     }
 
     fn outcomes(&self, cx: &Cx) -> Screen {
@@ -363,6 +351,7 @@ impl Product {
         let mut items = vec![
             Item::new(format!("Runs ({})", page.list("runs").len())).note(runs::count_words(page.list("runs"))).sub("runs:list"),
             Item::new(format!("Your {}s ({})", agent::session_of(page.list("terminals"), cx.frame), page.list("terminals").len())).sub("sessions"),
+            Item::new("Work details").go(page_under(href, "leaving")),
         ];
         // Said, and opens nothing: Provost starts it by itself.
         if let Some(at) = work.whole("again_at_ms") {
@@ -398,7 +387,7 @@ impl Product {
             let heard = machine.s("state") == "heard";
             items.push(Item::bits(vec![if heard { t("Machine") } else { loud("! Machine") }]).note(format!("{}{}", machine.s("name"), if heard { "" } else { ", not heard from" })).go("/machines"));
         }
-        let mut screen = Screen::menu("Runs and sessions", items);
+        let mut screen = Screen::items("Runs and sessions", items);
         screen.refusal = self.claude.refused().map(str::to_owned);
         if locked(cx.frame) { screen } else { screen.act(LetterAct::new(Letter::C, agent::short(cx.frame), Press::act(agent::open_here(cx.frame), "claude:open"))) }
     }
@@ -434,17 +423,17 @@ impl Product {
         let banner = cx.frame.at("banner");
         let reached = reached_words(banner);
         let budgets = if reached.is_empty() { Item::new(BUDGET_AND_DATES).note(budget::own_words(banner)) } else { Item::bits(vec![t(BUDGET_AND_DATES), loud(format!(" · ! {reached}"))]) };
-        if cx.frame.at("agent").s("billing") == "subscription" && reached.is_empty() {
+        if cx.frame.at("agent").s("billing") == "subscription" {
             return Screen::menu("Subscription and limits", vec![
-                Item::new("Leaving").go(page_under(href, "leaving")),
-                Item::new("Limits").go(page_under(href, "limits")),
                 budgets.sub(BUDGET),
-            ]).say("When usage runs out, Provost waits and retries automatically. Budgets still cover other expenses.");
+                Item::new("Limits").go(page_under(href, "limits")),
+            ]).say("When usage runs out, Provost waits and retries automatically. Budgets cover other expenses.");
         }
-        Screen::menu(
-            "Cost and limits",
-            vec![Item::new("Leaving").note("unattended work").go(page_under(href, "leaving")), Item::new("Cost figure").go(page_under(href, "cost")), Item::new("Limits").go(page_under(href, "limits")), budgets.sub(BUDGET)],
-        )
+        Screen::menu("Cost and limits", vec![
+            budgets.sub(BUDGET),
+            Item::new("Cost figure").go(page_under(href, "cost")),
+            Item::new("Limits").go(page_under(href, "limits")),
+        ])
     }
 
     /// The UI's Budget part: first the Product's own budget, with "Change", or "Set one" where it has none;
@@ -529,9 +518,8 @@ impl Product {
             Item::new("DEV").sub("dev"),
             Item::new("From outside").go(page_under(href, "outside")),
         ];
-        // An item keeps its number: these two are said, and open nothing, where they do not apply.
         let made = Item::new("What Provost made of it");
-        items.push(if brought.is_null() { made.note("only for a Product brought in") } else { made.note(brought.text("state").map(bring::bring_words).unwrap_or_default()).go(page_under(href, "brought")) });
+        items.push(if brought.is_null() { Item::new("Standing instructions").go(super::configure::tab_href(page.at("thing").s("id"), "stands", cx.place.line)) } else { made.note(brought.text("state").map(bring::bring_words).unwrap_or_default()).go(page_under(href, "brought")) });
         // Where the record is stored up to: here and nowhere else (item 263). Its trouble is line 2's mark, and
         // is said whole behind this item. With no remote, this is the way to attach one.
         let (stored, trouble) = mark::record_short(banner.at("record"), cx.zone);
@@ -656,7 +644,7 @@ impl Page for Product {
         if let Some(effects) = pressed {
             return effects;
         }
-        match work::effect(act, Some(product), None) {
+        match work::effect(act, product) {
             Some(change) if !self.busy => {
                 self.busy = true;
                 self.refusal = None;
@@ -804,30 +792,31 @@ mod tests {
             [
                 " 1 Runs (0) · None yet.",
                 " 2 Your Claude Code sessions (0)",
-                " 3 Next session · 12:10",
-                " 4 ! Settled nothing · the last 3 sessions",
-                " 5 Parked by the agents (3) · FEA-14, FEA-9",
-                " 6 Need your answer · 2 Features",
-                " 7 Wait on a due date · 1 Feature",
-                " 8 ! Not on the remote · branch provost",
-                " 9 ! Machine · the loft, not heard from",
+                " 3 Work details",
+                " 4 Next session · 12:10",
+                " 5 ! Settled nothing · the last 3 sessions",
+                " 6 Parked by the agents (3) · FEA-14, FEA-9",
+                " 7 Need your answer · 2 Features",
+                " 8 Wait on a due date · 1 Feature",
+                " 9 ! Not on the remote · branch provost",
+                "10 ! Machine · the loft, not heard from",
                 "c Claude",
             ]
         );
         let runs = screen(page.as_mut(), AT, &data, "runs").unwrap();
-        let Body::Menu(items) = &runs.body else { panic!("a menu") };
-        assert_eq!(items[7].detail, [("Not on the remote".to_owned(), "Provost could not push the branch provost (the remote refused it)".to_owned())]);
-        assert!(items[5].press.as_ref().is_some_and(|press| press.act == crate::menu::Act::Go("/p/lantern/needs".to_owned())));
+        let items = crate::menu::draw::items_of(&runs);
+        assert_eq!(items[8].detail, [("Not on the remote".to_owned(), "Provost could not push the branch provost (the remote refused it)".to_owned())]);
+        assert!(items[6].press.as_ref().is_some_and(|press| press.act == crate::menu::Act::Go("/p/lantern/needs".to_owned())));
         // The parked Features by name, each opening its Feature; the kernel names the newest few, and the rest are counted.
         assert_eq!(shown(page.as_mut(), AT, &data, "runs:parked"), [" 1 FEA-14 Offline changes kept", " 2 FEA-9 Follow a shared shelf", " 3 and 1 more · in All Features"]);
         // The record in trouble: the item is marked and the word is said once, on the item and on line 1.
         let more = screen(page.as_mut(), AT, &data, "more").unwrap();
         let Body::Menu(items) = &more.body else { panic!("a menu") };
         assert_eq!((plain(&items[8].label), items[8].note.as_str()), ("! Record".to_owned(), "unreachable"));
-        // With none of it, Runs and sessions is its two items and the menu's item says nothing more.
+        // With none of it, Runs and sessions is its three items and the menu's item says nothing more.
         let mut calm = data.clone();
         calm["page"]["work"] = json!({ "hold": "none", "owed": { "ready": 0, "his": 0, "stopped": 0, "idle_sessions": 0 }, "parked_features": 0, "parked": [], "machine": { "here": true, "state": "heard" }, "not_pushed": null, "again_at_ms": null });
-        assert_eq!(shown(page.as_mut(), AT, &calm, "runs").len(), 3);
+        assert_eq!(shown(page.as_mut(), AT, &calm, "runs").len(), 4);
         let menu = screen(page.as_mut(), AT, &calm, "").unwrap();
         let Body::Menu(items) = &menu.body else { panic!("a menu") };
         assert_eq!((plain(&items[4].label), items[4].note.as_str()), ("Runs and sessions".to_owned(), ""));

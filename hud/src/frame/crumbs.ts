@@ -33,7 +33,7 @@ const TABS: Partial<Record<RouteName, Record<string, string>>> = {
   cost: { comes: "Cost and limits", budgets: "Budget balances", machines: "Machines" },
   changed: { management: "Plan" },
   run: { package: "Package", commands: "Commands" },
-  configure: { budget: "Budget and dates", outcomes: "Outcomes", releases: "Releases", features: "Features", tasks: "Tasks", stands: "Standing instructions", documents: "Documents", agent: "Coding agent" },
+  configure: { budget: "Budget and dates", outcomes: "Outcomes", releases: "Releases", features: "Features", tasks: "Tasks", stands: "Standing instructions", documents: "Documents", agent: "Agent profiles" },
 };
 
 /** What a page that is not a stop of the rail is called in the breadcrumb. */
@@ -45,10 +45,11 @@ const PAGES: Partial<Record<RouteName, string>> = {
   outside: "From outside",
   cost: "Record a bill",
   report: "Report",
-  leaving: "Unattended work",
+  leaving: "Work details",
   limits: "Edit limits",
   brought: "What Provost made of it",
   agents: "Agent profiles",
+  "emergency-stop": "Emergency stop",
   tokens: "Tokens",
   machines: "Machines",
   terminals: "Coding agent sessions",
@@ -67,10 +68,11 @@ const TITLES: Partial<Record<RouteName, string>> = {
   configure: "Settings",
   history: "Activity",
   agents: "Agent profiles",
+  "emergency-stop": "Emergency stop",
   tokens: "Tokens",
   run: "A run, and its technical detail",
   terminal: "A coding agent, your own session",
-  leaving: "Unattended work",
+  leaving: "Work details",
   limits: "Edit limits",
   machines: "Machines",
   terminals: "Coding agent sessions",
@@ -176,9 +178,11 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
         if (tabLabel) parts.push(made(tabLabel, route.address));
       }
     } else if (product && (name === "cost" || name === "limits" || name === "leaving")) {
-      parts.push(made("Settings", productTab(product.href, "settings")));
-      if (name === "leaving") parts.push(made("Unattended work", route.address));
-      else {
+      if (name === "leaving") {
+        parts.push(made("Runs", productTab(product.href, "runs")));
+        parts.push(made("Work details", route.address));
+      } else {
+        parts.push(made("Settings", productTab(product.href, "settings")));
         parts.push(made("Cost and limits", productTab(pageUnder(product.href, "cost"), "comes")));
         if (name === "limits") parts.push(made("Edit limits", route.address));
         else if (tab !== "comes") parts.push(made(tabLabel ?? "Record a bill", route.address));

@@ -3,13 +3,16 @@ import { change, read } from "../api";
 import type { AgentProfile, AgentProfiles } from "../api";
 import { Creations, ProfileEditor } from "../frame/Drafts";
 import type { PageDef, PageProps } from "../frame/page";
+import { productTab, withLine } from "../router";
 import { usePagination } from "../parts/Collection";
 import { Tell } from "../parts/tell";
 import "./agents.css";
 
 const blank: { id?: string; name: string; command: string } = { name: "", command: "" };
 
-function View({ data, again }: PageProps<AgentProfiles>) {
+function View({ data, route, again }: PageProps<AgentProfiles>) {
+  const product = new URLSearchParams(route.address.split("?")[1]).get("for");
+  const back = product && productTab(withLine("/p/" + encodeURIComponent(product) + "/configure", { v: route.line }), "agent");
   const editor = useContext(ProfileEditor)!;
   const creations = useContext(Creations);
   const creation = creations?.main ?? creations?.panel;
@@ -55,11 +58,12 @@ function View({ data, again }: PageProps<AgentProfiles>) {
       <div class="overviewHead">
         <h1>Agent profiles</h1>
         <div class="tools">
+          {back && <a class="btn sm" href={back}>Back to Product</a>}
           {!draft && <button class="btn" type="button" disabled={editor.busy} onClick={() => open(blank)}>+ Add profile</button>}
           <Tell class="btn">Ask Provost Agent</Tell>
         </div>
       </div>
-      <p class="purpose">Choose a saved command when you start or bring in a Product. Existing Products keep their settings.</p>
+      <p class="purpose">Choose a profile when you start a Product or change its agent in Settings. Editing a profile leaves existing Products unchanged.</p>
       {status && !editor.draft && <p class="profileNotice" role="status">{status}</p>}
       {draft && (
         <form class="profileForm" aria-label={draft.id ? "Edit profile" : "New profile"} onSubmit={(event) => { event.preventDefault(); void write(); }}>
@@ -113,7 +117,7 @@ function View({ data, again }: PageProps<AgentProfiles>) {
         </ul>
       )}
       {pager}
-      {creation && <a class="btn" href="/">Return to {creation.from === "bring" ? "Bring in a Product" : "New Product"}</a>}
+      {!back && creation && <a class="btn" href="/">Return to {creation.from === "bring" ? "Bring in a Product" : "New Product"}</a>}
     </div>
   );
 }

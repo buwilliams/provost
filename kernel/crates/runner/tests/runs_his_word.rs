@@ -200,3 +200,19 @@ fn a_session_that_ends_politely_at_the_interrupt_stays_stopped_and_is_resumed_as
     assert!(world.stream(&session.id).iter().any(|line| line.contains("I was resumed: session")));
     assert_eq!(world.front.read(PEBBLE, |store| Ok(store.record().copy().rows(1)?.loops.len())).unwrap(), 1, "the Feature was taken once");
 }
+
+#[test]
+fn scheduled_resume_survives_startup_and_leaves_work_alone_until_due() {
+    let mut world = world();
+    pebble(&world, &["fake: work"]);
+    world.owner("pause", json!({"product": PEBBLE, "until": "2026-03-21 12:01"})).unwrap();
+    world.tuning.owed_at_start = true;
+    world.go();
+    world.wait("a queued Run", || !world.runs().is_empty());
+    let id = world.runs()[0].id.clone();
+    assert_eq!(world.row(&id)["state"], "paused");
+    world.tick(60_000);
+    world.wait("work to finish without a manual resume", || world.feature("FEA-1").status == FeatureStatus::Done);
+    world.settled();
+    assert_eq!(world.run(&id).state, RunState::Finished);
+}

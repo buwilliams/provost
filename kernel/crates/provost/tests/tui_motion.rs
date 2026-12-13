@@ -1,7 +1,7 @@
 //! Work in motion on the TUI, with the stand-in agent (`fixtures/fake-agent.sh`), in three windows on the one
 //! Provost: a phone's (45x19), a common terminal's (80x24) and a large one (160x45). He resumes Lantern on the
 //! phone by `r` and its confirm; then, with no key pressed, line 2 and the Product's words move in every
-//! window as the stream says; the run is found by numbers and read while it works; he pauses it again.
+//! window as the stream says; he follows the Run by number and pauses work from another client.
 //! `provost serve` runs as a process. No model is reached and nothing is spent.
 
 mod e2e_support;
@@ -66,8 +66,7 @@ fn resumed_on_a_phone_the_work_is_followed_live_in_every_window_and_read_by_numb
         walk.open_item("Lantern");
         walk.holds();
         assert_eq!(walk.way(), ["Products", "Lantern"], "{name}");
-        // Halted by him: the mark at the head of line 2 is never cut, and the act is Resume.
-        assert!(status(walk).starts_with("halted · "), "{name}:\n{}", walk.text());
+        walk.sees("Work stopped.");
         walk.sees("r Resume").sees_no("u Pause");
     }
     assert!(runs(&scratch, &cookie).is_empty());
@@ -85,8 +84,8 @@ fn resumed_on_a_phone_the_work_is_followed_live_in_every_window_and_read_by_numb
         !run.is_empty()
     });
     for (name, walk) in walks.iter_mut() {
-        comes(walk, name, "line 2 without its mark", |walk| !status(walk).contains("halted") && !status(walk).contains("paused"));
-        comes(walk, name, "the acts of a Product at work", |walk| walk.text().contains("u Pause") && walk.text().contains("h Halt"));
+        comes(walk, name, "line 2 without its mark", |walk| !walk.text().contains("Work stopped.") && !status(walk).contains("paused"));
+        comes(walk, name, "the acts of a Product at work", |walk| walk.text().contains("u Pause") && !walk.text().contains("h Halt"));
         comes(walk, name, "the running note", |walk| walk.text().contains("Runs and sessions · 1 running"));
         walk.holds();
         walk.sees_no("not live").sees_no("r Resume");
@@ -115,13 +114,10 @@ fn resumed_on_a_phone_the_work_is_followed_live_in_every_window_and_read_by_numb
     }
     wait("FEA-14 done", &serving, || scratch.read(&cookie, "/api/place?product=lantern&thing=FEA-14")["page"]["thing"]["status"] == "done");
 
-    // He pauses it on the large window, by `u` and its confirm; every window follows.
-    let large = &mut walks[2].1;
-    large.keys("u");
-    large.sees(" 1 Yes, ").sees(" 2 No");
-    large.keys("1");
+    // A retry can already be scheduled. The Agent can still pause, and all windows must reflect it.
+    scratch.his_ok(&cookie, "/api/pause", json!({ "product": product }));
     for (name, walk) in walks.iter_mut() {
-        comes(walk, name, "the pause", |walk| status(walk).starts_with("paused · ") && walk.text().contains("r Resume"));
+        comes(walk, name, "the pause", |walk| walk.text().contains("Paused by you.") && walk.text().contains("r Resume"));
         walk.holds();
     }
     scratch.his_ok(&cookie, "/api/halt", json!({ "product": product }));

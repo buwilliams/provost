@@ -24,7 +24,7 @@ pub const PUBLIC: [(&str, &str); 11] = [
 
 /// The HUD's addresses. Each answers the HUD's one page; the page's own
 /// script reads the address and asks the kernel for what is there.
-pub const PAGES: [&str; 23] = [
+pub const PAGES: [&str; 24] = [
     "/",
     "/p/{product}",
     "/p/{product}/o/{outcome}",
@@ -45,6 +45,7 @@ pub const PAGES: [&str; 23] = [
     "/p/{product}/leaving",
     "/p/{product}/limits",
     "/agents",
+    "/emergency-stop",
     "/tokens",
     "/machines",
     "/terminals",

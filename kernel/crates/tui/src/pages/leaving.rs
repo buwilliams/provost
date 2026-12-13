@@ -1,9 +1,9 @@
-//! Leaving: whether it is safe to go. One verdict, then a menu of what goes on without him, what would stop
+//! Work details. A summary and a menu of what continues without the user, what would stop
 //! it, the bill, his open sessions and the record. Every figure is the kernel's, from `leaving`.
 //! `hud/src/pages/Leaving.tsx`.
 //!
 //! ```text
-//! … > Lantern > Cost and limits > Leaving
+//! … > Lantern > Runs and sessions > Work details
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
 //! The work goes on, inside
 //! the budget and your limits.
@@ -17,7 +17,6 @@
 //!  7 What needs you (3)
 //!  8 All the limits
 //!  9 Machines · this machine
-//! u Pause · h Halt
 //! 1-9 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
@@ -25,19 +24,18 @@
 //! many need his answer), `"stops"` (nearest first; a row opens its own
 //! words; the last row is what to do if he would rather it stopped, or worked), `"bill"` (the rate, what is
 //! left, his limit for this stretch: set in `"stretch"`, lifted by its own item), `"sessions"`, `"thrashing"`.
-//! Its acts: `u` Pause or `r` Resume, and `h` Halt where the HUD offers it; each asks first.
+//! Product-wide work controls live on the Product overview.
 
 use super::limits::{stretch_words, Stretch, STRETCH_BOX};
-use super::{bold, loud, muted, t, Ask, Bit, Cx, Effect, Field, Item, Letter, LetterAct, Page, Press, Row, Screen};
+use super::{bold, loud, muted, t, Ask, Bit, Cx, Effect, Field, Item, Page, Row, Screen};
 use crate::client::Refusal;
 use crate::input::TextBox;
 use crate::json::J;
-use crate::parts::{runs, work};
+use crate::parts::runs;
 use crate::place::{page_under, Place};
 use crate::words::agent;
 use crate::words::format::{money, record_words, round, stamp_of, time_of};
 use crate::words::mark;
-use crate::words::work::work_presses;
 use serde_json::Value;
 
 #[derive(Default)]
@@ -47,9 +45,6 @@ pub struct Leaving {
     stretch_refusal: Option<String>,
     /// The limit he typed was set: the field that asked for it has closed.
     stretch_set: bool,
-    /// A press on the work is in flight; the kernel's refusal of it.
-    working: bool,
-    work_refusal: Option<String>,
 }
 
 pub fn page(_place: &Place) -> Box<dyn Page> {
@@ -119,7 +114,7 @@ pub fn stop_words(stop: &Value, data: &Value, zone: &str) -> (String, String) {
         "pause" => said("Paused by you", format!("The agents were stopped where they were, and nothing new starts. Resume goes on from there.{}", by(stop, zone, "Paused since"))),
         // Line 2 says "halted" or "not started" of the same hold, so this row says the same word.
         "halt" if data.at("work").b("hold_from_start") => said("Not started", format!("You made this Product paused from the start: no work has started. Resume starts it.{}", by(stop, zone, "Since"))),
-        "halt" => said("Halted by you", format!("You stopped everything of this Product. Resume lifts it.{}", by(stop, zone, "Halted since"))),
+        "halt" => said("Stopped by you", format!("You stopped everything of this Product. Resume lifts it.{}", by(stop, zone, "Stopped since"))),
         "stretch_limit" => said("Your limit for this stretch", format!("When what the work has really cost reaches it, the work stops where it is.{}", room(stop))),
         "product_cap" => said("The nearest budget", format!("When what the work has really cost reaches it, the work stops where it is.{}", room(stop))),
         "due" => said("The nearest due date", format!("When it is reached, the work on that Release's Features stops where it is, until you move the date.{}", by(stop, zone, "It is due by"))),
@@ -277,9 +272,9 @@ fn rather_words(data: &Value) -> (&'static str, String) {
     let going = matches!(state, "runs_within_limits" | "runs_without_limit");
     let hold = data.at("work").s("hold");
     let rather = if going {
-        "Pause stops the agents where they are, and Resume goes on from there. Halt ends every agent of this Product, and Resume starts the work afresh. Either way it is paused until you press Resume."
+        "Open the Product to pause work, or ask the Provost Agent to pause after the current Runs finish."
     } else if hold != "none" {
-        "It is paused by you. Resume lifts that; then what is ready starts, inside the limits above."
+        "Choose Resume on the Product to continue within these limits."
     } else if state == "waits_on_you" {
         "What is left needs your answers; each pauses only the thing it names."
     } else {
@@ -291,7 +286,6 @@ fn rather_words(data: &Value) -> (&'static str, String) {
 impl Leaving {
     fn menu(&self, cx: &Cx) -> Screen {
         let (data, frame, zone) = (cx.data, cx.frame, cx.zone);
-        let given = data.at("work");
         let product = frame.at("banner").at("product");
         let href = product.s("href");
         let goes_on = data.list("goes_on");
@@ -302,7 +296,7 @@ impl Leaving {
         } else { verdict_words(data, zone) };
         // Loud where nothing bounds the spending; said in words either way.
         let unbounded = state == "runs_without_limit" && !paused_in_flight(data);
-        let mut screen = Screen::menu("Leaving", Vec::new()).say_bits(vec![if unbounded { loud(format!("! {said}")) } else { bold(said) }]);
+        let mut screen = Screen::menu("Work details", Vec::new()).say_bits(vec![if unbounded { loud(format!("! {said}")) } else { bold(said) }]);
 
         let stops = data.list("stops");
         let holds = stops.iter().find(|stop| stop.b("holds_now")).map(|stop| format!("{} · paused by this now", stop_words(stop, data, zone).0));
@@ -326,19 +320,7 @@ impl Leaving {
             Item::bits(vec![if machines_loud { loud("! Machines") } else { t("Machines") }]).note(machines).go("/machines"),
         ];
         screen.body = super::Body::Menu(items);
-        if !data.at("record").b("read_only") {
-            for (command, label, title) in work_presses(given) {
-                let (letter, short) = match command {
-                    "pause" => (Letter::U, "Pause"),
-                    "resume" => (Letter::R, "Resume"),
-                    _ => (Letter::H, "Halt"),
-                };
-                // What will happen, in the HUD's own words for the press, with the Product named.
-                let asks = format!("{label}: {}.", crate::menu::lowered(title).replace("this Product", product.s("name")));
-                screen = screen.act(LetterAct::new(letter, short, Press::act(label, format!("work:{command}")).off(self.working)).confirm(asks));
-            }
-        }
-        screen.refusal = self.work_refusal.clone();
+
         screen
     }
 
@@ -535,7 +517,7 @@ impl Page for Leaving {
 
     fn screen(&self, cx: &Cx, sub: &str) -> Option<Screen> {
         if cx.frame.at("banner").at("product").is_null() {
-            return sub.is_empty().then(|| Screen::menu("Leaving", Vec::new()).say("There is no Product in view."));
+            return sub.is_empty().then(|| Screen::menu("Work details", Vec::new()).say("There is no Product in view."));
         }
         Some(match sub {
             "" => self.menu(cx),
@@ -562,14 +544,7 @@ impl Page for Leaving {
             }
             return self.stretch.press(act, product);
         }
-        match work::effect(act, Some(product), None) {
-            Some(change) if !self.working => {
-                self.working = true;
-                self.work_refusal = None;
-                vec![change]
-            }
-            _ => Vec::new(),
-        }
+        Vec::new()
     }
 
     fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, _cx: &Cx) -> Vec<Effect> {
@@ -581,20 +556,7 @@ impl Page for Leaving {
                 Err(_) => {}
             }
         }
-        if let Some(effects) = self.stretch.answered(tag, &answer) {
-            return effects;
-        }
-        if tag != work::TAG {
-            return Vec::new();
-        }
-        self.working = false;
-        match answer {
-            Ok(_) => vec![Effect::Again],
-            Err(refused) => {
-                self.work_refusal = Some(refused.message);
-                Vec::new()
-            }
-        }
+        self.stretch.answered(tag, &answer).unwrap_or_default()
     }
 
     fn text(&mut self, id: &str) -> Option<&mut TextBox> {
@@ -664,12 +626,12 @@ mod tests {
         assert_eq!(said[from..], ["Ready next", " 1 FEA-10 Stop sharing", "Parked by the agents (2)", " 2 FEA-14 Offline changes kept", " 3 and 1 more", "Need your answer", " 4 2 Features · in Needs you"]);
         // His halt is called what line 2 calls it, and no sentence stands over the list.
         let stops = shown(page.as_mut(), AT, &data, "stops");
-        assert_eq!(stops[0], " 1 Halted by you · paused by this now");
+        assert_eq!(stops[0], " 1 Stopped by you · paused by this now");
         // The record under its own name does not begin with the word again.
         let menu = screen(page.as_mut(), AT, &data, "").unwrap();
         let crate::pages::Body::Menu(items) = &menu.body else { panic!("a menu") };
         assert_eq!(items[4].detail, [("The record".to_owned(), "stored on the remote up to change 22, 12:00.".to_owned())]);
-        assert_eq!(items[1].note, "Halted by you · paused by this now");
+        assert_eq!(items[1].note, "Stopped by you · paused by this now");
     }
 
     #[test]
@@ -685,8 +647,8 @@ mod tests {
             stop_words(&json!({ "what": "paused_by_agents" }), &data, "UTC").1,
             "2 Features were parked by the agents, with no question for you: FEA-9 Sort the reading list; and more. 1 Feature is not done. The open Tasks on each Feature's page say why, and \"Set it building again\" there starts it."
         );
-        // His halt is "Halted by you", as line 2 says "halted"; one the Product was made with is "Not started".
-        assert_eq!(stop_words(&json!({ "what": "halt", "at_ms": NOON }), &data, "UTC"), ("Halted by you".to_owned(), "You stopped everything of this Product. Resume lifts it. Halted since 03-21 12:00.".to_owned()));
+        // His halt is "Stopped by you", as line 2 says "stopped"; one the Product was made with is "Not started".
+        assert_eq!(stop_words(&json!({ "what": "halt", "at_ms": NOON }), &data, "UTC"), ("Stopped by you".to_owned(), "You stopped everything of this Product. Resume lifts it. Stopped since 03-21 12:00.".to_owned()));
         let from_start = json!({ "work": { "hold": "halted", "hold_from_start": true } });
         assert_eq!(stop_words(&json!({ "what": "halt", "at_ms": NOON }), &from_start, "UTC").0, "Not started");
         assert_eq!(stop_words(&json!({ "what": "waits_on_you", "holds_now": true }), &data, "UTC").0, "It needs you");

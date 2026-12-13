@@ -54,9 +54,9 @@ describe("the word of the mark and where it leads", () => {
       return [mark.what, mark.word, mark.href];
     });
     expect(rows).toEqual([
-      ["paused", "paused", "/p/lantern?tab=runs#work"],
-      ["halted", "halted", "/p/lantern?tab=runs#work"],
-      ["not_started", "not started", "/p/lantern?tab=runs#work"],
+      ["paused", "paused", "/p/lantern"],
+      ["halted", "stopped", "/p/lantern"],
+      ["not_started", "not started", "/p/lantern"],
       ["product_cap", "stopped: budget", "/p/lantern#budget"],
       ["product_cap", "stopped: budget", "/p/lantern/r/REL-2#budget"],
       ["due", "stopped: due date", "/p/lantern/r/REL-2#budget"],
@@ -66,9 +66,9 @@ describe("the word of the mark and where it leads", () => {
   });
 
   it("its hover says the whole of it, and the second thing that stops the work where there are two", () => {
-    expect(of({ stopped: stopped({ what: "paused", since_ms: T0 }) })!.title).toBe("Paused by you since 12:00. What runs on another machine finishes. Resume lets the work go on.");
-    expect(of({ stopped: stopped({ what: "paused", since_ms: T0, also: "product_cap" }) })!.title).toBe("Paused by you since 12:00. What runs on another machine finishes. Resume lets the work go on. Also: a budget is reached.");
-    expect(of({ stopped: stopped({ what: "halted", also: "due" }) })!.title).toBe("Halted by you: everything was stopped. Resume lets the work go on. Also: a due date is reached.");
+    expect(of({ stopped: stopped({ what: "paused", since_ms: T0 }) })!.title).toBe("Paused by you since 12:00. Review the pause or resume work from Overview.");
+    expect(of({ stopped: stopped({ what: "paused", since_ms: T0, also: "product_cap" }) })!.title).toBe("Paused by you since 12:00. Review the pause or resume work from Overview. Also: a budget is reached.");
+    expect(of({ stopped: stopped({ what: "halted", also: "due" }) })!.title).toBe("Stopped by you. Resume work from Overview. Also: a due date is reached.");
     expect(of({ stopped: stopped({ what: "halted", from_start: true }) })!.title).toBe("Paused by you, from the start: no work has started. Resume starts it.");
     expect(of({ stopped: stopped({ what: "due", thing: REL2 }) })!.title).toBe("Stopped: the due date of Shelves is reached. Move it here.");
     expect(of({ stopped: stopped({ what: "stretch_limit" }) })!.title).toBe("Stopped: your limit for this stretch is reached. Raise or lift it on Limits.");
@@ -78,7 +78,7 @@ describe("the word of the mark and where it leads", () => {
   it("a kernel that gives no `stopped` still has its pause and its halt said, from what the banner always carried", () => {
     const product = banner().product;
     expect(of({ product: { ...product, paused: true } })!.word).toBe("paused");
-    expect(of({ product: { ...product, paused: true, halted: true } })!.word).toBe("halted");
+    expect(of({ product: { ...product, paused: true, halted: true } })!.word).toBe("stopped");
   });
 
   it("a state this HUD does not know makes no mark: nothing is made up for it", () => {

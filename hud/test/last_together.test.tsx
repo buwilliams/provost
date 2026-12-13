@@ -180,7 +180,7 @@ describe("work that is owed", () => {
   /** The strip's figures as he reads them: "Label: value", in order. */
   const figures = (w: ReturnType<typeof work>) => {
     render(null, root);
-    render(<WorkStrip product="lantern" productHref="/p/lantern" work={w} zone="UTC" again={() => {}} />, root);
+    render(<WorkStrip productHref="/p/lantern" work={w} zone="UTC" />, root);
     return [...root.querySelectorAll("dl.workstrip .wf")].map((f) => (f.querySelector("dt")!.textContent ?? "").trim() + ": " + (f.querySelector("dd")!.textContent ?? "").replace(/\s+/g, " ").trim());
   };
 

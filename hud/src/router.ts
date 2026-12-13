@@ -22,6 +22,7 @@ export type RouteName =
   | "leaving"
   | "limits"
   | "agents"
+  | "emergency-stop"
   | "machines"
   | "terminals"
   | "variations"
@@ -53,7 +54,7 @@ const OF_A_THING: RouteName[] = ["history", "changed"];
 /** What the side-by-side view may be of, below the Product: an Outcome or a Feature. */
 const COMPARED = /^(OUT|FEA)-\d+$/;
 /** The pages that belong to no one Product. */
-const APART: RouteName[] = ["tokens", "agents", "machines", "terminals"];
+const APART: RouteName[] = ["tokens", "agents", "emergency-stop", "machines", "terminals"];
 const LOWER: Record<string, { name: RouteName; id: RegExp }> = {
   o: { name: "outcome", id: /^OUT-\d+$/ },
   r: { name: "release", id: /^REL-\d+$/ },
@@ -166,6 +167,7 @@ export function ofAThing(name: RouteName): boolean {
 
 /** The file under src/pages that draws a route: "feature" is drawn by Feature.tsx. */
 export function pageFile(name: RouteName): string {
+  if (name === "emergency-stop") return "EmergencyStop";
   if (name === "notfound") return "NotFound";
   return name.charAt(0).toUpperCase() + name.slice(1);
 }

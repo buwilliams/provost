@@ -338,7 +338,7 @@ fn configure_reads_the_product_its_budget_its_lists_with_revisions_and_what_stan
     world.owner("give", json!({ "product": LANTERN, "what": "secret", "name": "MAIL_KEY", "value": "not-a-real-key-123" })).unwrap();
 
     let read_all = read(&world, "configure", json!({ "product": LANTERN }));
-    assert_keys("configure", &read_all, &["frame", "product", "agent", "agents", "budget", "releases", "outcomes", "features", "tasks", "stands", "lifted", "standard", "secrets", "dev"]);
+    assert_keys("configure", &read_all, &["frame", "product", "agent", "agents", "profiles", "agent_profile", "budget", "releases", "outcomes", "features", "tasks", "stands", "lifted", "standard", "secrets", "dev"]);
     assert_eq!(read_all["frame"]["banner"], needs(&world)["frame"]["banner"]);
     assert_keys("product", &read_all["product"], &["id", "name", "text", "remote", "main_branch", "agent", "agent_command", "agent_model", "billing", "rev"]);
     // The coding agent its sessions run on: with nothing set, Provost's default by the kernel's own command.

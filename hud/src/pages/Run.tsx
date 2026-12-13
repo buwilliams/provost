@@ -1,6 +1,6 @@
 // A run: what it is and where it stands, and its technical detail, in three tabs. "Run" is its facts, what it
 // committed, what the checks said and what DEV serves; "Package" is what it was told; "Commands" is what it ran.
-// The head (its state, the way into its session, Halt) stands on every tab; the tabs are in the navigation bar.
+// The head (its state, the way into its session, Stop Run) stands on every tab; the tabs are in the navigation bar.
 // While it works the page is its live view on every tab: on a `run` event of the stream for this run it reads only
 // the events after the last it holds and adds them, so "Commands" has them whenever he opens it.
 
@@ -10,7 +10,7 @@ import { read } from "../api";
 import type { Frame, RunEvent, RunRead, RunRow, StreamRun } from "../api";
 import { lineWords } from "../frame/page";
 import type { NavDef, PageDef, PageProps } from "../frame/page";
-import { money, stampOf, timeOf } from "../format";
+import { money, stampOf, timeOf, workNote } from "../format";
 import { hearLive, hearRuns } from "../live";
 import { Approx } from "../parts/Approx";
 import { Checks, Committed, Dev, Ran, Told } from "../parts/detail";
@@ -18,7 +18,7 @@ import { tabHref, tabOf } from "../parts/head";
 import { Markdown } from "../parts/Markdown";
 import { Section } from "../parts/Section";
 import { OpenSession } from "../parts/OpenClaude";
-import { HaltButton, STAND_IN, hasEnded, kindWords, madeUp, stateWords } from "../parts/runs";
+import { StopRun, STAND_IN, hasEnded, kindWords, madeUp, stateWords } from "../parts/runs";
 import type { Route } from "../router";
 import "./sectioned.css";
 
@@ -199,7 +199,7 @@ function Facts(props: { work?: RunRead["work"]; run: RunRow; zone: string; frame
       {run.end?.note != null && (
         <>
           <dt>Its note</dt>
-          <dd class="note">{run.end.note}</dd>
+          <dd class="note">{workNote(run.end.note)}</dd>
         </>
       )}
       <dt>Session</dt>
@@ -225,7 +225,7 @@ function View(props: PageProps<RunRead>) {
   const [events, setEvents] = useState<RunEvent[]>(props.data.events);
   const [live, setLive] = useState(true);
   const [failure, setFailure] = useState<string | null>(null);
-  const [haltFailure, setHaltFailure] = useState<string | null>(null);
+  const [stopFailure, setStopFailure] = useState<string | null>(null);
   const reading = useRef({ now: false, wanted: false, of: product + "/" + id });
   const eventsNow = useRef(events);
   eventsNow.current = events;
@@ -327,12 +327,12 @@ function View(props: PageProps<RunRead>) {
         </div>
         <div class="hd-r tools">
           <OpenSession run={run} />
-          {run.can.halt && <HaltButton row={run} again={props.again} failed={setHaltFailure} />}
+          {run.can.halt && <StopRun row={run} again={props.again} failed={setStopFailure} />}
         </div>
       </div>
-      {haltFailure !== null && (
+      {stopFailure !== null && (
         <p class="err" role="alert">
-          {haltFailure}
+          {stopFailure}
         </p>
       )}
       {tab === "run" && (

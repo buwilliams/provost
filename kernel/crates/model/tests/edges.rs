@@ -292,7 +292,7 @@ fn a_pause_still_in_force_is_taken_out_up_to_the_landing() {
         feature: None,
         tasks_left: None,
     });
-    rows.pauses.push(Pause { from_ms: at(20, 9, 30), to_ms: None });
+    rows.pauses.push(Pause { from_ms: at(20, 9, 30), to_ms: None, ..Pause::default() });
     let pace = measures::pace(&rows, T0);
     let last = pace.last.unwrap();
     assert_eq!((last.minutes, last.waited_minutes), (90.0, 30.0));
@@ -516,7 +516,7 @@ fn a_halt_is_waited_on_him_and_stretches_that_overlap_count_once() {
     let mut rows = a_four_hour_pass();
     // Halted 09:00 to 10:00, paused 09:30 to 10:30, and asked 10:15 to 11:00: two hours in all, not two and three quarters.
     rows.halts.push(Hold { from_ms: at(20, 9, 0), to_ms: Some(at(20, 10, 0)), lets_bring: false });
-    rows.pauses.push(Pause { from_ms: at(20, 9, 30), to_ms: Some(at(20, 10, 30)) });
+    rows.pauses.push(Pause { from_ms: at(20, 9, 30), to_ms: Some(at(20, 10, 30)), ..Pause::default() });
     rows.asks.push(asked("ASK-1", "choice", Some(("feature", "FEA-900")), at(20, 10, 15)));
     rows.ask_changes = vec![turned("ASK-1", AskState::Open, at(20, 10, 15)), turned("ASK-1", AskState::Decided, at(20, 11, 0))];
     assert_eq!(last_figure(&rows), (120.0, 120.0));

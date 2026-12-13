@@ -112,7 +112,7 @@ impl OpenClaude {
 /// it, where one does, as a press. Nothing where the kernel gives no reason.
 pub fn why_not(run: &Value) -> Vec<Bit> {
     match run.at("can").text("open_session_why") {
-        Some("live") => vec![muted(if run.has("started_ms") { "Halt this Run before opening its session." } else { "This Run has no session yet." })],
+        Some("live") => vec![muted(if run.has("started_ms") { "Stop this Run before opening its session." } else { "This Run has no session yet." })],
         Some("elsewhere") => vec![muted("It worked on another machine; its session is there.")],
         Some("held") => match run.text("held_by") {
             Some(held_by) => vec![muted("Its session is open in "), Press::go(format!("your terminal {held_by}"), format!("{}/terminal/{}", run.at("product").s("href"), crate::place::encoded(held_by))).into()],
@@ -233,7 +233,7 @@ mod tests {
         let item = open.session_item(&live, "why");
         assert_eq!(item.note, "not now: why");
         assert!(item.press.is_some_and(|press| press.act == Act::Sub("why".to_owned())));
-        assert_eq!(why_not_words(&live).as_deref(), Some("Halt this Run before opening its session."));
+        assert_eq!(why_not_words(&live).as_deref(), Some("Stop this Run before opening its session."));
         let queued = json!({ "state": "waiting", "started_ms": null, "can": { "open_session": false, "open_session_why": "live" } });
         assert_eq!(why_not_words(&queued).as_deref(), Some("This Run has no session yet."));
         let held = json!({ "id": "RUN-3", "product": lantern, "held_by": "RUN-7", "can": { "open_session": false, "open_session_why": "held" } });

@@ -74,6 +74,14 @@ Tell them these, in a few lines. Every one is a key on the screen in front of th
 - **It runs while they keep it running.** To have it start with the machine, see "On your own PC" in [deploy/README.md](deploy/README.md). To run it on a host, [RUNBOOK-CLOUD.md](RUNBOOK-CLOUD.md).
 - Anything in the steps that did not show what it should.
 
+### Steering work
+
+Open a Product’s **Overview** to see what happens next. You can pause its autonomous work, resume it or review a limit that needs your attention. Provost retries automatically after a subscription wait. The Provost Agent can still answer while work is paused.
+
+You can give directions in plain language. Try “Finish what you’re doing, then take a break,” “Resume tomorrow at 9,” “Set billing aside for now,” or “Spend at most another $50.” Provost uses its configured time zone. Review the scope if a Run is working on several Features.
+
+**Runs → Work details** shows why work is waiting. To end one attempt, open that Run and choose **Stop Run**. Its unfinished work can be picked up again. To stop across all Products, use the arrow beside **Products → Emergency stop** in Chrome or **Products → 9 More → Emergency stop** in the terminal. Confirming ends Runs and coding sessions and holds even idle Products. Resume each Product separately. DEV hosting can still cost money.
+
 ## What the one command does
 
     ./provost
@@ -104,7 +112,7 @@ It is signed in with nothing typed, and `q` leaves it ("What the one command doe
 
 - **Line 1** is where they are, the way they came: `Products > Lantern > Needs you`.
 - **Line 2** is one status line: Velocity, Pace, the Estimate and what needs them, in short (`V +0.260 ~ · P 42 min · E 2026-03-30 · !3`). The full figures are under **Measures**.
-- **Then what the screen says**, a few plain lines, **and the menu**, one numbered item a line. Under it, where the screen has them, a line of lettered acts (`u Pause · h Halt · c Claude · d DEV`), and last the keys of that screen.
+- **Then what the screen says**, a few plain lines, **and the menu**, one numbered item a line. Under it, where the screen has them, a line of lettered acts (`u Pause · c Claude · d DEV`), and last the keys of that screen.
 - **Nothing is highlighted and nothing is selected:** a digit opens its item. An item that has nothing to open keeps its number, is drawn quiet, and says why beside it; pressing it says so.
 - **Smaller than 40 by 10** it says "Make the window at least 40 by 10." and takes no key but Ctrl+C. tmux keeps one line for itself, so inside tmux the terminal needs 40 by 11.
 
@@ -217,7 +225,7 @@ Each goes in front of the command, as `NAME=value`: in front of `./provost`, or 
 
 ## Choosing an agent and model
 
-The interactive installer offers a default on a fresh install and saves the program name in `settings.json` in Provost’s home. It leaves existing settings alone. Without a terminal, set `PROVOST_AGENT=codex` when starting Provost or choose the agent on the first Product form. Changing the machine default affects every Product without an explicit agent.
+The interactive installer offers a default on a fresh install and saves the program name in `settings.json` in Provost’s home. It leaves existing settings alone. Without a terminal, set `PROVOST_AGENT=codex` when starting Provost or choose a saved profile on the first Product form. Changing the machine default affects every Product without an explicit agent.
 
 ### Agent profiles
 
@@ -226,27 +234,27 @@ In Chrome, open the arrow beside **Products** and choose **Agent profiles**. In 
 1. Choose **Add profile** or **Edit**. Give the profile a **Name** and a **Command**, such as `claude --model sonnet`, `codex` or `agy`. Use a supported executable, its absolute path or your configured wrapper. Quote paths containing spaces. The only optional argument is a model. Keep passwords and API keys out of the command.
 2. You can also open the **Provost Agent** on this screen, or press **Tab** in the terminal. Try “Call it Writing and use Claude with Sonnet.” The default agent gets the current form and your request. It can use subscription or API credits. Review the draft and press **Save** to apply it.
 3. Pick the profile in **New Product** or **Bring in a Product**. Provost copies its settings when it creates the Product. Editing or deleting a profile later leaves existing Products alone. A restored Product retains its recorded choice.
+4. For an existing Product, open **Settings → Agent profiles** in Chrome or **8 Configure → 8 Agent profiles** in the terminal. Select the saved profile and apply it. To change the model, choose a profile with the model in its command. A command without a model uses the tool’s default.
 
-For an existing Product, use **Configure → Coding agent → Set the model** in the TUI or edit **Model** and press **Save model** in the browser. Enter a model identifier accepted by that tool and account. Blank restores the tool’s default. Switching agents clears the previous model. A restored Product keeps its recorded settings. New sessions, including terminals and remote runs, take the change. Resuming a session keeps the original choice. Install the same version of Provost and the selected agent on each runner.
+A Product keeps its previous command until you apply a profile. If no saved profile matches it, you can keep using it. Switching profiles leaves payment unchanged. New sessions, including terminals and remote Runs, take the change. Resuming an existing session keeps its original settings. Install the same version of Provost and the selected tool on every runner.
 
 ### How you pay
 
-New Products use the payment default you chose during installation. Change **Payment** for an existing Product under **Configure → Coding agent**. The terminal cycles through the choices. An existing Product keeps its setting when you upgrade or restore it. Older records use **Pay as you go** until you change it. Each Run keeps the mode it had when it was created, including while it waits.
+New Products use the payment default you chose during installation. Change **Payment** for an existing Product on the Product’s **Agent profiles** screen. The terminal cycles through the choices. An existing Product keeps its setting when you upgrade or restore it. Older records use **Pay as you go** until you change it. Each Run keeps the mode it had when it was created, including while it waits.
 
 - **Subscription** uses the coding tool's signed-in plan. When the tool reports a recognized usage limit, Provost saves the Run and shows the next retry in the HUD. You can leave it running. A restart preserves the wait. Provost uses a reset time it can read, or tries again after 15 minutes. A clock time without a date uses the runner's local time. The HUD shows the retry in Provost's time zone. Other subscriptions on the same machine using the same agent command and model wait too. Unrelated work can continue. A sign-in failure still needs you.
 - **Pay as you go** records reported or estimated usage costs and applies your spending limits. With either choice, actual expenses such as hosting, past charges, budgets you set, pauses and due dates still count. Velocity uses a cost term only where a budget applies. Provost does not convert subscription tokens into a bill or try to predict your remaining allowance.
 
 **Check the coding tool's own account before starting work.** The payment choice controls how Provost runs and accounts for work. It cannot change your provider's plan. In subscription mode Provost removes the selected tool's known API key variables from the child environment and never switches to metered mode on a retry. Check saved credentials, custom wrappers and any automatic paid overage settings separately.
 
-After signing in with `provost tui`, use the owner command in a shell without an agent token. For a Product called Pebble, for example,
+After signing in with `provost tui`, use the owner commands in a shell without an agent token. Run `provost agents` to find the profile ID. For example, if the Product is Pebble and the profile ID is `codex`, run
 
+    provost agents
     provost agent pebble
-    provost agent pebble --agent codex --model gpt-6.2-sol
-    provost agent pebble --model default
+    provost agent pebble --profile codex
     provost agent pebble --billing subscription
-    provost agent pebble --billing metered
 
-The signed-in owner can read `/api/agents` and pass a profile ID as `agent_profile` to `/api/make`. For an explicit setup, the owner can send `agent`, `agent_model` and `billing` (`subscription` or `metered`) to `/api/make` or `/api/change`, or `clear: ["agent_model"]` to change. The agent names are `codex`, `claude` and `antigravity`. Agent tokens including MCP clients cannot change who runs the Product.
+The signed-in owner can read `/api/agents` and pass a profile ID as `agent_profile` to `/api/make` or `/api/change`. When changing a Product, supply its ID as both `product` and `thing`, with the current `rev` from `/api/configure`. Existing integrations that set the individual tool, command and model fields still work. Agent tokens including MCP clients cannot change who runs the Product.
 
 **Use trusted machines and repositories.** Unattended Codex and Antigravity sessions run without approvals or a sandbox and inherit the machine’s environment. Codex reports usage at the end of a turn. Helpers and interrupted turns can be missing. Provost estimates using the selected model’s rate when known. Without an explicit model it assumes `gpt-6.2-astra`. An unpriced model has unknown cost, so a Provost budget alone cannot reliably limit spending. Check limits with the provider.
 

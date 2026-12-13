@@ -40,7 +40,7 @@ const ASK_ROW: [&str; 20] = [
 const FIGURE: [&str; 5] = ["id", "given_ms", "as_of_ms", "total_cents", "parts"];
 const TOKEN_ROW: [&str; 8] = ["id", "kind", "name", "product", "line", "made_ms", "last_used_ms", "struck_ms"];
 
-const WORK: [&str; 15] = ["running", "waiting", "hold", "hold_since_ms", "hold_from_start", "coordinating", "machine", "owed", "again_at_ms", "nothing_left", "parked_features", "parked", "features_left", "short", "not_pushed"];
+const WORK: [&str; 16] = ["overview", "running", "waiting", "hold", "hold_since_ms", "hold_from_start", "coordinating", "machine", "owed", "again_at_ms", "nothing_left", "parked_features", "parked", "features_left", "short", "not_pushed"];
 
 #[track_caller]
 fn assert_each(what: &str, rows: &Value, keys: &[&str]) {
@@ -134,6 +134,7 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
     assert_each("deploy.bars", &with_bars["page"]["deploy"]["bars"], &["bar", "question", "asks", "red", "own", "standing", "commit", "short", "at_ms", "checks", "pass", "since"]);
     assert_keys("deploy.landed", &with_bars["page"]["deploy"]["landed"], &["loop", "feature", "name", "commit", "short", "at_ms", "no_bar"]);
     assert_keys("work", &product["page"]["work"], &WORK);
+    assert_keys("work.overview", &product["page"]["work"]["overview"], &["text", "action"]);
     assert_eq!(row["work"], product["page"]["work"], "one work state, at the glance and on the Product's page");
     assert_keys("work.coordinating", &product["page"]["work"]["coordinating"], &["at_work", "last", "wake_at_ms", "wake_reason"]);
     assert_keys("work.machine", &product["page"]["work"]["machine"], &["id", "name", "here", "state"]);
@@ -154,7 +155,7 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
 
     let release = place(&world, Some("REL-2"));
     assert_frame(&release["frame"]);
-    assert_keys("release", &release["page"], &["thing", "features", "doc", "velocity"]);
+    assert_keys("release", &release["page"], &["thing", "features", "doc", "velocity", "open_reason"]);
     assert_keys("release.thing", &release["page"]["thing"], &RELEASE_ROW);
     assert_each("release.features", &release["page"]["features"], &FEATURE_ROW);
 

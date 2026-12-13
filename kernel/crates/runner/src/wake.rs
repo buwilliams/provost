@@ -118,11 +118,17 @@ fn times_asked_for(runner: &Arc<Runner>) {
     let now_ms: Ms = runner.front.now_ms();
     for product in runner.front.product_ids() {
         let due = runner.front.read(&product, |store| {
-            let wakes = store.record().copy().product_wide::<Wake>(kind::WAKE)?;
-            Ok(wakes.into_iter().map(|stored| stored.value).filter(|wake| wake.done_ms.is_none() && wake.at_ms <= now_ms).collect::<Vec<_>>())
+            let copy = store.record().copy();
+            let pause = copy.product_wide::<provost_front::model::Pause>(kind::PAUSE)?.into_iter()
+                .map(|s| s.value).find(|p| p.to_ms.is_none() && p.resume_at_ms.is_some_and(|at| at <= now_ms));
+            let wakes = copy.product_wide::<Wake>(kind::WAKE)?;
+            Ok((pause, wakes.into_iter().map(|stored| stored.value).filter(|wake| wake.done_ms.is_none() && wake.at_ms <= now_ms).collect::<Vec<_>>()))
         });
         match due {
-            Ok(due) => {
+            Ok((pause, due)) => {
+                if let Some(pause) = pause && let Err(refusal) = runner.front.resume_due(&product, &pause) {
+                    runner.trouble(&product, format!("{product}: scheduled resume failed: {refusal}"));
+                }
                 for wake in due {
                     match runner.front.wake_done(&product, &wake.id) {
                         Ok(()) => runner.pend(&product, wake.line, "asked_time"),

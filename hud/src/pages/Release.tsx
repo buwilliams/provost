@@ -16,7 +16,6 @@ import { Section } from "../parts/Section";
 import { useNew } from "../parts/NewThing";
 import { FeatureTable, ofWords } from "../parts/rows";
 import { RunsCard } from "../parts/runs";
-import { HaltMany } from "../parts/work";
 import type { Route } from "../router";
 
 // The form "Budget and dates" and its reading of an amount are a shared part now; Configure still asks for it here.
@@ -75,7 +74,7 @@ function velocityFact(v: Velocity, why: string | null | undefined) {
   return (
     <>
       {figure}
-      {v.approx && <Approx why={why} />} &middot; {standingWords(v.standing)}
+      {v.approx && <Approx why={why} />} &middot; {v.standing === "completion" ? "Features complete" : standingWords(v.standing)}
       {v.frozen ? ", as it stood when met" : ""}
     </>
   );
@@ -93,6 +92,7 @@ function Terms(props: { velocity: Velocity }) {
   const v = props.velocity;
   const figure = velocityFigure(v.value, v.standing);
   const q = v.quality;
+  const metric = v.standing === "completion" ? "Features complete" : "Velocity: " + standingWords(v.standing);
   return (
     <div class="facts">
       <div class="cap2">
@@ -100,7 +100,7 @@ function Terms(props: { velocity: Velocity }) {
       </div>
       <div>
         <b>{figure === null ? "no figures yet" : tilded(approx(figure, v.approx))}</b>
-        {figure === null ? "Velocity" : "Velocity: " + standingWords(v.standing) + (v.frozen ? ", as it stood when met" : "")}
+        {figure === null ? "Velocity" : metric + (v.frozen ? ", as it stood when met" : "")}
       </div>
       <div>
         <b>{v.time === null ? "none" : term(v.time.value)}</b>
@@ -130,11 +130,12 @@ function View(props: PageProps<At>) {
   const locked = frame.banner?.record.read_only ?? false;
   // The Release's own Velocity is the page's; the banner carries the Product's on every page.
   const own = page.velocity ?? null;
+  const reason = tab === "release" && page.thing.state === "open" ? page.open_reason?.trim() : undefined;
   // A Feature is made in a Release that is still open; one that is met or dropped takes no more.
   const add = useNew({ line: lineOf(props.route), product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { release: page.thing.id }, locked: locked || page.thing.state !== "open", again: props.again });
   return (
     <>
-      <Head kind={kindOf(page.thing, frame.zone)} id={page.thing.id} name={page.thing.name} />
+      <Head kind={kindOf(page.thing, frame.zone)} id={page.thing.id} name={page.thing.name} one={reason || undefined} />
       {tab === "release" && (
         <>
           {product !== null && (
@@ -177,18 +178,6 @@ function menu(data: At, route: Route, at: MenuAt) {
   return (
     <>
       <HereLinks frame={frame} needs={page.thing.needs} thing={page.thing.id} close={at.close} />
-      {banner !== null && banner.product.running > 0 && (
-        <HaltMany
-          product={banner.product.id}
-          under={page.thing.id}
-          label="Halt what runs here"
-          title="Stop every agent under this Release now; the rest of the Product goes on"
-          again={() => {
-            at.again();
-            at.close();
-          }}
-        />
-      )}
       {banner !== null && page.thing.state === "open" && !banner.record.read_only && (
         <a class="budget-here" href={budgetHref(route.address)} title="When this Release starts, when it is due and what it may cost: yours to give" onClick={at.close}>
           <b>Budget and dates</b>

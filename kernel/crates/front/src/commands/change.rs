@@ -31,6 +31,7 @@ inventory::submit! {
             opt("role", FieldType::Text, "a Task's role"),
             opt("main_branch", FieldType::Text, "the Product's main branch"),
             opt("loop_label", FieldType::Text, "the Product's own word for a loop"),
+            opt("agent_profile", FieldType::Id, "copy a saved Agent profile for future Product sessions. Only the owner can choose it"),
             opt("agent", FieldType::Text, "the Product: the coding agent its sessions run on, by its name in Provost's list (`configure` lists them); it takes hold at the next session started. His alone"),
             opt("billing", FieldType::Text, "Product billing for new sessions: subscription or metered (pay as you go)"),
             opt("agent_model", FieldType::Text, "the Product's model name for new sessions, set by the owner"),
@@ -136,7 +137,39 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     }
     let (dev, forms, rest) = dev_asked(call);
     let input: ChangeInput = rest.parse()?;
-    let more: ChangeMore = rest.parse()?;
+    let mut more: ChangeMore = rest.parse()?;
+    // Selecting another name for the same command is a home-only preference.
+    // Like profile edits, these choices need a retry key even without a Product entry.
+    let profile_key = call.key.as_deref().map(|key| format!("profile-choice:{}:{key}", input.thing));
+    if let Some(id) = call.text("agent_profile") {
+        if call.caller != Caller::Owner {
+            return Err(Refusal::not_allowed("Only the owner can choose an Agent profile."));
+        }
+        if input.thing != call.product()? {
+            return Err(Refusal::invalid("agent_profile", "Choose an Agent profile for the Product."));
+        }
+        for field in ["agent", "agent_command", "agent_model"] {
+            if call.input.contains_key(field) || more.clear.iter().any(|name| name == field) {
+                return Err(Refusal::invalid(field, "Choose an Agent profile or supply the individual settings separately."));
+            }
+        }
+        if let Some(first) = profile_key.as_deref().and_then(|key| front.home_answer(key)) {
+            return Ok(first);
+        }
+        // A retry must still succeed if the profile has since been removed.
+        if let Some(answer) = front.first_answer(call)? {
+            return Ok(answer);
+        }
+        let profile = super::agents::profile(front, id)?;
+        let selected = super::agents::resolve(front, &profile)?;
+        more.profile_selected = true;
+        more.agent = Some(selected.tool.name.to_owned());
+        more.agent_command = Some(selected.program);
+        more.agent_model = selected.model;
+        if more.agent_model.is_none() {
+            more.clear.push("agent_model".into());
+        }
+    }
     if let Some(agent) = &more.agent {
         crate::tools::known(&front.settings().tools, agent)?;
     }
@@ -177,6 +210,12 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         front.wake_for_room(call.product()?, call.line());
     }
     if answer["kind"] == "product" {
+        if let Some(profile) = call.text("agent_profile") {
+            front.own().select_profile(call.product()?, profile)?;
+            if let Some(key) = profile_key.as_deref() {
+                front.keep_home_answer(key, &answer);
+            }
+        }
         // The list of Products shows its name too.
         if let Some(name) = answer["thing"]["name"].as_str() {
             front.own().rename_product(call.product()?, name)?;

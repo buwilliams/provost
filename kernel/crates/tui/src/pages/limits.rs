@@ -13,7 +13,7 @@
 //!  2 Each session and agent · 15 min of silence
 //!  3 The budgets (3)
 //!  4 Fixed
-//!  5 Leaving
+//!  5 Work details
 //!  6 Machines
 //! 1-6 open · Tab type · 0 or Esc back · q leave
 //! ```
@@ -301,7 +301,7 @@ impl Limits {
                 Item::new("Each session and agent").note(format!("{} min of silence", limits.at("run").i("stall_minutes"))).sub("run"),
                 Item::new(format!("The budgets ({})", limits.list("caps").len() + usize::from(own_of(frame.at("banner")).is_some()))).sub("budgets"),
                 Item::new("Fixed").sub("fixed"),
-                Item::new("Leaving").go(page_under(href, "leaving")),
+                Item::new("Work details").go(page_under(href, "leaving")),
                 Item::new("Machines").go("/machines"),
             ],
         )
@@ -377,6 +377,7 @@ impl Page for Limits {
             return None;
         }
         Some(match sub {
+            "" if cx.place.hash == "stretch" => self.stretch.screen(limits.at("stretch"), cx.zone, cx.data.at("record").b("read_only"), "stretch:fine"),
             "" => self.menu(cx),
             "stretch" => self.stretch.screen(limits.at("stretch"), cx.zone, cx.data.at("record").b("read_only"), "stretch:fine"),
             "stretch:fine" => fine(STRETCH_FINE),

@@ -22,7 +22,7 @@ pub fn stopped_word(banner: &Value) -> Option<&'static str> {
     };
     Some(match what {
         "halted" if stopped.b("from_start") => "not started",
-        "halted" => "halted",
+        "halted" => "stopped",
         "paused" => "paused",
         "product_cap" => "stopped: budget",
         "stretch_limit" => "stopped: your limit",
@@ -92,7 +92,7 @@ mod tests {
     fn the_mark_is_the_uis_word_for_what_stops_the_work() {
         let word = |stopped: Value| stopped_word(&banner(stopped));
         assert_eq!(word(Value::Null), None);
-        assert_eq!(word(json!({ "what": "halted", "since_ms": NOON })), Some("halted"));
+        assert_eq!(word(json!({ "what": "halted", "since_ms": NOON })), Some("stopped"));
         assert_eq!(word(json!({ "what": "halted", "since_ms": NOON, "from_start": true })), Some("not started"));
         assert_eq!(word(json!({ "what": "paused", "since_ms": NOON })), Some("paused"));
         assert_eq!(word(json!({ "what": "product_cap" })), Some("stopped: budget"));
@@ -103,7 +103,7 @@ mod tests {
         assert_eq!(word(json!({ "what": "a new one" })), None);
         // A kernel that gives no mark: the hold the banner always carried.
         assert_eq!(stopped_word(&json!({ "product": { "paused": true } })), Some("paused"));
-        assert_eq!(stopped_word(&json!({ "product": { "halted": true } })), Some("halted"));
+        assert_eq!(stopped_word(&json!({ "product": { "halted": true } })), Some("stopped"));
         assert_eq!(short("stopped: budget"), "budget");
         assert_eq!(short("stopped: your limit"), "your limit");
         assert_eq!(short("record: moved"), "record");

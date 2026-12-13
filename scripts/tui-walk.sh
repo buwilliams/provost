@@ -365,9 +365,8 @@ fs.writeFileSync(out, JSON.stringify({ product, items: moved(held.items), cause:
   until_read "/api/place?product=thimble" "v.page.bring && v.page.bring.state === 'to_vet' ? 'yes' : null" > /dev/null
   his /api/halt '{"product":"thimble"}' > /dev/null
   his /api/make '{"kind":"product","name":"Quill"}' > /dev/null
-  # Quill's sessions are set to run on another tool, with the stand-in as its command: the screens that name
-  # the tool are read there. Nothing runs on Quill, and no real tool is ever started.
-  his /api/change "$(node -e 'console.log(JSON.stringify({product:"quill",thing:"quill",agent:"codex",agent_command:process.argv[1]}))' "${STAND_IN}")" > /dev/null
+  # The trial kernel resolves every Agent profile to the stand-in, including Codex.
+  his /api/change '{"product":"quill","thing":"quill","agent_profile":"codex"}' > /dev/null
   his /api/halt '{"product":"quill"}' > /dev/null
   # A run that has ended, for the run's own screens: one session of his own, opened and ended.
   local opened
@@ -405,9 +404,10 @@ walk_menus() {
   local L="${lantern:-2}" T="${thimble:-4}" Q="${quill:-3}"
 
   # The first screen, and what is on it.
-  shot products menu "Products" "3 Products" "Nothing is running." "Web ${ORIGIN}" " · halted" " 1 Needs you" " 9 More" "a New" "b Bring in" "w Web" "1-9 open" "Tab type" "q leave"
+  shot products menu "Products" "3 Products" "Nothing is running." "Web ${ORIGIN}" " · stopped" " 1 Needs you" " 9 More" "a New" "b Bring in" "w Web" "1-9 open" "Tab type" "q leave"
   at products-needs "1" "Needs you"
   at products-more "9" "More" " 1 Provost Agent" "Coding agent sessions" "Machines" "Tokens" "Agent profiles"
+  at emergency-stop "9 6" "Emergency stop" "including idle Products" "DEV stays up" " 1 Yes, stop every Product" " 2 No"
   at agent-profiles "9 5" "Agent profiles" "Add profile" "Provost Agent"
   at agent-profile-new "9 5 1" "Add profile" "Name" "Command" "Save"
   at products-new "a" "New Product" "Its words" "Agent profile" "Plan with Agent"
@@ -430,7 +430,7 @@ walk_menus() {
   at provost-agent "9 1" "Provost Agent"
 
   # A Product.
-  at product "${L}" "Lantern" "halted · V " " 1 Needs you" " 2 Activity" " 3 Outcomes" " 4 Releases" " 5 Runs and sessions" " 6 Measures" " 7 Cost and limits" " 8 Configure" " 9 Settings" "r Resume" "t Features" "Esc back"
+  at product "${L}" "Lantern" "Work stopped." "V +" " 1 Needs you" " 2 Activity" " 3 Outcomes" " 4 Releases" " 5 Runs and sessions" " 6 Measures" " 7 Cost and limits" " 8 Configure" " 9 Settings" "r Resume" "t Features" "Esc back"
   at needs "${L} 1" "Needs you" " 1 ASK-1 !" "f Filter" "s Sort"
   at need "${L} 1 1" "ASK-1" " 1 Answer" " 3 Later" " 9 The run that raised it" "Or say it to the Provost Agent (Tab)."
   at need-answer "${L} 1 1 1" "Answer"
@@ -461,13 +461,13 @@ walk_menus() {
   at measures-velocity "${L} 6 1" "Velocity"
   at measures-pace "${L} 6 2" "Pace"
   at measures-estimate "${L} 6 3" "Estimate"
-  at cost-and-limits "${L} 7" "Cost and limits" " 1 Leaving" " 2 Cost figure" " 3 Limits" " 4 Budget and dates"
-  at budget-and-dates "${L} 7 4" "Budget and dates" " 1 Lantern" "of its own" "REL-2"
-  at leaving "${L} 7 1" "Leaving" "Nothing is running, and nothing starts without your word." "What goes on" "What would stop it" "The bill" " 5 The record · up to change "
-  at leaving-goes-on "${L} 7 1 1" "What goes on"
-  at leaving-stops "${L} 7 1 2" "What would stop it"
-  at leaving-bill "${L} 7 1 3" "The bill"
-  at leaving-record "${L} 7 1 5" "The record"
+  at cost-and-limits "${L} 7" "Cost and limits" " 1 Budget and dates" " 2 Cost figure" " 3 Limits"
+  at budget-and-dates "${L} 7 1" "Budget and dates" " 1 Lantern" "of its own" "REL-2"
+  at leaving "${L} 5 3" "Work details" "Nothing is running, and nothing starts without your word." "What goes on" "What would stop it" "The bill" " 5 The record · up to change "
+  at leaving-goes-on "${L} 5 3 1" "What goes on"
+  at leaving-stops "${L} 5 3 2" "What would stop it"
+  at leaving-bill "${L} 5 3 3" "The bill"
+  at leaving-record "${L} 5 3 5" "The record"
   at cost "${L} 7 2" "Cost figure" "Give a new figure" "Your last figure"
   at cost-give "${L} 7 2 1" "Give a new figure" "Give it"
   at cost-last "${L} 7 2 2" "Your last figure"
@@ -479,7 +479,7 @@ walk_menus() {
   at limits-silence "${L} 7 3 2" "Each session and agent"
   at limits-budgets "${L} 7 3 3" "The budgets"
   at limits-fixed "${L} 7 3 4" "Fixed"
-  at configure "${L} 8" "Configure" "Provost Agent (Tab)" " 1 Budget and dates" " 6 What stands" " 7 Documents" " 8 Coding agent · Claude Code" "(Provost's default)" "x Delete"
+  at configure "${L} 8" "Configure" "Provost Agent (Tab)" " 1 Budget and dates" " 6 What stands" " 7 Documents" " 8 Agent profiles · Claude Code" "x Delete"
   at configure-budget "${L} 8 1" "Budget and dates"
   at configure-by-release "${L} 8 1 3" "By Release"
   at configure-outcomes "${L} 8 2" "Outcomes"
@@ -492,23 +492,18 @@ walk_menus() {
   at configure-stands "${L} 8 6" "What stands"
   at configure-documents "${L} 8 7" "Documents"
   at configure-delete "${L} 8 x" "Delete Lantern"
-  # The coding agent Lantern's sessions run on (items 254 to 256, 259): the choices as a numbered menu, what
-  # differs for each read before one is picked, and the command as a line he types.
-  at agent "${L} 8 8" "Coding agent" "Claude Code · command" "(Provost's default)" "It takes hold at the next session started." " 1 Claude Code · in use" " 2 Codex · codex" "7 things differ: open it to read them" "Set the command" "Back to Provost's default · as it is now"
-  at agent-claude "${L} 8 8 1" "Claude Code" "Nothing differs for a Product on Claude Code." " 1 Use Claude Code · in use"
-  at agent-codex "${L} 8 8 2" "Codex" "Codex · command codex" "7 things differ for a Product on Codex:" "Codex reports tokens, not dollars." " 1 Use Codex"
-  at agent-antigravity "${L} 8 8 3" "Antigravity" "Antigravity · command agy" "5 things differ for a Product on Antigravity:" " 1 Use Antigravity"
-  at agent-command "${L} 8 8 4" "Set the command" "one program's name" "Enter"
-  # Another tool in use, read on Quill, which the kernel was given set to Codex with the stand-in as its
-  # command. No walk changes the setting: the walks run side by side on one kernel, and a tool picked by one
-  # would be started by another's `c`. Picking, the command typed and the way back are proven by the tests
-  # (kernel/crates/tui/tests/page_configure.rs), each on a kernel of its own.
-  at agent-other "${Q} 8" "Configure" " 8 Coding agent · Codex"
-  at agent-other-list "${Q} 8 8" "Coding agent" "Codex · command" "It takes hold at the next session started." " 1 Claude Code" " 2 Codex · in use" " 3 Antigravity" " 4 Set the command" " 5 Back to Provost's default"
-  at agent-other-choice "${Q} 8 8 2" "Codex" "7 things differ for a Product on Codex:" " 1 Use Codex · in use"
+  # Review a saved profile or manage the shared list. The isolated Configure tests apply the changes.
+  at agent "${L} 8 8" "Agent profiles" "Current · Claude Code" "Changes apply to new sessions." " 1 Claude Code · selected" " 2 Codex · codex" " 3 Antigravity · agy" " 4 Manage Agent profiles" " 5 Payment"
+  at agent-claude "${L} 8 8 1" "Claude Code" "claude" " 1 Selected"
+  at agent-codex "${L} 8 8 2" "Codex" "codex" "Changes apply to new sessions." " 1 Use Codex"
+  at agent-antigravity "${L} 8 8 3" "Antigravity" "agy" " 1 Use Antigravity"
+  at agent-manage "${L} 8 8 4" "Agent profiles" "Add profile" "Provost Agent"
+  at agent-other "${Q} 8" "Configure" " 8 Agent profiles · Codex"
+  at agent-other-list "${Q} 8 8" "Agent profiles" "Current · Codex" "Changes apply to new sessions." " 1 Claude Code" " 2 Codex · selected" " 3 Antigravity" " 4 Manage Agent profiles" " 5 Payment"
+  at agent-other-choice "${Q} 8 8 2" "Codex" "codex" " 1 Selected"
   at agent-other-named "${Q} 5" "Runs and sessions" " 2 Your Codex sessions" "c Codex"
   at agent-other-sessions "${Q} 5 2" "Your Codex sessions" "No Codex session of yours is open here."
-  at product-settings "${L} 9" "Settings" " 1 Provost Agent" " 2 History" " 3 The report" " 4 Documents" " 5 Variations" " 6 DEV" " 7 From outside" " 9 Record · up to change "
+  at product-settings "${L} 9" "Settings" " 1 Provost Agent" " 2 History" " 3 The report" " 4 Documents" " 5 Variations" " 6 DEV" " 7 From outside" " 8 Standing instructions" " 9 Record · up to change "
   at product-record "${L} 9 9" "Record" "Record: stored on the remote up to"
   at product-says "${L} 9 1" "Provost Agent" "What was said about Lantern, newest first."
   at product-said "${L} 9 1 1" "What was said" "You · " "always say the day a Release is due" "Provost · "
@@ -687,13 +682,13 @@ walk_one() {
   shot second-start menu "Products" "Lantern" "Web ${origin_one}"
   keys "$(digit_of Lantern)"
   waits_last "Lantern" || missing "Lantern did not open"
-  shot product-paused menu "halted · " "r Resume"
+  shot product-paused menu "Work stopped." "r Resume"
   keys r
   shot resume-asks menu " 1 Yes, " " 2 No"
   keys 1
   waits "u Pause" 30 || missing "Lantern was not resumed"
   waits "1 running" 60 || missing "the stand-in never came to work"
-  shot product-at-work menu "u Pause" "h Halt" "1 running"
+  shot product-at-work menu "u Pause" "1 running"
   # The run at work, by numbers: 5 Runs and sessions, 1 Runs, its row; then what it ran, followed to its end.
   keys 5
   waits_last "Runs and sessions" || missing "Runs and sessions did not open"
@@ -703,7 +698,7 @@ walk_one() {
   shot runs menu "RUN-1"
   keys 1
   waits_last "RUN-1" || missing "the run did not open"
-  shot run menu "Its agent package" "What it ran" "h Halt"
+  shot run menu "Its agent package" "What it ran" "s Stop Run"
   keys 2
   waits_last "What it ran" || missing "What it ran did not open"
   shot run-ran menu "sleep 300"

@@ -95,7 +95,7 @@ fn a_run_that_has_not_ended_is_not_deleted_and_a_deleted_products_runs_leave_not
     // Its row is all that caps and costs its process: while it works, the row stays.
     let count = world.count(PEBBLE);
     let refused = world.owner("delete", json!({ "product": PEBBLE, "thing": run })).unwrap_err();
-    assert!(refused.code == Code::Invalid && refused.message.contains("halt it first"), "{refused}");
+    assert!(refused.code == Code::Invalid && refused.message.contains("stop it first"), "{refused}");
     assert_eq!(world.count(PEBBLE), count);
     assert!(!stored_run(&world, PEBBLE, &run).ended());
 

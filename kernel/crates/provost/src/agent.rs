@@ -2,7 +2,52 @@
 use provost_tui::client::Client;
 use serde_json::{Value, json};
 
-const USAGE: &str = "provost agent PRODUCT [--agent NAME|default] [--model NAME|default] [--billing subscription|metered]\nWith no options, show the current agent and model. Sign in with provost tui first.";
+const USAGE: &str = "provost agents
+provost agent PRODUCT [--profile ID] [--billing subscription|metered]
+provost agent save --name NAME --command COMMAND [--id ID]
+provost agent draft --words REQUEST [--id ID]
+provost agent delete --id ID
+
+Sign in with provost tui first. Use provost agents to find an Agent profile ID.
+With no options, show the Product’s current settings and the available Agent profiles.
+Applying a profile copies its settings for new sessions. Editing a profile later leaves Products unchanged.";
+
+/// A Product can itself be named save, draft or delete. Its settings flags
+/// distinguish it from the corresponding profile commands.
+pub fn profile_command(words: &[String]) -> bool {
+    matches!(words, [action, flag, ..] if matches!(action.as_str(), "save" | "draft" | "delete")
+        && !matches!(flag.as_str(), "--profile" | "--agent-profile" | "--agent_profile" | "--agent" | "--model" | "--billing"))
+}
+
+fn owner() -> Result<Client, String> {
+    if std::env::var_os("PROVOST_TOKEN").is_some() {
+        return Err("Only the owner can choose an Agent profile. Open a terminal outside the agent session.".into());
+    }
+    let client = Client::from_env()?;
+    if !client.signed_in() {
+        return Err("Sign in with provost tui first.".into());
+    }
+    Ok(client)
+}
+
+/// Only these explicit profile operations use the owner's saved session.
+/// The regular command line and its offline queue keep using agent tokens.
+pub fn owner_call(name: &str, input: &serde_json::Map<String, Value>) -> Option<Result<Value, String>> {
+    let profile = input.get("agent_profile").is_some_and(Value::is_string);
+    match name {
+        "agents" | "agent save" | "agent draft" | "agent delete" => {}
+        "make" if profile && input.get("kind").and_then(Value::as_str) == Some("product") => {}
+        "change" if profile && input.keys().all(|key| matches!(key.as_str(), "product" | "thing" | "rev" | "agent_profile" | "billing")) => {}
+        _ => return None,
+    }
+    Some(owner().and_then(|client| {
+        if name == "agents" {
+            let answer = client.read("agents", &[]).map_err(|e| e.to_string())?;
+            return Ok(json!({"profiles":answer["profiles"]}));
+        }
+        client.change(&name.replace(' ', "/"), &Value::Object(input.clone()), &Client::fresh_key()).map_err(|e| e.to_string())
+    }))
+}
 
 fn change(product: &str, args: &[String], rev: u64) -> Result<Value, String> {
     let mut body = json!({"product": product, "thing": product, "rev": rev});
@@ -10,6 +55,8 @@ fn change(product: &str, args: &[String], rev: u64) -> Result<Value, String> {
     for pair in args.chunks(2) {
         let [flag, value] = pair else { return Err(USAGE.into()) };
         let field = match flag.as_str() {
+            "--profile" | "--agent-profile" | "--agent_profile" => "agent_profile",
+            // Keep the old flags working for scripts.
             "--agent" => "agent",
             "--billing" if matches!(value.as_str(), "metered" | "subscription") => "billing",
             "--model" => "agent_model",
@@ -18,11 +65,14 @@ fn change(product: &str, args: &[String], rev: u64) -> Result<Value, String> {
         if body.get(field).is_some() || clear.contains(&field) || value.trim().is_empty() {
             return Err(USAGE.into());
         }
-        if value == "default" {
+        if value == "default" && matches!(field, "agent" | "agent_model") {
             clear.push(field);
         } else {
             body[field] = json!(value);
         }
+    }
+    if body.get("agent_profile").is_some() && (!clear.is_empty() || body.get("agent").is_some() || body.get("agent_model").is_some()) {
+        return Err("Use --profile on its own or with --billing.".into());
     }
     if !clear.is_empty() {
         body["clear"] = json!(clear);
@@ -36,30 +86,40 @@ pub fn run(words: &[String]) -> Result<(), String> {
         println!("{USAGE}");
         return Ok(());
     }
-    if std::env::var_os("PROVOST_TOKEN").is_some() {
-        return Err("only the owner can choose a coding agent. Open a terminal outside the agent session.".into());
-    }
-    let client = Client::from_env()?;
-    if !client.signed_in() {
-        return Err("sign in with provost tui first".into());
-    }
+    let client = owner()?;
     let read = || client.read("configure", &[("product".into(), product.clone())]).map_err(|e| e.to_string());
     let mut view = read()?;
-    if view["product"].get("agent_model").is_none() {
-        return Err("update the running kernel to choose a model".into());
-    }
     if !args.is_empty() {
         let rev = view["product"]["rev"].as_u64().ok_or("missing Product revision")?;
-        client.change("change", &change(product, args, rev)?, &Client::fresh_key()).map_err(|e| e.to_string())?;
+        let body = change(product, args, rev)?;
+        if body.get("agent_profile").is_some() && !view["profiles"].is_array() {
+            return Err("Update the running kernel to choose an Agent profile.".into());
+        }
+        client.change("change", &body, &Client::fresh_key()).map_err(|e| e.to_string())?;
         view = read()?;
     }
-    println!("{}", json!({"billing": view["product"]["billing"], "agent": view["agent"]["name"], "agent_model": view["product"]["agent_model"], "choices": view["agents"]}));
+    println!("{}", json!({
+        "agent_profile": view["agent_profile"], "profiles": view["profiles"], "billing": view["product"]["billing"],
+        "agent": view["agent"]["name"], "agent_model": view["product"]["agent_model"]
+    }));
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profile_ids_and_billing_are_applied_together_without_legacy_overrides() {
+        let body = |args: &[&str]| change("pebble", &args.iter().map(|s| s.to_string()).collect::<Vec<_>>(), 3);
+        assert_eq!(body(&["--profile", "agent-17", "--billing", "subscription"]).unwrap(),
+            json!({"product":"pebble","thing":"pebble","rev":3,"agent_profile":"agent-17","billing":"subscription"}));
+        assert!(body(&["--profile", "agent-17", "--model", "default"]).is_err());
+        assert!(body(&["--agent", "codex", "--profile", "agent-17"]).is_err());
+        assert!(body(&["--profile", "agent-17", "--agent-profile", "claude"]).is_err());
+        assert!(!profile_command(&["save".into(), "--profile".into(), "agent-17".into()]));
+        assert!(profile_command(&["save".into(), "--name".into(), "Builder".into()]));
+    }
 
     #[test]
     fn owner_can_change_both_or_reset_the_model_alone() {

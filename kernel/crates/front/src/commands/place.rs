@@ -144,6 +144,8 @@ struct OutcomePage {
 #[derive(Serialize)]
 struct ReleasePage {
     thing: ReleaseRow,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    open_reason: Option<String>,
     /// The Release's own Velocity, term by term. The banner carries the Product's on every page.
     velocity: provost_model::measures::Velocity,
     features: Vec<FeatureRow>,
@@ -341,6 +343,11 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
             let release = rows.release(id).ok_or_else(not_here)?;
             let page = ReleasePage {
                 thing: seen.release_row(release),
+                open_reason: if release.state == provost_model::ReleaseState::Open {
+                    crate::release::open_reason(store, rows, &seen.runs, seen.line, seen.now_ms, id)?
+                } else {
+                    None
+                },
                 velocity: seen.release_velocity_shown(release),
                 features: seen.feature_rows(rows.features.iter().filter(|feature| feature.release.as_deref() == Some(id))),
                 doc: seen.doc(&format!("releases/{id}.md")),

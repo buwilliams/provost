@@ -21,6 +21,7 @@ const installation = {
   "Coding agent sessions": "/terminals",
   Machines: "/machines",
   Tokens: "/tokens",
+  "Emergency stop": "/emergency-stop",
 };
 
 /** Each breadcrumb links to its screen. Its arrow opens nearby destinations. */

@@ -706,130 +706,99 @@ fn on_the_phone_the_words_before_a_delete_are_read_whole_by_the_page_keys() {
     assert_eq!(walk.way().last().map(String::as_str), Some("Delete…"));
 }
 
-// ---- the coding agent (items 254 to 256, 259) ----
+// ---- Agent profiles on an existing Product ----
+
+const PROFILES: &str = "/p/lantern/configure?tab=agent";
 
 #[test]
-fn the_coding_agent_is_on_configure_and_each_choice_says_what_differs_before_he_picks() {
+fn configure_opens_the_same_picker_as_an_agent_deep_link_and_reviews_before_applying() {
     let world = support::lantern();
     support::at_both(&world, |walk| {
         to_configure(walk);
-        // One line of Configure: the tool by its name, its command, and that it is Provost's default.
-        walk.sees(" 8 Coding agent · Claude Code · ").sees("(Provost's default)");
-        walk.keys("8");
-        walk.holds();
-        assert_eq!(walk.way(), ["Products", "Lantern", "Configure", "Coding agent"]);
-        let text = said(walk);
-        assert!(text.contains("Claude Code · command ") && text.contains("(Provost's default)"), "{}", walk.text());
-        assert!(text.contains("It takes hold at the next session started."), "{}", walk.text());
-        // The choices, numbered, each with its command; then the command and the way back.
-        walk.sees(" 1 Claude Code · in use · ").sees(" 2 Codex · codex").sees(" 3 Antigravity · agy").sees(" 4 Set the command · ").sees(" 5 Back to Provost's default · as it is now");
-        walk.sees("nothing differs for a Product on it").sees("7 things differ: open it to read them");
-        // A choice opens what differs for it: every line of the kernel's, before anything is changed.
-        walk.open_item("Codex");
-        walk.holds();
-        assert_eq!(last(walk), "Codex");
-        // Its text is read a page at a time: the lines between the status line and its one item.
-        let mut whole = String::new();
-        for _ in 0..12 {
-            let lines = walk.lines();
-            let text: Vec<&str> = lines.iter().skip(2).take_while(|line| !line.starts_with(" 1 Use")).flat_map(|line| line.split_whitespace()).collect();
-            whole.push_str(&text.join(" "));
-            whole.push(' ');
-            if whole.contains("It takes hold at the next session started.") {
-                break;
-            }
-            walk.keys("n");
-        }
-        assert!(whole.contains("Codex · command codex"), "{whole}");
-        assert!(whole.contains("7 things differ for a Product on Codex:"), "{whole}");
-        assert!(whole.contains("Codex reports tokens, not dollars. Cost here is an estimate at the published rate, shown as \"about\". It leaves out Codex's own helpers and any session stopped and never resumed, so it runs low; it is not your bill."), "{whole}");
-        // Who pays, as this kernel's runs will record it: no key pays here, so the sign-in line and not the key's.
-        assert!(whole.contains("Codex's own sign-in pays here. Where that is your plan, the plan's own limit bounds what is spent.") && !whole.contains("An API key pays here"), "{whole}");
-        assert!(whole.contains("A terminal may stop at that question, which is yours to answer."), "{whole}");
-        assert!(whole.contains("the overrun can be a whole session."), "{whole}");
-        assert!(whole.contains("it refuses nothing."), "{whole}");
-        walk.sees(" 1 Use Codex");
-        // Nothing was changed by looking.
+        walk.sees(" 8 Agent profiles · Claude Code");
+        walk.keys("8").holds();
+        assert_eq!(walk.app.address(), PROFILES);
+        assert_eq!(walk.way(), ["Products", "Lantern", "Configure", "Agent profiles"]);
+        walk.sees("Current · Claude Code").sees(" 1 Claude Code · selected").sees(" 2 Codex · codex").sees(" 3 Antigravity · agy");
+        walk.sees(" 4 Manage Agent profiles").sees(" 5 Payment").sees_no("Set the command").sees_no("Set the model").sees_no("Back to Provost");
+        assert!(said(walk).contains("Changes apply to new sessions. Open sessions keep their agent and model."), "{}", walk.text());
+        walk.open_item("Claude Code").sees(" 1 Selected").sees_no("Use Claude");
+        walk.keys("<").open_item("Codex").sees(" 1 Use Codex");
+        walk.keys("<").holds();
         assert_eq!(held(&world)["product"]["agent"], Value::Null);
-        walk.keys("<");
-        assert_eq!(last(walk), "Coding agent");
-        // The one in use has nothing to press.
-        walk.open_item("Claude Code");
-        walk.sees(" 1 Use Claude Code · in use");
-        assert!(said(walk).contains("Nothing differs for a Product on Claude Code."), "{}", walk.text());
-        walk.keys("1");
-        assert_eq!(held(&world)["product"]["agent"], Value::Null);
+        assert_eq!(held(&world)["agent_profile"], "claude");
+        walk.open_item("Manage Agent profiles").holds().sees("Add profile").sees("Provost Agent");
+        assert_eq!(walk.app.address(), "/agents");
+        walk.keys("<").sees("Current · Claude Code");
+        assert_eq!(walk.app.address(), PROFILES);
     });
 }
 
 #[test]
-fn he_picks_a_coding_agent_sets_its_command_and_goes_back_to_provosts_default() {
+fn a_saved_profile_sets_the_command_and_model_without_changing_payment_or_other_products() {
     let world = support::lantern();
-    let mut walk = world.walk();
+    world.product("Quill");
+    let profile = world.his_ok("/api/agent/save", json!({"name":"Deep","command":"/made-up/bin/codex --model gpt-test"}));
+    let mut walk = world.phone();
     to_configure(&mut walk);
     walk.keys("8");
-    // Pick Codex: one press on its own screen, and he is back at the list with it in use.
-    walk.open_item("Codex");
-    walk.open_item("Use Codex");
-    assert_eq!(held(&world)["product"]["agent"], "codex");
-    assert_eq!(last(&walk), "Coding agent");
-    walk.sees("Codex · command codex").sees(" 2 Codex · in use · codex").sees(" 4 Set the command · Codex's own · codex");
-    walk.sees(" 5 Back to Provost's default").sees_no("as it is now");
-    walk.sees_no("(Provost's default)");
-    walk.open_item("Set the model");
-    retype(&mut walk, "test-model");
-    walk.keys("\n");
-    assert_eq!(held(&world)["product"]["agent_model"], "test-model");
-    // Its command: a line he types.
-    walk.open_item("Set the command");
-    assert_eq!(walk.app.mode_name(), "field");
-    assert!(said(&walk).contains("The command Codex is started by: one program's name, or its path. Left empty, it is Codex's own."), "{}", walk.text());
-    walk.sees("one program's name or path");
-    retype(&mut walk, "/made/up/bin/codex-next");
-    walk.keys("\n");
-    assert_eq!(held(&world)["product"]["agent_command"], "/made/up/bin/codex-next");
-    assert_eq!(held(&world)["agent"]["command"], "/made/up/bin/codex-next");
-    assert_eq!(last(&walk), "Coding agent");
-    walk.sees("Codex · command /made/up/bin/codex-next").sees(" 4 Set the command · set by you · /made/up/bin/codex-next").sees_no("Codex's own");
-    // Emptied, it is the tool's own again.
-    walk.open_item("Set the command");
-    walk.key_with(KeyCode::Char('u'), KeyModifiers::CONTROL);
-    walk.keys("\n");
-    assert_eq!(held(&world)["product"]["agent_command"], Value::Null);
-    walk.sees(" 4 Set the command · Codex's own · codex");
-    // Every page of the Product names the tool by the kernel's name for it; the key stays c.
-    walk.keys("<<");
-    assert_eq!(walk.way(), ["Products", "Lantern"]);
-    walk.sees("c Codex").sees_no("Claude");
-    walk.open_item("Runs and sessions");
-    walk.sees("Your Codex sessions (0)").sees("c Codex");
+    walk.open_item("Payment");
+    let billing = held(&world)["product"]["billing"].clone();
+    assert_eq!(billing, "subscription");
+    walk.open_item("Deep").holds().sees("/made-up/bin/codex --model gpt-test");
+    walk.open_item("Use Deep");
+    let data = held(&world);
+    assert_eq!(data["product"]["agent"], "codex");
+    assert_eq!(data["product"]["agent_command"], "/made-up/bin/codex");
+    assert_eq!(data["product"]["agent_model"], "gpt-test");
+    assert_eq!(data["product"]["billing"], billing);
+    assert_eq!(data["agent_profile"], profile["profile"]["id"]);
+    assert_eq!(world.read("/api/configure?product=quill")["agent_profile"], "claude");
+    assert_eq!(last(&walk), "Agent profiles");
+    walk.sees("Current · Deep").sees("Deep · selected").sees("Payment · Subscription");
+    walk.keys("<").sees(" 8 Agent profiles · Deep");
+    walk.keys("<").sees("c Codex").sees_no("Claude");
+    walk.open_item("Runs and sessions").sees("Your Codex sessions (0)").sees("c Codex");
     walk.open_item("Your Codex sessions");
     assert!(said(&walk).contains("No Codex session of yours is open here."), "{}", walk.text());
-    walk.keys("<<");
-    walk.keys("8");
-    walk.sees(" 8 Coding agent · Codex · codex").sees_no("(Provost's default)");
-    // Back to Provost's default.
-    walk.keys("8");
-    walk.open_item("Back to Provost's default");
-    assert_eq!(held(&world)["product"]["agent"], Value::Null);
-    assert_eq!(held(&world)["agent"]["name"], "claude");
-    walk.sees(" 1 Claude Code · in use · ").sees("as it is now");
-    walk.keys("<<");
-    walk.sees("c Claude");
+    walk.keys("<<88").open_item("Codex").open_item("Use Codex");
+    let data = held(&world);
+    assert_eq!(data["product"]["agent_model"], Value::Null);
+    assert_eq!(data["agent"]["command"], "codex");
+    assert_eq!(data["agent_profile"], "codex");
+    walk.open_item("Claude Code").open_item("Use Claude Code").sees("Current · Claude Code");
+    walk.keys("<<").sees("c Claude");
 }
 
 #[test]
-fn a_choice_looked_at_after_another_is_its_own_screen() {
+fn changing_profiles_returns_to_the_picker_without_overwriting_saved_product_settings() {
     let world = support::lantern();
-    let mut walk = world.walk();
-    to_configure(&mut walk);
-    walk.keys("8");
-    walk.open_item("Claude Code");
-    walk.sees(" 1 Use Claude Code · in use");
-    walk.keys("<");
-    walk.open_item("Codex");
-    walk.sees(" 1 Use Codex").sees_no("in use");
-    walk.keys("1");
-    assert_eq!(held(&world)["product"]["agent"], "codex", "{}", walk.text());
-    assert_eq!(last(&walk), "Coding agent");
+    let mut walk = world.phone();
+    walk.go(PROFILES).open_item("Manage Agent profiles").open_item("Add profile");
+    walk.keys("1").type_text("Quick").keys("\n").type_text("codex --model gpt-test").keys("\n").open_item("Save");
+    walk.keys("<").holds().sees("Current · Claude Code").sees("Quick · codex --model gpt-test");
+    walk.open_item("Quick").open_item("Use Quick").sees("Current · Quick");
+    walk.open_item("Manage Agent profiles").open_item("Quick").open_item("Delete").open_item("Yes, delete profile");
+    walk.keys("<").holds().sees("Current · Codex · no matching profile").sees("codex --model gpt-test").sees_no("selected");
+    let data = held(&world);
+    assert_eq!(data["agent_profile"], Value::Null);
+    assert_eq!(data["product"]["agent_model"], "gpt-test");
+    // Recover the previous assignment without retyping the command or changing the Product.
+    walk.open_item("Save as profile").holds().sees("Command · codex --model gpt-test").sees("Provost Agent");
+    walk.keys("1").type_text("Saved").keys("\n\n3");
+    walk.holds().sees("Current · Saved").sees("Saved · selected").sees_no("Save as profile");
+    assert_eq!(held(&world)["product"]["rev"], data["product"]["rev"]);
+    walk.open_item("Codex").open_item("Use Codex").sees("Current · Codex").sees("Codex · selected");
+}
+
+#[test]
+fn no_profiles_leaves_the_existing_agent_in_place_and_still_opens_management() {
+    let world = support::lantern();
+    for row in held(&world)["profiles"].as_array().unwrap() {
+        world.his_ok("/api/agent/delete", json!({"id":row["id"]}));
+    }
+    let mut walk = world.phone();
+    walk.go(PROFILES).holds().sees("no matching profile").sees("Add a profile to switch agents.");
+    walk.open_item("Manage Agent profiles").sees("Add profile");
+    assert_eq!(held(&world)["agent"]["name"], "claude");
 }

@@ -71,6 +71,17 @@ fn typed(walk: &mut Walk, digit: &str, text: &str) {
 }
 
 #[test]
+fn review_limit_opens_the_spending_limit_directly() {
+    let world = support::lantern();
+    at_both(&world, |walk| {
+        walk.go("/p/lantern/limits#stretch").holds();
+        walk.sees(" 1 Spend at most $ · none").sees(" 2 Set it").sees(" 3 Lift it · no limit is set");
+        walk.keys("4").holds();
+        says(walk, "What all the agents together may spend");
+    });
+}
+
+#[test]
 fn the_limits_are_one_menu_and_each_opens_its_own_screen() {
     let world = support::lantern();
     at_both(&world, |walk| {
@@ -83,7 +94,7 @@ fn the_limits_are_one_menu_and_each_opens_its_own_screen() {
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
         assert_eq!(
             lines[first..first + 7],
-            [" 1 A stretch away · no spending limit set", " 2 Each session and agent · 15 min of silence", " 3 The budgets (2)", " 4 Fixed", " 5 Leaving", " 6 Machines", "1-6 open · Tab type · 0 or Esc back · q leave"]
+            [" 1 A stretch away · no spending limit set", " 2 Each session and agent · 15 min of silence", " 3 The budgets (2)", " 4 Fixed", " 5 Work details", " 6 Machines", "1-6 open · Tab type · 0 or Esc back · q leave"]
         );
 
         walk.keys("1").holds();

@@ -101,6 +101,50 @@ impl World {
 }
 
 #[test]
+fn the_clock_meets_ready_releases_at_startup_and_when_new_evidence_arrives() {
+    let world = world();
+    let made = world.call(&Caller::Owner, "make", json!({"kind":"product", "name":"Calendar"}));
+    let other = made["product"]["id"].as_str().unwrap();
+    let token = world.call(&Caller::Owner, "token", json!({"act":"make", "kind":"agent", "product":other, "name":"a worker"}));
+    let agent = world.front.caller(None, token["secret"].as_str()).unwrap();
+    for by in [&world.agent, &agent] {
+        world.call(by, "make", json!({"kind":"outcome", "name":"Plan a week"}));
+        world.call(by, "make", json!({"kind":"release", "name":"Spring"}));
+        world.call(by, "make", json!({"kind":"feature", "name":"Week view", "outcome":"OUT-1", "release":"REL-1"}));
+        world.call(by, "feature status", json!({"feature":"FEA-1", "to":"done"}));
+        world.call(by, "check record", json!({"kind":"full", "name":"Calendar suite", "by":"tests", "complete":true,
+            "features":[{"feature":"FEA-1", "passed":true}]}));
+    }
+    let accept = |by: &Caller| world.call(by, "check record", json!({"kind":"acceptance", "name":"Plan a week",
+        "by":"tests", "complete":true, "outcome":"OUT-1", "passed":1}));
+    let snapshot = |product: &str| world.front.read(product, |store| {
+        let copy = store.record().copy();
+        Ok((copy.rows(1)?.release("REL-1").unwrap().met_ms, copy.last_change()?))
+    }).unwrap();
+    accept(&world.agent);
+    let before = snapshot(&world.product);
+    assert_eq!(before.0, None);
+    let mut clock = Clock::new(world.front.clone());
+    clock.tick();
+    let first = snapshot(&world.product);
+    assert_eq!(first, (Some(world.front.now_ms()), before.1 + 1));
+    assert_eq!(snapshot(other).0, None);
+
+    // A change after the first scan is picked up at the next tick.
+    world.pass(1_000);
+    accept(&agent);
+    let pending = snapshot(other);
+    assert_eq!(pending.0, None);
+    clock.tick();
+    let second = snapshot(other);
+    assert_eq!(second, (Some(world.front.now_ms()), pending.1 + 1));
+    world.pass(LOOK_AGAIN_MS);
+    clock.tick();
+    assert_eq!(snapshot(&world.product), first);
+    assert_eq!(snapshot(other), second);
+}
+
+#[test]
 fn a_product_with_changes_waiting_is_pushed_at_most_once_in_ten_seconds() {
     let world = world();
     let mut clock = Clock::new(world.front.clone());

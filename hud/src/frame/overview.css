@@ -19,7 +19,7 @@
 #space #navbar:has(.lines:only-child){min-height:0;background:none;border:0}
 #space #navbar .lines:only-child .none{display:none}
 #space #navbar:has(.tabs:only-child a:only-child){display:none}
-.overviewHead,.tools,.requestSummary,.workActions,.turn,.finders{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.overviewHead,.tools,.requestSummary,.turn,.finders{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .overviewHead{margin-bottom:16px}
 .overviewHead .tools,.overviewHead>button.add{margin-left:auto}
 .main .overviewHead h1,.main>h1{font:normal 37px/1.12 Georgia,serif;margin:0}
@@ -44,7 +44,7 @@
 .main .prefs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px}
 .prefs a{border-radius:0;border:0;border-bottom:1px solid var(--line2);padding:18px}
 .prefs a:after{content:"›" / "";float:right}
-.workActions,.finders{margin:14px 0}
+.finders{margin:14px 0}
 .turn{justify-content:flex-end}
 .finders input{background:var(--sur);color:var(--ink);padding:9px 12px;border:1px solid var(--ctl);border-radius:6px;font:inherit;max-width:100%}
 .collection .sr{position:absolute;clip-path:inset(50%);height:1px;width:1px}
@@ -87,7 +87,7 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 #talk .sayrow .send:disabled{opacity:.5}
 
 
-.collection td small{display:block;color:var(--mut)}.collection td .halt{margin-left:8px}.collection table.hist td a,.collection table.runs td a{display:inline;padding:0}.collection table.hist td,.collection table.runs td{padding:10px}
+.collection td small{display:block;color:var(--mut)}.collection table.hist td a,.collection table.runs td a{display:inline;padding:0}.collection table.hist td,.collection table.runs td{padding:10px}
 
 #space .main .add{height:auto}.collection td a.vcount{display:inline-block;padding:4px}.productnav a.destination:nth-child(8){margin-left:auto}.productnav a.stopmark{margin-left:0}.collection table.runs td.n{white-space:nowrap}
 
@@ -218,13 +218,11 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 .main .metric:before{content:'›';position:absolute;top:12px;right:12px;color:var(--wood-light)}
 .main .metric abbr{font-size:15px}
 .main .settingsGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.main .prefs,.main .workActions{display:block;margin:18px 0 0;padding:18px 22px;background:var(--cream);border:1px solid var(--line);border-radius:9px}
-.main .prefs h2,.main .workActions h2{font:normal 21px Georgia,serif;margin:0 0 12px}
+.main .prefs{display:block;margin:18px 0 0;padding:18px 22px;background:var(--cream);border:1px solid var(--line);border-radius:9px}
+.main .prefs h2{font:normal 21px Georgia,serif;margin:0 0 12px}
 .main .prefs a{display:flex;justify-content:space-between;border:0;border-top:1px solid var(--line);border-radius:0;padding:11px 0}
 .main .prefs a:hover{background:var(--canvas)}
-.main .workActions{margin-bottom:18px}
-.main .workActions p{margin:0 0 16px}
-.main .workActions .go,.main .secr .go,.main .secr .lnk,.main .btns .go,.main .hd-r .go{display:inline-block;border:1px solid var(--ctl);border-radius:6px;font:600 14px var(--sans);padding:7px 11px;text-decoration:none;background:var(--cream)}
+.main .secr .go,.main .secr .lnk,.main .btns .go,.main .hd-r .go{display:inline-block;border:1px solid var(--ctl);border-radius:6px;font:600 14px var(--sans);padding:7px 11px;text-decoration:none;background:var(--cream)}
 .main .hd{align-items:center;margin-bottom:16px}
 .main .hd h1 b{font:600 13px monospace;color:var(--ink2)}
 .main .hd .one{font-size:15px;margin-top:8px}
@@ -283,19 +281,18 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 #space .main .collection table:is(.hist,.runs) td{padding:11px 14px}
 #space .main .collection table:is(.hist,.runs) td a{padding:0}
 #space .main .collection table.runs td.id a{position:static}
-#space .main .collection table.runs td.features a,.collection table.runs .halt{position:relative;z-index:1;margin:0 6px 0 0;white-space:nowrap}
+#space .main .collection table.runs td.features a{position:relative;z-index:1;margin:0 6px 0 0;white-space:nowrap}
 .main .collection table.runs td .badge{white-space:normal}
 .main .collection table.runs .update div,.main .collection table.runs .wh{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .main .collection table.runs td.st2{min-width:0}
 .main .collection table.runs td.wh small{overflow:hidden;text-overflow:ellipsis}
 .main .collection table.runs .amount:empty{display:none}
-.main .collection table.runs td.st2 .halt{margin:0 0 0 6px}
 @media(min-width:651px){
  .main .collection table.runs{table-layout:fixed}
  .main .collection table.runs th:first-child{width:100px}
  .main .collection table.runs th:nth-child(2){width:23%}
  .main .collection table.runs th:nth-child(3){width:15%}
- .main .collection table.runs th:last-child{width:204px}
+ .main .collection table.runs th:last-child{width:146px}
  .main .collection table.runs td.features{font-size:13px}
  .main .collection table:not(.runs,.hist) th:last-child{min-width:120px}
  .main .collection td:is([data-name="Status"],[data-name="State"]) a{white-space:nowrap}
@@ -332,15 +329,13 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 #space .localViews #navbar .tabs a{padding:6px 11px;height:auto;font:600 14px/1.45 var(--sans);border:1px solid var(--ctl);border-radius:6px;background:var(--cream);color:var(--headline);text-decoration:none}
 #space .localViews #navbar .tabs a.on{background:var(--paper-warm);border-color:var(--wood);box-shadow:inset 0 -2px var(--wood)}
 #space .localViews #navbar .tabs a:hover{background:var(--hover)}
-.main .stopAll{justify-content:flex-end;margin:18px 0}
-.main .stopAll p{margin:0;flex:1 1 320px}
 #space .main .recordActions>div :is(.go,.btn){border:0;width:100%;justify-content:flex-start;font-weight:500;white-space:normal;background:transparent;padding:8px 12px;text-align:left}
 #space .main .recordActions>div :is(a,button):hover{background:var(--hover)}
 .main .recordActions>div .oc{display:block}
 .main .recordActions>div a b{font-weight:500}
 .main .recordActions>div .err{display:block;padding:6px 12px}
 .main .recordActions:not([open]){z-index:auto}
-#space .main :is(.btn.go,.workActions .go,.btn){white-space:normal}
+#space .main :is(.btn.go,.btn){white-space:normal}
 .main .hd{display:flow-root}
 .main .hd h1{overflow-wrap:anywhere}
 .main .hd h1 b{display:inline-block;margin-right:8px}
@@ -368,3 +363,18 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
  #space .main .msr :is(.rw,.card){min-width:0;max-width:100%}
  #space .main .recordActions{margin-bottom:8px}
 }
+
+/* One contextual action on Overview. Installation-wide changes have their own confirmation screen. */
+.main .overview .purpose{margin-bottom:8px}
+.main .workStatus{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:9px 0 16px;font-size:14px;line-height:1.45}
+.main .workStatus [role=status]{overflow-wrap:anywhere}
+.main .workStatus .err{flex-basis:100%;margin:0}
+#space .main .workStatus .btn{font-size:13px;padding:4px 10px}
+#where .jump a[href="/emergency-stop"]{color:var(--acc);border-top:1px solid var(--line)}
+.main .emergency{max-width:680px}
+.main .emergency .card{padding:20px 22px;font-size:15px;line-height:1.5}
+.main .emergency .card p{margin-top:12px}
+.main .emergency h2{margin:0;font:normal 23px/1.25 Georgia,serif}
+.main .emergency .tools{margin-top:22px}
+#space .main .emergency .btn.stopAll{color:var(--acc);border-color:var(--acc)}
+#space .main .emergency .btn.stopAll:hover{background:var(--accbg)}

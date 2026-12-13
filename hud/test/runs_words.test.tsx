@@ -55,6 +55,16 @@ describe("where a run stands, in plain words", () => {
     expect(words(run(10, { kind: "terminal", in_flight: null }))).toBe("Running · 4 min");
   });
 
+  it("shows the current terms on Runs with notes from older kernels", () => {
+    for (const [how, note, shown] of [["halted", "halted by you", "stopped by you"], ["closed", "closed by your halt", "closed by you"]] as const) {
+      const row = ended(5, how, { end: { how, note, turn: null } });
+      render(<runPage.View data={runRead({ run: row })} route={parse("/p/lantern/run/RUN-5", "")} again={nothing} />, root);
+      expect(text(".runfacts .note")).toEqual([shown]);
+      expect(row.end?.note).toBe(note);
+      render(null, root);
+    }
+  });
+
   it("counts Running, Waiting and Paused separately from terminal Runs", () => {
     expect(countWords([])).toBe("None yet.");
     expect(countWords([run(7), ended(5, "finished")])).toBe("1 running");
@@ -108,7 +118,7 @@ describe("a Product's work, in one sentence", () => {
   /** The strip's figures as he reads them: "Label: value", in order. */
   const figures = (w: ReturnType<typeof work>) => {
     render(null, root);
-    render(<WorkStrip product="lantern" productHref="/p/lantern" work={w} zone="UTC" again={() => {}} />, root);
+    render(<WorkStrip productHref="/p/lantern" work={w} zone="UTC" />, root);
     return [...root.querySelectorAll("dl.workstrip .wf")].map((f) => clean(f.querySelector("dt")!.textContent) + ": " + clean(f.querySelector("dd")!.textContent));
   };
 
@@ -116,10 +126,10 @@ describe("a Product's work, in one sentence", () => {
     expect(figures(work())).toEqual(["Running: 0"]);
     expect(figures(work({ running: 2 }))).toEqual(["Running: 2"]);
     expect(figures(work({ running: 1, waiting: 1 }))).toEqual(["Running: 1", "Waiting: 1"]);
-    expect(figures(work({ hold: "halted", hold_since_ms: Date.UTC(2026, 2, 21, 14, 2) }))).toEqual(["Halted: by you since 14:02 Resume", "Running: 0"]);
-    expect(figures(work({ hold: "halted", hold_from_start: true, hold_since_ms: Date.UTC(2026, 2, 21, 14, 2) }))[0]).toBe("Not started: by you since 14:02 Resume");
+    expect(figures(work({ hold: "halted", hold_since_ms: Date.UTC(2026, 2, 21, 14, 2) }))).toEqual(["Stopped: by you since 14:02", "Running: 0"]);
+    expect(figures(work({ hold: "halted", hold_from_start: true, hold_since_ms: Date.UTC(2026, 2, 21, 14, 2) }))[0]).toBe("Not started: by you since 14:02");
     // His pause holds at once: what it stopped waits, and nothing is said to be starting.
-    expect(figures(work({ hold: "paused", hold_since_ms: Date.UTC(2026, 2, 21, 14, 2), waiting: 1 }))).toEqual(["Paused: by you since 14:02 Resume", "Running: 0"]);
+    expect(figures(work({ hold: "paused", hold_since_ms: Date.UTC(2026, 2, 21, 14, 2), waiting: 1 }))).toEqual(["Paused: by you since 14:02", "Running: 0"]);
     expect(figures(work({ running: 1, machine: { id: "mac-2", name: "the loft", here: false, state: "not_heard" } }))).toEqual(["Running: 1", "Machine: the loft, not heard from"]);
   });
 
@@ -129,7 +139,7 @@ describe("a Product's work, in one sentence", () => {
     expect([workLoud(work({ not_pushed })), workLoud(work())]).toEqual([true, false]);
   });
 
-  it("is no sentence on the Product's page (item 262): the Runs tab carries the count in the bar and the figures in its first Section, with Pause and the halt in the Menu", () => {
+  it("keeps work details on Runs and Pause or Resume on Overview", () => {
     const going = productPlace({ work: work({ running: 2, owed: { ...work().owed, ready: 3 } }) });
     for (const tab of ["", "?tab=outcomes", "?tab=releases", "?tab=features", "?tab=runs"]) {
       render(<Whole def={productPage} data={going} route={parse("/p/lantern", tab)} />, root);
@@ -138,16 +148,16 @@ describe("a Product's work, in one sentence", () => {
       expect(text(".productnav a[href$=runs]")).toEqual(["Runs"]);
       expect(root.querySelector(".productnav .dot")).toBeNull();
     }
-    expect(text("section.sec#work .sech")).toEqual(["Work details · 2 running"]);
+    expect(text("section.sec#work .sech")).toEqual(["Current work · 2 running"]);
     const here = (data: ReturnType<typeof productPlace>) => {
-      render(<productPage.View data={data} route={parse("/p/lantern", "?tab=settings")} again={nothing} />, root);
-      return text(".workActions button.go");
+      render(<productPage.View data={data} route={parse("/p/lantern", "")} again={nothing} />, root);
+      return text(".workStatus button");
     };
     // While runs are going he can stop them; waking is offered when nothing is.
-    expect(here(going)).toEqual(["Pause", "Halt"]);
+    expect(here(going)).toEqual(["Pause"]);
     const held = productPlace({ work: work({ hold: "halted", hold_since_ms: T0 }) });
     render(<Whole def={productPage} data={held} route={parse("/p/lantern", "?tab=runs")} />, root);
-    expect(text("dl.workstrip .wf.loud")).toEqual(["Haltedby you since 12:00 Resume"]);
+    expect(text("dl.workstrip .wf.loud")).toEqual(["Stoppedby you since 12:00"]);
     expect(here(held)).toEqual(["Resume"]);
   });
 
@@ -204,8 +214,8 @@ describe("a Product's work, in one sentence", () => {
     render(<Banner banner={halted} zone="UTC" />, root);
     // Nothing under the Product's name: the mark says it, and leads to where Resume is.
     expect(root.querySelector("#banner .subj .mw")).toBeNull();
-    expect(text("#banner .m.need .stopmark")).toEqual(["halted"]);
-    expect(hrefs("#banner .stopmark")).toEqual(["/p/lantern?tab=runs#work"]);
+    expect(text("#banner .m.need .stopmark")).toEqual(["stopped"]);
+    expect(hrefs("#banner .stopmark")).toEqual(["/p/lantern"]);
     render(<Banner banner={banner({ product: { ...halted.product, halted: false, paused: true } })} zone="UTC" />, root);
     expect(text("#banner .m.need .stopmark")).toEqual(["paused"]);
 
@@ -214,14 +224,14 @@ describe("a Product's work, in one sentence", () => {
     expect(text("h1.verdict")).toEqual([]);
     // The row says no sentence of it: how many run is a figure, and the hold is the same mark as the banner's.
     expect(root.querySelector(".strip .state.work")).toBeNull();
-    expect([...root.querySelectorAll(".rows > .project")].map((strip) => [text2(strip, ".ql a.running"), text2(strip, ".stopmark")])).toEqual([[[], []], [[], ["halted"]]]);
+    expect([...root.querySelectorAll(".rows > .project")].map((strip) => [text2(strip, ".ql a.running"), text2(strip, ".stopmark")])).toEqual([[[], []], [[], ["stopped"]]]);
   });
 });
 
 describe("runs on the pages down the rail", () => {
   const rows = [run(8, { state: "waiting", waiting_for: "room", started_ms: null, in_flight: null }), run(7), ended(5, "finished", { end: { how: "finished", turn: null, note: "Built." } }), ended(3, "turn", { kind: "coordinating", role: null, task: null, end: { how: "turn", turn: "waiting", note: null }, cost_cents: 3 }), run(9, { warning: "not_heard", machine: { id: "mac-2", name: "the loft", here: false } })];
 
-  it("are the first Section of the Product's Runs tab: each row a link to its page, Halt only where it can be halted", () => {
+  it("are the first Section of the Product's Runs tab: each row a link to its page, without stop controls", () => {
     render(<productPage.View data={productPlace({ runs: rows })} route={parse("/p/lantern", "")} again={nothing} />, root);
     expect(root.querySelector(".card.runs, .runs.bare")).toBeNull();
     render(<productPage.View data={productPlace({ runs: rows })} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
@@ -232,7 +242,7 @@ describe("runs on the pages down the rail", () => {
     expect(text(".runs.bare td.update div")).toEqual(["machine is full", "cargo test", "Built.", "its agents were still at work", "machine unreachable since 11:59"]);
     expect(text(".runs.bare td.st2 .amount")).toEqual(["", "", "$0.42", "$0.03", ""]);
     expect(text(".runs.bare td.wh small")).toEqual(["worker · builder", "worker · builder", "worker · builder", "session", "worker · builder · on the loft"]);
-    expect(root.querySelectorAll(".runs.bare button.halt").length).toBe(3);
+    expect(root.querySelector(".runs.bare td button")).toBeNull();
     expect(root.querySelectorAll(".runs.bare tr.loud").length).toBe(1);
   });
 
@@ -255,7 +265,7 @@ describe("runs on the pages down the rail", () => {
     expect([...states.list!.options].map(option => option.value)).toEqual(["Waiting", "Running", "Paused", "Finished", "Stopped", "Failed"]);
     expect(text("td.update")).toEqual([
       "subscription limit · retry at 13:00", "no update for 16 min", "budget reached", "Reviewed the release",
-      "agent parked the Task", "agent crashed", "no result reported", "halted by you", "machine unreachable", "you paused work",
+      "agent parked the Task", "agent crashed", "no result reported", "stopped by you", "machine unreachable", "you paused work",
     ]);
     states.value = "Failed";
     states.dispatchEvent(new Event("input", { bubbles: true }));
@@ -316,13 +326,13 @@ describe("runs on the pages down the rail", () => {
     expect(text("section.sec[data-section=runs] .f")).toEqual(["· 1 at work · loop LOOP-9, since " + timeOf(T0 - 4 * 60000, "UTC")]);
     expect(atWorkFact(working.page, "loop", "UTC")).toBe("1 at work · loop LOOP-9, since " + timeOf(T0 - 4 * 60000, "UTC"));
     expect(atWorkFact(working.page, "loop", "UTC")).not.toContain("running:");
-    // Halt here ends the session with an agent at this Feature (the kernel parks the Feature); offered, in the Menu, only while one is.
+    // A Feature action never stops a session that could span other Features.
     expect(root.querySelector("button.haltmany")).toBeNull();
     const here = (data: ReturnType<typeof featurePlace>) => {
       render(<div id="menu">{featurePage.menu?.(data, parse("/p/lantern/f/FEA-8", ""), { again: nothing, close: nothing })}</div>, root);
       return text("#menu button.haltmany");
     };
-    expect(here(featurePlace({ thing: feature(8, { status: "building" }), runs: [session], passes }))).toEqual(["Halt what runs here"]);
+    expect(here(featurePlace({ thing: feature(8, { status: "building" }), runs: [session], passes }))).toEqual([]);
     expect(here(featurePlace({ thing: feature(8, { status: "building" }) }))).toEqual([]);
     at(featurePlace({ thing: feature(8, { status: "building" }) }), "?tab=runs");
     expect(text("section.sec[data-section=runs] .f")).toEqual(["· no agent at work now"]);
@@ -456,7 +466,7 @@ describe("a run's page", () => {
     expect(text(".hd .kind")).toEqual(["Run · worker · builder"]);
     expect(text(".hd h1")).toEqual(["RUN-7Invitations: the reader's name on the link"]);
     expect(text(".hd .state")).toEqual(["Running · 4 min · cargo test"]);
-    expect(root.querySelectorAll(".hd-r button.halt").length).toBe(1);
+    expect(root.querySelectorAll(".hd-r button.stopRun").length).toBe(1);
     // No "back" link in the head: the breadcrumb goes back.
     expect(root.querySelector(".hd a.back")).toBeNull();
     // Three tabs, as links: Run is the first and has no `?tab=`.
@@ -482,7 +492,7 @@ describe("a run's page", () => {
     render(<Whole def={runPage} data={data} route={parse("/p/lantern/run/RUN-7", "?tab=package")} again={nothing} />, root);
     expect(text('#navbar .tabs [aria-selected="true"]')).toEqual(["Package"]);
     expect(text(".hd")).toEqual(head);
-    expect(root.querySelectorAll(".hd-r button.halt").length).toBe(1);
+    expect(root.querySelectorAll(".hd-r button.stopRun").length).toBe(1);
     expect(root.querySelector("dl.runfacts")).toBeNull();
     expect([...root.querySelectorAll("section.sec")].map((part) => part.getAttribute("data-section"))).toEqual(["package"]);
     expect(text(PACKAGE + " .sech")).toEqual(["Its agent package · told 11:56"]);
@@ -493,7 +503,7 @@ describe("a run's page", () => {
     render(<Whole def={runPage} data={data} route={parse("/p/lantern/run/RUN-7", "?tab=commands")} again={nothing} />, root);
     expect(text('#navbar .tabs [aria-selected="true"]')).toEqual(["Commands"]);
     expect(text(".hd")).toEqual(head);
-    expect(root.querySelectorAll(".hd-r button.halt").length).toBe(1);
+    expect(root.querySelectorAll(".hd-r button.stopRun").length).toBe(1);
     expect([...root.querySelectorAll("section.sec")].map((part) => part.getAttribute("data-section"))).toEqual(["commands"]);
     // One live list: a header line with no fold, saying how many events and that it is live.
     expect(text(COMMANDS + " .sech")).toEqual(["What it ran · 4 events · live"]);
@@ -562,7 +572,7 @@ describe("a run's page", () => {
     expect(text("dl.runfacts dd")[4]).toBe("a run ended");
     expect(text("dl.runfacts dd")[5]).toBe("All Tasks are finished.");
     expect(text("dl.runfacts dd")[2]).toBe("$0.03 · paid by your sign-in");
-    expect(root.querySelectorAll("button.halt").length).toBe(0);
+    expect(root.querySelectorAll("button.stopRun").length).toBe(0);
     expect(root.querySelector(".hd a.back")).toBeNull();
     // An ended run's events are not said to be live.
     render(<Whole def={runPage} data={runRead({ run: turn })} route={parse("/p/lantern/run/RUN-3", "?tab=commands")} again={nothing} />, root);

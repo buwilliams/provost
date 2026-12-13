@@ -90,10 +90,18 @@ pub(crate) fn machine_rows(front: &Front, only: Option<&str>) -> Result<Vec<Mach
             lines.push((line.machine, LineOn { product: product.clone(), product_name: name.clone(), line: line.n, href }));
         }
     }
-    // Exclude paused work from both counts. A remote process already running continues.
+    // Use the same confirmed holds as the Run list, including on remote machines.
     let mut runs: Vec<Run> = Vec::new();
     for (product, run) in front.live_runs()?.into_iter().filter(|(product, run)| shown(product) && run.unattended()) {
-        if (run.state == RunState::Running && run.machine.is_some()) || front.stopped(&product, &run.id)?.is_none() {
+        let paused = front.read(&product, |store| {
+            let seen = crate::frame::Seen::now(front, store, run.line)?;
+            Ok(if run.state == RunState::Running {
+                crate::runs::stopped_at_work(&seen, &run).is_some()
+            } else {
+                crate::runs::stopped(&seen, &run).is_some()
+            })
+        })?;
+        if !paused {
             runs.push(run);
         }
     }

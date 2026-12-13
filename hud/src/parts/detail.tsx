@@ -6,7 +6,7 @@ import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { read } from "../api";
 import type { AgentPackage, CheckRow, CommitRow, DevServes, RunEvent, RunRead } from "../api";
-import { secondOf, stampOf } from "../format";
+import { secondOf, stampOf, workNote } from "../format";
 import { CheckList } from "./rows";
 import "./runs.css";
 
@@ -122,7 +122,7 @@ const KIND: Record<RunEvent["kind"], string> = {
 function EventText(props: { event: RunEvent }) {
   return (
     <pre class="evt">
-      {props.event.text}
+      {props.event.kind === "end" ? workNote(props.event.text) : props.event.text}
       {props.event.cut && <span class="cut"> (cut: it was longer)</span>}
     </pre>
   );

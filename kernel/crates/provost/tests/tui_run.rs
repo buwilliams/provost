@@ -1,6 +1,6 @@
 //! A run's menu in the TUI, with work in motion: `provost serve` with the stand-in agent
 //! (`fixtures/fake-agent.sh`), and the TUI walked over the live stream. The menu shows a session at work;
-//! "What it ran" adds what it runs as the stream says and follows its end; `h` Halt asks, then stops it; a
+//! "What it ran" adds what it runs as the stream says and follows its end; `s` Stop Run asks, then stops it; a
 //! commit's diff and "Open its session" are opened by their numbers. No model is reached and nothing is spent.
 
 mod e2e_support;
@@ -75,11 +75,11 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
     walk.sees("A session of Thimble · session");
     assert!(said(&walk).contains("min · Bash: sleep 6"), "{}", walk.text());
     walk.sees(" 1 Its agent package").sees(" 2 What it ran · live · ").sees(" 3 What it committed (0)").sees(" 4 What the checks said (0)").sees(" 5 What DEV serves").sees(" 8 Cost, model and where");
-    // It must be halted before its session is opened: the item says why one level down, and Halt is its letter.
-    walk.sees(" 7 Open its session · not now: why").sees("h Halt");
+    // It must be halted before its session is opened: the item says why one level down, and Stop Run is its action.
+    walk.sees(" 7 Open its session · not now: why").sees("s Stop Run");
     walk.keys("7");
     walk.holds();
-    assert!(said(&walk).contains("Halt this Run before opening its session."), "{}", walk.text());
+    assert!(said(&walk).contains("Stop this Run before opening its session."), "{}", walk.text());
     walk.keys("<");
     assert_eq!(last(&walk), run);
 
@@ -107,9 +107,9 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
     walk.keys("<");
     assert_eq!(last(&walk), run);
 
-    // Its head says how it ended, Halt is gone, and the session may now be opened.
+    // Its head says how it ended, Stop Run is gone, and the session may now be opened.
     walk.waits_for("Finished · nothing was ready", 60);
-    walk.waits_gone("h Halt", 20);
+    walk.waits_gone("s Stop Run", 20);
     walk.sees(" 7 Open its session · the same conversation").sees_no("not now: why");
 
     // What it was told is drawn part by part, as text.
@@ -185,7 +185,7 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
 }
 
 #[test]
-fn halt_asks_first_and_then_stops_the_run() {
+fn stop_run_asks_first_and_then_stops_the_run() {
     let scratch = Scratch::new();
     let agent = fake_agent();
     let serving = scratch.serve_with(&[("PROVOST_AGENT", agent.as_str())]);
@@ -197,16 +197,16 @@ fn halt_asks_first_and_then_stops_the_run() {
     walk.go(&format!("/p/thimble/run/{run}"));
     assert!(said(&walk).contains("min · Bash: sleep 300"), "{}", walk.text());
     // The letter changes nothing by itself: it asks, in the HUD's words. No, and the run goes on.
-    walk.keys("h");
+    walk.keys("s");
     walk.holds();
-    walk.sees(&format!("Halt {run} now.")).sees(" 1 Yes, halt").sees(" 2 No");
+    walk.sees(&format!("Stop {run} now?")).sees(" 1 Yes, stop Run").sees(" 2 No");
     walk.keys("2");
     assert_eq!(last(&walk), run);
     let held = scratch.read(&cookie, &format!("/api/run?product=thimble&run={run}"));
     assert_eq!(held["run"]["state"], "running");
-    walk.keys("h1");
-    walk.waits_for("Stopped · halted by you", 30);
-    walk.waits_gone("h Halt", 20);
+    walk.keys("s1");
+    walk.waits_for("Stopped · by you", 30);
+    walk.waits_gone("s Stop Run", 20);
     assert_eq!(last(&walk), run);
     walk.sees(" 7 Open its session · the same conversation");
     let held = scratch.read(&cookie, &format!("/api/run?product=thimble&run={run}"));

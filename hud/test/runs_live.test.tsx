@@ -157,12 +157,12 @@ describe("a run's page, live", () => {
 
   it("draws the run's end from the same small read when it moved", async () => {
     const { k, source, live } = drawn(runRead(), (after) => runRead({ run: ended(7, "finished", { cost_cents: 37 }), events: [event(4, { kind: "end", tool: null, text: "Built." })].filter((e) => e.seq > after), events_total: 4 }));
-    expect(root.querySelectorAll("button.halt").length).toBe(1);
+    expect(root.querySelectorAll("button.stopRun").length).toBe(1);
     expect(root.querySelector("[data-section=commands] .lv")?.textContent).toBe("live");
     source.say("run", { product: "lantern", run: "RUN-7", seq: 4, moved: true });
     await vi.waitFor(() => expect(root.querySelector(".hd .state")?.textContent).toBe("Finished"));
     expect(k.asked).toEqual(["/api/run?product=lantern&run=RUN-7&after=3&limit=2000"]);
-    expect(root.querySelectorAll("button.halt").length).toBe(0);
+    expect(root.querySelectorAll("button.stopRun").length).toBe(0);
     expect(root.querySelector("[data-section=commands] .lv")).toBeNull();
     // The facts are on the first tab: opened (the frame reads the page again for the tab's address), they are the ended run's.
     render(<Whole def={runPage} data={runRead({ run: ended(7, "finished", { cost_cents: 37 }), events_total: 4 })} route={onRun} again={() => {}} />, root);

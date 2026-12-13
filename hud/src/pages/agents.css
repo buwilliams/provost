@@ -5,7 +5,7 @@
 .profileForm h2{margin:0 0 16px;font:normal 22px Georgia,serif}
 .profileFields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px}
 .profileFields label{font-size:13px;font-weight:600;min-width:0}
-.profileFields input.in,.profilePicker select.in{min-width:0;max-width:100%;padding:7px 10px;height:36px;color:var(--ink);background:var(--sur);border-radius:6px;border:1px solid var(--ctl);font:400 14px var(--sans)}
+.profileFields input.in,.agentField select.in{min-width:0;max-width:100%;padding:7px 10px;height:36px;color:var(--ink);background:var(--sur);border-radius:6px;border:1px solid var(--ctl);font:400 14px var(--sans)}
 .profileFields input.in{display:block;width:100%;margin-top:5px}
 .profileFields label:last-child input.in,.profileList code{font:13px/1.4 ui-monospace,monospace}
 .profileForm .fine{margin:9px 0 18px}
@@ -18,9 +18,9 @@
 .newp .h2r{align-items:center;flex-wrap:wrap}
 .newp .h2r .btn{margin-left:auto}
 .creationOptions{margin-top:12px}
-.profilePicker{display:flex;align-items:center;gap:8px 12px;min-width:0;max-width:100%;flex-wrap:wrap;font-size:13px}
-.profilePicker label{font-weight:600}
-.profilePicker select.in{flex:1 1 180px;width:220px}
+.agentField{display:flex;align-items:center;gap:8px 12px;min-width:0;max-width:100%;flex-wrap:wrap;font-size:13px}
+.agentField label{font-weight:600}
+.agentField select.in{flex:1 1 180px;width:220px}
 #talk .profilePicker select.in{flex-basis:100%}
 #talk .profileContext{padding-right:10px;overflow-wrap:anywhere}
 #talk .profilePrompt{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
@@ -30,3 +30,10 @@
  .profileDetails{gap:4px}
  .profileList li,.profileForm{padding:14px}
 }
+.agentSettings{display:grid;gap:12px;min-width:0}
+.agentSettings .tools{flex-wrap:wrap;gap:8px 12px}
+.agentSettings code{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+.agentSettings .agentField{width:fit-content}
+.agentSettings label{min-width:98px}
+.agentSettings .fine{margin:0}
+.agentSettings .payment{margin-top:10px}

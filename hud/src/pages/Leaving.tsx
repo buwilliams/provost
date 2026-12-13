@@ -1,15 +1,15 @@
-// The verdict comes first, followed by ongoing work, blockers, the bill, thrashing, controls, and the
+// The verdict comes first, followed by ongoing work, blockers, the bill, thrashing, and the
 // record. His limit is said here and set on Limits; his open sessions of the Product's coding agent are one line in "What goes on".
 // Every figure is the kernel's, from `leaving`.
 
 import { read } from "../api";
 import type { Leaving, LeavingStop, MachineRow, RunState, Work } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
-import { money, recordWords, stampOf, timeOf } from "../format";
+import { money, recordWords, stampOf, timeOf, workNote } from "../format";
 import { tabHref } from "../parts/head";
 import { RunTable, countWords, endWords } from "../parts/runs";
 import { Section } from "../parts/Section";
-import { WorkButtons, WorkStrip } from "../parts/work";
+import { WorkStrip } from "../parts/work";
 import { pageUnder, productTab, withLine } from "../router";
 import { stretchWords } from "./Limits";
 import { machineWords } from "./Machines";
@@ -36,6 +36,7 @@ export function pausedInFlight(data: Pick<Leaving, "verdict" | "work">): boolean
 /** The verdict's sentence. Where nothing runs it says what holds the work: a machine not heard from. */
 export function verdictWords(data: Pick<Leaving, "verdict" | "work" | "stops">, zone: string, subscription = false): string {
   // He paused it: only a run on another machine still goes, and nothing new starts, so "work goes on" would not be true.
+  if (data.work.hold !== "none" && data.work.overview) return data.work.overview.text;
   if (pausedInFlight(data)) return PAUSED_IN_FLIGHT;
   if (data.work.hold === "none" && (data.verdict === "runs_within_limits" || data.verdict === "nothing_runs") && data.work.subscription_wait) return "Subscription limit · " + data.work.subscription_wait;
   if (subscription && data.verdict === "runs_within_limits") return "Work continues on your subscription and waits when usage runs out.";
@@ -114,7 +115,7 @@ export function turnWords(work: Work, zone: string, now: RunState = "running"): 
   const said: string[] = [];
   if (c.at_work !== null) said.push("The session is " + now + " (" + c.at_work + ").");
   if (c.last !== null) {
-    said.push("The last session (" + c.last.run + ", " + stampOf(c.last.ended_ms, zone) + "): " + endWords(c.last.how, c.last.turn) + "." + (c.last.note !== null ? " It said: " + c.last.note : ""));
+    said.push("The last session (" + c.last.run + ", " + stampOf(c.last.ended_ms, zone) + "): " + endWords(c.last.how, c.last.turn) + "." + (c.last.note !== null ? " It said: " + workNote(c.last.note) : ""));
   } else if (c.at_work === null) said.push("No session has run yet.");
   if (c.wake_at_ms !== null) said.push("The next starts at " + timeOf(c.wake_at_ms, zone) + (c.wake_reason !== null ? " (" + c.wake_reason + ")" : "") + ".");
   return said.join(" ");
@@ -209,7 +210,6 @@ function View(props: PageProps<Leaving>) {
   const own = frame.banner?.product_cap ?? null;
   const left = own !== null && (own.nearest || cap === null) ? { cap_cents: own.cap_cents, room_cents: own.room_cents, of: product.name + "'s own" } : cap !== null ? { cap_cents: cap.cap_cents, room_cents: cap.room_cents, of: cap.release } : null;
   const record = recordWords(data.record, zone);
-  const going = data.verdict === "runs_within_limits" || data.verdict === "runs_without_limit";
   const thrash = thrashWords(data.thrashing, data.goes_on.length > 0);
   const thrashing = thrash.figure === "Thrashing";
   // A session that a budget, a limit, a due date or your pause stopped is not among what goes on.
@@ -221,10 +221,10 @@ function View(props: PageProps<Leaving>) {
   return (
     <>
       <div class="overviewHead">
-        <h1>Unattended work</h1>
+        <h1>Work details</h1>
         <div class="tools">
           <a class="btn sm" href={productTab(pageUnder(base, "cost"), "comes")}>Cost and limits</a>
-          <a class="btn sm" href={productTab(base, "settings")}>Back to Settings</a>
+          <a class="btn sm" href={productTab(base, "runs")}>Back to Runs</a>
         </div>
       </div>
       <p class={"verdict " + (pausedInFlight(data) ? "paused" : data.verdict)}>
@@ -233,7 +233,7 @@ function View(props: PageProps<Leaving>) {
       <Section page={PAGE} name="goes" title="Current work" fact={data.goes_on.length === 0 ? "nothing is running" : countWords(data.goes_on) + " across all variations"}>
         <div class="card goes">
           {/* Where the work stands, as figures: no sentence of it is said on any page (item 262). */}
-          <WorkStrip product={product.id} productHref={base} work={work} zone={zone} again={props.again} />
+          <WorkStrip productHref={base} work={work} zone={zone} />
           {data.goes_on.length === 0 ? <p class="fine first">No session or agent is running or waiting.</p> : <RunTable rows={data.goes_on} now={frame.now_ms} zone={zone} again={props.again} />}
           <p class="next">
             <b>Ready next</b>
@@ -347,28 +347,6 @@ function View(props: PageProps<Leaving>) {
               ))}
             </p>
           )}
-        </div>
-      </Section>
-      <Section page={PAGE} name="rather" title="Work controls" fact={work.hold !== "none" ? "paused by you" : undefined}>
-        <div class="card rather">
-          <p>
-            {going
-              ? "Pause stops the agents where they are, and Resume goes on from there. Halt ends every agent of this Product, and Resume starts the work afresh. Either way it is paused until you press Resume."
-              : work.hold !== "none"
-                ? "It is paused by you. Resume lifts that; then what is ready starts, inside the limits above."
-                : data.verdict === "waits_on_you"
-                  ? "What is left needs your answers; each pauses only the thing it names."
-                  : "Nothing is for you to start: where work is ready, Provost starts the next session itself, inside the limits above."}
-            {!going && work.hold === "none" && " Pause stops that: nothing starts until you press Resume."}
-          </p>
-          <p class="tools btns workControls" role="group" aria-label="Work controls">
-            <WorkButtons product={product.id} work={work} again={props.again} />
-            {data.verdict === "waits_on_you" && frame.banner !== null && (
-              <a class="btn sm go toneeds" href={frame.banner.needs.href}>
-                What needs you
-              </a>
-            )}
-          </p>
         </div>
       </Section>
       <Section page={PAGE} name="record" title="Product record" fact={recordFact(record.text)} loud={record.loud}>

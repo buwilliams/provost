@@ -11,6 +11,37 @@ use crate::runs::open_hold;
 use provost_model::{kind, MomentInput, Pause, RunKind, RunState};
 use serde_json::{json, Value};
 
+static SCHEDULED: CommandSpec = crate::runs::kernel_act("resume", "The time requested by the owner has arrived.");
+
+impl Front {
+    /// A clock may only end the exact pause the owner scheduled. In particular,
+    /// it cannot lift a subsequent emergency stop, even across a restart.
+    pub fn resume_due(&self, product: &str, pause: &Pause) -> Result<(), Refusal> {
+        let Some(at) = pause.resume_at_ms else { return Ok(()) };
+        if pause.to_ms.is_some() || at > self.now_ms() { return Ok(()) }
+        let line = self.main_line_of(Some(product));
+        let key = format!("kernel:resume:{}:{at}", pause.from_ms);
+        let answer = self.kernel_change(product, line, &SCHEDULED, key, |draft| {
+            let current = draft.all::<Pause>(kind::PAUSE)?.into_iter().find(|p| p.to_ms.is_none());
+            if current.as_ref() != Some(pause) || at > draft.now_ms {
+                return Ok(json!({}));
+            }
+            acts::resume(draft, MomentInput { happened_ms: None })?;
+            let lines = draft.all::<provost_model::Line>(kind::LINE)?.into_iter()
+                .filter(|l| l.state == provost_model::LineState::Live).map(|l| l.n).collect::<Vec<_>>();
+            Ok(json!({ "lines": lines, "held": open_hold(draft)?.is_some() }))
+        })?;
+        if answer["held"] == false && let Some(runner) = self.runner() {
+            // The normal runner loop resumes suspended sessions. Only an idle
+            // line with work owed should need a fresh turn.
+            for line in answer["lines"].as_array().into_iter().flatten().filter_map(Value::as_u64) {
+                runner.wake(product, line as u32, "ready_work");
+            }
+        }
+        Ok(())
+    }
+}
+
 inventory::submit! {
     CommandSpec {
         name: "resume",
@@ -20,7 +51,7 @@ inventory::submit! {
         fields: &[
             PRODUCT,
         ],
-        about: "His pause ends, a halt's hold is lifted, each session his pause stopped goes on from where it was, and the line's session is woken.",
+        about: "Resume this Product within the current budgets, dates and limits.",
         run,
     }
 }

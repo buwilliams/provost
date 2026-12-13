@@ -2,17 +2,19 @@ import { LineTag, ownInView } from "../parts/lines";
 import { useState } from "preact/hooks";
 import type { Frame, ProductPage, Measures } from "../api";
 import { Figures } from "../parts/Figures";
-import { Mark } from "../frame/Mark";
+import { Mark, markOf } from "../frame/Mark";
+import { WorkStatus, overviewOf } from "../parts/work";
 import { SeeOnDev } from "../parts/changes";
 
 import { withLine, productTab } from "../router";
 import { velocityFigure, minutes, estimateWords, standingWords } from "../format";
 
-export function Overview({ frame, page, measures, line }: { frame: Frame; page: ProductPage; measures?: Measures; line: number | null }) {
+export function Overview({ frame, page, measures, line, again }: { again: () => void; frame: Frame; page: ProductPage; measures?: Measures; line: number | null }) {
   const [copied, setCopied] = useState("");
   const b = frame.banner;
   if (!b) return null;
-  const href = (key: string) => productTab(withLine(b.product.href, { v: line ?? undefined }), key);
+  const base = withLine(b.product.href, { v: line ?? undefined });
+  const href = (key: string) => productTab(base, key);
   const outcomes = page.outcomes;
   const features = page.features.filter((f) => f.status !== "dropped");
   const releases = page.releases.filter((r) => r.state !== "dropped");
@@ -58,6 +60,7 @@ export function Overview({ frame, page, measures, line }: { frame: Frame; page: 
       </div>
       {copied && copied !== "Copied" && <textarea aria-label="Copy summary" readOnly value={copied} onFocus={(e) => e.currentTarget.select()} />}
       {page.thing.text && <p class="purpose">{page.thing.text}</p>}
+      <WorkStatus product={page.thing.id} base={base} work={page.work} readOnly={b.record.read_only} again={again} />
       <div class="scoreboard">
         {totals.map(([title, n, total, verb]) => (
           <a class="metric" key={title} href={href(title.toLowerCase())}>
@@ -70,7 +73,7 @@ export function Overview({ frame, page, measures, line }: { frame: Frame; page: 
         ))}
         <Figures banner={b} trend={measures?.trend ?? []} href={href} />
       </div>
-      {needs && (
+      {needs && overviewOf(page.work).action !== "needs" && (
         <div class="requestSummary">
           <div>
             <h2>Needs you</h2>
@@ -81,8 +84,7 @@ export function Overview({ frame, page, measures, line }: { frame: Frame; page: 
           </a>
         </div>
       )}
-      <Mark banner={b} zone={frame.zone} />
-      {page.work.subscription_wait && <p role="status">Subscription wait · {page.work.subscription_wait}</p>}
+      {markOf(b, frame.zone)?.what === "record" && <Mark banner={b} zone={frame.zone} />}
     </div>
   );
 }

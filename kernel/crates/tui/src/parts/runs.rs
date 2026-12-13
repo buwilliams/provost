@@ -1,9 +1,9 @@
-//! A run in a row: what it is, what it works on, where it stands in plain words, what it has cost, and Halt
-//! where it can be halted; and the card "Runs" of a Product. `hud/src/parts/runs.tsx`. The only figure worked
+//! A run in a row: what it is, what it works on, where it stands in plain words, what it has cost, and Stop Run
+//! where it can be stopped; and the card "Runs" of a Product. `hud/src/parts/runs.tsx`. The only figure worked
 //! out here is the minutes since a time the kernel gave. A command in flight, a note and a role are an agent's
 //! words: they are drawn as text.
 //!
-//! As a menu a run is one row of a list ([`item`]), which opens the run's own screen; Halt is on that screen.
+//! As a menu a run is one row of a list ([`item`]), which opens the run's own screen; Stop Run is on that screen.
 //! The list of a Product's runs is [`Runs::screen`]: the live ones first, then the last that ended, and `n`
 //! past the end reads older ones.
 //!
@@ -28,7 +28,7 @@ fn waiting_words(waiting_for: &str, limit: Option<&str>) -> String {
         "room" => "machine is full",
         "spacing" => "starting shortly",
         "pause" => "by you",
-        "halt" => "you halted work on this Product",
+        "halt" => "you stopped work on this Product",
         "stretch_limit" => "unattended spending limit reached",
         "product_cap" => "budget reached",
         "due" => "Release due date reached",
@@ -62,7 +62,7 @@ pub fn end_words(how: &str, turn_state: Option<&str>) -> String {
         },
         "crashed" => "agent crashed",
         "would_not_start" => "agent could not start",
-        "halted" => "halted by you",
+        "halted" => "stopped by you",
         "dollar_cap" => "spending limit reached",
         "time_cap" => "time limit reached",
         "stalled" => "interrupted after no updates",
@@ -101,6 +101,7 @@ pub fn state_words(row: &Value, now: i64, zone: &str) -> String {
                 [elapsed.as_deref(), row.text("in_flight")].into_iter().flatten().collect::<Vec<_>>().join(" · ")
             }
         },
+        "stopped" if row.at("end").s("how") == "halted" => "by you".to_owned(),
         _ if row.at("end").s("how") != "finished" => ended_of(row),
         _ => String::new(),
     };
@@ -154,12 +155,21 @@ fn excerpt(words: &str) -> String {
     crate::menu::cut(&line.chars().take(97).collect::<String>(), 96)
 }
 
+/// Older kernels stored these fixed end notes with the previous action name.
+pub fn end_note(end: &Value) -> Option<&str> {
+    match end.text("note") {
+        Some("halted by you") => Some("stopped by you"),
+        Some("closed by your halt") => Some("closed by you"),
+        note => note,
+    }
+}
+
 /// Show an end note only when there is no report above it.
 fn under_state(row: &Value, zone: &str, show_note: bool) -> String {
     let mut said: Vec<String> = Vec::new();
     let end = row.at("end");
     // A note that only says again how it ended is not said twice.
-    if show_note && let Some(note) = end.text("note").filter(|note| *note != end_words(end.s("how"), end.text("turn")) && *note != ended_of(row)) {
+    if show_note && let Some(note) = end_note(end).filter(|note| *note != end_words(end.s("how"), end.text("turn")) && *note != ended_of(row)) {
         said.push(excerpt(note));
     }
     if let Some(ended_ms) = row.whole("ended_ms") {
@@ -174,12 +184,12 @@ fn under_state(row: &Value, zone: &str, show_note: bool) -> String {
     said.join(" · ")
 }
 
-/// The act of a row's own Halt (and of a session's End): `runs:halt:<product>/<run>`.
+/// The act of a Run's Stop Run (and of a session's End): `runs:halt:<product>/<run>`.
 pub fn halt_act(row: &Value) -> String {
     format!("runs:halt:{}/{}", row.at("product").s("id"), row.s("id"))
 }
 
-/// The change a row's Halt is; none where the act is not one.
+/// The change a Run's stop is; none where the act is not one.
 pub fn halt_effect(act: &str) -> Option<Effect> {
     let (product, run) = act.strip_prefix("runs:halt:")?.split_once('/')?;
     Some(Effect::Change { tag: "runs:halt".to_owned(), name: "halt".to_owned(), body: json!({ "product": product, "run": run }) })
@@ -236,7 +246,7 @@ pub fn item(row: &Value, now: i64, zone: &str, named: bool) -> Item {
 
 /// The letter that halts one run, on the run's own screen: it asks first, in the HUD's words for the press.
 pub fn halt_letter(row: &Value, busy: bool) -> LetterAct {
-    LetterAct::new(Letter::H, "Halt", Press::act(format!("Halt {}", row.s("id")), halt_act(row)).off(busy)).confirm(format!("Halt {} now.", row.s("id")))
+    LetterAct::new(Letter::S, "Stop Run", Press::act("Stop Run", halt_act(row)).off(busy)).confirm(format!("Stop {} now? Other work can continue.", row.s("id")))
 }
 
 /// Use the same counts on the Product and the Runs list, including paused Runs.
@@ -265,10 +275,6 @@ pub struct Runs {
     all: Option<(Vec<Value>, bool)>,
     /// A read of the list that failed, in the kernel's words.
     failure: Option<String>,
-    /// A Halt is in flight.
-    busy: bool,
-    /// The kernel's refusal of a Halt.
-    refused: Option<String>,
     /// The Outcome or Release whose runs these are (those of its Features and their Tasks): the UI's Runs tab
     /// of that level. None: the Product's.
     thing: Option<String>,
@@ -341,7 +347,7 @@ impl Runs {
         if older {
             screen = screen.more(Press::act("Older runs", "runs:older"));
         }
-        screen.refusal = self.refused.clone().or_else(|| self.failure.clone());
+        screen.refusal = self.failure.clone();
         screen
     }
 
@@ -366,19 +372,11 @@ impl Runs {
                 let last = self.all.as_ref().and_then(|(all, _)| all.last()).map(|row| row.s("id").to_owned())?;
                 Some(vec![self.read(product, line, Some(&last))])
             }
-            _ => {
-                let halt = halt_effect(act)?;
-                if self.busy {
-                    return Some(Vec::new());
-                }
-                self.busy = true;
-                self.refused = None;
-                Some(vec![halt])
-            }
+            _ => None,
         }
     }
 
-    /// The kernel's answer to one of the card's reads or to a Halt; none where the tag is not the card's.
+    /// The kernel's answer to one of the card's reads; none where the tag is not the card's.
     pub fn answered(&mut self, tag: &str, answer: &Result<Value, Refusal>) -> Option<Vec<Effect>> {
         match tag {
             "runs:all" | "runs:older" => {
@@ -393,16 +391,6 @@ impl Runs {
                 }
                 Some(Vec::new())
             }
-            "runs:halt" => {
-                self.busy = false;
-                Some(match answer {
-                    Ok(_) => vec![Effect::Again],
-                    Err(refusal) => {
-                        self.refused = Some(refusal.message.clone());
-                        Vec::new()
-                    }
-                })
-            }
             _ => None,
         }
     }
@@ -411,6 +399,14 @@ impl Runs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn legacy_stop_notes_are_shown_like_current_ones() {
+        for (old, current) in [("halted by you", "stopped by you"), ("closed by your halt", "closed by you")] {
+            assert_eq!(end_note(&json!({"note": old})), Some(current));
+            assert_eq!(end_note(&json!({"note": current})), Some(current));
+        }
+    }
 
     #[test]
     fn the_six_labels_are_the_kernel_states_and_only_the_last_three_close_a_run() {
@@ -437,7 +433,7 @@ mod tests {
         assert!(!is_ended(&row));
         assert_eq!(crate::menu::plain(&item(&row, now, "UTC", false).label), "RUN-8 ! Running · no update for 10 min");
         assert_eq!(state_words(&json!({ "state": "finished", "end": { "how": "turn", "turn": "needs_him" } }), now, "UTC"), "Finished · what is left needs you");
-        assert_eq!(state_words(&json!({ "state": "stopped", "end": { "how": "halted", "turn": null } }), now, "UTC"), "Stopped · halted by you");
+        assert_eq!(state_words(&json!({ "state": "stopped", "end": { "how": "halted", "turn": null } }), now, "UTC"), "Stopped · by you");
     }
 
     /// The UI's "All runs" is offered whether or not the short list holds anything: a session of his that
@@ -511,7 +507,7 @@ mod tests {
         assert_eq!(row.note, "The line’s session, working on FEA-9, FEA-10 · session");
         assert_eq!(row.under.as_deref(), Some("no cost counted · It fell over. · started 2 times"));
         let halt = halt_letter(&working, false);
-        assert_eq!((halt.letter.key(), halt.short.as_str(), halt.confirm.as_deref()), ('h', "Halt", Some("Halt RUN-3 now.")));
+        assert_eq!((halt.letter.key(), halt.short.as_str(), halt.confirm.as_deref()), ('s', "Stop Run", Some("Stop RUN-3 now? Other work can continue.")));
         assert_eq!(halt.press.act, Act::Page("runs:halt:lantern/RUN-3".to_owned()));
 
         let mut runs = Runs::default();

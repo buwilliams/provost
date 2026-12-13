@@ -75,7 +75,7 @@ fn letters(walk: &Walk) -> Vec<char> {
     let parts: Vec<&str> = acts.split(" · ").collect();
     let are_acts = parts.iter().all(|part| {
         let mut letters = part.chars();
-        matches!((letters.next(), letters.next()), (Some(letter), Some(' ')) if "abcdfhmrsuwx".contains(letter))
+        matches!((letters.next(), letters.next()), (Some(letter), Some(' ')) if "abcdfmrstuwx".contains(letter))
     });
     if are_acts { parts.iter().filter_map(|part| part.chars().next()).collect() } else { Vec::new() }
 }
@@ -193,7 +193,7 @@ fn every_route_of_the_hud_is_reached_by_numbers_from_the_first_screen_and_esc_go
     let hud = hud_routes();
     let ours: BTreeSet<String> = RouteName::ALL.iter().map(|route| route.as_str().to_owned()).collect();
     assert_eq!(hud, ours, "the TUI names the routes the HUD's router names");
-    assert_eq!(hud.len(), 26);
+    assert_eq!(hud.len(), 27);
 
     let mut walk = world.phone();
     let mut tree = Tree { listed: Vec::new(), moved: Vec::new(), seen: BTreeSet::new(), routes: BTreeSet::new(), fields: 0, in_place: 0 };

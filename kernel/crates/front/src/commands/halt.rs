@@ -22,9 +22,10 @@ inventory::submit! {
         fields: &[
             opt("product", FieldType::Id, "the Product's id; with none, everything of every Product"),
             opt("run", FieldType::Id, "one run, a terminal too"),
+            opt("park", FieldType::Bool, "also set aside planned Features under the named record until the owner restarts them"),
             opt("under", FieldType::Id, "every run under this Outcome, Release, Feature or Task: a session with an agent at a Feature there is ended, and that Feature is parked"),
         ],
-        about: "He halts a run, everything under a thing, everything of a Product (held until he resumes it), or everything.",
+        about: "Stop a Run or work under a record. Stopping a whole Product also holds new work. Without a Product, stop work across all Products.",
         run,
     }
 }
@@ -48,8 +49,11 @@ struct Halted {
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     let (one, under) = (call.text("run"), call.text("under"));
+    if call.flag("park") && under.is_none() {
+        return Err(Refusal::invalid("park", "Name the Feature, Release or Outcome to set aside."));
+    }
     if one.is_some() && under.is_some() {
-        return Err(Refusal::invalid("under", "a halt names one run, or everything under one thing, not both"));
+        return Err(Refusal::invalid("under", "Choose one Run or one record."));
     }
     let whole = one.is_none() && under.is_none();
     let products = match call.text("product") {
@@ -106,10 +110,11 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
 /// open over it), the runs that work one of the kernel's jobs there, and the terminals opened at the thing or
 /// at a Task there. Answers those runs, and the Features an agent was at: each is parked, so the next
 /// session does not take it up again before he says so.
-fn under_thing(draft: &crate::draft::Draft, id: &str, runs: Vec<Run>) -> Result<(Vec<Run>, Vec<Feature>), Refusal> {
+fn under_thing(draft: &crate::draft::Draft, id: &str, runs: Vec<Run>, park: bool) -> Result<(Vec<Run>, Vec<Feature>), Refusal> {
     let tasks: Vec<Task> = draft.all(kind::TASK)?;
     let features: Vec<Feature> = draft.all(kind::FEATURE)?;
     let under: Vec<&Feature> = match kind_of_id(id) {
+        Some(kind::TASK) if park => return Err(Refusal::invalid("park", "Choose the Feature to set aside.")),
         Some(kind::TASK) => {
             draft.need::<Task>(kind::TASK, id)?;
             Vec::new()
@@ -138,7 +143,7 @@ fn under_thing(draft: &crate::draft::Draft, id: &str, runs: Vec<Run>) -> Result<
     let worked: Vec<Feature> = under
         .iter()
         .filter(|feature| matches!(feature.status, FeatureStatus::Planned | FeatureStatus::Building))
-        .filter(|feature| passes.iter().any(|pass| pass.feature.as_deref() == Some(feature.id.as_str()) && runs.iter().any(|run| at_feature(run) && pass.run.as_deref() == Some(run.id.as_str()))))
+        .filter(|feature| park || passes.iter().any(|pass| pass.feature.as_deref() == Some(feature.id.as_str()) && runs.iter().any(|run| at_feature(run) && pass.run.as_deref() == Some(run.id.as_str()))))
         .map(|feature| (*feature).clone())
         .collect();
     Ok((runs.into_iter().filter(at).collect(), worked))
@@ -151,7 +156,7 @@ fn halt_in(front: &Front, call: &Call, one: Option<&str>, under: Option<&str>, w
         let to_end: Vec<Run> = match (one, under) {
             (Some(id), _) => vec![runs.into_iter().find(|run| run.id == id).ok_or_else(|| Refusal::not_found(id))?],
             (None, Some(id)) => {
-                let (runs, worked) = under_thing(draft, id, runs)?;
+                let (runs, worked) = under_thing(draft, id, runs, call.flag("park"))?;
                 for feature in worked {
                     parked.push(feature.id.clone());
                     crate::acts::feature_status(draft, FeatureStatusInput { feature: feature.id, from: None, to: FeatureStatus::Parked, happened_ms: None })?;
@@ -181,7 +186,7 @@ fn halt_in(front: &Front, call: &Call, one: Option<&str>, under: Option<&str>, w
         };
         for run in to_end.into_iter().filter(|run| !run.ended() && Some(&run.id) != speaking.as_ref()) {
             // His terminal is his own session: a halt closes it, as closing its window would.
-            let (how, note) = if run.kind == RunKind::Terminal { (RunHow::Closed, "closed by your halt") } else { (RunHow::Halted, "halted by you") };
+            let (how, note) = if run.kind == RunKind::Terminal { (RunHow::Closed, "closed by you") } else { (RunHow::Halted, "stopped by you") };
             let ended = close_run(draft, run, how, Some(note.to_owned()), TaskAfter::Parked)?;
             if ended.kind == RunKind::Terminal { halted.terminals.push(ended.id) } else { halted.halted.push(ended.id) }
         }

@@ -505,6 +505,7 @@ export interface OutcomePage {
 
 export interface ReleasePage {
   thing: ReleaseRow;
+  open_reason?: string | null;
   /** The Release's own Velocity, term by term. The banner carries the Product's on every page. */
   velocity?: Velocity;
   features: FeatureRow[];
@@ -810,6 +811,8 @@ export interface RunRow {
 export type MachineState = "heard" | "not_heard" | "lost" | "never" | "refused_version" | "ended";
 
 export interface Work {
+  /** A single sentence and the relevant next action for the Product Overview. */
+  overview?: { text: string; action: "pause" | "resume" | "budget" | "limit" | "due" | "needs" | null };
   subscription_wait?: string;
   running: number;
   waiting: number;
@@ -1376,6 +1379,7 @@ export interface ChangeBody {
   dev_address?: string;
   dev_commit_at?: string;
   /** Only for the Product's own id: the coding agent its sessions run on, by its name in Provost's list, and the command it is started by. */
+  agent_profile?: string;
   agent?: string;
   agent_model?: string;
   billing?: Billing;
@@ -1417,6 +1421,9 @@ export interface Configure {
   product: { id: string; name: string; text: string | null; remote: string | null; main_branch: string; agent?: string | null; agent_command?: string | null; agent_model?: string | null; billing?: Billing; rev: number };
   /** The coding agent the next session starts on, and the ones he may choose, Provost's default first. Absent from an older kernel. */
   agent?: AgentConfigured;
+  /** The saved command that matches this Product's settings, if any. Missing on older kernels. */
+  agent_profile?: string | null;
+  profiles?: AgentProfile[];
   agents?: AgentChoice[];
   budget: { cap_cents: Cents | null; capped: Id[]; spent: Spent; starts: Day | null; due: Day | null };
   releases: WithRev<ReleaseRow>[];

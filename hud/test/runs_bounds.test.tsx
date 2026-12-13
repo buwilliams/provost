@@ -1,8 +1,7 @@
-// The halts that end more than one run (everything under the thing in view, everything of every Product), a
-// cost that is not known said as that, and a long stream drawn by its newest rows with a result joined to its command.
-
+// Broad stops require a dedicated confirmation screen. Record actions never stop other work.
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page as emergency } from "../src/pages/EmergencyStop";
 import { page as featurePage } from "../src/pages/Feature";
 import { page as outcomePage } from "../src/pages/Outcome";
 import { page as productsPage } from "../src/pages/Products";
@@ -27,9 +26,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const HALTED = { status: 200, body: { halted: ["RUN-7"], terminals: [], held: false, devs_left_up: 0 } };
+const HALTED = { status: 200, body: { halted: ["RUN-7"], terminals: ["RUN-11"], held: true, devs_left_up: 2 } };
 
-describe("Halt what runs here", () => {
+describe("Record controls", () => {
   it("is not on a Feature or a Task, nor in the Menu there: a Feature's agent works inside the line's session, which Pause stops", () => {
     const at = { again: () => {}, close: () => {} };
     const working = featurePlace({ runs: [run(7, { kind: "coordinating", task: null })] });
@@ -44,46 +43,56 @@ describe("Halt what runs here", () => {
     expect(root.querySelector("button.haltmany")).toBeNull();
   });
 
-  it("is in the Menu of an Outcome and of a Release while anything of the Product runs, and posts halt under the thing", async () => {
-    const k = taking(() => HALTED);
-    vi.stubGlobal("fetch", k.fetch);
-    for (const [def, data, route, id] of [
-      [outcomePage, outcomePlace(), parse("/p/lantern/o/OUT-2", ""), "OUT-2"],
-      [releasePage, releasePlace(), parse("/p/lantern/r/REL-2", ""), "REL-2"],
+  it("has no direct stop on active Outcomes, Releases or Features", () => {
+    for (const [def, data, route] of [
+      [outcomePage, outcomePlace(), parse("/p/lantern/o/OUT-2", "")],
+      [releasePage, releasePlace(), parse("/p/lantern/r/REL-2", "")],
+      [featurePage, featurePlace(), parse("/p/lantern/f/FEA-8", "")],
     ] as const) {
-      const again = vi.fn();
-      const close = vi.fn();
       const menu = def.menu as (data: unknown, route: unknown, at: unknown) => never;
-      render(<div id="menu">{menu(data, route, { again, close })}</div>, root);
-      expect(root.querySelector("button.haltmany")).toBeNull();
       const going = { ...data, frame: { ...data.frame, banner: banner({ product: { ...banner().product, running: 1 } }) } };
-      render(<div id="menu">{menu(going, route, { again, close })}</div>, root);
-      expect(root.querySelector("#menu button.haltmany")?.textContent).toBe("Halt what runs here");
-      root.querySelector<HTMLButtonElement>("#menu button.haltmany")!.click();
-      await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(1));
-      expect(close).toHaveBeenCalledTimes(1);
-      expect(k.calls[k.calls.length - 1]!.body).toEqual({ product: "lantern", under: id });
+      render(<div id="menu">{menu(going, route, { again: vi.fn(), close: vi.fn() })}</div>, root);
+      expect(root.querySelector("#menu")?.textContent).not.toMatch(/halt|stop/i);
       render(null, root);
     }
   });
 });
 
-describe("Stop all work", () => {
-  it("asks before stopping work across all Products and sends no Product id", async () => {
+describe("Emergency stop", () => {
+  it.each([0, 2])("is a separate confirmation page with %i running", async (running) => {
     const k = taking(() => HALTED);
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
-    const draw = (running: number) => render(<productsPage.View data={glance([productsRow({ running })], 0, running)} route={parse("/", "")} again={again} />, root);
-    draw(0);
+    const data = glance([productsRow({ running })], 0, running);
+    render(<productsPage.View data={data} route={parse("/", "")} again={again} />, root);
     expect(root.querySelector(".stopAll")).toBeNull();
-    draw(2);
-    expect(root.querySelector(".stopAll button")?.textContent).toBe("Stop all work");
-    root.querySelector<HTMLButtonElement>(".stopAll button")!.click();
-    await vi.waitFor(() => expect(root.querySelector(".stopAll .haltmany")).not.toBeNull());
+    const route = parse("/emergency-stop", "");
+    expect(route.name).toBe("emergency-stop");
+    render(<emergency.View data={data} route={route} again={again} />, root);
+    expect(root.querySelector(".emergency a")?.textContent).toBe("Cancel");
+    expect(root.querySelector(".emergency a")?.getAttribute("href")).toBe("/");
+    for (const term of ["coding sessions", "idle", "Resume each Product", "Overview", "DEV stays up"]) {
+      expect(root.textContent).toContain(term);
+    }
     expect(k.calls).toHaveLength(0);
-    root.querySelector<HTMLButtonElement>(".stopAll .haltmany")!.click();
-    await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(1));
+    root.querySelector<HTMLButtonElement>("button.stopAll")!.click();
+    await vi.waitFor(() => expect(root.querySelector(".emergency [role=status]")?.textContent).toContain("All Products are paused"));
+    expect(k.calls).toHaveLength(1);
     expect([k.calls[0]!.url, k.calls[0]!.body]).toEqual(["/api/halt", {}]);
+    expect(root.textContent).toContain("1 Run and closed 1 coding session");
+    expect(root.textContent).toContain("2 DEV environments");
+    expect(root.querySelector("button.stopAll")).toBeNull();
+    expect(root.querySelector(".emergency a")?.textContent).toBe("Back to Products");
+  });
+
+  it("does not claim success on a partial failure", async () => {
+    const k = taking(() => ({ status: 409, body: { error: { code: "read_only", message: "One Product was read-only.", detail: {} } } }));
+    vi.stubGlobal("fetch", k.fetch);
+    render(<emergency.View data={glance([productsRow()], 0)} route={parse("/emergency-stop", "")} again={() => {}} />, root);
+    root.querySelector<HTMLButtonElement>("button.stopAll")!.click();
+    await vi.waitFor(() => expect(root.querySelector(".emergency [role=alert]")?.textContent).toContain("read-only"));
+    expect(root.querySelector(".emergency [role=status]")).toBeNull();
+    expect(root.querySelector<HTMLButtonElement>("button.stopAll")!.disabled).toBe(false);
   });
 });
 

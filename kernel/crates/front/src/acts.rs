@@ -24,6 +24,9 @@ pub const LOAD_ITEMS_MAX: usize = 5_000;
 /// What `change` takes beside the model's own input for it.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct ChangeMore {
+    /// Two different local profile names can resolve to the same command.
+    #[serde(skip)]
+    pub profile_selected: bool,
     /// The revision the caller read; the change is refused as stale if the thing has moved on.
     #[serde(default)]
     pub rev: Option<u64>,
@@ -489,6 +492,9 @@ pub fn change(draft: &mut Draft, input: ChangeInput, more: ChangeMore) -> Result
                     ask_settle(draft, ask, format!("He set the budget of {} to ${}.{:02}.", product.name, cents / 100, cents % 100))?;
                 }
             }
+        }
+        if more.profile_selected && draft.changes() == before {
+            return Ok(shown(kind::PRODUCT, &id, json!(product)));
         }
         (kind::PRODUCT, put_if_changed(draft, before, at, &product)?)
     } else {
@@ -1384,12 +1390,38 @@ pub fn ask_vetted(draft: &mut Draft, id: &str, undo: bool) -> Result<Ask, Refusa
 
 /// A pause of his begins: what is at work is stopped where it is (by the runner), and no new unattended run starts.
 pub fn pause(draft: &mut Draft, _input: MomentInput) -> Result<Value, Refusal> {
-    if draft.all::<Pause>(kind::PAUSE)?.iter().any(|pause| pause.to_ms.is_none()) {
-        return Err(Refusal::new(Code::Invalid, "the Product is paused already"));
+    pause_work(draft, false, None)
+}
+
+/// Only a session already working when the request was recorded may finish.
+/// The same gate holds the next session even if the kernel restarts.
+pub(crate) fn pause_work(draft: &mut Draft, after_current: bool, until: Option<Ms>) -> Result<Value, Refusal> {
+    let existing = draft.all::<Pause>(kind::PAUSE)?.into_iter().find(|pause| pause.to_ms.is_none());
+    let mut pause = if let Some(pause) = existing {
+        if until.is_none() || after_current || draft.command != "pause" {
+            return Err(Refusal::new(Code::Invalid, "the Product is paused already"));
+        }
+        // "Resume tomorrow" may be said after the original pause.
+        pause
+    } else {
+        let finishing = if after_current {
+            draft.all::<provost_model::Run>(kind::RUN)?.into_iter()
+                .filter(|run| run.works_the_line() && run.state == provost_model::RunState::Running)
+                .map(|run| run.id).collect()
+        } else {
+            Vec::new()
+        };
+        draft.changed(kind::PRODUCT, &the_product(draft)?.id, "paused", Some("false".to_owned()), Some("true".to_owned()));
+        Pause { from_ms: draft.when_ms, finishing, ..Pause::default() }
+    };
+    if let Some(at) = until {
+        if at <= draft.now_ms {
+            return Err(Refusal::invalid("until", "Choose a future time to resume work."));
+        }
+        draft.changed(kind::PRODUCT, &the_product(draft)?.id, "resume_at_ms", pause.resume_at_ms.map(|ms| ms.to_string()), Some(at.to_string()));
+        pause.resume_at_ms = Some(at);
     }
-    let id = pause_id(draft.when_ms);
-    let pause = Pause { from_ms: draft.when_ms, to_ms: None };
-    draft.changed(kind::PRODUCT, &the_product(draft)?.id, "paused", Some("false".to_owned()), Some("true".to_owned()));
+    let id = pause_id(pause.from_ms);
     Ok(shown(kind::PAUSE, &id, draft.put(kind::PAUSE, &id, &pause)?))
 }
 

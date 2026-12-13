@@ -15,7 +15,7 @@ import { page as taskPage } from "../src/pages/Task";
 import { Bars } from "../src/parts/charts";
 import { costWords } from "../src/parts/runs";
 import { Say } from "../src/parts/says";
-import { WorkButtons } from "../src/parts/work";
+import { WorkStatus } from "../src/parts/work";
 import { parse } from "../src/router";
 import { LANTERN, PRODUCTS, banner, frame, glance, productsRow, velocity } from "./frame_made_up";
 import { leavingRead } from "./leaving_made_up";
@@ -44,7 +44,7 @@ describe("Resume", () => {
   it("is one press, with no confirm, with a cap or a limit set or with none", async () => {
     const calls = kernelOf({ "POST /api/resume": () => ({ change: 9 }) });
     const again = vi.fn();
-    render(<WorkButtons product="lantern" work={work({ hold: "halted", hold_from_start: true })} again={again} />, root);
+    render(<WorkStatus base="/p/lantern" product="lantern" work={work({ hold: "halted", hold_from_start: true })} again={again} />, root);
     button("Resume")!.click();
     await until("the page is read again", () => again.mock.calls.length === 1);
     expect(sent(calls)).toEqual([["/api/resume", { product: "lantern" }]]);
@@ -52,7 +52,7 @@ describe("Resume", () => {
 
     // With nothing held there is nothing for him to press to start the work: it goes on by itself.
     render(null, root);
-    render(<WorkButtons product="lantern" work={work({ owed: { ready: 2, his: 0, stopped: 0, idle_sessions: 0, last_end_ms: null } })} again={again} />, root);
+    render(<WorkStatus base="/p/lantern" product="lantern" work={work({ owed: { ready: 2, his: 0, stopped: 0, idle_sessions: 0, last_end_ms: null } })} again={again} />, root);
     expect(text("button")).toEqual(["Pause"]);
   });
 
@@ -71,10 +71,10 @@ describe("Resume", () => {
   });
 
   it("is offered only where he holds the work", () => {
-    render(<WorkButtons product="lantern" work={work({ nothing_left: true })} again={() => {}} />, root);
-    expect(text("button")).toEqual(["Pause"]);
+    render(<WorkStatus base="/p/lantern" product="lantern" work={work({ nothing_left: true })} again={() => {}} />, root);
+    expect(text("button")).toEqual([]);
     render(null, root);
-    render(<WorkButtons product="lantern" work={work({ nothing_left: true, hold: "halted" })} again={() => {}} />, root);
+    render(<WorkStatus base="/p/lantern" product="lantern" work={work({ nothing_left: true, hold: "halted" })} again={() => {}} />, root);
     expect(text("button")).toEqual(["Resume"]);
   });
 });
@@ -167,7 +167,7 @@ describe("a parked Feature", () => {
     const why = task(9, { name: "Cannot go on with FEA-8", state: "ready", open: true, landed_ms: null, result: null });
     const parked = featurePlace({ thing: feature(8, { status: "parked", tasks_open: 1, tasks_total: 1 }), tasks: [why] });
     render(<featurePage.View data={parked} route={parse("/p/lantern/f/FEA-8", "")} again={again} />, root);
-    expect(text("p.atwork.parked")).toEqual(["ParkedNo agent works it: you halted it, or its open Tasks say why.Set it building again"]);
+    expect(text("p.atwork.parked")).toEqual(["ParkedWork on this Feature has stopped. Check its open Tasks for details.Set it building again"]);
     button("Set it building again")!.click();
     await until("the page is read again", () => again.mock.calls.length === 1);
     expect(sent(calls)).toEqual([["/api/change", { product: "lantern", thing: "FEA-8", state: "building" }]]);
