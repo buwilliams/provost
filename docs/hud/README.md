@@ -16,7 +16,7 @@ To find an earlier answer, open **Runs** and select the conversation Run. The br
 
 Without a dated plan, **Velocity** shows the share of active Features completed. **Estimate** uses the net rate of completions over the last three days. If there is no positive rate yet, the HUD shows the remaining work without predicting a date.
 
-In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes, completed Features and met Releases. Open a figure to see its records. An Outcome can have zero Features. Provost counts it as achieved when its latest acceptance result covers the whole goal and passes.
+In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes, completed Features and met Releases. Open a figure to see its records. An Outcome can have zero Features. Achievement requires a passing acceptance check covering the whole goal and completion of every linked Feature except those dropped.
 
 Open an Outcome to compare **What you wanted** with the latest evidence. In the terminal, choose **9 Intent and evidence**. A required live connection stays **Unverified** if the only passing check used a stand-in. You can see how much was tested and open the recording Run when available. Use **Add evidence** to tell the Provost Agent what’s missing.
 
@@ -135,7 +135,9 @@ Select a filter to browse options or type a key or name. Use the arrow keys and 
 
 ![Features with keys, sortable columns, the Tasks switch and Add Feature](features.png)
 
-The Outcomes table shows completed Features, the latest observation and the result. **Missed** means a check failed. **Untested** means there is no observation. **In progress** means a check is incomplete. Every Outcome counts. Its latest acceptance test determines whether it is achieved, even when it has no linked Features. Feature completion is tracked separately. Open an Outcome to see the observation behind its test.
+The Outcomes table shows completed Features, the latest observation and the result. **Missed** means a check failed. **Unverified** means evidence is missing or incomplete. **Features incomplete** means acceptance passed but at least one active Feature remains unfinished. Open an Outcome to see the observation behind its test.
+
+Pace counts time from launch to landing, excluding owner waits and system downtime. A pause that overlaps an interruption counts once as waiting on you. On older records, downtime may be estimated from the last recorded activity before a restart.
 
 The Releases table uses Open, Met and Dropped. The sample keeps the two completed Features from REL-001 as a historical count. Deployment is tracked separately. Feature status uses Planned, Building, Done, Parked and Dropped.
 

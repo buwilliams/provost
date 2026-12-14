@@ -1261,12 +1261,12 @@ impl Seen {
         }
     }
 
-    /// Count acceptance results without building the Feature and Task lists for each Outcome.
+    /// Use the same achievement rule as the individual Outcome pages.
     pub fn outcomes_achieved(&self) -> usize {
         self.rows
             .outcomes
             .iter()
-            .filter(|outcome| self.rows.latest_acceptance(&outcome.id, self.now_ms).is_some_and(|check| check.acceptance_passed()))
+            .filter(|outcome| outcome_standing(&self.rows, &outcome.id, self.now_ms).achieved)
             .count()
     }
 

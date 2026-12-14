@@ -74,7 +74,7 @@ function Outcomes({ rows, making }: { rows: OutcomeRow[]; making: Making }) {
           { title: "Acceptance test", value: (r) => (r.test === "none" ? "No result" : r.test) },
           {
             title: "Result",
-            value: (r) => (r.achieved ? "Achieved" : r.test === "failed" ? "Missed" : "Unverified"),
+            value: (r) => (r.achieved ? "Achieved" : r.test === "passed" ? "Features incomplete" : r.test === "failed" ? "Missed" : "Unverified"),
           },
         ]}
       />

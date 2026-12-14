@@ -15,12 +15,12 @@ export const RecordActions = createContext<ComponentChildren>(null);
  * The title block: the kind of thing in small capitals, its number and name, and one line about it; `right` is a
  * quiet button beside it; `tag` stands after the name (the variation in view).
  */
-export function Head(props: { kind: ComponentChildren; id?: string; name: string; tag?: ComponentChildren; one?: ComponentChildren; right?: ComponentChildren }) {
+export function Head(props: { kind?: ComponentChildren; id?: string; name: string; tag?: ComponentChildren; one?: ComponentChildren; right?: ComponentChildren }) {
   const actions = useContext(RecordActions);
   return (
     <div class={actions ? "hd recordHead" : "hd"}>
       <div>
-        <div class="kind">{props.kind}</div>
+        {props.kind != null && <div class="kind">{props.kind}</div>}
         <h1>
           {props.id !== undefined && <b>{props.id}</b>}
           {props.name}

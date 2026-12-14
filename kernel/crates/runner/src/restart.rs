@@ -26,7 +26,7 @@ use nix::sys::signal::Signal;
 use provost_front::model::{RunHow, RunKind, RunState};
 use std::sync::Arc;
 
-pub(crate) fn recover(runner: &Arc<Runner>) {
+pub(crate) fn recover(runner: &Arc<Runner>, previous: Option<i64>) {
     let front = &runner.front;
     let live = match front.live_runs() {
         Ok(live) => live,
@@ -43,7 +43,17 @@ pub(crate) fn recover(runner: &Arc<Runner>) {
     for turns in crate::talk::folders(&front.home().work()) {
         crate::adaptor::put_back_left(&turns);
     }
+    let to_ms = front.now_ms();
     for (product, run) in here {
+        if run.state == RunState::Running && run.works_the_line()
+            && let Some(from_ms) = previous.filter(|last| to_ms.saturating_sub(*last) > 60_000)
+            && run.attempt_started_ms.or(run.started_ms).is_some_and(|start| start <= from_ms)
+        {
+            let gap = provost_front::model::rows::RunGap { from_ms, to_ms, estimated: true };
+            if let Err(error) = front.run_interruption(&product, &run.id, Some(gap)) {
+                runner.trouble(&run.id, format!("could not record the restart gap: {error}"));
+            }
+        }
         match (run.kind, run.state) {
             (RunKind::Terminal, _) => {
                 let note = Some("Provost was started again; open it again from its page".to_owned());

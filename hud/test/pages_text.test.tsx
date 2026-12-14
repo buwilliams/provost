@@ -84,10 +84,10 @@ describe("words from the record are drawn as text", () => {
       tasks: [task(6, { name: EVIL, result: EVIL, role: EVIL })],
       checks: [check(5, { name: EVIL, by: EVIL })],
     });
-    // Its own name as words; its Outcome's and its Release's on the ids that lead to them. On the Feature tab, the check's name and who ran it.
+    // Its own name as words. On the Feature tab, the check's name and who ran it.
     render(<featurePage.View data={data} route={parse("/p/lantern/f/FEA-8", "")} again={nothing} />, root);
     drawnAsText(3);
-    expect([...root.querySelectorAll(".in-of a")].map((a) => a.getAttribute("title"))).toEqual([EVIL, EVIL]);
+    expect(root.querySelector(".hd .in-of")).toBeNull();
     // On the Tasks tab, the Task's name and its result.
     render(<featurePage.View data={data} route={parse("/p/lantern/f/FEA-8", "?tab=tasks")} again={nothing} />, root);
     drawnAsText(3);

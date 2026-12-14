@@ -145,11 +145,11 @@ describe("the Outcome", () => {
 
   it("counts Outcomes without Features and shows acceptance independently of Feature progress",()=>{
     const standalone = outcome(2,{features_total:0,features_done:0,test:"passed",achieved:true});
-    const data=productPlace({outcomes:[standalone,outcome(3,{features_total:0,features_done:0,test:"failed"}),outcome(4,{test:"passed",achieved:true})]});
+    const data=productPlace({outcomes:[standalone,outcome(3,{features_total:0,features_done:0,test:"failed"}),outcome(4,{test:"passed",achieved:false,features_total:20,features_done:16})]});
     render(<productPage.View data={data} route={parse("/p/lantern","")} again={nothing}/>,root);
-    expect(text(".scoreboard .metric b")[0]).toBe("2 of 3 achieved");
+    expect(text(".scoreboard .metric b")[0]).toBe("1 of 3 achieved");
     render(<productPage.View data={data} route={parse("/p/lantern","?tab=outcomes")} again={nothing}/>,root);
-    expect(text('td[data-name=Result]')).toEqual(["Achieved","Missed","Achieved"]);
+    expect(text('td[data-name=Result]')).toEqual(["Achieved","Missed","Features incomplete"]);
     expect(root.textContent).not.toContain("0 of 0");
     render(<Outcome data={outcomePlace({thing:standalone,features:[]})} route={at} again={nothing}/>,root);
     expect(text(".evidence h2")).toEqual(["Achieved"]);
@@ -219,11 +219,11 @@ describe("the Outcome", () => {
     render(<Outcome data={outcomePlace()} route={at} again={nothing} />, root);
     // Where it stands is short words over its title; no line stands under the title (item 262), and how many
     // Features are done is the fact of its Features tab. The rule is said on hover over where it stands.
-    expect(text(".hd .kind")).toEqual(["Outcome · not achieved yet · no acceptance test yet"]);
-    expect(text(".hd h1")).toEqual(["OUT-2Sharing"]);
+    expect(text(".hd .kind")).toEqual(["not achieved yet · no acceptance test yet"]);
+    expect(text(".hd h1")).toEqual(["Sharing"]);
     expect(root.querySelector(".hd .one")).toBeNull();
     expect(root.querySelector(".pbar")).toBeNull();
-    expect(root.querySelector(".hd .kind span")!.getAttribute("title")).toBe("An Outcome is achieved when its latest acceptance test passes. Features are optional.");
+    expect(root.querySelector(".hd .kind span")!.getAttribute("title")).toBe("Achievement requires a passing acceptance check and completion of every linked Feature that has not been dropped.");
     expect(text("#navbar .tabs a")).toEqual(["Outcome", "Features", "Runs"]);
     expect(hrefs("#navbar .tabs a")).toEqual(["/p/lantern/o/OUT-2", "/p/lantern/o/OUT-2?tab=features", "/p/lantern/o/OUT-2?tab=runs"]);
     // It has variations of its own (item 249): they are in the bar, on every tab.
@@ -368,13 +368,10 @@ describe("the Feature", () => {
   const at = parse("/p/lantern/f/FEA-8", "");
   const tasksAt = parse("/p/lantern/f/FEA-8", "?tab=tasks");
 
-  it("draws its status, where it sits, its Tasks, its passes and its checks", () => {
+  it("draws its status, its Tasks, its passes and its checks", () => {
     render(<Feature data={featurePlace()} route={at} again={nothing} />, root);
-    // Where it sits is in the small line over its title, both as links; no sentence under the title (item 262).
-    expect(text(".hd .kind")).toEqual(["Feature · OUT-2 · REL-2"]);
-    expect(hrefs(".hd .kind a")).toEqual(["/p/lantern/o/OUT-2", "/p/lantern/r/REL-2"]);
-    expect([...root.querySelectorAll(".hd .kind a")].map((a) => a.getAttribute("title"))).toEqual(["Sharing", "Shelves"]);
-    expect(text(".hd h1")).toEqual(["FEA-8Comments on a shared book"]);
+    expect(text(".hd .kind")).toEqual([]);
+    expect(text(".hd h1")).toEqual(["Comments on a shared book"]);
     expect(text(".hd .one")).toEqual(["Done, since 03-20 09:00 · no full check yet."]);
     expect(root.querySelector(".pbar, .hd-r")).toBeNull();
     expect(text("#navbar .tabs a")).toEqual(["Feature", "Tasks", "Runs"]);
@@ -663,7 +660,7 @@ describe("every page down the rail", () => {
 
   it("goes down by a Feature with no Outcome or Release without a broken link", () => {
     render(<featurePage.View data={featurePlace({ outcome: null, release: null, thing: feature(8, { outcome: null, release: null }) })} route={parse("/p/lantern/f/FEA-8", "")} again={nothing} />, root);
-    expect(text(".hd .kind")).toEqual(["Feature · No Outcome · No Release"]);
+    expect(text(".hd .kind")).toEqual([]);
     expect(hrefs(".hd .kind a")).toEqual([]);
   });
 });

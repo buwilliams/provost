@@ -156,9 +156,10 @@ pub fn pace_line(pace: &Value) -> String {
     let convergence = last.i("convergence");
     let against = if convergence < 0 { format!("{} fewer than", -convergence) } else if convergence > 0 { format!("{convergence} more than") } else { "as many as".to_owned() };
     format!(
-        "The last {label}, {}, took {} minutes{}{}. {within_words} It made {}{}{}",
+        "The last {label}, {}, took {} minutes{}{}{}. {within_words} It made {}{}{}",
         last.s("id"),
         round(last.n("minutes")),
+        if last.n("gap_minutes") > 0.0 { format!(" ({}{} minutes of system downtime excluded)", if last.b("gap_estimated") { "about " } else { "" }, round(last.n("gap_minutes"))) } else { String::new() },
         if last.n("waited_minutes") > 0.0 { format!(" ({} more were spent waiting on you)", round(last.n("waited_minutes"))) } else { String::new() },
         if last.b("claimed") { ", its landing claimed and not yet seen" } else { "" },
         if made == 1 { "1 Task".to_owned() } else { format!("{made} Tasks") },
@@ -409,6 +410,7 @@ impl Measures {
                     ("Launched".to_owned(), stamp_of(one.i("launched_ms"), cx.zone)),
                     ("Landed".to_owned(), landed),
                     ("Minutes".to_owned(), if one.b("within") { minutes.clone() } else { format!("{minutes}, over your standard") }),
+                    ("System downtime".to_owned(), format!("{}{}", if one.b("gap_estimated") { "~" } else { "" }, round(one.n("gap_minutes")))),
                     ("Waiting on you".to_owned(), round(one.n("waited_minutes")).to_string()),
                     ("Feature".to_owned(), one.text("feature").unwrap_or("none").to_owned()),
                     ("Tasks it made".to_owned(), one.i("tasks_made").to_string()),

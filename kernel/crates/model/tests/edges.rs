@@ -298,6 +298,13 @@ fn a_pause_still_in_force_is_taken_out_up_to_the_landing() {
     assert_eq!((last.minutes, last.waited_minutes), (90.0, 30.0));
     assert!(!last.within && last.claimed);
     assert!(rows.paused_at(T0));
+    rows.loops[0].run = Some("RUN-1".into());
+    let gap = |from_ms, to_ms| rows::RunGap { from_ms, to_ms, estimated: false };
+    rows.run_gaps.insert("RUN-2".into(), vec![gap(at(20, 8, 0), at(20, 10, 0))]);
+    rows.run_gaps.insert("RUN-1".into(), vec![gap(at(20, 8, 24), at(20, 9, 40)), gap(at(20, 9, 0), at(20, 11, 0))]);
+    let resumed = measures::pace(&rows, T0).last.unwrap();
+    assert_eq!((resumed.minutes, resumed.waited_minutes, resumed.gap_minutes), (24.0, 30.0, 66.0));
+    assert!(resumed.within);
     // Before it landed there is no figure.
     assert!(measures::pace(&rows, at(20, 9, 0)).last.is_none());
 }

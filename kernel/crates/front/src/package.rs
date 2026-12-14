@@ -842,7 +842,8 @@ fn outcome_context(seen: &Seen, outcome: &provost_model::Outcome) -> String {
     let evidence = seen.rows.latest_acceptance(&outcome.id, seen.now_ms)
         .map(|c| format!("{} {} ({} passed, {} failed, {} unmeasured, complete: {})", c.id, quoted(&cut(&c.name, 160)), c.passed, c.failed, c.not_measured, c.complete))
         .unwrap_or_else(|| "no acceptance check yet".to_owned());
-    format!("{} {}. Latest evidence: {evidence}", outcome.id, quoted(&cut(intent, 320)))
+    let status = provost_model::measures::outcome_standing(&seen.rows, &outcome.id, seen.now_ms);
+    format!("{} {}. Latest evidence: {evidence}. Features done: {} of {}. Achieved: {}.", outcome.id, quoted(&cut(intent, 320)), status.features_done, status.features_total, status.achieved)
 }
 
 fn shown<T: serde::Serialize>(value: &T) -> String {
@@ -1293,6 +1294,9 @@ impl<'a> Maker<'a> {
         match &pace.last {
             Some(last) => {
                 self.line(format!("- Pace: the last {} took {:.0} minutes; his standard is {}.", pace.label, last.minutes, pace.standard_minutes));
+                if last.gap_minutes > 0.0 {
+                    self.line(format!("  - Pace already excludes {}{:.1} minutes of system downtime.", if last.gap_estimated { "an estimated " } else { "" }, last.gap_minutes));
+                }
                 if self.run.kind == RunKind::Coordinating {
                     self.last_loop_steps(&pace.label, last);
                 }
@@ -1949,7 +1953,7 @@ impl<'a> Maker<'a> {
             self.line("- `{\"act\": \"change\", \"thing\": \"REL-1\", \"state\": \"met\", \"happened_ms\": <the moment it was met>, \"met_with\": {\"spent_cents\": 618250, \"spent_at_start_cents\": 0, \"features_done\": 11, \"features_of\": 12, \"passed\": 10, \"speed\": 0.8}}` for a Release the source says is met: the day it was met and the figures it was met with, as the source states them. They are kept frozen on it. Leave out of `met_with` what the source does not state (`passed`: of those done, how many had passed their check; `speed`: 0 to 1). A Release the source does not call met stays open, whatever is done in it");
             self.line("- `{\"act\": \"check_record\", \"kind\": \"full\", \"name\": \"...\", \"complete\": true, \"by\": \"<the tool or role that ran it>\", \"features\": [{\"feature\": \"FEA-12\", \"passed\": true}], \"happened_ms\": ...}`: the newest check of the Product's features, where the source records one: every Feature it covers, passed or not. A done Feature it leaves out counts as not passed");
             self.line("- `{\"act\": \"check_record\", \"kind\": \"speed\", \"speed_kind\": \"server\", \"name\": \"...\", \"complete\": true, \"by\": \"...\", \"passed\": 41, \"failed\": 3, \"not_measured\": 2, \"happened_ms\": ...}`: the newest speed check of each kind the source records, one item for each kind. Provost's speed is the average over the kinds that count: where the Product has a measure of speed of its own, name the kinds that measure counts in the load's `speed_kinds` (`\"speed_kinds\": [\"server\", \"screens\"]`), so that the two read the same; a check of another kind is then shown and not counted. With no `speed_kinds`, every kind you give counts");
-            self.line("- `{\"act\": \"check_record\", \"kind\": \"acceptance\", \"outcome\": \"OUT-3\", \"name\": \"<observed result against target>\", \"complete\": false, \"by\": \"...\", \"passed\": 2, \"failed\": 0, \"not_measured\": 1, \"happened_ms\": ...}`: combine the latest evidence for the whole Outcome in one item. Check every criterion against current intent even if a job passed. Count missing evidence and stand-ins for required live integrations as `not_measured`. Only set `complete` when all criteria were tested as required. Features are optional.");
+            self.line("- `{\"act\": \"check_record\", \"kind\": \"acceptance\", \"outcome\": \"OUT-3\", \"name\": \"<observed result against target>\", \"complete\": false, \"by\": \"...\", \"passed\": 2, \"failed\": 0, \"not_measured\": 1, \"happened_ms\": ...}`: combine the latest evidence for the whole Outcome in one item. Check every criterion against current intent even if a job passed. Count missing evidence and stand-ins for required live integrations as `not_measured`. Only set `complete` when all criteria were tested as required. Achievement also requires every linked, non-dropped Feature to be done.");
             self.line("- `{\"act\": \"spec_write\", \"name\": \"features/FEA-12.md\", \"text\": \"...\"}` for a document");
             self.line("- `{\"act\": \"give_figure\", \"as_of_ms\": 1773532800000, \"parts\": [{\"label\": \"...\", \"kind\": \"model\", \"cents\": 12050}]}`: what the Product has spent so far, where its own files state it: the whole spend to that moment, in whole cents, its parts kept apart as the files keep them (`kind` is `model`, `hosting` or `other`), `as_of_ms` the moment the files give for it, or `\"as_of_day\": \"YYYY-MM-DD\"` for the first instant of a day. A load that carries one names where it is stated in the load's own `cause`, such as `\"cause\": \"docs/cost.md, the line Spent\"`, and is not taken without one.\n");
             self.line("What the format asks:\n");

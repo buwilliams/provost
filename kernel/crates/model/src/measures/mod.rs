@@ -167,9 +167,14 @@ pub struct LoopFigure {
     pub feature: Option<Id>,
     pub launched_ms: Ms,
     pub landed_ms: Ms,
-    /// From launch to its commit on main, less the time spent waiting on him (item 281).
+    /// From launch to its commit on main, less owner waits and system downtime.
     pub minutes: f64,
     pub waited_minutes: f64,
+    /// Downtime outside owner waits. Older records may only bound the interruption.
+    #[serde(default)]
+    pub gap_minutes: f64,
+    #[serde(default)]
+    pub gap_estimated: bool,
     /// Within his standard.
     pub within: bool,
     /// The landing is the caller's word: the kernel has not yet found the commit.
@@ -265,7 +270,7 @@ pub struct OutcomeStanding {
     pub features_total: u32,
     /// The newest run of its acceptance test.
     pub test: TestStanding,
-    /// The latest acceptance check passed, with or without linked Features.
+    /// The latest acceptance check passed and every linked, non-dropped Feature is done.
     pub achieved: bool,
 }
 

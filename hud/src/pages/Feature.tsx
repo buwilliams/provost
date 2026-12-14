@@ -188,13 +188,7 @@ function View(props: PageProps<At>) {
     <>
       <Head
         right={page.control && product ? <WorkControl key={page.thing.id} control={page.control} product={product.id} thing={page.thing.id} line={lineOf(props.route)} locked={locked} again={props.again} /> : undefined}
-        kind={
-          <span class="in-of">
-            Feature &middot; {page.outcome !== null ? <a href={page.outcome.href} title={page.outcome.name}>{page.outcome.id}</a> : "No Outcome"} &middot;{" "}
-            {page.release !== null ? <a href={page.release.href} title={page.release.name}>{page.release.id}</a> : "No Release"}
-          </span>
-        }
-        id={thing.id} name={thing.name} tag={<LineTag line={ownInView(page.lines)} />} one={capital(thing.status) + ", since " + stampOf(thing.since_ms, frame.zone) + " · " + CHECK[thing.check] + "."} />
+        name={thing.name} tag={<LineTag line={ownInView(page.lines)} />} one={capital(thing.status) + ", since " + stampOf(thing.since_ms, frame.zone) + " · " + CHECK[thing.check] + "."} />
       {tab === "feature" && (
         <>
           {parked && product !== null && (

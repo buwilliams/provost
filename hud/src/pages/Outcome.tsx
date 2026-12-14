@@ -34,11 +34,11 @@ const TEST: Record<OutcomeRow["test"], string> = {
 };
 
 /** The rule, said on hover over where the Outcome stands. */
-const ACHIEVED = "An Outcome is achieved when its latest acceptance test passes. Features are optional.";
+const ACHIEVED = "Achievement requires a passing acceptance check and completion of every linked Feature that has not been dropped.";
 
-/** Where it stands, in the small line over its title: "Outcome · not achieved yet · no acceptance test yet". How many Features are done is the fact of its Features tab. */
+/** Where it stands, in the small line over its title: "not achieved yet · no acceptance test yet". How many Features are done is the fact of its Features tab. */
 function kindOf(row: OutcomeRow): string {
-  return "Outcome \u00b7 " + (row.achieved ? "achieved" : "not achieved yet") + " \u00b7 " + TEST[row.test];
+  return (row.achieved ? "achieved" : "not achieved yet") + " \u00b7 " + TEST[row.test];
 }
 
 function Acceptance({ check, zone }: { check: AcceptanceCheck; zone: string }) {
@@ -99,8 +99,7 @@ function View(props: PageProps<At>) {
     <>
       <Head
         right={page.control && product ? <WorkControl key={page.thing.id} control={page.control} product={product.id} thing={page.thing.id} line={lineOf(props.route)} locked={locked} again={props.again} /> : undefined}
-        kind={<span title={ACHIEVED}>{page.acceptance && page.thing.test === "none" ? "Outcome · not achieved yet · acceptance unverified" : kindOf(page.thing)}</span>}
-        id={page.thing.id}
+        kind={<span title={ACHIEVED}>{page.acceptance && page.thing.test === "none" ? "not achieved yet · acceptance unverified" : kindOf(page.thing)}</span>}
         name={page.thing.name}
         tag={<LineTag line={ownInView(page.lines)} />}
       />
@@ -108,7 +107,7 @@ function View(props: PageProps<At>) {
         <>
           <section class="evidence">
             {intent && intent !== page.thing.name.trim() && <p class="purpose"><b>What you wanted</b> · {intent}</p>}
-            <h2>{page.thing.achieved ? "Achieved" : page.thing.test === "failed" ? "Missed" : "Unverified"}</h2>
+            <h2>{page.thing.achieved ? "Achieved" : page.thing.test === "passed" ? "Features incomplete" : page.thing.test === "failed" ? "Missed" : "Unverified"}</h2>
             {page.acceptance && <Acceptance check={page.acceptance} zone={frame.zone} />}
             {page.thing.features_total > 0 && <p>{ofWords(page.thing.features_done, page.thing.features_total)} Features completed.</p>}
             {product && (

@@ -121,6 +121,8 @@ export interface LoopFigure {
   landed_ms: Ms;
   minutes: number;
   waited_minutes: number;
+  gap_minutes?: number;
+  gap_estimated?: boolean;
   within: boolean;
   claimed: boolean;
   /** The Feature it was a pass over; null for a loop kept before passes were over Features. */

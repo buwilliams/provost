@@ -10,6 +10,7 @@
 //! number it was made at.
 
 use crate::StoreError;
+use provost_model::rows::RunGap;
 use provost_model::{AskChange, Hold, 
     id_number, id_prefix, kind, Ask, Check, Cost, DocRef, Entry, Feature, FeatureStatus, Finding, Line, Loop,
     Outcome, Pause, Product, Raw, Release, Rows, Standard, Standing, StatusChange, Task,
@@ -436,6 +437,67 @@ impl Copy {
         Ok(read.query_row([line.to_string()], |row| row.get::<_, i64>(0))? as u64)
     }
 
+    /// Only a recorded interruption or a restart of the same local Run can
+    /// exclude time. An ordinary stretch without commands still counts.
+    pub fn run_gaps(&self, line: u32) -> Result<BTreeMap<String, Vec<RunGap>>, StoreError> {
+        let mut gaps: BTreeMap<String, Vec<RunGap>> = BTreeMap::new();
+        let mut stopped = BTreeMap::new();
+        let mut read = self.db.prepare_cached(
+            r#"SELECT c.id, c.field, c.at, c."to", c.n, c."from"
+               FROM change c WHERE c.line = ?1 AND c.n <= ?2 AND c.kind = 'run'
+               AND c.field IN ('offline', 'clock_gap', 'restart_gap', 'attempts') ORDER BY c.n, c.seq"#,
+        )?;
+        for (from, limit) in self.chain(line)? {
+            let mut records = read.query(params![from, signed(limit)])?;
+            while let Some(record) = records.next()? {
+                let run: String = record.get(0)?;
+                let field: String = record.get(1)?;
+                let at: i64 = record.get(2)?;
+                let gap = match field.as_str() {
+                    "offline" => {
+                        stopped.entry(run).or_insert(at);
+                        continue;
+                    }
+                    "clock_gap" | "restart_gap" => {
+                        let time = |i: usize| record.get::<_, Option<String>>(i).map(|v| v.and_then(|s| s.parse().ok()));
+                        time(5)?.zip(time(3)?).map(|(from_ms, to_ms)| RunGap { from_ms, to_ms, estimated: field == "restart_gap" })
+                    }
+                    _ => match stopped.remove(&run) {
+                        Some(from_ms) => Some(RunGap { from_ms, to_ms: at, estimated: false }),
+                        None => self.restart_estimate(&run, record.get(4)?, at)?,
+                    },
+                };
+                if let Some(gap) = gap.filter(|gap| gap.from_ms < gap.to_ms) {
+                    gaps.entry(run).or_default().push(gap);
+                }
+            }
+        }
+        Ok(gaps)
+    }
+
+    /// Legacy Runs have no shutdown markers. Estimate only where a local
+    /// restart immediately follows machine accounting after a missed hour.
+    /// Exclude only whole idle minutes between the two recorded activities.
+    fn restart_estimate(&self, run: &str, n: i64, at: i64) -> Result<Option<RunGap>, StoreError> {
+        let mut read = self.db.prepare_cached(
+            r#"SELECT older.at, boot.at FROM entry boot
+               JOIN entry older ON older.n = (SELECT MAX(n) FROM entry WHERE n < boot.n)
+               JOIN state s ON s.n = ?1 AND s.kind = 'run' AND s.id = ?2
+               WHERE boot.n = (SELECT MAX(n) FROM entry WHERE n < ?1)
+                 AND boot.command = 'machine cost' AND ?3 - boot.at BETWEEN 0 AND 60000
+                 AND boot.at - older.at > 3600000 AND json_extract(s.json, '$.machine') IS NULL
+                 AND json_extract(s.json, '$.attempt_started_ms') IS NULL"#,
+        )?;
+        Ok(read.query_row(params![n, run, at], |row| {
+            let (before, after): (i64, i64) = (row.get(0)?, row.get(1)?);
+            Ok(RunGap {
+                from_ms: before.saturating_add(59_999).div_euclid(60_000) * 60_000,
+                to_ms: after.div_euclid(60_000) * 60_000,
+                estimated: true,
+            })
+        }).optional()?)
+    }
+
     /// Each change of a Feature's status that `line` shows, oldest first.
     pub fn status_changes(&self, line: u32) -> Result<Vec<StatusChange>, StoreError> {
         let mut read = self.db.prepare_cached(
@@ -532,6 +594,7 @@ impl Copy {
             costs: wide::<Cost>(self, kind::COST)?.into_iter().map(|stored| stored.value).collect(),
             pauses,
             halts,
+            run_gaps: self.run_gaps(line)?,
             ask_changes: self.ask_changes(line)?,
             stands: of(self, kind::STANDING, line, |row: &mut Standing, line| row.line = line)?,
         })

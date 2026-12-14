@@ -189,3 +189,29 @@ fn history_since_keys_counters_and_the_past() {
     assert_eq!(record.copy().last_change().unwrap(), 13);
     assert_eq!(record.copy().docs(1).unwrap().len(), 1);
 }
+
+#[test]
+fn a_legacy_restart_can_estimate_downtime_but_a_retry_or_remote_run_cannot() {
+    let gaps = |state: serde_json::Value, command: &str| {
+        let mut copy = provost_store::Copy::in_memory().unwrap();
+        let mut last = entry(1, 1, "loop start");
+        last.at_ms = 10_000;
+        let mut activity = entry(2, 1, command);
+        activity.at_ms = 7_230_000;
+        let mut start = with(entry(3, 1, "run started"), kind::RUN, "RUN-1", 2, &state);
+        start.at_ms = 7_231_000;
+        start.changed.push(EntryChange {
+            kind: kind::RUN.into(), id: "RUN-1".into(), field: "attempts".into(),
+            from: Some("1".into()), to: Some("2".into()), happened_ms: None, extra: Extra::default(),
+        });
+        for item in [last, activity, start] {
+            copy.apply(&item, &serde_json::to_string(&item).unwrap()).unwrap();
+        }
+        copy.run_gaps(1).unwrap()
+    };
+    let old = gaps(serde_json::json!({}), "machine cost");
+    assert_eq!(old["RUN-1"], [rows::RunGap { from_ms: 60_000, to_ms: 7_200_000, estimated: true }]);
+    assert!(gaps(serde_json::json!({"attempt_started_ms": 7_231_000}), "machine cost").is_empty());
+    assert!(gaps(serde_json::json!({"machine": "elsewhere"}), "machine cost").is_empty());
+    assert!(gaps(serde_json::json!({}), "check record").is_empty());
+}

@@ -103,6 +103,10 @@ fn the_clocks_own_missed_time_is_a_gap_and_not_a_stall() {
     world.tick(3_600_000);
     world.wait("the gap in its stream", || world.stream(&run).iter().any(|line| line.starts_with("other: a gap of 3600 seconds")));
     std::thread::sleep(std::time::Duration::from_millis(300));
+    let gaps = world.front.read(PEBBLE, |store| Ok(store.record().copy().run_gaps(1)?)).unwrap();
+    let gap = gaps[&run][0];
+    assert!(!gap.estimated);
+    assert_eq!(gap.to_ms - gap.from_ms, 3_600_000);
     let row = world.row(&run);
     assert_eq!((&row["state"], world.run(&run).state), (&json!("running"), RunState::Running));
     assert!(row.get("warning").is_none());

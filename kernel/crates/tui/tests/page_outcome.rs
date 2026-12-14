@@ -22,7 +22,7 @@ fn an_outcome_is_one_menu_under_where_he_is_and_says_whether_it_is_achieved() {
         assert_eq!(said, [" 1 Needs you here (0)", " 2 Changed here (0)", " 3 Features (6)", " 4 Its document", " 5 Variations (0)", " 6 History", " 7 Provost Agent", " 8 Runs"]);
         walk.sees(" 3 Features (6) · 4 done").sees(" 4 Its document · revision 1").sees(" 9 Intent and evidence · no check yet");
         assert_eq!(walk.keys_line(), "1-9 open · Tab type · 0 or Esc back · q leave");
-        walk.keys("9").holds().sees("What you wanted").sees("A reader passes a list to someone else").sees("Features are optional.").sees_no("0 passed");
+        walk.keys("9").holds().sees("What you wanted").sees("A reader passes a list to someone else").sees("Achievement requires").sees_no("0 passed");
         walk.keys("<");
         // An item with nothing opens nothing.
         walk.keys("1");

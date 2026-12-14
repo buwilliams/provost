@@ -1,5 +1,5 @@
 //! A stop of the kernel with a run in flight, and the start after it: the
-//! run's process is ended and no fact is written; at the next start the run
+//! run's interruption is recorded; at the next start the run
 //! is resumed by its session, with an agent package that says it was cut off, and
 //! finishes its work. A leftover process of a recorded run is ended first.
 
@@ -25,9 +25,14 @@ fn a_run_in_flight_at_a_stop_is_resumed_by_its_session_at_the_next_start() {
     // A stale lock, as a git that was ended in the middle leaves one.
     std::fs::write(world.working_copy().join(".git/index.lock"), "").unwrap();
 
+    world.tick(18 * 60 * 60_000);
     // The next start: resumed by its session (the stand-in then does its work at once).
     world.go();
     let ended = world.ended(&run);
+    let gaps = world.front.read(PEBBLE, |store| Ok(store.record().copy().run_gaps(1)?)).unwrap();
+    let gap = gaps[&run][0];
+    assert!(!gap.estimated);
+    assert_eq!(gap.to_ms - gap.from_ms, 18 * 60 * 60_000);
     assert_eq!((ended.attempts, ended.end.unwrap().how, ended.session == left.session), (2, RunHow::Turn, true));
     assert_eq!(world.feature("FEA-1").status, FeatureStatus::Done);
     let stream = world.stream(&run);
@@ -241,4 +246,26 @@ fn a_tool_that_is_not_signed_in_stops_its_own_products_runs_and_no_other_tools()
     world.wait("Lantern's session to end", || world.front.run(LANTERN, &lit).is_ok_and(|run| run.ended()));
     let lit = world.front.run(LANTERN, &lit).unwrap();
     assert_eq!((lit.agent.as_deref(), lit.end.as_ref().map(|end| end.how != RunHow::NotSignedIn && end.how != RunHow::WouldNotStart)), (Some("claude"), Some(true)), "{lit:#?}");
+}
+
+#[test]
+fn recovery_uses_the_last_kernel_heartbeat_after_an_abrupt_stop() {
+    let mut world = world();
+    pebble(&world, &["fake: work"]);
+    let id = world.start_session();
+    let package = world.front.package_for(PEBBLE, &id, false).unwrap();
+    world.front.run_started(PEBBLE, &id, provost_front::model::PaidBy::SignIn, &package).unwrap();
+    // The agent was quiet for ten minutes before the whole machine went away.
+    world.tick(600_000);
+    let last = world.front.now_ms();
+    std::fs::write(world.front.home().work().join("runner-heartbeat"), last.to_string()).unwrap();
+    world.tick(7_200_000);
+    world.go();
+    world.ended(&id);
+    let gaps = world.front.read(PEBBLE, |store| Ok(store.record().copy().run_gaps(1)?)).unwrap();
+    assert_eq!(gaps[&id].len(), 1);
+    let gap = gaps[&id][0];
+    assert!(gap.estimated);
+    assert_eq!((gap.from_ms, gap.to_ms), (last, last + 7_200_000));
+    world.settled();
 }

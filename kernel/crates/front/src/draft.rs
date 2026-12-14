@@ -408,6 +408,7 @@ impl<'a> Draft<'a> {
             costs: self.all(kind::COST)?,
             pauses,
             halts,
+            run_gaps: self.store.record().copy().run_gaps(self.reads)?,
             ask_changes,
             stands: self.all(kind::STANDING)?,
         })

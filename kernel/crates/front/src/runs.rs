@@ -177,6 +177,7 @@ pub(crate) const fn kernel_act(name: &'static str, about: &'static str) -> Comma
     CommandSpec { name, who: MayCall::Agent, kind: CommandKind::Changes, built: true, fields: &[], about, run: kernels_own }
 }
 
+static RUN_GAP: CommandSpec = kernel_act("run interruption", "The local runner stopped or missed time.");
 static RUN_STARTED: CommandSpec = kernel_act("run started", "The runner started a run's process, or started it again.");
 static RUN_ENDED: CommandSpec = kernel_act("run ended", "A run's process ended, and how; or its cost became known.");
 static WAKE_DONE: CommandSpec = kernel_act("wake done", "A line's coordinating turn was woken at a time it asked for.");
@@ -251,6 +252,21 @@ impl Front {
         input.insert("line".to_owned(), json!(line));
         let call = Call { caller: Caller::Kernel, spec, input, key: Some(key), happened_ms: None, now_ms: self.now_ms(), signed_in_ms: None, main_line: line };
         self.change(&call, work)
+    }
+
+    /// The kernel records interruptions as changes so replay needs no local stream files.
+    pub fn run_interruption(&self, product: &str, run: &str, gap: Option<provost_model::rows::RunGap>) -> Result<(), Refusal> {
+        let line = self.run(product, run)?.line;
+        self.kernel_change(product, line, &RUN_GAP, format!("kernel:{run}:gap:{}", self.own_key()), |draft| {
+            if let Some(gap) = gap {
+                let field = if gap.estimated { "restart_gap" } else { "clock_gap" };
+                draft.changed(kind::RUN, run, field, Some(gap.from_ms.to_string()), Some(gap.to_ms.to_string()));
+            } else {
+                draft.changed(kind::RUN, run, "offline", None, Some(draft.now_ms.to_string()));
+            }
+            Ok(json!({"kind": kind::RUN, "id": run}))
+        })?;
+        Ok(())
     }
 
     /// One run, ended or not.
@@ -369,6 +385,7 @@ impl Front {
                     found.attempts += 1;
                 }
             }
+            found.attempt_started_ms = Some(draft.now_ms);
             if found.paid_by != PaidBy::Subscription {
                 found.paid_by = paid_by;
             }
@@ -894,6 +911,7 @@ pub fn make_run(draft: &mut Draft, new: NewRun) -> Result<Run, Refusal> {
         started_ms: None,
         ended_ms: None,
         attempts: 1,
+        attempt_started_ms: None,
         woke: new.woke,
         said: None,
         report: None,
@@ -2027,7 +2045,7 @@ impl RunRows<'_> {
             if seen.rows.tasks.iter().any(|task| task.open()) {
                 return Status::say("Features complete. Tasks remain open.", None);
             }
-            if seen.rows.outcomes.iter().any(|outcome| !seen.rows.latest_acceptance(&outcome.id, seen.now_ms).is_some_and(|c| c.acceptance_passed())) {
+            if seen.outcomes_achieved() < seen.rows.outcomes.len() {
                 return Status::say("Features complete. Some Outcomes still need verification.", None);
             }
             if seen.rows.releases.iter().any(|release| release.state == provost_model::ReleaseState::Open) {

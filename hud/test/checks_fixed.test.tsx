@@ -137,7 +137,7 @@ describe("a thing with no document is not a blank screen", () => {
 
   it("the Outcome says where it stands in short words over its title, and no line under it", () => {
     render(<Whole def={outcomePage} data={outcomePlace()} route={parse("/p/lantern/o/OUT-2", "")} again={nothing} />, root);
-    expect(text(".hd .kind")).toEqual(["Outcome · not achieved yet · no acceptance test yet"]);
+    expect(text(".hd .kind")).toEqual(["not achieved yet · no acceptance test yet"]);
     expect(root.querySelector(".hd p.one")).toBeNull();
   });
 });

@@ -464,8 +464,8 @@ describe("a run's page", () => {
       dev: DEV,
     });
     render(<Whole def={runPage} data={data} route={at} again={nothing} />, root);
-    expect(text(".hd .kind")).toEqual(["Run · worker · builder"]);
-    expect(text(".hd h1")).toEqual(["RUN-7Invitations: the reader's name on the link"]);
+    expect(text(".hd .kind")).toEqual(["worker · builder"]);
+    expect(text(".hd h1")).toEqual(["Invitations: the reader's name on the link"]);
     expect(text(".hd .state")).toEqual(["Running · 4 min · cargo test"]);
     expect(root.querySelectorAll(".hd-r button.stopRun").length).toBe(1);
     // No "back" link in the head: the breadcrumb goes back.
@@ -582,7 +582,7 @@ describe("a run's page", () => {
     });
     drawRun(done);
     drawRun({ ...waiting });
-    expect(text(".hd .kind")).toEqual(["Run · Provost Agent"]);
+    expect(text(".hd .kind")).toEqual(["Provost Agent"]);
     expect(text(".hd h1")[0]).toContain("About Repeated work");
     expect(root.querySelector("section.sec")?.getAttribute("data-section")).toBe("conversation");
     expect(text(".runExchange b")).toEqual(["You", "Provost Agent"]);
@@ -602,7 +602,7 @@ describe("a run's page", () => {
   it("says how a coordinating turn was woken and what an ended run's note was", () => {
     const turn = ended(3, "turn", { kind: "coordinating", role: null, task: null, woke: "run_ended", end: { how: "turn", turn: "nothing_ready", note: "All Tasks are finished." }, cost_cents: 3 });
     render(<Whole def={runPage} data={runRead({ run: turn })} route={parse("/p/lantern/run/RUN-3", "")} again={nothing} />, root);
-    expect(text(".hd h1")).toEqual(["RUN-3A session of Lantern"]);
+    expect(text(".hd h1")).toEqual(["A session of Lantern"]);
     expect(text(".hd .state")).toEqual(["Finished · nothing was ready"]);
     expect(text("dl.runfacts dt")).toEqual(["Features", "When", "Cost", "Where", "What woke it", "Its note", "Session"]);
     expect(text("dl.runfacts dd")[4]).toBe("a run ended");

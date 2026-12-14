@@ -140,6 +140,7 @@ export function paceLine(pace: Pace): string {
       : countWord(within) + " of the " + (countWord(shown).toLowerCase()) + " " + (within === 1 ? "was" : "were") + " within " + Math.round(pace.standard_minutes) + ".";
   return (
     "The last " + pace.label + ", " + last.id + ", took " + Math.round(last.minutes) + " minutes" +
+    (last.gap_minutes ? " (" + (last.gap_estimated ? "about " : "") + Math.round(last.gap_minutes) + " minutes of system downtime excluded)" : "") +
     (last.waited_minutes > 0 ? " (" + Math.round(last.waited_minutes) + " more were spent waiting on you)" : "") +
     (last.claimed ? ", its landing claimed and not yet seen" : "") +
     ". " + withinWords +
@@ -150,6 +151,7 @@ export function paceLine(pace: Pace): string {
 
 function LoopRows(props: { loops: LoopFigure[]; label: string; zone: string }) {
   const lastAt = props.loops.length - 1;
+  const gaps = props.loops.some(loop => loop.gap_minutes);
   return (
     <table class="mt num loops">
       <thead>
@@ -158,6 +160,7 @@ function LoopRows(props: { loops: LoopFigure[]; label: string; zone: string }) {
           <th>Launched</th>
           <th>Landed</th>
           <th class="n">Minutes</th>
+          {gaps && <th class="n">System downtime</th>}
           <th class="n">Waiting on you</th>
           <th>Feature</th>
           <th class="n">Tasks it made</th>
@@ -174,6 +177,7 @@ function LoopRows(props: { loops: LoopFigure[]; label: string; zone: string }) {
               {loop.claimed && " ~ claimed"}
             </td>
             <td data-name="Minutes" class="n">{loop.within ? Math.round(loop.minutes) : <b>{Math.round(loop.minutes)}</b>}</td>
+            {gaps && <td data-name="System downtime" class="n q">{loop.gap_estimated && "~"}{Math.round(loop.gap_minutes ?? 0)}</td>}
             <td data-name="Waiting on you" class="n q">{Math.round(loop.waited_minutes)}</td>
             <td data-name="Feature" class="q">{loop.feature ?? ""}</td>
             <td data-name="Tasks made" class="n">{loop.tasks_made}</td>

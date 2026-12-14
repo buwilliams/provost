@@ -393,12 +393,13 @@ fn an_outcome_is_achieved_by_its_latest_acceptance_check() {
 }
 
 #[test]
-fn acceptance_is_independent_of_linked_features_and_can_regress() {
+fn passing_acceptance_requires_all_linked_features_done_and_can_regress() {
     let mut rows = lantern();
     rows.checks.iter_mut().find(|c| c.id == "CHK-3").unwrap().outcome = Some("OUT-2".into());
     let partial = measures::outcome_standing(&rows, "OUT-2", T0);
     assert_eq!((partial.features_done, partial.features_total), (4, 6));
-    assert!(partial.achieved);
+    assert_eq!(partial.test, TestStanding::Passed);
+    assert!(!partial.achieved);
     assert!(!measures::outcome_standing(&rows, "OUT-1", T0).achieved);
 
     rows.features.clear();

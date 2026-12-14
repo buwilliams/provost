@@ -6,6 +6,13 @@ use crate::things::{
 };
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct RunGap {
+    pub from_ms: i64,
+    pub to_ms: i64,
+    pub estimated: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rows {
     pub product: Product,
@@ -23,6 +30,9 @@ pub struct Rows {
     /// Every line's costs: spent is always the Product's.
     pub costs: Vec<Cost>,
     pub pauses: Vec<Pause>,
+    /// Intervals when the local runner was unavailable, by Run.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub run_gaps: std::collections::BTreeMap<String, Vec<RunGap>>,
     /// His halts of the Product, ended ones too: a pass that sat through one waited on him.
     #[serde(default)]
     pub halts: Vec<Hold>,
@@ -51,6 +61,7 @@ impl Rows {
             asks: Vec::new(),
             costs: Vec::new(),
             pauses: Vec::new(),
+            run_gaps: Default::default(),
             halts: Vec::new(),
             ask_changes: Vec::new(),
             stands: Vec::new(),
@@ -78,6 +89,7 @@ impl Rows {
             asks: keep(&self.asks, |row| row.line == line),
             costs: self.costs.clone(),
             pauses: self.pauses.clone(),
+            run_gaps: self.run_gaps.clone(),
             halts: self.halts.clone(),
             ask_changes: keep(&self.ask_changes, |row| row.line == line),
             stands: keep(&self.stands, |row| row.line == line),

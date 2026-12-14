@@ -288,7 +288,7 @@ describe("the pages that carry the part", () => {
     const out = outcomePlace({ thing: outcome(3, { name: "Offline" }), lines: [mainLine("/p/lantern/o/OUT-3", { in_view: false }), o] });
     out.frame = frame([PRODUCTS, LANTERN, { stop: "outcome", id: "OUT-3", name: "Offline", href: "/p/lantern/o/OUT-3?v=3" }], { line: 3, in_view: o });
     render(<Whole def={outcomePage} data={out} route={parse("/p/lantern/o/OUT-3", "?v=3")} />, root);
-    expect(text(".hd h1")).toEqual(["OUT-3Offlinevariation A"]);
+    expect(text(".hd h1")).toEqual(["Offlinevariation A"]);
     // An Outcome has variations too (item 249): in the bar, with the one in view its first Section.
     expect(text("#navbar .switch a.on")).toEqual(["A"]);
     expect(text("section.sec[data-section=this-variation] .sech")).toEqual(["This variation · variation A of OUT-3 · not on DEV"]);
@@ -302,7 +302,7 @@ describe("the pages that carry the part", () => {
     const fea = featurePlace({ thing: feature(9, { name: "Invite a reader by name" }), lines: [base({ in_view: false }), f, B()] });
     fea.frame = at(f);
     render(<Whole def={featurePage} data={fea} route={parse(PAGE, "?v=4")} />, root);
-    expect(text(".hd h1")).toEqual(["FEA-9Invite a reader by namevariation A"]);
+    expect(text(".hd h1")).toEqual(["Invite a reader by namevariation A"]);
     expect(text("#navbar .switch a")).toEqual(["Main line", "A", "B"]);
     expect(text("section.sec[data-section=this-variation] .sech")).toEqual(["This variation · variation A of FEA-9 · not on DEV"]);
     render(<div id="menu">{featurePage.menu?.(fea, parse(PAGE, "?v=4"), { again: () => {}, close: () => {} })}</div>, root);

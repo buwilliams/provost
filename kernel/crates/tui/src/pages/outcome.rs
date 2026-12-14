@@ -98,7 +98,7 @@ impl Outcome {
         let thing = page.at("thing");
         let id = thing.text("id");
         let features = page.list("features");
-        let status = if thing.b("achieved") { "achieved" } else if thing.s("test") == "failed" { "missed" } else { "unverified" };
+        let status = if thing.b("achieved") { "achieved" } else if thing.s("test") == "passed" { "features incomplete" } else if thing.s("test") == "failed" { "missed" } else { "unverified" };
         let features_item = if features.is_empty() {
             Item::new("Features").note("none linked")
         } else {
@@ -134,7 +134,7 @@ impl Outcome {
 
         let check = page.at("acceptance");
         if check.is_null() {
-            lines.push(vec![t("A passing acceptance check achieves this Outcome. Features are optional.")]);
+            lines.push(vec![t("Achievement requires passing acceptance and completion of all linked Features except those dropped.")]);
             return Screen::text(EVIDENCE, lines);
         }
         lines.extend(check.s("name").lines().map(|line| vec![t(line)]));

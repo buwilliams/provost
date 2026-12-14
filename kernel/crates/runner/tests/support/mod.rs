@@ -138,7 +138,7 @@ impl World {
         self.runner = Some(runner);
     }
 
-    /// Stops the runner as a stop of the kernel does: its processes are ended and no fact is written.
+    /// Stops the runner as a stop of the kernel does: its processes are ended and interruptions recorded.
     pub fn stop_runner(&mut self) {
         if let Some(runner) = self.runner.take() {
             runner.stop();

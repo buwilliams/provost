@@ -174,6 +174,9 @@ describe("the measures, closer", () => {
     expect(paceLine({ standard_minutes: 60, label: "batch", last: paused, loops: [...b.pace.loops.slice(0, 3), earlier, paused] })).toBe(
       "The last batch, LOOP-5, took 80 minutes (40 more were spent waiting on you), its landing claimed and not yet seen. Three of the five were within 60. It made 3 Tasks on FEA-9, 2 more than the batch before it there.",
     );
+    const resumed = { ...paused, minutes: 24, gap_minutes: 1104, waited_minutes: 0, within: true };
+    expect(paceLine({ standard_minutes: 60, label: "loop", last: resumed, loops: [resumed] })).toContain("24 minutes (1104 minutes of system downtime excluded)");
+    expect(paceLine({ standard_minutes: 60, label: "loop", last: { ...resumed, gap_estimated: true }, loops: [resumed] })).toContain("about 1104 minutes");
     // With no earlier pass over the same Feature among those shown, nothing is compared.
     expect(paceLine({ standard_minutes: 60, label: "batch", last: paused, loops: [paused] })).toContain("It made 3 Tasks on FEA-9.");
     expect(paceLine({ standard_minutes: 60, label: "loop", last: b.pace.loops[0]!, loops: [b.pace.loops[0]!] })).toContain("It was within 60.");

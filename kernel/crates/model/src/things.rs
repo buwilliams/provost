@@ -1265,6 +1265,9 @@ pub struct Run {
     pub ended_ms: Option<Ms>,
     /// 1, and one more for each time it was resumed or started again from its agent package.
     pub attempts: u32,
+    /// Latest attempt's start, distinct from the first start of the Run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt_started_ms: Option<Ms>,
     /// A coordinating turn: what woke it.
     #[serde(default)]
     pub woke: Option<String>,

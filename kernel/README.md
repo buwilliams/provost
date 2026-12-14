@@ -352,11 +352,19 @@ its document, or in the text of a Task on it).
   for the guard against repeated work. End the turn separately with `provost turn end`.
 - **Evidence stays with the work.** A shared full check lists individual results in `--features`.
   An acceptance check records the actual user result against the Outcome. The latest check must be
-  complete with at least one pass, no failures and nothing unmeasured. Features are optional. The Run page
+  complete with at least one pass, no failures and nothing unmeasured. Every linked Feature that has not been dropped must also be done for the Outcome to count as achieved. An Outcome without Features needs only passing acceptance. The Run page
   links to the current state of all Features it took. Its checks describe that Run. The list under
   `run.features` still means active passes. `work` on the Run detail includes past passes too.
 - **A pass is one go of an agent at a Feature.** It is a loop that names its Feature (`loop.feature`), opened when
   the Feature is taken and landed with `loop land --loop <id> --commit <commit>`. Pace's loop is a pass.
+- **Pace** measures launch to landing, less time waiting on you and time the Run lost to system interruptions.
+  It counts overlapping waits once. A normal shutdown records when each active local Run stopped.
+  A restart closes the interval when the same Run starts again. The runner records clock jumps separately.
+  After an abrupt stop, a heartbeat written every 30 seconds lets the kernel estimate a gap longer than a minute.
+  Ordinary retries and periods without messages still count.
+  On legacy records without shutdown markers, a local Run restarting within a minute of a machine cost
+  update after over an hour without any Product entries provides an estimate. Only whole minutes inside
+  that interval are excluded. Without supporting records, the elapsed time remains in Pace.
 - **Landed work is pushed (item 225).** `loop land` looks for the commit on the Product's remote, on the line's
   branch. Not there, and the line's working copy on this machine holds it on that branch: the kernel pushes the
   branch itself (`provost_store::git::push_line`: never by force, with the machine's git as it is set up or

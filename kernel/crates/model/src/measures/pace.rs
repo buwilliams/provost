@@ -31,8 +31,14 @@ pub fn pace(rows: &Rows, at_ms: Ms) -> Pace {
 
 /// One landed pass's figure, whichever pass it is: Pace shows the last ten, and a Task's page the one that made it.
 pub fn loop_figure(rows: &Rows, this: &Loop, landed_ms: Ms) -> LoopFigure {
-    let waited_minutes = waited_ms(rows, this, landed_ms) as f64 / MINUTE_MS;
-    let minutes = (landed_ms - this.launched_ms) as f64 / MINUTE_MS - waited_minutes;
+    let mut waits = owner_waits(rows, this, landed_ms);
+    let owner_ms = covered_ms(&mut waits, this.launched_ms, landed_ms);
+    let gaps = this.run.as_ref().and_then(|run| rows.run_gaps.get(run)).map(Vec::as_slice).unwrap_or_default();
+    waits.extend(gaps.iter().filter(|gap| !gap.estimated).map(|gap| (gap.from_ms, gap.to_ms)));
+    let known_ms = covered_ms(&mut waits, this.launched_ms, landed_ms);
+    waits.extend(gaps.iter().filter(|gap| gap.estimated).map(|gap| (gap.from_ms, gap.to_ms)));
+    let excluded_ms = covered_ms(&mut waits, this.launched_ms, landed_ms);
+    let minutes = (landed_ms - this.launched_ms - excluded_ms).max(0) as f64 / MINUTE_MS;
     let made = tasks_made(rows, &this.id);
     // The pass before it over the same Feature. A loop kept before passes were over Features follows the
     // loop before it that has none either.
@@ -48,7 +54,9 @@ pub fn loop_figure(rows: &Rows, this: &Loop, landed_ms: Ms) -> LoopFigure {
         launched_ms: this.launched_ms,
         landed_ms,
         minutes,
-        waited_minutes,
+        waited_minutes: owner_ms as f64 / MINUTE_MS,
+        gap_estimated: excluded_ms > known_ms,
+        gap_minutes: (excluded_ms - owner_ms) as f64 / MINUTE_MS,
         within: minutes <= rows.standard.loop_minutes as f64,
         claimed: this.claimed,
         tasks_made: made,
@@ -97,7 +105,7 @@ pub fn not_converging(rows: &Rows, feature: &str) -> bool {
 /// his that pauses work holds the pass's Feature (it names the Feature or its Release, as the kernel holds
 /// it); and when a budget, a limit of his or a due date is reached and the work stands stopped until he
 /// raises or moves it. Stretches that lie over each other are counted once.
-fn waited_ms(rows: &Rows, this: &Loop, landed_ms: Ms) -> Ms {
+fn owner_waits(rows: &Rows, this: &Loop, landed_ms: Ms) -> Vec<(Ms, Ms)> {
     let mut waits: Vec<(Ms, Ms)> = Vec::new();
     // A pass the owner explicitly let finish was working during this pause.
     waits.extend(rows.pauses.iter()
@@ -115,10 +123,15 @@ fn waited_ms(rows: &Rows, this: &Loop, landed_ms: Ms) -> Ms {
             waits.extend(stood(rows, ask, reached, landed_ms));
         }
     }
-    let mut waits: Vec<(Ms, Ms)> = waits.into_iter().map(|(from, to)| (from.max(this.launched_ms), to.min(landed_ms))).filter(|(from, to)| to > from).collect();
-    waits.sort();
-    let (mut total, mut counted_to) = (0, this.launched_ms);
-    for (from, to) in waits {
+    waits
+}
+
+/// Clip to the pass and count overlapping exclusions only once.
+fn covered_ms(waits: &mut [(Ms, Ms)], launch: Ms, landed: Ms) -> Ms {
+    waits.sort_unstable();
+    let (mut total, mut counted_to) = (0, launch);
+    for &(from, end) in waits.iter() {
+        let to = end.min(landed);
         total += (to - from.max(counted_to)).max(0);
         counted_to = counted_to.max(to);
     }

@@ -355,9 +355,8 @@ function View(props: PageProps<RunRead>) {
     <>
       <div class={conversation ? "hd recordHead" : "hd"}>
         <div>
-          <div class="kind">Run &middot; {conversation ? "Provost Agent" : kindWords(run)}</div>
+          <div class="kind">{conversation ? "Provost Agent" : kindWords(run)}</div>
           <h1>
-            <b>{run.id}</b>
             {conversation?.focus ? "About " + conversation.focus : title(run)}
           </h1>
           <p class="one state">{stateWords(run, latest.frame.now_ms, zone)}</p>

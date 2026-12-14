@@ -174,14 +174,16 @@ pub fn velocity_trend(rows: &Rows, moments: &[Ms]) -> Vec<TrendPoint> {
         .collect()
 }
 
-/// The latest acceptance check determines achievement. Feature counts describe implementation progress independently.
+/// Achievement requires passing acceptance and completion of all linked, non-dropped Features.
 pub fn outcome_standing(rows: &Rows, outcome: &str, at_ms: Ms) -> OutcomeStanding {
-    let features: Vec<(&Feature, FeatureStatus)> = existing_features(rows, at_ms)
-        .into_iter()
-        .filter(|(feature, _)| feature.outcome.as_deref() == Some(outcome))
-        .collect();
-    let features_total = features.len() as u32;
-    let features_done = features.iter().filter(|(_, status)| *status == FeatureStatus::Done).count() as u32;
+    let (mut features_done, mut features_total) = (0, 0);
+    for feature in rows.features.iter().filter(|f| f.outcome.as_deref() == Some(outcome) && f.made_ms <= at_ms) {
+        let status = status_at(feature, &rows.status_changes, at_ms);
+        if status != FeatureStatus::Dropped {
+            features_total += 1;
+            features_done += u32::from(status == FeatureStatus::Done);
+        }
+    }
     let newest_test = rows.latest_acceptance(outcome, at_ms);
     let test = match newest_test {
         None => TestStanding::None,
@@ -189,7 +191,7 @@ pub fn outcome_standing(rows: &Rows, outcome: &str, at_ms: Ms) -> OutcomeStandin
         Some(check) if check.failed > 0 || !check.features.iter().all(|f| f.passed) => TestStanding::Failed,
         Some(_) => TestStanding::None,
     };
-    let achieved = test == TestStanding::Passed;
+    let achieved = test == TestStanding::Passed && features_done == features_total;
     OutcomeStanding { features_done, features_total, test, achieved }
 }
 

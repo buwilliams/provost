@@ -394,13 +394,25 @@ impl Runner {
 
     /// The loop: runs until `stop` is called. First what a restart left is put right.
     pub fn run(self: &Arc<Self>) {
-        restart::recover(self);
+        // A clean stop records the exact interruption. A crash leaves only
+        // the last tick, with at most one heartbeat interval of uncertainty.
+        let heartbeat = self.front.home().work().join("runner-heartbeat");
+        let previous = std::fs::read_to_string(&heartbeat).ok().and_then(|s| s.parse().ok());
+        restart::recover(self, previous);
+        let mut beat = None;
         let mut last_ms = self.front.now_ms();
         let mut machine_read: Option<Instant> = None;
         loop {
             if self.state().stopping {
                 self.terminals.stop();
+                let active: Vec<_> = self.state().held.keys().cloned().collect();
                 self.end_all();
+                let _ = std::fs::remove_file(&heartbeat);
+                for (product, run) in active {
+                    if let Err(error) = self.front.run_interruption(&product, &run, None) {
+                        self.trouble(&run, format!("could not record shutdown: {error}"));
+                    }
+                }
                 return;
             }
             let now_ms = self.front.now_ms();
@@ -408,6 +420,12 @@ impl Runner {
                 self.gap(now_ms - last_ms);
             }
             last_ms = now_ms;
+            if beat.is_none_or(|at: Instant| at.elapsed() >= Duration::from_secs(30)) {
+                beat = Some(Instant::now());
+                if let Err(error) = std::fs::write(&heartbeat, now_ms.to_string()) {
+                    (self.say)(&format!("could not record the runner heartbeat: {error}"));
+                }
+            }
             if machine_read.is_none_or(|read| read.elapsed() >= self.tuning.machine_every) {
                 machine_read = Some(Instant::now());
                 self.read_machine();
@@ -456,7 +474,7 @@ impl Runner {
         self.state().held.iter().any(|((of, _), held)| of == product && held.run.line == line)
     }
 
-    /// Stops the loop. The processes it holds are ended and no fact is
+    /// Stops the loop. The processes it holds are ended and their interruption is
     /// written: at the next start each run is resumed by its session.
     pub fn stop(&self) {
         self.state().stopping = true;
@@ -1070,8 +1088,13 @@ impl Runner {
             state.held.keys().cloned().collect()
         };
         self.terminals.gap(missed_ms);
+        let to_ms = self.front.now_ms();
+        let gap = provost_front::model::rows::RunGap { from_ms: to_ms.saturating_sub(missed_ms), to_ms, estimated: false };
         (self.say)(&format!("the clock missed {} seconds (this machine slept, or was stopped): recorded as a gap, not as silence", missed_ms / 1_000));
         for (product, run) in keys {
+            if let Err(error) = self.front.run_interruption(&product, &run, Some(gap)) {
+                self.trouble(&run, format!("could not record the clock gap: {error}"));
+            }
             let event = StreamEvent::new(StreamKind::Other, format!("a gap of {} seconds: this machine's clock missed them (it slept, or was stopped). Not counted as silence.", missed_ms / 1_000));
             if let Err(refusal) = self.front.keep_stream(&product, &run, vec![event]) {
                 self.trouble(&run, format!("{product} {run}: the gap could not be kept in its stream: {refusal}"));
@@ -1106,7 +1129,7 @@ impl Runner {
         }
     }
 
-    /// At a stop of the kernel: every process is ended, and no fact is written.
+    /// End every process before recording the interruption.
     fn end_all(&self) {
         let held: Vec<(i32, String, String)> =
             self.state().held.values().filter(|held| held.gone.is_none()).filter_map(|held| Some((held.pgid?, held.run.id.clone(), held.run.session.clone()))).collect();
