@@ -386,6 +386,9 @@ fn a_runner_that_cannot_reach_the_kernel_ends_its_runs_itself_and_a_struck_token
     let session = world.run(&run).session;
     world.wait("its process on the loft", || carrying(&session) >= 1);
 
+    // Pausing before the fixture takes its task can end the turn with nothing ready.
+    world.wait("the agent to reach its stall", || world.stream(&run).iter().any(|line| line.contains("I will now say nothing.")));
+
     // A frozen process must still be cleaned up if its runner loses contact.
     world.owner("pause", json!({"product":PEBBLE})).unwrap();
     world.wait("the loft to acknowledge the pause", || world.row(&run)["state"] == "paused");
