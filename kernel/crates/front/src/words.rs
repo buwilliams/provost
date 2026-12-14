@@ -378,7 +378,11 @@ impl<'a> Talk<'a> {
                     can_take_back: say.taken_back_ms.is_none() && !did.is_empty() && turn.as_ref().is_some_and(|turn| self.can_put_back.contains(turn)),
                     did,
                     // An offer that answers an ask is gone once that ask is answered: there is nothing left to press.
-                    offers: reply.offers.iter().filter(|offer| offer.input.get("ask").and_then(|ask| ask.as_str()).is_none_or(|ask| seen.rows.asks.iter().any(|known| known.id == ask && matches!(known.state, AskState::Open | AskState::Parked)))).cloned().collect(),
+                    offers: reply.offers.iter().filter(|offer| {
+                        if offer.command != "delete" { return true; }
+                        say.taken_back_ms.is_none() && reply.line == seen.line && offer.input.get("thing").and_then(|v| v.as_str())
+                            .is_some_and(|id| kind_of_id(id).is_some_and(|k| seen.link(k, id).is_some()))
+                    }).filter(|offer| offer.input.get("ask").and_then(|ask| ask.as_str()).is_none_or(|ask| seen.rows.asks.iter().any(|known| known.id == ask && matches!(known.state, AskState::Open | AskState::Parked)))).cloned().collect(),
                 }
             })
             .collect();
@@ -604,7 +608,7 @@ struct OfferInput {
 
 /// What a turn offers him to press. A turn decides nothing that is his
 /// alone: it may only offer it, and only commands that are his.
-fn offers(given: Option<Value>) -> Result<Vec<Offer>, Refusal> {
+fn offers(draft: &Draft, given: Option<Value>) -> Result<Vec<Offer>, Refusal> {
     let Some(given) = given else { return Ok(Vec::new()) };
     let given: Vec<OfferInput> = serde_json::from_value(given)
         .map_err(|error| Refusal::invalid("offers", format!("offers are a list of {{ label, command, input }}: {error}")))?;
@@ -617,8 +621,31 @@ fn offers(given: Option<Value>) -> Result<Vec<Offer>, Refusal> {
         if label.is_empty() || label.chars().count() > LABEL_MAX {
             return Err(Refusal::invalid("offers", format!("an offer's label is 1 to {LABEL_MAX} characters")));
         }
+        // Delete is never a one-press command. Bind a preview to this Product and line,
+        // even if a client were to dispatch the offer input verbatim.
+        if offer.command == "delete" {
+            let invalid = || Refusal::invalid("offers", "A deletion review names one Outcome, Release, Feature or Task on this line. Supply only thing and optionally this Product.");
+            let fields = offer.input.as_object().ok_or_else(invalid)?;
+            let product = acts::the_product(draft)?.id;
+            if fields.keys().any(|k| !matches!(k.as_str(), "thing" | "product"))
+                || fields.get("product").is_some_and(|p| p.as_str() != Some(product.as_str())) {
+                return Err(invalid());
+            }
+            let id = fields.get("thing").and_then(Value::as_str).ok_or_else(invalid)?;
+            let target = draft_ref(draft, id, "offers").map_err(|_| invalid())?;
+            if !matches!(target.kind.as_str(), kind::OUTCOME | kind::RELEASE | kind::FEATURE | kind::TASK) {
+                return Err(invalid());
+            }
+            offers.push(Offer {
+                label: format!("Delete {id}…"),
+                command: "delete".into(),
+                input: serde_json::from_value(json!({"product":product,"line":draft.line,"thing":id,"preview":true})).map_err(Refusal::internal)?,
+                spends: false,
+            });
+            continue;
+        }
         let Some(spec) = command(&offer.command).filter(|spec| spec.who == MayCall::Owner && spec.built && OFFERED.contains(&spec.name)) else {
-            return Err(Refusal::invalid("offers", format!("\"{}\" is not offered as a button; a reply may offer only: {}. Anything else that is his alone he does himself, on its own page", offer.command, OFFERED.join(", "))));
+            return Err(Refusal::invalid("offers", format!("\"{}\" is not offered as a button; a reply may offer only: {} or a record deletion preview. Anything else that is his alone he does himself, on its own page", offer.command, OFFERED.join(", "))));
         };
         let Value::Object(fields) = &offer.input else {
             return Err(Refusal::invalid("offers", format!("the input of the offer \"{label}\" is a JSON object, one value for each field")));
@@ -681,7 +708,7 @@ pub fn reply(draft: &mut Draft, run: Option<&str>, input: ReplyInput) -> Result<
         Some(id) => Some(draft_ref(draft, id, "placed")?),
         None => None,
     };
-    let offers = offers(input.offers)?;
+    let offers = offers(draft, input.offers)?;
     if input.outside && !say.outside {
         draft.changed(kind::SAY, &say.id, "outside", Some("false".to_owned()), Some("true".to_owned()));
         say.outside = true;

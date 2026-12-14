@@ -339,6 +339,29 @@ pub(super) fn tab_href(product: &str, tab: &str, line: Option<u64>) -> String {
     format!("/p/{}/configure{}{}", encoded(product), if query.is_empty() { "" } else { "?" }, query.join("&"))
 }
 
+pub(crate) fn deletion_review(product: &str, id: &str, line: Option<u64>) -> Option<String> {
+    let (prefix, n) = id.split_once('-')?;
+    if n.parse::<u64>().ok()? == 0 || !n.bytes().all(|b| b.is_ascii_digit()) { return None; }
+    let tab = match prefix {
+        "REL" => "releases",
+        "OUT" => "outcomes",
+        "TSK" => "tasks",
+        "FEA" => "features",
+        _ => return None,
+    };
+    Some(format!("{}&record={id}&review=delete", tab_href(product, tab, line)))
+}
+
+pub(super) fn record_actions(screen: Screen, cx: &Cx) -> Screen {
+    if locked(cx.frame) { return screen; }
+    let product = cx.frame.at("banner").at("product").s("id");
+    let id = cx.data.at("page").at("thing").s("id");
+    match deletion_review(product, id, cx.place.line) {
+        Some(href) if !product.is_empty() => screen.act(LetterAct::new(Letter::X, "Delete", Press::go(format!("Delete {id}…"), href))),
+        _ => screen,
+    }
+}
+
 impl Configure {
     fn open_id(&self) -> Option<&str> {
         self.open.as_ref().map(|(open, _)| open.as_str())
@@ -914,8 +937,17 @@ impl Page for Configure {
         vec![Ask::of("configure").at(place)]
     }
 
-    fn took(&mut self, cx: &Cx, _first: bool) -> Vec<Effect> {
+    fn took(&mut self, cx: &Cx, first: bool) -> Vec<Effect> {
         let data = cx.data;
+        if first && !locked(cx.frame) && cx.place.q("review") == Some("delete")
+            && matches!(self.tab, "releases" | "outcomes" | "features" | "tasks")
+            && let Some(id) = cx.place.q("record")
+            && data.list(self.tab).iter().any(|row| row.s("id") == id)
+        {
+            // The review is the page itself. Esc must return to the record or conversation.
+            return self.press(&format!("row:take:{id}:delete"), cx).into_iter()
+                .filter(|effect| !matches!(effect, Effect::Sub(_))).collect();
+        }
         if self.tab == "tasks" && !self.add.is_open() {
             let mut features = vec![("product".into(), data.at("product").s("name").to_owned())];
             for list in ["outcomes", "releases", "features"] {
@@ -941,6 +973,12 @@ impl Page for Configure {
         let data = cx.data;
         let product = data.at("product");
         let can = !locked(cx.frame);
+        if sub.is_empty() && cx.place.q("review") == Some("delete")
+            && let Some(id) = self.open_id()
+            && cx.place.q("record") == Some(id)
+        {
+            return self.screen(cx, &format!("row:{id}:delete"));
+        }
         if sub == "standard" || sub == "dev" {
             return self.field_screen(cx, sub);
         }
@@ -975,7 +1013,8 @@ impl Page for Configure {
                 "form" => self.row_form(cx),
                 "aside" => Some(Screen::confirm("Set aside", format!("Set {id} aside? It is kept, as dropped, and counts in nothing."), Press::act("Set it aside", "row:aside:yes").off(self.busy)).refused(self.said.as_ref())),
                 "delete" => {
-                    let mut screen = Screen::confirm("Delete…", delete_thing_words(id), Press::act("Delete it", "row:delete:yes").off(self.busy));
+                    let name = self.open.as_ref()?.1.as_str();
+                    let mut screen = Screen::confirm("Delete…", format!("{name} · {}", delete_thing_words(id)), Press::act("Delete it", "row:delete:yes").off(self.busy || !can));
                     if !self.goes_with.is_empty() {
                         screen = screen.say_bits(vec![muted(self.goes_with.clone())]);
                     }

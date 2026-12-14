@@ -292,7 +292,7 @@ impl Page for Feature {
             return self.doc.screen(sub, "Its document", page.at("doc"), cx.zone, !locked);
         }
         match sub {
-            "" => Some(self.menu(cx)),
+            "" => Some(super::configure::record_actions(self.menu(cx), cx)),
             "tasks" => Some(self.tasks(cx)),
             "new:task" => self.add.screen(product_of(frame)?.1),
             "passes" => Some(self.passes(cx)),

@@ -28,7 +28,7 @@ fn a_feature_is_one_menu_under_its_title_and_how_it_stands() {
         assert_eq!(said, [" 1 Needs you here (0)", " 2 Changed here (0)", " 3 Tasks", " 4 Attempts (0)", " 5 Latest checks (0)", " 6 Its document", " 7 Variations (0)", " 8 History", " 9 More"]);
         walk.sees(" 3 Tasks · 2 open, 0 finished or dropped");
         // The acts sit on the one line of letters, and the keys under it.
-        assert_eq!(lines[first + 9], "u Pause · c Claude");
+        assert_eq!(lines[first + 9], "u Pause · c Claude · x Delete");
         assert_eq!(lines[first + 10], "1-9 open · Tab type · 0 or Esc back · q leave");
         // The rest is one level down.
         walk.keys("9").holds();

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Frame, ProductsPage } from "../api";
 import { AgentInView } from "../parts/OpenClaude";
 import { RecordActions } from "../parts/head";
-import { pageUnder, productTab, withLine } from "../router";
+import { deletionReview, pageUnder, productTab, withLine } from "../router";
 import type { Route } from "../router";
 import { ProductNav } from "./ProductNav";
 import { NavBar } from "./NavBar";
@@ -42,6 +42,7 @@ export function Shell(props: {
   const product = frame?.banner?.product;
   const base = product && withLine(product.href, { v: record?.line ?? undefined });
   const nav = props.nav && <NavBar def={props.nav.def} route={props.nav.route} frame={frame} />;
+  const review = record?.thing && product && !frame?.banner?.record.read_only && deletionReview(product.id, record.thing, record.line);
   const dropdown = useRef<HTMLDetailsElement>(null);
   const closeActions = () => { if (dropdown.current) dropdown.current.open = false; };
   useEffect(() => {
@@ -76,6 +77,7 @@ export function Shell(props: {
           </>
         )}
         {props.here?.(closeActions)}
+        {review && <a class="delete" href={review}>Delete {record.thing}…</a>}
       </div>
     </details>
   );

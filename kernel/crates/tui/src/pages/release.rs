@@ -325,7 +325,7 @@ impl Page for Release {
         }
         match sub {
             "" if cx.place.hash == BUDGET && self.giving => self.given(cx),
-            "" => Some(self.menu(cx)),
+            "" => Some(super::configure::record_actions(self.menu(cx), cx)),
             "features" => Some(self.features(cx)),
             "new:feature" => self.add.screen(product_of(cx.frame)?.1),
             "given" => self.given(cx),

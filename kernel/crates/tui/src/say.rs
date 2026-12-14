@@ -695,6 +695,11 @@ impl Talk {
                 }
                 acted.refusal = None;
                 let input = offer.at("input");
+                if offer.s("command") == "delete" {
+                    let (Some(product), Some(id), Some(line)) = (input.text("product"), input.text("thing"), input.at("line").as_u64()) else { return Vec::new() };
+                    return crate::pages::configure::deletion_review(product, id, Some(line))
+                        .map(|href| vec![Effect::Go(href)]).unwrap_or_default();
+                }
                 if offer.s("command") == "dev" {
                     // An offer to put a variation on DEV is never posted from here: words alone deploy nothing.
                     // Its press goes to the variation's own page with the confirm open, where the prices are shown first.
@@ -1178,6 +1183,20 @@ fn capital(text: &str) -> String {
 mod level_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_deletion_offer_only_opens_the_review_on_its_line() {
+        let frame = json!({"path":[{"stop":"product","id":"lantern","name":"Lantern","href":"/p/lantern"}]});
+        let mut talk = Talk::default();
+        let first = talk.moved(&frame, &Crumb::path(&frame), &Place::parse("/p/lantern"));
+        let [Effect::Read { tag, .. }] = first.as_slice() else { panic!("expected a conversation read") };
+        let offer = json!({"command":"delete","label":"Delete REL-2…","input":{"product":"lantern","line":4,"thing":"REL-2","preview":true}});
+        let say = json!({"id":"SAY-7","replies":[{"id":"REP-3","offers":[offer]}]});
+        talk.answered(tag, Ok(json!({"says":[say],"more":false})));
+        let effects = talk.press("offer:REP-3:0");
+        let [Effect::Go(href)] = effects.as_slice() else { panic!("deletion must only navigate") };
+        assert_eq!(href, "/p/lantern/configure?tab=releases&v=4&record=REL-2&review=delete");
+    }
 
     #[test]
     fn reading_earlier_messages_does_not_discard_an_in_flight_reply() {

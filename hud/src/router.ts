@@ -135,6 +135,14 @@ export function reviewingRuns(route?: Route | null): boolean {
 /** Older links to confirmations now filter the Needs you table. */
 export const TO_CONFIRM = "yours-to-confirm";
 
+export function deletionReview(product: string, thing: string, line?: number | null): string | null {
+  const match = /^(OUT|REL|FEA|TSK)-[1-9]\d*$/.exec(thing);
+  if (!match) return null;
+  const tabs: Record<string, string> = { OUT: "outcomes", REL: "releases", FEA: "features", TSK: "tasks" };
+  const base = withLine("/p/" + encodeURIComponent(product) + "/configure", { v: line });
+  return productTab(base, tabs[match[1]!]!) + "&record=" + thing + "&review=delete";
+}
+
 export function isRecordTab(tab: string | null): tab is "outcomes" | "releases" | "features" | "tasks" {
   return tab === "outcomes" || tab === "releases" || tab === "features" || tab === "tasks";
 }

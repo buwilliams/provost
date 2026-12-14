@@ -224,12 +224,15 @@ fn thing_preview(front: &Front, call: &Call, id: &str) -> Result<ThingPreview, R
             .collect();
         let feature = |feature: &Feature| Named { kind: kind::FEATURE, id: feature.id.clone(), name: feature.name.clone() };
         let task = |task: &Task| Named { kind: kind::TASK, id: task.id.clone(), name: task.name.clone() };
-        let named_by: Vec<Named> = match thing_kind {
+        let mut named_by: Vec<Named> = match thing_kind {
             kind::OUTCOME => rows.features.iter().filter(|found| found.outcome.as_deref() == Some(id)).map(feature).collect(),
             kind::RELEASE => rows.features.iter().filter(|found| found.release.as_deref() == Some(id)).map(feature).collect(),
             kind::FEATURE => rows.tasks.iter().filter(|found| found.features.iter().any(|of| of == id)).map(task).collect(),
             _ => Vec::new(),
         };
+        if matches!(thing_kind, kind::OUTCOME | kind::RELEASE) {
+            named_by.extend(rows.tasks.iter().filter(|t| t.linked.as_ref().is_some_and(|link| link.id == id)).map(task));
+        }
         let runs: Vec<Run> = copy.product_wide::<Run>(kind::RUN)?.into_iter().map(|stored| stored.value).collect();
         let runs_live = runs.iter().filter(|run| !run.ended() && run.line == line && (run.task.as_deref() == Some(id) || run.at.as_ref().is_some_and(|at| at.id == id))).map(|run| run.id.clone()).collect();
         Ok(ThingPreview {

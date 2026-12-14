@@ -94,6 +94,10 @@ To correct an unsupported pass, record the updated assessment and fix the report
 
 The Product overview shows Tasks completed in the last hour and 24 hours under Pace, and the last 24 hours and seven days for Outcomes achieved, Features completed and Releases met. An Outcome counts when passing acceptance and completion of its linked Features first hold together. Repeating a passing check does not reset that time. In the terminal, Task counts appear beside Measures. These rolling windows include downtime. Each item counts once while complete, using its recorded completion time. Reopened items, dropped work and imports without a completion time are excluded.
 
+### Delete a record
+
+Open an Outcome, Release, Feature or Task and choose **Record actions → Delete**. In the terminal, press **x** on the record. You can also ask the Provost Agent to delete it and open the review from its reply. Check the ID, name and related work before confirming. A dropped record is still available for deletion. Deleting removes the record from current views and leaves its history. The Agent cannot confirm for you.
+
 ### Tasks and who owns them
 
 Open **Tasks** on a Product to filter by assignee, state or linked level. Search by name or key. Select a Task to see its evidence or take the next step. The same work can be linked to multiple Features. The list shows one row for it. Finished and dropped Tasks are available using the checkbox.

@@ -214,7 +214,7 @@ impl Page for Outcome {
             return self.doc.screen(sub, "Its document", page.at("doc"), cx.zone, !locked);
         }
         match sub {
-            "" => Some(self.menu(cx)),
+            "" => Some(super::configure::record_actions(self.menu(cx), cx)),
             "evidence" => Some(self.evidence(cx)),
             "features" => Some(self.features(cx)),
             "new:feature" => self.add.screen(product_of(frame)?.1),

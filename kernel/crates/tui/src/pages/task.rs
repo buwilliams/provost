@@ -151,7 +151,7 @@ impl Page for Task {
 
     fn screen(&self, cx: &Cx, sub: &str) -> Option<Screen> {
         match sub {
-            "" => Some(self.menu(cx)),
+            "" => Some(super::configure::record_actions(self.menu(cx), cx)),
             "features" => Some(self.features(cx)),
             "siblings" => Some(self.siblings(cx)),
             "owed" => Some(self.owed(cx)),

@@ -167,3 +167,24 @@ fn a_release_s_document_is_read_and_edited() {
     walk.sees("releases/REL-2.md · revision 2").sees("Settled with him.");
     assert_eq!(world.read("/api/spec/read?product=lantern&name=releases/REL-2.md")["doc"]["revision"], 2);
 }
+
+#[test]
+fn delete_from_a_dropped_release_reviews_the_record_before_removing_it() {
+    let world = support::lantern();
+    world.his_ok("/api/drop", json!({"product":"lantern","thing":"REL-2","cause":"Set aside"}));
+    let present = || world.read("/api/place?product=lantern")["page"]["releases"].as_array().unwrap().iter().any(|r| r["id"]=="REL-2");
+    let mut walk = world.phone();
+    walk.go("/p/lantern/r/REL-2");
+    walk.sees("x Delete");
+    walk.keys("x").holds();
+    walk.sees("Delete REL-2?").sees("Yes, delete it");
+    assert!(present());
+    walk.keys("2");
+    assert_eq!(walk.app.address(), "/p/lantern/r/REL-2");
+    assert!(present());
+    walk.go("/p/lantern/configure?tab=releases&v=1&record=REL-2&review=delete");
+    walk.holds();
+    walk.sees("Delete REL-2?");
+    walk.keys("1").holds();
+    assert!(!present());
+}

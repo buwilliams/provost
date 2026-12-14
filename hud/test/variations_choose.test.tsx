@@ -235,6 +235,17 @@ describe("an offer of a DEV in a reply of Provost", () => {
     expect(root.querySelector(".placed")).toBeNull();
   });
 
+  it("opens only a deletion review on the specified line, with the record ID in the label", () => {
+    acts.press.mockClear();
+    const row = say(1, { replies: [reply(1, { offers: [{ label: "Continue", command: "delete",
+      input: { product: "lantern", thing: "REL-2", line: 4, preview: true }, spends: false }] })] });
+    render(<Say say={row} zone="UTC" inAsk={false} acts={acts} />, root);
+    expect(text(".offer a")).toEqual(["Delete REL-2…"]);
+    expect(root.querySelector(".offer a")?.getAttribute("href")).toBe("/p/lantern/configure?v=4&tab=releases&record=REL-2&review=delete");
+    expect(root.querySelector(".offer button")).toBeNull();
+    expect(acts.press).not.toHaveBeenCalled();
+  });
+
   it("an offer of a command that is not offered is not drawn as a button", () => {
     const row = say(1, { replies: [reply(1, { offers: [{ label: "Delete it", command: "delete", input: { product: "lantern", name: "Lantern" }, spends: false }, { label: "Choose A", command: "main", input: { product: "lantern", variation: 4 }, spends: false }] })] });
     render(<Say say={row} zone="UTC" inAsk={false} acts={acts} />, root);

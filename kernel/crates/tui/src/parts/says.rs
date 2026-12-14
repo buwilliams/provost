@@ -137,6 +137,7 @@ pub fn offer_does(offer: &Value) -> String {
     let ask = input.text("ask").unwrap_or("an ask");
     let product = input.text("product").unwrap_or("the Product");
     match offer.s("command") {
+        "delete" => format!("opens a deletion review for {}. You confirm separately.", input.s("thing")),
         "dev" => "opens the prices; nothing is deployed until you press there".to_owned(),
         "resume" => format!("resumes the work of {product}"),
         "pause" => format!("pauses the work of {product}"),
@@ -168,7 +169,8 @@ pub fn offer_words(offer: &Value) -> String {
 
 /// The offers of a reply that are drawn: those of the commands a reply may offer.
 pub fn offered(reply: &Value) -> Vec<&Value> {
-    reply.list("offers").iter().filter(|offer| OFFERED.contains(&offer.s("command"))).collect()
+    reply.list("offers").iter().filter(|offer| OFFERED.contains(&offer.s("command"))
+        || (offer.s("command") == "delete" && offer.at("input").b("preview"))).collect()
 }
 
 /// The rows of what a turn changed that say something its placement line does not: a field that moved, or a

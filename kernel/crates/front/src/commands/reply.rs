@@ -23,7 +23,7 @@ inventory::submit! {
             opt("intervention", FieldType::Text, "correction, change, redirection, standing, answer, outside, question or none"),
             opt("placed", FieldType::Id, "the thing his words were placed at"),
             opt("hand_on", FieldType::Bool, "hand his words to the line's coordinating run, so they reach the work"),
-            opt("offers", FieldType::Json, "what is his alone, offered for him to press: a list of { label, command, input }"),
+            opt("offers", FieldType::Json, "what is his alone, offered for him to press: a list of { label, command, input }. For delete use only {thing: ID} to offer a preview requiring confirmation"),
             opt("outside", FieldType::Bool, "his words came from outside the work"),
         ],
         about: "A turn of Provost replies to the words of his it was started for. Only that turn's own token may.",

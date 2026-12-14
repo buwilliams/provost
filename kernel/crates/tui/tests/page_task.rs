@@ -18,7 +18,7 @@ fn a_task_is_one_menu_under_its_title_and_how_it_stands() {
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
         let said: Vec<&str> = lines[first..first + 6].iter().map(|line| line.split(" · ").next().unwrap()).collect();
         assert_eq!(said, [" 1 Changed here (0)", " 2 Its Features (2)", " 3 The Tasks beside it (1)", " 4 What is owed", " 5 History", " 6 Provost Agent"]);
-        assert_eq!(lines[first + 6], "c Claude");
+        assert_eq!(lines[first + 6], "c Claude · x Delete");
         assert_eq!(lines[first + 7], "1-6 open · Tab type · 0 or Esc back · q leave");
         // The Features it holds, each a row that opens it.
         walk.keys("2").holds();

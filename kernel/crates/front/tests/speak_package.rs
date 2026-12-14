@@ -68,6 +68,7 @@ fn the_conversation_package_holds_his_message_the_level_the_earlier_words_and_wh
         "to him as \"you\", in plain words he can answer with no file open",
         "`provost stand --kind",
         "Ask him only for what is his",
+        "offer a deletion review even if already dropped",
         "An offer is a button under your reply that does what its label says",
     ] {
         assert!(all.contains(rule), "\"{rule}\" is missing");

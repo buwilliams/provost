@@ -5,7 +5,7 @@ import { useState } from "preact/hooks";
 import { read } from "../api";
 import type { DidRow, Offer, Place, ReplyRow, SayRow, TakenBack, ThingLink } from "../api";
 import { stampOf, workNote } from "../format";
-import { go, withLine } from "../router";
+import { deletionReview, go, withLine } from "../router";
 
 /** How a thing is named in a line: a Product by its name, an ask as "this one thing", anything else by its number. */
 export function thingWord(thing: ThingLink): string {
@@ -205,6 +205,17 @@ function Reply(props: { say: SayRow; reply: ReplyRow; zone: string; acts: SayAct
             </a>
           </div>
         )}
+        {say.taken_back_ms === null && reply.offers.map(({ command, input }) => {
+          if (command !== "delete" || input.preview !== true || typeof input.product !== "string" ||
+              typeof input.thing !== "string" || typeof input.line !== "number") return null;
+          const review = deletionReview(input.product, input.thing, input.line);
+          return review && (
+            <div class="offer" key={review}>
+              <a class="btn sm delete" href={review}>Delete {input.thing}…</a>
+              <span>Review what changes before you confirm.</span>
+            </div>
+          );
+        })}
         {reply.offers.filter((offer) => OFFERED.includes(offer.command)).map((offer, i) => (
           <div class="offer" key={i}>
             <button

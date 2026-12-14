@@ -90,6 +90,8 @@ describe("Scoped agent controls", () => {
     ] as const) {
       render(<Shell frame={frame} live out={null} into={null} route={route}>{view}</Shell>, root);
       expect(root.querySelectorAll(".recordActions")).toHaveLength(1);
+      expect(root.querySelector(".recordActions .delete")?.getAttribute("href")).toBe(
+        "/p/lantern/configure?tab=" + route.name + "s&record=" + route.thing + "&review=delete");
       expect(root.querySelector(".hd-r > .scopeControl > button.btn")?.textContent).toBe(label);
       expect(root.querySelector(".hd-r > .scopeControl + .recordActions > summary.btn")?.textContent).toContain("Record actions");
     }

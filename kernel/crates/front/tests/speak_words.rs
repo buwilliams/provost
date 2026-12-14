@@ -669,3 +669,27 @@ fn undoing_delivery_respects_the_default_and_intervening_edits_even_between_save
     assert_eq!(back["put_back"], json!([]));
     assert_eq!(current(), after);
 }
+
+#[test]
+fn deleting_a_dropped_release_is_an_owner_review_and_disappears_after_confirmation() {
+    let world = world();
+    let (_, _) = lantern(&world);
+    let turns = with_turns(&world);
+    world.owner("drop", json!({"product":LANTERN,"thing":"REL-2","cause":"No longer planned"})).unwrap();
+    let (_, run) = say_with_turn(&world, &turns, "SAY-1", json!({"product":LANTERN,"text":"Delete this Release","about":"REL-2"}));
+    let turn = start(&world, LANTERN, &run);
+    let offer = |input| world.by(&turn, "reply", json!({"text":"Review before deleting.","placed":"REL-2",
+        "offers":[{"label":"Continue","command":"delete","input":input}]}));
+    for bad in [json!({"thing":"REL-2","product":"other"}),json!({"thing":"REL-2","line":2}),
+        json!({"thing":"REL-2","preview":false}),json!({"thing":"REL-99"}),json!({"thing":"ASK-1"}),json!({"variation":2})] {
+        assert_eq!(offer(bad).unwrap_err().code, Code::Invalid);
+    }
+    assert!(world.by(&turn,"delete",json!({"thing":"REL-2"})).is_err());
+    offer(json!({"thing":"REL-2"})).unwrap();
+    let shown = said(&world,"SAY-1")["replies"][0]["offers"][0].clone();
+    assert_eq!(shown["label"],"Delete REL-2…");
+    assert_eq!(shown["input"],json!({"product":LANTERN,"thing":"REL-2","line":1,"preview":true}));
+    assert_eq!(world.owner("delete",shown["input"].clone()).unwrap()["deleted"],false);
+    world.owner("delete",json!({"product":LANTERN,"thing":"REL-2"})).unwrap();
+    assert_eq!(said(&world,"SAY-1")["replies"][0]["offers"],json!([]));
+}

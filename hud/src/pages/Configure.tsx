@@ -11,7 +11,7 @@ import { go, isRecordTab, pageUnder, productTab, replace, withLine } from "../ro
 import type { PageDef, PageProps } from "../frame/page";
 import { lineOf, variationInView } from "../frame/page";
 import { approx, money, stampOf } from "../format";
-import { askThingPreview, deleteThing, deleteThingWords } from "../parts/Delete";
+import { askThingPreview, deleteThing, deleteThingWords, thingPreviewWords, type ThingDeletePreview } from "../parts/Delete";
 import { documentHref, OtherDocs } from "../parts/Docs";
 import { useNew } from "../parts/NewThing";
 import { BUDGET, centsOf, GivenOwn } from "../parts/Budget";
@@ -350,12 +350,50 @@ function recordOf(data: Configure, tab: TabKey, id: Id | null): EditableRecord |
   }
 }
 
-function EditRecord(props: TabProps & { tab: TabKey; record: string | null }) {
+function DeletionReview({ product, row, line, detail, list, acts }: {
+  product: string; row: EditableRecord; line: number | null; detail: string; list: string; acts: Acts;
+}) {
+  const [preview, setPreview] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let current = true;
+    const input = { product, thing: row.id, preview: true, ...(line !== null ? { line } : {}) };
+    void change<ThingDeletePreview>("delete", input).then(result => {
+      if (!current) return;
+      if (!result.preview || result.id !== row.id || !result.removes.thing) throw new Error("Could not verify the record.");
+      setPreview(thingPreviewWords(result));
+    }).catch(err => { if (current) setError(String(err)); });
+    return () => { current = false; };
+  }, [product, row.id, line]);
+  async function confirm() {
+    if (preview === null || acts.busy) return;
+    if (await acts.run(() => deleteThing(product, row.id, line)) === "done") replace(list);
+  }
+  return (
+    <div class="card recordEditor">
+      <h1>Delete {row.id} · {row.name}</h1>
+      <p>{deleteThingWords(row.id)}</p>
+      {preview && <p>{preview}</p>}
+      {error && <p role="alert">{error}</p>}
+      <Said acts={acts} />
+      <div class="editorButtons">
+        <button type="button" class="btn" disabled={acts.busy} onClick={() => replace(detail)}>Cancel</button>
+        <button type="button" class="btn delete" disabled={acts.busy || preview === null} onClick={() => void confirm()}>Yes, delete {row.id}</button>
+      </div>
+    </div>
+  );
+}
+
+function EditRecord(props: TabProps & { tab: TabKey; record: string | null; deleting: boolean }) {
   const row = recordOf(props.data, props.tab, props.record);
   useTellOpenRow(row ? { id: row.id, name: row.name } : null);
   const { line } = props;
   const list = productTab(withLine("/p/" + encodeURIComponent(props.data.product.id), { v: line }), props.tab);
   const detail = row ? withLine(row.href, { v: line }) : list;
+  if (row && props.can && props.deleting) {
+    return <DeletionReview key={[props.data.product.id, line, row.id, row.rev].join("/")} product={props.data.product.id}
+      row={row} line={line} detail={detail} list={list} acts={props.acts} />;
+  }
   if (!row || row.gone || !props.can) {
     return (
       <>
@@ -909,7 +947,7 @@ function View(props: PageProps<Configure>) {
       ) : tab === "documents" ? (
         <OtherDocs key="documents" page={PAGE} name="documents" title="Files" product={data.product.id} line={line} zone={data.frame.zone} can={!locked} selected={query.get("doc")} none="No documents yet." stamp={data.frame.change} />
       ) : (
-        <EditRecord key={tab + record} record={record} {...share} tab={tab} />
+        <EditRecord key={tab + record} deleting={query.get("review") === "delete"} record={record} {...share} tab={tab} />
       )}
     </div>
   );
