@@ -2,7 +2,7 @@ import { destinations } from "./ProductNav";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Frame, PlaceAt } from "../api";
 import { read } from "../api";
-import { clockOf, recordWords } from "../format";
+import { recordWords } from "../format";
 import type { Route } from "../router";
 import { withLine } from "../router";
 import { crumbsOf } from "./crumbs";
@@ -210,7 +210,6 @@ export function TopBar(props: {
   rail?: { edge: Edge; waits: Waits } | null;
 }) {
   const frame = props.frame;
-  const clock = frame && clockOf(frame.now_ms, frame.zone);
   const parts = frame !== null ? (props.crumbs ?? crumbsOf(frame, null)) : [];
   const path = parts[0]?.href === "/" ? parts : [PRODUCTS, ...parts];
   return (
@@ -227,11 +226,6 @@ export function TopBar(props: {
         </span>
       )}
       <span class="right">
-        {clock && (
-          <time class="when" title={frame?.zone}>
-            {clock.moment} {clock.zone}
-          </time>
-        )}
         {frame?.stand_in === true && (
           <span
             class="standin"

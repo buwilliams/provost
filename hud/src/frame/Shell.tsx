@@ -5,7 +5,6 @@ import { AgentInView } from "../parts/OpenClaude";
 import { RecordActions } from "../parts/head";
 import { pageUnder, productTab, withLine } from "../router";
 import type { Route } from "../router";
-import { timeOf } from "../format";
 import { ProductNav } from "./ProductNav";
 import { NavBar } from "./NavBar";
 import type { NavDef } from "./page";
@@ -102,7 +101,6 @@ export function Shell(props: {
               {props.nav?.def.linesOnly && new URLSearchParams(props.route?.address.split("?")[1]).get("tab") === "settings" && frame?.in_view?.main !== false && (
                 <div class="variationsPanel">{nav}</div>
               )}
-              {frame?.banner && <footer class="synced">Updated · {timeOf(frame.now_ms, "UTC")} UTC</footer>}
             </div>
           </div>
         </div>

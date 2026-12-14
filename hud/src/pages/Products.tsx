@@ -3,7 +3,7 @@ import { change, read } from "../api";
 import type { Made, PlaceAt, ProductsRow, ShutRow } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
 import { Creations } from "../frame/Drafts";
-import { needsCount, timeOf } from "../format";
+import { needsCount } from "../format";
 import { Mark, WORK, markOf } from "../frame/Mark";
 import { Figures } from "../parts/Figures";
 import { BringIn, BringLine, NewProduct } from "../parts/bring";
@@ -226,7 +226,6 @@ function View(props: PageProps<Glance>) {
           </button>
         </div>
       )}
-      <footer class="synced">Updated · {timeOf(props.data.frame.now_ms, "UTC")} UTC</footer>
     </>
   );
 }

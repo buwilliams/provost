@@ -57,7 +57,7 @@ describe("the frame, drawn from a Frame", () => {
     draw(frame([PRODUCTS, LANTERN], { stand_in: true }), false);
     const bar = root.querySelector("#where")!;
     expect([...bar.children].map((e) => e.tagName + "." + e.className)).toEqual(["A.mark", "SPAN.lbl", "NAV.crumbs", "SPAN.right"]);
-    expect([...bar.querySelector(".right")!.children].map((e) => e.className)).toEqual(["when", "standin", "notlive", "t-fold on", "t-live"]);
+    expect([...bar.querySelector(".right")!.children].map((e) => e.className)).toEqual(["standin", "notlive", "t-fold on", "t-live"]);
     expect(root.querySelector(".clock")).toBeNull();
     expect(root.querySelector("#where .mark")?.getAttribute("href")).toBe("/");
     // The toggle of the rail is here and nowhere else.
@@ -167,17 +167,14 @@ describe("the frame, drawn from a Frame", () => {
     expect(await foot()).toEqual([["record", "On this machine only: no remote is attached."]]);
   });
 
-  it("keeps the time zone on the clock and out of the Products menu", async () => {
+  it("omits the clock from navigation and the time zone from the Products menu", async () => {
     draw(frame([PRODUCTS], { zone: "America/New_York" }));
     expect(root.querySelector("#banner")).toBeNull();
     expect(root.querySelector(".clock")).toBeNull();
     root.querySelector<HTMLElement>('.jump summary[aria-label="Jump from Products"]')!.click();
     await new Promise((done) => setTimeout(done, 0));
     expect(root.querySelector(".jumpPanel")!.textContent).not.toContain("Times are in");
-    expect(root.querySelector("time.when")?.getAttribute("title")).toBe("America/New_York");
-    expect(text("time.when")[0]).toMatch(/ EDT$/);
-    draw(frame([PRODUCTS]));
-    expect(root.querySelector("time.when")?.getAttribute("title")).toBe("UTC");
+    expect(root.querySelector("#where time")).toBeNull();
   });
 
   it("says 'not live' when the stream has dropped, and not otherwise", () => {

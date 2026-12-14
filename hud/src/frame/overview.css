@@ -122,7 +122,6 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 #where .jump div{background:var(--cream);border:1px solid var(--line);left:-14px;z-index:5;max-height:65vh;overflow:auto;min-width:195px;max-width:340px}
 #where .jump a{color:var(--ink);font:400 15px/1.45 var(--sans);padding:8px 12px;text-decoration:none;white-space:normal}
 #where .jump a:is(:hover,:focus){background:var(--canvas)}
-#where .right time{font:13px var(--sans)}
 #where .right .t-fold{border:none;color:var(--summary);height:38px}
 #field,#space{background:var(--canvas)}
 #space .main{padding:24px clamp(18px,2.4vw,46px) 30px;width:100%;max-width:1360px;margin-inline:auto}
@@ -158,10 +157,9 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 .main .metric .warn{color:var(--acc)}
 .main .metric .spark,.main .metric svg{margin:0;width:100%;max-width:180px;height:35px;display:block}
 .main .metric svg text{display:none}
-.main .scoreboard .metric p,.synced{margin:0;font-size:13px;color:var(--ink2)}
+.main .scoreboard .metric p{margin:0;font-size:13px;color:var(--ink2)}
 .main .project .update{display:flex;align-items:center;flex-wrap:wrap;gap:12px;grid-column:1/-1;padding:14px 18px;border-top:1px solid var(--line)}
 .main .project .update a{padding:3px 6px;border-radius:4px;color:var(--acc)}
-.main .synced{margin-top:18px}
 .main .requestSummary{padding:16px 18px}
 .main .requestSummary h2{margin-bottom:5px}
 .main .collection th,.main .collection td{background:transparent}
@@ -185,7 +183,6 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 #talk .agentCreation .tools{margin-bottom:14px}
 #talk .agentCreation textarea{max-width:100%;width:100%;min-height:100px}
 @media(max-width:1250px){
- #where time{display:none}
  .main .project{grid-template-columns:repeat(4,minmax(0,1fr))}
  .main .project .identity{grid-column:1/-1;border-bottom:1px solid var(--line)}
  .main .project .metric:nth-child(2){border-left:0}
@@ -245,7 +242,6 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
  .main .collection .finders input{width:100%;padding-inline:8px;font-size:13px}
  .main .collection thead tr{background:var(--paper-warm)}
 }
-#space .main .synced{position:static;display:block;text-align:left;border:none;padding:0}
 #talk .t-c{padding:16px 20px;gap:18px}
 #talk .t-grip i{height:48px;background:var(--wall)}
 #talk .lvb{background:var(--tint);border-radius:8px}
