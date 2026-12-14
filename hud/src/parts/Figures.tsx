@@ -7,8 +7,16 @@ function day(date: string) {
   return new Date(date + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
+export function Recent({ parts }: { parts: string[] }) {
+  return (
+    <p class="recent">
+      {parts.map((part, i) => <span key={part}>{i > 0 && <span class="separator"> · </span>}{part}</span>)}
+    </p>
+  );
+}
+
 /** The same three destinations and readings on Products and Overview. */
-export function Figures({ banner, trend, href }: { banner: Banner; trend: TrendPoint[]; href: (tab: string) => string }) {
+export function Figures({ banner, trend, href, tasksDone }: { banner: Banner; tasksDone?: string[]; trend: TrendPoint[]; href: (tab: string) => string }) {
   const { velocity: v, pace, estimate: e } = banner;
   const points = trend.slice(-12);
   const last = pace.last;
@@ -49,6 +57,7 @@ export function Figures({ banner, trend, href }: { banner: Banner; trend: TrendP
             <p>{minutes(pace.standard_minutes)} standard</p>
           </>
         )}
+        {tasksDone && <Recent parts={tasksDone} />}
       </a>
       <a href={href("estimate")} class="metric">
         <small>Estimate</small>

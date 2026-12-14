@@ -498,6 +498,27 @@ impl Copy {
         }).optional()?)
     }
 
+    /// Dated Task completions visible on this line, respecting each fork point.
+    /// A load without an individual timestamp gives no evidence of recent work.
+    pub fn task_finishes(&self, line: u32, after: i64, through: i64) -> Result<BTreeMap<String, i64>, StoreError> {
+        let mut read = self.db.prepare_cached(
+            r#"SELECT c.id, MAX(c.at) FROM change c JOIN entry e ON e.n = c.n
+               WHERE c.kind = 'task' AND c.field = 'state' AND c.line = ?1 AND c.n <= ?2
+               AND c."to" = 'finished' AND c.at > ?3 AND c.at <= ?4
+               AND NOT (e.command = 'load' AND c.at = COALESCE(e.happened, e.at))
+               GROUP BY c.id"#,
+        )?;
+        let mut finished = BTreeMap::new();
+        for (from, limit) in self.chain(line)? {
+            let rows = read.query_map(params![from, signed(limit), after, through], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            for row in rows {
+                let (id, at) = row?;
+                finished.entry(id).or_insert(at);
+            }
+        }
+        Ok(finished)
+    }
+
     /// Each change of a Feature's status that `line` shows, oldest first.
     pub fn status_changes(&self, line: u32) -> Result<Vec<StatusChange>, StoreError> {
         let mut read = self.db.prepare_cached(

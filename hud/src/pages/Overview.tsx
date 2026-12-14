@@ -1,7 +1,7 @@
 import { LineTag, ownInView } from "../parts/lines";
 import { useState } from "preact/hooks";
 import type { Frame, ProductPage, Measures } from "../api";
-import { Figures } from "../parts/Figures";
+import { Figures, Recent } from "../parts/Figures";
 import { Mark, markOf } from "../frame/Mark";
 import { WorkControl, WorkStatus, overviewOf } from "../parts/work";
 import { SeeOnDev } from "../parts/changes";
@@ -16,6 +16,9 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
   if (!b) return null;
   const base = withLine(b.product.href, { v: line ?? undefined });
   const href = (key: string) => productTab(base, key);
+  const recent = page.completions;
+  const featuresDone = recent && [`${recent.features_24h} in 24h`, `${recent.features_7d} in 7d`];
+  const tasksDone = recent && ["Tasks completed", `${recent.tasks_1h} in 1h`, `${recent.tasks_24h} in 24h`];
   const outcomes = page.outcomes;
   const features = page.features.filter((f) => f.status !== "dropped");
   const releases = page.releases.filter((r) => r.state !== "dropped");
@@ -30,9 +33,9 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
   const copy = async () => {
     const summary = [
       page.thing.name,
-      ...totals.map(([key, n, total, verb]) => key + " · " + n + " of " + total + " " + verb),
+      ...totals.map(([key, n, total, verb]) => key + " · " + n + " of " + total + " " + verb + (key === "Features" && featuresDone ? " · " + featuresDone.join(" · ") : "")),
       "Velocity · " + (velocityFigure(b.velocity.value, b.velocity.standing) ?? "—") + " " + standingWords(b.velocity.standing),
-      "Pace · " + (b.pace.last ? minutes(b.pace.last.minutes) : "—"),
+      "Pace · " + (b.pace.last ? minutes(b.pace.last.minutes) : "—") + (tasksDone ? " · " + tasksDone.join(" · ") : ""),
       "Estimate · " + (b.estimate.date ?? estimateWords(b.estimate).words),
       "Needs you · " + (needs || "Nothing pending"),
       ...(page.delivery ? deliverySummary(page.delivery) : []),
@@ -74,9 +77,10 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
               {n} of {total} <em>{verb}</em>
             </b>
             <progress aria-label={title} max={total || 1} value={n} />
+            {title === "Features" && featuresDone && <Recent parts={featuresDone} />}
           </a>
         ))}
-        <Figures banner={b} trend={measures?.trend ?? []} href={href} />
+        <Figures tasksDone={tasksDone} banner={b} trend={measures?.trend ?? []} href={href} />
       </div>
       {page.delivery && <DeliveryStrip delivery={page.delivery} base={base} />}
       {needs && overviewOf(page.work).action !== "needs" && (

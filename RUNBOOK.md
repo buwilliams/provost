@@ -92,6 +92,8 @@ If you maintain a test reporter, record individual jobs as `step` checks. The la
 
 To correct an unsupported pass, record the updated assessment and fix the reporter that supplied the earlier result. The previous result stays in history.
 
+The Product overview shows Tasks completed in the last hour and 24 hours under Pace, and Features completed in the last 24 hours and seven days under Features. In the terminal, Task counts appear beside Measures. These rolling windows include downtime. Each item counts once while complete, using its recorded completion time. Reopened items, dropped work and imports without a completion time are excluded.
+
 ### Tasks and who owns them
 
 Open **Tasks** on a Product to filter by assignee, state or linked level. Search by name or key. Select a Task to see its evidence or take the next step. The same work can be linked to multiple Features. The list shows one row for it. Finished and dropped Tasks are available using the checkbox.

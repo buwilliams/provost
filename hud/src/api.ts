@@ -484,6 +484,7 @@ export interface ScopeControl {
 }
 
 export interface ProductPage {
+  completions?: { tasks_1h: number; tasks_24h: number; features_24h: number; features_7d: number };
   control?: ScopeControl;
   thing: { id: string; name: string; text: string | null; remote: string | null; main_branch: string };
   lines: LineRow[];

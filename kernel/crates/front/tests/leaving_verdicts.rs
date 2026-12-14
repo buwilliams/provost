@@ -701,3 +701,57 @@ fn one_coordinator_keeps_two_feature_claims_and_passes_independent() {
     world.by(&caller, "loop land", json!({"loop":second})).unwrap();
     assert!(active().is_empty());
 }
+
+#[test]
+fn product_completions_use_rolling_windows_and_distinct_current_results() {
+    let (world, _stub) = world_with_stub();
+    gravel(&world);
+    let agent = world.agent("gravel");
+    let check = |hour, day, delivered, week| {
+        let page = read(&world, "place", json!({"product":"gravel"}));
+        assert_eq!(page["page"]["completions"], json!({
+            "tasks_1h":hour, "tasks_24h":day, "features_24h":delivered, "features_7d":week
+        }));
+    };
+    let make = |name| id_of(&world.owner("make", json!({"product":"gravel","kind":"task","features":["FEA-1"],"name":name})).unwrap());
+    let first = make("Check the path");
+    let second = make("Duplicate");
+    world.tick(48 * HOUR);
+    world.by(&agent, "drop", json!({"thing":second,"cause":"Duplicate"})).unwrap();
+    check(0,0,0,0);
+    world.by(&agent, "task finish", json!({"task":first,"result":"Checked"})).unwrap();
+    let status = |to| world.by(&agent, "feature status", json!({"feature":"FEA-1","to":to})).unwrap();
+    status("building");
+    status("done");
+    check(1,1,1,1);
+    status("building");
+    check(1,1,0,0);
+    status("done");
+    world.tick(HOUR - 1);
+    check(1,1,1,1);
+    world.tick(1);
+    check(0,1,1,1);
+    world.tick(23 * HOUR);
+    check(0,0,0,1);
+    world.tick(6 * 24 * HOUR);
+    check(0,0,0,0);
+}
+
+#[test]
+fn importing_work_only_counts_completions_with_their_own_dates() {
+    let (world, _stub) = world_with_stub();
+    gravel(&world);
+    let agent = world.agent("gravel");
+    for name in ["Known", "Undated"] {
+        world.owner("make", json!({"product":"gravel", "kind":"task", "features":["FEA-1"], "name":name})).unwrap();
+    }
+    world.by(&agent, "load", json!({"items":[
+        {"act":"task_finish", "task":"TSK-1", "result":"Checked", "happened_ms":T0 - 2 * HOUR},
+        {"act":"task_finish", "task":"TSK-2", "result":"Checked"},
+        {"act":"feature_status", "feature":"FEA-1", "to":"done"}
+    ]})).unwrap();
+    let page = read(&world, "place", json!({"product":"gravel"}));
+    assert_eq!(page["page"]["completions"], json!({
+        "tasks_1h":0, "tasks_24h":1, "features_24h":0, "features_7d":0
+    }));
+}

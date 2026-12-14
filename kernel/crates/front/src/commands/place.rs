@@ -112,8 +112,43 @@ struct ProductThing {
     main_branch: String,
 }
 
+#[derive(Default, Serialize)]
+struct Completions {
+    tasks_1h: usize,
+    tasks_24h: usize,
+    features_24h: usize,
+    features_7d: usize,
+}
+
+fn completions(store: &ProductStore, seen: &Seen) -> Result<Completions, Refusal> {
+    use provost_model::{FeatureStatus, TaskState};
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 24 * HOUR;
+    let now = seen.now_ms;
+    let mut counts = Completions::default();
+    let finished = store.record().copy().task_finishes(seen.line, now.saturating_sub(DAY), now)?;
+    for task in seen.rows.tasks.iter().filter(|t| t.state == TaskState::Finished) {
+        if let Some(&at) = finished.get(&task.id) {
+            counts.tasks_24h += 1;
+            counts.tasks_1h += usize::from(now.saturating_sub(at) < HOUR);
+        }
+    }
+    // Count the current transition to Done once, even after reopening and finishing again.
+    let dated: std::collections::HashSet<_> = seen.rows.status_changes.iter()
+        .filter(|c| !c.undated && c.to == FeatureStatus::Done && (0..7 * DAY).contains(&now.saturating_sub(c.at_ms)))
+        .map(|c| (&c.feature, c.at_ms)).collect();
+    for feature in seen.rows.features.iter().filter(|f| f.status == FeatureStatus::Done) {
+        if dated.contains(&(&feature.id, feature.since_ms)) {
+            counts.features_7d += 1;
+            counts.features_24h += usize::from(now.saturating_sub(feature.since_ms) < DAY);
+        }
+    }
+    Ok(counts)
+}
+
 #[derive(Serialize)]
 struct ProductPage {
+    completions: Completions,
     control: crate::planning::Control,
     thing: ProductThing,
     lines: Vec<LineRow>,
@@ -344,6 +379,7 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
         let product = &rows.product;
         let delivery = owner.then(|| Box::new(front.delivery(store, seen, runs)));
         let page = ProductPage {
+            completions: completions(store, seen)?,
             control: crate::planning::control(seen, None),
             thing: ProductThing {
                 id: product.id.clone(),

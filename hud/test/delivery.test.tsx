@@ -40,6 +40,14 @@ function draw(tab: string, delivery: Delivery | undefined = d) {
 }
 
 describe("Work and deployment on Overview", () => {
+  it("shows rolling completions under Features and Pace even without a recent loop", () => {
+    const data = productPlace({ completions: { tasks_1h: 0, tasks_24h: 32, features_24h: 1, features_7d: 9 } });
+    data.frame.banner!.pace.last = null;
+    render(<Whole def={product} data={data} route={parse("/p/lantern", "")} />, root);
+    expect(root.querySelector('.scoreboard a[href*="features"] .recent')?.textContent).toBe("1 in 24h · 9 in 7d");
+    expect(root.querySelector('.scoreboard a[href*="pace"] .recent')?.textContent).toBe("Tasks completed · 0 in 1h · 32 in 24h");
+  });
+
   it("keeps the metrics visible and links all four summaries to the selected line", () => {
     draw("");
     expect(root.querySelectorAll(".scoreboard .metric").length).toBe(6);

@@ -304,6 +304,12 @@ impl Product {
         let to_confirm = brought.text("state").is_some_and(|state| state != "vetted");
         let features = page.list("features").iter().filter(|f| f.s("status") != "dropped").collect::<Vec<_>>();
         let releases = page.list("releases").iter().filter(|r| r.s("state") != "dropped").collect::<Vec<_>>();
+        let recent = page.at("completions");
+        let measures = if recent.is_object() {
+            format!("Tasks done {} in 1h · {} in 24h", recent.i("tasks_1h"), recent.i("tasks_24h"))
+        } else {
+            String::new()
+        };
         let completed = features.iter().filter(|f| f.s("status") == "done").count();
         let met = releases.iter().filter(|r| r.s("state") == "met").count();
         let items = vec![
@@ -312,7 +318,7 @@ impl Product {
             Item::new("Outcomes").note(achieved_words(page.list("outcomes"))).sub("outcomes"),
             Item::new("Releases").note(format!("{met} of {} met", releases.len())).sub("releases"),
             runs_item.sub("runs"),
-            Item::new("Measures").go(under("measures")),
+            Item::new("Measures").note(measures).go(under("measures")),
             Item::new(if cx.frame.at("agent").s("billing") == "subscription" { "Subscription and limits" } else { "Cost and limits" }).sub("cost"),
             Item::new("Configure").go(under("configure")),
             Item::new("Settings").note(if to_confirm { brought.text("state").map(bring::bring_words).unwrap_or_default() } else { "" }).sub("more"),
@@ -326,7 +332,13 @@ impl Product {
         screen.refusal = self.refusal.clone().or_else(|| self.claude.refused().map(str::to_owned));
         let screen = self.acts(cx, screen, &href).act(LetterAct::new(Letter::T, "Features", Press::sub("Features", "features")));
         let screen = screen.act(LetterAct::new(Letter::A, "Tasks", Press::go("Tasks", crate::place::with_query(&href, &[("tab", Some("tasks".into()))]))));
-        let screen = screen.say(format!("Features · {completed} of {} done", features.len()));
+        let mut progress = format!("Features · {completed} of {} done", features.len());
+        if recent.is_object() {
+            let day = recent.i("features_24h");
+            let week = recent.i("features_7d");
+            progress = format!("Features · {completed}/{} done · {day} in 24h · {week} in 7d", features.len());
+        }
+        let screen = screen.say(progress);
         delivery::overview(screen, page.at("delivery"))
     }
 
