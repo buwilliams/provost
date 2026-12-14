@@ -127,7 +127,8 @@ fn dismiss_puts_him_back_on_the_list_under_dismissed_and_bring_it_back_opens_it_
     // Dismissed, he is back on the list he came from; it is labeled Dismissed and can be reopened.
     assert_eq!((walk.app.address(), walk.way()), ("/p/lantern/needs", vec!["Products".to_owned(), "Lantern".to_owned(), "Needs you".to_owned()]));
     assert_eq!(ask(&world, "ASK-1")["state"], "dismissed");
-    walk.sees("Dismissed").sees_no("Pauses work").sees_no("For later");
+    walk.sees_no("Dismissed");
+    walk.keys("r").sees("Dismissed").sees_no("Pauses work").sees_no("For later");
     walk.open_item("The Release 'Later'").holds();
     walk.sees("ASK-1 · dismissed by you").sees("Dismissed by you ").sees(" 1 Bring it back · open again").sees_no(" 3 Later");
     walk.open_item("Bring it back");
@@ -146,7 +147,8 @@ fn later_puts_him_back_on_the_list_and_bring_it_back_opens_it_again() {
     walk.open_item("Later");
     // Put off, he is back on the list he came from, one level up.
     assert_eq!((walk.app.address(), walk.way()), ("/p/lantern/needs", vec!["Products".to_owned(), "Lantern".to_owned(), "Needs you".to_owned()]));
-    walk.sees("For later");
+    walk.sees_no("For later");
+    walk.keys("r").sees("For later");
     assert_eq!(ask(&world, "ASK-1")["state"], "parked");
     walk.open_item("The Release 'Later'").holds();
     walk.sees("ASK-1 · for later").sees(" 3 Bring it back");
