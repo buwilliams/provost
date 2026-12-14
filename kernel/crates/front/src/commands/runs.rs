@@ -104,7 +104,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         let seen = Seen::now(front, store, call.line())?;
         // A Feature with the Tasks recorded on it.
         let with_tasks = |features: Vec<&str>| -> Vec<String> {
-            let tasks = seen.rows.tasks.iter().filter(|task| task.features.iter().any(|served| features.contains(&served.as_str()))).map(|task| task.id.clone());
+            let tasks = seen.rows.tasks.iter().filter(|task| task.linked.as_ref().is_some_and(|link| Some(link.id.as_str()) == call.text("thing")) || task.features.iter().any(|served| features.contains(&served.as_str()))).map(|task| task.id.clone());
             tasks.chain(features.iter().map(|&feature| feature.to_owned())).collect()
         };
         let of_thing: Option<Vec<String>> = match call.text("thing") {

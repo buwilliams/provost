@@ -660,6 +660,20 @@ function profileSettings(command) {
   if (!tool) throw new Refusal(400, "invalid", "Use a supported program and an optional model.", { field: "command" });
   return { agent: tool.name, agent_model: model ?? null, agent_command: tool.command === program ? null : program };
 }
+const generalTasks = [];
+function general(body) {
+  if (body.action === "add") {
+    const id = generalTasks.length + 1;
+    generalTasks.unshift({id, action:body.words, assignee:body.assignee, finished_ms:null, result:null});
+    return {number:id};
+  }
+  const row = generalTasks.find(r => r.id === body.number);
+  if (!row) throw new Refusal(404, "not_found", "No such General Task.");
+  row.finished_ms = own.now_ms;
+  row.result = body.action === "consult" ? "Sample advice from the stand-in agent." : "Completed by you.";
+  return {number:row.id};
+}
+
 function saveProfile(body) {
   const name = body.name?.trim(), command = body.command?.trim();
   if (!name || profiles.some(item => item.id !== body.id && item.name.toLowerCase() === name.toLowerCase())) {
@@ -782,7 +796,7 @@ function glance() {
   });
   const running = rows.reduce((sum, row) => sum + row.running, 0);
   const holding = rows.reduce((sum, row) => sum + row.banner.needs.holding, 0);
-  return { frame: frame(null), stop: "products", page: { profiles, holding, running, products: rows, shut: [] } };
+  return { frame: frame(null), stop: "products", page: { profiles, holding, running, products: rows, shut: [], general:generalTasks } };
 }
 
 /** A page of a Product on the line asked for: with a variation in view its rows' addresses carry it; the lines' own are theirs. */
@@ -845,11 +859,11 @@ function deliveryOf(p, view, page) {
   return {
     working: active.length ? progress(active.length, "Feature") : running.length ? progress(running.length, "Run") : "No active Runs",
     committed: tip ? line.branch + " · " + tip.slice(0, 8) : "No commits seen",
-    dev: !dev ? "Not configured" : !dev.commit ? "Version unconfirmed" : dev.state === "behind" ? not_on_dev.commits + (not_on_dev.commits === 1 ? " commit" : " commits") + " behind" : "On latest commit",
+    dev: !dev ? "Not configured" : !dev.commit ? "Version unknown" : dev.state === "behind" ? not_on_dev.commits + (not_on_dev.commits === 1 ? " commit" : " commits") + " behind" : "On latest commit",
     primary: view.main, main_tip, verified_main, can_promote, automatic: !!p.automatic,
     main: verified_main ? "Verified" : can_promote ? "Ready for review" : "Unverified",
     reason: can_promote ? "The candidate passed its checks." : verified_main ? "This commit passed its checks." : "Waiting for checks on this commit.",
-    destinations: view.main ? destinations : [], production: !view.main ? "See the main line" : destinations.length > 1 ? "0 of " + destinations.length + " healthy" : destinations.length ? "Deployment unconfirmed" : "Not configured",
+    destinations: view.main ? destinations : [], production: !view.main ? "See the main line" : destinations.length > 1 ? "0 of " + destinations.length + " healthy" : destinations.some(d => d.status_url || d.instructions || d.version || d.commit) ? "Awaiting report" : "Not configured",
     branch: line.branch, base: line.apart_from, tip, base_tip: null, ahead: null, behind: null, last_seen: false,
     active, commits, workspaces: [], compare_url: null, changes_href: hrefOf(p) + "/changed" + (view.main ? "" : "?v=" + view.n),
     dev_version: dev ?? NO_DEV, not_on_dev: not_on_dev?.commits ?? null, production_check: { standing, commit, at_ms },
@@ -1077,7 +1091,19 @@ function needs(query) {
     .map((a) => askRow(p, a))
     .sort((a, b) => rank(a) - rank(b) || b.raised_ms - a.raised_ms);
   const vet = { defaults: p.asks.filter(toVet).map((a) => askRow(p, a)), changes: { not_seen: countsOf(p.changes).not_seen, not_vetted: countsOf(p.changes).not_vetted, href: hrefOf(p) + "/changed" }, variations: readyOf(p), brought: p.bring?.state === "to_vet" ? { state: "to_vet", href: hrefOf(p) + "/brought", since_ms: p.bring.since_ms } : null };
-  const answer = { frame: frame(p), asks, vet, thrashing: repeatedWork(p) };
+  const assignments = asks.filter(a => a.state === "open").map(a => ({
+    key:a.id, assignee:"user", action:a.question, scope:a.kind, state:a.holds ? "holding" : "open", href:a.href, links:[a.thing ?? thingLink(p,p.product.id)]
+  }));
+  const product = thingLink(p,p.product.id);
+  if (vet.brought) assignments.push({key:"Plan", assignee:"user", action:"Review the proposed plan.", scope:"Plan", state:"review", href:vet.brought.href, links:[product]});
+  const answer = { frame: frame(p), asks, vet, thrashing: repeatedWork(p), assignments };
+  if (answer.frame.banner.needs.thrashing) assignments.push({key:"Runs", assignee:"agent", action:"Review repeated work", scope:"Runs", state:"open", href:answer.frame.banner.needs.thrashing, links:[product]});
+  if (query.get("tasks")) for (const task of p.tasks) {
+    const ids = new Set(task.features);
+    for (const f of p.features.filter(f => ids.has(f.id))) for (const id of [f.outcome,f.release]) if (id) ids.add(id);
+    assignments.push({key:task.id, assignee:"agent", action:task.name, state:task.state, scope:"", href:taskRow(p,task).href,
+      links: task.linked ? [task.linked] : [...Array.from(ids,id => thingLinkOrGone(p,id)), product]});
+  }
   if (query.get("ask")) {
     const a = findAsk(p, query.get("ask"));
     answer.detail = {
@@ -1904,7 +1930,7 @@ function makeBelow(body) {
     list = "tasks";
     if (body.features !== undefined && (!Array.isArray(body.features) || !body.features.every((id) => typeof id === "string"))) throw new Refusal(400, "invalid", "features is a list of Features' ids.", { field: "features" });
     const features = (body.features ?? []).map((id) => find(p, "features", id));
-    row = { id: nextId(p.tasks, "TSK"), name, features: features.map((f) => f.id), role: body.role ?? null, loop: null, state: "ready", result: null, landed_ms: null, claimed: false, text: words };
+    row = { id: nextId(p.tasks, "TSK"), name, linked: features.length ? undefined : thingLink(p,body.outcome ?? body.release ?? p.product.id), features: features.map((f) => f.id), role: body.role ?? null, loop: null, state: "ready", result: null, landed_ms: null, claimed: false, text: words };
   } else {
     throw new Refusal(400, "invalid", "kind is product, outcome, release, feature or task.", { field: "kind" });
   }
@@ -2871,7 +2897,7 @@ function promote(body) {
 const CHANGES = {
   "destination/save": saveDestination, "destination/delete": deleteDestination,
   "delivery/automatic": deliveryAutomatic, "delivery/promote": promote,
-  "agent/save": saveProfile, "agent/delete": deleteProfile, say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move, "terminal/open": terminalOpen, "terminal/type": terminalType };
+  general, "agent/save": saveProfile, "agent/delete": deleteProfile, say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move, "terminal/open": terminalOpen, "terminal/type": terminalType };
 
 /** For trying the live view by hand: RUN-7 runs one more command, or (end) ends as finished with a made-up cost. */
 function devRun(query) {

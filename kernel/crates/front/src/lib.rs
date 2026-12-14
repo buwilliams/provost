@@ -36,6 +36,7 @@ pub mod events;
 pub mod frame;
 mod gone;
 pub mod lines;
+pub mod assignments;
 pub mod list;
 pub mod money;
 pub mod path;

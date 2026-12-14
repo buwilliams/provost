@@ -12,6 +12,7 @@ export function destinations(base: string) {
     Outcomes: tab("outcomes"),
     Releases: tab("releases"),
     Features: tab("features"),
+    Tasks: tab("tasks"),
     Runs: tab("runs"),
     Activity: pageUnder(base, "history"),
     Settings: tab("settings"),
@@ -36,7 +37,8 @@ export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?
         ? "Outcomes"
         : ["release", "releases", "deploy"].includes(key || "")
           ? "Releases"
-          : ["feature", "features", "task", "tasks"].includes(key || "")
+          : (key === "task" || key === "tasks") && route.name !== "feature" ? "Tasks"
+          : ["feature", "features", "tasks"].includes(key || "")
             ? "Features"
             : ["runs", "run", "terminal", "leaving"].includes(key || "")
               ? "Runs"

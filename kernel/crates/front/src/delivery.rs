@@ -18,6 +18,8 @@ use std::time::{Duration, Instant};
 
 #[derive(Serialize)]
 pub(crate) struct Delivery {
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    assignees: BTreeMap<String, crate::assignments::Owner>,
     working: String,
     committed: String,
     dev: String,
@@ -128,7 +130,7 @@ impl Front {
             ("no_dev", _) => "Not configured".into(),
             ("on_dev", _) if !last_seen => "On latest commit".into(),
             ("behind", Some(n)) if !last_seen => format!("{} behind", count(n, "commit")),
-            _ => dev_version.short.as_ref().map_or_else(|| "Version unconfirmed".into(), |short| format!("Serving {short}")),
+            _ => dev_version.short.as_ref().map_or_else(|| "Version unknown".into(), |short| format!("Serving {short}")),
         };
         // A fork inherits checks in its history, but never its parent's production result.
         let checks: Vec<_> = seen.rows.checks.iter().filter(|check| check.line == seen.line && check.bar == Some(Bar::Prod)).collect();
@@ -142,7 +144,8 @@ impl Front {
         let status = crate::promotion::status(store, seen, primary, branch.as_deref());
         let verified_main = verified_main(seen);
         let destinations = if primary { crate::destinations::snapshot(seen, verified_main.as_deref()) } else { Vec::new() };
-        let production = match destinations.as_slice() {
+        let configured: Vec<_> = destinations.iter().filter(|row| row.configured).collect();
+        let production = match configured.as_slice() {
             [] if !primary => "See the main line".to_owned(),
             [] => "Not configured".to_owned(),
             [only] => match only.state {
@@ -150,11 +153,24 @@ impl Front {
                 "unhealthy" => "Unhealthy",
                 "behind" => "Version differs",
                 "stale" => "Report expired",
-                _ => "Deployment unconfirmed",
+                _ => "Awaiting report",
             }.to_owned(),
             all => format!("{} of {} healthy", all.iter().filter(|d| d.state == "healthy").count(), all.len()),
         };
+        let mut assignees = BTreeMap::new();
+        for item in &seen.assignments {
+            if matches!(item.key.as_str(), "DEV" | "Main") || item.key.starts_with("Production-") {
+                assignees.insert(item.key.clone(), item.assignee);
+            }
+        }
+        for ask in &seen.rows.asks {
+            if ask.line == seen.line && ask.state == provost_model::AskState::Open && !ask.ran_on_default
+                && let Some(key) = &ask.assignment {
+                assignees.entry(key.clone()).or_insert(crate::assignments::Owner::User);
+            }
+        }
         Delivery {
+            assignees,
             primary, main: status.summary, reason: status.reason, can_promote: status.eligible,
             main_tip: code.and_then(|c| c.main_tip.clone()), verified_main,
             destinations, automatic: seen.destinations.automatic,

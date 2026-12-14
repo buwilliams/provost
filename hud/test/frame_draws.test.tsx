@@ -73,7 +73,7 @@ describe("the frame, drawn from a Frame", () => {
     expect(root.querySelector(".jump [rel=up]")?.getAttribute("href")).toBe("/");
     expect(root.querySelector(".jump [rel=next]")?.getAttribute("href")).toBe(OUT2.href);
     menus[1]!.click();await Promise.resolve();
-    expect(text(".jump a")).toEqual(["Overview","Needs you","Outcomes","Releases","Features","Runs","Activity","Settings"]);
+    expect(text(".jump a")).toEqual(["Overview","Needs you","Outcomes","Releases","Features","Tasks","Runs","Activity","Settings"]);
     document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));await Promise.resolve();
     expect(text(".jump a")).toEqual([]);
   });

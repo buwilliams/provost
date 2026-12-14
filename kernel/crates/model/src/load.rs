@@ -238,6 +238,8 @@ pub struct CheckRecordInput {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AskRaiseInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assignment: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<Id>,
     /// Whether work waits on his answer.
     pub holds: bool,

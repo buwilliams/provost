@@ -300,7 +300,7 @@ fn one_rows_detail_carries_who_raised_it_what_it_touches_and_what_was_said() {
     world.owner("say", json!({ "product": LANTERN, "text": "Something about another thing.", "about": "FEA-1" })).unwrap();
 
     let read_one = read(&world, "needs", json!({ "product": LANTERN, "ask": id }));
-    assert_keys("needs with ask", &read_one, &["frame", "asks", "thrashing", "vet", "detail"]);
+    assert_keys("needs with ask", &read_one, &["frame", "assignments", "asks", "thrashing", "vet", "detail"]);
     let detail = &read_one["detail"];
     assert_keys("detail", detail, &["ask", "raised", "touches", "says"]);
     assert_eq!((&detail["ask"]["id"], &detail["ask"]["his_alone"], &detail["ask"]["holds"]), (&json!(id), &json!(true), &json!(true)));

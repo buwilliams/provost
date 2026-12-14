@@ -37,7 +37,7 @@ fn the_product_is_one_menu_in_his_order_under_where_he_is_and_one_status_line() 
         assert_eq!(said, [" 1 Needs you (1)", " 2 Activity", " 3 Outcomes", " 4 Releases", " 5 Runs and sessions", " 6 Measures", " 7 Cost and limits", " 8 Configure", " 9 Settings"]);
         walk.sees(" 1 Needs you (1) · 1 pauses work").sees(" 3 Outcomes · 1 of 3 achieved");
         // The acts sit on one fixed line of letters under the numbers, and the keys under them.
-        assert_eq!(lines[first + 9], "u Pause · c Claude · t Features");
+        assert_eq!(lines[first + 9], "u Pause · c Claude · t Features · a Tasks");
         assert_eq!(lines[first + 10], "1-9 open · Tab type · 0 or Esc back · q leave");
     });
 }

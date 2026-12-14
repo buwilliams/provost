@@ -64,6 +64,7 @@ fn holds(page: &Value) -> String {
     let features = page.list("features");
     let open = page.at("thing").b("open");
     if features.is_empty() {
+        if let Some(name) = page.at("thing").at("linked").text("name") { return format!("Linked to {name}."); }
         return "A Task of no Feature.".to_owned();
     }
     let mut said = String::from(if open { "It holds “done” on " } else { "A Task of " });

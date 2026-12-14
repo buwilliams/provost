@@ -18,6 +18,22 @@ A completed Release is a useful test. Once the work and checks demonstrate that 
 
 The Provost Agent interprets what you say. A coordinating agent decides which work to start next. Provost supplies the context, applies permissions and records what started.
 
+## Give every Task one assignee
+
+A Task says what needs doing next. Each open Task has one assignee.
+
+- **You** decide scope, authorize consequential actions and supply access only you can grant.
+- **Provost** applies your instructions, enforces limits, checks what it can observe and performs authorized automatic actions.
+- **An agent** investigates, builds, tests and explains the result. The coordinating agent chooses from eligible work. Provost records each claim.
+
+A General Task belongs to the installation. Other Tasks link to a Product, Outcome, Release or Feature. One Task can serve several Features. A link gives context. It grants no extra authority.
+
+One Run can claim multiple Tasks and work on several Features at once. A claim lasts until the work finishes or the Run ends. An interrupted Run leaves unfinished work available to a later Run, subject to the same permissions, pauses, limits and decisions.
+
+For example, repeated attempts at a slow test call for an agent to investigate. If the test exposes a genuine trade-off, the agent asks you a specific question and explains the consequences. Your answer returns the work to the agent. The original evidence stays available.
+
+**Tasks** shows current responsibilities. **Needs you** shows the open ones assigned to you. **Activity** explains what changed. An optional setting or an unread change alone creates no obligation.
+
 ## Bring the work together
 
 **Continuously converge the work of autonomous agents toward a trusted realization of human intent.**

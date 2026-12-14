@@ -111,7 +111,7 @@ pub const POINTER: &str = "\
 ### Where to read more
 
 - This line's documents: `provost spec read` lists them, `provost spec read --name <name>` gives one, `provost spec write --name <name> --revision <the one you read> --file text=<a file>` changes one. They are kept on the branch `provost` of the Product's remote, under `.provost/specs/<line>/`, not in your working copy.
-- `provost place --thing <id>` says where a thing stands, a Feature with its Tasks and its passes (`provost place` alone for the Product); `provost needs` says what waits on him. A read prints JSON alone, so it can be piped. The MCP server `provost` gives the same as tools.
+- `provost place --thing <id>` says where a thing stands, a Feature with its Tasks and its passes (`provost place` alone for the Product); `provost needs` lists Tasks by assignee. A read prints JSON alone, so it can be piped. The MCP server `provost` gives the same as tools.
 ";
 
 /// The pointer of a turn of Provost on his words: the reads. The commands such a turn makes are shown in
@@ -120,7 +120,7 @@ pub const TURN_POINTER: &str = "\
 ### Where to read more
 
 - This line's documents: `provost spec read` lists them, `provost spec read --name <name>` gives one. They are kept on the branch `provost` of the Product's remote, under `.provost/specs/<line>/`.
-- `provost place --thing <id>` says where a thing stands, a Feature with its Tasks and its passes (`provost place` alone for the Product); `provost needs` says what waits on him; `provost conversation --thing <id>` gives what was said there. A read prints JSON alone, so it can be piped. The MCP server `provost` gives the same as tools.
+- `provost place --thing <id>` says where a thing stands, a Feature with its Tasks and its passes (`provost place` alone for the Product); `provost needs` lists Tasks by assignee; `provost conversation --thing <id>` gives what was said there. A read prints JSON alone, so it can be piped. The MCP server `provost` gives the same as tools.
 ";
 
 /// What a run that works in a working copy of its own is told of it.
@@ -1222,6 +1222,13 @@ impl<'a> Maker<'a> {
                 }
             }
         }
+        if self.run.kind == RunKind::Coordinating && !seen.assignments.is_empty() {
+            self.line("Tasks (read provost needs for current assignments):");
+            for item in &seen.assignments {
+                self.line(format!("- {:?} [{}] {}", item.assignee, item.key, item.action));
+            }
+            self.line("Claim open Agent items with provost run start --assignment KEY before investigating them. Record evidence and the next Task before retrying. Respect checks, limits and permissions. Assignment never authorizes promotion or deployment. Leave Provost actions to the kernel. If a consequential choice or access is required, use provost ask raise --assignment KEY with a specific question and options. Check needs before ending. Only say needs_him for an open question.");
+        }
         for feature in &work.his {
             self.line(format!("- Held by an ask of his: {}", said(feature)));
         }
@@ -1241,13 +1248,16 @@ impl<'a> Maker<'a> {
             let why = seen.rows.open_tasks(&feature.id).last().map(|task| format!(": {} {}", task.id, cut(&task.name, REPEAT_MAX))).unwrap_or_default();
             self.line(format!("- Parked: {}{why}", said(feature)));
         }
+        for task in seen.rows.tasks.iter().filter(|t| crate::runs::standalone_ready(&seen.rows, &seen.cap_releases, line, seen.now_ms, t)) {
+            self.line(format!("- Ready Task {} linked to {}. {}. Read its detail with provost place --thing {}. Claim it with provost run start --task ID and work within its scope, then use provost task finish with the result. Raise a holding question against the Task for any necessary owner decision.", task.id, task.linked.as_ref().unwrap().id, quoted(&task.name), task.id));
+        }
         // A job the kernel made at his word (a landing, its undoing, a DEV put up or taken down) is taken like a Feature, by its own id.
         for task in seen.rows.tasks.iter().filter(|task| task.kernels() && task.state == TaskState::Ready && !crate::runs::job_paused(&seen.rows, task, seen.now_ms)) {
             self.line(format!("- Ready: {} {} (kernel role {})", task.id, task.name, task.role.as_deref().unwrap_or_default()));
         }
         if self.run.kind == RunKind::Coordinating && seen.rows.lines.iter().any(|l| l.n == line && l.main) {
             self.line("- Reconcile local edits, branches and parked Runs with the plan. Integrate wanted work, test the combined result and explain any unresolved work. Preserve unfinished work. Record all required results, then the complete release suite with measured counts on the pushed commit using `check record --kind full --bar prod --commit <full hash>`.");
-            self.line("- Read `provost destinations` for intended versions. Investigate drift and respect pinned versions. For destinations without a status URL, verify what runs and use `destination report` to report success or failure. A destination or a passing check grants no permission to publish or deploy.");
+            self.line("- Read `provost destinations` for intended versions. Investigate drift and respect pinned versions. Ignore the unconfigured Production placeholder. For configured destinations without a status URL, verify what runs and use `destination report` to report success or failure. A destination or a passing check grants no permission to publish or deploy.");
         }
         let me: &Run = self.run;
         let others = || seen.runs.iter().filter(move |run| run.line == line && run.id != me.id);
@@ -1464,7 +1474,7 @@ impl<'a> Maker<'a> {
         self.line("- Land each pass separately once on the branch: `provost loop land --loop <pass id> --commit <commit>`. Where an agent is to land its own pass, say so in its first words. A shared commit can land several passes. For one shared full check, record one --features array with each Feature's own result.");
         // Who marks a Feature done (item 225): said here and in each agent's package, the same way, once each.
         self.line("- Each agent marks its own Feature done, with no Task on it open and the whole suite recorded passing. Where one did not, you do it, acting for Provost: `provost feature status --feature <id> --to done`.");
-        self.line("- A Feature whose agent could not go on is parked, with why in a Task on it. Once that is put right: `provost task finish --task <id> --result <one line>` and `provost feature status --feature <id> --to building`.");
+        self.line("- Inspect `provost needs --tasks true`. Claim a ready Agent Task with `provost run start --task <id>` before working it. Take its Feature for the pass. Skip work held, claimed by others or outside this line. A Feature whose agent could not go on is parked, with why in a Task on it. Once that is put right: `provost task finish --task <id> --result <one line>` and `provost feature status --feature <id> --to building`.");
         self.line("- A job with a kernel role above (a landing, a DEV): `provost run start --task <id>`, then `provost task finish --task <id> --commit <the commit> --result <one line>`, or `provost task park --task <id> --result <why>` where it cannot be done.");
         self.line("- A machine of the Product you start or stop: `provost deploy record --machine <name> --hour_cents <its price by the hour>`, and `--machine <name> --off true`.");
         // The host's bill is read only where the Product has a host: a machine of its own, or a DEV.

@@ -120,6 +120,14 @@ function Working({ page, d, base }: { page: ProductPage; d: Delivery; base: stri
   );
 }
 
+function AssignmentLink({d, base, id}: {d: Delivery; base: string; id: string}) {
+  const owner = d.assignees?.[id];
+  if (!owner) return null;
+  return <a class="go" href={productTab(base, owner === "user" ? "needs" : "tasks")}>
+    {owner === "user" ? "Needs you" : owner === "agent" ? "Assigned to Agent" : "Assigned to Provost"}
+  </a>;
+}
+
 function Main({ d, frame, product, again, base }: { d: Delivery; frame: Frame; product: string; again: () => void; base: string }) {
   const { zone, banner } = frame;
   const locked = banner?.record.read_only ?? false;
@@ -150,6 +158,7 @@ function Main({ d, frame, product, again, base }: { d: Delivery; frame: Frame; p
           {d.compare_url && <a class="btn sm" href={d.compare_url} target="_blank" rel="noopener noreferrer">Compare on GitHub ↗</a>}
         </div>
         {d.last_seen && !d.reason && <p>The remote has not been verified recently. These are the last known commits.</p>}
+        <AssignmentLink d={d} base={base} id="Main" />
         {d.reason && <p>{d.reason}</p>}
         <dl>
           {d.main && <><dt>Current main</dt><dd><Version hash={d.main_tip} /></dd></>}
@@ -198,7 +207,7 @@ function Main({ d, frame, product, again, base }: { d: Delivery; frame: Frame; p
 const stateLabels = { healthy: "Healthy", behind: "Different version", stale: "Stale", unhealthy: "Unhealthy", unconfirmed: "Unconfirmed" };
 function Production({ d, base, zone, selected, page }: { d: Delivery; base: string; zone: string; selected: string | null; page: ProductPage }) {
   if (d.primary === false) return <a class="btn" href={productTab(base.split("?")[0]!, "production")}>View Production on the main line</a>;
-  const rows = d.destinations ?? [];
+  const rows = (d.destinations ?? []).filter(row => row.configured !== false && d.production !== "Not configured");
   const all = productTab(base, "production");
   const destination = rows.find((row) => row.id === selected);
   const waiting = page.control?.paused
@@ -212,6 +221,7 @@ function Production({ d, base, zone, selected, page }: { d: Delivery; base: stri
         <h2>{destination.name}</h2>
         <a class="btn sm" href={all}>All destinations</a>
       </div>
+      <AssignmentLink d={d} base={base} id={"Production-" + destination.id} />
       {destination.status_url && waiting && <p>{waiting}</p>}
       <dl>
         <dt>Status</dt><dd>{stateLabels[destination.state]}</dd>
@@ -228,6 +238,7 @@ function Production({ d, base, zone, selected, page }: { d: Delivery; base: stri
   return (
     <>
       <h2>{d.production}</h2>
+      {d.production === "Not configured" && <p>Production is optional. You can add a destination in <a href={productTab(base, "delivery")}>Delivery settings</a>.</p>}
       {selected && <p>This destination is no longer tracked.</p>}
       {rows.length > 0 && (
         <>
@@ -281,6 +292,7 @@ export function DeliveryDetail({ tab, base, page, frame, line, again, address }:
             <h2>{d.dev}</h2>
             <SeeOnDev product={page.thing.id} line={line} dev={dev} view={frame.in_view} />
           </div>
+          <AssignmentLink d={d} base={base} id="DEV" />
           {dev.said && <p>{dev.said}</p>}
           <dl>
             {dev.address && <><dt>Address</dt><dd>{dev.address}</dd><dt>Serving</dt><dd><Version hash={dev.commit} /></dd></>}

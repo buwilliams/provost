@@ -9,10 +9,10 @@ use serde_json::json;
 use std::collections::BTreeSet;
 use support::*;
 
-const HIS: [&str; 33] = [
+const HIS: [&str; 34] = [
     "say", "decide", "park", "dismiss", "give", "seen", "vetted", "halt", "pause", "resume", "limit", "standard", "standing",
     "main", "dev", "token", "delete", "terminal open", "terminal type", "make", "change", "move", "drop", "take back",
-    "window open", "agent save", "agent delete", "agent draft",
+    "window open", "agent save", "agent delete", "agent draft", "general",
     "destination save", "destination delete", "delivery automatic", "delivery promote", "destination report",
 ];
 const AGENTS: [&str; 16] = [

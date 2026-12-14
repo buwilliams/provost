@@ -339,6 +339,8 @@ fn what_is_left_holding_on_him_waits_on_you() {
     // That does not hold them: Provost starts the next session itself (jobs.md: "the agent had decided to wait
     // for him"). It cost 1 cent: the budget's room is 4,999.
     let (turn, its_own) = turn_at_work(&world, PEBBLE, "his_word");
+    assert!(world.by(&its_own, "turn end", json!({ "state": "needs_him" })).is_err());
+    world.by(&its_own, "ask raise", json!({ "kind":"scope", "holds":false, "question":"Which stone first?", "default":"Granite" })).unwrap();
     world.by(&its_own, "turn end", json!({ "state": "needs_him", "note": "which stone first?" })).unwrap();
     world.front.run_ended(PEBBLE, &turn, RunHow::Finished, Some(1), None).unwrap();
     let answer = leaving(&world, PEBBLE);
@@ -417,6 +419,17 @@ fn a_feature_whose_passes_do_not_shrink_is_named_as_thrashing() {
     assert_eq!(queue["thrashing"], said);
     assert_eq!(world.by(&its_own, "needs", json!({})).unwrap()["thrashing"], said);
     assert_eq!(queue["asks"], json!([]));
+    let assigned = || read(&world, "needs", json!({"product":"gravel"}))["assignments"].as_array().unwrap().iter().find(|i| i["scope"] == "Runs").cloned().unwrap();
+    assert_eq!(assigned()["assignee"], "agent");
+    world.by(&its_own, "run start", json!({"assignment":"Runs"})).unwrap();
+    assert_eq!(assigned()["state"], "running");
+    assert!(world.by(&its_own, "run start", json!({"assignment":"Runs"})).is_err());
+    let ask = json!({"kind":"scope","question":"Change the scope?","holds":true,"assignment":"Runs"});
+    let id = id_of(&world.by(&its_own, "ask raise", ask.clone()).unwrap());
+    assert_eq!(assigned()["assignee"], "user");
+    assert!(world.by(&its_own, "ask raise", ask).is_err());
+    world.owner("decide", json!({"product":"gravel","ask":id,"answer":"Keep this scope."})).unwrap();
+    assert_eq!(assigned()["assignee"], "agent");
     // Done is refused while they are open.
     assert_eq!(world.by(&its_own, "feature status", json!({ "feature": "FEA-1", "to": "done" })).unwrap_err().detail.unwrap()["reason"], "open_tasks");
 
@@ -611,4 +624,80 @@ fn two_failed_runs_explain_the_warning_only_on_their_own_variation() {
     assert_eq!(conversation["turn"]["run"], turn.id);
     assert_eq!(conversation["turn"]["state"], "answered");
     assert_eq!(conversation["replies"].as_array().unwrap().last().unwrap()["text"], answer);
+}
+
+#[test]
+fn linked_tasks_are_claimed_by_one_session_and_released_on_interruption() {
+    let (world, _stub) = world_with_stub();
+    gravel(&world);
+    for kind in ["outcome", "release"] {
+        world.owner("make", json!({"product":"gravel","kind":kind,"name":kind})).unwrap();
+    }
+    for mut fields in [json!({}), json!({"outcome":"OUT-1"}), json!({"release":"REL-1"}), json!({"features":["FEA-1"]})] {
+        fields["product"] = json!("gravel");
+        fields["kind"] = json!("task");
+        fields["name"] = json!("Check the plan");
+        world.owner("make", fields).unwrap();
+    }
+    let tasks = || read(&world, "needs", json!({"product":"gravel", "tasks":true}))["assignments"].clone();
+    let rows = tasks();
+    let items = rows.as_array().unwrap().iter().filter(|a| a["key"].as_str().unwrap().starts_with("TSK-")).collect::<Vec<_>>();
+    assert_eq!(items.len(), 4);
+    for (row, link) in items.iter().zip(["product","outcome","release","feature"]) {
+        assert_eq!(row["links"][0]["kind"], link);
+        assert_eq!(row["assignee"], "agent");
+    }
+    let (turn, caller) = turn_at_work(&world, "gravel", "his_word");
+    for id in ["TSK-1","TSK-2","TSK-3","TSK-4"] {
+        world.by(&caller, "run start", json!({"task":id})).unwrap();
+        assert!(world.by(&caller, "run start", json!({"task":id})).is_err());
+    }
+    world.by(&caller, "task finish", json!({"task":"TSK-1","result":"Confirmed"})).unwrap();
+    world.front.run_ended("gravel", &turn, RunHow::Finished, Some(1), None).unwrap();
+    for item in tasks().as_array().unwrap().iter().filter(|a| a["key"].as_str().unwrap().starts_with("TSK-")) {
+        assert_eq!(item["state"], if item["key"] == "TSK-1" { "finished" } else { "ready" });
+    }
+}
+
+#[test]
+fn general_tasks_live_outside_products_and_require_the_assignee() {
+    let (world, _stub) = world_with_stub();
+    let made = world.owner("general", json!({"action":"add","words":"Review home settings"})).unwrap();
+    let number = made["number"].clone();
+    assert!(world.owner("general", json!({"action":"consult","number":number})).is_err());
+    let tasks = || read(&world,"place",json!({}))["page"]["general"].clone();
+    assert_eq!(tasks()[0]["assignee"], "user");
+    world.owner("general", json!({"action":"finish","number":number})).unwrap();
+    assert!(tasks()[0]["finished_ms"].is_number());
+}
+
+#[test]
+fn one_coordinator_keeps_two_feature_claims_and_passes_independent() {
+    let (world, _stub) = world_with_stub();
+    pebble(&world);
+    let ids: Vec<_> = ["FEA-1", "FEA-2"].iter().map(|feature| {
+        id_of(&world.owner("make", json!({"product":PEBBLE, "kind":"task", "features":[feature], "name":"Verify this Feature"})).unwrap())
+    }).collect();
+    let (turn, caller) = turn_at_work(&world, PEBBLE, "his_word");
+    let active = || read(&world, "place", json!({"product":PEBBLE}))["page"]["delivery"]["active"].as_array().unwrap().iter()
+        .map(|row| (row["id"].clone(),row["runs"].clone())).collect::<Vec<_>>();
+    let both = vec![(json!("FEA-1"),json!([turn])), (json!("FEA-2"),json!([turn]))];
+    for id in &ids {
+        let claim = world.by(&caller, "run start", json!({"task":id})).unwrap();
+        assert_eq!(claim["id"], turn);
+    }
+    assert_eq!(active(), both);
+    let (first, _) = take_feature(&world, &caller, "FEA-1");
+    let (second, _) = take_feature(&world, &caller, "FEA-2");
+    assert_ne!(first, second);
+    assert_eq!(active(), both, "each Feature is shown once even with both a pass and a claim");
+    world.by(&caller,"task finish",json!({"task":ids[0],"result":"Checked"})).unwrap();
+    world.by(&caller, "loop land", json!({"loop":first})).unwrap();
+    assert_eq!(active(), both[1..]);
+    let tasks = read(&world, "needs", json!({"product":PEBBLE,"tasks":true}));
+    assert!(tasks["assignments"].as_array().unwrap().iter().any(|a| a["key"] == ids[1] && a["state"] == "running"));
+    assert_eq!(take_feature(&world, &caller, "FEA-2").0, second);
+    world.by(&caller,"task finish",json!({"task":ids[1],"result":"Checked"})).unwrap();
+    world.by(&caller, "loop land", json!({"loop":second})).unwrap();
+    assert!(active().is_empty());
 }

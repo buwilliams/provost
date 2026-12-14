@@ -555,7 +555,7 @@ describe("history", () => {
     ];
     render(<History data={historyRead(rows)} route={parse("/p/lantern/history", "")} again={nothing} />, root);
     expect(text("table.hist tbody small.id")).toEqual(["142", "141", "140"]);
-    expect(text("table.hist tbody tr:nth-child(1) td").slice(1)).toEqual(["REL-3 has no dates", "Provost", "Decision", "ASK-1, REL-3"]);
+    expect(text("table.hist tbody tr:nth-child(1) td").slice(1)).toEqual(["Question raised REL-3 has no dates", "Provost", "Decision", "ASK-1, REL-3"]);
     expect(text("table.hist tbody tr:nth-child(2) td").slice(1)).toEqual(["status: building → done", "builder on the main line", "Work", "FEA-8"]);
     expect(text("table.hist tbody tr:nth-child(3) td")[2]).toBe("you");
     expect(text("table.hist tbody tr:nth-child(3) td.g")).toEqual(["cap: nothing → $1,000.00"]);

@@ -206,9 +206,6 @@ fn a_task_made_from_his_words_carries_every_line_of_them_to_the_agent_that_takes
     let made = world.owner("make", json!({ "product": LANTERN, "kind": "task", "words": WORDS, "features": ["FEA-9"] })).unwrap();
     let task = id_of(&made);
     assert_eq!((&made["thing"]["name"], &made["thing"]["text"]), (&json!("Show the count of pages on each shelf."), &serde_json::Value::Null));
-    // A Task of his serves a Feature: one made under none would be on no page of the tree.
-    let nowhere = world.owner("make", json!({ "product": LANTERN, "kind": "task", "words": WORDS })).unwrap_err();
-    assert_eq!(nowhere.detail.unwrap()["field"], "features");
     // The Feature it serves was made from his words too, and other words of his there were answered by a turn.
     let feature = id_of(&world.owner("make", json!({ "product": LANTERN, "kind": "feature", "words": "Count what is on a shelf.\nEvery shelf, at a glance." })).unwrap());
     let other = id_of(&world.owner("make", json!({ "product": LANTERN, "kind": "task", "words": "Count the shared shelves too.", "features": [feature] })).unwrap());

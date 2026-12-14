@@ -140,7 +140,7 @@ impl Rows {
     /// of its Features is held, including through an Outcome or Release.
     pub fn work_paused(&self, id: &str, at_ms: i64) -> bool {
         self.paused_at(at_ms) || self.paused_here(id, at_ms) || self.paused_parent(id, at_ms).is_some()
-            || self.task(id).is_some_and(|task| task.features.iter().any(|f| self.paused_here(f, at_ms) || self.paused_parent(f, at_ms).is_some()))
+            || self.task(id).is_some_and(|task| task.linked.as_ref().is_some_and(|link| self.paused_here(&link.id, at_ms)) || task.features.iter().any(|f| self.paused_here(f, at_ms) || self.paused_parent(f, at_ms).is_some()))
     }
 
     pub fn paused_parent(&self, id: &str, at_ms: i64) -> Option<&str> {

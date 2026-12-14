@@ -213,7 +213,7 @@ fn shape(tab: &str) -> (&'static str, &'static str, &'static str) {
         "outcomes" => ("Outcomes", "outcome", ""),
         "releases" => ("Releases", "release", "Their dates and budgets are under Budget and dates. "),
         "features" => ("Features", "feature", ""),
-        _ => ("Tasks", "task", "A Task is a note of something owed on a Feature; the Feature is done only when none is open. "),
+        _ => ("Tasks", "task", "Link a Task to the Product, an Outcome, a Release or a Feature. "),
     }
 }
 
@@ -917,8 +917,11 @@ impl Page for Configure {
     fn took(&mut self, cx: &Cx, _first: bool) -> Vec<Effect> {
         let data = cx.data;
         if self.tab == "tasks" && !self.add.is_open() {
-            // A Task made here sits under no one Feature: he says which it serves.
-            let features = data.list("features").iter().filter(|row| row.s("status") != "dropped").map(|row| (row.s("id").to_owned(), row.s("name").to_owned())).collect();
+            let mut features = vec![("product".into(), data.at("product").s("name").to_owned())];
+            for list in ["outcomes", "releases", "features"] {
+                features.extend(data.list(list).iter().filter(|r| r.s("status") != "dropped" && r.s("state") != "dropped")
+                    .map(|row| (row.s("id").to_owned(), row.s("name").to_owned())));
+            }
             self.add = NewThing::new("task", json!({})).choosing(features);
         }
         // A row that is no longer there is no longer open.

@@ -423,7 +423,7 @@ fn count_cost(draft: &mut Draft, line: &mut Line) -> Result<Cents, Refusal> {
 
 fn kernel_task(draft: &mut Draft, line: &Line, role: &str, name: String, text: String) -> Result<Task, Refusal> {
     let id = draft.next_id(kind::TASK)?;
-    let task = Task { id: id.clone(), line: line.n, name, text: Some(text), features: Vec::new(), loop_id: None, role: Some(role.to_owned()), state: TaskState::Ready, result: None, made_ms: draft.now_ms, lands: None, run: None, started_ms: None };
+    let task = Task { linked: None, id: id.clone(), line: line.n, name, text: Some(text), features: Vec::new(), loop_id: None, role: Some(role.to_owned()), state: TaskState::Ready, result: None, made_ms: draft.now_ms, lands: None, run: None, started_ms: None };
     draft.changed(kind::TASK, &id, "state", None, Some(word(&task.state)));
     draft.put(kind::TASK, &id, &task)?;
     Ok(task)
@@ -926,6 +926,7 @@ impl Front {
             };
             let id: Id = draft.next_id(kind::ASK)?;
             let ask = Ask {
+                assignment: None,
                 id: id.clone(),
                 line: draft.line,
                 state: AskState::Open,

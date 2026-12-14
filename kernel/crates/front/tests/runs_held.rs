@@ -39,6 +39,7 @@ fn asks_of_kind(world: &World, product: &str, ask_kind: &str) -> Vec<Ask> {
 #[test]
 fn how_the_asks_a_reason_names_stand_is_said_for_each_state() {
     let ask = |id: &str, state: AskState, holds: bool, answer: Option<&str>| Ask {
+        assignment: None,
         id: id.to_owned(),
         line: 1,
         state,

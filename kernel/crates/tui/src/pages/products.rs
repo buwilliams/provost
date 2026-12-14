@@ -40,12 +40,14 @@ pub struct Products {
     made: Option<Value>,
     /// The name of the shut Product he is taking off this machine, as he types it.
     typed: TextBox,
+    general: TextBox,
+    general_error: Option<String>,
     off_busy: bool,
     off_error: Option<String>,
 }
 
 pub fn page(_place: &Place) -> Box<dyn Page> {
-    Box::new(Products { form: None, made: None, typed: TextBox::line(), off_busy: false, off_error: None })
+    Box::new(Products { form: None, made: None, typed: TextBox::line(), general: TextBox::lines(4), general_error: None, off_busy: false, off_error: None })
 }
 
 fn running_sentence(running: i64) -> String {
@@ -150,7 +152,11 @@ impl Products {
         let mut rows: Vec<Row> = ordered.into_iter().map(|product| Row::Item(row(product, cx.zone))).collect();
         rows.extend(shut.iter().map(|product| Row::Item(Item::bits(vec![t(product.s("name")), loud(" · ! not found")]).press(Press::sub("", format!("shut:{}", product.s("id")))))));
 
-        let mut screen = Screen::list(words::name_of(crate::place::RouteName::Products), rows);
+        let general = page.list("general");
+        let mine = general.iter().filter(|t| t.s("assignee") == "user" && t.at("finished_ms").is_null()).count();
+        let mut screen = Screen::list(words::name_of(crate::place::RouteName::Products), rows)
+            .act(LetterAct::new(Letter::T, "General Tasks", Press::sub("General Tasks", "general")));
+        if mine > 0 { screen = screen.say(format!("General Tasks · {mine} need you")); }
         if cx.live {
             screen.says.push(leaving_line(products, page.i("running")));
         } else {
@@ -261,6 +267,25 @@ impl Page for Products {
             "" => Some(self.first(cx)),
             "needs" => Some(super::needs::list(cx, sub)),
             "more" => Some(self.more(cx)),
+            "general" => {
+                let mut items = vec![Item::new("New Task for you").sub("general:user"), Item::new("New request for Agent advice").sub("general:agent")];
+                for task in cx.data.at("page").list("general") {
+                    let number = task.i("id");
+                    let title = format!("GEN-{number} · {}", task.s("action"));
+                    let row = if let Some(result) = task.text("result") {
+                        Item::new(title).note("Finished").detail(vec![("Result".into(), result.into())])
+                    } else {
+                        let (action, label) = if task.s("assignee") == "agent" { ("consult", "Ask Agent (uses credits)") } else { ("finish", "You · Mark finished") };
+                        Item::new(title).note(label).sub(format!("general:{action}:{number}"))
+                    };
+                    items.push(row);
+                }
+                let mut screen = Screen::items("General Tasks", items);
+                screen.refusal = self.general_error.clone();
+                Some(screen)
+            }
+            "general:user" | "general:agent" => Some(Screen::field("General Task", Field::new("Task", "general:words"), format!("add:{sub}"))),
+            _ if sub.starts_with("general:") => Some(Screen::confirm("General Task", if sub.contains("consult") { "Request advice from the default agent? This uses credits." } else { "Mark this Task finished?" }, Press::act("Confirm", sub))),
             "make" => self.form.as_ref().map(MakeBox::screen),
             "make:profiles" => self.form.as_ref().map(MakeBox::picker),
             "signout" => Some(Screen::confirm(words::SIGN_OUT, "Sign out of Provost in this terminal: the password is asked for again at the next start.", Press::go(words::SIGN_OUT, "/signout"))),
@@ -269,6 +294,12 @@ impl Page for Products {
     }
 
     fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
+        if let Some(who) = act.strip_prefix("add:general:") {
+            return vec![Effect::Change { tag:"general".into(), name:"general".into(), body:json!({"action":"add","assignee":who,"words":self.general.text()}) }];
+        }
+        if let Some((action, number)) = act.strip_prefix("general:").and_then(|a| a.split_once(':')) {
+            return vec![Effect::Change { tag:"general".into(), name:"general".into(), body:json!({"action":action,"number":number.parse::<i64>().ok()}) }];
+        }
         if let Some(change) = super::needs::selection(act) {
             return change;
         }
@@ -304,6 +335,11 @@ impl Page for Products {
     }
 
     fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, cx: &Cx) -> Vec<Effect> {
+        if tag == "general" {
+            self.general_error = answer.err().map(|err| err.message);
+            if self.general_error.is_none() { self.general.set(""); }
+            return vec![Effect::Back, Effect::Again];
+        }
         if tag == "home:review" {
             if let Ok(reply) = answer && let Some(words) = reply.at("creation").text("words") {
                 let bringing = reply.at("creation").b("bring");
@@ -339,6 +375,7 @@ impl Page for Products {
     }
 
     fn text(&mut self, id: &str) -> Option<&mut TextBox> {
+        if id == "general:words" { return Some(&mut self.general); }
         if id == "shut:name" {
             return Some(&mut self.typed);
         }
@@ -426,12 +463,9 @@ mod tests {
             let first = page.screen(cx, "").unwrap();
             assert!(!says(&first).join(" ").contains("thrashing"));
             assert!(!says(&first).join(" ").contains("repeating work"));
-            assert_eq!(plain(&first.pinned.0.unwrap().label), "Needs you (1)");
+            assert_eq!(plain(&first.pinned.0.unwrap().label), "Needs you (0)");
             let queue = page.screen(cx, "needs").unwrap();
-            let crate::pages::Body::List(rows) = &queue.body else { panic!("a list") };
-            let [Row::Item(row)] = rows.as_slice() else { panic!("one review") };
-            assert!(plain(&row.label).contains("Agents are repeating work without making progress."));
-            assert_eq!(row.press.as_ref().unwrap().act, crate::menu::Act::Go(evidence.to_owned()));
+            assert!(says(&queue).join(" ").contains("Nothing pending"));
         });
     }
 
@@ -474,7 +508,7 @@ mod tests {
             // That Provost was left running is said before the lines that give way first.
             assert_eq!(says(&first)[1], "Provost was left running since 09:14.");
             let letters: Vec<(char, &str)> = first.acts.iter().map(|act| (act.letter.key(), act.short.as_str())).collect();
-            assert_eq!(letters, [('a', "New"), ('b', "Bring in"), ('w', "Web")]);
+            assert_eq!(letters, [('t', "General Tasks"), ('a', "New"), ('b', "Bring in"), ('w', "Web")]);
             assert!(page.press("work:halt-everything", cx).is_empty());
             // Bringing one in whose record another Provost holds: "Take it over" is a numbered item of the form.
             assert_eq!(page.press("form:in", cx), [Effect::Sub("make".to_owned())]);

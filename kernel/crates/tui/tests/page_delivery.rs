@@ -21,7 +21,7 @@ fn a_customer_can_stay_on_a_different_version_without_unhealthy_status() {
     assert_eq!(targets.len(), 2);
     let west = targets.iter().find(|t| t["name"] == "West").unwrap();
     world.his_ok("/api/destination/report", json!({"product":"lantern","id":west["id"],"commit":sha,"healthy":true,"note":"Responded"}));
-    walk.go("/p/lantern").sees("1 of 2 healthy");
+    walk.go("/p/lantern").sees("Healthy");
     walk.keys("o").holds().sees("d Delivery");
     walk.open_item("West").holds().sees("Healthy").sees("Responded");
     assert_eq!(walk.lines().join("").matches(&sha).count(), 2, "{}", walk.text());

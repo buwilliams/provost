@@ -92,9 +92,28 @@ If you maintain a test reporter, record individual jobs as `step` checks. The la
 
 To correct an unsupported pass, record the updated assessment and fix the reporter that supplied the earlier result. The previous result stays in history.
 
+### Tasks and who owns them
+
+Open **Tasks** on a Product to filter by assignee, state or linked level. Search by name or key. Select a Task to see its evidence or take the next step. The same work can be linked to multiple Features. The list shows one row for it. Finished and dropped Tasks are available using the checkbox.
+
+Use **+ Add Task** and choose the Product, an Outcome, a Release or a Feature. A Task linked directly to a Product, Outcome or Release can give the coordinator work without creating a Feature. Starting work on an active Product can use credits. Feature completion still depends on the Tasks that serve that Feature. A link to the Release or Outcome alone does not reopen all of its Features.
+
+**Needs you** is the shortcut for your open work. A required Main approval appears there. Earlier decisions and optional reviews remain available below the list. For a history of changes, open **Activity** and search for a record, a change or a reason.
+
+Open **General Tasks** on the Products screen for work outside any Product. These records stay in this installation. Mark personal work finished yourself. For advice, choose Agent and then select **Ask Agent**. That uses the default agent and can use credits. The reply completes the request for advice. The agent receives no Product token and has no authority to change the installation.
+
+In the terminal use **t** from Products for General Tasks, **a** from a Product for Tasks and **1** for Needs you. Press **r** in Needs you to include earlier decisions and optional reviews.
+
+The following commands show the Product list of Tasks and create an Outcome-linked Task.
+
+    provost needs --product library --tasks true
+    provost make --product library --kind task --outcome OUT-1 --name "Investigate slow sign-in"
+
+The coordinating Run can take several Tasks at the same time. It uses `run start --task TSK-1` for a ready Task, `run start --feature FEA-1` for a Feature pass and `run start --assignment DEV` to claim a technical investigation. An open technical assignment is available to a coordinator. Its presence alone does not launch a paid Run. The agent can raise a decision with `ask raise --assignment DEV` and the usual question fields. The evidence determines whether the investigation remains open after the answer.
+
 ### When work keeps repeating
 
-In **Needs you**, open the **Runs** row marked **Review**. Provost raises one warning when two consecutive coordinating Runs record no progress, or when two passes on a Feature keep adding at least as many Tasks or leaving at least as many open while work remains.
+In **Tasks**, open **Runs** to review the evidence. The agent owns the investigation until it needs a decision from you. Provost raises one warning when two consecutive coordinating Runs record no progress, or when two passes on a Feature keep adding at least as many Tasks or leaving at least as many open while work remains.
 
 Check the results side by side. The warning can show that both Runs crashed, for example, or name a Task still open from the earlier pass. Select a Run to see its report. Open **Provost Agent** on the warning and ask “What is keeping this from moving forward?” The Agent sees the evidence for the warning. Open a particular Run and ask there to focus on that attempt. The warning clears when the pattern ends.
 
@@ -106,7 +125,7 @@ Start with the defaults. Open **Overview → Main** to see the latest checked ve
 
 Keep credentials out of the conversation. Supply the exact monitoring address yourself if you want automatic checks. Supply the full Git commit if you need to pin a version. Leave the version blank to follow verified `main`. Enable automatic updates only if you want this installation to advance `main` when checks pass. Review any external automation triggered by a push to `main` first.
 
-One **Production** destination is ready by default. Rename it or add a destination per service, customer or region when their intended versions or health need separate tracking. Write short verification instructions without credentials. Saving a destination, advancing `main` and marking a Release met do not issue deployment commands. Deployment needs its own authorization.
+The blank **Production** destination is optional. It is excluded from health totals until configured. Rename it or add a destination per service, customer or region when their intended versions or health need separate tracking. Write short verification instructions without credentials. Saving a destination, advancing `main` and marking a Release met do not issue deployment commands. Deployment needs its own authorization.
 
 For automatic monitoring, supply a **Status URL** that answers a GET with a full Git hash and a health result. Use HTTPS or local loopback HTTP. An example response is `{"commit":"0123456789abcdef0123456789abcdef01234567","healthy":true}`. Provost checks about once a minute while the Product is active. Use a dedicated endpoint with no credentials in the address. On a different installation, review and save the address again before monitoring.
 

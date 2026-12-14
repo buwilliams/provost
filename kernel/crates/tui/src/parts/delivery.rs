@@ -118,6 +118,7 @@ fn main_branch(delivery: &Value, zone: &str, variations: Option<String>, editabl
     let mut lines = Vec::new();
     if let Some(summary) = delivery.text("main") {
         lines.push(vec![bold(summary)]);
+        if let Some(who) = assigned(delivery, "Main") { lines.push(vec![t(who)]); }
         lines.push(vec![t(delivery.s("reason"))]);
     }
     lines.push(vec![muted(delivery.s("committed"))]);
@@ -175,9 +176,16 @@ fn main_branch(delivery: &Value, zone: &str, variations: Option<String>, editabl
 }
 
 /// The same stage and controls are available from Settings → DEV.
+fn assigned(delivery: &Value, key: &str) -> Option<String> {
+    delivery.at("assignees").text(key).map(|who| match who {
+        "user" => "Needs you", "agent" => "Assigned to Agent", _ => "Assigned to Provost",
+    }.to_owned())
+}
+
 pub fn dev(delivery: &Value, zone: &str, mut items: Vec<Item>) -> Screen {
     let version = delivery.at("dev_version");
     let mut lines = vec![vec![bold(delivery.s("dev"))]];
+    if let Some(who) = assigned(delivery, "DEV") { lines.push(vec![t(who)]); }
     if let Some(address) = version.text("address") {
         lines.push(vec![t(format!("Address · {address}"))]);
     }
@@ -201,6 +209,7 @@ pub fn dev(delivery: &Value, zone: &str, mut items: Vec<Item>) -> Screen {
 }
 
 fn destination_status(destination: &Value) -> &'static str {
+    if destination.at("configured") == false { return "Not configured"; }
     match destination.s("state") {
         "healthy" => "Healthy",
         "unhealthy" => "Unhealthy",
@@ -249,6 +258,7 @@ fn production(delivery: &Value, zone: &str) -> Screen {
     let mut items = vec![Item::new("Releases").sub("releases")];
     items.extend(delivery.list("destinations").iter().map(|d| {
         let mut note = destination_status(d).to_owned();
+        if let Some(who) = assigned(delivery, &format!("Production-{}", d.s("id"))) { note.push_str(&format!(" · {who}")); }
         if let Some(commit) = d.text("commit") {
             note.push_str(&format!(" · {}", short(commit)));
         }
@@ -257,6 +267,7 @@ fn production(delivery: &Value, zone: &str) -> Screen {
     let mut screen = Screen::items("Production", items).flowing()
         .say_bits(vec![bold(delivery.s("production"))])
         .say(format!("Production checks · {status}"));
+    if delivery.s("production") == "Not configured" { screen = screen.say("Production is optional. Set it up in Delivery."); }
     if let Some(commit) = check.text("commit") {
         let when = check.whole("at_ms").map(|at| format!(" · {}", stamp_of(at, zone))).unwrap_or_default();
         screen = screen.say(format!("Tested commit · {}{when}", short(commit)));

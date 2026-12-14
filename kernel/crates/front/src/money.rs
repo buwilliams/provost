@@ -410,6 +410,7 @@ impl Front {
                 }
                 let id = draft.next_id(kind::ASK)?;
                 let ask = Ask {
+                    assignment: None,
                     id: id.clone(),
                     line: draft.line,
                     state: AskState::Open,

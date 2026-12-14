@@ -159,3 +159,14 @@ fn a_product_brought_in_with_no_place_in_his_words_is_refused_with_his_words_kep
     walk.key(KeyCode::Esc);
     assert_eq!(walk.way(), ["Products"]);
 }
+
+#[test]
+fn personal_general_task_does_not_need_a_product() {
+    let world = support::empty();
+    let mut walk = world.walk();
+    walk.keys("t1").type_text("Check home settings").keys("\n").holds().sees("GEN-1");
+    walk.open_item("Check home settings").open_item("Yes, confirm");
+    let page = world.read("/api/place");
+    assert!(page["page"]["general"][0]["finished_ms"].is_number());
+    assert_eq!(page["page"]["products"].as_array().unwrap().len(), 0);
+}

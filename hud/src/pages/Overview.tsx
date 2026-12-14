@@ -26,7 +26,7 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
   ];
   const { open, holding, to_vet } = b.needs;
   const count = needsCount(b.needs);
-  const needs = [holding && holding + " holding up work", open > holding && open - holding + " can wait", to_vet && "Product interpretation ready", b.needs.thrashing && "1 to review"].filter(Boolean).join(" · ");
+  const needs = [holding && holding + " holding up work", open > holding && open - holding + " can wait", to_vet && "Product interpretation ready", b.needs.actions?.length && b.needs.actions.length + " to review"].filter(Boolean).join(" · ");
   const copy = async () => {
     const summary = [
       page.thing.name,

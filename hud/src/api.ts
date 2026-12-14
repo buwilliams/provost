@@ -83,7 +83,7 @@ export interface Banner {
   /** `to_vet`: the page of what Provost made of a Product from a spec or brought in, while that waits for him to vet; it is no ask and is not counted. */
   /** `remote`: the open ask where a Product with no remote has one attached; "Attach a remote" goes straight there. */
   /** `thrashing`: a link to the repeated work evidence, absent when work is converging. */
-  needs: { open: number; holding: number; href: string; to_vet?: string | null; remote?: string | null; thrashing?: string | null };
+  needs: { actions?: Assignment[]; open: number; holding: number; href: string; to_vet?: string | null; remote?: string | null; thrashing?: string | null };
   spent: Spent;
   /** The Product's own budget, above its Releases'; absent when it has none. `room_cents`: it less the Product's whole spend. `nearest`: it has less room than the nearest Release's budget, or no open Release has one. */
   product_cap?: { cap_cents: Cents; room_cents: Cents; nearest: boolean } | null;
@@ -318,6 +318,7 @@ export interface FeatureRow {
 }
 
 export interface TaskRow {
+  linked?: ThingLink;
   id: Id;
   name: string;
   href: string;
@@ -403,7 +404,15 @@ export interface AgentProfiles {
   profiles: AgentProfile[];
 }
 
+export interface GeneralTask {
+  id: number;
+  action: string;
+  assignee: "user" | "agent";
+  finished_ms: number | null;
+  result: string | null;
+}
 export interface ProductsPage {
+  general?: GeneralTask[];
   /** An older kernel may omit this. An empty list means all profiles were removed. */
   profiles?: AgentProfile[];
   holding: number;
@@ -413,6 +422,7 @@ export interface ProductsPage {
 }
 
 export interface Destination {
+  configured?: boolean;
   id: string;
   name: string;
   /** Empty follows verified main. A full commit pins this destination. */
@@ -428,6 +438,7 @@ export interface Destination {
 }
 
 export interface Delivery {
+  assignees?: Record<string, Assignment["assignee"]>;
   working: string;
   committed: string;
   main: string;
@@ -1159,7 +1170,18 @@ export interface AskRow {
 }
 
 /** GET /api/needs; `detail` only when `ask` was given. */
+export interface Assignment {
+  run?: {id: string; href: string};
+  key: string;
+  scope: string;
+  links: ThingLink[];
+  action: string;
+  assignee: "user" | "provost" | "agent";
+  state: string;
+  href: string;
+}
 export interface Needs {
+  assignments?: Assignment[];
   frame: Frame;
   /** Current evidence for the repeated work warning on this line. */
   thrashing?: {

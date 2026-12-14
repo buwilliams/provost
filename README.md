@@ -24,6 +24,8 @@ Provost keeps track of the work while you're away.
 - **Provost** keeps your intent, the evidence and decisions that need you together.
 - **Agents** decide how to accomplish your goals, divide the work, build and test.
 
+Open **Tasks** to see the next step, who owns it and the work it relates to. **Needs you** shows your part. **Activity** shows what changed and why.
+
 ## Come back after dinner.
 
 Suppose you're building a reading app. You asked for one thing.

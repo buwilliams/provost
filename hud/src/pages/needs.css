@@ -60,3 +60,26 @@ form.drop.out .err{flex:0 0 100%;margin:0}
 }
 
 .needs .requests td small{display:block;white-space:normal;color:var(--ink2)}
+
+.generalTasks,.earlier{margin:14px 0;padding:12px 0;border-top:1px solid var(--ctl)}
+.generalTasks summary,.earlier summary{cursor:pointer;font-weight:600}
+.generalTasks .tools,.generalTasks article{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;overflow-wrap:anywhere}
+.generalTasks input{flex:1;min-width:180px}
+.generalTasks article p{flex-basis:100%;white-space:pre-wrap}
+.assignments .collection small,.hist small.cause{display:block;white-space:normal;font-family:inherit}
+.assignments .collection td[data-name=Task] a{white-space:normal;overflow-wrap:anywhere}
+
+.assignments select{margin:8px 16px 8px 0}
+.assignments .collection td[data-name="Linked to"]>a:empty{display:none}
+.assignments .taskLinks{display:flex;flex-wrap:wrap;gap:6px}
+.assignments .taskLinks a{padding:0;text-decoration:underline;text-underline-offset:3px}
+
+.main .assignments select{border:1px solid var(--ctl);border-radius:6px;background:var(--sur);color:inherit;font:inherit;padding:7px 10px}
+.main .assignments .collection .taskLinks{padding:13px 14px;gap:4px 10px}
+.main .assignments .collection .taskLinks a{padding:0;flex:0 0 auto}
+@media(max-width:650px){
+ #space .main .assignments .collection td>a,#space .main .assignments .collection .taskLinks{padding:4px 0}
+ .main .assignments .collection th button{font-size:12px;padding-inline:5px}
+}
+
+.main .assignments .collection td a.taskRun{display:block;padding:0 14px 6px;font-size:12px;text-decoration:underline}

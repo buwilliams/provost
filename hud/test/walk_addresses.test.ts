@@ -130,7 +130,7 @@ function frameHolds(address: string, product: boolean): void {
   expect(document.querySelectorAll("#where nav.crumbs a").length, "the breadcrumb" + at).toBeGreaterThanOrEqual(1);
   expect(clean(document.querySelector("#where nav.crumbs a")?.textContent), "the breadcrumb starts at Products" + at).toBe("Products");
   expect(document.querySelector("#rail")).toBeNull();
-  expect(document.querySelectorAll(".productnav .destination").length,at).toBe(product?8:0);
+  expect(document.querySelectorAll(".productnav .destination").length,at).toBe(product?9:0);
   expect(document.querySelectorAll(".productnav [aria-current]").length,at).toBe(product?1:0);
   expect(document.querySelector("#talk .lvb"), "the About drop-down" + at).not.toBeNull();
   expect(document.querySelector("#talk textarea"), "the many-line box" + at).not.toBeNull();
@@ -271,7 +271,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     current("Features");
     expect(document.querySelector(".configure h1")?.textContent).toBe("Change FEA-9");
     await open("/p/lantern/configure?tab=tasks");
-    current("Features");
+    current("Tasks");
     expect(window.location.pathname + window.location.search).toBe("/p/lantern?tab=tasks");
   });
 

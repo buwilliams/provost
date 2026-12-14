@@ -55,30 +55,33 @@ describe("the glance", () => {
     expect(root.textContent).not.toMatch(/thrashing|repeating work/i);
   });
 
-  it("counts repeated work once and opens the evidence from Needs you", () => {
+  it("keeps repeated work with the Agent until a decision is needed", () => {
     const evidence = "/p/lantern?tab=needs&review=runs";
     const needs = { open: 0, holding: 0, href: "/p/lantern/needs", thrashing: evidence };
     const row = productsRow({ banner: banner({ needs }) });
     render(<View data={glance([row], 0)} route={parse("/", "")} again={() => {}} />, root);
-    expect(text(".project a.need b")).toEqual(["1"]);
+    expect(text(".project a.need b")).toEqual(["0"]);
     expect(root.querySelector(".project a.need")?.getAttribute("href")).toBe(needs.href);
     expect(root.textContent).not.toMatch(/thrashing|repeating work/i);
     const overview = productPlace();
     overview.frame.banner!.needs = needs;
     render(<Whole def={product} data={overview} route={parse("/p/lantern", "")} />, root);
-    expect(root.querySelector(".productnav")?.textContent).toContain("Needs you (1)");
-    expect(root.querySelector(".requestSummary")?.textContent).toContain("Review (1)");
+    expect(root.querySelector(".productnav")?.textContent).not.toContain("Needs you (1)");
+    expect(root.querySelector(".requestSummary")).toBeNull();
     overview.frame.banner!.needs = { ...needs, open: 1, holding: 1, to_vet: "/p/lantern/brought" };
     overview.page.work.overview = { action: "needs", text: "Work is waiting for your answer." };
     render(<Whole def={product} data={overview} route={parse("/p/lantern", "")} />, root);
-    expect(root.querySelector(".productnav")?.textContent).toContain("Needs you (3)");
-    expect(text(".workStatus .btn")).toEqual(["Needs you (3)"]);
+    expect(root.querySelector(".productnav")?.textContent).toContain("Needs you (2)");
+    expect(text(".workStatus .btn")).toEqual(["Needs you (2)"]);
     expect(root.querySelector(".requestSummary")).toBeNull();
     const queue = needsRead([]);
     queue.frame.banner!.needs = needs;
-    render(<needsPage.View data={queue} route={parse("/p/lantern", "?tab=needs")} again={() => {}} />, root);
-    expect(text(".requests [data-name=Question]")).toEqual(["Agents are repeating work without making progress."]);
-    expect(root.querySelector(".requests tbody a")?.getAttribute("href")).toBe(evidence);
+    queue.assignments = [{key:"Runs", scope:"Runs", links:[], action:"Review repeated work", assignee:"agent", state:"open", href:evidence}];
+    render(<needsPage.View data={queue} route={parse("/p/lantern","?tab=needs")} again={() => {}} />,root);
+    expect(root.textContent).toContain("Nothing pending.");
+    render(<Whole def={product} data={{...overview, needs:queue}} route={parse("/p/lantern","?tab=tasks")} />,root);
+    expect(text("[data-name=Assignee]")).toEqual(["Agent"]);
+    expect(root.querySelector(".assignments tbody a")?.getAttribute("href")).toBe(evidence);
   });
 
   it("links the exact Runs behind the warning once each and preserves the variation", () => {

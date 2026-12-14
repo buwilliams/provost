@@ -144,7 +144,7 @@ fn dev_and_prod_stand_on_the_newest_commit_named_and_count_the_passes_landed_sin
     let block = deploy(&world);
     let prod = bar(&block, "prod");
     let delivery = &place(&world, None)["page"]["delivery"];
-    assert_eq!(delivery["production"], "Deployment unconfirmed");
+    assert_eq!(delivery["production"], "Not configured");
     assert_eq!(delivery["production_check"]["commit"], other);
     assert_eq!((&prod["standing"], &prod["short"], &prod["since"], dev["standing"].clone()), (&json!("red"), &json!("9c41e07a"), &Value::Null, json!("pass")), "{prod}");
     assert_eq!((&prod["checks"][0]["kind"], &prod["checks"][0]["speed_kind"], &prod["checks"][0]["passed"], &prod["checks"][0]["failed"], &prod["checks"][1]["minutes"]), (&json!("speed"), &json!("screens"), &json!(16), &json!(4), &json!(38.0)));
@@ -155,7 +155,7 @@ fn dev_and_prod_stand_on_the_newest_commit_named_and_count_the_passes_landed_sin
     let prod = bar(&block, "prod");
     assert_eq!((&prod["standing"], &prod["commit"], &prod["short"], &prod["since"], prod["checks"].as_array().unwrap().len()), (&json!("pass"), &Value::Null, &Value::Null, &Value::Null, 1), "{prod}");
     assert_eq!(marks(&block), ["none", "pass", "pass"]);
-    assert_eq!(place(&world, None)["page"]["delivery"]["production"], "Deployment unconfirmed");
+    assert_eq!(place(&world, None)["page"]["delivery"]["production"], "Not configured");
     // The commits a bar's standing names say what they are by the pass that landed them, where one did.
     assert_eq!((&bar(&block, "dev")["pass"]["loop"], &bar(&block, "dev")["pass"]["feature"], &prod["pass"]), (&json!("LOOP-4"), &json!("FEA-8"), &Value::Null));
 }

@@ -380,6 +380,9 @@ impl Task {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Task {
+    /// Direct Product, Outcome or Release link for work outside a Feature.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked: Option<ThingRef>,
     pub id: Id,
     #[serde(default = "main_line")]
     pub line: u32,
@@ -725,7 +728,7 @@ impl Finding {
     pub fn as_task(&self) -> Task {
         let first = self.text.lines().next().unwrap_or_default().trim();
         let name: String = first.chars().take(200).collect();
-        Task {
+        Task { linked: None,
             id: self.id.clone(),
             line: self.line,
             name,
@@ -902,6 +905,9 @@ impl Ask {
 /// Something that needs him.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Ask {
+    /// Technical assignment awaiting this decision. Its evidence survives the handoff.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assignment: Option<String>,
     pub id: Id,
     #[serde(default = "main_line")]
     pub line: u32,
@@ -1254,6 +1260,9 @@ pub struct PackageOf {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct Run {
+    /// Observed work claimed by this Run. Ended Runs keep the history only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assignments: Vec<String>,
     /// A provider limit delays this Run without losing its work or asking the owner.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry_at_ms: Option<Ms>,

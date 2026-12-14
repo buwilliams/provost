@@ -18,7 +18,7 @@ use support::*;
 
 #[test]
 fn the_run_commands_are_built_and_the_list_is_within_its_limit() {
-    assert_eq!(commands().len(), 68);
+    assert_eq!(commands().len(), 69);
     assert!(commands().len() <= LIST_LIMIT);
     for name in ["run start", "run report", "turn end", "wake at", "halt", "pause", "resume", "limit", "move", "token", "runs", "run", "place"] {
         assert!(provost_front::command(name).unwrap().built, "{name} is built");

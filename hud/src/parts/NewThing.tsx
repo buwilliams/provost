@@ -30,7 +30,7 @@ const ASKS: Record<NewKind, { hint: string; holder: string }> = {
 /** "A new Feature in OUT-2", "A new Task for FEA-9", "A new Outcome of Lantern". */
 function titleOf(kind: NewKind, parent: NewParent, productName: string): string {
   const first = "A new " + WORD[kind];
-  if (kind === "feature" && (parent.outcome ?? parent.release) !== undefined) return first + " in " + (parent.outcome ?? parent.release);
+  if ((kind === "feature" || kind === "task") && (parent.outcome ?? parent.release) !== undefined) return first + " in " + (parent.outcome ?? parent.release);
   if (kind === "task" && parent.features !== undefined && parent.features.length > 0) return first + " for " + parent.features.join(", ");
   return first + (kind === "task" ? " in " : " of ") + productName;
 }
@@ -51,14 +51,15 @@ export function NewThing(props: {
   productName: string;
   kind: NewKind;
   parent?: NewParent;
-  /** Where a Task is made at a list that sits under no one Feature: the Features to choose from. A Task serves a Feature. */
+  /** Outcome, Release and Feature choices for the Task link. */
   features?: { id: Id; name: string }[];
   close: () => void;
   made: (made: MadeBelow) => void;
 }) {
   const choose = props.kind === "task" && props.features !== undefined && (props.parent?.features ?? []).length === 0;
   const [feature, setFeature] = useState<Id>("");
-  const parent: NewParent = choose && feature !== "" ? { ...props.parent, features: [feature] } : (props.parent ?? {});
+  const parent: NewParent = !choose ? props.parent ?? {} : feature.startsWith("OUT-") ? { outcome: feature }
+    : feature.startsWith("REL-") ? { release: feature } : feature.startsWith("FEA-") ? { features: [feature] } : {};
   const [words, setWords] = useState("");
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -74,7 +75,7 @@ export function NewThing(props: {
       return;
     }
     if (choose && feature === "") {
-      setRefusal("A Task serves a Feature: say which.");
+      setRefusal("Choose what to link this Task to.");
       return;
     }
     const body: MakeBelow = { kind: props.kind, product: props.product, line: props.line ?? undefined, words, ...parent };
@@ -97,9 +98,10 @@ export function NewThing(props: {
       {choose && (
         <p class="for">
           <label>
-            For which Feature?{" "}
+            Link to{" "}
             <select class="in" value={feature} onChange={(e) => setFeature(e.currentTarget.value)}>
               <option value="">Choose one</option>
+              <option value="product">Product · {props.productName}</option>
               {(props.features ?? []).map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.id + " · " + row.name}

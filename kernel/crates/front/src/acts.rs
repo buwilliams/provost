@@ -332,7 +332,19 @@ pub fn make(draft: &mut Draft, input: MakeInput) -> Result<Value, Refusal> {
             Ok(shown(kind::FEATURE, &id, draft.put(kind::FEATURE, &id, &feature)?))
         }
         MakeKind::Task => {
-            refuse_others(&["features", "loop", "role"])?;
+            refuse_others(&["features", "loop", "role", "outcome", "release"])?;
+            if input.outcome.is_some() as usize + input.release.is_some() as usize + (!input.features.is_empty()) as usize > 1 {
+                return Err(Refusal::invalid("features", "Link a Task to an Outcome, a Release or one or more Features."));
+            }
+            let linked = if let Some(id) = input.outcome {
+                draft.need::<Outcome>(kind::OUTCOME, &id)?;
+                Some(ThingRef { kind: kind::OUTCOME.into(), id })
+            } else if let Some(id) = input.release {
+                draft.need::<Release>(kind::RELEASE, &id)?;
+                Some(ThingRef { kind: kind::RELEASE.into(), id })
+            } else if input.features.is_empty() && draft.command == "make" {
+                Some(ThingRef { kind: kind::PRODUCT.into(), id: the_product(draft)?.id })
+            } else { None };
             features_exist(draft, &input.features)?;
             if let Some(loop_id) = &input.loop_id {
                 draft.need::<Loop>(kind::LOOP, loop_id)?;
@@ -362,6 +374,7 @@ pub fn make(draft: &mut Draft, input: MakeInput) -> Result<Value, Refusal> {
             }
             let id = new_id(draft, kind::TASK, &input.id)?;
             let task = Task {
+                linked,
                 id: id.clone(),
                 line,
                 name,
@@ -669,6 +682,7 @@ pub fn move_thing(draft: &mut Draft, input: MoveInput) -> Result<Value, Refusal>
             if let Some(features) = &input.features {
                 features_exist(draft, features)?;
                 draft.changed(at.0, at.1, "features", Some(task.features.join(" ")), Some(features.join(" ")));
+                if !features.is_empty() { task.linked = None; }
                 task.features = features.clone();
             }
             if let Some(loop_id) = &input.loop_id {
@@ -937,6 +951,9 @@ fn task_result(draft: &mut Draft, input: TaskResultInput, to: TaskState) -> Resu
         return settle_finding(draft, &input.task, FindingState::Closed);
     }
     let mut task: Task = draft.need(kind::TASK, &input.task)?;
+    if task.state == TaskState::Running && !task.kernels() && task.run.is_some() && task.run != draft.by_run {
+        return Err(Refusal::not_allowed("Only the Run that claimed this Task may finish it."));
+    }
     if task.state == to || task.state == TaskState::Dropped {
         return Err(Refusal::stale(format!("{} is {} already", task.id, word(&task.state)), json!(task)));
     }
@@ -1186,6 +1203,11 @@ pub fn ask_raise(draft: &mut Draft, input: AskRaiseInput) -> Result<Value, Refus
         Some(name) => Some(secret_name("secret", name)?),
     };
     let default = input.default.filter(|default| !default.trim().is_empty());
+    if let Some(key) = &input.assignment {
+        if draft.all::<Ask>(kind::ASK)?.iter().any(|a| a.line == draft.line && a.assignment.as_ref() == Some(key) && a.state == AskState::Open && !a.ran_on_default) {
+            return Err(Refusal::invalid("assignment", "An open decision already covers this assignment."));
+        }
+    }
     let his = his_alone(&ask_kind);
     // A secret is given, not answered in words: no standing answer settles one.
     let settled = if ask_kind == SECRETS_KIND { None } else { standing_answer(draft, &ask_kind, thing.as_ref())? };
@@ -1217,6 +1239,7 @@ pub fn ask_raise(draft: &mut Draft, input: AskRaiseInput) -> Result<Value, Refus
         (None, false, false) => "He is asked. The work does not wait on it.".to_owned(),
     };
     let ask = Ask {
+        assignment: input.assignment,
         id: id.clone(),
         line: draft.line,
         state: if settled.is_some() { AskState::Decided } else { AskState::Open },

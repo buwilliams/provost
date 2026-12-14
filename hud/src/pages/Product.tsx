@@ -5,7 +5,6 @@ import { DeliveryDetail, deliveryTabs, isDelivery } from "./Delivery";
 import { DeliverySettings } from "./DeliverySettings";
 import { useEffect } from "preact/hooks";
 import { withLine, productTab, pageUnder, compareHref } from "../router";
-import type { Configure } from "../api";
 import { ApiError, read } from "../api";
 import type { Cost, Measures, Needs, OutcomeRow, PlaceAt, ProductMachine, ReleaseRow } from "../api";
 import { lineOf } from "../frame/page";
@@ -27,7 +26,7 @@ import { WORK } from "../frame/Mark";
 import { WorkStrip, workDot, workFact, workLoud } from "../parts/work";
 import type { Route } from "../router";
 import { MeasureTab, readMeasures } from "./Measures";
-import { NeedsTab, readNeeds } from "./Needs";
+import { NeedsTab, readNeeds, Assignments } from "./Needs";
 
 /** The Product's page; on the Deploy tab, with the variations that are ready for him to check (by line). */
 type At = PlaceAt<"product"> & {
@@ -38,7 +37,6 @@ type At = PlaceAt<"product"> & {
   measures?: Measures;
   /** On the Needs you tab: the list. */
   needs?: Needs;
-  tasks?: Configure["tasks"];
 };
 
 const PAGE = "product";
@@ -141,7 +139,7 @@ function View(props: PageProps<At>) {
   const task = useNew({
     ...making,
     kind: "task",
-    features: tab === "tasks" ? page.features.filter(f => f.status !== "dropped").map(({ id, name }) => ({ id, name })) : undefined,
+    features: tab === "tasks" ? [...page.outcomes, ...page.releases.filter(r => r.state !== "dropped"), ...page.features.filter(f => f.status !== "dropped")].map(({ id, name }) => ({ id, name })) : undefined,
   });
   // Show planning progress until the interpretation is ready to confirm in Needs you.
   const bringing = page.bring !== null && (page.bring.state === "studying" || page.bring.state === "formalizing" || page.bring.state === "could_not") ? page.bring : null;
@@ -222,15 +220,7 @@ function View(props: PageProps<At>) {
         <>
           <div class="overviewHead">
             <h1>{tab === "tasks" ? "Tasks" : "Features"}</h1>
-            <div class="tools">
-              {tab === "features" ? add.button : task.button}
-              <a class="btn sm" aria-current={tab === "features" ? "page" : undefined} href={productTab(base, "features")}>
-                Features
-              </a>
-              <a class="btn sm" aria-current={tab === "tasks" ? "page" : undefined} href={productTab(base, "tasks")}>
-                Tasks
-              </a>
-            </div>
+            <div class="tools">{tab === "features" ? add.button : task.button}</div>
           </div>
           {tab === "tasks" && task.form}
           {tab === "features" ? (
@@ -253,18 +243,7 @@ function View(props: PageProps<At>) {
               />
             </>
           ) : (
-            <Collection
-              key="tasks"
-              name="Tasks"
-              rows={props.data.tasks ?? []}
-              href={(t) => t.href}
-              columns={[
-                { title: "Key", value: (t) => t.id },
-                { title: "Task", value: (t) => t.name },
-                { title: "Features", filter: true, value: (t) => t.features.join(", ") },
-                { title: "State", value: (t) => t.state },
-              ]}
-            />
+            props.data.needs && <Assignments data={props.data.needs} />
           )}
         </>
       )}
@@ -388,8 +367,8 @@ async function readPage(route: Route): Promise<At> {
   }
   if (tab === "tasks") {
     const args = { product: route.product, line: lineOf(route) };
-    const [place, configured] = await Promise.all([read<At>("place", args), read<Configure>("configure", args)]);
-    return { ...place, tasks: configured.tasks };
+    const [place, needs] = await Promise.all([read<At>("place", args), read<Needs>("needs", { ...args, tasks: "true" })]);
+    return { ...place, needs };
   }
   if (tab === "product") {
     const [place, measures] = await Promise.all([read<At>("place", { product: route.product, line: lineOf(route) }), readMeasures(route).catch(() => undefined)]);

@@ -53,6 +53,10 @@ fn manual_promotion_checks_exact_commits_and_confirms_main_separately_from_deliv
     check(&w, &head, 4, 0);
     let d = page(&w);
     assert_eq!(d["can_promote"], true, "{d}");
+    let needs = w.owner("needs", json!({"product":"book"})).unwrap();
+    assert_eq!(needs["frame"]["banner"]["needs"]["actions"][0]["key"], "Main");
+    assert!(needs["assignments"].as_array().unwrap().iter().any(|a| a["key"] == "Main" && a["assignee"] == "user"));
+    assert_eq!(d["production"], "Not configured");
     assert_eq!(d["verified_main"], Value::Null);
     assert_eq!(w.by(&w.agent("book"), "delivery promote", json!({"commit":head})).unwrap_err().code, Code::NotAllowed);
     assert!(w.owner("delivery promote", json!({"product":"book", "commit":before})).is_err());

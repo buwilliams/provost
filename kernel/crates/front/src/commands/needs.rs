@@ -22,9 +22,10 @@ inventory::submit! {
         built: true,
         fields: &[
             PRODUCT, LINE,
+            opt("tasks", FieldType::Bool, "include Feature and kernel Tasks in the assignments"),
             opt("ask", FieldType::Id, "one ask: its detail is given too"),
         ],
-        about: "What needs him: the asks, those that hold work first; what ran on a default, for him to confirm.",
+        about: "Current assignments for you, agents and Provost, with decisions and optional reviews.",
         run,
     }
 }
@@ -74,6 +75,7 @@ struct NeedDetail {
 
 #[derive(Serialize)]
 struct Needs {
+    assignments: Vec<crate::assignments::Assignment>,
     frame: Frame,
     asks: Vec<AskRow>,
     thrashing: super::leaving::Thrashing,
@@ -106,7 +108,7 @@ fn newest_first(ask: &Ask) -> std::cmp::Reverse<(Ms, u64)> {
 
 /// The thing an ask is about and what it sits under: a Task, the Features
 /// it serves, their Outcome and Release, the Product.
-fn touches(seen: &Seen, ask: &Ask) -> Vec<ThingLink> {
+fn touches(seen: &Seen, subject: Option<&ThingRef>) -> Vec<ThingLink> {
     let rows = &seen.rows;
     let mut chain: Vec<ThingRef> = Vec::new();
     let mut add = |thing_kind: &str, id: &str| {
@@ -114,8 +116,11 @@ fn touches(seen: &Seen, ask: &Ask) -> Vec<ThingLink> {
             chain.push(ThingRef { kind: thing_kind.to_owned(), id: id.to_owned() });
         }
     };
-    if let Some(thing) = &ask.thing {
+    if let Some(thing) = subject {
         add(&thing.kind, &thing.id);
+        if let Some(link) = rows.task(&thing.id).and_then(|task| task.linked.as_ref()) {
+            add(&link.kind, &link.id);
+        }
         let features: Vec<&str> = match thing.kind.as_str() {
             kind::TASK => rows.task(&thing.id).map(|task| task.features.iter().map(String::as_str).collect()).unwrap_or_default(),
             kind::FEATURE => vec![thing.id.as_str()],
@@ -156,7 +161,7 @@ fn detail(store: &ProductStore, seen: &Seen, id: &str) -> Result<NeedDetail, Ref
     Ok(NeedDetail {
         ask: seen.ask_row(ask),
         raised: Raised { by: ask.raised_by.clone(), at_ms: ask.raised_ms, run_href: raised_by_run.map(|run| seen.page_href(&format!("run/{run}"))) },
-        touches: touches(seen, ask),
+        touches: touches(seen, ask.thing.as_ref()),
         says: words::say_rows(store, seen, &said)?,
     })
 }
@@ -168,8 +173,73 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         listed.sort_by_key(|(group, ask)| (*group, newest_first(ask)));
         let mut defaults: Vec<&Ask> = seen.rows.asks.iter().filter(|ask| to_vet(ask)).collect();
         defaults.sort_by_key(|ask| newest_first(ask));
+        use crate::assignments::{Assignment, Owner};
+        let mut assignments = Vec::new();
+        for (_, ask) in &listed {
+            if ask.state != AskState::Open { continue; }
+            let row = seen.ask_row(ask);
+            assignments.push(Assignment {
+                key: ask.id.clone(), run: None, links: touches(&seen, ask.thing.as_ref()), state: if ask.holds { "holding" } else { "open" }.into(), assignee: Owner::User,
+                scope: ask.assignment.clone().or_else(|| row.thing.map(|t| t.id)).unwrap_or_else(|| ask.kind.clone()),
+                action: ask.question.clone(), href: row.href,
+            });
+        }
+        let frame = seen.frame(&At::Product);
+        if let Some(href) = frame.banner.as_ref().and_then(|b| b.needs.to_vet.as_ref()) {
+            assignments.push(Assignment { key: "Plan".into(), run: None, links: touches(&seen, None), state: "review".into(), assignee: Owner::User, scope: "Plan".into(), action: "Review the proposed plan.".into(), href: href.clone() });
+        }
+        assignments.extend(seen.assignments.iter().cloned());
+        if seen.runs.iter().any(|r| r.line == seen.line && !r.ended() && r.unattended()) {
+            let runs = front.run_rows(store, &seen)?;
+            for run in runs.rows(|r| r.line == seen.line && !r.ended() && r.unattended())? {
+                let action = match run.warning {
+                    None => continue,
+                    Some(crate::runs::RunWarning::NotHeard) => "Wait for the machine to reconnect and reconcile its work.",
+                    Some(crate::runs::RunWarning::Stalled) => "Check for updates from the silent Run and apply the stall limit.",
+                };
+                assignments.push(Assignment {
+                    run: Some(crate::assignments::run_link(&seen, &run.id)), key: run.id,
+                    assignee: Owner::Provost, scope: "Run".into(), state: "monitoring".into(),
+                    action: action.into(), href: run.href, links: touches(&seen, None),
+                });
+            }
+        }
+        if call.flag("tasks") {
+            let work = crate::runs::LineWork::of(&seen.rows, &seen.cap_releases, seen.line, seen.now_ms);
+            let blocked = seen.hold.is_some() || seen.rows.paused_at(seen.now_ms) || seen.room().short().is_some();
+            for feature in work.free.iter().chain(&work.his).chain(&work.stopped).chain(&work.paused) {
+                if seen.rows.open_tasks(&feature.id).next().is_some() { continue; }
+                let active = seen.rows.loops.iter().filter(|pass| pass.feature.as_ref() == Some(&feature.id) && pass.landed_ms.is_none())
+                    .filter_map(|pass| pass.run.as_deref()).find(|id| seen.runs.iter().any(|r| !r.ended() && r.id == *id));
+                assignments.push(Assignment {
+                    key: feature.id.clone(), run: active.map(|id| crate::assignments::run_link(&seen, id)), assignee: Owner::Agent,
+                    links: touches(&seen, Some(&ThingRef { kind: kind::FEATURE.into(), id: feature.id.clone() })),
+                    scope: feature.id.clone(), action: format!("Complete {}", feature.name),
+                    state: if blocked || !work.free.iter().any(|f| f.id == feature.id) { "blocked" }
+                        else if active.is_some() { "running" } else { "ready" }.into(),
+                    href: seen.href_of(kind::FEATURE, &feature.id),
+                });
+            }
+            let waiting: std::collections::HashSet<_> = seen.rows.asks.iter()
+                .filter(|a| a.line == seen.line && a.holds && a.state == AskState::Open && !a.ran_on_default)
+                .filter_map(|a| a.assignment.as_deref()).collect();
+            assignments.extend(seen.rows.tasks.iter().filter(|t| !waiting.contains(t.id.as_str())).map(|task| Assignment {
+                key: task.id.clone(),
+                run: task.run.as_deref().map(|id| crate::assignments::run_link(&seen, id)),
+                links: touches(&seen, Some(&ThingRef { kind: kind::TASK.into(), id: task.id.clone() })).into_iter().filter(|link| link.kind != kind::TASK).collect(),
+                assignee: if task.kernels() { Owner::Provost } else { Owner::Agent },
+                scope: task.features.join(", "),
+                state: if task.state == provost_model::TaskState::Ready && !task.kernels() &&
+                    (blocked || !crate::runs::agent_task_ready(&seen.rows, &seen.cap_releases, &work, seen.line, seen.now_ms, task)) {
+                    "blocked".into()
+                } else { crate::acts::word(&task.state) },
+                action: task.name.clone(),
+                href: seen.href_of(kind::TASK, &task.id),
+            }));
+        }
         Ok(Needs {
-            frame: seen.frame(&At::Product),
+            assignments,
+            frame,
             thrashing: seen.thrashing().clone(),
             asks: listed.into_iter().map(|(_, ask)| seen.ask_row(ask)).collect(),
             vet: Vet {

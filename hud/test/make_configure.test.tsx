@@ -351,12 +351,12 @@ describe("Configure", () => {
     expect(text("form.nf h3")).toEqual(["A new Task in Lantern"]);
     put("form.nf textarea", "Put the newest page first in the list, not second.");
     await tick();
-    // A Task serves a Feature: with none chosen nothing is sent. Every Feature that is not dropped is offered: a Task on a done one sets it building again.
+    // Choose a link before sending. Every Feature that is not dropped is offered: a Task on a done one sets it building again.
     press("Start it");
     await tick();
-    expect(text("form.nf .err")).toEqual(["A Task serves a Feature: say which."]);
+    expect(text("form.nf .err")).toEqual(["Choose what to link this Task to."]);
     expect(sent(calls)).toEqual([]);
-    expect([...root.querySelectorAll<HTMLOptionElement>("form.nf select option")].map((option) => option.value)).toEqual(["", "FEA-8", "FEA-9", "FEA-11"]);
+    expect([...root.querySelectorAll<HTMLOptionElement>("form.nf select option")].map((option) => option.value)).toEqual(["", "product", ...data.page.outcomes.map(o => o.id), ...data.page.releases.filter(r => r.state !== "dropped").map(r => r.id), "FEA-8", "FEA-9", "FEA-11"]);
     put("form.nf select", "FEA-9", "change");
     await tick();
     press("Start it");

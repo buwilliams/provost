@@ -21,6 +21,7 @@ inventory::submit! {
             req("question", FieldType::Text, "one short, plain-language question for the owner to answer"),
             opt("default", FieldType::Text, "what is done if he does not answer"),
             opt("means", FieldType::Text, "brief context, trade-offs and the effect of the decision. Leave logs in the Run"),
+            opt("assignment", FieldType::Text, "the Agent assignment key from needs that requires this decision"),
             opt("thing", FieldType::Id, "the one thing it is about"),
             opt("secret", FieldType::Text, "for the kind secrets: the name of the secret asked for, such as MAIL_KEY"),
         ],
@@ -30,6 +31,19 @@ inventory::submit! {
 }
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
-    let input: AskRaiseInput = call.parse()?;
-    front.change(call, |draft| acts::ask_raise(draft, input))
+    let mut input: AskRaiseInput = call.parse()?;
+    front.change(call, |draft| {
+        if let Some(key) = &input.assignment {
+            let seen = crate::frame::Seen::now(front, draft.store(), draft.line)?;
+            if let Some(task) = seen.rows.task(key).filter(|t| t.open() && crate::lines::in_scope(&seen.rows, seen.line, t)) {
+                if input.thing.as_ref().is_some_and(|t| t != key) {
+                    return Err(Refusal::invalid("thing", "A Task handoff names the Task itself."));
+                }
+                input.thing = Some(task.id.clone());
+            } else if !seen.assignments.iter().any(|assignment| assignment.key == *key && assignment.assignee == crate::assignments::Owner::Agent) {
+                return Err(Refusal::invalid("assignment", "Choose an open Agent assignment from provost needs."));
+            }
+        }
+        acts::ask_raise(draft, input)
+    })
 }

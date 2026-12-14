@@ -101,6 +101,10 @@ impl NewThing {
         if !self.open {
             return None;
         }
+        if self.choose() && self.feature.is_none() {
+            let choices = self.features.iter().flatten().map(|(id, name)| crate::pages::Item::new(format!("{id} · {name}")).act(self.act(&format!("for:{id}")))).collect();
+            return Some(Screen::items("Link Task to", choices));
+        }
         let (hint, holder) = asks(self.kind);
         let mut field = Field::new("Your words", self.id()).hint(holder);
         if self.kind != "task" {
@@ -145,7 +149,7 @@ impl NewThing {
                     return Some(Vec::new());
                 }
                 if self.choose() && self.feature.is_none() {
-                    self.refusal = Some("A Task serves a Feature: say which.".to_owned());
+                    self.refusal = Some("Choose what to link this Task to.".to_owned());
                     return Some(Vec::new());
                 }
                 let mut body = json!({ "kind": self.kind, "product": product, "words": self.words.text() });
@@ -156,7 +160,9 @@ impl NewThing {
                     body[field] = value.clone();
                 }
                 if let (true, Some(feature)) = (self.choose(), &self.feature) {
-                    body["features"] = json!([feature]);
+                    if feature.starts_with("OUT-") { body["outcome"] = json!(feature); }
+                    else if feature.starts_with("REL-") { body["release"] = json!(feature); }
+                    else if feature != "product" { body["features"] = json!([feature]); }
                 }
                 self.busy = true;
                 self.refusal = None;
@@ -233,7 +239,7 @@ mod tests {
         new.press("new:task:open", Some("lantern"));
         new.text("new:task").unwrap().set("Mend the order");
         new.press("new:task:send", Some("lantern"));
-        assert_eq!(new.refusal.as_deref(), Some("A Task serves a Feature: say which."));
+        assert_eq!(new.refusal.as_deref(), Some("Choose what to link this Task to."));
         new.press("new:task:for:FEA-9", Some("lantern"));
         let sent = new.press("new:task:send", Some("lantern")).unwrap();
         assert_eq!(sent, [Effect::Change { tag: "new:task".to_owned(), name: "make".to_owned(), body: json!({ "kind": "task", "product": "lantern", "words": "Mend the order", "features": ["FEA-9"] }) }]);

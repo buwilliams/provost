@@ -54,8 +54,6 @@ function items({ asks, vet, frame }: Needs): Item[] {
         break;
     }
   }
-  const evidence = frame.banner?.needs.thrashing;
-  if (evidence) rows.push({ key: "Runs", question: "Agents are repeating work without making progress.", scope: name, impact: "Review", href: evidence });
   if (vet.brought) rows.push({ key: "Product", question: "Confirm what Provost made of " + name, scope: name, impact: "To confirm", href: vet.brought.href });
   for (const row of vet.defaults) rows.push(question(row, "To confirm"));
   for (const { line, thing, href } of vet.variations) {
@@ -76,38 +74,66 @@ export function NeedsTab(props: { data: Needs; route: Route; again: () => void }
   return <Queue {...props} />;
 }
 
+const owners = { user: "You", provost: "Provost", agent: "Agent" };
+
+export function Assignments({ data, mine = false }: { data: Needs; mine?: boolean }) {
+  const [closed, setClosed] = useState(false);
+  const [level, setLevel] = useState("");
+  const available = (data.assignments ?? []).filter(row => !mine || row.assignee === "user");
+  const done = (state: string) => state === "finished" || state === "dropped";
+  const rows = available.filter(row => (closed || !done(row.state)) && (!level ||
+    (level === "product" ? row.links.every(t => t.kind === "product") : row.links.some(t => t.kind === level))));
+  const reviews = new Map(data.asks.map(a => [a.id, a.attempt_review]));
+  return <div class="assignments">
+    {!mine && <select class="in" aria-label="Linked level" value={level} onChange={e => setLevel(e.currentTarget.value)}>
+      <option value="">All levels</option>
+      {["Product","Outcome","Release","Feature"].map(name => <option value={name.toLowerCase()}>{name}</option>)}
+    </select>}
+    {!mine && available.some(row => done(row.state)) && <label class="fine">
+      <input type="checkbox" checked={closed} onChange={e => setClosed(e.currentTarget.checked)} /> Include finished and dropped Tasks
+    </label>}
+    {!rows.length ? <p class="fine none">{mine ? "Nothing pending." : level ? "No matching Tasks." : "No open Tasks."}</p> :
+      <Collection name={mine ? "Needs you" : "Tasks"} rows={rows} rowKey={r => r.key} href={r => r.href} initial={-1}
+        columns={[
+          { title: "Key", value: r => r.key },
+          { title: "Task", filter: "search", filterLabel: "tasks and links", value: r => [r.key, r.action, ...r.links.flatMap(t => [t.id,t.name])].join(" "),
+            sortValue: r => r.action, display: r => {
+              const review = reviews.get(r.key);
+              return <>{questionPreview(r.action)}{review && <small>{reviewSummary(review)}</small>}</>;
+            } },
+          { title: "Assignee", value: r => owners[r.assignee], filter: !mine,
+            action: r => r.run && <a class="taskRun" href={r.run.href}>{r.run.id}</a> },
+          { title: "Linked to", value: r => r.links.map(t => t.kind + " " + t.id + " " + t.name).join(" "),
+            display: r => r.links.length ? "" : r.scope,
+            action: r => <span class="taskLinks">{r.links.filter(t => r.links.length === 1 || t.kind !== "product").map(t =>
+              <a key={t.id} href={t.href} title={t.name}>{t.kind === "product" ? "Product" : t.id}</a>)}</span> },
+          { title: "State", filter: true, value: r => r.state === "holding" ? "Holding up work" : r.state },
+        ]} />}
+  </div>;
+}
+
 function Queue(props: { data: Needs; route: Route }) {
   const { frame } = props.data;
   const banner = frame.banner;
   const record = banner && recordWords(banner.record, frame.zone);
-  const rows = items(props.data);
+  const current = props.data.assignments !== undefined;
+  const rows = items(props.data).filter(r => !current || (r.key !== "Product" && ["For later", "Dismissed", "To confirm"].includes(r.impact)));
+  const [earlier, setEarlier] = useState(false);
   // Preserve old confirmation links, including when the tab is already open.
   const settled = useContext(Settled);
   const [confirmationLink, setConfirmationLink] = useState(0);
   useLayoutEffect(() => {
     if (!settled || location.hash !== "#" + TO_CONFIRM) return;
+    setEarlier(true);
     setConfirmationLink((n) => n + 1);
     history.replaceState(history.state, "", location.pathname + location.search);
   });
-  return (
-    <div class="needs">
-      <div class="overviewHead">
-        <h1>Needs you</h1>
-      </div>
-      {record?.loud && banner && (
-        <p class="err recalert" role="alert">
-          {record.text}{" "}
-          <a class="go" href={pageUnder(banner.product.href, "history")}>
-            {banner.record.state === "remote_moved" ? "See both ends and rule which stands" : "See the record's history"}
-          </a>
-        </p>
-      )}
-      {rows.length === 0 ? (
+  const reviews = rows.length === 0 ? (
         <p class="fine none">Nothing pending.</p>
       ) : (
         <Collection
           key={confirmationLink}
-          name="Needs you"
+          name={current ? "Optional reviews" : "Needs you"}
           tableClass="requests"
           rows={rows}
           href={(r) => r.href}
@@ -134,7 +160,26 @@ function Queue(props: { data: Needs; route: Route }) {
             },
           ]}
         />
+      );
+  return (
+    <div class="needs">
+      <div class="overviewHead">
+        <h1>Needs you</h1>
+      </div>
+      {current && <Assignments data={props.data} mine />}
+
+      {!current && record?.loud && banner && (
+        <p class="err recalert" role="alert">
+          {record.text}{" "}
+          <a class="go" href={pageUnder(banner.product.href, "history")}>
+            {banner.record.state === "remote_moved" ? "See both ends and rule which stands" : "See the record's history"}
+          </a>
+        </p>
       )}
+      {current ? rows.length > 0 && <details open={earlier} class="earlier">
+        <summary>Optional reviews and earlier decisions ({rows.length})</summary>
+        {reviews}
+      </details> : reviews}
     </div>
   );
 }

@@ -116,8 +116,8 @@ fn scope(row: &Value, product: &str) -> String {
 fn entries<'a>(cx: &'a Cx) -> Vec<Entry<'a>> {
     let mut rows = Vec::new();
     let mut add_reviews = |name: &str, needs: &'a Value, brought: Option<&'a str>| {
-        if let Some(href) = needs.text("thrashing") {
-            rows.push(Entry { key: "Runs", question: "Agents are repeating work without making progress.".to_owned(), scope: name.to_owned(), impact: Impact::Review, href });
+        for item in needs.list("actions") {
+            rows.push(Entry { key: item.s("key"), question: item.s("action").into(), scope: name.to_owned(), impact: Impact::Review, href: item.s("href") });
         }
         if let Some(href) = brought {
             rows.push(Entry { key: "Product", question: format!("Confirm what Provost made of {name}"), scope: name.to_owned(), impact: Impact::Confirm, href });
@@ -165,6 +165,10 @@ fn entries<'a>(cx: &'a Cx) -> Vec<Entry<'a>> {
 pub(super) fn list(cx: &Cx, sub: &str) -> Screen {
     let view = Place::parse(sub);
     let mut rows = entries(cx);
+    let all = view.q("optional").is_some();
+    let optional = |r: &Entry| matches!(r.impact, Impact::Later | Impact::Dismissed | Impact::Confirm) && r.key != "Product";
+    let has_reviews = rows.iter().any(optional);
+    if !all { rows.retain(|r| !optional(r)); }
     let impact = view.q("impact");
     let scope = view.q("scope");
     let sort = view.q("sort");
@@ -215,10 +219,17 @@ pub(super) fn list(cx: &Cx, sub: &str) -> Screen {
     if let Some(href) = cx.data.at("vet").at("changes").text("href") {
         screen = screen.act(LetterAct::new(Letter::C, "Changes", Press::go("Changes", href)));
     }
+    if has_reviews || all {
+        let label = if all { "Pending" } else { "Reviews" };
+        screen = screen.act(LetterAct::new(Letter::R, label, Press::act(label, if all { "pending" } else { "reviews" })));
+    }
     screen
 }
 
 pub(super) fn selection(act: &str) -> Option<Vec<Effect>> {
+    if act == "reviews" || act == "pending" {
+        return Some(vec![Effect::ListView(if act == "reviews" { "needs:list?optional=yes" } else { "needs:list" }.into())]);
+    }
     act.starts_with("needs:list").then(|| vec![Effect::Back, Effect::ListView(act.to_owned())])
 }
 
@@ -283,12 +294,47 @@ fn repeated_work(cx: &Cx) -> Screen {
     if writable { screen.tab(Tab::Agent(AgentContext::RepeatedWork)) } else { screen }
 }
 
+fn tasks(cx: &Cx, sub: &str) -> Screen {
+    let view = Place::parse(sub);
+    let all = view.q("all").is_some();
+    let rows = cx.data.list("assignments");
+    let show = |label: &str, query: &str| Item::new(label).sub(format!("tasks?{query}"));
+    if sub == "tasks:filter" {
+        let mut filters = vec![show("All open Tasks", ""), show("You", "who=user"), show("Agent", "who=agent"), show("Provost", "who=provost"), show("Include finished and dropped", "all=1")];
+        for kind in ["product", "outcome", "release", "feature"] {
+            filters.push(show(&format!("Linked to {kind}"), &format!("link={kind}")));
+        }
+        return Screen::items("Filter Tasks", filters);
+    }
+    let mut items = Vec::new();
+    for row in rows {
+        if (!all && matches!(row.s("state"), "finished" | "dropped")) || view.q("who").is_some_and(|w| row.s("assignee") != w) { continue; }
+        let links = row.list("links");
+        if view.q("link").is_some_and(|kind| if kind == "product" { links.iter().any(|t| t.s("kind") != kind) } else { !links.iter().any(|t| t.s("kind") == kind) }) { continue; }
+        let owner = match row.s("assignee") { "user" => "You", "provost" => "Provost", _ => "Agent" };
+        let linked = links.iter().filter(|t| links.len() == 1 || t.s("kind") != "product").map(|t| t.s("id")).collect::<Vec<_>>().join(", ");
+        let run = row.at("run").text("id").map(|id| format!(" · {id}")).unwrap_or_default();
+        items.push(Item::new(format!("{owner} · {}{run} · {}", row.s("key"), preview(row.s("action")))).note(format!("{} · {linked}", row.s("state"))).go(row.s("href")));
+    }
+    let empty = items.is_empty();
+    let mut screen = Screen::items("Tasks", items).flowing()
+        .act(LetterAct::new(Letter::F, "Filter", Press::sub("Filter", "tasks:filter")));
+    if empty { screen = screen.say("No matching Tasks."); }
+    if let Some(id) = &cx.place.product {
+        screen = screen.act(LetterAct::new(Letter::A, "Manage Tasks", Press::go("Manage Tasks", super::configure::tab_href(id, "tasks", cx.place.line))))
+            .act(LetterAct::new(Letter::C, "Activity", Press::go("Activity", crate::place::page_under(cx.frame.at("banner").at("product").s("href"), "history"))));
+    }
+    screen
+}
+
 impl Page for Needs {
     fn read(&self, place: &Place) -> Vec<Ask> {
-        vec![Ask::of("needs").at(place)]
+        let read = Ask::of("needs").at(place);
+        vec![if place.q("tab") == Some("tasks") { read.with("tasks", true) } else { read }]
     }
 
     fn screen(&self, cx: &Cx, sub: &str) -> Option<Screen> {
+        if cx.place.q("tab") == Some("tasks") { return Some(tasks(cx, sub)); }
         if sub.is_empty() && (cx.place.q("review") == Some("runs") || cx.place.hash == "thrashing") {
             return Some(repeated_work(cx));
         }

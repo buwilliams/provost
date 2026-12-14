@@ -105,7 +105,7 @@ fn lay(rows: &mut Rows, item: &LoadItem, when: Ms) {
                     since_ms: when,
                     made_ms: when,
                 }),
-                MakeKind::Task => rows.tasks.push(Task {
+                MakeKind::Task => rows.tasks.push(Task { linked: None,
                     id,
                     line: 1,
                     name: make.name.clone(),
@@ -196,6 +196,7 @@ fn lay(rows: &mut Rows, item: &LoadItem, when: Ms) {
             commit: check.commit.clone(),
         }),
         LoadItem::AskRaise(ask) => rows.asks.push(Ask {
+            assignment: None,
             id: ask.id.clone().unwrap(),
             line: 1,
             state: AskState::Open,

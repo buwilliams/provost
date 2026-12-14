@@ -53,7 +53,7 @@ function View(props: PageProps<At>) {
           <span class="in-of" title={thing.open && page.features.length > 0 ? "It holds \u201cdone\u201d on " + page.features.map((feature) => feature.id).join(", ") + ", until it is finished or dropped with a reason." : undefined}>
             Task &middot;{" "}
             {page.features.length === 0
-              ? "of no Feature"
+              ? thing.linked ? <a href={thing.linked.href}>{thing.linked.name}</a> : "of no Feature"
               : page.features.map((feature, i) => (
                   <>
                     {i === 0 ? "of " : i === page.features.length - 1 ? " and " : ", "}

@@ -130,7 +130,7 @@ export function estimateWords(estimate: Estimate): { figure: string | null; appr
 
 /** Open asks, a plan to confirm, and at most one live warning about repeated work. */
 export function needsCount(needs: Banner["needs"]): number {
-  return needs.open + Number(!!needs.to_vet) + Number(!!needs.thrashing);
+  return needs.open + Number(!!needs.to_vet) + (needs.actions?.length ?? 0);
 }
 
 export function needWords(open: number, holding: number): string {

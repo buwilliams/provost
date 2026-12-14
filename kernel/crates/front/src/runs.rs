@@ -897,6 +897,7 @@ pub fn make_run(draft: &mut Draft, new: NewRun) -> Result<Run, Refusal> {
     let subscription = draft.store().record().copy().product_wide::<provost_model::Product>(kind::PRODUCT)?
         .into_iter().max_by_key(|row| row.n).is_some_and(|row| !row.value.billing.is_metered());
     let run = Run {
+        assignments: Vec::new(),
         retry_at_ms: None,
         id: id.clone(),
         kind: new.kind,
@@ -1244,7 +1245,9 @@ impl<'a> LineWork<'a> {
         let due = past_due(releases, now_ms);
         // An ask holds the thing it names: a Feature, or every Feature of the Release it names.
         // What Provost itself told him is reached stops the work by the money and the date, not as an ask.
-        let names = |thing: &provost_model::ThingRef, feature: &Feature| thing.id == feature.id || feature.release.as_deref() == Some(thing.id.as_str());
+        let names = |thing: &provost_model::ThingRef, feature: &Feature| thing.id == feature.id || feature.release.as_deref() == Some(thing.id.as_str())
+            || feature.outcome.as_deref() == Some(thing.id.as_str())
+            || (thing.kind == kind::TASK && rows.task(&thing.id).is_some_and(|t| t.features.contains(&feature.id)));
         let held = |feature: &Feature| rows.asks.iter().any(|ask| ask.state == AskState::Open && ask.holds && !ask.ran_on_default && ask.kind != crate::money::ASK_REACHED && ask.thing.as_ref().is_some_and(|thing| names(thing, feature)));
         let mut work = LineWork { free: Vec::new(), his: Vec::new(), stopped: Vec::new(), paused: Vec::new() };
         for feature in rows.features.iter().filter(|feature| matches!(feature.status, FeatureStatus::Planned | FeatureStatus::Building) && feature_in_scope(rows, line, feature)) {
@@ -1268,10 +1271,14 @@ impl<'a> LineWork<'a> {
 /// his holds, is of a Release whose date is reached. Work of another Release goes on.
 pub(crate) fn due_stops<'a>(rows: &Rows, releases: &'a [Release], line: u32, now_ms: Ms) -> Option<&'a Release> {
     let work = LineWork::of(rows, releases, line, now_ms);
-    if !work.free.is_empty() {
+    if !work.free.is_empty() || rows.tasks.iter().any(|t| standalone_ready(rows, releases, line, now_ms, t)) {
         return None;
     }
-    let first = work.stopped.first()?.release.clone()?;
+    let first = work.stopped.first().and_then(|f| f.release.clone()).or_else(|| {
+        let due = past_due(releases, now_ms);
+        rows.tasks.iter().filter(|t| t.line == line && t.state == TaskState::Ready && crate::lines::in_scope(rows, line, t))
+            .filter_map(|t| t.linked.as_ref()).find(|l| due.iter().any(|r| r.id == l.id)).map(|l| l.id.clone())
+    })?;
     releases.iter().find(|release| release.id == first)
 }
 
@@ -1339,6 +1346,28 @@ impl SessionHistory {
     }
 }
 
+pub(crate) fn agent_task_ready(rows: &Rows, releases: &[Release], work: &LineWork, line: u32, now: Ms, task: &Task) -> bool {
+    task.state == TaskState::Ready && !task.kernels() && !rows.work_paused(&task.id, now)
+        && !variation_paused(rows, line, now)
+        && !rows.asks.iter().any(|a| a.holds && !a.ran_on_default && a.state == AskState::Open && a.thing.as_ref().is_some_and(|t| t.id == task.id))
+        && if task.features.is_empty() {
+            standalone_ready(rows, releases, line, now, task)
+        } else {
+            task.features.iter().all(|id| work.free.iter().any(|f| f.id == *id))
+        }
+}
+
+/// Explicitly linked Tasks get coordinator time without a synthetic Feature.
+/// Old imports and kernel jobs retain their existing scheduling rules.
+pub(crate) fn standalone_ready(rows: &Rows, releases: &[Release], line: u32, now: Ms, task: &Task) -> bool {
+    let Some(link) = &task.linked else { return false };
+    task.line == line && task.state == TaskState::Ready && !task.kernels() && crate::lines::in_scope(rows, line, task)
+        && !rows.paused_here(&link.id, now) && !variation_paused(rows, line, now)
+        && !past_due(releases, now).iter().any(|r| r.id == link.id)
+        && !rows.asks.iter().any(|ask| ask.holds && !ask.ran_on_default && ask.state == AskState::Open
+            && ask.thing.as_ref().is_some_and(|t| t.id == task.id || t == link))
+}
+
 impl Owed {
     /// `releases`: the main line's, whose dates are the Product's whichever line asks.
     pub fn of(store: &ProductStore, rows: &Rows, releases: &[Release], runs: &[Run], line: u32, now_ms: Ms) -> Result<Owed, Refusal> {
@@ -1349,7 +1378,7 @@ impl Owed {
         let work = LineWork::of(rows, releases, line, now_ms);
         // A landing, its undoing, a DEV put up or taken down: Provost's own jobs at his press, each still to be started.
         let jobs = rows.tasks.iter().filter(|task| task.kernels() && task.state == TaskState::Ready && !job_paused(rows, task, now_ms)).count();
-        Owed { ready: work.free.len() + jobs, his: work.his.len(), stopped: work.stopped.len(), paused: work.paused.len(), idle_sessions: history.idle_sessions, last_end_ms: history.last_end_ms }
+        Owed { ready: work.free.len() + jobs + rows.tasks.iter().filter(|t| standalone_ready(rows, releases, line, now_ms, t)).count(), his: work.his.len(), stopped: work.stopped.len(), paused: work.paused.len(), idle_sessions: history.idle_sessions, last_end_ms: history.last_end_ms }
     }
 
     /// Whether a session is owed to the line: a Feature left to work that nothing holds, or a job of the kernel's own.
@@ -1383,7 +1412,8 @@ fn variation_paused(rows: &Rows, line: u32, now: Ms) -> bool {
 }
 
 pub(crate) fn job_paused(rows: &Rows, task: &Task, now: Ms) -> bool {
-    !lowers_spend(Some(task)) && (task.features.iter().any(|feature| scoped_pause(rows, feature, now))
+    !lowers_spend(Some(task)) && (task.linked.as_ref().is_some_and(|link| rows.paused_here(&link.id, now))
+        || task.features.iter().any(|feature| scoped_pause(rows, feature, now))
         || variation_paused(rows, task.line, now)
         || task.lands.is_some_and(|from| variation_paused(rows, from, now)))
 }
@@ -1419,6 +1449,7 @@ fn planning_pause(seen: &Seen, run: &Run) -> bool {
     if assigned { return false; }
     let work = LineWork::of(rows, &seen.cap_releases, run.line, now);
     !work.paused.is_empty() && work.free.is_empty()
+        && !rows.tasks.iter().any(|t| standalone_ready(rows, &seen.cap_releases, run.line, now, t))
         && !rows.tasks.iter().any(|t| t.kernels() && t.state == TaskState::Ready && !job_paused(rows, t, now))
 }
 
@@ -1864,7 +1895,10 @@ impl RunRows<'_> {
             features: {
                 let mut taken = Vec::new();
                 let open = self.seen.rows.loops.iter().filter(|pass| run.kind == RunKind::Coordinating && !run.ended() && pass.landed_ms.is_none() && pass.run.as_deref() == Some(run.id.as_str()));
-                for feature in open.filter_map(|pass| pass.feature.as_deref()) {
+                let claimed = self.seen.rows.tasks.iter()
+                    .filter(|task| run.kind == RunKind::Coordinating && !run.ended() && task.state == TaskState::Running && task.run.as_ref() == Some(&run.id))
+                    .flat_map(|task| task.features.iter().map(String::as_str));
+                for feature in open.filter_map(|pass| pass.feature.as_deref()).chain(claimed) {
                     if !taken.iter().any(|link: &Link| link.id == feature) {
                         taken.extend(self.thing_link(run.line, kind::FEATURE, feature)?);
                     }
@@ -1946,8 +1980,9 @@ impl RunRows<'_> {
         let mut features = std::collections::BTreeMap::new();
         for run in active {
             let open = rows.loops.iter().filter(|pass| pass.run.as_ref() == Some(&run.id) && pass.landed_ms.is_none()).filter_map(|pass| pass.feature.as_ref());
-            let task = run.task.as_deref().and_then(|id| rows.task(id));
-            for id in open.chain(task.into_iter().flat_map(|task| &task.features)) {
+            let claimed = rows.tasks.iter().filter(|task| run.task.as_ref() == Some(&task.id)
+                || (task.state == TaskState::Running && task.run.as_ref() == Some(&run.id)));
+            for id in open.chain(claimed.flat_map(|task| &task.features)) {
                 features.entry(id.as_str()).or_insert_with(std::collections::BTreeSet::new).insert(run.id.as_str());
             }
         }

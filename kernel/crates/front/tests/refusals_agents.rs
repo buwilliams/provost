@@ -41,7 +41,7 @@ fn a_refusal_names_the_rule_it_broke_and_what_would_be_accepted() {
         ("loop land", json!({ "loop": pass, "commit": "89abcdef0123456789abcdef0123456789abcdef" }), "stale", "a pass lands once, so leave it as it is"),
         ("loop land", json!({ "loop": "LOOP-99" }), "not_found", "`provost place --thing <a Feature>` its Tasks and passes"),
         ("run start", json!({}), "invalid", "`--feature <id>`"),
-        ("run start", json!({ "task": "TSK-1" }), "invalid", "take its Feature, `provost run start --feature FEA-1`"),
+        ("run start", json!({ "task": "TSK-5" }), "stale", "Choose a ready Task on this line with no holds"),
         ("run start", json!({ "feature": "FEA-1", "role": "builder" }), "invalid", "it is `provost run start --feature <id>` and nothing more"),
         ("make", json!({ "kind": "task", "name": "The stone", "features": ["FEA-1"], "words": "Make it skip" }), "not_allowed", "`--cause <the id of his words, such as SAY-12, or why>`"),
         ("make", json!({ "kind": "chore", "name": "The stone" }), "invalid", "product, outcome, release, feature, task or variation"),

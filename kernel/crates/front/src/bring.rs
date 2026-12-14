@@ -169,6 +169,7 @@ fn held_now(store: &ProductStore) -> Result<bool, Refusal> {
 /// (A Product that merely has no remote raises no ask: its page says so in one quiet line.)
 pub fn checked_out_ask(id: &str, line: u32, product: &provost_model::Product, now_ms: Ms) -> Ask {
     Ask {
+        assignment: None,
         id: id.to_owned(),
         line,
         state: AskState::Open,
@@ -346,6 +347,7 @@ fn could_not(draft: &mut Draft, before: &Bring, why: String) -> Result<(), Refus
     if !waits {
         let id = draft.next_id(kind::ASK)?;
         let ask = Ask {
+            assignment: None,
             id: id.clone(),
             line: draft.line,
             state: AskState::Open,

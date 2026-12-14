@@ -1,6 +1,6 @@
 import { useContext, useState, useEffect } from "preact/hooks";
 import { change, read } from "../api";
-import type { Made, PlaceAt, ProductsRow, ShutRow } from "../api";
+import type { GeneralTask, Made, PlaceAt, ProductsRow, ShutRow } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
 import { Creations } from "../frame/Drafts";
 import { needsCount } from "../format";
@@ -45,6 +45,42 @@ export function loudWords(row: ProductsRow): string[] {
   return said;
 }
 
+function General({ rows, again }: { rows: GeneralTask[]; again: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [words, setWords] = useState("");
+  const [assignee, setAssignee] = useState("user");
+  const [error, setError] = useState("");
+  const mine = rows.filter(row => row.assignee === "user" && row.finished_ms === null).length;
+  async function send(body: object) {
+    setBusy(true);
+    setError("");
+    try {
+      await change("general", body);
+      if ("words" in body) setWords("");
+      again();
+    } catch (e) { setError(String(e)); }
+    finally { setBusy(false); }
+  }
+  return <details class="generalTasks">
+    <summary>General Tasks{mine > 0 && <strong> · Needs you ({mine})</strong>}</summary>
+    <form class="tools" onSubmit={e => { e.preventDefault(); void send({action:"add", words, assignee}); }}>
+      <input class="in" aria-label="General Task" placeholder="Work outside any Product" value={words} maxLength={2000} onInput={e => setWords(e.currentTarget.value)} />
+      <select class="in" aria-label="Assignee" value={assignee} onChange={e => setAssignee(e.currentTarget.value)}>
+        <option value="user">You</option><option value="agent">Agent advice</option>
+      </select>
+      <button class="btn sm" disabled={busy || !words.trim()}>Add Task</button>
+    </form>
+    {error && <p class="err" role="alert">{error}</p>}
+    {rows.map(r => <article key={r.id}>
+      <strong>GEN-{r.id} · {r.assignee === "user" ? "You" : "Agent"}</strong> {r.action}{" "}
+      {r.finished_ms !== null ? <p>{r.result}</p> : <button class="btn sm" disabled={busy}
+        onClick={() => send({action:r.assignee === "user" ? "finish" : "consult", number:r.id})}>
+        {r.assignee === "user" ? "Mark finished" : "Ask Agent (uses credits)"}
+      </button>}
+    </article>)}
+  </details>;
+}
+
 function Row({ row, zone }: { row: ProductsRow; zone: string }) {
   const needs = row.banner.needs;
   const total = needsCount(needs);
@@ -75,7 +111,7 @@ function Row({ row, zone }: { row: ProductsRow; zone: string }) {
       <a class="metric need" href={needs.to_vet && total === 1 ? needs.to_vet : needs.href}>
         <small>Needs you</small>
         <b class={total ? "warn" : ""}>{total}</b>
-        <div>{needs.holding ? needs.holding + " holding up work" : needs.to_vet ? "1 to confirm" : needs.thrashing ? "1 to review" : needs.open ? "Can wait" : "Nothing pending"}</div>
+        <div>{needs.holding ? needs.holding + " holding up work" : needs.to_vet ? "1 to confirm" : needs.actions?.length ? needs.actions.length + " to review" : needs.open ? "Can wait" : "Nothing pending"}</div>
         {total > 0 && <p>Review →</p>}
       </a>
       {(mark || update || bring) && (
@@ -194,6 +230,7 @@ function View(props: PageProps<Glance>) {
           </button>
         </div>
       </div>
+      <General rows={page.general ?? []} again={props.again} />
       {!form && total === 0 && <p class="lede">There is no Product yet. Make the first one with &ldquo;+ New Product&rdquo;.</p>}
       {form === "new" && <NewProduct profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
       {form === "in" && <BringIn profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}

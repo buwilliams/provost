@@ -54,6 +54,10 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         if found.ended() {
             return Err(Refusal::stale(format!("{turn} has ended"), json!(found)));
         }
+        if state == TurnState::NeedsHim && !draft.all::<provost_model::Ask>(kind::ASK)?.iter().any(|ask|
+            ask.line == found.line && ask.state == provost_model::AskState::Open && !ask.ran_on_default) {
+            return Err(Refusal::invalid("state", "Raise the decision with provost ask raise before waiting for the user. For a technical blocker record a Task and report the next step."));
+        }
         let said = TurnSaid { state, note };
         let before = found.said.as_ref().map(|said| crate::acts::word(&said.state));
         draft.changed(kind::RUN, &turn, "said", before, Some(crate::acts::word(&said.state)));

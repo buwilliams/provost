@@ -45,62 +45,65 @@ pub(crate) fn verified(rows: &Rows, line: u32, now: Ms, commit: &str, latest: bo
         })
 }
 
+#[derive(Clone)]
 pub(crate) struct Status {
+    pub owner: Option<crate::assignments::Owner>,
     pub summary: String,
     pub reason: String,
     pub eligible: bool,
 }
 
-fn held(summary: &str, reason: &str) -> Status {
-    Status { summary: summary.into(), reason: reason.into(), eligible: false }
+fn held(owner: Option<crate::assignments::Owner>, summary: &str, reason: &str) -> Status {
+    Status { owner, summary: summary.into(), reason: reason.into(), eligible: false }
 }
 
 pub(crate) fn status(store: &ProductStore, seen: &Seen, primary: bool, branch: Option<&str>) -> Status {
+    use crate::assignments::Owner::*;
     if !primary {
-        return held("Variation", "Compare this variation with its parent. Only the Product’s selected line can update main.");
+        return held(None, "Variation", "Compare this variation with its parent. Only the Product’s selected line can update main.");
     }
     let Some(code) = seen.code_comparison() else {
-        return held("Awaiting code", "No working commit has been confirmed yet.");
+        return held(None, "Awaiting code", "No working commit has been confirmed yet.");
     };
     if seen.vet.stale {
-        return held("Unconfirmed", "Waiting for a fresh comparison with main.");
+        return held(Some(Provost), "Unconfirmed", "Waiting for a fresh comparison with main.");
     }
     let tested = verified(&seen.rows, seen.line, seen.now_ms, &code.tip, true);
     if code.main_tip.as_ref() == Some(&code.tip) {
         return if verified(&seen.rows, seen.line, seen.now_ms, &code.tip, false) {
-            held("Verified", "The tested version is on main.")
+            held(None, "Verified", "The tested version is on main.")
         } else {
-            held("Checks needed", "The working commit is on main. A passing full PROD suite for this exact commit is needed to verify it.")
+            held(Some(Agent), "Checks needed", "The working commit is on main. A passing full PROD suite for this exact commit is needed to verify it.")
         };
     }
     if branch.is_none() || branch == Some("main") || store.code_talk().is_none() || store.writable().is_err() {
-        return held("Read only", "This kernel cannot update the repository.");
+        return held(None, "Read only", "This kernel cannot update the repository.");
     }
     if code.main_tip.is_some() && !code.includes_main {
-        return held("Main has changed", "Bring main into the working branch and test the combined result before updating main.");
+        return held(Some(Agent), "Main has changed", "Bring main into the working branch and test the combined result before updating main.");
     }
     if seen.rows.paused_at(seen.now_ms) || seen.hold.is_some() {
-        return held("Paused", "Start the Product to continue delivery.");
+        return held(None, "Paused", "Start the Product to continue delivery.");
     }
     if !crate::release::reviewed(store).unwrap_or(false) {
-        return held("Review the plan", "Confirm the imported plan before updating main.");
+        return held(None, "Review the plan", "Confirm the imported plan before updating main.");
     }
     if !tested {
         let summary = match (code.base.as_deref(), code.ahead) {
-            (Some("main"), Some(n)) if n > 0 => format!("{n} ahead · checks needed"),
+            (Some("main"), Some(n)) if n > 0 => format!("{n} awaiting verification"),
             _ => "Checks needed".into(),
         };
-        return held(&summary, "Run the full release checks on the latest working commit and record the PROD result with its full commit ID.");
+        return held(Some(Agent), &summary, "Run the full release checks on the latest working commit and record the PROD result with its full commit ID.");
     }
     if seen.destinations.automatic && seen.destinations.promoted.as_ref() == Some(&code.tip) {
-        return held("Review needed", "Main moved away from this version. Switch to approval in Delivery to restore it, or test a new version.");
+        return held(Some(User), "Review needed", "Main moved away from this version. Switch to approval in Delivery to restore it, or test a new version.");
     }
     let reason = if seen.destinations.automatic {
         "Checks passed. Provost will update main automatically."
     } else {
         "Checks passed. Approve this version to update main. Deployment is a separate decision."
     };
-    Status { summary: if seen.destinations.automatic { "Ready to update" } else { "Ready for approval" }.into(), reason: reason.into(), eligible: true }
+    Status { owner: Some(if seen.destinations.automatic { Provost } else { User }), summary: if seen.destinations.automatic { "Ready to update" } else { "Ready for approval" }.into(), reason: reason.into(), eligible: true }
 }
 
 fn approve(front: &Front, call: &Call) -> Result<Value, Refusal> {

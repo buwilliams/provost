@@ -43,8 +43,8 @@ inventory::submit! {
             opt("agent_model", FieldType::Text, "the Product's model name for new sessions, set by the owner"),
             opt("agent_command", FieldType::Text, "a new Product: the command that coding agent is started by, a program's name or its path; with none, the tool's own"),
             opt("take_over", FieldType::Bool, "a Product whose remote already carries a record held by another Provost: take it over"),
-            opt("outcome", FieldType::Id, "a Feature's Outcome"),
-            opt("release", FieldType::Id, "a Feature's Release"),
+            opt("outcome", FieldType::Id, "a Feature or Task's Outcome"),
+            opt("release", FieldType::Id, "a Feature or Task's Release"),
             opt("starts", FieldType::Day, "the day a Release starts"),
             opt("due", FieldType::Day, "the day a Release is due"),
             opt("cap_cents", FieldType::Number, "a Release's cap, in whole cents"),
@@ -90,10 +90,6 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 fields.insert("name".to_owned(), json!(name));
             }
             let input: MakeInput = serde_json::from_value(Value::Object(fields)).map_err(|error| crate::path::bad_shape(&error))?;
-            // He navigates by the tree: a Task of his that served no Feature would be on no page of it, and could still be started.
-            if call.caller == Caller::Owner && call.text("kind") == Some("task") && input.features.is_empty() {
-                return Err(Refusal::invalid("features", "A Task serves a Feature: say which"));
-            }
             let answer = front.change(call, |draft| {
                 // A Release's dates and its cap are his, made as much as changed: a worker's token sets none.
                 if call.text("kind") == Some("release") && (input.starts.is_some() || input.due.is_some() || input.cap_cents.is_some()) {

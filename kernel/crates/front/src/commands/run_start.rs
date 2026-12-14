@@ -1,7 +1,8 @@
 //! `run start`: an agent takes a Feature (`--feature`): the Feature is
 //! building, a pass over it is open, and the answer is the Feature's agent package.
 //! No run is made for it: the line's coordinating session works its
-//! Features directly or with agents of its own. With `--task`, one of the
+//! Features directly or with agents of its own. It may also claim several
+//! Tasks or technical investigations. With `--task`, one of the
 //! kernel's own jobs (a landing, its undoing, a DEV put up or taken down)
 //! is started: taken by the session that calls, else given a run of its
 //! own, in state waiting, which the runner starts. The kernel's own parts
@@ -25,19 +26,57 @@ inventory::submit! {
         fields: &[
             PRODUCT,
             opt("feature", FieldType::Id, "the Feature the caller takes: planned or building"),
-            opt("task", FieldType::Id, "one of Provost's own jobs, ready: a landing, its undoing, or a DEV put up or taken down"),
+            opt("task", FieldType::Id, "a ready Task for this session or a kernel job"),
+            opt("assignment", FieldType::Text, "claim an Agent assignment from needs for this coordinating Run"),
             opt("role", FieldType::Text, "its role; the Task's own with none"),
             opt("docs", FieldType::Json, "other documents its agent package is to hold whole: a list of names"),
             opt("kind", FieldType::Text, "worker; the kernel's own parts may say coordinating, study or formalize"),
             opt("woke", FieldType::Text, "a coordinating turn: what woke it"),
             LINE,
         ],
-        about: "Takes a Feature: it is building, a pass over it opens, and the answer is {feature, loop, package}, the agent package Provost hands its agent. With `task`, starts one of Provost's own jobs: the session that calls takes it, and from anyone else a run of its own is made for it.",
+        about: "Takes a Feature: it is building, a pass over it opens, and the answer is {feature, loop, package}, the agent package Provost hands its agent. Coordinators claim a ready Task with `task` or a technical assignment with `assignment`. Each Run may hold several claims. A kernel job can also have a Run of its own.",
         run,
     }
 }
 
+fn coordinator(draft: &crate::Draft) -> Result<Run, Refusal> {
+    let id = draft.by_run.as_deref().ok_or_else(|| Refusal::not_allowed("Only the active coordinator can claim Agent work."))?;
+    let run = crate::runs::find_run(draft, id)?;
+    if run.kind != RunKind::Coordinating || run.ended() || run.line != draft.line {
+        return Err(Refusal::not_allowed("Claim work in the coordinating Run on this line."));
+    }
+    Ok(run)
+}
+
+fn allow_claim(draft: &crate::Draft, rows: &provost_model::Rows, releases: &[provost_model::Release]) -> Result<(), Refusal> {
+    let limit: Option<provost_model::StretchLimit> = draft.all(kind::LIMIT)?.pop();
+    let cap = crate::devs::product_cap(draft.store().record().copy())?;
+    if rows.paused_at(draft.now_ms) || crate::runs::open_hold(draft)?.is_some()
+        || crate::runs::Room::of(&rows.costs, releases, cap, limit.as_ref(), draft.now_ms).short().is_some() {
+        return Err(Refusal::invalid("task", "Work is paused, held or at its spending limit."));
+    }
+    Ok(())
+}
+
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
+    if let Some(key) = call.text("assignment") {
+        if ["feature", "task", "kind", "woke", "role", "docs"].iter().any(|f| call.input.contains_key(*f)) {
+            return Err(Refusal::invalid("assignment", "Claim one assignment at a time."));
+        }
+        return front.change(call, |draft| {
+            let mut session = coordinator(draft)?;
+            let seen = crate::frame::Seen::now(front, draft.store(), draft.line)?;
+            let item = seen.assignments.iter().find(|a| a.key == key && a.assignee == crate::assignments::Owner::Agent && a.state == "open")
+                .ok_or_else(|| Refusal::invalid("assignment", "Choose an open Agent assignment from provost needs."))?;
+            allow_claim(draft, &seen.rows, &seen.cap_releases)?;
+            session.assignments.push(key.into());
+            draft.put(kind::RUN, &session.id, &session)?;
+            let mut claimed = item.clone();
+            claimed.state = "running".into();
+            claimed.run = Some(crate::assignments::run_link(&seen, &session.id));
+            Ok(json!({"kind":kind::RUN,"id":session.id,"assignment":claimed}))
+        });
+    }
     // The two runs that bring a Product in are the kernel's own to start, like a coordinating turn.
     let brings_in = match call.text("kind") {
         Some("study") => Some(RunKind::Study),
@@ -106,7 +145,19 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             }
             let id = call.text("task").ok_or_else(|| Refusal::invalid("feature", "which Feature is taken? `--feature <id>`; or `--task <id>` for a landing or a DEV"))?;
             let mut task: Task = draft.need(kind::TASK, id)?;
-            // An agent works a Feature, and a Task is what it records there: no run is started for one (item 192).
+            if !task.kernels() && draft.by_run.is_some() {
+                let session = coordinator(draft)?;
+                let rows = draft.rows()?;
+                let releases = crate::devs::main_releases(draft.store().record().copy(), &rows.lines)?;
+                allow_claim(draft, &rows, &releases)?;
+                let work = crate::runs::LineWork::of(&rows, &releases, draft.line, draft.now_ms);
+                if !crate::runs::agent_task_ready(&rows, &releases, &work, draft.line, draft.now_ms, &task) {
+                    return Err(Refusal::stale("Choose a ready Task on this line with no holds.", json!(task)));
+                }
+                nowhere_to_land(draft, "task", id)?;
+                crate::acts::task_take(draft, &mut task, &session.id)?;
+                return Ok(json!({ "kind":kind::RUN, "id":session.id, "task":task }));
+            }
             if !task.kernels() {
                 let of = task.features.first().map(|feature| format!(": take its Feature, `provost run start --feature {feature}`")).unwrap_or_default();
                 return Err(Refusal::invalid_because("task", "not_a_job", format!("{id} is a note of work owed on its Feature, and no run is started for a Task{of}")));

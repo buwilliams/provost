@@ -196,7 +196,7 @@ fn the_other_reads_answer_in_the_contracts_shapes() {
     let lantern = json!({ "product": "lantern" });
 
     let needs = read(&world, "needs", lantern.clone());
-    assert_keys("needs", &needs, &["frame", "asks", "thrashing", "vet"]);
+    assert_keys("needs", &needs, &["frame", "assignments", "asks", "thrashing", "vet"]);
     assert_frame(&needs["frame"]);
     assert_each("asks", &needs["asks"], &ASK_ROW);
     assert_keys("needs.vet", &needs["vet"], &["defaults", "changes", "variations", "brought"]);

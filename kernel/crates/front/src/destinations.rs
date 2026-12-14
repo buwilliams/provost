@@ -103,6 +103,7 @@ impl Settings {
 
 #[derive(Serialize)]
 pub(crate) struct DestinationRow {
+    pub configured: bool,
     pub id: String,
     pub name: String,
     pub version: String,
@@ -117,6 +118,11 @@ pub(crate) struct DestinationRow {
 }
 
 impl Destination {
+    pub(crate) fn configured(&self) -> bool {
+        self.id != "production" || self.plan.name != "Production" || !self.plan.version.is_empty()
+            || !self.plan.instructions.is_empty() || !self.plan.status_url.is_empty() || self.report.is_some()
+    }
+
     fn row(&self, home: &str, now: Ms, verified_main: Option<&str>) -> DestinationRow {
         let desired = if self.plan.version.is_empty() { verified_main } else { Some(self.plan.version.as_str()) };
         let restored = !self.plan.status_url.is_empty() && self.status_home.as_deref() != Some(home);
@@ -131,6 +137,7 @@ impl Destination {
             Some(_) => "healthy",
         };
         DestinationRow {
+            configured: self.configured(),
             id: self.id.clone(),
             name: self.plan.name.clone(),
             version: self.plan.version.clone(),

@@ -122,7 +122,6 @@ function changeHref(address: string, n: number): string {
 }
 
 function activitySummary(row: HistoryRow): string {
-  if (row.cause) return oneLine(causeWords(row.cause), 85);
   const [change] = row.changed;
   if (!change) return oneLine(didWords(row.command), 85);
   if (row.changed.length > 1) return oneLine(didWords(row.command) + " · " + row.changed.length + " changes", 85);
@@ -158,7 +157,9 @@ function Row(props: { row: HistoryRow; zone: string; frame: Frame; href: string;
             {row.cause ? <span class="cause">{causeWords(row.cause)}</span> : row.changed.length === 0 && didWords(row.command)}
           </>
         ) : (
-          <a href={props.href}>{activitySummary(row)}</a>
+          <a href={props.href}>{activitySummary(row)}{" "}
+            {row.cause && <small class="cause">{oneLine(causeWords(row.cause), 120)}</small>}
+          </a>
         )}
       </td>
       <td data-name="Who" class="q">
@@ -417,7 +418,8 @@ function View(props: PageProps<History>) {
             href={(r) => changeHref(address, r.n)}
             columns={[
               { title: "When", value: (r) => r.at_ms },
-              { title: "Activity", value: activitySummary },
+              { title: "Activity", filter: "search", filterLabel: "changes and reasons", sortValue: activitySummary,
+                value: (r) => [activitySummary(r), r.cause, didWords(r.command), ...r.things.flatMap(t => [t.id, t.name]), ...r.changed.flatMap(c => [c.field, c.from, c.to])].join(" ") },
               { title: "Who", filter: true, filterLabel: "actors", value: (r) => whoWords(r.who) },
               { title: "Type", filter: true, filterLabel: "types", value: (r) => activityType(r.command) },
               {

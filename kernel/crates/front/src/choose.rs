@@ -342,7 +342,7 @@ fn documents_that_differ(store: &ProductStore, one: u32, other: u32) -> Result<V
 
 fn kernel_task(draft: &mut Draft, role: &str, lands: u32, name: String, text: String, features: Vec<Id>) -> Result<Task, Refusal> {
     let id = draft.next_id(kind::TASK)?;
-    let task = Task {
+    let task = Task { linked: None,
         id: id.clone(),
         line: draft.line,
         name,
@@ -767,6 +767,7 @@ pub(crate) fn task_parked(draft: &mut Draft, task: &Task) -> Result<(), Refusal>
     };
     let id = draft.next_id(kind::ASK)?;
     let ask = Ask {
+        assignment: None,
         id: id.clone(),
         line: draft.line,
         state: AskState::Open,

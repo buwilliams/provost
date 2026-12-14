@@ -187,7 +187,7 @@ fn configure_is_a_menu_of_the_seven_and_every_screen_under_it_is_one_level() {
         assert_eq!(walk.app.address(), "/p/lantern/configure?tab=tasks");
         walk.sees(" 1 TSK-").sees_no("15 Tasks.");
         walk.keys("9");
-        assert!(said(walk).contains("A Task is a note of something owed on a Feature; the Feature is done only when none is open."), "{}", walk.text());
+        assert!(said(walk).contains("Link a Task to the Product, an Outcome, a Release or a Feature."), "{}", walk.text());
         walk.keys("<");
         open_row(walk, "TSK-1");
         walk.holds();

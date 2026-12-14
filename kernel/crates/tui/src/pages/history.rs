@@ -158,8 +158,17 @@ fn things_of(row: &Value) -> Vec<&Value> {
 
 /// One change as a row of the list: its number and what was done, then who and when.
 fn change_row(row: &Value, zone: &str, at: bool) -> Item {
-    let words = format!("{} {}", row.i("n"), did_words(row.s("command")));
-    Item::bits(vec![if at { bold(words) } else { t(words) }]).note(format!("{} · {}", stamp_of(row.i("at_ms"), zone), who_words(row.at("who")))).sub(format!("change:{}", row.i("n")))
+    let mut words = format!("{} {} · {}", row.i("n"), did_words(row.s("command")), who_words(row.at("who")));
+    if let Some(thing) = things_of(row).first() {
+        words.push_str(&format!(" · {}", thing.s("id")));
+    }
+    if let [change] = row.list("changed") {
+        words.push_str(&format!(" · {} {} → {}", change.s("field"), change.text("from").unwrap_or("–"), change.text("to").unwrap_or("–")));
+    }
+    if let Some(reason) = row.text("cause").filter(|s| !s.is_empty()) {
+        words.push_str(&format!(" · {}", cause_words(reason)));
+    }
+    Item::bits(vec![if at { bold(words) } else { t(words) }]).note(stamp_of(row.i("at_ms"), zone)).sub(format!("change:{}", row.i("n")))
 }
 
 impl History {

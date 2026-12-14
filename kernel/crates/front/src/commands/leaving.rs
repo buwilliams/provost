@@ -327,20 +327,13 @@ pub(crate) struct Standing<'a> {
 }
 
 impl Standing<'_> {
-    fn last_turn(&self) -> Option<TurnState> {
-        let coordinating = &self.work.coordinating;
-        if coordinating.at_work.is_some() { None } else { coordinating.last.as_ref().and_then(|last| last.turn) }
-    }
-
-    /// Something of his is waited on: an open ask that holds work, or a session that ended saying what is left
-    /// needs him with nothing else owed.
     fn waits(&self) -> bool {
-        self.holding > 0 || (self.last_turn() == Some(TurnState::NeedsHim) && !self.work.owed.any())
+        self.holding > 0
     }
 
     /// Everything that is left holds on him: nothing is owed that Provost starts itself.
     fn waits_wholly(&self) -> bool {
-        !self.work.owed.any() && (self.holding > 0 || self.last_turn() == Some(TurnState::NeedsHim))
+        !self.work.owed.any() && self.waits()
     }
 
     /// Something stands in the way of every new unattended run.

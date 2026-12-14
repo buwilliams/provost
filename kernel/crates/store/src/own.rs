@@ -156,6 +156,10 @@ pub enum SignIn {
 }
 
 const SHAPE: &str = "
+CREATE TABLE IF NOT EXISTS general_task (
+  id INTEGER PRIMARY KEY, request TEXT NOT NULL UNIQUE, action TEXT NOT NULL, assignee TEXT NOT NULL,
+  result TEXT, finished_ms INTEGER
+);
 CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS agent_profile (
     id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, command TEXT NOT NULL);
@@ -301,7 +305,32 @@ fn put_password(tx: &rusqlite::Transaction, hash: &str, now_ms: Ms) -> Result<()
     Ok(())
 }
 
+#[derive(Serialize)]
+pub struct GeneralTask {
+    pub id: i64,
+    pub action: String,
+    pub assignee: String,
+    pub result: Option<String>,
+    pub finished_ms: Option<Ms>,
+}
+
 impl Own {
+    pub fn general_tasks(&self) -> Result<Vec<GeneralTask>, StoreError> {
+        let mut stmt = self.db.prepare("SELECT id,action,assignee,result,finished_ms FROM general_task ORDER BY finished_ms IS NOT NULL, id DESC")?;
+        let tasks = stmt.query_map([], |r| Ok(GeneralTask { id:r.get(0)?, action:r.get(1)?, assignee:r.get(2)?, result:r.get(3)?, finished_ms:r.get(4)? }))?;
+        Ok(tasks.collect::<Result<_,_>>()?)
+    }
+
+    pub fn add_general(&self, key: &str, action: &str, assignee: &str) -> Result<i64, StoreError> {
+        self.db.execute("INSERT OR IGNORE INTO general_task (request,action,assignee) VALUES (?1,?2,?3)", params![key,action,assignee])?;
+        Ok(self.db.query_row("SELECT id FROM general_task WHERE request=?1", [key], |r| r.get(0))?)
+    }
+
+    pub fn settle_general(&self, id: i64, result: &str, now: Ms) -> Result<(), StoreError> {
+        self.db.execute("UPDATE general_task SET result=?2,finished_ms=?3 WHERE id=?1 AND finished_ms IS NULL", params![id,result,now])?;
+        Ok(())
+    }
+
     /// Opens the database, making it and adding what its shape lacks.
     pub fn open(path: &Path) -> Result<Own, StoreError> {
         let db = Connection::open(path)?;

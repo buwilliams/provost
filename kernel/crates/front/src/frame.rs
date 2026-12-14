@@ -100,6 +100,8 @@ pub struct BannerProduct {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct BannerNeeds {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<crate::assignments::Assignment>,
     /// A live warning links to its evidence. It does not create or count as an ask.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thrashing: Option<String>,
@@ -338,6 +340,8 @@ pub struct FeatureRow {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TaskRow {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub linked: Option<ThingLink>,
     pub id: Id,
     pub name: String,
     pub href: String,
@@ -547,7 +551,8 @@ pub struct Seen {
     pub agent: AgentShown,
     /// The kernel's list of agent tools, its default first.
     pub(crate) tools: Vec<crate::tools::Tool>,
-    record: RecordState,
+    pub(crate) record: RecordState,
+    pub(crate) assignments: Vec<crate::assignments::Assignment>,
     /// The line's changes and what is known of its DEV; empty for a moment that is past.
     pub(crate) vet: Vet,
     /// The rows of the line an Outcome's or a Feature's variation in view was
@@ -627,6 +632,7 @@ impl Seen {
                 }
             }
         }
+        seen.assignments = crate::assignments::collect(store, &seen);
         Ok(seen)
     }
 
@@ -718,6 +724,7 @@ impl Seen {
                 settings
             },
             record: store.record_state(),
+            assignments: vec![],
             vet: Vet::default(),
             banner_rows,
             of_names,
@@ -977,7 +984,7 @@ impl Seen {
             velocity,
             pace,
             estimate,
-            needs: BannerNeeds { thrashing, open: counted.open, holding: counted.holding, href: self.page_href("needs"), to_vet: self.bring_to_vet.then(|| crate::bring::href(self)), remote: self.remote_ask() },
+            needs: BannerNeeds { actions: self.assignments.iter().filter(|i| i.assignee == crate::assignments::Owner::User).cloned().collect(), thrashing, open: counted.open, holding: counted.holding, href: self.page_href("needs"), to_vet: self.bring_to_vet.then(|| crate::bring::href(self)), remote: self.remote_ask() },
             spent: self.spent_of(rows),
             last_loop_cents: self.last_loop_cents(),
             record: self.record.clone(),
@@ -1379,6 +1386,7 @@ impl Seen {
     pub fn task_row(&self, task: &Task) -> TaskRow {
         let in_loop = self.loop_of(task);
         TaskRow {
+            linked: task.linked.as_ref().map(|t| crate::words::thing_link(self, t)),
             id: task.id.clone(),
             name: task.name.clone(),
             href: self.href_of(kind::TASK, &task.id),

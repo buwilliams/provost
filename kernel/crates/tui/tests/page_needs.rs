@@ -11,6 +11,8 @@ fn one_list_prioritizes_work_and_keeps_confirmations_and_changes_reachable() {
     support::at_both(&world, |walk| {
         walk.keys("21").holds();
         assert_eq!((walk.app.address(), walk.line_one().as_str()), ("/p/lantern/needs", "Products > Lantern > Needs you"));
+        walk.sees_no("ASK-2").sees("r Reviews");
+        walk.keys("r");
         let lines = walk.lines();
         let at = lines.iter().position(|line| line.starts_with(" 1 ASK-1 ! The Release 'Later'")).expect("blocking question");
         assert!(lines[at + 1].starts_with(" 2 ASK-2 To confirm · Is a follower"), "{}", walk.text());
@@ -26,7 +28,7 @@ fn one_list_prioritizes_work_and_keeps_confirmations_and_changes_reachable() {
 fn sort_and_filter_survive_opening_a_matching_question() {
     let world = support::lantern();
     support::at_both(&world, |walk| {
-        walk.keys("21s").open_item("Question").holds().sees(" 1 ASK-2 To confirm");
+        walk.keys("21rs").open_item("Question").holds().sees(" 1 ASK-2 To confirm");
         walk.keys("f").open_item("Holding up work").holds().sees(" 1 ASK-1 !").sees_no("ASK-2");
         walk.keys("1<").holds().sees(" 1 ASK-1 !").sees_no("ASK-2");
         walk.keys("f").open_item("All impacts").sees(" 1 ASK-2 To confirm");
@@ -55,7 +57,7 @@ fn long_questions_stay_on_one_row_and_full_text_is_available_from_the_detail() {
 fn a_row_opens_what_it_names_and_esc_comes_back_exactly_one_level() {
     let world = support::lantern();
     let mut walk = world.phone();
-    walk.keys("21");
+    walk.keys("21r");
     for (item, address) in [("The Release 'Later'", "/p/lantern/needs/ASK-1"), ("Is a follower told", "/p/lantern/needs/ASK-2")] {
         walk.open_item(item);
         assert_eq!(walk.app.address(), address);
@@ -72,7 +74,7 @@ fn what_he_put_off_is_listed_for_later_and_an_answer_takes_its_row_off_the_list(
     let world = support::lantern();
     world.his_ok("/api/park", json!({ "product": "lantern", "ask": "ASK-1" }));
     let mut walk = world.phone();
-    walk.keys("21").holds();
+    walk.keys("21r").holds();
     walk.sees(" 1 ASK-2 To confirm").sees(" 2 ASK-1 For later").sees_no("ASK-1 !");
     assert!(walk.lines().iter().any(|line| line.starts_with(" 2 ASK-1 For later · The Release")), "put off, it is not marked as pausing work\n{}", walk.text());
     // The default kept elsewhere: the list, read again as he comes back to it, has the row no more.
@@ -98,7 +100,7 @@ fn bringing_back_a_question_reorders_it_by_impact() {
     let world = support::lantern();
     world.his_ok("/api/park", json!({ "product": "lantern", "ask": "ASK-1" }));
     let mut walk = world.phone();
-    walk.keys("21").holds();
+    walk.keys("21r").holds();
     walk.sees("For later").sees_no("Pauses work");
     // A question brought back in the browser pauses work again.
     world.his_ok("/api/park", json!({ "product": "lantern", "ask": "ASK-1", "back": true }));
@@ -119,4 +121,18 @@ fn what_pauses_work_is_marked_loud_and_its_question_is_in_the_terminals_own_colo
         assert!(mark != Color::Reset && bold, "the mark is loud\n{}", walk.text());
         assert_eq!(walk.ink_of("The Release 'Later'"), (Color::Reset, false), "the question is plain\n{}", walk.text());
     }
+}
+
+#[test]
+fn tasks_open_with_all_assignees_and_offer_product_level_creation() {
+    let world = support::lantern();
+    let mut walk = world.walk();
+    walk.keys("2a").holds().sees("Agent").sees("You").sees("Manage Tasks");
+    assert_eq!(walk.app.address(), "/p/lantern?tab=tasks");
+    walk.keys("f").open_item("You").sees("ASK-1").sees_no("TSK-");
+    walk.keys("<<a").holds().sees("Tasks");
+    walk.keys("a").holds().sees("Link Task to").sees("OUT-1").sees("REL-1").sees("FEA-");
+    walk.open_item("product · Lantern").type_text("Check the home screen").keys("\n");
+    let tasks = world.read("/api/needs?product=lantern&tasks=true");
+    assert!(tasks["assignments"].as_array().unwrap().iter().any(|item| item["action"] == "Check the home screen" && item["links"][0]["kind"] == "product"));
 }

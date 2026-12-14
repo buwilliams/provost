@@ -291,7 +291,7 @@ impl Place {
         }
         let product = Some(segments[1].as_str());
         match segments.len() {
-            2 if get("tab") == Some("needs") => route(RouteName::Needs, product, None, None),
+            2 if matches!(get("tab"), Some("needs" | "tasks")) => route(RouteName::Needs, product, None, None),
             2 => route(RouteName::Product, product, None, None),
             3 if segments[2] == "leaving" && hash == "thrashing" => route(RouteName::Needs, product, None, None),
             3 => {

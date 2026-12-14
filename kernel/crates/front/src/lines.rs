@@ -82,7 +82,7 @@ pub fn in_scope(rows: &Rows, line: u32, task: &Task) -> bool {
     }
     match rows.lines.iter().find(|known| known.n == line).and_then(|known| known.of.as_ref()) {
         Some(of) if of.kind == kind::FEATURE => task.features.contains(&of.id),
-        Some(of) if of.kind == kind::OUTCOME => task.features.iter().filter_map(|id| rows.feature(id)).any(|feature| feature.outcome.as_deref() == Some(of.id.as_str())),
+        Some(of) if of.kind == kind::OUTCOME => task.linked.as_ref() == Some(of) || task.features.iter().filter_map(|id| rows.feature(id)).any(|feature| feature.outcome.as_deref() == Some(of.id.as_str())),
         _ => true,
     }
 }

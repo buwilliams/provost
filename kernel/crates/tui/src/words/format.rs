@@ -143,7 +143,7 @@ pub fn estimate_words(estimate: &Value) -> EstimateWords {
 }
 
 pub fn needs_count(needs: &Value) -> i64 {
-    needs.i("open") + i64::from(needs.has("to_vet")) + i64::from(needs.has("thrashing"))
+    needs.i("open") + i64::from(needs.has("to_vet")) + needs.list("actions").len() as i64
 }
 
 pub fn need_words(open: i64, holding: i64) -> String {

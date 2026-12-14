@@ -325,6 +325,7 @@ impl Product {
         let mut screen = Screen::menu(named, items);
         screen.refusal = self.refusal.clone().or_else(|| self.claude.refused().map(str::to_owned));
         let screen = self.acts(cx, screen, &href).act(LetterAct::new(Letter::T, "Features", Press::sub("Features", "features")));
+        let screen = screen.act(LetterAct::new(Letter::A, "Tasks", Press::go("Tasks", crate::place::with_query(&href, &[("tab", Some("tasks".into()))]))));
         let screen = screen.say(format!("Features · {completed} of {} done", features.len()));
         delivery::overview(screen, page.at("delivery"))
     }
@@ -598,6 +599,14 @@ impl Page for Product {
         let page = cx.data.at("page");
         let name = page.at("thing").s("name");
         let href = cx.frame.at("banner").at("product").text("href").map_or_else(|| cx.place.path().to_owned(), str::to_owned);
+        if sub.is_empty() {
+            match cx.place.q("tab") {
+                Some(part @ ("main" | "production")) => return self.delivery.screen(cx, part, &href),
+                Some("delivery") => return self.delivery.screen(cx, "settings", &href),
+                Some("dev") => return Some(self.dev(cx, &href)),
+                _ => (),
+            }
+        }
         if sub == "delivery:working" {
             return Some(delivery::working(page, page.get("delivery")?, &self.attempts));
         }

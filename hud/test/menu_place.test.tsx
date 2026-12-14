@@ -50,7 +50,7 @@ describe("breadcrumb navigation", () => {
     await tick();
     expect(links()).toEqual([
       "/p/lantern", "/p/lantern?tab=needs", "/p/lantern?tab=outcomes", "/p/lantern?tab=releases",
-      "/p/lantern?tab=features", "/p/lantern?tab=runs", "/p/lantern/history", "/p/lantern?tab=settings",
+      "/p/lantern?tab=features", "/p/lantern?tab=tasks", "/p/lantern?tab=runs", "/p/lantern/history", "/p/lantern?tab=settings",
     ]);
     expect(panel()?.querySelector(".record")?.textContent).toBe("Record stored on the remote up to change 142, 11:58.");
     arrow("Lantern").click();
