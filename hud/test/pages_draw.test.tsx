@@ -371,7 +371,7 @@ describe("the Feature", () => {
   it("draws its status, where it sits, its Tasks, its passes and its checks", () => {
     render(<Feature data={featurePlace()} route={at} again={nothing} />, root);
     // Where it sits is in the small line over its title, both as links; no sentence under the title (item 262).
-    expect(text(".hd .kind")).toEqual(["Feature · in OUT-2 · REL-2"]);
+    expect(text(".hd .kind")).toEqual(["Feature · OUT-2 · REL-2"]);
     expect(hrefs(".hd .kind a")).toEqual(["/p/lantern/o/OUT-2", "/p/lantern/r/REL-2"]);
     expect([...root.querySelectorAll(".hd .kind a")].map((a) => a.getAttribute("title"))).toEqual(["Sharing", "Shelves"]);
     expect(text(".hd h1")).toEqual(["FEA-8Comments on a shared book"]);
@@ -663,7 +663,7 @@ describe("every page down the rail", () => {
 
   it("goes down by a Feature with no Outcome or Release without a broken link", () => {
     render(<featurePage.View data={featurePlace({ outcome: null, release: null, thing: feature(8, { outcome: null, release: null }) })} route={parse("/p/lantern/f/FEA-8", "")} again={nothing} />, root);
-    expect(text(".hd .kind")).toEqual(["Feature · in no Outcome · in no Release"]);
+    expect(text(".hd .kind")).toEqual(["Feature · No Outcome · No Release"]);
     expect(hrefs(".hd .kind a")).toEqual([]);
   });
 });
