@@ -14,7 +14,6 @@
 #space .main{padding:24px clamp(16px,2.6vw,48px) 36px}
 .productnav{display:flex;gap:clamp(14px,1.7vw,30px);margin-inline:clamp(16px,2.6vw,48px);border-bottom:1px solid var(--line);overflow:auto;flex:none}
 .productnav a{font-size:14px;line-height:48px;white-space:nowrap;text-decoration:none;color:var(--ink);border-bottom:2px solid transparent}
-.productnav a:last-child{margin-left:auto}
 .productnav a[aria-current],.productnav a:hover{border-color:var(--ink);font-weight:600}
 #space #navbar:has(.lines:only-child){min-height:0;background:none;border:0}
 #space #navbar .lines:only-child .none{display:none}
@@ -89,7 +88,7 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 
 .collection td small{display:block;color:var(--mut)}.collection table.hist td a,.collection table.runs td a{display:inline;padding:0}.collection table.hist td,.collection table.runs td{padding:10px}
 
-#space .main .add{height:auto}.collection td a.vcount{display:inline-block;padding:4px}.productnav a.destination:nth-child(8){margin-left:auto}.productnav a.stopmark{margin-left:0}.collection table.runs td.n{white-space:nowrap}
+#space .main .add{height:auto}.collection td a.vcount{display:inline-block;padding:4px}.productnav a.stopmark{margin-left:0}.collection table.runs td.n{white-space:nowrap}
 
 .main .add{box-sizing:border-box}
 @media(max-width:650px){
