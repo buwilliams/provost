@@ -225,14 +225,14 @@ describe("what Provost made of it, for him to vet", () => {
     draw(bring());
     expect(root.querySelector(".standing")).toBeNull();
     draw(bring({ branch: "side-work", apart_from: "main", branch_made: true, halted: true }));
-    expect(root.querySelector(".standing")!.textContent!.replace(/\s+/g, " ").trim()).toBe("Worked on the branch side-work, which Provost made from main; main is left as it is. Paused by you: no work starts until you press Resume.");
+    expect(root.querySelector(".standing")!.textContent!.replace(/\s+/g, " ").trim()).toBe("Agents work on side-work, created from main. Paused by you. Choose Start on Overview when ready.");
     draw(bring({ state: "studying", brought: null, halted: true }));
-    expect(root.querySelector(".standing")!.textContent!.trim()).toBe("Paused by you: no work starts until you press Resume.");
+    expect(root.querySelector(".standing")!.textContent!.trim()).toBe("Paused by you. Choose Start on Overview when ready.");
   });
 
   it("a Product made halted says so, and that no work has started", () => {
     draw(bring({ halted: true, halted_from_start: true }));
-    expect(root.querySelector(".standing")!.textContent!.trim()).toBe("Paused from the start, as you asked: no work has started. Resume starts it.");
+    expect(root.querySelector(".standing")!.textContent!.trim()).toBe("Work is on hold. Choose Start on Overview when ready.");
   });
 
   it("lists each document without folding large groups", () => {
@@ -255,7 +255,7 @@ describe("what Provost made of it, for him to vet", () => {
     ];
     draw(bring({ halted: true, halted_from_start: true, ready, runs_cents: 1107 }));
     expect(text('section.sec[data-section="ready"] .sech')).toEqual(["The work that stands ready · 41 Features"]);
-    expect(text(".ready > p.fine")).toEqual(["The coordinator chooses where to start. Work is paused. Resume starts it."]);
+    expect(text(".ready > p.fine")).toEqual(["The coordinator chooses where to start. Choose Start on Overview when ready."]);
     expect([...root.querySelectorAll(".ready .vdr")].map((row) => [row.querySelector("b")!.textContent, row.querySelector(".ok")!.textContent])).toEqual([
       ["REL-2", "2 Features"],
       ["REL-5", "23 Features"],

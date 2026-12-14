@@ -205,6 +205,10 @@
 # through the commands as such a turn would, chosen by plain words in his
 # message, the first of these that fits. Every reply begins "A stand-in
 # agent is playing, so this is a canned reply:".
+#   fake: save West destination
+#                        adds West from a Delivery conversation
+#   fake: is West configured?
+#                        checks the saved destinations and replies
 #   fake: mute           ends without a reply (the program then answers)
 #   pause the work       pauses the Product, as he said, and replies with
 #                        what the pause stopped and an offer of `resume`
@@ -231,12 +235,28 @@ if [ "$1" = "--version" ]; then
 fi
 
 all="$*"
-# A single profile draft reads the current form and has no Product token.
+# Conversations outside a Product and explicit profile drafts have no Product token.
 case " $all " in
   *" --no-session-persistence "*|*" --ephemeral "*|" --print --disable-slash-commands ")
     [ -z "$PROVOST_TOKEN" ] && [ -z "$PROVOST_PRODUCT" ] || exit 2
     draft=$(cat)
     case "$draft" in
+      *"Provost Agent on the products screen."*|*"Provost Agent on the profiles screen."*)
+        # Match the latest text field, ignoring the prior exchanges.
+        latest=$(printf '%s' "$draft" | sed -n '$s/.*"text":"//p')
+        case "$latest" in
+          'What can I do?"'*) echo '{"message":"You can plan a new Product or bring in a repository."}' ;;
+          'Which model?"'*) echo '{"message":"Quick uses gpt-test."}' ;;
+          'What did you suggest?"'*)
+            case "$draft" in
+              *'"message":"You can plan a new Product or bring in a repository."'*) echo '{"message":"I suggested planning or importing."}' ;;
+              *) exit 2 ;;
+            esac ;;
+          'A notebook"'*) echo '{"message":"Review the notebook before starting.","creation":{"words":"A notebook","bring":false}}' ;;
+          'Change the model to sonnet"'*) echo '{"message":"Review the model change.","profile":{"name":"Quick","command":"claude --model sonnet"}}' ;;
+          *) echo '{"message":"Review Quick before saving.","profile":{"name":"Quick","command":"codex --model gpt-test"}}' ;;
+        esac
+        exit 0 ;;
       *"Draft one Provost Agent profile."*) ;;
       *) exit 2 ;;
     esac
@@ -773,6 +793,34 @@ case "$package" in
     canned="A stand-in agent is playing, so this is a canned reply:"
     case "$lower" in
       *"fake: mute"*) ends "I end without a reply." 0.01 ;;
+      "fake: save west destination"|"fake: is west configured?")
+        if ! printf '%s\n' "$package" | grep -q '^### Delivery'; then
+          runs "provost reply --text '$canned open Delivery to discuss destinations.' --intervention none"
+          ends "I need the Delivery context." 0.01
+        fi
+        has_west() { printf '%s\n' "$out" | grep -Eq '"name":[[:space:]]*"West"'; }
+        runs "provost destinations"
+        if [ "$code" != 0 ]; then
+          answer="I could not read destinations."
+        elif [ "$lower" = "fake: save west destination" ] && ! has_west; then
+          runs "provost destination save --name West --instructions 'Check the West service after deployment.'"
+          if [ "$code" = 0 ]; then
+            runs "provost destinations"
+          fi
+          if [ "$code" = 0 ] && has_west; then
+            runs "provost reply --text '$canned I saved West. It follows verified main. Nothing was deployed.' --intervention change"
+          else
+            runs "provost reply --text '$canned I could not confirm West was saved.' --intervention none"
+          fi
+          ends "I answered the request to save West." 0.02
+        elif has_west; then
+          answer="Yes, West is configured."
+        else
+          answer="West is not configured."
+        fi
+        runs "provost reply --text '$canned $answer' --intervention question"
+        ends "$answer" 0.01
+        ;;
       *"pause the work"*)
         runs "provost pause"
         stopped=$(printf '%s' "$out" | tr -d '\n ' | sed -n 's/.*"stopped":\[\([^]]*\)\].*/\1/p' | tr -d '"')

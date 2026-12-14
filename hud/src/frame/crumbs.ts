@@ -5,7 +5,7 @@
 
 import type { Crumb, Frame } from "../api";
 import { tabHref } from "../parts/head";
-import { hangs, isRecordTab, ofAThing, pageUnder, productTab, withLine } from "../router";
+import { hangs, isRecordTab, reviewingRuns, ofAThing, pageUnder, productTab, withLine } from "../router";
 import type { Route, RouteName } from "../router";
 import { crumbLine } from "./page";
 
@@ -25,7 +25,7 @@ export interface Part {
 
 /** The tabs of each level after its first, by their `?tab=` key: the first tab is the level's own part. */
 const TABS: Partial<Record<RouteName, Record<string, string>>> = {
-  product: { settings:"Settings", vision:"Product vision",tasks:"Tasks",outcomes: "Outcomes", releases: "Releases", features: "Features", runs: "Runs", deploy: "Deployment", velocity: "Velocity", pace: "Pace", estimate: "Estimate", needs: "Needs you" },
+  product: { working: "Working", committed: "Main", main: "Main", dev: "DEV", production: "Production", delivery: "Delivery", settings:"Settings", vision:"Product vision",tasks:"Tasks",outcomes: "Outcomes", releases: "Releases", features: "Features", runs: "Runs", deploy: "Deployment", velocity: "Velocity", pace: "Pace", estimate: "Estimate", needs: "Needs you" },
   outcome: { features: "Features", runs: "Runs" },
   release: { features: "Features", runs: "Runs" },
   feature: { tasks: "Tasks", runs: "Runs" },
@@ -142,7 +142,10 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
   if (name === "products" || name === "product" || name === "outcome" || name === "release" || name === "feature" || name === "task") {
     // A stop of the rail: the kernel's path, and the tab on view after it when it is not the first.
     parts = stops;
-    if (tabLabel !== null && parts.length > 0) parts = [...parts, made(tabLabel, route.address, tabLabel + " of " + parts[parts.length - 1]!.label, true)];
+    if (name === "product" && tab === "delivery") parts = [...parts, made("Settings", productTab(route.address, "settings"))];
+    if (reviewingRuns(route)) {
+      parts = [...parts, made("Needs you", productTab(route.address, "needs")), made("Repeated work", route.address)];
+    } else if (tabLabel !== null && parts.length > 0) parts = [...parts, made(tabLabel, route.address, tabLabel + " of " + parts[parts.length - 1]!.label, true)];
   } else {
     // Everything else stands under the Product, or under nothing but Products.
     const at = path.findIndex((crumb) => crumb.stop === "product");

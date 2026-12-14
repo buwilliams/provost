@@ -1,6 +1,6 @@
 // How the kernel's figures are written out. Nothing is worked out here; a figure is only put into words.
 
-import type { Cents, Day, Estimate, Ms, RecordState, Velocity } from "./api";
+import type { Banner, Cents, Day, Estimate, Ms, RecordState, Velocity } from "./api";
 
 const MINUS = "−";
 
@@ -126,6 +126,11 @@ export function estimateWords(estimate: Estimate): { figure: string | null; appr
       // A reason this HUD does not know: the kernel gave no date, and nothing is made up for it.
       return { figure: null, approx: false, words: "no figures yet" };
   }
+}
+
+/** Open asks, a plan to confirm, and at most one live warning about repeated work. */
+export function needsCount(needs: Banner["needs"]): number {
+  return needs.open + Number(!!needs.to_vet) + Number(!!needs.thrashing);
 }
 
 export function needWords(open: number, holding: number): string {

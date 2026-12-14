@@ -152,11 +152,11 @@ fn a_letter_never_changes_the_record_without_its_screen() {
     assert_eq!((walk.way().len(), hold_of(&world)), (2, json!("none")));
     walk.keys("u2");
     assert_eq!((walk.way().len(), hold_of(&world)), (2, json!("none")));
-    // Yes: the kernel is sent the pause, and he is back on the Product, which now offers Resume.
+    // Yes: the kernel is sent the pause, and he is back on the Product, which now offers Start.
     walk.keys("u1");
     assert_eq!(hold_of(&world), json!("paused"));
     assert_eq!(walk.way(), ["Products", "Lantern"]);
-    walk.sees("r Resume").sees_no("u Pause");
+    walk.sees("r Start").sees_no("u Pause");
     walk.sees("Paused by you.");
     assert!(!walk.lines()[1].starts_with("paused · "), "{}", walk.text());
     walk.keys("r1");

@@ -9,6 +9,7 @@
 
 pub mod bring;
 pub mod delete;
+pub mod delivery;
 pub mod detail;
 pub mod doc;
 pub mod docs;

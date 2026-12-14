@@ -246,6 +246,47 @@ fn the_packages_say_who_lands_that_landed_is_pushed_and_whether_the_product_has_
 }
 
 #[test]
+fn a_passing_step_and_an_incomplete_acceptance_leave_the_outcome_unverified() {
+    let (world, _stub) = world_with_stub();
+    lantern_with_a_task(&world);
+    let (run, caller) = turn_at_work(&world, LANTERN, "his_word");
+    let outcome = || read(&world, "place", json!({"product":LANTERN,"thing":"OUT-1"}))["page"].clone();
+    let imported = outcome();
+    assert_eq!(imported["thing"]["achieved"], true);
+    assert!(imported["acceptance"].get("run").is_none() && imported["acceptance"].get("commit").is_none());
+
+    // A new assessment corrects the imported pass. One step worked, but saving across sessions was never tested.
+    let at_ms = world.front.now_ms();
+    let partial = world.by(&caller, "check record", json!({
+        "kind":"acceptance", "outcome":"OUT-1", "by":"reader", "name":"Saved in memory only",
+        "complete":false, "passed":1, "not_measured":1, "commit":"abcdef1",
+    })).unwrap();
+    world.tick(1_000);
+    world.by(&caller, "check record", json!({
+        "kind":"step", "outcome":"OUT-1", "by":"reader", "name":"Sorted in memory", "complete":true, "passed":1,
+    })).unwrap();
+    let page = outcome();
+    assert_eq!(page["thing"]["test"], "none");
+    assert_eq!(page["thing"]["achieved"], false);
+    assert_eq!(page["acceptance"], json!({
+        "id":partial["id"], "kind":"acceptance", "name":"Saved in memory only", "by":"reader",
+        "at_ms":at_ms, "minutes":null, "passed":false, "complete":false,
+        "passed_count":1, "failed_count":0, "not_measured":1, "run":run, "commit":"abcdef1",
+    }));
+
+    world.tick(1_000);
+    world.by(&caller, "check record", json!({
+        "kind":"acceptance", "outcome":"OUT-1", "by":"reader", "name":"Reopened the saved list in order",
+        "complete":true, "passed":2, "commit":"abcdef2",
+    })).unwrap();
+    let verified = outcome();
+    assert_eq!(verified["thing"]["achieved"], true);
+    assert_eq!(verified["acceptance"]["passed"], true);
+    assert_eq!(verified["acceptance"]["passed_count"], 2);
+    assert_eq!(verified["acceptance"]["commit"], "abcdef2");
+}
+
+#[test]
 fn one_report_survives_the_run_with_independent_feature_results() {
     let (world, _stub) = world_with_stub();
     let (agent, _) = lantern_with_a_task(&world);
@@ -267,6 +308,7 @@ fn one_report_survives_the_run_with_independent_feature_results() {
     assert_eq!(shown["checks"].as_array().unwrap().len(), 2);
     let outcome = read(&world, "place", json!({"product":LANTERN,"thing":"OUT-2"}));
     assert_eq!(outcome["page"]["acceptance"]["name"], "75 seconds");
+    assert_eq!(outcome["page"]["acceptance"]["failed_count"], 1);
     assert_eq!(outcome["page"]["thing"]["test"], "failed");
     world.by(&caller, "turn end", json!({"state":"waiting"})).unwrap();
     world.front.run_ended(LANTERN, &turn, RunHow::Finished, Some(2), None).unwrap();

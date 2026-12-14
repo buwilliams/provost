@@ -1,6 +1,7 @@
 //! The live stream: a page changes when a fact changes, without a reload. The page gives its own read to do
 //! again; this file only decides when. The rules are `hud/src/live.ts`: the page's read again when an event is
-//! about what is in view; after a drop, the new `hello` compared with what is held and `since` asked. No polling.
+//! about what is in view; after a drop, the new `hello` compared with what is held and `since` asked. Product
+//! Overview also refreshes its Git observations on a timer in `App::tick`.
 
 use crate::app::Msg;
 use crate::client::{Client, StreamEvent};

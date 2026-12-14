@@ -300,17 +300,24 @@ pub struct Field {
     pub id: String,
     /// Said beside the label while he types: `Due · a day, as 2026-03-30`.
     pub hint: String,
+    /// Optional choice the user can switch with Tab without leaving the box.
+    pub toggle: Option<Press>,
     /// Drawn as dots: a secret.
     pub hidden: bool,
 }
 
 impl Field {
     pub fn new(label: impl Into<String>, id: impl Into<String>) -> Field {
-        Field { label: label.into(), id: id.into(), hint: String::new(), hidden: false }
+        Field { label: label.into(), id: id.into(), hint: String::new(), toggle: None, hidden: false }
     }
 
     pub fn hint(mut self, hint: impl Into<String>) -> Field {
         self.hint = hint.into();
+        self
+    }
+
+    pub fn toggle(mut self, press: Press) -> Field {
+        self.toggle = Some(press);
         self
     }
 
@@ -329,13 +336,15 @@ pub enum Letter {
     B,
     /// Open the Product's coding agent here, or Changes from Needs you.
     C,
-    /// See it on DEV.
+    /// See it on DEV, or Delivery under Settings and Production.
     D,
     /// Give a file with your words, or filter a list.
     F,
-    /// Mark all as seen.
+    /// Mark all as seen, or Main on Overview.
     M,
-    /// Resume or review a limit.
+    /// Production on Overview.
+    O,
+    /// Start or review a limit.
     R,
     /// Sort a list or stop one Run.
     S,
@@ -343,7 +352,9 @@ pub enum Letter {
     T,
     /// Pause.
     U,
-    /// Web address.
+    /// DEV status on Overview.
+    V,
+    /// Web address, or Working on Overview.
     W,
     /// Delete …
     X,
@@ -358,10 +369,12 @@ impl Letter {
             Letter::D => 'd',
             Letter::F => 'f',
             Letter::M => 'm',
+            Letter::O => 'o',
             Letter::R => 'r',
             Letter::S => 's',
             Letter::T => 't',
             Letter::U => 'u',
+            Letter::V => 'v',
             Letter::W => 'w',
             Letter::X => 'x',
         }
@@ -375,6 +388,8 @@ pub struct LetterAct {
     /// Its word on the acts line, ten characters or fewer (the coding agent's is the first word of its name).
     pub short: String,
     pub press: Press,
+    /// An Overview shortcut labels its summary above the menu, leaving the footer for the usual actions.
+    pub summary: Option<String>,
     /// Some: the frame asks first, with these words (the HUD's own, for what will happen), then `1 Yes, …` and
     /// `2 No`. None: the press opens a field or a screen itself. A letter never changes anything by itself.
     pub confirm: Option<String>,
@@ -382,13 +397,26 @@ pub struct LetterAct {
 
 impl LetterAct {
     pub fn new(letter: Letter, short: impl Into<String>, press: Press) -> LetterAct {
-        LetterAct { letter, short: short.into(), press, confirm: None }
+        LetterAct { letter, short: short.into(), press, summary: None, confirm: None }
+    }
+
+    pub fn summary(mut self, words: impl Into<String>) -> LetterAct {
+        self.summary = Some(words.into());
+        self
     }
 
     pub fn confirm(mut self, words: impl Into<String>) -> LetterAct {
         self.confirm = Some(words.into());
         self
     }
+}
+
+/// Additional context supplied to the normal Provost Agent conversation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AgentContext {
+    Delivery(serde_json::Value),
+    RepeatedWork,
+    Profiles(Option<serde_json::Value>),
 }
 
 /// What Tab does on a screen.
@@ -401,6 +429,8 @@ pub enum Tab {
     Place,
     /// His words are about this one thing of the screen (a row of Configure): its id and its name.
     About { id: String, name: String },
+    /// The Agent knows what the owner is looking at.
+    Agent(AgentContext),
     /// The page has its own Provost Agent context and submission.
     Act(&'static str),
 }
@@ -428,7 +458,7 @@ pub struct Screen {
     /// What the screen says: plain lines, folded by the frame; at most four are shown at 45 columns.
     pub says: Vec<Vec<Bit>>,
     pub body: Body,
-    /// The acts line: at most four.
+    /// Up to four footer actions, plus any shortcuts attached to summary lines.
     pub acts: Vec<LetterAct>,
     /// The kernel's refusal of what he last did here, in its words: drawn with `×` under the says.
     pub refusal: Option<String>,

@@ -80,9 +80,10 @@ describe("the glance's two buttons", () => {
     button("+ New Product").click();
     await tick();
     expect(text("form.newp .h2r h2")).toEqual(["New Product"]);
-    // Plan with Agent is the only way to request a pause before implementation.
+    // Starting paused requires no planning session.
     expect(root.querySelectorAll("form.newp > textarea, form.newp > input, form.newp > select, form.newp > label:not(.btn)").length).toBe(1);
-    expect(root.querySelector("form.newp details, form.newp input[type=checkbox]")).toBeNull();
+    expect(root.querySelector("form.newp details")).toBeNull();
+    expect(root.querySelector<HTMLInputElement>("form.newp input[type=checkbox]")?.checked).toBe(false);
     expect(button("Plan with Agent").getAttribute("aria-pressed")).toBe("false");
     expect(root.querySelector("form.newp textarea")?.getAttribute("placeholder")).toBe("Your words, or a spec you paste");
     expect(text("form.newp .btns button")).toEqual(["Start", "Cancel"]);
@@ -91,10 +92,9 @@ describe("the glance's two buttons", () => {
     await tick();
     expect(root.querySelectorAll("form.newp").length).toBe(1);
     expect(text("form.newp .h2r h2")).toEqual(["Bring in a Product"]);
-    // One box; what else he may set is folded away, closed, and asked of no one.
+    // The kernel chooses the work branch.
     expect(root.querySelectorAll("form.newp > textarea, form.newp > input, form.newp > select").length).toBe(1);
-    expect(root.querySelector<HTMLDetailsElement>("form.newp details.more")!.open).toBe(false);
-    expect(root.querySelectorAll("form.newp details.more input").length).toBe(1);
+    expect(root.querySelector("form.newp details")).toBeNull();
     expect(root.querySelector("form.newp textarea")?.getAttribute("placeholder")).toBe("Where it is, and what you want of it, in your words.");
     expect(text("form.newp .eg")).toEqual(["For example: “" + BRING_EXAMPLE + "”"]);
     expect(text("form.newp .btns button")).toEqual(["Bring it in", "Cancel"]);
@@ -108,6 +108,27 @@ describe("the glance's two buttons", () => {
 });
 
 describe("+ New Product", () => {
+  it.each(["+ New Product", "Bring in a Product"])("can save %s paused without requesting a plan", async (entry) => {
+    const words = entry === "+ New Product" ? SPEC : WORDS;
+    const calls = kernelOf({ "POST /api/make": () => made("pebble", "Pebble") });
+    await open(entry);
+    await say(words);
+    const checkbox = root.querySelector<HTMLInputElement>(".startPaused input")!;
+    checkbox.click();
+    await tick();
+    button("Plan with Agent").click();
+    await tick();
+    expect(checkbox.checked).toBe(false);
+    checkbox.click();
+    await tick();
+    expect(button("Plan with Agent").getAttribute("aria-pressed")).toBe("false");
+    expect(calls).toHaveLength(0);
+    button("Save paused").click();
+    await until("Overview opens", () => window.location.pathname === "/p/pebble");
+    expect(sent(calls)).toEqual([["/api/make", { kind: "product", words, paused: true, ...(entry === "+ New Product" ? {} : { bring_in: true }) }]]);
+  });
+
+
   it("planning creates a paused Product only after explicit submission",async()=>{
     const calls=kernelOf({"POST /api/make":()=>made("pebble","Pebble")});
     await open("+ New Product");
@@ -162,22 +183,16 @@ describe("Bring in a Product", () => {
     expect(sent(calls)).toEqual([["/api/make", { kind: "product", bring_in: true, words: WORDS }]]);
   });
 
-  it("can choose a branch and request a plan before working", async () => {
+  it("can request a plan before working without choosing a branch", async () => {
     const calls = kernelOf({ "POST /api/make": () => made("thimble", "Thimble") });
     await open("Bring in a Product");
-    expect(text("form.newp .more label")).toEqual(["The branch to work on"]);
-    expect(root.querySelector<HTMLInputElement>("form.newp .more input")!.placeholder).toBe("provost-main-line");
-    expect(root.querySelector("#bring-cap")).toBeNull();
+    expect(root.querySelector("form.newp .more")).toBeNull();
     await say(WORDS);
-    const box = root.querySelector<HTMLInputElement>("form.newp .more input")!;
-    box.value = " side-work ";
-    box.dispatchEvent(new Event("input", { bubbles: true }));
-    await tick();
     button("Plan with Agent").click();
     await tick();
     button("Prepare plan for review").click();
     await until("he is at what Provost is doing with it", () => window.location.pathname === "/p/thimble/brought");
-    expect(sent(calls)).toEqual([["/api/make", { kind: "product", bring_in: true, words: WORDS, main_branch: "side-work", halted: true }]]);
+    expect(sent(calls)).toEqual([["/api/make", { kind: "product", bring_in: true, words: WORDS, halted: true }]]);
   });
 
   it("shows the kernel's refusal under the box in plain words, and keeps his words in it", async () => {

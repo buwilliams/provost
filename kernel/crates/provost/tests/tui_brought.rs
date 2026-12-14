@@ -79,7 +79,7 @@ fn what_provost_made_of_a_product_brought_in_is_read_confirmed_and_the_confirmin
     walk.keys("<8").holds();
     walk.sees("Studying and formalizing it cost $").sees("the agent tool's own figures. That is counted").sees(" 1 RUN-1").sees(" 2 RUN-2");
     walk.keys("<9").holds();
-    walk.sees("Studied, formalized and configured. Read each").sees("telling Provost, or in Configure.").sees("Worked on the branch ");
+    walk.sees("Studied, formalized and configured. Read each").sees("telling Provost, or in Configure.").sees("Work starts on provost-main-line, which").sees("Provost made from main.");
     walk.keys("<");
     assert_eq!(walk.way().last().map(String::as_str), Some("What Provost made of it"));
 

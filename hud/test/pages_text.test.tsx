@@ -59,11 +59,14 @@ describe("words from the record are drawn as text", () => {
   it("shows incomplete evidence as unverified even when every Feature is done", () => {
     const data = outcomePlace({
       thing: outcome(2, { test: "none", achieved: false, features_total: 2, features_done: 2 }),
-      acceptance: check(4, { kind: "acceptance", name: EVIL, passed: false }),
+      intent: EVIL,
+      acceptance: check(4, { kind: "acceptance", name: EVIL, by: EVIL, passed: false }),
     });
     render(<outcomePage.View data={data} route={parse("/p/lantern/o/OUT-2", "")} again={nothing} />, root);
     expect(root.textContent).toContain("not achieved yet · acceptance unverified");
-    drawnAsText(1);
+    expect(root.textContent).not.toContain("undefined");
+    expect(root.textContent).not.toContain("0 passed");
+    drawnAsText(3);
   });
 
   it("a name, at the Outcome and the Release", () => {

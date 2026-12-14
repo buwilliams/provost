@@ -64,7 +64,7 @@ If they will run it inside tmux, do "In a terminal, and from a phone" first: wit
 
 Tell them these, in a few lines. Every one is a key on the screen in front of them.
 
-- **The first Product.** `a` is a new one, from their words; `b` brings in a repository they already have. Each opens a short form: **1** their words (for `b`, where it is, its git address or its folder, and what they want of it), choose an **Agent profile**, then **Start it** or **Bring it in**. They are then on "What Provost made of it", which is where to look first. A Product from words starts with a run that plans it, as Features; one brought in starts with a study of the repository. Provost takes what is committed there, and adds a branch `provost` on its remote for the record. The agents work on a new branch, `provost-main-line`, made from the repository's main one, which is left alone; **2** on the Bring in form names another branch for the work.
+- **The first Product.** Press **a** for a new Product or **b** to bring in a repository. Describe it or paste a spec, choose an **Agent profile** and save. For an import, include the Git address or folder. Choose **Start paused** to save the work before any study, planning or implementation begins. **Plan with Agent** allows planning and can use credits. A restored Product keeps its recorded controls.
 - **A spending limit,** if they want one before they look away: the Product, then **7** Cost and limits, **3** Limits, **1** A stretch away.
 - **The browser.** The web address on the first screen opens the UI in Google Chrome (Ctrl+click it where the terminal makes links; `w` then **1** copies it). The first time the browser has no password: `w`, then **2** "Make the link that sets the password", and open that link within fifteen minutes to choose a password of ten characters or more. From then on the browser asks for it. If it is lost, `./provost setup` in the clone prints a new link.
 - **The keys.** A digit opens that item at once. Esc, or `0`, goes back one level. Tab opens a line to type to Provost about what is in view; Enter sends. `q` leaves.
@@ -76,11 +76,48 @@ Tell them these, in a few lines. Every one is a key on the screen in front of th
 
 ### Steering work
 
-Open a Product’s **Overview** to see what happens next. You can pause its autonomous work, resume it or review a limit that needs your attention. Provost retries automatically after a subscription wait. The Provost Agent can still answer while work is paused.
+Choose **Pause** or **Start** on the Product, Outcome, Release or Feature. You can also choose **Start paused** during creation. For example, pause a Release while you change its scope. Work on its Features waits, including Features added later. An independent pause on a Feature or its Outcome still holds when you start the Release. If several Features share a running session, that session waits together. Other independent work stays eligible. You can still ask the Provost Agent questions. Remote agents acknowledge a pause on their next heartbeat.
 
 You can give directions in plain language. Try “Finish what you’re doing, then take a break,” “Resume tomorrow at 9,” “Set billing aside for now,” or “Spend at most another $50.” Provost uses its configured time zone. Review the scope if a Run is working on several Features.
 
 **Runs → Work details** shows why work is waiting. To end one attempt, open that Run and choose **Stop Run**. Its unfinished work can be picked up again. To stop across all Products, use the arrow beside **Products → Emergency stop** in Chrome or **Products → 9 More → Emergency stop** in the terminal. Confirming ends Runs and coding sessions and holds even idle Products. Resume each Product separately. DEV hosting can still cost money.
+
+### Checking an Outcome
+
+Open the Outcome to compare its goal with the latest acceptance result. To recover an Agent answer later, select its conversation in **Runs**. The original message and reply appear above the technical details.
+
+If you maintain a test reporter, record individual jobs as `step` checks. The latest `acceptance` record replaces the assessment of the entire Outcome. Combine the evidence for every requirement. A job can pass on a stand-in while the required live service remains untested. In that case keep the pass, set `complete` to false and count the missing checks in `not_measured`. A Product agent could report that result with
+
+    provost check record --product library --kind acceptance --outcome OUT-1 --name "Stand-in passed. Live connection untested." --by "Integration checks" --complete false --passed 1 --failed 0 --not_measured 1
+
+To correct an unsupported pass, record the updated assessment and fix the reporter that supplied the earlier result. The previous result stays in history.
+
+### When work keeps repeating
+
+In **Needs you**, open the **Runs** row marked **Review**. Provost raises one warning when two consecutive coordinating Runs record no progress, or when two passes on a Feature keep adding at least as many Tasks or leaving at least as many open while work remains.
+
+Check the results side by side. The warning can show that both Runs crashed, for example, or name a Task still open from the earlier pass. Select a Run to see its report. Open **Provost Agent** on the warning and ask “What is keeping this from moving forward?” The Agent sees the evidence for the warning. Open a particular Run and ask there to focus on that attempt. The warning clears when the pattern ends.
+
+### Delivery
+
+Start with the defaults. Open **Overview → Main** to see the latest checked version and the working branch. The full release suite must pass on the exact working commit. Approving an update advances `main` to that exact commit. If `main` moved independently, bring those changes into the work and test again. Provost never forces an update. Existing Products that already work directly on `main` keep that arrangement.
+
+**Settings → Delivery** is optional. Open the Provost Agent there or in **Production**. Ask “Which version is running in the west region?” to investigate, or “Add Library West and have it follow verified main” to configure it. The Agent can inspect the Product, update several destinations, read back the saved settings and explain the changes. It asks if a needed detail is missing. You can edit the same settings yourself.
+
+Keep credentials out of the conversation. Supply the exact monitoring address yourself if you want automatic checks. Supply the full Git commit if you need to pin a version. Leave the version blank to follow verified `main`. Enable automatic updates only if you want this installation to advance `main` when checks pass. Review any external automation triggered by a push to `main` first.
+
+One **Production** destination is ready by default. Rename it or add a destination per service, customer or region when their intended versions or health need separate tracking. Write short verification instructions without credentials. Saving a destination, advancing `main` and marking a Release met do not issue deployment commands. Deployment needs its own authorization.
+
+For automatic monitoring, supply a **Status URL** that answers a GET with a full Git hash and a health result. Use HTTPS or local loopback HTTP. An example response is `{"commit":"0123456789abcdef0123456789abcdef01234567","healthy":true}`. Provost checks about once a minute while the Product is active. Use a dedicated endpoint with no credentials in the address. On a different installation, review and save the address again before monitoring.
+
+Without a URL, a Product agent or the deployment pipeline can report a verified observation. Run the following with a Product-scoped agent token, replacing the example identifiers and hash. Choose the ID returned by `destinations`.
+
+```sh
+provost destinations --product library
+provost destination report --product library --id production --commit 0123456789abcdef0123456789abcdef01234567 --healthy true
+```
+
+A report expires after 24 hours. The time shown is the last saved observation. Provost saves changes as soon as it sees them and refreshes unchanged observations twice a day. An unconfirmed destination can mean no observation, no verified target, or an unreachable status service. Open **Production** for each destination’s intended and observed versions. The [kernel guide](kernel/README.md#from-the-working-branch-to-production) covers command-line controls and exactly which test results count.
 
 ## What the one command does
 
@@ -232,7 +269,7 @@ The interactive installer offers a default on a fresh install and saves the prog
 In Chrome, open the arrow beside **Products** and choose **Agent profiles**. In the terminal, open **Products → More → Agent profiles**. Provost starts the list with your default tool first. You can add several profiles for the same tool.
 
 1. Choose **Add profile** or **Edit**. Give the profile a **Name** and a **Command**, such as `claude --model sonnet`, `codex` or `agy`. Use a supported executable, its absolute path or your configured wrapper. Quote paths containing spaces. The only optional argument is a model. Keep passwords and API keys out of the command.
-2. You can also open the **Provost Agent** on this screen, or press **Tab** in the terminal. Try “Call it Writing and use Claude with Sonnet.” The default agent gets the current form and your request. It can use subscription or API credits. Review the draft and press **Save** to apply it.
+2. You can also open the **Provost Agent** on this screen, or press **Tab** in the terminal. Try “Call it Writing and use Claude with Sonnet.” Ask follow-up questions or request a change. The default agent can see the profiles and current form. It can use subscription or API credits. Review the proposed command and press **Save** to apply it.
 3. Pick the profile in **New Product** or **Bring in a Product**. Provost copies its settings when it creates the Product. Editing or deleting a profile later leaves existing Products alone. A restored Product retains its recorded choice.
 4. For an existing Product, open **Settings → Agent profiles** in Chrome or **8 Configure → 8 Agent profiles** in the terminal. Select the saved profile and apply it. To change the model, choose a profile with the model in its command. A command without a model uses the tool’s default.
 

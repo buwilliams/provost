@@ -133,15 +133,15 @@ fn work_details_explains_the_pause_and_leaves_the_controls_on_overview() {
     walk.go(LEAVING).keys("u").holds().sees_no("u Pause").sees_no(" 1 Yes");
     assert_eq!(paused(), false);
     walk.go("/p/lantern").keys("u1");
-    walk.waits_for("r Resume", 5);
+    walk.waits_for("r Start", 5);
     assert_eq!(paused(), true);
-    walk.go(LEAVING).keys("r").holds().sees_no("r Resume").sees_no(" 1 Yes");
+    walk.go(LEAVING).keys("r").holds().sees_no("r Start").sees_no(" 1 Yes");
     walk.sees("Nothing is running, and").sees_no("Paused by you since ");
     assert!(walk.lines()[1].starts_with("paused · "), "{}", walk.text());
     walk.keys("2").holds();
     walk.sees(" 1 Paused by you").sees("If you would rather it worked");
     walk.open_item("If you would rather it worked");
-    assert!(walk.lines().join(" ").contains("Choose Resume on the Product to continue within these limits."));
+    assert!(walk.lines().join(" ").contains("Choose Start on the Product to continue within these limits."));
     assert_eq!(paused(), true);
     walk.go("/p/lantern").keys("r1");
     walk.waits_for("u Pause", 5);

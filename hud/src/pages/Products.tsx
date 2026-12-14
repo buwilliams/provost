@@ -3,7 +3,7 @@ import { change, read } from "../api";
 import type { Made, PlaceAt, ProductsRow, ShutRow } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
 import { Creations } from "../frame/Drafts";
-import { timeOf } from "../format";
+import { needsCount, timeOf } from "../format";
 import { Mark, WORK, markOf } from "../frame/Mark";
 import { Figures } from "../parts/Figures";
 import { BringIn, BringLine, NewProduct } from "../parts/bring";
@@ -28,32 +28,18 @@ function LeavingLine(props: { products: ProductsRow[]; running: number }) {
       </>
     ));
   const noLimit = known.filter((p) => p.leaving!.unbounded);
-  const thrashing = known.filter((p) => p.leaving!.thrashing);
-  const safe = noLimit.length === 0 && thrashing.length === 0;
-  if (safe && props.running === 0 && known.some((p) => p.work?.subscription_wait)) {
+  if (noLimit.length > 0) return <h1 class="verdict leave">Work has no limit set · {named(noLimit)}</h1>;
+  if (props.running === 0 && known.some((p) => p.work?.subscription_wait)) {
     return <h1 class="verdict leave">Waiting for subscription usage to reset. Provost will retry automatically.</h1>;
   }
-  if (safe) return null;
-  return (
-    <h1 class="verdict leave">
-      {noLimit.length > 0 ? <>Work has no limit set · {named(noLimit)}</> : <>Agents are thrashing · {named(thrashing)}</>}
-      {noLimit.length > 0 && thrashing.length > 0 && <> Thrashing: {named(thrashing)}.</>}
-    </h1>
-  );
+  return null;
 }
 
-/**
- * The three things of a Product's work that are loud and are no mark (the banner cannot know them): sessions that
- * settle nothing, a machine not heard from, landed work that would not push. Each in a few words; the figures and
- * git's reason are on the Product's Runs tab, where the row's words lead.
- * `stopped`: the row's mark already says the work is stopped or held. Sessions settle nothing while it is, so that
- * is not said a second time beside the mark; it is on the Runs tab still.
- */
-export function loudWords(row: ProductsRow, stopped = false): string[] {
+/** Machine and push failures. Repeated work is represented once in Needs you. */
+export function loudWords(row: ProductsRow): string[] {
   const work = row.work ?? null;
   if (work === null) return [];
   const said: string[] = [];
-  if (work.owed.idle_sessions >= 2 && !stopped) said.push("the last " + work.owed.idle_sessions + " sessions settled nothing");
   if (!work.machine.here && work.machine.state !== "heard") said.push("machine " + work.machine.name + " not heard from");
   if (work.not_pushed !== null) said.push("landed work is not on the remote");
   return said;
@@ -61,10 +47,10 @@ export function loudWords(row: ProductsRow, stopped = false): string[] {
 
 function Row({ row, zone }: { row: ProductsRow; zone: string }) {
   const needs = row.banner.needs;
-  const total = needs.open + (needs.to_vet ? 1 : 0);
+  const total = needsCount(needs);
   const runs = tabHref(row.href, "runs", "product") + "#" + WORK;
   const mark = markOf(row.banner, zone);
-  const loud = loudWords(row, mark !== null && mark.what !== "record");
+  const loud = loudWords(row);
   const parked = row.work?.parked_features ?? 0;
   const bring = row.bring?.state === "to_vet" || row.bring?.state === "vetted" ? null : row.bring;
   const update = [row.work?.subscription_wait && "Subscription limit · " + row.work.subscription_wait, ...loud, parked && parked + " parked"].filter(Boolean).join(" · ");
@@ -86,10 +72,10 @@ function Row({ row, zone }: { row: ProductsRow; zone: string }) {
         )}
       </a>
       <Figures banner={row.banner} trend={row.trend} href={(key) => tabHref(row.href, key, "product")} />
-      <a class="metric need" href={needs.to_vet && !needs.open ? needs.to_vet : needs.href}>
+      <a class="metric need" href={needs.to_vet && total === 1 ? needs.to_vet : needs.href}>
         <small>Needs you</small>
         <b class={total ? "warn" : ""}>{total}</b>
-        <div>{needs.holding ? needs.holding + " holding up work" : needs.to_vet ? "1 to confirm" : needs.open ? "Can wait" : "Nothing pending"}</div>
+        <div>{needs.holding ? needs.holding + " holding up work" : needs.to_vet ? "1 to confirm" : needs.thrashing ? "1 to review" : needs.open ? "Can wait" : "Nothing pending"}</div>
         {total > 0 && <p>Review →</p>}
       </a>
       {(mark || update || bring) && (
@@ -186,8 +172,9 @@ function View(props: PageProps<Glance>) {
   const [offset, setOffset] = useState(0);
   const total = page.products.length + page.shut.length;
   const start = Math.min(offset, Math.max(0, Math.floor((total - 1) / 25) * 25));
-  function started(answer: Made): void {
+  function started(answer: Made, paused: boolean): void {
     setForm(null);
+    if (paused && !answer.restored) return go(answer.product.href);
     if (answer.restored || answer.bring === null) {
       setMade(answer);
       props.again();

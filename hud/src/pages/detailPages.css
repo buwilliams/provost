@@ -15,6 +15,11 @@
 .main table.cmp td,.main table.cmp th,.main ul.machs .mrow>*{overflow-wrap:anywhere}
 .main .card.vp .vrow .a{flex-wrap:wrap}
 .main dl.runfacts dd,.main .hd .hd-r.tools .oc{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.main .runExchange{overflow-wrap:anywhere;line-height:1.55}
+.main .runExchange>div+*{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.main .runExchange span,.main .runExchange small{font-size:12px;color:var(--ink2);padding-left:4px}
+.main .runExchange p{max-width:78ch;white-space:pre-wrap;margin:4px 0 0}
+.main .runExchange .next{color:var(--ink2);margin-top:8px}
 
 /* For a narrow comparison show each measure across all of its lines, with the
    line name next to the value. All per-line controls stay on the same screen. */

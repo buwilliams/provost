@@ -8,17 +8,40 @@ See the [current design review](review.md) for the questions behind this revisio
 
 ## Using the HUD
 
-On **Your Products**, select a Product name for its overview, a metric for its details, or **Needs you** for its decisions. You can describe a new Product directly in the Provost Agent. Send opens a draft. Review it before starting work, or switch to **Bring in a Product** to include a repository. In the terminal, press **Tab** on Products to describe a new Product, then **Enter** to review it. Press **Tab** again to select an existing Product before sending a message.
+On **Your Products**, select a Product name for its overview, a metric for its details, or **Needs you** for its decisions. Open the **Provost Agent** (press **Tab** in the terminal) to ask a question, plan a new Product or bring in a repository. You can ask follow-up questions before reviewing a proposed Product and choosing when to start. Choose an existing Product in **About** to work with its records.
+
+The Provost Agent starts with the screen you’re looking at. Check **About** to see what it will use. You can simply ask “Why?” on a repeated-work warning or “What failed?” on a Run. Before you choose a Product, the default agent answers using the recent conversation on that screen. After you choose a Product, the conversation stays with its record.
+
+To find an earlier answer, open **Runs** and select the conversation Run. The browser and terminal both show your message and the saved reply first, even if the Agent panel is closed or you’ve moved on to another question.
 
 Without a dated plan, **Velocity** shows the share of active Features completed. **Estimate** uses the net rate of completions over the last three days. If there is no positive rate yet, the HUD shows the remaining work without predicting a date.
 
-In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes, completed Features and met Releases. Open a figure to see its records. An Outcome is achieved when its latest acceptance test passes. It can have zero Features. Finishing every Feature leaves the Outcome unverified until there’s a test result.
+In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes, completed Features and met Releases. Open a figure to see its records. An Outcome can have zero Features. Provost counts it as achieved when its latest acceptance result covers the whole goal and passes.
 
-Overview tells you what is happening and offers the action that fits. Use **Pause** or **Resume**, or review a limit. A subscription wait shows when Provost will retry. Open **Runs → Work details** for more. To end one attempt, open the Run and choose **Stop Run**. Its unfinished work remains eligible.
+Open an Outcome to compare **What you wanted** with the latest evidence. In the terminal, choose **9 Intent and evidence**. A required live connection stays **Unverified** if the only passing check used a stand-in. You can see how much was tested and open the recording Run when available. Use **Add evidence** to tell the Provost Agent what’s missing.
+
+Overview tells you what is happening and offers the action that fits. Use **Pause** or **Start**, or review a limit. A subscription wait shows when Provost will retry. Open **Runs → Work details** for more. To end one attempt, open the Run and choose **Stop Run**. Its unfinished work remains eligible.
+
+Select any of the four summaries under the figures to see the evidence for the line you’re viewing. In the terminal, use the key beside each summary.
+
+| Summary | Key | What you can see |
+| --- | --- | --- |
+| **Working** | **w** | Active Features and their Runs, local checkouts, uncommitted files, unmerged branches and commits saved from parked Runs. A Feature shared by two Runs counts once. |
+| **Main** | **m** | The working branch, recent commits, differences from the base branch, whether the tested commit can advance `main` and what is holding it back. |
+| **DEV** | **v** | The version DEV reported and how far it trails the working branch, when known. Press **d** in the terminal to open DEV. |
+| **Production** | **o** | The intended and observed versions at each destination, whether the service is healthy and when it was checked. |
+
+When you bring in a repository, Provost usually works on a separate branch. Your original checkout can stay unchanged while agents work. The **provost** branch holds the Product record and specifications. **Last seen** means the branch comparison uses an earlier observation. The HUD checks again while Overview or a detail screen is open.
+
+**Plan before starting.** Choose **Start paused** when you create a Product, Outcome, Release or Feature. Choose **Pause** (**u**) or **Start** (**r**) on its page later. A Feature waits while it, its Release, its Outcome or its Product is paused. Starting a parent preserves pauses you applied below it. A shared Run pauses together if it is already working on a held Feature. You can keep editing or ask the Provost Agent for help.
+
+**Where versions go.** Open **Settings → Delivery** or **Production → Delivery settings**. In the terminal press **d** from Settings or Production. The default Production destination follows verified `main`. Use **Add destination** or tell the Provost Agent which destinations to configure. For example, “Keep Production on verified main and add a West region.” The Agent checks the existing settings, saves the requested changes and reports back. Asking a question leaves settings alone. Use **take it back** under the reply to undo the changes while they are still the latest ones. If another update or status check has intervened, edit the destination directly. Saving settings does not deploy anything. Pin a full commit to keep a customer on an earlier version. Read [Delivery](../../RUNBOOK.md#delivery) for service checks and automatic Git updates.
 
 Open a Release to see what is keeping it open. Provost marks it met automatically when the work and checks pass on the main line, including acceptance for linked Outcomes. An unread change or a separate variation can wait. Meeting a Release does not publish it. If you reopen one, Provost waits for fresh evidence.
 
-**Needs you** puts blocking questions first. The tab counts open questions. The list also includes confirmations, deferred questions and dismissed requests. Filter by impact or scope, or search by key or any word in the question, including text beyond the preview. Select a row to read the full request and respond.
+**Needs you** puts blocking questions first. The list also includes confirmations, deferred questions and dismissed requests. Filter by impact or scope, or search by key or any word in the question, including text beyond the preview. Select a question to read the full request and respond.
+
+If agents keep repeating work without making progress, **Needs you** counts one warning for the Product. Open it to compare the last two passes on an affected Feature or see which coordinating Runs ended without progress. Ask the Provost Agent to investigate the Run evidence and explain the likely cause. The warning clears automatically when progress resumes.
 
 **Activity** shows what changed. Select an entry to inspect the details. **Runs** shows one short update per Run. Open a Run for the full report and the Features it covered.
 
@@ -31,7 +54,7 @@ Open a Release to see what is keeping it open. Provost marks it met automaticall
 | Stopped | Work ended early or the session was closed. Open the Run to see why. |
 | Failed | The Run could not start, crashed, lost its machine or ended without a required result. Open the Run to see what happened. |
 
-The arrow beside **Products** opens **Agent profiles**. Save a name and command yourself or ask the Provost Agent to draft them. Choose the saved profile when you start a Product or bring in a repository. For an existing Product, choose **Settings → Agent profiles** or press **8** then **8** in the terminal. The new command applies to new sessions. Payment stays separate. See [Agent profiles](../../RUNBOOK.md#agent-profiles) for examples. The same arrow leads to coding agent sessions, machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. For an emergency across all Products, use the arrow beside **Products** and select **Emergency stop**. In the terminal choose **Products → 9 More → Emergency stop**. Confirm to end Runs and coding sessions. Each Product stays stopped until you resume it. DEV hosting may still incur costs.
+The arrow beside **Products** opens **Agent profiles**. Ask the Provost Agent about the available profiles or describe the change you want. Review the name and executable command, then choose **Save**. You can also fill in both fields yourself. Choose the saved profile when you start a Product or bring in a repository. For an existing Product, choose **Settings → Agent profiles** or press **8** then **8** in the terminal. The new command applies to new sessions. Payment stays separate. See [Agent profiles](../../RUNBOOK.md#agent-profiles) for examples. The same arrow leads to coding agent sessions, machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. For an emergency across all Products, use the arrow beside **Products** and select **Emergency stop**. In the terminal choose **Products → 9 More → Emergency stop**. Confirm to end Runs and coding sessions. Each Product stays stopped until you resume it. DEV hosting may still incur costs.
 
 The panel icon at the top right shows or hides the Agent. Drag the panel edge to resize it. The Agent selects the current record for you. Check or change the selection above the message box before sending.
 

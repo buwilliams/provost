@@ -270,7 +270,7 @@ describe("actions for the record in view", () => {
     render(<productPage.View data={data} route={parse("/p/lantern", "?v=2&tab=settings")} again={() => {}} />, root);
     expect(root.querySelector(".workStatus, .workActions")).toBeNull();
     render(<productPage.View data={data} route={parse("/p/lantern", "?v=2")} again={() => {}} />, root);
-    expect(text(".workStatus button")).toEqual(["Pause"]);
+    expect(text(".scopeControl button")).toEqual(["Pause"]);
     render(<productPage.View data={data} route={parse("/p/lantern", "?v=2&tab=runs")} again={() => {}} />, root);
     expect(text(".overviewHead button.openclaude")).toHaveLength(1);
   });

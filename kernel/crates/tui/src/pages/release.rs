@@ -30,6 +30,7 @@ use crate::input::TextBox;
 use crate::json::J;
 use crate::parts::doc::Doc;
 use crate::parts::newthing::NewThing;
+use crate::parts::work::Scope;
 use crate::parts::runs::Runs;
 use crate::parts::{head, rows};
 use crate::place::Place;
@@ -39,6 +40,7 @@ use crate::words::frame as words;
 use serde_json::{json, Value};
 
 pub struct Release {
+    work: Scope,
     /// "Budget and dates" is open.
     giving: bool,
     starts: TextBox,
@@ -56,7 +58,7 @@ pub struct Release {
 
 pub fn page(place: &Place) -> Box<dyn Page> {
     let add = NewThing::new("feature", json!({ "release": place.thing.clone().unwrap_or_default() }));
-    Box::new(Release { giving: false, starts: TextBox::line(), due: TextBox::line(), cap: TextBox::line(), give_busy: false, give_error: None, cap_next: None, add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()) })
+    Box::new(Release { work: Scope::default(), giving: false, starts: TextBox::line(), due: TextBox::line(), cap: TextBox::line(), give_busy: false, give_error: None, cap_next: None, add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()) })
 }
 
 /// A count of days, to two places at most: "11.05", "20".
@@ -206,7 +208,7 @@ impl Release {
         if open && let Some(reason) = page.text("open_reason").filter(|reason| !reason.is_empty()) {
             screen = screen.say(reason);
         }
-        screen
+        self.work.on_menu(screen, cx)
     }
 
     /// Its Features, each with the Outcome it sits in.
@@ -332,6 +334,7 @@ impl Page for Release {
     }
 
     fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
+        if let Some(effects) = self.work.press(act, cx) { return effects; }
         let page = cx.data.at("page");
         let thing = page.at("thing");
         let Some((product, _)) = product_of(cx.frame) else { return Vec::new() };
@@ -361,6 +364,7 @@ impl Page for Release {
     }
 
     fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, cx: &Cx) -> Vec<Effect> {
+        if let Some(effects) = self.work.answered(tag, &answer) { return effects; }
         let page = cx.data.at("page");
         let product = product_of(cx.frame).map_or("", |product| product.0);
         if tag == "given:dates" || tag == "given:cap" {

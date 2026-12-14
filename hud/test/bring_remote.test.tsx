@@ -61,6 +61,18 @@ describe("the Product's page", () => {
     expect(text("section.sec[data-section=bringing] .f.loud")).toEqual(["· Provost could not finish it"]);
   });
 
+  it("shows planning in progress only when planning is allowed", () => {
+    const data = thimblePlace(bring({ state: "studying" }));
+    data.page.control = { paused: true, inherited: null };
+    data.page.work.hold = "paused";
+    draw(data);
+    expect(root.querySelector("[data-section=bringing]")).toBeNull();
+    data.page.work.hold = "halted";
+    data.page.work.hold_from_start = true;
+    draw(data);
+    expect(root.querySelector("[data-section=bringing] a")?.getAttribute("href")).toBe("/p/thimble/brought");
+  });
+
   it("a Product with no remote says so in one quiet line, and attaches one in place: no ask, no other page", async () => {
     const calls = kernelOf({ "POST /api/change": () => ({ kind: "product", id: "thimble", thing: {}, change: 151 }) });
     draw(thimblePlace(null));

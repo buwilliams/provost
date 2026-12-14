@@ -66,6 +66,14 @@ fn his_words_are_answered_on_their_own_screen_taken_back_and_an_offer_is_pressed
     let held = read(&format!("/api/conversation?product={LANTERN}&thing=REL-2"));
     assert_eq!((held["says"].as_array().unwrap().len(), &held["says"][0]["text"], &held["says"][0]["level"]["id"]), (1, &json!(format!("Make it due {due_named}.")), &json!("REL-2")));
 
+    // Reopen the Run directly on a narrow terminal, without the original conversation in memory.
+    let mut phone = Walk::phone(&scratch.origin(), TYPED);
+    phone.go(held["says"][0]["turn"]["href"].as_str().expect("the conversation Run")).holds();
+    sees(&phone, &format!("Make it due {due_named}."));
+    sees(&phone, &format!("the Release is now due {due_named}."));
+    phone.sees_no("Its agent package");
+    phone.open_item("Run details").sees("Its agent package").sees("What it ran");
+
     // What he can do with the reply is numbered under it, and one press opens each.
     assert!(walk.digit_of("take it back").is_some() && walk.digit_of("As it took effect, in the record").is_some(), "{}", walk.text());
     walk.open_item("As it took effect, in the record");

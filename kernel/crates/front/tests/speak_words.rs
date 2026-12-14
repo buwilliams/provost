@@ -119,6 +119,8 @@ fn a_turn_is_started_on_his_words_and_replies_once_through_the_commands() {
     assert_eq!(turns.asked.lock().unwrap().as_slice(), ["lantern 1 SAY-1"]);
     assert_eq!(said["thing"]["turn"], json!({ "state": "waiting", "run": run, "href": format!("/p/lantern/run/{run}") }));
     assert_eq!(said["thing"]["replies"], json!([]), "Provost is reading it: nothing is said yet");
+    let detail = |id: &str| read(&world, "run", json!({ "product": LANTERN, "run": id }));
+    assert_eq!(detail(&run)["conversation"], said["thing"]);
     assert_eq!(world.thing::<Say>(LANTERN, kind::SAY, "SAY-1").unwrap().turn.as_deref(), Some(run.as_str()));
     // The run's row was made before the words in this test; the words, then the words naming their turn.
     assert_eq!(world.count(LANTERN), before + 3);
@@ -129,6 +131,7 @@ fn a_turn_is_started_on_his_words_and_replies_once_through_the_commands() {
     assert_eq!(world.owner("reply", reply.clone()).unwrap_err().code, Code::NotAllowed);
     let other = run_row(&world, LANTERN, RunKind::Coordinating, None, None);
     let coordinating = start(&world, LANTERN, &other);
+    assert!(detail(&other).get("conversation").is_none());
     let refused = world.by(&coordinating, "reply", reply.clone()).unwrap_err();
     assert_eq!(refused.code, Code::NotAllowed);
     assert!(refused.message.contains("a turn of Provost on words of his"), "{refused}");
@@ -188,6 +191,7 @@ fn a_turn_is_started_on_his_words_and_replies_once_through_the_commands() {
     // The conversation shows it answered, with what it will do, where it placed the words and what it changed.
     let row = said_now(&world, "SAY-1");
     assert_eq!(row["turn"]["state"], "answered");
+    assert_eq!(detail(&run)["conversation"], row);
     let shown = &row["replies"][0];
     assert_eq!((&shown["by"], &shown["text"], &shown["will"], &shown["intervention"]), (&json!("provost"), &reply["text"], &reply["will"], &json!("correction")));
     assert_eq!(shown["placed"], json!({ "kind": "feature", "id": "FEA-9", "name": "Follow a shared shelf", "href": "/p/lantern/f/FEA-9" }));
@@ -218,12 +222,24 @@ fn a_turn_is_started_on_his_words_and_replies_once_through_the_commands() {
     world.front.program_reply(LANTERN, 1, "SAY-3", "Kept at Lantern. Provost's turn ended without a reply.".to_owned()).unwrap();
     let mute = said_now(&world, "SAY-3");
     assert_eq!((&mute["turn"]["state"], &mute["replies"][0]["by"]), (&json!("failed"), &json!("program")));
+    assert_eq!(detail(&third)["conversation"], mute);
     assert_eq!(world.thing::<Reply>(LANTERN, kind::REPLY, "RPL-3").unwrap().run, None);
 
     // A runner that refuses: the program answers with why.
     let refused = world.owner("say", json!({ "product": LANTERN, "text": "Is the reading list on DEV yet?" })).unwrap();
     assert_eq!(refused["thing"]["turn"]["state"], "none");
     assert_eq!(refused["thing"]["replies"][0]["text"], "Kept at Lantern. Provost's turn could not be started: the made-up runner has no turn to give.");
+
+    // After a retry, keep the agent's answer alongside the earlier program notice.
+    let retry = turn_row(&world, LANTERN, &id_of(&refused));
+    *turns.next.lock().unwrap() = Some(retry.clone());
+    world.front.answer_words_left(LANTERN, 1).unwrap();
+    let agent = start(&world, LANTERN, &retry);
+    world.by(&agent, "reply", json!({ "text": "Yes, the list is on DEV." })).unwrap();
+    let retried = &detail(&retry)["conversation"];
+    assert_eq!(retried["turn"]["state"], "answered");
+    assert_eq!(retried["replies"][0]["by"], "program");
+    assert_eq!(retried["replies"][1]["text"], "Yes, the list is on DEV.");
 }
 
 #[test]
@@ -528,7 +544,8 @@ fn the_list_holds_the_commands_of_speaking_built_and_stays_under_its_limit() {
         assert_eq!(spec.who, who, "{name}");
     }
     let required = |name: &str, field: &str| provost_front::command(name).unwrap().field(field).unwrap().required;
-    assert!(required("say", "product") && required("conversation", "product") && required("say", "text"));
+    assert!(!required("say", "product") && !required("say", "home"));
+    assert!(required("conversation", "product") && required("say", "text"));
     assert!(!required("make", "name") && !required("standing", "id"));
 }
 
@@ -552,4 +569,103 @@ fn an_offer_to_raise_the_budget_raises_it_and_is_offered_no_more_once_its_ask_is
     assert_eq!((&given["thing"]["cap_cents"], &given["ask"]["state"]), (&json!(110_000), &json!("decided")));
     assert_eq!(world.thing::<Release>(LANTERN, kind::RELEASE, "REL-2").unwrap().cap_cents, Some(110_000));
     assert_eq!(said(&world, "SAY-1")["replies"][0]["offers"], json!([]), "nothing is left to press");
+}
+
+#[test]
+fn only_a_delivery_turn_can_save_destinations_and_only_for_its_own_product() {
+    let world = world();
+    let (worker, _) = lantern(&world);
+    let turns = with_turns(&world);
+    let request = "Rename Production to East and add West.";
+    let existing = json!({"product":LANTERN,"id":"production","name":"Production","instructions":"Check the service.",
+        "status_url":"https://service.example/status","version":"0123456789abcdef0123456789abcdef01234567"});
+    world.owner("destination save", existing.clone()).unwrap();
+    let (_, ordinary) = say_with_turn(&world, &turns, "SAY-1", json!({"product":LANTERN,"text":"What is deployed?"}));
+    let ordinary = start(&world, LANTERN, &ordinary);
+    for caller in [&worker, &ordinary] {
+        assert_eq!(world.by(caller, "destination save", json!({"name":"West"})).unwrap_err().code, Code::NotAllowed);
+    }
+    for extra in [json!({"outside":true}), json!({"about":"FEA-9"}), json!({"thrashing":true})] {
+        let mut input = json!({"product":LANTERN,"text":request,"delivery":{}});
+        input.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        assert!(world.owner("say", input).is_err());
+    }
+    let (_, id) = say_with_turn(&world, &turns, "SAY-2", json!({"product":LANTERN,"text":request,"delivery":{"id":"production","name":"East"}}));
+    let package = world.front.package_for(LANTERN, &id, false).unwrap().text;
+    assert!(package.contains("### Delivery") && package.contains("provost destination save") && package.contains(request));
+    let turn = start(&world, LANTERN, &id);
+    for name in ["delivery automatic", "delivery promote", "destination delete"] {
+        assert_eq!(world.by(&turn, name, json!({})).unwrap_err().code, Code::NotAllowed);
+    }
+    let save = |data| world.by(&turn, "destination save", data);
+    assert_eq!(save(json!({"product":"pebble","name":"East"})).unwrap_err().code, Code::NotAllowed);
+    assert_eq!(save(json!({"name":"West","instructions":request})).unwrap_err().code, Code::Invalid);
+    assert_eq!(save(json!({"name":"West","status_url":"https://unknown.example/api"})).unwrap_err().code, Code::Invalid);
+    let changed = save(json!({"id":"production","name":"East"})).unwrap();
+    for field in ["version", "instructions", "status_url"] {
+        assert_eq!(changed["destination"][field], existing[field]);
+    }
+    let added = save(json!({"name":"West"})).unwrap();
+    assert_eq!(added["destination"]["instructions"], "");
+    assert_eq!(world.by(&turn, "destinations",json!({})).unwrap()["destinations"].as_array().unwrap().len(), 2);
+    world.by(&turn, "reply", json!({"text":"Updated East and West."})).unwrap();
+    assert_eq!(save(json!({"name":"Unrequested"})).unwrap_err().code, Code::NotAllowed);
+    let run = world.front.run(LANTERN, &id).unwrap();
+    assert!(!world.front.turn_left(LANTERN, &run).unwrap().changed, "editing Delivery alone must not wake workers");
+    let shown = said(&world, "SAY-2");
+    assert_eq!(shown["focus"], "Delivery");
+    let reply = &shown["replies"][0];
+    assert_eq!(reply["did"][1]["to"], "West");
+    assert_eq!(reply["did"][0]["thing"]["href"], "/p/lantern?tab=delivery");
+    assert_eq!(reply["can_take_back"], true);
+    world.owner("take back",json!({"product":LANTERN,"say":"SAY-2"})).unwrap();
+    let now = world.owner("destinations",json!({"product":LANTERN})).unwrap();
+    assert_eq!(now["destinations"].as_array().unwrap().len(), 1);
+    assert_eq!(now["destinations"][0]["name"], "Production");
+    assert_eq!(now["destinations"][0]["status_url"], existing["status_url"]);
+}
+
+#[test]
+fn asking_why_in_needs_you_and_in_a_run_keeps_the_actual_focus() {
+    let world = world();
+    lantern(&world);
+    let turns = with_turns(&world);
+    let (_, id) = say_with_turn(&world, &turns, "SAY-1", json!({"product":LANTERN,"text":"Why?","thrashing":true}));
+    let text = world.front.package_for(LANTERN, &id, false).unwrap().text;
+    assert!(text.contains("### Needs you — repeated work") && text.contains("idle_sessions") && text.contains("provost run --run"));
+    assert_eq!(said(&world, "SAY-1")["focus"], "Repeated work");
+    let (_, next) = say_with_turn(&world, &turns, "SAY-2", json!({"product":LANTERN,"text":"What happened here?","view_run":id}));
+    assert_eq!(said(&world, "SAY-2")["focus"], id);
+    let text = world.front.package_for(LANTERN, &next, false).unwrap().text;
+    assert!(text.contains(&format!("provost run --run {id}")));
+    assert!(!text.contains("### Delivery"));
+}
+
+#[test]
+fn undoing_delivery_respects_the_default_and_intervening_edits_even_between_saves() {
+    let world = world();
+    lantern(&world);
+    let turns = with_turns(&world);
+    let delivery = |id: &str| {
+        let (_, run) = say_with_turn(&world, &turns, id, json!({"product":LANTERN,"text":"Add regions","delivery":{}}));
+        start(&world, LANTERN, &run)
+    };
+    let current = || world.owner("destinations",json!({"product":LANTERN})).unwrap();
+    let original = current();
+    let first = delivery("SAY-1");
+    world.by(&first, "destination save", json!({"name":"West"})).unwrap();
+    world.by(&first, "reply", json!({"text":"Added West."})).unwrap();
+    world.owner("take back",json!({"product":LANTERN,"say":"SAY-1"})).unwrap();
+    assert_eq!(current(), original);
+
+    let second = delivery("SAY-2");
+    world.by(&second, "destination save", json!({"name":"West"})).unwrap();
+    world.owner("destination save",json!({"product":LANTERN,"name":"North"})).unwrap();
+    world.by(&second, "destination save", json!({"name":"East"})).unwrap();
+    world.by(&second, "reply", json!({"text":"Added West and East."})).unwrap();
+    assert_eq!(said(&world, "SAY-2")["replies"][0]["can_take_back"], false);
+    let after = current();
+    let back = world.owner("take back",json!({"product":LANTERN,"say":"SAY-2"})).unwrap();
+    assert_eq!(back["put_back"], json!([]));
+    assert_eq!(current(), after);
 }

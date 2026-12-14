@@ -93,6 +93,10 @@ fn git(dir: Option<&Path>, args: &[&str], limit: Duration) -> Result<Out, StoreE
     if std::env::var_os("GIT_SSH_COMMAND").is_none() {
         command.env("GIT_SSH_COMMAND", "ssh -oBatchMode=yes");
     }
+    run_git(command, what, limit)
+}
+
+fn run_git(mut command: Command, what: String, limit: Duration) -> Result<Out, StoreError> {
     let mut child = command.spawn().map_err(io(format!("starting {what}")))?;
     let stdout = drain(child.stdout.take());
     let stderr = drain(child.stderr.take());
@@ -117,6 +121,53 @@ fn git(dir: Option<&Path>, args: &[&str], limit: Duration) -> Result<Out, StoreE
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     };
     Ok(Out { code: status.code(), stdout: read(stdout)?, stderr: read(stderr)? })
+}
+
+fn local_git(dir: &Path) -> Option<Command> {
+    let mut command = Command::new("git");
+    command
+        .current_dir(dir)
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH")?)
+        .env("LC_ALL", "C")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_ALLOW_PROTOCOL", "")
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .args(["--git-dir=.git", "--work-tree=.", "--no-optional-locks", "--no-pager", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    Some(command)
+}
+
+/// One local snapshot. Never discover a parent repository if this copy is
+/// being removed, refresh its index, ask a remote, or invoke hooks in the copy.
+pub(super) fn workspace_status(dir: &Path) -> Option<String> {
+    let limit = Duration::from_secs(3);
+    let start = Instant::now();
+    // Even status may invoke a checkout's clean filter. Proceed only when
+    // Git reports no matching driver (exit 1).
+    let mut filters = local_git(dir)?;
+    filters.args(["config", "--name-only", "--get-regexp", r"^filter\..*\.(clean|process)$"]);
+    if run_git(filters, "git config".to_owned(), limit).ok()?.code != Some(1) {
+        return None;
+    }
+    let mut command = local_git(dir)?;
+    command.args(["status", "--porcelain=v2", "-z", "--branch", "--ahead-behind", "--untracked-files=all", "--ignore-submodules=dirty", "--renames"]);
+    let out = run_git(command, "git status".to_owned(), limit.checked_sub(start.elapsed())?).ok()?;
+    out.ok().then_some(out.stdout)
+}
+
+/// Local branches and parked Run commits outside the observed HEAD. Exclude
+/// remote-tracking refs, detached test copies and already merged work.
+pub(super) fn unmerged_heads(dir: &Path, head: &str) -> Option<String> {
+    check_commit(head).ok()?;
+    let mut command = local_git(dir)?;
+    command.args(["for-each-ref", "--sort=-committerdate", "--format=%(refname)%09%(objectname)", &format!("--no-merged={head}"), "refs/heads/", "refs/kept/"]);
+    let out = run_git(command, "reading unmerged local branches".into(), Duration::from_secs(2)).ok()?;
+    out.ok().then_some(out.stdout)
 }
 
 /// Runs git and takes any ending but 0 as a failure.
@@ -251,6 +302,38 @@ impl RemoteTalk {
         Ok(Pushed::Failed(out.last_line()))
     }
 
+    /// Advance only the tested object, never a moving branch or an uncommitted
+    /// checkout. Git checks the fast-forward again against the remote during push.
+    pub fn advance_main(&self, remote: &str, branch: &str, commit: &str, base: Option<&str>, authorized: impl FnOnce() -> bool) -> Result<(), StoreError> {
+        check_branch(branch)?;
+        check_commit(commit)?;
+        if !matches!(commit.len(), 40 | 64) || branch == "main" || branch == BRANCH {
+            return Err(StoreError::Invalid("Expected a complete commit on a separate work branch.".into()));
+        }
+        // Pin the repository as well as the hash. A concurrent change to
+        // origin must not redirect an already authorized write.
+        let tip = |name: &str| -> Result<Option<String>, StoreError> {
+            let out = must(Some(&self.dir), &["ls-remote", "--heads", "--", remote, &format!("refs/heads/{name}")], REMOTE_SHORT, "checking the branch")?;
+            Ok(out.split_whitespace().next().map(str::to_owned))
+        };
+        if tip(branch)?.as_deref() != Some(commit) || tip("main")?.as_deref() != base {
+            return Err(StoreError::Invalid("A branch moved. Refresh Main and review the latest version.".into()));
+        }
+        if let Some(base) = base {
+            check_commit(base)?;
+            must(Some(&self.dir), &["merge-base", "--is-ancestor", base, commit], LOCAL, "checking that the work contains main")?;
+        }
+        let target = format!("{commit}:refs/heads/main");
+        if !authorized() {
+            return Err(StoreError::Invalid("The update is no longer authorized.".into()));
+        }
+        must(Some(&self.dir), &["push", "--no-verify", "--quiet", "--", remote, &target], REMOTE_SHORT, "advancing main")?;
+        if tip("main")?.as_deref() != Some(commit) {
+            return Err(StoreError::Invalid("The remote did not confirm the tested commit on main.".into()));
+        }
+        Ok(())
+    }
+
     /// Fetches branches of the Product's code into the clone, each to where
     /// the clone remembers the remote's branch. The kernel only reads them.
     /// A branch the remote does not have yet is not a failure. `Err(Git)`:
@@ -271,7 +354,11 @@ impl RemoteTalk {
             check_branch(branch)?;
             let refs = format!("+refs/heads/{branch}:{}", seen_branch(branch));
             let out = git(Some(&self.dir), &["fetch", "--quiet", "--no-tags", "origin", &refs], limit)?;
-            if !out.ok() && !out.stderr.contains("couldn't find remote ref") {
+            if !out.ok() && out.stderr.contains("couldn't find remote ref") {
+                // A deleted branch must not keep appearing in comparisons. A network
+                // failure, on the other hand, leaves the last observation intact.
+                must(Some(&self.dir), &["update-ref", "--no-deref", "-d", &seen_branch(branch)], LOCAL, "forgetting a branch the remote no longer has")?;
+            } else if !out.ok() {
                 return Err(StoreError::Git { what: format!("fetching {branch} from the remote"), said: out.last_line() });
             }
         }
@@ -451,6 +538,14 @@ pub struct CodeCommit {
     pub removed: u32,
 }
 
+/// A recent commit on the code branch, whoever made it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct RecentCommit {
+    pub commit: String,
+    pub subject: String,
+    pub at_ms: Ms,
+}
+
 /// How many commits of runs are read from one branch at most.
 const COMMITS_READ: &str = "--max-count=500";
 
@@ -489,6 +584,34 @@ impl CodeRead {
     pub fn commit_of(&self, name: &str) -> Result<Option<String>, StoreError> {
         let out = self.git(&["rev-parse", "--verify", "--quiet", &format!("{name}^{{commit}}")])?;
         Ok(out.ok().then(|| out.stdout.trim().to_owned()))
+    }
+
+    /// Count each branch's own commits, without the limits on displayed history.
+    /// The caller resolves the two branch names to commits before comparing.
+    pub fn divergence(&self, tip: &str, base: &str) -> Result<(u32, u32), StoreError> {
+        check_commit(tip)?;
+        check_commit(base)?;
+        let out = self.git(&["rev-list", "--left-right", "--count", &format!("{tip}...{base}")])?;
+        let mut counts = out.stdout.split_whitespace().map(str::parse::<u32>);
+        match (out.ok(), counts.next(), counts.next()) {
+            (true, Some(Ok(ahead)), Some(Ok(behind))) => Ok((ahead, behind)),
+            _ => Err(StoreError::Git { what: "comparing the code branches".to_owned(), said: out.last_line() }),
+        }
+    }
+
+    /// The last few commits on a branch, including those made outside Provost.
+    pub fn recent_commits(&self, tip: &str) -> Result<Vec<RecentCommit>, StoreError> {
+        check_commit(tip)?;
+        let out = self.git(&["log", "-z", "--max-count=5", "--format=%H%x09%ct%x09%s", tip])?;
+        if !out.ok() {
+            return Err(StoreError::Git { what: "reading recent commits".to_owned(), said: out.last_line() });
+        }
+        Ok(out.stdout.split_terminator('\0').filter_map(|row| {
+            let mut fields = row.splitn(3, '\t');
+            let commit = fields.next()?.to_owned();
+            let at_ms = fields.next()?.parse::<Ms>().ok()?.checked_mul(1_000)?;
+            Some(RecentCommit { commit, at_ms, subject: fields.next()?.to_owned() })
+        }).collect())
     }
 
     /// The commits made by runs that are reached from a name (a branch, or

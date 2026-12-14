@@ -137,6 +137,8 @@ struct Web {
 const AWAY_AGAIN: Duration = Duration::from_secs(3);
 /// How often the kernel is read while the link that sets the password is out.
 const PASSWORD_LOOK: Duration = Duration::from_secs(2);
+/// Branches and working files can change without a Run or record event.
+const DELIVERY_LOOK: Duration = Duration::from_secs(30);
 const FRAME: &str = "frame:";
 const SUB_CONFIRM: &str = "frame:confirm";
 const SUB_DETAIL: &str = "frame:detail";
@@ -157,7 +159,7 @@ pub struct App {
     /// The levels he came by: line 1, and what Esc goes back through.
     stack: Stack,
     shown: Option<Shown>,
-    /// Preserve the intent, profile and branch while managing profiles from a Product form.
+    /// Preserve intent, profile and planning choices while managing profiles from a Product form.
     making_product: Option<Box<dyn Page>>,
     loading: Option<Loading>,
     /// A read that failed, in the kernel's words.
@@ -617,16 +619,9 @@ impl App {
                     self.out.push(crate::link::copy_sequence(&text));
                     self.copied = Some(text);
                 }
-                Effect::DraftProduct(draft) => {
-                    let act = if self.stack.top().sub == "make" { "make:draft" } else { "form:draft" };
-                    if let Some(effects) = self.with_page(|page, cx| {
-                        let effects = page.press(act, cx);
-                        if let Some(input) = page.text("make:words") {
-                            input.set(&draft);
-                        }
-                        effects
-                    }) {
-                        self.typing = false;
+                Effect::ReviewHome(draft) => {
+                    self.typing = false;
+                    if let Some(effects) = self.with_page(|page, cx| page.answered("home:review", Ok(draft), cx)) {
                         self.run(effects);
                     }
                 }
@@ -810,21 +805,18 @@ impl App {
                         self.glance = Glance::of(place.at("page"));
                     }
                     let effects = self.talk.answered(&tag, result);
+                    // A home reply remains in the conversation where it was sent. Do not
+                    // put a profile or Product proposal over a different page.
+                    if tag.starts_with("talk:home:") && self.shown.as_ref().is_none_or(|shown| shown.id != page) {
+                        return;
+                    }
                     return self.run(effects);
                 }
                 if self.shown.as_ref().is_none_or(|shown| shown.id != page) {
                     // He has left the page that asked.
                     return;
                 }
-                let tag = if tag == "make:draft" {
-                    if result.is_ok() {
-                        self.talk.clear_draft();
-                    }
-                    "make:product"
-                } else {
-                    &tag
-                };
-                if let Some(effects) = self.with_page(|page, cx| page.answered(tag, result, cx)) {
+                if let Some(effects) = self.with_page(|page, cx| page.answered(&tag, result, cx)) {
                     self.run(effects);
                 }
             }
@@ -852,6 +844,9 @@ impl App {
             Msg::SignedOut => {
                 self.pending -= 1;
                 self.shown = None;
+                self.talk = Talk::default();
+                self.making_product = None;
+                self.change_keys.clear();
                 self.stack = Stack::default();
                 self.place = Place::parse("/");
                 self.show_sign_in(None);
@@ -958,6 +953,15 @@ impl App {
     pub fn tick(&mut self) {
         let now = Instant::now();
         if self.again_at.is_some_and(|due| due <= now) {
+            self.again();
+        }
+        // Only the live Product summary and its evidence need a periodic look at Git.
+        if self.live_wanted && self.live && matches!(self.mode, Mode::In) && !self.busy() && self.loading.is_none()
+            && self.last_read.is_none_or(|last| last + DELIVERY_LOOK <= now)
+            && let Some(shown) = &self.shown
+            && shown.read_at + DELIVERY_LOOK <= now && shown.data.at("page").has("delivery")
+            && crate::parts::delivery::in_view(&shown.place, &self.stack.top().sub)
+        {
             self.again();
         }
         // He made the link that sets the browser's password: the screen learns that it was used by a read,
@@ -1291,6 +1295,10 @@ impl App {
     /// A key in a field of the page: every printable key is text.
     fn field_key(&mut self, key: KeyEvent, more_waiting: bool) {
         let Some(open) = self.field.clone() else { return };
+        if key.code == KeyCode::Tab && let Some(press) = &open.field.toggle {
+            self.press(press);
+            return;
+        }
         let typed = self
             .with_page(|page, _| {
                 let input = page.text(&open.field.id)?;
@@ -1525,7 +1533,7 @@ impl App {
         } else if let Some(said) = &self.said {
             screen.refusal = Some(said.clone());
         }
-        if !self.typing && self.talk.words_kept() && matches!(screen.tab, Tab::Place | Tab::About { .. }) {
+        if !self.typing && self.talk.words_kept() && matches!(screen.tab, Tab::Place | Tab::About { .. } | Tab::Agent(_)) {
             // First of what the screen says, so that it shows however much the screen has to say.
             screen.says.insert(0, vec![muted(say::WORDS_KEPT)]);
         }
@@ -1703,6 +1711,26 @@ impl App {
         let effects = self.talk.row_open(about);
         self.run(effects);
         let own = self.stack.top().sub.starts_with(say::SUBS);
+        // A reply opens above the original screen. Follow its live selection on subsequent
+        // turns so a destination changed by the Agent is never sent back as an old form.
+        let topic = |tab: &Tab| match tab {
+            Tab::Agent(topic) => Some(topic.clone()),
+            _ => None,
+        };
+        let context = if own && self.talk.topic.is_some() {
+            let below = self.stack.below().map(|level| level.sub.clone()).unwrap_or_default();
+            self.with_page(|page, cx| {
+                // Saving a new destination can close its editor while the reply is
+                // open. Keep the Delivery topic, with no obsolete selection.
+                let screen = page.screen(cx, &below).or_else(|| {
+                    if below.starts_with("delivery:") { page.screen(cx, "delivery:settings") } else { None }
+                })?;
+                topic(&screen.tab)
+            }).flatten()
+        } else {
+            topic(&raw.tab)
+        };
+        self.talk.set_context(context);
         self.talk.in_sight(own);
         // A form of one field opens with its field ready, once.
         if let Body::Form { fields, send: Some(_), .. } = &raw.body
@@ -1781,7 +1809,9 @@ impl App {
                 if !open.field.hint.is_empty() {
                     head.push(muted(format!(" · {}", open.field.hint)));
                 }
-                Foot { head, rows, cursor, refusal: None, note: None }
+                // Draw the latest toggle value even when the field stayed open after a press.
+                let note = self.form.0.get(open.at).and_then(|f| f.toggle.as_ref()).map(|p| format!("{} · Tab to change", p.label));
+                Foot { head, rows, cursor, refusal: None, note }
             })
         } else {
             None

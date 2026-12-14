@@ -60,6 +60,7 @@ export function NewThing(props: {
   const [feature, setFeature] = useState<Id>("");
   const parent: NewParent = choose && feature !== "" ? { ...props.parent, features: [feature] } : (props.parent ?? {});
   const [words, setWords] = useState("");
+  const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -77,6 +78,7 @@ export function NewThing(props: {
       return;
     }
     const body: MakeBelow = { kind: props.kind, product: props.product, line: props.line ?? undefined, words, ...parent };
+    if (paused && props.kind !== "task") body.paused = true;
     setBusy(true);
     setRefusal(null);
     try {
@@ -117,6 +119,12 @@ export function NewThing(props: {
           </>
         )}
       </p>
+      {props.kind !== "task" && (
+        <div class="tools pauseCreation">
+          <label class="startPaused"><input type="checkbox" checked={paused} disabled={busy} onChange={(event) => setPaused(event.currentTarget.checked)} />Start paused</label>
+          {paused && <span class="fine">Agents wait until you press Start.</span>}
+        </div>
+      )}
       {refusal !== null && (
         <p class="err" role="alert">
           {refusal}
@@ -124,7 +132,7 @@ export function NewThing(props: {
       )}
       <div class="btns">
         <button class="btn sm p" type="submit" disabled={busy}>
-          {busy ? "Starting…" : "Start it"}
+          {paused ? busy ? "Saving…" : "Save paused" : busy ? "Starting…" : "Start it"}
         </button>
         <button class="btn sm" type="button" onClick={props.close}>
           Cancel

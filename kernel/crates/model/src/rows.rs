@@ -113,6 +113,33 @@ impl Rows {
 
     /// Whether a pause of his is in force at that moment.
     pub fn paused_at(&self, at_ms: i64) -> bool {
-        self.pauses.iter().any(|pause| pause.from_ms <= at_ms && pause.to_ms.is_none_or(|to| to > at_ms))
+        self.paused_scope(None, at_ms)
+    }
+
+    fn paused_scope(&self, scope: Option<&str>, at_ms: i64) -> bool {
+        self.pauses.iter().any(|p| p.scope.as_deref() == scope && p.from_ms <= at_ms && p.to_ms.is_none_or(|end| end > at_ms))
+    }
+
+    pub fn paused_here(&self, id: &str, at_ms: i64) -> bool {
+        self.paused_scope(Some(id), at_ms)
+    }
+
+    /// Membership follows the current plan. A shared Task waits if any
+    /// of its Features is held, including through an Outcome or Release.
+    pub fn work_paused(&self, id: &str, at_ms: i64) -> bool {
+        self.paused_at(at_ms) || self.paused_here(id, at_ms) || self.paused_parent(id, at_ms).is_some()
+            || self.task(id).is_some_and(|task| task.features.iter().any(|f| self.paused_here(f, at_ms) || self.paused_parent(f, at_ms).is_some()))
+    }
+
+    pub fn paused_parent(&self, id: &str, at_ms: i64) -> Option<&str> {
+        let feature = self.feature(id)?;
+        [feature.outcome.as_deref(), feature.release.as_deref()].into_iter().flatten().find(|p| self.paused_here(p, at_ms))
+    }
+
+    pub fn pause_covers(&self, pause: &Pause, feature: Option<&str>) -> bool {
+        let Some(scope) = pause.scope.as_deref() else { return true };
+        feature.is_some_and(|id| id == scope || self.feature(id).is_some_and(|f| {
+            f.release.as_deref() == Some(scope) || f.outcome.as_deref() == Some(scope)
+        }))
     }
 }

@@ -30,12 +30,15 @@ fn owner() -> Result<Client, String> {
     Ok(client)
 }
 
-/// Only these explicit profile operations use the owner's saved session.
-/// The regular command line and its offline queue keep using agent tokens.
+/// Only these explicit owner operations use the signed-in TUI session.
+/// An agent token always uses the token path, even for a shared command.
 pub fn owner_call(name: &str, input: &serde_json::Map<String, Value>) -> Option<Result<Value, String>> {
     let profile = input.get("agent_profile").is_some_and(Value::is_string);
     match name {
         "agents" | "agent save" | "agent draft" | "agent delete" => {}
+        "destinations" | "destination save" | "destination delete" | "destination report"
+        | "delivery automatic" | "delivery promote" | "pause" | "resume" => {}
+        "make" if input.get("paused").and_then(Value::as_bool) == Some(true) => {}
         "make" if profile && input.get("kind").and_then(Value::as_str) == Some("product") => {}
         "change" if profile && input.keys().all(|key| matches!(key.as_str(), "product" | "thing" | "rev" | "agent_profile" | "billing")) => {}
         _ => return None,
@@ -44,6 +47,10 @@ pub fn owner_call(name: &str, input: &serde_json::Map<String, Value>) -> Option<
         if name == "agents" {
             let answer = client.read("agents", &[]).map_err(|e| e.to_string())?;
             return Ok(json!({"profiles":answer["profiles"]}));
+        }
+        if name == "destinations" {
+            let product = input.get("product").and_then(Value::as_str).ok_or("Choose a Product with --product.")?;
+            return client.read(name, &[("product".into(), product.to_owned())]).map_err(|e| e.to_string());
         }
         client.change(&name.replace(' ', "/"), &Value::Object(input.clone()), &Client::fresh_key()).map_err(|e| e.to_string())
     }))

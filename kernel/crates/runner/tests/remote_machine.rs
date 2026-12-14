@@ -598,3 +598,32 @@ fn a_far_runner_resumes_a_codex_session_by_the_number_the_tool_made() {
     assert_eq!(stream.iter().filter(|line| **line == format!("says: I was resumed: session {number}.")).count(), 2, "{stream:#?}");
     assert_eq!(stream.iter().filter(|line| **line == format!("start: started: session {number}")).count(), 3, "{stream:#?}");
 }
+
+#[test]
+fn a_release_pause_withholds_remote_work_and_the_heartbeat_holds_the_running_session() {
+    let mut world = world();
+    pebble(&world, &["fake: work"]);
+    world.go();
+    let (loft, _, secret) = make_loft(&world);
+    let poll = |runs: Value| world.front.runner_hello(&secret, json!({"version":env!("CARGO_PKG_VERSION"), "runs":runs})).unwrap();
+    poll(json!([]));
+    world.owner("move", json!({"product":PEBBLE, "machine":loft})).unwrap();
+    world.wait("remote work offered", || !poll(json!([]))["start"].as_array().unwrap().is_empty());
+    let run = world.runs().into_iter().find(|run| run.machine.as_deref() == Some(&loft) && !run.ended()).unwrap();
+    let release = json!({"product":PEBBLE, "thing":"REL-1"});
+    world.owner("pause", release.clone()).unwrap();
+    assert_eq!(poll(json!([]))["start"], json!([]));
+    world.owner("resume", release.clone()).unwrap();
+    assert_eq!(poll(json!([]))["start"][0]["run"]["id"], run.id);
+    let report = |paused: bool| poll(json!([{"product":PEBBLE, "run":run.id, "attempt":run.attempts, "state":"working", "paused":paused.then_some("pause")}]));
+    report(false);
+    world.tick(1_000);
+    world.owner("pause", release.clone()).unwrap();
+    assert_eq!(report(false)["pause"][0]["reason"], "pause");
+    report(true);
+    assert_eq!(world.row(&run.id)["state"], "paused");
+    world.owner("resume", release).unwrap();
+    assert_eq!(report(true)["pause"][0]["reason"], Value::Null);
+    report(false);
+    assert_eq!(world.row(&run.id)["state"], "running");
+}

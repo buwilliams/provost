@@ -501,7 +501,7 @@ impl Front {
                 put(draft, &before, &after)?;
             } else if halted(&ended) {
                 after.study = None;
-                after.reason = Some(format!("{WAITING} you stopped the study; it starts again when you press Resume"));
+                after.reason = Some(format!("{WAITING} you stopped the study; it starts again when you press Start"));
                 put(draft, &before, &after)?;
             } else if not_signed_in(&ended) {
                 after.study = None;
@@ -534,7 +534,7 @@ impl Front {
                 if halted(&ended) {
                     let mut after = before.clone();
                     after.formalize = None;
-                    after.reason = Some(format!("{WAITING} you stopped it being put into Provost's format; it starts again when you press Resume"));
+                    after.reason = Some(format!("{WAITING} you stopped it being put into Provost's format; it starts again when you press Start"));
                     put(draft, &before, &after)?;
                 } else if not_signed_in(&ended) {
                     let mut after = before.clone();
@@ -561,7 +561,7 @@ impl Front {
                 let left = features.iter().filter(|feature| !matches!(feature.status, provost_model::FeatureStatus::Done | provost_model::FeatureStatus::Dropped)).count();
                 let name = acts::the_product(draft)?.name;
                 let from = if before.from == BringFrom::Spec { ", made from your words" } else { "" };
-                let work = if held { "It is paused, as you asked when you made it: no work starts until you press Resume." } else { "The work does not wait on that." };
+                let work = if held { "It is paused, as you asked when you made it: no work starts until you press Start." } else { "The work does not wait on that." };
                 let text = format!(
                     "{name} is a Product now{from}: {} Features ({done} done, {left} left). All of it is yours to confirm, on its page \"What Provost made of it\". {work}",
                     done + left

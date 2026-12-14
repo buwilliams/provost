@@ -19,6 +19,7 @@ impl Front {
     pub fn settle_releases(&self, product: &str) -> Result<Vec<Id>, Refusal> {
         let line = self.main_line_of(Some(product));
         let mut met = Vec::new();
+        let mut needs_refresh = false;
         self.kernel_change(product, line, &MET, self.own_key(), |draft| {
             let open = draft.all::<Release>(kind::RELEASE)?.into_iter().filter(|r| r.state == ReleaseState::Open).collect::<Vec<_>>();
             if open.is_empty() {
@@ -27,7 +28,11 @@ impl Front {
             let rows = draft.rows()?;
             let runs = draft.all::<Run>(kind::RUN)?;
             for release in open {
-                if open_reason(draft.store(), &rows, &runs, line, draft.now_ms, &release.id)?.is_none() {
+                let stale = || {
+                    needs_refresh = self.code_is_stale(product, line);
+                    needs_refresh
+                };
+                if open_reason(draft.store(), &rows, &runs, line, draft.now_ms, &release.id, stale)?.is_none() {
                     let input = ChangeInput { thing: release.id.clone(), state: Some("met".into()), ..Default::default() };
                     acts::change(draft, input, ChangeMore::default())?;
                     met.push(release.id);
@@ -35,6 +40,7 @@ impl Front {
             }
             Ok(json!({ "met": met }))
         })?;
+        self.release_refresh(product, line, needs_refresh);
         // Drop obsolete budget and due-date notices without requesting a
         // new Run, resuming a paused Product or lifting a spending limit.
         if !met.is_empty() {
@@ -44,7 +50,7 @@ impl Front {
     }
 }
 
-fn reviewed(store: &ProductStore) -> Result<bool, Refusal> {
+pub(crate) fn reviewed(store: &ProductStore) -> Result<bool, Refusal> {
     Ok(crate::bring::row(store)?.is_none_or(|bring| bring.state == BringState::Vetted))
 }
 
@@ -57,10 +63,12 @@ pub(crate) fn open_reason(
     line: u32,
     now: Ms,
     release: &str,
+    stale: impl FnOnce() -> bool,
 ) -> Result<Option<String>, Refusal> {
     if !rows.lines.iter().any(|l| l.n == line && l.main) {
         return Ok(Some("Provost checks Release completion on the main line.".into()));
     }
+    if rows.work_paused(release, now) { return Ok(Some("Start this work before completing the Release.".into())); }
     if !reviewed(store)? {
         return Ok(Some("The imported plan still needs review.".into()));
     }
@@ -68,6 +76,9 @@ pub(crate) fn open_reason(
         rows.features.iter().filter(|f| f.release.as_deref() == Some(release) && f.status != FeatureStatus::Dropped).collect();
     if features.is_empty() {
         return Ok(Some("This Release has no Features in scope.".into()));
+    }
+    if let Some(f) = features.iter().find(|f| rows.work_paused(&f.id, now)) {
+        return Ok(Some(format!("{} is paused for planning.", f.id)));
     }
     let left = features.iter().filter(|f| f.status != FeatureStatus::Done).count();
     if left > 0 {
@@ -117,9 +128,32 @@ pub(crate) fn open_reason(
     if bars::standing(Bar::Prod, &rows.checks.iter().collect::<Vec<_>>(), &rows.loops, now).mark == Mark::Red {
         return Ok(Some("The latest PROD checks did not pass.".into()));
     }
+    // On a separate integration branch, completing the plan alone cannot
+    // certify a build. Require release evidence for the exact pushed version.
+    let mut release_runs = BTreeSet::new();
+    if let Some(branch) = rows.lines.iter().find(|l| l.n == line)
+        .and_then(|line| crate::lines::branch_of(&rows.product, line))
+        .filter(|branch| branch != "main" && store.code_talk().is_some())
+    {
+        let checks = rows.checks.iter().filter(|c| c.line == line && c.bar == Some(Bar::Prod)).collect::<Vec<_>>();
+        let group = bars::standing(Bar::Prod, &checks, &[], now);
+        let needed = || Some(format!("The latest commit on {branch} needs a passing full PROD suite with its full commit ID."));
+        let Some(commit) = group.commit.as_deref().filter(|hash| crate::promotion::verified(rows, line, now, hash, true)) else {
+            return Ok(needed());
+        };
+        if stale() {
+            return Ok(Some(format!("Waiting to confirm the latest commit on {branch}.")));
+        }
+        let tip = store.code().commit_of(&provost_store::git::seen_branch(&branch))?;
+        if tip.as_deref() != Some(commit) {
+            return Ok(needed());
+        }
+        release_runs.extend(group.checks.iter().filter_map(|c| c.run.as_deref()));
+    }
     // Wait for the Run that did this work to report its result and cost.
     for run in runs.iter().filter(|r| r.line == line && r.works_the_line() && !r.ended()) {
-        if run.task.as_deref().is_some_and(|task| scope.contains(task))
+        if release_runs.contains(run.id.as_str())
+            || run.task.as_deref().is_some_and(|task| scope.contains(task))
             || rows.loops.iter().any(|pass| pass.run.as_ref() == Some(&run.id) && pass.feature.as_deref().is_some_and(|id| scope.contains(id)))
             || rows.checks.iter().any(|check| check.run.as_ref() == Some(&run.id) && evidence.contains(&check.id))
         {

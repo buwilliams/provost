@@ -61,7 +61,7 @@ pub fn verdict(verdict: &str) -> &'static str {
     }
 }
 
-const PAUSED_IN_FLIGHT: &str = "Paused by you: what runs on another machine finishes, and nothing new starts until you press Resume.";
+const PAUSED_IN_FLIGHT: &str = "Paused by you: what runs on another machine finishes, and nothing new starts until you choose Start.";
 
 /// Runs are still at work under his pause (on another machine, which a pause does not reach): they finish, and
 /// nothing follows them.
@@ -111,10 +111,10 @@ fn by(stop: &Value, zone: &str, words: &str) -> String {
 pub fn stop_words(stop: &Value, data: &Value, zone: &str) -> (String, String) {
     let said = |name: &str, words: String| (name.to_owned(), words);
     match stop.s("what") {
-        "pause" => said("Paused by you", format!("The agents were stopped where they were, and nothing new starts. Resume goes on from there.{}", by(stop, zone, "Paused since"))),
+        "pause" => said("Paused by you", format!("The agents were stopped where they were, and nothing new starts. Choose Start to continue.{}", by(stop, zone, "Paused since"))),
         // Line 2 says "halted" or "not started" of the same hold, so this row says the same word.
-        "halt" if data.at("work").b("hold_from_start") => said("Not started", format!("You made this Product paused from the start: no work has started. Resume starts it.{}", by(stop, zone, "Since"))),
-        "halt" => said("Stopped by you", format!("You stopped everything of this Product. Resume lifts it.{}", by(stop, zone, "Stopped since"))),
+        "halt" if data.at("work").b("hold_from_start") => said("Not started", format!("You made this Product paused from the start: no work has started. Choose Start when you are ready.{}", by(stop, zone, "Since"))),
+        "halt" => said("Stopped by you", format!("You stopped everything of this Product. Choose Start to continue.{}", by(stop, zone, "Stopped since"))),
         "stretch_limit" => said("Your limit for this stretch", format!("When what the work has really cost reaches it, the work stops where it is.{}", room(stop))),
         "product_cap" => said("The nearest budget", format!("When what the work has really cost reaches it, the work stops where it is.{}", room(stop))),
         "due" => said("The nearest due date", format!("When it is reached, the work on that Release's Features stops where it is, until you move the date.{}", by(stop, zone, "It is due by"))),
@@ -274,13 +274,13 @@ fn rather_words(data: &Value) -> (&'static str, String) {
     let rather = if going {
         "Open the Product to pause work, or ask the Provost Agent to pause after the current Runs finish."
     } else if hold != "none" {
-        "Choose Resume on the Product to continue within these limits."
+        "Choose Start on the Product to continue within these limits."
     } else if state == "waits_on_you" {
         "What is left needs your answers; each pauses only the thing it names."
     } else {
         "Nothing is for you to start: where work is ready, Provost starts the next session itself, inside the limits above."
     };
-    (if going { "If you would rather it stopped" } else { "If you would rather it worked while you are away" }, format!("{rather}{}", if !going && hold == "none" { " Pause stops that: nothing starts until you press Resume." } else { "" }))
+    (if going { "If you would rather it stopped" } else { "If you would rather it worked while you are away" }, format!("{rather}{}", if !going && hold == "none" { " Pause stops that: nothing starts until you choose Start." } else { "" }))
 }
 
 impl Leaving {
@@ -314,8 +314,11 @@ impl Leaving {
             } else { Item::bits(vec![if data.b("unbounded") { loud("! The bill") } else { t("The bill") }]).note(if data.b("unbounded") { "no limit is set".to_owned() } else { rate }).sub("bill") },
             Item::new(format!("Open {session}s ({sessions})")).sub("sessions"),
             Item::bits(vec![if record_loud { loud("! The record") } else { t("The record") }]).note(mark::record_short(data.at("record"), zone).0).detail(vec![("The record".to_owned(), record.strip_prefix("Record ").map_or(record.clone(), str::to_owned))]),
-            Item::bits(vec![if thrashing { loud("! Thrashing") } else { t("Thrashing") }]).note(if thrashing { "" } else { "not thrashing" }).sub("thrashing"),
-            Item::new(format!("What needs you ({})", needs.i("open"))).go(needs.text("href").map_or_else(|| page_under(href, "needs"), str::to_owned)),
+            match needs.text("thrashing") {
+                Some(href) => Item::bits(vec![loud("! Repeated work")]).go(href),
+                None => Item::bits(vec![if thrashing { loud("! Thrashing") } else { t("Thrashing") }]).note(if thrashing { "" } else { "not thrashing" }).sub("thrashing"),
+            },
+            Item::new(format!("What needs you ({})", crate::words::format::needs_count(needs))).go(needs.text("href").map_or_else(|| page_under(href, "needs"), str::to_owned)),
             Item::new("All the limits").go(page_under(href, "limits")),
             Item::bits(vec![if machines_loud { loud("! Machines") } else { t("Machines") }]).note(machines).go("/machines"),
         ];
@@ -507,7 +510,7 @@ impl Leaving {
 
 impl Page for Leaving {
     fn read(&self, place: &Place) -> Vec<Ask> {
-        vec![Ask::of("leaving").maybe("product", place.product.as_deref())]
+        vec![Ask::of("leaving").at(place)]
     }
 
     fn took(&mut self, cx: &Cx, _first: bool) -> Vec<Effect> {
@@ -642,13 +645,13 @@ mod tests {
             ("Your limit for this stretch".to_owned(), "When what the work has really cost reaches it, the work stops where it is. $15.00 is left.".to_owned())
         );
         assert_eq!(stop_words(&json!({ "what": "product_cap", "room_cents": 0 }), &data, "UTC").1, "When what the work has really cost reaches it, the work stops where it is. Nothing is left.");
-        assert_eq!(stop_words(&json!({ "what": "pause", "at_ms": NOON }), &data, "UTC").1, "The agents were stopped where they were, and nothing new starts. Resume goes on from there. Paused since 03-21 12:00.");
+        assert_eq!(stop_words(&json!({ "what": "pause", "at_ms": NOON }), &data, "UTC").1, "The agents were stopped where they were, and nothing new starts. Choose Start to continue. Paused since 03-21 12:00.");
         assert_eq!(
             stop_words(&json!({ "what": "paused_by_agents" }), &data, "UTC").1,
             "2 Features were parked by the agents, with no question for you: FEA-9 Sort the reading list; and more. 1 Feature is not done. The open Tasks on each Feature's page say why, and \"Set it building again\" there starts it."
         );
         // His halt is "Stopped by you", as line 2 says "stopped"; one the Product was made with is "Not started".
-        assert_eq!(stop_words(&json!({ "what": "halt", "at_ms": NOON }), &data, "UTC"), ("Stopped by you".to_owned(), "You stopped everything of this Product. Resume lifts it. Stopped since 03-21 12:00.".to_owned()));
+        assert_eq!(stop_words(&json!({ "what": "halt", "at_ms": NOON }), &data, "UTC"), ("Stopped by you".to_owned(), "You stopped everything of this Product. Choose Start to continue. Stopped since 03-21 12:00.".to_owned()));
         let from_start = json!({ "work": { "hold": "halted", "hold_from_start": true } });
         assert_eq!(stop_words(&json!({ "what": "halt", "at_ms": NOON }), &from_start, "UTC").0, "Not started");
         assert_eq!(stop_words(&json!({ "what": "waits_on_you", "holds_now": true }), &data, "UTC").0, "It needs you");

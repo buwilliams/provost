@@ -37,7 +37,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         front.events().send(Event::Products);
     }
     // What was put back reaches the work: the line's coordinating turn is told.
-    let put_back = answer["put_back"].as_array().is_some_and(|rows| !rows.is_empty());
+    let put_back = answer["put_back"].as_array().is_some_and(|rows| rows.iter().any(|row| row["thing"]["kind"] != kind::DESTINATIONS));
     if let Some(runner) = front.runner().filter(|_| put_back) {
         runner.wake(product, line, "taken_back");
     }

@@ -9,19 +9,20 @@ use serde_json::json;
 use std::collections::BTreeSet;
 use support::*;
 
-const HIS: [&str; 28] = [
+const HIS: [&str; 33] = [
     "say", "decide", "park", "dismiss", "give", "seen", "vetted", "halt", "pause", "resume", "limit", "standard", "standing",
     "main", "dev", "token", "delete", "terminal open", "terminal type", "make", "change", "move", "drop", "take back",
     "window open", "agent save", "agent delete", "agent draft",
+    "destination save", "destination delete", "delivery automatic", "delivery promote", "destination report",
 ];
 const AGENTS: [&str; 16] = [
     "run start", "run report", "turn end", "wake at", "reply", "loop start", "loop land", "task finish", "task park",
     "feature status", "check record", "deploy record", "ask raise", "spec write", "load",
     "stand",
 ];
-const READS: [&str; 18] = [
+const READS: [&str; 19] = [
     "place", "needs", "changed", "history", "conversation", "report", "leaving", "since", "spec read", "measures",
-    "cost", "tokens", "commands", "runs", "run", "machines", "configure", "agents",
+    "cost", "tokens", "commands", "runs", "run", "machines", "configure", "agents", "destinations",
 ];
 const BUILT_HERE: [&str; 21] = [
     "make", "change", "move", "drop", "loop start", "loop land", "task finish", "task park", "feature status",
@@ -43,18 +44,21 @@ fn the_list_is_one_list_small_enough_to_read() {
         assert!(!spec.about.is_empty(), "{} says what it is", spec.name);
         assert!(spec.fields.iter().all(|field| !field.about.is_empty()), "{} says what each field is", spec.name);
         assert_eq!(READS.contains(&spec.name), spec.kind == CommandKind::Reads, "{}", spec.name);
-        if READS.contains(&spec.name) && !matches!(spec.name, "tokens" | "agents") {
+        if READS.contains(&spec.name) && !matches!(spec.name, "tokens" | "agents" | "destinations") {
             assert_eq!(spec.who, Who::AnyoneSignedIn, "{}", spec.name);
         }
         let shown = spec.to_json();
         assert_eq!(shown["name"], spec.name);
         assert_eq!(shown["fields"].as_array().unwrap().len(), spec.fields.len());
     }
+    for name in ["destinations", "destination report"] {
+        assert_eq!(provost_front::command(name).unwrap().who, Who::AgentOrOwner);
+    }
     for name in BUILT_HERE {
         assert!(provost_front::command(name).unwrap().built, "{name} is built");
     }
     // What is his alone is never an agent's, and the reverse.
-    for name in ["say", "take back", "standing", "decide", "give", "pause", "resume", "limit", "standard", "token", "delete", "dev", "main", "terminal open", "terminal type", "tokens", "agents", "agent save", "agent delete", "agent draft"] {
+    for name in ["say", "take back", "standing", "decide", "give", "pause", "resume", "limit", "standard", "token", "delete", "dev", "main", "terminal open", "terminal type", "tokens", "agents", "agent save", "agent delete", "agent draft", "destination save", "destination delete", "delivery automatic", "delivery promote"] {
         assert_eq!(provost_front::command(name).unwrap().who, Who::Owner, "{name}");
     }
 }

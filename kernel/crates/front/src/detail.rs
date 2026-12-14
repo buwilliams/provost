@@ -79,6 +79,8 @@ pub(crate) struct CodeSeen {
 const FRESH: Duration = Duration::from_secs(15);
 /// After a remote that could not be reached, it is not tried again for this long.
 const AFTER_FAILURE: Duration = Duration::from_secs(60);
+/// After a minute, show even a successful fetch as last seen.
+const STALE: Duration = Duration::from_secs(60);
 
 /// The branch a line works on: the Product's main branch for a line that began as the main line.
 fn branch_of(seen: &Seen) -> Option<String> {
@@ -158,7 +160,12 @@ impl Front {
         answer
     }
 
-    /// Fetches a line's branch and the main branch from the Product's
+    /// A failed or missing fetch leaves the branch comparison unconfirmed.
+    pub(crate) fn code_is_stale(&self, product: &str, line: u32) -> bool {
+        lock(&self.code_seen).get(&(product.to_owned(), line)).is_none_or(|last| last.failed || last.at.is_none_or(|at| at.elapsed() >= STALE))
+    }
+
+    /// Fetches a line's branch, its comparison branch and the main branch from the Product's
     /// remote into the kernel's clone, so that what is read after is as the
     /// remote stands. Called before a read of the technical detail, with the
     /// Product not held: a slow remote keeps no command waiting. It is not
@@ -166,6 +173,10 @@ impl Front {
     /// minute has not passed; a remote that cannot be reached is said once
     /// and left alone for a minute, and the read shows what was last seen.
     pub(crate) fn see_code(&self, product: &str, line: u32) {
+        self.refresh_code(product, line, false);
+    }
+
+    pub(crate) fn refresh_code(&self, product: &str, line: u32, force: bool) {
         let Ok(held) = self.held(product) else { return };
         let found = {
             let store = lock(&held);
@@ -173,15 +184,17 @@ impl Front {
             let change = store.record().last_change();
             let Ok(seen) = Seen::now(self, &store, line) else { return };
             let main = seen.rows.product.main_branch.clone();
-            (talk, change, main, branch_of(&seen))
+            let Ok(base) = crate::changes::comparison_base(&store, &seen.rows, line) else { return };
+            (talk, change, main, branch_of(&seen), base)
         };
-        let (talk, change, main, branch) = found;
+        let (talk, change, main, branch, base) = found;
         let key = (product.to_owned(), line);
         {
             let mut all = lock(&self.code_seen);
             let last = all.entry(key.clone()).or_default();
             let good = match last.at {
                 _ if last.in_flight => true,
+                _ if force => false,
                 None => false,
                 Some(at) if last.failed => at.elapsed() < AFTER_FAILURE,
                 Some(at) => last.change == change && at.elapsed() < FRESH,
@@ -191,9 +204,11 @@ impl Front {
             }
             last.in_flight = true;
         }
-        let mut branches = vec![main.as_str()];
-        if let Some(branch) = branch.as_deref().filter(|branch| *branch != main) {
-            branches.push(branch);
+        let mut branches = vec!["main"];
+        for name in [Some(main.as_str()), branch.as_deref(), base.as_deref()].into_iter().flatten() {
+            if !branches.contains(&name) {
+                branches.push(name);
+            }
         }
         let fetched = talk.fetch_code(&branches);
         self.changes.code_fetched();

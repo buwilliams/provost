@@ -57,3 +57,24 @@ fn all_supported_default_tools_can_draft_without_a_product() {
         assert_eq!(reply["profile"]["name"], "Quick");
     }
 }
+
+#[test]
+fn home_conversations_answer_questions_and_keep_the_owner_in_charge_of_start_and_save() {
+    let mut world = world();
+    world.go();
+    let before = world.owner("agents", json!({})).unwrap()["profiles"].clone();
+    let say = |text, home| world.owner("say", json!({"text":text,"home":home})).unwrap();
+    let products = json!({"scope":"products"});
+    let first = say("What can I do?", products.clone());
+    assert_eq!(first, json!({"message":"You can plan a new Product or bring in a repository."}));
+    let next = say("What did you suggest?", json!({"scope":"products","history":[{"text":"What can I do?", "message": first["message"]}]}));
+    assert_eq!(next["message"], "I suggested planning or importing.");
+    assert_eq!(say("A notebook", products)["creation"], json!({"words":"A notebook","bring":false}));
+    let profile = say("Call it Quick and use codex", json!({"scope":"profiles"}));
+    assert_eq!(profile["profile"], json!({"name":"Quick","command":"codex --model gpt-test"}));
+    let question = say("Which model?", json!({"scope":"profiles","profile":profile["profile"]}));
+    assert_eq!(question, json!({"message":"Quick uses gpt-test."}));
+    assert_eq!(world.owner("agents", json!({})).unwrap()["profiles"], before);
+    assert!(world.front.product_ids().is_empty());
+    assert_eq!(world.owner("say", json!({"home":{"scope":"products"},"text":"Hi","product":"lantern"})).unwrap_err().code, Code::NotAllowed);
+}

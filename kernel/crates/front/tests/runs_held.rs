@@ -259,6 +259,17 @@ fn a_session_is_told_the_working_copies_ended_runs_left_and_no_copy_of_a_run_at_
     assert!(!line.contains(&live), "a copy whose run is at work is not left: {line}");
     // A job's run is not given the list: clearing is the session's.
     assert!(!world.front.package_for(PEBBLE, &live, false).unwrap().text.contains("Working copies left"));
+
+    // The owner can still find the ended Run's edits from Working.
+    git(&folder(&ended), &["init", "-q", "-b", "main"]);
+    std::fs::write(folder(&ended).join("draft.txt"), "unfinished").unwrap();
+    let front = std::sync::Arc::new(world.front);
+    let copies = || front.call(&Caller::Owner, "place", json!({"product": PEBBLE}), None, None).unwrap()["page"]["delivery"]["workspaces"].clone();
+    let _ = copies();
+    front.next_delivery_read().unwrap()();
+    let observed = copies();
+    let left = observed.as_array().unwrap().iter().find(|copy| copy["run"] == ended).unwrap();
+    assert_eq!(left["untracked"], 1);
 }
 
 /// Work an agent left in the line's working copy and did not commit is nowhere else, and Provost does not

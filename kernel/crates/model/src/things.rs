@@ -58,6 +58,8 @@ pub mod kind {
     pub const LIMIT: &str = "limit";
     /// How long a silent run may be before it shows as stalled; one row, kept under the id "run_caps".
     pub const RUN_CAPS: &str = "run_caps";
+    /// A Product's delivery settings, destinations and latest observations.
+    pub const DESTINATIONS: &str = "destinations";
     /// His words to Provost, kept exactly.
     pub const SAY: &str = "say";
     /// What Provost, or the program, answered to words of his.
@@ -989,6 +991,9 @@ pub struct Deploy {
 /// A pause of his. `to_ms` is `None` while it lasts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pause {
+    /// An Outcome, Release or Feature. Absent for a Product-wide pause.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<Id>,
     pub from_ms: Ms,
     #[serde(default)]
     pub to_ms: Option<Ms>,
@@ -1549,6 +1554,18 @@ pub struct Pointed {
     pub path: Option<String>,
 }
 
+/// The Delivery screen at the time of the owner's message. Unsaved fields
+/// provide context for the turn, separate from the owner's instructions.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DeliveryContext {
+    pub id: Option<Id>,
+    pub name: String,
+    pub version: String,
+    pub instructions: String,
+    pub status_url: String,
+}
+
 /// His words to Provost: kept exactly as he gave them, with the place he was
 /// at and the level they are about.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1580,6 +1597,17 @@ pub struct Say {
     /// The run of Provost's turn on these words; none where the program answered itself.
     #[serde(default)]
     pub turn: Option<Id>,
+    /// A Release made while paused still needs its dates and budget read on Start.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub release_on_start: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery: Option<DeliveryContext>,
+    /// The owner is reviewing repeated work in Needs you.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub thrashing: bool,
+    /// A Run the owner is inspecting, distinct from the level it belongs to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view_run: Option<Id>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

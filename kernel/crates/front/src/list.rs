@@ -7,7 +7,7 @@ use crate::refusal::Refusal;
 use serde_json::{json, Value};
 
 /// The list is kept small enough to read in one sitting; a test holds it.
-pub const LIST_LIMIT: usize = 64;
+pub const LIST_LIMIT: usize = 72;
 
 /// Who may call a command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

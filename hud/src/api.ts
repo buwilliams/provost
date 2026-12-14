@@ -82,7 +82,8 @@ export interface Banner {
   estimate: Estimate;
   /** `to_vet`: the page of what Provost made of a Product from a spec or brought in, while that waits for him to vet; it is no ask and is not counted. */
   /** `remote`: the open ask where a Product with no remote has one attached; "Attach a remote" goes straight there. */
-  needs: { open: number; holding: number; href: string; to_vet?: string | null; remote?: string | null };
+  /** `thrashing`: a link to the repeated work evidence, absent when work is converging. */
+  needs: { open: number; holding: number; href: string; to_vet?: string | null; remote?: string | null; thrashing?: string | null };
   spent: Spent;
   /** The Product's own budget, above its Releases'; absent when it has none. `room_cents`: it less the Product's whole spend. `nearest`: it has less room than the nearest Release's budget, or no open Release has one. */
   product_cap?: { cap_cents: Cents; room_cents: Cents; nearest: boolean } | null;
@@ -397,7 +398,68 @@ export interface ProductsPage {
   shut: ShutRow[];
 }
 
+export interface Destination {
+  id: string;
+  name: string;
+  /** Empty follows verified main. A full commit pins this destination. */
+  version: string;
+  instructions: string;
+  status_url: string;
+  desired: string | null;
+  commit: string | null;
+  at_ms: Ms | null;
+  healthy: boolean | null;
+  note: string | null;
+  state: "healthy" | "unconfirmed" | "stale" | "unhealthy" | "behind";
+}
+
+export interface Delivery {
+  working: string;
+  committed: string;
+  main: string;
+  main_tip: string | null;
+  verified_main: string | null;
+  automatic: boolean;
+  can_promote: boolean;
+  reason: string;
+  primary: boolean;
+  destinations: Destination[];
+  dev: string;
+  production: string;
+  branch: string | null;
+  base: string | null;
+  tip: string | null;
+  base_tip: string | null;
+  ahead: number | null;
+  behind: number | null;
+  last_seen: boolean;
+  active: { id: string; name: string; href: string; runs: string[] }[];
+  commits: { commit: string; at_ms: Ms; subject: string }[];
+  workspaces: {
+    branch: string | null;
+    head: string | null;
+    path: string;
+    run: string | null;
+    modified: number;
+    untracked: number;
+    unpushed: number | null;
+    unmerged: { name: string; tip: string }[];
+  }[];
+  dev_version: Dev;
+  not_on_dev: number | null;
+  production_check: { standing: BarMark; commit: string | null; at_ms: Ms | null };
+  compare_url: string | null;
+  changes_href: string;
+}
+
+export interface ScopeControl {
+  /** Explicit pause at this level. An inherited pause survives a local Start. */
+  paused: boolean;
+  inherited: string | null;
+}
+
 export interface ProductPage {
+  control?: ScopeControl;
   thing: { id: string; name: string; text: string | null; remote: string | null; main_branch: string };
   lines: LineRow[];
   outcomes: OutcomeRow[];
@@ -405,6 +467,8 @@ export interface ProductPage {
   features: FeatureRow[];
   doc: DocRef | null;
   work: Work;
+  /** Owner's view of this line. Absent on older kernels. */
+  delivery?: Delivery;
   /** The line in view: every run not ended, then the 5 newest ended. */
   runs: RunRow[];
   /** The open terminals of this Product. */
@@ -495,8 +559,20 @@ export interface Deploy {
   machines: ProductMachine[];
 }
 
+/** Older kernels give just the check row on the Outcome page. */
+export interface AcceptanceCheck extends CheckRow {
+  complete?: boolean;
+  passed_count?: number;
+  failed_count?: number;
+  not_measured?: number;
+  run?: Id;
+  commit?: string;
+}
+
 export interface OutcomePage {
-  acceptance?: CheckRow | null;
+  control?: ScopeControl;
+  intent?: string | null;
+  acceptance?: AcceptanceCheck | null;
   thing: OutcomeRow;
   lines: LineRow[];
   features: FeatureRow[];
@@ -504,6 +580,7 @@ export interface OutcomePage {
 }
 
 export interface ReleasePage {
+  control?: ScopeControl;
   thing: ReleaseRow;
   open_reason?: string | null;
   /** The Release's own Velocity, term by term. The banner carries the Product's on every page. */
@@ -513,6 +590,7 @@ export interface ReleasePage {
 }
 
 export interface FeaturePage {
+  control?: ScopeControl;
   thing: FeatureRow;
   outcome: Link | null;
   release: Link | null;
@@ -920,6 +998,8 @@ export interface AgentPackage {
 /** GET /api/run: one run and its technical detail. `events` are those with seq > after, oldest first. */
 export interface RunRead {
   work?: FeatureRow[];
+  /** The original message and its recorded replies on a conversation Run. */
+  conversation?: SayRow;
   frame: Frame;
   run: RunRow;
   package: AgentPackage | null;
@@ -1066,6 +1146,19 @@ export interface AskRow {
 /** GET /api/needs; `detail` only when `ask` was given. */
 export interface Needs {
   frame: Frame;
+  /** Current evidence for the repeated work warning on this line. */
+  thrashing?: {
+    problem: boolean;
+    reason: string;
+    cause: string | null;
+    idle_sessions: number;
+    idle_runs: { id: Id; href: string; at_ms: Ms; result?: string | null }[];
+    features: {
+      feature: Link;
+      open_tasks: number;
+      recent: { id: Id; run: Pick<Link, "id" | "href"> | null; at_ms: Ms; made: number; left: number | null }[];
+    }[];
+  };
   /** Open and holding first, then open, then parked; newest first within each. */
   asks: AskRow[];
   vet: {
@@ -1130,6 +1223,11 @@ export interface Pointed {
 /** POST /api/say */
 export interface SayBody {
   product: Id;
+  /** Delivery context for a Product turn. An empty object denotes the list. */
+  delivery?: Partial<Pick<Destination, "id" | "name" | "instructions" | "version" | "status_url">>;
+  /** Context for questions about repeated work or one specific Run. */
+  thrashing?: true;
+  view_run?: Id;
   /** Kept exactly, line breaks kept. */
   text: string;
   /** The level; none: the Product. */
@@ -1156,6 +1254,7 @@ export type TurnOfSay = "none" | "waiting" | "working" | "answered" | "failed";
 
 export interface SayRow {
   id: Id;
+  focus?: string;
   line: number;
   text: string;
   said_ms: Ms;
@@ -1339,6 +1438,7 @@ export interface Marked {
 
 /** POST /api/make for what is below a Product. With `words` the name may be left out: it is the first line of his words. */
 export interface MakeBelow {
+  paused?: true;
   line?: number;
   kind: "outcome" | "release" | "feature" | "task";
   product: string;
@@ -1635,6 +1735,7 @@ export interface Tokens {
  * Bringing one in: `bring_in` and `words` only (where it is and what he wants); the kernel takes the place from his words.
  */
 export interface MakeProduct {
+  paused?: true;
   agent_profile?: string;
   kind: "product";
   /** May be left out: the first line of his words, or the last part of the place brought in. */
@@ -1644,10 +1745,7 @@ export interface MakeProduct {
   bring_in?: true;
   text?: string;
   remote?: string;
-  /**
-   * A Product brought in: the branch it is worked on. One its repository does not have is made by Provost from
-   * the repository's own main branch, which no run then writes. Left out: a new work branch, `provost-main-line`.
-   */
+  /** Optional working branch for API callers. The HUD uses the kernel's default. */
   main_branch?: string;
   take_over?: boolean;
   /** Made halted: its study and its formalizing run, and no work starts until his `resume`. */

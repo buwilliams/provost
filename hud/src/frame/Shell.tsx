@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Frame, ProductsPage } from "../api";
 import { AgentInView } from "../parts/OpenClaude";
+import { RecordActions } from "../parts/head";
 import { pageUnder, productTab, withLine } from "../router";
 import type { Route } from "../router";
 import { timeOf } from "../format";
@@ -91,14 +92,13 @@ export function Shell(props: {
           {frame?.banner && props.route && <ProductNav runs={props.nav?.def?.runs} frame={frame} route={props.route} />}
           <div id="field">
             <div class="main">
-              {actions}
               {!record && props.nav && !props.nav.def.linesOnly && props.nav.def.tabs.length > 1 && (
                 <div class="localViews">{nav}</div>
               )}
               {!record && props.nav?.def.linesOnly && frame?.in_view && !frame.in_view.main && (
                 <div class="variationsPanel">{nav}</div>
               )}
-              {props.children}
+              <RecordActions.Provider value={actions}>{props.children}</RecordActions.Provider>
               {props.nav?.def.linesOnly && new URLSearchParams(props.route?.address.split("?")[1]).get("tab") === "settings" && frame?.in_view?.main !== false && (
                 <div class="variationsPanel">{nav}</div>
               )}

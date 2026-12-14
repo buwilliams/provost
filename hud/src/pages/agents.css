@@ -23,8 +23,6 @@
 .agentField select.in{flex:1 1 180px;width:220px}
 #talk .profilePicker select.in{flex-basis:100%}
 #talk .profileContext{padding-right:10px;overflow-wrap:anywhere}
-#talk .profilePrompt{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-#talk .profileRequest{padding:10px 12px;background:var(--tint);border-radius:9px;white-space:pre-wrap}
 @container (max-width:600px){
  .profileFields,.profileDetails{grid-template-columns:minmax(0,1fr)}
  .profileDetails{gap:4px}

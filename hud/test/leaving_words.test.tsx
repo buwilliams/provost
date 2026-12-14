@@ -112,8 +112,8 @@ describe("what would stop it", () => {
 
   it("says each kind of stop in words, with its room in dollars and its time", () => {
     const at_ms = Date.UTC(2026, 2, 21, 13, 26);
-    expect(words(stop("pause", { holds_now: true, at_ms }))).toBe("Paused by you: The agents were stopped where they were, and nothing new starts. Resume goes on from there. Paused since 03-21 13:26.");
-    expect(words(stop("halt", { at_ms }))).toBe("Paused by you: You stopped everything of this Product. Resume lifts it. Paused since 03-21 13:26.");
+    expect(words(stop("pause", { holds_now: true, at_ms }))).toBe("Paused by you: The agents were stopped where they were, and nothing new starts. Choose Start on Overview to continue. Paused since 03-21 13:26.");
+    expect(words(stop("halt", { at_ms }))).toBe("Paused by you: You stopped everything of this Product. Choose Start on Overview to continue. Paused since 03-21 13:26.");
     // Counted from what the work really cost: nothing is set aside against a budget or a limit.
     expect(words(stop("stretch_limit", { room_cents: 258 }))).toBe("Your limit for this stretch: When what the work has really cost reaches it, the work stops where it is. $2.58 is left.");
     expect(words(stop("stretch_limit", { room_cents: 0 }))).toBe("Your limit for this stretch: When what the work has really cost reaches it, the work stops where it is. Nothing is left.");

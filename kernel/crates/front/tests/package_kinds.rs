@@ -481,6 +481,9 @@ fn every_kind_of_package_keeps_to_its_size() {
 
     // The session: the vision and the Product's own way of working whole, the host's bill only where the Product has a host.
     let session = find(THIMBLE, "the coordinating session");
+    for instruction in ["Correct an unsupported pass", "A stand-in cannot verify a required live integration", "Leave held or paused work alone", "Each acceptance result covers the whole Outcome"] {
+        assert!(session.contains(instruction), "{instruction}");
+    }
     assert!(session.contains("One Feature at a time, each on the line's branch.") && session.contains("Work directly or delegate, within the Product's rules and limits."), "{session}");
     assert!(session.contains("- The host's bill:") && !find(LANTERN, "the coordinating session").contains("The host's bill"), "{session}");
     assert!(session.contains("- Parked: FEA-3 Print a label (parked, in REL-1; 1 open Task): TSK-1 The bench printer is not signed in"), "{session}");
@@ -495,6 +498,7 @@ fn every_kind_of_package_keeps_to_its_size() {
     assert!(!planning.contains("met_with") && !planning.contains("speed_kinds") && !planning.contains("\"kind\": \"task\"") && !planning.contains("give_figure"), "{planning}");
     // The run that formalizes is given what the study found and judged whole, and the study's account for him by name.
     let formalizing = find("brought in", "formalizing");
+    assert!(formalizing.contains("whole Outcome in one item") && formalizing.contains("stand-ins for required live integrations"));
     assert!(formalizing.contains("FEA-2 Sum a colour") && formalizing.contains("judged no Feature") && formalizing.contains("- way/how-it-works-today.md (revision 1, ") && !formalizing.contains("One person, one list in NOTES.md"), "{formalizing}");
     // The study: the two sentences that pulled apart are one, and it is told what becomes of what it writes here.
     let study = find("brought in", "the study");
@@ -502,7 +506,7 @@ fn every_kind_of_package_keeps_to_its_size() {
     // The two runs that bring a Product in are told which branch the work will be on, and not to do work there themselves.
     for kind in ["the study", "formalizing"] {
         let text = find("brought in", kind);
-        assert!(text.contains("This Product is worked on the branch `provost-main-line`, beside its repository's own `main`. `main` takes it when a Release reaches quality") && !text.contains("Do the work on this line's own branch"), "{text}");
+        assert!(text.contains("This Product is worked on the branch `provost-main-line`, beside its repository's own `main`. Provost advances `main` only to the exact tested commit") && !text.contains("Do the work on this line's own branch"), "{text}");
     }
     // An ask of his that holds another Release is the session's to see, and no concern of the agent at this Feature.
     assert!(find(LANTERN, "the coordinating session").contains("- ASK-1 (his to answer, dates) holds REL-3") && !find(LANTERN, "a Feature's agent").contains("ASK-1"));

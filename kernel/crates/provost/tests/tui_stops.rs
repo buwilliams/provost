@@ -106,7 +106,7 @@ fn a_parked_feature_can_restart_and_overview_offers_pause_only() {
     walk.keys("u").holds();
     assert!(said(&walk).contains("Pause work on Thimble until you resume it?"), "{}", walk.text());
     walk.keys("1");
-    comes(&mut walk, "r Resume");
+    comes(&mut walk, "r Start");
     walk.sees_no("h Halt").sees_no("u Pause").sees("Paused by you.");
     assert_eq!(scratch.read(&cookie, "/api/place?product=thimble")["page"]["work"]["hold"], "paused");
     scratch.his_ok(&cookie, "/api/halt", json!({"product":"thimble"}));

@@ -7,14 +7,15 @@ import { NewProduct, BringIn } from "../parts/bring";
 import { Say } from "../parts/says";
 import { questionPreview } from "../parts/question";
 import type { SayActs } from "../parts/says";
-import { go, pageUnder, withLine } from "../router";
+import { go, pageUnder, reviewingRuns, withLine } from "../router";
 import type { Route } from "../router";
 import { tellWordsAt, useOpenRow } from "./about";
 import type { OpenRow } from "./about";
 import { crumbLine, lineShort, variationInView } from "./page";
 import { SPEECH_NOTICE, useSpeech } from "./speak";
 import { budgetHref } from "../parts/Budget";
-import { ProfileEditor } from "./Drafts";
+import { DeliveryContext, ProfileEditor } from "./Drafts";
+import { HomeConversation, useHomeConversation } from "./HomeConversation";
 import { Grip, useFresh } from "./TalkEdge";
 import type { Edge, Waits } from "./TalkEdge";
 
@@ -123,7 +124,7 @@ export function About(props: { levels: Level[]; at: number; own: number; none: s
       >
         <span class="l1">
           <em>About</em>
-          <b>{level ? level.label : "New Product"}</b>
+          <b>{level ? level.label : "Products"}</b>
         </span>
         <span class="l2">
           {level ? level.kind + " · " + (props.at === props.own ? "selected for you" : "picked by you") + (level.note !== null ? ", " + level.note : "") : props.none}
@@ -142,7 +143,7 @@ export function About(props: { levels: Level[]; at: number; own: number; none: s
               setOpen(false);
             }}
           >
-            New Product
+            Products
           </button>
         )}
         {props.levels.map((entry, i) => (
@@ -239,10 +240,14 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
   const frame = props.frame;
   // On Configure his words are about the Product, or about the row he has open there: not about the stop he came from.
   const configuring = props.route?.name === "configure";
+  const review = reviewingRuns(props.route);
+  const run = props.route?.name === "run" ? props.route.thing : null;
+  const focus = useContext(DeliveryContext)?.focus;
+  const delivery = focus && props.route?.name === "product" && props.route.product === focus.product ? focus : null;
   const row = useOpenRow();
   const whole = frame?.path ?? [];
   const productAt = whole.findIndex((crumb) => crumb.stop === "product");
-  const path = configuring && productAt >= 0 ? whole.slice(0, productAt + 1) : whole;
+  const path = (configuring || delivery || review || run) && productAt >= 0 ? whole.slice(0, productAt + 1) : whole;
   const zone = frame?.zone ?? "UTC";
   const own = path[path.length - 1] ?? null;
   const product = path.find((crumb) => crumb.stop === "product") ?? null;
@@ -256,10 +261,10 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
 
   const [productWords, setProductWords] = useState("");
   const [profileWords, setProfileWords] = useState("");
-  const words = editor ? profileWords : productWords;
-  const setWords = editor ? setProfileWords : setProductWords;
-  // A text file he gives with his next words: kept whole by the kernel as a document, beside the words.
-  const [file, setFile] = useState<{ name: string; text: string } | null>(null);
+  const [homeWords, setHomeWords] = useState("");
+  // Keep a planning attachment out of a selected Product's permanent conversation.
+  const [productFile, setProductFile] = useState<{ name: string; text: string } | null>(null);
+  const [homeFile, setHomeFile] = useState<{ name: string; text: string } | null>(null);
   const [sending, setSending] = useState(false);
   const flying = useRef(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -295,10 +300,25 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
     product !== null
       ? [...levelsOf(frame, path, product, ask, question), ...(configuring && row !== null ? [rowLevel(product, row)] : [])]
       : (portfolio?.products ?? []).map((row) => ({ key: row.id, product: row.id, about: row.id, label: row.name, kind: "the Product", name: null, note: null }));
+  if (product?.id && (review || delivery || run)) {
+    const target = delivery?.selected;
+    levels.push({
+      key: run ?? (review ? "repeated" : "delivery"),
+      product: product.id, about: product.id, name: null, note: null,
+      label: product.name + " · " + (run ?? (review ? "Repeated work" : "Delivery")),
+      kind: run ? "the Run" : review ? "Runs without progress" : target ? target.name || "New destination" : "Production destinations",
+    });
+  }
   const ownAt = product !== null ? levels.length - 1 : -1;
   const pickedAt = picked !== null ? levels.findIndex((level) => level.key === picked) : -1;
   const at = pickedAt >= 0 ? pickedAt : ownAt;
   const level = levels[at] ?? null;
+  const scope = editor ? "profiles" : glance && !level ? "products" : null;
+  const home = useHomeConversation(scope);
+  const file = scope ? homeFile : productFile;
+  const setFile = scope ? setHomeFile : setProductFile;
+  const words = editor ? profileWords : scope ? homeWords : productWords;
+  const setWords = editor ? setProfileWords : scope ? setHomeWords : setProductWords;
 
   // The rail marks the stop he picked "your words", where it is a stop of his path other than the one he stands at.
   const pickedStop = product !== null && pickedAt >= 0 && pickedAt !== ownAt && pickedAt < path.length && path[pickedAt]!.href !== own?.href ? path[pickedAt]!.stop : null;
@@ -308,7 +328,7 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
   }, [pickedStop, where]);
 
   // The conversation in view: the stop's own, an ask's with its row open, the whole Product's at the Product.
-  const of = product?.id ?? level?.product ?? null;
+  const of = editor ? null : product?.id ?? level?.product ?? null;
   const thing = product !== null && own !== null && own.stop !== "product" && own.stop !== "products" ? own.id : null;
   const key = of === null ? "" : [of, thing ?? "", ask ?? "", line ?? ""].join("|");
   const view = useRef({ key, of, thing, ask, line });
@@ -321,10 +341,12 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
   const readNow = useCallback(async (before: number | null = null): Promise<void> => {
     const now = view.current;
     if (now.of === null) return;
-    const turn = ++asked.current;
+    // Reading older messages must never cancel an in-flight reply.
+    const turn = before === null ? ++asked.current : null;
+    const superseded = () => now.key !== view.current.key || (turn !== null && turn !== asked.current);
     try {
       const answer = await read<Conversation>("conversation", { product: now.of, thing: now.thing, ask: now.ask, line: now.line, before, limit: PAGE });
-      if (now.key !== view.current.key || (before === null && turn !== asked.current)) return;
+      if (superseded()) return;
       setKept((held) => {
         const cap = answer.frame?.banner?.spent.nearest_cap ?? null;
         const halted = answer.frame?.banner?.product.halted ?? false;
@@ -335,16 +357,25 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
       });
       setFailure(null);
     } catch (error) {
-      if (now.key !== view.current.key) return;
+      if (superseded()) return;
       if (!(error instanceof ApiError && error.code === "not_signed_in")) setFailure(wordsOf(error));
     }
   }, []);
 
+  const edge = props.edge;
+  const folded = edge.folded;
+  const wasFolded = useRef(folded);
   useEffect(() => {
     setFailure(null);
     setRefusal(null);
     if (key !== "") void readNow();
-  }, [key, !!editor, readNow]);
+  }, [key, props.route?.address, readNow]);
+
+  // The same conversation can stay mounted across screens and while the panel is hidden.
+  useEffect(() => {
+    if (wasFolded.current && !folded && key !== "") void readNow();
+    wasFolded.current = folded;
+  }, [folded, key, readNow]);
 
   // It stays current from the stream: his words and Provost's replies as they are written, a turn as it moves.
   useEffect(() => {
@@ -371,14 +402,12 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
   const newest = says !== null && says.length > 0 ? says[says.length - 1]! : null;
   const mark = newest === null ? "" : [key, newest.id, newest.replies.length, newest.turn.state, newest.taken_back_ms ?? ""].join("|");
   // Folded away, the rail stays drawn: his words in the box and the conversation are as he left them when it comes back.
-  const edge = props.edge;
-  const folded = edge.folded;
   useLayoutEffect(() => {
     if (conv.current !== null) conv.current.scrollTop = conv.current.scrollHeight;
-  }, [mark, folded, editor?.reply]);
+  }, [mark, folded, scope, home.turns.length, home.pending]);
   // What arrives while it is folded is said on the toggle that brings it back.
   const fresh = useFresh(folded, key, says === null || of === null ? null : says.flatMap((say) => say.replies.map((reply) => of + " " + reply.id)));
-  const answering = (says ?? []).some((say) => say.taken_back_ms === null && (say.turn.state === "waiting" || say.turn.state === "working"));
+  const answering = !!home.pending || (says ?? []).some((say) => say.taken_back_ms === null && (say.turn.state === "waiting" || say.turn.state === "working"));
   const tell = props.waits;
   useEffect(() => {
     tell?.({ fresh, answering });
@@ -410,30 +439,33 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
     // The mic left on would bring the words just sent back into the box at the next word heard.
     speech.end();
     setWords(text);
-    if (editor) {
+    if (scope) {
       flying.current = true;
       setSending(true);
+      editor?.setBusy(true);
       setRefusal(null);
       try {
-        await editor.ask(text);
-        setProfileWords("");
+        const profile = await home.send(text, editor?.draft ?? null, editor ? null : file);
+        if (profile && editor) {
+          // Preserve the selected form. From the list the owner can request an edit by name.
+          editor.setDraft({ id: editor.draft ? editor.draft.id : profile.id, name: profile.name, command: profile.command });
+        }
+        if (!editor) setFile(null);
+        setWords("");
       } catch (error) {
         setRefusal(wordsOf(error));
       } finally {
         flying.current = false;
+        editor?.setBusy(false);
         setSending(false);
       }
       return;
     }
-    if (level === null) {
-      if (glance) {
-        setRefusal(null);
-        setDraft(file ? text + "\n\n" + file.text : text);
-        setBringing(false);
-      }
-      return;
-    }
+    if (level === null) return;
     const body: SayBody = { product: level.product, text, about: level.about, at: product !== null && own !== null && own.id !== null ? own.id : level.product };
+    if (at === ownAt && delivery) body.delivery = delivery.selected ?? {};
+    if (at === ownAt && review) body.thrashing = true;
+    if (at === ownAt && run) body.view_run = run;
     if (line !== null) body.line = line;
     if (ask !== null) body.ask = ask;
     if (file !== null) {
@@ -484,6 +516,10 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
   }
 
   const subject = ask !== null ? "this one thing" : own !== null && product !== null ? (own.stop === "product" ? own.name : (own.id ?? own.name)) : (level?.label ?? "");
+  const suggestions = at === ownAt && run ? ["What did this Run do?", "What’s left to do?"]
+    : at === ownAt && review ? ["Why is this repeating?", "What would help?"]
+    : at === ownAt && delivery ? ["What’s running in Production?", "How do we check its health?"]
+    : [ask ? "What decision do you need from me?" : "What changed?", "What’s still unfinished?"];
   const lines = Math.min(12, words.split("\n").length);
   const Creation = bringing ? BringIn : NewProduct;
   return (
@@ -502,30 +538,21 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
               </button>
             </p>
           )}
-          {editor ? (
-            <div class="profilePrompt">
-              <p class="hint">Describe the command you want and I’ll draft it for you to review. Only Save changes your Agent profiles.</p>
-              {editor.reply ? (
-                <>
-                  <p class="profileRequest">{editor.reply.words}</p>
-                  <p role="status">{editor.reply.message}</p>
-                  {edge.window <= 960 && <button type="button" class="btn sm" onClick={() => edge.fold(true)}>Review draft</button>}
-                </>
-              ) : (
-                <p class="fine">{editor.draft?.id ? "Try “Change the model to sonnet”" : "Try “Call it Quick and use codex”"}</p>
-              )}
-              {sending && <p role="status">Preparing a draft…</p>}
-            </div>
-          ) : frame === null ? null : key === "" ? (
-            <p class="hint">Describe a new Product or choose an existing one in About. You can review your words before starting work.</p>
-          ) : says === null ? (
+          {scope ? (
+            <HomeConversation scope={scope} turns={home.turns} pending={home.pending}
+              review={({ words, bring }) => { setDraft(words); setBringing(bring); }}
+              reviewProfile={editor?.draft && edge.window <= 960 ? () => edge.fold(true) : undefined}
+            />
+          ) : frame === null || key === "" ? null : says === null ? (
             failure === null && <p class="hint">Reading&hellip;</p>
           ) : says.length === 0 ? (
             <div class="hint">
-              Ask about {subject} or describe what you want changed.
+              {at === ownAt && review ? "Ask what happened in these Runs or describe what should change."
+                : at === ownAt && delivery ? "Ask about delivery or tell Provost which destination to add or change. Leave out secrets."
+                : <>Ask about {subject} or describe what you want changed.</>}
               {!words && !sending && (
                 <div class="suggestions">
-                  {[ask ? "What decision do you need from me?" : "What changed?", "What’s still unfinished?"].map((prompt) => (
+                  {suggestions.map((prompt) => (
                     <button
                       key={prompt}
                       class="btn sm"
@@ -577,17 +604,13 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
               onDraft={setDraft}
               profiles={portfolio ? portfolio.profiles : null}
               again={() => void readMine()}
-              close={() => {
-                setWords(draft);
-                setFile(null);
-                setDraft(null);
-              }}
-              made={(made) => {
+              close={() => setDraft(null)}
+              made={(made, paused) => {
                 setDraft(null);
                 setWords("");
                 setFile(null);
                 void readMine();
-                go(made.product.href + (made.restored || made.bring === null ? "" : "/brought"));
+                go(made.product.href + (paused || made.restored || made.bring === null ? "" : "/brought"));
               }}
             />
           </div>
@@ -597,7 +620,7 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
               <p class="fine said spent" role="status">
                 The budget of {spent.release} is spent.{" "}
                 {halted
-                  ? "Work is also stopped. Resume it from Overview to get a reply."
+                  ? "Work is also stopped. Choose Start on Overview to get a reply."
                   : "The agents' work has stopped; Provost still answers you here, and what each answer costs is counted."}{" "}
                 Raise {halted ? "the budget" : "it"} on the {spent.own ? "Product's" : "Release's"} page, under{" "}
                 <a class="go" href={spent.href}>
@@ -610,7 +633,7 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
               <div class="lvc">
                 <div class="lvb profileContext">
                   <span class="l1"><em>About</em><b>Agent profiles</b></span>
-                  <span class="l2">{editor.draft?.name || "New profile"} · selected for you</span>
+                  <span class="l2">{editor.draft ? editor.draft.name || "New profile" : "All profiles"} · selected for you</span>
                 </div>
               </div>
             ) : (
@@ -618,8 +641,8 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
                 levels={levels}
                 at={at}
                 own={ownAt}
-                none={glance ? "Describe it or choose a Product" : ""}
-                cap={product !== null ? "Your words are about" : "Your words are about the Product"}
+                none={glance ? "All Products · selected for you" : ""}
+                cap="Your words are about"
                 pick={(to) => {
                   setPick(to !== null ? { where, key: to } : null);
                   setRefusal(null);
@@ -673,12 +696,11 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
                 ↑
               </button>
             </div>
-            {editor ? (
-              <p class="fine said">Requests can use your default agent’s subscription or API credits.</p>
-            ) : frame && (
+            {scope && <p class="fine said">Requests can use your default agent’s subscription or API credits.</p>}
+            {!editor && frame && (
               <p class="fine said givefile">
                 {file === null ? (
-                  <label class="go" title="A text file, kept whole with your words; Provost and the agents can read it. It is sent when you send your words.">
+                  <label class="go" title={scope ? "A text file for this request. It is sent with your words." : "A text file kept with your words and sent when you send them."}>
                     Give a file with your words
                     <input
                       type="file"

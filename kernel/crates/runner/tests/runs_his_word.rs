@@ -216,3 +216,47 @@ fn scheduled_resume_survives_startup_and_leaves_work_alone_until_due() {
     world.settled();
     assert_eq!(world.run(&id).state, RunState::Finished);
 }
+
+#[test]
+fn planning_a_feature_holds_only_that_feature_and_another_scope_keeps_it_paused() {
+    let mut world = world();
+    pebble(&world, &["fake: work", "fake: work"]);
+    world.owner("pause", json!({"product":PEBBLE,"thing":"FEA-1"})).unwrap();
+    let work = || world.owner("place", json!({"product":PEBBLE})).unwrap()["page"]["work"].clone();
+    let waiting = work();
+    assert_eq!(waiting["hold"], "none");
+    assert_eq!(waiting["owed"]["ready"], 1);
+    world.tuning.owed_at_start = true;
+    world.go();
+    world.wait("the other Feature to finish", || world.feature("FEA-2").status == FeatureStatus::Done);
+    world.settled();
+    assert_eq!(world.feature("FEA-1").status, FeatureStatus::Planned);
+    world.owner("pause", json!({"product":PEBBLE,"thing":"OUT-1"})).unwrap();
+    world.owner("resume", json!({"product":PEBBLE,"thing":"FEA-1"})).unwrap();
+    assert_eq!(world.owner("place",json!({"product":PEBBLE})).unwrap()["page"]["work"]["owed"]["ready"], 0);
+    world.owner("resume", json!({"product":PEBBLE,"thing":"OUT-1"})).unwrap();
+    world.wait("the first Feature to finish after its parent starts", || world.feature("FEA-1").status == FeatureStatus::Done);
+    world.settled();
+}
+
+#[test]
+fn a_shared_session_stops_for_one_of_its_features_and_restarts_only_after_the_last_pause() {
+    let mut world = world();
+    pebble(&world, &["fake: slow 20", "fake: slow 20"]);
+    world.go();
+    let run = world.start_session();
+    world.wait("both Features on the same Run", || ["FEA-1","FEA-2"].iter().all(|id| world.feature(id).status == FeatureStatus::Building));
+    world.owner("pause", json!({"product":PEBBLE,"thing":"FEA-1"})).unwrap();
+    world.wait("the shared process to stop", || world.stream(&run).iter().any(|line| line.contains("paused by you")));
+    assert_eq!(world.row(&run)["state"], "paused");
+    let page = world.owner("place", json!({"product":PEBBLE})).unwrap();
+    assert_eq!(page["page"]["work"]["hold"], "none");
+    assert_eq!(page["page"]["work"]["running"], 0);
+    world.owner("pause", json!({"product":PEBBLE})).unwrap();
+    world.owner("resume", json!({"product":PEBBLE,"thing":"FEA-1"})).unwrap();
+    assert_eq!(world.row(&run)["state"], "paused");
+    world.owner("resume", json!({"product":PEBBLE})).unwrap();
+    world.wait("both Features to finish", || ["FEA-1","FEA-2"].iter().all(|id| world.feature(id).status == FeatureStatus::Done));
+    world.settled();
+    assert_eq!(world.runs().len(),1);
+}

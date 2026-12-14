@@ -21,5 +21,8 @@ inventory::submit! {
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     let input: LoopStartInput = call.parse()?;
-    front.change(call, |draft| acts::loop_start(draft, input))
+    front.change(call, |draft| {
+        crate::planning::allow(&draft.rows()?, input.feature.as_deref().unwrap_or("Product"), draft.now_ms)?;
+        acts::loop_start(draft, input)
+    })
 }

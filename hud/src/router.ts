@@ -120,8 +120,16 @@ export function productTab(productHref: string, key: string): string {
   const queryAt = whole.indexOf("?");
   const query = new URLSearchParams(queryAt >= 0 ? whole.slice(queryAt + 1) : "");
   query.delete("put");
+  query.delete("review");
   query.set("tab", key);
   return (queryAt >= 0 ? whole.slice(0, queryAt) : whole) + "?" + query.toString();
+}
+
+/** A detailed review belongs to Needs you on the same Product and line. */
+export function reviewingRuns(route?: Route | null): boolean {
+  if (route?.name !== "product") return false;
+  const q = new URLSearchParams(route.address.split("?")[1]?.split("#")[0]);
+  return q.get("tab") === "needs" && q.get("review") === "runs";
 }
 
 /** Older links to confirmations now filter the Needs you table. */

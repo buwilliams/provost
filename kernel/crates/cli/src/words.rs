@@ -79,6 +79,7 @@ fn flag(spec: &'static CommandSpec) -> Vec<Arg> {
 fn leaf(word: &'static str, spec: &'static CommandSpec) -> Command {
     let who = match spec.who.as_str() {
         "owner" if spec.name == "agents" || spec.name.starts_with("agent ") => "Owner only. Sign in with provost tui first.",
+        "owner" if spec.name == "destination save" => "The owner or the Provost Agent in a Delivery conversation.",
         "owner" => "His alone, on the HUD: a token is refused.",
         "agent" => "An agent's, with its token.",
         "agent_or_owner" => "An agent's or his.",

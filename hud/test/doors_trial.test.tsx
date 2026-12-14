@@ -15,7 +15,7 @@ import { page as taskPage } from "../src/pages/Task";
 import { Bars } from "../src/parts/charts";
 import { costWords } from "../src/parts/runs";
 import { Say } from "../src/parts/says";
-import { WorkStatus } from "../src/parts/work";
+import { WorkControl } from "../src/parts/work";
 import { parse } from "../src/router";
 import { LANTERN, PRODUCTS, banner, frame, glance, productsRow, velocity } from "./frame_made_up";
 import { leavingRead } from "./leaving_made_up";
@@ -44,15 +44,15 @@ describe("Resume", () => {
   it("is one press, with no confirm, with a cap or a limit set or with none", async () => {
     const calls = kernelOf({ "POST /api/resume": () => ({ change: 9 }) });
     const again = vi.fn();
-    render(<WorkStatus base="/p/lantern" product="lantern" work={work({ hold: "halted", hold_from_start: true })} again={again} />, root);
-    button("Resume")!.click();
+    render(<WorkControl product="lantern" control={{ paused: true, inherited: null }} locked={false} again={again} />, root);
+    button("Start")!.click();
     await until("the page is read again", () => again.mock.calls.length === 1);
     expect(sent(calls)).toEqual([["/api/resume", { product: "lantern" }]]);
     expect(root.querySelector("[role=alertdialog]")).toBeNull();
 
     // With nothing held there is nothing for him to press to start the work: it goes on by itself.
     render(null, root);
-    render(<WorkStatus base="/p/lantern" product="lantern" work={work({ owed: { ready: 2, his: 0, stopped: 0, idle_sessions: 0, last_end_ms: null } })} again={again} />, root);
+    render(<WorkControl product="lantern" control={{ paused: false, inherited: null }} locked={false} again={again} />, root);
     expect(text("button")).toEqual(["Pause"]);
   });
 
@@ -70,12 +70,12 @@ describe("Resume", () => {
     await until("it says so", () => text(".placed").includes("Done at your word: Resume the work"));
   });
 
-  it("is offered only where he holds the work", () => {
-    render(<WorkStatus base="/p/lantern" product="lantern" work={work({ nothing_left: true })} again={() => {}} />, root);
-    expect(text("button")).toEqual([]);
+  it("shows Start only when paused", () => {
+    render(<WorkControl product="lantern" control={{ paused: false, inherited: null }} locked={false} again={() => {}} />, root);
+    expect(text("button")).toEqual(["Pause"]);
     render(null, root);
-    render(<WorkStatus base="/p/lantern" product="lantern" work={work({ nothing_left: true, hold: "halted" })} again={() => {}} />, root);
-    expect(text("button")).toEqual(["Resume"]);
+    render(<WorkControl product="lantern" control={{ paused: true, inherited: null }} locked={false} again={() => {}} />, root);
+    expect(text("button")).toEqual(["Start"]);
   });
 });
 
@@ -128,7 +128,7 @@ describe("words that were wrong", () => {
   it("does not say work goes on while he has it paused", () => {
     const paused = work({ hold: "paused", running: 1 });
     for (const verdict of ["runs_within_limits", "runs_without_limit"] as const) {
-      expect(verdictWords({ verdict, work: paused, stops: [] }, "UTC")).toBe("Paused by you: what runs on another machine finishes, and nothing new starts until you press Resume.");
+      expect(verdictWords({ verdict, work: paused, stops: [] }, "UTC")).toBe("Paused by you: what runs on another machine finishes, and nothing new starts until you press Start.");
     }
     render(<leavingPage.View data={leavingRead({ verdict: "runs_without_limit", work: paused })} route={parse("/p/lantern/leaving", "")} again={() => {}} />, root);
     expect(root.querySelector("p.verdict")!.className).toBe("verdict paused");

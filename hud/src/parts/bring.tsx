@@ -3,7 +3,7 @@ import {SpecFile} from "./SpecFile";
 // the line that says where Provost stands with it, the notice of a Product that is on one machine only, and the
 // box that attaches its remote. He initiates; Provost studies, formalizes and configures; he vets what was made.
 
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, change } from "../api";
 import { ProfilePicker } from "./ProfilePicker";
 import { Creations } from "../frame/Drafts";
@@ -124,20 +124,19 @@ interface BoxProps {
   onDraft?: (text: string) => void;
   profiles?: AgentProfile[] | null;
   close: () => void;
-  made: (made: Made) => void;
+  made: (made: Made, paused: boolean) => void;
   /** The list is read again: a Product held elsewhere is still added, read only. */
   again: () => void;
 }
 
 /** New and existing Products share a profile picker and a single planning option. */
 function WordsBox(props: BoxProps & { title: string; aside: string; label: string; example: string | null; start: string; starting: string; empty: string; more: "bring" | "words"; body: (words: string) => MakeProduct }) {
-  const id = useId();
   const drafts = useContext(Creations);
   const scope = props.onDraft ? "panel" : "main";
   const kept = drafts?.[scope];
   const [words, setWords] = useState(kept?.words ?? props.draft ?? "");
   const [profile, setProfile] = useState(kept?.profile || props.profiles?.[0]?.id || "");
-  const [branch, setBranch] = useState(kept?.branch ?? "");
+  const [paused, setPaused] = useState(kept?.paused ?? false);
   const [planning, setPlanning] = useState(kept?.planning ?? false);
   const choice = profile ? props.profiles?.find((item) => item.id === profile) : props.profiles?.[0];
   const unavailable = props.profiles !== undefined && !choice;
@@ -146,9 +145,9 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
     if (!profile && choice) setProfile(choice.id);
   }, [profile, choice?.id]);
   useLayoutEffect(() => {
-    if (drafts) drafts[scope] = { from: props.more, words, profile, planning, branch };
+    if (drafts) drafts[scope] = { from: props.more, words, profile, planning, paused };
     props.onDraft?.(words);
-  }, [words, profile, planning, branch]);
+  }, [words, profile, planning, paused]);
   function clear() {
     if (drafts) delete drafts[scope];
   }
@@ -167,8 +166,8 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
     }
     const body = props.body(words);
     if (choice) body.agent_profile = choice.id;
-    if (props.more === "bring" && branch.trim() !== "") body.main_branch = branch.trim();
-    if (planning) body.halted = true;
+    if (paused) body.paused = true;
+    else if (planning) body.halted = true;
     setBusy(true);
     setError(null);
     setFine(null);
@@ -176,7 +175,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
     try {
       const made = await change<Made>("make", takeOver ? { ...body, take_over: true } : body);
       clear();
-      props.made(made);
+      props.made(made, paused);
     } catch (failure) {
       // His words stay in the box: he changes them, or presses again.
       setError(refusalWords(failure));
@@ -210,21 +209,17 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
           <ProfilePicker profiles={props.profiles} value={profile || choice?.id || ""} onChange={setProfile} disabled={busy} />
         )}
         {scope === "panel" && spec}
-        <button type="button" class="btn sm" aria-pressed={planning} disabled={busy} onClick={() => { setPlanning(!planning); box.current?.focus(); }}>
+        <button type="button" class="btn sm" aria-pressed={planning} disabled={busy} onClick={() => { setPlanning(!planning); setPaused(false); box.current?.focus(); }}>
           Plan with Agent
         </button>
+        <label class="startPaused"><input type="checkbox" checked={paused} disabled={busy} onChange={(event) => {
+          setPaused(event.currentTarget.checked);
+          setPlanning(false);
+        }} />Start paused</label>
       </div>
-      {planning && <p class="fine">Review the plan first. Implementation and chat wait until you resume the Product.</p>}
+      {paused && <p class="fine">Save this Product now. Agents wait until you press Start.</p>}
+      {planning && <p class="fine">Agents prepare a plan now. Implementation waits until you press Start.</p>}
       {props.example !== null && <p class="sub2 eg">For example: &ldquo;{props.example}&rdquo;</p>}
-      {props.more === "bring" && (
-        <details class="more">
-          <summary>Choose a work branch</summary>
-          <div class="remote more">
-            <label for={id + "-branch"}>The branch to work on</label>
-            <input id={id + "-branch"} class="in" value={branch} onInput={(e) => setBranch(e.currentTarget.value)} placeholder="provost-main-line" autocomplete="off" spellcheck={false} />
-          </div>
-        </details>
-      )}
       {error !== null && (
         <p class="err" role="alert">
           {error}{" "}
@@ -238,12 +233,12 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
       )}
       <div class="btns">
         <button class="btn p" type="submit" disabled={busy || unavailable}>
-          {busy ? props.starting : planning ? "Prepare plan for review" : props.start}
+          {paused ? busy ? "Saving…" : "Save paused" : busy ? props.starting : planning ? "Prepare plan for review" : props.start}
         </button>
         <button class="btn" type="button" disabled={busy} onClick={() => { clear(); props.close(); }}>
           Cancel
         </button>
-        <span>Starting or planning can use your subscription or API credits.</span>
+        {!paused && <span>Starting or planning can use your subscription or API credits.</span>}
       </div>
     </form>
   );

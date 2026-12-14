@@ -115,9 +115,9 @@ describe("the short facts of the levels' Sections", () => {
     expectSectionsVisible(root);
   });
 
-  it("a Products row: only the three loud things of its work are words, each in a few", () => {
+  it("a Products row keeps machine and push failures separate from the Needs you queue", () => {
     expect(loudWords(productsRow())).toEqual([]);
     expect(loudWords(productsRow({ work: work() }))).toEqual([]);
-    expect(loudWords(productsRow({ work: work({ owed: { ready: 1, his: 0, stopped: 0, idle_sessions: 2, last_end_ms: null } }) }))).toEqual(["the last 2 sessions settled nothing"]);
+    expect(loudWords(productsRow({ work: work({ owed: { ready: 1, his: 0, stopped: 0, idle_sessions: 2, last_end_ms: null } }) }))).toEqual([]);
   });
 });

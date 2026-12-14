@@ -46,13 +46,13 @@ fn a_product_from_words_alone_is_there_at_once_on_one_machine_until_he_attaches_
     // His words are its first document, byte for byte.
     let spec = world.front.call(&Caller::Owner, "spec read", json!({ "product": id, "name": "spec.md" }), None, None).expect("spec.md is there");
     assert_eq!(spec["text"], json!(words));
-    // It is on one machine: a bare repository of Provost's stands in, with one empty commit on main.
+    // It is on one machine: a bare repository of Provost's stands in, with one empty commit on the work branch.
     let shown = page(&world, &id)["bring"].clone();
     assert_eq!((&shown["one_machine"], &shown["words"], &shown["study"], &shown["brought"]), (&json!(true), &json!(words), &Value::Null, &Value::Null));
     assert!(shown["reason"].as_str().is_some_and(|reason| reason.starts_with("waiting:")), "with nothing to start its run it says it waits: {shown:#}");
     let stand_in = world.front.home().work().join(&id).join("stand-in.git");
-    assert_eq!(git(&stand_in, &["rev-list", "--count", "main"]), "1");
-    assert_eq!(git(&stand_in, &["ls-tree", "-r", "main"]), "");
+    assert_eq!(git(&stand_in, &["rev-list", "--count", "provost-work"]), "1");
+    assert_eq!(git(&stand_in, &["ls-tree", "-r", "provost-work"]), "");
     assert_eq!(world.thing::<Product>(&id, "product", &id).unwrap().remote, None);
     // No remote is no ask and in no count: the record's state says it, in one quiet line on the page.
     assert_eq!(shown["asks"], json!([]));
@@ -89,7 +89,7 @@ fn a_product_from_words_alone_is_there_at_once_on_one_machine_until_he_attaches_
     let attached = world.owner("change", json!({ "product": id, "thing": id, "remote": remote.to_str().unwrap() })).expect("the remote is attached");
     assert_eq!(world.count(&id), before + 1, "one entry");
     assert_eq!(attached["thing"]["remote"], json!(remote.to_str().unwrap()));
-    assert_eq!(git(&remote, &["rev-parse", "main"]), git(&stand_in, &["rev-parse", "main"]));
+    assert_eq!(git(&remote, &["rev-parse", "provost-work"]), git(&stand_in, &["rev-parse", "provost-work"]));
     let record = git(&remote, &["ls-tree", "-r", "--name-only", "provost"]);
     assert!(!record.is_empty(), "the record is on the remote");
     assert_eq!(git(&remote, &["rev-parse", "provost"]), git(&world.front.home().repo(&id), &["rev-parse", "provost"]), "the whole record, to its last entry");
@@ -227,7 +227,7 @@ fn one_brought_in_on_a_branch_of_its_own_leaves_the_repositorys_main_alone_with_
     assert!(study["thing"].get("cap_cents").is_none() && study["thing"].get("cap_minutes").is_none(), "{study}");
     let package = world.front.package_for("remote", study["id"].as_str().unwrap(), false).expect("its agent package").text;
     // In his words (item 179): the work is done on the line's own branch, and main takes it when a Release reaches quality.
-    assert!(package.contains("worked on the branch `apart`, beside its repository's own `main`") && package.contains("`main` takes it when a Release reaches quality") && !package.contains("Never push"), "{package}");
+    assert!(package.contains("worked on the branch `apart`, beside its repository's own `main`") && package.contains("Provost advances `main` only to the exact tested commit") && !package.contains("Never push"), "{package}");
     assert!(!package.contains("may spend"), "{package}");
     assert!(package.contains("7. Its money"), "{package}");
     // What the machine has is used as it is: the study asks for nothing that is on it (items 171, 173).

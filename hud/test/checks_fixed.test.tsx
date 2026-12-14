@@ -278,8 +278,7 @@ describe("a Feature the agents parked is said where he arrives", () => {
 describe("one loud thing for one trouble, on a Products row", () => {
   it("sessions that settled nothing are not said beside the mark that says the work is stopped", () => {
     const idle = work({ owed: { ready: 1, his: 0, stopped: 0, idle_sessions: 3, last_end_ms: null } });
-    expect(loudWords(productsRow({ work: idle }))).toEqual(["the last 3 sessions settled nothing"]);
-    expect(loudWords(productsRow({ work: idle }), true)).toEqual([]);
+    expect(loudWords(productsRow({ work: idle }))).toEqual([]);
     const stopped = banner({ stopped: { what: "product_cap", thing: null, since_ms: null } });
     render(<productsPage.View data={glance([productsRow({ banner: stopped, work: idle })], 0)} route={parse("/", "")} again={nothing} />, root);
     expect(text(".project .stopmark")).toEqual(["stopped: budget"]);

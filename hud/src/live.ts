@@ -171,7 +171,11 @@ export function startLive(options: LiveOptions): Live {
       return;
     }
     dropped = false;
-    void catchUp(hello).then(() => setLive(true));
+    const opened = source;
+    void catchUp(hello).then(() => {
+      // The tab may have gone away again while we were reading missed changes.
+      if (!stopped && !dropped && source === opened) setLive(true);
+    });
   }
 
   function onChange(event: MessageEvent): void {
@@ -211,7 +215,9 @@ export function startLive(options: LiveOptions): Live {
   function open(): void {
     const opened = options.open();
     source = opened;
-    opened.addEventListener("hello", onHello);
+    opened.addEventListener("hello", (event) => {
+      if (!stopped && source === opened) onHello(event);
+    });
     opened.addEventListener("change", onChange);
     opened.addEventListener("record", onRecord);
     opened.addEventListener("products", onProducts);
@@ -239,6 +245,8 @@ export function startLive(options: LiveOptions): Live {
   return {
     stop(): void {
       stopped = true;
+      // A new session starts with its own page read, not a reconnect to this one.
+      liveNow = true;
       if (waiting !== null) clearTimeout(waiting);
       if (reopening !== null) clearTimeout(reopening);
       source?.close();
@@ -250,8 +258,10 @@ export function startLive(options: LiveOptions): Live {
       source.onerror = null;
       source.close();
       source = null;
-      // The next hello is compared with what is held, as after a drop.
+      // The conversation needs to catch up on the next hello, too. Notify
+      // subscribers without showing a connection error for a hidden tab.
       dropped = true;
+      tellLive(false);
     },
     wake(): void {
       if (stopped || source !== null) return;

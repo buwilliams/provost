@@ -1,0 +1,79 @@
+.main .deliveryStrip {
+  display:grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap:1px;
+  border:1px solid var(--line);
+  background:var(--line);
+  border-radius:9px;
+  overflow:hidden;
+  margin:0 0 20px;
+}
+.main .deliveryStrip a {
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  padding:13px 18px;
+  background:var(--cream);
+  color:inherit;
+  text-decoration:none;
+  overflow-wrap:anywhere;
+}
+.main .deliveryStrip a:hover,.main .deliveryStrip a:focus-visible {background:var(--hover)}
+.main .deliveryStrip a:focus-visible {outline:2px solid var(--wood);outline-offset:-3px}
+.deliveryStrip small {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  font:650 11px/1.45 var(--sans);
+  letter-spacing:1.35px;
+  text-transform:uppercase;
+  color:var(--ink2);
+}
+.deliveryStrip small span {font:normal 20px/15px Georgia,serif}
+.deliveryStrip strong {font:550 15px/1.4 var(--sans);font-variant-numeric:tabular-nums}
+.deliveryDetail section {
+  background:var(--cream);
+  border:1px solid var(--line);
+  border-radius:9px;
+  margin-bottom:18px;
+  padding:18px;
+  overflow-wrap:anywhere;
+}
+.deliveryDetail section h2 {font:normal 24px/1.2 Georgia,serif;color:var(--headline);margin:0}
+.deliveryDetail .deliveryHead {display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.deliveryDetail p,.deliveryDetail dt,.deliveryDetail time {color:var(--ink2)}
+.deliveryDetail p,.deliveryDetail dl {margin:12px 0;line-height:1.5}
+.deliveryDetail dl {display:grid;grid-template-columns: minmax(100px, max-content) 1fr;gap:10px 24px}
+.deliveryDetail dd {margin:0}
+.deliveryCopy,.deliveryCommit {border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.deliveryCopy p {margin:4px 0}
+.deliveryCopy h3 {font:600 14px/1.4 var(--sans);margin:16px 0 5px}
+.deliveryCopy h3 ~ div {margin-top:4px}
+.deliveryDetail code {font-size:13px;white-space:normal;user-select:all}
+.deliveryCommit {display:grid;grid-template-columns:auto 1fr auto;gap:10px 16px;align-items:baseline}
+.deliveryCommit time {font-size:13px}
+@container page (max-width:840px){
+  .main .deliveryStrip {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .main .deliveryStrip a {padding:12px}
+}
+@container page (max-width:520px){
+  .deliveryStrip strong {font-size:14px}
+  .deliveryDetail dl {grid-template-columns: 1fr;gap:3px}
+  .deliveryDetail dd {margin-bottom:8px}
+  .deliveryCommit {grid-template-columns: 1fr auto}
+  .deliveryCommit span {grid-row:2;grid-column:1/-1}
+}
+.deliveryDetail .destinationSettings h2,.deliveryDetail > h2{font:normal 24px/1.2 Georgia,serif;color:var(--headline);margin:0}
+.destinationInstructions{grid-column:1/-1}
+.destinationSettings .profileForm h2{font-size:22px;margin-bottom:16px}
+.destinationInstructions .fine{display:block;font-weight:400;line-height:1.5;margin:6px 0 0}
+.profileFields .destinationInstructions textarea.in{width:100%;display:block;margin-top:5px;min-height:70px;resize:vertical;padding:8px 10px;border-radius:6px;border:1px solid var(--ctl);font:400 14px/1.4 var(--sans);background:var(--sur)}
+.destinationSettings .profileDetails{grid-template-columns:1fr 1fr}
+.destinationSettings .profileDetails span{color:var(--ink2);font-size:14px}
+.deliveryDetail .err{color:var(--acc)}
+.deliveryDetail .profileNotice{color:var(--trend)}
+.main .collection .deployments .badge[data-value=Healthy]{background:var(--added);color:var(--trend)}
+.main .collection .deployments .badge[data-value=Unhealthy]{background:var(--accbg);color:var(--acc)}
+@container (max-width:600px){
+  .destinationSettings .profileDetails{grid-template-columns:1fr}
+}

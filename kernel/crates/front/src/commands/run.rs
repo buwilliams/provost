@@ -10,7 +10,8 @@ use crate::list::{opt, req, CommandKind, CommandSpec, FieldType, Who, PRODUCT};
 use crate::path::{Call, Front};
 use crate::refusal::Refusal;
 use crate::runs::RunRow;
-use provost_model::{kind, PackageDoc, Id, Ms, Run};
+use crate::words::{self, SayRow, Talk};
+use provost_model::{kind, PackageDoc, Id, Ms, Run, RunKind, Say};
 use provost_store::{StreamEvent, StreamKind};
 use serde::Serialize;
 use serde_json::Value;
@@ -83,6 +84,9 @@ struct PackageSent {
 struct RunPage {
     frame: Frame,
     run: RunRow,
+    /// The question and its recorded replies, even after the conversation has moved on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    conversation: Option<SayRow>,
     /// All Features touched by this Run, including landed passes. Status is current.
     work: Vec<FeatureRow>,
     package: Option<PackageSent>,
@@ -121,6 +125,14 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         let runs = store.record().copy().product_wide::<Run>(kind::RUN)?;
         let found = runs.into_iter().map(|stored| stored.value).find(|run| run.id == id).ok_or_else(|| Refusal::not_found(id))?;
         let seen = Seen::now(front, store, found.line)?;
+        let conversation = if let (RunKind::Conversation, Some(say)) = (found.kind, words::say_of_turn(&found))
+            && let Some(stored) = store.record().copy().thing::<Say>(kind::SAY, say, found.line)?
+        {
+            let say = &stored.value;
+            Some(Talk::of(store, &seen, std::slice::from_ref(say))?.row(say))
+        } else {
+            None
+        };
         let task = found.task.as_deref().and_then(|task| seen.rows.task(task));
         let at = match (task, &found.at) {
             (Some(task), _) => At::Task { id: task.id.clone(), feature: None },
@@ -159,6 +171,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             work,
             frame: seen.frame(&at),
             run: front.run_rows(store, &seen)?.row(&found)?,
+            conversation,
             package,
             events: events.into_iter().map(RunEvent::from).collect(),
             events_total,

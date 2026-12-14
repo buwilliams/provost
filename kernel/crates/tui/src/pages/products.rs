@@ -4,7 +4,7 @@
 //! ```text
 //! Products
 //! 3 Products · 2 running · !4 need you
-//! Safe to leave. Work goes on in 1 Product.
+//! Work goes on in 1 Product.
 //! Web http://127.0.0.1:8123
 //!
 //!  1 Needs you (4) · 1 pauses work
@@ -36,7 +36,6 @@ use serde_json::{json, Value};
 pub struct Products {
     /// The one box that is open: a new Product, or one brought in.
     form: Option<MakeBox>,
-    agent_draft: bool,
     /// What the kernel made, where he is not taken to it: said here, with the way to open it.
     made: Option<Value>,
     /// The name of the shut Product he is taking off this machine, as he types it.
@@ -46,7 +45,7 @@ pub struct Products {
 }
 
 pub fn page(_place: &Place) -> Box<dyn Page> {
-    Box::new(Products { form: None, agent_draft: false, made: None, typed: TextBox::line(), off_busy: false, off_error: None })
+    Box::new(Products { form: None, made: None, typed: TextBox::line(), off_busy: false, off_error: None })
 }
 
 fn running_sentence(running: i64) -> String {
@@ -63,14 +62,12 @@ fn named(rows: &[&Value]) -> String {
     rows.iter().map(|row| row.s("name")).collect::<Vec<_>>().join(", ")
 }
 
-/// "Is it safe to leave", for all his Products at once, from each one's own verdict, as one short line: the
-/// answer first, then the Products that are the reason.
+/// Keep the spending and subscription summary here. Repeated work belongs in Needs you.
 fn leaving_line(products: &[Value], running: i64) -> Vec<Bit> {
     let known: Vec<&Value> = products.iter().filter(|product| product.has("leaving")).collect();
     let no_limit: Vec<&Value> = known.iter().copied().filter(|product| product.at("leaving").b("unbounded")).collect();
-    let thrashing: Vec<&Value> = known.iter().copied().filter(|product| product.at("leaving").b("thrashing")).collect();
     let going = known.iter().filter(|product| matches!(product.at("leaving").s("verdict"), "runs_within_limits" | "runs_without_limit")).count();
-    if no_limit.is_empty() && thrashing.is_empty() {
+    if no_limit.is_empty() {
         if running == 0 && known.iter().any(|p| p.at("work").has("subscription_wait")) {
             return vec![bold("Waiting for subscription usage to reset. Provost will retry automatically.")];
         }
@@ -80,15 +77,7 @@ fn leaving_line(products: &[Value], running: i64) -> Vec<Bit> {
             more => format!("Work goes on in {more} Products."),
         })];
     }
-    if !no_limit.is_empty() {
-        let mut bits = vec![bold(format!("Work goes on with no limit set: {}.", named(&no_limit)))];
-        if !thrashing.is_empty() {
-            bits.push(bold(format!(" Thrashing: {}.", named(&thrashing))));
-        }
-        return bits;
-    }
-    // Loud, and said in words: never colour alone.
-    vec![loud(format!("! Agents are thrashing: {}.", named(&thrashing)))]
+    vec![bold(format!("Work goes on with no limit set: {}.", named(&no_limit)))]
 }
 
 /// One Product's row: its name, and after it what needs him, the mark its own line 2 carries where its work is
@@ -97,7 +86,7 @@ fn leaving_line(products: &[Value], running: i64) -> Vec<Bit> {
 fn row(product: &Value, zone: &str) -> Item {
     let banner = product.at("banner");
     let needs = banner.at("needs");
-    let (open, holding) = (needs.i("open"), needs.i("holding"));
+    let (open, holding) = (crate::words::format::needs_count(needs), needs.i("holding"));
     let mut label = vec![t(product.s("name"))];
     let mut notes: Vec<String> = Vec::new();
     if let Some(when) = product.at("work").text("subscription_wait") {
@@ -125,9 +114,8 @@ fn row(product: &Value, zone: &str) -> Item {
         label.push(parked.clone());
         narrow.push(parked);
     }
-    // What he should not have to look for, in a few words. Beside a mark that says the work is stopped, sessions
-    // that settle nothing are not said a second time (the UI's rule); a record's mark is no such mark.
-    for why in work_loud(work, stopped.is_some()) {
+    // Repeated sessions are already represented once in Needs you.
+    for why in work_loud(work, true) {
         label.push(loud(format!(" · ! {why}")));
         narrow.push(loud(format!(" · ! {}", loud_narrow(why))));
     }
@@ -153,7 +141,7 @@ impl Products {
         let (products, shut) = (page.list("products"), page.list("shut"));
         let asks: Vec<&Value> = products.iter().flat_map(|product| product.list("asks")).collect();
         let pausing = asks.iter().filter(|ask| ask.b("holds")).count() as i64;
-        let open: i64 = products.iter().map(|product| product.at("banner").at("needs").i("open")).sum();
+        let open: i64 = products.iter().map(|product| crate::words::format::needs_count(product.at("banner").at("needs"))).sum();
         let holding: i64 = products.iter().map(|product| product.at("banner").at("needs").i("holding")).sum::<i64>().max(pausing);
 
         // Those that hold work first, shut ones last.
@@ -235,7 +223,10 @@ impl Products {
     /// Made, he is taken to what Provost is doing with it. One whose record was already at that place is said so here first.
     fn started(&mut self, made: Value) -> Vec<Effect> {
         self.form = None;
-        if made.b("restored") || !made.has("bring") {
+        if made.b("paused") {
+            // No study is running yet. Open the Product where Start is available.
+            vec![Effect::Go(made.at("product").s("href").to_owned())]
+        } else if made.b("restored") || !made.has("bring") {
             self.made = Some(made);
             vec![Effect::Again]
         } else {
@@ -282,17 +273,12 @@ impl Page for Products {
             return change;
         }
         match act {
-            "form:new" | "form:in" | "form:draft" => {
-                self.agent_draft = act == "form:draft";
+            "form:new" | "form:in" => {
                 let mut form = if act != "form:in" { MakeBox::new_product() } else { MakeBox::bring_in() };
                 form.set_profiles(cx.data.at("page").list("profiles"));
                 self.form = Some(form);
                 self.made = None;
                 return vec![Effect::Sub("make".to_owned())];
-            }
-            "make:draft" => {
-                self.agent_draft = true;
-                return Vec::new();
             }
             "make:cancel" => {
                 self.form = None;
@@ -314,17 +300,21 @@ impl Page for Products {
             self.off_error = None;
             return vec![Effect::Change { tag: "shut:delete".to_owned(), name: "delete".to_owned(), body: json!({ "product": row.s("id"), "name": self.typed.text() }) }];
         }
-        if let Some(effects) = self.form.as_mut().and_then(|form| form.press(act)) {
-            return effects.into_iter().map(|effect| match effect {
-                Effect::Change { tag, name, body } if self.agent_draft && tag == "make:product" =>
-                    Effect::Change { tag: "make:draft".to_owned(), name, body },
-                other => other,
-            }).collect();
-        }
-        Vec::new()
+        self.form.as_mut().and_then(|form| form.press(act)).unwrap_or_default()
     }
 
-    fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, _cx: &Cx) -> Vec<Effect> {
+    fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, cx: &Cx) -> Vec<Effect> {
+        if tag == "home:review" {
+            if let Ok(reply) = answer && let Some(words) = reply.at("creation").text("words") {
+                let bringing = reply.at("creation").b("bring");
+                let form = self.form.get_or_insert_with(MakeBox::new_product);
+                form.set_profiles(cx.data.at("page").list("profiles"));
+                form.review(words, bringing);
+                self.made = None;
+                return vec![Effect::Sub("make".to_owned())];
+            }
+            return Vec::new();
+        }
         if let Some((mut effects, made)) = self.form.as_mut().and_then(|form| form.answered(tag, &answer)) {
             if let Some(made) = made {
                 effects.extend(self.started(made));
@@ -364,7 +354,7 @@ mod tests {
 
     #[test]
     fn a_products_row_says_what_needs_him_first_and_carries_its_marks() {
-        // Two sessions that settled nothing: said on the row in a few words.
+        // Repeated sessions are absent from the row. The queue carries a single warning.
         let product = json!({
             "id": "lantern", "name": "Lantern", "href": "/p/lantern", "running": 2, "outcomes_total": 3, "outcomes_achieved": 1,
             "banner": { "product": { "name": "Lantern", "href": "/p/lantern" }, "needs": { "open": 3, "holding": 1, "href": "/p/lantern/needs" }, "record": { "state": "stored", "pushed_change": 3, "pushed_ms": 0 } },
@@ -372,7 +362,7 @@ mod tests {
         });
         let item = row(&product, "UTC");
         // The Feature the agents parked is counted on the row, as the UI's row counts it: nothing starts it again by itself.
-        assert_eq!(plain(&item.label), "Lantern · !3 · 1 parked · ! sessions settle nothing");
+        assert_eq!(plain(&item.label), "Lantern · !3 · 1 parked");
         assert_eq!(item.note, "1 of 3 Outcomes achieved");
         assert_eq!(item.press.as_ref().map(|press| press.act.clone()), Some(crate::menu::Act::Go("/p/lantern".to_owned())));
         let quiet = json!({ "id": "quill", "name": "Quill", "href": "/p/quill", "banner": { "product": {}, "needs": { "open": 0, "holding": 0 }, "record": { "state": "stored", "pushed_change": 3, "pushed_ms": 0 } } });
@@ -384,18 +374,18 @@ mod tests {
         stopped["banner"]["needs"]["to_vet"] = json!("/p/lantern/brought");
         stopped["banner"]["record"] = json!({ "state": "remote_moved", "pushed_change": 3, "pushed_ms": 0 });
         let item = row(&stopped, "UTC");
-        assert_eq!(plain(&item.label), "Lantern · !3 · record: moved · stopped: budget · 1 parked");
+        assert_eq!(plain(&item.label), "Lantern · !4 · record: moved · stopped: budget · 1 parked");
         assert_eq!(item.note, "1 to confirm · 1 of 3 Outcomes achieved");
         // Where the name and its marks would be cut at 45 columns, each mark is said by its short word, whole.
-        assert_eq!(plain(item.narrow.as_ref().unwrap()), "Lantern · !3 · record · budget · 1 parked");
+        assert_eq!(plain(item.narrow.as_ref().unwrap()), "Lantern · !4 · record · budget · 1 parked");
         // Beside the mark, a machine not heard from and landed work not pushed are said still (the UI's rule);
         // only "sessions settle nothing" is not said a second time.
         stopped["work"]["machine"] = json!({ "here": false, "state": "not_heard", "name": "a made-up machine" });
-        assert_eq!(plain(&row(&stopped, "UTC").label), "Lantern · !3 · record: moved · stopped: budget · 1 parked · ! its machine is not heard from");
-        // A record's mark does not say the work is stopped: the sessions are said beside it.
+        assert_eq!(plain(&row(&stopped, "UTC").label), "Lantern · !4 · record: moved · stopped: budget · 1 parked · ! its machine is not heard from");
+        // A record problem is still visible.
         let mut moved = product.clone();
         moved["banner"]["record"] = json!({ "state": "cannot_reach", "pushed_change": 3, "pushed_ms": 0 });
-        assert_eq!(plain(&row(&moved, "UTC").label), "Lantern · !3 · record: unreachable · 1 parked · ! sessions settle nothing");
+        assert_eq!(plain(&row(&moved, "UTC").label), "Lantern · !3 · record: unreachable · 1 parked");
         // A Product with no remote says so, quietly, as the UI's row does; not where a remote is already asked for.
         let mut alone = quiet.clone();
         alone["banner"]["record"] = json!({ "state": "no_remote" });
@@ -422,6 +412,27 @@ mod tests {
 
     fn says(screen: &Screen) -> Vec<String> {
         screen.says.iter().map(|line| plain(line)).collect()
+    }
+
+    #[test]
+    fn repeated_work_is_one_review_in_needs_only() {
+        let evidence = "/p/lantern?tab=needs&review=runs";
+        let data = json!({"frame":{}, "page":{"products":[{
+            "id":"lantern", "name":"Lantern", "href":"/p/lantern",
+            "banner":{"needs":{"open":0,"holding":0,"thrashing":evidence},"record":{"state":"stored"}},
+            "leaving":{"thrashing":true},"work":{"owed":{"idle_sessions":3}}
+        }]}});
+        with_cx(&data, &crate::pages::Way::default(), |page, cx| {
+            let first = page.screen(cx, "").unwrap();
+            assert!(!says(&first).join(" ").contains("thrashing"));
+            assert!(!says(&first).join(" ").contains("repeating work"));
+            assert_eq!(plain(&first.pinned.0.unwrap().label), "Needs you (1)");
+            let queue = page.screen(cx, "needs").unwrap();
+            let crate::pages::Body::List(rows) = &queue.body else { panic!("a list") };
+            let [Row::Item(row)] = rows.as_slice() else { panic!("one review") };
+            assert!(plain(&row.label).contains("Agents are repeating work without making progress."));
+            assert_eq!(row.press.as_ref().unwrap().act, crate::menu::Act::Go(evidence.to_owned()));
+        });
     }
 
     #[test]
@@ -475,7 +486,7 @@ mod tests {
             let form = page.screen(cx, "make").expect("the form");
             assert_eq!(form.refusal.as_deref(), Some("The record at that place is held by another Provost, named a made-up desk. The Product was added here to be read only."));
             let crate::pages::Body::Form { items, .. } = &form.body else { panic!("a form") };
-            assert_eq!(items.iter().map(|item| plain(&item.label)).collect::<Vec<_>>(), ["Agent profile", "Plan with Agent", "Bring it in", "Take it over"]);
+            assert_eq!(items.iter().map(|item| plain(&item.label)).collect::<Vec<_>>(), ["Agent profile", "Plan with Agent", "Bring it in", "Start paused", "Take it over"]);
             let sent = page.press("make:takeover", cx);
             assert!(matches!(&sent[..], [Effect::Change { body, .. }] if body["take_over"] == true && body["words"] == "It is at a made-up place. Bring it in."), "{sent:?}");
         });

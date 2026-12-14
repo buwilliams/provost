@@ -26,7 +26,7 @@ export const VERDICT: Record<Leaving["verdict"], string> = {
   waits_on_you: "What is left needs you; nothing runs until you answer.",
 };
 
-const PAUSED_IN_FLIGHT = "Paused by you: what runs on another machine finishes, and nothing new starts until you press Resume.";
+const PAUSED_IN_FLIGHT = "Paused by you: what runs on another machine finishes, and nothing new starts until you press Start.";
 
 /** Runs are still at work under his pause (on another machine, which a pause does not reach): they finish, and nothing follows them. */
 export function pausedInFlight(data: Pick<Leaving, "verdict" | "work">): boolean {
@@ -67,9 +67,9 @@ function by(stop: LeavingStop, zone: string, words: string): string {
 export function stopWords(stop: LeavingStop, data: { work?: Work }, zone: string): { name: string; words: string } {
   switch (stop.what) {
     case "pause":
-      return { name: "Paused by you", words: "The agents were stopped where they were, and nothing new starts. Resume goes on from there." + by(stop, zone, "Paused since") };
+      return { name: "Paused by you", words: "The agents were stopped where they were, and nothing new starts. Choose Start on Overview to continue." + by(stop, zone, "Paused since") };
     case "halt":
-      return { name: "Paused by you", words: "You stopped everything of this Product. Resume lifts it." + by(stop, zone, "Paused since") };
+      return { name: "Paused by you", words: "You stopped everything of this Product. Choose Start on Overview to continue." + by(stop, zone, "Paused since") };
     case "stretch_limit":
       return { name: "Your limit for this stretch", words: "When what the work has really cost reaches it, the work stops where it is." + room(stop) };
     case "product_cap":
@@ -332,7 +332,7 @@ function View(props: PageProps<Leaving>) {
           </p>
         </div>
       </Section> : null}
-      <Section page={PAGE} name="thrashing" title="Repeated work" fact={thrashing ? "the agents are thrashing" : "not thrashing"} loud={thrashing}>
+      <Section page={PAGE} name="thrashing" id="thrashing" title="Repeated work" fact={thrashing ? "the agents are thrashing" : "not thrashing"} loud={thrashing}>
         <div class={thrashing ? "card thrash loud" : "card thrash"}>
           <p class="thr">
             {/* Only trouble is said in bold: a plain "not thrashing" does not read as an alarm. */}

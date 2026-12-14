@@ -17,6 +17,7 @@ export function thingWord(thing: ThingLink): string {
 /** The line above his words: "You · 03-21 12:01 · about FEA-9", and what he pointed at. */
 export function sayMeta(say: SayRow, zone: string, inAsk: boolean): string {
   const said = ["You", stampOf(say.said_ms, zone), "about " + thingWord(say.level)];
+  if (say.focus) said.push(say.focus);
   if (say.pointed !== null) {
     const what = say.pointed.label ?? say.pointed.text ?? say.pointed.mark;
     said.push(what !== null && what !== "" ? "pointing at “" + what + "” on " + say.pointed.screen : "on the screen " + say.pointed.screen);
@@ -37,6 +38,7 @@ const DID: Record<string, string> = {
   stand: "Stands",
   standing: "Stands",
   "ask raise": "Asked",
+  "destination save": "Saved",
 };
 
 /** What was done to a row Provost changed on his words: "Made", "Changed", "Dropped". */

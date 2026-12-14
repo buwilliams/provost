@@ -1,19 +1,24 @@
 // Page headings, local views and record shortcuts.
 
-import type { ComponentChildren } from "preact";
+import { createContext, type ComponentChildren } from "preact";
+import { useContext } from "preact/hooks";
 import type { Frame } from "../api";
 import { variationInView } from "../frame/page";
 import type { Tab } from "../frame/page";
 import { withLine } from "../router";
 import "./parts.css";
 
+/** The frame supplies the current record's menu. Keep it with the heading's own controls. */
+export const RecordActions = createContext<ComponentChildren>(null);
+
 /**
  * The title block: the kind of thing in small capitals, its number and name, and one line about it; `right` is a
  * quiet button beside it; `tag` stands after the name (the variation in view).
  */
 export function Head(props: { kind: ComponentChildren; id?: string; name: string; tag?: ComponentChildren; one?: ComponentChildren; right?: ComponentChildren }) {
+  const actions = useContext(RecordActions);
   return (
-    <div class="hd">
+    <div class={actions ? "hd recordHead" : "hd"}>
       <div>
         <div class="kind">{props.kind}</div>
         <h1>
@@ -23,7 +28,7 @@ export function Head(props: { kind: ComponentChildren; id?: string; name: string
         </h1>
         {props.one !== undefined && props.one !== null && <p class="one">{props.one}</p>}
       </div>
-      {props.right !== undefined && <div class="hd-r">{props.right}</div>}
+      {(props.right !== undefined || actions) && <div class="hd-r">{props.right}{actions}</div>}
     </div>
   );
 }

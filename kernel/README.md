@@ -270,15 +270,47 @@ disk, the minutes after which it is lost) are not settings: they are rows, chang
 
 The owner manages reusable commands in [Agent profiles](../RUNBOOK.md#agent-profiles). Provost seeds the local list once, even if the owner later deletes every entry. `GET /api/agents` lists the profiles. `POST /api/agent/save` takes `name` and `command`, plus the profile ID for an edit. `POST /api/agent/delete` takes its ID.
 
-`POST /api/agent/draft` asks the default agent for a suggested name and command, using the current form and the owner's words. It runs in a temporary directory without a Product token. The kernel validates the suggestion and returns it for review. Only saving writes the profile.
+Before selecting a Product, the HUD sends `say` with `text` and `home`. The latter contains `scope` (`products` or `profiles`), up to ten recent exchanges in `history`, and an optional selected `profile`. The default agent runs in a temporary directory without a Product token. It answers with `message` and may propose a `creation` or a validated `profile` for review. The HUD keeps this history in memory. The standalone `agent draft` command remains available for scripts. Only saving writes the profile.
 
 The owner’s `configure` returns `profiles` and the matching `agent_profile` ID, or null if the current settings have no match. Both `make` and `change` accept `agent_profile` and copy the tool, executable and optional model. A profile with no model clears any previous model. Local profile names and IDs stay out of the Product record. Agent tokens cannot select a profile or read the owner’s list. Billing defaults apply at creation. Switching profiles preserves billing unless the owner also changes it. Restores keep their recorded settings.
+
+## From the working branch to production
+
+For owner delivery and planning commands, sign in with `provost tui` first and use a shell without `PROVOST_TOKEN`. An agent token always uses its own permissions.
+
+The Product has one integration branch for agent work. New plans use `provost-work`. Bringing in a repository normally creates `provost-main-line` from its default branch. Existing working branches stay in place. The destination for code is always Git `main`. Selecting a variation as the new line of work and advancing `main` are different operations.
+
+The coordinator combines wanted changes on the working branch, preserves unfinished work and runs the release checks there. Record the full suite last, with its actual counts. For example, if all 42 tests passed on the pushed commit, the agent can run
+
+```sh
+provost check record --product library --kind full --name "Release suite" --by coordinator \
+  --bar prod --complete true --passed 42 --commit "$(git rev-parse HEAD)"
+```
+
+**Overview → Main** shows what is ready and what still blocks it. The owner can use `delivery promote --product library --commit <full-hash>` to approve just that version. `delivery automatic --product library --enabled true` opts this installation into background updates. The default is approval. If the Product is restored elsewhere, review automation there before enabling it again.
+
+The kernel uses the results recorded by the Product’s agents or CI. It requires the selected line, a writable repository, a reviewed import, an active Product and a passing PROD group for the exact working tip. The group must include a complete full suite with measured passing tests. Each current result must identify the entire commit. The kernel checks the branches and owner policy again before pushing. It can create `main` or advance it by a fast-forward. If the histories have diverged, integrate `main` into the work and retest. Git protections still apply. An existing Product that works directly on `main` has no separate approval step for Git writes.
+
+**Overview → Production** compares the intended and observed versions of each deployment. A Product starts with one Production destination following verified `main`. Use **Settings → Delivery** to add a customer or service only when it needs its own version or health check.
+
+- `destinations` lists the Product's destinations. The owner can manage them directly. The Provost Agent can save destinations during the owner’s Delivery conversation on the main line. It cannot delete them, promote a commit or change automatic updates. `destination save` takes a name, optional ID for edits, optional instructions, an optional status URL and an optional full commit in `version`. An empty version follows verified `main`. On an edit, omitted fields keep their values. A new monitoring URL must come from the owner’s message or the selected destination’s form.
+- A status URL returns a JSON object with a full hash in `commit` and a boolean `healthy`. The kernel checks it about once a minute while the Product is active. It accepts HTTPS and loopback HTTP, follows no redirects and limits replies to 4096 bytes and five seconds. An owner must save the URL again after restoring to another installation.
+- Without a URL, a Product agent or owner can use `destination report` with the ID, observed commit and health. Missing or failed observations are unconfirmed. Reports expire after 24 hours. A healthy match requires the observed version to equal the intended version. Repeated identical readings refresh the saved observation after 12 hours to keep the record small.
+- Removing a destination stops tracking it. These commands do not deploy or stop services. Check what your own CI does on a push to `main` before enabling automatic updates.
+
+## Planning pauses
+
+The owner can choose **Start paused** on a new Product, Outcome, Release or Feature. `make --paused true` records that choice in the creation transaction. Even the initial study and planning jobs wait. `--halted true` on a Product remains available for planning with an agent before building.
+
+`pause --product library --thing REL-1` holds that Release, including work added later. `resume --product library --thing REL-1` is **Start**. Omit `--thing` for the Product. A Feature inherits pauses on its Product, Outcome and Release. Starting a parent preserves independent pauses. A shared Task waits if any of its Features is paused. A running session covering held work pauses as a unit. Other eligible sessions continue. The owner can still edit the plan and talk to the Provost Agent.
+
+`place` returns `page.control.paused` for the selected item's own pause and `page.control.inherited` for a parent that still holds it. Scheduling and finishing current Runs before pausing apply to the whole Product only.
 
 ## Release completion
 
 The clock checks open Releases when it starts and after a Product changes. On the main line, at least one Feature must remain in scope. Each must be done, have a complete passing full check and have no open Task. Linked Outcomes must pass their latest acceptance tests. A blocking question about the work, a red PROD check, an unreviewed import or an active Run doing the work keeps it open. `place --thing REL-1` returns the first blocker as `page.open_reason`.
 
-The kernel records `release met` and freezes the figures under the same lock as a manual change. Reopening waits for a new relevant passing result. This action never deploys or publishes anything.
+On a separate working branch the latest pushed commit also needs the passing full PROD suite described above. Paused work keeps the Release open. The kernel records `release met` and freezes the figures under the same lock as a manual change. Reopening waits for a new relevant passing result. This action never deploys or publishes anything.
 
 ## Runs
 
@@ -355,11 +387,17 @@ its document, or in the text of a Task on it).
 - **What is owed is counted in Features.** `work.owed` counts the Features a line owes with no session at work
   (`ready`, `his`, `stopped`, `idle_sessions`); a session that ends with a Feature owed that nothing of his holds
   is started again, after the brake where it settled nothing.
-- **Convergence is counted from the Tasks themselves.** For each Feature, pass after pass: the Tasks made in the
-  pass and those open at its end (`measures::pace`, a Feature's page, `leaving`). Nothing is reported by an agent
-  for it. As a pass lands the kernel counts the Tasks open on its Feature (`tasks_left`). A Feature whose passes
-  do not shrink reads as thrashing on `leaving` (`thrashing.features`, with `passes` and `left`): the later of its
-  last two landed passes made as many Tasks as the earlier or more, or left as many open, with Tasks still open.
+- **Repeated work in Needs you.** The kernel compares the two most recent landed passes on each
+  unfinished Feature with open Tasks. It flags a Feature if the later pass adds at least as many Tasks
+  as the earlier pass and adds at least one, or if the number left open stays the same or increases
+  above zero. Two consecutive coordinating Runs without recorded progress also trigger this warning.
+  The warning opens `?tab=needs&review=runs` and preserves the selected variation. An open question
+  about the same issue takes precedence, so there is only one item in Needs you.
+  The `needs` and `leaving` reads expose the same `thrashing` object. It includes `problem`, a brief
+  `reason` and, when the last two idle Runs report a common outcome, a `cause`. Each affected Feature
+  includes its two `recent` passes, earlier first, with landing time, Tasks added (`made`), Tasks left
+  open (`left`, null when unrecorded) and the Run link where available. `idle_runs` lists the consecutive
+  idle Runs newest first, with the recorded `result` when known. The Provost Agent receives this evidence when asked about the warning.
 - **Nothing is set aside.** No session, run or agent is bounded at a sum or at minutes: `fit_cap`, a run's
   `cap_cents` and `cap_minutes`, `limit`'s `run_cents`, `run_minutes`, `study_cents`, `study_minutes` and
   `turn_cents` are gone (a stored run that carries the fields still loads). A session cut off is counted at
@@ -575,15 +613,15 @@ figure of the last end line the tool printed, taken once: each end line carries 
 and they are never added up. Where the tool had said no figure at all, it is counted at nothing and marked, as
 any run cut off is. This is the kernel's own machine only.
 
-**Where a run works.** Every unattended run of a line works in the line's one working copy
-(`work/<product>/line-<n>`): its session and the agents the session starts, a study and the run that formalizes,
-the kernel's own jobs (a DEV started on this machine outlives its run), and his terminal. How the agents of one
-session keep out of each other's way there is the Product's way of working and the session's, not Provost's. One
-copy beside it is still made (`work/<product>/line-<n>-run-<k>`, `copies::prepare_own`): where he opens his
-terminal on a run's own session that began in such a copy ("Open Claude Code here" at a run), since the tool
-keeps a session by the folder it began in. One that still stands after its run has ended is closed at the next
-start, and removed only where nothing in it would be lost (`copies::close_own`). A line set aside keeps its copy
-while a commit is kept there.
+**Where a Run works.** Each line of work has one branch for its code. A variation gets its own branch.
+For a repository brought in beside its original branch, the agents work toward the separate branch chosen at
+setup. The `provost` branch holds the Product record and specifications.
+
+Agents take Features and record Tasks within them. On this machine, coordinating Runs, studies, built-in
+jobs and ordinary terminals use `work/<product>/line-<n>` under the Provost home. A session that used a
+separate copy on the same branch opens in `work/<product>/line-<n>-run-<k>`. Provost can keep a parked
+commit under `refs/kept/` in the line's checkout or preserve a copy if removing it would lose work.
+Open **Working** on Product Overview to see what remains.
 
 **Who a run's commits are by.** Every working copy's own git settings (`user.name`, `user.email`, written at each
 start by the runner, never the machine's or his global ones) name the author as `Provost run`, with the address
@@ -610,8 +648,15 @@ for all of them in one line each, and lists what needs him in one press, on the 
 one Product could read "ahead" on one page and "behind" on the next; a Release's own Velocity is now on its own
 page (`page.velocity`), term by term (the audit's finding 6).
 
-**The glance.** Each Product's row of `place` carries `work`, the same value the Product's own page has, with
-`owed` and `again_at_ms` (above). Nothing on it waits for his press.
+**Product Overview.** Each Product's row of `place` carries `work`, including `owed` and `again_at_ms`.
+For the owner, `place --product <id>` also returns `page.delivery` for the selected line. The Working,
+Main, DEV and Production summaries link to the Runs, checkouts, branch comparison, recent commits and
+checks behind them. The active status names the working branch. Each Feature counts once across active Runs.
+
+The HUD reads the last observation immediately. The clock refreshes the local Git status and branch refs in
+the background and signals open pages when they change. A failed fetch leaves the comparison marked as last
+seen. Counts are unknown when Git cannot compare the branches. A DEV version must be observed before it can
+be compared with the working branch. Production checks establish release readiness only.
 
 **A run inherits the machine (items 171, 173; the audit of 2026-12-08, finding 3).** His words: "I expected
 Provost to use whatever CLI and tools were set up on the machine. For example on this machine it would inherit
@@ -655,7 +700,7 @@ copy's branch, and any other by its name. Its running count of thinking is not k
 
 ## Speaking, what needs him, and what changed
 
-The list is 62 commands, under its limit of 64 (`provost commands`), and every one is built.
+Use `provost commands` for the current command list, fields and permissions.
 
 - **His words.** `say` keeps them exactly, with the level and the place, and starts a turn of Provost: a short
   run (`RunKind::Conversation`) in `<home>/work/<product>/talk-<line>`,
@@ -667,6 +712,7 @@ The list is 62 commands, under its limit of 64 (`provost commands`), and every o
   a halt, Pause after a resume). A halt by a turn does not end the turn itself. A reply handed on wakes the line's session (`his_words`); a turn that changed something wakes it only where there is work for a session (a Feature owed), so words carried out whole (a pause, "go on" with nothing left) start no session with nothing to do.
   Where no turn can run (a halt, a budget reached) or it ends without a word, the program replies. `conversation` reads
   them back; `take back` puts back what a turn changed on his words.
+- **Screen context.** For a Product conversation, `say` can carry one of `view_run` (the Run ID), `thrashing: true` (the evidence from Needs you) or `delivery` (the selected destination and any unsaved fields, or `{}` for the list). The kernel keeps this context separately from the owner’s words. Only a live turn on that owner’s Delivery message can use `destination save`. A configuration change alone does not wake workers or deploy software. The conversation shows one receipt per save. Its `take back` action restores the prior settings only if all the latest destination writes were made by that turn, without intervening edits or reports.
 - **What stands.** `stand` (a turn's) and `standing` (his: new, change, lift) keep rows with the words that made
   them; every agent package they bear on carries them.
 - **What needs him.** `needs` (the list, `vet.defaults`, a row's `detail`), `decide`, `park`, `dismiss` (he says it does not need him: not answered, pausing nothing, kept last in the list; `back` brings it back), and `give` (a
@@ -832,13 +878,10 @@ logins the machine has.
   which Provost shows beside its own figure for the same thing. A study's token may read and `spec write`, and
   nothing more.
 - A Product brought in may be given three things more, each a field of the same `make`, none of them needed:
-  - `--main_branch <name>`: the branch it is worked on. With none it is a new work branch, `provost-main-line`, and
-    never the branch the repository itself names as its main one. A name the repository does not have is made there by the kernel at once, as a ref at the commit
-    the repository's own main branch is at (a ref, never a commit, as for a variation), and that main branch is
-    then set apart: the row keeps its name (`bring.apart_from`), every working copy is on the work branch, the
-    landing branch is the work branch, and every agent package says, under its own head, that the other is not to be
-    pushed to, merged into, moved or deleted. A name that is there already is used as it stands and nothing is
-    made. `provost` and `variation-<n>` are refused as names.
+  - `--main_branch <name>` selects the working branch for an import. It defaults to `provost-main-line`.
+    The kernel uses an existing branch or creates it at the repository's default commit. The agents work
+    there. The owner controls updates to `main` through [Delivery](#from-the-working-branch-to-production).
+    `provost` and `variation-<n>` are reserved.
   - `--halted true`: it is made halted, in its first entry. The study and the run that formalizes it run all the
     same; no line is woken and no other run starts until his `resume`, which lifts the hold and wakes the line.
     A halt of his own after that (`halt --product <id>`) holds the study and the formalizing too. A new Product

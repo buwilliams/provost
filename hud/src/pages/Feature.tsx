@@ -5,6 +5,7 @@
 // See it on DEV and Open Claude Code here are under Record actions.
 // The tabs and the variations are in the frame's navigation bar; every part of a tab is a Section.
 
+import { WorkControl } from "../parts/work";
 import { useState } from "preact/hooks";
 import { change, read } from "../api";
 import type { CheckRow, FeaturePage, PassFigure, PlaceAt } from "../api";
@@ -186,6 +187,7 @@ function View(props: PageProps<At>) {
   return (
     <>
       <Head
+        right={page.control && product ? <WorkControl key={page.thing.id} control={page.control} product={product.id} thing={page.thing.id} line={lineOf(props.route)} locked={locked} again={props.again} /> : undefined}
         kind={
           <span class="in-of">
             Feature &middot; {page.outcome !== null ? <>in <a href={page.outcome.href} title={page.outcome.name}>{page.outcome.id}</a></> : "in no Outcome"} &middot;{" "}

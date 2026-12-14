@@ -7,13 +7,14 @@ import { devUp } from "../parts/changes";
 import { Collection } from "../parts/Collection";
 import { questionPreview } from "../parts/question";
 import { Settled } from "../parts/Section";
-import { TO_CONFIRM, pageUnder } from "../router";
+import { TO_CONFIRM, pageUnder, reviewingRuns } from "../router";
 import type { Route } from "../router";
 import "../parts/parts.css";
+import { RepeatedWork } from "./RepeatedWork";
 import "./needs.css";
 import "./sectioned.css";
 
-const priority = ["Holding up work", "Can wait", "To confirm", "For later", "Dismissed"] as const;
+const priority = ["Holding up work", "Review", "Can wait", "To confirm", "For later", "Dismissed"] as const;
 
 interface Item {
   key: string;
@@ -51,6 +52,8 @@ function items({ asks, vet, frame }: Needs): Item[] {
         break;
     }
   }
+  const evidence = frame.banner?.needs.thrashing;
+  if (evidence) rows.push({ key: "Runs", question: "Agents are repeating work without making progress.", scope: name, impact: "Review", href: evidence });
   if (vet.brought) rows.push({ key: "Product", question: "Confirm what Provost made of " + name, scope: name, impact: "To confirm", href: vet.brought.href });
   for (const row of vet.defaults) rows.push(question(row, "To confirm"));
   for (const { line, thing, href } of vet.variations) {
@@ -67,6 +70,11 @@ function items({ asks, vet, frame }: Needs): Item[] {
 }
 
 export function NeedsTab(props: { data: Needs; route: Route; again: () => void }) {
+  if (reviewingRuns(props.route)) return <RepeatedWork data={props.data} route={props.route} />;
+  return <Queue {...props} />;
+}
+
+function Queue(props: { data: Needs; route: Route }) {
   const { frame } = props.data;
   const banner = frame.banner;
   const record = banner && recordWords(banner.record, frame.zone);

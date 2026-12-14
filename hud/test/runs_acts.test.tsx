@@ -3,10 +3,15 @@ import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page as productPage } from "../src/pages/Product";
 import { page as runPage } from "../src/pages/Run";
+import { Shell } from "../src/frame/Shell";
 import { parse } from "../src/router";
 import { taking } from "./figures_made_up";
-import { productPlace } from "./pages_made_up";
+import { page as featurePage } from "../src/pages/Feature";
+import { page as outcomePage } from "../src/pages/Outcome";
+import { page as releasePage } from "../src/pages/Release";
+import { featurePlace, outcomePlace, releasePlace, productPlace } from "./pages_made_up";
 import { ended, run, runRead, work } from "./runs_made_up";
+import { conversation, kernelOf } from "./speak_made_up";
 
 let root: HTMLElement;
 beforeEach(() => {
@@ -67,13 +72,63 @@ describe("Stop Run", () => {
   });
 });
 
-describe("Pause and Resume on Overview", () => {
+describe("Scoped agent controls", () => {
+  it("keeps Pause or Start and the record menu together in one header", () => {
+    kernelOf({ "GET /api/conversation": () => conversation([]) });
+    const control = { paused: false, inherited: null };
+    const outcome = outcomePlace({ control });
+    const release = releasePlace({ control: { ...control, paused: true } });
+    const feature = featurePlace({ control: { ...control, inherited: "REL-2" } });
+    const again = vi.fn();
+    const o = parse("/p/lantern/o/OUT-2", "");
+    const r = parse("/p/lantern/r/REL-2", "");
+    const f = parse("/p/lantern/f/FEA-8", "");
+    for (const [frame, route, view, label] of [
+      [outcome.frame, o, <outcomePage.View data={outcome} route={o} again={again} />, "Pause"],
+      [release.frame, r, <releasePage.View data={release} route={r} again={again} />, "Start"],
+      [feature.frame, f, <featurePage.View data={feature} route={f} again={again} />, "Pause"],
+    ] as const) {
+      render(<Shell frame={frame} live out={null} into={null} route={route}>{view}</Shell>, root);
+      expect(root.querySelectorAll(".recordActions")).toHaveLength(1);
+      expect(root.querySelector(".hd-r > .scopeControl > button.btn")?.textContent).toBe(label);
+      expect(root.querySelector(".hd-r > .scopeControl + .recordActions > summary.btn")?.textContent).toContain("Record actions");
+    }
+  });
+
+  it("keeps each pause with the selected record and its line, without removing an inherited pause", async () => {
+    const k = taking(() => ({ status: 200, body: { change: 20 } }));
+    vi.stubGlobal("fetch", k.fetch);
+    const again = vi.fn();
+    const control = { paused: false, inherited: null };
+    render(<outcomePage.View data={outcomePlace({ control })} route={parse("/p/lantern/o/OUT-2", "")} again={again} />, root);
+    press(".hd-r .pause");
+    await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(1));
+    render(<releasePage.View data={releasePlace({ control })} route={parse("/p/lantern/r/REL-2", "")} again={again} />, root);
+    press(".hd-r .pause");
+    await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(2));
+    const data = featurePlace({ control: { paused: true, inherited: "OUT-2" } });
+    render(<featurePage.View data={data} route={parse("/p/lantern/f/FEA-8", "?v=4")} again={again} />, root);
+    expect(root.querySelector(".scopeControl")?.textContent).toContain("OUT-2 is paused. Start clears only this pause.");
+    press(".hd-r .resume");
+    await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(3));
+    expect(k.calls.map((c) => [c.url, c.body])).toEqual([
+      ["/api/pause", { product: "lantern", thing: "OUT-2" }],
+      ["/api/pause", { product: "lantern", thing: "REL-2" }],
+      ["/api/resume", { product: "lantern", thing: "FEA-8", line: 4 }],
+    ]);
+    data.frame.banner!.record.read_only = true;
+    render(<featurePage.View data={data} route={parse("/p/lantern/f/FEA-8", "")} again={again} />, root);
+    expect(root.querySelector(".scopeControl button")).toBeNull();
+  });
+});
+
+describe("Pause and Start on Overview", () => {
   async function pressed(hold: "none" | "paused" | "halted", selector: string, running = 1) {
     const k = taking(() => ({ status: 200, body: { change: 143, halted: [], terminals: [], held: true, devs_left_up: 0 } }));
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
     overview(productPlace({ work: work({ hold, running }) }), again);
-    press(".workStatus " + selector);
+    press(".scopeControl " + selector);
     await vi.waitFor(() => expect(again).toHaveBeenCalledTimes(1));
     expect(k.calls.length).toBe(1);
     expect(k.calls[0]!.method).toBe("POST");
@@ -101,15 +156,17 @@ describe("Pause and Resume on Overview", () => {
 
   it("shows exactly the kernel status and suggested action, even when the local counts are ambiguous", () => {
     for (const [text, action, control] of [
-      ["Pausing. Waiting for the remote machine to confirm.", "resume", "Resume"],
+      ["Pausing. Waiting for the remote machine to confirm.", "resume", "Start"],
       ["Resuming. Waiting for the remote machine to confirm.", "pause", "Pause"],
-      ["Work is waiting for your answer.", "needs", "Needs you"],
+      ["Work is waiting for your answer.", "needs", "Needs you (2)"],
       ["Subscription limit reached. Work retries automatically at 14:00.", null, null],
       ["All planned work is complete.", null, null],
     ] as const) {
       overview(productPlace({ work: work({ overview: { text, action }, running: 2, subscription_wait: "Old wait" }) }), () => {});
       expect(root.querySelector(".workStatus [role=status]")?.textContent).toBe(text);
-      expect(root.querySelector(".workStatus button,.workStatus a")?.textContent ?? null).toBe(control);
+      expect(root.querySelector(".scopeControl button")?.textContent).toBe(action === "resume" ? "Start" : "Pause");
+      expect(root.querySelector(".workStatus a")?.textContent ?? null).toBe(action === "needs" ? control : null);
+      expect(root.querySelector(".workStatus button")).toBeNull();
       expect(root.textContent).not.toContain("Old wait");
       if (action === "needs") {
         expect(root.querySelector(".workStatus a")?.getAttribute("href")).toBe("/p/lantern?tab=needs");
@@ -146,8 +203,8 @@ describe("Pause and Resume on Overview", () => {
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
     overview(productPlace({ work: work({ running: 1 }) }), again);
-    press(".workStatus button.pause");
-    await vi.waitFor(() => expect(root.querySelector(".workStatus .err")?.textContent).toBe("This Product can only be read here."));
+    press(".scopeControl button.pause");
+    await vi.waitFor(() => expect(root.querySelector(".scopeControl .err")?.textContent).toBe("This Product can only be read here."));
     expect(again).not.toHaveBeenCalled();
   });
 });

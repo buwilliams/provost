@@ -48,6 +48,21 @@ async function start(view: (again: () => void) => ComponentChildren, label: stri
 }
 
 describe("+ New, at the head of each list", () => {
+  it.each(["Outcome", "Release", "Feature"])("can save a new %s without starting agent work", async (noun) => {
+    const kind = noun.toLowerCase();
+    const calls = kernelOf({ "POST /api/make": () => made(kind, "TEST-4") });
+    render(<productPage.View data={productPlace()} route={parse("/p/lantern", "?tab=" + kind + "s")} again={() => {}} />, root);
+    button("+ Add " + noun).click();
+    await tick();
+    type(root.querySelector<HTMLTextAreaElement>("form.nf textarea")!, WORDS);
+    root.querySelector<HTMLInputElement>(".startPaused input")!.click();
+    await tick();
+    button("Save paused").click();
+    await until("the form closes", () => root.querySelector("form.nf") === null);
+    expect(sent(calls)).toEqual([["/api/make", { kind, product: "lantern", words: WORDS, paused: true }]]);
+  });
+
+
   it("opens one box in place on the Product, asks nothing but his words, and refuses an empty box", async () => {
     const calls = kernelOf({ "POST /api/make": () => made("outcome", "OUT-4") });
     render(<productPage.View data={productPlace()} route={parse("/p/lantern", "?tab=outcomes")} again={() => {}} />, root);
@@ -56,7 +71,7 @@ describe("+ New, at the head of each list", () => {
     await tick();
     expect(text("form.nf h3")).toEqual(["A new Outcome of Lantern"]);
     expect(text("form.nf .h")[0]).toContain("in your words");
-    expect(root.querySelectorAll("form.nf textarea, form.nf input:not(.specFile), form.nf select").length).toBe(1);
+    expect(root.querySelectorAll("form.nf textarea, form.nf input:not(.specFile,[type=checkbox]), form.nf select").length).toBe(1);
     expect(root.querySelector("form.nf textarea")?.getAttribute("aria-label")).toBe("In your words");
     expect(root.querySelector("form.nf input.specFile")).not.toBeNull();
     expect(root.querySelector("form.nf button.tell-link")).toBeNull();

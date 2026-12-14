@@ -114,6 +114,13 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             if task.state != TaskState::Ready {
                 return Err(Refusal::stale(format!("{id} is {}, not ready: a run starts only for a ready Task", word(&task.state)), json!(task)));
             }
+            if task.role.as_deref() != Some(crate::devs::DEV_DOWN) {
+                let rows = draft.rows()?;
+                crate::planning::allow(&rows, id, draft.now_ms)?;
+                if crate::runs::job_paused(&rows, &task, draft.now_ms) {
+                    return Err(Refusal::invalid_because("task", "paused", "This job is paused for planning."));
+                }
+            }
             nowhere_to_land(draft, "task", id)?;
             // The line's coordinating session takes the job itself, and no further run of Provost's is made.
             let session = match &draft.by_run {
@@ -180,6 +187,7 @@ fn take_feature(front: &Front, call: &Call) -> Result<Value, Refusal> {
             Some(_) => return Err(Refusal::invalid_because("feature", "product_cap", "the budget is reached, so the work is stopped until he raises it")),
             None => {}
         }
+        crate::planning::allow(&rows, &id, draft.now_ms)?;
         let by = draft.by_run.clone();
         let pass = crate::acts::feature_take(draft, &mut feature, by.as_deref())?;
         Ok(json!({ "kind": kind::FEATURE, "id": id, "feature": feature, "loop": pass }))

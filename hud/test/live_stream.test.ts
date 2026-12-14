@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Since } from "../src/api";
-import { startLive } from "../src/live";
+import { hearLive, startLive } from "../src/live";
 import type { LiveView, Source } from "../src/live";
 
 /** A stream a test drives by hand. */
@@ -257,8 +257,10 @@ describe("the live stream", () => {
   });
 
   it("closes the stream while the page is hidden and catches up when it is shown again", async () => {
-    const r = rig(AT_LANTERN, { product: "lantern", change: 144, gap: false, changes: [{ n: 143, line: 1, command: "feature status", things: ["FEA-9"] }] });
+    const r = rig(AT_LANTERN, { product: "lantern", change: 144, gap: false, changes: [{ n: 143, line: 1, command: "reply", things: ["SAY-9"] }] });
     r.sources[0]!.say("hello", { provost: "provost-dev", products: { lantern: 142 } });
+    const heard: boolean[] = [];
+    const unlisten = hearLive((on) => heard.push(on));
     // Hidden: the one connection is given back, and nothing is opened or read meanwhile.
     r.rest();
     expect(r.sources[0]!.closed).toBe(true);
@@ -274,7 +276,29 @@ describe("the live stream", () => {
     await settle();
     expect(r.since).toHaveBeenCalledWith("lantern", 142);
     expect(r.again).toHaveBeenCalledTimes(1);
-    expect(r.live[r.live.length - 1]).toBe(true);
+    // The conversation refreshes on a reconnect. Hiding the tab is not a connection error.
+    expect(heard).toEqual([true, false, true]);
+    expect(r.live).not.toContain(false);
+    unlisten();
+    r.stop();
+  });
+
+  it("keeps listeners offline when an earlier catch-up finishes while the page is hidden again", async () => {
+    const r = rig(AT_LANTERN);
+    r.sources[0]!.say("hello", { provost: "provost-dev", products: { lantern: 142 } });
+    const heard: boolean[] = [];
+    const unlisten = hearLive((on) => heard.push(on));
+    r.rest();
+    r.wake();
+    r.sources[1]!.say("hello", { provost: "provost-dev", products: { lantern: 143 } });
+    r.rest();
+    await settle();
+    expect(heard.at(-1)).toBe(false);
+    r.wake();
+    r.sources[2]!.say("hello", { provost: "provost-dev", products: { lantern: 144 } });
+    await settle();
+    expect(heard.slice(-2)).toEqual([false, true]);
+    unlisten();
     r.stop();
   });
 

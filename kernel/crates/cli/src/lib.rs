@@ -90,7 +90,9 @@ fn now_ms() -> Result<i64, String> {
 /// call each and which are not built yet. It asks no kernel.
 fn list() -> String {
     let mut text = String::new();
-    for spec in commands() {
+    let specs = commands();
+    let width = specs.iter().map(|s| s.name.len() + 1).max().unwrap_or(16).max(16);
+    for spec in specs {
         let who = match spec.who.as_str() {
             "owner" => "him only",
             "agent" => "agents",
@@ -98,7 +100,7 @@ fn list() -> String {
             _ => "anyone signed in",
         };
         let built = if spec.built { "" } else { "  (not built yet)" };
-        text.push_str(&format!("{:<16} {:<8} {:<17} {}{built}\n", spec.name, spec.kind.as_str(), who, spec.about));
+        text.push_str(&format!("{:<width$} {:<8} {:<17} {}{built}\n", spec.name, spec.kind.as_str(), who, spec.about));
     }
     text
 }

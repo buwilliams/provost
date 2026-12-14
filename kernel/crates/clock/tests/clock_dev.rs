@@ -298,3 +298,46 @@ fn a_dev_that_does_not_answer_is_not_known_and_writes_no_fact() {
     // It serves the newest commit of main, which no run made: DEV is on it.
     assert_eq!((world.changed()["dev"]["state"].clone(), world.entries()), (json!("on_dev"), before + 1));
 }
+
+#[test]
+fn a_destination_needs_a_recent_200_with_both_the_running_commit_and_health() {
+    let world = world();
+    let service = MadeUpDev::start();
+    let mut clock = Clock::new(world.front.clone());
+    let version = git(&world.work, &["rev-parse", "HEAD"]);
+    let url = format!("{}/status", service.address());
+    world.his("destination save", json!({"product":PRODUCT,"name":"Production","id":"production","version":version,"status_url":url}));
+    let row = || world.his("destinations", json!({"product":PRODUCT}))["destinations"][0].clone();
+    let check = |clock: &mut Clock, after: Ms| {
+        world.pass(after);
+        clock.tick();
+        clock.next_destination_check().expect("the service is due")().unwrap();
+        assert!(clock.next_destination_check().is_none(), "one request per minute");
+    };
+    let good = json!({"commit":version,"healthy":true}).to_string();
+    service.serve(200, &good);
+    check(&mut clock, 0);
+    assert_eq!(row()["state"], "healthy");
+    assert_eq!(service.paths.lock().unwrap().as_slice(), ["/status"]);
+    let count = world.entries();
+    check(&mut clock, 60_000);
+    assert_eq!(world.entries(), count, "do not write the same status every minute");
+    assert_eq!(service.asked(), 2);
+    check(&mut clock, 12*60*60_000);
+    assert_eq!(world.entries(), count + 1, "refresh a healthy observation before expiry");
+    service.serve(200, &json!({"commit":version,"healthy":false}).to_string());
+    check(&mut clock, 60_000);
+    assert_eq!(row()["state"], "unhealthy");
+    for (status, body) in [
+        (302, good.clone()), (500, good.clone()), (200, json!({"commit":version}).to_string()),
+        (200, json!({"commit":"main","healthy":true}).to_string()), (200, format!("{}{}", good, " ".repeat(4096))),
+    ] {
+        service.serve(status, &body);
+        check(&mut clock, 60_000);
+        assert_eq!(row()["state"], "unconfirmed");
+        assert!(row()["commit"].is_null() && row()["healthy"].is_null());
+    }
+    service.serve(200, &good);
+    check(&mut clock, 60_000);
+    assert_eq!(row()["state"], "healthy");
+}

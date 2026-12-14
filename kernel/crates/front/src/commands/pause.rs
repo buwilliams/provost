@@ -1,7 +1,7 @@
 //! Pause autonomous work across this Product. The owner can still ask the
 //! Provost Agent questions and use their own coding sessions.
 use crate::acts;
-use crate::list::{opt, CommandKind, CommandSpec, FieldType, Who, PRODUCT};
+use crate::list::{opt, CommandKind, CommandSpec, FieldType, Who, LINE, PRODUCT};
 use crate::path::{Call, Front};
 use crate::refusal::Refusal;
 use provost_model::{kind, Pause, Run, RunState};
@@ -15,6 +15,8 @@ inventory::submit! {
         built: true,
         fields: &[
             PRODUCT,
+            LINE,
+            opt("thing", FieldType::Id, "An Outcome, Release or Feature. Omit for the entire Product."),
             opt("after_current", FieldType::Bool, "let the Runs already working finish before pausing"),
             opt("until", FieldType::Text, "resume automatically at YYYY-MM-DD HH:MM in Provost's time zone, even if already paused"),
         ],
@@ -24,6 +26,7 @@ inventory::submit! {
 }
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
+    if let Some(id) = call.text("thing") { return crate::planning::change(front, call, id, true); }
     let until = call.text("until").map(|value| front.days().local_minute(value.trim()).ok_or_else(|| {
         Refusal::invalid("until", format!("Use a unique local time in {} (YYYY-MM-DD HH:MM).", front.days().name()))
     })).transpose()?;

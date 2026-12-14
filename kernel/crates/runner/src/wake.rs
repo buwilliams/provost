@@ -120,7 +120,7 @@ fn times_asked_for(runner: &Arc<Runner>) {
         let due = runner.front.read(&product, |store| {
             let copy = store.record().copy();
             let pause = copy.product_wide::<provost_front::model::Pause>(kind::PAUSE)?.into_iter()
-                .map(|s| s.value).find(|p| p.to_ms.is_none() && p.resume_at_ms.is_some_and(|at| at <= now_ms));
+                .map(|s| s.value).find(|p| p.scope.is_none() && p.to_ms.is_none() && p.resume_at_ms.is_some_and(|at| at <= now_ms));
             let wakes = copy.product_wide::<Wake>(kind::WAKE)?;
             Ok((pause, wakes.into_iter().map(|stored| stored.value).filter(|wake| wake.done_ms.is_none() && wake.at_ms <= now_ms).collect::<Vec<_>>()))
         });

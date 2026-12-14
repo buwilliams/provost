@@ -101,6 +101,7 @@ fn waited_ms(rows: &Rows, this: &Loop, landed_ms: Ms) -> Ms {
     let mut waits: Vec<(Ms, Ms)> = Vec::new();
     // A pass the owner explicitly let finish was working during this pause.
     waits.extend(rows.pauses.iter()
+        .filter(|pause| rows.pause_covers(pause, this.feature.as_deref()))
         .filter(|pause| !this.run.as_ref().is_some_and(|id| pause.finishing.contains(id)))
         .map(|pause| (pause.from_ms, pause.to_ms.unwrap_or(landed_ms))));
     waits.extend(rows.halts.iter().map(|halt| (halt.from_ms, halt.to_ms.unwrap_or(landed_ms))));

@@ -106,8 +106,10 @@ describe("Agent profiles", () => {
   it("opens the compact panel on Agent profiles and drafts a new profile for explicit review", async () => {
     vi.stubGlobal("innerWidth", 390);
     const words = "Call it Quick and use codex";
+    const question = "Which model?";
+    const answer = "Choose the model in the command.";
     const calls = kernelOf({
-      "POST /api/agent/draft": () => ({ profile: first, message: "Review your command." }),
+      "POST /api/say": (call) => call.body?.text === question ? { message: answer } : { profile: { name: first.name, command: first.command }, message: "Review your command." },
       "POST /api/agent/save": () => ({ profile: first }),
     });
     await act(() => show("/agents", []));
@@ -117,25 +119,50 @@ describe("Agent profiles", () => {
     await until("panel open", () => !root.hasAttribute("data-talk"));
     expect(root.querySelector(".lvb .l1 b")?.textContent).toBe("Agent profiles");
     expect(root.querySelector("#talk")?.textContent).toContain("subscription or API credits");
+    type(box(), question);
+    enter(box());
+    await until("question answered", () => !!root.querySelector("#conv")?.textContent?.includes(answer));
+    expect(fields().map((field) => field.value)).toEqual(["", ""]);
     type(box(), words);
     enter(box());
     await until("reviewable draft", () => fields()[0]?.value === first.name);
-    expect(calls.map((call) => [call.path, call.body])).toEqual([["/api/agent/draft", { words }]]);
+    expect(calls.map((call) => [call.path, call.body])).toEqual([
+      ["/api/say", { text: question, home: { scope: "profiles", history: [] } }],
+      ["/api/say", { text: words, home: { scope: "profiles", history: [{ text: question, message: answer }] } }],
+    ]);
     expect(root.querySelector("#conv")?.textContent).toContain("Review your command.");
     button("Review draft").click();
     await tick();
     expect(root.getAttribute("data-talk")).toBe("folded");
     expect(fields().map((field) => field.value)).toEqual([first.name, first.command]);
     button("Save").click();
+    await until("saved", () => calls.length === 3);
+    expect(calls[2]?.body).toEqual({ name: first.name, command: first.command });
+  });
+
+  it("can propose editing an existing profile by name from the list, then waits for Save", async () => {
+    const edited = { ...first, command: "codex --model gpt-test" };
+    const calls = kernelOf({
+      "POST /api/say": () => ({ profile: edited, message: "Review your edit." }),
+      "POST /api/agent/save": () => ({ profile: edited }),
+    });
+    show("/agents", [first]);
+    expect(fields()).toEqual([]);
+    type(box(), "Change the model for Quick");
+    enter(box());
+    await until("ready", () => fields()[1]?.value === edited.command);
+    expect(root.querySelector(".profileForm h2")?.textContent).toBe("Edit profile");
+    expect(calls).toHaveLength(1);
+    button("Save").click();
     await until("saved", () => calls.length === 2);
-    expect(calls[1]?.body).toEqual({ name: first.name, command: first.command });
+    expect(calls[1]?.body).toEqual(edited);
   });
 
   it("uses the selected profile and unsaved edits, keeping the request and form through a refusal", async () => {
     let tries = 0;
     const words = "Change the model";
     const calls = kernelOf({
-      "POST /api/agent/draft": () => ++tries === 1
+      "POST /api/say": () => ++tries === 1
         ? { status: 400, body: { error: { code: "invalid", message: "Try again", detail: {} } } }
         : { profile: second, message: "Ready for review." },
       "POST /api/agent/save": () => ({ profile: second }),
@@ -150,7 +177,7 @@ describe("Agent profiles", () => {
     await until("refusal", () => !!root.querySelector("#talk .err"));
     expect(box().value).toBe(words);
     expect(fields()[1]!.value).toBe(first.command);
-    expect(calls[0]!.body).toEqual({ ...first, name: "Careful", words });
+    expect(calls[0]!.body).toEqual({ text: words, home: { scope: "profiles", history: [], profile: { ...first, name: "Careful" } } });
     enter(box());
     await until("form filled", () => fields()[1]!.value === second.command);
     expect(calls).toHaveLength(2);
@@ -193,7 +220,7 @@ describe("Agent profiles", () => {
     expect(calls.every((call) => call.method === "GET")).toBe(true);
   });
 
-  it("opens Agent profiles from the picker and returns to the selected profile, spec and branch", async () => {
+  it("opens Agent profiles from the picker and returns to the selected profile, spec and Start paused choice", async () => {
     const profiles = [first, second];
     const calls = kernelOf({});
     show("/", profiles);
@@ -201,7 +228,7 @@ describe("Agent profiles", () => {
     await tick();
     const spec = "Use /work/bookshop and keep existing titles.";
     type(root.querySelector<HTMLTextAreaElement>(".newp textarea")!, spec);
-    put(root.querySelector<HTMLInputElement>(".newp .more input")!, "work");
+    root.querySelector<HTMLInputElement>(".newp .startPaused input")!.click();
     picker().value = second.id;
     picker().dispatchEvent(new Event("change", { bubbles: true }));
     await tick();
@@ -213,7 +240,7 @@ describe("Agent profiles", () => {
     show("/", profiles);
     expect(picker().value).toBe(second.id);
     expect(root.querySelector<HTMLTextAreaElement>(".newp textarea")!.value).toBe(spec);
-    expect(root.querySelector<HTMLInputElement>(".newp .more input")!.value).toBe("work");
+    expect(root.querySelector<HTMLInputElement>(".newp .startPaused input")!.checked).toBe(true);
     expect(calls).toHaveLength(0);
   });
 
@@ -240,12 +267,15 @@ describe("Agent profiles", () => {
     const words = "Design a book sharing service";
     const calls = kernelOf({
       "GET /api/place": () => place,
+      "POST /api/say": () => ({ message: "Review the proposed Product.", creation: { words, bring: false } }),
       "POST /api/make": () => ({ product: { href: "/p/library" }, bring: null }),
     });
     show("/", [first, second]);
     await tick();
     type(box(), words);
     enter(box());
+    await until("proposal", () => !!root.querySelector("#conv button"));
+    button("Review new Product").click();
     await until("profile picker in the panel", () => !!picker());
     expect(picker().value).toBe(first.id);
     picker().value = second.id;
@@ -253,8 +283,9 @@ describe("Agent profiles", () => {
     button("Plan with Agent").click();
     await tick();
     button("Prepare plan for review").click();
-    await until("submitted", () => calls.some((call) => call.method === "POST"));
+    await until("submitted", () => calls.some((call) => call.path === "/api/make"));
     expect(calls.filter((call) => call.method === "POST").map((call) => [call.path, call.body])).toEqual([
+      ["/api/say", { text: words, home: { scope: "products", history: [] } }],
       ["/api/make", { kind: "product", words, halted: true, agent_profile: second.id }],
     ]);
   });

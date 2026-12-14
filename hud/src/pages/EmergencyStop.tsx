@@ -46,7 +46,7 @@ function View({ data }: PageProps<Portfolio>) {
             <p>This ends all Runs, closes all coding sessions and pauses {scope}.</p>
           </>
         )}
-        <p>Resume each Product separately from its Overview. DEV stays up and may still incur costs.</p>
+        <p>Start each Product separately from its Overview. DEV stays up and may still incur costs.</p>
         {error && <p class="err" role="alert">Some work may have stopped. Check your Products before retrying. {error}</p>}
         <div class="tools">
           {result ? (

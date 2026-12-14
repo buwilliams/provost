@@ -281,8 +281,14 @@ fn a_turn_that_says_nothing_is_answered_by_the_program_and_what_stands_or_moves_
     assert!(package_of(&world, "RUN-3").contains("- (STD-1) at the Product: From now on, never ship a red button."));
 
     // A redirection: the Release's date moves (to a day still ahead: a day already past would stop its work); "take it back" puts it back, and the line is told.
+    let before_date = world.runs().len();
     say(&world, "Make it due 2026-04-10.", "REL-1");
     world.wait("the date to move", || said(&world, "SAY-3")["turn"]["state"] == "answered");
+    // A reply can arrive before the coordinator woken by the date change
+    // has even started. Let that Run finish before testing the separate undo.
+    world.wait("the coordinator to see the date change", || {
+        world.runs().iter().skip(before_date).any(|run| run.kind == RunKind::Coordinating && run.ended())
+    });
     world.settled();
     let release = || world.front.read(PEBBLE, |store| Ok(store.record().copy().rows(1)?.releases)).unwrap().remove(0);
     assert_eq!(release().due.as_deref(), Some("2026-04-10"));
@@ -420,4 +426,52 @@ fn his_pause_and_go_on_in_words_wake_no_session_where_nothing_is_left_to_do() {
     let leaving = world.front.call(&Caller::Owner, "leaving", json!({ "product": PEBBLE }), None, None).unwrap();
     assert_eq!(leaving["work"]["hold"], "none");
     assert_eq!(sessions(&world), 1, "no session was started with nothing to do: {:#?}", world.runs());
+}
+
+#[test]
+fn delivery_uses_a_normal_product_conversation_and_a_question_changes_nothing() {
+    let mut world = world();
+    pebble(&world, &[]);
+    world.go();
+    world.owner("pause", json!({"product":PEBBLE})).unwrap();
+
+    let ask = |text: &str, delivery: Value| {
+        let kept = world.owner("say", json!({"product":PEBBLE, "about":PEBBLE, "text":text, "delivery":delivery})).unwrap();
+        let id = kept["id"].as_str().unwrap();
+        let run = kept["thing"]["turn"]["run"].as_str().unwrap();
+        world.ended(run);
+        world.wait("a reply in the Product conversation", || said(&world, id)["turn"]["state"] == "answered");
+        let row = said(&world, id);
+        assert_eq!(row["text"], text, "keep the form separate from the owner's words");
+        assert_eq!(row["level"]["id"], PEBBLE);
+        assert_eq!(row["replies"][0]["by"], "provost");
+        let package = package_of(&world, run);
+        assert!(package.contains("### Delivery") && package.contains(text), "{package}");
+        (row["replies"][0].clone(), package)
+    };
+    let destinations = || world.owner("destinations", json!({"product":PEBBLE})).unwrap()["destinations"].clone();
+    let before = destinations();
+    let (reply, package) = ask("fake: save West destination", json!({"name":"West", "instructions":"Check the West service after deployment."}));
+    assert!(package.contains("Check the West service after deployment."), "{package}");
+    assert_eq!(reply["intervention"], "change", "{:?}", world.stream("RUN-1"));
+    assert!(reply["text"].as_str().unwrap().contains("I saved West"));
+    let saved = destinations();
+    assert_eq!(saved.as_array().unwrap().len(), before.as_array().unwrap().len() + 1);
+    let west = saved.as_array().unwrap().iter().find(|row| row["name"] == "West").unwrap();
+    assert_eq!(west["version"], "");
+    assert_eq!(west["instructions"], "Check the West service after deployment.");
+    assert_eq!(west["state"], "unconfirmed");
+    let (answer, package) = ask("fake: is West configured?", json!({"id":west["id"], "name":"West"}));
+    assert!(package.contains(west["id"].as_str().unwrap()), "{package}");
+    assert_eq!(answer["intervention"], "question");
+    assert!(answer["text"].as_str().unwrap().contains("Yes, West is configured."), "{:?}", world.stream("RUN-2"));
+    assert_eq!(destinations(), saved);
+    world.settled();
+    let runs = world.runs();
+    assert_eq!(runs.len(), 2);
+    assert!(runs.iter().all(|run| run.kind == RunKind::Conversation));
+    let history = world.front.read(PEBBLE, |store| Ok(store.record().copy().history(None, None, 100)?)).unwrap();
+    let commands = |run: &str| history.iter().rev().filter(|e| e.who.run.as_deref() == Some(run)).map(|e| e.command.as_str()).collect::<Vec<_>>();
+    assert_eq!(commands("RUN-1"), ["destination save", "reply"]);
+    assert_eq!(commands("RUN-2"), ["reply"]);
 }

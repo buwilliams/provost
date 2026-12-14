@@ -10,7 +10,7 @@ use crate::path::{Call, Caller, Front};
 use crate::refusal::Refusal;
 use crate::runs::{LineWork, MachineState, Room, RunRow, StretchRoom, Work};
 use provost_model::measures::{feature_passes, needs, not_converging, NearestCap};
-use provost_model::{kind, Cents, Id, Ms, ReleaseState, Run, TurnState, WaitingFor};
+use provost_model::{id_number, kind, Cents, Id, Ms, ReleaseState, Run, RunHow, RunKind, TurnState, WaitingFor};
 use provost_store::RecordState;
 use serde::Serialize;
 use serde_json::Value;
@@ -129,6 +129,9 @@ pub(crate) struct Thrashing {
     /// How many coordinating sessions in a row ended having settled nothing. Provost starts the next one
     /// itself, each after a longer wait.
     pub idle_sessions: u32,
+    pub idle_runs: Vec<IdleRun>,
+    pub reason: String,
+    pub cause: Option<String>,
     /// A Feature's passes do not shrink; or two sessions in a row settled nothing.
     pub problem: bool,
 }
@@ -136,6 +139,8 @@ pub(crate) struct Thrashing {
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct FeatureThrashing {
     pub feature: Link,
+    /// The two landings behind this warning, earlier first.
+    pub recent: Vec<RecentPass>,
     /// The Tasks each of its passes made, oldest first.
     pub passes: Vec<u32>,
     /// The open Tasks each of those passes left as it landed, where the kernel counted them.
@@ -144,7 +149,127 @@ pub(crate) struct FeatureThrashing {
     pub open_tasks: u32,
 }
 
-pub(crate) fn thrashing(seen: &Seen, idle_sessions: u32) -> Thrashing {
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct RunLink {
+    id: Id,
+    href: String,
+}
+
+impl RunLink {
+    fn of(seen: &Seen, run: &Run) -> Self {
+        Self { id: run.id.clone(), href: seen.page_href(&format!("run/{}", run.id)) }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct RecentPass {
+    id: Id,
+    run: Option<RunLink>,
+    at_ms: Ms,
+    made: u32,
+    left: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct IdleRun {
+    #[serde(flatten)]
+    run: RunLink,
+    at_ms: Ms,
+    result: Option<&'static str>,
+}
+
+// Use recorded outcomes even when successive Runs ended differently.
+// Free-text notes and logs stay on the individual Run.
+fn idle_result(run: &Run) -> Option<&'static str> {
+    let end = run.end.as_ref()?;
+    Some(match end.how {
+        RunHow::WouldNotStart => "The agent could not start",
+        RunHow::Crashed => "The agent crashed",
+        RunHow::Stalled => "The agent stopped responding",
+        RunHow::MachineLost => "Provost lost contact with the machine",
+        RunHow::NotSignedIn if end.at_its_limit => "The subscription limit was reached",
+        RunHow::NotSignedIn => "The agent was signed out",
+        RunHow::Turn => match end.turn? {
+            TurnState::Waiting => "The agent waited for other Runs",
+            TurnState::NeedsHim => "The agent waited for your input",
+            TurnState::NothingReady => "The agent reported no work ready",
+            TurnState::Held => "The agent put work on hold",
+        },
+        _ => return None,
+    })
+}
+
+/// Use exactly the streak already counted by SessionHistory. An intentional
+/// stop or a Run that settled work breaks the streak even if older Runs failed.
+fn idle_evidence(seen: &Seen, count: u32) -> (Vec<IdleRun>, Option<String>) {
+    if count == 0 {
+        return (Vec::new(), None);
+    }
+    let mut ended: Vec<_> = seen.runs.iter()
+        .filter(|run| run.line == seen.line && run.kind == RunKind::Coordinating && run.ended())
+        .collect();
+    ended.sort_by_key(|run| std::cmp::Reverse((run.ended_ms, id_number(&run.id))));
+    ended.truncate(count as usize);
+    let idle: Vec<_> = ended.iter().filter_map(|run| Some(IdleRun {
+        run: RunLink::of(seen, run), at_ms: run.ended_ms?, result: idle_result(run),
+    })).collect();
+    let cause = match idle.as_slice() {
+        [newest, previous, ..] if newest.result == previous.result => newest.result.map(|result| {
+            format!("{result} in both {} and {}.", previous.run.id, newest.run.id)
+        }),
+        _ => None,
+    };
+    (idle, cause)
+}
+
+/// Different signals can fire independently. An increase in Tasks discovered
+/// during a pass does not imply that the total number still open rose.
+fn reason(seen: &Seen, features: &[FeatureThrashing], idle: u32) -> String {
+    let mut reasons = Vec::new();
+    if let Some(first) = features.first()
+        && let [earlier, later] = first.recent.as_slice()
+    {
+        let id = &first.feature.id;
+        let evidence = match (earlier.left, later.left) {
+            (Some(a), Some(b)) if b == a && b > 0 => {
+                let tasks = if b == 1 { "Task" } else { "Tasks" };
+                format!("Both recent passes on {id} left {b} {tasks} open.")
+            }
+            (Some(a), Some(b)) if b > a => format!("Open Tasks on {id} rose from {a} to {b} over the last two passes."),
+            _ => {
+                let pending = if first.open_tasks == 1 { "1 Task remains open".into() } else { format!("{} Tasks remain open", first.open_tasks) };
+                if earlier.made == later.made {
+                    let tasks = if later.made == 1 { "Task" } else { "Tasks" };
+                    format!("The last two passes on {id} each added {} {tasks}. {pending}.", later.made)
+                } else {
+                    format!("New Tasks on {id} rose from {} to {} per pass. {pending}.", earlier.made, later.made)
+                }
+            }
+        };
+        reasons.push(evidence);
+        // A stable count need not mean the same work stayed open. Name a
+        // concrete Task only when its recorded origin supports that claim.
+        if let Some(task) = seen.rows.open_tasks(id).find(|task| task.loop_id.as_ref() == Some(&earlier.id)) {
+            let name = crate::package::cut(&task.name, 90);
+            reasons.push(format!("{} “{name}” from the earlier pass is still open.", task.id));
+        }
+        if features.len() > 1 {
+            reasons.push(format!("{} Features in total show repeated work.", features.len()));
+        }
+    }
+    if idle >= 2 {
+        reasons.push(format!("{idle} consecutive coordinating Runs ended without recording progress."));
+    }
+    if reasons.is_empty() { "No repeated work detected.".into() } else { reasons.join(" ") }
+}
+
+impl Seen {
+    pub(crate) fn thrashing(&self) -> &Thrashing {
+        self.repeated.get_or_init(|| thrashing(self, self.sessions.idle_sessions))
+    }
+}
+
+fn thrashing(seen: &Seen, idle_sessions: u32) -> Thrashing {
     let rows = &seen.rows;
     let not_done = |feature: &&provost_model::Feature| matches!(feature.status, provost_model::FeatureStatus::Planned | provost_model::FeatureStatus::Building | provost_model::FeatureStatus::Parked);
     let mut features = Vec::new();
@@ -158,11 +283,19 @@ pub(crate) fn thrashing(seen: &Seen, idle_sessions: u32) -> Thrashing {
             let landed: Vec<_> = feature_passes(rows, &feature.id).into_iter().filter(|pass| pass.landed_ms.is_some()).collect();
             let passes = landed.iter().map(|pass| pass.tasks_made).collect();
             let left = landed.iter().filter_map(|pass| pass.tasks_left).collect();
-            features.push(FeatureThrashing { feature: link, passes, left, open_tasks: open });
+            let recent = landed.iter().skip(landed.len().saturating_sub(2)).filter_map(|pass| {
+                let run = rows.loops.iter().find(|l| l.id == pass.id)?.run.as_ref()
+                    .and_then(|id| seen.runs.iter().find(|run| &run.id == id))
+                    .map(|run| RunLink::of(seen, run));
+                Some(RecentPass { id: pass.id.clone(), run, at_ms: pass.landed_ms?, made: pass.tasks_made, left: pass.tasks_left })
+            }).collect();
+            features.push(FeatureThrashing { feature: link, recent, passes, left, open_tasks: open });
         }
     }
     let problem = !features.is_empty() || idle_sessions >= 2;
-    Thrashing { label: rows.product.loop_label.clone(), features, open_tasks, idle_sessions, problem }
+    let (idle_runs, cause) = idle_evidence(seen, idle_sessions);
+    let reason = reason(seen, &features, idle_sessions);
+    Thrashing { label: rows.product.loop_label.clone(), features, open_tasks, idle_sessions, problem, idle_runs, reason, cause }
 }
 
 /// What the verdict is worked from: each is read from rows.
@@ -354,7 +487,7 @@ fn standing<'a>(store: &provost_store::ProductStore, seen: &'a Seen, room: &'a R
             seen.cap_releases.iter().filter(|release| release.state == ReleaseState::Open).filter(left).filter_map(|release| release.due_end_ms).min()
         },
         halted_ms: seen.hold.as_ref().map(|hold| hold.from_ms),
-        paused_ms: seen.rows.pauses.iter().find(|pause| pause.from_ms <= seen.now_ms && pause.to_ms.is_none_or(|to| to > seen.now_ms)).map(|pause| pause.from_ms),
+        paused_ms: seen.rows.pauses.iter().find(|pause| pause.scope.is_none() && pause.from_ms <= seen.now_ms && pause.to_ms.is_none_or(|to| to > seen.now_ms)).map(|pause| pause.from_ms),
         record_full: store.writable().is_err(),
         disk_low: on.is_some_and(|machine| machine.free_disk_mb.is_some_and(|free| free < i64::from(machine.limits.disk_floor_mb))),
         machine_lost: matches!(work.machine.state, MachineState::Lost | MachineState::Ended),
@@ -386,7 +519,7 @@ pub(crate) fn glance(store: &provost_store::ProductStore, seen: &Seen, work: &Wo
     LeavingGlance {
         verdict,
         unbounded: verdict == Verdict::RunsWithoutLimit,
-        thrashing: thrashing(seen, work.owed.idle_sessions).problem,
+        thrashing: seen.thrashing().problem,
         href: seen.page_href("leaving"),
     }
 }
@@ -435,7 +568,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             ready: LineWork::of(&seen.rows, &seen.cap_releases, seen.line, seen.now_ms).free.iter().take(READY_SHOWN).filter_map(|feature| seen.link(kind::FEATURE, &feature.id)).collect(),
             terminals: rows.terminals()?,
             rate: rate(&seen.runs),
-            thrashing: thrashing(&seen, work.owed.idle_sessions),
+            thrashing: seen.thrashing().clone(),
             limits: Limits {
                 stretch: room.stretch.clone(),
                 run: RunLimits { stall_minutes: seen.caps.stall_minutes },

@@ -6,6 +6,10 @@
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
 //!
 //! Features · 9 of 14 done
+//!  w Working · 2 Features in progress
+//!  m Main · Verified
+//!  v DEV · Up to date
+//!  o Production · Unconfirmed
 //!  1 Needs you (3) · 1 pauses work
 //!  2 Activity · 2 not seen
 //!  3 Outcomes · 2 of 5 achieved
@@ -31,13 +35,14 @@
 //! it, and with no remote the way to attach one), with `"docs"` (its documents: the vision, `"doc"`,
 //! and those with no other place, `"docs:doc"`, each read and edited), `"dev"` and `"remote"` under it; and
 //! `"lines:put:<n>"`, the prices of a variation's DEV, where the address names one (`?put=`).
-//! Its acts: `u` Pause or `r` Resume or review a limit, `c` Open its coding agent here ("Open Claude Code here"), `d` See it on DEV.
+//! Its acts: `u` Pause or `r` Start or review a limit, `c` Open its coding agent here ("Open Claude Code here"), `d` See it on DEV.
 
 use super::{bold, loud, muted, t, Ask, Bit, Cx, Effect, Field, Item, Letter, LetterAct, Page, Press, Screen, SAY};
 use crate::client::Refusal;
 use crate::input::TextBox;
 use crate::json::J;
 use crate::parts::bring::{self, RemoteBox};
+use crate::parts::delivery;
 use crate::parts::doc::Doc;
 use crate::parts::docs::{doc_kind, doc_name, has_no_other_place, Docs};
 use crate::parts::lines::{self, Lines};
@@ -59,6 +64,7 @@ pub struct Product {
     busy: bool,
     /// The kernel's refusal of it, in its words.
     refusal: Option<String>,
+    delivery: delivery::Settings,
     lines: Lines,
     new_outcome: NewThing,
     new_release: NewThing,
@@ -79,6 +85,7 @@ pub fn page(_place: &Place) -> Box<dyn Page> {
     Box::new(Product {
         busy: false,
         refusal: None,
+        delivery: delivery::Settings::default(),
         lines: Lines::default(),
         new_outcome: NewThing::new("outcome", json!({})),
         new_release: NewThing::new("release", json!({})),
@@ -223,8 +230,20 @@ impl Product {
     fn acts(&self, cx: &Cx, mut screen: Screen, href: &str) -> Screen {
         let page = cx.data.at("page");
         let name = page.at("thing").s("name");
+        let work = page.at("work");
+        let mut status = work.at("overview").text("text");
         if !locked(cx.frame) {
-            if let Some(action) = work::action(page.at("work"), href, name, self.busy) {
+            let action = work::action(work, href, name, self.busy);
+            if let Some(control) = page.get("control") {
+                // A limit or retry wait should never hide the owner's pause. Keep a review
+                // shortcut beside the limit itself, leaving the footer controls in place.
+                screen = screen.act(work::toggle(name, control.b("paused"), None, self.busy));
+                if !control.b("paused") && matches!(work.at("overview").s("action"), "budget" | "due" | "limit") {
+                    if let Some(review) = action {
+                        screen = screen.act(review.summary(status.take().unwrap_or("Work waits")));
+                    }
+                }
+            } else if let Some(action) = action {
                 screen = screen.act(action);
             }
             screen = screen.act(LetterAct::new(Letter::C, agent::short(cx.frame), Press::act(agent::open_here(cx.frame), "claude:open")));
@@ -233,6 +252,9 @@ impl Product {
             if let Bit::Press(press) = bit {
                 screen = screen.act(LetterAct::new(Letter::D, "DEV", press));
             }
+        }
+        if let Some(status) = status {
+            screen = screen.say(status);
         }
         screen
     }
@@ -245,7 +267,7 @@ impl Product {
         let needs = banner.at("needs");
         let href = banner.at("product").text("href").map_or_else(|| cx.place.path().to_owned(), str::to_owned);
         let under = |name: &str| page_under(&href, name);
-        let (open, holding) = (needs.i("open"), needs.i("holding"));
+        let (open, holding) = (crate::words::format::needs_count(needs), needs.i("holding"));
         let changed = frame.at("changed");
         let sessions = page.list("terminals").len();
         let mut running_note = runs::active_counts(page.list("runs"));
@@ -299,12 +321,10 @@ impl Product {
             None => thing.s("name").to_owned(),
         };
         let mut screen = Screen::menu(named, items);
-        if let Some(status) = work.at("overview").text("text") {
-            screen = screen.say(status);
-        }
-        screen = screen.say(format!("Features · {completed} of {} done", features.len()));
         screen.refusal = self.refusal.clone().or_else(|| self.claude.refused().map(str::to_owned));
-        self.acts(cx, screen, &href).act(LetterAct::new(Letter::T, "Features", Press::sub("Features", "features")))
+        let screen = self.acts(cx, screen, &href).act(LetterAct::new(Letter::T, "Features", Press::sub("Features", "features")));
+        let screen = screen.say(format!("Features · {completed} of {} done", features.len()));
+        delivery::overview(screen, page.at("delivery"))
     }
 
     fn outcomes(&self, cx: &Cx) -> Screen {
@@ -530,7 +550,7 @@ impl Product {
         // In trouble the item is marked, and the word "record" is said once: "! Record · unreachable".
         let record = if trouble { Item::bits(vec![loud("! Record")]).note(stored.strip_prefix("record: ").unwrap_or(&stored).to_owned()) } else { Item::new("Record").note(stored) };
         items.push(if no_remote && !locked(cx.frame) { record.under("Attach a remote").sub("remote") } else { record.detail(vec![("Record".to_owned(), whole)]) });
-        Screen::menu("Settings", items)
+        delivery::settings_link(Screen::menu("Settings", items), page.at("delivery"))
     }
 
     /// What DEV serves for the line in view, and the way to see it.
@@ -547,7 +567,12 @@ impl Product {
                 see = Item::new(press.label.clone()).press(press);
             }
         }
-        Screen::menu("DEV", vec![see, Item::new("Give its address").note("Configure").go(page_under(href, "configure")), Item::new("Variations on DEV").go(page_under(href, "variations"))]).say_bits(vec![bold(said)])
+        let items = vec![see, Item::new("Give its address").note("Configure").go(page_under(href, "configure")), Item::new("Variations on DEV").go(page_under(href, "variations"))];
+        if page.has("delivery") {
+            delivery::dev(page.at("delivery"), cx.zone, items)
+        } else {
+            Screen::menu("DEV", items).say_bits(vec![bold(said)])
+        }
     }
 }
 
@@ -559,6 +584,7 @@ impl Page for Product {
     fn took(&mut self, cx: &Cx, _first: bool) -> Vec<Effect> {
         let page = cx.data.at("page");
         let product = page.at("thing").s("id");
+        self.delivery.took(page.at("delivery"));
         let mut effects = self.lines.took(lines::acts_of(cx, false).as_ref(), page.list("lines"));
         effects.extend(self.runs.took(product, cx.place.line));
         effects.extend(self.doc.took(product, page.at("doc"), cx.place.line));
@@ -570,6 +596,9 @@ impl Page for Product {
         let page = cx.data.at("page");
         let name = page.at("thing").s("name");
         let href = cx.frame.at("banner").at("product").text("href").map_or_else(|| cx.place.path().to_owned(), str::to_owned);
+        if let Some(part) = sub.strip_prefix("delivery:") {
+            return self.delivery.screen(cx, part, &href);
+        }
         if sub.starts_with("lines") {
             return self.lines.screen(cx, sub, page.list("lines"), None, locked(cx.frame));
         }
@@ -609,6 +638,9 @@ impl Page for Product {
     fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
         let page = cx.data.at("page");
         let product = page.at("thing").s("id");
+        if let Some(action) = act.strip_prefix("delivery:") {
+            return self.delivery.press(action, cx);
+        }
         let line = cx.place.line;
         let acts = lines::acts_of(cx, false);
         match act {
@@ -658,6 +690,9 @@ impl Page for Product {
         let page = cx.data.at("page");
         let product = page.at("thing").s("id");
         let acts = lines::acts_of(cx, false);
+        if let Some(action) = tag.strip_prefix("delivery:") {
+            return self.delivery.answered(action, answer);
+        }
         let taken = self
             .claude
             .answered(tag, &answer)
@@ -699,6 +734,9 @@ impl Page for Product {
     }
 
     fn text(&mut self, id: &str) -> Option<&mut TextBox> {
+        if let Some(field) = id.strip_prefix("delivery:") {
+            return self.delivery.text(field);
+        }
         if id.starts_with("new:outcome") {
             return self.new_outcome.text(id);
         }

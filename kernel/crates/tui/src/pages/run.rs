@@ -1,5 +1,6 @@
 //! A run: what it is and where it stands, and its technical detail, each part one item of its menu: what it was
 //! told, what it ran, what it committed, what the checks said, what DEV serves. `hud/src/pages/Run.tsx`.
+//! A Provost Agent Run opens on the exchange itself. Its usual menu is under "Run details".
 //!
 //! ```text
 //! … > Runs and sessions > Runs > RUN-31
@@ -37,10 +38,11 @@ use crate::json::J;
 use crate::parts::detail::{self, Committed, Ran};
 use crate::parts::openclaude::{held_in, why_not_words, OpenClaude};
 use crate::parts::runs::{halt_effect, halt_letter, is_ended, kind_words, loud as run_loud, made_up, state_words, STAND_IN};
+use crate::parts::says;
 use crate::place::Place;
 use crate::words::agent;
 use crate::words::format::{money, stamp_of};
-use crate::words::frame::line_words;
+use crate::words::frame::{line_words, YOU_AND_PROVOST};
 use serde_json::Value;
 
 /// How many events one read asks for.
@@ -192,7 +194,11 @@ impl Run {
     /// An answer about the run is taken: its events are joined to those held. Answers how many were added.
     fn take(&mut self, answer: &Value) -> usize {
         let added = with_events(&mut self.events, answer.list("events"));
-        self.latest = Some(answer.clone());
+        // The page and the event stream read independently. A late read from
+        // before a reply was recorded can add events, but must not hide the reply.
+        if self.latest.as_ref().is_none_or(|held| answer.at("frame").i("change") >= held.at("frame").i("change")) {
+            self.latest = Some(answer.clone());
+        }
         added
     }
 
@@ -222,8 +228,31 @@ impl Run {
 }
 
 impl Run {
+    /// Read the saved exchange directly, even when it is older than the latest page of messages.
+    fn conversation(&self, cx: &Cx, say: &Value) -> Screen {
+        let run = self.run(cx);
+        let state = if run.s("state") == "running" { "Running".to_owned() } else { state_words(run, cx.now_ms, cx.zone) };
+        let mut lines = says::message_lines(say, cx.zone, false);
+        let replies = say.list("replies");
+        // A retry can leave a program notice before the actual answer.
+        let answered = replies.iter().any(|reply| reply.s("by") == "provost");
+        for reply in replies.iter().filter(|reply| !answered || reply.s("by") == "provost") {
+            lines.push(Vec::new());
+            lines.push(says::reply_heading(reply, cx.zone));
+            lines.extend(says::reply_lines(reply));
+        }
+        if !answered {
+            lines.push(Vec::new());
+            lines.push(vec![if is_ended(run) { loud("! This Run ended without an Agent reply.") } else { muted("Waiting for a reply…") }]);
+        }
+        let screen = Screen::text(run.s("id"), lines)
+            .say_bits(vec![bold(YOU_AND_PROVOST), muted(" · "), if run_loud(run) { loud(format!("! {state}")) } else { t(state) }])
+            .with_items(vec![Item::new("Run details").sub("details")]);
+        self.controls(run, screen)
+    }
+
     /// The run's own menu: what it is and where it stands, then each part of its detail as an item.
-    fn menu(&self, cx: &Cx) -> Screen {
+    fn menu(&self, cx: &Cx, name: &str) -> Screen {
         let run = self.run(cx);
         let latest = self.latest.as_ref().unwrap_or(cx.data);
         let zone = cx.zone;
@@ -253,13 +282,17 @@ impl Run {
             self.open.session_item(run, "why"),
             Item::new(if run.has("report") { "Agent report, cost, model and where" } else { "Cost, model and where" }).sub("facts"),
         ];
-        let mut screen = Screen::menu(run.s("id"), items)
+        let mut screen = Screen::menu(name, items)
             .say_bits(vec![bold(title(run)), muted(format!(" · {}", kind_words(run)))])
             .say_bits(vec![if run_loud(run) { loud(format!("! {state}")) } else { t(state) }])
             .say_bits(vec![muted(times(run, zone))]);
         if let Some(report) = run.text("report") {
             screen = screen.say(report.lines().next().unwrap_or_default().chars().take(120).collect::<String>());
         }
+        self.controls(run, screen)
+    }
+
+    fn controls(&self, run: &Value, mut screen: Screen) -> Screen {
         screen.refusal = self.halt_failure.clone().or_else(|| self.open.refused().map(str::to_owned));
         if run.at("can").b("halt") {
             screen = screen.act(halt_letter(run, self.halting));
@@ -328,7 +361,9 @@ impl Page for Run {
         let latest = self.latest.as_ref().unwrap_or(cx.data);
         let zone = cx.zone;
         Some(match sub {
-            "" => self.menu(cx),
+            "" if latest.has("conversation") => self.conversation(cx, latest.at("conversation")),
+            "" => self.menu(cx, run.s("id")),
+            "details" => self.menu(cx, "Run details"),
             "package" => detail::told(if latest.has("package") { latest.at("package") } else { cx.data.at("package") }, run.has("started_ms"), zone),
             "ran" => self.ran(cx),
             "commits" => {
@@ -461,6 +496,56 @@ mod tests {
             },
             "package": null, "events": events, "events_total": total, "events_more": more, "commits": [], "checks": [], "dev": null, "diff": null,
         })
+    }
+
+    #[test]
+    fn a_conversation_run_opens_on_the_saved_reply_and_keeps_its_menu_one_key_away() {
+        let mut waiting = read("running", Vec::new(), 0, false);
+        waiting["frame"]["change"] = json!(8);
+        waiting["run"]["kind"] = json!("conversation");
+        waiting["run"]["task"] = Value::Null;
+        waiting["conversation"] = json!({
+            "id": "SAY-7", "focus": "Repeated work", "level": { "kind": "product", "name": "Lantern" },
+            "said_ms": NOON, "text": "Why does this repeat?", "turn": { "run": "RUN-3", "state": "working" }, "replies": []
+        });
+        let mut page = page(&Place::parse(AT));
+        with_cx(page.as_mut(), AT, &waiting, |page, cx| page.took(cx, true));
+        let pending = shown(page.as_mut(), AT, &waiting, "");
+        assert!(pending.contains(&"Waiting for a reply…".to_owned()) && pending.contains(&"s Stop Run".to_owned()), "{pending:?}");
+
+        let mut done = waiting.clone();
+        done["frame"]["change"] = json!(10);
+        done["run"]["state"] = json!("finished");
+        done["run"]["can"]["halt"] = json!(false);
+        done["conversation"]["turn"]["state"] = json!("answered");
+        done["conversation"]["replies"] = json!([
+            {"by": "program", "at_ms": NOON, "text": "No turn started."},
+            {"by": "provost", "at_ms": NOON + 60_000, "text": "Both checks failed.\nThe fixture is missing."}
+        ]);
+        with_cx(page.as_mut(), AT, &done, |page, cx| page.took(cx, false));
+        // The older stream read finishes last.
+        with_cx(page.as_mut(), AT, &done, |page, cx| page.answered(TAG_FOLLOW, Ok(waiting), cx));
+        let main = screen(page.as_mut(), AT, &done, "").unwrap();
+        let Body::Text { items, .. } = &main.body else { panic!("the whole exchange should be pageable") };
+        assert_eq!(items[0].press.as_ref().unwrap().act, crate::menu::Act::Sub("details".to_owned()));
+        assert_eq!(shown(page.as_mut(), AT, &done, ""), [
+            "Provost Agent · Finished", "You · 03-21 12:00 · about Lantern · Repeated work", "Why does this repeat?", "",
+            "Provost · 03-21 12:01", "Both checks failed.", "The fixture is missing.", " 1 Run details"
+        ]);
+        assert!(shown(page.as_mut(), AT, &done, "details").iter().any(|line| line.contains("What it ran")));
+    }
+
+    #[test]
+    fn a_run_without_an_agent_reply_shows_the_program_notice() {
+        let mut data = read("finished", Vec::new(), 0, false);
+        data["run"]["kind"] = json!("conversation");
+        data["conversation"] = json!({
+            "level": { "kind": "product", "name": "Lantern" }, "said_ms": NOON, "text": "Any news?",
+            "turn": { "state": "failed" }, "replies": [{"by": "program", "at_ms": NOON, "text": "The agent could not start."}]
+        });
+        let mut page = page(&Place::parse(AT));
+        let main = shown(page.as_mut(), AT, &data, "").join(" ");
+        assert!(main.contains("The agent could not start.") && main.contains("ended without an Agent reply") && !main.contains("Waiting"), "{main}");
     }
 
     #[test]

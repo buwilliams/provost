@@ -58,8 +58,14 @@ With **Subscription**, Provost waits and retries automatically when your agent h
 **Agents can begin paid work as soon as you create a Product.** Use a trusted machine and repository. Unattended Codex and Antigravity sessions run without approval prompts or sandboxing. Cost estimates can miss work. [Check permissions and spending limits](RUNBOOK.md#choosing-an-agent-and-model).
 
 1. On **Products**, press **a** to start from your own words or **b** to bring in a repository. Prefer Chrome? Press **w**, then **2** for a browser setup link.
-2. Describe your idea or paste a spec, then choose a saved profile. You can add or edit one in [Agent profiles](RUNBOOK.md#agent-profiles). Use **Plan with Agent** to review a plan before implementation. Planning can use credits.
+2. Describe your idea or paste a spec, then choose a saved profile. You can add or edit one in [Agent profiles](RUNBOOK.md#agent-profiles). Choose **Start paused** to keep planning on your own, or **Plan with Agent** for help. Asking an agent can use credits.
 3. When you're ready to step away, press **q** in the terminal. If work is running, choose **2** to keep it going in the background. Type `provost` when you return.
+
+## Come back to a version you can trust
+
+Open a Product to see **Working**, **Main**, **DEV** and **Production**. You can tell what agents are building, which version passed its checks, what you can try and what customers are running. **Pause** a Product, Outcome, Release or Feature while you decide. Choose **Start** when you’re ready.
+
+One Production destination follows verified `main` by default. You decide when to update `main`. [Delivery settings](RUNBOOK.md#delivery) let you automate verified updates or keep customers on different versions.
 
 ## Learn more
 

@@ -27,7 +27,8 @@
 //!      row is one line and the whole of it is on the screen it opens; `Row::Section` names a section);
 //!      [`Body::Text`] (long text by the screenful, above up to nine items); [`Body::Form`] (its fields as
 //!      numbered items showing what stands, then its numbered Save).
-//!    - `acts`: at most four [`LetterAct`]s, from the one list of [`Letter`]s. A letter never changes anything
+//!    - `acts`: up to four [`LetterAct`]s in the footer, plus the shortcuts on Overview's summary lines.
+//!      All come from the same list of [`Letter`]s. A letter never changes anything
 //!      by itself: give it `.confirm(words)` and the frame asks `1 Yes, … / 2 No` in those words (the HUD's
 //!      `title` for the press), or let its press open a field or a screen.
 //!    - `refusal`: the kernel's words for what it refused here; the frame draws them with `×`.
@@ -209,8 +210,8 @@ pub enum Effect {
     Copy(String),
     /// Puts him in the box of "Provost Agent", with these words in it (empty: as it stands).
     Tell(String),
-    /// Review the Agent draft in the Products form before starting any work.
-    DraftProduct(String),
+    /// Open the proposed Product or Agent profile in its normal manual form for review.
+    ReviewHome(Value),
     /// Opens another screen of the page (`Page::screen(cx, name)`), or one of the frame's: a new level.
     Sub(String),
     /// Switch the current list's sort or filter in place. Its view stays on the stack while a row is open.

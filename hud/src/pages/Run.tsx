@@ -7,7 +7,7 @@
 import "./detailPages.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { read } from "../api";
-import type { Frame, RunEvent, RunRead, RunRow, StreamRun } from "../api";
+import type { Frame, RunEvent, RunRead, RunRow, SayRow, StreamRun } from "../api";
 import { lineWords } from "../frame/page";
 import type { NavDef, PageDef, PageProps } from "../frame/page";
 import { money, stampOf, timeOf, workNote } from "../format";
@@ -43,6 +43,34 @@ function title(run: RunRow): string {
   if (run.task !== null) return run.task.name;
   if (run.kind === "coordinating") return "A session of " + run.product.name;
   return run.at !== null ? run.at.name : run.product.name;
+}
+
+/** Keep the exchange readable even with the Agent panel closed or on another conversation. */
+function Exchange({ message, zone, going }: { message: SayRow; zone: string; going: boolean }) {
+  // A retry may have left a program notice before the Agent answered.
+  const answers = message.replies.filter((reply) => reply.by === "provost");
+  return (
+    <Section page="run" name="conversation" title="Conversation" id="conversation">
+      <div class="runExchange" aria-live="polite">
+        <div>
+          <b>You</b> <span>{stampOf(message.said_ms, zone)}</span>
+          <p>{message.text}</p>
+          {message.file && <small>{message.file.name}</small>}
+          {message.taken_back_ms !== null && <small>Taken back {stampOf(message.taken_back_ms, zone)}</small>}
+        </div>
+        {(answers.length ? answers : message.replies).map((reply) => (
+          <div key={reply.id}>
+            <b>{reply.by === "provost" ? "Provost Agent" : "Provost"}</b> <span>{stampOf(reply.at_ms, zone)}</span>
+            <p>{reply.text}</p>
+            {reply.will && reply.will !== reply.text && <p class="next">{reply.will}</p>}
+          </div>
+        ))}
+        {answers.length === 0 && (
+          <p class="fine">{going ? "Waiting for the Provost Agent to reply…" : "This Run ended without an Agent reply."}</p>
+        )}
+      </div>
+    </Section>
+  );
 }
 
 /** The tabs of a run, the first first. */
@@ -146,7 +174,7 @@ function Facts(props: { work?: RunRead["work"]; run: RunRow; zone: string; frame
   if (!hasEnded(run) && run.last_heard_ms !== null) times.push("last heard " + stampOf(run.last_heard_ms, props.zone));
   return (
     <dl class="form runfacts">
-      {!run.report && <Work run={run} work={props.work} />}
+      {!run.report && run.kind !== "conversation" && <Work run={run} work={props.work} />}
       <dt>When</dt>
       <dd>{times.join(" · ")}</dd>
       {run.paid_by === "subscription" ? <><dt>Payment</dt><dd>Subscription</dd></> : <>
@@ -221,7 +249,8 @@ export function withEvents(held: RunEvent[], more: RunEvent[]): RunEvent[] {
 function View(props: PageProps<RunRead>) {
   const product = props.data.run.product.id;
   const id = props.data.run.id;
-  const [latest, setLatest] = useState<RunRead>(props.data);
+  const [saved, setLatest] = useState<RunRead>(props.data);
+  const latest = saved.run.id === id && saved.run.product.id === product ? saved : props.data;
   const [events, setEvents] = useState<RunEvent[]>(props.data.events);
   const [live, setLive] = useState(true);
   const [failure, setFailure] = useState<string | null>(null);
@@ -235,7 +264,9 @@ function View(props: PageProps<RunRead>) {
   function take(answer: RunRead): void {
     eventsNow.current = withEvents(eventsNow.current, answer.events);
     setEvents(eventsNow.current);
-    setLatest(answer);
+    // A stream read can finish after a newer page refresh has already delivered the reply.
+    setLatest((held) => held.run.id === answer.run.id && held.run.product.id === answer.run.product.id
+      && (held.frame.change ?? 0) > (answer.frame.change ?? 0) ? held : answer);
   }
 
   /** Read the events after the last one held, and go on while the kernel says there are more. One read at a time. */
@@ -285,7 +316,14 @@ function View(props: PageProps<RunRead>) {
       }),
     [product, id],
   );
-  useLayoutEffect(() => hearLive(setLive), []);
+  useLayoutEffect(() => {
+    let disconnected = false;
+    return hearLive((on) => {
+      setLive(on);
+      if (on && disconnected && !hasEnded(props.data.run)) void follow();
+      disconnected = !on;
+    });
+  }, [product, id, props.data.run.state]);
   // The page is left: a read still going is no longer this page's, and its loop ends at its next answer.
   useEffect(
     () => () => {
@@ -308,20 +346,19 @@ function View(props: PageProps<RunRead>) {
     if (pane !== null && atEnd.current) pane.scrollTop = pane.scrollHeight;
   }, [events, tab]);
 
-  const run = latest.run.id === id ? latest.run : props.data.run;
-  const frame = props.data.frame;
+  const { run, conversation, frame } = latest;
   const zone = frame.zone;
   const going = !hasEnded(run);
   const checked = checksFact(latest.checks);
   const told = latest.package ?? props.data.package;
   return (
     <>
-      <div class="hd">
+      <div class={conversation ? "hd recordHead" : "hd"}>
         <div>
-          <div class="kind">Run &middot; {kindWords(run)}</div>
+          <div class="kind">Run &middot; {conversation ? "Provost Agent" : kindWords(run)}</div>
           <h1>
             <b>{run.id}</b>
-            {title(run)}
+            {conversation?.focus ? "About " + conversation.focus : title(run)}
           </h1>
           <p class="one state">{stateWords(run, latest.frame.now_ms, zone)}</p>
         </div>
@@ -337,19 +374,20 @@ function View(props: PageProps<RunRead>) {
       )}
       {tab === "run" && (
         <>
+          {conversation && <Exchange message={conversation} zone={zone} going={going} />}
           {run.report && <dl class="form runfacts"><Work run={run} work={latest.work} /></dl>}
-          <Section page="run" name="run" title={run.report ? "Run details" : "The run"} fact={<RunFact run={run} zone={zone} />}>
+          <Section page="run" name="run" title={run.report || conversation ? "Run details" : "The run"} fact={<RunFact run={run} zone={zone} />}>
             <Facts work={latest.work} run={run} zone={zone} frame={frame} />
           </Section>
-          <Section page="run" name="committed" id="committed" title="What it committed" fact={latest.commits.length === 0 ? "nothing" : plural(latest.commits.length, "commit", "commits")}>
+          {(!conversation || latest.commits.length > 0) && <Section page="run" name="committed" id="committed" title="What it committed" fact={latest.commits.length === 0 ? "nothing" : plural(latest.commits.length, "commit", "commits")}>
             <Committed product={product} run={id} rows={latest.commits} zone={zone} />
-          </Section>
-          <Section page="run" name="checks" id="checks" title="What the checks said" fact={checked.words} loud={checked.loud}>
+          </Section>}
+          {(!conversation || latest.checks.length > 0) && <Section page="run" name="checks" id="checks" title="What the checks said" fact={checked.words} loud={checked.loud}>
             <Checks rows={latest.checks} zone={zone} />
-          </Section>
-          <Section page="run" name="dev" id="dev" title="What DEV serves" fact={latest.dev === null ? "not known yet" : "commit " + latest.dev.commit.slice(0, 9)}>
+          </Section>}
+          {!conversation && <Section page="run" name="dev" id="dev" title="What DEV serves" fact={latest.dev === null ? "not known yet" : "commit " + latest.dev.commit.slice(0, 9)}>
             <Dev dev={latest.dev} zone={zone} />
-          </Section>
+          </Section>}
         </>
       )}
       {tab === "package" && (

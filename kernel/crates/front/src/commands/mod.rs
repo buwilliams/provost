@@ -2,6 +2,7 @@
 //! registers it with the list; nothing else lists commands.
 
 mod agent_draft;
+mod home;
 pub(super) mod agents;
 mod ask_raise;
 mod change;
@@ -16,13 +17,14 @@ mod cost;
 mod decide;
 mod delete;
 mod deploy_record;
+mod destination;
 mod dev;
 mod drop;
 mod feature_status;
 mod give;
 mod halt;
 mod history;
-mod leaving;
+pub(crate) mod leaving;
 mod limit;
 mod load;
 mod loop_land;

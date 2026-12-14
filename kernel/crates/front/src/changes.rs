@@ -32,7 +32,8 @@ use crate::words::thing_link;
 use provost_model::{
     id_number, kind, kind_of_id, Deploy, DocRef, Entry, Id, Line, LineDev, LineState, Mark, Ms, Raw, Rows, Run, RunKind, StandingDoc, ThingRef, WhoKind,
 };
-use provost_store::{seen_branch, ProductStore, SpecText};
+use provost_store::git::RecentCommit;
+use provost_store::{seen_branch, CodeRead, ProductStore, SpecText};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -120,6 +121,20 @@ pub struct LineAct {
     pub act: &'static str,
 }
 
+/// Code in the kernel's clone at the last fetch. The comparison branch can
+/// have a name before either its commit or the two counts are known.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct CodeComparison {
+    pub tip: String,
+    pub base: Option<String>,
+    pub base_tip: Option<String>,
+    pub ahead: Option<u32>,
+    pub behind: Option<u32>,
+    // Variations compare with their parent. Promotion always concerns literal main.
+    pub main_tip: Option<String>,
+    pub includes_main: bool,
+}
+
 /// What one line's changes were read from, as last read.
 #[derive(Debug, Clone)]
 pub(crate) struct Kept {
@@ -135,19 +150,43 @@ pub(crate) struct Kept {
     looked: Instant,
     fetched: u64,
     branch: Option<String>,
-    /// Where the landing branch stands, by the kernel's own fetch.
-    tip: Option<String>,
+    comparison: Option<CodeComparison>,
+    /// Recent code history also includes work done outside Provost.
+    recent: Vec<RecentCommit>,
     /// The runs' commits on it, newest first.
     commits: Vec<Change>,
     /// The commits the branch holds that DEV's commit does not; none: git cannot say.
-    ahead: Option<BTreeSet<String>>,
+    ahead: Option<DevGap>,
     ahead_of: Option<(String, String)>,
+}
+
+/// Git can count more commits than we keep for individual Activity rows.
+#[derive(Debug, Clone)]
+struct DevGap {
+    count: u32,
+    missing: BTreeSet<String>,
+}
+
+impl DevGap {
+    fn read(code: &CodeRead, tip: &str, dev: &str) -> Option<Self> {
+        // A DEV on another branch or ahead of this one is not behind it.
+        let (count, 0) = code.divergence(tip, dev).ok()? else { return None };
+        let missing = if count == 0 { BTreeSet::new() } else { code.ahead_of(tip, dev).ok()??.into_iter().collect() };
+        Some(Self { count, missing })
+    }
+}
+
+impl Kept {
+    fn tip(&self) -> Option<&String> {
+        self.comparison.as_ref().map(|comparison| &comparison.tip)
+    }
 }
 
 /// What the clock last heard from a line's DEV. Not a fact: it is asked again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct DevHeard {
     asked_ms: Ms,
+    revision: u64,
     /// The commit DEV said it serves, or why none was had.
     said: Result<String, String>,
 }
@@ -173,11 +212,26 @@ impl Memory {
 /// One line's changes and its DEV, as a `Seen` carries them.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Vet {
+    pub(crate) stale: bool,
     kept: Option<Arc<Kept>>,
     heard: Option<DevHeard>,
 }
 
 impl Vet {
+    /// While an answer is being recorded, the old comparison may still be
+    /// cached. Only use it for the two commits it actually compared.
+    fn dev_gap(&self) -> Option<&DevGap> {
+        let kept = self.kept.as_deref()?;
+        let (tip, served) = kept.ahead_of.as_ref()?;
+        if kept.tip()? != tip || !same_commit(&kept.dev_seen.as_ref()?.commit, served) {
+            return None;
+        }
+        if let Some(heard) = &self.heard && !same_commit(heard.said.as_ref().ok()?, served) {
+            return None;
+        }
+        kept.ahead.as_ref()
+    }
+
     /// The line's DEV as the kernel knows it now, given where it is registered: whether it serves the newest
     /// commit of the line's landing branch, as the kernel's own fetch sees that.
     pub(crate) fn dev(&self, registered: Option<&LineDev>) -> Dev {
@@ -188,16 +242,16 @@ impl Vet {
         let not_known = |asked_ms: Option<Ms>, said: String| Dev { state: "not_known", address: address.clone(), commit: None, short: None, asked_ms, said: Some(said) };
         let seen = self.kept.as_ref().and_then(|kept| kept.dev_seen.as_ref());
         let (commit, asked_ms) = match (&self.heard, seen) {
-            (Some(DevHeard { asked_ms, said: Err(why) }), _) => return not_known(Some(*asked_ms), why.clone()),
-            (Some(DevHeard { asked_ms, said: Ok(commit) }), _) => (commit.clone(), *asked_ms),
+            (Some(DevHeard { asked_ms, said: Err(why), .. }), _) => return not_known(Some(*asked_ms), why.clone()),
+            (Some(DevHeard { asked_ms, said: Ok(commit), .. }), _) => (commit.clone(), *asked_ms),
             (None, Some(deploy)) => (deploy.commit.to_ascii_lowercase(), deploy.at_ms),
             (None, None) => return not_known(None, "DEV has not been asked yet which commit it serves.".to_owned()),
         };
         let known = |state: &'static str, said: Option<String>| Dev { state, address: address.clone(), short: Some(short(&commit)), commit: Some(commit.clone()), asked_ms: Some(asked_ms), said };
-        match self.kept.as_ref().and_then(|kept| kept.tip.as_ref()) {
+        match self.kept.as_deref().and_then(Kept::tip) {
             Some(tip) if tip.starts_with(&commit) => known("on_dev", None),
             // "Behind" is said only of a commit the kernel can place on this line.
-            Some(_) if self.kept.as_ref().is_some_and(|kept| kept.ahead.is_some()) => known("behind", None),
+            Some(_) if self.dev_gap().is_some_and(|gap| gap.count > 0) => known("behind", None),
             Some(_) => known("not_known", Some(format!("DEV serves {}, a commit Provost does not have on this line.", short(&commit)))),
             None => known("not_known", Some("Provost has not seen the line's branch on the remote, so it cannot say whether DEV is behind it.".to_owned())),
         }
@@ -345,6 +399,17 @@ fn landing_branch(rows: &Rows, line: u32) -> Option<String> {
     crate::lines::branch_of(&rows.product, line)
 }
 
+/// Compare a variation to the line it came from, even after it is chosen.
+/// For the original line only the repository's recorded default is a base.
+pub(crate) fn comparison_base(store: &ProductStore, rows: &Rows, line: u32) -> Result<Option<String>, Refusal> {
+    let Some(line) = rows.lines.iter().find(|known| known.n == line) else { return Ok(None) };
+    match &line.made_from {
+        Some(from) => Ok(landing_branch(rows, from.line)),
+        None => Ok(crate::bring::row(store)?.and_then(|bring| bring.apart_from)
+            .or_else(|| (rows.product.main_branch != "main").then(|| "main".into()))),
+    }
+}
+
 fn dev_of_line(rows: &Rows, line: u32) -> Option<&LineDev> {
     rows.lines.iter().find(|known| known.n == line)?.dev.as_ref()
 }
@@ -356,7 +421,8 @@ impl Front {
     pub(crate) fn vet(&self, store: &ProductStore, rows: &Rows, runs: &[Run], line: u32) -> Result<Vet, Refusal> {
         let product = rows.product.id.as_str();
         let key = (product.to_owned(), line);
-        let heard = lock(&self.changes.heard).get(&key).cloned();
+        let revision = if dev_of_line(rows, line).is_some() { store.record().copy().dev_revision(line)? } else { 0 };
+        let heard = lock(&self.changes.heard).get(&key).filter(|answer| answer.revision == revision).cloned();
         let before = lock(&self.changes.kept).get(&key).cloned();
         let last = store.record().last_change();
         let fetched = self.changes.fetched.load(Ordering::SeqCst);
@@ -364,7 +430,7 @@ impl Front {
         let entries_fresh = before.as_ref().is_some_and(|kept| kept.change == last);
         let git_fresh = before.as_ref().is_some_and(|kept| kept.fetched == fetched && kept.branch == branch && kept.looked.elapsed() < TIP_FRESH);
         if let Some(kept) = before.as_ref().filter(|_| entries_fresh && git_fresh) {
-            return Ok(Vet { kept: Some(kept.clone()), heard });
+            return Ok(Vet { stale: self.code_is_stale(product, line), kept: Some(kept.clone()), heard });
         }
         let mut kept = match before {
             // A record that is behind what was read is another record under the same name: it is read from its start.
@@ -378,7 +444,8 @@ impl Front {
                 looked: Instant::now(),
                 fetched,
                 branch: None,
-                tip: None,
+                comparison: None,
+                recent: Vec::new(),
                 commits: Vec::new(),
                 ahead: None,
                 ahead_of: None,
@@ -406,31 +473,36 @@ impl Front {
             kept.dev_seen = copy
                 .things::<Deploy>(kind::DEPLOY, line)?
                 .into_iter()
-                .map(|stored| stored.value)
-                .filter(|deploy| deploy.line == line && !deploy.claimed)
-                .max_by_key(|deploy| (deploy.at_ms, id_number(&deploy.id)));
+                .filter(|stored| stored.n >= revision && stored.value.line == line && !stored.value.claimed)
+                .max_by_key(|stored| stored.n)
+                .map(|stored| stored.value);
             kept.change = last;
         }
-        if let Err(error) = self.read_git(store, runs, line, branch, &mut kept) {
+        let base = comparison_base(store, rows, line)?;
+        if let Err(error) = self.read_git(store, runs, line, branch, base, &mut kept) {
             self.say(product, format!("what the runs committed on line {line} could not be read from git, so it is shown as last read: {error}"));
         }
         kept.looked = Instant::now();
         kept.fetched = fetched;
         let kept = Arc::new(kept);
         lock(&self.changes.kept).insert(key, kept.clone());
-        Ok(Vet { kept: Some(kept), heard })
+        Ok(Vet { stale: self.code_is_stale(product, line), kept: Some(kept), heard })
     }
 
     /// Where the landing branch stands, the runs' commits on it, and which
     /// of them DEV's commit does not hold: each read again only when what it
     /// is read from has moved.
-    fn read_git(&self, store: &ProductStore, runs: &[Run], line: u32, branch: Option<String>, kept: &mut Kept) -> Result<(), provost_store::StoreError> {
+    fn read_git(&self, store: &ProductStore, runs: &[Run], line: u32, branch: Option<String>, base: Option<String>, kept: &mut Kept) -> Result<(), provost_store::StoreError> {
         let code = store.code();
         let tip = match &branch {
             Some(branch) => code.commit_of(&seen_branch(branch))?,
             None => None,
         };
-        if tip != kept.tip || branch != kept.branch {
+        if tip.as_ref() != kept.tip() || branch != kept.branch {
+            let recent = match &tip {
+                Some(tip) => code.recent_commits(tip)?,
+                None => Vec::new(),
+            };
             let since_ms = runs.iter().filter(|run| run.line == line).map(|run| run.made_ms).min();
             kept.commits = match (&tip, since_ms) {
                 (Some(tip), Some(since_ms)) => code
@@ -454,18 +526,46 @@ impl Front {
                     .collect(),
                 _ => Vec::new(),
             };
-            kept.tip = tip;
+            kept.recent = recent;
+            kept.comparison = tip.map(|tip| CodeComparison { tip, base: None, base_tip: None, ahead: None, behind: None, main_tip: None, includes_main: false });
             kept.branch = branch;
         }
-        let wanted = match (&kept.tip, &kept.dev_seen) {
+        // A merge into the base can change both counts while the work branch stands still.
+        if let Some(comparison) = &mut kept.comparison {
+            let base_tip = match &base {
+                Some(name) => code.commit_of(&seen_branch(name))?,
+                None => None,
+            };
+            if comparison.base != base || comparison.base_tip != base_tip {
+                let counts = base_tip.as_deref().and_then(|other| code.divergence(&comparison.tip, other).ok());
+                comparison.base = base;
+                comparison.base_tip = base_tip;
+                (comparison.ahead, comparison.behind) = counts.unzip();
+            }
+            let main = if comparison.base.as_deref() == Some("main") {
+                comparison.base_tip.clone()
+            } else if kept.branch.as_deref() == Some("main") {
+                Some(comparison.tip.clone())
+            } else {
+                code.commit_of(&seen_branch("main"))?
+            };
+            if main != comparison.main_tip {
+                comparison.includes_main = main.as_deref().is_some_and(|hash| {
+                    hash == comparison.tip || if comparison.base.as_deref() == Some("main") {
+                        comparison.behind == Some(0)
+                    } else {
+                        matches!(code.divergence(&comparison.tip, hash), Ok((_, 0)))
+                    }
+                });
+                comparison.main_tip = main;
+            }
+        }
+        let wanted = match (kept.tip(), &kept.dev_seen) {
             (Some(tip), Some(deploy)) => Some((tip.clone(), deploy.commit.to_ascii_lowercase())),
             _ => None,
         };
         if wanted != kept.ahead_of {
-            kept.ahead = match &wanted {
-                Some((tip, dev)) => code.ahead_of(tip, dev)?.map(|ahead| ahead.into_iter().collect()),
-                None => None,
-            };
+            kept.ahead = wanted.as_ref().and_then(|(tip, dev)| DevGap::read(&code, tip, dev));
             kept.ahead_of = wanted;
         }
         Ok(())
@@ -569,6 +669,14 @@ pub struct Only(Option<BTreeSet<Id>>);
 impl Seen {
     fn kept(&self) -> Option<&Kept> {
         self.vet.kept.as_deref()
+    }
+
+    pub(crate) fn code_comparison(&self) -> Option<&CodeComparison> {
+        self.kept()?.comparison.as_ref()
+    }
+
+    pub(crate) fn recent_commits(&self) -> &[RecentCommit] {
+        self.kept().map_or(&[], |kept| kept.recent.as_slice())
     }
 
     /// The line's changes, newest first.
@@ -686,15 +794,9 @@ impl Seen {
         if self.line_dev().is_none() {
             return "no_dev";
         }
-        let unreachable = self.vet.heard.as_ref().is_some_and(|heard| heard.said.is_err());
-        match self.kept().and_then(|kept| kept.ahead.as_ref()) {
-            Some(ahead) if !unreachable => {
-                if ahead.contains(commit) {
-                    "not_on_dev"
-                } else {
-                    "on_dev"
-                }
-            }
+        match self.vet.dev_gap() {
+            Some(gap) if gap.missing.contains(commit) => "not_on_dev",
+            Some(gap) if gap.missing.len() == gap.count as usize => "on_dev",
             _ => "not_known",
         }
     }
@@ -795,8 +897,8 @@ impl Seen {
     /// How many commits the line's branch holds that DEV's commit does not; none: git cannot say, or DEV
     /// did not answer when it was last asked.
     pub(crate) fn not_on_dev(&self) -> Option<u32> {
-        let silent = self.vet.heard.as_ref().is_some_and(|heard| heard.said.is_err());
-        self.kept().and_then(|kept| kept.ahead.as_ref()).filter(|_| !silent).map(|ahead| ahead.len() as u32)
+        self.line_dev()?;
+        Some(self.vet.dev_gap()?.count)
     }
 
     /// Whether he has vetted the change that wrote a document's revision.
@@ -1165,6 +1267,8 @@ pub struct DevAsk {
     pub line: u32,
     /// The whole address to GET.
     pub address: String,
+    /// The endpoint may be changed while waiting for its answer.
+    change: u64,
 }
 
 fn commit_named(text: &str) -> Option<String> {
@@ -1192,12 +1296,12 @@ impl Front {
         };
         let mut asks = Vec::new();
         for product in self.product_ids() {
-            let lines = self.read(&product, |store| Ok(store.record().copy().product_wide::<Line>(kind::LINE)?));
+            let lines = self.read(&product, |store| Ok((store.record().last_change(), store.record().copy().product_wide::<Line>(kind::LINE)?)));
             match lines {
-                Ok(lines) => asks.extend(lines.into_iter().map(|stored| stored.value).filter(|line| line.state == LineState::Live).filter_map(|line| {
+                Ok((change, lines)) => asks.extend(lines.into_iter().map(|stored| stored.value).filter(|line| line.state == LineState::Live).filter_map(|line| {
                     let asked = !devs::his(&line) || devs::awaits_sight(&line) || (devs::can_open(&line) && opened.contains(&(product.clone(), line.n))) || due(&product, &line);
                     let dev = line.dev.filter(|_| asked)?;
-                    Some(DevAsk { product: product.clone(), line: line.n, address: dev.commit_address() })
+                    Some(DevAsk { product: product.clone(), line: line.n, address: dev.commit_address(), change })
                 })),
                 Err(refusal) => self.say(&product, format!("its lines could not be read to ask their DEVs: {refusal}")),
             }
@@ -1225,26 +1329,42 @@ impl Front {
         lock(&self.changes.heard).remove(&(product.to_owned(), line));
     }
 
+    /// Discard answers to a previous endpoint, including failed requests.
+    pub fn dev_answered_for(&self, ask: &DevAsk, said: Result<String, String>) -> Result<bool, Refusal> {
+        self.receive_dev(&ask.product, ask.line, ask.change, said)
+    }
+
     /// What a line's DEV answered: the commit it serves, or why none was
     /// had. A commit that is not the one the kernel last saw there is
     /// written as a fact (a deploy the kernel saw; a claimed deploy of that
     /// commit becomes seen). The same answer again, and an answer that could
     /// not be had, write nothing. Answers whether a fact was written.
     pub fn dev_answered(&self, product: &str, line: u32, said: Result<String, String>) -> Result<bool, Refusal> {
+        self.receive_dev(product, line, u64::MAX, said)
+    }
+
+    fn receive_dev(&self, product: &str, line: u32, change: u64, said: Result<String, String>) -> Result<bool, Refusal> {
         let said = match said {
             // What it answered instead is not said back: the address was named by an agent, and the kernel asked it from its own machine.
             Ok(commit) => commit_named(&commit).ok_or_else(|| "DEV answered something that is not a commit's name.".to_owned()),
             Err(why) => Err(why),
         };
-        let heard = DevHeard { asked_ms: self.now_ms(), said: said.clone() };
-        let before = lock(&self.changes.heard).insert((product.to_owned(), line), heard);
         // The newest deploy the kernel saw itself, and whether a deploy an agent recorded is still only claimed.
         let asked_commit = said.clone().unwrap_or_default();
-        let (known, claimed) = self.read(product, |store| {
-            let deploys: Vec<Deploy> = store.record().copy().things::<Deploy>(kind::DEPLOY, line)?.into_iter().map(|stored| stored.value).filter(|deploy| deploy.line == line).collect();
-            let claimed = deploys.iter().any(|deploy| deploy.claimed && devs::same_commit(&deploy.commit, &asked_commit));
-            Ok((deploys.into_iter().filter(|deploy| !deploy.claimed).max_by_key(|deploy| (deploy.at_ms, id_number(&deploy.id))), claimed))
-        })?;
+        let Some((revision, known, claimed)) = self.read(product, |store| {
+            let copy = store.record().copy();
+            let revision = copy.dev_revision(line)?;
+            if change < revision {
+                return Ok(None);
+            }
+            let deploys = copy.things::<Deploy>(kind::DEPLOY, line)?;
+            let current = deploys.iter().filter(|stored| stored.n >= revision && stored.value.line == line);
+            let claimed = current.clone().any(|row| row.value.claimed && devs::same_commit(&row.value.commit, &asked_commit));
+            let known = current.filter(|row| !row.value.claimed).max_by_key(|row| row.n).map(|row| row.value.clone());
+            Ok(Some((revision, known, claimed)))
+        })? else { return Ok(false) };
+        let heard = DevHeard { asked_ms: self.now_ms(), revision, said: said.clone() };
+        let before = lock(&self.changes.heard).insert((product.to_owned(), line), heard).filter(|answer| answer.revision == revision);
         let Ok(commit) = said.clone() else {
             // Nothing to write; the open pages read again where DEV was known a moment ago.
             if before.is_none_or(|before| before.said.is_ok()) {
@@ -1261,8 +1381,11 @@ impl Front {
         }
         // What DEV serves is compared with the branch as the remote has it now.
         self.see_code(product, line);
-        let key = format!("dev-seen-{product}-{line}-{commit}-{}", self.now_ms());
+        let key = format!("dev-seen-{product}-{line}-{revision}-{commit}-{}", self.now_ms());
         self.kernel_change(product, line, &DEV_SEEN, key, |draft| {
+            if draft.store().record().copy().dev_revision(line)? != revision {
+                return Err(Refusal::stale("The DEV address changed while reading its version.", Value::Null));
+            }
             let claimed = draft
                 .all::<Deploy>(kind::DEPLOY)?
                 .into_iter()

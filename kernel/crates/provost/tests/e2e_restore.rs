@@ -32,6 +32,10 @@ fn of_the_record(read: Value) -> Value {
             banner.remove("record");
         }
     }
+    // Checkout paths and local edits belong to this machine only.
+    if let Some(delivery) = read.pointer_mut("/page/delivery").and_then(Value::as_object_mut) {
+        delivery.remove("workspaces");
+    }
     // An agent is named in history by its token's name, and tokens are a home's own: they are made again on B.
     for entry in read.get_mut("entries").and_then(Value::as_array_mut).into_iter().flatten() {
         if entry["who"]["kind"] == "agent" {
@@ -77,6 +81,11 @@ fn e2e_restore_from_the_remote_alone_between_two_homes() {
     assert_eq!(shown["frame"]["change"], last);
     assert_eq!((shown["frame"]["banner"]["record"]["state"].as_str(), shown["frame"]["banner"]["record"]["read_only"].as_bool()), (Some("not_holder"), Some(true)));
 
+    // Overview returns cached branches immediately. Refresh both observations
+    // before comparing them, including the remote commits and their subjects.
+    for (home, cookie) in [(&a, &cookie_a), (&b, &cookie_b)] {
+        home.read(cookie, "/api/place?product=lantern&deploy=true");
+    }
     // B's figures equal A's: every stop, the measures, the cost, what needs him, the history, a document.
     for path in READS {
         agree(&of_the_record(a.read(&cookie_a, path)), &of_the_record(b.read(&cookie_b, path)), path);

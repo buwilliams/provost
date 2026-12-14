@@ -1,7 +1,7 @@
 import type { Banner as BannerData, Estimate, Pace, Velocity } from "../api";
 import { lineName } from "./page";
 import { productTab } from "../router";
-import { estimateWords, minutes, needWords, standardWords, standingWords, velocityFigure } from "../format";
+import { estimateWords, minutes, needsCount, needWords, standardWords, standingWords, velocityFigure } from "../format";
 import { Approx } from "../parts/Approx";
 import { Mark } from "./Mark";
 
@@ -95,8 +95,9 @@ export function Banner(props: { banner: BannerData; zone: string }) {
   const measure = (tab: string) => productTab(b.product.href, tab);
   const needs = measure("needs");
   // What Provost made of a Product from a spec, or brought in, waits for him: said here, though it is no ask.
+  const count = needsCount(b.needs);
   const toConfirm = b.needs.to_vet ?? null;
-  const asks = needWords(b.needs.open, b.needs.holding);
+  const asks = needWords(count, b.needs.holding);
   return (
     <div id="banner">
       <div class="strip">
@@ -122,8 +123,8 @@ export function Banner(props: { banner: BannerData; zone: string }) {
             </a>
             <Mark banner={b} zone={props.zone} />
           </div>
-          <a class="mv" href={needs} title="Open the list of what needs you" aria-label={b.needs.open + " need you"}>
-            {b.needs.open}
+          <a class="mv" href={needs} title="Open the list of what needs you" aria-label={count + " need you"}>
+            {count}
           </a>
           {/* The cell is narrow and cuts what does not fit: "1 to confirm" stands first, so it is never the part cut off. */}
           <div class="mw">
@@ -132,10 +133,10 @@ export function Banner(props: { banner: BannerData; zone: string }) {
                 <a class="toconfirm" href={toConfirm} title={"Confirm what Provost made of " + b.product.name}>
                   1 to confirm
                 </a>
-                {b.needs.open > 0 && <span class="sep"> &middot; </span>}
+                {count > 1 && <span class="sep"> &middot; </span>}
               </>
             )}
-            {(toConfirm === null || b.needs.open > 0) && (
+            {(toConfirm === null || count > 1) && (
               <a class="asks" href={needs} title={asks}>
                 {asks}
               </a>

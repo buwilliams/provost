@@ -9,10 +9,6 @@
 .newp textarea.ta{min-height:84px;font-size:14px}
 .newp .remote{margin-top:8px;display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
 .newp .remote input.in{width:260px;max-width:100%}
-.newp details.more{margin-top:8px;font-size:12.5px}
-.newp details.more summary{cursor:pointer;color:var(--mut)}
-.newp .remote.more input.in{width:200px}
-.newp .remote.more input.in.cap{width:84px}
 .newp .tick{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 .newp .tick input{accent-color:var(--ink)}
 .newp .btns{margin-top:10px}
@@ -64,3 +60,6 @@
 .configure .locked{margin:0 2px 10px}
 .std .acts .nt{margin-left:12px}
 .cf td.q{white-space:normal}
+.startPaused{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font:600 14px/1.4 var(--sans)}
+.startPaused input{margin:0;accent-color:var(--ink);width:16px;height:16px}
+.pauseCreation{margin:14px 0}

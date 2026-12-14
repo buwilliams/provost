@@ -347,6 +347,8 @@ pub struct Front {
     pub(crate) not_pushed: Mutex<HashMap<(String, u32), crate::detail::NotPushed>>,
     /// What changed on each line as last read, and what each line's DEV last answered.
     pub(crate) changes: crate::changes::Memory,
+    pub(crate) delivery: crate::delivery::Observations,
+    pub(crate) promotions: crate::promotion::Pending,
     /// The values of his secrets, by Product, to strike from what is recorded.
     pub(crate) struck: crate::strike::Held,
     /// The version of a newer release that is downloaded, checked and waiting beside the program, once the
@@ -552,6 +554,8 @@ impl Front {
             code_seen: Mutex::new(HashMap::new()),
             not_pushed: Mutex::new(HashMap::new()),
             changes: crate::changes::Memory::default(),
+            delivery: crate::delivery::Observations::default(),
+            promotions: crate::promotion::Pending::default(),
             struck: crate::strike::Held::default(),
             update_ready: RwLock::new(None),
         };
@@ -751,7 +755,10 @@ impl Front {
             let mut products = self.products.write().unwrap_or_else(|poisoned| poisoned.into_inner());
             let held = products.remove(id).ok_or_else(|| Refusal::not_found(format!("the Product {id}")))?;
             match Arc::try_unwrap(held) {
-                Ok(alone) => return Ok(alone.into_inner().unwrap_or_else(|poisoned| poisoned.into_inner())),
+                Ok(alone) => {
+                    self.forget_delivery(id);
+                    return Ok(alone.into_inner().unwrap_or_else(|poisoned| poisoned.into_inner()));
+                }
                 Err(shared) => {
                     products.insert(id.to_owned(), shared);
                 }
@@ -898,6 +905,7 @@ impl Front {
             let mut draft = Draft::new(&store, &self.days, line, reads, call);
             draft.strikes = self.strikes(product);
             let answer = work(&mut draft)?;
+            crate::planning::guard_changes(&draft, reads)?;
             draft.finish(answer)
         };
         if !answer.is_object() {

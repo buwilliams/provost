@@ -454,7 +454,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     };
     const act = async (action: "pause" | "resume") => {
       await open("/p/lantern");
-      const selector = ".workStatus button." + action;
+      const selector = ".scopeControl button." + action;
       document.querySelector<HTMLButtonElement>(selector)!.click();
       await until(() => document.querySelector(selector) === null);
       await open("/p/lantern?tab=runs");
@@ -492,7 +492,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     expect(figures()).toEqual(["running", "ready", "parked", "his"]);
     expect([figure("running"), figure("ready")]).toEqual(["0", "2"]);
     await open("/p/quill");
-    expect(document.querySelector(".workStatus button.resume")?.textContent).toBe("Resume");
+    expect(document.querySelector(".scopeControl button.resume")?.textContent).toBe("Start");
     expect(thrown).toEqual([]);
   }, 30000);
 

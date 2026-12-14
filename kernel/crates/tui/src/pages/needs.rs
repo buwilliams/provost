@@ -4,8 +4,9 @@
 
 use super::{loud, muted, t, Ask, Cx, Effect, Item, Letter, LetterAct, Page, Press, Screen};
 use crate::json::J;
-use crate::menu::cut;
+use crate::menu::{cut, AgentContext, Tab};
 use crate::place::{with_query, Place, RouteName};
+use crate::words::format::stamp_of;
 use crate::words::frame::{dev_up, line_name, line_words};
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -36,6 +37,7 @@ pub(super) fn preview(words: &str) -> String {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Impact {
     Holding,
+    Review,
     Waiting,
     Confirm,
     Later,
@@ -46,6 +48,7 @@ impl Impact {
     fn label(self) -> &'static str {
         match self {
             Self::Holding => "Holding up work",
+            Self::Review => "Review",
             Self::Waiting => "Can wait",
             Self::Confirm => "To confirm",
             Self::Later => "For later",
@@ -99,17 +102,30 @@ fn scope(row: &Value, product: &str) -> String {
 }
 
 fn entries<'a>(cx: &'a Cx) -> Vec<Entry<'a>> {
-    if cx.place.name == RouteName::Products {
-        return cx.data.at("page").list("products").iter().flat_map(|product| {
-            product.list("asks").iter().map(|ask| Entry::ask(ask, product.s("name").to_owned()))
-        }).collect();
-    }
-    let name = cx.frame.at("banner").at("product").s("name");
-    let vet = cx.data.at("vet");
     let mut rows = Vec::new();
-    if let Some(href) = vet.at("brought").text("href") {
-        rows.push(Entry { key: "Product", question: format!("Confirm what Provost made of {name}"), scope: name.to_owned(), impact: Impact::Confirm, href });
+    let mut add_reviews = |name: &str, needs: &'a Value, brought: Option<&'a str>| {
+        if let Some(href) = needs.text("thrashing") {
+            rows.push(Entry { key: "Runs", question: "Agents are repeating work without making progress.".to_owned(), scope: name.to_owned(), impact: Impact::Review, href });
+        }
+        if let Some(href) = brought {
+            rows.push(Entry { key: "Product", question: format!("Confirm what Provost made of {name}"), scope: name.to_owned(), impact: Impact::Confirm, href });
+        }
+    };
+    if cx.place.name == RouteName::Products {
+        let products = cx.data.at("page").list("products");
+        for product in products {
+            let needs = product.at("banner").at("needs");
+            add_reviews(product.s("name"), needs, needs.text("to_vet"));
+        }
+        for product in products {
+            rows.extend(product.list("asks").iter().map(|ask| Entry::ask(ask, product.s("name").to_owned())));
+        }
+        return rows;
     }
+    let banner = cx.frame.at("banner");
+    let name = banner.at("product").s("name");
+    let vet = cx.data.at("vet");
+    add_reviews(name, banner.at("needs"), vet.at("brought").text("href"));
     for row in cx.data.list("asks").iter().chain(vet.list("defaults")) {
         let mut at = scope(row, name);
         if let Some(line) = line_words(row.i("line"), cx.frame) {
@@ -194,16 +210,83 @@ pub(super) fn selection(act: &str) -> Option<Vec<Effect>> {
     act.starts_with("needs:list").then(|| vec![Effect::Back, Effect::ListView(act.to_owned())])
 }
 
+/// Keep the evidence with the review that led here. Links point only at the Runs
+/// the kernel tied to this warning. A quiet Run by itself does not establish why.
+fn repeated_work(cx: &Cx) -> Screen {
+    let evidence = cx.data.at("thrashing");
+    if evidence.is_null() {
+        return Screen::menu("Repeated work", Vec::new()).say("No recent evidence is available.");
+    }
+    if !evidence.b("problem") {
+        return Screen::menu("Repeated work", Vec::new()).say("No repeated work detected.");
+    }
+    let reason = evidence.text("reason").filter(|s| !s.is_empty()).unwrap_or("Recent work has repeated without progress.");
+    let cause = evidence.text("cause").filter(|s| !s.is_empty()).unwrap_or("The cause is still unknown.");
+    let writable = !cx.frame.at("banner").at("record").b("read_only");
+    let mut items = Vec::new();
+    if writable {
+        items.push(Item::new("Ask Provost Agent").act("needs:investigate"));
+    }
+    // The summary can be cut on a phone. Longer findings remain readable in full.
+    if crate::menu::wide(reason) + crate::menu::wide(cause) > 90 {
+        items.push(Item::new("What happened").detail(vec![
+            ("Evidence".to_owned(), reason.to_owned()),
+            ("Cause".to_owned(), cause.to_owned()),
+        ]));
+    }
+    let stamp = |row: &Value| row.whole("at_ms").map(|ms| stamp_of(ms, cx.zone)).unwrap_or_default();
+    for run in evidence.list("idle_runs") {
+        if let Some(href) = run.text("href") {
+            let result = run.text("result").unwrap_or("No progress");
+            items.push(Item::new(format!("{} · {result}", run.s("id"))).note(stamp(run)).go(href));
+        }
+    }
+    for feature in evidence.list("features") {
+        let link = feature.at("feature");
+        let open = feature.i("open_tasks");
+        let noun = if open == 1 { "Task" } else { "Tasks" };
+        items.push(Item::new(format!("{} · {open} {noun} open", link.s("id"))).note(link.s("name")).go(link.s("href")));
+        for pass in feature.list("recent").iter().rev() {
+            let run = pass.at("run");
+            let made = pass.i("made");
+            let noun = if made == 1 { "Task" } else { "Tasks" };
+            let mut counts = format!("{made} new {noun}");
+            if let Some(left) = pass.whole("left") {
+                counts.push_str(&format!(" · {left} left"));
+            }
+            let when = stamp(pass);
+            let item = match run.text("href") {
+                Some(href) => Item::new(format!("{} · {counts}", run.s("id"))).note(when).go(href),
+                None => Item::new(format!("{} · {counts}", pass.s("id"))).note(&when).detail(vec![
+                    ("Feature".to_owned(), link.s("id").to_owned()),
+                    ("Pass".to_owned(), pass.s("id").to_owned()),
+                    ("When".to_owned(), when),
+                    ("Tasks".to_owned(), counts),
+                ]),
+            };
+            items.push(item);
+        }
+    }
+    let screen = Screen::items("Repeated work", items).flowing().say(reason).say(cause);
+    if writable { screen.tab(Tab::Agent(AgentContext::RepeatedWork)) } else { screen }
+}
+
 impl Page for Needs {
     fn read(&self, place: &Place) -> Vec<Ask> {
         vec![Ask::of("needs").at(place)]
     }
 
     fn screen(&self, cx: &Cx, sub: &str) -> Option<Screen> {
+        if sub.is_empty() && (cx.place.q("review") == Some("runs") || cx.place.hash == "thrashing") {
+            return Some(repeated_work(cx));
+        }
         (sub.is_empty() || sub.starts_with("needs:")).then(|| list(cx, sub))
     }
 
-    fn press(&mut self, act: &str, _cx: &Cx) -> Vec<Effect> {
+    fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
+        if act == "needs:investigate" && cx.data.at("thrashing").b("problem") && !cx.frame.at("banner").at("record").b("read_only") {
+            return vec![Effect::Tell(String::new())];
+        }
         selection(act).unwrap_or_default()
     }
 }
@@ -211,6 +294,50 @@ impl Page for Needs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeated_work_follows_the_problem_through_the_exact_runs_on_the_selected_variation() {
+        use crate::menu::{Act, Body, Row};
+        use crate::pages::tokens::testing::with_cx;
+        use serde_json::json;
+        let at = "/p/lantern?tab=needs&review=runs&v=2";
+        let place = Place::parse(at);
+        assert_eq!(place.name, RouteName::Needs);
+        assert_eq!(Place::parse("/p/lantern/leaving#thrashing").name, RouteName::Needs);
+        let mut page = page(&place);
+        assert_eq!(page.read(&place), [Ask::of("needs").with("product","lantern").with("line",2)]);
+        let mut data = json!({"frame":{"banner":{"product":{"id":"lantern"}}},"thrashing":{
+            "problem":true, "reason":"Two Runs ended without progress.", "cause":"The agent could not start.",
+            "idle_runs":[{"id":"RUN-6","href":"/p/lantern/run/RUN-6?v=2","at_ms":0}],
+            "features":[{"feature":{"id":"FEA-9","name":"Sort books","href":"/p/lantern/f/FEA-9?v=2"},"open_tasks":2,
+                "recent":[{"id":"PASS-2","run":null,"made":1,"left":null,"at_ms":0},
+                          {"id":"PASS-3","run":{"id":"RUN-5","href":"/p/lantern/run/RUN-5?v=2"},"made":2,"left":2,"at_ms":1}]}]
+        }});
+        with_cx(page.as_mut(), at, &data, |page, cx| {
+            let review = page.screen(cx, "").unwrap();
+            assert_eq!(review.name, "Repeated work");
+            assert_eq!(review.tab, Tab::Agent(AgentContext::RepeatedWork));
+            let words = review.words();
+            assert!(words.contains("Two Runs ended without progress.") && words.contains("The agent could not start."));
+            assert!(words.contains("RUN-5 · 2 new Tasks · 2 left") && words.contains("PASS-2 · 1 new Task"));
+            assert!(words.find("RUN-5").unwrap() < words.find("PASS-2").unwrap());
+            let Body::List(rows) = review.body else { panic!() };
+            let links = rows.iter().filter_map(|row| {
+                let Row::Item(item) = row else { return None };
+                let Act::Go(href) = &item.press.as_ref()?.act else { return None };
+                Some(href.as_str())
+            }).collect::<Vec<_>>();
+            assert_eq!(links, ["/p/lantern/run/RUN-6?v=2","/p/lantern/f/FEA-9?v=2","/p/lantern/run/RUN-5?v=2"]);
+            assert_eq!(page.press("needs:investigate", cx), [Effect::Tell(String::new())]);
+        });
+        data["thrashing"]["problem"] = json!(false);
+        with_cx(page.as_mut(), at, &data, |page, cx| {
+            let screen = page.screen(cx, "").unwrap();
+            assert_eq!(screen.tab, Tab::Place);
+            assert_eq!(screen.words(), "No repeated work detected.");
+            assert!(page.press("needs:investigate", cx).is_empty());
+        });
+    }
 
     #[test]
     fn preview_keeps_the_first_question_and_uses_display_width() {

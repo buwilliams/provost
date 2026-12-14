@@ -2,7 +2,7 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { change } from "../api";
-import type { Work } from "../api";
+import type { ScopeControl, Work } from "../api";
 import { timeOf } from "../format";
 import { pageUnder, productTab, withLine } from "../router";
 import { budgetHref } from "./Budget";
@@ -25,7 +25,7 @@ interface Figure {
   loud?: boolean;
 }
 
-/** Details stay read-only here. Pause and Resume belong to the Product Overview. */
+/** Details stay read-only here. Pause and Start belong to each scope’s heading. */
 export function WorkStrip(props: { productHref: string; work: Work; zone: string }) {
   const work = props.work;
   const figures: Figure[] = [];
@@ -122,17 +122,21 @@ export function overviewOf(work: Work): Overview {
   return { text: "Work starts automatically when ready.", action: "pause" };
 }
 
-export function WorkStatus(props: { product: string; base: string; work: Work; again: () => void; readOnly?: boolean }) {
+/** The pause belongs to this scope. Starting it must never remove a parent’s pause. */
+export function WorkControl({ control, product, thing, line, locked, again }: {
+  control: ScopeControl; product: string; thing?: string; line?: number | null; locked: boolean; again: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const { action, text } = overviewOf(props.work);
-
-  async function act(command: "pause" | "resume") {
+  const { paused, inherited } = control;
+  const command = paused ? "resume" : "pause";
+  async function act() {
+    if (busy || locked) return;
     setBusy(true);
     setFailure(null);
     try {
-      await change(command, { product: props.product });
-      props.again();
+      await change(command, thing ? { product, thing, line: line ?? undefined } : { product });
+      again();
     } catch (failed) {
       setFailure(failed instanceof Error ? failed.message : String(failed));
     } finally {
@@ -140,22 +144,37 @@ export function WorkStatus(props: { product: string; base: string; work: Work; a
     }
   }
 
+  return (
+    <div class="scopeControl">
+      {!locked && (
+        <button type="button" class={"btn " + command} disabled={busy} onClick={() => void act()}
+          title={(paused ? "Start" : "Pause") + " work on " + (thing ?? "this Product and its variations")}>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
+            <path d={paused ? "M2 1L13 7L2 13Z" : "M2 1H5.5V13H2ZM8.5 1H12V13H8.5Z"} />
+          </svg>
+          {paused ? "Start" : "Pause"}
+        </button>
+      )}
+      {locked && paused && <span>Paused</span>}
+      {inherited && <span role="status">{inherited} is paused.{!locked && (paused
+        ? " Start clears only this pause."
+        : " Pause here to keep it on hold.")}</span>}
+      {failure && <p class="err" role="alert">{failure}</p>}
+    </div>
+  );
+}
+
+export function WorkStatus(props: { base: string; work: Work; count: number }) {
+  const { action, text } = overviewOf(props.work);
   const target = props.work.short?.release?.href ?? props.base;
   const variation = new URLSearchParams(props.base.split("?")[1]).get("v");
   const budget = budgetHref(variation ? withLine(target, { v: Number(variation) }) : target);
   return (
     <div class="workStatus">
       <span role="status">{text}</span>
-      {(action === "pause" || action === "resume") && !props.readOnly && (
-        <button class={"btn sm " + action} type="button" disabled={busy} onClick={() => void act(action)}
-          title={action === "pause" ? "Pause work across all variations of this Product" : "Resume work across all variations of this Product"}>
-          {action === "pause" ? "Pause" : "Resume"}
-        </button>
-      )}
       {action === "limit" && <a class="btn sm" href={pageUnder(props.base, "limits")}>Review limit</a>}
       {(action === "budget" || action === "due") && <a class="btn sm" href={budget}>{action === "due" ? "Review date" : "Review budget"}</a>}
-      {action === "needs" && <a class="btn sm" href={productTab(props.base, "needs")}>Needs you</a>}
-      {failure && <p class="err" role="alert">{failure}</p>}
+      {action === "needs" && <a class="btn sm" href={productTab(props.base, "needs")}>Needs you ({props.count})</a>}
     </div>
   );
 }

@@ -261,7 +261,7 @@ pub(crate) fn make(front: &Front, call: &Call) -> Result<Value, Refusal> {
         let say = match turn_words {
             Some(say) => say.id,
             None => {
-                let said = words::keep(draft, SayInput { text: his_words, about: Some(of.id.clone()), at: None, ask: None, pointed: None, outside: false }, SayFrom::Hud)?;
+                let said = words::keep(draft, SayInput { text: his_words, about: Some(of.id.clone()), at: None, ask: None, pointed: None, delivery: None, thrashing: false, view_run: None, outside: false }, SayFrom::Hud)?;
                 let level = if of.kind == kind::PRODUCT { name.clone() } else { format!("{} {name}", of.id) };
                 words::reply_by_program(draft, &said.id, format!("Started variation {letter} of {level}. It is not on DEV: nothing is deployed until you put it there."))?;
                 said.id

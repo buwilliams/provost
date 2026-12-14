@@ -1732,7 +1732,7 @@ impl RunnerPort for Runner {
         talk::turn_on_words(self, product, line, say)
     }
 
-    fn draft_profile(&self, prompt: &str) -> Result<String, Refusal> {
+    fn home_turn(&self, prompt: &str) -> Result<String, Refusal> {
         crate::profile::draft(&self.tools, self.front.settings().billing, prompt)
     }
 

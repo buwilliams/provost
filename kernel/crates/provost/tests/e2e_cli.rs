@@ -19,7 +19,7 @@ fn almanac(scratch: &Scratch) -> (String, String) {
 }
 
 #[test]
-fn a_signed_in_owner_can_choose_an_agent_profile_and_an_agent_token_cannot_use_that_session() {
+fn signed_in_owners_can_manage_agent_profiles_delivery_and_pauses_without_lending_the_session_to_tokens() {
     let scratch = Scratch::new();
     let fake = e2e_support::fake_agent();
     let _serving = scratch.serve_with(&[("PROVOST_AGENT", &fake)]);
@@ -54,8 +54,21 @@ fn a_signed_in_owner_can_choose_an_agent_profile_and_an_agent_token_cannot_use_t
     assert_eq!(selected["billing"], "subscription");
 
     let token = scratch.token(&cookie, "almanac");
+    let destinations = ["destinations", "--product", "almanac"];
+    let enable = ["delivery", "automatic", "--product", "almanac", "--enabled", "true"];
+    let start = ["resume", "--product", "almanac", "--thing", "OUT-1"];
+    let pause = ["pause", "--product", "almanac", "--thing", "OUT-1"];
+    let add = ["destination", "save", "--product", "almanac", "--name", "Library"];
+    assert_eq!(owner(&destinations)["automatic"], false);
+    let saved = owner(&add);
+    assert_eq!(owner(&destinations)["destinations"].as_array().unwrap().len(), 2);
+    owner(&["destination", "delete", "--product", "almanac", "--id", saved["destination"]["id"].as_str().unwrap()]);
+    assert_eq!(owner(&enable)["automatic"], true);
+    assert_eq!(owner(&["make", "--kind", "outcome", "--name", "A day", "--product", "almanac", "--paused", "true"])["paused"], true);
+    assert_eq!(owner(&start)["paused"], false);
+    assert_eq!(owner(&pause)["paused"], true);
     let change = ["change", "--product", "almanac", "--thing", "almanac", "--agent-profile", "codex"];
-    for args in [&["agents"][..], &["agent", "almanac", "--profile", "codex"], &change] {
+    for args in [&["agents"][..], &["agent", "almanac", "--profile", "codex"], &change, &enable, &pause, &start, &add] {
         let denied = call(args, Some(&token));
         assert!(!denied.status.success(), "{args:?}");
         assert!(!e2e_support::text(&denied.stdout).contains("Calendar editor"));

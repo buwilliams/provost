@@ -52,10 +52,11 @@ fn with_no_product_the_first_screen_says_so() {
     assert_eq!(walk.way(), ["Products"]);
     walk.keys("\t");
     assert_eq!(walk.app.mode_name(), "typing");
-    walk.sees("About New Product");
+    walk.sees("About Products");
     walk.type_text("A reading app");
     walk.keys("\n").holds();
-    walk.sees("New Product").sees("A reading app").sees("Start it");
+    walk.sees("The default agent is unavailable").sees("A reading app").sees_no("Start it");
+    walk.keys("<a").holds().sees("New Product").sees("Start it");
 }
 
 #[test]
@@ -145,14 +146,10 @@ fn a_product_brought_in_with_no_place_in_his_words_is_refused_with_his_words_kep
     let world = support::lantern();
     let mut walk = world.phone();
     walk.keys("b").holds();
-    walk.sees(" 2 The branch to work on · none").sees(" 3 Agent profile · ").sees(" 4 Plan with Agent").sees(" 5 Bring it in");
+    walk.sees_no("The branch to work on").sees(" 2 Agent profile · ").sees(" 3 Plan with Agent").sees(" 4 Bring it in").sees(" 5 Start paused · no");
     walk.keys("1");
     walk.type_text("Bring in the made-up almanac, wherever it is.");
-    // Enter keeps the field and opens the next; Esc puts that one down.
     walk.key(KeyCode::Enter);
-    walk.sees("The branch to work on · none: a new branch");
-    assert_eq!(walk.app.mode_name(), "field");
-    walk.key(KeyCode::Esc);
     assert_eq!(walk.app.mode_name(), "menu");
     walk.open_item("Bring it in");
     // The kernel's refusal, in plain words, with its mark; what he typed is still in its field.

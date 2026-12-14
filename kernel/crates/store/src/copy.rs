@@ -427,6 +427,15 @@ impl Copy {
         Ok(docs)
     }
 
+    /// The change that last set, moved or cleared this line's DEV endpoint.
+    /// A deployment observed before this change belongs to the old address.
+    pub fn dev_revision(&self, line: u32) -> Result<u64, StoreError> {
+        let mut read = self.db.prepare_cached(
+            "SELECT COALESCE(MAX(n), 0) FROM change WHERE kind = 'line' AND id = ?1 AND field IN ('dev_address', 'dev_commit_at')",
+        )?;
+        Ok(read.query_row([line.to_string()], |row| row.get::<_, i64>(0))? as u64)
+    }
+
     /// Each change of a Feature's status that `line` shows, oldest first.
     pub fn status_changes(&self, line: u32) -> Result<Vec<StatusChange>, StoreError> {
         let mut read = self.db.prepare_cached(

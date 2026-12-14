@@ -2,7 +2,10 @@ import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page as products } from "../src/pages/Products";
 import { parse } from "../src/router";
-import { ask } from "./pages_made_up";
+import { crumbsOf } from "../src/frame/crumbs";
+import { ask, productPlace, needsRead } from "./pages_made_up";
+import { needsPage, Whole } from "./draw_support";
+import { page as product } from "../src/pages/Product";
 import { banner, glance, productsRow, velocity } from "./frame_made_up";
 
 /** The glance's second Section: what needs him across every Product. */
@@ -36,7 +39,7 @@ function quill() {
 }
 
 describe("the glance", () => {
-  it("says across every Product whether it is safe to leave, in one line that names the Products it is not", () => {
+  it("keeps repeated work off Products, even when there is also a spending warning", () => {
     const leaving = (verdict: "nothing_runs" | "runs_within_limits" | "runs_without_limit" | "waits_on_you", over: { unbounded?: boolean; thrashing?: boolean } = {}) => ({ verdict, unbounded: false, thrashing: false, href: "/p/x/leaving", ...over });
     const thimble = (over: object) => productsRow({ id: "thimble", name: "Thimble", href: "/p/thimble", ...over });
     render(<View data={glance([productsRow({ leaving: leaving("runs_within_limits") }), thimble({ leaving: leaving("nothing_runs") })], 0, 2)} route={parse("/", "")} again={() => {}} />, root);
@@ -44,12 +47,75 @@ describe("the glance", () => {
     expect(root.querySelector("h1.verdict .a")).toBeNull();
 
     render(<View data={glance([productsRow({ leaving: leaving("runs_within_limits", { thrashing: true }) }), thimble({ leaving: { ...leaving("runs_without_limit", { unbounded: true }), href: "/p/thimble/leaving" } })], 0, 2)} route={parse("/", "")} again={() => {}} />, root);
-    expect(text("h1.verdict")).toEqual(["Work has no limit set · Thimble Thrashing: Lantern."]);
-    // No limit set is said plainly and quietly (a Product may have none); only thrashing alone is loud.
+    expect(text("h1.verdict")).toEqual(["Work has no limit set · Thimble"]);
     expect(root.querySelector("h1.verdict .a")).toBeNull();
-    expect([...root.querySelectorAll("h1.verdict a")].map((link) => link.getAttribute("href"))).toEqual(["/p/thimble/leaving", "/p/x/leaving"]);
+    expect([...root.querySelectorAll("h1.verdict a")].map((link) => link.getAttribute("href"))).toEqual(["/p/thimble/leaving"]);
     render(<View data={glance([productsRow({ leaving: leaving("runs_within_limits", { thrashing: true }) })], 0, 1)} route={parse("/", "")} again={() => {}} />, root);
-    expect(text("h1.verdict")).toEqual(["Agents are thrashing · Lantern"]);
+    expect(text("h1.verdict")).toEqual([]);
+    expect(root.textContent).not.toMatch(/thrashing|repeating work/i);
+  });
+
+  it("counts repeated work once and opens the evidence from Needs you", () => {
+    const evidence = "/p/lantern?tab=needs&review=runs";
+    const needs = { open: 0, holding: 0, href: "/p/lantern/needs", thrashing: evidence };
+    const row = productsRow({ banner: banner({ needs }) });
+    render(<View data={glance([row], 0)} route={parse("/", "")} again={() => {}} />, root);
+    expect(text(".project a.need b")).toEqual(["1"]);
+    expect(root.querySelector(".project a.need")?.getAttribute("href")).toBe(needs.href);
+    expect(root.textContent).not.toMatch(/thrashing|repeating work/i);
+    const overview = productPlace();
+    overview.frame.banner!.needs = needs;
+    render(<Whole def={product} data={overview} route={parse("/p/lantern", "")} />, root);
+    expect(root.querySelector(".productnav")?.textContent).toContain("Needs you (1)");
+    expect(root.querySelector(".requestSummary")?.textContent).toContain("Review (1)");
+    overview.frame.banner!.needs = { ...needs, open: 1, holding: 1, to_vet: "/p/lantern/brought" };
+    overview.page.work.overview = { action: "needs", text: "Work is waiting for your answer." };
+    render(<Whole def={product} data={overview} route={parse("/p/lantern", "")} />, root);
+    expect(root.querySelector(".productnav")?.textContent).toContain("Needs you (3)");
+    expect(text(".workStatus .btn")).toEqual(["Needs you (3)"]);
+    expect(root.querySelector(".requestSummary")).toBeNull();
+    const queue = needsRead([]);
+    queue.frame.banner!.needs = needs;
+    render(<needsPage.View data={queue} route={parse("/p/lantern", "?tab=needs")} again={() => {}} />, root);
+    expect(text(".requests [data-name=Question]")).toEqual(["Agents are repeating work without making progress."]);
+    expect(root.querySelector(".requests tbody a")?.getAttribute("href")).toBe(evidence);
+  });
+
+  it("links the exact Runs behind the warning once each and preserves the variation", () => {
+    const route = parse("/p/lantern", "?tab=needs&review=runs&v=3");
+    const queue = needsRead([]);
+    const run = (id: string, at_ms: number) => ({ id, at_ms, href: "/p/lantern/run/" + id + "?v=3" });
+    const latest = run("RUN-21", 31000);
+    const feature = { id: "FEA-8", name: "Plan a shelf", href: "/p/lantern/f/FEA-8?v=3" };
+    queue.thrashing = {
+      problem: true, reason: "Two passes left three Tasks open.", cause: "The last attempt timed out.",
+      idle_sessions: 2, idle_runs: [latest, { ...run("RUN-20", 29000), result: "Agent stopped responding" }],
+      features: [{ feature, open_tasks: 3, recent: [
+        { id: "LOOP-3", at_ms: 23000, run: null, made: 2, left: null },
+        { id: "LOOP-4", at_ms: 30000, run: latest, made: 3, left: 3 },
+      ] }],
+    };
+    const data = { ...productPlace(), needs: queue };
+    const crumbs = crumbsOf(data.frame, route);
+    expect(crumbs.map(c => c.label)).toEqual(["Products", "Lantern", "Needs you", "Repeated work"]);
+    expect(crumbs[2]?.href).toBe("/p/lantern?tab=needs&v=3");
+    render(<Whole def={product} data={data} route={route} />, root);
+    expect(text(".finding p")).toEqual([queue.thrashing.reason, queue.thrashing.cause]);
+    expect(text(".repeatRuns [data-name=Run]")).toEqual(["RUN-21 ›", "RUN-20 ›", "No Run recorded"]);
+    expect(text(".repeatRuns [data-name=Result]")).toEqual(["3 Tasks added · 3 left open", "Agent stopped responding", "2 Tasks added"]);
+    expect(root.querySelector(".repeatRuns [data-name=Scope] a")?.getAttribute("href")).toBe(feature.href);
+    expect(root.querySelector(".repeatRuns [data-name=Run] a")?.getAttribute("href")).toBe(latest.href);
+    expect([...root.querySelectorAll(".repeat .tools a")].map(link => link.getAttribute("href"))).toEqual(["/p/lantern?tab=needs&v=3", "/p/lantern?tab=runs&v=3"]);
+    expect(text(".repeat .tools button")).toContain("Ask Provost Agent");
+    // Both passes can happen in the same Run. Keep each count and one link to the Feature.
+    queue.thrashing.features[0]!.recent[0]!.run = latest;
+    render(<Whole def={product} data={data} route={route} />, root);
+    expect(root.querySelectorAll(".repeatRuns [data-name=Scope] a")).toHaveLength(1);
+    expect(text(".repeatRuns [data-name=Result]")[0]).toEqual("2 Tasks added → 3 Tasks added · 3 left open");
+    queue.thrashing = { ...queue.thrashing, problem: false, reason: "No repeated work detected." };
+    render(<Whole def={product} data={data} route={route} />, root);
+    expect(text(".finding p")).toEqual(["No repeated work detected."]);
+    expect(root.querySelector(".repeatRuns")).toBeNull();
   });
 
   it("keeps questions on their Product and links straight to the queue",()=>{

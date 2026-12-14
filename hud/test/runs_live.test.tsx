@@ -125,6 +125,16 @@ describe("a run's page, live", () => {
     return { k, source, again, live };
   }
 
+  it("catches up on a Run when its last event arrived while the tab was hidden", async () => {
+    const { k, source, live } = drawn(runRead(), () => runRead({ run: ended(7, "finished"), events: [event(4, { text: "All done" })], events_total: 4 }));
+    live.rest();
+    live.wake();
+    source.say("hello", HELLO);
+    await vi.waitFor(() => expect(seqs().at(-1)).toBe("All done"));
+    expect(k.asked).toEqual(["/api/run?product=lantern&run=RUN-7&after=3&limit=2000"]);
+    live.stop();
+  });
+
   it("adds the events after the last it holds on a `run` event for its run, in place, without reading the whole again", async () => {
     const { k, source, again, live } = drawn(runRead(), (after) => runRead({ events: [event(4), event(5)].filter((e) => e.seq > after), events_total: 5, run: run(7, { in_flight: "npm test" }) }));
     await tick();

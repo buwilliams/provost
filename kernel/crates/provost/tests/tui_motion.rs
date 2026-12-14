@@ -67,7 +67,7 @@ fn resumed_on_a_phone_the_work_is_followed_live_in_every_window_and_read_by_numb
         walk.holds();
         assert_eq!(walk.way(), ["Products", "Lantern"], "{name}");
         walk.sees("Work stopped.");
-        walk.sees("r Resume").sees_no("u Pause");
+        walk.sees("r Start").sees_no("u Pause");
     }
     assert!(runs(&scratch, &cookie).is_empty());
 
@@ -88,7 +88,7 @@ fn resumed_on_a_phone_the_work_is_followed_live_in_every_window_and_read_by_numb
         comes(walk, name, "the acts of a Product at work", |walk| walk.text().contains("u Pause") && !walk.text().contains("h Halt"));
         comes(walk, name, "the running note", |walk| walk.text().contains("Runs and sessions · 1 running"));
         walk.holds();
-        walk.sees_no("not live").sees_no("r Resume");
+        walk.sees_no("not live").sees_no("r Start");
     }
 
     // The run, by numbers, in each window while it works: 5 Runs and sessions, 1 Runs, then its row.
@@ -117,7 +117,7 @@ fn resumed_on_a_phone_the_work_is_followed_live_in_every_window_and_read_by_numb
     // A retry can already be scheduled. The Agent can still pause, and all windows must reflect it.
     scratch.his_ok(&cookie, "/api/pause", json!({ "product": product }));
     for (name, walk) in walks.iter_mut() {
-        comes(walk, name, "the pause", |walk| walk.text().contains("Paused by you.") && walk.text().contains("r Resume"));
+        comes(walk, name, "the pause", |walk| walk.text().contains("Paused by you.") && walk.text().contains("r Start"));
         walk.holds();
     }
     scratch.his_ok(&cookie, "/api/halt", json!({ "product": product }));

@@ -1,4 +1,5 @@
 import { render } from "preact";
+import { act } from "preact/test-utils";
 import { AgentInView } from "../src/parts/OpenClaude";
 import type { AgentShown } from "../src/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +13,9 @@ import { page as taskPage } from "../src/pages/Task";
 import { parse } from "../src/router";
 import { Whole } from "./draw_support";
 import { banner } from "./frame_made_up";
-import { ask, doc, entry, feature, featurePlace, historyRead, kernel, needsRead, outcome, outcomePlace, productPlace, releasePlace, task, taskPlace } from "./pages_made_up";
+import { ask, check, doc, entry, feature, featurePlace, historyRead, kernel, needsRead, outcome, outcomePlace, productPlace, releasePlace, task, taskPlace } from "./pages_made_up";
+import { Held, opened } from "./rail_made_up";
+import { conversation, kernelOf, until } from "./speak_made_up";
 import { work } from "./runs_made_up";
 
 let root: HTMLElement;
@@ -65,7 +68,7 @@ describe("the Product", () => {
     expect(text("dl.workstrip [data-figure=hold]")).toEqual(["Pausedby you since 11:02"]);
     expect(root.querySelector("dl.workstrip button")).toBeNull();
     render(<Product data={data} route={at} again={nothing} />, root);
-    expect(text(".workStatus button")).toEqual(["Resume"]);
+    expect(text(".scopeControl button")).toEqual(["Start"]);
   });
 
   it("links every Outcome, Release and Feature and filters Features by scope",async()=>{
@@ -151,6 +154,65 @@ describe("the Outcome", () => {
     render(<Outcome data={outcomePlace({thing:standalone,features:[]})} route={at} again={nothing}/>,root);
     expect(text(".evidence h2")).toEqual(["Achieved"]);
     expect(root.textContent).not.toContain("0 of 0");
+  });
+
+  it("shows the goal, tested result and source Run together, even without Features or a document", () => {
+    const commit = "abcd123456789012345678901234567890123456";
+    const data = outcomePlace({
+      thing: outcome(2, { test: "passed", achieved: true, features_total: 0, features_done: 0 }),
+      intent: "Readers can send a book to a friend.",
+      acceptance: {
+        ...check(9, { kind: "acceptance", name: "Send and open a shared book", bar: "dev" }),
+        complete: true, passed_count: 2, failed_count: 0, not_measured: 0, commit, run: "RUN-17",
+      },
+      features: [],
+    });
+    render(<Outcome data={data} route={at} again={nothing} />, root);
+    expect(text(".evidence .purpose")).toEqual(["What you wanted · Readers can send a book to a friend."]);
+    expect(text(".evidence h2")).toEqual(["Achieved"]);
+    expect(text(".acceptance p")).toEqual([
+      "Latest acceptance check · Send and open a shared book",
+      "2 passed · 0 failed · 0 unmeasured",
+      "CHK-9 · checker · 03-19 10:00 · DEV · commit abcd12345",
+    ]);
+    expect(root.querySelector(".acceptance code")?.getAttribute("title")).toBe(commit);
+    expect(hrefs(".evidence a.btn")).toContain("/p/lantern/run/RUN-17");
+    expect(root.textContent).not.toContain("0 of 0");
+  });
+
+  it("keeps a partial check unverified and does not invent a commit or a Run", () => {
+    const data = outcomePlace({
+      thing: outcome(2, { features_done: 2, features_total: 2 }),
+      acceptance: {
+        ...check(10, { kind: "acceptance", name: "Sent a link. The recipient has not opened it yet.", passed: false }),
+        complete: false, passed_count: 1, failed_count: 0, not_measured: 1,
+      },
+    });
+    render(<Outcome data={data} route={at} again={nothing} />, root);
+    expect(text(".evidence h2")).toEqual(["Unverified"]);
+    expect(text(".acceptance p")).toContain("Partial check · 1 passed · 0 failed · 1 unmeasured");
+    expect(text(".acceptance .fine")[0]).toContain("No commit recorded");
+    expect(root.querySelector(".evidence a[href*='/run/']")).toBeNull();
+  });
+
+  it("opens Add evidence at this Outcome even after choosing the Product in the Agent", async () => {
+    const data = outcomePlace();
+    const calls = kernelOf({ "GET /api/conversation": () => conversation([]) });
+    opened();
+    render(<><Outcome data={data} route={at} again={nothing} /><Held frame={data.frame} route={at} /></>, root);
+    await until("the Agent is ready", () => calls.length > 0);
+    const about = () => text("#talk .lvb .l1 b")[0];
+    await act(() => root.querySelector<HTMLButtonElement>("#talk .lvb")!.click());
+    const product = [...root.querySelectorAll<HTMLButtonElement>("#talk .lvm button")].find((option) => option.querySelector("b")?.textContent === "Lantern")!;
+    await act(() => product.click());
+    expect(about()).toBe("Lantern");
+    await act(() => root.querySelector<HTMLButtonElement>(".t-fold")!.click());
+    expect(root.querySelector("#talk.folded")).not.toBeNull();
+    const add = root.querySelector<HTMLButtonElement>(".evidence button.btn")!;
+    expect(add.textContent).toBe("Add evidence");
+    add.click();
+    await until("the Agent is focused on this Outcome", () => about() === "OUT-2" && document.activeElement === root.querySelector("#talk textarea"));
+    expect(calls.every((call) => call.method === "GET")).toBe(true);
   });
 
   it("says in one line whether it is achieved", () => {

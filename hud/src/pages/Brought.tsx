@@ -39,11 +39,10 @@ function Standing(props: { bring: Bring }) {
     <p class="fine standing">
       {bring.apart_from !== null && (
         <span>
-          Worked on the branch <b>{bring.branch}</b>
-          {bring.branch_made ? ", which Provost made from " + bring.apart_from : ""}; <b>{bring.apart_from}</b> is left as it is.{" "}
+          Agents work on <b>{bring.branch}</b>{bring.branch_made ? ", created from " + bring.apart_from : ""}.{" "}
         </span>
       )}
-      {bring.halted && <span>{bring.halted_from_start ? "Paused from the start, as you asked: no work has started. Resume starts it." : "Paused by you: no work starts until you press Resume."}</span>}
+      {bring.halted && <span>{bring.halted_from_start ? "Work is on hold. Choose Start on Overview when ready." : "Paused by you. Choose Start on Overview when ready."}</span>}
     </p>
   );
 }
@@ -183,7 +182,7 @@ function Ready(props: { bring: Bring }) {
   return (
     <Section page="brought" name="ready" title="The work that stands ready" fact={count(all, "Feature", "Features")}>
     <div class="card rows ready">
-      <p class="fine">The coordinator chooses where to start. {bring.halted ? "Work is paused. Resume starts it" : "Work can begin before you confirm it"}.</p>
+      <p class="fine">The coordinator chooses where to start. {bring.halted ? "Choose Start on Overview when ready" : "Work can begin before you confirm it"}.</p>
       {bring.ready.map((group) => (
         <div class="vdr" key={group.release ?? "none"} data-ready={group.release ?? "none"}>
           <b>{group.release ?? "No Release"}</b>

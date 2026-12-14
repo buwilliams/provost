@@ -291,7 +291,9 @@ impl Place {
         }
         let product = Some(segments[1].as_str());
         match segments.len() {
+            2 if get("tab") == Some("needs") => route(RouteName::Needs, product, None, None),
             2 => route(RouteName::Product, product, None, None),
+            3 if segments[2] == "leaving" && hash == "thrashing" => route(RouteName::Needs, product, None, None),
             3 => {
                 let Some(page) = RouteName::named(&segments[2]).filter(|name| HANGING.contains(name)) else {
                     return route(RouteName::NotFound, product, None, None);

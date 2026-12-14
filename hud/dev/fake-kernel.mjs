@@ -391,12 +391,12 @@ function workOf(p) {
   return work;
 }
 
-function workOverview(work) {
-  if (work.hold === "halted") return { text: work.hold_from_start ? "Waiting for you to start work." : "Work stopped. Resume when you’re ready.", action: "resume" };
+function workOverview(work, branch) {
+  if (work.hold === "halted") return { text: work.hold_from_start ? "Waiting for you to start work." : "Work stopped. Press Start when you’re ready.", action: "resume" };
   if (work.hold === "paused") return { text: work.running ? "Pausing. Waiting for the remote machine to confirm." : "Paused by you.", action: "resume" };
   if (work.short?.what === "product_cap") return { text: "Budget reached.", action: "budget" };
   if (work.short?.what === "stretch_limit") return { text: "Spending limit reached.", action: "limit" };
-  if (work.running > 0) return { text: "Work is underway.", action: "pause" };
+  if (work.running > 0) return { text: branch ? "Working on branch " + branch + "." : "Work is underway.", action: "pause" };
   if (work.subscription_wait) return { text: "Waiting for subscription usage to reset. " + work.subscription_wait, action: null };
   if (work.waiting > 0) return { text: "Waiting to start. Provost will retry automatically.", action: "pause" };
   if (work.owed.ready > 0) return { text: "Work is ready to start.", action: "pause" };
@@ -467,6 +467,7 @@ function run(query) {
   if (!Number.isInteger(after) || after < 0) throw new Refusal(400, "invalid", "after is an event's number.", { field: "after" });
   if (!Number.isInteger(limit) || limit < 1 || limit > 2000) throw new Refusal(400, "invalid", "limit is 1 to 2000.", { field: "limit" });
   const all = eventsOf(r);
+  const message = p.says?.find((s) => s.turn.run === r.id);
   const rest = all.filter((e) => e.seq > after);
   const own7 = r.id === "RUN-7";
   const commit = query.get("commit");
@@ -475,6 +476,7 @@ function run(query) {
   return {
     frame: r.task ? place(new URLSearchParams({ product: p.product.id, thing: r.task })).frame : frame(p),
     run: runRow(p, r),
+    conversation: message ? sayRow(p, message) : undefined,
     package: told,
     events: rest.slice(0, limit),
     events_total: all.length,
@@ -498,6 +500,20 @@ function thrashingOf(p) {
     .map((f) => ({ feature: { id: f.id, name: f.name, href: hrefOf(p, f.id) }, passes: passesOf(p, f.id).filter((l) => l.landed_ms !== null).map((l) => l.tasks_made), open_tasks: tasksOn(p, f.id).filter(isOpen).length }))
     .filter((row) => row.passes.length >= 2 && row.open_tasks > 0 && row.passes[row.passes.length - 1] > 0 && row.passes[row.passes.length - 1] >= row.passes[row.passes.length - 2]);
   return { label: p.pace.label, features, open_tasks: open.length, idle_sessions: 0, problem: features.length > 0 };
+}
+
+function repeatedWork(p) {
+  const evidence = thrashingOf(p);
+  const features = evidence.features.map(row => ({
+    ...row,
+    recent: allPasses(p).filter(l => l.feature === row.feature.id && l.landed_ms !== null).slice(-2).map(l => ({
+      id: l.id,
+      run: l.run && p.runs.some(run => run.id === l.run) ? { id: l.run, href: hrefOf(p) + "/run/" + l.run } : null,
+      at_ms: l.landed_ms, made: madeIn(p, l.id).length, left: l.tasks_left ?? null,
+    })),
+  }));
+  const reason = evidence.problem ? "The last two passes added as many Tasks or more, and work is still open." : "No repeated work detected.";
+  return { ...evidence, features, reason, cause: null, idle_runs: [] };
 }
 
 function leaving(query) {
@@ -569,7 +585,9 @@ function banner(p, velocityOf = "product", view = mainLine(p), at = null) {
     velocity: own ? own.velocity : (p.velocities[velocityOf] ?? p.velocities.product),
     pace: own ? own.pace : { ...p.pace, loops, last: loops[loops.length - 1] ?? null },
     estimate: own ? own.estimate : p.estimate,
-    needs: { open: asks.length, holding: asks.filter((a) => a.holds).length, href: hrefOf(p) + "/needs", to_vet: p.bring?.state === "to_vet" ? hrefOf(p) + "/brought" : null },
+    needs: { open: asks.length, holding: asks.filter((a) => a.holds).length, href: hrefOf(p) + "/needs",
+      thrashing: thrashingOf(p).problem && !asks.some(a => a.kind === "thrashing") ? hrefOf(p) + "?tab=needs&review=runs" + (view.main ? "" : "&v=" + view.n) : undefined,
+      to_vet: p.bring?.state === "to_vet" ? hrefOf(p) + "/brought" : null },
     spent: p.spent,
     ...(ownCap(p) !== null ? { product_cap: ownCap(p) } : {}),
     record: p.record,
@@ -654,11 +672,17 @@ function deleteProfile({ id }) {
   send("products", {});
   return { deleted: id };
 }
-function draftProfile(body) {
-  const old = body.id ? profileOf(body.id) : {};
-  const name = body.name || old.name || "Quick";
-  const command = /sonnet/i.test(body.words) ? "claude --model sonnet" : "codex --model gpt-test";
-  return { profile: { id: body.id, name, command }, message: "Review the name and command, then save the profile." };
+function homeTurn({ text, home }) {
+  if (home.scope === "profiles") {
+    if (/\?\s*$/.test(text)) return { message: "A profile keeps a name and the command to start your agent. You choose one for each Product." };
+    const profile = home.profile ?? {};
+    const command = /sonnet/i.test(text) ? "claude --model sonnet" : "codex --model gpt-test";
+    return { profile: { id: profile.id, name: profile.name || "Quick", command }, message: "Review the name and command, then save the profile." };
+  }
+  if (!/\?\s*$/.test(text) && /^(?:a notebook|build |create |bring in |import )/i.test(text)) {
+    return { message: "Review your plan and choose the agent to use.", creation: { words: text, bring: /^(?:bring in |import )/i.test(text) } };
+  }
+  return { message: "You can plan a new Product, bring one in or select a Product to ask about its work." };
 }
 /** The tool a Product's next session starts on: its own setting, else the first of the list. */
 const toolOf = (p) => TOOLS.find((tool) => tool.name === p.product.agent) ?? TOOLS[0];
@@ -765,6 +789,19 @@ function place(query) {
   const p = productOf(query.get("product"));
   const view = viewOf(p, query.get("line"));
   const answer = placeOn(p, query, view);
+  if (["product", "outcome", "release", "feature"].includes(answer.stop)) {
+    const thing = answer.page.thing;
+    const held = p.scopes ?? {};
+    const paused = p.product.paused || p.product.halted || p.work.hold !== "none";
+    answer.page.control = answer.stop === "product" ? { paused, inherited: null } : {
+      paused: !!held[thing.id],
+      inherited: paused ? "Product" : [thing.outcome, thing.release].find((id) => id && held[id]) ?? null,
+    };
+  }
+  if (answer.stop === "product") {
+    answer.page.delivery = deliveryOf(p, view, answer.page);
+    answer.page.work.overview = workOverview(answer.page.work, answer.page.delivery.branch);
+  }
   if (query.get("deploy") === "true") {
     if (answer.stop !== "product") throw new Refusal(400, "invalid", "Only a Product's own page carries where its bars stand.", { field: "deploy" });
     answer.page.deploy = deployOf(p, view);
@@ -776,6 +813,42 @@ function place(query) {
   if (view.main) return answer;
   const { lines, ...rest } = answer.page;
   return { ...answer, page: lines ? { ...inLine(rest, view.n), lines } : inLine(rest, view.n) };
+}
+
+// Keep the demo's summaries tied to the same made-up Runs, commits and checks as their details.
+function deliveryOf(p, view, page) {
+  const { line, bars, dev, not_on_dev } = deployOf(p, view);
+  const active = [];
+  const running = page.runs.filter((run) => run.line === view.n && run.state === "running");
+  for (const run of running) {
+    for (const link of run.features ?? []) {
+      const feature = active.find((f) => f.id === link.id);
+      if (feature) feature.runs.push(run.id);
+      else active.push({ ...link, runs: [run.id] });
+    }
+  }
+  const progress = (n, item) => n + " " + item + (n === 1 ? "" : "s") + " in progress";
+  const commits = view.main ? p.changes.filter((c) => c.kind === "commit").slice(0, 5)
+    .map((c) => ({ commit: c.commit.name, subject: c.title, at_ms: c.at_ms })) : [];
+  const tip = commits[0]?.commit ?? null;
+  const { standing, commit, at_ms } = bars[2];
+  const main_tip = line.branch === "main" ? tip : p.promoted ?? null;
+  const verified_main = standing === "pass" && commit === main_tip ? main_tip : null;
+  const can_promote = !!(view.main && tip && tip !== main_tip && standing === "pass" && commit === tip);
+  const destinations = targets(p).map((target) => ({ ...target, desired: target.version || verified_main,
+    commit: null, at_ms: null, healthy: null, note: null, state: "unconfirmed" }));
+  return {
+    working: active.length ? progress(active.length, "Feature") : running.length ? progress(running.length, "Run") : "No active Runs",
+    committed: tip ? line.branch + " · " + tip.slice(0, 8) : "No commits seen",
+    dev: !dev ? "Not configured" : !dev.commit ? "Version unconfirmed" : dev.state === "behind" ? not_on_dev.commits + (not_on_dev.commits === 1 ? " commit" : " commits") + " behind" : "On latest commit",
+    primary: view.main, main_tip, verified_main, can_promote, automatic: !!p.automatic,
+    main: verified_main ? "Verified" : can_promote ? "Ready for review" : "Unverified",
+    reason: can_promote ? "The candidate passed its checks." : verified_main ? "This commit passed its checks." : "Waiting for checks on this commit.",
+    destinations: view.main ? destinations : [], production: !view.main ? "See the main line" : destinations.length > 1 ? "0 of " + destinations.length + " healthy" : destinations.length ? "Deployment unconfirmed" : "Not configured",
+    branch: line.branch, base: line.apart_from, tip, base_tip: null, ahead: null, behind: null, last_seen: false,
+    active, commits, workspaces: [], compare_url: null, changes_href: hrefOf(p) + "/changed" + (view.main ? "" : "?v=" + view.n),
+    dev_version: dev ?? NO_DEV, not_on_dev: not_on_dev?.commits ?? null, production_check: { standing, commit, at_ms },
+  };
 }
 
 // ---- the three bars of quality: where each stands on the line in view (the Deploy tab) ----
@@ -999,7 +1072,7 @@ function needs(query) {
     .map((a) => askRow(p, a))
     .sort((a, b) => rank(a) - rank(b) || b.raised_ms - a.raised_ms);
   const vet = { defaults: p.asks.filter(toVet).map((a) => askRow(p, a)), changes: { not_seen: countsOf(p.changes).not_seen, not_vetted: countsOf(p.changes).not_vetted, href: hrefOf(p) + "/changed" }, variations: readyOf(p), brought: p.bring?.state === "to_vet" ? { state: "to_vet", href: hrefOf(p) + "/brought", since_ms: p.bring.since_ms } : null };
-  const answer = { frame: frame(p), asks, vet };
+  const answer = { frame: frame(p), asks, vet, thrashing: repeatedWork(p) };
   if (query.get("ask")) {
     const a = findAsk(p, query.get("ask"));
     answer.detail = {
@@ -1199,6 +1272,24 @@ function answerOf(p, say) {
     const offer = { label: "Pause " + p.product.name, command: "pause", input: { product: p.product.id }, spends: false };
     return { ...reply, intervention: "answer", will: "Pausing is yours alone.", text: "I do not pause the work myself. Press the button and it is paused at your word.", offers: [offer] };
   }
+  if (say.thrashing) return { ...reply, intervention: "answer", text: repeatedWork(p).reason };
+  if (say.view_run) return { ...reply, intervention: "answer", text: say.view_run + " is " + findRun(p, say.view_run).state + "." };
+  if (say.delivery) {
+    const form = say.delivery;
+    const saved = targets(p).find((target) => target.id === form.id);
+    const name = form.name || saved?.name;
+    if (text.trim() === "fake: save destination" && name) {
+      try {
+        saveDestination({ product: p.product.id, ...form, name });
+        return { ...reply, text: name + " saved. Nothing was deployed." };
+      } catch (error) {
+        return { ...reply, text: error.message };
+      }
+    }
+    return { ...reply, text: saved
+      ? saved.name + (saved.version ? " is pinned to " + saved.version.slice(0, 8) + "." : " follows verified main.")
+      : "Production destinations for " + p.product.name + ": " + (targets(p).map((row) => row.name).join(", ") || "none") + "." };
+  }
   if (say.outside || text.startsWith("Feedback from")) {
     return { ...reply, intervention: "outside", placed: say.level, will: "Something from outside, about " + (level.kind === "product" ? level.name : level.id) + ".", text: "Kept with what came from outside. Nothing is changed on it until you say what to do with it." };
   }
@@ -1245,6 +1336,7 @@ function answerSay(p, say) {
 }
 
 function say(body, from = "hud") {
+  if (body.home) return homeTurn(body);
   const p = productOf(body.product);
   notReadOnly(p);
   const text = body.text;
@@ -1275,7 +1367,7 @@ function say(body, from = "hud") {
     can: { halt: true, open_session: false, open_session_why: "live" },
   };
   p.runs.unshift(run);
-  const kept = { id, line: body.line ?? 1, text, said_ms: own.now_ms, from, level, at, ask: body.ask ?? null, pointed: body.pointed ?? null, outside: body.outside === true, taken_back_ms: null, turn: { state: "working", run: run.id }, replies: [], file };
+  const kept = { id, line: body.line ?? 1, text, delivery: body.delivery, view_run: body.view_run, thrashing: body.thrashing, said_ms: own.now_ms, from, level, at, ask: body.ask ?? null, pointed: body.pointed ?? null, outside: body.outside === true, taken_back_ms: null, turn: { state: "working", run: run.id }, replies: [], file };
   p.says.push(kept);
   const change = wrote(p, "say", [{ kind: "say", id, name: null, href: null }]);
   const timer = setTimeout(() => {
@@ -1812,6 +1904,7 @@ function makeBelow(body) {
     throw new Refusal(400, "invalid", "kind is product, outcome, release, feature or task.", { field: "kind" });
   }
   p[list].push(row);
+  if (body.paused) (p.scopes ??= {})[row.id] = true;
   let say = null;
   if (words !== null) {
     say = "SAY-" + (Math.max(0, ...p.says.map(sayNumber)) + 1);
@@ -2109,7 +2202,7 @@ function make(body) {
   const thimble = bringIn && id === "thimble";
   const p = JSON.parse(thimble ? thimbleFixture : blank);
   const made = thimble ? p.bring : { commit: bringIn ? "7e3a51c9d0b24f68a1c3e5d7f9b0a2c4e6d8f0a1" : null, loaded: { outcomes: [], releases: [], features: [], tasks: [] }, docs: {}, judged: null, counts: [] };
-  p.product = { id, name, text: thimble ? p.product.text : (body.text ?? null), remote, main_branch: branch ?? (bringIn ? "provost-main-line" : "main"), paused: false };
+  p.product = { id, name, text: thimble ? p.product.text : (body.text ?? null), remote, main_branch: branch ?? (bringIn ? "provost-main-line" : words ? "provost-work" : "main"), paused: false };
   withRuns(p, null);
   withSays(p, null);
   withChanges(p, null);
@@ -2138,7 +2231,10 @@ function make(body) {
       p.product.halted = true;
       p.work = { ...p.work, hold: "halted", hold_since_ms: own.now_ms, hold_from_start: true };
     }
-    if (bringIn) p.bring.study = bringRun(p, "study", "running");
+    if (body.paused) {
+      p.product.paused = true;
+      p.work = { ...p.work, hold: "paused", hold_since_ms: own.now_ms };
+    } else if (bringIn) p.bring.study = bringRun(p, "study", "running");
     else p.bring.formalize = bringRun(p, "formalize", "running");
   }
   // A new Product with no remote raises no ask: its page says so in one quiet line.
@@ -2506,6 +2602,10 @@ function halt(body) {
 
 function pause(body) {
   const p = productOf(body.product);
+  if (body.thing) {
+    (p.scopes ??= {})[body.thing] = true;
+    return { change: wrote(p, "pause", []) };
+  }
   p.product.paused = true;
   if (p.work.hold === "none") p.work = { ...p.work, hold: "paused", hold_since_ms: own.now_ms };
   return { change: wrote(p, "pause", []) };
@@ -2513,6 +2613,10 @@ function pause(body) {
 
 function resume(body) {
   const p = productOf(body.product);
+  if (body.thing) {
+    delete p.scopes?.[body.thing];
+    return { change: wrote(p, "resume", []) };
+  }
   p.product.paused = false;
   p.product.halted = false;
   p.work = { ...p.work, hold: "none", hold_since_ms: null, hold_from_start: false, coordinating: { ...p.work.coordinating, wake_reason: "his_word" } };
@@ -2721,7 +2825,48 @@ function terminalEnded(p, r, how) {
   r.can = { halt: false, open_session: true, open_session_why: null };
 }
 
-const CHANGES = { "agent/save": saveProfile, "agent/delete": deleteProfile, "agent/draft": draftProfile, say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move, "terminal/open": terminalOpen, "terminal/type": terminalType };
+function targets(p) {
+  return p.targets ??= [{ id: "production", name: "Production", version: "", instructions: "", status_url: "" }];
+}
+
+function saveDestination(body) {
+  const p = productOf(body.product);
+  const rows = targets(p);
+  const name = body.name?.trim();
+  if (!name || rows.some((item) => item.id !== body.id && item.name.toLowerCase() === name.toLowerCase())) throw new Refusal(400, "invalid", "Choose a unique destination name.");
+  if (body.version && !/^[a-f0-9]{40}$/i.test(body.version)) throw new Refusal(400, "invalid", "Use a full Git commit hash or leave it empty to follow main.");
+  const destination = { id: body.id ?? randomUUID(), name, version: body.version || "", instructions: body.instructions || "", status_url: body.status_url || "" };
+  if (body.id) Object.assign(find(p, "targets", body.id), destination);
+  else rows.push(destination);
+  return { destination, change: wrote(p, "destination save", []) };
+}
+
+function deleteDestination(body) {
+  const p = productOf(body.product);
+  const rows = targets(p);
+  rows.splice(rows.indexOf(find(p, "targets", body.id)), 1);
+  return { change: wrote(p, "destination delete", []) };
+}
+
+function deliveryAutomatic(body) {
+  const p = productOf(body.product);
+  p.automatic = body.enabled;
+  return { message: "Saved.", change: wrote(p, "delivery automatic", []) };
+}
+
+function promote(body) {
+  const p = productOf(body.product);
+  const query = new URLSearchParams({ product: body.product });
+  const delivery = place(query).page.delivery;
+  if (!delivery.can_promote || body.commit !== delivery.tip) throw new Refusal(400, "invalid", "Check the candidate before updating main.");
+  p.promoted = body.commit;
+  return { message: "Main updated.", change: wrote(p, "delivery promote", []) };
+}
+
+const CHANGES = {
+  "destination/save": saveDestination, "destination/delete": deleteDestination,
+  "delivery/automatic": deliveryAutomatic, "delivery/promote": promote,
+  "agent/save": saveProfile, "agent/delete": deleteProfile, say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move, "terminal/open": terminalOpen, "terminal/type": terminalType };
 
 /** For trying the live view by hand: RUN-7 runs one more command, or (end) ends as finished with a made-up cost. */
 function devRun(query) {

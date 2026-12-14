@@ -259,10 +259,14 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 .main .related{margin-top:20px}
 .main .evidence .tools{border-top:1px solid var(--line);padding-top:12px;justify-content:flex-end}
 .main .evidence p{margin:8px 0 14px}
+.main .evidence .purpose,.main .evidence .acceptance{overflow-wrap:anywhere;white-space:pre-line}
+.main .evidence .purpose{margin-top:0;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.main .evidence .acceptance{margin-bottom:14px}
+.main .evidence .acceptance p{margin:4px 0}
 .main .collection tbody tr td:last-child a:after{content:" ›";color:var(--wood)}
 .main .hd h1{line-height:1.18}
 .main .hd h1>b:first-child{display:block;margin-bottom:4px}
-.recordActions{position:relative;float:right;z-index:6;margin-left:12px}
+.recordActions{position:relative;z-index:6}
 .recordActions summary{list-style:none}
 .recordActions>div{position:absolute;top:calc(100% + 4px);right:0;width:min(290px,90vw);max-height:65vh;overflow:auto;background:var(--cream);border:1px solid var(--line);border-radius:7px;padding:6px;box-shadow:var(--shadow-menu)}
 #space .main .recordActions #navbar,#space .main .recordActions #navbar .tabs,#space .main .recordActions #navbar .lines{display:block;padding:0;background:transparent;container-type:normal;border:none;margin:0}
@@ -361,7 +365,6 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
  #space .main :is(table.tm,table.loops,table.feas,table.tasks,table.passes) td[data-name]::before{content:attr(data-name);float:left;margin-left:-67%;width:62%;font:12px/1.4 var(--sans);color:var(--mut)}
  #space .main :is(table.tm,table.loops,table.feas,table.tasks,table.passes) td:is(.ch,:empty){display:none}
  #space .main .msr :is(.rw,.card){min-width:0;max-width:100%}
- #space .main .recordActions{margin-bottom:8px}
 }
 
 /* One contextual action on Overview. Installation-wide changes have their own confirmation screen. */
@@ -378,3 +381,14 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 .main .emergency .tools{margin-top:22px}
 #space .main .emergency .btn.stopAll{color:var(--acc);border-color:var(--acc)}
 #space .main .emergency .btn.stopAll:hover{background:var(--accbg)}
+#space .main .scopeControl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;max-width:100%}
+.main .scopeControl span{font:14px/1.4 var(--sans);color:var(--ink2);max-width:42ch}
+.main .scopeControl .err{max-width:42ch;margin:0}
+.main .recordHead>.hd-r{align-items:center;justify-content:flex-end;gap:8px 10px;max-width:min(320px,100%);padding-top:0}
+#space .main .recordHead .scopeControl{display:contents}
+.main .recordHead .scopeControl :is(span,.err){order:1;flex-basis:100%;text-align:right}
+@container page (min-width:680px){
+ .main .recordHead{display:flex;align-items:flex-start}
+ .main .recordHead>div:first-child{flex:1;min-width:0}
+ .main .recordHead>.hd-r{margin-top:0}
+}

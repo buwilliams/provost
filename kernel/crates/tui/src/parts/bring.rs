@@ -4,7 +4,7 @@
 //! formalizes and configures; he confirms what was made.
 //!
 //! The Product form uses `make:words`, `make:profile:<id>`, `make:talk`, `make:halted` (Plan with Agent),
-//! and `make:branch` for a Product brought in. Only `make:send` or `make:takeover` asks for a Product.
+//! and `make:paused` (hold all agent work). Only `make:send` or `make:takeover` asks for a Product.
 //! Its answer comes back tagged `make:product`. Of the remote's box: `remote:toggle`,
 //! `remote:send` (also Enter in `remote:box`); its answer is tagged `remote:attach`.
 
@@ -90,10 +90,10 @@ pub struct MakeBox {
     profiles: Vec<Value>,
     selected: Option<String>,
     words: TextBox,
-    /// "bring": the branch to work on. Left as it is, nothing of it is posted.
-    branch: TextBox,
     /// Plan with Agent. The Product waits for review before implementation.
     halted: bool,
+    /// Start paused keeps even planning on hold.
+    paused: bool,
     busy: bool,
     error: Option<String>,
     fine: Option<String>,
@@ -104,7 +104,7 @@ pub struct MakeBox {
 impl MakeBox {
     /// A new Product: his words, or a spec he pastes. Provost names it from them. No remote is asked here.
     pub fn new_product() -> MakeBox {
-        MakeBox { bring: false, profiles: Vec::new(), selected: None, words: TextBox::lines(10), branch: TextBox::line(), halted: false, busy: false, error: None, fine: None, held: false }
+        MakeBox { bring: false, profiles: Vec::new(), selected: None, words: TextBox::lines(10), halted: false, paused: false, busy: false, error: None, fine: None, held: false }
     }
 
     /// Bringing an existing Product in: where it is and what he wants of it, in his words.
@@ -131,8 +131,16 @@ impl MakeBox {
         Screen::items("Agent profiles", items).tab(Tab::No)
     }
 
-    /// The box as a screen of its own: a form whose fields are his words and, bringing one in, the branch to
-    /// work on. The same profile picker and planning option appear in both forms.
+    /// Reviewing a proposal preserves the owner’s profile and planning choices.
+    pub fn review(&mut self, words: &str, bring: bool) {
+        self.bring = bring;
+        self.words.set(words);
+        self.held = false;
+        self.error = None;
+        self.fine = None;
+    }
+
+    /// Start and import both ask for intent and a profile. The kernel chooses the working branch.
     pub fn screen(&self) -> crate::pages::Screen {
         use crate::pages::{Field, Screen, Tab};
         let (title, aside, label, start, starting) = if self.bring {
@@ -141,19 +149,24 @@ impl MakeBox {
             ("New Product", "Type or paste the spec. Provost names it from your words.", "Your words, or a spec you paste", "Start it", "Starting…")
         };
         // The field's name is short, so that what stands in it shows beside it; the HUD's label is said while he types.
-        let mut fields = vec![Field::new("Its words", "make:words").hint(crate::menu::lowered(label))];
-        if self.bring {
-            fields.push(Field::new("The branch to work on", "make:branch").hint("none: a new branch, provost-main-line; its own main is left alone"));
-        }
+        let fields = vec![Field::new("Its words", "make:words").hint(crate::menu::lowered(label))];
         let profile = match self.choice() {
             Some(row) => Item::new("Agent profile").note(row.s("name")).sub("make:profiles"),
             None if self.profiles.is_empty() => Item::new("Agent profiles").note("add one to start").go("/agents"),
             None => Item::new("Agent profile").note("deleted · choose another").sub("make:profiles"),
         };
+        let submit = match (self.paused, self.halted, self.busy) {
+            (true, _, true) => "Saving…",
+            (true, _, false) => "Save paused",
+            (_, _, true) => starting,
+            (_, true, false) => "Prepare plan for review",
+            _ => start,
+        };
         let mut items = vec![
             profile.off(self.busy),
             Item::new("Plan with Agent").note(if self.halted { "yes" } else { "no" }).act("make:halted").off(self.busy),
-            Item::new(if self.busy { starting } else if self.halted { "Prepare plan for review" } else { start }).act("make:send").off(self.busy || self.choice().is_none()),
+            Item::new(submit).act("make:send").off(self.busy || self.choice().is_none()),
+            Item::new("Start paused").note(if self.paused { "yes" } else { "no" }).act("make:paused").off(self.busy),
         ];
         if self.held {
             items.push(Item::new("Take it over").act("make:takeover").off(self.busy));
@@ -162,7 +175,11 @@ impl MakeBox {
         if self.bring {
             screen = screen.say(format!("For example: “{BRING_EXAMPLE}”"));
         }
-        screen = screen.say(if self.halted { "Review the plan first. Implementation and chat wait until you resume the Product." } else { THAT_IS_ALL });
+        screen = screen.say(if self.paused {
+            "Planning and implementation wait until you choose Start on the Product."
+        } else if self.halted {
+            "Review the plan first. Implementation and chat wait until you choose Start."
+        } else { THAT_IS_ALL });
         screen.refusal = match (&self.error, &self.fine) {
             (Some(error), Some(fine)) => Some(format!("{error} {fine}")),
             (Some(error), None) => Some(error.clone()),
@@ -185,10 +202,9 @@ impl MakeBox {
         if self.bring {
             body["bring_in"] = json!(true);
         }
-        if !self.branch.text().trim().is_empty() {
-            body["main_branch"] = json!(self.branch.text().trim());
-        }
-        if self.halted {
+        if self.paused {
+            body["paused"] = json!(true);
+        } else if self.halted {
             body["halted"] = json!(true);
         }
         let Some(profile) = self.choice() else {
@@ -217,8 +233,14 @@ impl MakeBox {
                 self.selected = Some(self.profiles.iter().find(|row| row.s("id") == id)?.s("id").to_owned());
                 vec![Effect::Back]
             }
-            "make:halted" => {
+            "make:paused" if !self.busy => {
+                self.paused = !self.paused;
+                self.halted = false;
+                Vec::new()
+            }
+            "make:halted" if !self.busy => {
                 self.halted = !self.halted;
+                self.paused = false;
                 Vec::new()
             }
             _ => return None,
@@ -247,7 +269,6 @@ impl MakeBox {
     pub fn text(&mut self, id: &str) -> Option<&mut TextBox> {
         match id {
             "make:words" => Some(&mut self.words),
-            "make:branch" => Some(&mut self.branch),
             _ => None,
         }
     }
@@ -385,10 +406,9 @@ mod tests {
         assert_eq!(make.press("make:send"), Some(Vec::new()));
         assert_eq!(make.error.as_deref(), Some("Say where it is first: a folder or a git address, and what you want of it."));
         make.text("make:words").unwrap().set("It is at a made-up place. Bring it in.");
-        make.text("make:branch").unwrap().set(" trunk ");
         make.press("make:halted");
         let sent = make.press("make:send").unwrap();
-        assert_eq!(sent, [Effect::Change { tag: "make:product".to_owned(), name: "make".to_owned(), body: json!({ "kind": "product", "bring_in": true, "agent_profile": "first", "words": "It is at a made-up place. Bring it in.", "main_branch": "trunk", "halted": true }) }]);
+        assert_eq!(sent, [Effect::Change { tag: "make:product".to_owned(), name: "make".to_owned(), body: json!({ "kind": "product", "bring_in": true, "agent_profile": "first", "words": "It is at a made-up place. Bring it in.", "halted": true }) }]);
         let (effects, made) = make.answered("make:product", &Err(refusal("held_by_another", "x", json!({ "holder": "a made-up desk" })))).unwrap();
         assert_eq!((effects, made), (vec![Effect::Again], None));
         let said = make.screen().words();

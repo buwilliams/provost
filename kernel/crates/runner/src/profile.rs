@@ -28,7 +28,7 @@ fn draft_command(tools: &Tools, billing: Billing) -> Command {
 pub(crate) fn draft(tools: &Tools, billing: Billing, prompt: &str) -> Result<String, Refusal> {
     let row = tools.default_row();
     let failure = || Refusal::new(Code::RemoteFailed, format!(
-        "{} could not draft a profile. Check the default agent’s installation and sign-in, or enter the name and command yourself.", row.tool.shown
+        "{} could not answer. Check the default agent’s installation and sign-in or use the manual controls.", row.tool.shown
     ));
     let dir = tempfile::tempdir().map_err(Refusal::internal)?;
     let mut input = tempfile::tempfile().map_err(Refusal::internal)?;

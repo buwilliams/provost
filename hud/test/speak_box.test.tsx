@@ -195,38 +195,98 @@ describe("the box of 'Provost Agent'", () => {
     expect(said(calls).length).toBe(1);
   });
 
-  it("at the glance lists his Products in About, sends nothing until he picks one, then sends to his pick", async () => {
+  it.each([
+    ["/p/lantern", "?tab=needs&review=runs&v=3", "Repeated work", { thrashing: true }],
+    ["/p/lantern/run/RUN-8", "?v=3", "RUN-8", { view_run: "RUN-8" }],
+  ] as const)("uses the selected evidence on %s%s, and lets the owner switch back to Product", async (path, query, context, extra) => {
+    const calls = quiet();
+    await draw(frame([PRODUCTS, LANTERN]), parse(path, query));
+    expect(text("#talk .lvb .l1 b")).toEqual(["Lantern · " + context]);
+    type(box(), "What happened?");
+    enter(box());
+    await until("received", () => said(calls).length === 1 && !box().value);
+    const base = { product: "lantern", about: "lantern", at: "lantern", line: 3 };
+    expect(said(calls)[0]?.body).toEqual({ ...base, text: "What happened?", ...extra });
+    root.querySelector<HTMLButtonElement>("#talk .lvb")!.click();
+    root.querySelectorAll<HTMLButtonElement>("#talk .lvm button")[1]!.click();
+    await until("About shows Product", () => text("#talk .lvb .l1 b")[0] === "Lantern");
+    type(box(), "What is planned?");
+    enter(box());
+    await until("Product context only", () => said(calls).length === 2);
+    expect(said(calls)[1]?.body).toEqual({ ...base, text: "What is planned?" });
+  });
+
+  it("answers questions about Products and keeps the conversation separate from each Product", async () => {
     const two = glance([productsRow(), productsRow({ id: "quill", name: "Quill", href: "/p/quill" })], 0);
-    const calls = quiet({ "GET /api/place": () => two });
+    const calls = quiet({
+      "GET /api/place": () => two,
+      "POST /api/say": ({ body }) => body?.home ? { message: "You can start a new Product." } : { thing: say(1) },
+    });
     render(<Held frame={two.frame} route={parse("/", "")} />, root);
     await until("About lists his Products", () => root.querySelectorAll("#talk .lvm button").length === 3);
     expect(text("#talk .lvm button b")).toEqual(["Lantern", "Quill"]);
-    expect(text("#talk .lvb .l1")).toEqual(["AboutNew Product"]);
-    type(box(), "About which one?");
+    expect(text("#talk .lvb .l1")).toEqual(["AboutProducts"]);
+    type(box(), "What can I do?");
     enter(box());
-    await until("creation is offered",()=>!!root.querySelector(".agentCreation textarea"));
-    expect(root.querySelector<HTMLTextAreaElement>(".agentCreation textarea")!.value).toBe("About which one?");
-    expect(said(calls)).toEqual([]);
-    root.querySelector<HTMLButtonElement>(".agentCreation .btns button[type=button]")!.click();
-    await until("the composer returns",()=>!!root.querySelector("#talk .lvb"));
+    await until("question answered", () => text("#conv .said")[0] === "You can start a new Product.");
+    expect(root.querySelector(".agentCreation")).toBeNull();
+    expect(said(calls)[0]?.body).toEqual({ text: "What can I do?", home: { scope: "products", history: [] } });
     root.querySelector<HTMLButtonElement>("#talk .lvb")!.click();
     root.querySelectorAll<HTMLButtonElement>("#talk .lvm button")[2]!.click();
     await until("About shows his pick", () => text("#talk .lvb .l1")[0] === "AboutQuill");
     await until("that Product's conversation is read", () => calls.some((call) => call.path === "/api/conversation" && call.query.get("product") === "quill"));
+    type(box(), "What can Quill do?");
     enter(box());
-    await until("his words are sent", () => said(calls).length === 1);
-    expect(said(calls)[0]!.body).toEqual({ product: "quill", text: "About which one?", about: "quill", at: "quill" });
+    await until("his words are sent", () => said(calls).length === 2);
+    expect(said(calls)[1]!.body).toEqual({ product: "quill", text: "What can Quill do?", about: "quill", at: "quill" });
   });
 
-  it("can start a Product from an empty portfolio without spending on Enter",async()=>{
-    const none=glance([],0);
-    const calls=quiet({"GET /api/place":()=>none});
-    render(<Held frame={none.frame} route={parse("/","")}/>,root);
-    type(box(),"Build a library");
+  it("keeps only the ten most recent replies in context and attaches a file just once", async () => {
+    const none = glance([], 0);
+    const calls = quiet({
+      "GET /api/place": () => none,
+      "POST /api/say": ({ body }) => ({ message: "Reply " + body?.text }),
+    });
+    render(<Held frame={none.frame} route={parse("/", "")} />, root);
+    const input = root.querySelector<HTMLInputElement>("#talk input[type=file]")!;
+    Object.defineProperty(input, "files", { value: [new File(["A shared library"], "notes.txt")] });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await until("file ready", () => !!root.querySelector("#talk .givefile b"));
+    const history = [];
+    for (let i = 0; i < 12; ++i) {
+      const words = "Question " + i;
+      type(box(), words);
+      enter(box());
+      await until("reply " + i, () => text("#conv .said")[i] === "Reply " + words);
+      expect(said(calls)[i]?.body).toEqual({
+        text: words, home: { scope: "products", history: history.slice(-10) },
+        ...(i === 0 ? { file_name: "notes.txt", file_text: "A shared library" } : {}),
+      });
+      history.push({ text: words, message: "Reply " + words });
+    }
+  });
+
+  it.each([false, true])("offers an explicit Product proposal for review before creation (bring %s)", async (bring) => {
+    const none = glance([], 0);
+    const calls = quiet({
+      "GET /api/place": () => none,
+      "POST /api/say": ({ body }) => body?.text === "A notebook"
+        ? { message: "Which kind?", } : { message: "Review this.", creation: { words: "An offline notebook", bring } },
+    });
+    render(<Held frame={none.frame} route={parse("/", "")} />, root);
+    type(box(), "A notebook");
     enter(box());
-    await until("new Product draft",()=>!!root.querySelector(".agentCreation textarea"));
-    expect(root.querySelector<HTMLTextAreaElement>(".agentCreation textarea")!.value).toBe("Build a library");
-    expect(calls.some(c=>c.path==="/api/make")).toBe(false);
-    expect(said(calls)).toEqual([]);
+    await until("follow-up requested", () => text("#conv .said")[0] === "Which kind?");
+    type(box(), "Offline");
+    enter(box());
+    await until("offer", () => !!root.querySelector("#conv button"));
+    expect(root.querySelector(".agentCreation")).toBeNull();
+    expect(said(calls)[1]?.body).toEqual({ text: "Offline", home: { scope: "products", history: [{ text: "A notebook", message: "Which kind?" }] } });
+    expect(text("#conv button")).toEqual([bring ? "Review import" : "Review new Product"]);
+    root.querySelector<HTMLButtonElement>("#conv button")!.click();
+    await until("review", () => !!root.querySelector(".agentCreation textarea"));
+    expect(root.querySelector<HTMLTextAreaElement>(".agentCreation textarea")!.value).toBe("An offline notebook");
+    expect(root.querySelector(".agentCreation .tools [aria-pressed=true]")?.textContent).toBe(bring ? "Bring in a Product" : "New Product");
+    expect(calls.some(c => c.path === "/api/make")).toBe(false);
   });
 });

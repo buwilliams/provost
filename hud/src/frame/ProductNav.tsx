@@ -1,3 +1,4 @@
+import { needsCount } from "../format";
 import { Mark } from "./Mark";
 import type { Frame } from "../api";
 import type { Route } from "../router";
@@ -19,6 +20,7 @@ export function destinations(base: string) {
 export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?: { count: number; attention: boolean } }) {
   const b = frame.banner;
   if (!b) return null;
+  const count = needsCount(b.needs);
   const items = destinations(withLine(b.product.href, { v: route.line ?? undefined }));
   const tab = new URLSearchParams(route.address.split("?")[1]?.split("#")[0]).get("tab");
   const editor = route.name === "configure" && isRecordTab(tab);
@@ -40,7 +42,7 @@ export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?
               ? "Runs"
               : ["history", "changed", "outside", "report"].includes(key || "")
                 ? "Activity"
-                : ["settings", "configure", "cost", "limits"].includes(key || "")
+                : ["settings", "delivery", "configure", "cost", "limits"].includes(key || "")
                   ? "Settings"
                   : "Overview";
   return (
@@ -48,7 +50,7 @@ export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?
       {Object.entries(items).map(([name, url]) => (
         <a class="destination" key={name} href={url} aria-current={name === active ? "page" : undefined}>
           {name}
-          {name === "Needs you" && b.needs.open > 0 ? " (" + b.needs.open + ")" : ""}
+          {name === "Needs you" && count > 0 ? " (" + count + ")" : ""}
         </a>
       ))}
       {key && key !== "product" && <Mark banner={b} zone={frame.zone} />}

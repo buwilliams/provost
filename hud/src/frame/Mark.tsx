@@ -80,10 +80,10 @@ function stoppedOf(banner: Banner, zone: string): MarkOf | null {
   switch (stopped.what) {
     case "halted":
       return stopped.from_start === true
-        ? { what: "not_started", word: "not started", href: product.href, title: "Paused by you" + since + ", from the start: no work has started. Resume starts it." + also }
-        : { what: "halted", word: "stopped", href: product.href, title: "Stopped by you" + since + ". Resume work from Overview." + also };
+        ? { what: "not_started", word: "not started", href: product.href, title: "Paused by you" + since + ", from the start. Choose Start on Overview when ready." + also }
+        : { what: "halted", word: "stopped", href: product.href, title: "Stopped by you" + since + ". Choose Start on Overview to continue." + also };
     case "paused":
-      return { what: "paused", word: "paused", href: product.href, title: "Paused by you" + since + ". Review the pause or resume work from Overview." + also };
+      return { what: "paused", word: "paused", href: product.href, title: "Paused by you" + since + ". Choose Start on Overview to continue." + also };
     case "product_cap":
       return { what: "product_cap", word: "stopped: budget", href: budgetHref(stopped.thing?.href ?? product.href), title: "Stopped: the budget" + of + " is reached. Raise it here." };
     case "stretch_limit":

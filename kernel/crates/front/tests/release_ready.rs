@@ -267,6 +267,13 @@ fn an_unreviewed_import_cannot_be_marked_met_by_the_clock() {
     world.owner("vetted", json!({"product":PRODUCT, "brought":true})).unwrap();
     world.tick(1_000);
     full(&world, &world.agent(PRODUCT), "FEA-1", true, true);
+    stays_open(&world);
+    let page = world.owner("place", json!({"product":PRODUCT, "deploy":true})).unwrap();
+    let tip = &page["page"]["delivery"]["tip"];
+    world.by(&world.agent(PRODUCT), "check record", json!({
+        "kind":"full", "name":"Release suite", "by":"suite", "bar":"prod",
+        "commit":tip, "complete":true, "passed":3
+    })).unwrap();
     settles(&world);
 }
 
@@ -308,4 +315,33 @@ fn a_promoted_product_variation_inherits_the_reopen_until_a_fresh_check() {
     let rows = world.front.read(PRODUCT, |store| Ok(store.record().copy().rows(line)?)).unwrap();
     assert_eq!(rows.release("REL-1").unwrap().state, ReleaseState::Met);
     assert_eq!(release(&world).state, ReleaseState::Open);
+}
+
+#[test]
+fn a_restart_cannot_freeze_a_release_from_a_cached_branch_without_checking_it() {
+    use std::sync::Arc;
+    for moved in [false, true] {
+        let (world, _) = world_with_stub();
+        let (remote, work) = remote_with_code(world.scratch.path());
+        git(&work, &["checkout", "-b", "work"]);
+        git(&work, &["push", "origin", "work"]);
+        let head = git(&work, &["rev-parse", "HEAD"]);
+        world.owner("make", json!({"kind":"product","name":"Almanac","remote":remote,"main_branch":"work"})).unwrap();
+        let agent = add_release(&world, 1);
+        ready(&world, &agent);
+        world.by(&agent, "check record", json!({
+            "kind":"full", "name":"Release suite", "by":"suite", "bar":"prod",
+            "commit":head, "complete":true, "passed":3
+        })).unwrap();
+        drop(world.front);
+        if moved {
+            git(&work, &["commit", "--allow-empty", "-m", "Untested work"]);
+            git(&work, &["push", "origin", "work"]);
+        }
+        let front = Arc::new(open(&world.scratch.path().join("home"), world.clock.clone(), |_| {}));
+        assert!(front.settle_releases(PRODUCT).unwrap().is_empty());
+        front.next_delivery_read().expect("the clock checks without a HUD")();
+        assert_eq!(front.settle_releases(PRODUCT).unwrap().len(), usize::from(!moved));
+        assert!(front.next_delivery_read().is_none());
+    }
 }

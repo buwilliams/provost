@@ -80,7 +80,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             let place = ask.thing.clone().filter(|thing| PLACES.contains(&thing.kind.as_str())).unwrap_or(product);
             let (settled_with, made_by) = match &words {
                 Some(words) => {
-                    let input = SayInput { text: words.clone(), about: Some(place.id.clone()), at: None, ask: Some(ask.id.clone()), pointed: None, outside: false };
+                    let input = SayInput { text: words.clone(), about: Some(place.id.clone()), at: None, ask: Some(ask.id.clone()), pointed: None, delivery: None, thrashing: false, view_run: None, outside: false };
                     let said = words::keep(draft, input, SayFrom::Hud)?;
                     words::reply_by_program(draft, &said.id, format!("Kept as your answer to {}. {}", ask.id, crate::runs::told(draft)?))?;
                     (words.clone(), Some(StandingWords { say: Some(said.id), text: words.clone(), said_ms: said.said_ms }))

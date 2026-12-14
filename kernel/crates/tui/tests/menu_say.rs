@@ -127,7 +127,7 @@ fn tab_is_offered_only_where_it_works() {
     // A new Product is available even when this portfolio has just one Product.
     walk.key(KeyCode::Tab);
     assert_eq!(walk.app.mode_name(), "typing");
-    walk.sees("About New Product");
+    walk.sees("About Products");
     walk.key(KeyCode::Tab);
     walk.sees("About Lantern");
     walk.key(KeyCode::Esc);
@@ -137,7 +137,7 @@ fn tab_is_offered_only_where_it_works() {
         assert!(walk.keys_line().contains("Tab"), "{}", walk.text());
         walk.key(KeyCode::Tab);
         assert_eq!(walk.app.mode_name(), "typing");
-        walk.sees("About New Product").sees_no("About Lantern");
+        walk.sees("About Products").sees_no("About Lantern");
         walk.keys("<<");
         assert_eq!(walk.way(), ["Products"]);
     }
@@ -180,10 +180,10 @@ fn on_the_first_screen_no_product_is_picked_for_him_and_enter_with_none_picked_s
     walk.key(KeyCode::Tab).holds();
     assert_eq!(walk.app.mode_name(), "typing");
     // As in the UI: with more than one Product none is chosen for him.
-    walk.sees("About New Product · Tab changes it").sees_no("About Lantern");
+    walk.sees("About Products · Tab changes it").sees_no("About Lantern");
     walk.type_text("hello");
     walk.key(KeyCode::Enter).holds();
-    walk.sees("New Product").sees("hello");
+    walk.sees("The default agent is unavailable").sees("hello");
     walk.key(KeyCode::Esc).holds();
     walk.key(KeyCode::Tab).holds();
     walk.sees("> hello");

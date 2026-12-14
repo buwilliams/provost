@@ -263,8 +263,9 @@ fn a_product_from_a_spec_is_formalized_with_no_study_and_worked_on_its_stand_in(
     assert!(!runs.iter().any(|run| run.kind == RunKind::Study), "a spec has nothing to study");
     assert!(runs.iter().any(|run| run.kind == RunKind::Coordinating && run.state == RunState::Finished), "{runs:#?}");
     let stand_in = world.front.home().work().join(&id).join("stand-in.git");
-    let on_main = git(&stand_in, &["ls-tree", "-r", "--name-only", "main"]);
-    assert!(on_main.contains("fake-FEA-1.txt"), "{on_main}");
+    let on_work = git(&stand_in, &["ls-tree", "-r", "--name-only", "provost-work"]);
+    assert!(on_work.contains("fake-FEA-1.txt"), "{on_work}");
+    assert!(git(&stand_in, &["for-each-ref", "--format=%(refname)", "refs/heads/main"]).is_empty(), "main awaits promotion");
 }
 
 /// A bare scratch repository holding the fixture on main, with its money stated in its notes: its git address.
@@ -365,4 +366,31 @@ fn a_work_branch_nothing_landed_on_goes_with_the_product_and_his_own_halt_holds_
     let deleted = world.owner("delete", json!({ "product": THIMBLE, "name": "thimble" })).expect("it is deleted");
     assert!(deleted["said"].as_str().unwrap().contains("is removed"), "{deleted}");
     assert_eq!(git(&bare, &["for-each-ref", "--format=%(refname) %(objectname)"]), before);
+}
+
+#[test]
+fn starting_paused_waits_for_explicit_start_before_study_or_formalizing() {
+    let mut world = world();
+    floors(&world);
+    let (_, address) = old_shape_bare(&world);
+    world.go();
+    for input in [
+        json!({"kind":"product","bring_in":true,"remote":address,"paused":true}),
+        json!({"kind":"product","words":"A tide table for one harbour.","paused":true}),
+    ] {
+        let made = world.owner("make", input).unwrap();
+        let id = made["product"]["id"].as_str().unwrap();
+        assert_eq!(made["paused"], true);
+        let page = world.owner("place", json!({"product":id})).unwrap();
+        assert_eq!(page["page"]["work"]["hold"], "paused");
+        world.tick(60_000);
+        std::thread::sleep(std::time::Duration::from_millis(350));
+        for run in runs_of(&world,id) {
+            assert_eq!(run.state, RunState::Waiting);
+            assert_eq!(world.front.gate(id,&run.id).unwrap(), Some(provost_front::model::WaitingFor::Pause));
+        }
+        world.owner("resume", json!({"product":id})).unwrap();
+        wait_for(&world,id,"to_vet");
+        assert!(runs_of(&world,id).iter().any(|r| r.kind == RunKind::Formalize && r.ended()));
+    }
 }

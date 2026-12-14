@@ -945,7 +945,7 @@ impl Page for Configure {
             if sub.is_empty() {
                 return Some(self.agent(cx, can));
             }
-            if matches!(sub, "edit" | "ask") {
+            if sub == "edit" {
                 return self.profile_editor.as_ref()?.screen(cx, sub);
             }
             let id = sub.strip_prefix("agent:at:")?;
@@ -1206,7 +1206,7 @@ impl Page for Configure {
     }
 
     fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, cx: &Cx) -> Vec<Effect> {
-        if tag.starts_with("agent/") && let Some(editor) = &mut self.profile_editor {
+        if (tag.starts_with("agent/") || tag == "home:review") && let Some(editor) = &mut self.profile_editor {
             return editor.answered(tag, answer, cx);
         }
         if let Some(effects) = self.add.answered(tag, &answer).or_else(|| self.docs.answered(tag, &answer)).or_else(|| self.delete.answered(tag, &answer)) {

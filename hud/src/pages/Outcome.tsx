@@ -3,9 +3,12 @@
 // The frame provides the navigation tabs.
 // Where the Outcome stands is three short words over its title, not a sentence under it.
 
+import { WorkControl } from "../parts/work";
 import { Collection } from "../parts/Collection";
 import { read } from "../api";
-import type { FeatureRow, Id, OutcomeRow, PlaceAt } from "../api";
+import type { AcceptanceCheck, FeatureRow, Id, OutcomeRow, PlaceAt } from "../api";
+import { stampOf } from "../format";
+import { useWordsAt } from "../frame/about";
 import { lineOf } from "../frame/page";
 import type { MenuAt, NavDef, PageDef, PageProps } from "../frame/page";
 import { DocSection } from "../parts/Doc";
@@ -15,6 +18,7 @@ import { useNew } from "../parts/NewThing";
 import { FeatureHead, FeatureLine, ofWords } from "../parts/rows";
 import { RunsCard } from "../parts/runs";
 import { Section } from "../parts/Section";
+import { openTalk } from "../parts/tell";
 import { pageUnder, withLine } from "../router";
 import type { Route } from "../router";
 
@@ -35,6 +39,26 @@ const ACHIEVED = "An Outcome is achieved when its latest acceptance test passes.
 /** Where it stands, in the small line over its title: "Outcome · not achieved yet · no acceptance test yet". How many Features are done is the fact of its Features tab. */
 function kindOf(row: OutcomeRow): string {
   return "Outcome \u00b7 " + (row.achieved ? "achieved" : "not achieved yet") + " \u00b7 " + TEST[row.test];
+}
+
+function Acceptance({ check, zone }: { check: AcceptanceCheck; zone: string }) {
+  const { passed_count, failed_count, not_measured } = check;
+  return (
+    <div class="acceptance">
+      <p><b>Latest acceptance check</b> · {check.name}</p>
+      {passed_count != null && failed_count != null && not_measured != null && (
+        <p>
+          {check.complete === false && <b>Partial check · </b>}
+          {passed_count} passed · {failed_count} failed · {not_measured} unmeasured
+        </p>
+      )}
+      <p class="fine">
+        {check.id} · {check.by} · {stampOf(check.at_ms, zone)}
+        {check.bar && " · " + check.bar.toUpperCase()}
+        {check.commit ? <> · commit <code title={check.commit}>{check.commit.slice(0, 9)}</code></> : check.complete != null && " · No commit recorded"}
+      </p>
+    </div>
+  );
 }
 
 interface Group {
@@ -63,6 +87,8 @@ export function byRelease(rows: FeatureRow[]): Group[] {
 
 function View(props: PageProps<At>) {
   const { frame, page } = props.data;
+  const intent = page.intent?.trim();
+  const picked = useWordsAt();
   const tab = tabOf(props.route.address, TABS);
   const product = frame.banner?.product ?? null;
   const needsHref = frame.banner?.needs.href ?? null;
@@ -72,6 +98,7 @@ function View(props: PageProps<At>) {
   return (
     <>
       <Head
+        right={page.control && product ? <WorkControl key={page.thing.id} control={page.control} product={product.id} thing={page.thing.id} line={lineOf(props.route)} locked={locked} again={props.again} /> : undefined}
         kind={<span title={ACHIEVED}>{page.acceptance && page.thing.test === "none" ? "Outcome · not achieved yet · acceptance unverified" : kindOf(page.thing)}</span>}
         id={page.thing.id}
         name={page.thing.name}
@@ -80,12 +107,9 @@ function View(props: PageProps<At>) {
       {tab === "outcome" && (
         <>
           <section class="evidence">
+            {intent && intent !== page.thing.name.trim() && <p class="purpose"><b>What you wanted</b> · {intent}</p>}
             <h2>{page.thing.achieved ? "Achieved" : page.thing.test === "failed" ? "Missed" : "Unverified"}</h2>
-            {page.acceptance && (
-              <p class="one">
-                <b>Latest evidence</b> · {page.acceptance.name}
-              </p>
-            )}
+            {page.acceptance && <Acceptance check={page.acceptance} zone={frame.zone} />}
             {page.thing.features_total > 0 && <p>{ofWords(page.thing.features_done, page.thing.features_total)} Features completed.</p>}
             {product && (
               <div class="tools">
@@ -97,10 +121,18 @@ function View(props: PageProps<At>) {
                 <a class="btn" href={historyHref(frame, page.thing.id) ?? undefined}>
                   View activity
                 </a>
-                {!locked && (
-                  <a class="btn" href={pageUnder(product.href, "outside")}>
-                    Add evidence
+                {page.acceptance?.run && (
+                  <a class="btn" href={pageUnder(product.href, "run/" + encodeURIComponent(page.acceptance.run))}>
+                    Open {page.acceptance.run}
                   </a>
+                )}
+                {!locked && (
+                  <button class="btn" type="button" title="Open the Provost Agent for this Outcome" onClick={() => {
+                    picked?.back();
+                    openTalk();
+                  }}>
+                    Add evidence
+                  </button>
                 )}
               </div>
             )}

@@ -66,10 +66,10 @@ describe("the word of the mark and where it leads", () => {
   });
 
   it("its hover says the whole of it, and the second thing that stops the work where there are two", () => {
-    expect(of({ stopped: stopped({ what: "paused", since_ms: T0 }) })!.title).toBe("Paused by you since 12:00. Review the pause or resume work from Overview.");
-    expect(of({ stopped: stopped({ what: "paused", since_ms: T0, also: "product_cap" }) })!.title).toBe("Paused by you since 12:00. Review the pause or resume work from Overview. Also: a budget is reached.");
-    expect(of({ stopped: stopped({ what: "halted", also: "due" }) })!.title).toBe("Stopped by you. Resume work from Overview. Also: a due date is reached.");
-    expect(of({ stopped: stopped({ what: "halted", from_start: true }) })!.title).toBe("Paused by you, from the start: no work has started. Resume starts it.");
+    expect(of({ stopped: stopped({ what: "paused", since_ms: T0 }) })!.title).toBe("Paused by you since 12:00. Choose Start on Overview to continue.");
+    expect(of({ stopped: stopped({ what: "paused", since_ms: T0, also: "product_cap" }) })!.title).toBe("Paused by you since 12:00. Choose Start on Overview to continue. Also: a budget is reached.");
+    expect(of({ stopped: stopped({ what: "halted", also: "due" }) })!.title).toBe("Stopped by you. Choose Start on Overview to continue. Also: a due date is reached.");
+    expect(of({ stopped: stopped({ what: "halted", from_start: true }) })!.title).toBe("Paused by you, from the start. Choose Start on Overview when ready.");
     expect(of({ stopped: stopped({ what: "due", thing: REL2 }) })!.title).toBe("Stopped: the due date of Shelves is reached. Move it here.");
     expect(of({ stopped: stopped({ what: "stretch_limit" }) })!.title).toBe("Stopped: your limit for this stretch is reached. Raise or lift it on Limits.");
     expect(of({ stopped: stopped({ what: "parked", thing: FEA12 }) })!.title).toBe("Parked: no agent works it, and nothing starts it again by itself. Set it building again here.");

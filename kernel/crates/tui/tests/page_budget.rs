@@ -158,7 +158,7 @@ fn a_spent_budget_is_said_by_the_box_with_where_it_is_raised_and_his_words_are_s
     // Its row on the first screen carries the mark its own line 2 does.
     walk.holds().sees(" 2 Lantern · !2 · stopped: budget");
     walk.keys("2").holds();
-    walk.sees("Budget reached.").sees("r Review budget").sees_no("u Pause");
+    walk.sees("Budget reached.").sees("r Review budget").sees("u Pause");
     assert!(!walk.lines()[1].starts_with("stopped: budget"), "{}", walk.text());
     walk.keys("r").sees(" 1 Lantern");
     walk.keys("<");

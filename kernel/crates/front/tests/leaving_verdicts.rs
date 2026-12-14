@@ -183,7 +183,9 @@ fn a_budget_reached_stops_the_work_tells_him_once_and_goes_on_when_he_raises_it(
     use provost_front::package::Again;
     let stopped_by = Some(provost_front::model::WaitingFor::ProductCap);
     let again = world.front.package_again(PEBBLE, &session, Again { started_before: true, stopped_by, resumed: false }).unwrap().text;
-    assert!(again.contains("### The budget was reached, and he has raised it") && !again.contains("### You were cut off") && !again.contains("paused"), "{again}");
+    // General instructions still protect paused work. The restart reason must be the budget alone.
+    assert!(again.contains("### The budget was reached, and he has raised it") && !again.contains("### You were cut off"), "{again}");
+    assert!(!again.contains("He paused the work") && !again.contains("He has paused the Product"), "{again}");
     assert!(again.contains("8000 cents"), "the budget itself is said beside what is left of it: {again}");
     // Its own session resumed, it holds the package it began with: it is handed why it stopped and where the
     // work stands, and no second copy of the rest.
@@ -373,7 +375,7 @@ fn what_is_left_holding_on_him_waits_on_you() {
 fn a_feature_whose_passes_do_not_shrink_is_named_as_thrashing() {
     let (world, _stub) = world_with_stub();
     gravel(&world);
-    let (_, its_own) = turn_at_work(&world, "gravel", "ready_work");
+    let (run, its_own) = turn_at_work(&world, "gravel", "ready_work");
     let found = |name: &str| id_of(&world.by(&its_own, "make", json!({ "kind": "task", "name": name, "features": ["FEA-1"] })).unwrap());
     let land = |pass: &str| world.by(&its_own, "loop land", json!({ "loop": pass })).unwrap();
     let thrashing = |world: &World| leaving(world, "gravel")["thrashing"].clone();
@@ -394,8 +396,27 @@ fn a_feature_whose_passes_do_not_shrink_is_named_as_thrashing() {
     land(&second);
     let said = thrashing(&world);
     assert_eq!(said["problem"], true);
-    assert_eq!(said["features"], json!([{ "feature": { "id": "FEA-1", "name": "A path of gravel", "href": "/p/gravel/f/FEA-1" }, "passes": [2, 2], "left": [2, 3], "open_tasks": 3 }]));
+    let link = json!({"id":run, "href":format!("/p/gravel/run/{run}")});
+    assert_eq!(said["features"], json!([{
+        "feature": { "id": "FEA-1", "name": "A path of gravel", "href": "/p/gravel/f/FEA-1" },
+        "passes": [2, 2], "left": [2, 3], "open_tasks": 3,
+        "recent": [
+            {"id":first, "at_ms":T0+60_000, "run":link, "made":2, "left":2},
+            {"id":second, "at_ms":T0+120_000, "run":link, "made":2, "left":3}
+        ]
+    }]));
+    assert!(said["reason"].as_str().unwrap().contains("rose from 2 to 3"));
+    assert!(said["reason"].as_str().unwrap().contains(&format!("{weeds} “Weeds come through”")));
+    assert!(!said["reason"].as_str().unwrap().contains("Stones too large"));
+    assert!(said["cause"].is_null());
     assert_eq!(leaving(&world, "gravel")["frame"]["banner"]["pace"]["last"]["convergence"], 0);
+    let warning = "/p/gravel?tab=needs&review=runs";
+    assert_eq!(read(&world, "place", json!({}))["page"]["products"][0]["banner"]["needs"]["thrashing"], warning);
+    let queue = read(&world, "needs", json!({"product": "gravel"}));
+    assert_eq!(queue["frame"]["banner"]["needs"]["thrashing"], warning);
+    assert_eq!(queue["thrashing"], said);
+    assert_eq!(world.by(&its_own, "needs", json!({})).unwrap()["thrashing"], said);
+    assert_eq!(queue["asks"], json!([]));
     // Done is refused while they are open.
     assert_eq!(world.by(&its_own, "feature status", json!({ "feature": "FEA-1", "to": "done" })).unwrap_err().detail.unwrap()["reason"], "open_tasks");
 
@@ -409,6 +430,9 @@ fn a_feature_whose_passes_do_not_shrink_is_named_as_thrashing() {
     let said = thrashing(&world);
     assert_eq!((&said["problem"], &said["features"], &said["open_tasks"]), (&json!(false), &json!([]), &json!(0)));
     assert_eq!(leaving(&world, "gravel")["frame"]["banner"]["pace"]["last"]["convergence"], -2);
+    let cleared = read(&world, "needs", json!({"product": "gravel"}));
+    assert!(cleared["frame"]["banner"]["needs"].get("thrashing").is_none());
+    assert_eq!(cleared["thrashing"]["reason"], "No repeated work detected.");
     let feature = read(&world, "place", json!({ "product": "gravel", "thing": "FEA-1" }));
     let passes: Vec<(u64, u64)> = feature["page"]["passes"].as_array().unwrap().iter().map(|pass| (pass["tasks_made"].as_u64().unwrap(), pass["tasks_open"].as_u64().unwrap())).collect();
     assert_eq!(passes, [(2, 0), (2, 0), (0, 0)]);
@@ -454,17 +478,41 @@ fn passes_that_leave_the_same_tasks_open_are_thrashing_and_the_brake_holds_the_n
     // The pass held at the one open Task: the Feature is not converging, and Leaving names it.
     let said = thrashing(&world);
     assert_eq!(said["problem"], true);
-    assert_eq!(said["features"], json!([{ "feature": { "id": "FEA-1", "name": "A path of gravel", "href": "/p/gravel/f/FEA-1" }, "passes": [1, 0], "left": [1, 1], "open_tasks": 1 }]));
+    let feature = &said["features"][0];
+    assert_eq!(feature["feature"]["id"], "FEA-1");
+    assert_eq!((&feature["passes"], &feature["left"], &feature["open_tasks"]), (&json!([1, 0]), &json!([1, 1]), &json!(1)));
+    let reason = said["reason"].as_str().unwrap();
+    assert!(reason.starts_with("Both recent passes on FEA-1 left 1 Task open."));
+    assert!(reason.contains("“Weeds come through” from the earlier pass is still open."));
     // The brake holds the next session, each longer than the last.
     let first_wait = leaving(&world, "gravel")["work"]["again_at_ms"].as_i64().expect("the next session waits");
     assert!(first_wait > world.front.now_ms(), "{first_wait}");
     again(2);
-    assert_eq!(thrashing(&world)["features"][0]["left"], json!([1, 1, 1]));
+    let evidence = thrashing(&world);
+    assert_eq!(evidence["features"][0]["left"], json!([1, 1, 1]));
+    let recent = evidence["features"][0]["recent"].as_array().unwrap();
+    assert_eq!(recent.len(), 2);
+    assert_eq!(recent[0]["run"]["id"], "RUN-2");
+    assert_eq!(recent[1]["run"]["id"], "RUN-3");
+    assert_eq!(evidence["idle_runs"], json!([
+        {"id":"RUN-3","href":"/p/gravel/run/RUN-3","at_ms":T0+183_000,"result":"The agent reported no work ready"},
+        {"id":"RUN-2","href":"/p/gravel/run/RUN-2","at_ms":T0+122_000,"result":"The agent reported no work ready"}
+    ]));
+    assert!(evidence["cause"].as_str().unwrap().contains("no work ready"));
     assert!(leaving(&world, "gravel")["work"]["again_at_ms"].as_i64().unwrap() - world.front.now_ms() > first_wait - world.front.now_ms() - 120_000);
     // Its agent package says so to the agent that takes it next.
     let (_, its_own) = turn_at_work(&world, "gravel", "ready_work");
     let (_, package) = take_feature(&world, &its_own, "FEA-1");
     assert!(package.contains("### What keeps going wrong\n\n- This Feature is not converging: its last two passes did not bring its open Tasks down"), "{package}");
+    let queue = || read(&world, "needs", json!({"product":"gravel"}));
+    // The stalled passes and the idle sessions are the same warning. A real
+    // question takes precedence and remains the only record to answer.
+    assert_eq!(queue()["frame"]["banner"]["needs"]["thrashing"], "/p/gravel?tab=needs&review=runs");
+    world.by(&its_own, "ask raise", json!({"kind":"thrashing", "holds":true, "thing":"FEA-1", "question":"Should we change direction?"})).unwrap();
+    let asked = queue();
+    assert!(asked["frame"]["banner"]["needs"].get("thrashing").is_none());
+    assert_eq!(asked["frame"]["banner"]["needs"]["open"], 1);
+    assert_eq!(asked["asks"].as_array().unwrap().len(), 1);
 }
 
 /// A Task he makes himself while a pass is open is his correction, and no finding of that pass: his own
@@ -480,6 +528,19 @@ fn a_task_he_makes_himself_is_not_counted_as_made_by_the_pass_that_is_open() {
     assert_eq!((world.json("gravel", "task", &his)["loop"].clone(), world.json("gravel", "task", &found)["loop"].clone()), (Value::Null, json!(pass)));
     let feature = read(&world, "place", json!({ "product": "gravel", "thing": "FEA-1" }));
     assert_eq!((&feature["page"]["passes"][0]["tasks_made"], &feature["page"]["thing"]["tasks_open"]), (&json!(1), &json!(2)));
+
+    // The next pass adds as many Tasks as the previous one, even though
+    // the total number open has fallen. Report the actual trigger.
+    world.by(&its_own, "loop land", json!({"loop":pass})).unwrap();
+    let (second, _) = take_feature(&world, &its_own, "FEA-1");
+    for task in [&his, &found] {
+        world.by(&its_own, "task finish", json!({"task": task, "result":"Done."})).unwrap();
+    }
+    world.by(&its_own, "make", json!({"kind":"task","name":"Smooth the edge","features":["FEA-1"]})).unwrap();
+    world.by(&its_own, "loop land", json!({"loop":second})).unwrap();
+    let evidence = &read(&world, "needs", json!({"product":"gravel"}))["thrashing"];
+    assert_eq!(evidence["features"][0]["left"], json!([2, 1]));
+    assert_eq!(evidence["reason"], "The last two passes on FEA-1 each added 1 Task. 1 Task remains open.");
 }
 
 /// A Task's page says which pass made it, however many passes have landed since: Pace keeps the last ten, and a
@@ -503,4 +564,51 @@ fn a_tasks_page_names_the_pass_that_made_it_when_that_pass_is_older_than_paces_l
     assert!(!pace.to_string().contains(&format!("\"{first}\"")), "the pass is no longer among Pace's last ten");
     let page = read(&world, "place", json!({ "product": "gravel", "thing": found }));
     assert_eq!((&page["page"]["loop"]["id"], page["page"]["loop"]["landed_ms"].is_i64(), &page["page"]["loop"]["tasks_made"]), (&json!(first), true, &json!(1)), "{}", page["page"]["loop"]);
+}
+
+#[test]
+fn two_failed_runs_explain_the_warning_only_on_their_own_variation() {
+    let (world, _stub) = world_with_stub();
+    gravel(&world);
+    let made = world.owner("make", json!({"product":"gravel", "kind":"variation", "words":"A curved path."})).unwrap();
+    let line = made["thing"]["n"].as_u64().unwrap();
+    let mut sessions = Vec::new();
+    for _ in 0..2 {
+        let id = id_of(&kernel(&world, "run start", json!({"product":"gravel", "line":line, "kind":"coordinating", "woke":"ready_work"})).unwrap());
+        start(&world, "gravel", &id);
+        world.tick(1_000);
+        world.front.run_ended("gravel", &id, RunHow::Crashed, None, Some("A detailed log belongs on the Run.".into())).unwrap();
+        sessions.push(id);
+    }
+    let queue = read(&world, "needs", json!({"product":"gravel","line":line}));
+    let evidence = &queue["thrashing"];
+    assert_eq!(queue["frame"]["banner"]["needs"]["thrashing"], format!("/p/gravel?tab=needs&review=runs&v={line}"));
+    assert_eq!(evidence["problem"], true);
+    assert_eq!(evidence["features"], json!([]));
+    assert_eq!(evidence["idle_sessions"], 2);
+    assert_eq!(evidence["idle_runs"][0]["href"], format!("/p/gravel/run/{}?v={line}",sessions[1]));
+    assert!(evidence["cause"].as_str().unwrap().contains("The agent crashed"));
+    assert_eq!(evidence["idle_runs"][0]["result"], "The agent crashed");
+    assert!(!evidence.to_string().contains("detailed log"));
+    assert_eq!(read(&world, "needs", json!({"product":"gravel"}))["thrashing"]["problem"], false);
+    let words = "Why are the agents repeating themselves?";
+    let say = world.owner("say", json!({"product":"gravel","line":line,"text":words,"thrashing":true})).unwrap();
+    assert_eq!(say["thing"]["text"], words);
+    let turn = world.front.make_turn_on_words("gravel", line as u32, say["id"].as_str().unwrap()).unwrap();
+    let package = world.front.package_for("gravel", &turn.id, false).unwrap().text;
+    assert!(package.contains("### Needs you") && package.contains(&evidence.to_string()), "{package}");
+
+    // A finished Run keeps this variation's question and answer in view, even with newer messages.
+    let agent = start(&world, "gravel", &turn.id);
+    let answer = "The last two agents crashed before finishing any work.";
+    world.by(&agent, "reply", json!({"text":answer,"intervention":"answer"})).unwrap();
+    world.front.run_ended("gravel", &turn.id, RunHow::Finished, None, None).unwrap();
+    world.owner("say", json!({"product":"gravel","line":line,"text":"And what about the path?"})).unwrap();
+    let detail = read(&world, "run", json!({"product":"gravel","run":turn.id,"after":500}));
+    let conversation = &detail["conversation"];
+    assert_eq!(conversation["line"], line);
+    assert_eq!(conversation["text"], words);
+    assert_eq!(conversation["turn"]["run"], turn.id);
+    assert_eq!(conversation["turn"]["state"], "answered");
+    assert_eq!(conversation["replies"].as_array().unwrap().last().unwrap()["text"], answer);
 }

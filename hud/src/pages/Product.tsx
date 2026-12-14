@@ -1,5 +1,8 @@
 import { Collection } from "../parts/Collection";
 import { Overview } from "./Overview";
+import { DeliveryDetail, deliveryTabs, isDelivery } from "./Delivery";
+import { DeliverySettings } from "./DeliverySettings";
+import { useEffect } from "preact/hooks";
 import { withLine, productTab, pageUnder, compareHref } from "../router";
 import type { Configure } from "../api";
 import { ApiError, read } from "../api";
@@ -40,7 +43,7 @@ type At = PlaceAt<"product"> & {
 const PAGE = "product";
 
 /** The tabs of a Product, the first first. */
-const TABS = ["product", "outcomes", "releases", "features", "runs", "deploy", "velocity", "pace", "estimate", "needs", "settings", "vision", "tasks"] as const;
+const TABS = ["product", "outcomes", "releases", "features", "runs", "deploy", "velocity", "pace", "estimate", "needs", "settings", "vision", "tasks", "delivery", "committed", ...deliveryTabs] as const;
 
 /** What a list's "+ New" needs of the Product it is made in. */
 interface Making {
@@ -113,7 +116,19 @@ function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making
 }
 function View(props: PageProps<At>) {
   const { frame, page } = props.data;
-  const tab = tabOf(props.route.address, TABS);
+  const requested = tabOf(props.route.address, TABS);
+  const tab = requested === "committed" ? "main" : requested;
+  // External pushes and local edits can happen without a Provost event.
+  useEffect(() => {
+    if (!page.delivery || (tab !== "product" && !isDelivery(tab))) return;
+    const refresh = () => { if (!document.hidden) props.again(); };
+    const timer = setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [tab, props.again, !!page.delivery]);
   const base = withLine(frame.banner?.product.href ?? "/p/" + encodeURIComponent(page.thing.id), { v: props.route.line ?? undefined });
   const configure = pageUnder(base, "configure");
   const config = (key: string) => productTab(configure, key);
@@ -131,10 +146,12 @@ function View(props: PageProps<At>) {
   const noRemote = page.bring !== null ? page.bring.one_machine : frame.banner?.record.state === "no_remote";
   return (
     <>
+      {isDelivery(tab) && <DeliveryDetail key={page.thing.id + tab} tab={tab} base={base} page={page} frame={frame} line={lineOf(props.route)} again={props.again} address={props.route.address} />}
+      {tab === "delivery" && <DeliverySettings key={page.thing.id} page={page} base={base} again={props.again} locked={making.locked} />}
       {tab === "product" && (
         <>
           <Overview again={props.again} page={page} frame={frame} line={lineOf(props.route)} measures={props.data.measures} />
-          {bringing !== null && (
+          {bringing !== null && (!page.control?.paused || page.work.hold_from_start || bringing.state === "could_not") && (
             <Section page={PAGE} name="bringing" title="Bringing it in" fact={bringWords(bringing.state)} loud={bringing.state === "could_not"}>
               <p class="bringing">
                 {bringWords(bringing.state)}.{" "}
@@ -176,6 +193,7 @@ function View(props: PageProps<At>) {
               <a href={config("stands")}>Standing instructions</a>
               <a href={config("documents")}>Documents</a>
               <a href={config("budget")}>Budget and dates</a>
+              <a href={productTab(base, "delivery")}>Delivery</a>
               <a href={compareHref(page.thing.id, null, lineOf(props.route))}>Compare variations</a>
             </div>
             <div class="prefs">
@@ -252,6 +270,7 @@ function View(props: PageProps<At>) {
           <div class="overviewHead">
             <h1>Runs</h1>
             <div class="tools">
+              {needs?.thrashing && <a class="btn sm" href={needs.thrashing}>Repeated work</a>}
               <a class="btn sm" href={pageUnder(base, "leaving")}>Work details</a>
               <OpenClaude product={page.thing.id} line={lineOf(props.route)} />
             </div>

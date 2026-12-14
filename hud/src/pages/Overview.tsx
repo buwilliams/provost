@@ -3,11 +3,12 @@ import { useState } from "preact/hooks";
 import type { Frame, ProductPage, Measures } from "../api";
 import { Figures } from "../parts/Figures";
 import { Mark, markOf } from "../frame/Mark";
-import { WorkStatus, overviewOf } from "../parts/work";
+import { WorkControl, WorkStatus, overviewOf } from "../parts/work";
 import { SeeOnDev } from "../parts/changes";
+import { DeliveryStrip, deliverySummary } from "./Delivery";
 
 import { withLine, productTab } from "../router";
-import { velocityFigure, minutes, estimateWords, standingWords } from "../format";
+import { needsCount, velocityFigure, minutes, estimateWords, standingWords } from "../format";
 
 export function Overview({ frame, page, measures, line, again }: { again: () => void; frame: Frame; page: ProductPage; measures?: Measures; line: number | null }) {
   const [copied, setCopied] = useState("");
@@ -24,7 +25,8 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
     ["Releases", releases.filter((r) => r.state === "met").length, releases.length, "met"],
   ];
   const { open, holding, to_vet } = b.needs;
-  const needs = [holding && holding + " holding up work", open > holding && open - holding + " can wait", to_vet && "Product interpretation ready"].filter(Boolean).join(" · ");
+  const count = needsCount(b.needs);
+  const needs = [holding && holding + " holding up work", open > holding && open - holding + " can wait", to_vet && "Product interpretation ready", b.needs.thrashing && "1 to review"].filter(Boolean).join(" · ");
   const copy = async () => {
     const summary = [
       page.thing.name,
@@ -33,6 +35,7 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
       "Pace · " + (b.pace.last ? minutes(b.pace.last.minutes) : "—"),
       "Estimate · " + (b.estimate.date ?? estimateWords(b.estimate).words),
       "Needs you · " + (needs || "Nothing pending"),
+      ...(page.delivery ? deliverySummary(page.delivery) : []),
     ].join("\n");
     try {
       await navigator.clipboard.writeText(summary);
@@ -56,11 +59,13 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
           <button class="btn sm" onClick={copy}>
             {copied === "Copied" ? "Copied" : "Copy summary"}
           </button>
+          <WorkControl control={page.control ?? { paused: page.work.overview?.action === "resume" || page.work.hold !== "none", inherited: null }}
+            product={page.thing.id} locked={b.record.read_only} again={again} />
         </div>
       </div>
       {copied && copied !== "Copied" && <textarea aria-label="Copy summary" readOnly value={copied} onFocus={(e) => e.currentTarget.select()} />}
       {page.thing.text && <p class="purpose">{page.thing.text}</p>}
-      <WorkStatus product={page.thing.id} base={base} work={page.work} readOnly={b.record.read_only} again={again} />
+      <WorkStatus base={base} work={page.work} count={count} />
       <div class="scoreboard">
         {totals.map(([title, n, total, verb]) => (
           <a class="metric" key={title} href={href(title.toLowerCase())}>
@@ -73,6 +78,7 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
         ))}
         <Figures banner={b} trend={measures?.trend ?? []} href={href} />
       </div>
+      {page.delivery && <DeliveryStrip delivery={page.delivery} base={base} />}
       {needs && overviewOf(page.work).action !== "needs" && (
         <div class="requestSummary">
           <div>
@@ -80,7 +86,7 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
             {needs}
           </div>
           <a class="btn p" href={href("needs")}>
-            Review ({open + (to_vet ? 1 : 0)}) →
+            Review ({count}) →
           </a>
         </div>
       )}

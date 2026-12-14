@@ -78,7 +78,7 @@ fn the_tui_is_walked_against_the_served_kernel_over_the_live_stream() {
     // A change made elsewhere reaches the screen that is drawn, by the stream, with no key pressed.
     scratch.his_ok(&cookie, "/api/pause", json!({ "product": product }));
     walk.waits_for("Paused by you.", 20);
-    walk.sees("r Resume").sees_no("u Pause");
+    walk.sees("r Start").sees_no("u Pause");
     scratch.his_ok(&cookie, "/api/resume", json!({ "product": product }));
     walk.waits_gone("Paused by you.", 20);
     walk.sees("u Pause");

@@ -244,7 +244,7 @@ fn item_line(number: usize, item: &Item, width: u16, roles: Roles) -> Line {
 /// The acts line: `u Pause · t Features · c Claude · d DEV`.
 fn acts_line(acts: &[LetterAct], width: u16, roles: Roles) -> Line {
     let mut bits: Vec<Bit> = Vec::new();
-    for (at, act) in acts.iter().take(4).enumerate() {
+    for (at, act) in acts.iter().filter(|act| act.summary.is_none()).take(4).enumerate() {
         if at > 0 {
             bits.push(muted(" · "));
         }
@@ -319,20 +319,29 @@ pub fn draw(area: Rect, buf: &mut Buffer, view: &View) -> Drawn {
                 foot.push(Line::plain(plain(&line), roles.refusal()));
             }
         }
-    } else if !screen.acts.is_empty() {
+    } else if screen.acts.iter().any(|act| act.summary.is_none()) {
         foot.push(acts_line(&screen.acts, width, roles));
     }
-    let fixed = top.len() + foot.len() + 1;
+    let mut fixed = top.len() + foot.len() + 1;
 
     // ---- what gives way ----
     // At most four lines; a link is never cut short (an address he must open whole), so the lines an
     // address takes are not counted among the four.
-    let folded = fold_all(&screen.says, width);
+    let mut folded = fold_all(&screen.says, width);
+    // Each shortcut gets one line. Its full value is readable on the screen it opens.
+    let before = folded.len();
+    for act in &screen.acts {
+        if let Some(value) = &act.summary {
+            let label = format!(" {} {} · ", act.letter.key(), act.short);
+            folded.push(vec![t(&label), muted(cut(value, width.saturating_sub(wide(&label))))]);
+        }
+    }
+    let summaries = folded.len() - before;
     let link_lines = folded.iter().filter(|line| line.iter().any(|bit| bit.link().is_some())).count();
-    let said = folded.len();
+    let mut said = folded.len();
     // A form has no page keys of its own (in a field n and p are text), so what it says is not capped at
     // four: it takes the room the window has, and gives way from its last line up like any other.
-    let says_most = if screen.form || matches!(screen.body, Body::Form { .. }) { said } else { SAYS_MOST + link_lines };
+    let says_most = if screen.form || matches!(screen.body, Body::Form { .. }) { said } else { SAYS_MOST + link_lines + summaries };
     let mut says = capped(folded.clone(), says_most, width);
     // A refusal is the kernel's own words for what he just did: up to four lines of it, and the last to give way.
     let mut refusal: Vec<Line> = match &screen.refusal {
@@ -364,8 +373,17 @@ pub fn draw(area: Rect, buf: &mut Buffer, view: &View) -> Drawn {
         let unders = body.rows.iter().filter(|(_, item)| item.under.is_some()).count();
         // The blank line and the lines under items give way before any word does, as they always did.
         let least = fixed + refused + total;
-        let fits_capped = said <= SAYS_MOST + link_lines && least + said <= height;
+        let fits_capped = said <= says_most && least + said <= height;
         let items_fit = least + 2 <= height;
+        // In a short window n and p already page the numbered items. Keep each summary reachable
+        // by naming its shortcut in the footer even where its value has to give way.
+        if !items_fit && summaries > 0 {
+            let keys = screen.acts.iter().filter(|act| act.summary.is_some()).map(|act| format!("{} {}", act.letter.key(), act.short)).collect::<Vec<_>>();
+            foot.insert(0, Line::plain(keys.join(" "), roles.plain_style()).cut(width));
+            fixed += 1;
+            says.truncate(before);
+            said = before;
+        }
         if !fits_capped && items_fit {
             text = Some((folded.clone(), false));
             says.clear();

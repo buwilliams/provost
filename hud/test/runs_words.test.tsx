@@ -17,6 +17,7 @@ import { Whole } from "./draw_support";
 import { T0, banner, glance, productsRow } from "./frame_made_up";
 import { check, feature, featurePlace, kernel, productPlace, task, taskPlace } from "./pages_made_up";
 import { DEV, agentPackage, commit, ended, event, run, runRead, work } from "./runs_made_up";
+import { reply, say } from "./speak_made_up";
 
 let root: HTMLElement;
 beforeEach(() => {
@@ -151,14 +152,14 @@ describe("a Product's work, in one sentence", () => {
     expect(text("section.sec#work .sech")).toEqual(["Current work · 2 running"]);
     const here = (data: ReturnType<typeof productPlace>) => {
       render(<productPage.View data={data} route={parse("/p/lantern", "")} again={nothing} />, root);
-      return text(".workStatus button");
+      return text(".scopeControl button");
     };
     // While runs are going he can stop them; waking is offered when nothing is.
     expect(here(going)).toEqual(["Pause"]);
     const held = productPlace({ work: work({ hold: "halted", hold_since_ms: T0 }) });
     render(<Whole def={productPage} data={held} route={parse("/p/lantern", "?tab=runs")} />, root);
     expect(text("dl.workstrip .wf.loud")).toEqual(["Stoppedby you since 12:00"]);
-    expect(here(held)).toEqual(["Resume"]);
+    expect(here(held)).toEqual(["Start"]);
   });
 
   it("puts each fact of the old sentence in a figure of its own: starting, the next session, sessions that settled nothing, parked Features, a silent machine, a failed push", () => {
@@ -561,6 +562,41 @@ describe("a run's page", () => {
     expect(text("section.sec .secb p.fine")).toEqual(["It has not started, so it has been handed nothing yet."]);
     render(<Whole def={runPage} data={none} route={parse("/p/lantern/run/RUN-8", "?tab=commands")} again={nothing} />, root);
     expect(text("section.sec .secb p.fine")).toEqual(["Nothing has come from it yet."]);
+  });
+
+  it("shows the saved exchange first, and an older read cannot erase a reply", () => {
+    const route = parse("/p/lantern/run/RUN-7", "");
+    const turn = { run: "RUN-7", href: route.address };
+    const kind = { kind: "conversation" as const, task: null, role: null };
+    const message = say(3, { text: "Why is this repeating?", focus: "Repeated work", turn: { ...turn, state: "working" } });
+    const waiting = runRead({ run: run(7, kind), conversation: message });
+    const drawRun = (data: typeof waiting) => render(<Whole def={runPage} data={data} route={route} again={nothing} />, root);
+    drawRun(waiting);
+    expect(text(".runExchange p")).toEqual([message.text, "Waiting for the Provost Agent to reply…"]);
+    const notice = reply(1, { by: "program", text: "The first attempt stopped." });
+    const answer = reply(2, { text: "The same <check> ran twice.\nThe second attempt passed.", will: "I’ll leave the work running." });
+    const done = runRead({
+      frame: { ...waiting.frame, change: 151 },
+      run: ended(7, "turn", kind),
+      conversation: { ...message, turn: { ...turn, state: "answered" }, replies: [notice, answer] },
+    });
+    drawRun(done);
+    drawRun({ ...waiting });
+    expect(text(".hd .kind")).toEqual(["Run · Provost Agent"]);
+    expect(text(".hd h1")[0]).toContain("About Repeated work");
+    expect(root.querySelector("section.sec")?.getAttribute("data-section")).toBe("conversation");
+    expect(text(".runExchange b")).toEqual(["You", "Provost Agent"]);
+    expect(text(".runExchange p")).toEqual([message.text, clean(answer.text), answer.will]);
+    expect(root.querySelector(".runExchange check")).toBeNull();
+    expect(root.querySelector("#committed, #checks, #dev")).toBeNull();
+    expect(root.querySelector("dl.runfacts")).not.toBeNull();
+  });
+
+  it("distinguishes a program notice from a recorded Agent answer", () => {
+    const message = say(1, { replies: [reply(1, { by: "program", text: "The attempt stopped." })] });
+    const data = runRead({ run: ended(7, "turn", { kind: "conversation", task: null, role: null }), conversation: message });
+    render(<Whole def={runPage} data={data} route={parse("/p/lantern/run/RUN-7", "")} again={nothing} />, root);
+    expect(text(".runExchange p")).toEqual([message.text, "The attempt stopped.", "This Run ended without an Agent reply."]);
   });
 
   it("says how a coordinating turn was woken and what an ended run's note was", () => {

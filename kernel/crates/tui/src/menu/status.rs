@@ -77,12 +77,12 @@ pub fn cells(banner: &Value) -> Vec<Cell> {
     });
 
     let needs = banner.at("needs");
-    let (open, holding) = (needs.i("open"), needs.i("holding"));
+    let (open, holding) = (crate::words::format::needs_count(needs), needs.i("holding"));
     // What Provost made of a Product from a spec, or brought in, waits for him: said here, though it is no ask.
     let asks = need_words(open, holding);
     let words = match needs.text("to_vet") {
         None => asks,
-        Some(_) if open == 0 => "1 to confirm".to_owned(),
+        Some(_) if open == 1 => "1 to confirm".to_owned(),
         Some(_) => format!("1 to confirm · {asks}"),
     };
     all.push(Cell { head: "Needs you".to_owned(), figure: open.to_string(), words, dim: false, loud: holding > 0 });
@@ -155,7 +155,7 @@ pub fn product_line(frame: &Value, zone: &str, live: bool, width: u16, overview:
         said.push((vec![muted("P "), t(all[2].figure.clone())], What::Pace));
         said.push((vec![muted("E "), t(all[3].figure.clone())], What::Estimate));
     }
-    let (words, is_loud) = needs_said(needs.i("open"), needs.i("holding"));
+    let (words, is_loud) = needs_said(crate::words::format::needs_count(needs), needs.i("holding"));
     said.push((vec![if is_loud { loud(words) } else { t(words) }], What::Must));
     if needs.text("to_vet").is_some() {
         said.push((vec![t("1 to confirm")], What::Confirm));
@@ -212,8 +212,9 @@ impl Glance {
     /// From the glance's page (`place` with no Product).
     pub fn of(page: &Value) -> Glance {
         let products = page.list("products");
-        let needs = |field: &str| products.iter().map(|product| product.at("banner").at("needs").i(field)).sum();
-        Glance { products: products.len() as i64 + page.list("shut").len() as i64, running: page.i("running"), open: needs("open"), holding: needs("holding") }
+        let open = products.iter().map(|product| crate::words::format::needs_count(product.at("banner").at("needs"))).sum();
+        let holding = products.iter().map(|product| product.at("banner").at("needs").i("holding")).sum();
+        Glance { products: products.len() as i64 + page.list("shut").len() as i64, running: page.i("running"), open, holding }
     }
 }
 
@@ -284,7 +285,7 @@ mod tests {
         held["banner"]["record"] = json!({ "state": "waiting", "pushed_change": 1, "pushed_ms": 0, "waiting": 9 });
         let said = plain(&product(&held, "UTC", false, 30));
         assert!(said.starts_with("! not live · paused · "), "{said}");
-        assert!(plain(&product(&held, "UTC", false, 60)).ends_with(" · 0 need you · 1 to confirm"), "{said}");
+        assert!(plain(&product(&held, "UTC", false, 60)).ends_with(" · 1 need you · 1 to confirm"), "{said}");
         // A variation in view is named on line 2 of every screen under it, and is never dropped.
         let mut varied = lantern();
         varied["in_view"] = json!({ "n": 3, "main": false, "letter": "B" });
@@ -304,10 +305,10 @@ mod tests {
         worst["banner"]["stopped"] = json!({ "what": "stretch_limit", "thing": null, "since_ms": null });
         worst["banner"]["record"] = json!({ "state": "cannot_reach", "pushed_change": 1, "pushed_ms": 0, "waiting": 3 });
         worst["banner"]["needs"] = json!({ "open": 12, "holding": 2, "to_vet": "/p/lantern/brought" });
-        assert_eq!(plain(&product(&worst, "UTC", true, 76)), "variation B · record: unreachable · stopped: your limit · !12 · 1 to confirm");
-        assert_eq!(plain(&product(&worst, "UTC", true, 60)), "variation B · record · your limit · !12 · 1 to confirm");
-        assert_eq!(plain(&product(&worst, "UTC", true, 45)), "variation B · record · your limit · !12");
-        assert_eq!(plain(&product(&worst, "UTC", false, 45)), "! not live · B · record · your limit · !12");
+        assert_eq!(plain(&product(&worst, "UTC", true, 76)), "variation B · record: unreachable · stopped: your limit · !13 · 1 to confirm");
+        assert_eq!(plain(&product(&worst, "UTC", true, 60)), "variation B · record · your limit · !13 · 1 to confirm");
+        assert_eq!(plain(&product(&worst, "UTC", true, 45)), "variation B · record · your limit · !13");
+        assert_eq!(plain(&product(&worst, "UTC", false, 45)), "! not live · B · record · your limit · !13");
         let none = json!({ "banner": { "product": { "name": "Quill" }, "velocity": {}, "pace": {}, "estimate": { "state": "none" }, "needs": { "open": 0, "holding": 0 }, "record": { "state": "stored", "pushed_change": 1, "pushed_ms": 0 } } });
         assert_eq!(plain(&product(&none, "UTC", true, 45)), "V no figures yet · 0 need you");
     }

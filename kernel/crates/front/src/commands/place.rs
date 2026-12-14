@@ -13,7 +13,7 @@ use crate::path::{Call, Front, Shut};
 use crate::refusal::Refusal;
 use crate::runs::{RunRow, RunRows, Work};
 use provost_model::measures::TrendPoint;
-use provost_model::{kind, kind_of_id, Id, LineState, Run, RunKind};
+use provost_model::{kind, kind_of_id, Check, Id, LineState, Run, RunKind};
 use provost_store::ProductStore;
 use serde::Serialize;
 use serde_json::Value;
@@ -112,6 +112,7 @@ struct ProductThing {
 
 #[derive(Serialize)]
 struct ProductPage {
+    control: crate::planning::Control,
     thing: ProductThing,
     lines: Vec<LineRow>,
     outcomes: Vec<OutcomeRow>,
@@ -122,6 +123,9 @@ struct ProductPage {
     work: Work,
     /// The line in view: every unattended run not ended, then the five newest ended.
     runs: Vec<RunRow>,
+    /// What is being worked on, committed, and served. Local checkout details are the owner's only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    delivery: Option<Box<crate::delivery::Delivery>>,
     /// His open terminals in this Product.
     terminals: Vec<RunRow>,
     /// What Provost is doing with, or made of, a Product started from a spec or brought in.
@@ -133,7 +137,8 @@ struct ProductPage {
 
 #[derive(Serialize)]
 struct OutcomePage {
-    acceptance: Option<CheckRow>,
+    control: crate::planning::Control,
+    acceptance: Option<Acceptance>,
     intent: Option<String>,
     thing: OutcomeRow,
     lines: Vec<LineRow>,
@@ -141,8 +146,38 @@ struct OutcomePage {
     doc: Option<DocOut>,
 }
 
+/// Keep the evidence behind an Outcome's result on its detail page.
+#[derive(Serialize)]
+struct Acceptance {
+    #[serde(flatten)]
+    check: CheckRow,
+    complete: bool,
+    passed_count: u32,
+    failed_count: u32,
+    not_measured: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    run: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    commit: Option<String>,
+}
+
+impl From<&Check> for Acceptance {
+    fn from(check: &Check) -> Self {
+        Self {
+            check: CheckRow::from(check),
+            complete: check.complete,
+            passed_count: check.passed,
+            failed_count: check.failed,
+            not_measured: check.not_measured,
+            run: check.run.clone(),
+            commit: check.commit.clone(),
+        }
+    }
+}
+
 #[derive(Serialize)]
 struct ReleasePage {
+    control: crate::planning::Control,
     thing: ReleaseRow,
     #[serde(skip_serializing_if = "Option::is_none")]
     open_reason: Option<String>,
@@ -154,6 +189,7 @@ struct ReleasePage {
 
 #[derive(Serialize)]
 struct FeaturePage {
+    control: crate::planning::Control,
     thing: FeatureRow,
     outcome: Option<Link>,
     release: Option<Link>,
@@ -226,7 +262,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             front.read(product, |store| {
                 let seen = Seen::now(front, store, call.line())?;
                 let runs = front.run_rows(store, &seen)?;
-                let mut place = one_stop(front, store, &seen, &runs, thing, call.text("f"))?;
+                let mut place = one_stop(front, store, &seen, &runs, thing, call.text("f"), call.caller == crate::Caller::Owner)?;
                 if deploy && let Page::Product(page) = &mut place.page {
                     page.deploy = Some(Box::new(crate::deploy::block(store, &seen)?));
                 }
@@ -297,14 +333,16 @@ fn all_products(front: &Front) -> Result<Place, Refusal> {
     Ok(Place { frame: frame_of_all(front), stop: "products", page: Page::Products(ProductsPage { agents, profiles, holding, running, products, shut: front.shut() }), compare: None })
 }
 
-fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, thing: Option<&str>, came_by: Option<&str>) -> Result<Place, Refusal> {
+fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, thing: Option<&str>, came_by: Option<&str>, owner: bool) -> Result<Place, Refusal> {
     let rows = &seen.rows;
     if came_by.is_some() && !matches!(thing.and_then(kind_of_id), Some(kind::TASK | kind::FINDING)) {
         return Err(Refusal::invalid("f", "\"f\" is the Feature he came to a Task by; it goes with a Task"));
     }
     let Some(id) = thing else {
         let product = &rows.product;
+        let delivery = owner.then(|| Box::new(front.delivery(store, seen, runs)));
         let page = ProductPage {
+            control: crate::planning::control(seen, None),
             thing: ProductThing {
                 id: product.id.clone(),
                 name: product.name.clone(),
@@ -317,8 +355,9 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
             releases: rows.releases.iter().map(|release| seen.release_row(release)).collect(),
             features: seen.feature_rows(rows.features.iter()),
             doc: seen.doc("vision.md"),
-            work: runs.work(),
+            work: runs.work_with_branch(delivery.as_ref().and_then(|d| d.branch.as_deref())),
             runs: runs.rows_of_line()?,
+            delivery,
             terminals: runs.terminals()?,
             bring: crate::bring::shown(front, store, seen)?.map(Box::new),
             deploy: None,
@@ -330,7 +369,8 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
         Some(kind::OUTCOME) => {
             let outcome = rows.outcome(id).ok_or_else(not_here)?;
             let page = OutcomePage {
-                acceptance: rows.latest_acceptance(id, seen.now_ms).map(CheckRow::from),
+                control: crate::planning::control(seen, Some(id)),
+                acceptance: rows.latest_acceptance(id, seen.now_ms).map(Acceptance::from),
                 intent: outcome.text.clone(),
                 thing: seen.outcome_row(outcome),
                 lines: seen.lines_of(kind::OUTCOME, id),
@@ -342,9 +382,10 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
         Some(kind::RELEASE) => {
             let release = rows.release(id).ok_or_else(not_here)?;
             let page = ReleasePage {
+                control: crate::planning::control(seen, Some(id)),
                 thing: seen.release_row(release),
                 open_reason: if release.state == provost_model::ReleaseState::Open {
-                    crate::release::open_reason(store, rows, &seen.runs, seen.line, seen.now_ms, id)?
+                    crate::release::open_reason(store, rows, &seen.runs, seen.line, seen.now_ms, id, || seen.vet.stale)?
                 } else {
                     None
                 },
@@ -357,6 +398,7 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
         Some(kind::FEATURE) => {
             let feature = rows.feature(id).ok_or_else(not_here)?;
             let page = FeaturePage {
+                control: crate::planning::control(seen, Some(id)),
                 thing: seen.feature_row(feature),
                 outcome: feature.outcome.as_deref().and_then(|outcome| seen.link(kind::OUTCOME, outcome)),
                 release: feature.release.as_deref().and_then(|release| seen.link(kind::RELEASE, release)),

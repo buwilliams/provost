@@ -3,15 +3,11 @@
 use crate::json::J;
 use serde_json::Value;
 
-/// What he should not have to look for about a Product's unattended work, each in a few words, for the mark on
-/// its row and on "Runs and sessions": sessions that settle nothing, a machine not heard from, landed work that
-/// would not push (`hud/src/pages/Products.tsx`, loudWords). `stopped`: a mark already says the work is stopped
-/// or held; sessions settle nothing while it is, so that is not said a second time beside the mark. Empty where
-/// there is none. The sentence these stood in is gone (item 262).
-pub fn work_loud(work: &Value, stopped: bool) -> Vec<&'static str> {
+/// Show idle sessions in Run details only. Products already count them in Needs you.
+pub fn work_loud(work: &Value, hide_idle: bool) -> Vec<&'static str> {
     let machine = work.at("machine");
     let mut said = Vec::new();
-    if work.at("owed").i("idle_sessions") >= 2 && !stopped {
+    if work.at("owed").i("idle_sessions") >= 2 && !hide_idle {
         said.push("sessions settle nothing");
     }
     if !machine.is_null() && !machine.b("here") && machine.s("state") != "heard" {

@@ -68,16 +68,25 @@ fn numbered(walk: &Walk) -> Vec<(char, String)> {
         .collect()
 }
 
-/// The letters of the acts line: the line above the keys line, where it is one.
+/// The letters on the Product summaries and the acts line above the keys.
 fn letters(walk: &Walk) -> Vec<char> {
     let lines: Vec<String> = walk.lines().into_iter().filter(|line| !line.is_empty()).collect();
+    let mut letters = Vec::new();
+    for prefix in [" w Working · ", " m Main · ", " v DEV · ", " o Production · "] {
+        if lines.iter().any(|line| line.starts_with(prefix)) {
+            letters.push(prefix.chars().nth(1).unwrap());
+        }
+    }
     let Some(acts) = lines.len().checked_sub(2).and_then(|at| lines.get(at)) else { return Vec::new() };
     let parts: Vec<&str> = acts.split(" · ").collect();
     let are_acts = parts.iter().all(|part| {
         let mut letters = part.chars();
         matches!((letters.next(), letters.next()), (Some(letter), Some(' ')) if "abcdfmrstuwx".contains(letter))
     });
-    if are_acts { parts.iter().filter_map(|part| part.chars().next()).collect() } else { Vec::new() }
+    if are_acts {
+        letters.extend(parts.iter().filter_map(|part| part.chars().next()));
+    }
+    letters
 }
 
 /// Back to the level he was on: one Esc for each name that was added, and each takes exactly one off.

@@ -33,6 +33,7 @@ use crate::json::J;
 use crate::parts::doc::Doc;
 use crate::parts::lines::{self, Lines};
 use crate::parts::newthing::NewThing;
+use crate::parts::work::Scope;
 use crate::parts::openclaude::OpenClaude;
 use crate::parts::runs::Runs;
 use crate::parts::{head, rows};
@@ -43,6 +44,7 @@ use crate::words::frame as words;
 use serde_json::{json, Value};
 
 pub struct Feature {
+    work: Scope,
     lines: Lines,
     add: NewThing,
     doc: Doc,
@@ -54,7 +56,7 @@ pub struct Feature {
 
 pub fn page(place: &Place) -> Box<dyn Page> {
     let add = NewThing::new("task", json!({ "features": [place.thing.clone().unwrap_or_default()] }));
-    Box::new(Feature { lines: Lines::default(), add, doc: Doc::default(), claude: OpenClaude::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()), again_busy: false, again_failure: None })
+    Box::new(Feature { work: Scope::default(), lines: Lines::default(), add, doc: Doc::default(), claude: OpenClaude::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()), again_busy: false, again_failure: None })
 }
 
 fn check_words(check: &str) -> &'static str {
@@ -186,7 +188,7 @@ impl Feature {
             screen = screen.act(LetterAct::new(Letter::B, "Build", Press::act("Set it building again", "again").off(self.again_busy)).confirm("Set it building again: set this Feature building again; Provost starts a session for it."));
         }
         let refusal = self.again_failure.clone().or(self.claude.refused().map(str::to_owned));
-        screen.refused(refusal.as_ref())
+        self.work.on_menu(screen.refused(refusal.as_ref()), cx)
     }
 
     /// Its Tasks: open first, then finished and dropped. With a variation of this Feature in view, what the
@@ -282,6 +284,7 @@ impl Page for Feature {
     }
 
     fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
+        if let Some(effects) = self.work.press(act, cx) { return effects; }
         let page = cx.data.at("page");
         let Some((product, _)) = product_of(cx.frame) else { return Vec::new() };
         let thing = page.at("thing").text("id");
@@ -309,6 +312,7 @@ impl Page for Feature {
     }
 
     fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, cx: &Cx) -> Vec<Effect> {
+        if let Some(effects) = self.work.answered(tag, &answer) { return effects; }
         let page = cx.data.at("page");
         let product = product_of(cx.frame).map_or("", |product| product.0);
         if tag == "again" {

@@ -5,7 +5,7 @@
 //! it and decide.
 
 use crate::frame::{At, AskRow, Frame, Seen, ThingLink};
-use crate::list::{opt, CommandKind, CommandSpec, FieldType, Who, PRODUCT};
+use crate::list::{opt, CommandKind, CommandSpec, FieldType, Who, LINE, PRODUCT};
 use crate::path::{Call, Front};
 use crate::refusal::{Code, Refusal};
 use crate::words::{self, SayRow};
@@ -21,7 +21,7 @@ inventory::submit! {
         kind: CommandKind::Reads,
         built: true,
         fields: &[
-            PRODUCT,
+            PRODUCT, LINE,
             opt("ask", FieldType::Id, "one ask: its detail is given too"),
         ],
         about: "What needs him: the asks, those that hold work first; what ran on a default, for him to confirm.",
@@ -76,6 +76,7 @@ struct NeedDetail {
 struct Needs {
     frame: Frame,
     asks: Vec<AskRow>,
+    thrashing: super::leaving::Thrashing,
     vet: Vet,
     #[serde(skip_serializing_if = "Option::is_none")]
     detail: Option<NeedDetail>,
@@ -169,6 +170,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         defaults.sort_by_key(|ask| newest_first(ask));
         Ok(Needs {
             frame: seen.frame(&At::Product),
+            thrashing: seen.thrashing().clone(),
             asks: listed.into_iter().map(|(_, ask)| seen.ask_row(ask)).collect(),
             vet: Vet {
                 defaults: defaults.into_iter().map(|ask| seen.ask_row(ask)).collect(),

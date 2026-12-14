@@ -125,10 +125,15 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
     let product = place(&world, None);
     assert_keys("place", &product, &["frame", "stop", "page"]);
     assert_frame(&product["frame"]);
-    assert_keys("product", &product["page"], &["thing", "lines", "outcomes", "releases", "features", "doc", "work", "runs", "terminals", "bring"]);
+    assert_keys("product", &product["page"], &["control", "thing", "lines", "outcomes", "releases", "features", "doc", "work", "runs", "terminals", "bring", "delivery"]);
+    assert_keys("delivery", &product["page"]["delivery"], &[
+        "working", "committed", "dev", "production", "active", "branch", "base", "tip", "base_tip", "ahead", "behind", "last_seen", "compare_url",
+        "commits", "changes_href", "workspaces", "dev_version", "not_on_dev", "production_check",
+        "main", "primary", "verified_main", "main_tip", "automatic", "can_promote", "reason", "destinations",
+    ]);
     // With `deploy`, the same page and one key more: the three bars, DEV and the machines, for the Deploy tab.
     let with_bars = read(&world, "place", json!({ "product": "lantern", "deploy": true }));
-    assert_keys("product, with its bars", &with_bars["page"], &["thing", "lines", "outcomes", "releases", "features", "doc", "work", "runs", "terminals", "bring", "deploy"]);
+    assert_keys("product, with its bars", &with_bars["page"], &["control", "thing", "lines", "outcomes", "releases", "features", "doc", "work", "runs", "terminals", "bring", "delivery", "deploy"]);
     assert_keys("deploy", &with_bars["page"]["deploy"], &["line", "bars", "landed", "coming", "no_bar", "dev", "not_on_dev", "marks", "machines"]);
     assert_keys("deploy.line", &with_bars["page"]["deploy"]["line"], &["n", "main", "branch", "apart_from"]);
     assert_each("deploy.bars", &with_bars["page"]["deploy"]["bars"], &["bar", "question", "asks", "red", "own", "standing", "commit", "short", "at_ms", "checks", "pass", "since"]);
@@ -147,7 +152,7 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
 
     let outcome = place(&world, Some("OUT-2"));
     assert_frame(&outcome["frame"]);
-    assert_keys("outcome", &outcome["page"], &["thing", "lines", "features", "doc", "intent", "acceptance"]);
+    assert_keys("outcome", &outcome["page"], &["control", "thing", "lines", "features", "doc", "intent", "acceptance"]);
     assert_keys("outcome.thing", &outcome["page"]["thing"], &OUTCOME_ROW);
     assert_each("outcome.lines", &outcome["page"]["lines"], &LINE_ROW);
     assert_each("outcome.features", &outcome["page"]["features"], &FEATURE_ROW);
@@ -155,13 +160,13 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
 
     let release = place(&world, Some("REL-2"));
     assert_frame(&release["frame"]);
-    assert_keys("release", &release["page"], &["thing", "features", "doc", "velocity", "open_reason"]);
+    assert_keys("release", &release["page"], &["control", "thing", "features", "doc", "velocity", "open_reason"]);
     assert_keys("release.thing", &release["page"]["thing"], &RELEASE_ROW);
     assert_each("release.features", &release["page"]["features"], &FEATURE_ROW);
 
     let feature = place(&world, Some("FEA-7"));
     assert_frame(&feature["frame"]);
-    assert_keys("feature", &feature["page"], &["thing", "outcome", "release", "lines", "tasks", "passes", "checks", "doc", "runs"]);
+    assert_keys("feature", &feature["page"], &["control", "thing", "outcome", "release", "lines", "tasks", "passes", "checks", "doc", "runs"]);
     assert_keys("feature.thing", &feature["page"]["thing"], &FEATURE_ROW);
     assert_keys("feature.outcome", &feature["page"]["outcome"], &LINK);
     assert_keys("feature.release", &feature["page"]["release"], &LINK);
@@ -190,7 +195,7 @@ fn the_other_reads_answer_in_the_contracts_shapes() {
     let lantern = json!({ "product": "lantern" });
 
     let needs = read(&world, "needs", lantern.clone());
-    assert_keys("needs", &needs, &["frame", "asks", "vet"]);
+    assert_keys("needs", &needs, &["frame", "asks", "thrashing", "vet"]);
     assert_frame(&needs["frame"]);
     assert_each("asks", &needs["asks"], &ASK_ROW);
     assert_keys("needs.vet", &needs["vet"], &["defaults", "changes", "variations", "brought"]);

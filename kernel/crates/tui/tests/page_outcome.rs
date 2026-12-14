@@ -15,13 +15,15 @@ fn an_outcome_is_one_menu_under_where_he_is_and_says_whether_it_is_achieved() {
         let lines = walk.lines();
         assert!(lines[1].starts_with("V +"), "{}", lines[1]);
         // Whether it is achieved is a word after its title; no sentence stands under it (item 262).
-        assert_eq!((lines[2].as_str(), lines[3].as_str()), ("OUT-2 Sharing · not achieved yet", ""));
+        assert_eq!((lines[2].as_str(), lines[3].as_str()), ("OUT-2 Sharing · unverified", ""));
         // Each item keeps its number, whether or not it has anything.
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
         let said: Vec<&str> = lines[first..first + 8].iter().map(|line| line.split(" · ").next().unwrap()).collect();
         assert_eq!(said, [" 1 Needs you here (0)", " 2 Changed here (0)", " 3 Features (6)", " 4 Its document", " 5 Variations (0)", " 6 History", " 7 Provost Agent", " 8 Runs"]);
-        walk.sees(" 3 Features (6) · 4 done · no test yet").sees(" 4 Its document · revision 1");
-        assert_eq!(walk.keys_line(), "1-8 open · Tab type · 0 or Esc back · q leave");
+        walk.sees(" 3 Features (6) · 4 done").sees(" 4 Its document · revision 1").sees(" 9 Intent and evidence · no check yet");
+        assert_eq!(walk.keys_line(), "1-9 open · Tab type · 0 or Esc back · q leave");
+        walk.keys("9").holds().sees("What you wanted").sees("A reader passes a list to someone else").sees("Features are optional.").sees_no("0 passed");
+        walk.keys("<");
         // An item with nothing opens nothing.
         walk.keys("1");
         assert_eq!(walk.way().len(), 4);
@@ -38,7 +40,9 @@ fn an_outcome_is_one_menu_under_where_he_is_and_says_whether_it_is_achieved() {
         assert_eq!(walk.way(), ["Products", "Lantern"]);
         // One achieved says so.
         walk.go("/p/lantern/o/OUT-1");
-        walk.holds().sees("OUT-1 Reading list · achieved").sees(" 3 Features (5) · 5 done · test passed");
+        walk.holds().sees("OUT-1 Reading list · achieved").sees(" 3 Features (5) · 5 done").sees(" 9 Intent and evidence · passed");
+        walk.keys("9").holds().sees("A reader keeps what they mean to read").sees("A week of saved pages is found again");
+        walk.sees("1 passed · 0 failed · 0 unmeasured").sees("CHK-3 · checker").sees("No commit recorded").sees_no("Open RUN-");
     });
 }
 

@@ -34,7 +34,8 @@ inventory::submit! {
             opt("product", FieldType::Id, "the Product it is made in; none for a new Product"),
             opt("text", FieldType::Text, "what it is, in a few words"),
             opt("remote", FieldType::Text, "a new Product's remote: a git address or path; none: a repository of Provost's stands in and it is on this machine only"),
-            opt("main_branch", FieldType::Text, "a new Product's main branch; main with none. A Product brought in: the branch it is worked on; with none, a new work branch, provost-main-line, made by Provost from the one its repository names as its main (used as it is where the repository has it already). The repository's own main takes the work when a Release reaches quality, by the Product's own way"),
+            opt("main_branch", FieldType::Text, "the working branch, separate from the trusted destination main. Defaults to provost-work for a spec, provost-main-line for an import with a default branch, main for a name-only record"),
+            opt("paused", FieldType::Bool, "Start paused for planning. Holds autonomous work until the owner chooses Start."),
             opt("halted", FieldType::Bool, "a Product started from his words or brought in: it is made halted. Its study and the run that formalizes it run; no work starts and no line is woken until he resumes it"),
             opt("agent_profile", FieldType::Id, "a new Product: copy this Agent profile's settings. A restored Product keeps its own settings"),
             opt("agent", FieldType::Text, "a new Product: the coding agent its sessions run on, by its name in Provost's list; with none, Provost's default"),
@@ -61,6 +62,14 @@ inventory::submit! {
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     const PRODUCTS_OWN: [&str; 10] = ["billing", "remote", "main_branch", "take_over", "bring_in", "halted", "agent_model", "agent", "agent_command", "agent_profile"];
+    if call.flag("paused") {
+        if call.caller != Caller::Owner && !front.his_by_turn(&call.caller, crate::command("pause").unwrap()) {
+            return Err(Refusal::not_allowed("Only the owner may pause work."));
+        }
+        if call.flag("halted") || !matches!(call.text("kind"), Some("product" | "outcome" | "release" | "feature")) {
+            return Err(Refusal::invalid("paused", "Start paused applies to a Product, Outcome, Release or Feature. Choose either paused or halted."));
+        }
+    }
     match call.text("kind") {
         Some("product") => make_product(front, call),
         Some("variation") => crate::lines::make(front, call),
@@ -74,6 +83,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             let his_words = his_words(call)?;
             let mut fields = call.input.clone();
             fields.remove("words");
+            fields.remove("paused");
             if !fields.contains_key("name") {
                 // Made from his words alone: their first line is its name.
                 let name = his_words.and_then(words::name_from_words).ok_or_else(|| Refusal::invalid("name", "a name is needed, or his words to take it from"))?;
@@ -90,6 +100,10 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                     words::his_words_cause(draft, call.text("cause"), "a date or a cap")?;
                 }
                 let mut answer = acts::make(draft, input)?;
+                if call.flag("paused") {
+                    crate::planning::set(draft, answer["id"].as_str().ok_or_else(|| Refusal::internal("A new item needs an id"))?, true)?;
+                    answer["paused"] = json!(true);
+                }
                 let said = match (his_words, answer["kind"].as_str(), answer["id"].as_str(), answer["thing"]["name"].as_str()) {
                     (Some(his_words), Some(thing_kind), Some(id), Some(name)) => {
                         Some(words::keep_made(draft, his_words, ThingRef { kind: thing_kind.to_owned(), id: id.to_owned() }, name)?)
@@ -206,6 +220,9 @@ fn make_product(front: &Front, call: &Call) -> Result<Value, Refusal> {
             if let Some(field) = ["billing", "agent", "agent_command", "agent_model"].into_iter().find(|field| call.input.contains_key(*field)) {
                 return Err(Refusal::invalid_because(field, "restored", format!("that place carries a Product's record already, so it is restored with the coding agent its record names: it takes no \"{field}\"; change it on Configure once it is here")));
             }
+            if call.flag("paused") {
+                return Err(Refusal::invalid("paused", "This repository already has a Product record. Restoring it preserves its recorded pauses. No work was started."));
+            }
             let mut answer = restore(front, call, remote)?;
             answer["bring"] = Value::Null;
             answer
@@ -272,6 +289,9 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
         (Some(branch), _) => branch.to_owned(),
         // With none named, a Product brought in works on a work branch of its own, never on the repository's own main.
         (None, Some(_)) => WORK_BRANCH.to_owned(),
+        // A new spec gets a working branch before its first agent starts.
+        // A name-only record can still describe an existing direct-main project.
+        (None, None) if his_words.is_some() => "provost-work".to_owned(),
         (None, None) => "main".to_owned(),
     };
     if main_branch.starts_with('-') || main_branch.contains(char::is_whitespace) {
@@ -419,16 +439,21 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
             outside: false,
             taken_back_ms: None,
             turn: None,
+            release_on_start: false,
+            delivery: None,
+            thrashing: false,
+            view_run: None,
         };
         let text = match from {
+            _ if call.flag("paused") => format!("Made {name}, paused for planning. Your instructions are saved. Choose Start when you want agents to begin."),
             Some(BringFrom::Repository) => {
                 let mut here = format!("{name} is here. Provost studies it as it stands, changing no code, then puts it into its format; what it makes of it is yours to confirm.");
                 if let Some(theirs) = &apart_from {
                     let made = if branch_made_at.is_some() { format!("which Provost made from {theirs} as it is now") } else { "which was there already".to_owned() };
-                    here = format!("{here} It is worked on the branch {main_branch}, {made}: every working copy and every landing is on {main_branch}. {theirs} is left as it is, and takes the work when a Release reaches quality, by the Product's own way.");
+                    here = format!("{here} It is worked on the branch {main_branch}, {made}: every working copy and every landing is on {main_branch}. {theirs} is left as it is. Review checked updates to main from Overview.");
                 }
                 if halted {
-                    here = format!("{here} It is paused from the start, as you asked: it is studied and put into Provost's format, and no work starts until you press Resume.");
+                    here = format!("{here} It is paused from the start, as you asked: it is studied and put into Provost's format, and no work starts until you press Start.");
                 }
                 if checked_out {
                     format!("{here} It was taken from a folder that has {main_branch} checked out, and git refuses a push to a branch that is checked out: the agents' work cannot land there while it is so. Give it a remote that takes pushes (the ask says how) and the work can land; the folder is left as it is.")
@@ -436,7 +461,7 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
                     here
                 }
             }
-            _ if halted => format!("Made {name}, paused from the start as you asked. Your words are kept as its first document; Provost makes its first Features and Tasks from them, and no work starts until you press Resume."),
+            _ if halted => format!("Made {name}, paused from the start as you asked. Your words are kept as its first document; Provost makes its first Features and Tasks from them, and no work starts until you press Start."),
             _ => format!("Made {name}. Your words are kept as its first document; Provost makes its first Features and Tasks from them."),
         };
         let reply = Reply {
@@ -474,6 +499,11 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
             answer["branch_made"] = json!(branch_made_at.is_some());
         }
         let mut things = vec![thing(kind::PRODUCT, &id, raw(&product)?), thing(kind::LINE, &MAIN_LINE.to_string(), raw(&main_line)?)];
+        if call.flag("paused") {
+            let pause = provost_model::Pause { from_ms: call.now_ms, ..Default::default() };
+            things.push(thing(kind::PAUSE, &crate::draft::pause_id(call.now_ms), raw(&pause)?));
+            answer["paused"] = json!(true);
+        }
         if let Some((say, reply)) = &first_words {
             things.push(thing(kind::SAY, &say.id, raw(say)?));
             things.push(thing(kind::REPLY, &reply.id, raw(reply)?));

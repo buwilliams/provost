@@ -23,6 +23,8 @@
 //! The time is the front door's own `Now`, so a test drives the clock by
 //! hand: set the time, call `tick`.
 
+mod destinations;
+
 use provost_front::model::Ms;
 use provost_front::store::PushOutcome;
 use provost_front::{Caller, Event, Front, Refusal};
@@ -45,6 +47,7 @@ const ASK_DEV_AFTER: [&str; 2] = ["deploy record", "loop land"];
 pub struct Clock {
     front: Arc<Front>,
     looked_ms: Option<Ms>,
+    checks: destinations::Checks,
     /// How each Product's last push ended, in words, so the same trouble is
     /// said once and not every ten seconds.
     pushes: BTreeMap<String, String>,
@@ -107,7 +110,7 @@ impl Clock {
     pub fn new(front: Arc<Front>) -> Clock {
         let news = front.events().subscribe();
         let agent = ureq::Agent::config_builder().max_redirects(0).http_status_as_error(false).timeout_global(Some(DEV_ANSWERS_IN)).build().into();
-        Clock { front, looked_ms: None, pushes: BTreeMap::new(), said: None, devs_asked_ms: None, devs: BTreeMap::new(), news, agent, silent: BTreeMap::new() }
+        Clock { front, looked_ms: None, checks: destinations::Checks::default(), pushes: BTreeMap::new(), said: None, devs_asked_ms: None, devs: BTreeMap::new(), news, agent, silent: BTreeMap::new() }
     }
 
     /// One look at what is owed now.
@@ -123,6 +126,7 @@ impl Clock {
                 Err(error) => tick.lines.push(format!("sessions past their time could not be swept: {error}")),
             }
             self.watch_devs(&mut tick);
+            self.checks.refresh(&self.front, &mut tick.lines);
         }
         let moved = self.changes(&mut tick);
         self.ask_devs(&mut tick, moved);
@@ -158,6 +162,7 @@ impl Clock {
         }
         for product in self.front.product_ids() {
             if all || changed.contains(&product) {
+                self.front.schedule_promotion(&product);
                 if let Err(error) = self.front.settle_releases(&product) {
                     tick.lines.push(format!("{product}: could not check for completed Releases: {error}"));
                 }
@@ -189,7 +194,7 @@ impl Clock {
             } else if said.is_ok() && before.is_some_and(|before| before != "answers") {
                 tick.lines.push(format!("{}: the DEV of line {} says which commit it serves again", ask.product, ask.line));
             }
-            let written = match self.front.dev_answered(&ask.product, ask.line, said.clone()) {
+            let written = match self.front.dev_answered_for(&ask, said.clone()) {
                 Ok(written) => written,
                 Err(refusal) => {
                     tick.lines.push(format!("{}: what the DEV of line {} serves could not be written down: {refusal}", ask.product, ask.line));
@@ -362,11 +367,26 @@ fn ask_dev(agent: &ureq::Agent, address: &str) -> Result<String, String> {
 /// saying.
 pub async fn run(mut clock: Clock, mut stop: watch::Receiver<bool>, say: fn(&str)) -> Clock {
     let mut each_second = tokio::time::interval(Duration::from_secs(1));
+    let mut delivery: Option<tokio::task::JoinHandle<()>> = None;
+    let mut promotion: Option<tokio::task::JoinHandle<()>> = None;
+    let mut checks = tokio::task::JoinSet::new();
     each_second.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
             _ = each_second.tick() => {}
             _ = stop.wait_for(|stopping| *stopping) => return clock,
+        }
+        if promotion.as_ref().is_none_or(|job| job.is_finished())
+            && let Some(promote) = clock.front.next_promotion()
+        {
+            promotion = Some(tokio::task::spawn_blocking(promote));
+        }
+        // Reading an open Overview may involve a slow repository. Keep the
+        // clock free for pushes, checks and DEV observations in the meantime.
+        if delivery.as_ref().is_none_or(|job| job.is_finished())
+            && let Some(read) = clock.front.next_delivery_read()
+        {
+            delivery = Some(tokio::task::spawn_blocking(read));
         }
         // A look reads files and may run git: it is done on the blocking pool.
         let front = clock.front.clone();
@@ -379,6 +399,17 @@ pub async fn run(mut clock: Clock, mut stop: watch::Receiver<bool>, say: fn(&str
             Ok((back, tick)) => {
                 clock = back;
                 tick.lines.iter().for_each(|line| say(line));
+                while let Some(done) = checks.try_join_next() {
+                    match done {
+                        Ok(Ok(())) => {}
+                        Ok(Err(error)) => say(&format!("could not record a destination check: {error}")),
+                        Err(error) => say(&format!("a destination check did not finish: {error}")),
+                    }
+                }
+                while checks.len() < destinations::MAX_CONCURRENT {
+                    let Some(job) = clock.next_destination_check() else { break };
+                    checks.spawn_blocking(job);
+                }
             }
             Err(error) => {
                 say(&format!("a look of the clock did not finish: {error}"));

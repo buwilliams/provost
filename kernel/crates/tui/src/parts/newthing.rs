@@ -55,6 +55,7 @@ pub struct NewThing {
     /// The Feature chosen there.
     feature: Option<String>,
     open: bool,
+    paused: bool,
     words: TextBox,
     busy: bool,
     refusal: Option<String>,
@@ -63,7 +64,7 @@ pub struct NewThing {
 impl NewThing {
     /// `kind`: "outcome", "release", "feature" or "task". `parent`: `{}`, `{"outcome": id}`, `{"release": id}` or `{"features": [id]}`.
     pub fn new(kind: &'static str, parent: Value) -> NewThing {
-        NewThing { kind, parent, features: None, feature: None, open: false, words: TextBox::lines(8), busy: false, refusal: None }
+        NewThing { kind, parent, features: None, feature: None, open: false, paused: false, words: TextBox::lines(8), busy: false, refusal: None }
     }
 
     /// A Task made at a list that sits under no one Feature: he says which it serves.
@@ -96,18 +97,22 @@ impl NewThing {
     /// The form as a screen of its own: one field, his words; Enter starts it. None while it is not open, or
     /// once the kernel has made the thing: the frame then goes back to the list.
     pub fn screen(&self, product_name: &str) -> Option<crate::pages::Screen> {
-        use crate::pages::{Field, Screen};
+        use crate::pages::{Field, Press, Screen};
         if !self.open {
             return None;
         }
         let (hint, holder) = asks(self.kind);
-        let mut screen = Screen::field(format!("New {}", word(self.kind)), Field::new("Your words", self.id()).hint(holder), self.act("send"))
+        let mut field = Field::new("Your words", self.id()).hint(holder);
+        if self.kind != "task" {
+            field = field.toggle(Press::act(if self.paused { "Start paused · yes" } else { "Start paused · no" }, self.act("paused")));
+        }
+        let mut screen = Screen::field(format!("New {}", word(self.kind)), field, self.act("send"))
             .say(title_of(self.kind, &self.parent, product_name))
             .say(hint)
             .say(if self.busy { "Starting…" } else { "It is numbered and joins this list at once. Your words are kept with it, word for word." });
         if self.kind == "release" && !self.busy {
             // The UI's sentence, with its position ("on the right") as the place a reply is read here.
-            screen = screen.say("It starts undated and with no budget: this box sets neither. Provost reads your words and may offer a date or a budget in its reply, for you to press; or set them yourself in Budget and dates.");
+            screen = screen.say("It starts undated and with no budget: this box sets neither. Set them in Budget and dates.");
         }
         screen.refusal = self.refusal.clone();
         Some(screen)
@@ -121,6 +126,10 @@ impl NewThing {
                 self.open = true;
                 // He is put in the box, as the HUD puts him there: the form is a screen of its own, its field ready.
                 vec![Effect::Sub(self.id())]
+            }
+            "paused" if self.kind != "task" && !self.busy => {
+                self.paused = !self.paused;
+                Vec::new()
             }
             "cancel" => {
                 self.open = false;
@@ -140,6 +149,9 @@ impl NewThing {
                     return Some(Vec::new());
                 }
                 let mut body = json!({ "kind": self.kind, "product": product, "words": self.words.text() });
+                if self.paused {
+                    body["paused"] = json!(true);
+                }
                 for (field, value) in self.parent.as_object().into_iter().flatten() {
                     body[field] = value.clone();
                 }
@@ -167,6 +179,7 @@ impl NewThing {
         Some(match answer {
             Ok(_) => {
                 self.open = false;
+                self.paused = false;
                 self.words.clear();
                 self.feature = None;
                 vec![Effect::Again]

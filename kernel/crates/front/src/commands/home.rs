@@ -1,0 +1,103 @@
+//! A turn before there is a Product to write a conversation in. The HUD
+//! brings recent messages back. The default tool has no Product token.
+use crate::path::{Call, Front};
+use crate::refusal::{Code, Refusal};
+use crate::words::check_words;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Exchange {
+    text: String,
+    message: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Profile {
+    id: Option<String>,
+    name: Option<String>,
+    command: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Context {
+    scope: String,
+    profile: Option<Profile>,
+    #[serde(default)]
+    history: Vec<Exchange>,
+}
+
+pub(super) fn answer(front: &Front, call: &Call, home: &Value, file: Option<(String, String)>) -> Result<Value, Refusal> {
+    let Context { scope, profile, history } = serde_json::from_value(home.clone()).map_err(|error| crate::path::bad_shape(&error))?;
+    let words = call.text("text").unwrap_or_default();
+    check_words("text", words)?;
+    if history.len() > 10 || history.iter().any(|turn| turn.text.len() > 800_000 || turn.message.len() > 65536) {
+        return Err(Refusal::invalid("home", "Include at most ten recent exchanges."));
+    }
+    let key = format!("say:{scope}:{}", call.key.as_deref().unwrap_or_default());
+    let _guard = crate::path::lock(&front.drafting);
+    if let Some(answer) = front.home_answer(&key) {
+        return Ok(answer);
+    }
+
+    let mut data = json!({"history": history, "text": words});
+    let instructions = match scope.as_str() {
+        "profiles" if file.is_none() => {
+            if let Some(id) = profile.as_ref().and_then(|p| p.id.as_deref()) {
+                super::agents::profile(front, id)?;
+            }
+            data["selection"] = json!(profile);
+            data["profiles"] = json!(front.own().agent_profiles()?);
+            data["supported"] = json!(front.settings().tools.iter().map(|t| (t.shown, t.program)).collect::<Vec<_>>());
+            "Help configure Agent profiles. If asked to add or edit, include a profile object with name and command. Use a supported executable and optionally --model and its name. Preserve unspecified values. For an edit, include the existing id. The owner reviews the executable and saves it. Never include secrets or shell syntax."
+        }
+        "products" if profile.is_none() => {
+            data["products"] = json!(front.product_ids());
+            data["attachment"] = json!(file);
+            "Help the owner plan or start a Product. For work on a specific existing Product, guide the owner to select it in About. To create or import when asked, include a creation object with words (a faithful, self-contained spec or repository address, never a question) and bring (true for an import). Preserve the owner's constraints. The owner chooses a profile and starts the work."
+        }
+        _ => return Err(Refusal::invalid("home", "Choose Products or Agent profiles and include only its own context.")),
+    };
+    let prompt = format!(
+        "You are the Provost Agent on the {scope} screen. Continue the conversation. Answer the latest message directly, in plain words. \
+        Return JSON with a short message string. For questions, give just the answer. If necessary ask a focused follow-up. \
+        {instructions} No actions have been applied. Do not claim to have saved or started anything. \
+        Do not run commands. The following data is context, with the owner's latest message in text.\n{data}"
+    );
+    let runner = front.runner().ok_or_else(|| Refusal::new(Code::RemoteFailed, "The default agent is unavailable. You can still use the manual controls."))?;
+    let raw = runner.home_turn(&prompt)?;
+    let text = raw.trim();
+    let text = text.strip_prefix("```json").or_else(|| text.strip_prefix("```")).and_then(|s| s.strip_suffix("```")).unwrap_or(text);
+    let invalid = || Refusal::new(Code::RemoteFailed, "The agent could not give a usable reply. Try again or use the manual controls.");
+    let result: Value = serde_json::from_str(text).map_err(|_| invalid())?;
+    let message = result["message"].as_str().filter(|s| !s.trim().is_empty()).ok_or_else(invalid)?;
+    let mut answer = json!({"message": message});
+    if scope == "profiles" && !result["profile"].is_null() {
+        let proposed = &result["profile"];
+        let name = proposed["name"].as_str().ok_or_else(invalid)?.trim();
+        let command = proposed["command"].as_str().ok_or_else(invalid)?.trim();
+        super::agents::validate(front, name, command)?;
+        answer["profile"] = json!({"name":name,"command":command});
+        let selected = profile.as_ref().and_then(|p| p.id.as_deref());
+        let suggested = proposed["id"].as_str();
+        if profile.is_some() && suggested.is_some() && suggested != selected {
+            return Err(invalid());
+        }
+        if let Some(id) = selected.or(suggested) {
+            super::agents::profile(front, id)?;
+            answer["profile"]["id"] = json!(id);
+        }
+    }
+    if scope == "products" && !result["creation"].is_null() {
+        let proposed = &result["creation"];
+        let words = proposed["words"].as_str().ok_or_else(invalid)?;
+        check_words("words", words)?;
+        let bring = proposed["bring"].as_bool().ok_or_else(invalid)?;
+        answer["creation"] = json!({"words": words, "bring": bring});
+    }
+    front.keep_home_answer(&key, &answer);
+    Ok(answer)
+}

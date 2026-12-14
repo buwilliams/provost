@@ -286,7 +286,12 @@ fn overview_counts_features_and_a_deferred_pause_only_lets_existing_work_finish(
     let (active, turn) = turn_at_work(&world, PEBBLE, "ready_work");
     take_feature(&world, &turn, "FEA-1");
     take_feature(&world, &turn, "FEA-2");
-    assert_eq!(overview(&world), json!({"text":"Working on 2 Features.", "action":"pause"}));
+    let page = &read(&world, "place", json!({"product": PEBBLE}))["page"];
+    let delivery = &page["delivery"];
+    assert_eq!(delivery["working"], "2 Features in progress");
+    assert_eq!(delivery["active"][0]["id"], "FEA-1");
+    assert_eq!(delivery["active"][1]["runs"], json!([active]));
+    assert_eq!(overview(&world), json!({"text":format!("Working on branch {}.", delivery["branch"].as_str().unwrap()), "action":"pause"}));
     let waiting = job(&world, &agent, &land);
     stub.take();
     let answer = world.owner("pause", json!({"product":PEBBLE, "after_current":true})).unwrap();
@@ -297,6 +302,7 @@ fn overview_counts_features_and_a_deferred_pause_only_lets_existing_work_finish(
     assert!(overview(&world)["text"].as_str().unwrap().starts_with("Finishing current work"));
     world.front.run_ended(PEBBLE, &active, RunHow::Finished, None, None).unwrap();
     assert_eq!(overview(&world), json!({"text":"Paused by you.", "action":"resume"}));
+    assert_eq!(read(&world, "place", json!({"product": PEBBLE}))["page"]["delivery"]["active"], json!([]));
     assert_eq!(world.front.gate(PEBBLE, &waiting).unwrap(), Some(WaitingFor::Pause));
     world.owner("resume", json!({"product":PEBBLE})).unwrap();
     assert_eq!(row(&world, PEBBLE, &waiting)["state"], "waiting");
@@ -339,6 +345,26 @@ fn scheduling_uses_the_installation_clock_and_rejects_a_past_or_ambiguous_time()
     }
     let answer = world.owner("pause", json!({"product":PEBBLE,"until":"2026-03-21 08:01"})).unwrap();
     assert_eq!(answer["thing"]["resume_at_ms"], T0+60_000);
+}
+
+#[test]
+fn finishing_a_run_respects_scoped_pauses_while_owner_planning_remains_available() {
+    let (world, _) = world_with_stub();
+    pebble(&world);
+    let (_, coordinator) = turn_at_work(&world, PEBBLE, "ready_work");
+    take_feature(&world, &coordinator, "FEA-1");
+    world.owner("pause", json!({"product":PEBBLE, "after_current":true})).unwrap();
+    world.by(&coordinator, "task finish", json!({"task":"TSK-1"})).unwrap();
+    world.owner("pause", json!({"product":PEBBLE, "thing":"FEA-1"})).unwrap();
+    let refused = world.by(&coordinator, "task finish", json!({"task":"TSK-2"})).unwrap_err();
+    assert_eq!(refused.detail.unwrap()["reason"], "paused");
+
+    let conversation = turn_on_words(&world, PEBBLE, "Rename the second task to Check the weight.");
+    let chat = start(&world, PEBBLE, &conversation);
+    world.by(&chat, "change", json!({"thing":"TSK-2", "name":"Check the weight"})).unwrap();
+    assert_eq!(world.json(PEBBLE, "task", "TSK-2")["name"], "Check the weight");
+    world.owner("resume", json!({"product":PEBBLE, "thing":"FEA-1"})).unwrap();
+    world.by(&coordinator, "task finish", json!({"task":"TSK-2"})).unwrap();
 }
 
 #[test]

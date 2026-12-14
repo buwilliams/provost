@@ -13,6 +13,7 @@ fn lantern_page(world: &support::World) -> serde_json::Value {
 #[test]
 fn the_product_is_one_menu_in_his_order_under_where_he_is_and_one_status_line() {
     let world = support::lantern();
+    let page = lantern_page(&world);
     support::at_both(&world, |walk| {
         walk.go("/p/lantern");
         walk.holds();
@@ -23,7 +24,12 @@ fn the_product_is_one_menu_in_his_order_under_where_he_is_and_one_status_line() 
         // One work status above progress and navigation.
         assert_eq!(lines[2], "Work is ready to start.");
         assert_eq!(lines[3], "Features · 9 of 14 done");
-        assert!(lines[5].starts_with(" 1 "), "{}", walk.text());
+        for (index, (shortcut, field)) in [("w Working", "working"), ("m Main", "main"), ("v DEV", "dev"), ("o Production", "production")].into_iter().enumerate() {
+            let value = page["delivery"][field].as_str().expect("the kernel's summary");
+            let expected = format!(" {shortcut} · {value}");
+            let shown = &lines[4 + index];
+            assert!(shown == &expected || shown == &provost_tui::menu::cut(&expected, 45), "{}", walk.text());
+        }
         walk.sees_no("Nothing is running.").sees_no("On this machine only").sees_no("Record stored");
         // His order, and each keeps its number.
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
@@ -34,6 +40,32 @@ fn the_product_is_one_menu_in_his_order_under_where_he_is_and_one_status_line() 
         assert_eq!(lines[first + 9], "u Pause · c Claude · t Features");
         assert_eq!(lines[first + 10], "1-9 open · Tab type · 0 or Esc back · q leave");
     });
+}
+
+#[test]
+fn overview_shortcuts_show_the_evidence_and_leave_existing_navigation_intact() {
+    let world = support::lantern();
+    support::at_both(&world, |walk| {
+        walk.go("/p/lantern");
+        walk.keys("w").holds().sees("Runs and sessions");
+        assert_eq!(walk.way(), ["Products", "Lantern", "Working"]);
+        walk.keys("1").holds().sees("Work details");
+        walk.keys("<<m").holds().sees("Change details");
+        assert_eq!(walk.way(), ["Products", "Lantern", "Main"]);
+        walk.keys("1").holds();
+        assert_eq!(walk.app.address(), "/p/lantern/changed");
+        walk.keys("<<v").holds().sees("See it on DEV").sees("Give its address");
+        assert_eq!(walk.way(), ["Products", "Lantern", "DEV"]);
+        walk.keys("<o").holds().sees("Production checks").sees("Releases");
+        assert_eq!(walk.way(), ["Products", "Lantern", "Production"]);
+        walk.keys("1").holds();
+        assert_eq!(walk.way(), ["Products", "Lantern", "Production", "Releases"]);
+        walk.keys("<<t");
+        assert_eq!(walk.way(), ["Products", "Lantern", "All Features"]);
+    });
+    let mut small = world.walk_at(40, 10);
+    small.go("/p/lantern").holds().sees("w Working m Main v DEV o Production");
+    small.keys("o").holds().sees("Production checks");
 }
 
 #[test]
@@ -91,12 +123,12 @@ fn pause_and_resume_ask_first_and_are_then_sent() {
     walk.sees("Pause work on Lantern until you resume it?");
     assert_eq!(lantern_page(&world)["work"]["hold"], "none");
     walk.keys("1");
-    walk.sees("r Resume").sees_no("h Halt").sees_no("Paused by you since ");
+    walk.sees("r Start").sees_no("h Halt").sees_no("Paused by you since ");
     walk.sees("Paused by you.");
     assert!(!walk.lines()[1].starts_with("paused · V "), "{}", walk.text());
     assert_eq!(lantern_page(&world)["work"]["hold"], "paused");
     walk.keys("r");
-    walk.sees("Resume work on Lantern within its limits?");
+    walk.sees("Start work on Lantern within its limits?");
     walk.keys("1");
     assert_eq!(lantern_page(&world)["work"]["hold"], "none");
 }
@@ -120,7 +152,7 @@ fn a_new_outcome_is_made_from_his_words_and_joins_the_list() {
     walk.sees(" 4 ○ OUT-4 A reader finds a page again");
     assert_eq!(lantern_page(&world)["outcomes"][3]["id"], "OUT-4");
     // A new Outcome counts from creation, even before it has a Feature.
-    walk.keys("4").holds().sees(" 3 Features · none yet").sees_no("0 of 0");
+    walk.keys("4").holds().sees(" 3 Features · none linked").sees(" 9 Intent and evidence · no check yet").sees_no("0 of 0");
     walk.keys("<<").holds().sees(" 3 Outcomes · 1 of 4 achieved");
 }
 

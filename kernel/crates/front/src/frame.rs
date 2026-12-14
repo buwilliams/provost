@@ -100,6 +100,9 @@ pub struct BannerProduct {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct BannerNeeds {
+    /// A live warning links to its evidence. It does not create or count as an ask.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thrashing: Option<String>,
     /// Open asks.
     pub open: u32,
     /// Those of them that hold work now.
@@ -505,7 +508,7 @@ fn products_crumb() -> Crumb {
 pub struct Seen {
     /// Provost's own address, as his browser reaches it: a Product's pages load its window from there.
     pub origin: String,
-    provost: String,
+    pub(crate) provost: String,
     stand_in: bool,
     update: Option<String>,
     pub(crate) days: ZoneDays,
@@ -517,6 +520,8 @@ pub struct Seen {
     pub docs: Vec<DocRef>,
     /// Every run of the Product, on every line, in the order of their numbers.
     pub runs: Vec<Run>,
+    pub(crate) sessions: crate::runs::SessionHistory,
+    pub(crate) repeated: std::sync::OnceLock<crate::commands::leaving::Thrashing>,
     /// The times coordinating turns asked to be woken at, every line's.
     pub wakes: Vec<Wake>,
     /// His halt of the whole Product, while it holds.
@@ -525,6 +530,8 @@ pub struct Seen {
     pub stretch: Option<StretchLimit>,
     /// How long a silent run may be before it shows as stalled.
     pub caps: RunCaps,
+    /// The Product's destinations are shared by all variations.
+    pub(crate) destinations: crate::destinations::Settings,
     /// The Releases whose caps are the Product's: the main line's, whichever line is in view.
     pub cap_releases: Vec<Release>,
     /// A deadline can hold one variation while work on another continues.
@@ -694,12 +701,19 @@ impl Seen {
             line,
             change,
             docs: copy.docs(line)?,
+            sessions: crate::runs::SessionHistory::read(copy, &runs, line)?,
+            repeated: Default::default(),
             rows,
             runs,
             wakes: wide(copy, kind::WAKE)?,
             hold: wide::<Hold>(copy, kind::HOLD)?.into_iter().find(|hold| hold.to_ms.is_none()),
             stretch: wide(copy, kind::LIMIT)?.pop(),
             caps: wide(copy, kind::RUN_CAPS)?.pop().unwrap_or_default(),
+            destinations: {
+                let mut settings: crate::destinations::Settings = wide(copy, kind::DESTINATIONS)?.pop().unwrap_or_default();
+                settings.automatic &= settings.automatic_home.as_deref() == Some(front.provost());
+                settings
+            },
             record: store.record_state(),
             vet: Vet::default(),
             banner_rows,
@@ -933,6 +947,10 @@ impl Seen {
     pub fn banner(&self, at: &At) -> Banner {
         let product = &self.rows.product;
         let counted = needs(&self.rows.asks);
+        // An agent's open question about the same problem takes precedence.
+        let thrashing = (self.thrashing().problem && !self.rows.asks.iter().any(|ask| {
+            ask.state == AskState::Open && !ask.ran_on_default && ask.kind.eq_ignore_ascii_case("thrashing")
+        })).then(|| self.on_line(format!("/p/{}?tab=needs&review=runs", product.id)));
         let (rows, of_line) = self.banner_figures();
         // The banner is the Product's and carries the same figures to every page: its Velocity never turns into
         // a Release's on the way down, so it cannot read "ahead" on one page and "behind" on the next. A Release's
@@ -956,7 +974,7 @@ impl Seen {
             velocity,
             pace,
             estimate,
-            needs: BannerNeeds { open: counted.open, holding: counted.holding, href: self.page_href("needs"), to_vet: self.bring_to_vet.then(|| crate::bring::href(self)), remote: self.remote_ask() },
+            needs: BannerNeeds { thrashing, open: counted.open, holding: counted.holding, href: self.page_href("needs"), to_vet: self.bring_to_vet.then(|| crate::bring::href(self)), remote: self.remote_ask() },
             spent: self.spent_of(rows),
             last_loop_cents: self.last_loop_cents(),
             record: self.record.clone(),
@@ -981,7 +999,7 @@ impl Seen {
             Some(short) => Some((word(short.what), short.product.map(|product| *product).or(short.release))),
             None => self.stopped_here(at),
         };
-        let paused = self.rows.pauses.iter().find(|pause| pause.from_ms <= self.now_ms && pause.to_ms.is_none_or(|to| to > self.now_ms));
+        let paused = self.rows.pauses.iter().find(|pause| pause.scope.is_none() && pause.from_ms <= self.now_ms && pause.to_ms.is_none_or(|to| to > self.now_ms));
         let held = match (&self.hold, paused) {
             (Some(hold), _) => Some(("halted", hold.from_ms, hold.lets_bring)),
             (None, Some(pause)) => Some(("paused", pause.from_ms, false)),

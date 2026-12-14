@@ -128,6 +128,53 @@ fn a_products_variation_with_no_loop_of_its_own_has_no_figures_on_the_banner_and
 }
 
 #[test]
+fn a_release_saved_for_planning_reads_its_limits_once_after_the_last_start() {
+    for release_last in [false, true] {
+        let world = world();
+        lantern(&world);
+        let turns = with_turns(&world);
+        world.owner("pause", json!({"product": LANTERN})).unwrap();
+        let made = world.owner("make", json!({
+            "product": LANTERN, "kind": "release", "words": "Winter shelf by January 15, for $300.", "paused": true,
+        })).unwrap();
+        let release = id_of(&made);
+        let say = made["say"].as_str().unwrap();
+        world.front.answer_words_left(LANTERN, 1).unwrap();
+        let product_start = json!({"product": LANTERN});
+        let release_start = json!({"product": LANTERN, "thing": release});
+        let (first, last) = if release_last { (product_start, release_start) } else { (release_start, product_start) };
+        world.owner("resume", first).unwrap();
+        assert!(turns.asked.lock().unwrap().is_empty());
+
+        let run = turn_row(&world, LANTERN, say);
+        *turns.next.lock().unwrap() = Some(run.clone());
+        world.owner("resume", last).unwrap();
+        world.front.answer_words_left(LANTERN, 1).unwrap();
+        assert_eq!(*turns.asked.lock().unwrap(), [format!("{LANTERN} 1 {say}")]);
+        let package = world.front.package_for(LANTERN, &run, false).unwrap().text;
+        assert!(package.contains(&format!("### These words made {release}")));
+        assert!(package.contains("Winter shelf by January 15, for $300."));
+    }
+}
+
+#[test]
+fn a_product_pause_defers_release_words_but_preserves_manual_settings() {
+    let world = world();
+    lantern(&world);
+    let turns = with_turns(&world);
+    world.owner("pause", json!({"product": LANTERN})).unwrap();
+    let make = |words: &str| world.owner("make", json!({"product":LANTERN,"kind":"release","words":words})).unwrap();
+    let winter = make("The winter shelf for $300.");
+    let spring = make("The spring shelf for $400.");
+    world.owner("change", json!({"product": LANTERN, "thing": id_of(&spring), "cap_cents": 49000})).unwrap();
+    assert!(turns.asked.lock().unwrap().is_empty());
+    let say = winter["say"].as_str().unwrap();
+    *turns.next.lock().unwrap() = Some(turn_row(&world, LANTERN, say));
+    world.owner("resume", json!({"product": LANTERN})).unwrap();
+    assert_eq!(*turns.asked.lock().unwrap(), [format!("{LANTERN} 1 {say}")]);
+}
+
+#[test]
 fn a_release_made_from_his_words_gets_a_turn_of_provost_that_sets_what_they_give() {
     let world = world();
     lantern(&world);

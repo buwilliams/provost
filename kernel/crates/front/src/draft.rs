@@ -15,7 +15,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 /// The kinds that are the Product's whichever line wrote them.
-const PRODUCT_WIDE: [&str; 11] = [
+const PRODUCT_WIDE: [&str; 12] = [
     kind::PRODUCT,
     kind::LINE,
     kind::COST,
@@ -26,6 +26,7 @@ const PRODUCT_WIDE: [&str; 11] = [
     kind::HOLD,
     kind::LIMIT,
     kind::RUN_CAPS,
+    kind::DESTINATIONS,
     kind::BRING,
 ];
 
@@ -157,6 +158,12 @@ impl<'a> Draft<'a> {
     /// The Product's store, to read from.
     pub fn store(&self) -> &ProductStore {
         self.store
+    }
+
+    pub(crate) fn work_items(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.touched.iter().filter(|t| matches!(t.kind.as_str(),
+            kind::OUTCOME | kind::RELEASE | kind::FEATURE | kind::TASK | kind::FINDING | kind::LOOP
+        )).map(|t| (t.kind.as_str(), t.id.as_str()))
     }
 
     pub fn days(&self) -> &dyn Days {
@@ -426,9 +433,15 @@ fn wide_id(thing_kind: &str, state: &Value) -> String {
     match thing_kind {
         kind::LINE => state.get("n").map(|n| n.to_string()).unwrap_or_default(),
         kind::STANDARD => STANDARD_ID.to_owned(),
-        kind::PAUSE => pause_id(state.get("from_ms").and_then(Value::as_i64).unwrap_or_default()),
+        kind::PAUSE => {
+            let id = pause_id(state.get("from_ms").and_then(Value::as_i64).unwrap_or_default());
+            match state.get("scope").and_then(Value::as_str) {
+                Some(scope) => format!("{id}-{scope}"),
+                None => id,
+            }
+        }
         kind::HOLD => hold_id(state.get("from_ms").and_then(Value::as_i64).unwrap_or_default()),
-        kind::LIMIT | kind::RUN_CAPS | kind::BRING => thing_kind.to_owned(),
+        kind::LIMIT | kind::RUN_CAPS | kind::BRING | kind::DESTINATIONS => thing_kind.to_owned(),
         _ => state.get("id").and_then(Value::as_str).unwrap_or_default().to_owned(),
     }
 }

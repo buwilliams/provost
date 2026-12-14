@@ -95,6 +95,60 @@ describe("the conversation above the box", () => {
     expect(reads(calls).length).toBe(2);
   });
 
+  it("catches up on a saved reply when the browser tab becomes visible again", async () => {
+    const waiting = say(1, { turn: { state: "working", run: "RUN-12", href: "/p/lantern/run/RUN-12" } });
+    let newest = waiting;
+    kernelOf({ "GET /api/conversation": () => conversation([newest]) });
+    source.tell("hello", { products: { lantern: 142 } });
+    await draw();
+    live.rest();
+    newest = say(1, { replies: [reply(1)] });
+    live.wake();
+    source.tell("hello", { products: { lantern: 144 } });
+    await until("the missed reply appears", () => text("#talk .pvb .said")[0] === "Reply 1.");
+    expect(root.querySelector("#talk .pvb.wait")).toBeNull();
+  });
+
+  it("checks for missed replies when moving from Repeated work to its Run or reopening the Agent", async () => {
+    let newest = say(1);
+    const atProduct = frame([PRODUCTS, LANTERN]);
+    kernelOf({ "GET /api/conversation": () => conversation([newest]) });
+    render(<Held frame={atProduct} route={parse("/p/lantern", "?tab=needs&review=runs")} />, root);
+    await until("the conversation opens", () => !!root.querySelector("#talk .me"));
+    newest = say(1, { replies: [reply(1)] });
+    render(<Held frame={atProduct} route={parse("/p/lantern/run/RUN-12", "")} />, root);
+    await until("the Run has the answer", () => text("#talk .pvb .said")[0] === "Reply 1.");
+    const toggle = root.querySelector<HTMLButtonElement>("#where button")!;
+    if (!root.querySelector("#talk.folded")) toggle.click();
+    await until("the Agent hides", () => !!root.querySelector("#talk.folded"));
+    newest = say(2, { replies: [reply(2)] });
+    toggle.click();
+    await until("the Agent opens on the new reply", () => text("#talk .pvb .said")[1] === "Reply 2.");
+  });
+
+  it("keeps a reply that was being fetched when Earlier was pressed", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    let answering = false;
+    const calls = kernelOf({
+      "GET /api/conversation": async (call) => {
+        if (call.query.has("before")) return conversation([say(1)]);
+        if (!answering) return conversation([say(2)], { more: true });
+        await pending;
+        return conversation([say(2, { replies: [reply(2)] })], { more: true });
+      },
+    });
+    await draw();
+    answering = true;
+    source.tell("change", { product: "lantern", n: 144, line: 1, command: "reply", things: ["SAY-2"] });
+    await until("the latest read starts", () => reads(calls).length === 2);
+    root.querySelector<HTMLButtonElement>("#talk .earlier button")!.click();
+    await until("older words arrive", () => text("#talk .me .you").length === 2);
+    release();
+    await until("the new reply arrives", () => text("#talk .pvb .said")[0] === "Reply 2.");
+    expect(root.querySelector("#talk .earlier")).toBeNull();
+  });
+
   it("reads again when the turn it waits on moves, and says so when the turn failed", async () => {
     let failed = false;
     const turn = (state: SayRow["turn"]["state"]) => say(1, { turn: { state, run: "RUN-12", href: "/p/lantern/run/RUN-12" } });
@@ -249,6 +303,12 @@ describe("the conversation above the box", () => {
 });
 
 describe("the line above his words", () => {
+  it("keeps the original screen visible in later Product conversations", () => {
+    for (const focus of ["Delivery", "Repeated work", "RUN-3"]) {
+      const row = say(1, { focus, level: { kind: "product", id: "lantern", name: "Lantern", href: "/p/lantern" } });
+      expect(sayMeta(row, "UTC", false)).toContain("about Lantern · " + focus);
+    }
+  });
   it("names the level, and the thing or screen he pointed at in the window on DEV", () => {
     expect(sayMeta(say(1, { level: LANTERN_LINK }), "UTC", false)).toBe("You · 03-21 12:01 · about Lantern");
     const pointed = { screen: "/list?sort=date", mark: "FEA-8", label: "Add a page", text: "Add a page", path: "main > button" };

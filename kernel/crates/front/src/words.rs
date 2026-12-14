@@ -86,6 +86,9 @@ pub struct ReplyRow {
 #[derive(Debug, Clone, Serialize)]
 pub struct SayRow {
     pub id: Id,
+    /// The screen that gave a Product-level message its more specific meaning.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub focus: Option<String>,
     pub line: u32,
     pub text: String,
     pub said_ms: Ms,
@@ -149,6 +152,9 @@ pub struct StandingRow {
 /// A thing named in a read, with where to find it. A thing that no longer
 /// stands on the line is still named, by its id, and leads to the Product.
 pub fn thing_link(seen: &Seen, thing: &ThingRef) -> ThingLink {
+    if thing.kind == kind::DESTINATIONS {
+        return ThingLink { kind: thing.kind.clone(), id: "Delivery".into(), name: String::new(), href: format!("/p/{}?tab=delivery", seen.rows.product.id) };
+    }
     let (name, href) = if thing.kind == kind::ASK {
         let question = seen.rows.asks.iter().find(|ask| ask.id == thing.id).map(|ask| ask.question.clone());
         (question, Some(seen.page_href(&format!("needs/{}", thing.id))))
@@ -272,7 +278,7 @@ impl<'a> Talk<'a> {
         for turn in &turns {
             let own: Vec<Entry> = entries.iter().filter(|entry| entry.who.run.as_deref() == Some(turn.as_str())).cloned().collect();
             for touch in touches(&own, seen.line) {
-                if copy.thing_raw(&touch.kind, &touch.id, seen.line)?.is_some_and(|now| now.rev == touch.last_rev) {
+                if touch.untouched_since(copy, seen.line)? {
                     can_put_back.insert(turn.clone());
                     break;
                 }
@@ -291,6 +297,16 @@ impl<'a> Talk<'a> {
     fn did(&self, turn: &str) -> Vec<DidRow> {
         let mut did = Vec::new();
         for entry in self.entries.iter().filter(|entry| entry.who.run.as_deref() == Some(turn)) {
+            // One receipt per saved destination. Leave addresses and long
+            // verification instructions in Delivery itself.
+            if entry.command == "destination save" && !entry.things.is_empty() {
+                let name = entry.answer.get("destination").and_then(|row| row.get("name")).and_then(|v| v.as_str());
+                did.push(DidRow {
+                    change: entry.n, command: entry.command.clone(),
+                    thing: self.link_of(kind::DESTINATIONS, kind::DESTINATIONS),
+                    field: Some("destination".into()), from: None, to: name.map(str::to_owned),
+                });
+            }
             for change in entry.changed.iter().filter(|change| PUT_BACK.contains(&change.kind.as_str())) {
                 did.push(DidRow {
                     change: entry.n,
@@ -368,6 +384,13 @@ impl<'a> Talk<'a> {
             .collect();
         SayRow {
             id: say.id.clone(),
+            focus: if say.delivery.is_some() {
+                Some("Delivery".into())
+            } else if say.thrashing {
+                Some("Repeated work".into())
+            } else {
+                say.view_run.clone()
+            },
             line: say.line,
             text: say.text.clone(),
             said_ms: say.said_ms,
@@ -423,6 +446,12 @@ pub struct SayInput {
     pub ask: Option<Id>,
     #[serde(default)]
     pub pointed: Option<Pointed>,
+    #[serde(default)]
+    pub delivery: Option<provost_model::DeliveryContext>,
+    #[serde(default)]
+    pub thrashing: bool,
+    #[serde(default)]
+    pub view_run: Option<Id>,
     #[serde(default)]
     pub outside: bool,
 }
@@ -482,6 +511,10 @@ pub fn keep(draft: &mut Draft, input: SayInput, from: SayFrom) -> Result<Say, Re
         outside: input.outside,
         taken_back_ms: None,
         turn: None,
+        release_on_start: false,
+        delivery: input.delivery,
+        thrashing: input.thrashing,
+        view_run: input.view_run,
     };
     draft.put(kind::SAY, &id, &say)?;
     Ok(say)
@@ -521,11 +554,19 @@ pub fn name_from_words(words: &str) -> Option<String> {
 }
 
 /// His words that made a thing, kept as words at that thing, with the
-/// program's reply. No turn is started for them: the thing is made already.
+/// program's reply. A new Release may still need its dates and budget read.
 pub fn keep_made(draft: &mut Draft, words: &str, thing: ThingRef, name: &str) -> Result<Id, Refusal> {
-    let said = keep(draft, SayInput { text: words.to_owned(), about: Some(thing.id.clone()), at: None, ask: None, pointed: None, outside: false }, SayFrom::Hud)?;
+    let mut said = keep(draft, SayInput { text: words.to_owned(), about: Some(thing.id.clone()), at: None, ask: None, pointed: None, delivery: None, thrashing: false, view_run: None, outside: false }, SayFrom::Hud)?;
+    if thing.kind == kind::RELEASE && needs_release_turn(&draft.need(kind::RELEASE, &thing.id)?) {
+        said.release_on_start = true;
+        draft.put(kind::SAY, &said.id, &said)?;
+    }
     reply_by_program(draft, &said.id, format!("Made {} {name}. Your words are kept with it.", thing.id))?;
     Ok(said.id)
+}
+
+fn needs_release_turn(release: &provost_model::Release) -> bool {
+    release.state == provost_model::ReleaseState::Open && release.starts.is_none() && release.due.is_none() && release.cap_cents.is_none()
 }
 
 // ---- a turn's reply ----
@@ -604,7 +645,7 @@ fn offers(given: Option<Value>) -> Result<Vec<Offer>, Refusal> {
 
 /// The run that is speaking, where it is a conversation turn still at work,
 /// with the words it answers.
-fn speaking_turn(draft: &Draft, run: Option<&str>, command: &str) -> Result<(Run, Say), Refusal> {
+pub(crate) fn speaking_turn(draft: &Draft, run: Option<&str>, command: &str) -> Result<(Run, Say), Refusal> {
     let not_a_turn = || Refusal::not_allowed(format!("\"{command}\" is said by a turn of Provost on words of his, with the token the kernel made for that turn"));
     let run = crate::runs::find_run(draft, run.ok_or_else(not_a_turn)?)?;
     let say = say_of_turn(&run).filter(|_| is_conversation_turn(&run)).ok_or_else(not_a_turn)?.to_owned();
@@ -956,16 +997,31 @@ struct Touch {
     first_n: u64,
     first_rev: u64,
     last_rev: u64,
+    writes: u32,
     changes: Vec<EntryChange>,
+}
+
+impl Touch {
+    fn untouched_since(&self, copy: &provost_store::Copy, line: u32) -> Result<bool, Refusal> {
+        if self.kind == kind::DESTINATIONS {
+            // Destinations are stored together across all lines. An intervening
+            // edit, promotion or report must never be rolled back with a turn.
+            let recent = copy.history(Some(kind::DESTINATIONS), None, self.writes)?;
+            return Ok(recent.last().is_some_and(|entry| entry.n == self.first_n));
+        }
+        Ok(copy.thing_raw(&self.kind, &self.id, line)?.is_some_and(|now| now.rev == self.last_rev))
+    }
 }
 
 fn touches(entries: &[Entry], line: u32) -> Vec<Touch> {
     let mut touches: Vec<Touch> = Vec::new();
     for entry in entries.iter().filter(|entry| entry.line == line) {
-        for thing in entry.things.iter().filter(|thing| PUT_BACK.contains(&thing.kind.as_str())) {
+        for thing in entry.things.iter().filter(|thing| PUT_BACK.contains(&thing.kind.as_str())
+            || (thing.kind == kind::DESTINATIONS && entry.command == "destination save")) {
             let changes = entry.changed.iter().filter(|change| change.kind == thing.kind && change.id == thing.id).cloned();
             match touches.iter_mut().find(|touch| touch.kind == thing.kind && touch.id == thing.id) {
                 Some(touch) => {
+                    touch.writes += 1;
                     touch.last_rev = thing.rev;
                     touch.changes.extend(changes);
                 }
@@ -975,6 +1031,7 @@ fn touches(entries: &[Entry], line: u32) -> Vec<Touch> {
                     first_n: entry.n,
                     first_rev: thing.rev,
                     last_rev: thing.rev,
+                    writes: 1,
                     changes: changes.collect(),
                 }),
             }
@@ -1046,12 +1103,12 @@ pub fn take_back(draft: &mut Draft, seen: &Seen, say_id: &str) -> Result<Value, 
             } else {
                 Some(thing_link(seen, &ThingRef { kind: touch.kind.clone(), id: touch.id.clone() }))
             };
-            let now = record.copy().thing_raw(&touch.kind, &touch.id, draft.line)?;
+            let untouched_since = touch.untouched_since(record.copy(), draft.line)?;
             let was = match before.thing_raw(&touch.kind, &touch.id, draft.line)?.filter(|was| was.rev + 1 == touch.first_rev) {
                 Some(was) => Some(serde_json::from_str(&was.json).map_err(Refusal::internal)?),
                 None => None,
             };
-            found.push(Found { untouched_since: now.map(|now| now.rev) == Some(touch.last_rev), touch, link, was });
+            found.push(Found { untouched_since, touch, link, was });
         }
         // This change's own number: the Product is held until it is written.
         (found, record.copy().next("change")?)
@@ -1070,6 +1127,11 @@ pub fn take_back(draft: &mut Draft, seen: &Seen, say_id: &str) -> Result<Value, 
     for Found { touch, link, untouched_since, was } in found.into_iter().rev() {
         if !untouched_since {
             left.push(Left { thing: link, why: format!("{} has been changed since Provost changed it, so it is left as it is", touch.id) });
+            continue;
+        }
+        if touch.kind == kind::DESTINATIONS {
+            crate::destinations::restore_before(draft, touch.first_n)?;
+            put_back.push(did(&link, None, None, None));
             continue;
         }
         if touch.first_rev == 1 {
@@ -1147,9 +1209,18 @@ impl Front {
     /// when he resumes the work. Words an earlier build refused for a spent
     /// budget are left as they are (`REFUSED_FOR_THE_BUDGET`).
     pub fn answer_words_left(&self, product: &str, line: u32) -> Result<(), Refusal> {
+        self.answer_waiting(product, line, None)
+    }
+
+    /// A scoped Start must not retry unrelated messages.
+    pub(crate) fn answer_waiting(&self, product: &str, line: u32, release: Option<&str>) -> Result<(), Refusal> {
         let left: Vec<Id> = self.read(product, |store| {
             let replies: Vec<Reply> = store.record().copy().things::<Reply>(kind::REPLY, line)?.into_iter().map(|stored| stored.value).collect();
             let waits = |say: &Say| {
+                if say.release_on_start {
+                    return say.line == line && release.is_none_or(|id| say.level.id == id);
+                }
+                if release.is_some() { return false; }
                 let mut its = replies.iter().filter(|reply| reply.say == say.id).peekable();
                 its.peek().is_none() || its.all(|reply| reply.by == ReplyBy::Program && reply.text.contains(NOT_STARTED) && !reply.text.contains(REFUSED_FOR_THE_BUDGET))
             };
@@ -1165,14 +1236,18 @@ impl Front {
     /// could be started; a turn is tried once more, and where it still
     /// cannot be started nothing more is said.
     fn turn_for_words(&self, product: &str, line: u32, say_id: &str, again: bool) -> Result<(), Refusal> {
-        let (say, level, answered) = self.read(product, |store| {
+        let Some((say, level, answered)) = self.read(product, |store| {
             let copy = store.record().copy();
             let say = copy.thing::<Say>(kind::SAY, say_id, line)?.ok_or_else(|| Refusal::not_found(say_id))?.value;
             let seen = Seen::now(self, store, line)?;
+            if say.release_on_start && (seen.rows.work_paused(&say.level.id, seen.now_ms)
+                || !seen.rows.release(&say.level.id).is_some_and(needs_release_turn)) {
+                return Ok(None);
+            }
             let answered = say.turn.is_some() || copy.things::<Reply>(kind::REPLY, line)?.iter().any(|reply| reply.value.say == say_id);
             let level = thing_link(&seen, &say.level).name;
-            Ok((say, level, answered))
-        })?;
+            Ok(Some((say, level, answered)))
+        })? else { return Ok(()) };
         if say.turn.is_some() || (answered && !again) {
             return Ok(());
         }
@@ -1186,6 +1261,7 @@ impl Front {
                     let mut say: Say = draft.need(kind::SAY, say_id)?;
                     draft.changed(kind::SAY, say_id, "turn", None, Some(run.clone()));
                     say.turn = Some(run.clone());
+                    say.release_on_start = false;
                     Ok(json!({ "kind": kind::SAY, "id": say_id, "thing": draft.put(kind::SAY, say_id, &say)? }))
                 })?;
             }

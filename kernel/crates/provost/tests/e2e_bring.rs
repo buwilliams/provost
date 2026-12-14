@@ -222,7 +222,7 @@ fn e2e_a_new_product_from_a_pasted_spec_is_on_one_machine_until_its_remote_is_gi
     let attached = scratch.his_ok(&cookie, "/api/change", json!({ "product": PEBBLE, "thing": PEBBLE, "remote": remote.to_str().unwrap() }));
     let last = attached["change"].as_u64().expect("a change");
     scratch.wait_for_record(&cookie, PEBBLE, |record| record["state"] == "stored" && record["pushed_change"].as_u64().is_some_and(|pushed| pushed >= last));
-    assert_eq!(git(&remote, &["log", "-1", "--format=%s", "main"]), "stand-in work for FEA-1", "the first Feature's commit is on the remote's main");
+    assert_eq!(git(&remote, &["log", "-1", "--format=%s", "provost-work"]), "stand-in work for FEA-1", "the first Feature's commit is on the remote’s work branch");
     assert!(git(&remote, &["ls-tree", "-r", "--name-only", "provost"]).contains(".provost/specs/1/spec.md"), "the record and its documents are on the remote");
     let row = bring(&scratch, &cookie, PEBBLE);
     assert_eq!((&row["one_machine"], row["asks"].as_array().map(Vec::len)), (&json!(false), Some(0)), "{row}");

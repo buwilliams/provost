@@ -1396,7 +1396,7 @@ pub fn pause(draft: &mut Draft, _input: MomentInput) -> Result<Value, Refusal> {
 /// Only a session already working when the request was recorded may finish.
 /// The same gate holds the next session even if the kernel restarts.
 pub(crate) fn pause_work(draft: &mut Draft, after_current: bool, until: Option<Ms>) -> Result<Value, Refusal> {
-    let existing = draft.all::<Pause>(kind::PAUSE)?.into_iter().find(|pause| pause.to_ms.is_none());
+    let existing = draft.all::<Pause>(kind::PAUSE)?.into_iter().find(|pause| pause.scope.is_none() && pause.to_ms.is_none());
     let mut pause = if let Some(pause) = existing {
         if until.is_none() || after_current || draft.command != "pause" {
             return Err(Refusal::new(Code::Invalid, "the Product is paused already"));
@@ -1427,7 +1427,7 @@ pub(crate) fn pause_work(draft: &mut Draft, after_current: bool, until: Option<M
 
 /// His pause ends.
 pub fn resume(draft: &mut Draft, _input: MomentInput) -> Result<Value, Refusal> {
-    let Some(mut pause) = draft.all::<Pause>(kind::PAUSE)?.into_iter().find(|pause| pause.to_ms.is_none()) else {
+    let Some(mut pause) = draft.all::<Pause>(kind::PAUSE)?.into_iter().find(|pause| pause.scope.is_none() && pause.to_ms.is_none()) else {
         return Err(Refusal::new(Code::Invalid, "the Product is not paused"));
     };
     if draft.when_ms < pause.from_ms {

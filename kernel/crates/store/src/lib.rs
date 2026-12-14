@@ -16,6 +16,7 @@ pub mod product;
 pub mod secrets;
 pub mod specs;
 pub mod streams;
+pub mod workspace;
 
 pub use copy::{Batch, Copy, Stored, StoredRaw};
 pub use facts::{CutShort, Doubt, Facts, ReadReport};

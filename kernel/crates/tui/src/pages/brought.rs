@@ -129,10 +129,10 @@ fn standing(bring: &Value) -> Option<String> {
     }
     let mut said = String::new();
     if let Some(apart) = apart {
-        said.push_str(&format!("Worked on the branch {}{}; {apart} is left as it is. ", bring.s("branch"), if bring.b("branch_made") { format!(", which Provost made from {apart}") } else { String::new() }));
+        said.push_str(&format!("Work starts on {}{}. ", bring.s("branch"), if bring.b("branch_made") { format!(", which Provost made from {apart}") } else { String::new() }));
     }
     if bring.b("halted") {
-        said.push_str(if bring.b("halted_from_start") { "Paused from the start, as you asked: no work has started. Resume starts it." } else { "Paused by you: no work starts until you press Resume." });
+        said.push_str(if bring.b("halted_from_start") { "Paused from the start, as you asked: no work has started. Choose Start when you are ready." } else { "Paused by you: no work starts until you choose Start." });
     }
     Some(said.trim_end().to_owned())
 }
@@ -303,7 +303,7 @@ impl Brought {
         Screen::items("What is ready", rows).say(format!(
             "{} ready. The coordinator chooses where to start. {}.",
             count(all, "Feature", "Features"),
-            if bring.b("halted") { "Work is paused. Resume starts it" } else { "Work can begin before you confirm it" }
+            if bring.b("halted") { "Work is paused. Choose Start when you are ready" } else { "Work can begin before you confirm it" }
         ))
     }
 
@@ -585,7 +585,7 @@ mod tests {
         assert_eq!(standing(&json!({ "apart_from": null, "halted": false })), None);
         assert_eq!(
             standing(&json!({ "apart_from": "main", "branch": "lantern-work", "branch_made": true, "halted": true, "halted_from_start": true })).as_deref(),
-            Some("Worked on the branch lantern-work, which Provost made from main; main is left as it is. Paused from the start, as you asked: no work has started. Resume starts it.")
+            Some("Work starts on lantern-work, which Provost made from main. Paused from the start, as you asked: no work has started. Choose Start when you are ready.")
         );
     }
 }

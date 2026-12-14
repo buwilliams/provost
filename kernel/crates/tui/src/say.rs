@@ -12,11 +12,13 @@
 //! This never calls the kernel itself: a read or a change is an [`Effect`] whose tag begins with [`TAG`], and
 //! the frame hands the answer back to [`Talk::answered`].
 
+mod home;
+
 use crate::client::{Refusal, StreamEvent};
 use crate::input::{TextBox, Typed};
 use crate::json::J;
 use crate::menu::draw::Foot;
-use crate::menu::{bold, loud, muted, t, Bit, Item, Letter, LetterAct, Press, Screen, Tab};
+use crate::menu::{bold, loud, muted, t, Bit, Item, Letter, LetterAct, Press, AgentContext, Screen, Tab};
 use crate::pages::Effect;
 use crate::parts::says;
 use crate::place::{encoded, page_under, with_line, Crumb, Place, RouteName, Set};
@@ -220,6 +222,7 @@ struct Seen {
     /// The ask whose page he is on.
     ask: Option<String>,
     line: Option<u64>,
+    view_run: Option<String>,
     zone: String,
 }
 
@@ -267,6 +270,9 @@ pub struct Talk {
     failure: Option<String>,
     earlier: bool,
     asked: u64,
+    /// Additional context on the Product screen that opened this conversation.
+    pub(crate) topic: Option<AgentContext>,
+    home: home::Conversations,
     /// The row he has open on Configure.
     row: Option<(String, String)>,
     acts: HashMap<String, Acted>,
@@ -295,6 +301,8 @@ impl Default for Talk {
             failure: None,
             earlier: false,
             asked: 0,
+            topic: None,
+            home: home::Conversations::default(),
             row: None,
             acts: HashMap::new(),
             results: HashMap::new(),
@@ -313,12 +321,18 @@ impl Talk {
     /// The place a pick in "About" holds for.
     fn where_now(&self) -> String {
         let seen = &self.seen;
-        let row = self.row.as_ref().map(|(id, _)| format!("row:{id}")).unwrap_or_default();
+        let row = match self.topic {
+            Some(AgentContext::Delivery(_)) => "delivery".to_owned(),
+            Some(AgentContext::RepeatedWork) => "repeated work".to_owned(),
+            Some(AgentContext::Profiles(_)) => "profiles".to_owned(),
+            None => self.row.as_ref().map(|(id, _)| format!("row:{id}")).unwrap_or_default(),
+        };
         format!("{}|{}|{row}", seen.here().map_or("", |own| own.href.as_str()), seen.ask.as_deref().unwrap_or_default())
     }
 
     /// The levels of "About", the one selected for him, and the one his words are about now.
     fn levels(&self) -> (Vec<Level>, Option<usize>, Option<usize>) {
+        if self.profiles_open() { return (Vec::new(), None, None); }
         let seen = &self.seen;
         let question = self.kept.as_ref().filter(|kept| kept.about.s("kind") == "ask").map(|kept| kept.about.s("name").to_owned());
         let levels = match seen.product() {
@@ -367,7 +381,7 @@ impl Talk {
     }
 
     fn nothing_to_speak_of(&self) -> bool {
-        !self.seen.products_page && self.seen.glance() && self.mine.as_ref().is_some_and(Vec::is_empty)
+        !self.profiles_open() && !self.seen.products_page && self.seen.glance() && self.mine.as_ref().is_some_and(Vec::is_empty)
     }
 
     /// The address of the Product's history, which an entry's links are made from.
@@ -381,6 +395,7 @@ impl Talk {
     /// it is spent, with where it is raised (`hud/src/frame/Talk.tsx`). With a Product in view its banner says
     /// it; with none, the banner the conversation's own read carried.
     pub fn spent(&self) -> Option<Spent> {
+        if self.profiles_open() { return None; }
         let of = self.of()?;
         match self.seen.product() {
             Some(product) => spent_of(self.seen.frame.at("banner"), &product.href),
@@ -392,7 +407,10 @@ impl Talk {
 
     fn read_now(&mut self, before: Option<i64>) -> Vec<Effect> {
         let Some(of) = self.of() else { return Vec::new() };
-        self.asked += 1;
+        // Loading an earlier page must not cancel a live read of the newest replies.
+        if before.is_none() {
+            self.asked += 1;
+        }
         let seen = &self.seen;
         let mut query = vec![("product".to_owned(), of)];
         for (name, value) in [("thing", self.thing()), ("ask", seen.ask.clone()), ("line", seen.line.map(|line| line.to_string())), ("before", before.map(|before| before.to_string()))] {
@@ -426,7 +444,7 @@ impl Talk {
 
     /// He moved, or the page was read again: what is shown follows the place in view.
     pub fn moved(&mut self, frame: &Value, path: &[Crumb], place: &Place) -> Vec<Effect> {
-        let configuring = place.name == RouteName::Configure;
+        let configuring = matches!(place.name, RouteName::Configure | RouteName::Run);
         let product_at = path.iter().position(|crumb| crumb.stop == "product");
         let path = match (configuring, product_at) {
             (true, Some(at)) => &path[..=at],
@@ -440,6 +458,7 @@ impl Talk {
             path: path.to_vec(),
             ask: place.thing.as_ref().filter(|_| product_at.is_some()).filter(is_ask).cloned(),
             line: place.line,
+            view_run: place.thing.clone().filter(|_| place.name == RouteName::Run),
             zone: frame.text("zone").unwrap_or("UTC").to_owned(),
         };
         let mut effects = Vec::new();
@@ -499,6 +518,7 @@ impl Talk {
         let rest = tag.strip_prefix(TAG).unwrap_or(tag);
         let (what, rest) = rest.split_once(':').unwrap_or((rest, ""));
         match what {
+            "home" => self.home_answered(rest, answer),
             "mine" => {
                 match answer {
                     Ok(place) => {
@@ -629,6 +649,7 @@ impl Talk {
     pub fn press(&mut self, act: &str) -> Vec<Effect> {
         let (what, rest) = act.split_once(':').unwrap_or((act, ""));
         match what {
+            "review" => self.review_home(rest),
             "again" => {
                 if self.key.is_empty() {
                     self.read_mine()
@@ -707,12 +728,6 @@ impl Talk {
         }
     }
 
-    /// Only clear the Agent draft after the New Product form succeeds.
-    pub fn clear_draft(&mut self) {
-        self.words.clear();
-        self.file = None;
-    }
-
     /// Sends what the box holds, as it is.
     fn send(&mut self) -> Vec<Effect> {
         let text = self.words.text().to_owned();
@@ -721,13 +736,8 @@ impl Talk {
         }
         let (levels, _, at) = self.levels();
         let Some(level) = at.and_then(|at| levels.get(at)) else {
-            if self.seen.products_page {
-                let draft = match &self.file {
-                    Some((_, contents)) => format!("{text}\n\n{contents}"),
-                    None => text,
-                };
-                self.refusal = None;
-                return vec![Effect::DraftProduct(draft)];
+            if self.profiles_open() || self.seen.products_page {
+                return self.send_home(text);
             }
             self.refusal = Some(if levels.is_empty() { NO_PRODUCT_TO_SPEAK } else { PICK_THE_PRODUCT }.to_owned());
             return Vec::new();
@@ -738,6 +748,14 @@ impl Talk {
             _ => level.product.clone(),
         };
         let mut body = json!({ "product": level.product, "text": text, "about": level.about, "at": at });
+        match &self.topic {
+            Some(AgentContext::Delivery(fields)) => body["delivery"] = fields.clone(),
+            Some(AgentContext::RepeatedWork) => body["thrashing"] = json!(true),
+            Some(AgentContext::Profiles(_)) | None => {}
+        }
+        if let Some(run) = &seen.view_run {
+            body["view_run"] = json!(run);
+        }
         if let Some(line) = seen.line {
             body["line"] = json!(line);
         }
@@ -914,10 +932,30 @@ impl Talk {
 
     /// `About FEA-9 · the Feature`.
     pub fn about_line(&self) -> Vec<Bit> {
+        if let Some(AgentContext::Profiles(profile)) = &self.topic {
+            let mut bits = vec![muted("About "), bold("Agent profiles")];
+            if let Some(name) = profile.as_ref().and_then(|profile| profile.text("name")).filter(|s| !s.is_empty()) {
+                bits.push(muted(format!(" · {name}")));
+            }
+            return bits;
+        }
         let (levels, _, at) = self.levels();
         match at.and_then(|at| levels.get(at)) {
-            Some(level) => vec![muted("About "), bold(level.label.clone()), muted(format!(" · {}", level.kind))],
-            None if self.seen.products_page => vec![muted("About "), bold("New Product"), muted(" · Tab changes it")],
+            Some(level) => {
+                let mut bits = vec![muted("About "), bold(level.label.clone()), muted(format!(" · {}", level.kind))];
+                if let Some(topic) = &self.topic {
+                    let label = match topic {
+                        AgentContext::Delivery(fields) => fields.text("name").filter(|s| !s.is_empty()).unwrap_or("Delivery"),
+                        AgentContext::RepeatedWork => "Repeated work",
+                        AgentContext::Profiles(_) => "Agent profiles",
+                    };
+                    bits.push(muted(format!(" · {label}")));
+                } else if let Some(id) = &self.seen.view_run {
+                    bits.push(muted(format!(" · {id}")));
+                }
+                bits
+            }
+            None if self.seen.products_page => vec![muted("About "), bold("Products"), muted(" · Tab changes it")],
             None => vec![muted("About "), bold(WHICH_PRODUCT), muted(PICK_NOTE)],
         }
     }
@@ -959,7 +997,7 @@ impl Talk {
             screen = screen.say(NO_PRODUCT_YET);
         } else if self.seen.glance() && self.mine.is_some() && self.key.is_empty() {
             // No Product is picked, and none is picked for him.
-            screen = screen.say(if self.seen.products_page { "Describe a new Product. Enter opens it for review. Tab picks an existing Product." } else { PICK_FIRST });
+            screen = screen.say(if self.seen.products_page { "Ask a question or describe a Product. Tab picks an existing Product." } else { PICK_FIRST });
         } else if !self.seen.there || self.key.is_empty() {
             screen = screen.say(READING);
         } else {
@@ -1011,26 +1049,21 @@ impl Talk {
     /// every offer (with what pressing it does under it), "take it back", each thing it made, and "As it took
     /// effect, in the record".
     pub fn exchange_screen(&self, id: &str) -> Screen {
+        if let Some(scope) = id.strip_prefix("home:") {
+            return self.home_screen(scope);
+        }
         let Some(say) = self.says().and_then(|says| says.iter().find(|say| say.s("id") == id)) else {
             // Not read yet (he opened it as it was sent), or the conversation is of another place.
             return Screen::text(YOU_AND_PROVOST, vec![vec![muted(if self.failure.is_some() { "" } else { READING })]]).refused(self.failure.as_ref());
         };
         let zone = &self.seen.zone;
         let history = self.history();
-        let back = say.whole("taken_back_ms");
-        let mut lines: Vec<Vec<Bit>> = vec![vec![muted(says::say_meta(say, zone, self.seen.ask.is_some()))]];
-        lines.extend(say.s("text").split('\n').map(|line| vec![if back.is_some() { muted(line) } else { bold(line) }]));
+        let mut lines = says::message_lines(say, zone, self.seen.ask.is_some());
         let mut items: Vec<Item> = Vec::new();
         let mut refusal = None;
         let file = say.at("file");
-        if !file.is_null() {
-            lines.push(vec![muted(format!("with the file {}, kept whole among {}", file.s("name"), says::THE_DOCUMENTS))]);
-            if let Some(href) = says::given_href(history.as_deref()) {
-                items.push(Item::new(format!("{}: {}", capital(says::THE_DOCUMENTS), file.s("name"))).go(href));
-            }
-        }
-        if let Some(back) = back {
-            lines.push(vec![muted(format!("taken back {}", stamp_of(back, zone)))]);
+        if !file.is_null() && let Some(href) = says::given_href(history.as_deref()) {
+            items.push(Item::new(format!("{}: {}", capital(says::THE_DOCUMENTS), file.s("name"))).go(href));
         }
         let turn = say.at("turn");
         let state = turn.s("state");
@@ -1046,16 +1079,13 @@ impl Talk {
             let acted = self.acts.get(reply_id);
             let busy = acted.is_some_and(|acted| acted.busy);
             lines.push(Vec::new());
-            lines.push(vec![bold(says::PROVOST), muted(format!(" · {}{}", stamp_of(reply.i("at_ms"), zone), if reply.s("by") == "program" { format!(" · {}", says::BY_PROGRAM) } else { String::new() }))]);
+            lines.push(says::reply_heading(reply, zone));
             if let (true, Some(placed)) = (reply.has("placed"), says::placed_as(reply.s("intervention"))) {
                 let thing = reply.at("placed");
                 lines.push(vec![muted(format!("{placed}, at {}", thing_named(thing)))]);
                 push_thing(&mut items, thing);
             }
-            lines.extend(reply.s("text").split('\n').map(|line| vec![t(line)]));
-            if let Some(will) = reply.text("will") {
-                lines.push(vec![bold(says::WILL_DO), t(format!(" {will}"))]);
-            }
+            lines.extend(says::reply_lines(reply));
             for row in says::did_worth_saying(reply) {
                 let mut said = format!("- {}", says::did_verb(row));
                 if row.has("thing") {
@@ -1148,6 +1178,69 @@ fn capital(text: &str) -> String {
 mod level_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn reading_earlier_messages_does_not_discard_an_in_flight_reply() {
+        let frame = json!({"path":[{"stop":"product","id":"lantern","name":"Lantern","href":"/p/lantern"}]});
+        let tag = |effects: Vec<Effect>| {
+            let [Effect::Read { tag, name, .. }] = effects.as_slice() else { panic!("expected a conversation read") };
+            assert_eq!(name, "conversation");
+            tag.clone()
+        };
+        let mut talk = Talk::default();
+        let first = tag(talk.moved(&frame, &Crumb::path(&frame), &Place::parse("/p/lantern")));
+        let mut say = json!({"id":"SAY-7","text":"Why does this repeat?", "turn":{"run":"RUN-3","state":"working"}, "replies":[]});
+        talk.answered(&first, Ok(json!({"says":[say], "more":true})));
+        let event = StreamEvent { event: "change".to_owned(), data: json!({"product":"lantern","command":"reply"}).to_string() };
+        let newest = tag(talk.heard(&event));
+        let earlier = tag(talk.press("earlier"));
+        talk.answered(&earlier, Ok(json!({"says":[{"id":"SAY-6","text":"Previous message"}], "more":false})));
+        say["turn"]["state"] = json!("answered");
+        say["replies"] = json!([{"id":"REP-3","by":"provost","text":"Both checks failed."}]);
+        talk.answered(&newest, Ok(json!({"says":[say], "more":true})));
+        let exchange = talk.exchange_screen("SAY-7").words();
+        assert!(exchange.contains("Both checks failed.") && !exchange.contains(says::READING_IT), "{exchange}");
+        assert!(talk.list_screen().words().contains("Previous message"));
+    }
+
+    #[test]
+    fn product_context_preserves_the_message_and_level_and_does_not_leak_to_other_turns() {
+        let frame = json!({ "path": [
+            { "stop": "products", "id": null, "name": "Products", "href": "/" },
+            { "stop": "product", "id": "lantern", "name": "Lantern", "href": "/p/lantern" }
+        ] });
+        let mut talk = Talk::default();
+        talk.moved(&frame, &Crumb::path(&frame), &Place::parse("/p/lantern"));
+        let fields = json!({"id":"east","name":"East","version":"","instructions":"Check /health","status_url":""});
+        for topic in [Some(AgentContext::Delivery(json!({}))), Some(AgentContext::Delivery(fields)), Some(AgentContext::RepeatedWork), None] {
+            talk.topic = topic.clone();
+            let words = "  Find the deployed version.\nThen configure checks.  ";
+            talk.words.set(words);
+            let effects = talk.send();
+            let [Effect::Change { name, tag, body }] = effects.as_slice() else { panic!() };
+            assert_eq!(name, "say");
+            assert_eq!(body["text"], words);
+            assert_eq!(body["about"], "lantern");
+            assert_eq!(body["at"], "lantern");
+            assert_eq!(body["product"], "lantern");
+            assert_eq!(body.get("thrashing"), if topic == Some(AgentContext::RepeatedWork) { Some(&Value::Bool(true)) } else { None });
+            assert_eq!(body.get("delivery"), match &topic { Some(AgentContext::Delivery(fields)) => Some(fields), _ => None });
+            talk.answered(tag, Ok(json!({"thing":{"id":"SAY-10"}})));
+        }
+    }
+
+    #[test]
+    fn a_run_is_context_not_a_replacement_for_the_product_level() {
+        let frame = json!({"path":[{"stop":"product","id":"lantern","name":"Lantern","href":"/p/lantern?v=2"},
+                                   {"stop":"feature","id":"FEA-2","name":"Shelves","href":"/p/lantern/f/FEA-2?v=2"}]});
+        let mut talk = Talk::default();
+        talk.moved(&frame, &Crumb::path(&frame), &Place::parse("/p/lantern/run/RUN-4?v=2"));
+        talk.words.set("What happened here?");
+        let sent = talk.send();
+        let [Effect::Change { name, body, .. }] = sent.as_slice() else { panic!() };
+        assert_eq!(name, "say");
+        assert_eq!(body, &json!({"text":"What happened here?","view_run":"RUN-4","product":"lantern","about":"lantern","at":"lantern","line":2}));
+    }
 
     #[test]
     fn the_levels_are_the_stops_of_his_path() {

@@ -16,15 +16,15 @@ inventory::submit! {
         built: true,
         fields: &[
             PRODUCT,
-            req("kind", FieldType::Text, "full, speed, acceptance or step"),
-            req("name", FieldType::Text, "the check's name"),
-            req("complete", FieldType::Bool, "whether the run ran every step"),
+            req("kind", FieldType::Text, "full, speed, acceptance for a whole Outcome, or step for an individual check"),
+            req("name", FieldType::Text, "the check's name or the observed result against the Outcome's target"),
+            req("complete", FieldType::Bool, "whether every required step ran. For acceptance, set false if any Outcome criterion lacks evidence"),
             req("by", FieldType::Text, "who ran it: a role's or a tool's name"),
             opt("speed_kind", FieldType::Text, "for a speed check: which kind of speed, such as screens or server"),
             opt("features", FieldType::Json, "for a full check: [{feature, passed}]"),
             opt("passed", FieldType::Number, "how many passed"),
             opt("failed", FieldType::Number, "how many failed"),
-            opt("not_measured", FieldType::Number, "how many could not be measured"),
+            opt("not_measured", FieldType::Number, "how many remain untested, including any required live integration tested only with a stand-in"),
             opt("outcome", FieldType::Id, "for an acceptance test: its Outcome"),
             opt("minutes", FieldType::Number, "how long it took"),
             opt("task", FieldType::Id, "a Task it was run for: a full check that names no Feature is the check of the Features the Task serves"),
@@ -32,7 +32,7 @@ inventory::submit! {
             opt("bar", FieldType::Text, "the bar it answers: main, dev or prod"),
             opt("commit", FieldType::Text, "the commit it ran on"),
         ],
-        about: "Records what a check found.",
+        about: "Records what a check found. Each acceptance result replaces the previous assessment of the whole Outcome.",
         run,
     }
 }
@@ -44,5 +44,10 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         *bar = bar.trim().to_ascii_lowercase();
     }
     let input: CheckRecordInput = serde_json::from_value(Value::Object(given)).map_err(|error| crate::path::bad_shape(&error))?;
+    // A release can finish with no HUD open. Observe Git before the record
+    // wakes the clock, so closure can compare the exact pushed candidate.
+    if input.bar == Some(provost_model::Bar::Prod) && input.commit.is_some() {
+        front.refresh_code(call.product()?, call.line(), true);
+    }
     front.change(call, |draft| acts::check_record(draft, input))
 }

@@ -6,6 +6,7 @@
 //! `say.rs` draws them on the reply's own screen and holds what a press of one does.
 
 use crate::json::J;
+use crate::menu::{bold, muted, t, Bit};
 use crate::place::pairs;
 use crate::words::format::stamp_of;
 use serde_json::Value;
@@ -43,6 +44,9 @@ pub fn thing_word(thing: &Value) -> String {
 /// The line above his words: "You · 03-21 12:01 · about FEA-9", and what he pointed at.
 pub fn say_meta(say: &Value, zone: &str, in_ask: bool) -> String {
     let mut said = vec!["You".to_owned(), stamp_of(say.i("said_ms"), zone), format!("about {}", thing_word(say.at("level")))];
+    if let Some(focus) = say.text("focus") {
+        said.push(focus.to_owned());
+    }
     let pointed = say.at("pointed");
     if !pointed.is_null() {
         let what = pointed.text("label").or_else(|| pointed.text("text")).or_else(|| pointed.text("mark"));
@@ -62,6 +66,33 @@ pub fn say_meta(say: &Value, zone: &str, in_ask: bool) -> String {
     said.join(" · ")
 }
 
+/// The owner's words and their context, shared by the conversation and its Run.
+pub fn message_lines(say: &Value, zone: &str, in_ask: bool) -> Vec<Vec<Bit>> {
+    let back = say.whole("taken_back_ms");
+    let mut lines = vec![vec![muted(say_meta(say, zone, in_ask))]];
+    lines.extend(say.s("text").split('\n').map(|line| vec![if back.is_some() { muted(line) } else { bold(line) }]));
+    if say.has("file") {
+        lines.push(vec![muted(format!("with the file {}, kept whole among {THE_DOCUMENTS}", say.at("file").s("name")))]);
+    }
+    if let Some(back) = back {
+        lines.push(vec![muted(format!("taken back {}", stamp_of(back, zone)))]);
+    }
+    lines
+}
+
+pub fn reply_heading(reply: &Value, zone: &str) -> Vec<Bit> {
+    let by = if reply.s("by") == "program" { format!(" · {BY_PROGRAM}") } else { String::new() };
+    vec![bold(PROVOST), muted(format!(" · {}{by}", stamp_of(reply.i("at_ms"), zone)))]
+}
+
+pub fn reply_lines(reply: &Value) -> Vec<Vec<Bit>> {
+    let mut lines: Vec<_> = reply.s("text").split('\n').map(|line| vec![t(line)]).collect();
+    if let Some(will) = reply.text("will") {
+        lines.push(vec![bold(WILL_DO), t(format!(" {will}"))]);
+    }
+    lines
+}
+
 /// What was done to a row Provost changed on his words: "Made", "Changed", "Dropped".
 pub fn did_verb(row: &Value) -> &str {
     match row.s("command") {
@@ -71,6 +102,7 @@ pub fn did_verb(row: &Value) -> &str {
         "drop" => "Dropped",
         "stand" | "standing" => "Stands",
         "ask raise" => "Asked",
+        "destination save" => "Saved",
         other => other,
     }
 }

@@ -18,6 +18,20 @@ A completed Release is a useful test. Once the work and checks demonstrate that 
 
 The Provost Agent interprets what you say. A coordinating agent decides which work to start next. Provost supplies the context, applies permissions and records what started.
 
+## Bring the work together
+
+**Continuously converge the work of autonomous agents toward a trusted realization of human intent.**
+
+**Continuously reconcile what is running with what is intended wherever the Product operates.**
+
+If you return after a week, you should know what agents are building, what you can trust, what you can try and what your customers have access to.
+
+- **You** can plan without starting work. Choose the scope, grant authority to advance verified code and decide who should receive which version.
+- **Agents** reconcile incomplete work, bring changes together, test the combined result and account for anything left behind. They investigate a deployment that differs from its intended state and correct it within their authority.
+- **Provost** preserves pauses and evidence. It checks the exact version before advancing `main`, shows what DEV serves and compares each deployment with its intended version. Unknown or outdated evidence stays visible.
+
+Suppose an early-access customer follows `main` while a school stays on last term’s release. Both can be healthy. The question is whether each has the version and service it was promised. A release check, a Git update and a customer receiving that update are three separate facts.
+
 ## How the jobs fit together
 
 Suppose you say, “A new reader should be able to share a book in under a minute.”
