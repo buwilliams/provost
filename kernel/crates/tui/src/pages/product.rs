@@ -183,7 +183,7 @@ fn detail(row: &Value) -> String {
 
 /// One Release's row: its name, how it stands, and under it its dates, how much is done and what it has spent.
 fn release_row(row: &Value, zone: &str) -> Item {
-    let mut label = vec![t(format!("{} {}", row.s("id"), row.s("name")))];
+    let mut label = vec![t(format!("{} {}{}", row.s("id"), crate::parts::rows::pause_label(row), row.s("name")))];
     if row.i("needs") > 0 {
         label.push(loud(" · ! needs you"));
     }

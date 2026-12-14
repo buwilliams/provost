@@ -59,7 +59,7 @@ export function FeatureHead(props: { show: FeatureColumns; attempts: ReturnType<
         <th>State</th>
         {props.attempts.heading}
         <th>Since</th>
-        {props.show.work && <th>Work</th>}
+        {props.show.work && <th>Paused</th>}
         <th class="ch"></th>
       </tr>
     </thead>
@@ -103,7 +103,7 @@ export function FeatureLine(props: { row: FeatureRow; attempts: ReturnType<typeo
       </td>
       <td data-name="Attempts">{props.attempts.value(row)}</td>
       <td data-name="Since" class="q">{dateOf(row.since_ms, props.zone)}</td>
-      {props.show.work && <td data-name="Work"><RowWork row={row} work={props.show.work} /></td>}
+      {props.show.work && <td data-name="Paused"><RowWork row={row} work={props.show.work} /></td>}
       <td class="ch">&rsaquo;</td>
     </tr>
   );

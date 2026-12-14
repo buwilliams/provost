@@ -24,8 +24,8 @@ const LINE_ROW: [&str; 17] = [
 ];
 const DOC: [&str; 4] = ["name", "revision", "bytes", "changed_ms"];
 const OUTCOME_ROW: [&str; 10] = ["control", "id", "name", "href", "features_done", "features_total", "achieved", "test", "needs", "variations"];
-const RELEASE_ROW: [&str; 14] = [
-    "id", "name", "href", "state", "starts", "due", "met_ms", "current", "features_done", "features_total", "cap_cents", "spent_cents", "spent_whole_cents", "needs",
+const RELEASE_ROW: [&str; 15] = [
+    "control", "id", "name", "href", "state", "starts", "due", "met_ms", "current", "features_done", "features_total", "cap_cents", "spent_cents", "spent_whole_cents", "needs",
 ];
 const FEATURE_ROW: [&str; 15] = [
     "control", "attempts",

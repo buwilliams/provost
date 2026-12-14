@@ -817,7 +817,7 @@ function place(query) {
       inherited: paused ? "Product" : [row.outcome, row.release].find((id) => id && held[id]) ?? null,
     });
     answer.page.control = answer.stop === "product" ? { paused, inherited: null } : control(thing);
-    for (const key of ["outcomes", "features"]) {
+    for (const key of ["outcomes", "features", "releases"]) {
       if (answer.page[key]) answer.page[key] = answer.page[key].map(row => ({ ...row, control: control(row) }));
     }
   }

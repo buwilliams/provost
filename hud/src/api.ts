@@ -282,6 +282,7 @@ export interface OutcomeRow {
 }
 
 export interface ReleaseRow {
+  control?: ScopeControl;
   id: Id;
   name: string;
   href: string;

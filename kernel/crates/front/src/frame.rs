@@ -291,6 +291,7 @@ pub struct OutcomeRow {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ReleaseRow {
+    pub control: crate::planning::Control,
     pub id: Id,
     pub name: String,
     pub href: String,
@@ -1333,6 +1334,7 @@ impl Seen {
         let mut about = BTreeSet::from([release.id.as_str()]);
         self.with_tasks(self.rows.features.iter().filter(|feature| feature.release.as_deref() == Some(&release.id)), &mut about);
         ReleaseRow {
+            control: crate::planning::control(self, Some(&release.id)),
             id: release.id.clone(),
             name: release.name.clone(),
             href: self.href_of(kind::RELEASE, &release.id),

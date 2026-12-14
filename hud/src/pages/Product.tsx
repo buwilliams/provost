@@ -69,13 +69,13 @@ function Outcomes({ rows, making }: { rows: OutcomeRow[]; making: Making }) {
         columns={[
           { title: "Key", value: (r) => r.id },
           { title: "Outcome", value: (r) => r.name, action: (r) => <VariationsTag count={r.variations} href={compareOf(r.href, r.id)} /> },
+          workColumn(making),
           { title: "Features completed", value: (r) => r.features_done, display: (r) => r.features_total ? ofWords(r.features_done, r.features_total) : "—" },
           { title: "Acceptance test", value: (r) => (r.test === "none" ? "No result" : r.test) },
           {
             title: "Result",
             value: (r) => (r.achieved ? "Achieved" : r.test === "passed" ? "Features incomplete" : r.test === "failed" ? "Missed" : "Unverified"),
           },
-          workColumn(making),
         ]}
       />
     </>
@@ -105,6 +105,7 @@ function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making
         columns={[
           { title: "Key", value: (r) => r.id },
           { title: "Release", value: (r) => r.name },
+          workColumn(making),
           { title: "Features completed", value: (r) => r.features_done, display: (r) => ofWords(r.features_done, r.features_total) },
           { title: "Estimate", value: (r) => (r.current && estimate ? estimate : "—") },
           { title: "Due", value: (r) => r.due ?? "", display: (r) => (r.due ? dayOf(r.due) : "—") },
@@ -236,11 +237,11 @@ function View(props: PageProps<At>) {
                 columns={[
                   { title: "Key", value: (f) => f.id },
                   { title: "Feature", value: (f) => f.name, action: (f) => <VariationsTag count={f.variations} href={compareOf(f.href, f.id)} /> },
+                  workColumn(making),
                   { title: "Outcome", filter: true, value: (f) => (f.outcome ? f.outcome + " · " + (page.outcomes.find((o) => o.id === f.outcome)?.name ?? "") : "Unassigned") },
                   { title: "Release", filter: true, value: (f) => (f.release ? f.release + " · " + (page.releases.find((r) => r.id === f.release)?.name ?? "") : "Unscheduled") },
                   { title: "Status", value: (f) => f.status },
                   attempts.column,
-                  workColumn(making),
                 ]}
               />
             </>

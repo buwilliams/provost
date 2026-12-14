@@ -171,22 +171,22 @@ export function WorkControl({ control, product, thing, line, locked, again, comp
 }
 
 export type ListWork = { product: string; line: number | null; locked: boolean; again: () => void };
-type WorkRow = { id: string; status?: string; control?: ScopeControl };
+type WorkRow = { id: string; status?: string; state?: string; control?: ScopeControl };
 
 export function workColumn(work: ListWork): Column<WorkRow> {
   return {
-    title: "Work",
+    title: "Paused",
     standalone: true,
     filter: true,
-    filterLabel: "work",
-    value: ({ control, status }) => !control || status === "dropped" ? "—" :
+    filterLabel: "pause states",
+    value: ({ control, status, state }) => !control || status === "dropped" || state === "dropped" ? "—" :
       control.paused ? "Paused here" : control.inherited ? "Paused by parent" : "No pause",
     display: row => <RowWork row={row} work={work} />,
   };
 }
 
 export function RowWork({ row, work }: { row: WorkRow; work: ListWork }) {
-  if (!row.control || row.status === "dropped") return <>—</>;
+  if (!row.control || row.status === "dropped" || row.state === "dropped") return <>—</>;
   return <WorkControl compact {...work} control={row.control} thing={row.id} />;
 }
 

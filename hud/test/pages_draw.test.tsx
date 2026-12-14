@@ -75,15 +75,18 @@ describe("the Product", () => {
     const data = productPlace();
     const outcome = data.page.outcomes[0]!;
     const feature = data.page.features.find(f => f.id === "FEA-9")!;
+    const release = data.page.releases[0]!;
+    release.control = { paused: true, inherited: null };
     outcome.control = { paused: true, inherited: null };
     feature.control = { paused: false, inherited: "OUT-2" };
-    for (const [tab, label] of [["outcomes", "Resume " + outcome.id], ["features", "Pause FEA-9"]]) {
+    for (const [tab, label] of [["outcomes", "Resume " + outcome.id], ["releases", "Resume " + release.id], ["features", "Pause FEA-9"]]) {
       render(<Product data={data} route={parse("/p/lantern", "?tab=" + tab)} again={nothing} />, root);
-      const button = root.querySelector(`td[data-name="Work"] button[aria-label="${label}"]`);
+      expect(root.querySelector("thead th:nth-child(3)")?.textContent).toContain("Paused");
+      const button = root.querySelector(`td[data-name="Paused"] button[aria-label="${label}"]`);
       expect(button).toBeTruthy();
       expect(button!.closest("a")).toBeNull();
     }
-    expect(root.querySelector('input[placeholder="All work"]')).toBeTruthy();
+    expect(root.querySelector('input[placeholder="All pause states"]')).toBeTruthy();
     expect(text("td .scopeControl [role=status]")).toContain("Paused by OUT-2");
   });
 
@@ -99,8 +102,8 @@ describe("the Product", () => {
       input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));await Promise.resolve();
     }
     expect(text("tbody td:first-child")).toContain("FEA-9");
-    expect(text("tbody td:nth-child(3)").every(t=>t.startsWith("OUT-2"))).toBe(true);
-    expect(text("tbody td:nth-child(4)").every(t=>t.startsWith("REL-2"))).toBe(true);
+    expect(text('tbody td[data-name="Outcome"]').every(t=>t.startsWith("OUT-2"))).toBe(true);
+    expect(text('tbody td[data-name="Release"]').every(t=>t.startsWith("REL-2"))).toBe(true);
   });
   it("pages by 25, sorts numeric keys, and resets the page on filtering",async()=>{
     const data=productPlace();
@@ -390,7 +393,7 @@ describe("the Release", () => {
     expect(root.querySelector("table.feas")).toBeNull();
     render(<Release data={releasePlace()} route={parse("/p/lantern/r/REL-2", "?tab=features")} again={nothing} />, root);
     expect(root.querySelector(".facts, .budact")).toBeNull();
-    expect(text("table.feas thead th")).toEqual(["Feature", "", "Outcome", "State", "Attempts ↕24h7d30d", "Since", "Work", ""]);
+    expect(text("table.feas thead th")).toEqual(["Feature", "", "Outcome", "State", "Attempts ↕24h7d30d", "Since", "Paused", ""]);
     expect(hrefs("table.feas tr.lk td.id a")).toEqual(["/p/lantern/f/FEA-7", "/p/lantern/f/FEA-8"]);
     expect(text("table.feas tbody td.q:nth-child(3)")).toEqual(["OUT-2", "OUT-1"]);
   });

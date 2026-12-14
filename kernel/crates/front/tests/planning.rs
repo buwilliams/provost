@@ -18,7 +18,7 @@ fn planning_holds_compose_without_changing_feature_status() {
     w.owner("make", json!({"kind":"feature","name":"B","product":"book"})).unwrap();
     let check_lists = || {
         let page = &w.owner("place", json!({"product":"book"})).unwrap()["page"];
-        for list in ["outcomes", "features"] {
+        for list in ["outcomes", "features", "releases"] {
             for row in page[list].as_array().unwrap() {
                 assert_eq!(row["control"], control(&w, row["id"].as_str()));
             }
