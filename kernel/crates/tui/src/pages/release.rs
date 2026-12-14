@@ -40,6 +40,7 @@ use crate::words::frame as words;
 use serde_json::{json, Value};
 
 pub struct Release {
+    attempts: crate::parts::rows::AttemptView,
     work: Scope,
     /// "Budget and dates" is open.
     giving: bool,
@@ -58,7 +59,7 @@ pub struct Release {
 
 pub fn page(place: &Place) -> Box<dyn Page> {
     let add = NewThing::new("feature", json!({ "release": place.thing.clone().unwrap_or_default() }));
-    Box::new(Release { work: Scope::default(), giving: false, starts: TextBox::line(), due: TextBox::line(), cap: TextBox::line(), give_busy: false, give_error: None, cap_next: None, add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()) })
+    Box::new(Release { attempts: Default::default(), work: Scope::default(), giving: false, starts: TextBox::line(), due: TextBox::line(), cap: TextBox::line(), give_busy: false, give_error: None, cap_next: None, add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()) })
 }
 
 /// A count of days, to two places at most: "11.05", "20".
@@ -216,9 +217,11 @@ impl Release {
         let page = cx.data.at("page");
         let thing = page.at("thing");
         let features = page.list("features");
-        let mut screen = Screen::items("Features", features.iter().map(|row| rows::feature_item(row, true, false, cx.zone)).collect());
+        let mut screen = Screen::items("Features", self.attempts.sorted(features).into_iter().map(|row| rows::feature_item(row, true, false, cx.zone, &self.attempts)).collect());
         if features.is_empty() {
             screen = screen.say("This Release has no Feature yet.");
+        } else {
+            screen = self.attempts.controls(screen, "features");
         }
         // A Feature is made in a Release that is still open; one that is met or dropped takes no more.
         if locked(cx.frame) || thing.s("state") != "open" || product_of(cx.frame).is_none() { screen } else { screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Feature", "new:feature:open"))) }
@@ -334,6 +337,7 @@ impl Page for Release {
     }
 
     fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
+        if let Some(effect) = self.attempts.press(act) { return vec![effect]; }
         if let Some(effects) = self.work.press(act, cx) { return effects; }
         let page = cx.data.at("page");
         let thing = page.at("thing");

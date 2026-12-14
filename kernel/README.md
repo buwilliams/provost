@@ -345,6 +345,8 @@ its document, or in the text of a Task on it).
   `{feature, loop, package}`, the Feature's own agent package (`package::feature_package`) and the pass it opened. No run of
   Provost's is made for a Feature. A Feature has one open pass at a time; taking it again from the same session
   answers the same pass.
+- **Feature attempts.** Each distinct Feature loop counts once by launch time, including active and interrupted loops. Resuming that loop adds nothing. `place` includes rolling 24-hour, 7-day and 30-day counts. At launch the experimental thresholds are 3, 5 and 10 respectively. A recorded review covers the thresholds it met for their respective windows. The next attempt requests any outstanding review, including after an interruption or an upgrade.
+  The coordinator records its evidence and next check with `provost run report --loop LOOP-3 --judgment continue --text "…"`. It can also choose `change` or, for a consequential owner decision, reuse or raise a question with `ask raise` and record `--judgment ask --ask ASK-2`. The question must concern the same Feature on the same line. The judgment stays with its attempt and leaves the shared Run report intact. Counts alone never hold work or create questions.
 - **One report per coordinating Run.** `provost run report --text "…"` replaces the current account
   on the calling Run. Only its own active coordinating token can do this. Report what changed, evidence
   against intent, uncertainty, next action and any decision needed. The report survives interruption.

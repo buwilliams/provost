@@ -202,13 +202,18 @@ const tasksOn = (p, feature) => p.tasks.filter((t) => t.features.includes(featur
 /** A Feature's row with its Tasks counted: open, finished, and all that were not dropped. */
 const counted = (p, row) => {
   const tasks = tasksOn(p, row.id).filter((t) => t.state !== "dropped");
-  return { ...row, tasks_open: tasks.filter(isOpen).length, tasks_done: tasks.filter((t) => t.state === "finished").length, tasks_total: tasks.length };
+  return { ...row, attempts: attemptsOf(p, row.id), tasks_open: tasks.filter(isOpen).length, tasks_done: tasks.filter((t) => t.state === "finished").length, tasks_total: tasks.length };
 };
 /** Every pass, landed and open, oldest first. A pass is one go of one agent at one Feature. */
 const allPasses = (p) => [...p.pace.loops, ...(p.loops_open ?? [])].sort((a, b) => Number(a.id.split("-")[1]) - Number(b.id.split("-")[1]));
+function attemptsOf(p, id) {
+  const ages = allPasses(p).filter((l) => l.feature === id).map((l) => own.now_ms - l.launched_ms);
+  const recent = (days) => ages.filter((age) => age >= 0 && age < days * 86400000).length;
+  return { day: recent(1), week: recent(7), month: recent(30) };
+}
 const madeIn = (p, loop) => p.tasks.filter((t) => t.loop === loop && !isJob(t));
 /** The passes over one Feature, oldest first, each with the Tasks it made and how many of those are still open. */
-const passesOf = (p, feature) => allPasses(p).filter((l) => l.feature === feature).map((l) => ({ id: l.id, launched_ms: l.launched_ms, landed_ms: l.landed_ms, tasks_made: madeIn(p, l.id).length, tasks_open: madeIn(p, l.id).filter(isOpen).length }));
+const passesOf = (p, feature) => allPasses(p).filter((l) => l.feature === feature).map((l) => ({ id: l.id, run: l.run, run_href: l.run && hrefOf(p) + "/run/" + l.run, tasks_left: l.tasks_left, launched_ms: l.launched_ms, landed_ms: l.landed_ms, tasks_made: madeIn(p, l.id).length, tasks_open: madeIn(p, l.id).filter(isOpen).length }));
 /** A landed loop as the banner and the measures give it: the Tasks it made, against the pass before it over the same Feature. */
 function loopFigure(p, loop) {
   const before = allPasses(p).filter((l) => l.feature === loop.feature && l.feature && Number(l.id.split("-")[1]) < Number(loop.id.split("-")[1])).pop();
@@ -824,7 +829,7 @@ function deliveryOf(p, view, page) {
     for (const link of run.features ?? []) {
       const feature = active.find((f) => f.id === link.id);
       if (feature) feature.runs.push(run.id);
-      else active.push({ ...link, runs: [run.id] });
+      else active.push({ ...link, attempts: attemptsOf(p, link.id), runs: [run.id] });
     }
   }
   const progress = (n, item) => n + " " + item + (n === 1 ? "" : "s") + " in progress";

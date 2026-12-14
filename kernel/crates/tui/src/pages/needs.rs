@@ -65,6 +65,14 @@ struct Entry<'a> {
     href: &'a str,
 }
 
+pub(super) fn attempt_summary(row: &Value) -> Option<String> {
+    let review = row.at("attempt_review");
+    let left = review.whole("tasks_open")?;
+    let attempts = crate::parts::rows::attempt_count(review.at("counts").i("week"), "7d");
+    let noun = if left == 1 { "Task" } else { "Tasks" };
+    Some(format!("At review · {attempts} · {left} {noun} open"))
+}
+
 impl<'a> Entry<'a> {
     fn ask(row: &'a Value, scope: String) -> Self {
         let impact = match row.s("state") {
@@ -74,7 +82,11 @@ impl<'a> Entry<'a> {
             _ if row.b("holds") => Impact::Holding,
             _ => Impact::Waiting,
         };
-        Self { key: row.s("id"), question: preview(row.s("question")), scope, impact, href: row.s("href") }
+        let mut question = preview(row.s("question"));
+        if let Some(summary) = attempt_summary(row) {
+            question.push_str(&format!(" · {summary}"));
+        }
+        Self { key: row.s("id"), question, scope, impact, href: row.s("href") }
     }
 
     fn item(self) -> Item {

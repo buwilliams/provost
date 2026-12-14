@@ -14,7 +14,7 @@ import type { MenuAt, NavDef, PageDef, PageProps } from "../frame/page";
 import { stampOf, timeOf } from "../format";
 import { DocSection } from "../parts/Doc";
 import { SeeOnDev } from "../parts/changes";
-import { Head, HereLinks, tabOf } from "../parts/head";
+import { Head, HereLinks, tabHref, tabOf } from "../parts/head";
 import { Section } from "../parts/Section";
 import { PARKED } from "../frame/Mark";
 import { LineTag, ThisVariation, ownInView } from "../parts/lines";
@@ -38,6 +38,7 @@ const CHECK: Record<FeaturePage["thing"]["check"], string> = {
 /** The pass that is open now: the newest one not landed, while an agent is at work on the Feature. */
 function openPass(page: FeaturePage): PassFigure | null {
   const newest = page.passes[page.passes.length - 1];
+  if (newest?.result) return newest.result === "active" ? newest : null;
   return page.runs.length > 0 && newest !== undefined && newest.landed_ms === null ? newest : null;
 }
 
@@ -108,9 +109,11 @@ function Passes(props: { page: FeaturePage; zone: string }) {
     <table class="passes">
       <thead>
         <tr>
-          <th>Pass</th>
+          <th>Attempt</th>
+          <th>Run</th>
           <th>Started</th>
-          <th>Landed</th>
+          <th>Result</th>
+          <th class="n">Tasks remaining</th>
           <th class="n">Tasks it made</th>
           <th class="n">Of those, still open</th>
         </tr>
@@ -118,9 +121,18 @@ function Passes(props: { page: FeaturePage; zone: string }) {
       <tbody>
         {props.page.passes.map((pass) => (
           <tr key={pass.id}>
-            <td data-name="Pass" class="id">{pass.id}</td>
+            <td data-name="Attempt" class="id">{pass.id}</td>
+            <td data-name="Run">{pass.run_href ? <a href={pass.run_href}>{pass.run}</a> : pass.run ?? "—"}</td>
             <td data-name="Started" class="q">{stampOf(pass.launched_ms, props.zone)}</td>
-            <td data-name="Landed" class="q">{pass.landed_ms !== null ? stampOf(pass.landed_ms, props.zone) : open?.id === pass.id ? "at work now" : "never landed"}</td>
+            <td data-name="Result">
+              {pass.result ?? (pass.landed_ms !== null ? "landed" : open?.id === pass.id ? "active" : "unlanded")}
+              {pass.landed_ms !== null && " · " + stampOf(pass.landed_ms, props.zone)}
+              {pass.review && <details>
+                <summary>Review · {pass.review.judgment} {pass.review.ask}</summary>
+                {pass.review.text}
+              </details>}
+            </td>
+            <td data-name="Tasks remaining" class="n">{pass.tasks_left ?? (open?.id === pass.id ? props.page.thing.tasks_open : "—")}</td>
             <td data-name="Tasks made" class="n">{pass.tasks_made}</td>
             <td data-name="Open" class="n">{pass.tasks_open}</td>
           </tr>
@@ -188,7 +200,11 @@ function View(props: PageProps<At>) {
     <>
       <Head
         right={page.control && product ? <WorkControl key={page.thing.id} control={page.control} product={product.id} thing={page.thing.id} line={lineOf(props.route)} locked={locked} again={props.again} /> : undefined}
-        name={thing.name} tag={<LineTag line={ownInView(page.lines)} />} one={capital(thing.status) + ", since " + stampOf(thing.since_ms, frame.zone) + " · " + CHECK[thing.check] + "."} />
+        name={thing.name} tag={<LineTag line={ownInView(page.lines)} />} one={<>{capital(thing.status) + ", since " + stampOf(thing.since_ms, frame.zone) + " · " + CHECK[thing.check] + "."}
+          {thing.attempts && <> · <a href={tabHref(thing.href, "runs", "feature") + "#attempts"}>
+            Attempts · {thing.attempts.day} in 24h · {thing.attempts.week} in 7d · {thing.attempts.month} in 30d
+          </a></>}
+        </>} />
       {tab === "feature" && (
         <>
           {parked && product !== null && (
@@ -228,7 +244,7 @@ function View(props: PageProps<At>) {
               <RunsCard bare product={product.id} line={lineOf(props.route)} thing={thing.id} stamp={props.data} now={frame.now_ms} zone={frame.zone} again={props.again} />
             </Section>
           )}
-          <Section page="feature" name="passes" title="Passes" fact={passesFact(page.passes)}>
+          <Section page="feature" name="passes" id="attempts" title="Attempts" fact={passesFact(page.passes)}>
             <p class="fine stands converge">{page.passes.length === 0 ? "No agent has taken it yet." : convergenceWords(page.passes, open)}</p>
             {page.passes.length > 0 && <Passes page={page} zone={frame.zone} />}
           </Section>

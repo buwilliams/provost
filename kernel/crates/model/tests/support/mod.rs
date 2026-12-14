@@ -157,6 +157,7 @@ fn lay(rows: &mut Rows, item: &LoadItem, when: Ms) {
             run: None,
             feature: start.feature.clone(),
             tasks_left: None,
+            review: None,
         }),
         LoadItem::LoopLand(land) => {
             let landed = rows.loops.iter_mut().find(|l| l.id == land.loop_id).unwrap();

@@ -378,7 +378,8 @@ impl Page for Run {
             }
             "features" if !latest.list("work").is_empty() => Screen::items("Its Features", latest.list("work").iter().map(|feature| {
                 let check = match feature.s("check") { "passed" => "check passed", "failed" => "check failed", _ => "no full check" };
-                Item::new(format!("{} {}", feature.s("id"), feature.s("name"))).note(format!("{} · {check}", feature.s("status"))).go(feature.s("href"))
+                let attempts = feature.at("attempts").whole("week").map(|n| format!(" · {}", crate::parts::rows::attempt_count(n, "7d"))).unwrap_or_default();
+                Item::new(format!("{} {}", feature.s("id"), feature.s("name"))).note(format!("{} · {check}{attempts}", feature.s("status"))).go(feature.s("href"))
             }).collect()).say("Current status of the Features this Run worked on."),
             "features" => Screen::items("Its Features", run.list("features").iter().map(|feature| Item::new(format!("{} {}", feature.s("id"), feature.s("name"))).go(feature.s("href"))).collect())
                 .say("The Features its agents have a pass open over now."),

@@ -58,3 +58,5 @@ form.drop.out .err{flex:0 0 100%;margin:0}
  #space .main .repeatRuns td{padding:5px 12px;flex-wrap:wrap}
  #space .main .repeatRuns td :is(a,span){flex:1 1 65%}
 }
+
+.needs .requests td small{display:block;white-space:normal;color:var(--ink2)}

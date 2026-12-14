@@ -387,3 +387,14 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
  .main .recordHead>div:first-child{flex:1;min-width:0}
  .main .recordHead>.hd-r{margin-top:0}
 }
+
+.main .attemptPeriod{font:normal 13px var(--sans);color:var(--ink2);width:auto;padding:3px;border:1px solid var(--line);border-radius:5px;background:var(--paper);margin-right:8px}
+.main .collection th:has(.attemptPeriod),.attemptHeader{white-space:nowrap}
+.main .collection th:has(.attemptPeriod) button,.attemptHeader button{display:inline-block;width:auto;padding-right:5px}
+.attemptHeader button{cursor:pointer;background:none;border:0;color:inherit;font:inherit}
+.passes details{white-space:normal;overflow-wrap:anywhere}
+.passes summary{cursor:pointer}
+@media(max-width:650px){
+ #space .main table.feas thead{position:static;clip-path:none;display:block;width:auto;height:auto}
+ #space .main table.feas thead th:not(.attemptHeader){display:none}
+}

@@ -325,7 +325,7 @@ fn each_stop_lists_its_real_rows_and_knows_its_path() {
     // What was found on it along the way is among its Tasks; one is still open.
     assert_eq!(ids(&seventh["page"]["tasks"]), ["TSK-3", "TSK-4", "TSK-12", "TSK-13"]);
     assert_eq!((&seventh["page"]["thing"]["tasks_open"], &seventh["page"]["thing"]["check"]), (&json!(1), &json!("passed")));
-    assert_eq!(seventh["page"]["passes"], json!([{ "id": "LOOP-2", "launched_ms": 1_773_820_800_000_i64, "landed_ms": 1_773_823_500_000_i64, "tasks_made": 3, "tasks_open": 1, "tasks_left": null }]));
+    assert_eq!(seventh["page"]["passes"], json!([{ "id": "LOOP-2", "launched_ms": 1_773_820_800_000_i64, "landed_ms": 1_773_823_500_000_i64, "tasks_made": 3, "tasks_open": 1, "tasks_left": null, "run": null, "run_href": null, "review": null, "result": "claimed" }]));
     assert_eq!(place(&world, Some("FEA-9"))["page"]["thing"]["needs"], 0);
 
     // A Task: its loop with its figures once landed; the Feature he came by.

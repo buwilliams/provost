@@ -651,6 +651,24 @@ pub struct Loop {
     /// none, or they do not (item 194). A loop kept before this was counted has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tasks_left: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<AttemptReview>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttemptReview {
+    pub tasks_open: u32,
+    pub judgment: String,
+    pub text: String,
+    pub ask: Option<Id>,
+    pub counts: AttemptCounts,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AttemptCounts {
+    pub day: u32,
+    pub week: u32,
+    pub month: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

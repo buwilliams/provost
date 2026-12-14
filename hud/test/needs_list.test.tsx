@@ -59,6 +59,16 @@ const keys = () => text("tbody td:first-child");
 const draw = (data = made()) => render(<Needs data={data} route={at} again={() => {}} />, root);
 
 describe("one Needs you list", () => {
+  it("shows review evidence on the existing decision without adding a second request", () => {
+    const data = made();
+    data.asks[0]!.attempt_review = {
+      counts: { day: 3, week: 8, month: 11 }, tasks_open: 4, text: "Target still missed.", judgment: "ask", ask: "ASK-1",
+    };
+    draw(data);
+    expect(text("tbody small")).toEqual(["At review · 8 attempts in 7d · 4 Tasks open"]);
+    expect(keys().filter((id) => id === "ASK-1")).toHaveLength(1);
+  });
+
   it("prioritizes open questions and retains direct access to every type of decision", () => {
     const data = made();
     data.asks.unshift(ask(7, { state: "dismissed", holds: true }));

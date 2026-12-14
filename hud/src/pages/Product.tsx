@@ -1,3 +1,4 @@
+import { useAttempts } from "../parts/Attempts";
 import { Collection } from "../parts/Collection";
 import { Overview } from "./Overview";
 import { DeliveryDetail, deliveryTabs, isDelivery } from "./Delivery";
@@ -116,6 +117,7 @@ function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making
 }
 function View(props: PageProps<At>) {
   const { frame, page } = props.data;
+  const attempts = useAttempts();
   const requested = tabOf(props.route.address, TABS);
   const tab = requested === "committed" ? "main" : requested;
   // External pushes and local edits can happen without a Provost event.
@@ -246,6 +248,7 @@ function View(props: PageProps<At>) {
                   { title: "Outcome", filter: true, value: (f) => (f.outcome ? f.outcome + " · " + (page.outcomes.find((o) => o.id === f.outcome)?.name ?? "") : "Unassigned") },
                   { title: "Release", filter: true, value: (f) => (f.release ? f.release + " · " + (page.releases.find((r) => r.id === f.release)?.name ?? "") : "Unscheduled") },
                   { title: "Status", value: (f) => f.status },
+                  attempts.column,
                 ]}
               />
             </>

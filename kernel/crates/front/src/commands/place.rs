@@ -196,7 +196,7 @@ struct FeaturePage {
     lines: Vec<LineRow>,
     tasks: Vec<TaskRow>,
     /// The passes over it, oldest first, each with the Tasks it made: whether it keeps making Tasks or converges to none.
-    passes: Vec<provost_model::measures::PassFigure>,
+    passes: Vec<crate::attempts::Attempt>,
     checks: Vec<CheckRow>,
     doc: Option<DocOut>,
     /// The runs not ended that have a pass open over it: who is at work on it.
@@ -404,7 +404,7 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
                 release: feature.release.as_deref().and_then(|release| seen.link(kind::RELEASE, release)),
                 lines: seen.lines_of(kind::FEATURE, id),
                 tasks: seen.task_rows(id),
-                passes: provost_model::measures::feature_passes(rows, id),
+                passes: crate::attempts::history(seen, id),
                 checks: seen.check_rows_of_feature(feature),
                 doc: seen.doc(&format!("features/{id}.md")),
                 runs: runs.rows(|run| !run.ended() && run.line == seen.line && rows.loops.iter().any(|pass| pass.landed_ms.is_none() && pass.feature.as_deref() == Some(id) && pass.run.as_deref() == Some(run.id.as_str())))?,

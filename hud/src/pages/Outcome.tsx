@@ -4,6 +4,7 @@
 // Where the Outcome stands is three short words over its title, not a sentence under it.
 
 import { WorkControl } from "../parts/work";
+import { useAttempts } from "../parts/Attempts";
 import { Collection } from "../parts/Collection";
 import { read } from "../api";
 import type { AcceptanceCheck, FeatureRow, Id, OutcomeRow, PlaceAt } from "../api";
@@ -93,6 +94,7 @@ function View(props: PageProps<At>) {
   const product = frame.banner?.product ?? null;
   const needsHref = frame.banner?.needs.href ?? null;
   const locked = frame.banner?.record.read_only ?? false;
+  const attempts = useAttempts();
   const show = { release: true };
   const add = useNew({ line: lineOf(props.route), product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { outcome: page.thing.id }, locked, again: props.again });
   return (
@@ -162,6 +164,7 @@ function View(props: PageProps<At>) {
                   { title: "Feature", value: (f) => f.name },
                   { title: "Release", value: (f) => f.release ?? "Unscheduled" },
                   { title: "Status", value: (f) => f.status },
+                  attempts.column,
                 ]}
               />
             </div>
@@ -181,12 +184,12 @@ function View(props: PageProps<At>) {
             <p class="fine">No Features are linked to this Outcome.</p>
           ) : (
             <table class="feas">
-              <FeatureHead show={show} />
+              <FeatureHead attempts={attempts} show={show} />
               {byRelease(page.features).map((group) => (
                 <tbody key={group.release ?? "none"} class="group">
                   {group.release !== null && product !== null ? (
                     <tr class="grp lk">
-                      <td colspan={5}>
+                      <td colspan={6}>
                         <a href={withLine(pageUnder(product.href, "r/" + group.release), { v: lineOf(props.route) })}>
                           In {group.release} &middot; {group.rows.length} of this Outcome's Features
                         </a>
@@ -195,11 +198,11 @@ function View(props: PageProps<At>) {
                     </tr>
                   ) : (
                     <tr class="grp off">
-                      <td colspan={6}>In no Release &middot; {group.rows.length} of this Outcome's Features</td>
+                      <td colspan={7}>In no Release &middot; {group.rows.length} of this Outcome's Features</td>
                     </tr>
                   )}
-                  {group.rows.map((row) => (
-                    <FeatureLine key={row.id} row={row} show={show} zone={frame.zone} needsHref={needsHref} />
+                  {attempts.sorted(group.rows).map((row) => (
+                    <FeatureLine attempts={attempts} key={row.id} row={row} show={show} zone={frame.zone} needsHref={needsHref} />
                   ))}
                 </tbody>
               ))}

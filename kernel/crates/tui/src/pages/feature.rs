@@ -10,7 +10,7 @@
 //!  1 Needs you here (1)
 //!  2 Changed here (4) · 1 not seen
 //!  3 Tasks · 2 open, 5 finished or dropped
-//!  4 Passes (3) · no agent at work
+//!  4 Attempts (3) · no agent at work
 //!  5 Latest checks (5) · no full check yet
 //!  6 Its document · revision 1 · changed 03-17…
 //!  7 Variations (2)
@@ -70,6 +70,7 @@ fn check_words(check: &str) -> &'static str {
 /// The pass that is open now: the newest one not landed, while an agent is at work on the Feature.
 fn open_pass(page: &Value) -> Option<&Value> {
     let newest = page.list("passes").last()?;
+    if newest.has("result") { return (newest.s("result") == "active").then_some(newest); }
     (!page.list("runs").is_empty() && !newest.has("landed_ms")).then_some(newest)
 }
 
@@ -130,21 +131,37 @@ fn at_work_short(page: &Value, label: &str, zone: &str) -> String {
 }
 
 /// One pass as a row: it has nothing of its own to open, so it opens its cells.
-fn pass_item(pass: &Value, open: Option<&str>, zone: &str) -> Item {
+fn pass_item(pass: &Value, open: Option<&str>, tasks_open: i64, zone: &str) -> Item {
     let landed = match pass.whole("landed_ms") {
         Some(landed) => stamp_of(landed, zone),
         None if open == Some(pass.s("id")) => "at work now".to_owned(),
         None => "never landed".to_owned(),
     };
-    Item::new(pass.s("id"))
-        .note(format!("made {} · {} still open · {}", pass.i("tasks_made"), pass.i("tasks_open"), if pass.has("landed_ms") { format!("landed {landed}") } else { landed.clone() }))
-        .detail(vec![
-            ("Pass".to_owned(), pass.s("id").to_owned()),
-            ("Started".to_owned(), stamp_of(pass.i("launched_ms"), zone)),
-            ("Landed".to_owned(), landed),
-            ("Tasks it made".to_owned(), pass.i("tasks_made").to_string()),
-            ("Of those, still open".to_owned(), pass.i("tasks_open").to_string()),
-        ])
+    let result = pass.text("result").unwrap_or_else(|| {
+        if pass.has("landed_ms") { "landed" } else if open == Some(pass.s("id")) { "active" } else { "unlanded" }
+    });
+    let run = pass.text("run").unwrap_or("—");
+    let left = pass.whole("tasks_left").or_else(|| (result == "active").then_some(tasks_open)).map_or_else(|| "—".to_owned(), |n| n.to_string());
+    let mut cells = vec![
+        ("Attempt".to_owned(), pass.s("id").to_owned()),
+        ("Run".to_owned(), run.to_owned()),
+        ("Result".to_owned(), result.to_owned()),
+        ("Tasks remaining".to_owned(), left.clone()),
+        ("Started".to_owned(), stamp_of(pass.i("launched_ms"), zone)),
+        ("Landed".to_owned(), landed),
+        ("Tasks it made".to_owned(), pass.i("tasks_made").to_string()),
+        ("Of those, still open".to_owned(), pass.i("tasks_open").to_string()),
+    ];
+    let review = pass.at("review");
+    let mut note = format!("{run} · {result} · {left} remaining");
+    if let Some(judgment) = review.text("judgment") {
+        note.push_str(&format!(" · {judgment}"));
+        cells.push(("Review".to_owned(), format!("{judgment} · {}", review.s("text"))));
+        if let Some(id) = review.text("ask") {
+            cells.push(("Decision".to_owned(), id.to_owned()));
+        }
+    }
+    Item::new(pass.s("id")).note(note).detail(cells)
 }
 
 impl Feature {
@@ -164,7 +181,7 @@ impl Feature {
             head::needs_item(frame, thing.i("needs")),
             head::changed_item(frame),
             Item::new("Tasks").note(if all.is_empty() { "none yet".to_owned() } else { format!("{open} open, {closed} finished or dropped") }).sub("tasks"),
-            Item::new(format!("Passes ({})", page.list("passes").len())).note(at_work_short(page, label, cx.zone)).sub("passes"),
+            Item::new(format!("Attempts ({})", page.list("passes").len())).note(at_work_short(page, label, cx.zone)).sub("passes"),
             Item::new(format!("Latest checks ({})", page.list("checks").len())).note(check_words(thing.s("check"))).sub("checks"),
             self.doc.item(page.at("doc"), cx.zone),
             Lines::item(page.list("lines")),
@@ -174,6 +191,9 @@ impl Feature {
         let parked = status == "parked" && product.is_some() && !locked;
         let mut screen = Screen::menu(id.or(cx.place.thing.as_deref()).unwrap_or("Feature"), items)
             .say_bits(head::title_with(id, thing.s("name"), lines::line_tag(page.list("lines")), status));
+        if thing.has("attempts") {
+            screen = screen.say(rows::attempts(thing));
+        }
         let dev = lines::dev_says(cx);
         if !dev.is_empty() {
             screen = screen.say_bits(vec![muted(dev)]);
@@ -225,7 +245,7 @@ impl Feature {
         let page = cx.data.at("page");
         let all = page.list("passes");
         let open = open_pass(page).map(|pass| pass.s("id"));
-        Screen::items("Passes", all.iter().map(|pass| pass_item(pass, open, cx.zone)).collect()).say(if all.is_empty() { "No agent has taken it yet.".to_owned() } else { convergence_words(all, page.at("thing").i("tasks_open")) })
+        Screen::items("Attempts", all.iter().map(|pass| pass_item(pass, open, page.at("thing").i("tasks_open"), cx.zone)).collect()).say(if all.is_empty() { "No agent has taken it yet.".to_owned() } else { convergence_words(all, page.at("thing").i("tasks_open")) })
     }
 
     fn checks(&self, cx: &Cx) -> Screen {

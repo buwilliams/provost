@@ -76,7 +76,11 @@ fn its_features_are_a_list_by_release_and_a_row_opens_its_feature() {
     walk.go("/p/lantern/o/OUT-2");
     walk.keys("3");
     walk.sees("In REL-1 · 2 of this Outcome's Features").sees("In REL-2 · 4 of this Outcome's Features");
-    walk.sees("FEA-9 Follow a shared shelf · building · 2 Tasks open");
+    walk.sees("FEA-9 Follow a shared shelf · building · 0 attempts in 7d · 2 Tasks open");
+    walk.keys("s").sees(" 3 FEA-10 Stop sharing · building · 2 attempts in 7d");
+    walk.keys("w").sees("2 attempts in 30d");
+    walk.keys("w").sees(" in 24h");
+    walk.keys("ws").sees(" 3 FEA-9 Follow a shared shelf");
 }
 
 #[test]

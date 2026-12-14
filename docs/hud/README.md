@@ -43,6 +43,10 @@ Open a Release to see what is keeping it open. Provost marks it met automaticall
 
 If agents keep repeating work without making progress, **Needs you** counts one warning for the Product. Open it to compare the last two passes on an affected Feature or see which coordinating Runs ended without progress. Ask the Provost Agent to investigate the Run evidence and explain the likely cause. The warning clears automatically when progress resumes.
 
+**Attempts** counts each time a Run takes a Feature for a new pass. A restart that resumes the same pass counts once. Active and interrupted attempts count too. In Feature lists and **Working**, select **24h**, **7d** (default) or **30d** and sort by Attempts. In the terminal use **w** to change the window and **s** to cycle through highest first, lowest first and the original order.
+
+Open **Attempts** under a Feature name for its Run history. Compare Tasks remaining at successive landings and open a review to see why the coordinator continued, changed approach or asked for a decision. A dash means that figure is unavailable. A claimed landing awaits confirmation. Repeated attempts can be productive. If the coordinator needs a decision, **Needs you** shows the count and the open Tasks at review time.
+
 **Activity** shows what changed. Select an entry to inspect the details. **Runs** shows one short update per Run. Open a Run for the full report and the Features it covered.
 
 | Run state | What it means |

@@ -3,6 +3,7 @@ import { change } from "../api";
 import type { Delivery, Destination, Frame, ProductPage } from "../api";
 import { useDeliveryContext } from "../frame/Drafts";
 import { stampOf } from "../format";
+import { useAttempts } from "../parts/Attempts";
 import { Collection } from "../parts/Collection";
 import { SeeOnDev } from "../parts/changes";
 import { compareHref, productTab } from "../router";
@@ -74,6 +75,7 @@ function Copies({ delivery }: { delivery: Delivery }) {
 }
 
 function Working({ page, d, base }: { page: ProductPage; d: Delivery; base: string }) {
+  const attempts = useAttempts();
   const shown = new Set(d.active.flatMap((feature) => feature.runs));
   const runLinks = new Map(page.runs.map((run) => [run.id, run.href]));
   return (
@@ -93,6 +95,7 @@ function Working({ page, d, base }: { page: ProductPage; d: Delivery; base: stri
               <tr key={f.id}>
                 <td data-name="Key"><a href={f.href}>{f.id}</a></td>
                 <td data-name="Feature"><a href={f.href} tabIndex={-1}>{f.name}</a></td>
+                <td data-name="Attempts"><a href={f.href} tabIndex={-1}>{attempts.value(f)}</a></td>
                 <td data-name="Run">
                   {f.runs.map((run) => <a key={run} href={runLinks.get(run) ?? productTab(base, "runs")}>{run}</a>)}
                 </td>
@@ -101,6 +104,7 @@ function Working({ page, d, base }: { page: ProductPage; d: Delivery; base: stri
             columns={[
               { title: "Key", value: (f) => f.id },
               { title: "Feature", value: (f) => f.name },
+              attempts.column,
               { title: "Run", value: (f) => f.runs.join(", "), filter: d.active.length > 25 },
             ]}
           />

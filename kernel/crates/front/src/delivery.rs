@@ -49,6 +49,7 @@ pub(crate) struct Delivery {
 
 #[derive(Serialize)]
 struct ActiveFeature {
+    attempts: provost_model::AttemptCounts,
     #[serde(flatten)]
     feature: Link,
     runs: Vec<String>,
@@ -105,7 +106,7 @@ impl Front {
         let heard = running.iter().all(|run| runs.machine_state(run.machine.as_deref()) == MachineState::Heard);
         let mut active: Vec<_> = runs.features_in_progress(&running).into_iter().filter_map(|(id, ids)| {
             let feature = seen.link(kind::FEATURE, id)?;
-            Some(ActiveFeature { feature, runs: ids.into_iter().map(str::to_owned).collect() })
+            Some(ActiveFeature { attempts: crate::attempts::counts(&seen.rows.loops, id, seen.now_ms), feature, runs: ids.into_iter().map(str::to_owned).collect() })
         }).collect();
         active.sort_by_key(|row| id_number(&row.feature.id));
         let working = if !heard {

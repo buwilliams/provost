@@ -365,6 +365,27 @@ describe("a Feature's passes", () => {
     expect(convergenceWords([pass(1, 5), pass(2, 9, 0, false), pass(3, 2)], 0)).toBe("Converging: the last pass made 2, down from 5.");
   });
 
+  it("links the rolling counts to the Feature history and separates interruptions from zero remaining", async () => {
+    vi.stubGlobal("fetch", kernel(() => ({ runs: [], more: false })).fetch);
+    const attempts = { day: 2, week: 3, month: 7 };
+    const data = featurePlace({
+      thing: feature(8, { attempts, href: "/p/lantern/f/FEA-8?v=3" }),
+      passes: [
+        { ...pass(5, 0, 0, false), run: "RUN-8", result: "interrupted", tasks_left: null },
+        { ...pass(6, 0), run: "RUN-9", run_href: "/p/lantern/run/RUN-9?v=3", result: "landed", tasks_left: 0,
+          review: { counts: attempts, judgment: "change", text: "Isolate the slow check.", ask: null, tasks_open: 2 } },
+      ],
+    });
+    render(<featurePage.View data={data} route={parse("/p/lantern/f/FEA-8", "?v=3&tab=runs")} again={nothing} />, root);
+    const link = root.querySelector('a[href$="#attempts"]');
+    expect(link?.getAttribute("href")).toBe("/p/lantern/f/FEA-8?v=3&tab=runs#attempts");
+    expect(link?.textContent).toContain("2 in 24h · 3 in 7d · 7 in 30d");
+    expect(text('td[data-name="Tasks remaining"]')).toEqual(["—", "0"]);
+    expect(text('td[data-name="Result"]')[0]).toBe("interrupted");
+    expect(root.querySelector("#attempts details")?.textContent).toContain("Isolate the slow check.");
+    expect(root.querySelector("#attempts table a")?.getAttribute("href")).toBe("/p/lantern/run/RUN-9?v=3");
+  });
+
   it("are a Section on the Feature's Runs tab: each pass with the Tasks it made; and on its Tasks tab each Task is tagged with the pass that made it", async () => {
     vi.stubGlobal("fetch", kernel(() => ({ runs: [], more: false })).fetch);
     const tasks = [
@@ -384,11 +405,11 @@ describe("a Feature's passes", () => {
     expect(passesFact([pass(1, 2), pass(2, 3)])).toBe("growing: 2, 3");
 
     await vi.waitFor(() => expect(text("section.sec[data-section=passes] p.converge")).toEqual(["Converged to zero: the last pass made no Task. 1 Task is still open."]));
-    expect(text("table.passes thead th")).toEqual(["Pass", "Started", "Landed", "Tasks it made", "Of those, still open"]);
+    expect(text("table.passes thead th")).toEqual(["Attempt", "Run", "Started", "Result", "Tasks remaining", "Tasks it made", "Of those, still open"]);
     expect([...root.querySelectorAll("table.passes tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent))).toEqual([
-      ["LOOP-4", stampOf(passes[0]!.launched_ms, "UTC"), stampOf(passes[0]!.landed_ms!, "UTC"), "2", "1"],
-      ["LOOP-7", stampOf(passes[1]!.launched_ms, "UTC"), "never landed", "0", "0"],
-      ["LOOP-9", stampOf(passes[2]!.launched_ms, "UTC"), stampOf(passes[2]!.landed_ms!, "UTC"), "0", "0"],
+      ["LOOP-4", "—", stampOf(passes[0]!.launched_ms, "UTC"), "landed · " + stampOf(passes[0]!.landed_ms!, "UTC"), "—", "2", "1"],
+      ["LOOP-7", "—", stampOf(passes[1]!.launched_ms, "UTC"), "unlanded", "—", "0", "0"],
+      ["LOOP-9", "—", stampOf(passes[2]!.launched_ms, "UTC"), "landed · " + stampOf(passes[2]!.landed_ms!, "UTC"), "—", "0", "0"],
     ]);
     // The Tasks: open first, each with the pass that made it; one he made has none.
     render(<featurePage.View data={data} route={parse("/p/lantern/f/FEA-8", "?tab=tasks")} again={nothing} />, root);

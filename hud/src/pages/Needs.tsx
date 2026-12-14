@@ -5,6 +5,7 @@ import { lineName, lineOf, lineWords } from "../frame/page";
 import { recordWords } from "../format";
 import { devUp } from "../parts/changes";
 import { Collection } from "../parts/Collection";
+import { reviewSummary } from "../parts/Attempts";
 import { questionPreview } from "../parts/question";
 import { Settled } from "../parts/Section";
 import { TO_CONFIRM, pageUnder, reviewingRuns } from "../router";
@@ -19,6 +20,7 @@ const priority = ["Holding up work", "Review", "Can wait", "To confirm", "For la
 interface Item {
   key: string;
   question: string;
+  review?: string;
   scope: string;
   impact: (typeof priority)[number];
   href: string;
@@ -36,7 +38,7 @@ function items({ asks, vet, frame }: Needs): Item[] {
   const name = frame.banner?.product.name ?? "the Product";
   function question(row: AskRow, impact: Item["impact"]): Item {
     const scope = [where(row.thing, name), lineWords(row.line, frame)].filter(Boolean).join(" · ");
-    return { key: row.id, question: row.question, scope, impact, href: row.href };
+    return { key: row.id, question: row.question, review: row.attempt_review && reviewSummary(row.attempt_review), scope, impact, href: row.href };
   }
   const rows: Item[] = [];
   for (const row of asks) {
@@ -117,7 +119,7 @@ function Queue(props: { data: Needs; route: Route }) {
               title: "Question",
               value: (r) => r.key + " " + r.question,
               sortValue: (r) => r.question,
-              display: (r) => questionPreview(r.question),
+              display: (r) => <>{questionPreview(r.question)}{r.review && <small>{r.review}</small>}</>,
               filter: "search",
               filterLabel: "questions",
             },

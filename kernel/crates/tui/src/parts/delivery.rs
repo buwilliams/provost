@@ -77,7 +77,7 @@ fn workspace(copy: &Value) -> Screen {
     Screen::text(copy.text("run").unwrap_or("Working copy"), lines)
 }
 
-fn working(page: &Value, delivery: &Value) -> Screen {
+pub fn working(page: &Value, delivery: &Value, view: &super::rows::AttemptView) -> Screen {
     let mut rows = vec![Row::Item(Item::new("Runs and sessions").sub("runs"))];
     for copy in delivery.list("workspaces") {
         let name = copy.text("run").map_or_else(|| "Working copy".to_owned(), |run| format!("{run} copy"));
@@ -91,8 +91,9 @@ fn working(page: &Value, delivery: &Value) -> Screen {
     let active = delivery.list("active");
     if !active.is_empty() {
         rows.push(Row::Section("Features".to_owned()));
-        for feature in active {
+        for feature in view.sorted(active) {
             let ids = feature.list("runs").iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
+            let ids = if feature.has("attempts") { format!("{ids} · {}", view.label(feature)) } else { ids };
             rows.push(Row::Item(Item::new(format!("{} {}", feature.s("id"), feature.s("name"))).note(ids).go(feature.s("href"))));
         }
     }
@@ -110,7 +111,7 @@ fn working(page: &Value, delivery: &Value) -> Screen {
     if delivery.list("workspaces").is_empty() {
         screen = screen.say("No local working copy confirmed.");
     }
-    screen
+    if active.is_empty() { screen } else { view.controls(screen, "delivery:working") }
 }
 
 fn main_branch(delivery: &Value, zone: &str, variations: Option<String>, editable: bool) -> Screen {
@@ -273,7 +274,6 @@ fn screen(page: &Value, part: &str, zone: &str, href: &str, editable: bool) -> O
         return Some(destination(row, zone, editable));
     }
     Some(match part {
-        "working" => working(page, delivery),
         "main" => main_branch(delivery, zone, (page.list("lines").len() > 1).then(|| page_under(href, "variations")), editable),
         "compare" => Screen::text("Compare branches", vec![vec![link(delivery.text("compare_url")?)]]),
         "production" => production(delivery, zone),
@@ -312,7 +312,7 @@ mod tests {
             },
             "runs": [{"id":"RUN-7","state":"running","href":"/p/lantern/run/RUN-7?v=3"}]
         });
-        let working = screen(&page, "working", "UTC", "/p/lantern?v=3", true).unwrap();
+        let working = working(&page, &page["delivery"], &Default::default());
         let rows = items_of(&working);
         assert_eq!(rows[1].note, "2 modified · 1 untracked");
         assert_eq!(rows[2].note, "RUN-7");

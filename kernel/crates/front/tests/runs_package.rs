@@ -94,7 +94,7 @@ fn a_features_package_holds_its_document_whole_its_open_tasks_and_its_pass() {
     // The pass is landed with that Task still open, and a second pass is taken: the count is given pass by pass.
     world.by(&its_own, "loop land", json!({ "loop": pass, "commit": "0123456789abcdef0123456789abcdef01234567" })).unwrap();
     let (second, next) = take_feature(&world, &its_own, "FEA-9");
-    assert!(next.contains(&format!("Tasks made, pass by pass: {pass} made 1, 1 still open. This pass is {second}.")), "{next}");
+    assert!(next.contains(&format!("Tasks made, pass by pass: {pass} made 1, 1 still open, 3 Tasks remaining at landing. This pass is {second}.")), "{next}");
     // The script tag in the Task's text comes back as the text it is.
     assert_eq!(read(&world, "place", json!({ "product": LANTERN, "thing": task }))["page"]["thing"]["text"].as_str().map(|text| text.contains(SCRIPT)), Some(true));
     let _ = turn;
@@ -325,4 +325,56 @@ fn one_report_survives_the_run_with_independent_feature_results() {
     let (next, _) = turn_at_work(&world, LANTERN, "run_ended");
     let text = world.front.package_for(LANTERN, &next, false).unwrap().text;
     assert!(text.contains(report) && text.contains("75 seconds"), "{text}");
+}
+
+#[test]
+fn feature_attempts_request_judgment_and_only_a_decision_reaches_needs() {
+    let (world, _stub) = world_with_stub();
+    lantern_with_a_task(&world);
+    let (turn, caller) = turn_at_work(&world, LANTERN, "ready_work");
+    let feature = || reads_support::place(&world, Some("FEA-9"))["page"].clone();
+    let needs = || read(&world, "needs", json!({"product":LANTERN}))["asks"].clone();
+    let before = needs();
+    let (first, _) = take_feature(&world, &caller, "FEA-9");
+    assert_eq!(first, take_feature(&world, &caller, "FEA-9").0);
+    assert_eq!(feature()["thing"]["attempts"], json!({"day":1,"week":1,"month":1}));
+    assert!(world.by(&caller, "run report", json!({"loop":first,"judgment":"change","text":"Early"})).is_err());
+    world.by(&caller, "turn end", json!({"state":"waiting"})).unwrap();
+    world.front.run_ended(LANTERN, &turn, RunHow::Finished, Some(2), None).unwrap();
+    assert_eq!(feature()["passes"][0]["result"], "interrupted");
+    assert!(feature()["passes"][0]["tasks_left"].is_null());
+    let (next, caller) = turn_at_work(&world, LANTERN, "run_ended");
+    world.by(&caller, "run report", json!({"text":"Shared report"})).unwrap();
+    for number in 2..=5 {
+        world.tick(1000);
+        let (id, package) = take_feature(&world, &caller, "FEA-9");
+        assert_eq!(package.contains("Attempt review for FEA-9"), matches!(number, 3 | 5));
+        let page = feature();
+        let current = page["passes"].as_array().unwrap().last().unwrap();
+        assert_eq!(current["result"], "active");
+        assert_eq!(current["run"], next);
+        assert_eq!(page["thing"]["attempts"]["week"], number);
+        if number == 3 {
+            assert!(package.contains("3 in 24h") && package.contains(&format!("run report --loop {id}")));
+            assert!(world.by(&caller, "run report", json!({"loop":id,"judgment":"ask","text":"Missing decision"})).is_err());
+            world.by(&caller, "run report", json!({"loop":id,"judgment":"change","text":"Measure sharing separately."})).unwrap();
+            assert!(!take_feature(&world, &caller, "FEA-9").1.contains("Attempt review for"));
+        }
+        if number == 5 {
+            assert!(package.contains("5 in 7d") && package.contains("Measure sharing separately."));
+            assert_eq!(needs(), before);
+            assert!(world.by(&caller, "run report", json!({"loop":first,"judgment":"continue","text":"Other Run"})).is_err());
+            assert!(world.by(&caller, "run report", json!({"loop":id,"judgment":"ask","ask":"ASK-1","text":"Wrong Feature"})).is_err());
+            let ask = world.by(&caller, "ask raise", json!({"thing":"FEA-9","kind":"scope","holds":false,
+                "question":"Allow a slower first share?", "means":"Five attempts, still 75 seconds.", "default":"Keep the target."})).unwrap();
+            world.by(&caller, "run report", json!({"loop":id,"judgment":"ask","ask":ask["id"],"text":"The timing standard needs a decision."})).unwrap();
+            let asks = needs();
+            let asked = asks.as_array().unwrap().iter().find(|a| a["id"] == ask["id"]).unwrap();
+            assert_eq!(asked["attempt_review"]["counts"]["week"], 5);
+            assert_eq!(asked["holds"], false);
+        }
+        world.by(&caller, "loop land", json!({"loop":id,"commit":"0123456789abcdef0123456789abcdef01234567"})).unwrap();
+    }
+    assert_eq!(feature()["passes"][2]["review"]["judgment"], "change");
+    assert_eq!(read(&world, "run", json!({"product":LANTERN,"run":next}))["run"]["report"], "Shared report");
 }

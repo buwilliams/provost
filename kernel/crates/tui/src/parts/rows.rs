@@ -2,7 +2,7 @@
 //! address the kernel gave it. Nothing is worked out here.
 
 use crate::json::J;
-use crate::pages::{bold, loud, t, Item, Row};
+use crate::pages::{bold, loud, t, Effect, Item, Letter, LetterAct, Press, Row, Screen};
 use crate::place::encoded;
 use crate::words::format::{date_of, stamp_of};
 use serde_json::Value;
@@ -33,12 +33,15 @@ pub fn beside_state(row: &Value) -> String {
 
 /// One Feature as a numbered row: its number and name, then how it stands, in short. The whole of it is on
 /// the screen it opens. `outcome`, `release`: the row names the one it sits in.
-pub fn feature_item(row: &Value, outcome: bool, release: bool, zone: &str) -> Item {
+pub fn feature_item(row: &Value, outcome: bool, release: bool, zone: &str, view: &AttemptView) -> Item {
     let mut label = vec![t(format!("{} {}", row.s("id"), row.s("name")))];
     if row.i("needs") > 0 {
         label.push(loud(" · ! needs you"));
     }
     let mut note = vec![row.s("status").to_owned()];
+    if row.has("attempts") {
+        note.push(view.label(row));
+    }
     let beside = beside_state(row);
     if !beside.is_empty() {
         note.push(beside);
@@ -56,6 +59,63 @@ pub fn feature_item(row: &Value, outcome: bool, release: bool, zone: &str) -> It
     }
     note.push(format!("since {}", date_of(row.i("since_ms"), zone)));
     Item::bits(label).note(note.join(" · ")).go(row.s("href"))
+}
+
+#[derive(Default)]
+pub struct AttemptView {
+    period: usize,
+    descending: Option<bool>,
+}
+
+impl AttemptView {
+    const PERIODS: [(&'static str, &'static str); 3] = [("week", "7d"), ("month", "30d"), ("day", "24h")];
+
+    pub fn press(&mut self, act: &str) -> Option<Effect> {
+        let (action, list) = act.split_once(':')?;
+        match action {
+            "attempt-window" => self.period = (self.period + 1) % Self::PERIODS.len(),
+            "attempt-sort" => self.descending = match self.descending {
+                None => Some(true),
+                Some(true) => Some(false),
+                Some(false) => None,
+            },
+            _ => return None,
+        }
+        // An explicit sort or window switch releases the numbered rows held across live updates.
+        Some(Effect::ListView(list.to_owned()))
+    }
+
+    pub fn controls(&self, screen: Screen, list: &str) -> Screen {
+        let order = match self.descending { None => "Sort", Some(true) => "High first", Some(false) => "Low first" };
+        screen.act(LetterAct::new(Letter::W, Self::PERIODS[self.period].1, Press::act("Attempt window", format!("attempt-window:{list}"))))
+            .act(LetterAct::new(Letter::S, order, Press::act("Sort by attempts", format!("attempt-sort:{list}"))))
+    }
+
+    pub fn label(&self, row: &Value) -> String {
+        let (key, period) = Self::PERIODS[self.period];
+        attempt_count(row.at("attempts").i(key), period)
+    }
+
+    pub fn sorted<'a>(&self, rows: impl IntoIterator<Item = &'a Value>) -> Vec<&'a Value> {
+        let mut items: Vec<_> = rows.into_iter().collect();
+        if let Some(descending) = self.descending {
+            items.sort_by_key(|row| {
+                let n = row.at("attempts").i(Self::PERIODS[self.period].0);
+                if descending { -n } else { n }
+            });
+        }
+        items
+    }
+}
+
+pub fn attempt_count(n: i64, period: &str) -> String {
+    let noun = if n == 1 { "attempt" } else { "attempts" };
+    format!("{n} {noun} in {period}")
+}
+
+pub fn attempts(row: &Value) -> String {
+    let n = row.at("attempts");
+    format!("Attempts · {} in 24h · {} in 7d · {} in 30d", n.i("day"), n.i("week"), n.i("month"))
 }
 
 /// The Tasks of a Feature as numbered rows: open first, then finished and dropped. `by`: the Feature he comes

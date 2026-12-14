@@ -186,7 +186,7 @@ fn every_package(world: &World) -> Vec<(String, &'static str, String)> {
         let text = format!("Found in a check of the count: case {n} of the needle sizes gives a total that is one short. The size table and the sum disagree for it.");
         world.by(&agent, "make", json!({ "kind": "task", "name": format!("The count is one short for needle size {n}"), "text": text, "features": ["FEA-2"] })).unwrap();
     }
-    let pass = provost_front::model::Loop { id: "LOOP-90".to_owned(), line: 1, launched_ms: world.front.now_ms(), landed_ms: None, commit: None, claimed: false, run: None, feature: Some("FEA-2".to_owned()), tasks_left: None };
+    let pass = provost_front::model::Loop { id: "LOOP-90".to_owned(), line: 1, launched_ms: world.front.now_ms(), landed_ms: None, commit: None, claimed: false, run: None, feature: Some("FEA-2".to_owned()), review: None, tasks_left: None };
     all.push((THIMBLE.to_owned(), "a Feature's agent, 18 open Tasks", world.front.feature_package(THIMBLE, 1, "FEA-2", &pass, None).unwrap()));
     all
 }
@@ -633,7 +633,7 @@ fn the_bars_are_told_with_the_default_and_by_reference_where_the_product_states_
     assert!(text.contains("#### way/bars.md (revision 1, ") && text.contains("### The bars\n\nRecord each check against its bar; Provost judges nothing, and a red is a Task.\n\n- MAIN, of a pass before you land it: `## MAIN` in `way/bars.md`.\n"), "{text}");
     assert!(text.contains(&format!("- DEV, of the line's newest commit before it goes to DEV: {dev} For each Outcome:")) && text.contains("- PROD, of that commit, whole, beside the work: `## PROD` in `way/bars.md`. As for DEV, with `--bar prod --kind full --commit <it>`"), "{text}");
     assert_eq!(text.matches("### The bars\n").count(), 1);
-    let pass = provost_front::model::Loop { id: "LOOP-91".to_owned(), line: 1, launched_ms: world.front.now_ms(), landed_ms: None, commit: None, claimed: false, run: None, feature: Some("FEA-4".to_owned()), tasks_left: None };
+    let pass = provost_front::model::Loop { id: "LOOP-91".to_owned(), line: 1, launched_ms: world.front.now_ms(), landed_ms: None, commit: None, claimed: false, run: None, feature: Some("FEA-4".to_owned()), review: None, tasks_left: None };
     let feature = world.front.feature_package(THIMBLE, 1, "FEA-4", &pass, None).unwrap();
     assert!(feature.contains("\nThe MAIN bar, asked of your pass before it joins the line: `## MAIN` in `way/bars.md`.\n") && feature.contains("`way/bars.md` (") && !feature.contains("the box still opens"), "{feature}");
 }

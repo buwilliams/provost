@@ -351,12 +351,30 @@ describe("the Release", () => {
     expect(root.querySelector(".facts")).toBeNull();
   });
 
+  it("defaults to seven days and sorts numerically in the selected window", () => {
+    const data = releasePlace({ features: [
+      feature(7, { attempts: { day: 2, week: 2, month: 20 } }),
+      feature(8, { attempts: { day: 1, week: 11, month: 12 } }),
+    ] });
+    render(<Release data={data} route={parse("/p/lantern/r/REL-2", "?tab=features")} again={nothing} />, root);
+    const values = () => text('td[data-name="Attempts"]');
+    expect(values()).toEqual(["2", "11"]);
+    act(() => root.querySelector<HTMLButtonElement>(".attemptHeader button")!.click());
+    expect(values()).toEqual(["11", "2"]);
+    const select = root.querySelector<HTMLSelectElement>(".attemptPeriod")!;
+    act(() => {
+      select.value = "day";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(values()).toEqual(["2", "1"]);
+  });
+
   it("lists its Features with their Outcome, each a link, on its Features tab", () => {
     render(<Release data={releasePlace()} route={at} again={nothing} />, root);
     expect(root.querySelector("table.feas")).toBeNull();
     render(<Release data={releasePlace()} route={parse("/p/lantern/r/REL-2", "?tab=features")} again={nothing} />, root);
     expect(root.querySelector(".facts, .budact")).toBeNull();
-    expect(text("table.feas thead th")).toEqual(["Feature", "", "Outcome", "State", "Since", ""]);
+    expect(text("table.feas thead th")).toEqual(["Feature", "", "Outcome", "State", "Attempts ↕24h7d30d", "Since", ""]);
     expect(hrefs("table.feas tr.lk td.id a")).toEqual(["/p/lantern/f/FEA-7", "/p/lantern/f/FEA-8"]);
     expect(text("table.feas tbody td.q:nth-child(3)")).toEqual(["OUT-2", "OUT-1"]);
   });
@@ -404,7 +422,7 @@ describe("the Feature", () => {
     await tick();
     await tick();
     expect(k.asked).toEqual(["/api/runs?product=lantern&thing=FEA-8"]);
-    expect(text("section.sec .secw")).toEqual(["Runs · none at work", "Passes · none yet"]);
+    expect(text("section.sec .secw")).toEqual(["Runs · none at work", "Attempts · none yet"]);
     expect(featurePage.first?.(featurePlace(), parse("/p/lantern/f/FEA-8", "?tab=runs"))).toBeNull();
   });
 

@@ -19,13 +19,13 @@ fn a_feature_is_one_menu_under_its_title_and_how_it_stands() {
         walk.holds();
         assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9");
         assert_eq!(walk.way()[1..], ["OUT-2", "Features", "FEA-9"]);
-        // How it stands is one word after its title; no sentence stands between the title and the menu (item 262).
+        // The rolling counts sit immediately below the title.
         let lines = walk.lines();
-        assert_eq!((lines[2].as_str(), lines[3].as_str()), ("FEA-9 Follow a shared shelf · building", ""));
-        walk.sees(" 4 Passes (0) · no agent at work").sees(" 5 Latest checks (0) · no full check yet");
+        assert_eq!((lines[2].as_str(), lines[3].as_str()), ("FEA-9 Follow a shared shelf · building", "Attempts · 0 in 24h · 0 in 7d · 0 in 30d"));
+        walk.sees(" 4 Attempts (0) · no agent at work").sees(" 5 Latest checks (0) · no full check yet");
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
         let said: Vec<&str> = lines[first..first + 9].iter().map(|line| line.split(" · ").next().unwrap()).collect();
-        assert_eq!(said, [" 1 Needs you here (0)", " 2 Changed here (0)", " 3 Tasks", " 4 Passes (0)", " 5 Latest checks (0)", " 6 Its document", " 7 Variations (0)", " 8 History", " 9 More"]);
+        assert_eq!(said, [" 1 Needs you here (0)", " 2 Changed here (0)", " 3 Tasks", " 4 Attempts (0)", " 5 Latest checks (0)", " 6 Its document", " 7 Variations (0)", " 8 History", " 9 More"]);
         walk.sees(" 3 Tasks · 2 open, 0 finished or dropped");
         // The acts sit on the one line of letters, and the keys under it.
         assert_eq!(lines[first + 9], "u Pause · c Claude");
@@ -56,15 +56,15 @@ fn its_tasks_its_passes_and_its_checks_are_lists_one_level_down() {
     support::at_both(&world, |walk| {
         walk.go("/p/lantern/f/FEA-7");
         walk.holds().sees("FEA-7 Share a shelf · done");
-        walk.sees(" 3 Tasks · 1 open, 3 finished or dropped").sees(" 4 Passes (1)").sees(" 5 Latest checks (1) · full check passed");
+        walk.sees(" 3 Tasks · 1 open, 3 finished or dropped").sees(" 4 Attempts (1)").sees(" 5 Latest checks (1) · full check passed");
         walk.keys("3").holds();
         assert_eq!(last(walk), "Tasks");
         walk.sees_no("1 open, 3 finished or dropped.").sees(" 1 TSK-13").sees("a New");
         walk.keys("<4").holds();
-        walk.sees("One pass has landed: it made 3 Tasks. 1").sees(" 1 LOOP-2 · made 3 · 1 still open");
+        walk.sees("One pass has landed: it made 3 Tasks. 1").sees(" 1 LOOP-2 · — · claimed");
         // A pass has nothing of its own to open: it opens its cells, one a line.
         walk.keys("1").holds();
-        walk.sees("Pass: LOOP-2").sees(&format!("Started: {} 08:00", support::md("2026-03-18"))).sees(&format!("Landed: {} 08:45", support::md("2026-03-18"))).sees("Tasks it made: 3").sees("Of those, still open: 1");
+        walk.sees("Attempt: LOOP-2").sees(&format!("Started: {} 08:00", support::md("2026-03-18"))).sees(&format!("Landed: {} 08:45", support::md("2026-03-18"))).sees("Tasks it made: 3").sees("Of those, still open: 1");
         walk.keys("<<5").holds();
         walk.sees_no("Latest checks: 1.").sees(" 1 CHK-5 Full check: passed");
         walk.keys("1").holds();

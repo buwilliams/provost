@@ -1,6 +1,7 @@
 // The rows the pages down the rail share: Features, Tasks, checks.
 // A row is a real link to the address the kernel gave it. Nothing is worked out here.
 
+import { useAttempts } from "./Attempts";
 import type { CheckRow, FeatureRow, Id, TaskRow } from "../api";
 import { stampOf, workNote } from "../format";
 import { compareHref, parse } from "../router";
@@ -45,7 +46,7 @@ export interface FeatureColumns {
   release?: boolean;
 }
 
-export function FeatureHead(props: { show: FeatureColumns }) {
+export function FeatureHead(props: { show: FeatureColumns; attempts: ReturnType<typeof useAttempts> }) {
   return (
     <thead>
       <tr>
@@ -54,6 +55,7 @@ export function FeatureHead(props: { show: FeatureColumns }) {
         {props.show.outcome && <th>Outcome</th>}
         {props.show.release && <th>Release</th>}
         <th>State</th>
+        {props.attempts.heading}
         <th>Since</th>
         <th class="ch"></th>
       </tr>
@@ -71,7 +73,7 @@ export function compareOf(href: string, id: Id): string {
 }
 
 /** One Feature: the whole row goes to it. */
-export function FeatureLine(props: { row: FeatureRow; show: FeatureColumns; zone: string; needsHref: string | null }) {
+export function FeatureLine(props: { row: FeatureRow; attempts: ReturnType<typeof useAttempts>; show: FeatureColumns; zone: string; needsHref: string | null }) {
   const row = props.row;
   const beside = besideState(row);
   return (
@@ -96,6 +98,7 @@ export function FeatureLine(props: { row: FeatureRow; show: FeatureColumns; zone
         <span class={DOT[row.status]}>{row.status}</span>
         {beside !== "" && <small>{beside}</small>}
       </td>
+      <td data-name="Attempts">{props.attempts.value(row)}</td>
       <td data-name="Since" class="q">{dateOf(row.since_ms, props.zone)}</td>
       <td class="ch">&rsaquo;</td>
     </tr>
@@ -104,12 +107,13 @@ export function FeatureLine(props: { row: FeatureRow; show: FeatureColumns; zone
 
 /** A table of Features, as they were given. */
 export function FeatureTable(props: { rows: FeatureRow[]; show: FeatureColumns; zone: string; needsHref: string | null }) {
+  const attempts = useAttempts();
   return (
     <table class="feas">
-      <FeatureHead show={props.show} />
+      <FeatureHead attempts={attempts} show={props.show} />
       <tbody>
-        {props.rows.map((row) => (
-          <FeatureLine key={row.id} row={row} show={props.show} zone={props.zone} needsHref={props.needsHref} />
+        {attempts.sorted(props.rows).map((row) => (
+          <FeatureLine attempts={attempts} key={row.id} row={row} show={props.show} zone={props.zone} needsHref={props.needsHref} />
         ))}
       </tbody>
     </table>

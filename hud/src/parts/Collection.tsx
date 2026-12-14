@@ -6,6 +6,7 @@ const compare = new Intl.Collator(undefined, { numeric: true, sensitivity: "base
 
 export interface Column<T> {
   title: string;
+  control?: ComponentChildren;
   value: (item: T) => string | number;
   display?: (item: T) => ComponentChildren;
   action?: (item: T) => ComponentChildren;
@@ -124,6 +125,7 @@ export function Collection<T>({
                   >
                     {col.title} <span aria-hidden="true">{sort.index === n ? (sort.reverse ? "↓" : "↑") : "↕"}</span>
                   </button>
+                  {col.control}
                 </th>
               ))}
             </tr>

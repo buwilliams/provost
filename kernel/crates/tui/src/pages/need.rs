@@ -296,6 +296,9 @@ impl Need {
             screen = screen.say(format!("Attached. Its record and its code are now stored at {stored}, and pushed there as they change."));
         }
         screen = screen.say(super::needs::preview(ask.s("question")));
+        if let Some(summary) = super::needs::attempt_summary(ask) {
+            screen = screen.say(summary);
+        }
         let settled = !self.done && !answerable(ask) && !matches!(ask.s("state"), "lapsed" | "dismissed");
         if settled {
             // His answer stands before the line of how it stands: it is what he came back to read.

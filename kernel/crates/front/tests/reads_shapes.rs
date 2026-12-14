@@ -27,7 +27,8 @@ const OUTCOME_ROW: [&str; 9] = ["id", "name", "href", "features_done", "features
 const RELEASE_ROW: [&str; 14] = [
     "id", "name", "href", "state", "starts", "due", "met_ms", "current", "features_done", "features_total", "cap_cents", "spent_cents", "spent_whole_cents", "needs",
 ];
-const FEATURE_ROW: [&str; 13] = [
+const FEATURE_ROW: [&str; 14] = [
+    "attempts",
     "id", "name", "href", "outcome", "release", "status", "since_ms", "check", "tasks_open", "tasks_done", "tasks_total", "needs", "variations",
 ];
 const TASK_ROW: [&str; 11] = ["id", "name", "href", "role", "loop", "state", "result", "landed_ms", "claimed", "own", "open"];
@@ -172,7 +173,7 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
     assert_keys("feature.release", &feature["page"]["release"], &LINK);
     assert_each("feature.lines", &feature["page"]["lines"], &LINE_ROW);
     assert_each("feature.tasks", &feature["page"]["tasks"], &TASK_ROW);
-    assert_each("feature.passes", &feature["page"]["passes"], &["id", "launched_ms", "landed_ms", "tasks_made", "tasks_open", "tasks_left"]);
+    assert_each("feature.passes", &feature["page"]["passes"], &["id", "launched_ms", "landed_ms", "tasks_made", "tasks_open", "tasks_left", "run", "run_href", "result", "review"]);
     assert_each("feature.checks", &feature["page"]["checks"], &CHECK_ROW);
     assert_eq!(feature["page"]["doc"], Value::Null);
 

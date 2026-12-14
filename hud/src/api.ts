@@ -133,8 +133,19 @@ export interface LoopFigure {
   convergence: number;
 }
 
-/** One pass over a Feature: one go of one agent at it. */
+export interface AttemptCounts { day: number; week: number; month: number }
+export interface AttemptReview {
+  judgment: "continue" | "change" | "ask";
+  text: string;
+  counts: AttemptCounts;
+  tasks_open: number;
+  ask: Id | null;
+}
 export interface PassFigure {
+  run?: Id | null;
+  run_href?: string | null;
+  result?: "landed" | "claimed" | "active" | "interrupted" | "unlanded";
+  review?: AttemptReview | null;
   id: Id;
   launched_ms: Ms;
   /** null while the pass is open. */
@@ -288,6 +299,7 @@ export interface ReleaseRow {
 }
 
 export interface FeatureRow {
+  attempts?: AttemptCounts;
   id: Id;
   name: string;
   href: string;
@@ -435,7 +447,7 @@ export interface Delivery {
   ahead: number | null;
   behind: number | null;
   last_seen: boolean;
-  active: { id: string; name: string; href: string; runs: string[] }[];
+  active: { attempts?: AttemptCounts; id: string; name: string; href: string; runs: string[] }[];
   commits: { commit: string; at_ms: Ms; subject: string }[];
   workspaces: {
     branch: string | null;
@@ -1118,6 +1130,7 @@ export interface TerminalTop {
 }
 
 export interface AskRow {
+  attempt_review?: AttemptReview;
   id: Id;
   /** "dismissed": he said it does not need him (item 275); it is kept, last in the list, and can be brought back. */
   state: "open" | "parked" | "decided" | "lapsed" | "dismissed";

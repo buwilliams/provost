@@ -15,6 +15,7 @@ import { hearLive, hearRuns } from "../live";
 import { Approx } from "../parts/Approx";
 import { Checks, Committed, Dev, Ran, Told } from "../parts/detail";
 import { tabHref, tabOf } from "../parts/head";
+import { weeklyAttempts } from "../parts/Attempts";
 import { Markdown } from "../parts/Markdown";
 import { Section } from "../parts/Section";
 import { OpenSession } from "../parts/OpenClaude";
@@ -141,7 +142,7 @@ function Work(props: { work?: RunRead["work"]; run: RunRow }) {
           props.work.map((feature) => (
             <div key={feature.id}>
               <a class="go" href={feature.href}>{feature.id} {feature.name}</a>
-              {" · "}{feature.status} · {feature.check === "none" ? "no full check" : "check " + feature.check}
+              {" · "}{feature.status}{feature.attempts && " · " + weeklyAttempts(feature.attempts.week)} · {feature.check === "none" ? "no full check" : "check " + feature.check}
             </div>
           ))
         ) : run.features !== undefined && run.features.length > 0 ? (

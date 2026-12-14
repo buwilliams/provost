@@ -416,6 +416,14 @@ fn repeats(seen: &Seen, line: u32, about: Option<&Feature>) -> Vec<String> {
     said
 }
 
+fn last_review(seen: &Seen, feature: &str) -> Option<String> {
+    let pass = seen.rows.loops.iter().filter(|p| p.feature.as_deref() == Some(feature) && p.review.is_some())
+        .max_by_key(|p| (p.launched_ms, id_number(&p.id)))?;
+    let review = pass.review.as_ref()?;
+    let ask = review.ask.as_ref().map(|id| format!(", {id}")).unwrap_or_default();
+    Some(format!("Last attempt review ({} on {}{ask}): {}", review.judgment, pass.id, cut(&review.text, RESULT_MAX)))
+}
+
 /// Whether a parked Feature was parked by his halt: the newest pass over it never landed, and the session
 /// that had it was halted. It is then his to set building again, and no agent's.
 fn halted_by_him(seen: &Seen, feature: &Feature) -> bool {
@@ -610,7 +618,8 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
         .map(|earlier| {
             let still = if earlier.tasks_open > 0 { format!(", {} still open", earlier.tasks_open) } else { String::new() };
             let landed = if earlier.landed_ms.is_none() { ", not landed" } else { "" };
-            format!("{} made {}{still}{landed}", earlier.id, earlier.tasks_made)
+            let left = earlier.tasks_left.map(|n| format!(", {n} Tasks remaining at landing")).unwrap_or_default();
+            format!("{} made {}{still}{landed}{left}", earlier.id, earlier.tasks_made)
         })
         .collect();
     line("### Its passes\n".to_owned());
@@ -618,6 +627,12 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
         line(format!("This is its first pass, {}.\n", pass.id));
     } else {
         line(format!("Tasks made, pass by pass: {}. This pass is {}.\n", before.join("; "), pass.id));
+    }
+    if let Some(review) = last_review(seen, id) {
+        line(review);
+    }
+    if let Some(instruction) = crate::attempts::instruction(seen, pass) {
+        line(instruction);
     }
     // What stopped this Feature before: a pass that never landed, and what was asked of him about it.
     let mut stopped: Vec<String> = passes.iter().filter(|earlier| earlier.id != pass.id && earlier.landed_ms.is_none()).map(|earlier| format!("- {} over this Feature was never landed: its agent was cut off or stopped. Look at git for what it left.", earlier.id)).collect();
@@ -1445,6 +1460,7 @@ impl<'a> Maker<'a> {
 
         self.part(TOOLS);
         self.line("Record each Feature’s Tasks and checks in Provost. Follow any Product-specific tracking rules too.\n");
+        self.line("- When a Feature package requests an attempt review, you own the judgment. Record it before repeating the work, even if you delegate.");
         self.line("- Land each pass separately once on the branch: `provost loop land --loop <pass id> --commit <commit>`. Where an agent is to land its own pass, say so in its first words. A shared commit can land several passes. For one shared full check, record one --features array with each Feature's own result.");
         // Who marks a Feature done (item 225): said here and in each agent's package, the same way, once each.
         self.line("- Each agent marks its own Feature done, with no Task on it open and the whole suite recorded passing. Where one did not, you do it, acting for Provost: `provost feature status --feature <id> --to done`.");
@@ -1587,6 +1603,13 @@ impl<'a> Maker<'a> {
                 self.line(format!("- The Feature {} {}: now {}.", feature.id, quoted(&feature.name), shown(&feature.status)));
                 self.line(format!("- Its text: {}", text(&feature.text)));
                 self.line(format!("- Its Outcome: {}; its Release: {}.", feature.outcome.as_deref().unwrap_or("none"), feature.release.as_deref().unwrap_or("none")));
+                let n = crate::attempts::counts(&rows.loops, &feature.id, seen.now_ms);
+                if n.month > 0 {
+                    self.line(format!("- Attempts: {} in 24h, {} in 7d, {} in 30d. Check `provost place --thing {}` for interruptions, Tasks remaining at each landing and review evidence before advising whether to wait.", n.day, n.week, n.month, feature.id));
+                }
+                if let Some(review) = last_review(seen, &feature.id) {
+                    self.line(review);
+                }
                 // The Tasks still owed on it are named; the ones that are closed are counted.
                 for task in rows.open_tasks(&feature.id) {
                     self.line(format!("- Its Task {} {}: open", task.id, quoted(&task.name)));
@@ -2090,6 +2113,9 @@ impl<'a> Maker<'a> {
         // The Features its agents had taken and not landed: taken again, each is handed its agent package as things stand now.
         for pass in self.seen.rows.loops.iter().filter(|pass| pass.landed_ms.is_none() && pass.run.as_deref() == Some(self.run.id.as_str())) {
             if let Some(feature) = pass.feature.as_deref().and_then(|id| self.seen.rows.feature(id)) {
+                if let Some(instruction) = crate::attempts::instruction(self.seen, pass) {
+                    self.line(instruction);
+                }
                 self.line(format!("- Taken and not landed: {} {} (the pass {})\n", feature.id, feature.name, pass.id));
             }
         }

@@ -18,6 +18,7 @@
 //! is the caller his window on DEV is: its one-time code and its session.
 
 pub mod acts;
+mod attempts;
 pub mod bars;
 pub mod package;
 pub mod bring;

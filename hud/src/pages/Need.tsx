@@ -10,6 +10,7 @@ import { stampOf } from "../format";
 import { RemoteBox } from "../parts/bring";
 import { Tell } from "../parts/tell";
 import { go, pageUnder, productTab } from "../router";
+import { reviewSummary } from "../parts/Attempts";
 import { questionPreview } from "../parts/question";
 import { Markdown } from "../parts/Markdown";
 import { Section } from "../parts/Section";
@@ -268,6 +269,7 @@ function View(props: PageProps<Need>) {
         </span>
       </div>
       <h1>{title}</h1>
+      {ask.attempt_review && <p>{reviewSummary(ask.attempt_review)}</p>}
       {summary && ask.means && (
         <div class="meaning">
           <Markdown whole text={ask.means} />

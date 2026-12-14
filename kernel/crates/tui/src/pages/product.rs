@@ -60,6 +60,7 @@ use crate::words::work::{loud_narrow, work_loud};
 use serde_json::{json, Value};
 
 pub struct Product {
+    attempts: crate::parts::rows::AttemptView,
     /// A press on the work is in flight.
     busy: bool,
     /// The kernel's refusal of it, in its words.
@@ -83,6 +84,7 @@ pub struct Product {
 
 pub fn page(_place: &Place) -> Box<dyn Page> {
     Box::new(Product {
+        attempts: Default::default(),
         busy: false,
         refusal: None,
         delivery: delivery::Settings::default(),
@@ -346,8 +348,8 @@ impl Product {
     /// it, its Outcome, its Release and since when.
     fn features(&self, cx: &Cx) -> Screen {
         let rows = cx.data.at("page").list("features");
-        let screen = Screen::items("All Features", rows.iter().map(|row| crate::parts::rows::feature_item(row, true, true, cx.zone)).collect());
-        if rows.is_empty() { screen.say("This Product has no Feature yet.") } else { screen }
+        let screen = Screen::items("All Features", self.attempts.sorted(rows).into_iter().map(|row| crate::parts::rows::feature_item(row, true, true, cx.zone, &self.attempts)).collect());
+        if rows.is_empty() { screen.say("This Product has no Feature yet.") } else { self.attempts.controls(screen, "features") }
     }
 
     fn releases(&self, cx: &Cx) -> Screen {
@@ -596,6 +598,9 @@ impl Page for Product {
         let page = cx.data.at("page");
         let name = page.at("thing").s("name");
         let href = cx.frame.at("banner").at("product").text("href").map_or_else(|| cx.place.path().to_owned(), str::to_owned);
+        if sub == "delivery:working" {
+            return Some(delivery::working(page, page.get("delivery")?, &self.attempts));
+        }
         if let Some(part) = sub.strip_prefix("delivery:") {
             return self.delivery.screen(cx, part, &href);
         }
@@ -636,6 +641,7 @@ impl Page for Product {
     }
 
     fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
+        if let Some(effect) = self.attempts.press(act) { return vec![effect]; }
         let page = cx.data.at("page");
         let product = page.at("thing").s("id");
         if let Some(action) = act.strip_prefix("delivery:") {

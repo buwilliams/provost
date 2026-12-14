@@ -317,6 +317,7 @@ pub enum CheckStanding {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct FeatureRow {
+    pub attempts: provost_model::AttemptCounts,
     pub id: Id,
     pub name: String,
     pub href: String,
@@ -401,6 +402,8 @@ pub struct ThingLink {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AskRow {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attempt_review: Option<provost_model::AttemptReview>,
     pub id: Id,
     pub state: AskState,
     pub holds: bool,
@@ -735,7 +738,7 @@ impl Seen {
     }
 
     /// An address with one line of the Product in view.
-    fn on(&self, line: u32, path: String) -> String {
+    pub(crate) fn on(&self, line: u32, path: String) -> String {
         let main = self.rows.lines.iter().any(|known| known.n == line && known.main);
         if main {
             return path;
@@ -1343,6 +1346,7 @@ impl Seen {
         let mut about = BTreeSet::new();
         self.with_tasks(std::iter::once(feature), &mut about);
         FeatureRow {
+            attempts: crate::attempts::counts(&self.rows.loops, &feature.id, self.now_ms),
             id: feature.id.clone(),
             name: feature.name.clone(),
             href: self.href_of(kind::FEATURE, &feature.id),
@@ -1444,7 +1448,12 @@ impl Seen {
                 href: self.href(&thing.kind, &thing.id)?,
             })
         });
+        let attempt_review = self.rows.loops.iter()
+            .filter(|p| p.review.as_ref().and_then(|r| r.ask.as_ref()) == Some(&ask.id))
+            .max_by_key(|p| (p.launched_ms, provost_model::id_number(&p.id)))
+            .and_then(|p| p.review.clone());
         AskRow {
+            attempt_review,
             id: ask.id.clone(),
             state: ask.state,
             holds: ask.holds_work(),

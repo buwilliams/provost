@@ -824,7 +824,7 @@ pub fn feature_take(draft: &mut Draft, feature: &mut Feature, by: Option<&str>) 
         return Ok(open);
     }
     let id = draft.next_id(kind::LOOP)?;
-    let pass = Loop { id: id.clone(), line: draft.line, launched_ms: draft.when_ms, landed_ms: None, commit: None, claimed: false, run: by.map(str::to_owned), feature: Some(feature.id.clone()), tasks_left: None };
+    let pass = Loop { id: id.clone(), line: draft.line, launched_ms: draft.when_ms, landed_ms: None, commit: None, claimed: false, run: by.map(str::to_owned), feature: Some(feature.id.clone()), review: None, tasks_left: None };
     draft.put(kind::LOOP, &id, &pass)?;
     Ok(pass)
 }
@@ -839,7 +839,7 @@ pub fn loop_start(draft: &mut Draft, input: LoopStartInput) -> Result<Value, Ref
         }
     }
     let id = new_id(draft, kind::LOOP, &input.id)?;
-    let started = Loop { id: id.clone(), line: draft.line, launched_ms: draft.when_ms, landed_ms: None, commit: None, claimed: false, run: draft.by_run.clone(), feature: input.feature, tasks_left: None };
+    let started = Loop { id: id.clone(), line: draft.line, launched_ms: draft.when_ms, landed_ms: None, commit: None, claimed: false, run: draft.by_run.clone(), feature: input.feature, review: None, tasks_left: None };
     Ok(shown(kind::LOOP, &id, draft.put(kind::LOOP, &id, &started)?))
 }
 

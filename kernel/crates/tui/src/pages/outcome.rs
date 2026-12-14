@@ -38,6 +38,7 @@ use crate::words::frame as words;
 use serde_json::{json, Value};
 
 pub struct Outcome {
+    attempts: crate::parts::rows::AttemptView,
     work: Scope,
     lines: Lines,
     add: NewThing,
@@ -48,7 +49,7 @@ pub struct Outcome {
 
 pub fn page(place: &Place) -> Box<dyn Page> {
     let add = NewThing::new("feature", json!({ "outcome": place.thing.clone().unwrap_or_default() }));
-    Box::new(Outcome { work: Scope::default(), lines: Lines::default(), add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()) })
+    Box::new(Outcome { attempts: Default::default(), work: Scope::default(), lines: Lines::default(), add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()) })
 }
 
 const EVIDENCE: &str = "Intent and evidence";
@@ -175,11 +176,13 @@ impl Outcome {
         let mut list: Vec<Row> = Vec::new();
         for (release, group) in by_release(features) {
             list.push(Row::Section(format!("In {} · {} of this Outcome's Features", release.unwrap_or("no Release"), group.len())));
-            list.extend(group.into_iter().map(|row| Row::Item(rows::feature_item(row, false, false, cx.zone))));
+            list.extend(self.attempts.sorted(group).into_iter().map(|row| Row::Item(rows::feature_item(row, false, false, cx.zone, &self.attempts))));
         }
         let mut screen = Screen::list("Features", list);
         if features.is_empty() {
             screen = screen.say("No Features are linked to this Outcome.");
+        } else {
+            screen = self.attempts.controls(screen, "features");
         }
         if locked(cx.frame) || product_of(cx.frame).is_none() { screen } else { screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Feature", "new:feature:open"))) }
     }
@@ -221,6 +224,7 @@ impl Page for Outcome {
     }
 
     fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
+        if let Some(effect) = self.attempts.press(act) { return vec![effect]; }
         if let Some(effects) = self.work.press(act, cx) { return effects; }
         let page = cx.data.at("page");
         let Some((product, _)) = product_of(cx.frame) else { return Vec::new() };

@@ -214,7 +214,7 @@ fn a_task_made_from_his_words_carries_every_line_of_them_to_the_agent_that_takes
     let other = id_of(&world.owner("make", json!({ "product": LANTERN, "kind": "task", "words": "Count the shared shelves too.", "features": [feature] })).unwrap());
 
     // No run is started for a Task (item 192): the agent that takes its Feature is handed the Task with his words whole.
-    let pass = |feature: &str| provost_front::model::Loop { id: "LOOP-90".to_owned(), line: 1, launched_ms: world.front.now_ms(), landed_ms: None, commit: None, claimed: false, run: None, feature: Some(feature.to_owned()), tasks_left: None };
+    let pass = |feature: &str| provost_front::model::Loop { id: "LOOP-90".to_owned(), line: 1, launched_ms: world.front.now_ms(), landed_ms: None, commit: None, claimed: false, run: None, feature: Some(feature.to_owned()), review: None, tasks_left: None };
     let package = world.front.feature_package(LANTERN, 1, "FEA-9", &pass("FEA-9"), None).unwrap();
     let tasks = part(&package, "### Its open Tasks");
     assert!(tasks.contains(&format!("- {task} Show the count of pages on each shelf.\n  His words that made it (SAY-1), as he typed them:\n{WORDS_BEGIN}\n{WORDS}\n{WORDS_END}")), "every line, as he typed them:\n{package}");
