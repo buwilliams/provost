@@ -34,7 +34,7 @@ pub fn beside_state(row: &Value) -> String {
 /// One Feature as a numbered row: its number and name, then how it stands, in short. The whole of it is on
 /// the screen it opens. `outcome`, `release`: the row names the one it sits in.
 pub fn feature_item(row: &Value, outcome: bool, release: bool, zone: &str, view: &AttemptView) -> Item {
-    let mut label = vec![t(format!("{} {}", row.s("id"), row.s("name")))];
+    let mut label = vec![t(format!("{} {}{}", row.s("id"), pause_label(row), row.s("name")))];
     if row.i("needs") > 0 {
         label.push(loud(" · ! needs you"));
     }
@@ -59,6 +59,17 @@ pub fn feature_item(row: &Value, outcome: bool, release: bool, zone: &str, view:
     }
     note.push(format!("since {}", date_of(row.i("since_ms"), zone)));
     Item::bits(label).note(note.join(" · ")).go(row.s("href"))
+}
+
+/// Lead with the pause so it stays visible on a narrow terminal.
+pub fn pause_label(row: &Value) -> String {
+    let control = row.at("control");
+    match (control.b("paused"), control.text("inherited")) {
+        (true, Some(parent)) => format!("[Paused here + {parent}] "),
+        (false, Some(parent)) => format!("[Paused by {parent}] "),
+        (true, None) => "[Paused] ".to_owned(),
+        _ => String::new(),
+    }
 }
 
 #[derive(Default)]

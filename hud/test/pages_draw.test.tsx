@@ -71,6 +71,22 @@ describe("the Product", () => {
     expect(text(".scopeControl button")).toEqual(["Start"]);
   });
 
+  it("keeps row controls separate from navigation and shows inherited pauses", () => {
+    const data = productPlace();
+    const outcome = data.page.outcomes[0]!;
+    const feature = data.page.features.find(f => f.id === "FEA-9")!;
+    outcome.control = { paused: true, inherited: null };
+    feature.control = { paused: false, inherited: "OUT-2" };
+    for (const [tab, label] of [["outcomes", "Resume " + outcome.id], ["features", "Pause FEA-9"]]) {
+      render(<Product data={data} route={parse("/p/lantern", "?tab=" + tab)} again={nothing} />, root);
+      const button = root.querySelector(`td[data-name="Work"] button[aria-label="${label}"]`);
+      expect(button).toBeTruthy();
+      expect(button!.closest("a")).toBeNull();
+    }
+    expect(root.querySelector('input[placeholder="All work"]')).toBeTruthy();
+    expect(text("td .scopeControl [role=status]")).toContain("Paused by OUT-2");
+  });
+
   it("links every Outcome, Release and Feature and filters Features by scope",async()=>{
     const data=productPlace();
     for (const tab of ["outcomes","releases","features"] as const){
@@ -374,7 +390,7 @@ describe("the Release", () => {
     expect(root.querySelector("table.feas")).toBeNull();
     render(<Release data={releasePlace()} route={parse("/p/lantern/r/REL-2", "?tab=features")} again={nothing} />, root);
     expect(root.querySelector(".facts, .budact")).toBeNull();
-    expect(text("table.feas thead th")).toEqual(["Feature", "", "Outcome", "State", "Attempts ↕24h7d30d", "Since", ""]);
+    expect(text("table.feas thead th")).toEqual(["Feature", "", "Outcome", "State", "Attempts ↕24h7d30d", "Since", "Work", ""]);
     expect(hrefs("table.feas tr.lk td.id a")).toEqual(["/p/lantern/f/FEA-7", "/p/lantern/f/FEA-8"]);
     expect(text("table.feas tbody td.q:nth-child(3)")).toEqual(["OUT-2", "OUT-1"]);
   });

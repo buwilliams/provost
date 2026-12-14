@@ -276,6 +276,7 @@ impl From<&DocRef> for DocOut {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct OutcomeRow {
+    pub control: crate::planning::Control,
     pub id: Id,
     pub name: String,
     pub href: String,
@@ -319,6 +320,7 @@ pub enum CheckStanding {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct FeatureRow {
+    pub control: crate::planning::Control,
     pub attempts: provost_model::AttemptCounts,
     pub id: Id,
     pub name: String,
@@ -1285,6 +1287,7 @@ impl Seen {
         let mut about = BTreeSet::from([outcome.id.as_str()]);
         self.with_tasks(self.rows.features.iter().filter(|feature| feature.outcome.as_deref() == Some(&outcome.id)), &mut about);
         OutcomeRow {
+            control: crate::planning::control(self, Some(&outcome.id)),
             id: outcome.id.clone(),
             name: outcome.name.clone(),
             href: self.href_of(kind::OUTCOME, &outcome.id),
@@ -1353,6 +1356,7 @@ impl Seen {
         let mut about = BTreeSet::new();
         self.with_tasks(std::iter::once(feature), &mut about);
         FeatureRow {
+            control: crate::planning::control(self, Some(&feature.id)),
             attempts: crate::attempts::counts(&self.rows.loops, &feature.id, self.now_ms),
             id: feature.id.clone(),
             name: feature.name.clone(),

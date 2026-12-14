@@ -386,6 +386,13 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 #space .main .scopeControl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;max-width:100%}
 .main .scopeControl span{font:14px/1.4 var(--sans);color:var(--ink2);max-width:42ch}
 .main .scopeControl .err{max-width:42ch;margin:0}
+#space .main td .scopeControl{position:relative;z-index:1;gap:4px}
+.main .collection td[data-name="Work"] .scopeControl{padding:6px 10px}
+.main td .scopeControl button{white-space:nowrap}
+.main td .scopeControl span{font-size:12px}
+@container page (max-width:650px){
+ .main .collection td[data-name="Work"] .scopeControl{padding:4px 0}
+}
 .main .recordHead>.hd-r{align-items:center;justify-content:flex-end;gap:8px 10px;max-width:min(320px,100%);padding-top:0}
 #space .main .recordHead .scopeControl{display:contents}
 .main .recordHead .scopeControl :is(span,.err){order:1;flex-basis:100%;text-align:right}

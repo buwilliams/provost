@@ -268,6 +268,7 @@ export interface DocRef {
 }
 
 export interface OutcomeRow {
+  control?: ScopeControl;
   id: Id;
   name: string;
   href: string;
@@ -299,6 +300,7 @@ export interface ReleaseRow {
 }
 
 export interface FeatureRow {
+  control?: ScopeControl;
   attempts?: AttemptCounts;
   id: Id;
   name: string;

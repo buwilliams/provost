@@ -23,12 +23,12 @@ const LINE_ROW: [&str; 17] = [
     "behind", "chosen", "set_aside_ms", "dev",
 ];
 const DOC: [&str; 4] = ["name", "revision", "bytes", "changed_ms"];
-const OUTCOME_ROW: [&str; 9] = ["id", "name", "href", "features_done", "features_total", "achieved", "test", "needs", "variations"];
+const OUTCOME_ROW: [&str; 10] = ["control", "id", "name", "href", "features_done", "features_total", "achieved", "test", "needs", "variations"];
 const RELEASE_ROW: [&str; 14] = [
     "id", "name", "href", "state", "starts", "due", "met_ms", "current", "features_done", "features_total", "cap_cents", "spent_cents", "spent_whole_cents", "needs",
 ];
-const FEATURE_ROW: [&str; 14] = [
-    "attempts",
+const FEATURE_ROW: [&str; 15] = [
+    "control", "attempts",
     "id", "name", "href", "outcome", "release", "status", "since_ms", "check", "tasks_open", "tasks_done", "tasks_total", "needs", "variations",
 ];
 const TASK_ROW: [&str; 11] = ["id", "name", "href", "role", "loop", "state", "result", "landed_ms", "claimed", "own", "open"];

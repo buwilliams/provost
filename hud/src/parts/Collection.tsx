@@ -9,6 +9,7 @@ export interface Column<T> {
   control?: ComponentChildren;
   value: (item: T) => string | number;
   display?: (item: T) => ComponentChildren;
+  standalone?: boolean;
   action?: (item: T) => ComponentChildren;
   filter?: boolean | "search";
   initialFilter?: string;
@@ -138,15 +139,17 @@ export function Collection<T>({
                 <tr key={rowKey(row)}>
                   {columns.map((col, n) => (
                     <td key={n} data-name={col.title}>
-                      <a href={href(row)} tabIndex={n === 0 ? 0 : -1}>
-                        {["Status", "Result", "State", "Impact"].includes(col.title) ? (
-                          <span class="badge" data-value={col.value(row)}>
-                            {col.display?.(row) ?? col.value(row)}
-                          </span>
-                        ) : (
-                          (col.display?.(row) ?? col.value(row))
-                        )}
-                      </a>
+                      {col.standalone ? col.display?.(row) : (
+                        <a href={href(row)} tabIndex={n === 0 ? 0 : -1}>
+                          {["Status", "Result", "State", "Impact"].includes(col.title) ? (
+                            <span class="badge" data-value={col.value(row)}>
+                              {col.display?.(row) ?? col.value(row)}
+                            </span>
+                          ) : (
+                            (col.display?.(row) ?? col.value(row))
+                          )}
+                        </a>
+                      )}
                       {col.action?.(row)}
                     </td>
                   ))}

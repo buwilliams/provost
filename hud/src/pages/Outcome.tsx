@@ -3,7 +3,7 @@
 // The frame provides the navigation tabs.
 // Where the Outcome stands is three short words over its title, not a sentence under it.
 
-import { WorkControl } from "../parts/work";
+import { workColumn, WorkControl } from "../parts/work";
 import { useAttempts } from "../parts/Attempts";
 import { Collection } from "../parts/Collection";
 import { read } from "../api";
@@ -95,7 +95,8 @@ function View(props: PageProps<At>) {
   const needsHref = frame.banner?.needs.href ?? null;
   const locked = frame.banner?.record.read_only ?? false;
   const attempts = useAttempts();
-  const show = { release: true };
+  const work = product ? { product: product.id, line: lineOf(props.route), locked, again: props.again } : undefined;
+  const show = { release: true, work };
   const add = useNew({ line: lineOf(props.route), product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { outcome: page.thing.id }, locked, again: props.again });
   return (
     <>
@@ -165,6 +166,7 @@ function View(props: PageProps<At>) {
                   { title: "Release", value: (f) => f.release ?? "Unscheduled" },
                   { title: "Status", value: (f) => f.status },
                   attempts.column,
+                  ...(work ? [workColumn(work)] : []),
                 ]}
               />
             </div>
@@ -189,7 +191,7 @@ function View(props: PageProps<At>) {
                 <tbody key={group.release ?? "none"} class="group">
                   {group.release !== null && product !== null ? (
                     <tr class="grp lk">
-                      <td colspan={6}>
+                      <td colspan={work ? 7 : 6}>
                         <a href={withLine(pageUnder(product.href, "r/" + group.release), { v: lineOf(props.route) })}>
                           In {group.release} &middot; {group.rows.length} of this Outcome's Features
                         </a>
@@ -198,7 +200,7 @@ function View(props: PageProps<At>) {
                     </tr>
                   ) : (
                     <tr class="grp off">
-                      <td colspan={7}>In no Release &middot; {group.rows.length} of this Outcome's Features</td>
+                      <td colspan={work ? 8 : 7}>In no Release &middot; {group.rows.length} of this Outcome's Features</td>
                     </tr>
                   )}
                   {attempts.sorted(group.rows).map((row) => (

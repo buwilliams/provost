@@ -1,6 +1,7 @@
 // The rows the pages down the rail share: Features, Tasks, checks.
 // A row is a real link to the address the kernel gave it. Nothing is worked out here.
 
+import { RowWork, type ListWork } from "./work";
 import { useAttempts } from "./Attempts";
 import type { CheckRow, FeatureRow, Id, TaskRow } from "../api";
 import { stampOf, workNote } from "../format";
@@ -42,6 +43,7 @@ function besideState(row: FeatureRow): string {
 }
 
 export interface FeatureColumns {
+  work?: ListWork;
   outcome?: boolean;
   release?: boolean;
 }
@@ -57,6 +59,7 @@ export function FeatureHead(props: { show: FeatureColumns; attempts: ReturnType<
         <th>State</th>
         {props.attempts.heading}
         <th>Since</th>
+        {props.show.work && <th>Work</th>}
         <th class="ch"></th>
       </tr>
     </thead>
@@ -100,6 +103,7 @@ export function FeatureLine(props: { row: FeatureRow; attempts: ReturnType<typeo
       </td>
       <td data-name="Attempts">{props.attempts.value(row)}</td>
       <td data-name="Since" class="q">{dateOf(row.since_ms, props.zone)}</td>
+      {props.show.work && <td data-name="Work"><RowWork row={row} work={props.show.work} /></td>}
       <td class="ch">&rsaquo;</td>
     </tr>
   );

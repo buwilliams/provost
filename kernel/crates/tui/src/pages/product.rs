@@ -135,7 +135,7 @@ fn outcome_row(row: &Value) -> Item {
     if row.i("variations") > 0 {
         note.push(format!("{} variations", row.i("variations")));
     }
-    Item::bits(vec![t(format!("{mark}{} {}", row.s("id"), row.s("name")))]).note(note.join(" · ")).go(row.s("href"))
+    Item::bits(vec![t(format!("{mark}{} {}{}", row.s("id"), crate::parts::rows::pause_label(row), row.s("name")))]).note(note.join(" · ")).go(row.s("href"))
 }
 
 /// What stands to the right of a Release's name: that it is the current one, when it was met, when it is due.

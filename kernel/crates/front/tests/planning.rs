@@ -16,6 +16,15 @@ fn planning_holds_compose_without_changing_feature_status() {
     }
     w.owner("make", json!({"kind":"feature","name":"A","product":"book","release":"REL-1","outcome":"OUT-1","paused":true})).unwrap();
     w.owner("make", json!({"kind":"feature","name":"B","product":"book"})).unwrap();
+    let check_lists = || {
+        let page = &w.owner("place", json!({"product":"book"})).unwrap()["page"];
+        for list in ["outcomes", "features"] {
+            for row in page[list].as_array().unwrap() {
+                assert_eq!(row["control"], control(&w, row["id"].as_str()));
+            }
+        }
+    };
+    check_lists();
     assert_eq!(control(&w,None)["paused"],false);
     assert_eq!(control(&w,Some("FEA-1")),json!({"paused":true,"inherited":"OUT-1"}));
     assert_eq!(control(&w,Some("FEA-2")),json!({"paused":false,"inherited":null}));
@@ -24,6 +33,7 @@ fn planning_holds_compose_without_changing_feature_status() {
     take("FEA-2").unwrap();
     assert!(w.by(&agent,"resume",json!({"thing":"OUT-1"})).is_err());
     w.owner("pause",json!({"product":"book"})).unwrap();
+    check_lists();
     assert_eq!(control(&w,Some("FEA-2"))["inherited"],"Product");
     w.owner("resume",json!({"product":"book"})).unwrap();
     for id in ["OUT-1","REL-1"] {
@@ -32,6 +42,7 @@ fn planning_holds_compose_without_changing_feature_status() {
     }
     assert_eq!(control(&w,Some("FEA-1")),json!({"paused":true,"inherited":null}));
     w.owner("resume",json!({"product":"book","thing":"FEA-1"})).unwrap();
+    check_lists();
     take("FEA-1").unwrap();
     w.owner("pause",json!({"product":"book","thing":"REL-1"})).unwrap();
     assert_eq!(control(&w,Some("FEA-1")),json!({"paused":false,"inherited":"REL-1"}));

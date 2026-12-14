@@ -812,10 +812,14 @@ function place(query) {
     const thing = answer.page.thing;
     const held = p.scopes ?? {};
     const paused = p.product.paused || p.product.halted || p.work.hold !== "none";
-    answer.page.control = answer.stop === "product" ? { paused, inherited: null } : {
-      paused: !!held[thing.id],
-      inherited: paused ? "Product" : [thing.outcome, thing.release].find((id) => id && held[id]) ?? null,
-    };
+    const control = row => ({
+      paused: !!held[row.id],
+      inherited: paused ? "Product" : [row.outcome, row.release].find((id) => id && held[id]) ?? null,
+    });
+    answer.page.control = answer.stop === "product" ? { paused, inherited: null } : control(thing);
+    for (const key of ["outcomes", "features"]) {
+      if (answer.page[key]) answer.page[key] = answer.page[key].map(row => ({ ...row, control: control(row) }));
+    }
   }
   if (answer.stop === "product") {
     answer.page.delivery = deliveryOf(p, view, answer.page);

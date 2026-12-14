@@ -1,5 +1,6 @@
 // The Overview offers one action. Runs and the full work details show what is happening.
 import type { ComponentChildren } from "preact";
+import type { Column } from "./Collection";
 import { useState } from "preact/hooks";
 import { change } from "../api";
 import type { ScopeControl, Work } from "../api";
@@ -123,13 +124,15 @@ export function overviewOf(work: Work): Overview {
 }
 
 /** The pause belongs to this scope. Starting it must never remove a parent’s pause. */
-export function WorkControl({ control, product, thing, line, locked, again }: {
+export function WorkControl({ control, product, thing, line, locked, again, compact }: {
+  compact?: boolean;
   control: ScopeControl; product: string; thing?: string; line?: number | null; locked: boolean; again: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const { paused, inherited } = control;
   const command = paused ? "resume" : "pause";
+  const label = paused ? (compact ? "Resume" : "Start") : "Pause";
   async function act() {
     if (busy || locked) return;
     setBusy(true);
@@ -147,21 +150,44 @@ export function WorkControl({ control, product, thing, line, locked, again }: {
   return (
     <div class="scopeControl">
       {!locked && (
-        <button type="button" class={"btn " + command} disabled={busy} onClick={() => void act()}
-          title={(paused ? "Start" : "Pause") + " work on " + (thing ?? "this Product and its variations")}>
+        <button type="button" class={(compact ? "btn sm " : "btn ") + command} disabled={busy} onClick={() => void act()}
+          aria-label={compact ? label + " " + thing : undefined}
+          title={label + " work on " + (thing ?? "this Product and its variations")}>
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
             <path d={paused ? "M2 1L13 7L2 13Z" : "M2 1H5.5V13H2ZM8.5 1H12V13H8.5Z"} />
           </svg>
-          {paused ? "Start" : "Pause"}
+          {label}
         </button>
       )}
       {locked && paused && <span>Paused</span>}
-      {inherited && <span role="status">{inherited} is paused.{!locked && (paused
+      {compact && locked && !paused && !inherited && <span>No pause</span>}
+      {compact && inherited && <span role="status">Paused by {inherited}</span>}
+      {!compact && inherited && <span role="status">{inherited} is paused.{!locked && (paused
         ? " Start clears only this pause."
         : " Pause here to keep it on hold.")}</span>}
       {failure && <p class="err" role="alert">{failure}</p>}
     </div>
   );
+}
+
+export type ListWork = { product: string; line: number | null; locked: boolean; again: () => void };
+type WorkRow = { id: string; status?: string; control?: ScopeControl };
+
+export function workColumn(work: ListWork): Column<WorkRow> {
+  return {
+    title: "Work",
+    standalone: true,
+    filter: true,
+    filterLabel: "work",
+    value: ({ control, status }) => !control || status === "dropped" ? "—" :
+      control.paused ? "Paused here" : control.inherited ? "Paused by parent" : "No pause",
+    display: row => <RowWork row={row} work={work} />,
+  };
+}
+
+export function RowWork({ row, work }: { row: WorkRow; work: ListWork }) {
+  if (!row.control || row.status === "dropped") return <>—</>;
+  return <WorkControl compact {...work} control={row.control} thing={row.id} />;
 }
 
 export function WorkStatus(props: { base: string; work: Work; count: number }) {

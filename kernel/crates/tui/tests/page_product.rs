@@ -106,6 +106,15 @@ fn each_item_opens_where_the_hud_goes_and_esc_comes_back_to_the_menu() {
 }
 
 #[test]
+fn lists_show_where_work_is_paused() {
+    let world = support::lantern();
+    world.his_ok("/api/pause", json!({"product":"lantern","thing":"OUT-2"}));
+    let mut walk = world.phone();
+    walk.keys("23").sees("OUT-2 [Paused]");
+    walk.keys("<t").sees("[Paused by OUT-2]");
+}
+
+#[test]
 fn its_outcomes_and_releases_are_lists_and_a_row_opens_its_thing() {
     let world = support::lantern();
     support::at_both(&world, |walk| {

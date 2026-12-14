@@ -161,7 +161,7 @@ function View(props: PageProps<At>) {
           {page.features.length === 0 ? (
             <p class="fine">This Release has no Feature yet.</p>
           ) : (
-            <FeatureTable rows={page.features} show={{ outcome: true }} zone={frame.zone} needsHref={frame.banner?.needs.href ?? null} />
+            <FeatureTable rows={page.features} show={{ outcome: true, work: product ? { product: product.id, line: lineOf(props.route), locked, again: props.again } : undefined }} zone={frame.zone} needsHref={frame.banner?.needs.href ?? null} />
           )}
         </Section>
       )}

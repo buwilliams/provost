@@ -5,8 +5,8 @@ use provost_model::{kind, kind_of_id, Pause, Rows};
 use serde::Serialize;
 use serde_json::{json, Value};
 
-#[derive(Serialize)]
-pub(crate) struct Control {
+#[derive(Debug, Clone, Serialize)]
+pub struct Control {
     paused: bool,
     inherited: Option<String>,
 }

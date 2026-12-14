@@ -23,7 +23,7 @@ import { OpenClaude, SessionsCard, sessionsOf } from "../parts/OpenClaude";
 import { RunsCard } from "../parts/runs";
 import { Section } from "../parts/Section";
 import { WORK } from "../frame/Mark";
-import { WorkStrip, workDot, workFact, workLoud } from "../parts/work";
+import { workColumn, WorkStrip, workDot, workFact, workLoud } from "../parts/work";
 import type { Route } from "../router";
 import { MeasureTab, readMeasures } from "./Measures";
 import { NeedsTab, readNeeds, Assignments } from "./Needs";
@@ -75,6 +75,7 @@ function Outcomes({ rows, making }: { rows: OutcomeRow[]; making: Making }) {
             title: "Result",
             value: (r) => (r.achieved ? "Achieved" : r.test === "passed" ? "Features incomplete" : r.test === "failed" ? "Missed" : "Unverified"),
           },
+          workColumn(making),
         ]}
       />
     </>
@@ -239,6 +240,7 @@ function View(props: PageProps<At>) {
                   { title: "Release", filter: true, value: (f) => (f.release ? f.release + " · " + (page.releases.find((r) => r.id === f.release)?.name ?? "") : "Unscheduled") },
                   { title: "Status", value: (f) => f.status },
                   attempts.column,
+                  workColumn(making),
                 ]}
               />
             </>
