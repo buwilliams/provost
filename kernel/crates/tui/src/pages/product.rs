@@ -5,7 +5,7 @@
 //! Products > Lantern
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
 //!
-//! Features · 9 of 14 done
+//! Features · 9 of 14 done · 24h 2 · 7d 6
 //!  w Working · 2 Features in progress
 //!  m Main · Verified
 //!  v DEV · Up to date
@@ -15,7 +15,7 @@
 //!  3 Outcomes · 2 of 5 achieved
 //!  4 Releases · 1 of 3 met
 //!  5 Runs and sessions · 2 running
-//!  6 Measures
+//!  6 Measures · Tasks done 2 in 1h · 8 in 24h
 //!  7 Cost and limits
 //!  8 Configure
 //!  9 Settings
@@ -305,8 +305,14 @@ impl Product {
         let features = page.list("features").iter().filter(|f| f.s("status") != "dropped").collect::<Vec<_>>();
         let releases = page.list("releases").iter().filter(|r| r.s("state") != "dropped").collect::<Vec<_>>();
         let recent = page.at("completions");
+        let with_recent = |total: String, key: &str| {
+            match (recent.whole(&format!("{key}_24h")), recent.whole(&format!("{key}_7d"))) {
+                (Some(day), Some(week)) => format!("{total} · 24h {day} · 7d {week}"),
+                _ => total,
+            }
+        };
         let measures = if recent.is_object() {
-            format!("Tasks done {} in 1h · {} in 24h", recent.i("tasks_1h"), recent.i("tasks_24h"))
+            format!("Tasks done · 1h {} · 24h {}", recent.i("tasks_1h"), recent.i("tasks_24h"))
         } else {
             String::new()
         };
@@ -315,8 +321,8 @@ impl Product {
         let items = vec![
             Item::new(format!("Needs you ({open})")).note(if open > 0 { need_words(open, holding) } else { String::new() }).go(needs.text("href").map_or_else(|| under("needs"), str::to_owned)),
             Item::new("Activity").note(if changed.i("not_seen") > 0 { format!("{} not seen", changed.i("not_seen")) } else { String::new() }).go(changed.text("href").map_or_else(|| under("changed"), str::to_owned)),
-            Item::new("Outcomes").note(achieved_words(page.list("outcomes"))).sub("outcomes"),
-            Item::new("Releases").note(format!("{met} of {} met", releases.len())).sub("releases"),
+            Item::new("Outcomes").note(with_recent(achieved_words(page.list("outcomes")), "outcomes")).sub("outcomes"),
+            Item::new("Releases").note(with_recent(format!("{met} of {} met", releases.len()), "releases")).sub("releases"),
             runs_item.sub("runs"),
             Item::new("Measures").note(measures).go(under("measures")),
             Item::new(if cx.frame.at("agent").s("billing") == "subscription" { "Subscription and limits" } else { "Cost and limits" }).sub("cost"),
@@ -332,13 +338,7 @@ impl Product {
         screen.refusal = self.refusal.clone().or_else(|| self.claude.refused().map(str::to_owned));
         let screen = self.acts(cx, screen, &href).act(LetterAct::new(Letter::T, "Features", Press::sub("Features", "features")));
         let screen = screen.act(LetterAct::new(Letter::A, "Tasks", Press::go("Tasks", crate::place::with_query(&href, &[("tab", Some("tasks".into()))]))));
-        let mut progress = format!("Features · {completed} of {} done", features.len());
-        if recent.is_object() {
-            let day = recent.i("features_24h");
-            let week = recent.i("features_7d");
-            progress = format!("Features · {completed}/{} done · {day} in 24h · {week} in 7d", features.len());
-        }
-        let screen = screen.say(progress);
+        let screen = screen.say(with_recent(format!("Features · {completed} of {} done", features.len()), "features"));
         delivery::overview(screen, page.at("delivery"))
     }
 

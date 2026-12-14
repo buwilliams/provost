@@ -24,8 +24,12 @@ fn the_product_is_one_menu_in_his_order_under_where_he_is_and_one_status_line() 
         // One work status above progress and navigation.
         assert_eq!(lines[2], "Work is ready to start.");
         let recent = &page["completions"];
-        assert_eq!(lines[3], format!("Features · 9/14 done · {} in 24h · {} in 7d", recent["features_24h"], recent["features_7d"]));
-        assert!(lines.contains(&format!(" 6 Measures · Tasks done {} in 1h · {} in 24h", recent["tasks_1h"], recent["tasks_24h"])));
+        assert_eq!(lines[3], format!("Features · 9 of 14 done · 24h {} · 7d {}", recent["features_24h"], recent["features_7d"]));
+        assert!(lines.contains(&format!(" 6 Measures · Tasks done · 1h {} · 24h {}", recent["tasks_1h"], recent["tasks_24h"])));
+        for (label, key) in [(" 3 Outcomes", "outcomes"), (" 4 Releases", "releases")] {
+            let row = lines.iter().find(|line| line.starts_with(label)).unwrap();
+            assert!(row.ends_with(&format!("24h {} · 7d {}", recent[format!("{key}_24h")], recent[format!("{key}_7d")])), "{row}");
+        }
         for (index, (shortcut, field)) in [("w Working", "working"), ("m Main", "main"), ("v DEV", "dev"), ("o Production", "production")].into_iter().enumerate() {
             let value = page["delivery"][field].as_str().expect("the kernel's summary");
             let expected = format!(" {shortcut} · {value}");

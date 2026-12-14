@@ -40,10 +40,12 @@ function draw(tab: string, delivery: Delivery | undefined = d) {
 }
 
 describe("Work and deployment on Overview", () => {
-  it("shows rolling completions under Features and Pace even without a recent loop", () => {
-    const data = productPlace({ completions: { tasks_1h: 0, tasks_24h: 32, features_24h: 1, features_7d: 9 } });
+  it("shows rolling completions under each progress total and Pace even without a recent loop", () => {
+    const data = productPlace({ completions: { tasks_1h: 0, tasks_24h: 32, features_24h: 1, features_7d: 9, outcomes_24h: 0, outcomes_7d: 1, releases_24h: 1, releases_7d: 2 } });
     data.frame.banner!.pace.last = null;
     render(<Whole def={product} data={data} route={parse("/p/lantern", "")} />, root);
+    expect(root.querySelector('.scoreboard a[href*="outcomes"] .recent')?.textContent).toBe("0 in 24h · 1 in 7d");
+    expect(root.querySelector('.scoreboard a[href*="releases"] .recent')?.textContent).toBe("1 in 24h · 2 in 7d");
     expect(root.querySelector('.scoreboard a[href*="features"] .recent')?.textContent).toBe("1 in 24h · 9 in 7d");
     expect(root.querySelector('.scoreboard a[href*="pace"] .recent')?.textContent).toBe("Tasks completed · 0 in 1h · 32 in 24h");
   });

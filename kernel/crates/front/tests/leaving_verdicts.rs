@@ -710,6 +710,7 @@ fn product_completions_use_rolling_windows_and_distinct_current_results() {
     let check = |hour, day, delivered, week| {
         let page = read(&world, "place", json!({"product":"gravel"}));
         assert_eq!(page["page"]["completions"], json!({
+            "outcomes_24h":0, "outcomes_7d":0, "releases_24h":0, "releases_7d":0,
             "tasks_1h":hour, "tasks_24h":day, "features_24h":delivered, "features_7d":week
         }));
     };
@@ -752,6 +753,49 @@ fn importing_work_only_counts_completions_with_their_own_dates() {
     ]})).unwrap();
     let page = read(&world, "place", json!({"product":"gravel"}));
     assert_eq!(page["page"]["completions"], json!({
+            "outcomes_24h":0, "outcomes_7d":0, "releases_24h":0, "releases_7d":0,
         "tasks_1h":0, "tasks_24h":1, "features_24h":0, "features_7d":0
     }));
+}
+
+#[test]
+fn outcome_and_release_counts_follow_achievement_and_reopening() {
+    let (world, _stub) = world_with_stub();
+    gravel(&world);
+    let agent = world.agent("gravel");
+    let make = |kind| world.owner("make", json!({"product":"gravel","kind":kind,"name":"Safe path"})).unwrap();
+    make("release");
+    make("outcome");
+    world.owner("make", json!({"product":"gravel","kind":"feature","name":"Drainage","outcome":"OUT-1"})).unwrap();
+    let acceptance = |passed| world.by(&agent, "check record", json!({
+        "kind":"acceptance","outcome":"OUT-1","name":"No flooding","complete":true,
+        "passed":passed,"failed":1-passed,"by":"reader"
+    })).unwrap();
+    let release = |state| world.owner("change", json!({"product":"gravel","thing":"REL-1","state":state})).unwrap();
+    let status = |to| world.by(&agent, "feature status", json!({"feature":"FEA-2","to":to})).unwrap();
+    let check = |today, week, met, met_week| {
+        let page = read(&world, "place", json!({"product":"gravel"}));
+        let c = &page["page"]["completions"];
+        assert_eq!(json!([c["outcomes_24h"],c["outcomes_7d"],c["releases_24h"],c["releases_7d"]]), json!([today,week,met,met_week]));
+    };
+    acceptance(1);
+    check(0,0,0,0);
+    world.tick(8 * 24 * HOUR);
+    status("done");
+    release("met");
+    check(1,1,1,1);
+    world.tick(24 * HOUR);
+    acceptance(1);
+    check(0,1,0,1);
+    world.tick(6 * 24 * HOUR);
+    check(0,0,0,0);
+    acceptance(0);
+    acceptance(1);
+    check(1,1,0,0);
+    status("building");
+    release("open");
+    check(0,0,0,0);
+    status("done");
+    release("met");
+    check(1,1,1,1);
 }

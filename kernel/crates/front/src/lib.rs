@@ -25,6 +25,7 @@ pub mod bring;
 pub mod changes;
 pub mod choose;
 mod commands;
+mod completions;
 pub mod days;
 mod delivery;
 mod destinations;

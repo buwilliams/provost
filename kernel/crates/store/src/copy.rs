@@ -498,19 +498,29 @@ impl Copy {
         }).optional()?)
     }
 
-    /// Dated Task completions visible on this line, respecting each fork point.
+    /// A Check is immutable. Its first entry tells us whether the time
+    /// on it is only the time of a bulk import.
+    pub fn undated_check(&self, check: &Check) -> Result<bool, StoreError> {
+        let mut read = self.db.prepare_cached(
+            "SELECT e.command = 'load' AND COALESCE(e.happened, e.at) = ?2
+             FROM state s JOIN entry e ON e.n = s.n WHERE s.kind = 'check' AND s.id = ?1 ORDER BY s.n LIMIT 1",
+        )?;
+        Ok(read.query_row(params![check.id, check.at_ms], |row| row.get(0))?)
+    }
+
+    /// Dated state transitions visible on this line, respecting each fork point.
     /// A load without an individual timestamp gives no evidence of recent work.
-    pub fn task_finishes(&self, line: u32, after: i64, through: i64) -> Result<BTreeMap<String, i64>, StoreError> {
+    pub fn state_times(&self, line: u32, kind: &str, state: &str, after: i64, through: i64) -> Result<BTreeMap<String, i64>, StoreError> {
         let mut read = self.db.prepare_cached(
             r#"SELECT c.id, MAX(c.at) FROM change c JOIN entry e ON e.n = c.n
-               WHERE c.kind = 'task' AND c.field = 'state' AND c.line = ?1 AND c.n <= ?2
-               AND c."to" = 'finished' AND c.at > ?3 AND c.at <= ?4
+               WHERE c.kind = ?5 AND c.field = 'state' AND c.line = ?1 AND c.n <= ?2
+               AND c."to" = ?6 AND c.at > ?3 AND c.at <= ?4
                AND NOT (e.command = 'load' AND c.at = COALESCE(e.happened, e.at))
                GROUP BY c.id"#,
         )?;
         let mut finished = BTreeMap::new();
         for (from, limit) in self.chain(line)? {
-            let rows = read.query_map(params![from, signed(limit), after, through], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            let rows = read.query_map(params![from, signed(limit), after, through, kind, state], |row| Ok((row.get(0)?, row.get(1)?)))?;
             for row in rows {
                 let (id, at) = row?;
                 finished.entry(id).or_insert(at);
