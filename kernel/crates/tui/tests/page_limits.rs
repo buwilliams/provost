@@ -129,7 +129,7 @@ fn the_limits_are_one_menu_and_each_opens_its_own_screen() {
         esc_is_one_level(walk);
 
         walk.keys("4").holds();
-        says(walk, "An open Claude Code session of yours is closed after 30 idle minutes. How many runs work at once, and the memory and disk a machine keeps free, are set by machine, at Machines.");
+        says(walk, "Run, memory and disk limits are set for each machine at Machines.");
         walk.sees(" 1 Machines");
         walk.keys("1");
         assert_eq!(walk.app.address(), "/machines");

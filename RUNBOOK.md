@@ -74,13 +74,21 @@ Tell them these, in a few lines. Every one is a key on the screen in front of th
 - **It runs while they keep it running.** To have it start with the machine, see "On your own PC" in [deploy/README.md](deploy/README.md). To run it on a host, [RUNBOOK-CLOUD.md](RUNBOOK-CLOUD.md).
 - Anything in the steps that did not show what it should.
 
+### Using the Provost Agent
+
+Open **Provost Agent** in Chrome or press **Tab** in the terminal. In a Product, the Agent uses its selected coding tool and model and receives the record in view. From Products and Agent profiles it uses the installation default.
+
+Try “Trace how Provost calculated this Feature’s attempt count and show me the evidence.” You can ask the same agent to edit Provost, run tests and explain what changed. A source build starts the agent in the Provost checkout. An installed binary without that checkout uses a working folder in Provost’s home. Selecting a Product supplies context without changing into that Product’s repository.
+
+Treat a message like a request in your coding tool. The agent can run commands and change files with the access available to that tool. Provider charges can apply even while Product work is paused.
+
 ### Steering work
 
 Choose **Pause** or **Start** on the Product, Outcome, Release or Feature. You can also choose **Start paused** during creation. For example, pause a Release while you change its scope. Work on its Features waits, including Features added later. An independent pause on a Feature or its Outcome still holds when you start the Release. If several Features share a running session, that session waits together. Other independent work stays eligible. You can still ask the Provost Agent questions. Remote agents acknowledge a pause on their next heartbeat.
 
 You can give directions in plain language. Try “Finish what you’re doing, then take a break,” “Resume tomorrow at 9,” “Set billing aside for now,” or “Spend at most another $50.” Provost uses its configured time zone. Review the scope if a Run is working on several Features.
 
-**Runs → Work details** shows why work is waiting. To end one attempt, open that Run and choose **Stop Run**. Its unfinished work can be picked up again. To stop across all Products, use the arrow beside **Products → Emergency stop** in Chrome or **Products → 9 More → Emergency stop** in the terminal. Confirming ends Runs and coding sessions and holds even idle Products. Resume each Product separately. DEV hosting can still cost money.
+**Runs → Work details** shows why work is waiting. To end one attempt, open that Run and choose **Stop Run**. Its unfinished work can be picked up again. To stop across all Products, use the arrow beside **Products → Emergency stop** in Chrome or **Products → 9 More → Emergency stop** in the terminal. Confirming ends Runs and holds even idle Products. Resume each Product separately. DEV hosting can still cost money.
 
 ### Checking an Outcome
 
@@ -152,7 +160,7 @@ A report expires after 24 hours. The time shown is the last saved observation. P
 - **Nothing running:** it starts Provost in the background, serving the UI, and opens the TUI. Nothing of the daemon is written on the screen: its log is `serve.log` in the home (`~/.local/share/provost/serve.log`), and it only grows. If Provost does not start, the command prints the log's last lines and stops, with nothing left running.
 - **Signed in with nothing typed:** the TUI is given its sign-in by the daemon, over a socket in the home that only the person's own user can open (`own/terminal.sock`). The browser is not: it asks for the password.
 - **Provost already running** (started by another `./provost`, or by `provost serve`): the TUI joins it. Leaving a TUI that joined stops nothing, and it says "Provost is still running at <address>."
-- **Leaving (`q` or Ctrl+C) the TUI that started Provost stops Provost**: "Stopping Provost…", then "Provost stopped." While agents are at work or a coding agent session is open it asks first: **1** stop the work and leave (a clean stop: the agents end, and their work goes on at the next start; an open coding agent session is ended and is not opened again), **2** keep Provost running in the background, **3** stay.
+- **Leaving (`q` or Ctrl+C) the TUI that started Provost stops Provost**: "Stopping Provost…", then "Provost stopped." While agents are at work it asks first: **1** stop the work and leave (a clean stop: the agents end, and their work goes on at the next start), **2** keep Provost running in the background, **3** stay.
 - **Kept running in the background:** the next `./provost` takes the place of the one that started it, says that Provost was left running, and stops it when left, asking first as above.
 - **A terminal that is closed, or a TUI that is killed:** with nothing running, Provost stops itself. With work running it stays, and the next `./provost` takes the starter's place as above.
 - **Provost not answering** (stopped from outside under an open TUI): line 2 says `! not live` and the first screen says "Provost is not answering" in place of the leaving verdict. `q` still leaves.
@@ -190,8 +198,6 @@ It is signed in with nothing typed, and `q` leaves it ("What the one command doe
 | Enter | Only in a field: keeps or sends what was typed. In a form of several fields it keeps the field and opens the next one; the keys line says so. |
 | `q`, or Ctrl+C | Leaves. |
 
-In a coding agent session (opened by `c`, or from a list of sessions) the whole window but line 1 is the session's and every key goes to it; Ctrl+] leaves it open and returns to the menus.
-
 **The colours.** No background is painted, in any mode: the terminal's own ground shows, and plain text is the terminal's own colour. Quiet words and headings take soft browns from the website's walnut, chosen for a dark or a light terminal; what needs them is marked `!` and a refusal `×`, so nothing is said by colour alone. The TUI asks the terminal which it is, once, at the start; where the terminal does not say it takes dark. **If headings and the `!` marks look faint, the guess was wrong:** `PROVOST_TUI_MODE=light` (or `dark`) in front of `./provost` settles it. `NO_COLOR=1` gives no colour at all, with bold and underline kept.
 
 **To keep it running, and come back to it,** start it inside tmux. First, once, so that Esc acts at once there (tmux otherwise holds a lone Esc for half a second before the TUI sees it), add one line to `~/.tmux.conf` and take it in. The file is the person's: say what the line does and add it when they agree. Until it is there, `0` goes back at once.
@@ -221,7 +227,7 @@ If nothing listens, do not install anything. Where the machine is Windows with W
 
 `tmux source-file ~/.tmux.conf` takes the first in at once; the line for links takes effect when a terminal next attaches (detach and attach again). The Esc line also matters for interrupting Claude Code in a session. Each was measured with a terminal that names itself `xterm-256color`, not with a phone's app. Set nothing for colour: under tmux the TUI uses the 256 colours whatever is set.
 
-**Not proven on a phone:** `scripts/tui-walk.sh` walks every screen in a tmux server of its own at 45 by 20, 80 by 24 and 160 by 45, dark and light, and the one command from first start to leaving. A real phone's terminal app has not been tried: what it answers when asked its colour, whether an address can be pressed there, its clipboard, its dictation, and Ctrl+] on its keyboard, which is the one key that leaves a coding agent session for the menus (it is the byte 0x1d; some keyboards send it as Ctrl+5; a keyboard that can send neither cannot leave a session for the menus, and the person should be told so before they open one there). If one of them does not do what this says, tell the person plainly. Under tmux with the mouse on, tmux takes a Ctrl+click itself: "Copy the address" on the **Web** screen is the way round.
+**Not proven on a phone:** `scripts/tui-walk.sh` walks every screen in a tmux server of its own at 45 by 20, 80 by 24 and 160 by 45, dark and light, and the one command from first start to leaving. A real phone's terminal app has not been tried: what it answers when asked its colour, whether an address can be pressed there, its clipboard and its dictation. If one of them does not do what this says, tell the person plainly. Under tmux with the mouse on, tmux takes a Ctrl+click itself: "Copy the address" on the **Web** screen is the way round.
 
 ## With no terminal to sit at
 
@@ -298,7 +304,7 @@ In Chrome, open the arrow beside **Products** and choose **Agent profiles**. In 
 3. Pick the profile in **New Product** or **Bring in a Product**. Provost copies its settings when it creates the Product. Editing or deleting a profile later leaves existing Products alone. A restored Product retains its recorded choice.
 4. For an existing Product, open **Settings → Agent profiles** in Chrome or **8 Configure → 8 Agent profiles** in the terminal. Select the saved profile and apply it. To change the model, choose a profile with the model in its command. A command without a model uses the tool’s default.
 
-A Product keeps its previous command until you apply a profile. If no saved profile matches it, you can keep using it. Switching profiles leaves payment unchanged. New sessions, including terminals and remote Runs, take the change. Resuming an existing session keeps its original settings. Install the same version of Provost and the selected tool on every runner.
+A Product keeps its previous command until you apply a profile. If no saved profile matches it, you can keep using it. Switching profiles leaves payment unchanged. New sessions, including Provost Agent conversations and remote Runs, take the change. Resuming an existing session keeps its original settings. Install the same version of Provost and the selected tool on every runner.
 
 ### How you pay
 

@@ -14,7 +14,6 @@
 //!   its session never began, it is started again from that agent package. Either
 //!   way its attempts go up, and a run that has used them is ended.
 //!   Under a pause of his it stays stopped, and goes on at his resume.
-//! - A terminal is not started again: it is ended, and he opens it again.
 //! - The own working copy of a run that has ended is closed as at its end.
 //! - A live variation whose branch is missing on the remote has it made;
 //!   the working copy of a line that is no longer live is cleared.
@@ -23,7 +22,7 @@
 use crate::local::{end_carrying, Runner};
 use crate::{copies, wake};
 use nix::sys::signal::Signal;
-use provost_front::model::{RunHow, RunKind, RunState};
+use provost_front::model::{RunHow, RunState};
 use std::sync::Arc;
 
 pub(crate) fn recover(runner: &Arc<Runner>, previous: Option<i64>) {
@@ -55,12 +54,6 @@ pub(crate) fn recover(runner: &Arc<Runner>, previous: Option<i64>) {
             }
         }
         match (run.kind, run.state) {
-            (RunKind::Terminal, _) => {
-                let note = Some("Provost was started again; open it again from its page".to_owned());
-                if let Err(refusal) = front.run_ended(&product, &run.id, RunHow::Closed, None, note) {
-                    runner.trouble(&run.id, format!("{product} {}: the terminal a restart left could not be ended: {refusal}", run.id));
-                }
-            }
             (_, RunState::Running) if run.attempts >= runner.tuning.tries => {
                 let note = Some("cut off by a restart of Provost after its last attempt".to_owned());
                 match front.run_ended(&product, &run.id, RunHow::Crashed, None, note) {

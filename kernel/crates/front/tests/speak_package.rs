@@ -45,7 +45,7 @@ fn the_conversation_package_holds_his_message_the_level_the_earlier_words_and_wh
     let all = package.text.as_str();
 
     assert!(all.starts_with(&format!("# {CONVERSATION_TITLE}\n\n## Situational awareness\n\nA person is building Lantern and has handed its running to Provost.")) && all.contains(&format!("\nProduct: Lantern (`lantern`), line of work 1, branch `main`. You are {}.\n", turn.id)), "{all}");
-    assert!(all.contains("You are Provost, for this one message of his: you stand between him and the agents."), "{all}");
+    assert!(all.contains("You are the owner's selected coding agent, working directly on Provost."), "{all}");
     // The turn's pointer names the reads, and not the list of every command: what a turn may call is shown in full above.
     assert!(all.ends_with(TURN_POINTER) && !TURN_POINTER.contains("provost commands") && !all.contains("writes its document"), "{all}");
     // Who it is and its rules, in plain lines.
@@ -54,9 +54,9 @@ fn the_conversation_package_holds_his_message_the_level_the_earlier_words_and_wh
         "a correction at a Task, a change at a Feature, a redirection at an Outcome, a Release or the Product",
         // A new Feature is shown in full, and is itself the work owed: no Task is made so that it can start (item 192).
         "`provost make --kind feature --name <a line, at most 200 characters> --text <what is wanted, in his words> --outcome <id> --release <id> --cause <the id of these words>`",
-        "Make no Task so that it can start, and start no run.",
+        "For autonomous Product work, the coordinator picks up eligible work.",
         "A correction of a Feature that exists (a word about one button) is one Task on it",
-        "Answer a question directly in one or two sentences",
+        "Answer questions directly",
         "Provost marks a qualifying Release met automatically.",
         "open_reason",
         "Follow explicit instructions within this Product.",

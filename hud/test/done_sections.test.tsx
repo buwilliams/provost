@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { History, RecordSaid } from "../src/api";
 import { page as historyPage } from "../src/pages/History";
 import { page as runPage } from "../src/pages/Run";
-import { page as terminalsPage } from "../src/pages/Terminals";
 import { parse } from "../src/router";
 import { Whole, expectSectionsVisible, sections } from "./draw_support";
 import { PRODUCTS, T0, frame } from "./frame_made_up";
@@ -130,17 +129,5 @@ describe("history, as Sections", () => {
     expect(text(".overviewHead h1")).toEqual(["Activity · FEA-8"]);
     expect(text(".overviewHead .tools a")).toEqual(["All activity"]);
     expect(root.querySelector(".overviewHead .tools a")?.getAttribute("href")).toBe("/p/lantern/history");
-  });
-});
-
-describe("the open sessions, as one list", () => {
-  it("has a header line with no fold, and it is the screen's first", () => {
-    render(<terminalsPage.View data={{ frame: frame([PRODUCTS]), runs: [], more: false }} route={parse("/terminals", "")} again={() => {}} />, root);
-    expect(sections(root)).toEqual(["sessions"]);
-    expectSectionsVisible(root);
-    expect(heads()).toEqual(["Open coding agent sessions · none"]);
-    expect(root.querySelector("section.sec button.secw")).toBeNull();
-    // No bar: this page belongs to no Product and has no tabs.
-    expect(terminalsPage.nav).toBeUndefined();
   });
 });

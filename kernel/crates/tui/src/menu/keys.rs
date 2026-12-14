@@ -1,6 +1,5 @@
-//! The one key table. There are three modes, so keys never fight: in a menu a digit opens, a letter acts and
-//! the page keys turn the page; in a field every printable key is text; in a session every key is the
-//! session's but Ctrl+]. The keys line names the keys of the mode he is in.
+//! Menu keys navigate or invoke actions. Printable keys in a field are text.
+//! The last line lists available keys.
 //!
 //! Three guards for single keys: a key pressed while a screen is being read is held and given to the screen
 //! that is then drawn ([`Held`]); a paste outside a field is dropped (the frame); and an answer of the

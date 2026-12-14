@@ -19,7 +19,6 @@ import { VariationsTag, ThisVariation } from "../parts/lines";
 import { DeleteProduct } from "../parts/Delete";
 import { useNew } from "../parts/NewThing";
 import { compareOf, ofWords } from "../parts/rows";
-import { OpenClaude, SessionsCard, sessionsOf } from "../parts/OpenClaude";
 import { RunsCard } from "../parts/runs";
 import { Section } from "../parts/Section";
 import { WORK } from "../frame/Mark";
@@ -257,7 +256,6 @@ function View(props: PageProps<At>) {
             <div class="tools">
               {needs?.thrashing && <a class="btn sm" href={needs.thrashing}>Repeated work</a>}
               <a class="btn sm" href={pageUnder(base, "leaving")}>Work details</a>
-              <OpenClaude product={page.thing.id} line={lineOf(props.route)} />
             </div>
           </div>
           <RunsCard bare product={page.thing.id} line={lineOf(props.route) ?? frame.line} rows={page.runs} now={frame.now_ms} zone={frame.zone} again={props.again} />
@@ -271,16 +269,6 @@ function View(props: PageProps<At>) {
           >
             <WorkStrip productHref={base} work={page.work} zone={frame.zone} />
           </Section>
-          {page.terminals.length > 0 && (
-            <Section
-              page={PAGE}
-              name="sessions"
-              title={"Open " + sessionsOf(frame.agent)}
-              fact={<span title="Yours; their cost is not counted by run">{page.terminals.length}</span>}
-            >
-              <SessionsCard bare rows={page.terminals} now={frame.now_ms} zone={frame.zone} again={props.again} />
-            </Section>
-          )}
         </>
       )}
       {(tab === "velocity" || tab === "pace" || tab === "estimate") && props.data.measures !== undefined && (
@@ -350,7 +338,7 @@ function first(data: At, route?: Route): string | null {
   if (tab === "outcomes") return page.outcomes[0]?.href ?? null;
   if (tab === "releases") return page.releases[0]?.href ?? null;
   if (tab === "features") return page.features[0]?.href ?? null;
-  if (tab === "runs") return page.runs[0]?.href ?? page.terminals[0]?.href ?? null;
+  if (tab === "runs") return page.runs[0]?.href ?? null;
   return page.outcomes[0]?.href ?? page.releases[0]?.href ?? page.features[0]?.href ?? null;
 }
 

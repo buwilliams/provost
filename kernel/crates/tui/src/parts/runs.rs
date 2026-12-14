@@ -68,8 +68,6 @@ pub fn end_words(how: &str, turn_state: Option<&str>) -> String {
         "stalled" => "interrupted after no updates",
         "machine_lost" => "machine lost",
         "not_signed_in" => "agent tool is not signed in on this machine",
-        "idle" => "session closed after inactivity",
-        "closed" => "session closed",
         _ => "",
     }.to_owned()
 }
@@ -125,9 +123,6 @@ pub fn made_up(row: &Value) -> &'static str {
 /// "about $0.42"; where such a session ended and told no usage, its cost is not known.
 pub fn cost_words(row: &Value) -> String {
     if row.s("paid_by") == "subscription" { return String::new(); }
-    if row.s("kind") == "terminal" {
-        return "not counted by run".to_owned();
-    }
     match row.whole("cost_cents") {
         None if is_ended(row) => if agent::cost_about(row) { "cost not known" } else { "no cost counted" }.to_owned(),
         None => String::new(),
@@ -140,7 +135,6 @@ pub fn cost_words(row: &Value) -> String {
 pub fn kind_words(row: &Value) -> String {
     match row.s("kind") {
         "coordinating" => "session".to_owned(),
-        "terminal" => "your terminal".to_owned(),
         "conversation" => "Provost's turn on your words".to_owned(),
         "study" => "study".to_owned(),
         "formalize" => "formalizing".to_owned(),
@@ -177,9 +171,6 @@ fn under_state(row: &Value, zone: &str, show_note: bool) -> String {
     }
     if row.i("attempts") > 1 {
         said.push(format!("started {} times", row.i("attempts")));
-    }
-    if let Some(held_by) = row.text("held_by") {
-        said.push(format!("its session is open in your terminal {held_by}"));
     }
     said.join(" · ")
 }
@@ -448,7 +439,6 @@ mod tests {
 
     #[test]
     fn a_cost_says_what_it_is_and_the_card_counts_what_is_live() {
-        assert_eq!(cost_words(&json!({ "kind": "terminal" })), "not counted by run");
         assert_eq!(cost_words(&json!({ "kind": "worker", "state": "finished", "cost_cents": null })), "no cost counted");
         assert_eq!(cost_words(&json!({ "kind": "worker", "state": "running", "cost_cents": null })), "");
         assert_eq!(cost_words(&json!({ "kind": "worker", "cost_cents": 42, "cost_counted": true })), "$0.42");

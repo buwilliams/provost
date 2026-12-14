@@ -257,8 +257,6 @@ fn the_window_reads_says_and_marks_and_nothing_more() {
         ("/api/give", json!({ "product": product, "what": "secret", "name": "MAIL_KEY", "value": "not-a-real-key-123" })),
         ("/api/halt", json!({ "product": product })),
         ("/api/resume", json!({ "product": product })),
-        ("/api/terminal/open", json!({ "product": product })),
-        ("/api/terminal/type", json!({ "product": product, "run": "RUN-1", "keys": "ls\n" })),
         ("/api/dev", json!({ "product": product, "variation": 2 })),
         ("/api/take/back", json!({ "product": product, "say": "SAY-1" })),
         ("/api/standing", json!({ "product": product, "text": "Never ship a red button." })),
@@ -272,7 +270,7 @@ fn the_window_reads_says_and_marks_and_nothing_more() {
         let got = world.change(&token, path, body);
         assert_eq!((got.status, got.code().as_str()), (403, "not_allowed"), "{path}: {}", got.body);
     }
-    for path in ["/stream".to_owned(), "/terminal/RUN-1/stream".to_owned(), format!("/api/history?product={product}"), format!("/api/configure?product={product}"), "/api/tokens".to_owned(), "/api/commands".to_owned(), format!("/api/spec/read?product={product}&name=x"), "/".to_owned(), format!("/p/{product}")] {
+    for path in ["/stream".to_owned(), format!("/api/history?product={product}"), format!("/api/configure?product={product}"), "/api/tokens".to_owned(), "/api/commands".to_owned(), format!("/api/spec/read?product={product}&name=x"), "/".to_owned(), format!("/p/{product}")] {
         let got = world.read(&token, &path);
         assert_eq!((got.status, got.code().as_str()), (403, "not_allowed"), "{path}: {}", got.body);
     }

@@ -1,5 +1,5 @@
 //! Pause autonomous work across this Product. The owner can still ask the
-//! Provost Agent questions and use their own coding sessions.
+//! Provost Agent to answer questions or make changes.
 use crate::acts;
 use crate::list::{opt, CommandKind, CommandSpec, FieldType, Who, LINE, PRODUCT};
 use crate::path::{Call, Front};

@@ -386,12 +386,6 @@ pub const PEBBLER: Adaptor = Adaptor {
     tool: provost_front::tools::Tool { name: "pebbler", shown: "Pebbler", program: "pebbler", loads: &["AGENTS.md"] },
     start: |launch| ["go", "--quiet", "--dir", &launch.dir.display().to_string(), "--server", &format!("{}/mcp", launch.origin)].map(str::to_owned).to_vec(),
     resume: |launch| ["again", launch.tool_session.unwrap_or("no-number"), "go", "--quiet"].map(str::to_owned).to_vec(),
-    driven: |launch, first_prompt| {
-        let mut words = vec!["talk".to_owned(), "--dir".to_owned(), launch.dir.display().to_string()];
-        words.extend(first_prompt.map(str::to_owned));
-        words
-    },
-    driven_resume: |launch, _first_prompt| ["talk", "again", launch.tool_session.unwrap_or("--last")].map(str::to_owned).to_vec(),
     numbers_itself: true,
     cost_is_whole_on_resume: false,
     mcp_file: None,

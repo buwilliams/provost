@@ -770,7 +770,7 @@ fn the_starters_place_is_taken_once_given_up_by_keep_and_taken_again_by_the_next
     let mut first = Joined::open(&scratch);
     let hello = first.ask("hello");
     assert_eq!((hello["role"].as_str(), hello["left_since_ms"].as_i64()), (Some("starter"), None), "{hello}");
-    assert_eq!(first.ask("leave"), json!({ "agents": 0, "sessions": 0 }));
+    assert_eq!(first.ask("leave"), json!({ "agents": 0 }));
     let mut second = Joined::open(&scratch);
     assert_eq!(second.ask("hello")["role"], "joined");
     assert_eq!(first.ask("hello")["role"], "starter");

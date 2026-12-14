@@ -24,40 +24,6 @@
  },
  "runs": [
   {
-   "id": "RUN-10",
-   "kind": "terminal",
-   "line": 1,
-   "task": null,
-   "at": "FEA-9",
-   "role": null,
-   "machine": {
-    "id": "here",
-    "name": "this machine",
-    "here": true
-   },
-   "state": "running",
-   "waiting_for": null,
-   "made_ms": "2026-03-21T11:40Z",
-   "started_ms": "2026-03-21T11:40Z",
-   "ended_ms": null,
-   "last_heard_ms": "2026-03-21T11:52Z",
-   "in_flight": null,
-   "attempts": 1,
-   "woke": null,
-   "end": null,
-   "cost_cents": null,
-   "cost_counted": false,
-   "paid_by": "sign_in",
-   "session": "5f0c1d2e-0000-4000-8000-000000000010",
-   "of_run": null,
-   "held_by": null,
-   "can": {
-    "halt": true,
-    "open_session": false,
-    "open_session_why": null
-   }
-  },
-  {
    "id": "RUN-9",
    "kind": "coordinating",
    "line": 2,
@@ -84,12 +50,8 @@
    "cost_counted": false,
    "paid_by": "sign_in",
    "session": "5f0c1d2e-0000-4000-8000-000000000009",
-   "of_run": null,
-   "held_by": null,
    "can": {
-    "halt": true,
-    "open_session": false,
-    "open_session_why": "elsewhere"
+    "halt": true
    },
    "features": []
   },
@@ -119,12 +81,8 @@
    "cost_counted": false,
    "paid_by": "sign_in",
    "session": "5f0c1d2e-0000-4000-8000-000000000008",
-   "of_run": null,
-   "held_by": null,
    "can": {
-    "halt": true,
-    "open_session": false,
-    "open_session_why": "never_started"
+    "halt": true
    }
   },
   {
@@ -153,12 +111,8 @@
    "cost_counted": false,
    "paid_by": "sign_in",
    "session": "5f0c1d2e-0000-4000-8000-000000000007",
-   "of_run": null,
-   "held_by": null,
    "can": {
-    "halt": true,
-    "open_session": false,
-    "open_session_why": "live"
+    "halt": true
    },
    "features": [
     "FEA-9",
@@ -192,12 +146,8 @@
    "cost_counted": false,
    "paid_by": "sign_in",
    "session": "5f0c1d2e-0000-4000-8000-000000000006",
-   "of_run": null,
-   "held_by": null,
    "can": {
-    "halt": true,
-    "open_session": false,
-    "open_session_why": "live"
+    "halt": true
    },
    "features": [
     "FEA-9"
@@ -233,12 +183,8 @@
    "cost_counted": true,
    "paid_by": "sign_in",
    "session": "5f0c1d2e-0000-4000-8000-000000000005",
-   "of_run": null,
-   "held_by": null,
    "can": {
-    "halt": false,
-    "open_session": true,
-    "open_session_why": null
+    "halt": false
    },
    "features": ["FEA-8"]
   },
@@ -272,12 +218,8 @@
    "cost_counted": true,
    "paid_by": "sign_in",
    "session": "5f0c1d2e-0000-4000-8000-000000000004",
-   "of_run": null,
-   "held_by": null,
    "can": {
-    "halt": false,
-    "open_session": true,
-    "open_session_why": null
+    "halt": false
    },
    "features": []
   },
@@ -311,12 +253,8 @@
    "cost_counted": true,
    "paid_by": "sign_in",
    "session": "5f0c1d2e-0000-4000-8000-000000000003",
-   "of_run": null,
-   "held_by": null,
    "can": {
-    "halt": false,
-    "open_session": true,
-    "open_session_why": null
+    "halt": false
    },
    "features": ["FEA-8"]
   },
@@ -350,12 +288,8 @@
    "cost_counted": true,
    "paid_by": "sign_in",
    "session": "5f0c1d2e-0000-4000-8000-000000000002",
-   "of_run": null,
-   "held_by": null,
    "can": {
-    "halt": false,
-    "open_session": true,
-    "open_session_why": null
+    "halt": false
    },
    "features": []
   }

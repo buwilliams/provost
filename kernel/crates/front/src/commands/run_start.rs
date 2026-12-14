@@ -137,7 +137,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             if let Some(at_work) = at_work {
                 return Err(Refusal::stale(format!("{} is this line's coordinating turn and has not ended: one at a time", at_work.id), json!(at_work)));
             }
-            let new = NewRun { kind: RunKind::Coordinating, task: None, at: None, role: None, woke: Some(woke.to_owned()), of_run: None, docs, session: None };
+            let new = NewRun { kind: RunKind::Coordinating, task: None, at: None, role: None, woke: Some(woke.to_owned()), docs };
             make_run(draft, new)?
         } else {
             if call.input.contains_key("woke") {
@@ -183,7 +183,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 return Ok(json!({ "kind": kind::RUN, "id": session.id, "thing": session, "task": task }));
             }
             let role = call.text("role").map(str::to_owned).or_else(|| task.role.clone());
-            let new = NewRun { kind: RunKind::Worker, task: Some(task.id.clone()), at: None, role, woke: None, of_run: None, docs, session: None };
+            let new = NewRun { kind: RunKind::Worker, task: Some(task.id.clone()), at: None, role, woke: None, docs };
             let made = make_run(draft, new)?;
             crate::acts::task_take(draft, &mut task, &made.id)?;
             made

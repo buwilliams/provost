@@ -553,7 +553,6 @@ fn run_states_round_trip_and_legacy_ends_keep_their_reasons() {
         ("turn", false, "finished"), ("finished", false, "finished"),
         ("parked", false, "stopped"), ("halted", false, "stopped"),
         ("dollar_cap", false, "stopped"), ("time_cap", false, "stopped"),
-        ("idle", false, "stopped"), ("closed", false, "stopped"),
         ("not_signed_in", true, "stopped"), ("not_signed_in", false, "failed"),
         ("said_nothing", false, "failed"), ("would_not_start", false, "failed"),
         ("crashed", false, "failed"), ("stalled", false, "failed"),

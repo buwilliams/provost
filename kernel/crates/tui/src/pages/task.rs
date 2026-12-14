@@ -14,29 +14,24 @@
 //!  4 What is owed
 //!  5 History
 //!  6 Provost Agent
-//! c Claude · d DEV      (c names the Product's coding agent: `frame.agent`)
+//! d DEV
 //! 1-6 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
 //! Its screens: `""` (the above); `"features"` (each Feature it holds, and the pass that made it); `"siblings"` (the Tasks of the Feature
-//! he came by, this one marked); `"owed"` (its text, and how it closed). Its acts: `c` "Open Claude Code
-//! here", `d` "See it on DEV".
+//! he came by, this one marked); `"owed"` (its text, and how it closed). Its action is `d` "See it on DEV".
 
-use super::{bold, muted, t, Ask, Bit, Cx, Effect, Item, Letter, LetterAct, Page, Press, Screen, SAY};
-use crate::client::Refusal;
+use super::{bold, muted, t, Ask, Bit, Cx, Effect, Item, Page, Screen, SAY};
 use crate::json::J;
 use crate::parts::lines;
-use crate::parts::openclaude::OpenClaude;
 use crate::parts::{head, rows};
 use crate::place::Place;
-use crate::words::agent;
 use crate::words::format::stamp_of;
 use crate::words::frame as words;
 use serde_json::Value;
 
 #[derive(Default)]
 pub struct Task {
-    claude: OpenClaude,
 }
 
 pub fn page(_place: &Place) -> Box<dyn Page> {
@@ -99,15 +94,11 @@ impl Task {
             screen = screen.say_bits(vec![muted(dev)]);
         }
         if !banner.is_null() {
-            if !banner.at("record").b("read_only") {
-                screen = screen.act(LetterAct::new(Letter::C, agent::short(cx.frame), Press::act(agent::open_here(cx.frame), "claude:open")));
-            }
             if let Some(dev) = lines::dev_act(cx) {
                 screen = screen.act(dev);
             }
         }
-        let refusal = self.claude.refused().map(str::to_owned);
-        screen.refused(refusal.as_ref())
+        screen
     }
 
     /// The Features it holds, each a row that opens it.
@@ -161,17 +152,7 @@ impl Page for Task {
 
     fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
         let Some(product) = cx.frame.at("banner").at("product").text("id") else { return Vec::new() };
-        let thing = cx.data.at("page").at("thing").text("id");
-        lines::see_effect(act, product, cx.place.line).or_else(|| self.claude.press(act, product, cx.place.line, thing)).unwrap_or_default()
-    }
-
-    fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, _cx: &Cx) -> Vec<Effect> {
-        self.claude.answered(tag, &answer).unwrap_or_default()
-    }
-
-    fn sized(&mut self, columns: u16, rows: u16, _cx: &Cx) -> Vec<Effect> {
-        self.claude.sized(columns, rows);
-        Vec::new()
+        lines::see_effect(act, product, cx.place.line).unwrap_or_default()
     }
 }
 

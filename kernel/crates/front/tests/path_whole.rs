@@ -9,9 +9,9 @@ use serde_json::json;
 use std::collections::BTreeSet;
 use support::*;
 
-const HIS: [&str; 34] = [
+const HIS: [&str; 32] = [
     "say", "decide", "park", "dismiss", "give", "seen", "vetted", "halt", "pause", "resume", "limit", "standard", "standing",
-    "main", "dev", "token", "delete", "terminal open", "terminal type", "make", "change", "move", "drop", "take back",
+    "main", "dev", "token", "delete", "make", "change", "move", "drop", "take back",
     "window open", "agent save", "agent delete", "agent draft", "general",
     "destination save", "destination delete", "delivery automatic", "delivery promote", "destination report",
 ];
@@ -58,7 +58,7 @@ fn the_list_is_one_list_small_enough_to_read() {
         assert!(provost_front::command(name).unwrap().built, "{name} is built");
     }
     // What is his alone is never an agent's, and the reverse.
-    for name in ["say", "take back", "standing", "decide", "give", "pause", "resume", "limit", "standard", "token", "delete", "dev", "main", "terminal open", "terminal type", "tokens", "agents", "agent save", "agent delete", "agent draft", "destination save", "destination delete", "delivery automatic", "delivery promote"] {
+    for name in ["say", "take back", "standing", "decide", "give", "pause", "resume", "limit", "standard", "token", "delete", "dev", "main", "tokens", "agents", "agent save", "agent delete", "agent draft", "destination save", "destination delete", "delivery automatic", "delivery promote"] {
         assert_eq!(provost_front::command(name).unwrap().who, Who::Owner, "{name}");
     }
 }

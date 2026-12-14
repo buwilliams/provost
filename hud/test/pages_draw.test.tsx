@@ -1,7 +1,5 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { AgentInView } from "../src/parts/OpenClaude";
-import type { AgentShown } from "../src/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page as featurePage } from "../src/pages/Feature";
 import { page as historyPage } from "../src/pages/History";
@@ -38,7 +36,7 @@ const nothing = () => {};
 
 /** A page's own entries of the one Menu, drawn alone: what the frame draws inside the Menu under "Here". */
 const menu = <T,>(def: { menu?: (data: T, route: ReturnType<typeof parse>, at: { again: () => void; close: () => void }) => unknown }, data: T, route: ReturnType<typeof parse>) =>
-  render(<AgentInView.Provider value={(data as { frame?: { agent?: AgentShown | null } }).frame?.agent ?? null}><div id="menu">{def.menu?.(data, route, { again: nothing, close: nothing }) as never}</div></AgentInView.Provider>, root);
+  render(<div id="menu">{def.menu?.(data, route, { again: nothing, close: nothing }) as never}</div>, root);
 
 describe("the Product", () => {
   /** The page as the frame draws it: its navigation bar, then its content. */
@@ -414,7 +412,7 @@ describe("the Feature", () => {
     expect(text("#navbar .tabs a")).toEqual(["Feature", "Tasks", "Runs"]);
     menu(featurePage, featurePlace(), at);
     expect(hrefs("#menu a")).toEqual(["/p/lantern/history?thing=FEA-8"]);
-    expect(text("#menu button")).toEqual(["Open Claude Code here"]);
+    expect(text("#menu button")).toEqual([]);
 
     // The Feature tab: whether it is done (its latest checks) and its document.
     render(<Feature data={featurePlace()} route={at} again={nothing} />, root);
@@ -508,7 +506,7 @@ describe("the Task", () => {
     // A Task has no "Needs you here": its history, and what its head offered.
     menu(taskPage, taskPlace(), at);
     expect(text("#menu a")).toEqual(["Activity"]);
-    expect(text("#menu button")).toEqual(["Open Claude Code here"]);
+    expect(text("#menu button")).toEqual([]);
   });
 
   it("lists on its Runs tab the runs that worked it, and nothing else", async () => {

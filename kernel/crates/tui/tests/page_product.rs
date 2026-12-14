@@ -40,10 +40,10 @@ fn the_product_is_one_menu_in_his_order_under_where_he_is_and_one_status_line() 
         // His order, and each keeps its number.
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
         let said: Vec<&str> = lines[first..first + 9].iter().map(|line| line.split(" · ").next().unwrap()).collect();
-        assert_eq!(said, [" 1 Needs you (1)", " 2 Activity", " 3 Outcomes", " 4 Releases", " 5 Runs and sessions", " 6 Measures", " 7 Cost and limits", " 8 Configure", " 9 Settings"]);
+        assert_eq!(said, [" 1 Needs you (1)", " 2 Activity", " 3 Outcomes", " 4 Releases", " 5 Runs", " 6 Measures", " 7 Cost and limits", " 8 Configure", " 9 Settings"]);
         walk.sees(" 1 Needs you (1) · 1 pauses work").sees(" 3 Outcomes · 1 of 3 achieved");
         // The acts sit on one fixed line of letters under the numbers, and the keys under them.
-        assert_eq!(lines[first + 9], "u Pause · c Claude · t Features · a Tasks");
+        assert_eq!(lines[first + 9], "u Pause · t Features · a Tasks");
         assert_eq!(lines[first + 10], "1-9 open · Tab type · 0 or Esc back · q leave");
     });
 }
@@ -53,7 +53,7 @@ fn overview_shortcuts_show_the_evidence_and_leave_existing_navigation_intact() {
     let world = support::lantern();
     support::at_both(&world, |walk| {
         walk.go("/p/lantern");
-        walk.keys("w").holds().sees("Runs and sessions");
+        walk.keys("w").holds().sees("Runs");
         assert_eq!(walk.way(), ["Products", "Lantern", "Working"]);
         walk.keys("1").holds().sees("Work details");
         walk.keys("<<m").holds().sees("Change details");
@@ -79,7 +79,7 @@ fn each_item_opens_where_the_hud_goes_and_esc_comes_back_to_the_menu() {
     let world = support::lantern();
     let mut walk = world.phone();
     walk.keys("2");
-    for (keys, address) in [("1", "/p/lantern/needs"), ("2", "/p/lantern/changed"), ("6", "/p/lantern/measures"), ("8", "/p/lantern/configure"), ("53", "/p/lantern/leaving"), ("72", "/p/lantern/cost"), ("73", "/p/lantern/limits"), ("92", "/p/lantern/history"), ("93", "/p/lantern/report"), ("95", "/p/lantern/variations"), ("97", "/p/lantern/outside")] {
+    for (keys, address) in [("1", "/p/lantern/needs"), ("2", "/p/lantern/changed"), ("6", "/p/lantern/measures"), ("8", "/p/lantern/configure"), ("52", "/p/lantern/leaving"), ("72", "/p/lantern/cost"), ("73", "/p/lantern/limits"), ("92", "/p/lantern/history"), ("93", "/p/lantern/report"), ("95", "/p/lantern/variations"), ("97", "/p/lantern/outside")] {
         walk.keys(keys);
         assert_eq!(walk.app.address(), address, "{keys}\n{}", walk.text());
         walk.holds();
@@ -102,7 +102,7 @@ fn each_item_opens_where_the_hud_goes_and_esc_comes_back_to_the_menu() {
     walk.keys("<");
     assert_eq!(walk.way(), ["Products", "Lantern", "Settings"]);
     walk.keys("6").holds().sees("See it on DEV").sees("Give its address").sees("Variations on DEV");
-    walk.keys("<<5").holds().sees(" 1 Runs (0)").sees(" 2 Your Claude Code sessions (0)").sees("c Claude");
+    walk.keys("<<5").holds().sees(" 1 Runs (0)").sees(" 2 Work details").sees_no("c Claude");
 }
 
 #[test]
@@ -346,7 +346,7 @@ fn every_feature_of_the_product_is_one_list_as_the_uis_all_features_is() {
 }
 
 /// A Feature the agents parked is not lost at 45 columns: it is counted on the Products row and on the item
-/// that leads to Runs and sessions, and named there and on Leaving, each name opening the Feature.
+/// that leads to Runs, and named there and on Leaving, each name opening the Feature.
 #[test]
 fn a_feature_the_agents_parked_is_counted_at_45_columns_and_named_where_the_count_leads() {
     let world = support::lantern();
@@ -363,7 +363,7 @@ fn a_feature_the_agents_parked_is_counted_at_45_columns_and_named_where_the_coun
     walk.sees("Parked by the agents (1) · FEA-9");
     walk.open_item("Parked by the agents");
     walk.holds();
-    assert_eq!(walk.way(), ["Products", "Lantern", "Runs and sessions", "Parked by the agents"]);
+    assert_eq!(walk.way(), ["Products", "Lantern", "Runs", "Parked by the agents"]);
     walk.sees(" 1 FEA-9 Follow a shared shelf");
     walk.keys("1");
     assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9");
@@ -380,7 +380,7 @@ fn while_paused_the_menu_and_the_list_it_opens_count_the_runs_the_same() {
     let runs = page["runs"].as_array().cloned().unwrap_or_default();
     let mut walk = world.phone();
     walk.keys("2").holds();
-    let item = walk.lines().iter().find(|line| line.starts_with(" 5 Runs and sessions")).cloned().expect("the item");
+    let item = walk.lines().iter().find(|line| line.starts_with(" 5 Runs")).cloned().expect("the item");
     walk.keys("5").holds();
     let inside = walk.lines().iter().find(|line| line.starts_with(" 1 Runs (")).cloned().expect("the runs");
     for state in ["running", "waiting", "paused"] {

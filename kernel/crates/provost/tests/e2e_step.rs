@@ -22,10 +22,10 @@ fn a_day_is_moved_across_months_years_and_a_leap_day() {
     assert_eq!(day_moved("2027-03-01", -1), "2027-02-28");
 }
 
-/// The Product's runs that are not terminals, oldest first.
+/// The Product's runs, oldest first.
 fn unattended(scratch: &Scratch, cookie: &str) -> Vec<Value> {
     let read = scratch.read(cookie, &format!("/api/runs?product={LANTERN}"));
-    let mut runs: Vec<Value> = read["runs"].as_array().expect("runs").iter().filter(|run| run["kind"] != "terminal").cloned().collect();
+    let mut runs: Vec<Value> = read["runs"].as_array().expect("runs").iter().cloned().collect();
     runs.reverse();
     runs
 }
@@ -95,7 +95,6 @@ fn a_run_on_lantern_is_read_back_the_same_on_every_view_and_his_session_opens_an
     let shown: Vec<&Value> = product["page"]["runs"].as_array().unwrap().iter().map(|run| &run["id"]).collect();
     let newest: Vec<&Value> = runs.iter().rev().take(5).map(|run| &run["id"]).collect();
     assert_eq!(shown, newest, "none is live: the five newest that ended, newest first");
-    assert_eq!(product["page"]["terminals"], json!([]));
     // The room under the nearest cap is the cap less what is spent, on the banner itself.
     let cap = &banner["spent"]["nearest_cap"];
     assert_eq!((&cap["release"], &cap["cap_cents"]), (&json!("REL-2"), &json!(100_000)));
@@ -156,11 +155,11 @@ fn a_run_on_lantern_is_read_back_the_same_on_every_view_and_his_session_opens_an
     assert_eq!((&stretch["cents"], &stretch["spent_since_cents"], &stretch["room_cents"]), (&json!(2_000), &json!(said), &json!(2_000 - said)));
     // No run is bounded at a sum or at minutes (item 195): the one limit on a run is the minutes of silence.
     assert_eq!(leaving["limits"]["run"], json!({ "stall_minutes": 15 }));
-    assert_eq!((&leaving["limits"]["terminal_idle_minutes"], &leaving["limits"]["starts_per_minute"]), (&json!(30), &json!(60)));
+    assert_eq!(leaving["limits"]["starts_per_minute"], 60);
     assert_eq!(leaving["room"], json!({ "nearest_cap": cap }));
     let nearest: Vec<&Value> = leaving["limits"]["caps"].as_array().unwrap().iter().filter(|cap| cap["nearest"] == true).collect();
     assert_eq!(nearest, [&json!({ "release": "REL-2", "name": "Shelves", "cap_cents": 100_000, "room_cents": room, "nearest": true })]);
-    assert_eq!((&leaving["work"], &leaving["goes_on"], &leaving["terminals"]), (work, &json!([]), &json!([])));
+    assert_eq!((&leaving["work"], &leaving["goes_on"]), (work, &json!([])));
     // The stand-in works no other Task and ended its session having settled nothing. Nothing waits for a press:
     // Provost starts the next session itself after the brake, inside his limits. Lantern's ask holds one thing
     // and not the ready Task.
@@ -190,24 +189,6 @@ fn a_run_on_lantern_is_read_back_the_same_on_every_view_and_his_session_opens_an
     let tokens = scratch.read(&cookie, "/api/tokens");
     assert!(tokens["tokens"].as_array().unwrap().iter().all(|row| row["kind"] == "agent"), "{}", tokens["tokens"]);
 
-    // HIS OWN SESSION, opened at the Task: found on the Product page and on Leaving, and ended by his halt.
-    let opened = scratch.his_ok(&cookie, "/api/terminal/open", json!({ "product": LANTERN, "at": task, "cols": 100, "rows": 30 }));
-    let terminal = &opened["terminal"];
-    let terminal_id = terminal["id"].as_str().unwrap();
-    assert_eq!((&opened["existing"], &terminal["kind"], &terminal["at"]["id"], &terminal["href"]), (&json!(false), &json!("terminal"), &json!(task), &json!(format!("/p/{LANTERN}/terminal/{terminal_id}"))));
-    assert_eq!((&terminal["cost_cents"], &terminal["cost_counted"]), (&Value::Null, &json!(false)));
-    let ids = |rows: &Value| -> Vec<String> { rows.as_array().unwrap().iter().map(|row| row["id"].as_str().unwrap().to_owned()).collect() };
-    assert_eq!(ids(&scratch.read(&cookie, &format!("/api/place?product={LANTERN}"))["page"]["terminals"]), [terminal_id]);
-    assert_eq!(ids(&scratch.read(&cookie, &format!("/api/leaving?product={LANTERN}"))["terminals"]), [terminal_id]);
-    let typed = scratch.his_ok(&cookie, "/api/terminal/type", json!({ "product": LANTERN, "run": terminal_id, "cols": 90, "rows": 28 }));
-    assert_eq!(typed, json!({ "ok": true }));
-    // An agent's token opens no terminal.
-    let by_token = scratch.cli(Some(&token), &["terminal", "open", "--product", LANTERN]);
-    assert!(by_token.code != 0 && by_token.last_line().starts_with("refused not_allowed"), "{}", by_token.stdout);
-    let halted = scratch.his_ok(&cookie, "/api/halt", json!({ "product": LANTERN, "run": terminal_id }));
-    assert_eq!((&halted["terminals"], &halted["held"]), (&json!([terminal_id]), &json!(false)));
-    wait("the terminal to be ended", &serving, || scratch.read(&cookie, &format!("/api/place?product={LANTERN}"))["page"]["terminals"] == json!([]));
-    // His typing and his session spent nothing by the runs' count.
     let settled_again = settled(&scratch, &cookie, &serving);
     let said_now: i64 = settled_again.iter().map(|run| run["cost_cents"].as_i64().unwrap()).sum();
     let leaving = scratch.read(&cookie, &format!("/api/leaving?product={LANTERN}"));

@@ -1,6 +1,6 @@
 //! `provost tui`, driven for real: the built program in a pseudo-terminal, against `provost serve` with the
 //! stand-in agent. What is written to it is the bytes a terminal sends (the password, digits, Tab, Enter, a
-//! line feed, a paste in its marks, Esc, the byte of Ctrl+], a new size, and the terminal's own answer to the
+//! line feed, a paste in its marks, Esc, a new size, and the terminal's own answer to the
 //! colour question); what is asserted is the screen those bytes drew, read through a terminal emulator, the
 //! bytes themselves (no ground colour, no reverse video, no mouse asked for), and what the kernel then holds.
 //! Others end the program from outside and read the terminal's modes afterwards, and one ends it in the
@@ -12,7 +12,7 @@ mod e2e_support;
 use e2e_support::*;
 use provost_tui::walk::within;
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
-use serde_json::{json, Value};
+use serde_json::json;
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -192,12 +192,6 @@ impl Tty {
         until(seconds, || self.flat().contains(words), || format!("{words:?} never came; the screen:\n{}", self.screen()));
     }
 
-
-
-    fn waits_gone(&self, words: &str, seconds: u64) {
-        until(seconds, || !self.screen().contains(words), || format!("{words:?} is still on the screen:\n{}", self.screen()));
-    }
-
     /// A new size, as a terminal takes one: it is that size itself before it tells the program. What the
     /// program writes is held back from the screen read here until both are done, so nothing it draws for the
     /// new size is laid out at the old one (which would fold its lines, and it does not draw them twice).
@@ -234,7 +228,6 @@ fn lantern_served() -> (Scratch, Serving, String) {
     let serving = scratch.serve_with(&[("PROVOST_AGENT", agent.as_str())]);
     let cookie = scratch.sign_in_first();
     scratch.his_ok(&cookie, "/api/limit", json!({ "machine": "here", "memory_floor_mb": 1, "disk_floor_mb": 1 }));
-    // With a remote: a session of his opens in a working copy, which is taken from it.
     let remote = bare_remote(scratch.path());
     let made = scratch.his_ok(&cookie, "/api/make", json!({ "kind": "product", "name": "Lantern", "remote": remote.to_str().unwrap() }));
     let product = made["product"]["id"].as_str().expect("an id").to_owned();
@@ -258,10 +251,6 @@ fn said(scratch: &Scratch, cookie: &str) -> Vec<String> {
 
 fn waits_until_held(tty: &Tty, scratch: &Scratch, cookie: &str, words: &str) {
     until(20, || said(scratch, cookie).iter().any(|text| text == words), || format!("the kernel never held {words:?}: {:?}\n{}", said(scratch, cookie), tty.screen()));
-}
-
-fn open_sessions(scratch: &Scratch, cookie: &str) -> Vec<Value> {
-    scratch.read(cookie, "/api/runs?product=lantern")["runs"].as_array().expect("runs").iter().filter(|run| run["kind"] == "terminal" && run["end"].is_null()).cloned().collect()
 }
 
 /// Holds that nothing in what was written paints a ground, reverses the colours or asks for the mouse. Read
@@ -367,35 +356,18 @@ fn the_built_program_is_driven_by_real_bytes_in_a_terminal_and_the_kernel_holds_
     assert!(!written.contains("38;2;156;138;104"), "a colour of the dark mode was written on a light ground");
     no_ground_no_reverse_no_mouse(&written, "on the menus");
 
-    // `c` opens a Claude Code session here: line 1 is the TUI's, every other row and every key the session's.
-    tty.send(b"c");
-    tty.waits_for("Ctrl+] leaves", 30);
-    tty.waits_for("stand-in agent: session", 30);
-    assert_eq!(open_sessions(&scratch, &cookie).len(), 1);
-    tty.send(b"quite so 9\r");
-    tty.waits_for("you typed: quite so 9", 20);
-    // The byte of Ctrl+] leaves it; the session stays open, and a key after it is the menu's again.
-    tty.send(b"\x1d");
-    tty.waits_for("The session is still open.", 10);
-    tty.waits_gone("Ctrl+] leaves\n", 10);
-    assert_eq!(open_sessions(&scratch, &cookie).len(), 1, "leaving a session does not end it");
-
     // A window too small says so; at its size again the menu is back.
     tty.resize(39, 9);
     tty.waits_for("Make the window at least 40 by 10.", 10);
     tty.send(b"q");
     tty.resize(WIDE, HIGH);
-    tty.waits_for("The session is still open.", 10);
+    tty.waits_for(" 8 Configure", 10);
 
     // `q` leaves at once, with 0: `provost tui` is a client of a kernel started elsewhere, and stops nothing.
     tty.send(b"q");
     assert_eq!(tty.ended(20), 0, "{}", tty.screen());
     // What it wrote last is read a moment after it has gone.
     tty.waits_for_modes((false, false, false, false), "after q: the first screen, no mouse, no paste marks, the cursor shown");
-    assert_eq!(open_sessions(&scratch, &cookie).len(), 1, "leaving the TUI ends no session");
-    for run in open_sessions(&scratch, &cookie) {
-        scratch.his_ok(&cookie, "/api/halt", json!({ "product": "lantern", "run": run["id"] }));
-    }
 }
 
 /// The program is started by a shell in the terminal, signed in, and sent `signal` from outside. Holds that
@@ -612,17 +584,6 @@ fn at_a_phones_size_the_built_program_is_driven_by_real_bytes() {
     tty.send(&[lantern]);
     tty.waits_for(" 8 Configure", 10);
 
-    // A Claude Code session on the phone, by `c`: the session has the window less the one line of the TUI.
-    tty.send(b"c");
-    tty.waits_for("Ctrl+] leaves", 30);
-    assert_eq!(open_sessions(&scratch, &cookie).len(), 1);
-    // Every key goes to the session, `q` and Esc among them.
-    tty.send(b"quite so\r");
-    tty.waits_for("you typed: quite so", 20);
-    // It was opened at the size of its place, so the program in it was told no other: the stand-in says a size
-    // only when its window changes.
-    assert!(!tty.screen().contains("size: "), "the session was told a new size as he arrived:\n{}", tty.screen());
-
     // Under the least window, either way, only the one sentence; and nothing typed there reaches the session
     // or the menu: `q` does not quit what he cannot see.
     for (wide, high) in [(39, 19), (45, 9)] {
@@ -633,16 +594,7 @@ fn at_a_phones_size_the_built_program_is_driven_by_real_bytes() {
         tty.send(b"\x1b[200~pasted and lost\x1b[201~");
     }
     tty.resize(PHONE.0, PHONE.1);
-    tty.waits_for("Ctrl+] leaves", 10);
-    tty.waits_for("you typed: quite so", 10);
-    tty.send(b"and seen\r");
-    tty.waits_for("you typed: and seen", 20);
-    assert!(!tty.screen().contains("lost"), "what was typed under the least window reached the session:\n{}", tty.screen());
-
-    // The byte of Ctrl+] leaves it; the session stays open, and the keys are the menu's again.
-    tty.send(b"\x1d");
-    tty.waits_for("The session is still open.", 10);
-    assert_eq!(open_sessions(&scratch, &cookie).len(), 1, "leaving a session does not end it");
+    tty.waits_for(" 8 Configure", 10);
 
     // Under tmux no colour is written outside the 256, whatever the terminal says of itself; with no answer
     // to the colour question the mode is dark.
@@ -655,9 +607,6 @@ fn at_a_phones_size_the_built_program_is_driven_by_real_bytes() {
     tty.send(b"q");
     assert_eq!(tty.ended(20), 0, "{}", tty.screen());
     tty.waits_for_modes((false, false, false, false), "after q: the first screen, no mouse, no paste marks, the cursor shown");
-    for run in open_sessions(&scratch, &cookie) {
-        scratch.his_ok(&cookie, "/api/halt", json!({ "product": "lantern", "run": run["id"] }));
-    }
 }
 
 #[test]

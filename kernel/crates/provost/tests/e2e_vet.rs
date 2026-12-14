@@ -130,7 +130,7 @@ fn a_runs_commit_is_on_dev_once_dev_serves_it_and_his_window_opens_over_the_dev_
     // It marks seen; it decides nothing, opens no terminal, hears no stream, and is nobody to MCP.
     let (status, seen) = by_window(&scratch, window, "/api/seen", Some(json!({ "product": LANTERN, "thing": "FEA-9" })));
     assert_eq!(status, 200, "{seen}");
-    for (path, body) in [("/api/decide", json!({ "product": LANTERN, "ask": "ASK-1", "answer": "yes" })), ("/api/terminal/open", json!({ "product": LANTERN })), ("/api/halt", json!({ "product": LANTERN }))] {
+    for (path, body) in [("/api/decide", json!({ "product": LANTERN, "ask": "ASK-1", "answer": "yes" })), ("/api/halt", json!({ "product": LANTERN }))] {
         let (status, refused) = by_window(&scratch, window, path, Some(body));
         assert_eq!((status, &refused["error"]["code"]), (403, &json!("not_allowed")), "{path}: {refused}");
     }

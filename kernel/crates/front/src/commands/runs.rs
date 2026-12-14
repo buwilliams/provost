@@ -19,7 +19,7 @@ inventory::submit! {
             opt("product", FieldType::Id, "the Product's id; with none, every Product's runs"),
             LINE,
             opt("thing", FieldType::Id, "only runs of this Outcome, Release, Feature or Task"),
-            opt("kind", FieldType::Text, "worker, coordinating or terminal"),
+            opt("kind", FieldType::Text, "worker, coordinating, conversation, study or formalize"),
             opt("state", FieldType::Text, "waiting, running, paused, finished, stopped or failed. Groups: live, ended, all (default)"),
             opt("limit", FieldType::Number, "how many, 1 to 200; 50 with none"),
             opt("before", FieldType::Id, "only runs made before this run, for the next page"),
@@ -47,7 +47,7 @@ enum Which {
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     let of_kind: Option<RunKind> = match call.text("kind") {
         None => None,
-        Some(word) => Some(serde_json::from_value(json!(word)).map_err(|_| Refusal::invalid("kind", "a run is a worker, coordinating or a terminal"))?),
+        Some(word) => Some(serde_json::from_value(json!(word)).map_err(|_| Refusal::invalid("kind", "choose worker, coordinating, conversation, study or formalize"))?),
     };
     let which = match call.text("state") {
         None | Some("all") => Which::All,

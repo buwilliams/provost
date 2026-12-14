@@ -1,6 +1,5 @@
 //! The live stream: the front door's news as server-sent events. `hello`
-//! first, then `change`, `record`, `products`, `run`, `machines` and
-//! `terminals` as they happen, and a comment line `: keep` every 15 seconds.
+//! first, then `change`, `record`, `products`, `run` and `machines` as they happen, and a comment line `: keep` every 15 seconds.
 //!
 //! A run's kept stream can grow many times a second. Each listener is told
 //! of that at most twice a second for one run, with the newest number; a
@@ -38,12 +37,12 @@ fn only(caller: &Caller) -> Option<String> {
 }
 
 /// He hears everything. An agent's token hears of its own Product, and that
-/// the list of Products changed; machines and terminals are his alone.
+/// the list of Products changed; machine events are his alone.
 fn hears(only: &Option<String>, event: &Event) -> bool {
     match (only, event) {
         (None, _) | (_, Event::Products) => true,
         (Some(own), Event::Change { product, .. }) | (Some(own), Event::Record { product }) | (Some(own), Event::Run { product, .. }) => own == product,
-        (Some(_), Event::Machines) | (Some(_), Event::Terminals) => false,
+        (Some(_), Event::Machines) => false,
     }
 }
 

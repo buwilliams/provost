@@ -2,7 +2,7 @@
 // variations with the one in view, its latest checks, its document), its Tasks open and finished (each tagged with
 // the pass that made it), and its runs with its passes and the Tasks each made. Its status and where it sits stand
 // above the tabs; who is at work on it is the count on the Runs tab and the fact of the Runs section.
-// See it on DEV and Open Claude Code here are under Record actions.
+// See it on DEV is under Record actions.
 // The tabs and the variations are in the frame's navigation bar; every part of a tab is a Section.
 
 import { WorkControl } from "../parts/work";
@@ -20,7 +20,6 @@ import { PARKED } from "../frame/Mark";
 import { LineTag, ThisVariation, ownInView } from "../parts/lines";
 import { useNew } from "../parts/NewThing";
 import { CheckList, TaskTable, capital, taskHref } from "../parts/rows";
-import { OpenClaude } from "../parts/OpenClaude";
 import { RunsCard } from "../parts/runs";
 import type { Route } from "../router";
 
@@ -263,10 +262,7 @@ function menu(data: At, route: Route, at: MenuAt) {
     <>
       <HereLinks frame={frame} needs={thing.needs} thing={thing.id} close={at.close} />
       {product !== null && (
-        <>
           <SeeOnDev product={product.id} line={lineOf(route)} dev={frame.dev} view={frame.in_view} quiet done={at.close} />
-          <OpenClaude product={product.id} line={lineOf(route)} at={thing.id} />
-        </>
       )}
     </>
   );

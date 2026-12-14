@@ -17,7 +17,7 @@
 //! at, which is then kept in the line's copy under the run's number. A
 //! copy that holds anything else is left, and said. The line's own copy
 //! stays for what is the line's: its coordinating turns, the kernel's own
-//! Tasks (a DEV started there outlives its run), and his terminal.
+//! Tasks (a DEV started there outlives its run).
 //!
 //! Every copy's own git settings name the author of what is committed
 //! there as Provost's run, with an address that is nobody's: never his own
@@ -131,7 +131,7 @@ fn git_within(dir: &Path, args: &[&str], limit: Duration) -> Result<String, Stri
 /// Makes a line's working copy ready for a run: cloned if it is not there,
 /// fetched, and on its branch. Answers its folder. `others_there` is asked
 /// once, when the copy is this caller's alone to look at: whether another
-/// run or his terminal is at work in it. Where one is, the copy is only
+/// run is at work in it. Where one is, the copy is only
 /// fetched: git's locks there are live, and the branch is not moved under it.
 pub fn prepare(work: &Path, product: &str, line: u32, remote: &str, branch: &str, others_there: &dyn Fn() -> bool) -> Result<PathBuf, String> {
     if branch.is_empty() || branch.starts_with('-') || remote.starts_with('-') {
@@ -142,9 +142,7 @@ pub fn prepare(work: &Path, product: &str, line: u32, remote: &str, branch: &str
     Ok(dir)
 }
 
-/// The same for a clone in a folder named by the caller: his terminal's
-/// clone of what a line that works on another machine has pushed.
-pub fn prepare_at(dir: &Path, remote: &str, branch: &str, others_there: &dyn Fn() -> bool) -> Result<(), String> {
+fn prepare_at(dir: &Path, remote: &str, branch: &str, others_there: &dyn Fn() -> bool) -> Result<(), String> {
     if branch.is_empty() || branch.starts_with('-') || remote.starts_with('-') {
         return Err(format!("\"{branch}\" of \"{remote}\" cannot be checked out"));
     }
@@ -499,7 +497,7 @@ mod tests {
         assert!(dir.join("half.txt").exists());
     }
 
-    /// While another run or his terminal is at work in the copy, a start only fetches: git's lock
+    /// While another run is at work in the copy, a start only fetches: git's lock
     /// there is live and is left, the branch is not moved, and the copy is not checked out anew.
     #[test]
     fn a_copy_someone_is_at_work_in_is_only_fetched() {

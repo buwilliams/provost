@@ -15,8 +15,6 @@ export interface LiveView {
   runs?: boolean;
   /** True where machines are drawn. */
   machines?: boolean;
-  /** True where the open terminals are drawn. */
-  terminals?: boolean;
 }
 
 // What the page in view hears beside its own read: each `run` event (a run's page adds the new events of its
@@ -208,10 +206,6 @@ export function startLive(options: LiveOptions): Live {
     if (options.view().machines === true) readAgain();
   }
 
-  function onTerminals(): void {
-    if (options.view().terminals === true) readAgain();
-  }
-
   function open(): void {
     const opened = options.open();
     source = opened;
@@ -223,7 +217,6 @@ export function startLive(options: LiveOptions): Live {
     opened.addEventListener("products", onProducts);
     opened.addEventListener("run", onRun);
     opened.addEventListener("machines", onMachines);
-    opened.addEventListener("terminals", onTerminals);
     opened.onerror = () => {
       if (stopped || source !== opened) return;
       dropped = true;

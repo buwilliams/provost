@@ -16,7 +16,6 @@ mod runs_support;
 mod speak_support;
 mod support;
 
-use provost_front::model::RunKind;
 use provost_front::package::{AWARENESS, INTENT, TOOLS, WORK};
 use provost_front::Caller;
 use reads_support::lantern_in;
@@ -102,8 +101,6 @@ fn packages_of(world: &World, product: &str, agent: &Caller, feature: &str) -> V
     let turn_on = world.front.make_turn_on_words(product, 1, said["id"].as_str().unwrap()).unwrap();
     all.push(("a turn on his words", package(&turn_on.id, false)));
     world.front.run_ended(product, &turn_on.id, provost_front::model::RunHow::Finished, Some(1), None).unwrap();
-    let terminal = speak_support::run_row(world, product, RunKind::Terminal, Some(("feature", feature)), None);
-    all.push(("his own terminal", package(&terminal, false)));
     let landing = landing(world, product, feature);
     let (session, its_own) = turn_at_work(world, product, "ready_work");
     all.push(("the coordinating session", package(&session, false)));
@@ -201,21 +198,20 @@ fn the_packages_say_what_the_checks_found_they_did_not() {
     let package = |run: &str| world.front.package_for(THIMBLE, run, false).unwrap().text;
 
     // A document is headed by who wrote its newest revision, in every kind it goes into whole. Thimble was
-    // loaded by an agent: its Feature's document is that agent's account, also in his own terminal and in a
+    // loaded by an agent: its Feature's document is that agent's account, also in a
     // turn on his words.
-    for kind in ["his own terminal", "a turn on his words"] {
+    for kind in ["a turn on his words"] {
         let intent = parts(kind, find(THIMBLE, kind)).intent;
         assert!(intent.contains("#### features/FEA-1.md (revision 1, ") && intent.contains(" bytes), written by an agent: its account, not his words\n\n# List the spools"), "{kind}:\n{intent}");
     }
-    // A Feature he made from his own words, that an agent then wrote a document for: his terminal and a turn
+    // A Feature he made from his own words, that an agent then wrote a document for: a turn
     // on his words are handed his words whole, as its agent is, above the document marked as the agent's.
     let agent = world.agent(THIMBLE);
     world.by(&agent, "spec write", json!({ "name": "features/FEA-4.md", "text": "# Missing buttons\n\nThe count is printed in red.\n" })).unwrap();
     let his = "When a card of buttons has fewer than it came with, say how many are gone.";
-    let terminal = package(&speak_support::run_row(&world, THIMBLE, RunKind::Terminal, Some(("feature", "FEA-4")), None));
     let said = world.owner("say", json!({ "product": THIMBLE, "text": "Count the spare ones on the back of the card too.", "about": "FEA-4" })).unwrap();
     let turn = package(&world.front.make_turn_on_words(THIMBLE, 1, said["id"].as_str().unwrap()).unwrap().id);
-    for (kind, text) in [("his own terminal", &terminal), ("a turn on his words", &turn)] {
+    for (kind, text) in [("a turn on his words", &turn)] {
         let intent = parts(kind, text).intent;
         let words_at = intent.find("### His words that made this\n\nThese are his own words, as he typed them.").unwrap_or_else(|| panic!("{kind} is not handed his words that made the Feature:\n{intent}"));
         let doc_at = intent.find("#### features/FEA-4.md (revision 1, ").expect("the document is there");
@@ -225,13 +221,11 @@ fn the_packages_say_what_the_checks_found_they_did_not() {
     assert_eq!(turn.matches("Count the spare ones on the back of the card too.").count(), 1, "{turn}");
     // One he wrote himself is headed as his.
     world.owner("spec write", json!({ "product": THIMBLE, "name": "features/FEA-4.md", "revision": 1, "text": "# Missing buttons\n\nPlain figures.\n" })).unwrap();
-    let terminal = package(&speak_support::run_row(&world, THIMBLE, RunKind::Terminal, Some(("feature", "FEA-4")), None));
-    assert!(terminal.contains("#### features/FEA-4.md (revision 2, ") && terminal.contains(" bytes), written by him\n\n# Missing buttons") && !parts("his own terminal", &terminal).intent.contains("FEA-4.md (revision 2, 33 bytes), written by an agent"), "{terminal}");
+    let updated = package(&world.front.make_turn_on_words(THIMBLE, 1, said["id"].as_str().unwrap()).unwrap().id);
+    assert!(updated.contains("#### features/FEA-4.md (revision 2, ") && updated.contains(" bytes), written by him\n\n# Missing buttons"), "{updated}");
 
-    // His own terminal's package holds no command that records a machine, and does not point at one; the
-    // session's holds it, and says so.
-    let (terminal, session) = (find(THIMBLE, "his own terminal"), find(THIMBLE, "the coordinating session"));
-    assert!(terminal.contains("### What this Product builds and runs on") && terminal.contains("its cost governs.\n") && !terminal.contains("among the tools below") && !terminal.contains("deploy record --machine"), "{terminal}");
+    let session = find(THIMBLE, "the coordinating session");
+
     assert!(session.contains("its cost governs (the command is among the tools below).") && session.contains("`provost deploy record --machine <name>"), "{session}");
 
     // A Feature's agent is given one form of a check, the whole suite, and is told to mark done once it passes and is recorded.
@@ -240,7 +234,7 @@ fn the_packages_say_what_the_checks_found_they_did_not() {
     assert!(feature.contains("- You mark your own Feature done, with no Task on it open and the whole suite recorded passing: `provost feature status --feature FEA-1 --to done`. Where you did not, the session does it, acting for Provost."), "{feature}");
     assert!(session.contains("one agent takes several") && session.contains("Land each pass separately"), "{session}");
     // The read of the Product itself takes no `--thing`, and every pointer says so.
-    for kind in ["the coordinating session", "a turn on his words", "his own terminal", "a kernel job"] {
+    for kind in ["the coordinating session", "a turn on his words", "a kernel job"] {
         assert!(find(THIMBLE, kind).contains("(`provost place` alone for the Product)"), "{kind}");
     }
     // The planner leaves budgets and dates out of the vision: the Release carries them.
@@ -262,13 +256,12 @@ fn the_packages_say_what_the_checks_found_they_did_not() {
 
 /// Which of his three each kind has something to say for. Planning a new Product from his words has no body
 /// of work yet: nothing is built and nothing was found, so that part is left out, head and all.
-const KINDS: [(&str, [bool; 3]); 10] = [
+const KINDS: [(&str, [bool; 3]); 9] = [
     ("a Feature's agent", [true, true, true]),
     ("a Feature's agent, 18 open Tasks", [true, true, true]),
     ("the coordinating session", [true, true, true]),
     ("the session, cut off", [true, true, true]),
     ("a turn on his words", [true, true, true]),
-    ("his own terminal", [true, true, true]),
     ("a kernel job", [true, true, true]),
     ("planning from his words", [true, true, false]),
     ("the study", [true, true, true]),
@@ -315,7 +308,7 @@ fn every_kind_of_package_transfers_his_three_in_his_order() {
         assert!(opening.starts_with("A person is building ") && opening.contains(" and has handed its running to Provost. Provost holds what he intends as a contract, at every level from the Product down to a Task, and hands the work to many agents. "), "{kind} of {product} does not open by orienting: {opening}");
         assert!(name.is_none_or(|name| opening.starts_with(&format!("A person is building {name} "))), "{opening}");
         let role = &opening[opening.find("many agents. ").unwrap() + 13..];
-        assert!(["You are one of them", "You are Provost, for this one message of his", "This session is the direct way", "He brought this Product in", "He started this Product from the words below"].iter().any(|begins| role.starts_with(begins)), "{kind} of {product} is not told its role: {role}");
+        assert!(["You are one of them", "You are the owner's selected coding agent, working directly on Provost", "He brought this Product in", "He started this Product from the words below"].iter().any(|begins| role.starts_with(begins)), "{kind} of {product} is not told its role: {role}");
 
         // Situational awareness is high-level (item 219): no Task, pass or ask of the work is in it by id or by name.
         for specific in ["TSK-", "LOOP-", "ASK-"].iter().chain(&specifics) {
@@ -326,8 +319,9 @@ fn every_kind_of_package_transfers_his_three_in_his_order() {
 
         // 4. "insufficient instructions": every kind ends with the tools it answers with, and where to read more.
         assert!(cut.tools.contains("`provost ") && (text.trim_end().ends_with("The MCP server `provost` gives the same as tools.") || kind.starts_with("a Feature's agent") && cut.tools.contains("`provost spec read --name <a document named above>`")), "{kind} of {product}:\n{}", cut.tools);
-        // The commands it needs are in the package in their exact form: nothing sends an agent to look commands up.
-        assert!(!text.contains("provost commands") && !text.contains("--help"), "{kind} of {product} sends the agent to look commands up");
+        // Autonomous work has fixed commands. The interactive Agent can discover any command the owner asks about.
+        assert_eq!(text.contains("provost commands"), *kind == "a turn on his words", "{kind} of {product}");
+        assert!(!text.contains("--help"), "{kind} of {product}");
         // 3. "give contradictory statements": no command is shown twice among the tools, so no two forms of it can differ.
         let shown: Vec<&str> = cut.tools.lines().filter(|line| line.starts_with("- ") && line.contains("`provost ")).collect();
         for line in &shown {
@@ -335,7 +329,10 @@ fn every_kind_of_package_transfers_his_three_in_his_order() {
         }
         // 6. "insufficient priviledges / too many rules": a run that builds or reads code is told once that the
         // machine's own tools are its to use as they are set up; nothing fences it.
-        let uses_the_machine = !["a turn on his words", "his own terminal"].contains(kind);
+        let uses_the_machine = *kind != "a turn on his words";
+        if !uses_the_machine {
+            assert!(cut.tools.contains("use your coding tools, shell, files, tests"));
+        }
         assert_eq!(cut.tools.matches("yours to use as they are set up").count(), usize::from(uses_the_machine), "{kind} of {product}:\n{}", cut.tools);
         assert!(!text.contains("You may call only") && !text.contains("Every other command is refused") && !text.contains("You must not"), "{kind} of {product}");
     }
@@ -365,16 +362,13 @@ fn every_kind_of_package_transfers_his_three_in_his_order() {
         assert!(again.work.starts_with(&format!("{WORK}\n\n### You were cut off\n")) && again.awareness == session.awareness && again.intent == session.intent && again.tools == session.tools);
         // A turn on his words: where he said it orients; his message is his intent; where the thing stands is the work.
         let turn = parts("a turn on his words", find(product, "a turn on his words"));
-        assert!(turn.awareness.contains("### Where he said it\n\n- Level: feature FEA-") && turn.intent.starts_with(&format!("{INTENT}\n\n### His words (SAY-")) && turn.work.contains("### Where the thing stands") && turn.tools.starts_with(&format!("{TOOLS}\n\n### How you answer\n")), "{}", find(product, "a turn on his words"));
-        // His own terminal: the direct way. The thing in view is in its title; its documents are his intent.
-        let terminal = parts("his own terminal", find(product, "his own terminal"));
-        assert!(terminal.title.starts_with("# A session he drives himself: the Feature FEA-") && terminal.intent.contains("### Its documents, whole\n\n#### features/FEA-") && terminal.awareness.contains("Do nothing until he speaks."), "{}", find(product, "his own terminal"));
+        assert!(turn.awareness.contains("### Where he said it\n\n- Level: feature FEA-") && turn.intent.starts_with(&format!("{INTENT}\n\n### His words (SAY-")) && turn.work.contains("### Where the thing stands") && turn.tools.starts_with(&format!("{TOOLS}\n\n### Working on Provost\n")) && turn.tools.contains("### How you answer\n"), "{}", find(product, "a turn on his words"));
         // A kernel job: the job's own text is the work; the documents are named.
         let job = parts("a kernel job", find(product, "a kernel job"));
         assert!(job.awareness.contains("The kernel made this Task at his word, with the fixed role `land`.") && job.intent.contains("### The documents it may need, named and not put in") && job.work.starts_with(&format!("{WORK}\n\n### What is to be done\n")) && job.tools.contains("`provost task finish --task TSK-"), "{}", find(product, "a kernel job"));
     }
     // His word that stands at the Product is his intent, in every kind that works under it.
-    for kind in ["a Feature's agent", "the coordinating session", "a turn on his words", "his own terminal"] {
+    for kind in ["a Feature's agent", "the coordinating session", "a turn on his words"] {
         assert!(parts(kind, find(THIMBLE, kind)).intent.contains("- (STD-1) at the Product: Lengths are in metres, never yards."), "{kind}");
     }
     // The Task open on Thimble's Feature is in the body of work of its agent, whole, and in no other part.
@@ -399,7 +393,7 @@ fn every_kind_of_package_keeps_to_its_size() {
     // orients it (item 218) and the documents above it by name (item 191) are some 600 bytes of that, and how
     // a page takes the Provost overlay (item 285) some 450 more.
     for product in [LANTERN, THIMBLE] {
-        for (kind, least, most) in [("a Feature's agent", 3_000, 5_500), ("a turn on his words", 3_000, 7_500), ("his own terminal", 800, 3_200), ("a kernel job", 1_000, 3_200)] {
+        for (kind, least, most) in [("a Feature's agent", 3_000, 5_500), ("a turn on his words", 3_000, 8_500), ("a kernel job", 1_000, 3_200)] {
             let bytes = find(product, kind).len();
             assert!((least..=most).contains(&bytes), "{kind} of {product} is {bytes} bytes, outside {least} to {most}");
         }
@@ -461,8 +455,8 @@ fn every_kind_of_package_keeps_to_its_size() {
         // Parking a Task is for the kernel's own jobs: the session that takes one and the job's own run are told of it, and nobody else.
         let parks = ["the coordinating session", "the session, cut off", "a kernel job"].contains(kind);
         assert_eq!(text.contains("task park"), parks, "{kind} of {product}");
-        // No Task is made so that work can start (item 192): the three kinds that could make one are told so.
-        if ["a turn on his words", "planning from his words", "formalizing"].contains(kind) {
+        // Only planning and formalization require starting without a Task.
+        if ["planning from his words", "formalizing"].contains(kind) {
             assert!(text.contains("Make no Task"), "{kind} of {product}");
         }
     }
@@ -611,7 +605,7 @@ fn the_bars_are_told_with_the_default_and_by_reference_where_the_product_states_
         // The session is told where a Feature's own document is.
         assert_eq!(text.contains("The line's other documents, named and not put in."), text.contains("- A Feature's own document is `features/<its id>.md`; its agent is handed it.\n"), "{text}");
         // No other kind of package is told of the bars.
-        for kind in ["a turn on his words", "his own terminal", "a kernel job"] {
+        for kind in ["a turn on his words", "a kernel job"] {
             assert!(!find(product, kind).contains("--bar") && !find(product, kind).contains("The bars"), "{kind} of {product}");
         }
     }

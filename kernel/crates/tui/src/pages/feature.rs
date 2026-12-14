@@ -16,14 +16,14 @@
 //!  7 Variations (2)
 //!  8 History
 //!  9 More
-//! c Claude · d DEV      (c names the Product's coding agent: `frame.agent`)
+//! d DEV
 //! 1-9 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
 //! Its screens: `""` (the above); `"tasks"` (`a` makes one for this Feature: `"new:task"`); `"passes"` and
 //! `"checks"` (rows that open their cells); `"doc"` and `"doc:edit"`; `"lines…"` (the Variations part);
 //! `"more"` (Provost Agent, the runs at work on it: `"runs"`, its Outcome, its Release). Its acts: `h`
-//! `b` "Set it building again" (asks first), `c` "Open Claude Code here" (the Product's coding agent, by its name),
+//! `b` "Set it building again" (asks first) (the Product's coding agent, by its name),
 //! `d` "See it on DEV".
 
 use super::{muted, Ask, Cx, Effect, Item, Letter, LetterAct, Page, Press, Row, Screen, SAY};
@@ -34,11 +34,9 @@ use crate::parts::doc::Doc;
 use crate::parts::lines::{self, Lines};
 use crate::parts::newthing::NewThing;
 use crate::parts::work::Scope;
-use crate::parts::openclaude::OpenClaude;
 use crate::parts::runs::Runs;
 use crate::parts::{head, rows};
 use crate::place::Place;
-use crate::words::agent;
 use crate::words::format::{stamp_of, time_of};
 use crate::words::frame as words;
 use serde_json::{json, Value};
@@ -48,7 +46,6 @@ pub struct Feature {
     lines: Lines,
     add: NewThing,
     doc: Doc,
-    claude: OpenClaude,
     runs: Runs,
     again_busy: bool,
     again_failure: Option<String>,
@@ -56,7 +53,7 @@ pub struct Feature {
 
 pub fn page(place: &Place) -> Box<dyn Page> {
     let add = NewThing::new("task", json!({ "features": [place.thing.clone().unwrap_or_default()] }));
-    Box::new(Feature { work: Scope::default(), lines: Lines::default(), add, doc: Doc::default(), claude: OpenClaude::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()), again_busy: false, again_failure: None })
+    Box::new(Feature { work: Scope::default(), lines: Lines::default(), add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()), again_busy: false, again_failure: None })
 }
 
 fn check_words(check: &str) -> &'static str {
@@ -198,16 +195,13 @@ impl Feature {
         if !dev.is_empty() {
             screen = screen.say_bits(vec![muted(dev)]);
         }
-        if product.is_some() && !locked {
-            screen = screen.act(LetterAct::new(Letter::C, agent::short(frame), Press::act(agent::open_here(frame), "claude:open")));
-        }
         if let Some(dev) = lines::dev_act(cx).filter(|_| product.is_some()) {
             screen = screen.act(dev);
         }
         if parked {
             screen = screen.act(LetterAct::new(Letter::B, "Build", Press::act("Set it building again", "again").off(self.again_busy)).confirm("Set it building again: set this Feature building again; Provost starts a session for it."));
         }
-        let refusal = self.again_failure.clone().or(self.claude.refused().map(str::to_owned));
+        let refusal = self.again_failure.clone();
         self.work.on_menu(screen.refused(refusal.as_ref()), cx)
     }
 
@@ -323,7 +317,6 @@ impl Page for Feature {
         }
         let acts = lines::acts_of(cx, false);
         let pressed = lines::see_effect(act, product, line)
-            .or_else(|| self.claude.press(act, product, line, thing))
             .or_else(|| self.lines.press(act, acts.as_ref(), page.list("lines"), thing))
             .or_else(|| self.add.press(act, Some(product)))
             .or_else(|| self.runs.press(act, product, line))
@@ -346,10 +339,7 @@ impl Page for Feature {
             };
         }
         let acts = lines::acts_of(cx, false);
-        let taken = self
-            .claude
-            .answered(tag, &answer)
-            .or_else(|| self.lines.answered(tag, &answer, acts.as_ref()))
+        let taken = self.lines.answered(tag, &answer, acts.as_ref())
             .or_else(|| self.add.answered(tag, &answer))
             .or_else(|| self.runs.answered(tag, &answer))
             .or_else(|| self.doc.answered(tag, &answer, product, page.at("doc"), cx.place.line));
@@ -366,10 +356,6 @@ impl Page for Feature {
         self.doc.text(id)
     }
 
-    fn sized(&mut self, columns: u16, rows: u16, _cx: &Cx) -> Vec<Effect> {
-        self.claude.sized(columns, rows);
-        Vec::new()
-    }
 }
 
 #[cfg(test)]

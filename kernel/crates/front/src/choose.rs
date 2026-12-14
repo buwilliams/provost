@@ -270,7 +270,7 @@ fn choose_at_product(front: &Front, call: &Call, n: u32) -> Result<Value, Refusa
     let product = call.product()?;
     let change = first["change"].as_u64().unwrap_or_default();
     let aside = numbers(&first, "aside");
-    let came_off = lines::after_aside(front, product, change, &aside, Vec::new(), false)?;
+    let came_off = lines::after_aside(front, product, change, &aside, Vec::new())?;
     if let Some(runner) = front.runner() {
         runner.wake(product, n, "chosen");
     }
@@ -451,7 +451,7 @@ fn choose_below(front: &Front, call: &Call, n: u32) -> Result<Value, Refusal> {
     let change = first["change"].as_u64().unwrap_or_default();
     front.end_processes(product, &texts(&first, "ended"));
     let aside = numbers(&first, "aside");
-    let came_off = lines::after_aside(front, product, change, &aside, Vec::new(), false)?;
+    let came_off = lines::after_aside(front, product, change, &aside, Vec::new())?;
     if let Some(runner) = front.runner() {
         runner.wake(product, base, "chosen");
     }
@@ -583,7 +583,7 @@ fn back_at_product(front: &Front, call: &Call, n: u32) -> Result<Value, Refusal>
         })?;
         front.end_processes(product, &texts(&dropped, "ended"));
     }
-    lines::after_aside(front, product, change, &numbers(&first, "aside"), Vec::new(), false)?;
+    lines::after_aside(front, product, change, &numbers(&first, "aside"), Vec::new())?;
     let mut brought = vec![before];
     brought.extend(numbers(&first, "brought_back"));
     if let Some(runner) = front.runner() {
@@ -797,7 +797,7 @@ pub(crate) fn task_parked(draft: &mut Draft, task: &Task) -> Result<(), Refusal>
 pub(crate) fn after_task_finished(front: &Front, product: &str, answer: &Value) {
     let Some(n) = answer["variation"]["line"].as_u64() else { return };
     let change = answer["change"].as_u64().unwrap_or_default();
-    if let Err(refusal) = lines::after_aside(front, product, change, &[n as u32], Vec::new(), false) {
+    if let Err(refusal) = lines::after_aside(front, product, change, &[n as u32], Vec::new()) {
         front.say(product, format!("line {n} is landed, and what was still running on it could not be ended: {refusal}"));
     }
 }
@@ -1045,7 +1045,7 @@ pub(crate) fn ready_to_check(store: &ProductStore, seen: &Seen) -> Result<Vec<Re
     let mut ready = Vec::new();
     let made_here = |line: &&Line| line.of.is_some() && line.state == LineState::Live && line.chosen.is_none() && line.made_from.as_ref().is_some_and(|from| from.line == seen.line);
     for line in seen.rows.lines.iter().filter(made_here) {
-        if seen.runs.iter().any(|run| run.line == line.n && run.unattended() && !run.ended()) {
+        if seen.runs.iter().any(|run| run.line == line.n && !run.ended()) {
             continue;
         }
         let rows = copy.rows(line.n)?;

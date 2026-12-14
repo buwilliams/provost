@@ -26,11 +26,9 @@ pub enum RouteName {
     Agents,
     EmergencyStop,
     Run,
-    Terminal,
     Leaving,
     Limits,
     Machines,
-    Terminals,
     Variations,
     Brought,
     NotFound,
@@ -38,7 +36,7 @@ pub enum RouteName {
 
 impl RouteName {
     /// Every page, in the order `router.ts` names them.
-    pub const ALL: [RouteName; 27] = [
+    pub const ALL: [RouteName; 25] = [
         RouteName::Products,
         RouteName::Product,
         RouteName::Outcome,
@@ -58,11 +56,9 @@ impl RouteName {
         RouteName::Agents,
         RouteName::EmergencyStop,
         RouteName::Run,
-        RouteName::Terminal,
         RouteName::Leaving,
         RouteName::Limits,
         RouteName::Machines,
-        RouteName::Terminals,
         RouteName::Variations,
         RouteName::Brought,
         RouteName::NotFound,
@@ -89,11 +85,9 @@ impl RouteName {
             RouteName::Agents => "agents",
             RouteName::EmergencyStop => "emergency-stop",
             RouteName::Run => "run",
-            RouteName::Terminal => "terminal",
             RouteName::Leaving => "leaving",
             RouteName::Limits => "limits",
             RouteName::Machines => "machines",
-            RouteName::Terminals => "terminals",
             RouteName::Variations => "variations",
             RouteName::Brought => "brought",
             RouteName::NotFound => "notfound",
@@ -126,7 +120,7 @@ const HANGING: [RouteName; 12] = [
     RouteName::Brought,
 ];
 const OF_A_THING: [RouteName; 2] = [RouteName::History, RouteName::Changed];
-const APART: [RouteName; 5] = [RouteName::Tokens, RouteName::Agents, RouteName::EmergencyStop, RouteName::Machines, RouteName::Terminals];
+const APART: [RouteName; 4] = [RouteName::Tokens, RouteName::Agents, RouteName::EmergencyStop, RouteName::Machines];
 
 /// Where he is: one of the HUD's addresses, read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -314,7 +308,6 @@ impl Place {
                     "f" => (RouteName::Feature, "FEA"),
                     "t" => (RouteName::Task, "TSK"),
                     "run" => (RouteName::Run, "RUN"),
-                    "terminal" => (RouteName::Terminal, "RUN"),
                     "needs" => (RouteName::Need, "ASK"),
                     _ => return route(RouteName::NotFound, product, None, None),
                 };
@@ -407,7 +400,6 @@ mod tests {
         assert_eq!(at("/agents"), (RouteName::Agents, None, None));
         assert_eq!(at("/emergency-stop"), (RouteName::EmergencyStop, None, None));
         assert_eq!(at("/machines"), (RouteName::Machines, None, None));
-        assert_eq!(at("/terminals"), (RouteName::Terminals, None, None));
         assert_eq!(at("/needs"), (RouteName::NotFound, None, None));
         assert_eq!(at("/p/lantern"), (RouteName::Product, some("lantern"), None));
         assert_eq!(at("/p/lantern/o/OUT-1"), (RouteName::Outcome, some("lantern"), some("OUT-1")));
@@ -416,7 +408,6 @@ mod tests {
         assert_eq!(at("/p/lantern/t/TSK-31?f=FEA-9"), (RouteName::Task, some("lantern"), some("TSK-31")));
         assert_eq!(at("/p/lantern/f/TSK-31"), (RouteName::NotFound, some("lantern"), None));
         assert_eq!(at("/p/lantern/run/RUN-12"), (RouteName::Run, some("lantern"), some("RUN-12")));
-        assert_eq!(at("/p/lantern/terminal/RUN-12"), (RouteName::Terminal, some("lantern"), some("RUN-12")));
         assert_eq!(at("/p/lantern/needs"), (RouteName::Needs, some("lantern"), None));
         assert_eq!(at("/p/lantern/needs/ASK-2"), (RouteName::Need, some("lantern"), some("ASK-2")));
         assert_eq!(at("/p/lantern/history?thing=FEA-9"), (RouteName::History, some("lantern"), some("FEA-9")));

@@ -1,5 +1,5 @@
 /* What needs him and what was done, as Sections (items 262, 263): Needs, one ask, What changed, History,
-   What Provost made of it, a run, the open sessions. Only what a Section's own card does not already give. */
+   What Provost made of it, a run. Only what a Section's own card does not already give. */
 
 /* a list of rows fills its Section's card edge to edge, as it filled its own card */
 .sec .secb:has(>ul.cl.chl:only-child){padding:2px 0}

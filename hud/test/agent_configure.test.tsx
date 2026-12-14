@@ -5,17 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Whole, sections } from "./draw_support";
 import type { AgentConfigured, Configure } from "../src/api";
 import { crumbsOf } from "../src/frame/crumbs";
-import { TopBar } from "../src/frame/TopBar";
 import { Drafts } from "../src/frame/Drafts";
 import { page as agents } from "../src/pages/Agents";
 import { page as configurePage, tabOf } from "../src/pages/Configure";
-import { sessionsWords } from "../src/pages/Leaving";
-import { endedWords } from "../src/pages/Terminal";
-import { AgentInView, OpenClaude, SessionRows, SessionsCard, agentName, sessionsOf } from "../src/parts/OpenClaude";
-import { costWords, endWords, stateWords } from "../src/parts/runs";
 import { parse } from "../src/router";
-import { CLAUDE_CODE, CODEX, LANTERN, PRODUCTS, T0, banner, frame } from "./frame_made_up";
-import { ended, run } from "./runs_made_up";
+import { CLAUDE_CODE, CODEX, LANTERN, PRODUCTS, banner, frame } from "./frame_made_up";
 import { kernelOf } from "./speak_made_up";
 import type { Called } from "./speak_made_up";
 
@@ -213,67 +207,5 @@ describe("Configure, the coding agent", () => {
   it("the breadcrumb names the tab", () => {
     const parts = crumbsOf(configure().frame, parse("/p/lantern/configure", "?tab=agent"));
     expect(parts.map((part) => part.label)).toEqual(["Products", "Lantern", "Settings", "Agent profiles"]);
-  });
-});
-
-describe("the tool, named as the frame names it", () => {
-  const within = (agent: typeof CODEX | null, children: preact.ComponentChildren) => render(<AgentInView.Provider value={agent}>{children}</AgentInView.Provider>, root);
-
-  it("Open … here says the Product's tool, and plain words where none is in view", () => {
-    within(CODEX, <OpenClaude product="lantern" line={null} />);
-    expect(text("button.openclaude")).toEqual(["Open Codex here"]);
-    expect(root.querySelector("button.openclaude")?.getAttribute("title")).toBe("The real Codex, in this page, in the working copy of this line");
-    within(CLAUDE_CODE, <OpenClaude product="lantern" line={null} />);
-    expect(text("button.openclaude")).toEqual(["Open Claude Code here"]);
-    within(null, <OpenClaude product="lantern" line={null} />);
-    expect(text("button.openclaude")).toEqual(["Open a coding agent here"]);
-    expect(root.textContent).not.toContain("Claude");
-    expect([agentName(CODEX), agentName(null), sessionsOf(CODEX), sessionsOf(null)]).toEqual(["Codex", "a coding agent", "Codex sessions", "coding agent sessions"]);
-  });
-
-  it("the sessions of a Product are named by its tool; a list over every Product names each row's tool", () => {
-    const rows = [run(10, { kind: "terminal", href: "/p/lantern/terminal/RUN-10", task: null, agent: CODEX })];
-    within(CODEX, <SessionsCard rows={rows} now={T0} zone="UTC" again={() => {}} />);
-    expect(text("h2")).toEqual(["Open Codex sessions"]);
-    within(null, <SessionRows rows={rows} now={T0} zone="UTC" again={() => {}} named />);
-    expect(text("td.wh small")).toEqual(["Lantern · Codex · line 1"]);
-  });
-
-  it("links to all coding agent sessions from the Products breadcrumb", async () => {
-    for (const path of [[PRODUCTS], [PRODUCTS, LANTERN]]) {
-      render(<TopBar frame={frame(path, { agent: CODEX })} live />, root);
-      root.querySelector<HTMLElement>('.jump summary')!.click();
-      await vi.waitFor(() => expect(text('.jump a[href="/terminals"]')).toEqual(["Coding agent sessions"]));
-      render(null, root);
-    }
-  });
-
-  it("a session's breadcrumb, Leaving's line and how a session ended say the tool", () => {
-    const at = parse("/p/lantern/terminal/RUN-12", "");
-    expect(crumbsOf(frame([PRODUCTS, LANTERN], { agent: CODEX }), at).at(-1)?.title).toBe("Codex");
-    expect(crumbsOf(frame([PRODUCTS, LANTERN], { agent: null }), at).at(-1)?.title).toBe("A coding agent, your own session");
-    expect(sessionsWords(0, 30, "Codex")).toBe("No Codex session of yours is open.");
-    expect(sessionsWords(2, 30, "Codex")).toBe("2 open Codex sessions. They are yours: their cost is not counted by run. Each is closed after 30 idle minutes.");
-    expect(endedWords("crashed", "Codex")).toBe("Codex crashed.");
-    expect(endedWords("not_signed_in", "Codex")).toBe("Codex is not signed in on this machine.");
-    expect(endedWords("not_signed_in", "Codex", true)).toBe("Codex said the limit of your plan's use is reached.");
-    expect(endedWords("halted", "Codex")).toBe("You ended it.");
-  });
-
-  it("not signed in names the run's tool, and an end at the plan's limit is said as that, not as signed out", () => {
-    expect(endWords("not_signed_in", null)).toBe("agent tool is not signed in on this machine");
-    const out = ended(5, "not_signed_in", { agent: CODEX });
-    expect(stateWords(out, T0, "UTC")).toBe("Failed · Codex is not signed in on this machine");
-    const limit = ended(6, "not_signed_in", { agent: CODEX, end: { how: "not_signed_in", turn: null, note: null, at_its_limit: true } });
-    expect(stateWords(limit, T0, "UTC")).toBe("Stopped · Codex reached your plan's usage limit");
-  });
-
-  it("a cost that is an estimate reads about; one not known reads not known; a counted one is as it was", () => {
-    expect(costWords(ended(5, "finished", { agent: CODEX, cost_cents: 42, cost_counted: true }))).toBe("about $0.42");
-    expect(costWords(ended(5, "halted", { agent: CODEX, cost_cents: null }))).toBe("not known");
-    expect(costWords(run(5, { agent: CODEX, cost_cents: null }))).toBe("");
-    expect(costWords(ended(5, "finished", { agent: CLAUDE_CODE, cost_cents: 42, cost_counted: true }))).toBe("$0.42");
-    expect(costWords(ended(5, "halted", { agent: CLAUDE_CODE, cost_cents: null }))).toBe("no cost counted");
-    expect(costWords(ended(5, "finished", { cost_cents: 42, cost_counted: true }))).toBe("$0.42");
   });
 });

@@ -6,7 +6,7 @@ use crate::place::Place;
 use serde_json::{Value, json};
 
 const TITLE: &str = "Emergency stop";
-const WARNING: &str = "Stop every Product, including idle Products? This ends all Runs and coding sessions. Resume each Product separately. DEV stays up and can still cost money.";
+const WARNING: &str = "Stop every Product, including idle Products? This ends all Runs. Resume each Product separately. DEV stays up and can still cost money.";
 const STOP: &str = "emergency-stop:confirm";
 
 #[derive(Default)]
@@ -57,9 +57,8 @@ impl Page for EmergencyStop {
             match answer {
                 Ok(answer) => {
                     let runs = answer.list("halted").len();
-                    let sessions = answer.list("terminals").len();
                     let devs = answer.i("devs_left_up");
-                    let mut result = format!("Work stopped. Runs stopped · {runs}. Coding sessions closed · {sessions}. Resume each Product separately.");
+                    let mut result = format!("Work stopped. Runs stopped · {runs}. Resume each Product separately.");
                     if devs > 0 {
                         result.push_str(&format!(" DEV environments still running · {devs}."));
                     }

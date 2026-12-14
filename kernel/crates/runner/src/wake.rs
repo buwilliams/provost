@@ -85,7 +85,7 @@ pub(crate) const KEPT_GOING: [&str; 2] = ["ready_work", "restart"];
 /// a line moved. Where the line owes nothing, such a cause starts no session: it would be paid for and end
 /// "nothing ready" (item 216). The next session's agent package carries the news in any case. The other
 /// causes bring their own work and start one whatever is owed: his words a turn handed on, his answer, a
-/// time a session asked for, what his terminal left, a refused call, a line he started or brought back.
+/// time a session asked for, a refused call, a line he started or brought back.
 pub(crate) const NEWS: [&str; 7] = ["his_word", "task_made", "run_ended", "taken_back", "brought_in", "machine_back", "moved"];
 
 /// One look: times asked for that have come, Tasks made, and the turns owed.
@@ -190,7 +190,7 @@ fn make_turn(runner: &Arc<Runner>, product: &str, line: u32, cause: &str, came_m
 pub(crate) fn after_end(runner: &Runner, product: &str, ended: &Run) {
     match ended.kind {
         // What follows a study or the run that formalizes is read from the rows at the loop's next look (`bring`).
-        RunKind::Terminal | RunKind::Study | RunKind::Formalize => {}
+        RunKind::Study | RunKind::Formalize => {}
         RunKind::Conversation => crate::talk::after_turn(runner, product, ended),
         RunKind::Worker => runner.pend(product, ended.line, "run_ended"),
         RunKind::Coordinating => {

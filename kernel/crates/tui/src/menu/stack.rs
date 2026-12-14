@@ -117,12 +117,12 @@ pub const NAME_MOST: u16 = 32;
 
 /// Line 1 in `width` columns, as its earlier names and its last: `Products > Lantern > ` and `FEA-9`. Too
 /// long, it is cut from the left (`… > Needs you > ASK-14`); the last name is never cut while the line can
-/// hold it, and `after` (a session's `· Ctrl+] leaves`) is never cut at all.
-pub fn line_one(names: &[String], after: &str, width: u16) -> (String, String) {
+/// hold it.
+pub fn line_one(names: &[String], width: u16) -> (String, String) {
     // A name is a few words: one that is a sentence (a row with no number of its own) is cut to its start.
     let short: Vec<String> = names.iter().map(|name| cut(name, NAME_MOST)).collect();
     let Some((last, earlier)) = short.split_last() else { return (String::new(), String::new()) };
-    let room = width.saturating_sub(wide(after));
+    let room = width;
     if wide(last) >= room {
         return (String::new(), cut(last, room));
     }
@@ -170,17 +170,12 @@ mod tests {
     #[test]
     fn line_one_is_cut_from_the_left_and_its_last_name_is_whole() {
         let way = names(&["Products", "Lantern", "Needs you", "ASK-14"]);
-        assert_eq!(line_one(&way, "", 45), ("Products > Lantern > Needs you > ".to_owned(), "ASK-14".to_owned()));
-        assert_eq!(line_one(&way, "", 32), ("… > Lantern > Needs you > ".to_owned(), "ASK-14".to_owned()));
-        assert_eq!(line_one(&way, "", 24), ("… > Needs you > ".to_owned(), "ASK-14".to_owned()));
-        assert_eq!(line_one(&way, "", 12), ("… > ".to_owned(), "ASK-14".to_owned()));
-        assert_eq!(line_one(&names(&["Products"]), "", 45), (String::new(), "Products".to_owned()));
-        let session = names(&["Products", "Lantern", "Runs and sessions", "RUN-31"]);
-        let (before, last) = line_one(&session, " · Ctrl+] leaves", 45);
-        assert_eq!(format!("{before}{last} · Ctrl+] leaves"), "… > RUN-31 · Ctrl+] leaves");
+        assert_eq!(line_one(&way, 45), ("Products > Lantern > Needs you > ".to_owned(), "ASK-14".to_owned()));
+        assert_eq!(line_one(&way, 32), ("… > Lantern > Needs you > ".to_owned(), "ASK-14".to_owned()));
+        assert_eq!(line_one(&way, 24), ("… > Needs you > ".to_owned(), "ASK-14".to_owned()));
+        assert_eq!(line_one(&way, 12), ("… > ".to_owned(), "ASK-14".to_owned()));
+        assert_eq!(line_one(&names(&["Products"]), 45), (String::new(), "Products".to_owned()));
         let long = names(&["Products", "Lantern", "Latest checks", "CHK-3 A week of saved pages is found again: passed"]);
-        assert_eq!(line_one(&long, "", 45), ("… > ".to_owned(), "CHK-3 A week of saved pages is …".to_owned()));
-        let (before, last) = line_one(&session, " · Ctrl+] leaves", 50);
-        assert_eq!(format!("{before}{last} · Ctrl+] leaves"), "… > Runs and sessions > RUN-31 · Ctrl+] leaves");
+        assert_eq!(line_one(&long, 45), ("… > ".to_owned(), "CHK-3 A week of saved pages is …".to_owned()));
     }
 }

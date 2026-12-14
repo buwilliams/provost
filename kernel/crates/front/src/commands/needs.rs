@@ -189,9 +189,9 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             assignments.push(Assignment { key: "Plan".into(), run: None, links: touches(&seen, None), state: "review".into(), assignee: Owner::User, scope: "Plan".into(), action: "Review the proposed plan.".into(), href: href.clone() });
         }
         assignments.extend(seen.assignments.iter().cloned());
-        if seen.runs.iter().any(|r| r.line == seen.line && !r.ended() && r.unattended()) {
+        if seen.runs.iter().any(|r| r.line == seen.line && !r.ended()) {
             let runs = front.run_rows(store, &seen)?;
-            for run in runs.rows(|r| r.line == seen.line && !r.ended() && r.unattended())? {
+            for run in runs.rows(|r| r.line == seen.line && !r.ended())? {
                 let action = match run.warning {
                     None => continue,
                     Some(crate::runs::RunWarning::NotHeard) => "Wait for the machine to reconnect and reconcile its work.",

@@ -36,9 +36,7 @@ pub fn run_row(world: &World, product: &str, run_kind: RunKind, at: Option<(&str
                 at: at.map(|(kind, id)| ThingRef { kind: kind.to_owned(), id: id.to_owned() }),
                 role: None,
                 woke: None,
-                of_run: None,
                 docs: Vec::new(),
-                session: None,
             };
             Ok(json!({ "id": make_run(draft, new)?.id }))
         })

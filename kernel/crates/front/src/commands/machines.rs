@@ -92,7 +92,7 @@ pub(crate) fn machine_rows(front: &Front, only: Option<&str>) -> Result<Vec<Mach
     }
     // Use the same confirmed holds as the Run list, including on remote machines.
     let mut runs: Vec<Run> = Vec::new();
-    for (product, run) in front.live_runs()?.into_iter().filter(|(product, run)| shown(product) && run.unattended()) {
+    for (product, run) in front.live_runs()?.into_iter().filter(|(product, _)| shown(product)) {
         let paused = front.read(&product, |store| {
             let seen = crate::frame::Seen::now(front, store, run.line)?;
             Ok(if run.state == RunState::Running {
@@ -273,7 +273,7 @@ impl Front {
                 Ok(json!({ "ended": ended }))
             })?;
             let ended: Vec<String> = serde_json::from_value(answer["ended"].clone()).map_err(Refusal::internal)?;
-            self.after_end(product, &ended, true);
+            self.after_end(product, &ended);
             lost.extend(ended);
         }
         Ok(lost)
@@ -284,7 +284,7 @@ impl Front {
     /// one ask, where none is open. Answers the runs ended.
     pub fn machine_lost(&self, product: &str, line: u32, machine: &MachineOwn) -> Result<Vec<Run>, Refusal> {
         let id = machine.id.clone();
-        let there = |run: &Run| run.line == line && run.unattended() && !run.ended() && run.machine.as_deref() == Some(id.as_str());
+        let there = |run: &Run| run.line == line && !run.ended() && run.machine.as_deref() == Some(id.as_str());
         let (runs_there, asked) = self.read(product, |store| {
             let copy = store.record().copy();
             let runs = copy.product_wide::<Run>(kind::RUN)?.into_iter().filter(|stored| there(&stored.value)).count();
@@ -324,7 +324,7 @@ impl Front {
         })?;
         let ended: Vec<Run> = serde_json::from_value(answer["ended"].clone()).map_err(Refusal::internal)?;
         let ids: Vec<String> = ended.iter().map(|run| run.id.clone()).collect();
-        self.after_end(product, &ids, false);
+        self.after_end(product, &ids);
         self.events().send(Event::Machines);
         Ok(ended)
     }

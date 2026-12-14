@@ -64,7 +64,7 @@ pub use provost_model::KERNEL_ROLES;
 /// that no two runs are in one copy at once: a run that works one Task on
 /// the kernel's own machine does. A Task the kernel made with a fixed role
 /// is worked in the line's copy, since what it starts there (a DEV on this
-/// machine) outlives the run; so are a line's turns, a study, and his terminal.
+/// machine) outlives the run; so are a line's turns and a study.
 pub fn works_apart(run: &Run, tasks: &[Task]) -> bool {
     let (RunKind::Worker, Some(id), None) = (run.kind, &run.task, &run.machine) else { return false };
     tasks.iter().find(|task| &task.id == id).is_none_or(|task| task.role.as_deref().is_none_or(|role| !KERNEL_ROLES.contains(&role)))
@@ -303,19 +303,15 @@ pub(crate) fn make(front: &Front, call: &Call) -> Result<Value, Refusal> {
 /// ended. Its open asks stay as they are: a line set aside is kept, and
 /// what needed him there needs him again when it is brought back (or is
 /// the main line again, where a choice is taken back). Answers the runs
-/// ended and whether a terminal was among them.
-fn quiet(draft: &mut Draft, note: &str) -> Result<(Vec<String>, bool), Refusal> {
+/// ended.
+fn quiet(draft: &mut Draft, note: &str) -> Result<Vec<String>, Refusal> {
     let on = draft.line;
     let mut ended = Vec::new();
-    let mut terminals = false;
     for run in draft.all::<Run>(kind::RUN)?.into_iter().filter(|run| run.line == on && !run.ended()) {
-        // His terminal is his own session: it is closed, as closing its window would.
-        let how = if run.kind == RunKind::Terminal { RunHow::Closed } else { RunHow::Halted };
-        terminals |= run.kind == RunKind::Terminal;
         // A Task its run was working is ready again: the work is kept for when the line is brought back.
-        ended.push(close_run(draft, run, how, Some(note.to_owned()), TaskAfter::Ready)?.id);
+        ended.push(close_run(draft, run, RunHow::Halted, Some(note.to_owned()), TaskAfter::Ready)?.id);
     }
-    Ok((ended, terminals))
+    Ok(ended)
 }
 
 /// Sets lines aside in the draft: each one's row, with when.
@@ -337,21 +333,20 @@ pub(crate) fn rows_aside(draft: &mut Draft, lines: &[Line], aside: &[u32]) -> Re
 /// told to end its process. The runner then pushes each line's working
 /// copy and removes it (`changed`), once the run that stops its DEV has
 /// ended. Answers the lines whose DEV came off.
-pub(crate) fn after_aside(front: &Front, product: &str, change: u64, others: &[u32], mut ended: Vec<String>, mut terminals: bool) -> Result<Vec<u32>, Refusal> {
+pub(crate) fn after_aside(front: &Front, product: &str, change: u64, others: &[u32], mut ended: Vec<String>) -> Result<Vec<u32>, Refusal> {
     let mut came_off = Vec::new();
     for line in others {
         let answer = front.kernel_change(product, *line, &LINE_ASIDE, format!("kernel:aside:{line}:{change}"), |draft| {
-            let (ended, terminals) = quiet(draft, "its line was set aside with the line it was made from")?;
+            let ended = quiet(draft, "its line was set aside with the line it was made from")?;
             let came_off = crate::devs::take_off(draft)?.was_on;
-            Ok(json!({ "ended": ended, "terminals": terminals, "came_off": came_off }))
+            Ok(json!({ "ended": ended, "came_off": came_off }))
         })?;
         ended.extend(answer["ended"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned));
-        terminals |= answer["terminals"].as_bool().unwrap_or(false);
         if answer["came_off"] == true {
             came_off.push(*line);
         }
     }
-    front.after_end(product, &ended, terminals);
+    front.after_end(product, &ended);
     if let Some(runner) = front.runner() {
         for run in &ended {
             runner.end(product, run, RunHow::Halted);
@@ -386,18 +381,18 @@ pub(crate) fn set_aside(front: &Front, call: &Call) -> Result<Value, Refusal> {
         }
         let aside: Vec<u32> = with_those_made_from(&lines, n).into_iter().filter(|other| lines.iter().any(|line| line.n == *other && line.state == LineState::Live)).collect();
         rows_aside(draft, &lines, &aside)?;
-        let (ended, terminals) = quiet(draft, "its line was set aside")?;
+        let ended = quiet(draft, "its line was set aside")?;
         // Its DEV comes off first: the stop is the one piece of work the line still does.
         let came_off = crate::devs::take_off(draft)?.was_on;
         let others: Vec<u32> = aside.into_iter().filter(|other| *other != n).collect();
-        Ok(json!({ "variation": n, "others": others, "ended": ended, "terminals": terminals, "came_off": came_off }))
+        Ok(json!({ "variation": n, "others": others, "ended": ended, "came_off": came_off }))
     })?;
     let product = call.product()?;
     let numbers = |field: &str| -> Vec<u32> { first[field].as_array().into_iter().flatten().filter_map(Value::as_u64).map(|n| n as u32).collect() };
     let ended: Vec<String> = first["ended"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
     let others = numbers("others");
     let change = first["change"].as_u64().unwrap_or_default();
-    let mut came_off = after_aside(front, product, change, &others, ended, first["terminals"].as_bool().unwrap_or(false))?;
+    let mut came_off = after_aside(front, product, change, &others, ended)?;
     if first["came_off"] == true {
         came_off.insert(0, n);
     }

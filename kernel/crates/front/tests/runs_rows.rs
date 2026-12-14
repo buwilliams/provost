@@ -18,7 +18,7 @@ use support::*;
 
 #[test]
 fn the_run_commands_are_built_and_the_list_is_within_its_limit() {
-    assert_eq!(commands().len(), 69);
+    assert_eq!(commands().len(), 67);
     assert!(commands().len() <= LIST_LIMIT);
     for name in ["run start", "run report", "turn end", "wake at", "halt", "pause", "resume", "limit", "move", "token", "runs", "run", "place"] {
         assert!(provost_front::command(name).unwrap().built, "{name} is built");
@@ -59,7 +59,7 @@ fn a_session_and_a_job_go_from_waiting_to_ended_and_their_tokens_die_with_them()
     assert_eq!(events.try_recv().unwrap(), Event::Run { product: PEBBLE.into(), run: "RUN-1".into(), seq: 0, moved: true });
     let at_work = row(&world, PEBBLE, "RUN-1");
     assert_eq!((&at_work["state"], &at_work["started_ms"], &at_work["paid_by"]), (&json!("running"), &json!(T0), &json!("sign_in")));
-    assert_eq!(at_work["can"], json!({ "halt": true, "open_session": false, "open_session_why": "live" }));
+    assert_eq!(at_work["can"], json!({ "halt": true }));
 
     // With its own token the session takes a Feature (item 192): the Feature is building, a pass over it is
     // open, and the answer hands over the Feature's agent package. No run is made for it.
@@ -493,7 +493,7 @@ fn runs_are_listed_newest_first_by_thing_kind_state_and_page() {
         assert!(list(json!({ "state": state })).0.is_empty());
     }
     assert_eq!(list(json!({ "kind": "coordinating" })).0, [turn.as_str()]);
-    assert_eq!(list(json!({ "kind": "terminal" })).0, Vec::<String>::new());
+    assert_eq!(list(json!({ "kind": "study" })).0, Vec::<String>::new());
     // A Feature's runs are the sessions with a pass over it; a job's, the run that works it.
     assert_eq!(list(json!({ "thing": "FEA-1" })).0, ["RUN-1"]);
     assert_eq!(list(json!({ "thing": land })).0, ["RUN-3"]);

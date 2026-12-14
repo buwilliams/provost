@@ -757,17 +757,13 @@ fn a_saved_profile_sets_the_command_and_model_without_changing_payment_or_other_
     assert_eq!(last(&walk), "Agent profiles");
     walk.sees("Current · Deep").sees("Deep · selected").sees("Payment · Subscription");
     walk.keys("<").sees(" 8 Agent profiles · Deep");
-    walk.keys("<").sees("c Codex").sees_no("Claude");
-    walk.open_item("Runs and sessions").sees("Your Codex sessions (0)").sees("c Codex");
-    walk.open_item("Your Codex sessions");
-    assert!(said(&walk).contains("No Codex session of yours is open here."), "{}", walk.text());
-    walk.keys("<<88").open_item("Codex").open_item("Use Codex");
+    walk.keys("8").open_item("Codex").open_item("Use Codex");
     let data = held(&world);
     assert_eq!(data["product"]["agent_model"], Value::Null);
     assert_eq!(data["agent"]["command"], "codex");
     assert_eq!(data["agent_profile"], "codex");
     walk.open_item("Claude Code").open_item("Use Claude Code").sees("Current · Claude Code");
-    walk.keys("<<").sees("c Claude");
+    walk.keys("<<").sees_no("c Claude");
 }
 
 #[test]

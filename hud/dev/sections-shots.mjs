@@ -194,7 +194,6 @@ const REST = [
   ["variations", P + "/variations?of=FEA-9", "Variations of FEA-9, side by side"],
   ["machines", "/machines", "Machines"],
   ["tokens", "/tokens", "Tokens"],
-  ["terminals", "/terminals", "Open coding agent sessions"],
 ];
 const WIDE = { sizes: [[1440, 900]], rails: ["folded"] };
 

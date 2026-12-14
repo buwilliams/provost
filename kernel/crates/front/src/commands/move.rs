@@ -86,7 +86,6 @@ fn move_line(front: &Front, call: &Call) -> Result<Value, Refusal> {
         draft.changed(kind::LINE, &n.to_string(), "machine", Some(was), Some(named.to_owned()));
         line.machine = to.clone();
         draft.put(kind::LINE, &n.to_string(), &line)?;
-        // His terminals open on the kernel's machine and stay as they are.
         let mut ended = Vec::new();
         for run in draft.all::<Run>(kind::RUN)?.into_iter().filter(|run| run.line == n && run.works_the_line() && !run.ended()) {
             let note = Some(format!("its line moved to {called}"));
@@ -98,7 +97,7 @@ fn move_line(front: &Front, call: &Call) -> Result<Value, Refusal> {
     })?;
     let product = call.product()?;
     let ended: Vec<String> = serde_json::from_value(answer["ended"].clone()).map_err(Refusal::internal)?;
-    front.after_end(product, &ended, false);
+    front.after_end(product, &ended);
     if let Some(runner) = front.runner() {
         for run in &ended {
             runner.end(product, run, RunHow::Halted);

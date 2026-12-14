@@ -8,7 +8,6 @@
 //! kernel's side of it.
 
 mod support;
-mod terminal_support;
 
 use provost_front::model::{Cents, FeatureStatus, RunHow, RunState};
 use provost_runner::adaptor::{Adaptor, ANTIGRAVITY, CLAUDE, CODEX};
@@ -17,7 +16,6 @@ use provost_runner::rates::{self, Tokens};
 use serde_json::{json, Value};
 use std::os::unix::fs::PermissionsExt;
 use support::*;
-use terminal_support::sign_in;
 
 /// He sets Pebble to Antigravity, started by the stand-in; and the runner has every row, Claude Code its default.
 fn on_antigravity(world: &mut World) {
@@ -347,87 +345,4 @@ fn where_no_rate_is_held_the_cost_is_not_known_nothing_is_counted_and_no_budget_
     let leaving = world.front.call(&provost_front::Caller::Owner, "leaving", json!({ "product": PEBBLE }), None, None).unwrap();
     assert_eq!(leaving["room"]["nearest_cap"]["room_cents"], json!(60), "nothing was counted against the budget: {}", leaving["room"]);
     assert_eq!(world.feature("FEA-1").status, FeatureStatus::Done);
-}
-
-/// His terminal on a Product set to Antigravity: a run's session opened by the number the tool made; a
-/// session begun fresh in a terminal, whose number the kernel never sees, opened again as the tool's
-/// newest in that folder. Each has Provost's file in its folder while it is open, and not after.
-#[test]
-fn an_antigravity_session_he_drives_is_opened_by_the_tools_number_and_a_fresh_one_reopened_as_the_newest_in_its_folder() {
-    let mut world = world();
-    pebble(&world, &[]);
-    on_antigravity(&mut world);
-    let him = sign_in(&world);
-    let run = world.start_session();
-    let ended = world.ended(&run);
-    let number = ended.tool_session.clone().expect("the number the tool made");
-    let copy = world.working_copy();
-    let shown = copy.display().to_string();
-
-    // He opens that run's session: Antigravity, resumed by its own number, handed its first prompt, with no word of permissions.
-    let opened = him.open(json!({ "product": PEBBLE, "run": run, "cols": 200, "rows": 24 }));
-    let taken = opened["terminal"]["id"].as_str().unwrap().to_owned();
-    assert_eq!((&opened["terminal"]["of_run"], &opened["terminal"]["agent"]["shown"]), (&json!(run), &json!("Antigravity")));
-    let mut watch = him.watch(&taken);
-    watch.until_text(&format!("stand-in agent: session {number} in {shown}"));
-    watch.until_text(&format!("arguments: --conversation {number} --prompt-interactive # A session he drives himself"));
-    watch.until_text("resumed");
-    watch.until_text("first prompt taken: # A session he drives himself");
-    watch.until_text("connection file: names this session's token");
-    assert!(!watch.text().contains(&ended.session) && !watch.text().contains("--dangerously"), "{}", watch.text());
-    assert_eq!(std::fs::metadata(connection_file(&copy)).unwrap().permissions().mode() & 0o777, 0o600);
-    him.keys(&taken, b"skip it twice\r");
-    watch.until_text("you typed: skip it twice");
-    world.owner("halt", json!({ "product": PEBBLE, "run": taken })).unwrap();
-    world.ended(&taken);
-    world.wait("the file to be gone with his session", || !copy.join(".agents").exists());
-
-    // A terminal of his own, begun fresh: begun with its first prompt, in the line's copy.
-    let fresh = him.open(json!({ "product": PEBBLE, "cols": 200, "rows": 24 }))["terminal"]["id"].as_str().unwrap().to_owned();
-    let mut watch = him.watch(&fresh);
-    watch.until_text("arguments: --prompt-interactive # A session he drives himself");
-    watch.until_text("connection file: names this session's token");
-    let row = world.run(&fresh);
-    assert_eq!((row.agent.as_deref(), row.tool_session), (Some("antigravity"), None), "a session he drives tells the kernel no number");
-    world.owner("halt", json!({ "product": PEBBLE, "run": fresh })).unwrap();
-    world.ended(&fresh);
-
-    // Opened again by its run: on Antigravity, with no number to name, the newest in that folder.
-    let again = him.open(json!({ "product": PEBBLE, "run": fresh, "cols": 200, "rows": 24 }))["terminal"]["id"].as_str().unwrap().to_owned();
-    let mut watch = him.watch(&again);
-    watch.until_text("arguments: --continue --prompt-interactive # A session he drives himself");
-    watch.until_text("stand-in agent: session the newest in this folder");
-}
-
-/// A line's working copy is shared by its sessions and his terminal. While both are there the file is the
-/// newest one's; when his terminal ends first, the session still at work has its own file again, and the
-/// file goes only with the last of them.
-#[test]
-fn a_session_and_his_terminal_in_one_folder_each_keep_the_file_until_the_last_of_them_has_ended() {
-    let mut world = world();
-    pebble(&world, &["fake: busy 30"]);
-    on_antigravity(&mut world);
-    let him = sign_in(&world);
-    let run = world.start_session();
-    world.wait("its command in flight", || world.row(&run)["in_flight"] == "run_command: sleep 30");
-    let copy = world.working_copy();
-    let bearer = |copy: &std::path::Path| serde_json::from_str::<Value>(&std::fs::read_to_string(connection_file(copy)).unwrap_or_default()).ok().and_then(|file| file["mcpServers"]["provost"]["headers"]["Authorization"].as_str().map(str::to_owned));
-    let sessions = bearer(&copy).expect("the session's file");
-
-    let fresh = him.open(json!({ "product": PEBBLE, "cols": 200, "rows": 24 }))["terminal"]["id"].as_str().unwrap().to_owned();
-    let mut watch = him.watch(&fresh);
-    watch.until_text("connection file: names this session's token");
-    let his = bearer(&copy).expect("his terminal's file");
-    assert_ne!(his, sessions, "the newest session's token");
-
-    // His terminal ends first: the file is the session's own again, and git still does not see it.
-    world.owner("halt", json!({ "product": PEBBLE, "run": fresh })).unwrap();
-    world.ended(&fresh);
-    world.wait("the session's own file again", || bearer(&copy).as_deref() == Some(sessions.as_str()));
-    assert_eq!(std::fs::metadata(connection_file(&copy)).unwrap().permissions().mode() & 0o777, 0o600);
-    assert_eq!(git(&copy, &["status", "--porcelain", "--", ".agents"]), "");
-
-    // The last of them ends: the file goes, and the folder made for it.
-    world.owner("pause", json!({ "product": PEBBLE })).unwrap();
-    world.wait("the file to be gone with the last session", || !copy.join(".agents").exists());
 }

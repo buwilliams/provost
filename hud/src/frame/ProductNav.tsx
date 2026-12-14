@@ -40,7 +40,7 @@ export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?
           : (key === "task" || key === "tasks") && route.name !== "feature" ? "Tasks"
           : ["feature", "features", "tasks"].includes(key || "")
             ? "Features"
-            : ["runs", "run", "terminal", "leaving"].includes(key || "")
+            : ["runs", "run", "leaving"].includes(key || "")
               ? "Runs"
               : ["history", "changed", "outside", "report"].includes(key || "")
                 ? "Activity"

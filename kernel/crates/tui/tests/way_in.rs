@@ -39,12 +39,12 @@ fn he_signs_in_with_his_password_and_a_wrong_one_is_said() {
 fn sign_out_asks_first_and_leaves_him_at_the_sign_in() {
     let world = support::lantern();
     let mut walk = world.phone();
-    walk.keys("97").holds();
+    walk.keys("96").holds();
     walk.sees(" 1 Yes, sign out").sees(" 2 No");
     assert!(!walk.app.at_sign_in());
     walk.keys("2");
     assert_eq!(walk.way(), ["Products", "More"]);
-    walk.keys("71");
+    walk.keys("61");
     assert!(walk.app.at_sign_in());
     walk.sees(words::sign::TITLE);
     // The session is ended at the kernel, not only forgotten here.
@@ -121,7 +121,7 @@ fn started_by_the_program_he_is_in_with_nothing_to_type_and_the_first_screen_tel
     walk.holds().sees(&format!("Web {}", world.origin)).sees(" 2 Lantern").sees_no("no password yet");
     assert_eq!(walk.links(), [world.origin.as_str()]);
     // "Sign out" is not shown: he did not sign in.
-    walk.keys("9").sees(" 4 Tokens").sees_no("Sign out");
+    walk.keys("9").sees(" 3 Tokens").sees_no("Sign out");
 }
 
 #[test]
@@ -169,14 +169,12 @@ fn with_work_running_he_is_asked_first_and_each_of_the_three_answers_is_taken() 
     let world = support::lantern();
     let leaving = |answer: &str| {
         let played = Played::of(&world, Role::Starter, true);
-        *played.running.lock().unwrap() = Running { agents: 2, sessions: 1 };
+        *played.running.lock().unwrap() = Running { agents: 2 };
         let mut walk = played.walk(Walk::PHONE);
         walk.keys("2q").holds();
         assert!(!walk.app.quit, "nothing closes before he answers");
         assert_eq!(walk.line_one(), "Products > Lantern > Leave");
-        walk.sees("2 agents are working, and 1 coding agent").sees("session is open.");
-        // What the stop does to a session of his is said: it is ended, and is not opened again.
-        assert!(walk.lines().join(" ").contains("Stopping ends a coding agent session: it is not opened again at the next start."), "{}", walk.text());
+        walk.sees("2 agents are working.");
         walk.sees(" 1 Stop the work and leave").sees("   it goes on at the next start").sees(" 2 Keep Provost running in the background").sees(" 3 Stay");
         assert_eq!(walk.keys_line(), "1-3 choose · Esc stay");
         walk.keys(answer);
@@ -187,7 +185,7 @@ fn with_work_running_he_is_asked_first_and_each_of_the_three_answers_is_taken() 
     // A newer Provost that is ready is said where he decides whether to stop this one (item 252).
     world.front.set_update_ready("0.2.0");
     let played = Played::of(&world, Role::Starter, true);
-    *played.running.lock().unwrap() = Running { agents: 2, sessions: 0 };
+    *played.running.lock().unwrap() = Running { agents: 2 };
     let mut walk = played.walk(Walk::PHONE);
     // The one that started Provost: its first screen says to quit and start again, which takes the new one up.
     walk.holds();
@@ -216,7 +214,7 @@ fn with_work_running_he_is_asked_first_and_each_of_the_three_answers_is_taken() 
 fn a_tui_that_joined_leaves_at_once_and_asks_nothing_and_one_taking_the_place_says_since_when() {
     let world = support::lantern();
     let played = Played::of(&world, Role::Joined, true);
-    *played.running.lock().unwrap() = Running { agents: 2, sessions: 0 };
+    *played.running.lock().unwrap() = Running { agents: 2 };
     let mut walk = played.walk(Walk::PHONE);
     walk.keys("q");
     assert_eq!((walk.app.quit, walk.app.ended), (true, Some(Ended::Joined)));

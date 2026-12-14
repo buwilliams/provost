@@ -12,8 +12,6 @@
 //   curl -X POST ":8792/dev/update?version=0.2.0"   a newer Provost is ready: every frame carries `update` (no version: none is). FAKE_UPDATE=0.2.0 starts so
 //   curl -X POST ":8792/dev/bars?product=lantern&line=1&main=pass&dev=red&prod=none"   where a line's three bars stand (the Deploy tab): each pass, red or none
 //       (&silent=1: Lantern's DEV has not answered; &beside=main: it is worked on a branch beside the repository's own main)
-//   curl -X POST ":8792/dev/signin?old=1"   his sign-in becomes too old for a terminal (old=0: fresh again)
-//   A terminal here is a stand-in: it echoes what is typed and runs no program.
 //   Speaking: `say` keeps the words and, FAKE_REPLY_MS later (600), a made-up turn answers them. What it answers
 //   follows the words: "From now on ..." stands; "Make it due 2026-03-20." at a Release changes its date; a line
 //   ending in "?" gets a reply only; "Feedback from ..." is from outside; "fake: offer" offers a button that is
@@ -221,7 +219,7 @@ function loopFigure(p, loop) {
   return { ...loop, feature: loop.feature ?? null, tasks_made: made, convergence: made - (before ? madeIn(p, before.id).length : 0) };
 }
 /** The run that has a pass open over a Feature on a line: the line's session, with an agent at it. */
-const atWorkOn = (p, feature, line = 1) => p.runs.filter((r) => unattended(r) && going(r) && r.line === line && (r.features ?? []).includes(feature));
+const atWorkOn = (p, feature, line = 1) => p.runs.filter((r) => going(r) && r.line === line && (r.features ?? []).includes(feature));
 
 const featureRow = (p, row) => ({ ...withHref(p, counted(p, row)), variations: variationsOf(p, row.id, mainLine(p)) });
 // A cap is on the whole spend: the row carries it from the Release's own cost term.
@@ -328,12 +326,11 @@ function docRef(p, name) {
 
 // ---- runs ----
 
-const unattended = (r) => r.kind !== "terminal";
 const going = (r) => ["waiting", "running", "paused"].includes(r.state);
-const paused = (p, r) => going(r) && unattended(r) && r.kind !== "conversation" && p.work.hold === "paused" && (r.state === "waiting" || r.machine.here);
+const paused = (p, r) => going(r) && r.kind !== "conversation" && p.work.hold === "paused" && (r.state === "waiting" || r.machine.here);
 const numberOf = (r) => Number(r.id.split("-")[1]);
 
-/** A run's row as the contract gives it: its Product, its address, the Features a session has an agent at, the job it works, or the thing a terminal was opened at. */
+/** A run's row as the contract gives it: its Product, its address, the Features a session has an agent at, the job it works. */
 function runRow(p, r) {
   const link = (id) => {
     if (!id) return null;
@@ -341,12 +338,12 @@ function runRow(p, r) {
     return { id, name: find(p, list, id).name, href: hrefOf(p, id) + (r.line > 1 ? "?v=" + r.line : "") };
   };
   return {
-    // The model the tool named when it started; none before that, and none for a terminal.
-    model: r.started_ms !== null && r.kind !== "terminal" ? "claude-made-up-1" : null,
+    // The model the tool named when it started; none before that.
+    model: r.started_ms !== null ? "claude-made-up-1" : null,
     ...r,
     ...(paused(p, r) ? { state: "paused", waiting_for: "pause", warning: undefined } : {}),
     product: { id: p.product.id, name: p.product.name, href: hrefOf(p) },
-    href: hrefOf(p) + (r.kind === "terminal" ? "/terminal/" : "/run/") + r.id,
+    href: hrefOf(p) + "/run/" + r.id,
     task: link(r.task),
     at: link(r.at),
     // A session's Features are those it has a pass open over; one that ended has none.
@@ -356,7 +353,7 @@ function runRow(p, r) {
 
 /** Work as it stands, counted in Features: the counts follow the rows; the rest is as the fixture or his commands left it. */
 function workOf(p) {
-  const mine = p.runs.filter((r) => unattended(r) && r.line === 1);
+  const mine = p.runs.filter((r) => r.line === 1);
   // A pause holds the work in place. It is counted separately from queued Runs.
   const active = mine.filter((r) => !paused(p, r));
   const left = p.features.filter((f) => f.status === "planned" || f.status === "building");
@@ -436,7 +433,7 @@ function runs(query) {
   const before = query.get("before") ? Number(query.get("before").split("-")[1]) : Infinity;
   if (thing && !id) throw new Refusal(400, "invalid", "\"thing\" goes with one Product: which Product?", { field: "thing" });
   // As the kernel has it: the runs of a Feature are the sessions that had a pass over it, the runs that work a job
-  // recorded on it and the terminals opened at it; of an Outcome or a Release, those of its Features and their Tasks.
+  // recorded on it; of an Outcome or a Release, those of its Features and their Tasks.
   const there = thing ? thereOf(from[0], thing) : null;
   const atThing = (r) => there === null || there.includes(r.task) || there.includes(r.at) || (r.features ?? []).some((f) => there.includes(f));
   const rows = from
@@ -477,7 +474,7 @@ function run(query) {
   const own7 = r.id === "RUN-7";
   const commit = query.get("commit");
   if (commit && !(own7 && detail.diffs[commit])) throw new Refusal(404, "not_found", "That run made no commit " + commit + ".");
-  const told = r.kind === "terminal" || r.started_ms === null ? null : own7 ? detail.package : { ...detail.package, sent_ms: r.started_ms, bytes: 64, text: "# A made-up package for " + r.id + "\n\nThe stand-in keeps one whole agent package only: RUN-7's.", made_of: { task: r.task ?? null, docs: [], words: [], on_dev: false } };
+  const told = r.started_ms === null ? null : own7 ? detail.package : { ...detail.package, sent_ms: r.started_ms, bytes: 64, text: "# A made-up package for " + r.id + "\n\nThe stand-in keeps one whole agent package only: RUN-7's.", made_of: { task: r.task ?? null, docs: [], words: [], on_dev: false } };
   return {
     frame: r.task ? place(new URLSearchParams({ product: p.product.id, thing: r.task })).frame : frame(p),
     run: runRow(p, r),
@@ -488,7 +485,7 @@ function run(query) {
     events_more: rest.length > limit,
     commits: own7 ? detail.commits : [],
     checks: own7 ? detail.checks : [],
-    dev: r.kind === "terminal" ? null : detail.dev,
+    dev: detail.dev,
     diff: commit ? { commit, ...detail.diffs[commit] } : null,
   };
 }
@@ -525,17 +522,16 @@ function leaving(query) {
   const p = productOf(query.get("product"));
   const work = workOf(p);
   const live = p.runs.filter(going);
-  const verdict = leavingForced ?? (work.hold !== "none" || live.filter(unattended).length === 0 ? "nothing_runs" : p.limits.stretch ? "runs_within_limits" : "runs_without_limit");
+  const verdict = leavingForced ?? (work.hold !== "none" || live.length === 0 ? "nothing_runs" : p.limits.stretch ? "runs_within_limits" : "runs_without_limit");
   const said = leavingFixture[verdict];
   const worked = (f) => f.status === "planned" || f.status === "building";
   return {
     frame: frame(p),
     ...said,
     work,
-    goes_on: work.hold === "halted" ? [] : live.filter(unattended).map((r) => runRow(p, r)),
+    goes_on: work.hold === "halted" ? [] : live.map((r) => runRow(p, r)),
     // What is next: the Features planned or building that no agent is at work on.
     ready: p.features.filter((f) => worked(f) && atWorkOn(p, f.id).length === 0).slice(0, 5).map((f) => ({ id: f.id, name: f.name, href: hrefOf(p, f.id) })),
-    terminals: live.filter((r) => !unattended(r)).map((r) => runRow(p, r)),
     thrashing: thrashingOf(p),
     // The budgets written in the fixture are Lantern's; another made-up Product has none.
     room: p.product.id === "lantern" ? said.room : { nearest_cap: null },
@@ -639,8 +635,6 @@ const TOOLS = [
       "Codex's own sign-in pays here. Where that is your plan, the plan's own limit bounds what is spent.",
       "Codex tells its usage only when a session ends, so a stop at a budget or at your limit lands then: the overrun can be a whole session.",
       "A Feature being built by Codex's helpers is unseen: the stream shows only that the session waits for them.",
-      "Codex asks once for each folder whether to trust it, and saves the answer in its own settings. A terminal may stop at that question, which is yours to answer.",
-      "A terminal session begun fresh is reopened with `codex resume --last` in its folder, which can pick the wrong one where two sessions share a folder.",
       "Codex runs with its sandbox and its approvals off (`--dangerously-bypass-approvals-and-sandbox`): it refuses nothing. Claude Code's auto mode still refuses some things.",
     ],
     cost_about: true,
@@ -975,7 +969,7 @@ function placeOn(p, query, view) {
   const featureRow = (q, r) => ({ ...withHref(q, counted(q, r)), variations: variationsOf(q, r.id, view) });
   if (!thing) {
     const { paused, halted, ...about } = p.product;
-    const mine = p.runs.filter((r) => unattended(r) && r.line === 1);
+    const mine = p.runs.filter((r) => r.line === 1);
     return {
       frame: frame(p, [], "product", view),
       stop: "product",
@@ -988,7 +982,6 @@ function placeOn(p, query, view) {
         doc: docRef(p, "vision.md"),
         work: workOf(p),
         runs: [...mine.filter(going), ...mine.filter((r) => !going(r)).slice(0, 5)].map((r) => runRow(p, r)),
-        terminals: p.runs.filter((r) => !unattended(r) && going(r)).map((r) => runRow(p, r)),
         bring: bringOf(p),
       },
     };
@@ -1398,8 +1391,8 @@ function say(body, from = "hud") {
   const run = {
     id: "RUN-" + (Math.max(0, ...p.runs.map(numberOf)) + 1), kind: "conversation", line: body.line ?? 1, task: null, at: null, role: null,
     machine: { id: "here", name: "this machine", here: true }, state: "running", waiting_for: null, made_ms: own.now_ms, started_ms: own.now_ms, ended_ms: null, last_heard_ms: own.now_ms,
-    in_flight: null, attempts: 1, woke: null, end: null, cost_cents: 0, cost_counted: true, paid_by: "sign_in", session, of_run: null, held_by: null,
-    can: { halt: true, open_session: false, open_session_why: "live" },
+    in_flight: null, attempts: 1, woke: null, end: null, cost_cents: 0, cost_counted: true, paid_by: "sign_in", session,
+    can: { halt: true },
   };
   p.runs.unshift(run);
   const kept = { id, line: body.line ?? 1, text, delivery: body.delivery, view_run: body.view_run, thrashing: body.thrashing, said_ms: own.now_ms, from, level, at, ask: body.ask ?? null, pointed: body.pointed ?? null, outside: body.outside === true, taken_back_ms: null, turn: { state: "working", run: run.id }, replies: [], file };
@@ -2110,14 +2103,14 @@ function bringRun(p, kind, state) {
   p.runs.push({
     id, kind, line: 1, task: null, at: null, role: kind, machine: { id: "here", name: "this machine", here: true }, state, waiting_for: null,
     made_ms: own.now_ms, started_ms: own.now_ms, ended_ms: null, last_heard_ms: own.now_ms, in_flight: null, attempts: 1, woke: null, end: null,
-    cost_cents: 0, cost_counted: true, paid_by: "sign_in", session: randomUUID(), of_run: null, held_by: null,
-    can: { halt: true, open_session: false, open_session_why: null },
+    cost_cents: 0, cost_counted: true, paid_by: "sign_in", session: randomUUID(),
+    can: { halt: true },
   });
   return id;
 }
 function endBringRun(p, id) {
   const r = p.runs.find((row) => row.id === id);
-  if (r && going(r)) Object.assign(r, { state: "finished", ended_ms: own.now_ms, end: { how: "finished", turn: null, note: null }, can: { halt: false, open_session: true, open_session_why: null } });
+  if (r && going(r)) Object.assign(r, { state: "finished", ended_ms: own.now_ms, end: { how: "finished", turn: null, note: null }, can: { halt: false } });
 }
 
 /** The Features a resume would start, by their Release; last, those in no Release. */
@@ -2591,15 +2584,13 @@ function endRun(p, r, how, note = null) {
   r.in_flight = null;
   r.ended_ms = own.now_ms;
   r.end = { how, turn: null, note };
-  r.can = { halt: false, open_session: r.started_ms !== null && unattended(r), open_session_why: r.started_ms === null ? "never_started" : null };
-  if (r.kind === "terminal") terminalEnded(p, r, how);
+  r.can = { halt: false };
   send("run", { product: p.product.id, run: r.id, seq: eventsOf(r).length, moved: true });
 }
 
 function halt(body) {
   const from = body.product ? [productOf(body.product)] : [...products.values()];
   const halted = [];
-  const terminals = [];
   const parked = [];
   for (const p of from) {
     let rows = p.runs.filter(going);
@@ -2613,7 +2604,7 @@ function halt(body) {
       const under = (task) => task.id === body.under || task.features.some((f) => f === body.under || [find(p, "features", f).outcome, find(p, "features", f).release].includes(body.under));
       const at = p.features.filter((f) => f.status === "building" && [f.id, f.outcome, f.release].includes(body.under) && allPasses(p).some((l) => l.feature === f.id && l.landed_ms === null && l.run && rows.some((r) => r.id === l.run)));
       const sessions = at.flatMap((f) => allPasses(p).filter((l) => l.feature === f.id && l.landed_ms === null).map((l) => l.run));
-      rows = rows.filter((r) => unattended(r) && ((r.task && under(find(p, "tasks", r.task))) || sessions.includes(r.id)));
+      rows = rows.filter((r) => ((r.task && under(find(p, "tasks", r.task))) || sessions.includes(r.id)));
       for (const f of at) {
         f.status = "parked";
         parked.push(f.id);
@@ -2621,7 +2612,7 @@ function halt(body) {
     }
     for (const r of rows) {
       endRun(p, r, "halted");
-      (unattended(r) ? halted : terminals).push(r.id);
+      halted.push(r.id);
     }
     const whole = !body.run && !body.under;
     if (whole) {
@@ -2631,8 +2622,7 @@ function halt(body) {
     }
     if (rows.length > 0 || whole) wrote(p, "halt", rows.map((r) => ({ kind: "run", id: r.id, name: null, href: runRow(p, r).href })));
   }
-  if (terminals.length > 0) send("terminals", {});
-  return { halted, terminals, ...(parked.length > 0 ? { parked } : {}), held: !body.run && !body.under, devs_left_up: 0 };
+  return { halted, ...(parked.length > 0 ? { parked } : {}), held: !body.run && !body.under, devs_left_up: 0 };
 }
 
 function pause(body) {
@@ -2695,169 +2685,10 @@ function move(body) {
   const line = body.line ?? 1;
   for (const m of machines) m.lines = m.lines.filter((l) => !(l.product === p.product.id && l.line === line));
   to.lines.push({ product: p.product.id, product_name: p.product.name, line, href: hrefOf(p) + (line > 1 ? "?v=" + line : "") });
-  for (const r of p.runs.filter((row) => going(row) && unattended(row) && row.line === line)) endRun(p, r, "halted", "its line was moved to " + to.name);
+  for (const r of p.runs.filter((row) => going(row) && row.line === line)) endRun(p, r, "halted", "its line was moved to " + to.name);
   if (line === 1) p.work = { ...p.work, machine: { id: to.id, name: to.name, here: to.here, state: to.state } };
   send("machines", {});
   return { change: wrote(p, "move", []) };
-}
-
-// ---- his terminals: a stand-in that echoes what is typed; no program is run and nothing typed is kept past its echo ----
-
-const TERMINAL_SIGNIN_MINUTES = 720;
-const SCREEN_MOST = 256 * 1024;
-const KEYS_MOST = 64 * 1024;
-const PROMPT = "\u276f ";
-const terminals = new Map(); // "<product>/<run>" -> { held: Buffer, cols, rows, streams: Set }
-let signInOld = false;
-
-function freshSignIn() {
-  if (signInOld) throw new Refusal(403, "sign_in_again", "A terminal needs a sign-in from the last 12 hours.", { minutes: TERMINAL_SIGNIN_MINUTES });
-}
-
-function terminalOf(p, r) {
-  const key = p.product.id + "/" + r.id;
-  if (!terminals.has(key)) {
-    const greeting = "Claude Code is not here: this is a stand-in that echoes what you type. No model is called.\r\n" + PROMPT;
-    terminals.set(key, { held: Buffer.from(greeting, "utf8"), cols: 80, rows: 24, streams: new Set() });
-  }
-  return terminals.get(key);
-}
-
-function topOf(p, r) {
-  return {
-    working_copy: "/srv/provost/work/" + p.product.id + "/line-" + r.line,
-    line: r.line,
-    branch: r.line === 1 ? "main" : "provost/line-" + r.line,
-    pushed_only: !r.machine.here,
-    runs_at_work: p.runs.filter((row) => unattended(row) && row.line === r.line && row.state === "running").map((row) => row.id),
-    of_run: r.of_run,
-    idle_minutes: 30,
-    deploy_soon: false,
-  };
-}
-
-function sse(res, event, data) {
-  res.write("event: " + event + "\ndata: " + JSON.stringify(data) + "\n\n");
-}
-
-/** Bytes from the stand-in "program" to every open page of that terminal, in two events when a character can be cut in two. */
-function terminalSays(t, bytes) {
-  t.held = Buffer.concat([t.held, bytes]).subarray(-SCREEN_MOST);
-  const lead = bytes.findIndex((b) => b >= 0xc0);
-  const parts = lead >= 0 && lead + 1 < bytes.length ? [bytes.subarray(0, lead + 1), bytes.subarray(lead + 1)] : [bytes];
-  for (const stream of t.streams) for (const part of parts) sse(stream, "out", { data: part.toString("base64") });
-}
-
-function terminalOpen(body) {
-  freshSignIn();
-  const p = productOf(body.product);
-  for (const field of ["cols", "rows"]) {
-    if (!Number.isInteger(body[field]) || body[field] < 1 || body[field] > 1000) throw new Refusal(400, "invalid", field + " is a whole number above 0.", { field });
-  }
-  let of = null;
-  let at = body.at ?? null;
-  let session = randomUUID();
-  if (body.run) {
-    const from = findRun(p, body.run);
-    const holder = from.kind === "terminal" && going(from) ? from : p.runs.find((row) => going(row) && row.kind === "terminal" && row.of_run === from.id);
-    if (holder) return { terminal: runRow(p, holder), existing: true };
-    if (going(from)) throw new Refusal(400, "invalid", from.id + " is still going. Stop it first, then open its session.", { field: "run", reason: "live" });
-    if (!from.machine.here) throw new Refusal(400, "invalid", from.id + " worked on " + from.machine.name + "; its session is there.", { field: "run", reason: "elsewhere" });
-    if (from.started_ms === null) throw new Refusal(400, "invalid", from.id + " never started, so it has no session.", { field: "run", reason: "never_started" });
-    // A terminal of his that ended is opened again as it was; a run's own session is held while the terminal is open.
-    of = from.kind === "terminal" ? from.of_run : from.id;
-    at = from.kind === "terminal" ? from.at : from.task;
-    session = from.session;
-  } else if (at) {
-    const list = { FEA: "features", TSK: "tasks" }[String(at).split("-")[0]];
-    if (!list) throw new Refusal(400, "invalid", "at names a Feature or a Task.", { field: "at" });
-    find(p, list, at);
-  }
-  const id = "RUN-" + (Math.max(0, ...p.runs.map(numberOf)) + 1);
-  const r = {
-    id, kind: "terminal", line: body.line ?? 1, task: null, at, role: null,
-    machine: { id: "here", name: "this machine", here: true },
-    state: "running", waiting_for: null, made_ms: own.now_ms, started_ms: own.now_ms, ended_ms: null, last_heard_ms: own.now_ms,
-    in_flight: null, attempts: 1, woke: null, end: null, cost_cents: null, cost_counted: false,
-    paid_by: "sign_in", session, of_run: of, held_by: null,
-    can: { halt: true, open_session: false, open_session_why: "live" },
-  };
-  p.runs.unshift(r);
-  if (of) {
-    const held = findRun(p, of);
-    held.held_by = id;
-    held.can = { ...held.can, open_session: false, open_session_why: "held" };
-  }
-  const t = terminalOf(p, r);
-  t.cols = body.cols;
-  t.rows = body.rows;
-  wrote(p, "terminal open", [{ kind: "run", id, name: null, href: runRow(p, r).href }]);
-  send("terminals", {});
-  return { terminal: runRow(p, r), existing: false };
-}
-
-function terminalType(body) {
-  freshSignIn();
-  const p = productOf(body.product);
-  const r = findRun(p, body.run);
-  if (r.kind !== "terminal") throw new Refusal(404, "not_found", r.id + " is not a terminal.");
-  if (!going(r)) throw new Refusal(400, "invalid", "That session has ended.", { field: "run", reason: "ended" });
-  const t = terminalOf(p, r);
-  for (const field of ["cols", "rows"]) {
-    if (body[field] === undefined) continue;
-    if (!Number.isInteger(body[field]) || body[field] < 1 || body[field] > 1000) throw new Refusal(400, "invalid", field + " is a whole number above 0.", { field });
-    t[field] = body[field];
-  }
-  if (body.keys !== undefined) {
-    if (typeof body.keys !== "string") throw new Refusal(400, "invalid", "keys is base64.", { field: "keys" });
-    const typed = Buffer.from(body.keys, "base64");
-    if (typed.length > KEYS_MOST) throw new Refusal(400, "invalid", "At most 64 KB of keys in one call.", { field: "keys" });
-    // The echo: Enter starts a new line with the prompt, Backspace rubs one character out, the rest comes back as typed.
-    const echo = [];
-    for (const b of typed) {
-      if (b === 0x0d) echo.push(Buffer.from("\r\n" + PROMPT, "utf8"));
-      else if (b === 0x7f) echo.push(Buffer.from("\b \b"));
-      else echo.push(Buffer.from([b]));
-    }
-    if (echo.length > 0) terminalSays(t, Buffer.concat(echo));
-  }
-  return { ok: true };
-}
-
-/** GET /terminal/{run}/stream?product=: the screen held, then bytes as they come. */
-function terminalStream(req, res, url) {
-  if (req.headers["sec-fetch-site"] !== undefined && req.headers["sec-fetch-site"] !== "same-origin") throw new Refusal(403, "not_allowed", "A terminal's stream is read from Provost's own pages only.");
-  freshSignIn();
-  const p = productOf(url.searchParams.get("product"));
-  const r = findRun(p, decodeURIComponent(url.pathname.split("/")[2]));
-  if (r.kind !== "terminal") throw new Refusal(404, "not_found", r.id + " is not a terminal.");
-  const t = terminalOf(p, r);
-  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", ...SECURITY });
-  sse(res, "screen", { cols: t.cols, rows: t.rows, data: t.held.toString("base64"), ended: !going(r), top: topOf(p, r) });
-  if (!going(r)) {
-    sse(res, "end", { how: r.end?.how ?? "closed" });
-    res.end();
-    return;
-  }
-  t.streams.add(res);
-  req.on("close", () => t.streams.delete(res));
-}
-
-/** A terminal ended: its open pages are told how and their streams close; the run whose session it held is free again. */
-function terminalEnded(p, r, how) {
-  const t = terminals.get(p.product.id + "/" + r.id);
-  if (t) {
-    for (const stream of t.streams) {
-      sse(stream, "end", { how });
-      stream.end();
-    }
-    t.streams.clear();
-  }
-  for (const held of p.runs.filter((row) => row.held_by === r.id)) {
-    held.held_by = null;
-    held.can = { ...held.can, open_session: true, open_session_why: null };
-  }
-  r.can = { halt: false, open_session: true, open_session_why: null };
 }
 
 function targets(p) {
@@ -2901,7 +2732,7 @@ function promote(body) {
 const CHANGES = {
   "destination/save": saveDestination, "destination/delete": deleteDestination,
   "delivery/automatic": deliveryAutomatic, "delivery/promote": promote,
-  general, "agent/save": saveProfile, "agent/delete": deleteProfile, say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move, "terminal/open": terminalOpen, "terminal/type": terminalType };
+  general, "agent/save": saveProfile, "agent/delete": deleteProfile, say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move };
 
 /** For trying the live view by hand: RUN-7 runs one more command, or (end) ends as finished with a made-up cost. */
 function devRun(query) {
@@ -2994,7 +2825,7 @@ function bodyOf(req) {
   });
 }
 
-const HUD_ADDRESS = /^\/($|(agents|emergency-stop|tokens|machines|terminals)$|p\/[^/]+($|\/(needs|measures|cost|report|history|leaving|limits|changed|configure|outside|variations|brought)$|\/needs\/ASK-\d+$|\/([ortf]|run|terminal)\/[A-Z]+-\d+$))/;
+const HUD_ADDRESS = /^\/($|(agents|emergency-stop|tokens|machines)$|p\/[^/]+($|\/(needs|measures|cost|report|history|leaving|limits|changed|configure|outside|variations|brought)$|\/needs\/ASK-\d+$|\/([ortf]|run)\/[A-Z]+-\d+$))/;
 
 async function handle(req, res) {
   const url = new URL(req.url, "http://127.0.0.1");
@@ -3013,7 +2844,6 @@ async function handle(req, res) {
       req.on("close", () => streams.delete(res));
       return;
     }
-    if (/^\/terminal\/[^/]+\/stream$/.test(path)) return terminalStream(req, res, url);
     if (path === "/window") return sendFile(res, "window.html", "no-cache", windowHeaders());
     if (path === "/dev/provost.js") return sendFile(res, "dev/provost.js", "no-cache", { ...SECURITY, "Cross-Origin-Resource-Policy": "cross-origin" });
     if (path.startsWith("/api/")) {
@@ -3078,10 +2908,6 @@ async function handle(req, res) {
         return sendError(res, error);
       }
     }
-    if (path === "/dev/signin") {
-      signInOld = url.searchParams.get("old") === "1";
-      return sendJson(res, 200, { old: signInOld });
-    }
     if (path === "/dev/update") {
       const version = url.searchParams.get("version");
       if (version && !/^\d+\.\d+\.\d+$/.test(version)) return sendError(res, new Refusal(400, "invalid", "A version is three numbers, such as 0.2.0.", { field: "version" }));
@@ -3124,7 +2950,6 @@ const server = createServer((req, res) => {
 
 const keep = setInterval(() => {
   for (const stream of streams) stream.write(": keep\n\n");
-  for (const t of terminals.values()) for (const stream of t.streams) stream.write(": keep\n\n");
 }, 15000);
 
 // Lantern's made-up DEV: one product page on its own port (another origin, as a real DEV is), and the commit it serves.
@@ -3156,7 +2981,6 @@ function stop() {
   clearInterval(keep);
   for (const timer of replying) clearTimeout(timer);
   for (const stream of streams) stream.end();
-  for (const t of terminals.values()) for (const stream of t.streams) stream.end();
   server.close(() => process.exit(0));
 }
 process.on("SIGINT", stop);

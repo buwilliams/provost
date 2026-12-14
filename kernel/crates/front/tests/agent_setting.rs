@@ -337,18 +337,16 @@ fn configure_says_what_differs_for_codex_before_he_chooses_it_and_under_it_once_
     let codex = &choices[1];
     assert_eq!((&codex["shown"], &codex["command"], &codex["loads"], &codex["cost_about"]), (&json!("Codex"), &json!("codex"), &json!(["AGENTS.md"]), &json!(true)));
     let differs: Vec<&str> = codex["differs"].as_array().unwrap().iter().map(|line| line.as_str().unwrap()).collect();
-    assert_eq!(differs.len(), 7, "{differs:?}");
+    assert_eq!(differs.len(), 5, "{differs:?}");
     // Each in whole sentences he can read with no other page open: what the figure leaves out, what bounds the spend,
-    // when the figure comes, a Feature's building unseen, the question that is his, a terminal reopened, the sandbox.
+    // when the figure comes, a Feature's building unseen, and the sandbox.
     assert!(differs[0].starts_with("Codex reports tokens, not dollars. Cost here is an estimate at the published rate") && differs[0].contains("leaves out Codex's own helpers and any session stopped and never resumed") && differs[0].contains("not your bill"), "{}", differs[0]);
     // This kernel's place says his sign-in pays: his plan's own limit, where the sign-in is his plan, is what bounds the spend.
     let plan_line = "Codex's own sign-in pays here. Where that is your plan, the plan's own limit bounds what is spent.";
     assert_eq!(differs[1], plan_line);
     assert!(differs[2].contains("only when a session ends") && differs[2].contains("the overrun can be a whole session"), "{}", differs[2]);
     assert!(differs[3].contains("built by Codex's helpers is unseen"), "{}", differs[3]);
-    assert!(differs[4].contains("asks once for each folder whether to trust it") && differs[4].contains("saves the answer in its own settings") && differs[4].contains("yours to answer"), "{}", differs[4]);
-    assert!(differs[5].contains("`codex resume --last`") && differs[5].contains("can pick the wrong one"), "{}", differs[5]);
-    assert!(differs[6].contains("`--dangerously-bypass-approvals-and-sandbox`") && differs[6].contains("it refuses nothing"), "{}", differs[6]);
+    assert!(differs[4].contains("`--dangerously-bypass-approvals-and-sandbox`") && differs[4].contains("it refuses nothing"), "{}", differs[4]);
     assert!(differs.iter().all(|line| line.ends_with('.')));
     // Where the place says an API key pays, that one line says so instead, before he chooses the tool and under it:
     // but only where a key of Codex's own is in the kernel's environment, as each Codex run's row records it. A place
@@ -358,7 +356,7 @@ fn configure_says_what_differs_for_codex_before_he_chooses_it_and_under_it_once_
     let on_key = configure(&keyed);
     let codex_keyed = provost_front::tools::keys("codex").iter().any(|name| std::env::var(name).is_ok_and(|value| !value.is_empty()));
     let key_line = if codex_keyed { "An API key pays here. Nothing bounds what is spent but this figure, which runs low: a budget or a limit of yours stops late." } else { plan_line };
-    assert_eq!((on_key["agents"][1]["differs"][1].as_str(), on_key["agents"][1]["differs"].as_array().map(Vec::len)), (Some(key_line), Some(7)));
+    assert_eq!((on_key["agents"][1]["differs"][1].as_str(), on_key["agents"][1]["differs"].as_array().map(Vec::len)), (Some(key_line), Some(5)));
     keyed.owner("change", json!({ "product": PEBBLE, "thing": PEBBLE, "agent": "codex" })).unwrap();
     assert_eq!(configure(&keyed)["agent"]["differs"][1], key_line);
     // Nothing differs for the default, and the line under the setting is empty while he is on it.
@@ -393,13 +391,12 @@ fn configure_offers_antigravity_and_says_what_differs_for_it_before_he_chooses_i
     assert_eq!((&antigravity["shown"], &antigravity["command"], &antigravity["cost_about"]), (&json!("Antigravity"), &json!("agy"), &json!(true)));
     assert_eq!(antigravity["loads"], json!(["AGENTS.md", "GEMINI.md", ".agents/AGENTS.md", ".agents/GEMINI.md", ".agents/rules/*.md"]));
     let differs: Vec<&str> = antigravity["differs"].as_array().unwrap().iter().map(|line| line.as_str().unwrap()).collect();
-    assert_eq!(differs.len(), 5, "{differs:?}");
-    // Each in whole sentences: cost, a cost that is not known, its checks off and a refusal, the file in the working copy, a terminal reopened.
+    assert_eq!(differs.len(), 4, "{differs:?}");
+    // Each in whole sentences: cost, a cost that is not known, its checks off and a refusal, and the file in the working copy.
     assert!(differs[0].starts_with("Antigravity reports tokens, not dollars. Cost here is an estimate at the published rate") && differs[0].contains("not your bill") && differs[0].contains("five-hour and weekly limits"), "{}", differs[0]);
     assert!(differs[1].contains("cost is not known") && differs[1].contains("no budget or limit of yours stops it"), "{}", differs[1]);
     assert!(differs[2].contains("`--dangerously-skip-permissions`") && differs[2].contains("sandbox off") && differs[2].contains("did not end well"), "{}", differs[2]);
     assert!(differs[3].contains("`.agents/mcp_config.json`") && differs[3].contains("kept out of commits") && differs[3].contains("removed when the session ends") && differs[3].contains("stays until Provost starts again"), "{}", differs[3]);
-    assert!(differs[4].contains("`agy --continue`") && differs[4].contains("can pick the wrong one"), "{}", differs[4]);
     assert!(differs.iter().all(|line| line.ends_with('.')));
 
     // He chooses it, with the path of his own: the same lines stand under the setting, and the frame of every page names it.

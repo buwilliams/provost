@@ -18,7 +18,6 @@ const installation = {
   "New Product": "/#new",
   "Bring in a Product": "/#bring",
   "Agent profiles": "/agents",
-  "Coding agent sessions": "/terminals",
   Machines: "/machines",
   Tokens: "/tokens",
   "Emergency stop": "/emergency-stop",

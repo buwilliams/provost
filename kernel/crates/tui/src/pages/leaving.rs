@@ -1,9 +1,9 @@
 //! Work details. A summary and a menu of what continues without the user, what would stop
-//! it, the bill, his open sessions and the record. Every figure is the kernel's, from `leaving`.
+//! it, the bill and the record. Every figure is the kernel's, from `leaving`.
 //! `hud/src/pages/Leaving.tsx`.
 //!
 //! ```text
-//! … > Lantern > Runs and sessions > Work details
+//! … > Lantern > Runs > Work details
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
 //! The work goes on, inside
 //! the budget and your limits.
@@ -11,11 +11,10 @@
 //!  1 What goes on · 2 running
 //!  2 What would stop it (4)
 //!  3 The bill · $4.12 an hour
-//!  4 Open Claude Code sessions (1)
-//!  5 The record · up to change 412, 14:02
-//!  6 Thrashing · not thrashing
-//!  7 What needs you (3)
-//!  8 All the limits
+//!  4 The record · up to change 412, 14:02
+//!  5 Thrashing · not thrashing
+//!  6 What needs you (3)
+//!  7 All the limits
 //!  9 Machines · this machine
 //! 1-9 open · Tab type · 0 or Esc back · q leave
 //! ```
@@ -33,7 +32,6 @@ use crate::input::TextBox;
 use crate::json::J;
 use crate::parts::runs;
 use crate::place::{page_under, Place};
-use crate::words::agent;
 use crate::words::format::{money, record_words, round, stamp_of, time_of};
 use crate::words::mark;
 use serde_json::Value;
@@ -257,15 +255,6 @@ fn machines_words(machines: &[Value], zone: &str) -> (String, bool) {
     (said.join("; "), any_loud)
 }
 
-/// His open sessions (`session`: "Codex session", by the Product's coding agent), as the one line above where each is listed and can be ended (`Leaving.tsx`, sessionsWords).
-pub fn sessions_words(open: usize, idle: i64, session: &str) -> String {
-    match open {
-        0 => format!("No {session} of yours is open."),
-        1 => format!("1 open {session}. It is yours: its cost is not counted by run. It is closed after {idle} idle minutes."),
-        _ => format!("{open} open {session}s. They are yours: their cost is not counted by run. Each is closed after {idle} idle minutes."),
-    }
-}
-
 /// What to do if he would rather it stopped, or worked while he is away: the heading, and the words.
 fn rather_words(data: &Value) -> (&'static str, String) {
     let state = data.s("verdict");
@@ -305,14 +294,12 @@ impl Leaving {
         let (record, record_loud) = record_words(data.at("record"), zone);
         let needs = frame.at("banner").at("needs");
         let (machines, machines_loud) = machines_words(data.list("machines"), zone);
-        let (sessions, session) = (data.list("terminals").len(), agent::session_of(data.list("terminals"), frame));
         let items = vec![
             Item::new("What goes on").note(if goes_on.is_empty() { "nothing is running".to_owned() } else { runs::active_counts(goes_on).join(" · ") }).sub("goes"),
             Item::new(format!("What would stop it ({})", stops.len())).note(holds.unwrap_or_default()).sub("stops"),
             if plan && !data.b("unbounded") && frame.at("banner").at("spent").i("total_cents") == 0 {
                 Item::new("Subscription").note("automatic retry after usage resets")
             } else { Item::bits(vec![if data.b("unbounded") { loud("! The bill") } else { t("The bill") }]).note(if data.b("unbounded") { "no limit is set".to_owned() } else { rate }).sub("bill") },
-            Item::new(format!("Open {session}s ({sessions})")).sub("sessions"),
             Item::bits(vec![if record_loud { loud("! The record") } else { t("The record") }]).note(mark::record_short(data.at("record"), zone).0).detail(vec![("The record".to_owned(), record.strip_prefix("Record ").map_or(record.clone(), str::to_owned))]),
             match needs.text("thrashing") {
                 Some(href) => Item::bits(vec![loud("! Repeated work")]).go(href),
@@ -479,24 +466,6 @@ impl Leaving {
         Some(screen)
     }
 
-    fn sessions(cx: &Cx) -> Screen {
-        let data = cx.data;
-        let rows = data.list("terminals");
-        let items = rows
-            .iter()
-            .map(|row| {
-                let at = if row.has("at") { row.at("at") } else { row.at("task") };
-                let place = if at.is_null() { format!(" at {}", row.at("product").s("name")) } else { format!(" at {} {}", at.s("id"), at.s("name")) };
-                let machine = row.at("machine");
-                Item::new(format!("{}{place}{}", row.s("id"), row.text("of_run").map(|of| format!(", on the session of {of}")).unwrap_or_default()))
-                    .note(format!("{}{}{}", agent::on_row(row, rows, cx.frame).map(|tool| format!("{tool} · ")).unwrap_or_default(), runs::state_words(row, cx.now_ms, cx.zone), if machine.b("here") { String::new() } else { format!(" · on {}", machine.s("name")) }))
-                    .go(row.s("href"))
-            })
-            .collect();
-        let session = agent::session_of(rows, cx.frame);
-        Screen::items(format!("Open {session}s"), items).say(sessions_words(rows.len(), data.at("limits").i("terminal_idle_minutes"), &session))
-    }
-
     /// Whether the agents are thrashing: the answer first, then each Feature whose passes do not converge.
     fn thrashing(cx: &Cx) -> Screen {
         let thrashing = cx.data.at("thrashing");
@@ -528,7 +497,6 @@ impl Page for Leaving {
             "stops" => Leaving::stops(cx),
             "bill" => self.bill(cx),
             "stretch" => self.stretch_screen(cx)?,
-            "sessions" => Leaving::sessions(cx),
             "thrashing" => Leaving::thrashing(cx),
             _ => return None,
         })
@@ -592,26 +560,6 @@ mod tests {
         assert_eq!(verdict_words(&json!({ "verdict": "waits_on_you", "work": { "hold": "none" } }), "UTC"), "What is left needs you; nothing runs until you answer.");
     }
 
-    #[test]
-    fn open_sessions_are_named_by_the_tool_they_were_started_on() {
-        use super::super::tokens::testing::{screen, shown};
-        const AT: &str = "/p/lantern/leaving";
-        let session = |id: &str, tool: &str| json!({ "id": id, "href": format!("/p/lantern/run/{id}"), "state": "running", "product": { "id": "lantern", "name": "Lantern" }, "at": null, "task": null, "of_run": null, "machine": { "here": true }, "agent": { "name": tool, "shown": tool, "cost_about": false } });
-        // Lantern is back on Claude Code with a session still open that was started on Codex.
-        let with = |rows: Vec<Value>| json!({ "frame": { "zone": "UTC", "now_ms": 0, "banner": { "product": { "id": "lantern", "name": "Lantern", "href": "/p/lantern" } }, "agent": { "name": "claude", "shown": "Claude Code", "cost_about": false } }, "limits": { "terminal_idle_minutes": 30 }, "terminals": rows });
-        let mut page = page(&Place::parse(AT));
-        let data = with(vec![session("RUN-2", "Codex")]);
-        assert_eq!(screen(page.as_mut(), AT, &data, "sessions").unwrap().name, "Open Codex sessions");
-        let said = shown(page.as_mut(), AT, &data, "sessions");
-        assert_eq!(said[0], "1 open Codex session. It is yours: its cost is not counted by run. It is closed after 30 idle minutes.");
-        assert!(said[1].starts_with(" 1 RUN-2 at Lantern · ") && !said[1].contains("Codex"), "{said:?}");
-        // On two tools the list names none, and each row names its own.
-        let data = with(vec![session("RUN-2", "Codex"), session("RUN-3", "Claude Code")]);
-        assert_eq!(screen(page.as_mut(), AT, &data, "sessions").unwrap().name, "Open coding agent sessions");
-        let said = shown(page.as_mut(), AT, &data, "sessions");
-        assert!(said[0].starts_with("2 open coding agent sessions. ") && said[1].starts_with(" 1 RUN-2 at Lantern · Codex · ") && said[2].starts_with(" 2 RUN-3 at Lantern · Claude Code · "), "{said:?}");
-    }
-
     /// What does not go on by itself is named on "What goes on", as the UI's strip names it on Leaving.
     #[test]
     fn what_goes_on_names_what_the_agents_parked_and_counts_what_needs_his_answer() {
@@ -620,7 +568,7 @@ mod tests {
         let data = json!({
             "frame": { "zone": "UTC", "now_ms": NOON, "banner": { "product": { "id": "lantern", "name": "Lantern", "href": "/p/lantern" }, "needs": { "open": 2, "holding": 0, "href": "/p/lantern/needs" } } },
             "verdict": "nothing_runs", "goes_on": [], "ready": [{ "id": "FEA-10", "name": "Stop sharing", "href": "/p/lantern/f/FEA-10" }], "machines": [], "stops": [{ "what": "halt", "holds_now": true, "at_ms": NOON }],
-            "record": { "state": "stored", "pushed_change": 22, "pushed_ms": NOON, "waiting": 0 }, "rate": { "cents_per_hour": null, "runs": 0 }, "thrashing": { "problem": false }, "terminals": [], "limits": {},
+            "record": { "state": "stored", "pushed_change": 22, "pushed_ms": NOON, "waiting": 0 }, "rate": { "cents_per_hour": null, "runs": 0 }, "thrashing": { "problem": false }, "limits": {},
             "work": { "hold": "halted", "owed": { "ready": 1, "his": 2 }, "parked_features": 2, "parked": [{ "id": "FEA-14", "name": "Offline changes kept", "href": "/p/lantern/f/FEA-14" }], "coordinating": { "at_work": null, "last": null, "wake_at_ms": null } },
         });
         let mut page = page(&Place::parse(AT));
@@ -633,7 +581,7 @@ mod tests {
         // The record under its own name does not begin with the word again.
         let menu = screen(page.as_mut(), AT, &data, "").unwrap();
         let crate::pages::Body::Menu(items) = &menu.body else { panic!("a menu") };
-        assert_eq!(items[4].detail, [("The record".to_owned(), "stored on the remote up to change 22, 12:00.".to_owned())]);
+        assert_eq!(items[3].detail, [("The record".to_owned(), "stored on the remote up to change 22, 12:00.".to_owned())]);
         assert_eq!(items[1].note, "Stopped by you · paused by this now");
     }
 

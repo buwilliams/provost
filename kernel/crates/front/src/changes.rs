@@ -782,7 +782,6 @@ impl Seen {
             (Some(run), _) => match run.kind {
                 RunKind::Conversation | RunKind::Coordinating | RunKind::Study | RunKind::Formalize => "provost".to_owned(),
                 RunKind::Worker => run.role.clone().unwrap_or_else(|| "agent".to_owned()),
-                RunKind::Terminal => "terminal".to_owned(),
             },
             (None, Some(who)) => who.as_str().to_owned(),
             (None, None) => "agent".to_owned(),

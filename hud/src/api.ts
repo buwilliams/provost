@@ -505,8 +505,6 @@ export interface ProductPage {
   delivery?: Delivery;
   /** The line in view: every run not ended, then the 5 newest ended. */
   runs: RunRow[];
-  /** The open terminals of this Product. */
-  terminals: RunRow[];
   /** A Product started from a spec or brought in: what Provost studied and made of it; null for any other. */
   bring: Bring | null;
   /** Where the three bars stand, what DEV serves and the machines: only when the read asked for it (`deploy=true`), which the Deploy tab does. */
@@ -837,10 +835,10 @@ export interface DevChanged {
   line: LineRow;
 }
 
-// ---- runs: what works unattended, and his own sessions ----
+// ---- runs ----
 
 /** conversation: a turn of Provost's judgement on his words. */
-export type RunKind = "worker" | "coordinating" | "conversation" | "terminal" | "study" | "formalize";
+export type RunKind = "worker" | "coordinating" | "conversation" | "study" | "formalize";
 /** The kernel supplies the state separately from the reason and any live warning. */
 export type RunState = "waiting" | "running" | "paused" | "finished" | "stopped" | "failed";
 export type WaitingFor = "room" | "spacing" | "pause" | "halt" | "stretch_limit" | "product_cap" | "due" | "record" | "disk" | "machine" | "first_build" | "subscription";
@@ -856,9 +854,7 @@ export type RunHow =
   | "time_cap"
   | "stalled"
   | "machine_lost"
-  | "not_signed_in"
-  | "idle"
-  | "closed";
+  | "not_signed_in";
 export type TurnState = "waiting" | "nothing_ready" | "needs_him" | "held";
 
 /** A machine runs work on; id "here" is the kernel's own. */
@@ -872,7 +868,7 @@ export interface RunRow {
   report?: string;
   id: Id;
   product: { id: string; name: string; href: string };
-  /** "/p/<product>/run/RUN-12"; a terminal's: "/p/<product>/terminal/RUN-12". */
+  /** "/p/<product>/run/RUN-12". */
   href: string;
   kind: RunKind;
   line: number;
@@ -880,7 +876,7 @@ export interface RunRow {
   task: Link | null;
   /** The Features a coordinating session has an open pass over: who works what. Left out where there are none. */
   features?: Link[];
-  /** A terminal: the thing it was opened at (Product, Feature, Task); else null. */
+  /** The record in view when the Run began. */
   at: Link | null;
   role: string | null;
   machine: MachineRef;
@@ -906,18 +902,13 @@ export interface RunRow {
   agent?: AgentShown;
   /** The tool's own version, where its stream names one. */
   tool_version?: string | null;
-  /** A terminal: null and false ("not counted by run"). */
   cost_cents: Cents | null;
   cost_counted: boolean;
   paid_by: "sign_in" | "api_key" | "subscription";
   /** The model the agent tool said it runs on; null until the tool has started. */
   model?: string | null;
   session: string;
-  /** A terminal opened on a run's own session: that run. */
-  of_run: Id | null;
-  /** The open terminal that holds this run's session. */
-  held_by: Id | null;
-  can: { halt: boolean; open_session: boolean; open_session_why: "live" | "elsewhere" | "held" | "never_started" | null };
+  can: { halt: boolean };
 }
 
 export type MachineState = "heard" | "not_heard" | "lost" | "never" | "refused_version" | "ended";
@@ -1067,7 +1058,6 @@ export interface Leaving {
   goes_on: RunRow[];
   ready: Link[];
   stops: LeavingStop[];
-  terminals: RunRow[];
   rate: { cents_per_hour: number | null; from_ms: Ms | null; to_ms: Ms | null; runs: number };
   /** Whether the agents are thrashing: the Features whose passes keep making Tasks or leave as many open as before (each with the Tasks its passes made and, where counted, left open, oldest first), and sessions that settled nothing. */
   thrashing: { label: string; features: { feature: Link; passes: number[]; left?: number[]; open_tasks: number }[]; open_tasks: number; idle_sessions: number; problem: boolean };
@@ -1075,7 +1065,6 @@ export interface Leaving {
   limits: {
     stretch: { cents: Cents; set_ms: Ms; spent_since_cents: Cents; room_cents: Cents } | null;
     run: { stall_minutes: number };
-    terminal_idle_minutes: number;
     starts_per_minute: number;
     caps: { release: Id; name: string; cap_cents: Cents; room_cents: Cents; nearest: boolean }[];
   };
@@ -1092,7 +1081,6 @@ export interface Leaving {
 export type HaltBody = { product: string; run: Id } | { product: string; under: Id } | { product: string } | Record<string, never>;
 export interface Halted {
   halted: Id[];
-  terminals: Id[];
   /** The Features an agent was at under the thing halted: parked, and his to set building again. */
   parked?: Id[];
   held: boolean;
@@ -1111,42 +1099,6 @@ export interface MoveBody {
   product: string;
   line: number;
   machine: string;
-}
-
-/** POST /api/terminal/open */
-export interface TerminalOpen {
-  product: string;
-  line?: number;
-  at?: Id;
-  run?: Id;
-  cols: number;
-  rows: number;
-}
-export interface TerminalOpened {
-  terminal: RunRow;
-  existing: boolean;
-}
-
-/** POST /api/terminal/type; `keys` is base64 of the bytes typed or pasted. */
-export interface TerminalType {
-  product: string;
-  run: Id;
-  keys?: string;
-  cols?: number;
-  rows?: number;
-}
-
-/** What stands above the terminal's screen. */
-export interface TerminalTop {
-  working_copy: string;
-  line: number;
-  branch: string;
-  /** The line works on another machine: this is a clone of what it pushed. */
-  pushed_only: boolean;
-  runs_at_work: Id[];
-  of_run: Id | null;
-  idle_minutes: number;
-  deploy_soon: boolean;
 }
 
 export interface AskRow {
@@ -2017,16 +1969,13 @@ function legacyRun(row: { state: string } & Partial<Pick<RunRow, "warning" | "wa
 function legacyRuns(name: string, body: unknown) {
   if (name === "runs") (body as Runs).runs?.forEach(legacyRun);
   if (name === "run") legacyRun((body as RunRead).run);
-  if (name === "terminal/open") legacyRun((body as TerminalOpened).terminal);
   if (name === "leaving") {
     const leaving = body as Leaving;
     leaving.goes_on?.forEach(legacyRun);
-    leaving.terminals?.forEach(legacyRun);
   }
   if (name === "place") {
     const page = (body as { page?: Partial<ProductPage> }).page;
     page?.runs?.forEach(legacyRun);
-    page?.terminals?.forEach(legacyRun);
     for (const ref of [page?.bring?.study, page?.bring?.formalize]) {
       if (!ref) continue;
       if (String(ref.state) === "ended") ref.state = page?.runs?.find(row => row.id === ref.run)?.state ?? "stopped";

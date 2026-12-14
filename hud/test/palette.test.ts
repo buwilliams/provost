@@ -264,7 +264,6 @@ describe("contrast", () => {
     }
     expect(seen).toBeGreaterThan(10);
     expect(found).toEqual([]);
-    // Nor does a component or a page name it: the terminal's cursor is its own role.
     const named: string[] = [];
     for (const path of [...files("src", [".ts", ".tsx"]), "index.html", "window.html"]) if (/--(lamp|lamp-hot|amber|hot)\b/.test(read(path))) named.push(path);
     expect(named).toEqual([]);
@@ -291,7 +290,5 @@ describe("contrast", () => {
     expect(of(".seg button")).toContain("border-left:1px solid var(--ctl)");
     expect(of(".chip")).toContain("border:1px solid var(--ctl)");
     expect(SHEET).toContain("\nhtml{scrollbar-color:var(--ctl) transparent}\n");
-    expect(read("src/parts/terminal.css")).toContain(".termbox .xterm-viewport{scrollbar-color:var(--fmark) var(--term)}");
-    expect(contrast("--fmark", "--term")).toBeGreaterThanOrEqual(3);
   });
 });

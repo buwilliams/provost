@@ -294,7 +294,7 @@ describe("the cost figure", () => {
     expect(text("h1")).toEqual(["Cost and limits"]);
     expect(sections(root)).toEqual(["comes", "limits"]);
     expect(root.querySelector("#navbar")).toBeNull();
-    expect(text('[data-section="limits"] dd')).toEqual(["No limit set", "15 min", "30 min", "4 per minute"]);
+    expect(text('[data-section="limits"] dd')).toEqual(["No limit set", "15 min", "4 per minute"]);
     expect([...root.querySelectorAll(".overviewHead a")].map(a => a.getAttribute("href"))).toEqual([
       "/p/lantern/cost?v=3", "/p/lantern/configure?v=3&tab=budget", "/p/lantern/limits?v=3",
     ]);

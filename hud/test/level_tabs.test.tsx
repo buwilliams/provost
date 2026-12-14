@@ -3,8 +3,6 @@
 // each page's entries of the one Menu under the condition they stood under on the page, and Zoom in following the
 // tab on view. Made-up data only.
 
-import { AgentInView } from "../src/parts/OpenClaude";
-import type { AgentShown } from "../src/api";
 import { render } from "preact";
 import type { ComponentChildren } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -80,7 +78,7 @@ const draw = (l: Level<unknown>, search: string, data = l.data()) => render(<Who
 beforeEach(() => window.localStorage.clear());
 /** A page's own entries of the one Menu, drawn alone, as the frame draws them under "Here". */
 const menu = <T,>(def: PageDef<T>, data: T, path: string, search = "", at = { again: nothing, close: nothing }) =>
-  render(<AgentInView.Provider value={(data as { frame?: { agent?: AgentShown | null } }).frame?.agent ?? null}><div id="menu">{def.menu?.(data, parse(path, search), at) as ComponentChildren}</div></AgentInView.Provider>, root);
+  render(<div id="menu">{def.menu?.(data, parse(path, search), at) as ComponentChildren}</div>, root);
 
 describe("the tabs of each level", () => {
   for (const l of LEVELS.slice(1)) {
@@ -272,7 +270,7 @@ describe("actions for the record in view", () => {
     render(<productPage.View data={data} route={parse("/p/lantern", "?v=2")} again={() => {}} />, root);
     expect(text(".scopeControl button")).toEqual(["Pause"]);
     render(<productPage.View data={data} route={parse("/p/lantern", "?v=2&tab=runs")} again={() => {}} />, root);
-    expect(text(".overviewHead button.openclaude")).toHaveLength(1);
+    expect(root.querySelector(".openclaude")).toBeNull();
   });
 
   it("the Outcome and the Release: needs, changes and history during active Runs; no Show on DEV, no Open Claude Code", () => {
@@ -289,18 +287,18 @@ describe("actions for the record in view", () => {
     expect(text("#menu button")).toEqual([]);
   });
 
-  it("the Feature: needs, changed, history, Show on DEV, Open Claude Code here while a pass over it is open", () => {
+  it("the Feature: needs, changed, history, Show on DEV while a pass over it is open", () => {
     const passes = [{ id: "LOOP-9", launched_ms: 1, landed_ms: null, tasks_made: 0, tasks_open: 0 }];
     const data = needing(featurePlace({ thing: feature(8, { status: "building", needs: 1 }), runs: [run(7, { kind: "coordinating", task: null })], passes }));
     menu(featurePage, data, "/p/lantern/f/FEA-8", "?tab=tasks");
     expect(text("#menu a")).toEqual(["Needs you here · 1", "Change details · 6, 2 not seen", "Activity"]);
-    expect(text("#menu button")).toEqual(["Show on DEV", "Open Claude Code here"]);
+    expect(text("#menu button")).toEqual(["Show on DEV"]);
   });
 
-  it("the Task: changed and history, Show on DEV and Open Claude Code here; never 'Needs you here'", () => {
+  it("the Task: changed and history, Show on DEV; never 'Needs you here'", () => {
     menu(taskPage, needing(taskPlace()), "/p/lantern/t/TSK-6", "?f=FEA-8");
     expect(text("#menu a")).toEqual(["Change details · 6, 2 not seen", "Activity"]);
-    expect(text("#menu button")).toEqual(["Show on DEV", "Open Claude Code here"]);
+    expect(text("#menu button")).toEqual(["Show on DEV"]);
   });
 
   it("Show on DEV: nothing with no DEV address; a variation not on DEV says so and offers to put it there", () => {

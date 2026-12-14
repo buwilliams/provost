@@ -1078,10 +1078,7 @@ pub enum RunKind {
     Worker,
     /// One of Provost's short coordinating turns, or a Product's own coordinating run.
     Coordinating,
-    /// A session he drives himself, in a terminal in the HUD.
-    Terminal,
-    /// One of Provost's short turns of judgement on words of his: memoryless,
-    /// with no code under it, answering only through the commands.
+    /// The selected coding agent answering a message in Provost.
     Conversation,
     /// A run that reads a Product brought in and says how it works today. It changes no code.
     Study,
@@ -1151,10 +1148,6 @@ pub enum RunHow {
     TimeCap,
     Stalled,
     MachineLost,
-    /// A terminal nobody typed into for its idle limit.
-    Idle,
-    /// A terminal he ended.
-    Closed,
     /// The agent tool said it is not signed in: no crash, costed at nothing, and its Task is ready again.
     /// Also the end of a run whose tool said the limit of his plan's use is reached (`RunEnd::at_its_limit`).
     NotSignedIn,
@@ -1220,7 +1213,7 @@ impl RunEnd {
     pub fn state(&self) -> RunState {
         match self.how {
             RunHow::Finished | RunHow::Turn => RunState::Finished,
-            RunHow::Halted | RunHow::Parked | RunHow::DollarCap | RunHow::TimeCap | RunHow::Idle | RunHow::Closed => RunState::Stopped,
+            RunHow::Halted | RunHow::Parked | RunHow::DollarCap | RunHow::TimeCap => RunState::Stopped,
             RunHow::NotSignedIn if self.at_its_limit => RunState::Stopped,
             RunHow::SaidNothing | RunHow::Crashed | RunHow::WouldNotStart | RunHow::Stalled | RunHow::MachineLost | RunHow::NotSignedIn => RunState::Failed,
         }
@@ -1273,7 +1266,7 @@ pub struct Run {
     /// The Task it works; a coordinating turn has none.
     #[serde(default)]
     pub task: Option<Id>,
-    /// A terminal: the thing it was opened at.
+    /// The record a conversation or import started from.
     #[serde(default)]
     pub at: Option<ThingRef>,
     #[serde(default)]
@@ -1311,19 +1304,12 @@ pub struct Run {
     #[serde(default)]
     pub cost_cents: Option<Cents>,
     pub paid_by: PaidBy,
-    /// A terminal opened on a run's own session: that run.
-    #[serde(default)]
-    pub of_run: Option<Id>,
     /// Other documents the coordinating run named for it, to be put in its agent package whole.
     #[serde(default)]
     pub docs: Vec<String>,
     /// Read under its old name too: a run recorded before the agent package had its name.
     #[serde(default, alias = "brief_of")]
     pub package_of: Option<PackageOf>,
-    /// A terminal opened for a line that works on another machine: it is in
-    /// a clone of what that line has pushed, not in the line's working copy.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub pushed_only: bool,
     /// The model that did it, named in full as the agent tool said it when it started; `None` until it has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
@@ -1392,11 +1378,6 @@ impl<'de> Deserialize<'de> for Run {
 impl Run {
     pub fn ended(&self) -> bool {
         self.state.ended()
-    }
-
-    /// A run nobody sits at: a worker or a coordinating turn.
-    pub fn unattended(&self) -> bool {
-        self.kind != RunKind::Terminal
     }
 
     /// Whether it is part of a line's unattended work: a Task's run or a

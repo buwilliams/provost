@@ -4,10 +4,8 @@
 //!
 //! One screen is drawn at a time, by `menu::draw`: the page's (`Page::screen`), or one of the frame's own
 //! ("Provost Agent" and a reply, the web address, a letter's confirm, a row's cells, the address on DEV,
-//! the Leave question, sign-in). His keys are in one of three modes: a menu (a digit opens, a letter acts,
-//! Up/Down and n/p turn the page, Esc goes back one level, Tab types to Provost, q leaves), a field (every
-//! printable key is text; Enter keeps or sends; Esc puts it down with its words kept), and a session (every
-//! key is the session's but Ctrl+]).
+//! the Leave question, sign-in). His keys are in one of two modes: a menu (a digit opens, a letter acts,
+//! Up/Down and n/p turn the page, Esc goes back one level, Tab types to Provost, q leaves), or a field where Enter sends and Esc keeps a draft.
 
 use crate::client::{Client, Refusal, SignInTrouble, StreamEvent};
 use crate::colour::Roles;
@@ -208,7 +206,6 @@ pub struct App {
     too_small: bool,
     /// `TMUX` is set where the program runs: what is sent to the clipboard may not reach his terminal.
     under_tmux: bool,
-    session_size: (u16, u16),
     /// Bytes for the terminal beside the cells: its title, the clipboard.
     out: Vec<String>,
     title: String,
@@ -271,7 +268,6 @@ impl App {
             held_list: None,
             too_small: false,
             under_tmux: false,
-            session_size: (0, 0),
             out: Vec::new(),
             title: String::new(),
             copied: None,
@@ -352,7 +348,6 @@ impl App {
         match self.mode {
             Mode::Away { .. } => "away",
             Mode::SignIn { .. } => "sign-in",
-            Mode::In if self.inside_session() => "session",
             Mode::In if self.typing => "typing",
             Mode::In if self.field.is_some() => "field",
             Mode::In => "menu",
@@ -568,7 +563,6 @@ impl App {
                 Nav::Stay => self.stack.readdress(&place.address),
             }
             self.held_list = None;
-            self.session_size = (0, 0);
             self.close_field();
             self.typing = false;
         }
@@ -936,7 +930,6 @@ impl App {
             products: matches!(name, RouteName::Products | RouteName::Tokens | RouteName::Machines | RouteName::Agents | RouteName::EmergencyStop),
             runs: matches!(name, RouteName::Product | RouteName::Feature | RouteName::Task | RouteName::Leaving),
             machines: matches!(name, RouteName::Product | RouteName::Machines | RouteName::Leaving | RouteName::Limits),
-            terminals: matches!(name, RouteName::Product | RouteName::Terminals | RouteName::Leaving),
         }
     }
 
@@ -1024,10 +1017,6 @@ impl App {
 
     // ---- his keys ----
 
-    fn inside_session(&self) -> bool {
-        matches!(self.mode, Mode::In) && self.shown.as_ref().is_some_and(|shown| shown.page.takes_keys()) && !self.stack.top().sub.starts_with(FRAME)
-    }
-
     /// One event of the terminal. `more_waiting`: more input is already waiting behind it, so an Enter in his
     /// words is part of a paste the terminal did not mark.
     pub fn event(&mut self, event: Event, more_waiting: bool) {
@@ -1044,13 +1033,6 @@ impl App {
                 && key.modifiers.contains(KeyModifiers::CONTROL)
             {
                 self.leave();
-            }
-            return;
-        }
-        if self.inside_session() {
-            // Inside a session every key is the session's, in order; the page itself knows the key that leaves it.
-            if let Some(effects) = self.with_page(|page, cx| page.keys(&event, cx)) {
-                self.run(effects);
             }
             return;
         }
@@ -1403,16 +1385,13 @@ impl App {
                         // What the stop does to each kind of work that runs: an agent's goes on at the next
                         // start; a session of his own is ended.
                         Item::new(words::LEAVE_STOP)
-                            .under(if self.running.agents == 0 && self.running.sessions > 0 { words::LEAVE_STOP_UNDER_ONLY_SESSIONS } else { words::LEAVE_STOP_UNDER })
+                            .under(words::LEAVE_STOP_UNDER)
                             .act("frame:leave:stop"),
                         Item::new(words::LEAVE_KEEP).act("frame:leave:keep"),
                         Item::new(words::LEAVE_STAY).press(Press::back("")),
                     ],
                 )
-                .say(words::leave_counts(self.running.agents, self.running.sessions));
-                if self.running.sessions > 0 {
-                    screen = screen.say(words::LEAVE_SESSIONS_END);
-                }
+                .say(words::leave_counts(self.running.agents));
                 // A newer Provost is ready: said where he is deciding whether to stop this one.
                 if let Some(version) = self.shown.as_ref().and_then(|shown| shown.frame.text("update")) {
                     screen = screen.say_bits(vec![muted(words::update_ready(version))]);
@@ -1685,7 +1664,7 @@ impl App {
                 let said = self.failure.clone().unwrap_or_else(|| sign::away(self.client.origin()));
                 let screen = Screen::menu(sign::MARK, Vec::new()).say(said).tab(Tab::No);
                 let names = [sign::MARK.to_owned()];
-                draw::draw(area, buf, &View { names: &names, after: "", status: None, screen: &screen, page: 0, at_end: false, foot: None, keys: words::KEYS_AWAY, roles: self.roles });
+                draw::draw(area, buf, &View { names: &names, status: None, screen: &screen, page: 0, at_end: false, foot: None, keys: words::KEYS_AWAY, roles: self.roles });
                 None
             }
             Mode::SignIn { password, said, sending } => {
@@ -1694,7 +1673,7 @@ impl App {
                 let foot = Foot { head: vec![muted(sign::LABEL)], rows, cursor, refusal: said.clone(), note: sending.then(|| words::READING.to_owned()) };
                 screen.name = sign::TITLE.to_owned();
                 let names = [sign::MARK.to_owned(), sign::TITLE.to_owned()];
-                let drawn = draw::draw(area, buf, &View { names: &names, after: "", status: None, screen: &screen, page: 0, at_end: false, foot: Some(foot), keys: words::KEYS_SIGN_IN, roles: self.roles });
+                let drawn = draw::draw(area, buf, &View { names: &names, status: None, screen: &screen, page: 0, at_end: false, foot: Some(foot), keys: words::KEYS_SIGN_IN, roles: self.roles });
                 drawn.cursor
             }
             Mode::In => self.draw_menus(area, buf, width, field_width),
@@ -1763,34 +1742,6 @@ impl App {
         }
         let names = self.stack.names();
 
-        // Inside a session line 1 is the only line of the TUI: every other row, and every key, is the session's.
-        if self.inside_session() {
-            let size = (area.width, area.height.saturating_sub(1));
-            if size != self.session_size {
-                self.session_size = size;
-                if let Some(effects) = self.with_page(|page, cx| page.sized(size.0, size.1, cx)) {
-                    self.run(effects);
-                }
-            }
-            let (before, last) = crate::menu::stack::line_one(&names, words::SESSION_LEAVES, area.width);
-            let mut x = area.x;
-            for (said, style) in [(before, self.roles.quiet()), (last, self.roles.heading()), (words::SESSION_LEAVES.to_owned(), self.roles.quiet())] {
-                x += crate::menu::put(buf, x, area.y, &said, (area.x + area.width).saturating_sub(x), style);
-            }
-            let rest = Rect::new(area.x, area.y + 1, area.width, area.height - 1);
-            self.screen = Some(screen);
-            self.drawn = Drawn::default();
-            return self.with_page(|page, cx| page.paint(rest, buf, cx)).flatten();
-        }
-        // The room a session opened from this window would have: all of it but line 1.
-        let size = (area.width, area.height.saturating_sub(1));
-        if size != self.session_size {
-            self.session_size = size;
-            if let Some(effects) = self.with_page(|page, cx| page.sized(size.0, size.1, cx)) {
-                self.run(effects);
-            }
-        }
-
         let status = match &self.shown {
             Some(shown) if !shown.frame.at("banner").is_null() => {
                 let overview = shown.place.name == RouteName::Product && self.stack.top().sub.is_empty()
@@ -1834,11 +1785,11 @@ impl App {
             // The digits are known once the screen is laid out: it is laid out once to learn them.
             let mut scratch = Buffer::empty(area);
             let level = self.stack.top();
-            self.drawn = draw::draw(area, &mut scratch, &View { names: &names, after: "", status: status.clone(), screen: &screen, page: level.page, at_end: !level.moved, foot: None, keys: "", roles: self.roles });
+            self.drawn = draw::draw(area, &mut scratch, &View { names: &names, status: status.clone(), screen: &screen, page: level.page, at_end: !level.moved, foot: None, keys: "", roles: self.roles });
             self.menu_keys(&screen, width)
         };
         let level = self.stack.top();
-        let view = View { names: &names, after: "", status, screen: &screen, page: level.page, at_end: !level.moved, foot, keys: &keys, roles: self.roles };
+        let view = View { names: &names, status, screen: &screen, page: level.page, at_end: !level.moved, foot, keys: &keys, roles: self.roles };
         self.drawn = draw::draw(area, buf, &view);
         self.stack.top_mut().page = self.drawn.page;
         if self.held_list.is_none() {

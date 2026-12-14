@@ -33,7 +33,6 @@ use provost_store::{MachineLimits, MachineOwn, ProductStore, StreamEvent};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
-use tokio::sync::broadcast;
 
 // ---- the seam ----
 
@@ -54,25 +53,6 @@ pub struct MachineLive {
     pub free_memory_mb: Option<i64>,
     pub free_disk_mb: Option<i64>,
     pub unpushed_commits: Option<i64>,
-}
-
-/// What a terminal puts out after its screen was read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TerminalOut {
-    /// Bytes as they came from the program: bytes, never cut text.
-    Bytes(Vec<u8>),
-    /// The session ended.
-    End(RunHow),
-}
-
-/// A terminal's screen as the runner holds it, and what follows.
-pub struct TerminalWatch {
-    pub cols: u16,
-    pub rows: u16,
-    /// The bytes held of the screen, to write before anything else.
-    pub screen: Vec<u8>,
-    pub ended: Option<RunHow>,
-    pub out: broadcast::Receiver<TerminalOut>,
 }
 
 /// The newest event kept of a run.
@@ -125,19 +105,9 @@ pub trait RunnerPort: Send + Sync {
         Err(Refusal::internal("The default agent is unavailable. You can still use the manual controls."))
     }
 
-    /// Starts a terminal's program in a pseudo-terminal of this size. The run's row is made already.
-    fn terminal_open(&self, _product: &str, _run: &str, _cols: u16, _rows: u16) -> Result<(), Refusal> {
-        Err(no_terminals())
-    }
-
-    /// His keys, and the size of his window where it changed. Nothing is kept of either.
-    fn terminal_type(&self, _product: &str, _run: &str, _keys: &[u8], _size: Option<(u16, u16)>) -> Result<(), Refusal> {
-        Err(no_terminals())
-    }
-
-    /// A terminal's screen as held, and its output from now on.
-    fn terminal_watch(&self, _product: &str, _run: &str) -> Result<TerminalWatch, Refusal> {
-        Err(no_terminals())
+    /// Direct conversation with the installation's coding agent.
+    fn home_chat(&self, prompt: &str) -> Result<String, Refusal> {
+        self.home_turn(prompt)
     }
 
     /// A turn of Provost is to be started on words of his, which are written
@@ -159,10 +129,6 @@ pub trait RunnerPort: Send + Sync {
     fn runner_stream(&self, _machine: &MachineOwn, _said: Value) -> Result<Value, Refusal> {
         Err(Refusal::internal("this kernel takes no streams from other machines"))
     }
-}
-
-fn no_terminals() -> Refusal {
-    Refusal::internal("this runner holds no terminals")
 }
 
 // ---- what the kernel's own parts write ----
@@ -199,10 +165,7 @@ fn lapse_stood_still(draft: &mut Draft, line: u32) -> Result<(), Refusal> {
     }
     Ok(())
 }
-
-/// What a turn of Provost on words of his may call, besides the reads.
-pub const TURN_MAY: [&str; 12] = ["reply", "stand", "ask raise", "make", "change", "move", "drop", "pause", "resume", "halt", "limit", "destination save"];
-/// Of those, the commands that are his: a turn on his words carries out what he plainly said with them
+/// Commands additionally delegated by the owner: a turn on his words carries out what he plainly said with them
 /// (item 92: "I could ask or perform an intervention at the right level"), and its reply says how to take it back.
 pub const TURN_HIS: [&str; 5] = ["pause", "resume", "halt", "limit", "destination save"];
 
@@ -315,7 +278,7 @@ impl Front {
         self.read(product, |store| {
             let found = stored_run(store, run)?;
             let seen = Seen::now(self, store, found.line)?;
-            if found.paid_by == PaidBy::Subscription || !found.unattended() || found.kind == RunKind::Conversation || lowers_spend(found.task.as_deref().and_then(|id| seen.rows.task(id))) {
+            if found.paid_by == PaidBy::Subscription || found.kind == RunKind::Conversation || lowers_spend(found.task.as_deref().and_then(|id| seen.rows.task(id))) {
                 return Ok(None);
             }
             let room = seen.room();
@@ -429,7 +392,7 @@ impl Front {
             shown(&found)
         })?;
         let ended = run_of(answer)?;
-        self.after_end(product, std::slice::from_ref(&ended.id), ended.kind == RunKind::Terminal);
+        self.after_end(product, std::slice::from_ref(&ended.id));
         Ok(ended)
     }
 
@@ -466,7 +429,7 @@ impl Front {
             shown(&found)
         })?;
         let ended = run_of(answer)?;
-        self.after_end(product, std::slice::from_ref(&ended.id), false);
+        self.after_end(product, std::slice::from_ref(&ended.id));
         Ok(ended)
     }
 
@@ -615,15 +578,12 @@ impl Front {
     }
 
     /// What every end of a run is followed by, whoever ended it: its tokens
-    /// are struck, and the pages that list terminals are told.
-    pub(crate) fn after_end(&self, product: &str, ended: &[String], terminals: bool) {
+    /// are struck.
+    pub(crate) fn after_end(&self, product: &str, ended: &[String]) {
         for run in ended {
             if let Err(error) = self.own().strike_run_tokens(product, run, self.now_ms()) {
                 self.say(product, format!("the token of {run} could not be struck: {error}"));
             }
-        }
-        if terminals {
-            self.events().send(Event::Terminals);
         }
     }
 
@@ -739,7 +699,7 @@ impl Front {
                 return shown(&made);
             }
             let at = Some(ThingRef { kind: kind::SAY.to_owned(), id: said.id });
-            let run = make_run(draft, NewRun { kind: RunKind::Conversation, task: None, at, role: None, woke: None, of_run: None, docs: Vec::new(), session: None })?;
+            let run = make_run(draft, NewRun { kind: RunKind::Conversation, task: None, at, role: None, woke: None, docs: Vec::new() })?;
             shown(&run)
         })?;
         run_of(answer)
@@ -765,12 +725,7 @@ impl Front {
         TURN_HIS.contains(&spec.name) && self.run(product, run).is_ok_and(|found| crate::words::is_conversation_turn(&found) && !found.ended())
     }
 
-    /// The bounds of a turn of Provost on words of his, checked on the one
-    /// path before its call runs. Such a turn replies, makes his words
-    /// stand, raises an ask, and makes, changes, moves or drops things of
-    /// the tree; it reads; it does nothing else: it starts, ends and steers
-    /// no run and writes no spec. Every change it makes to the tree carries
-    /// the words it was started for as its cause.
+    /// Apply import-specific bounds and attribute conversation changes to the message.
     pub(crate) fn turn_bounds(&self, caller: &Caller, spec: &CommandSpec, input: &mut Map<String, Value>) -> Result<(), Refusal> {
         let Caller::Agent { product, run: Some(run), .. } = caller else { return Ok(()) };
         let found = match self.run(product, run) {
@@ -784,12 +739,6 @@ impl Front {
         }
         if found.kind != RunKind::Conversation {
             return Ok(());
-        }
-        if spec.kind != CommandKind::Reads && !TURN_MAY.contains(&spec.name) {
-            return Err(Refusal::not_allowed(format!(
-                "a turn of Provost on his words does not call \"{}\": it replies, makes words stand, raises an ask, makes, changes, moves or drops things, and pauses, halts, resumes or sets a limit where he said so; it starts no run and writes no spec",
-                spec.name
-            )));
         }
         if let (Some(say), Some(_)) = (say_of_turn(&found), spec.field("cause")) {
             let cause = match input.get("cause").and_then(Value::as_str) {
@@ -850,47 +799,41 @@ pub struct NewRun {
     pub at: Option<ThingRef>,
     pub role: Option<String>,
     pub woke: Option<String>,
-    pub of_run: Option<Id>,
     pub docs: Vec<String>,
-    /// The session it runs in: none for a new one, which the kernel numbers;
-    /// a terminal opened on a run's own session names that session.
-    pub session: Option<String>,
 }
 
 /// Makes a run's row, in state waiting, on the draft's line and on the
 /// machine that line works on. Nothing is set aside for it and it is given
 /// no sum and no time. It is refused where the Product is halted, or where
 /// a budget or his limit for a stretch is reached: no work starts then.
-/// His terminal is never refused, and a turn on words of his is refused by
+/// A turn on words of his is refused by
 /// a halt only (item 246). Starting its process is the runner's.
 pub fn make_run(draft: &mut Draft, new: NewRun) -> Result<Run, Refusal> {
     let line: Option<Line> = draft.all::<Line>(kind::LINE)?.into_iter().find(|line| line.n == draft.line);
-    // A turn on words of his has no code under it: it runs beside the kernel, wherever its line works.
+    // The Provost Agent runs beside the kernel, wherever the Product works.
     let machine = line.and_then(|line| line.machine).filter(|_| new.kind != RunKind::Conversation);
-    if new.kind != RunKind::Terminal {
-        // A Product made halted still has its study and its formalizing run: that hold is on the work that follows.
-        let brings_in = matches!(new.kind, RunKind::Study | RunKind::Formalize);
-        if open_hold(draft)?.is_some_and(|hold| !(brings_in && hold.lets_bring)) {
-            let message = if new.kind == RunKind::Conversation { "work is stopped. Resume the Product to continue" } else { "work is stopped. Resume the Product to continue" };
-            return Err(Refusal::invalid_because("product", "halted", message));
-        }
-        // The run that takes a variation's DEV off starts past a budget and under his limit: it lowers the spend.
-        let lowers = lowers_spend(new.task.as_deref().map(|id| draft.get::<Task>(kind::TASK, id)).transpose()?.flatten().as_ref());
-        // His limit for a stretch away and the budget are for the work that goes on without him; in a turn on his
-        // words he is speaking, so neither refuses it (item 246). What the turn costs is counted all the same.
-        if !lowers && new.kind != RunKind::Conversation {
-            let rows = draft.rows()?;
-            let stretch: Option<StretchLimit> = draft.all(kind::LIMIT)?.pop();
-            let releases = crate::devs::main_releases(draft.store().record().copy(), &rows.lines)?;
-            let own = crate::devs::product_cap(draft.store().record().copy())?;
-            let room = Room::of(&rows.costs, &releases, own, stretch.as_ref(), draft.now_ms);
-            if let Some(short) = room.short() {
-                let (reason, message) = match short {
-                    WaitingFor::StretchLimit => ("stretch_limit", "his limit for this stretch is reached: no work starts until he raises or lifts it"),
-                    _ => ("product_cap", "the budget is reached: no work starts until he raises it"),
-                };
-                return Err(Refusal::new(Code::Invalid, message).with(json!({ "field": "product", "reason": reason, "room": room })));
-            }
+    // A Product made halted still has its study and its formalizing run: that hold is on the work that follows.
+    let brings_in = matches!(new.kind, RunKind::Study | RunKind::Formalize);
+    if open_hold(draft)?.is_some_and(|hold| !(brings_in && hold.lets_bring)) {
+        let message = "work is stopped. Resume the Product to continue";
+        return Err(Refusal::invalid_because("product", "halted", message));
+    }
+    // The run that takes a variation's DEV off starts past a budget and under his limit: it lowers the spend.
+    let lowers = lowers_spend(new.task.as_deref().map(|id| draft.get::<Task>(kind::TASK, id)).transpose()?.flatten().as_ref());
+    // His limit for a stretch away and the budget are for the work that goes on without him; in a turn on his
+    // words he is speaking, so neither refuses it (item 246). What the turn costs is counted all the same.
+    if !lowers && new.kind != RunKind::Conversation {
+        let rows = draft.rows()?;
+        let stretch: Option<StretchLimit> = draft.all(kind::LIMIT)?.pop();
+        let releases = crate::devs::main_releases(draft.store().record().copy(), &rows.lines)?;
+        let own = crate::devs::product_cap(draft.store().record().copy())?;
+        let room = Room::of(&rows.costs, &releases, own, stretch.as_ref(), draft.now_ms);
+        if let Some(short) = room.short() {
+            let (reason, message) = match short {
+                WaitingFor::StretchLimit => ("stretch_limit", "his limit for this stretch is reached: no work starts until he raises or lifts it"),
+                _ => ("product_cap", "the budget is reached: no work starts until he raises it"),
+            };
+            return Err(Refusal::new(Code::Invalid, message).with(json!({ "field": "product", "reason": reason, "room": room })));
         }
     }
     let id = draft.next_id(kind::RUN)?;
@@ -906,7 +849,7 @@ pub fn make_run(draft: &mut Draft, new: NewRun) -> Result<Run, Refusal> {
         at: new.at,
         role: new.role,
         machine,
-        session: new.session.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
+        session: uuid::Uuid::new_v4().to_string(),
         state: RunState::Waiting,
         made_ms: draft.now_ms,
         started_ms: None,
@@ -919,10 +862,8 @@ pub fn make_run(draft: &mut Draft, new: NewRun) -> Result<Run, Refusal> {
         end: None,
         cost_cents: None,
         paid_by: if subscription { PaidBy::Subscription } else { PaidBy::SignIn },
-        of_run: new.of_run,
         docs: new.docs,
         package_of: None,
-        pushed_only: false,
         model: None,
         tokens_used: Vec::new(),
         agent: None,
@@ -990,7 +931,7 @@ fn close_with_end(draft: &mut Draft, mut run: Run, mut end: RunEnd, task_after: 
     let how = end.how;
     match run.kind {
         // What a study or a formalizing run left is read from the entries, by the step that follows it.
-        RunKind::Terminal | RunKind::Study | RunKind::Formalize => {}
+        RunKind::Study | RunKind::Formalize => {}
         RunKind::Conversation => {
             // It ended by itself: it finished if it replied, and said nothing if it did not.
             let replied = draft.all::<Reply>(kind::REPLY)?.iter().any(|reply| reply.run.as_deref() == Some(run.id.as_str()));
@@ -1062,9 +1003,8 @@ fn close_with_end(draft: &mut Draft, mut run: Run, mut end: RunEnd, task_after: 
 /// Costs a run: the figure on its row and, for an unattended run, a cost
 /// row that the Product's spend counts. A figure is never taken as lower
 /// than one already recorded: a larger one adds a row for the difference.
-/// His terminal's spend cannot be read by run, and is not counted by run.
 pub fn cost_run(draft: &mut Draft, run: &mut Run, cents: Cents) -> Result<(), Refusal> {
-    if !run.unattended() || run.paid_by == PaidBy::Subscription {
+    if run.paid_by == PaidBy::Subscription {
         return Ok(());
     }
     let cents = cents.max(0);
@@ -1458,7 +1398,7 @@ fn planning_pause(seen: &Seen, run: &Run) -> bool {
 /// on words of his is his own asking and is not stopped; nor is the run that takes a variation's DEV off,
 /// which lowers the spend.
 pub fn stopped(seen: &Seen, run: &Run) -> Option<WaitingFor> {
-    if !run.unattended() || run.ended() || run.kind == RunKind::Conversation {
+    if run.ended() || run.kind == RunKind::Conversation {
         return None;
     }
     if lowers_spend(run.task.as_deref().and_then(|id| seen.rows.task(id))) {
@@ -1479,7 +1419,7 @@ pub fn stopped(seen: &Seen, run: &Run) -> Option<WaitingFor> {
 
 /// Why a waiting run may not start now, from the facts alone.
 fn gate(store: &ProductStore, seen: &Seen, run: &Run) -> Option<WaitingFor> {
-    if !run.unattended() || run.state != RunState::Waiting {
+    if run.state != RunState::Waiting {
         return None;
     }
     if store.writable().is_err() {
@@ -1558,9 +1498,6 @@ pub struct ProductRef {
 #[derive(Debug, Clone, Serialize)]
 pub struct RunCan {
     pub halt: bool,
-    pub open_session: bool,
-    /// Why its session cannot be opened: "live", "elsewhere", "held", "never_started".
-    pub open_session_why: Option<&'static str>,
 }
 
 /// A live observation. Losing contact does not prove the process has ended.
@@ -1607,7 +1544,6 @@ pub struct RunRow {
     pub cost_counted: bool,
     pub paid_by: PaidBy,
     pub session: String,
-    pub of_run: Option<Id>,
     /// The model that did it, as the agent tool named it; none until the tool has started.
     pub model: Option<String>,
     /// The agent tool it runs on, with the name a page shows it by: the one its row names; for a run that
@@ -1618,7 +1554,6 @@ pub struct RunRow {
     pub tool_version: Option<String>,
     /// The tokens the agent tool said it used, by attempt: input, output, cache read, cache written.
     pub tokens_used: Vec<TokensUsed>,
-    pub held_by: Option<Id>,
     pub can: RunCan,
 }
 
@@ -1834,11 +1769,6 @@ impl RunRows<'_> {
         }
     }
 
-    /// The open terminal that holds a run's session, if one does.
-    fn held_by(&self, run: &Run) -> Option<Id> {
-        self.seen.runs.iter().find(|other| other.kind == RunKind::Terminal && !other.ended() && other.of_run.as_deref() == Some(&run.id)).map(|other| other.id.clone())
-    }
-
     pub fn row(&self, run: &Run) -> Result<RunRow, Refusal> {
         let product = &self.seen.rows.product;
         let live = self.runner.as_ref().and_then(|runner| runner.live(&product.id, &run.id));
@@ -1864,28 +1794,14 @@ impl RunRows<'_> {
             Some(RunWarning::NotHeard)
         } else {
             let silent_since = heard.or(run.started_ms).unwrap_or(run.made_ms);
-            let stalled = run.unattended() && in_flight.is_none() && now_ms - silent_since > Ms::from(self.seen.caps.stall_minutes) * 60_000;
+            let stalled = in_flight.is_none() && now_ms - silent_since > Ms::from(self.seen.caps.stall_minutes) * 60_000;
             stalled.then_some(RunWarning::Stalled)
         };
-        let held_by = self.held_by(run);
-        let terminal = run.kind == RunKind::Terminal;
-        let why = if !terminal && !run.ended() {
-            Some("live")
-        } else if run.machine.is_some() {
-            Some("elsewhere")
-        } else if held_by.is_some() {
-            Some("held")
-        } else if run.started_ms.is_none() && run.ended() {
-            Some("never_started")
-        } else {
-            None
-        };
-        let page = if terminal { "terminal" } else { "run" };
         Ok(RunRow {
             report: run.report.clone(),
             id: run.id.clone(),
             product: ProductRef { id: product.id.clone(), name: product.name.clone(), href: format!("/p/{}", product.id) },
-            href: self.href_on(run.line, format!("/p/{}/{page}/{}", product.id, run.id)),
+            href: self.href_on(run.line, format!("/p/{}/run/{}", product.id, run.id)),
             kind: run.kind,
             line: run.line,
             task: match &run.task {
@@ -1923,11 +1839,10 @@ impl RunRows<'_> {
             attempts: run.attempts,
             woke: run.woke.clone(),
             end: run.end.clone(),
-            cost_cents: run.cost_cents.filter(|_| !terminal),
-            cost_counted: !terminal && run.cost_cents.is_some(),
+            cost_cents: run.cost_cents,
+            cost_counted: run.cost_cents.is_some(),
             paid_by: run.paid_by,
             session: run.session.clone(),
-            of_run: run.of_run.clone(),
             model: run.model.clone().or_else(|| run.agent_model.as_ref().map(|name| format!("{name} (requested)"))),
             agent: match (crate::tools::of_run(run), run.started_ms) {
                 (Some(name), _) => crate::frame::AgentShown::of(&self.seen.tools, Some(name)),
@@ -1937,8 +1852,7 @@ impl RunRows<'_> {
             tool_session: run.tool_session.clone(),
             tool_version: run.tool_version.clone(),
             tokens_used: run.tokens_used.clone(),
-            held_by,
-            can: RunCan { halt: !run.ended(), open_session: why.is_none(), open_session_why: why },
+            can: RunCan { halt: !run.ended() },
         })
     }
 
@@ -1961,11 +1875,6 @@ impl RunRows<'_> {
             rows.push(self.row(run)?);
         }
         Ok(rows)
-    }
-
-    /// The open terminals of the Product, on every line.
-    pub fn terminals(&self) -> Result<Vec<RunRow>, Refusal> {
-        self.rows(|run| run.kind == RunKind::Terminal && !run.ended())
     }
 
     /// One Feature can be shared by a coordinating Run and several workers.

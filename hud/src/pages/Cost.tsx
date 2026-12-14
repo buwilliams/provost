@@ -320,8 +320,6 @@ function Summary({ data, cost }: { data: CostPage; cost: string }) {
               <dd>{limits.stretch ? balance(limits.stretch.room_cents, limits.stretch.cents) : "No limit set"}</dd>
               <dt>Silent before stalled</dt>
               <dd>{limits.run.stall_minutes} min</dd>
-              <dt>Idle session timeout</dt>
-              <dd>{limits.terminal_idle_minutes} min</dd>
               {limits.starts_per_minute > 0 && <><dt>Run starts</dt><dd>{limits.starts_per_minute} per minute</dd></>}
             </dl>
           </Section>

@@ -17,7 +17,6 @@ pub mod head;
 pub mod lines;
 pub mod markdown;
 pub mod newthing;
-pub mod openclaude;
 pub mod rows;
 pub mod runs;
 pub mod says;

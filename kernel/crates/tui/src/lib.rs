@@ -36,7 +36,6 @@ pub mod pages;
 pub mod parts;
 pub mod place;
 pub mod say;
-pub mod session;
 #[doc(hidden)]
 pub mod walk;
 pub mod words;

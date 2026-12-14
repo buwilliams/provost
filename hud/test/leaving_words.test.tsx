@@ -5,7 +5,7 @@ import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { factOf, titles } from "./open_support";
 import type { Leaving, LeavingStop } from "../src/api";
-import { VERDICT, page as leavingPage, rateWords, sessionsWords, stopWords, thrashWords, turnWords, verdictWords } from "../src/pages/Leaving";
+import { VERDICT, page as leavingPage, rateWords, stopWords, thrashWords, turnWords, verdictWords } from "../src/pages/Leaving";
 import { parse } from "../src/router";
 import { LANTERN, PRODUCTS, banner, frame } from "./frame_made_up";
 import { kernel } from "./pages_made_up";
@@ -284,21 +284,7 @@ describe("what goes on", () => {
   });
 });
 
-describe("his sessions, the record, and the rule", () => {
-  it("counts the open Claude Code sessions, links each, and gives the idle limit", () => {
-    const terminal = run(10, { kind: "terminal", href: "/p/lantern/terminal/RUN-10", task: null, at: { id: "FEA-9", name: "Invite a reader by name", href: "/p/lantern/f/FEA-9" }, cost_cents: null, started_ms: Date.UTC(2026, 2, 21, 11, 40), in_flight: null });
-    draw({ terminals: [terminal, run(11, { kind: "terminal", href: "/p/lantern/terminal/RUN-11", task: null, at: null, of_run: "RUN-5" })] });
-    // One line, linking to the Product's Runs tab, where each session is listed and can be opened or ended.
-    expect(text("p.elsewhere a.sessions")).toEqual(["2 open Claude Code sessions. They are yours: their cost is not counted by run. Each is closed after 30 idle minutes. ›"]);
-    expect(root.querySelector("p.elsewhere a.sessions")?.getAttribute("href")).toBe("/p/lantern?tab=runs");
-    expect(root.querySelector(".card.term")).toBeNull();
-    expect(sessionsWords(1, 30)).toBe("1 open coding agent session. It is yours: its cost is not counted by run. It is closed after 30 idle minutes.");
-    expect(sessionsWords(1, 30, "Claude Code")).toBe("1 open Claude Code session. It is yours: its cost is not counted by run. It is closed after 30 idle minutes.");
-    render(null, root);
-    draw();
-    expect(text("p.elsewhere .sessions")).toEqual(["No Claude Code session of yours is open."]);
-    expect(root.querySelector("p.elsewhere a.sessions")).toBeNull();
-  });
+describe("the record, and the rule", () => {
 
   it("says the record as the banner's record line does, and no remote in one quiet line", () => {
     draw();
@@ -330,7 +316,6 @@ describe("his sessions, the record, and the rule", () => {
       ready: [{ id: "TSK-9", name: bad, href: "/p/lantern/t/TSK-9" }],
       work: work({ coordinating: { at_work: null, last: { run: "RUN-3", turn: null, how: "turn", note: bad, ended_ms: 0 }, wake_at_ms: 1, wake_reason: bad } }),
       machines: [machine(2, { name: bad })],
-      terminals: [run(10, { kind: "terminal", at: { id: "FEA-9", name: bad, href: "/p/lantern/f/FEA-9" } })],
     });
     expect(root.querySelector("script")).toBeNull();
     expect(root.querySelector("img")).toBeNull();

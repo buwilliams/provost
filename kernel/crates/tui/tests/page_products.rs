@@ -92,8 +92,8 @@ fn more_holds_the_rest_and_each_item_goes_where_the_huds_menu_goes() {
     let world = support::lantern();
     let mut walk = world.phone();
     walk.keys("9").holds();
-    walk.sees(" 1 Provost Agent").sees(" 2 Coding agent sessions").sees(" 3 Machines").sees(" 4 Tokens").sees(" 5 Agent profiles").sees(" 6 Emergency stop").sees(" 7 Sign out");
-    for (digit, address) in [("2", "/terminals"), ("3", "/machines"), ("4", "/tokens"), ("5", "/agents"), ("6", "/emergency-stop")] {
+    walk.sees(" 1 Provost Agent").sees(" 2 Machines").sees(" 3 Tokens").sees(" 4 Agent profiles").sees(" 5 Emergency stop").sees(" 6 Sign out");
+    for (digit, address) in [("2", "/machines"), ("3", "/tokens"), ("4", "/agents"), ("5", "/emergency-stop")] {
         walk.keys(digit);
         assert_eq!(walk.app.address(), address);
         walk.keys("<");

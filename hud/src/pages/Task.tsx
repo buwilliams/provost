@@ -3,7 +3,7 @@
 // how it closed. No agent is started for a Task: the Feature's agent takes it up on its next pass.
 // Two tabs: the Task itself (what is owed), and the runs that worked it. The Tasks beside it are the Feature's
 // Tasks tab.
-// See it on DEV and Open Claude Code here are under Record actions.
+// See it on DEV is under Record actions.
 // The frame provides the navigation tabs.
 
 import { read } from "../api";
@@ -14,7 +14,6 @@ import { stampOf, workNote } from "../format";
 import { SeeOnDev } from "../parts/changes";
 import { Head, HereLinks, tabOf } from "../parts/head";
 import { capital, isJob, taskState } from "../parts/rows";
-import { OpenClaude } from "../parts/OpenClaude";
 import { RunsCard } from "../parts/runs";
 import { Section } from "../parts/Section";
 import type { Route } from "../router";
@@ -93,10 +92,7 @@ function menu(data: At, route: Route, at: MenuAt) {
     <>
       <HereLinks frame={frame} needs={0} thing={page.thing.id} close={at.close} />
       {banner !== null && (
-        <>
           <SeeOnDev product={banner.product.id} line={lineOf(route)} dev={frame.dev} view={frame.in_view} quiet done={at.close} />
-          <OpenClaude product={banner.product.id} line={lineOf(route)} at={page.thing.id} />
-        </>
       )}
     </>
   );

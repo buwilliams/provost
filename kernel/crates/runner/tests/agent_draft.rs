@@ -49,12 +49,14 @@ fn concurrent_retries_share_one_agent_reply() {
 }
 
 #[test]
-fn all_supported_default_tools_can_draft_without_a_product() {
+fn all_supported_default_tools_can_chat_and_draft_without_a_product() {
     for row in [CLAUDE, CODEX, ANTIGRAVITY] {
         let mut world = world();
         world.go_with(row, fake_agent().to_str().unwrap());
         let reply = world.owner("agent draft", json!({"words":"Make a Codex profile"})).unwrap();
         assert_eq!(reply["profile"]["name"], "Quick");
+        let answer = world.owner("say", json!({"text":"What can I do?", "home":{"scope":"products"}})).unwrap();
+        assert_eq!(answer["message"], "You can plan a new Product or bring in a repository.");
     }
 }
 

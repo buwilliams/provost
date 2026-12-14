@@ -61,7 +61,7 @@ impl World {
         self.said(say)
     }
 
-    /// The runs that are not terminals, oldest first.
+    /// The runs, oldest first.
     fn runs(&self) -> Vec<Value> {
         let mut runs = self.read(&format!("/api/runs?product={LANTERN}"))["runs"].as_array().expect("runs").clone();
         runs.reverse();

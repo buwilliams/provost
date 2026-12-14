@@ -27,7 +27,7 @@ fn show(screen: &Screen, size: (u16, u16), page: usize, foot: Option<Foot>, role
     let area = Rect::new(0, 0, size.0, size.1);
     let mut buffer = Buffer::empty(area);
     let names = way();
-    let view = View { names: &names, after: "", status: Some(vec![muted("V "), t("+0.260 ~"), muted(" · P "), t("42 min"), muted(" · "), loud("!3")]), screen, page, at_end: false, foot, keys: KEYS, roles };
+    let view = View { names: &names, status: Some(vec![muted("V "), t("+0.260 ~"), muted(" · P "), t("42 min"), muted(" · "), loud("!3")]), screen, page, at_end: false, foot, keys: KEYS, roles };
     let drawn = draw(area, &mut buffer, &view);
     let lines = (0..size.1).map(|y| (0..size.0).map(|x| buffer[(x, y)].symbol()).collect::<String>().trim_end().to_owned()).collect();
     Shown { lines, buffer, drawn }
@@ -37,7 +37,6 @@ fn acts(screen: Screen) -> Screen {
     screen
         .act(LetterAct::new(Letter::U, "Pause", Press::act("Pause", "work:pause")).confirm("Pause work on Lantern until you resume it?"))
         .act(LetterAct::new(Letter::T, "Features", Press::sub("Features", "features")))
-        .act(LetterAct::new(Letter::C, "Claude", Press::act("Open Claude Code here", "claude:open")))
         .act(LetterAct::new(Letter::D, "DEV", Press::act("See it on DEV", "lines:seedev")))
 }
 
@@ -113,7 +112,7 @@ fn every_kind_of_screen_keeps_its_fixed_lines_whole_at_a_phone_the_floor_and_a_d
             assert_eq!(shown.lines[last], KEYS, "{what} at {size:?}\n{text}");
             match what {
                 "menu" => {
-                    assert_eq!(shown.lines[last - 1], "u Pause · t Features · c Claude · d DEV", "{size:?}\n{text}");
+                    assert_eq!(shown.lines[last - 1], "u Pause · t Features · d DEV", "{size:?}\n{text}");
                     // An item keeps its number: every one of the nine is there where the window has the room.
                     if size.1 >= 19 {
                         for n in 1..=9 {
@@ -270,7 +269,7 @@ fn the_two_real_screens_hold_at_both_sizes_and_under_the_floor_one_sentence_show
         assert_eq!(walk.keys_line(), "1-9 open · Tab type · q leave");
         walk.keys("2").holds();
         assert_eq!(walk.line_one(), "Products > Lantern");
-        for (n, item) in ["Needs you (1)", "Activity", "Outcomes", "Releases", "Runs and sessions", "Measures", "Cost and limits", "Configure", "Settings"].iter().enumerate() {
+        for (n, item) in ["Needs you (1)", "Activity", "Outcomes", "Releases", "Runs", "Measures", "Cost and limits", "Configure", "Settings"].iter().enumerate() {
             assert_eq!(walk.digit_of(item), char::from_digit(n as u32 + 1, 10), "{item}\n{}", walk.text());
         }
         assert_eq!(walk.keys_line(), "1-9 open · Tab type · 0 or Esc back · q leave");

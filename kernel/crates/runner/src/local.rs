@@ -14,7 +14,6 @@
 
 use crate::adaptor::{Adaptor, Launch, Tools};
 use crate::stream::{Reading, ToolEnd};
-use crate::terminal::Terminals;
 use crate::far::Far;
 use crate::{bring, copies, far, lines, machine, restart, talk, wake};
 use nix::sys::signal::{kill, killpg, Signal};
@@ -22,7 +21,7 @@ use nix::unistd::Pid;
 use provost_front::model::{id_number, kind, Cents, Ms, PaidBy, Run, RunCaps, RunHow, RunKind, RunState, Task, TaskState, WaitingFor, HERE};
 use provost_front::store::{MachineOwn, StreamEvent, StreamKind};
 use provost_front::package::Again;
-use provost_front::{Caller, Code, Front, Live, MachineLive, Refusal, RunnerPort, TerminalWatch};
+use provost_front::{Caller, Code, Front, Live, MachineLive, Refusal, RunnerPort};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::process::CommandExt;
@@ -239,8 +238,6 @@ pub struct Runner {
     /// The rows of the agent tools a run may be started on, the kernel's default first, with its command.
     pub(crate) tools: Tools,
     pub(crate) tuning: Tuning,
-    /// His terminals: sessions he drives, held apart from the unattended runs.
-    terminals: Terminals,
     /// What it knows of the runners on other machines, and of the runs handed to them.
     pub(crate) far: Far,
     state: Mutex<State>,
@@ -264,10 +261,9 @@ impl Runner {
     /// started by the row of its Product's tool (`choose`).
     /// The program sets it on the front door and runs its loop.
     pub fn new(front: Arc<Front>, rows: &[Adaptor], program: &str, tuning: Tuning, say: fn(&str)) -> Arc<Runner> {
-        let terminals = Terminals::new(front.clone(), tuning.kill_wait, say);
         let far = Far::new(front.now_ms());
         front.strike_for_place(crate::host::held(rows, &|name| std::env::var(name).ok()));
-        Arc::new(Runner { front, tools: Tools::new(rows, program), tuning, terminals, far, state: Mutex::new(State::default()), poke: Condvar::new(), said: Mutex::new(HashMap::new()), say, keys: AtomicU64::new(since_1970_nanos()) })
+        Arc::new(Runner { front, tools: Tools::new(rows, program), tuning, far, state: Mutex::new(State::default()), poke: Condvar::new(), said: Mutex::new(HashMap::new()), say, keys: AtomicU64::new(since_1970_nanos()) })
     }
 
     /// The agent tool a start of a run is on (items 254 to 256). A session that is resumed is resumed on
@@ -387,11 +383,6 @@ impl Runner {
         }
     }
 
-    /// Whether a terminal of his is open in a line's own working copy.
-    pub(crate) fn terminal_on_line(&self, product: &str, line: u32) -> bool {
-        self.terminals.on_line(product, line)
-    }
-
     /// The loop: runs until `stop` is called. First what a restart left is put right.
     pub fn run(self: &Arc<Self>) {
         // A clean stop records the exact interruption. A crash leaves only
@@ -404,7 +395,6 @@ impl Runner {
         let mut machine_read: Option<Instant> = None;
         loop {
             if self.state().stopping {
-                self.terminals.stop();
                 let active: Vec<_> = self.state().held.keys().cloned().collect();
                 self.end_all();
                 let _ = std::fs::remove_file(&heartbeat);
@@ -435,10 +425,6 @@ impl Runner {
             self.stop_reached();
             self.watch(now_ms);
             self.signal();
-            // His terminals: one idle past its limit is ended, and a line's turn is told of one that ended and left something.
-            for (product, line) in self.terminals.look(now_ms) {
-                self.pend(&product, line, "terminal");
-            }
             far::look(self, now_ms);
             wake::look(self);
             lines::look(self);
@@ -518,7 +504,7 @@ impl Runner {
         };
         let limited = Self::limited(&live, now_ms);
         let mut waiting: Vec<(String, Run)> =
-            live.into_iter().filter(|(_, run)| run.machine.is_none() && run.unattended() && run.state == RunState::Waiting).collect();
+            live.into_iter().filter(|(_, run)| run.machine.is_none() && run.state == RunState::Waiting).collect();
         waiting.sort_by_key(|(product, run)| (run.made_ms, id_number(&run.id), product.clone()));
         let per_minute = self.front.settings().starts_per_minute as usize;
         for (product, run) in waiting {
@@ -707,7 +693,7 @@ impl Runner {
         let product = key.0.as_str();
         let front = &self.front;
         let place = self.place_of(product, run.line)?;
-        // Whether another run or his terminal is at work in the line's copy, asked once the copy is this
+        // Whether another run is at work in the line's copy, asked once the copy is this
         // start's to look at; from that moment this run counts as in it.
         let others_there = || {
             let mut state = self.state();
@@ -716,7 +702,7 @@ impl Runner {
                 held.in_copy = true;
             }
             drop(state);
-            others || self.terminals.on_line(product, run.line)
+            others
         };
         let would_not = |why: String| format!("its working copy could not be made ready: {why}");
         if !self.works_apart(product, run) {
@@ -728,7 +714,7 @@ impl Runner {
             let state = self.state();
             let others = state.held.iter().any(|(other, held)| other != key && other.0 == product && held.run.line == run.line && held.in_copy && held.gone.is_none());
             drop(state);
-            others || self.terminals.on_line(product, run.line)
+            others
         };
         copies::prepare(&front.home().work(), product, run.line, &place.remote, &place.branch, &in_line).map_err(would_not)?;
         copies::prepare_own(&front.home().work(), product, run.line, &run.id, &place.remote, &place.branch).map_err(would_not)
@@ -762,11 +748,9 @@ impl Runner {
         let (product, id) = (key.0.as_str(), key.1.as_str());
         let front = &self.front;
         let dir = if run.kind == RunKind::Conversation {
-            // A turn on words of his has no code under it: a folder of its line's turns, and no working copy.
-            let dir = talk::folder(&front.home().work(), product, run.line);
-            match std::fs::create_dir_all(&dir) {
-                Ok(()) => dir,
-                Err(error) => return Gone::WouldNotStart(format!("{} could not be made: {error}", dir.display())),
+            match talk::workspace(talk::folder(&front.home().work(), product, run.line)) {
+                Ok(dir) => dir,
+                Err(error) => return Gone::WouldNotStart(format!("Cannot open the Provost Agent workspace: {error}")),
             }
         } else {
             match self.working_copy(key, run) {
@@ -1087,7 +1071,6 @@ impl Runner {
             }
             state.held.keys().cloned().collect()
         };
-        self.terminals.gap(missed_ms);
         let to_ms = self.front.now_ms();
         let gap = provost_front::model::rows::RunGap { from_ms: to_ms.saturating_sub(missed_ms), to_ms, estimated: false };
         (self.say)(&format!("the clock missed {} seconds (this machine slept, or was stopped): recorded as a gap, not as silence", missed_ms / 1_000));
@@ -1499,10 +1482,6 @@ impl Runner {
         self.state().held.get(&(product.to_owned(), run.to_owned())).is_some_and(|held| held.gone.is_none())
     }
 
-    /// How long a run being ended may take to go: the interrupt's wait, then the wait before the kill.
-    pub(crate) fn ending_takes(&self) -> Duration {
-        self.tuning.interrupt_wait + self.tuning.kill_wait
-    }
 }
 
 /// What a run's process is given on top of the environment of the program
@@ -1700,8 +1679,6 @@ impl RunnerPort for Runner {
         state.poked = true;
         drop(state);
         self.poke.notify_all();
-        // A terminal: the facts already say that it ended, and how.
-        self.terminals.end(product, run, None);
     }
 
     fn pause(&self, product: &str) {
@@ -1729,9 +1706,6 @@ impl RunnerPort for Runner {
     }
 
     fn live(&self, product: &str, run: &str) -> Option<Live> {
-        if self.terminals.holds(product, run) {
-            return Some(Live { alive: true, in_flight: None, waiting_for: None });
-        }
         let now_ms = self.front.now_ms();
         let state = self.state();
         let key = (product.to_owned(), run.to_owned());
@@ -1755,20 +1729,13 @@ impl RunnerPort for Runner {
         talk::turn_on_words(self, product, line, say)
     }
 
+    fn home_chat(&self, prompt: &str) -> Result<String, Refusal> {
+        let dir = talk::workspace(self.front.home().work().join("agent")).map_err(Refusal::internal)?;
+        crate::profile::chat(&self.tools, self.front.settings().billing, prompt, &dir)
+    }
+
     fn home_turn(&self, prompt: &str) -> Result<String, Refusal> {
         crate::profile::draft(&self.tools, self.front.settings().billing, prompt)
-    }
-
-    fn terminal_open(&self, product: &str, run: &str, cols: u16, rows: u16) -> Result<(), Refusal> {
-        self.terminals.open(self, product, run, cols, rows)
-    }
-
-    fn terminal_type(&self, product: &str, run: &str, keys: &[u8], size: Option<(u16, u16)>) -> Result<(), Refusal> {
-        self.terminals.typed(product, run, keys, size)
-    }
-
-    fn terminal_watch(&self, product: &str, run: &str) -> Result<TerminalWatch, Refusal> {
-        self.terminals.watch(product, run)
     }
 
     fn runner_hello(&self, machine: &MachineOwn, said: serde_json::Value) -> Result<serde_json::Value, Refusal> {

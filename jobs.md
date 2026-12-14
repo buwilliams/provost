@@ -16,7 +16,7 @@ The contract organizes information around your intent and gives you a structure 
 
 A completed Release is a useful test. Once the work and checks demonstrate that the agreed scope is met, Provost records that result and keeps the figures. If evidence is missing, the agent should obtain it or explain the specific obstacle. Asking you for a routine sign-off, or treating every unread change as a decision, gives you work back. Publishing still follows your instructions.
 
-The Provost Agent interprets what you say. A coordinating agent decides which work to start next. Provost supplies the context, applies permissions and records what started.
+The Provost Agent is your selected coding agent. It can inspect and change Provost itself and use the record you are viewing to answer questions or steer work. A coordinating agent decides which work to start next. Provost supplies the context, applies permissions and records what started.
 
 ## Give every Task one assignee
 

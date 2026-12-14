@@ -53,7 +53,6 @@
     "run": {
      "stall_minutes": 15
     },
-    "terminal_idle_minutes": 30,
     "starts_per_minute": 4,
     "caps": [
      {
@@ -114,7 +113,6 @@
     "run": {
      "stall_minutes": 15
     },
-    "terminal_idle_minutes": 30,
     "starts_per_minute": 4,
     "caps": [
      {
@@ -169,7 +167,6 @@
     "run": {
      "stall_minutes": 15
     },
-    "terminal_idle_minutes": 30,
     "starts_per_minute": 4,
     "caps": [
      {
@@ -230,7 +227,6 @@
     "run": {
      "stall_minutes": 15
     },
-    "terminal_idle_minutes": 30,
     "starts_per_minute": 4,
     "caps": [
      {

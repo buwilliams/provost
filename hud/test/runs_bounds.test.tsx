@@ -26,7 +26,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const HALTED = { status: 200, body: { halted: ["RUN-7"], terminals: ["RUN-11"], held: true, devs_left_up: 2 } };
+const HALTED = { status: 200, body: { halted: ["RUN-7"], held: true, devs_left_up: 2 } };
 
 describe("Record controls", () => {
   it("is not on a Feature or a Task, nor in the Menu there: a Feature's agent works inside the line's session, which Pause stops", () => {
@@ -71,7 +71,7 @@ describe("Emergency stop", () => {
     render(<emergency.View data={data} route={route} again={again} />, root);
     expect(root.querySelector(".emergency a")?.textContent).toBe("Cancel");
     expect(root.querySelector(".emergency a")?.getAttribute("href")).toBe("/");
-    for (const term of ["coding sessions", "idle", "Start each Product", "Overview", "DEV stays up"]) {
+    for (const term of ["all Runs", "idle", "Start each Product", "Overview", "DEV stays up"]) {
       expect(root.textContent).toContain(term);
     }
     expect(k.calls).toHaveLength(0);
@@ -79,7 +79,7 @@ describe("Emergency stop", () => {
     await vi.waitFor(() => expect(root.querySelector(".emergency [role=status]")?.textContent).toContain("All Products are paused"));
     expect(k.calls).toHaveLength(1);
     expect([k.calls[0]!.url, k.calls[0]!.body]).toEqual(["/api/halt", {}]);
-    expect(root.textContent).toContain("1 Run and closed 1 coding session");
+    expect(root.textContent).toContain("Stopped 1 Run.");
     expect(root.textContent).toContain("2 DEV environments");
     expect(root.querySelector("button.stopAll")).toBeNull();
     expect(root.querySelector(".emergency a")?.textContent).toBe("Back to Products");

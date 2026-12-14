@@ -66,8 +66,6 @@ const ENDED: Record<RunHow, string> = {
   stalled: "interrupted after no updates",
   machine_lost: "machine lost",
   not_signed_in: "agent tool is not signed in on this machine",
-  idle: "session closed after inactivity",
-  closed: "session closed",
 };
 
 const TURN: Record<TurnState, string> = {
@@ -110,13 +108,12 @@ export function loud(row: RunRow): boolean {
 }
 
 /**
- * What a run has cost, as the agent tool said it: "$0.42". No run is given a sum of its own. A terminal's is not counted by run.
+ * What a run has cost, as the agent tool said it: "$0.42". No run is given a sum of its own.
  * A tool whose cost Provost estimates from the tokens it reports (`agent.cost_about`): "about $0.42", and "not known"
  * where it ended having told nothing.
  */
 export function costWords(row: RunRow): string {
   if (row.paid_by === "subscription") return "";
-  if (row.kind === "terminal") return "not counted by run";
   const about = row.agent?.cost_about === true;
   if (row.cost_cents === null) return hasEnded(row) ? (about ? "not known" : "no cost counted") : "";
   return (about ? "about " : "") + money(row.cost_cents) + (row.cost_counted ? "" : " ~") + madeUp(row);
@@ -130,10 +127,9 @@ export function madeUp(row: Pick<RunRow, "model">): string {
   return row.model === STAND_IN ? " (made up)" : "";
 }
 
-/** What kind of run it is: "worker · builder", "coordinating turn", "your terminal". */
+/** What kind of run it is: "worker · builder", "coordinating turn". */
 export function kindWords(row: RunRow): string {
   if (row.kind === "coordinating") return "session";
-  if (row.kind === "terminal") return "your terminal";
   if (row.kind === "conversation") return "Provost's turn on your words";
   if (row.kind === "study") return "study";
   if (row.kind === "formalize") return "formalizing";
@@ -306,10 +302,8 @@ export function RunsCard(
 
   // A thing's list is its own read: until it has answered for this thing, nothing is listed.
   const mine = all !== null && all.of === thing && all.source === given ? all : null;
-  const loaded = whole && mine ? mine.rows : (given ?? []);
-  // The Product view lists unattended Runs. Its separate coding sessions remain accessible below.
-  const rows = thing === null ? loaded.filter((row) => row.kind !== "terminal") : loaded;
-  const last = loaded[loaded.length - 1];
+  const rows = whole && mine ? mine.rows : (given ?? []);
+  const last = rows[rows.length - 1];
   const reading = thing !== null && mine === null && failure === null;
   const allRuns = (
     <button class="btn sm allruns" type="button" onClick={() => setOpen(!open)}>

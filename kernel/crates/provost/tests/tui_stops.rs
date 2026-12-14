@@ -1,10 +1,8 @@
 //! The stops of the TUI with work in motion: `provost serve` with the stand-in agent
 //! (`fixtures/fake-agent.sh`), and the TUI walked by its keys over the live stream, in a phone's window. What
 //! the kernel inside the TUI crate's own tests cannot show, because it has no runner: Product Pause,
-//! Emergency stop with explicit confirmation, a parked Feature set building again, and `c` Open
-//! Claude Code here, with the session found again by numbers and ended; and a Product whose record is gone
+//! Emergency stop with explicit confirmation, a parked Feature set building again, and a Product whose record is gone
 //! from this machine, taken off it by typing its name. No model is reached and nothing is spent.
-//! (Stop Run is `tui_run.rs`; a session's keys are `tui_session.rs`.)
 
 mod e2e_support;
 
@@ -101,7 +99,7 @@ fn a_parked_feature_can_restart_and_overview_offers_pause_only() {
     // The Product has a single action for work in progress.
     walk.keys("<<<<");
     assert_eq!(walk.way(), ["Products", "Thimble"]);
-    comes(&mut walk, " 5 Runs and sessions · 1 running");
+    comes(&mut walk, " 5 Runs · 1 running");
     walk.sees_no("h Halt").sees("u Pause");
     walk.keys("u").holds();
     assert!(said(&walk).contains("Pause work on Thimble until you resume it?"), "{}", walk.text());
@@ -128,15 +126,15 @@ fn emergency_stop_is_only_in_more_and_confirms_every_product_including_idle() {
     scratch.his_ok(&cookie, "/api/make", json!({"kind":"product","name":"Idle"}));
     walk.sees_no("h Halt all").sees_no("Emergency stop");
     walk.keys("h").holds().sees_no(" 1 Yes");
-    walk.keys("96").holds();
+    walk.keys("95").holds();
     assert_eq!(walk.app.address(), "/emergency-stop");
     for phrase in ["including idle Products", "DEV stays up", "Resume each Product separately", "1 Yes, stop every Product", "2 No"] {
         assert!(said(&walk).contains(phrase), "{phrase}\n{}", walk.text());
     }
     // Both No and Esc leave all Products untouched.
-    walk.keys("26<");
+    walk.keys("25<");
     assert_eq!(scratch.read(&cookie, "/api/place?product=thimble")["page"]["work"]["hold"], "none");
-    walk.keys("61");
+    walk.keys("51");
     all_ended(&scratch, &cookie, &serving);
     comes(&mut walk, "Work stopped.");
     assert_eq!(scratch.read(&cookie, "/api/place?product=idle")["page"]["work"]["hold"], "halted");
@@ -147,47 +145,6 @@ fn emergency_stop_is_only_in_more_and_confirms_every_product_including_idle() {
     assert_eq!(scratch.read(&cookie, "/api/place?product=thimble")["page"]["work"]["hold"], "halted");
 }
 
-#[test]
-fn open_claude_code_here_opens_a_session_which_is_found_again_by_numbers_and_ended() {
-    let scratch = Scratch::new();
-    let agent = fake_agent();
-    let serving = scratch.serve_with(&[("PROVOST_AGENT", agent.as_str())]);
-    let cookie = scratch.sign_in_first();
-    thimble(&scratch, &cookie, "fake: busy 1");
-
-    let mut walk = Walk::sized(&scratch.origin(), 45, 19, Some(TYPED), true);
-    walk.open_item("Thimble");
-    walk.sees("c Claude");
-    walk.keys("c");
-    walk.waits_for("Ctrl+] leaves", 30);
-    assert_eq!(walk.app.mode_name(), "session");
-    assert!(walk.app.address().starts_with("/p/thimble/terminal/RUN-"), "{}", walk.app.address());
-    let terminal = walk.app.address().rsplit('/').next().unwrap().to_owned();
-    walk.waits_for("stand-in agent: session", 30);
-    // Ctrl+] leaves it open; Esc is back on Thimble, and its sessions list has it.
-    walk.key_with(KeyCode::Char(']'), ratatui::crossterm::event::KeyModifiers::CONTROL);
-    walk.waits_for("The session is still open.", 20);
-    walk.holds();
-    walk.keys("<");
-    assert_eq!(walk.way(), ["Products", "Thimble"]);
-    walk.keys("5");
-    walk.waits_for("Your Claude Code sessions (1)", 20);
-    walk.keys("2");
-    walk.holds();
-    walk.sees(&terminal);
-    // Opened from the list he is inside it at once; Ctrl+] gives its menu.
-    walk.open_item(&terminal);
-    walk.waits_for("Ctrl+] leaves", 30);
-    assert_eq!(walk.app.mode_name(), "session");
-    walk.key_with(KeyCode::Char(']'), ratatui::crossterm::event::KeyModifiers::CONTROL);
-    walk.waits_for("The session is still open.", 20);
-    walk.open_item("End it");
-    walk.sees(" 1 Yes, ").sees(" 2 No");
-    walk.keys("1");
-    wait("the session ended", &serving, || runs(&scratch, &cookie).iter().any(|run| run["id"] == terminal.as_str() && run["end"].is_object()));
-    scratch.his_ok(&cookie, "/api/halt", json!({ "product": "thimble" }));
-    all_ended(&scratch, &cookie, &serving);
-}
 
 #[test]
 fn a_product_whose_record_is_gone_from_this_machine_is_taken_off_it_by_typing_its_name() {

@@ -37,13 +37,13 @@ function View({ data }: PageProps<Portfolio>) {
         {result ? (
           <div role="status">
             <h2>All Products are paused</h2>
-            <p>Stopped {count(result.halted.length, "Run")} and closed {count(result.terminals.length, "coding session")}.</p>
+            <p>Stopped {count(result.halted.length, "Run")}.</p>
             {result.devs_left_up > 0 && <p>{count(result.devs_left_up, "DEV environment")} still running.</p>}
           </div>
         ) : (
           <>
             <h2>Stop work across all Products?</h2>
-            <p>This ends all Runs, closes all coding sessions and pauses {scope}.</p>
+            <p>This ends all Runs and pauses {scope}.</p>
           </>
         )}
         <p>Start each Product separately from its Overview. DEV stays up and may still incur costs.</p>

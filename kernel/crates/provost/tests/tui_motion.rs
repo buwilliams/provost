@@ -86,12 +86,12 @@ fn resumed_on_a_phone_the_work_is_followed_live_in_every_window_and_read_by_numb
     for (name, walk) in walks.iter_mut() {
         comes(walk, name, "line 2 without its mark", |walk| !walk.text().contains("Work stopped.") && !status(walk).contains("paused"));
         comes(walk, name, "the acts of a Product at work", |walk| walk.text().contains("u Pause") && !walk.text().contains("h Halt"));
-        comes(walk, name, "the running note", |walk| walk.text().contains("Runs and sessions · 1 running"));
+        comes(walk, name, "the running note", |walk| walk.text().contains("Runs · 1 running"));
         walk.holds();
         walk.sees_no("not live").sees_no("r Start");
     }
 
-    // The run, by numbers, in each window while it works: 5 Runs and sessions, 1 Runs, then its row.
+    // The run, by numbers, in each window while it works: 5 Runs, 1 Runs, then its row.
     for (name, walk) in walks.iter_mut() {
         walk.keys("51");
         walk.holds();

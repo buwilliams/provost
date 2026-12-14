@@ -16,8 +16,7 @@
 #   /tmp/tui-menu-walk/<size>-<mode>/<nn>-<name>.txt   as plain text
 #   /tmp/tui-menu-walk/<size>-<mode>/<nn>-<name>.ansi  with its colours
 # after the words expected on it have come. Then, in each: Tab, his words,
-# Enter and the reply on its own screen; a coding agent session opened by
-# `c`, typed into, left by Ctrl+], read, and ended.
+# Enter and the reply on its own screen.
 #
 # Every screen is held to this, and the script exits 1 where one fails:
 #   - the last name of line 1 is the screen's own, and the words expected
@@ -406,7 +405,7 @@ walk_menus() {
   # The first screen, and what is on it.
   shot products menu "Products" "3 Products" "Nothing is running." "Web ${ORIGIN}" " · stopped" " 1 Needs you" " 9 More" "a New" "b Bring in" "w Web" "1-9 open" "Tab type" "q leave"
   at products-needs "1" "Needs you"
-  at products-more "9" "More" " 1 Provost Agent" "Coding agent sessions" "Machines" "Tokens" "Agent profiles"
+  at products-more "9" "More" " 1 Provost Agent" "Machines" "Tokens" "Agent profiles"
   at emergency-stop "9 6" "Emergency stop" "including idle Products" "DEV stays up" " 1 Yes, stop every Product" " 2 No"
   at agent-profiles "9 5" "Agent profiles" "Add profile" "Provost Agent"
   at agent-profile-new "9 5 1" "Add profile" "Name" "Command" "Save"
@@ -419,18 +418,17 @@ walk_menus() {
   shot products-new-refused menu "× "
   home products-new-refused
   at web "w" "Web" "${ORIGIN}" "Copy the address"
-  at sessions "9 2" "Coding agent sessions"
-  at machines "9 3" "Machines"
-  at machine "9 3 1" "this machine" "Its limits"
-  at machine-limits "9 3 1 1" "Its limits"
-  at machine-lines "9 3 1 2" "Lines on it"
-  at tokens "9 4" "Tokens" "Make a token"
-  at tokens-make "9 4 1" "Make a token"
-  at tokens-list "9 4 2" "The tokens"
+  at machines "9 2" "Machines"
+  at machine "9 2 1" "this machine" "Its limits"
+  at machine-limits "9 2 1 1" "Its limits"
+  at machine-lines "9 2 1 2" "Lines on it"
+  at tokens "9 3" "Tokens" "Make a token"
+  at tokens-make "9 3 1" "Make a token"
+  at tokens-list "9 3 2" "The tokens"
   at provost-agent "9 1" "Provost Agent"
 
   # A Product.
-  at product "${L}" "Lantern" "Work stopped." "V +" " 1 Needs you" " 2 Activity" " 3 Outcomes" " 4 Releases" " 5 Runs and sessions" " 6 Measures" " 7 Cost and limits" " 8 Configure" " 9 Settings" "r Resume" "t Features" "Esc back"
+  at product "${L}" "Lantern" "Work stopped." "V +" " 1 Needs you" " 2 Activity" " 3 Outcomes" " 4 Releases" " 5 Runs" " 6 Measures" " 7 Cost and limits" " 8 Configure" " 9 Settings" "r Resume" "t Features" "Esc back"
   at needs "${L} 1" "Needs you" " 1 ASK-1 !" "f Filter" "s Sort"
   at need "${L} 1 1" "ASK-1" " 1 Answer" " 3 Later" " 9 The run that raised it" "Or say it to the Provost Agent (Tab)."
   at need-answer "${L} 1 1 1" "Answer"
@@ -453,21 +451,20 @@ walk_menus() {
   at release-dates "${L} 4 2 4" "Budget and dates" "Starts" "Due" "Budget"
   at release-velocity "${L} 4 1 8" "Its Velocity"
   at release-runs "${L} 4 1 9" "Runs"
-  at runs-and-sessions "${L} 5" "Runs and sessions" " 1 Runs" " 2 Your Claude Code sessions"
+  at runs-menu "${L} 5" "Runs" " 1 Runs" " 2 Work details"
   at runs "${L} 5 1" "Runs"
   at all-runs "${L} 5 1 1" "Runs" "RUN-" "Stopped"
-  at product-sessions "${L} 5 2" "Your Claude Code sessions"
   at measures "${L} 6" "Measures" "Velocity" "Pace" "Estimate for completion" "~ about: " " 1 Velocity, term by term" " 2 Pace, loop by loop"
   at measures-velocity "${L} 6 1" "Velocity"
   at measures-pace "${L} 6 2" "Pace"
   at measures-estimate "${L} 6 3" "Estimate"
   at cost-and-limits "${L} 7" "Cost and limits" " 1 Budget and dates" " 2 Cost figure" " 3 Limits"
   at budget-and-dates "${L} 7 1" "Budget and dates" " 1 Lantern" "of its own" "REL-2"
-  at leaving "${L} 5 3" "Work details" "Nothing is running, and nothing starts without your word." "What goes on" "What would stop it" "The bill" " 5 The record · up to change "
-  at leaving-goes-on "${L} 5 3 1" "What goes on"
-  at leaving-stops "${L} 5 3 2" "What would stop it"
-  at leaving-bill "${L} 5 3 3" "The bill"
-  at leaving-record "${L} 5 3 5" "The record"
+  at leaving "${L} 5 2" "Work details" "Nothing is running, and nothing starts without your word." "What goes on" "What would stop it" "The bill" " 4 The record · up to change "
+  at leaving-goes-on "${L} 5 2 1" "What goes on"
+  at leaving-stops "${L} 5 2 2" "What would stop it"
+  at leaving-bill "${L} 5 2 3" "The bill"
+  at leaving-record "${L} 5 2 4" "The record"
   at cost "${L} 7 2" "Cost figure" "Give a new figure" "Your last figure"
   at cost-give "${L} 7 2 1" "Give a new figure" "Give it"
   at cost-last "${L} 7 2 2" "Your last figure"
@@ -501,8 +498,6 @@ walk_menus() {
   at agent-other "${Q} 8" "Configure" " 8 Agent profiles · Codex"
   at agent-other-list "${Q} 8 8" "Agent profiles" "Current · Codex" "Changes apply to new sessions." " 1 Claude Code" " 2 Codex · selected" " 3 Antigravity" " 4 Manage Agent profiles" " 5 Payment"
   at agent-other-choice "${Q} 8 8 2" "Codex" "codex" " 1 Selected"
-  at agent-other-named "${Q} 5" "Runs and sessions" " 2 Your Codex sessions" "c Codex"
-  at agent-other-sessions "${Q} 5 2" "Your Codex sessions" "No Codex session of yours is open here."
   at product-settings "${L} 9" "Settings" " 1 Provost Agent" " 2 History" " 3 The report" " 4 Documents" " 5 Variations" " 6 DEV" " 7 From outside" " 8 Standing instructions" " 9 Record · up to change "
   at product-record "${L} 9 9" "Record" "Record: stored on the remote up to"
   at product-says "${L} 9 1" "Provost Agent" "What was said about Lantern, newest first."
@@ -527,7 +522,7 @@ walk_menus() {
   at brought "${T} 9 8" "What Provost made of it" "for you to confirm"
   at quill "${Q}" "Quill"
 
-  # Typing to Provost: Tab, his words, Enter; the reply on its own screen; Esc back to the menu he was on.
+  # Typing to Provost: Tab, his words, Enter; the reply on its own screen. Esc back to the menu he was on.
   keys "${L}"
   waits_last "Lantern" || missing "typing: Lantern did not open"
   keys Tab
@@ -539,29 +534,6 @@ walk_menus() {
   keys Escape
   waits_last "Lantern" || missing "the reply: Esc did not return to the menu he was on; line 1 is \"$(line_one)\""
 
-  # A coding agent session (the stand-in's) by `c`: one line of the TUI, every other row and every key the session's.
-  keys c
-  if waits "Ctrl+] leaves" 30; then
-    waits "stand-in agent: session" 30 || missing "the session: the stand-in never spoke"
-    typed "hello q 9"
-    keys Enter
-    shot session-inside session "Ctrl+] leaves" "you typed: hello q 9"
-    keys "C-]"
-    shot session-menu menu "The session is still open." "Type in it" "Read its screen" "End it"
-    keys 2
-    waits_last "Its screen" || missing "the session's screen did not open"
-    shot session-read menu "you typed: hello q 9"
-    keys Escape
-    waits "The session is still open." || true
-    # Ended by its number, after its confirm.
-    keys "$(digit_of "End it")"
-    shot session-end menu " 1 Yes, end it" " 2 No"
-    keys 1
-    shot session-ended menu "This session has ended."
-  else
-    missing "the session: c did not open one; line 1 is \"$(line_one)\""
-  fi
-  home session
 
   # `q` leaves at once: this TUI joined a Provost started by hand, and stops nothing.
   keys q
@@ -689,10 +661,10 @@ walk_one() {
   waits "u Pause" 30 || missing "Lantern was not resumed"
   waits "1 running" 60 || missing "the stand-in never came to work"
   shot product-at-work menu "u Pause" "1 running"
-  # The run at work, by numbers: 5 Runs and sessions, 1 Runs, its row; then what it ran, followed to its end.
+  # The run at work, by numbers: 5 Runs, 1 Runs, its row; then what it ran, followed to its end.
   keys 5
-  waits_last "Runs and sessions" || missing "Runs and sessions did not open"
-  shot runs-and-sessions menu " 1 Runs" " 2 Your Claude Code sessions"
+  waits_last "Runs" || missing "Runs did not open"
+  shot runs-menu menu " 1 Runs" " 2 Work details"
   keys 1
   waits_last "Runs" || missing "Runs did not open"
   shot runs menu "RUN-1"

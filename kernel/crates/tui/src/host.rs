@@ -33,18 +33,16 @@ pub struct Hello {
     pub left_running_since_ms: Option<i64>,
 }
 
-/// What runs, as the daemon counts it: the Leave question says these, and with both at nothing there is no question.
+/// The daemon asks before leaving while agents are working.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Running {
-    /// Agents at work (live runs that are not his own sessions).
+    /// Agents at work.
     pub agents: u64,
-    /// Claude Code sessions of his that are open.
-    pub sessions: u64,
 }
 
 impl Running {
     pub fn nothing(&self) -> bool {
-        self.agents == 0 && self.sessions == 0
+        self.agents == 0
     }
 
     /// What the Leave question goes by: the daemon's count, and where that is nothing while the screen he is
@@ -52,7 +50,7 @@ impl Running {
     /// daemon counts none for a moment while the work goes on; he is never stopped unasked under a screen
     /// that says work is running.
     pub fn or_as_the_screen_says(self, on_screen: i64) -> Running {
-        if self.nothing() && on_screen > 0 { Running { agents: on_screen as u64, sessions: 0 } } else { self }
+        if self.nothing() && on_screen > 0 { Running { agents: on_screen as u64 } } else { self }
     }
 }
 
@@ -95,10 +93,9 @@ mod tests {
     fn the_leave_question_goes_by_the_screen_where_the_daemon_counts_nothing() {
         let none = Running::default();
         assert!(none.or_as_the_screen_says(0).nothing(), "nothing runs anywhere: nothing is asked");
-        assert_eq!(none.or_as_the_screen_says(1), Running { agents: 1, sessions: 0 }, "the screen says 1 running: he is asked");
+        assert_eq!(none.or_as_the_screen_says(1), Running { agents: 1 }, "the screen says 1 running: he is asked");
         // The daemon's own count stands wherever it has one.
-        let counted = Running { agents: 2, sessions: 1 };
+        let counted = Running { agents: 2 };
         assert_eq!(counted.or_as_the_screen_says(5), counted);
-        assert_eq!(Running { agents: 0, sessions: 1 }.or_as_the_screen_says(3), Running { agents: 0, sessions: 1 });
     }
 }

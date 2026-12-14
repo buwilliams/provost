@@ -126,7 +126,7 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
     let product = place(&world, None);
     assert_keys("place", &product, &["frame", "stop", "page"]);
     assert_frame(&product["frame"]);
-    assert_keys("product", &product["page"], &["completions", "control", "thing", "lines", "outcomes", "releases", "features", "doc", "work", "runs", "terminals", "bring", "delivery"]);
+    assert_keys("product", &product["page"], &["completions", "control", "thing", "lines", "outcomes", "releases", "features", "doc", "work", "runs", "bring", "delivery"]);
     assert_keys("delivery", &product["page"]["delivery"], &[
         "working", "committed", "dev", "production", "active", "branch", "base", "tip", "base_tip", "ahead", "behind", "last_seen", "compare_url",
         "commits", "changes_href", "workspaces", "dev_version", "not_on_dev", "production_check",
@@ -134,7 +134,7 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
     ]);
     // With `deploy`, the same page and one key more: the three bars, DEV and the machines, for the Deploy tab.
     let with_bars = read(&world, "place", json!({ "product": "lantern", "deploy": true }));
-    assert_keys("product, with its bars", &with_bars["page"], &["completions", "control", "thing", "lines", "outcomes", "releases", "features", "doc", "work", "runs", "terminals", "bring", "delivery", "deploy"]);
+    assert_keys("product, with its bars", &with_bars["page"], &["completions", "control", "thing", "lines", "outcomes", "releases", "features", "doc", "work", "runs", "bring", "delivery", "deploy"]);
     assert_keys("deploy", &with_bars["page"]["deploy"], &["line", "bars", "landed", "coming", "no_bar", "dev", "not_on_dev", "marks", "machines"]);
     assert_keys("deploy.line", &with_bars["page"]["deploy"]["line"], &["n", "main", "branch", "apart_from"]);
     assert_each("deploy.bars", &with_bars["page"]["deploy"]["bars"], &["bar", "question", "asks", "red", "own", "standing", "commit", "short", "at_ms", "checks", "pass", "since"]);
@@ -296,11 +296,14 @@ fn the_list_of_commands_is_read_as_a_command_and_says_what_is_built() {
     let all = listed["commands"].as_array().unwrap();
     assert_eq!(all.len(), provost_front::commands().len());
     let built = |name: &str| by_name(all, name)["built"].as_bool().unwrap();
+    for retired in ["terminal open", "terminal type"] {
+        assert!(!all.iter().any(|row| row["name"] == retired));
+    }
     // This piece's commands are built; what waits for a later step says so in the list.
     for name in ["place", "needs", "measures", "cost", "report", "history", "since", "spec read", "tokens", "commands", "give", "token", "standard", "limit", "pause", "resume", "delete"] {
         assert!(built(name), "{name} is built");
     }
-    for name in ["run start", "turn end", "wake at", "halt", "runs", "run", "leaving", "machines", "terminal open", "terminal type"] {
+    for name in ["run start", "turn end", "wake at", "halt", "runs", "run", "leaving", "machines"] {
         assert!(built(name), "{name} is built");
     }
     for name in ["say", "conversation", "reply", "stand", "standing", "take back"] {

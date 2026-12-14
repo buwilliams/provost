@@ -197,7 +197,7 @@ describe("the stand-in kernel's window on DEV", () => {
     expect((await post<Marked>("/api/seen", { product: "lantern", change: "d-141" }, { ...bearer, ...own() })).status).toBe(200);
     expect((await post<Marked>("/api/vetted", { product: "lantern", change: "d-141" }, { ...bearer, ...own() })).status).toBe(200);
     // What is his alone, another Product, and a call from another origin are refused.
-    for (const [path, body] of [["/api/halt", { product: "lantern" }], ["/api/decide", { product: "lantern", ask: "ASK-1", answer: "x" }], ["/api/take/back", { product: "lantern", say: said.body.id }], ["/api/window/open", { product: "quill" }], ["/api/dev", { product: "lantern", variation: 5 }], ["/api/terminal/open", { product: "lantern" }], ["/api/say", { product: "quill", text: "x" }]] as const) {
+    for (const [path, body] of [["/api/halt", { product: "lantern" }], ["/api/decide", { product: "lantern", ask: "ASK-1", answer: "x" }], ["/api/take/back", { product: "lantern", say: said.body.id }], ["/api/window/open", { product: "quill" }], ["/api/dev", { product: "lantern", variation: 5 }], ["/api/say", { product: "quill", text: "x" }]] as const) {
       const refused = await post<Refused>(path, body, { ...bearer, ...own() });
       expect([refused.status, refused.body.error.code], path).toEqual([403, "not_allowed"]);
     }

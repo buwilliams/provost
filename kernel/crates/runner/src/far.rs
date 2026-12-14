@@ -531,7 +531,7 @@ fn hand(runner: &Runner, machine: &str, product: &str, run: &Run, attempt: u32, 
 fn hand_out(runner: &Runner, machine: &MachineOwn, hello: &Hello, reported: &HashMap<RunKey, Reported>, now_ms: Ms, answer: &mut Answer) -> Result<(), Refusal> {
     let front = &runner.front;
     let limits = front.own().machine_limits(&machine.id)?;
-    let mut there: Vec<(String, Run)> = front.live_runs()?.into_iter().filter(|(_, run)| run.unattended() && run.machine.as_deref() == Some(machine.id.as_str())).collect();
+    let mut there: Vec<(String, Run)> = front.live_runs()?.into_iter().filter(|(_, run)| run.machine.as_deref() == Some(machine.id.as_str())).collect();
     let limited = Runner::limited(&there, now_ms);
     there.sort_by_key(|(product, run)| (run.made_ms, provost_front::model::id_number(&run.id), product.clone()));
     let handed_now = |key: &RunKey| runner.far.state().machines.get(&machine.id).and_then(|known| known.handed.get(key)).map(|handed| handed.start.clone());

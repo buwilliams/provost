@@ -1,5 +1,5 @@
 //! What the open pages are told: the contract's `change`, `record`,
-//! `products`, `run`, `machines` and `terminals`, sent to whoever listens. A
+//! `products`, `run` and `machines`, sent to whoever listens. A
 //! surface turns them into its stream.
 
 use serde_json::{json, Value};
@@ -18,8 +18,6 @@ pub enum Event {
     Run { product: String, run: String, seq: u64, moved: bool },
     /// A runner was heard, lost, made or ended, or a machine's limits changed.
     Machines,
-    /// A terminal was opened or ended.
-    Terminals,
 }
 
 impl Event {
@@ -31,7 +29,6 @@ impl Event {
             Event::Products => "products",
             Event::Run { .. } => "run",
             Event::Machines => "machines",
-            Event::Terminals => "terminals",
         }
     }
 
@@ -43,7 +40,7 @@ impl Event {
             }
             Event::Record { product } => json!({ "product": product }),
             Event::Run { product, run, seq, moved } => json!({ "product": product, "run": run, "seq": seq, "moved": moved }),
-            Event::Products | Event::Machines | Event::Terminals => json!({}),
+            Event::Products | Event::Machines => json!({}),
         }
     }
 }

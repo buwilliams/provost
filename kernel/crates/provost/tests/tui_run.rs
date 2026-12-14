@@ -1,13 +1,12 @@
 //! A run's menu in the TUI, with work in motion: `provost serve` with the stand-in agent
 //! (`fixtures/fake-agent.sh`), and the TUI walked over the live stream. The menu shows a session at work;
 //! "What it ran" adds what it runs as the stream says and follows its end; `s` Stop Run asks, then stops it; a
-//! commit's diff and "Open its session" are opened by their numbers. No model is reached and nothing is spent.
+//! commit’s diff opens by number. No model is reached and nothing is spent.
 
 mod e2e_support;
 
 use e2e_support::*;
 use provost_tui::walk::Walk;
-use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use serde_json::{json, Value};
 
 /// The password `e2e_support` sets, as he types it.
@@ -62,7 +61,7 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
     thimble(&scratch, &cookie, "fake: busy 6");
     let run = session_at_work(&scratch, &cookie, &serving, "Bash: sleep 6");
 
-    // A phone's window, over the live stream. He goes as the menu takes him: Thimble, Runs and sessions, Runs.
+    // A phone's window, over the live stream. He goes as the menu takes him: Thimble, Runs, Runs.
     let mut walk = Walk::sized(&scratch.origin(), 45, 19, Some(TYPED), true);
     walk.open_item("Thimble");
     walk.keys("5");
@@ -74,13 +73,8 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
     // The head: what it is, where it stands, and the parts of its detail, each a numbered item.
     walk.sees("A session of Thimble · session");
     assert!(said(&walk).contains("min · Bash: sleep 6"), "{}", walk.text());
-    walk.sees(" 1 Its agent package").sees(" 2 What it ran · live · ").sees(" 3 What it committed (0)").sees(" 4 What the checks said (0)").sees(" 5 What DEV serves").sees(" 8 Cost, model and where");
-    // It must be halted before its session is opened: the item says why one level down, and Stop Run is its action.
-    walk.sees(" 7 Open its session · not now: why").sees("s Stop Run");
-    walk.keys("7");
-    walk.holds();
-    assert!(said(&walk).contains("Stop this Run before opening its session."), "{}", walk.text());
-    walk.keys("<");
+    walk.sees(" 1 Its agent package").sees(" 2 What it ran · live · ").sees(" 3 What it committed (0)").sees(" 4 What the checks said (0)").sees(" 5 What DEV serves").sees(" 7 Cost, model and where");
+    walk.sees("s Stop Run");
     assert_eq!(last(&walk), run);
 
     // "What it ran" opens at its end and follows it: its events are added as the stream says, with no key
@@ -110,7 +104,6 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
     // Its head says how it ended, Stop Run is gone, and the session may now be opened.
     walk.waits_for("Finished · nothing was ready", 60);
     walk.waits_gone("s Stop Run", 20);
-    walk.sees(" 7 Open its session · the same conversation").sees_no("not now: why");
 
     // What it was told is drawn part by part, as text.
     walk.keys("1");
@@ -118,7 +111,7 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
     assert_eq!(last(&walk), "Its agent package");
     walk.sees("· Sent ").sees("│ # The coordinating session of this line");
     walk.keys("<");
-    walk.keys("8");
+    walk.keys("7");
     walk.holds();
     let facts = said(&walk);
     assert!(facts.contains("(made up) · paid by nobody: a stand-in agent worked it"), "{}", walk.text());
@@ -151,8 +144,8 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
     let mut wide = Walk::sized(&scratch.origin(), 100, 30, Some(TYPED), true);
     wide.go(&format!("/p/thimble/run/{run}"));
     wide.holds();
-    wide.sees("Finished · nothing was ready").sees(" 1 Its agent package · sent ").sees(" 7 Open its session · the same conversation, in a terminal");
-    for key in ["1", "2", "3", "4", "8"] {
+    wide.sees("Finished · nothing was ready").sees(" 1 Its agent package · sent ");
+    for key in ["1", "2", "3", "4", "7"] {
         wide.keys(key);
         wide.holds();
         assert_eq!(wide.way().len(), 3, "{}", wide.text());
@@ -160,27 +153,6 @@ fn a_run_at_work_is_followed_live_to_its_end_and_its_detail_is_opened_by_the_key
         assert_eq!(last(&wide), run);
     }
 
-    // "Open its session": the kernel opens a terminal on the run's own session, and he is inside it at once.
-    walk.keys("7");
-    walk.waits_for("Ctrl+] leaves", 20);
-    assert!(walk.app.address().starts_with("/p/thimble/terminal/RUN-"), "{}", walk.app.address());
-    assert_eq!(walk.app.mode_name(), "session");
-    let terminal = walk.app.address().rsplit('/').next().unwrap().to_owned();
-    // Ctrl+] leaves it open, and Esc from its menu returns to the run, which says who holds its session.
-    walk.key_with(KeyCode::Char(']'), KeyModifiers::CONTROL);
-    walk.sees("The session is still open.");
-    walk.keys("<");
-    assert_eq!(walk.app.address(), format!("/p/thimble/run/{run}"));
-    walk.waits_for(&format!(" 7 Open its session · in your terminal {terminal}"), 20);
-    walk.sees_no("the same conversation, in a terminal");
-    // That item is the way back into it.
-    walk.keys("7");
-    walk.waits_for("Ctrl+] leaves", 20);
-    assert_eq!(walk.app.address(), format!("/p/thimble/terminal/{terminal}"));
-    walk.key_with(KeyCode::Char(']'), KeyModifiers::CONTROL);
-    // The session is ended: nothing of the stand-in is left running.
-    scratch.his_ok(&cookie, "/api/halt", json!({ "product": "thimble", "run": terminal }));
-    scratch.his_ok(&cookie, "/api/halt", json!({ "product": "thimble" }));
     drop(serving);
 }
 
@@ -208,7 +180,6 @@ fn stop_run_asks_first_and_then_stops_the_run() {
     walk.waits_for("Stopped · by you", 30);
     walk.waits_gone("s Stop Run", 20);
     assert_eq!(last(&walk), run);
-    walk.sees(" 7 Open its session · the same conversation");
     let held = scratch.read(&cookie, &format!("/api/run?product=thimble&run={run}"));
     assert_eq!((held["run"]["state"].as_str(), held["run"]["end"]["how"].as_str()), (Some("stopped"), Some("halted")));
     // Nothing of the stand-in is left going.

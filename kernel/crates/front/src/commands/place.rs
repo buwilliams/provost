@@ -13,7 +13,7 @@ use crate::path::{Call, Front, Shut};
 use crate::refusal::Refusal;
 use crate::runs::{RunRow, RunRows, Work};
 use provost_model::measures::TrendPoint;
-use provost_model::{kind, kind_of_id, Check, Id, LineState, Run, RunKind};
+use provost_model::{kind, kind_of_id, Check, Id, LineState, Run};
 use provost_store::ProductStore;
 use serde::Serialize;
 use serde_json::Value;
@@ -129,8 +129,6 @@ struct ProductPage {
     /// What is being worked on, committed, and served. Local checkout details are the owner's only.
     #[serde(skip_serializing_if = "Option::is_none")]
     delivery: Option<Box<crate::delivery::Delivery>>,
-    /// His open terminals in this Product.
-    terminals: Vec<RunRow>,
     /// What Provost is doing with, or made of, a Product started from a spec or brought in.
     bring: Option<Box<crate::bring::BringOut>>,
     /// Where its three bars stand, what DEV serves and its machines, where `deploy` asked for them.
@@ -363,7 +361,6 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
             work: runs.work_with_branch(delivery.as_ref().and_then(|d| d.branch.as_deref())),
             runs: runs.rows_of_line()?,
             delivery,
-            terminals: runs.terminals()?,
             bring: crate::bring::shown(front, store, seen)?.map(Box::new),
             deploy: None,
         };
@@ -432,7 +429,7 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
                 feature: in_view.map(|feature| feature.id.clone()),
                 in_loop: seen.loop_shown(task),
                 siblings: in_view.map(|feature| seen.task_rows(&feature.id)).unwrap_or_default(),
-                runs: runs.rows(|run| run.line == seen.line && (run.task.as_deref() == Some(id) || task.run.as_deref() == Some(run.id.as_str()) || (run.kind == RunKind::Terminal && run.at.as_ref().is_some_and(|at| at.id == id))))?,
+                runs: runs.rows(|run| run.line == seen.line && (run.task.as_deref() == Some(id) || task.run.as_deref() == Some(run.id.as_str())))?,
                 checks: seen.check_rows_of_task(task, task.made_ms),
                 commits: front.commits_of(store, seen, &its_runs)?,
                 dev: dev_of(store, seen)?,

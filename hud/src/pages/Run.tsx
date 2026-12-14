@@ -18,7 +18,6 @@ import { tabHref, tabOf } from "../parts/head";
 import { weeklyAttempts } from "../parts/Attempts";
 import { Markdown } from "../parts/Markdown";
 import { Section } from "../parts/Section";
-import { OpenSession } from "../parts/OpenClaude";
 import { StopRun, STAND_IN, hasEnded, kindWords, madeUp, stateWords } from "../parts/runs";
 import type { Route } from "../router";
 import "./sectioned.css";
@@ -34,7 +33,6 @@ const WOKE: Record<string, string> = {
   ready_work: "work was ready",
   task_made: "a Task was made",
   restart: "Provost started again",
-  terminal: "a terminal of yours closed",
   moved: "the line was moved to another machine",
   machine_back: "its machine was heard from again",
   refused_call: "a call it had kept was refused",
@@ -102,7 +100,7 @@ function RunFact(props: { run: RunRow; zone: string }) {
   return (
     <>
       {when}
-      {run.kind !== "terminal" && run.cost_cents !== null && (
+      {run.cost_cents !== null && (
         <>
           {" \u00b7 "}
           {run.agent?.cost_about === true && "about "}
@@ -181,9 +179,7 @@ function Facts(props: { work?: RunRead["work"]; run: RunRow; zone: string; frame
       {run.paid_by === "subscription" ? <><dt>Payment</dt><dd>Subscription</dd></> : <>
       <dt>Cost</dt>
       <dd>
-        {run.kind === "terminal" ? (
-          "not counted by run"
-        ) : run.cost_cents !== null ? (
+        {run.cost_cents !== null ? (
           <>
             {run.agent?.cost_about === true && "about "}
             {money(run.cost_cents)}
@@ -234,7 +230,6 @@ function Facts(props: { work?: RunRead["work"]; run: RunRow; zone: string; frame
       <dt>Session</dt>
       <dd>
         {run.session}
-        {run.held_by !== null && " · open in your terminal " + run.held_by}
       </dd>
     </dl>
   );
@@ -363,7 +358,6 @@ function View(props: PageProps<RunRead>) {
           <p class="one state">{stateWords(run, latest.frame.now_ms, zone)}</p>
         </div>
         <div class="hd-r tools">
-          <OpenSession run={run} />
           {run.can.halt && <StopRun row={run} again={props.again} failed={setStopFailure} />}
         </div>
       </div>

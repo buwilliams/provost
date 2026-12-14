@@ -342,7 +342,7 @@ fn two_messages_are_answered_one_after_the_other() {
 }
 
 #[test]
-fn a_turns_token_starts_no_run_and_writes_no_spec_and_does_his_pause_halt_resume_and_limit() {
+fn the_provost_agent_can_write_specs_and_also_act_on_owner_instructions() {
     // No runner goes: the rows wait, and the tokens are tried by hand.
     let world = world();
     pebble(&world, &["fake: work"]);
@@ -363,17 +363,10 @@ fn a_turns_token_starts_no_run_and_writes_no_spec_and_does_his_pause_halt_resume
     let refused = by(&worker, "stand", json!({ "text": "Never a red button.", "kind": "how" })).unwrap_err();
     assert_eq!(refused.code, Code::NotAllowed, "{refused}");
 
-    for (name, input) in [
-        ("run start", json!({ "task": "TSK-1" })),
-        ("spec write", json!({ "name": "features/FEA-1.md", "text": "# Skip a stone\n", "revision": 0 })),
-        ("turn end", json!({ "state": "waiting" })),
-        ("task finish", json!({ "task": "TSK-1", "result": "done" })),
-        ("wake at", json!({ "at_ms": T0 + 60_000, "why": "later" })),
-    ] {
-        let refused = by(&turn, name, input).unwrap_err();
-        assert_eq!(refused.code, Code::NotAllowed, "{name}: {refused}");
-        assert!(refused.message.starts_with(&format!("a turn of Provost on his words does not call \"{name}\"")), "{}", refused.message);
-    }
+    // A conversation has the ordinary coding agent commands, including writing specifications.
+    by(&turn, "spec write", json!({"name":"features/FEA-1.md","text":"# Skip a stone\n"})).unwrap();
+    let saved = by(&turn, "spec read", json!({"name":"features/FEA-1.md"})).unwrap();
+    assert!(saved.to_string().contains("Skip a stone"));
     // What he plainly said in words, the turn on those words carries out (item 92): pause, resume, a limit.
     // A worker's token still may not, and neither token does anything else that is his.
     assert_eq!(by(&worker, "pause", json!({})).unwrap_err().code, Code::NotAllowed);

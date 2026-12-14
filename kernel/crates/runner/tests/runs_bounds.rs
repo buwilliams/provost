@@ -5,12 +5,10 @@
 //! halted process still lives.
 
 mod support;
-mod terminal_support;
 
 use provost_front::model::{FeatureStatus, RunHow};
 use serde_json::json;
 use support::*;
-use terminal_support::{carrying, sign_in};
 
 #[test]
 fn a_remote_that_is_gone_is_tried_three_times_with_a_wait_between_and_then_the_session_ends() {
@@ -69,38 +67,4 @@ fn a_limit_he_lifts_wakes_the_line_where_work_is_owed() {
     world.wait("the Feature to be done", || world.feature("FEA-1").status == FeatureStatus::Done);
     world.settled();
     assert_eq!(world.runs().first().unwrap().woke.as_deref(), Some("his_word"));
-}
-
-/// How many processes carry both a run's number and its session.
-fn carrying_run(run: &str, session: &str) -> usize {
-    processes_carrying(&[format!("PROVOST_RUN={run}"), format!("PROVOST_SESSION={session}")])
-}
-
-#[test]
-fn a_runs_session_is_not_opened_while_its_halted_process_still_lives() {
-    let mut world = world();
-    pebble(&world, &["fake: deaf"]);
-    // Long enough that an open sent at once after the halt meets the process still alive.
-    world.tuning.interrupt_wait = std::time::Duration::from_millis(1_200);
-    world.go();
-    let him = sign_in(&world);
-    let run = world.start_session();
-    world.wait("the run at work", || world.stream(&run).iter().any(|line| line.contains("I do not end at an interrupt")));
-    let session = world.run(&run).session;
-
-    world.owner("halt", json!({ "product": PEBBLE, "run": run })).unwrap();
-    assert!(carrying_run(&run, &session) > 0, "the stand-in does not end at the interrupt: it is still alive after the halt");
-    // The take-over as he does it: halt, then open, with no wait of his own.
-    let opened = him.open(json!({ "product": PEBBLE, "run": run, "cols": 80, "rows": 24 }));
-    assert_eq!(opened["terminal"]["of_run"], json!(run));
-    assert_eq!(carrying_run(&run, &session), 0, "the halted run's process was gone before the terminal's began");
-    // One process group on the session: the terminal's own.
-    assert!(carrying(&session) >= 1);
-    let id = opened["terminal"]["id"].as_str().unwrap().to_owned();
-    // The session is resumed by its number and handed its first prompt after it, as one begun is: it is told who is at it now.
-    let mut watch = him.watch(&id);
-    watch.until_text("first prompt taken: # A session he drives himself");
-    assert!(watch.text().contains(&format!("--resume {session} # A session he drives himself")), "{}", watch.text());
-    world.owner("halt", json!({ "product": PEBBLE, "run": id })).unwrap();
-    world.wait("the terminal's process to be gone", || carrying(&session) == 0);
 }

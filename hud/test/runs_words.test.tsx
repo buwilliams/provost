@@ -53,11 +53,10 @@ describe("where a run stands, in plain words", () => {
     expect(words(run(9, { warning: "not_heard", last_heard_ms: Date.UTC(2026, 2, 21, 10, 2) }))).toBe("Running · machine unreachable since 10:02");
     expect(words(ended(4, "said_nothing"))).toBe("Failed · no result reported");
     expect(words(ended(2, "dollar_cap"))).toBe("Stopped · spending limit reached");
-    expect(words(run(10, { kind: "terminal", in_flight: null }))).toBe("Running · 4 min");
   });
 
   it("shows the current terms on Runs with notes from older kernels", () => {
-    for (const [how, note, shown] of [["halted", "halted by you", "stopped by you"], ["closed", "closed by your halt", "closed by you"]] as const) {
+    for (const [how, note, shown] of [["halted", "halted by you", "stopped by you"]] as const) {
       const row = ended(5, how, { end: { how, note, turn: null } });
       render(<runPage.View data={runRead({ run: row })} route={parse("/p/lantern/run/RUN-5", "")} again={nothing} />, root);
       expect(text(".runfacts .note")).toEqual([shown]);
@@ -94,7 +93,7 @@ describe("where a run stands, in plain words", () => {
     expect(new Set([...waiting, ...paused]).size).toBe(12);
     for (const said of waiting) expect(said).toMatch(/^Waiting · /);
     for (const said of paused) expect(said).toMatch(/^Paused · /);
-    const hows = ["finished", "parked", "said_nothing", "turn", "crashed", "would_not_start", "halted", "dollar_cap", "time_cap", "stalled", "machine_lost", "idle", "closed"] as const;
+    const hows = ["finished", "parked", "said_nothing", "turn", "crashed", "would_not_start", "halted", "dollar_cap", "time_cap", "stalled", "machine_lost"] as const;
     const ends = hows.map((how) => endWords(how, null));
     expect(new Set(ends).size).toBe(hows.length);
     expect(endWords("turn", "waiting")).toBe("its agents were still at work");
@@ -103,15 +102,13 @@ describe("where a run stands, in plain words", () => {
     expect(endWords("turn", "held")).toBe("it settled nothing");
   });
 
-  it("says what a run has cost, with no sum of its own beside it, and that a terminal's is not counted by run", () => {
+  it("says what a run has cost, with no sum of its own beside it", () => {
     expect(costWords(ended(5, "finished", { cost_cents: 42 }))).toBe("$0.42");
     expect(costWords(run(7, { cost_cents: null }))).toBe("");
     expect(costWords(run(7, { cost_cents: 12, cost_counted: false }))).toBe("$0.12 ~");
-    expect(costWords(run(10, { kind: "terminal" }))).toBe("not counted by run");
     expect(costWords(ended(6, "halted", { cost_cents: null, cost_counted: false }))).toBe("no cost counted");
     expect(kindWords(run(7))).toBe("worker · builder");
     expect(kindWords(run(3, { kind: "coordinating", role: null }))).toBe("session");
-    expect(kindWords(run(10, { kind: "terminal", role: null }))).toBe("your terminal");
   });
 });
 
@@ -656,14 +653,14 @@ describe("the new addresses", () => {
     const run7 = parse("/p/lantern/run/RUN-7", "?v=2");
     expect([run7.name, run7.product, run7.thing, run7.line]).toEqual(["run", "lantern", "RUN-7", 2]);
     const terminal = parse("/p/lantern/terminal/RUN-10", "");
-    expect([terminal.name, terminal.product, terminal.thing]).toEqual(["terminal", "lantern", "RUN-10"]);
+    expect([terminal.name, terminal.product, terminal.thing]).toEqual(["notfound", "lantern", null]);
     expect(parse("/p/lantern/leaving", "").name).toBe("leaving");
     expect(parse("/p/lantern/limits", "").name).toBe("limits");
     expect([parse("/machines", "").name, parse("/machines", "").product]).toEqual(["machines", null]);
-    expect(parse("/terminals", "").name).toBe("terminals");
+    expect(parse("/terminals", "").name).toBe("notfound");
     expect(parse("/p/lantern/run/TSK-7", "").name).toBe("notfound");
     expect(parse("/p/lantern/run", "").name).toBe("notfound");
-    expect(["run", "terminal", "leaving", "limits", "machines", "terminals"].map((name) => pageFile(name as never))).toEqual(["Run", "Terminal", "Leaving", "Limits", "Machines", "Terminals"]);
+    expect(["run", "leaving", "limits", "machines"].map((name) => pageFile(name as never))).toEqual(["Run", "Leaving", "Limits", "Machines"]);
     // Leaving and the limits hang from the Product as the measures do; a run's page carries its own path.
     expect([hangs("leaving"), hangs("limits"), hangs("run"), hangs("machines")]).toEqual([true, true, false, false]);
   });

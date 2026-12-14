@@ -35,7 +35,7 @@ function overview(data: ReturnType<typeof productPlace>, again: () => void) {
 
 describe("Stop Run", () => {
   it("posts halt with the Product and the run, with a fresh key, and reads the page again", async () => {
-    const k = taking(() => ({ status: 200, body: { halted: ["RUN-7"], terminals: [], held: false, devs_left_up: 0 } }));
+    const k = taking(() => ({ status: 200, body: { halted: ["RUN-7"], held: false, devs_left_up: 0 } }));
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
     render(<productPage.View data={productPlace({ runs: [run(7), ended(5, "finished")] })} route={RUNS} again={again} />, root);
@@ -52,7 +52,7 @@ describe("Stop Run", () => {
   });
 
   it("is at the head of the run's own page, and names the run's own Product", async () => {
-    const k = taking(() => ({ status: 200, body: { halted: [], terminals: [], held: false, devs_left_up: 0 } }));
+    const k = taking(() => ({ status: 200, body: { halted: [], held: false, devs_left_up: 0 } }));
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
     render(<runPage.View data={runRead({ run: run(8, { product: { id: "quill", name: "Quill", href: "/p/quill" } }) })} route={parse("/p/quill/run/RUN-8", "")} again={again} />, root);
@@ -126,7 +126,7 @@ describe("Scoped agent controls", () => {
 
 describe("Pause and Start on Overview", () => {
   async function pressed(hold: "none" | "paused" | "halted", selector: string, running = 1) {
-    const k = taking(() => ({ status: 200, body: { change: 143, halted: [], terminals: [], held: true, devs_left_up: 0 } }));
+    const k = taking(() => ({ status: 200, body: { change: 143, halted: [], held: true, devs_left_up: 0 } }));
     vi.stubGlobal("fetch", k.fetch);
     const again = vi.fn();
     overview(productPlace({ work: work({ hold, running }) }), again);

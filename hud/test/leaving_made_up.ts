@@ -40,14 +40,12 @@ export function leavingRead(over: Partial<Leaving> = {}): Leaving {
     goes_on: [],
     ready: [],
     stops: [],
-    terminals: [],
     rate: { cents_per_hour: 64, from_ms: Date.UTC(2026, 2, 20, 8, 5), to_ms: Date.UTC(2026, 2, 20, 9, 41), runs: 3 },
     thrashing: { label: "batch", features: [], open_tasks: 1, idle_sessions: 0, problem: false },
     room: { nearest_cap: { release: "REL-2", cap_cents: 100000, room_cents: 29550 } },
     limits: {
       stretch: null,
       run: { stall_minutes: 15 },
-      terminal_idle_minutes: 30,
       starts_per_minute: 4,
       caps: [
         { release: "REL-2", name: "Shelves", cap_cents: 100000, room_cents: 29550, nearest: true },

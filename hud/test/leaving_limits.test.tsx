@@ -76,14 +76,14 @@ describe("the limits page", () => {
     expect(text(".overviewHead a")).toEqual(["Budget balances", "Back to Cost and limits"]);
     expect(root.querySelector("table.caps")).toBeNull();
     expect(clean(root.textContent)).toContain("Provost marks a session stalled");
-    expect(text("p.fixed")[0]).toContain("At most 4 runs start a minute. An open Claude Code session of yours is closed after 30 idle minutes.");
+    expect(text("p.fixed")[0]).toContain("At most 4 runs start a minute.");
     expect(root.querySelector("#navbar")).toBeNull();
     expect(titles(root)).toEqual(["Unattended spending", "Stalled sessions", "Fixed limits"]);
     // 0 is "none": the sentence is left out, and does not read as if nothing may start.
     render(null, root);
     const none = withStretch();
     render(<Limits data={{ ...none, limits: { ...none.limits, starts_per_minute: 0 } }} route={at} again={() => {}} />, root);
-    expect(text("p.fixed")[0]).toMatch(/^An open Claude Code session of yours is closed after 30 idle minutes\./);
+    expect(text("p.fixed")[0]).toContain("Machine limits");
     expect(text("p.fixed")[0]).not.toContain("start a minute");
   });
 

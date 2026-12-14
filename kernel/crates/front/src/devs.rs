@@ -699,7 +699,7 @@ impl Front {
         if ended.is_empty() {
             return;
         }
-        self.after_end(product, ended, false);
+        self.after_end(product, ended);
         if let Some(runner) = self.runner() {
             for run in ended {
                 runner.end(product, run, RunHow::Halted);
@@ -755,7 +755,7 @@ impl Front {
         let found = self.read(product, |store| {
             let copy = store.record().copy();
             let runs = copy.product_wide::<Run>(kind::RUN)?;
-            if runs.iter().any(|run| run.value.line == line && run.value.unattended() && !run.value.ended()) {
+            if runs.iter().any(|run| run.value.line == line && !run.value.ended()) {
                 return Ok(true);
             }
             let Some(known) = copy.product_wide::<Line>(kind::LINE)?.into_iter().map(|stored| stored.value).find(|known| known.n == line) else { return Ok(false) };

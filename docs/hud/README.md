@@ -58,7 +58,7 @@ Open **Attempts** under a Feature name for its Run history. Compare Tasks remain
 | Stopped | Work ended early or the session was closed. Open the Run to see why. |
 | Failed | The Run could not start, crashed, lost its machine or ended without a required result. Open the Run to see what happened. |
 
-The arrow beside **Products** opens **Agent profiles**. Ask the Provost Agent about the available profiles or describe the change you want. Review the name and executable command, then choose **Save**. You can also fill in both fields yourself. Choose the saved profile when you start a Product or bring in a repository. For an existing Product, choose **Settings → Agent profiles** or press **8** then **8** in the terminal. The new command applies to new sessions. Payment stays separate. See [Agent profiles](../../RUNBOOK.md#agent-profiles) for examples. The same arrow leads to coding agent sessions, machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. For an emergency across all Products, use the arrow beside **Products** and select **Emergency stop**. In the terminal choose **Products → 9 More → Emergency stop**. Confirm to end Runs and coding sessions. Each Product stays stopped until you resume it. DEV hosting may still incur costs.
+The arrow beside **Products** opens **Agent profiles**. Ask the Provost Agent about the available profiles or describe the change you want. Review the name and executable command, then choose **Save**. You can also fill in both fields yourself. Choose the saved profile when you start a Product or bring in a repository. For an existing Product, choose **Settings → Agent profiles** or press **8** then **8** in the terminal. The new command applies to new sessions. Payment stays separate. See [Agent profiles](../../RUNBOOK.md#agent-profiles) for examples. The same arrow leads to machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. For an emergency across all Products, use the arrow beside **Products** and select **Emergency stop**. In the terminal choose **Products → 9 More → Emergency stop**. Confirm to end Runs. Each Product stays stopped until you resume it. DEV hosting may still incur costs.
 
 The panel icon at the top right shows or hides the Agent. Drag the panel edge to resize it. The Agent selects the current record for you. Check or change the selection above the message box before sending.
 
@@ -150,7 +150,7 @@ Collection controls sit beside the heading. Switch between **Features** and **Ta
 | Where to go | What you’ll find |
 |---|---|
 | Product → Runs | Reports of agent work, including checks, commands and logs. |
-| Menu → Coding sessions | Open coding terminals across Products. Return here to work directly with a coding agent. |
+| Provost Agent | Use your selected coding agent to investigate records, run commands or work on Provost itself. |
 | Provost Agent | The conversation about the current view. Ask a question or redirect work. |
 
 ## Moving around

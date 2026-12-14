@@ -21,7 +21,7 @@ Where this page or the code says "(item n)", it points to the record of the owne
 - `crates/store`: the flat files (`.provost/facts`), the documents (`.provost/specs`), the database built from them, git, and `own/`. The only code that writes a fact.
 - `crates/front`: the one list of commands (`src/commands/`, one file each) and the one path every call takes; a run's row, its token and its agent package (`runs.rs`, `package.rs`); the port the runner implements (`RunnerPort`); his words, Provost's replies, what stands and "take it back" (`words.rs`); what changed, his marks on it and each line's DEV (`changes.rs`); the caller his window on DEV is (`window.rs`).
 - `crates/clock`: every duty with a time on it (the push to the remote, the second look at a claimed landing, asking each registered DEV which commit it serves, counting what a variation's DEV and each machine of a Product cost while they are up, watching a DEV he took off until it no longer answers).
-- `crates/runner`: the kernel's fourth part, not a surface: it starts, watches, wakes, stops and ends runs. `adaptor.rs` is the table (one row for each agent tool: `claude`, `codex`, `antigravity`), `stream.rs` reads Claude Code's stream, `codex.rs` Codex's and `antigravity.rs` Antigravity's, `rates.rs` holds the published rates a cost in tokens is counted at, `copies.rs` the working copies, `local.rs` the loop on the kernel's own machine, `wake.rs` the waking of a line's session, `talk.rs` Provost's turns on his words, `restart.rs` what a start puts right, `terminal.rs` his own sessions in pseudo-terminals, `remote.rs` the loop of `provost runner`, `wire.rs` its two calls, `far.rs` the kernel's side of them and the machine not heard from.
+- `crates/runner`: the kernel's fourth part, not a surface: it starts, watches, wakes, stops and ends runs. `adaptor.rs` is the table (one row for each agent tool: `claude`, `codex`, `antigravity`), `stream.rs` reads Claude Code's stream, `codex.rs` Codex's and `antigravity.rs` Antigravity's, `rates.rs` holds the published rates a cost in tokens is counted at, `copies.rs` the working copies, `local.rs` the loop on the kernel's own machine, `wake.rs` the waking of a line's session, `talk.rs` Provost's turns on his words, `restart.rs` what a start puts right, `remote.rs` the loop of `provost runner`, `wire.rs` its two calls, `far.rs` the kernel's side of them and the machine not heard from.
 - `crates/rest`: the routers: `/api` made from the list, `/stream`, each terminal's output, the runner's two calls, the HUD's files, and the door of his window on DEV (`window.rs`).
 - `crates/mcp`: `/mcp`, the agents' tools made from the same list (token only).
 - `crates/cli`: the command line, made from the list.
@@ -53,7 +53,7 @@ machine one may fail; it passes when run again alone: `cargo test -p provost-run
     (cd kernel && cargo test -p provost-front --test runs_rows)        # a run's row and token; a Feature taken, its pass and its agent package
     (cd kernel && cargo test -p provost-front --test runs_money)       # work stopped at a budget, a limit of his and a due date, and going on when he raises or moves it
     (cd kernel && cargo test -p provost-runner --test runs_bounds)     # a remote that is gone tried three times; a limit lifted wakes the line; his take-over waits for the halted process
-    (cd kernel && cargo test -p provost-runner)                        # the runner with the stand-in agent: runs, trouble, his word, restart, terminals, a second machine
+    (cd kernel && cargo test -p provost-runner)                        # the runner with the stand-in agent: runs, trouble, his word, restart, a second machine
     (cd kernel && cargo test -p provost-runner --test remote_machine)  # a line moved to a second runner and back; not heard, lost, the ask
     (cd kernel && cargo test -p provost-runner --test last_pass)       # a Feature with no Task is taken and done; a sign-in that ran out is one ask; a run's row names its model
     (cd kernel && cargo test -p provost-runner --test runs_session)    # one session, an agent for each Feature at once; stopped at the budget and going on when he raises it
@@ -90,7 +90,7 @@ machine one may fail; it passes when run again alone: `cargo test -p provost-run
     (cd kernel && cargo test -p provost-runner --test runs_copies)     # a copy of a run's own is made only where he opens a terminal on a run; one that still stands is closed at the next start
     (cd kernel && cargo test -p provost-front --test product_showed)   # which kinds of speed check count
     (cd kernel && cargo test -p provost-tui)                 # the TUI: each page drawn from a kernel started in the test, walked by keys; the HUD's words held
-    (cd kernel && cargo test -p provost --test tui_pty --test tui_motion --test tui_run --test tui_session --test tui_stops --test tui_talk --test tui_brought --test tui_program)
+    (cd kernel && cargo test -p provost --test tui_pty --test tui_motion --test tui_run --test tui_stops --test tui_talk --test tui_brought --test tui_program)
                                                              # the built `provost tui` driven by real bytes in a pseudo-terminal, ended and stopped from outside,
                                                              # and followed with the stand-in agent at work
     (cd kernel && cargo test -p provost --test start_program)          # the one command: first start, joining, each way of leaving, a killed terminal, the script that builds
@@ -248,7 +248,7 @@ Settings, each from the environment or `<home>/settings.json`: `PROVOST_HOME` (d
 `PROVOST_TZ` (with none: this machine's own zone, from `/etc/timezone` or where `/etc/localtime` leads; UTC if neither names one),
 `PROVOST_BILLING` (`metered` or `subscription` for new Products, see [payment and retries](../RUNBOOK.md#how-you-pay)),
 `PROVOST_PUSH_SECONDS` (10), `PROVOST_UNPUSHED_MAX` (1000), `PROVOST_AGENT` (the program the adaptor's row
-`claude` starts; `claude`), `PROVOST_TERMINAL_IDLE_MINUTES` (30),
+`claude` starts; `claude`),
 `PROVOST_STARTS_PER_MINUTE` (none), `PROVOST_DEV_SECONDS` (60: how often a registered
 DEV is asked which commit it serves), `PROVOST_DEV_COST_MINUTES` (60: how often a variation's DEV that is up is
 costed), `PROVOST_LOCK_KEY` (the key his secrets are locked with, at least 16
@@ -475,8 +475,7 @@ its document, or in the text of a Task on it).
   Feature meanwhile is tied to that pass. `loop start` is still taken, for the kernel's jobs, and is in no
   package.
 
-**The two interfaces** (items 210 to 215). `Human <- (Human Interface) -> Provost <- (Agent Interface) -> Agent`,
-and under it the direct way, `Human <--- a coding agent, opened from the HUD ---> the code`.
+**The two interfaces** (items 210 to 215). `Human <- (Human Interface) -> Provost <- (Agent Interface) -> Agent`.
 
 - **The human interface** is the HUD and the Contract: `hud/`, and the structure and the measures the kernel keeps.
   The HUD is the UI in a browser (`hud/`) and the TUI in a terminal (`crates/tui`): the
@@ -484,8 +483,7 @@ and under it the direct way, `Human <--- a coding agent, opened from the HUD ---
 - **The agent interface** is the Contract, the agent package and the Tools. The agent package is everything an
   agent is handed for its work (`crates/front/src/package.rs`). The Tools are Provost's own commands (the one list,
   by the CLI or the MCP server) and the tools the machine already has, as it is set up.
-- **The direct way** is his own Claude Code, opened from a page of the HUD in the Product's working copy
-  (`terminal open`). It too is handed an agent package, of the thing he was looking at.
+- **Provost Agent** opens the selected coding agent with the current record and conversation as context.
 
 **The agent package** (every kind is made from two made-up Products, measured and pinned in
 `crates/front/tests/package_kinds.rs`, and `PROVOST_PACKAGE_DUMP=<folder>` writes them out to be read, with a table
@@ -628,7 +626,7 @@ For a repository brought in beside its original branch, the agents work toward t
 setup. The `provost` branch holds the Product record and specifications.
 
 Agents take Features and record Tasks within them. On this machine, coordinating Runs, studies, built-in
-jobs and ordinary terminals use `work/<product>/line-<n>` under the Provost home. A session that used a
+jobs use `work/<product>/line-<n>` under the Provost home. A session that used a
 separate copy on the same branch opens in `work/<product>/line-<n>-run-<k>`. Provost can keep a parked
 commit under `refs/kept/` in the line's checkout or preserve a copy if removing it would lose work.
 Open **Working** on Product Overview to see what remains.
@@ -672,7 +670,7 @@ be compared with the working branch. Production checks establish release readine
 Provost to use whatever CLI and tools were set up on the machine. For example on this machine it would inherit
 claude code, fly.io, and gh cli tools all already configured." So:
 
-- A run, a session of a line, and his own session opened from the HUD are each started with the kernel's own
+- Product Runs and conversations start with the kernel's own
   environment as it is: his home, his PATH, every variable, as a shell on the machine has them. Nothing is
   cleared and nothing is picked. Provost sets only what makes it Provost's run: the folder of its own command
   first on `PATH`, `PROVOST_URL`, `PROVOST_TOKEN`, `PROVOST_PRODUCT`, `PROVOST_RUN`, `PROVOST_SESSION`,
@@ -700,10 +698,9 @@ a made-up host tool's variable set for the kernel, a run's environment and a fil
 as in a shell started the same way; the only names added are the ones above; the tool's command line carries
 `--mcp-config` and nothing that narrows; and no helper of the git credential is there when none is set.
 
-His own session ("Open Claude Code here") is the same program in a pseudo-terminal the runner holds, drawn
-at `/p/<product>/terminal/<run>`. It is his ordinary Claude Code, with Provost's MCP server added. Being signed in
-to the HUD is enough to open it, come back to it and type into it: the rule that asked for a sign-in from the
-last 12 hours, and its setting, are cut (nobody asked for it; the audit's small findings).
+The Provost Agent works in the Provost checkout for a source build. Installed builds use a managed
+working folder. Product conversations use the Product’s profile. Products and Agent profiles use the
+installation default. The browser and TUI share this interface.
 
 The tool's own notes in a run's stream are kept in plain words: a retry of its model, a change of its working
 copy's branch, and any other by its name. Its running count of thinking is not kept.

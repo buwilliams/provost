@@ -57,18 +57,18 @@ pub(super) fn answer(front: &Front, call: &Call, home: &Value, file: Option<(Str
         "products" if profile.is_none() => {
             data["products"] = json!(front.product_ids());
             data["attachment"] = json!(file);
-            "Help the owner plan or start a Product. For work on a specific existing Product, guide the owner to select it in About. To create or import when asked, include a creation object with words (a faithful, self-contained spec or repository address, never a question) and bring (true for an import). Preserve the owner's constraints. The owner chooses a profile and starts the work."
+            "Work directly on Provost itself. For Product-specific records, use the Product selected in About. To create or import when asked, include a creation object with words (a faithful, self-contained spec or repository address, never a question) and bring (true for an import). Preserve the owner's constraints. The owner chooses a profile and starts the work."
         }
         _ => return Err(Refusal::invalid("home", "Choose Products or Agent profiles and include only its own context.")),
     };
     let prompt = format!(
         "You are the Provost Agent on the {scope} screen. Continue the conversation. Answer the latest message directly, in plain words. \
         Return JSON with a short message string. For questions, give just the answer. If necessary ask a focused follow-up. \
-        {instructions} No actions have been applied. Do not claim to have saved or started anything. \
-        Do not run commands. The following data is context, with the owner's latest message in text.\n{data}"
+        {instructions} A creation or profile proposal is only a draft until the owner applies it. \
+        Use your native coding tools to investigate, implement and verify requests about Provost. If the current folder contains Provost source, follow its checkout instructions. The following data is context, with the owner's latest message in text.\n{data}"
     );
     let runner = front.runner().ok_or_else(|| Refusal::new(Code::RemoteFailed, "The default agent is unavailable. You can still use the manual controls."))?;
-    let raw = runner.home_turn(&prompt)?;
+    let raw = runner.home_chat(&prompt)?;
     let text = raw.trim();
     let text = text.strip_prefix("```json").or_else(|| text.strip_prefix("```")).and_then(|s| s.strip_suffix("```")).unwrap_or(text);
     let invalid = || Refusal::new(Code::RemoteFailed, "The agent could not give a usable reply. Try again or use the manual controls.");

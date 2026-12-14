@@ -4,7 +4,7 @@
 //! a call with none.
 
 use crate::answer::{answered, encode, not_here, pairs, refused, see_other, without_session};
-use crate::routes::{api_routes, PAGES, SIGN_OUT, STREAM, TERMINAL_STREAM};
+use crate::routes::{api_routes, PAGES, SIGN_OUT, STREAM};
 use crate::Rest;
 use axum::body::Bytes;
 use axum::extract::{RawQuery, Request, State};
@@ -54,7 +54,7 @@ pub fn router(rest: Rest) -> Router<Rest> {
             ),
         };
     }
-    router = router.route(STREAM, get(crate::stream::stream)).route(TERMINAL_STREAM, get(crate::terminal::stream)).route(SIGN_OUT, post(sign_out));
+    router = router.route(STREAM, get(crate::stream::stream)).route(SIGN_OUT, post(sign_out));
     for page in PAGES {
         router = router.route(page, get(index));
     }
@@ -84,7 +84,7 @@ fn token_of(headers: &HeaderMap) -> Option<String> {
 
 /// A page of the HUD asked for by a browser, as against a call or a file.
 fn is_page(method: &Method, path: &str) -> bool {
-    method == Method::GET && !["/api/", "/assets/", "/terminal/"].iter().any(|under| path.starts_with(under)) && path != STREAM
+    method == Method::GET && !["/api/", "/assets/"].iter().any(|under| path.starts_with(under)) && path != STREAM
 }
 
 /// Who is it? No credential: a page goes to the sign-in, anything else is

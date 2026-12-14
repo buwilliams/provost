@@ -52,7 +52,6 @@ const PAGES: Partial<Record<RouteName, string>> = {
   "emergency-stop": "Emergency stop",
   tokens: "Tokens",
   machines: "Machines",
-  terminals: "Coding agent sessions",
   notfound: "Not found",
 };
 
@@ -71,11 +70,9 @@ const TITLES: Partial<Record<RouteName, string>> = {
   "emergency-stop": "Emergency stop",
   tokens: "Tokens",
   run: "A run, and its technical detail",
-  terminal: "A coding agent, your own session",
   leaving: "Work details",
   limits: "Edit limits",
   machines: "Machines",
-  terminals: "Coding agent sessions",
   variations: "Variations, side by side",
   brought: "What Provost made of it",
 };
@@ -155,11 +152,10 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
     if (product === null && banner !== null && route.product !== null) product = made(banner.name, banner.href);
     const top = at >= 0 ? stops.slice(0, at) : stops.filter((_, i) => path[i]!.stop === "products");
     parts = product !== null ? [...top, product] : top;
-    // A session of his is named by the Product's own coding agent.
-    const own = name === "terminal" && frame.agent != null ? frame.agent.shown : (TITLES[name] ?? PAGES[name] ?? "");
+    const own = (TITLES[name] ?? PAGES[name] ?? "");
 
-    if (name === "run" || name === "terminal") {
-      // A run or a session is one of the Product's runs, however he came to it.
+    if (name === "run") {
+      // A Run belongs under its Product.
       if (product !== null) parts.push(made("Runs", tabHref(product.href, "runs", "product"), "The runs of " + product.label));
       const run = route.thing ?? "A run";
       if (tabLabel !== null) {

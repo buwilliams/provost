@@ -30,8 +30,6 @@ pub struct LiveView {
     pub runs: bool,
     /// True where machines are drawn.
     pub machines: bool,
-    /// True where the open terminals are drawn.
-    pub terminals: bool,
 }
 
 /// What an event asks of the frame.
@@ -128,7 +126,6 @@ impl Rules {
             "products" if view.products => vec![Want::Again],
             "run" if data.b("moved") && view.runs && view.product.as_deref() == Some(data.s("product")) => vec![Want::Again],
             "machines" if view.machines => vec![Want::Again],
-            "terminals" if view.terminals => vec![Want::Again],
             _ => Vec::new(),
         }
     }

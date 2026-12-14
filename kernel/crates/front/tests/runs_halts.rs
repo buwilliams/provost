@@ -41,7 +41,7 @@ fn he_halts_one_run_then_everything_under_a_thing() {
 
     // One run: ended as halted, its job parked with why, its process ended, its token dead.
     let one = world.owner("halt", json!({ "product": PEBBLE, "run": "RUN-2" })).unwrap();
-    assert_eq!(one, json!({ "halted": ["RUN-2"], "terminals": [], "held": false, "devs_left_up": 0 }));
+    assert_eq!(one, json!({ "halted": ["RUN-2"], "held": false, "devs_left_up": 0 }));
     let ended = stored_run(&world, PEBBLE, "RUN-2");
     let end = ended.end.unwrap();
     assert_eq!((ended.state, end.how, end.note.as_deref(), ended.ended_ms), (RunState::Stopped, RunHow::Halted, Some("stopped by you"), Some(T0)));
@@ -63,7 +63,7 @@ fn he_halts_one_run_then_everything_under_a_thing() {
     // session does not take it up again before he says so. The other Feature the session had is left building.
     stub.take();
     let under = world.owner("halt", json!({ "product": PEBBLE, "under": "FEA-1" })).unwrap();
-    assert_eq!(under, json!({ "halted": ["RUN-1"], "terminals": [], "parked": ["FEA-1"], "held": false, "devs_left_up": 0 }));
+    assert_eq!(under, json!({ "halted": ["RUN-1"], "parked": ["FEA-1"], "held": false, "devs_left_up": 0 }));
     assert_eq!((how(&world, "RUN-1"), how(&world, "RUN-3")), (Some(RunHow::Halted), None));
     assert_eq!((world.json(PEBBLE, "feature", "FEA-1")["status"].clone(), world.json(PEBBLE, "feature", "FEA-2")["status"].clone()), (json!("parked"), json!("building")));
     assert_eq!(stub.take(), ["changed pebble 1 halt", "end pebble RUN-1 Halted", "wake pebble 1 run_ended"]);
@@ -144,7 +144,7 @@ fn everything_halted_holds_every_product() {
     let other = world.product("Gravel");
     stub.take();
     let all = world.owner("halt", json!({})).unwrap();
-    assert_eq!((all["halted"].as_array().unwrap().len(), &all["held"], &all["terminals"], &all["devs_left_up"]), (3, &json!(true), &json!([]), &json!(0)));
+    assert_eq!((all["halted"].as_array().unwrap().len(), &all["held"], &all["devs_left_up"]), (3, &json!(true), &json!(0)));
     assert_eq!(stub.take().iter().filter(|told| told.starts_with("end pebble")).count(), 3);
     for product in [PEBBLE, other.as_str()] {
         assert_eq!(read(&world, "place", json!({ "product": product }))["frame"]["banner"]["product"]["halted"], true, "{product}");

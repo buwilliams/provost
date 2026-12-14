@@ -308,7 +308,7 @@ pub fn start_run(draft: &mut Draft, run_kind: RunKind) -> Result<Run, Refusal> {
         return Err(Refusal::stale(format!("{run} is that run already"), json!(before)));
     }
     let at = Some(ThingRef { kind: kind::PRODUCT.to_owned(), id: acts::the_product(draft)?.id });
-    let new = crate::runs::NewRun { kind: run_kind, task: None, at, role: None, woke: None, of_run: None, docs: Vec::new(), session: None };
+    let new = crate::runs::NewRun { kind: run_kind, task: None, at, role: None, woke: None, docs: Vec::new() };
     let run = crate::runs::make_run(draft, new)?;
     let mut after = before.clone();
     match run_kind {

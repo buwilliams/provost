@@ -7,7 +7,7 @@ use serde_json::json;
 fn a_profile_is_added_edited_and_deleted_without_changing_another_for_the_same_tool() {
     let world = support::empty();
     let mut walk = world.phone();
-    walk.keys("95").holds().sees("Agent profiles").sees("Add profile").sees("Provost Agent");
+    walk.keys("94").holds().sees("Agent profiles").sees("Add profile").sees("Provost Agent");
     assert_eq!(walk.app.address(), "/agents");
     let before = world.read("/api/agents")["profiles"].clone();
     walk.keys("\t").holds();

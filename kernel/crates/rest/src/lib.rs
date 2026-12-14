@@ -19,7 +19,6 @@ pub mod routes;
 mod runner_calls;
 mod signed;
 mod stream;
-mod terminal;
 mod window;
 
 use axum::extract::Request;

@@ -1,6 +1,6 @@
 // @vitest-environment node
 // The stand-in kernel's runs of one thing, over HTTP, as the kernel has them: a Task's, a Feature's (the sessions
-// that had a pass over it, ended ones too, the runs of the jobs recorded on it and the terminals opened at it),
+// that had a pass over it, ended ones too, the runs of the jobs recorded on it),
 // and an Outcome's or a Release's (those of its Features and their Tasks). The Runs tab of each level reads this.
 
 import { spawn } from "node:child_process";
@@ -73,11 +73,11 @@ describe("the stand-in's runs of one thing, before anything is changed", () => {
     expect(await ids("product=lantern&thing=TSK-9")).toEqual([]);
   });
 
-  it("a Feature's are the sessions with a pass over it on any line, the run of a job recorded on it, and the terminal opened at it", async () => {
-    // RUN-10 is his terminal at FEA-9, RUN-8 works TSK-16 (a job on FEA-9), RUN-7 and RUN-6 (a variation's) have an agent at it.
-    expect(await ids("product=lantern&thing=FEA-9")).toEqual(["RUN-10", "RUN-8", "RUN-7", "RUN-6"]);
+  it("a Feature's are the sessions with a pass over it on any line, the run of a job recorded on it", async () => {
+    // RUN-8 works TSK-16 (a job on FEA-9), RUN-7 and RUN-6 (a variation's) have an agent at it.
+    expect(await ids("product=lantern&thing=FEA-9")).toEqual(["RUN-8", "RUN-7", "RUN-6"]);
     expect(await ids("product=lantern&thing=FEA-10")).toEqual(["RUN-7"]);
-    expect(await ids("product=lantern&thing=FEA-9&line=1")).toEqual(["RUN-10", "RUN-8", "RUN-7"]);
+    expect(await ids("product=lantern&thing=FEA-9&line=1")).toEqual(["RUN-8", "RUN-7"]);
     expect(await ids("product=lantern&thing=FEA-9&kind=coordinating")).toEqual(["RUN-7", "RUN-6"]);
   });
 
@@ -95,7 +95,7 @@ describe("the stand-in's runs of one thing, before anything is changed", () => {
     const of = place.page.features.filter((feature) => feature.outcome === "OUT-2").map((feature) => feature.id);
     expect(of).toEqual(expect.arrayContaining(["FEA-8", "FEA-9", "FEA-10"]));
     const whole = await ids("product=lantern&thing=OUT-2");
-    expect(whole).toEqual(["RUN-10", "RUN-8", "RUN-7", "RUN-6", "RUN-5", "RUN-3"]);
+    expect(whole).toEqual(["RUN-8", "RUN-7", "RUN-6", "RUN-5", "RUN-3"]);
     // One read for the Outcome gives what one read for each of its Features gives together.
     const each = new Set<string>();
     for (const feature of of) for (const id of await ids("product=lantern&thing=" + feature)) each.add(id);
@@ -105,16 +105,16 @@ describe("the stand-in's runs of one thing, before anything is changed", () => {
   });
 
   it("a Release's are those of its Features and their Tasks", async () => {
-    expect(await ids("product=lantern&thing=REL-2")).toEqual(["RUN-10", "RUN-8", "RUN-7", "RUN-6", "RUN-5", "RUN-3"]);
+    expect(await ids("product=lantern&thing=REL-2")).toEqual(["RUN-8", "RUN-7", "RUN-6", "RUN-5", "RUN-3"]);
     expect(await ids("product=lantern&thing=REL-1")).toEqual([]);
-    expect(await ids("product=lantern&thing=REL-2&state=live")).toEqual(["RUN-10", "RUN-8", "RUN-7", "RUN-6"]);
+    expect(await ids("product=lantern&thing=REL-2&state=live")).toEqual(["RUN-8", "RUN-7", "RUN-6"]);
   });
 
   it("the next page of a thing's runs is asked for with before, and more says when there is one", async () => {
-    const first = await runs("product=lantern&thing=REL-2&limit=4");
-    expect(first.runs.map((row) => row.id)).toEqual(["RUN-10", "RUN-8", "RUN-7", "RUN-6"]);
+    const first = await runs("product=lantern&thing=REL-2&limit=3");
+    expect(first.runs.map((row) => row.id)).toEqual(["RUN-8", "RUN-7", "RUN-6"]);
     expect(first.more).toBe(true);
-    const next = await runs("product=lantern&thing=REL-2&limit=4&before=RUN-6");
+    const next = await runs("product=lantern&thing=REL-2&limit=3&before=RUN-6");
     expect(next.runs.map((row) => row.id)).toEqual(["RUN-5", "RUN-3"]);
     expect(next.more).toBe(false);
   });
@@ -139,7 +139,7 @@ describe("the stand-in's runs of one thing, before anything is changed", () => {
   });
 
   it("the Product's own runs are as they were", async () => {
-    expect(await ids("product=lantern")).toEqual(["RUN-10", "RUN-9", "RUN-8", "RUN-7", "RUN-6", "RUN-5", "RUN-4", "RUN-3", "RUN-2"]);
+    expect(await ids("product=lantern")).toEqual(["RUN-9", "RUN-8", "RUN-7", "RUN-6", "RUN-5", "RUN-4", "RUN-3", "RUN-2"]);
   });
 });
 

@@ -84,8 +84,6 @@ pub mod release;
 pub mod report;
 pub mod run;
 pub mod task;
-pub mod terminal;
-pub mod terminals;
 pub mod tokens;
 pub mod variations;
 
@@ -94,9 +92,6 @@ pub use crate::menu::{bold, link, loud, muted, plain, second, t, tag, toned, Bit
 use crate::client::{Client, Refusal, StreamEvent};
 use crate::json::J;
 use crate::place::{Place, RouteName};
-use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::Event;
-use ratatui::layout::Rect;
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -274,29 +269,6 @@ pub trait Page {
         Vec::new()
     }
 
-    /// A page that draws cells of its own (the session's screen): `area` is the whole window under line 1,
-    /// while he is inside the session. Answers where the cursor stands, if it shows one.
-    fn paint(&self, _area: Rect, _buf: &mut Buffer, _cx: &Cx) -> Option<(u16, u16)> {
-        None
-    }
-
-    /// True while every key goes to the page (he is inside the session): `keys` is then called with each event,
-    /// and only the leave key (Ctrl+]) comes back to the frame.
-    fn takes_keys(&self) -> bool {
-        false
-    }
-
-    /// An event while `takes_keys` holds: a key, a paste, the mouse.
-    fn keys(&mut self, _event: &Event, _cx: &Cx) -> Vec<Effect> {
-        Vec::new()
-    }
-
-    /// The room a session opened from this window would have for its screen, in columns and rows (told at
-    /// first, and whenever the window changes).
-    fn sized(&mut self, _columns: u16, _rows: u16, _cx: &Cx) -> Vec<Effect> {
-        Vec::new()
-    }
-
     /// He leaves the page: a thread of its own is told to end.
     fn left(&mut self) {}
 }
@@ -323,11 +295,9 @@ pub fn page_for(place: &Place) -> Box<dyn Page> {
         RouteName::Agents => agents::page(place),
         RouteName::EmergencyStop => emergency_stop::page(place),
         RouteName::Run => run::page(place),
-        RouteName::Terminal => terminal::page(place),
         RouteName::Leaving => leaving::page(place),
         RouteName::Limits => limits::page(place),
         RouteName::Machines => machines::page(place),
-        RouteName::Terminals => terminals::page(place),
         RouteName::Variations => variations::page(place),
         RouteName::Brought => brought::page(place),
         RouteName::NotFound => notfound::page(place),

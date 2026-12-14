@@ -32,9 +32,7 @@ fn run(n: i64, over: Value) -> Value {
         "cost_cents": null,
         "cost_counted": false,
         "paid_by": "sign_in",
-        "of_run": null,
-        "held_by": null,
-        "can": { "halt": true, "open_session": false, "open_session_why": "live" },
+        "can": { "halt": true },
     });
     for (name, value) in over.as_object().expect("an object").clone() {
         row[name] = value;
@@ -44,7 +42,7 @@ fn run(n: i64, over: Value) -> Value {
 
 /// `ended(n, state, how, over)` of `runs_made_up.ts`.
 fn ended(n: i64, state: &str, how: &str, over: Value) -> Value {
-    let mut row = run(n, json!({ "state": state, "in_flight": null, "ended_ms": T0 - 60 * 60000, "end": { "how": how, "turn": null, "note": null }, "cost_cents": 42, "cost_counted": true, "can": { "halt": false, "open_session": true, "open_session_why": null } }));
+    let mut row = run(n, json!({ "state": state, "in_flight": null, "ended_ms": T0 - 60 * 60000, "end": { "how": how, "turn": null, "note": null }, "cost_cents": 42, "cost_counted": true, "can": { "halt": false } }));
     for (name, value) in over.as_object().expect("an object").clone() {
         row[name] = value;
     }
@@ -72,7 +70,6 @@ fn reasons_and_warnings_preserve_the_state_the_kernel_supplied() {
     assert_eq!(words(run(9, json!({ "warning": "not_heard", "started_ms": T0 - 120 * 60000, "last_heard_ms": T0 - 118 * 60000 }))), "Running · machine unreachable since 10:02");
     assert_eq!(words(ended(4, "failed", "said_nothing", json!({}))), "Failed · no result reported");
     assert_eq!(words(ended(2, "stopped", "dollar_cap", json!({}))), "Stopped · spending limit reached");
-    assert_eq!(words(run(10, json!({ "kind": "terminal", "in_flight": null }))), "Running · 4 min");
 }
 
 #[test]
@@ -108,7 +105,7 @@ fn every_reason_a_run_waits_and_every_way_a_run_ends_is_said_differently() {
         assert_eq!(details.iter().collect::<std::collections::BTreeSet<_>>().len(), reasons.len(), "{details:?}");
         assert!(details.iter().all(|detail| detail.contains(" · ")));
     }
-    let hows = ["finished", "parked", "said_nothing", "turn", "crashed", "would_not_start", "halted", "dollar_cap", "time_cap", "stalled", "machine_lost", "idle", "closed", "not_signed_in"];
+    let hows = ["finished", "parked", "said_nothing", "turn", "crashed", "would_not_start", "halted", "dollar_cap", "time_cap", "stalled", "machine_lost", "not_signed_in"];
     let ends: Vec<String> = hows.iter().map(|how| end_words(how, None)).collect();
     assert_eq!(ends.iter().collect::<std::collections::BTreeSet<_>>().len(), hows.len(), "{ends:?}");
     assert_eq!(end_words("turn", Some("waiting")), "its agents were still at work");
@@ -118,11 +115,10 @@ fn every_reason_a_run_waits_and_every_way_a_run_ends_is_said_differently() {
 }
 
 #[test]
-fn what_a_run_has_cost_is_said_and_that_a_terminals_is_not_counted_by_run() {
+fn what_a_run_has_cost_is_said() {
     assert_eq!(cost_words(&ended(5, "finished", "finished", json!({ "cost_cents": 42 }))), "$0.42");
     assert_eq!(cost_words(&run(7, json!({ "cost_cents": null }))), "");
     assert_eq!(cost_words(&run(7, json!({ "cost_cents": 12, "cost_counted": false }))), "$0.12 ~");
-    assert_eq!(cost_words(&run(10, json!({ "kind": "terminal" }))), "not counted by run");
     assert_eq!(cost_words(&ended(6, "stopped", "halted", json!({ "cost_cents": null, "cost_counted": false }))), "no cost counted");
     // A tool that reports tokens and no dollars: the figure is an estimate, said as "about"; a session of it
     // that ended telling no usage has a cost that is not known.
@@ -139,5 +135,4 @@ fn what_a_run_has_cost_is_said_and_that_a_terminals_is_not_counted_by_run() {
     assert_eq!(state_words(&ended(5, "failed", "not_signed_in", json!({})), 0, "UTC"), "Failed · the agent tool is not signed in on this machine");
     assert_eq!(kind_words(&run(7, json!({}))), "worker · builder");
     assert_eq!(kind_words(&run(3, json!({ "kind": "coordinating", "role": null }))), "session");
-    assert_eq!(kind_words(&run(10, json!({ "kind": "terminal", "role": null }))), "your terminal");
 }

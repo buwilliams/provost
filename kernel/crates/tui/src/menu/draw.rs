@@ -8,7 +8,7 @@
 //! | blank | One empty line. |
 //! | items | One a line: ` 1 Label · note`, cut with `…`. A line under an item is indented and quiet. |
 //! | marker | Only when there is more than one page: `10-18 of 23 · n next · p before`. |
-//! | acts | Only when the screen has acts: `u Pause · t Features · c Claude · d DEV`. |
+//! | acts | Only when the screen has acts: `u Pause · t Features · d DEV`. |
 //! | last | The keys of the mode he is in. |
 //!
 //! The fit rule: when the window is too short these give way, in order: the blank line; section names and the
@@ -51,8 +51,6 @@ pub const FIELD_MARK: u16 = 2;
 pub struct View<'a> {
     /// The names of the levels he came by.
     pub names: &'a [String],
-    /// After the last name, never cut (a session's ` · Ctrl+] leaves`).
-    pub after: &'a str,
     /// Line 2; none: the screen has no line 2.
     pub status: Option<Vec<Bit>>,
     pub screen: &'a Screen,
@@ -241,7 +239,7 @@ fn item_line(number: usize, item: &Item, width: u16, roles: Roles) -> Line {
     }
 }
 
-/// The acts line: `u Pause · t Features · c Claude · d DEV`.
+/// The acts line: `u Pause · t Features · d DEV`.
 fn acts_line(acts: &[LetterAct], width: u16, roles: Roles) -> Line {
     let mut bits: Vec<Bit> = Vec::new();
     for (at, act) in acts.iter().filter(|act| act.summary.is_none()).take(4).enumerate() {
@@ -290,8 +288,8 @@ pub fn draw(area: Rect, buf: &mut Buffer, view: &View) -> Drawn {
     }
 
     // ---- what never gives way ----
-    let (before, last) = super::stack::line_one(view.names, view.after, width);
-    let mut top: Vec<Line> = vec![Line { bits: vec![(before, roles.quiet()), (last, roles.heading()), (view.after.to_owned(), roles.quiet())], links: Vec::new() }];
+    let (before, last) = super::stack::line_one(view.names, width);
+    let mut top: Vec<Line> = vec![Line { bits: vec![(before, roles.quiet()), (last, roles.heading())], links: Vec::new() }];
     if let Some(status) = &view.status {
         top.push(Line::of(status, roles).cut(width));
     }

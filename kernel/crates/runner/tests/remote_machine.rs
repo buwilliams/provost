@@ -142,7 +142,7 @@ fn a_line_moved_to_a_second_runner_runs_its_task_there_and_is_moved_back() {
     let worker = runs.iter().find(|run| run.kind == RunKind::Coordinating && run.cost_cents == Some(10)).unwrap();
     assert_eq!((worker.end.as_ref().unwrap().how, worker.attempts), (RunHow::Turn, 1));
     let row = world.row(&worker.id);
-    assert_eq!((&row["machine"]["name"], &row["machine"]["here"], &row["can"]["open_session_why"]), (&json!("the loft"), &json!(false), &json!("elsewhere")));
+    assert_eq!((&row["machine"]["name"], &row["machine"]["here"]), (&json!("the loft"), &json!(false)));
 
     // Its working copy is under the second home, and none is under the first.
     assert!(has_copy(&loft_home(&world).join("work")), "the loft has the line's working copy");

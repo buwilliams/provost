@@ -9,7 +9,7 @@ use crate::list::{opt, CommandKind, CommandSpec, FieldType, Who};
 use crate::path::{Call, Front};
 use crate::refusal::Refusal;
 use crate::runs::{close_run, open_hold, TaskAfter};
-use provost_model::{kind, kind_of_id, Feature, FeatureStatus, FeatureStatusInput, Hold, Loop, Run, RunHow, RunKind, Task};
+use provost_model::{kind, kind_of_id, Feature, FeatureStatus, FeatureStatusInput, Hold, Loop, Run, RunHow, Task};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -21,7 +21,7 @@ inventory::submit! {
         built: true,
         fields: &[
             opt("product", FieldType::Id, "the Product's id; with none, everything of every Product"),
-            opt("run", FieldType::Id, "one run, a terminal too"),
+            opt("run", FieldType::Id, "one run"),
             opt("park", FieldType::Bool, "also set aside planned Features under the named record until the owner restarts them"),
             opt("under", FieldType::Id, "every run under this Outcome, Release, Feature or Task: a session with an agent at a Feature there is ended, and that Feature is parked"),
         ],
@@ -34,8 +34,6 @@ inventory::submit! {
 struct Halted {
     /// The unattended runs this halt ended.
     halted: Vec<String>,
-    /// The terminals it ended.
-    terminals: Vec<String>,
     /// The Features an agent was at under the thing he named: each is parked until he sets it building again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     parked: Vec<String>,
@@ -69,8 +67,8 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         let for_one = Call { caller: call.caller.clone(), spec: call.spec, input, key: call.key.clone(), happened_ms: None, now_ms: call.now_ms, signed_in_ms: call.signed_in_ms, main_line: front.main_line_of(Some(&product)) };
         match halt_in(front, &for_one, one, under, whole) {
             Ok(halted) => {
-                let ended: Vec<String> = halted.halted.iter().chain(&halted.terminals).cloned().collect();
-                front.after_end(&product, &ended, !halted.terminals.is_empty());
+                let ended: Vec<String> = halted.halted.clone();
+                front.after_end(&product, &ended);
                 if let Some(runner) = front.runner() {
                     for run in &ended {
                         runner.end(&product, run, RunHow::Halted);
@@ -82,7 +80,6 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 }
                 all.halted.extend(halted.halted);
                 all.parked.extend(halted.parked);
-                all.terminals.extend(halted.terminals);
                 if whole {
                     all.devs_left_up += front.devs_not_off(&product);
                 }
@@ -107,8 +104,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
 }
 
 /// What a halt of "everything under a thing" reaches: the sessions with an agent at a Feature there (a pass
-/// open over it), the runs that work one of the kernel's jobs there, and the terminals opened at the thing or
-/// at a Task there. Answers those runs, and the Features an agent was at: each is parked, so the next
+/// open over it), and the runs that work one of the kernel's jobs there. Answers those runs, and the Features an agent was at: each is parked, so the next
 /// session does not take it up again before he says so.
 fn under_thing(draft: &crate::draft::Draft, id: &str, runs: Vec<Run>, park: bool) -> Result<(Vec<Run>, Vec<Feature>), Refusal> {
     let tasks: Vec<Task> = draft.all(kind::TASK)?;
@@ -185,10 +181,8 @@ fn halt_in(front: &Front, call: &Call, one: Option<&str>, under: Option<&str>, w
             _ => None,
         };
         for run in to_end.into_iter().filter(|run| !run.ended() && Some(&run.id) != speaking.as_ref()) {
-            // His terminal is his own session: a halt closes it, as closing its window would.
-            let (how, note) = if run.kind == RunKind::Terminal { (RunHow::Closed, "closed by you") } else { (RunHow::Halted, "stopped by you") };
-            let ended = close_run(draft, run, how, Some(note.to_owned()), TaskAfter::Parked)?;
-            if ended.kind == RunKind::Terminal { halted.terminals.push(ended.id) } else { halted.halted.push(ended.id) }
+            let ended = close_run(draft, run, RunHow::Halted, Some("stopped by you".to_owned()), TaskAfter::Parked)?;
+            halted.halted.push(ended.id);
         }
         serde_json::to_value(halted).map_err(Refusal::internal)
     })?;

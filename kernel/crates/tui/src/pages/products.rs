@@ -17,7 +17,7 @@
 //! ```
 //!
 //! Its screens: `""` (the above), `"needs"` (every Product's asks, those that pause work first), `"more"`
-//! ("Provost Agent", Coding agent sessions, Machines, Tokens, Agent profiles, Emergency stop, Sign out), `"make"` (a new Product, or one
+//! ("Provost Agent", Machines, Tokens, Agent profiles, Emergency stop, Sign out), `"make"` (a new Product, or one
 //! brought in: `make`, with "Take it over"), `"shut:<id>"` (a Product not found on this machine) and
 //! `"off:<id>"` (taking it off this machine: `delete`, its name typed). Its acts are `a`, `b` and `w`.
 
@@ -59,7 +59,7 @@ fn running_sentence(running: i64) -> String {
 }
 
 /// The names of the Products that are the reason, with commas between. Each Product has Work details
-/// under Runs and sessions.
+/// under Runs.
 fn named(rows: &[&Value]) -> String {
     rows.iter().map(|row| row.s("name")).collect::<Vec<_>>().join(", ")
 }
@@ -194,7 +194,7 @@ impl Products {
 
     /// The rest of the first screen.
     fn more(&self, cx: &Cx) -> Screen {
-        let mut items = vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new(crate::words::agent::SESSIONS).go("/terminals"), Item::new("Machines").go("/machines"), Item::new("Tokens").go("/tokens"), Item::new("Agent profiles").go("/agents"), Item::new("Emergency stop").go("/emergency-stop")];
+        let mut items = vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new("Machines").go("/machines"), Item::new("Tokens").go("/tokens"), Item::new("Agent profiles").go("/agents"), Item::new("Emergency stop").go("/emergency-stop")];
         if cx.way.by_password {
             items.push(Item::new(words::SIGN_OUT).sub("signout"));
         }

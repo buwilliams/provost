@@ -10,13 +10,6 @@
 // the top bar is pressed, and the breadcrumb is links going back. So a control that was on the page is pressed in
 // the Menu here, and the right rail is opened by its toggle before its box is used.
 //
-// A view named "terminal" (terminal=/p/<product>, or a Feature's or Task's address) is more than a photograph:
-// "Open Claude Code here" is pressed in that page's Menu, a made-up word is typed into the terminal key by key, the
-// word is waited for on the terminal's screen, and it is photographed at 1440 wide, at a phone's width, and
-// again after a reload (the same session, drawn again from what the kernel holds). The session is then ended
-// by the page's own End. The word reaches whatever program the kernel runs there and is never sent as a prompt:
-// Enter is not pressed.
-//
 // A view named "window" (window=/p/<product>, a Product whose line has a DEV address) is the window on DEV: the
 // "See it on DEV" is looked for in the page's Menu, the kernel is asked for the window's one-time address as that button asks,
 // and the tab goes there. On the product's own page the code must be gone from the address, Provost's frame must be
@@ -192,44 +185,6 @@ try {
     await evaluate("(() => { const f = document.querySelector('#where .t-fold'); if (f && f.getAttribute('aria-expanded') === 'false') f.click(); })()");
     return until("document.querySelector('#talk textarea') !== null && document.querySelector('#talk textarea').getClientRects().length > 0", 4000);
   };
-  const screenText = "(document.querySelector('.termbox .xterm-rows')?.innerText ?? '').replaceAll('\\u00a0', ' ')";
-
-  /** His terminal, opened by the page's own button, typed into, seen, photographed, found again, ended. */
-  const terminal = async (name, path) => {
-    await go(path);
-    check("Open Claude Code here is not on the page at " + path + " itself", (await evaluate("document.querySelector('.main button.openclaude') === null")) === true, "");
-    const pressed = await pressInMenu("button.openclaude");
-    check("the Menu at " + path + " has Open Claude Code here", pressed === true, (await evaluate("document.getElementById('menu')?.innerText ?? 'no Menu'"))?.slice(0, 300));
-    const opened = await until("location.pathname.includes('/terminal/')");
-    check("pressing it goes to a terminal's own address", opened, (await address()) + " | " + ((await text()) ?? "").slice(-300));
-    if (!opened) return;
-    const at = await address();
-    const live = await until("document.querySelector('.termfoot .lv:not(.off)') !== null && document.querySelector('.termbox .xterm-rows') !== null");
-    check("the terminal is drawn by xterm and its stream is live", live, ((await text()) ?? "").slice(-300));
-    const word = "lantern" + "abcdefghij"[Math.floor(Math.random() * 10)] + "word";
-    await evaluate("document.querySelector('.termbox textarea')?.focus()");
-    for (const letter of word) {
-      const key = { key: letter, code: "Key" + letter.toUpperCase(), windowsVirtualKeyCode: letter.toUpperCase().charCodeAt(0) };
-      await send("Input.dispatchKeyEvent", { type: "keyDown", text: letter, ...key });
-      await send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
-    }
-    const seen = await until(screenText + ".includes(" + JSON.stringify(word) + ")");
-    check("a word typed key by key comes back on the terminal's screen", seen, await evaluate(screenText));
-    await photograph(name);
-    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-    await sleep(900);
-    await photograph(name + "-phone");
-    await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-    await go(at);
-    const again = await until(screenText + ".includes(" + JSON.stringify(word) + ")");
-    check("a reload at the same address finds the same session, drawn again", again, await evaluate(screenText));
-    await photograph(name + "-again");
-    await evaluate("document.querySelector('.termpage button.end')?.click()");
-    const ended = await until("document.querySelector('.termfoot .ended') !== null");
-    check("End ends the session and the page says so", ended, ((await text()) ?? "").slice(-300));
-    await photograph(name + "-ended");
-  };
-
   /** The window on DEV, over the product's own page: opened, pointed with, spoken through, folded. */
   const windowOnDev = async (name, path) => {
     await go(path);
@@ -812,7 +767,6 @@ try {
     const task = (featurePage?.page?.tasks ?? [])[0] ?? null;
     const taskPath = task ? ((await api("/api/place?product=" + product + "&thing=" + task.id)).frame?.path ?? []).map((c) => (c.stop === "products" || c.stop === "product" ? c.name : (c.id ?? c.name))) : null;
     const run = (page.runs ?? [])[0] ?? null;
-    const session = (page.terminals ?? [])[0] ?? null;
     check("the Product has an Outcome, a Release, a Feature and a Task to walk", outcome !== null && release !== null && feature !== null && task !== null, JSON.stringify({ outcome: outcome?.id, release: release?.id, feature: feature?.id, task: task?.id }));
     if (outcome === null || release === null || feature === null || task === null) return;
     const F = feature.outcome && feature.release ? [...P, feature.outcome, feature.release, feature.id] : null;
@@ -898,11 +852,11 @@ try {
 
     // ---- the one Menu, by place
     const HERE = {
-      product: { history: "History of " + productName, claude: true, needs: true },
-      outcome: { history: "History of " + outcome.id, claude: false, needs: true },
-      release: { history: "History of " + release.id, claude: false, needs: true },
-      feature: { history: "History of " + feature.id, claude: true, needs: true },
-      task: { history: "History of " + task.id, claude: true, needs: false },
+      product: { history: "History of " + productName, needs: true },
+      outcome: { history: "History of " + outcome.id, needs: true },
+      release: { history: "History of " + release.id, needs: true },
+      feature: { history: "History of " + feature.id, needs: true },
+      task: { history: "History of " + task.id, needs: false },
     };
     for (const at of LEVELS) {
       await to(at.href);
@@ -912,7 +866,7 @@ try {
       const m = (await menuWords()) ?? { heads: [], here: null, product: null, provost: null, zone: null };
       const want = HERE[at.level];
       check("the Menu at " + at.id + " has three groups: Here, headed with the place; " + productName + "; Provost", same(m.heads, ["Here \u00b7 " + at.id, productName, "Provost"]), JSON.stringify(m.heads));
-      check("Here has " + want.history + (want.claude ? " and Open Claude Code here" : ", and no Open Claude Code here"), (m.here ?? []).includes(want.history) && (await inMenu(".grp.here button.openclaude")) === want.claude, JSON.stringify(m.here));
+      check("Here has " + want.history, (m.here ?? []).includes(want.history), JSON.stringify(m.here));
       // What needs him here is the count at this place: the whole Product's at the Product, the thing's own below it.
       const needs = at.level === "product" ? (frame.banner?.needs?.open ?? 0) : (placed.page?.thing?.needs ?? 0);
       const changed = frame.changed?.total ?? 0;
@@ -923,7 +877,7 @@ try {
       const once = (first) => [...(m.here ?? []), ...(m.product ?? [])].filter((t) => t.startsWith(first)).length;
       if (at.level === "product") check("at the Product itself, History, what needs him and what changed are each in the Menu once", once("History") === 1 && once("What needs you") + once("Needs you here") === 1 && once("What changed") + once("Changed here") === 1, JSON.stringify([m.here, m.product]));
       else check("below the Product, the Product's own needs, changes and History are in its group", (m.product ?? []).includes("What needs you") && (m.product ?? []).includes("What changed") && (m.product ?? []).includes("History"), JSON.stringify(m.product));
-      check("Provost's group is Coding agent sessions, Machines, Tokens and Sign out, then the zone the times are in", same(m.provost, ["Coding agent sessions", "Machines", "Tokens", "Sign out"]) && /^Times are in /.test(m.zone ?? "") && (m.zone ?? "").includes(frame.zone ?? "\u0000"), JSON.stringify([m.provost, m.zone]));
+      check("Provost's group is Machines, Tokens and Sign out, then the zone the times are in", same(m.provost, ["Machines", "Tokens", "Sign out"]) && /^Times are in /.test(m.zone ?? "") && (m.zone ?? "").includes(frame.zone ?? "\u0000"), JSON.stringify([m.provost, m.zone]));
       if (at.level === "product") {
         check("Pause or Resume is in the Menu at the Product, and a DEV address there gives See it on DEV", ((await inMenu(".grp.here button.go.pause")) || (await inMenu(".grp.here button.go.resume"))) && (!frame.dev?.address || (await inMenu(".grp.here button.seedev"))), JSON.stringify(m.here));
       }
@@ -933,7 +887,7 @@ try {
       check("the Menu at " + at.id + " fits a window 900 high without scrolling inside itself", fits.bottom <= fits.height && fits.top >= 0 && fits.left >= 0 && fits.right <= fits.width && fits.scrolls === false, JSON.stringify(fits));
       await photograph(name + "-menu-" + at.level);
       await closeMenu();
-      check("what left the page of " + at.id + " for the Menu is not on the page too", !(await onPage("button.openclaude")) && !(await onPage("button.seedev")) && !(await onPage("button.go.pause")) && !(await onPage("button.go.resume")) && !(await onPage("button.go.haltall")) && !(await onPage("button.go.haltmany")) && !(await onPage("a.needs-here")) && !(await onPage("a.changed-here")) && !(await onPage(".pbar a.history")), ((await text()) ?? "").slice(0, 400));
+      check("what left the page of " + at.id + " for the Menu is not on the page too", !(await onPage("button.seedev")) && !(await onPage("button.go.pause")) && !(await onPage("button.go.resume")) && !(await onPage("button.go.haltall")) && !(await onPage("button.go.haltmany")) && !(await onPage("a.needs-here")) && !(await onPage("a.changed-here")) && !(await onPage(".pbar a.history")), ((await text()) ?? "").slice(0, 400));
     }
     await to("/");
     await openMenu();
@@ -954,13 +908,13 @@ try {
 
     // ---- the Runs tabs, against what the kernel answers for each thing
     await to(base + "?tab=runs");
-    check("the Product's Runs tab holds its runs" + (session ? ", and the open Claude Code sessions" : ""), (await until("document.querySelector('.main section.sec[data-section=runs] .runs') !== null", 5000)) && (!session || (await onPage("section.sec[data-section=sessions]"))), ((await text()) ?? "").slice(0, 400));
+    check("the Product's Runs tab holds its runs", (await until("document.querySelector('.main section.sec[data-section=runs] .runs') !== null", 5000)), ((await text()) ?? "").slice(0, 400));
     for (const at of LEVELS.slice(1)) {
       const answer = await api("/api/runs?product=" + product + "&thing=" + at.id);
       await to(at.href + (at.href.includes("?") ? "&" : "?") + "tab=runs");
-      await until("document.querySelector('.main .runs.bare:not(.sessions), .main .card.runs:not(.sessions)') !== null && !/Reading/.test(document.querySelector('.main .runs.bare:not(.sessions), .main .card.runs:not(.sessions)').innerText)", 6000);
-      const shown = await evaluate("[...new Set([...document.querySelectorAll('.main .runs:not(.sessions) td.id')].map((td) => (/RUN-\\d+/.exec(td.innerText) ?? [''])[0]).filter((id) => id !== ''))]");
-      const card = (await evaluate("document.querySelector('.main .runs.bare:not(.sessions), .main .card.runs:not(.sessions)')?.innerText ?? ''")) ?? "";
+      await until("document.querySelector('.main .runs.bare, .main .card.runs') !== null && !/Reading/.test(document.querySelector('.main .runs.bare, .main .card.runs').innerText)", 6000);
+      const shown = await evaluate("[...new Set([...document.querySelectorAll('.main .runs td.id')].map((td) => (/RUN-\\d+/.exec(td.innerText) ?? [''])[0]).filter((id) => id !== ''))]");
+      const card = (await evaluate("document.querySelector('.main .runs.bare, .main .card.runs')?.innerText ?? ''")) ?? "";
       if (!Array.isArray(answer.runs)) check("the kernel answers for the runs of the " + at.level + " " + at.id, false, JSON.stringify(answer).slice(0, 300) + " | " + card.slice(0, 300));
       else if (answer.runs.length === 0) check("the Runs tab of " + at.id + " says nothing has run for it, as the kernel answers", card.includes("Nothing has run for " + at.id + " yet."), card.slice(0, 300));
       else check("the Runs tab of the " + at.level + " " + at.id + " lists the runs the kernel answers (" + answer.runs.map((r) => r.id).join(", ") + ")", same(shown, answer.runs.map((r) => r.id)), JSON.stringify(shown) + " | " + card.slice(0, 300));
@@ -1032,7 +986,6 @@ try {
       [task.href, taskPath],
       [task.href + "?tab=runs", [...taskPath, "Runs"]],
       ...(run ? [[run.href, [...P, "Runs", run.id]], [run.href + (run.href.includes("?") ? "&" : "?") + "tab=package", [...P, "Runs", run.id, "Package"]], [run.href + (run.href.includes("?") ? "&" : "?") + "tab=commands", [...P, "Runs", run.id, "Commands"]]] : []),
-      ...(session ? [[session.href, [...P, "Runs", session.id]]] : []),
       [base + "/needs", [...P, "Needs"]],
       [base + "/needs?tab=vet", [...P, "Needs", "Yours to confirm"]],
       ...(asks.length > 0 ? [[asks[0].href, [...P, "Needs", asks[0].id]]] : []),
@@ -1059,11 +1012,9 @@ try {
       ...(brought ? [[brought.bring.href, ["Products", brought.name, "What Provost made of it"]]] : []),
       ["/tokens", ["Products", "Tokens"]],
       ["/machines", ["Products", "Machines"]],
-      ["/terminals", ["Products", "Coding agent sessions"]],
       [base + "/f/FEA-999999", [...P, "Not found"]],
     ];
     if (!run) note("this Product has no run: a run's breadcrumb was not walked");
-    if (!session) note("this Product has no open Claude Code session: a session's breadcrumb was not walked");
     if (asks.length === 0) note("nothing needs him in this Product: the breadcrumb of one thing that needs him was not walked");
     if (!brought) note("no Product was brought in: the breadcrumb of what Provost made of it was not walked");
     for (const [at, want, how] of ROUTES) {
@@ -1138,10 +1089,6 @@ try {
 
   for (const view of views) {
     const [name, path] = view.split(/=(.*)/s);
-    if (name === "terminal") {
-      await terminal(name, path);
-      continue;
-    }
     if (name === "window") {
       await windowOnDev(name, path);
       continue;

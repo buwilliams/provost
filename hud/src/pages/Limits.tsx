@@ -149,7 +149,7 @@ function View(props: PageProps<Leaving>) {
           />
         </div>
       </Section>
-      <Section page={PAGE} name="fixed" title="Fixed limits" fact={"sessions closed after " + limits.terminal_idle_minutes + " idle min"}>
+      <Section page={PAGE} name="fixed" title="Fixed limits">
         <div class="card lmt">
           <p class="fixed">
             {limits.starts_per_minute > 0 && (
@@ -157,8 +157,6 @@ function View(props: PageProps<Leaving>) {
                 At most <b>{limits.starts_per_minute}</b> {limits.starts_per_minute === 1 ? "run starts" : "runs start"} a minute.{" "}
               </>
             )}
-            An open {frame.agent?.shown ?? "coding agent"} session of yours is closed after <b>{limits.terminal_idle_minutes}</b> idle
-            minutes.
             <a class="btn sm" href="/machines">Machine limits</a>
           </p>
         </div>

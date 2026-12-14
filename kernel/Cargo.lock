@@ -1458,7 +1458,6 @@ dependencies = [
  "base64",
  "chrono",
  "nix 0.32.0",
- "portable-pty",
  "provost-cli",
  "provost-front",
  "provost-rest",
@@ -1502,7 +1501,6 @@ dependencies = [
  "tokio",
  "ureq",
  "uuid",
- "vt100",
 ]
 
 [[package]]

@@ -221,7 +221,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
 
   it("has been to every kind of address the contract names, for the full Product and the empty one", () => {
     const kinds = new Set(seen.values());
-    for (const kind of ["products", "product", "outcome", "release", "feature", "task", "needs", "need", "outside", "configure", "changed", "cost", "report", "history", "tokens", "run", "leaving", "limits", "agents", "emergency-stop", "machines", "terminals", "terminal", "variations"]) {
+    for (const kind of ["products", "product", "outcome", "release", "feature", "task", "needs", "need", "outside", "configure", "changed", "cost", "report", "history", "tokens", "run", "leaving", "limits", "agents", "emergency-stop", "machines", "variations"]) {
       expect(kinds.has(kind as RouteName), "an address of kind " + kind).toBe(true);
     }
     const addresses = [...seen.keys()];

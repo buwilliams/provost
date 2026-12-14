@@ -18,13 +18,11 @@ export type RouteName =
   | "history"
   | "tokens"
   | "run"
-  | "terminal"
   | "leaving"
   | "limits"
   | "agents"
   | "emergency-stop"
   | "machines"
-  | "terminals"
   | "variations"
   | "brought"
   | "notfound";
@@ -34,7 +32,7 @@ export interface Route {
   product: string | null;
   /**
    * The Outcome, Release, Feature or Task in view; on the history page and on what changed, the thing asked for;
-   * on a run's or a terminal's page, the run; on the detail of one thing that needs him, the ask;
+   * on a run's page, the run; on the detail of one thing that needs him, the ask;
    * on the side-by-side view, the Outcome or Feature whose variations are compared (`?of=`; null: the Product's).
    */
   thing: string | null;
@@ -54,14 +52,13 @@ const OF_A_THING: RouteName[] = ["history", "changed"];
 /** What the side-by-side view may be of, below the Product: an Outcome or a Feature. */
 const COMPARED = /^(OUT|FEA)-\d+$/;
 /** The pages that belong to no one Product. */
-const APART: RouteName[] = ["tokens", "agents", "emergency-stop", "machines", "terminals"];
+const APART: RouteName[] = ["tokens", "agents", "emergency-stop", "machines"];
 const LOWER: Record<string, { name: RouteName; id: RegExp }> = {
   o: { name: "outcome", id: /^OUT-\d+$/ },
   r: { name: "release", id: /^REL-\d+$/ },
   f: { name: "feature", id: /^FEA-\d+$/ },
   t: { name: "task", id: /^TSK-\d+$/ },
   run: { name: "run", id: /^RUN-\d+$/ },
-  terminal: { name: "terminal", id: /^RUN-\d+$/ },
   needs: { name: "need", id: /^ASK-\d+$/ },
 };
 

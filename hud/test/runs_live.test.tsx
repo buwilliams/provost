@@ -1,4 +1,4 @@
-// The live view: what the stream's `run`, `machines` and `terminals` events do to the page in view.
+// The live view: what the stream's `run` and `machines` events do to the page in view.
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,15 +65,13 @@ describe("the stream's new events and the page in view", () => {
     const { source, again, live } = listening({ product: "lantern", every: false, products: false });
     source.say("run", { product: "lantern", run: "RUN-7", seq: 31, moved: true });
     source.say("machines", {});
-    source.say("terminals", {});
     await tick();
     expect(again).not.toHaveBeenCalled();
     live.stop();
   });
 
-  it("reads a page that shows machines again on `machines`, and one that shows terminals on `terminals`", async () => {
+  it("reads a page that shows machines again on `machines`", async () => {
     const machines = listening({ product: null, every: false, products: false, machines: true });
-    machines.source.say("terminals", {});
     await tick();
     expect(machines.again).not.toHaveBeenCalled();
     machines.source.say("machines", {});
@@ -81,14 +79,6 @@ describe("the stream's new events and the page in view", () => {
     expect(machines.again).toHaveBeenCalledTimes(1);
     machines.live.stop();
 
-    const terminals = listening({ product: null, every: false, products: false, terminals: true });
-    terminals.source.say("machines", {});
-    await tick();
-    expect(terminals.again).not.toHaveBeenCalled();
-    terminals.source.say("terminals", {});
-    await tick();
-    expect(terminals.again).toHaveBeenCalledTimes(1);
-    terminals.live.stop();
   });
 
   it("tells whoever asks whether the stream is live", async () => {

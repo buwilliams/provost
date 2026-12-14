@@ -95,8 +95,6 @@ fn a_runs_stream_growing_is_told_at_most_twice_a_second_and_machines_only_to_him
     // A machine's row moved: his pages hear it; an agent's stream hears neither.
     kernel.front.events().send(provost_front::Event::Machines);
     assert_eq!(next(&his), ("machines".to_owned(), json!({})));
-    kernel.front.events().send(provost_front::Event::Terminals);
-    assert_eq!(next(&his), ("terminals".to_owned(), json!({})));
     std::thread::sleep(Duration::from_millis(700));
     assert!(agents.try_recv().is_err() && his.try_recv().is_err());
 }

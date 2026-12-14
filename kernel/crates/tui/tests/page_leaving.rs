@@ -23,17 +23,17 @@ fn items(walk: &provost_tui::walk::Walk) -> Vec<String> {
 fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
     let world = support::lantern();
     support::at_both(&world, |walk| {
-        // The Product, Runs and sessions, Work details.
-        walk.keys("253").holds();
-        assert_eq!((walk.app.address(), way(walk).as_str()), (LEAVING, "Products > Lantern > Runs and sessions > Work details"));
+        // The Product, Runs, Work details.
+        walk.keys("252").holds();
+        assert_eq!((walk.app.address(), way(walk).as_str()), (LEAVING, "Products > Lantern > Runs > Work details"));
         // The verdict, and no sentence of the work under it (item 262): the menu says the rest.
         walk.sees("The work goes on, inside the").sees_no("Nothing is running.").sees_no("Features are ready");
-        walk.sees(" 5 The record · this machine only");
+        walk.sees(" 4 The record · this machine only");
         assert_eq!(
             items(walk),
-            [" 1 What goes on", " 2 What would stop it (4)", " 3 The bill", " 4 Open Claude Code sessions (0)", " 5 The record", " 6 Thrashing", " 7 What needs you (1)", " 8 All the limits", " 9 Machines"]
+            [" 1 What goes on", " 2 What would stop it (4)", " 3 The bill", " 4 The record", " 5 Thrashing", " 6 What needs you (1)", " 7 All the limits", " 8 Machines"]
         );
-        walk.sees(" 1 What goes on · nothing is running").sees(" 3 The bill · not known yet").sees(" 6 Thrashing · not thrashing").sees_no("u Pause");
+        walk.sees(" 1 What goes on · nothing is running").sees(" 3 The bill · not known yet").sees(" 5 Thrashing · not thrashing").sees_no("u Pause");
         assert!(walk.keys_line().contains("Tab type") && walk.keys_line().contains("Esc back"), "{}", walk.keys_line());
 
         // What goes on: the sentences, then what is ready next, each a way to its Feature.
@@ -42,7 +42,7 @@ fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
         walk.sees("No session or agent is running or waiting.").sees("No session has run yet.").sees("It works on this machine (the kernel's own).");
         walk.sees("Ready next").sees(" 1 FEA-9 Follow a shared shelf").sees(" 2 FEA-10 Stop sharing").sees(" 3 FEA-14 Offline changes kept");
         walk.keys("<");
-        assert_eq!(way(walk), "Products > Lantern > Runs and sessions > Work details");
+        assert_eq!(way(walk), "Products > Lantern > Runs > Work details");
 
         // What would stop it, nearest first; each row opens its sentence.
         walk.keys("2").holds();
@@ -53,20 +53,18 @@ fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
         walk.keys("<5").holds();
         assert!(walk.lines().join(" ").contains("ask the Provost Agent to pause after the current Runs finish."));
         walk.keys("<<");
-        assert_eq!(way(walk), "Products > Lantern > Runs and sessions > Work details");
+        assert_eq!(way(walk), "Products > Lantern > Runs > Work details");
 
         // The bill: the rate, what is left, and his limit.
         walk.keys("3").holds();
         walk.sees("Rate: not known yet. No stretch of work has").sees("Left: $").sees("$1,000.00 (REL-2).").sees("You have set no limit for a").sees_no("Your limit: ");
         walk.sees(" 1 What they cost").sees(" 2 Set your limit for this stretch").sees(" 3 Lift it");
         walk.keys("<4").holds();
-        walk.sees("No Claude Code session of yours is open.");
-        walk.keys("<5").holds();
         walk.sees("On this machine only: no remote");
-        walk.keys("<6").holds();
+        walk.keys("<5").holds();
         walk.sees("Not thrashing. Nothing is running now.").sees("as many open. 4");
         walk.keys("<");
-        assert_eq!(way(walk), "Products > Lantern > Runs and sessions > Work details");
+        assert_eq!(way(walk), "Products > Lantern > Runs > Work details");
     });
 }
 
@@ -74,13 +72,13 @@ fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
 fn leaving_leads_to_what_needs_him_the_limits_the_machines_and_a_feature() {
     let world = support::lantern();
     let mut walk = world.phone();
-    walk.go(LEAVING).keys("7");
+    walk.go(LEAVING).keys("6");
     assert_eq!(walk.app.address(), "/p/lantern/needs");
     walk.keys("<");
     assert_eq!(walk.app.address(), LEAVING);
-    walk.keys("8");
+    walk.keys("7");
     assert_eq!(walk.app.address(), "/p/lantern/limits");
-    walk.keys("<9");
+    walk.keys("<8");
     assert_eq!(walk.app.address(), "/machines");
     walk.keys("<1").open_item("FEA-10 Stop sharing");
     assert!(walk.app.address().starts_with("/p/lantern/f/FEA-10"), "{}", walk.app.address());

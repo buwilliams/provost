@@ -75,7 +75,7 @@ fn work_that_goes_on_under_a_budget_and_a_limit_runs_within_limits_with_every_fi
     assert_eq!(answer["limits"]["stretch"], json!({ "cents": 300, "set_ms": began + 1_000, "spent_since_cents": 42, "room_cents": 258 }));
     // No sum and no minutes bound one run or one agent: money and time are watched at the Product and the Release.
     assert_eq!(answer["limits"]["run"], json!({ "stall_minutes": 15 }));
-    assert_eq!((&answer["limits"]["terminal_idle_minutes"], &answer["limits"]["starts_per_minute"]), (&json!(30), &json!(0)));
+    assert_eq!(answer["limits"]["starts_per_minute"], 0);
     assert_eq!(answer["limits"]["caps"], json!([{ "release": "REL-1", "name": "First throw", "cap_cents": 5_000, "room_cents": 3_958, "nearest": true }]));
     // What would stop it, nearest first: his limit for the stretch, the budget, the Release's due date, then nothing left.
     let due = world.thing::<provost_front::model::Release>(PEBBLE, "release", "REL-1").unwrap().due_end_ms.unwrap();
@@ -86,7 +86,7 @@ fn work_that_goes_on_under_a_budget_and_a_limit_runs_within_limits_with_every_fi
     // Both Features are still to be worked: the one taken is building, the other planned.
     assert_eq!(answer["ready"], json!([{ "id": "FEA-1", "name": "Skip a stone", "href": "/p/pebble/f/FEA-1" }, { "id": "FEA-2", "name": "Count the skips", "href": "/p/pebble/f/FEA-2" }]));
     assert_eq!((&answer["work"]["running"], &answer["work"]["owed"]["ready"], &answer["work"]["hold"]), (&json!(1), &json!(2), &json!("none")));
-    assert_eq!((&answer["terminals"], &answer["devs_up"]), (&json!([]), &json!(0)));
+    assert_eq!(answer["devs_up"], 0);
     assert!(answer.get("local").is_none(), "nothing is said of walls: runs use this machine as he does (items 169, 171)");
     assert_eq!(answer["frame"]["banner"]["spent"]["total_cents"], 1_042);
     let machines = answer["machines"].as_array().unwrap();
@@ -95,7 +95,7 @@ fn work_that_goes_on_under_a_budget_and_a_limit_runs_within_limits_with_every_fi
     // The limits page reads this same answer: its shape is the contract's, whole.
     let mut keys: Vec<&str> = answer.as_object().unwrap().keys().map(String::as_str).collect();
     keys.sort();
-    assert_eq!(keys, ["devs_up", "frame", "goes_on", "limits", "machines", "machines_up", "rate", "ready", "record", "room", "stops", "terminals", "thrashing", "unbounded", "verdict", "work"]);
+    assert_eq!(keys, ["devs_up", "frame", "goes_on", "limits", "machines", "machines_up", "rate", "ready", "record", "room", "stops", "thrashing", "unbounded", "verdict", "work"]);
     assert_eq!((&answer["unbounded"], &answer["machines_up"]), (&json!(false), &json!([])), "a budget and a limit bound it, and no machine of the Product is up");
 
     // RUN-2's tool then says 342 cents so far. Spent since the limit: 342, so the stretch is reached, 42 past

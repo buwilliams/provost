@@ -59,7 +59,7 @@ fn remove(runner: &Runner, product: &str, line: u32, dir: &Path) -> bool {
 pub(crate) fn look(runner: &Arc<Runner>) {
     for (product, line) in runner.take_lines_aside() {
         // The run that takes its DEV off works in the copy: it stays until that has ended.
-        if runner.holds_line(&product, line) || runner.terminal_on_line(&product, line) || runner.front.line_at_work(&product, line) {
+        if runner.holds_line(&product, line) || runner.front.line_at_work(&product, line) {
             runner.line_aside_later(&product, line);
             continue;
         }

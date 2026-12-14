@@ -6,7 +6,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 /// The names the kernel reads from the environment.
-const KERNEL_NAMES: [&str; 19] = [
+const KERNEL_NAMES: [&str; 18] = [
     "PROVOST_HOME",
     "PROVOST_PORT",
     "PROVOST_LISTEN",
@@ -16,7 +16,6 @@ const KERNEL_NAMES: [&str; 19] = [
     "PROVOST_PUSH_SECONDS",
     "PROVOST_UNPUSHED_MAX",
     "PROVOST_AGENT",
-    "PROVOST_TERMINAL_IDLE_MINUTES",
     "PROVOST_STARTS_PER_MINUTE",
     "PROVOST_DEV_SECONDS",
     "PROVOST_DEV_COST_MINUTES",
@@ -33,7 +32,7 @@ const CLIENT_NAMES: [&str; 4] = ["PROVOST_URL", "PROVOST_TOKEN", "PROVOST_KEEP",
 
 /// A name the kernel once read and reads no more. A home or a launch environment that still carries it
 /// starts as before: the name is left alone, as the CLI's are.
-const RETIRED_NAMES: [&str; 1] = ["PROVOST_BRIEF_BYTES"];
+const RETIRED_NAMES: [&str; 2] = ["PROVOST_BRIEF_BYTES", "PROVOST_TERMINAL_IDLE_MINUTES"];
 
 /// A setting that is itself a secret: it is used, and never shown.
 #[derive(Clone, PartialEq, Eq)]
@@ -71,8 +70,6 @@ pub struct Settings {
     /// The agent tools a Product may be set to, the kernel's default first. Not a setting: Provost's own
     /// list (`tools::LIST`), which the runner's table has a row for each of.
     pub tools: Vec<crate::tools::Tool>,
-    /// A terminal nobody typed into for this long is ended.
-    pub terminal_idle_minutes: u64,
     /// Unattended runs are started no faster than this, across all machines, where it is set. 0: no limit.
     pub starts_per_minute: u32,
     /// What his secrets are locked with; `None`: a key file the kernel makes in `own/` at the first secret given.
@@ -157,7 +154,6 @@ impl Settings {
             unpushed_max: 1_000,
             agent: crate::tools::LIST[0].program.to_owned(),
             tools: crate::tools::LIST.to_vec(),
-            terminal_idle_minutes: 30,
             starts_per_minute: 0,
             lock_key: None,
             dev_seconds: 60,
@@ -284,7 +280,6 @@ impl Settings {
                 }
                 self.agent = value.to_owned();
             }
-            "PROVOST_TERMINAL_IDLE_MINUTES" => self.terminal_idle_minutes = above_zero(name, value)?,
             "PROVOST_STARTS_PER_MINUTE" => self.starts_per_minute = above_zero(name, value)?,
             "PROVOST_DEV_SECONDS" => self.dev_seconds = above_zero(name, value)?,
             "PROVOST_DEV_COST_MINUTES" => self.dev_cost_minutes = above_zero(name, value)?,
@@ -380,7 +375,7 @@ mod tests {
         let plain = Settings::load(env(&[("PROVOST_HOME", at), ("PATH", "/bin")])).unwrap();
         assert_eq!((plain.port, plain.listen.as_str(), plain.tz.as_str()), (8790, "127.0.0.1", "UTC"));
         assert_eq!((plain.push_seconds, plain.unpushed_max), (10, 1_000));
-        assert_eq!((plain.agent.as_str(), plain.terminal_idle_minutes, plain.starts_per_minute), ("claude", 30, 0));
+        assert_eq!((plain.agent.as_str(), plain.starts_per_minute), ("claude", 0));
         let codex = Settings::load(env(&[("PROVOST_HOME", at), ("PROVOST_AGENT", "/bin/codex")])).unwrap();
         assert_eq!(codex.tools[0].name, "codex");
         assert_eq!(crate::tools::command(&codex.tools, &codex.agent, &crate::tools::CLAUDE, None), "claude");
@@ -467,7 +462,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let at = home.path().to_str().unwrap();
         assert!(matches!(Settings::load(env(&[("PROVOST_HOME", at), ("PROVOST_PROT", "1")])), Err(SettingsError::Unknown { .. })));
-        for (name, value) in [("PROVOST_PORT", "eighty"), ("PROVOST_TZ", "Mars/Base"), ("PROVOST_ORIGIN", "provost.example"), ("PROVOST_LISTEN", "everywhere"), ("PROVOST_UNPUSHED_MAX", "0"), ("PROVOST_AGENT", " "), ("PROVOST_STARTS_PER_MINUTE", "0"), ("PROVOST_TERMINAL_IDLE_MINUTES", "soon")] {
+        for (name, value) in [("PROVOST_PORT", "eighty"), ("PROVOST_TZ", "Mars/Base"), ("PROVOST_ORIGIN", "provost.example"), ("PROVOST_LISTEN", "everywhere"), ("PROVOST_UNPUSHED_MAX", "0"), ("PROVOST_AGENT", " "), ("PROVOST_STARTS_PER_MINUTE", "0")] {
             assert!(matches!(Settings::load(env(&[("PROVOST_HOME", at), (name, value)])), Err(SettingsError::Bad { .. })), "{name}");
         }
         std::fs::write(home.path().join("settings.json"), r#"{"prot": 1}"#).unwrap();
@@ -480,8 +475,8 @@ mod tests {
     fn a_name_the_kernel_once_read_does_not_stop_it() {
         let home = tempfile::tempdir().unwrap();
         let at = home.path().to_str().unwrap();
-        std::fs::write(home.path().join("settings.json"), r#"{"brief_bytes": 60000, "port": 8501}"#).unwrap();
-        let settings = Settings::load(env(&[("PROVOST_HOME", at), ("PROVOST_BRIEF_BYTES", "60000")])).unwrap();
+        std::fs::write(home.path().join("settings.json"), r#"{"brief_bytes": 60000, "terminal_idle_minutes": 30, "port": 8501}"#).unwrap();
+        let settings = Settings::load(env(&[("PROVOST_HOME", at), ("PROVOST_BRIEF_BYTES", "60000"), ("PROVOST_TERMINAL_IDLE_MINUTES", "30")])).unwrap();
         assert_eq!(settings.port, 8501);
     }
 }

@@ -7,7 +7,7 @@
 //! | `hello`   | a session made for this TUI, where to connect, the origin, whether a password is set, its role |
 //! | `session` | a fresh session (the kernel ended the one it had: setting the password ends them all) |
 //! | `setup`   | the one-time link that sets the password, as `provost setup` prints it |
-//! | `leave`   | what is running: agents at work and open coding agent sessions |
+//! | `leave`   | what is running: agents at work |
 //! | `stop`    | the daemon stops cleanly; only the TUI in the starter's place may ask. With it, the version of a newer program that waits for the next start, if one does (`update`) |
 //! | `keep`    | the starter's place is given up, and the daemon stays |
 //!
@@ -92,13 +92,11 @@ fn connect_address(listen: &str, port: u16) -> String {
     }
 }
 
-/// What is running, by the same reads the first screen and the list of sessions are drawn from.
-fn running(front: &Front) -> Result<(u64, u64), String> {
+/// What is running, by the same reads the first screen uses.
+fn running(front: &Front) -> Result<u64, String> {
     let place = front.call(&Caller::Owner, "place", json!({}), None, None).map_err(|refusal| refusal.to_string())?;
     let agents = place["page"]["running"].as_u64().unwrap_or(0);
-    let open = front.call(&Caller::Owner, "runs", json!({ "kind": "terminal", "state": "live", "limit": 200 }), None, None).map_err(|refusal| refusal.to_string())?;
-    let sessions = open["runs"].as_array().map_or(0, |runs| runs.len() as u64);
-    Ok((agents, sessions))
+    Ok(agents)
 }
 
 /// How long a daemon started for a terminal waits for that terminal's hello.
@@ -109,7 +107,7 @@ const HELLO_WAIT: Duration = Duration::from_secs(30);
 /// stays, and the next `hello` takes the place.
 async fn starter_gone(shared: &Arc<Shared>, how: &str) {
     let front = shared.front.clone();
-    let nothing = matches!(tokio::task::spawn_blocking(move || running(&front)).await, Ok(Ok((0, 0))));
+    let nothing = matches!(tokio::task::spawn_blocking(move || running(&front)).await, Ok(Ok(0)));
     let mut place = shared.place();
     if place.held_by.is_some() || place.stopping {
         // Another TUI took the place while this was counted: it is that one's now.
@@ -274,7 +272,7 @@ async fn answer(shared: &Arc<Shared>, id: u64, asked: &str, sessions: &mut Vec<S
             }
         }
         "leave" => match tokio::task::spawn_blocking(move || running(&front)).await {
-            Ok(Ok((agents, sessions))) => json!({ "agents": agents, "sessions": sessions }),
+            Ok(Ok(agents)) => json!({ "agents": agents }),
             Ok(Err(why)) => trouble(why),
             Err(error) => trouble(error),
         },

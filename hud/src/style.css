@@ -71,11 +71,6 @@
      --frame on --ft              13.37  (at least 7)
      --frame on --hot             16.32  (at least 7)
      --ft on --acc                 4.11  (at least 3)
-   The terminal (at least 7 for its text, 3 for its cursor and the bar it scrolls by):
-     --term-ink on --term         15.95  (at least 7)
-     --term-ink on --term-select  10.11  (at least 7)
-     --term-cursor on --term      13.70  (at least 3)
-     --fmark on --term             3.49  (at least 3)
    Not held to a floor: --line and --line2 (hairlines between rows and round cards), --und (the pale line under a link
    whose words are --ink), --fline (the hairline on the frame and a zoom button with nowhere to go), and a control that is
    switched off (drawn at half strength, as it was).
@@ -104,7 +99,6 @@
   /* on the frame: */
   --frame:var(--walnut-deep); --fplate:var(--walnut); --fline:var(--walnut-mid);
   --ft:var(--paper-warm); --fm:var(--kraft); --fdim:var(--wall); --fmark:var(--wood-light); --hot:var(--lamp-hot);
-  --term:var(--night); --term-ink:var(--paper); --term-cursor:var(--lamp); --term-select:var(--walnut-mid);
   /* the charts: */
   --chart-soft:var(--dart);
 }

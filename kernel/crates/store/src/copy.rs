@@ -81,6 +81,14 @@ pub struct StoredRaw {
 }
 
 impl StoredRaw {
+    // Old browser editor sessions remain in the journal. Exclude them from
+    // current views without changing the recorded IDs or the history.
+    fn visible(&self) -> bool {
+        if self.gone { return false; }
+        if self.kind != kind::RUN || !self.json.contains("\"terminal\"") { return true; }
+        !serde_json::from_str::<serde_json::Value>(&self.json).is_ok_and(|run| run["kind"] == "terminal")
+    }
+
     pub fn read<T: DeserializeOwned>(&self) -> Result<Stored<T>, StoreError> {
         let value = serde_json::from_str(&self.json)
             .map_err(|source| StoreError::Json { what: format!("reading {} {}", self.kind, self.id), source })?;
@@ -368,7 +376,7 @@ impl Copy {
     /// Every thing of a kind as `line` shows it, of any kind this build knows
     /// or not. What is gone is not shown.
     pub fn things_raw(&self, thing_kind: &str, line: u32) -> Result<Vec<StoredRaw>, StoreError> {
-        Ok(self.view(thing_kind, line)?.into_iter().filter(|thing| !thing.gone).collect())
+        Ok(self.view(thing_kind, line)?.into_iter().filter(|thing| thing.visible()).collect())
     }
 
     /// Every thing of a kind as `line` shows it, in the order of their numbers.
@@ -398,7 +406,7 @@ impl Copy {
     /// none or it is gone.
     pub fn thing<T: DeserializeOwned>(&self, thing_kind: &str, id: &str, line: u32) -> Result<Option<Stored<T>>, StoreError> {
         match self.thing_raw(thing_kind, id, line)? {
-            Some(found) if !found.gone => Ok(Some(found.read()?)),
+            Some(found) if found.visible() => Ok(Some(found.read()?)),
             _ => Ok(None),
         }
     }
@@ -410,7 +418,7 @@ impl Copy {
         let mut read =
             self.db.prepare_cached("SELECT id, line, rev, gone, MAX(n), json FROM thing WHERE kind = ?1 GROUP BY id")?;
         let things = read.query_map([thing_kind], |row| raw_row(thing_kind, row))?.collect::<Result<Vec<_>, _>>()?;
-        in_number_order(things).iter().filter(|thing| !thing.gone).map(StoredRaw::read).collect()
+        in_number_order(things).iter().filter(|thing| thing.visible()).map(StoredRaw::read).collect()
     }
 
     /// The same, with those that are gone: every one there ever was, each as it last stood.
@@ -727,4 +735,15 @@ impl Copy {
         }
         Ok(tables)
     }
+}
+
+#[test]
+fn only_the_retired_browser_session_is_hidden_from_run_views() {
+    let visible = |json: &str| StoredRaw {
+        kind: kind::RUN.to_owned(), id: "RUN-1".to_owned(), line: 1, rev: 1, n: 1,
+        gone: false, json: json.to_owned(),
+    }.visible();
+    assert!(!visible(r#"{"kind":"terminal","agent":"claude"}"#));
+    assert!(visible(r#"{"kind":"worker","agent":"claude","note":"terminal"}"#));
+    assert!(visible(r#"{"kind":"conversation","agent":"claude"}"#));
 }

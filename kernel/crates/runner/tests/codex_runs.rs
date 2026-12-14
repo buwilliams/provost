@@ -9,14 +9,12 @@
 //! helpers, and the thread's whole total after a resume.
 
 mod support;
-mod terminal_support;
 
 use provost_front::model::{Cents, FeatureStatus, RunHow, RunState};
 use provost_runner::adaptor::{CLAUDE, CODEX};
 use provost_runner::rates::{self, Tokens};
 use serde_json::{json, Value};
 use support::*;
-use terminal_support::sign_in;
 
 /// He sets Pebble to Codex, started by the stand-in; and the runner has both rows, Claude Code its default.
 fn on_codex(world: &mut World) {
@@ -394,60 +392,4 @@ fn a_codex_crash_is_tried_again_by_the_tools_number_and_then_ends() {
     assert_eq!(stream.iter().filter(|line| **line == format!("says: I was resumed: session {number}.")).count(), 2, "{stream:#?}");
     assert!(stream.contains(&"command: make all".to_owned()), "the command it left in flight is read: {stream:#?}");
     world.settled();
-}
-
-/// His terminal on a Product set to Codex: a run's session opened by the number the tool made, and opened
-/// again; a session begun fresh in a terminal, whose number the kernel never sees, opened again as the
-/// tool's newest in that folder.
-#[test]
-fn a_codex_session_he_drives_is_opened_by_the_tools_number_and_a_fresh_one_reopened_as_the_newest_in_its_folder() {
-    let mut world = world();
-    pebble(&world, &[]);
-    on_codex(&mut world);
-    let him = sign_in(&world);
-    let run = world.start_session();
-    let ended = world.ended(&run);
-    let number = ended.tool_session.clone().expect("the number the tool made");
-    let copy = world.working_copy().display().to_string();
-    let origin = world.front.settings().origin.clone();
-    // Its own update notice is switched off over a session he drives, as over one nobody is at.
-    let settings = format!(r#"-c check_for_update_on_startup=false -c shell_environment_policy.inherit=all -c mcp_servers.provost.url="{origin}/mcp" -c mcp_servers.provost.bearer_token_env_var="PROVOST_TOKEN""#);
-
-    // He opens that run's session: Codex, resumed by its own number, with Provost's server named again.
-    let opened = him.open(json!({ "product": PEBBLE, "run": run, "cols": 200, "rows": 24 }));
-    let taken = opened["terminal"]["id"].as_str().unwrap().to_owned();
-    assert_eq!((&opened["terminal"]["of_run"], &opened["terminal"]["agent"]["shown"]), (&json!(run), &json!("Codex")));
-    let mut watch = him.watch(&taken);
-    watch.until_text(&format!("stand-in agent: session {number} in {copy}"));
-    watch.until_text(&format!("arguments: resume -C {copy} {settings} {number}"));
-    watch.until_text("resumed");
-    // Its first prompt follows the number, as the tool takes it (`resume [SESSION_ID] [PROMPT]`).
-    watch.until_text("first prompt taken: # A session he drives himself");
-    assert!(!watch.text().contains(&ended.session) && !watch.text().contains("--dangerously"), "{}", watch.text());
-    him.keys(&taken, b"skip it twice\r");
-    watch.until_text("you typed: skip it twice");
-    world.owner("halt", json!({ "product": PEBBLE, "run": taken })).unwrap();
-    world.ended(&taken);
-    // Opened once more, by the terminal he had on it: still that session, by the number its run told.
-    let once_more = him.open(json!({ "product": PEBBLE, "run": taken, "cols": 200, "rows": 24 }))["terminal"]["id"].as_str().unwrap().to_owned();
-    let mut watch = him.watch(&once_more);
-    watch.until_text(&format!("stand-in agent: session {number} in {copy}"));
-    world.owner("halt", json!({ "product": PEBBLE, "run": once_more })).unwrap();
-    world.ended(&once_more);
-
-    // A terminal of his own, begun fresh: Codex's words for a session he drives, in the line's copy, with the first prompt.
-    let fresh = him.open(json!({ "product": PEBBLE, "cols": 200, "rows": 24 }))["terminal"]["id"].as_str().unwrap().to_owned();
-    let mut watch = him.watch(&fresh);
-    watch.until_text(&format!("arguments: -C {copy} {settings} # A session he drives himself"));
-    watch.until_text("token: given");
-    let row = world.run(&fresh);
-    assert_eq!((row.agent.as_deref(), row.tool_session), (Some("codex"), None), "a session he drives tells the kernel no number");
-    world.owner("halt", json!({ "product": PEBBLE, "run": fresh })).unwrap();
-    world.ended(&fresh);
-
-    // Opened again by its run: on Codex, with no number to name, the newest he drove in that folder.
-    let again = him.open(json!({ "product": PEBBLE, "run": fresh, "cols": 200, "rows": 24 }))["terminal"]["id"].as_str().unwrap().to_owned();
-    let mut watch = him.watch(&again);
-    watch.until_text(&format!("arguments: resume -C {copy} {settings} --last"));
-    watch.until_text("stand-in agent: session the newest he drove in this folder");
 }

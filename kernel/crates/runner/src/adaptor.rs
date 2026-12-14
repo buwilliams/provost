@@ -2,7 +2,7 @@
 //! agent tool. It is one row of a table: the tool as the front door knows
 //! it (its name, the name shown, its command, the rules files it loads);
 //! the words of its command line for an unattended run, for that run
-//! resumed, for a session he drives and for that session resumed, each
+//! resumed and for the Provost Agent, each
 //! built by a function of the row's own, so that a tool with another order
 //! of words fits; whether the tool numbers its own sessions; the names it
 //! gives Provost's commands and its words for "not signed in"; the keys of
@@ -75,8 +75,7 @@ pub struct Launch<'a> {
     /// The session's number, made by the kernel.
     pub session: &'a str,
     /// The session's number as the tool itself made it, where the tool numbers its own sessions and its
-    /// stream has told it: what such a session is resumed by. A session he drives that was begun in a
-    /// terminal has none the kernel ever saw.
+    /// stream has told it: what such a session is resumed by.
     pub tool_session: Option<&'a str>,
     /// The file that names Provost's MCP server for this run, where the row has one written (`mcp_file`).
     pub mcp_file: &'a Path,
@@ -85,7 +84,7 @@ pub struct Launch<'a> {
     /// The folder the session works in. The process is started there too.
     pub dir: &'a Path,
     /// What is left under the Product's budget and his limit for the stretch, where either is set: the sum
-    /// at which the tool itself stops. A session he drives has none.
+    /// at which the tool itself stops.
     pub cap_cents: Option<Cents>,
 }
 
@@ -100,12 +99,6 @@ pub struct Adaptor {
     pub start: fn(&Launch) -> Vec<String>,
     /// The words for that run's session resumed, every setting given again.
     pub resume: fn(&Launch) -> Vec<String>,
-    /// The words for a session he drives, in a pseudo-terminal, begun with the kernel's first prompt
-    /// where there is one. He answers its questions himself, so nothing is said of approvals.
-    pub driven: fn(&Launch, first_prompt: Option<&str>) -> Vec<String>,
-    /// The words for a session he drives, resumed (a run's own among them), with the kernel's first
-    /// prompt where there is one: a session resumed is told who is at it now, as one begun is.
-    pub driven_resume: fn(&Launch, first_prompt: Option<&str>) -> Vec<String>,
     /// The tool numbers its own sessions and tells the number in its stream: the kernel's number
     /// (`Launch::session`) is not the tool's, a session has begun only once the tool's own number is on
     /// the run's row, and it is resumed by that number (`Launch::tool_session`).
@@ -172,7 +165,7 @@ struct Was {
 }
 
 /// A row's file while sessions of this process have it out in one folder. A line's working copy is shared
-/// by its turns, a study, a Task the kernel made and his terminal, so two sessions in one folder is ordinary.
+/// by its turns, a study, or a Task the kernel made, so two sessions in one folder is ordinary.
 struct Out {
     was: Was,
     /// The sessions that are there now, oldest first, each with the file's text as it needs it. The file
@@ -338,17 +331,6 @@ pub const CLAUDE: Adaptor = Adaptor {
     tool: tools::CLAUDE,
     start: |launch| claude_unattended(launch, "--session-id"),
     resume: |launch| claude_unattended(launch, "--resume"),
-    driven: |launch, first_prompt| {
-        let mut words = claude_driven(launch, "--session-id");
-        // The session's number takes exactly one word, so a prompt after it is read as the prompt.
-        words.extend(first_prompt.map(str::to_owned));
-        words
-    },
-    driven_resume: |launch, first_prompt| {
-        let mut words = claude_driven(launch, "--resume");
-        words.extend(first_prompt.map(str::to_owned));
-        words
-    },
     numbers_itself: false,
     cost_is_whole_on_resume: true,
     mcp_file: Some(claude_mcp_file),
@@ -373,31 +355,6 @@ pub const CODEX: Adaptor = Adaptor {
     tool: tools::CODEX,
     start: |launch| codex_unattended(launch, false, CODEX_TOKEN_BOUND),
     resume: |launch| codex_unattended(launch, true, CODEX_TOKEN_BOUND),
-    // No word given here answers Codex's own question whether to trust the folder: it asks once for each
-    // folder and saves the answer in its own settings, so that question is his.
-    driven: |launch, first_prompt| {
-        let mut words = vec!["-C".to_owned(), launch.dir.display().to_string()];
-        words.extend(codex_settings(launch));
-        words.extend(first_prompt.map(str::to_owned));
-        words
-    },
-    // A run's session is resumed by the number the tool told. One begun in a terminal told the kernel
-    // none: the tool's newest session he drove in that folder (`--last`), which is another where two
-    // were begun in one folder. The prompt follows a number (`codex resume [SESSION_ID] [PROMPT]`); with
-    // `--last` none is given, since the one word after it might be read as a number. The real trial did
-    // not get as far as `--last`: its terminal stopped at the tool's question whether to trust the folder.
-    driven_resume: |launch, first_prompt| {
-        let mut words = vec!["resume".to_owned(), "-C".to_owned(), launch.dir.display().to_string()];
-        words.extend(codex_settings(launch));
-        match launch.tool_session {
-            Some(number) => {
-                words.push(number.to_owned());
-                words.extend(first_prompt.map(str::to_owned));
-            }
-            None => words.push("--last".to_owned()),
-        }
-        words
-    },
     numbers_itself: true,
     // The usage a resumed session says is the thread's whole total, what it used before the resume
     // included: the real trial showed it (item 258; a thread at 239,491 tokens of input when it was
@@ -427,19 +384,6 @@ pub const ANTIGRAVITY: Adaptor = Adaptor {
     // Never without a number: one the tool does not know ends the start with an error, where none at all
     // would begin another session.
     resume: |launch| antigravity_unattended(Some(launch.tool_session.unwrap_or(launch.session))),
-    // He answers its questions himself: nothing is said of its permissions.
-    driven: |_launch, first_prompt| antigravity_first_prompt(first_prompt),
-    // A run's session is resumed by the number the tool told. One begun in a terminal told the kernel
-    // none: the tool's newest session in that folder (`--continue`), which is another where two were
-    // begun in one folder. Each is a word of its own with its value, so the first prompt can follow either.
-    driven_resume: |launch, first_prompt| {
-        let mut words = match launch.tool_session {
-            Some(number) => vec!["--conversation".to_owned(), number.to_owned()],
-            None => vec!["--continue".to_owned()],
-        };
-        words.extend(antigravity_first_prompt(first_prompt));
-        words
-    },
     numbers_itself: true,
     // Read as each start's own figure and added: the tool's documentation says its count is "cumulative
     // over the session", and shows that only within one process. Whether a resumed process starts again
@@ -473,11 +417,6 @@ fn antigravity_unattended(resumed: Option<&str>) -> Vec<String> {
         words.push(number.to_owned());
     }
     words
-}
-
-/// The first prompt of a session of Antigravity he drives: begun with it, and then his.
-fn antigravity_first_prompt(first_prompt: Option<&str>) -> Vec<String> {
-    first_prompt.map(|prompt| vec!["--prompt-interactive".to_owned(), prompt.to_owned()]).unwrap_or_default()
 }
 
 /// A prompt as Antigravity reads one on standard input: one line of JSON, a `user` event.
@@ -570,14 +509,6 @@ fn claude_unattended(launch: &Launch, numbered: &str) -> Vec<String> {
         words.push(CLAUDE_DOLLAR_CAP.to_owned());
         words.push(dollars(cents.max(1)));
     }
-    words.push(numbered.to_owned());
-    words.push(launch.session.to_owned());
-    words
-}
-
-/// A session of Claude Code he drives: no print mode and no cap.
-fn claude_driven(launch: &Launch, numbered: &str) -> Vec<String> {
-    let mut words = claude_settings(launch);
     words.push(numbered.to_owned());
     words.push(launch.session.to_owned());
     words
@@ -720,6 +651,15 @@ pub(crate) fn reset_ms(line: &str, now: i64) -> Option<i64> {
 }
 
 impl Adaptor {
+    /// The default coding agent on installation screens, using its own tools and settings.
+    pub(crate) fn chat_args(&self) -> &'static [&'static str] {
+        match self.tool.name {
+            "codex" => &["exec", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "--color", "never", "-"],
+            "antigravity" => &["--print", "--dangerously-skip-permissions"],
+            _ => &["--print", "--permission-mode", "auto", "--permission-prompts", "none"],
+        }
+    }
+
     /// A single text reply for Agent profiles. No Product, session resume,
     /// Provost tools or unattended execution permissions are needed.
     pub(crate) fn profile_args(&self) -> &'static [&'static str] {
@@ -750,14 +690,6 @@ impl Adaptor {
             words.splice(at..at, ["--model".to_owned(), model.to_owned()]);
         }
         words
-    }
-
-    /// The words after the program for a session he drives, in a
-    /// pseudo-terminal: a new session with the kernel's first prompt, or a
-    /// session resumed (a run's own among them).
-    pub fn driven_words(&self, launch: &Launch, resume: bool, first_prompt: Option<&str>) -> Vec<String> {
-        let words = if resume { (self.driven_resume)(launch, first_prompt) } else { (self.driven)(launch, first_prompt) };
-        self.with_model(words, launch.model)
     }
 
     /// The first prompt of an unattended run, as it is written to the tool's standard input.
@@ -897,7 +829,8 @@ mod tests {
     #[test]
     fn the_tool_is_used_as_he_set_it_up_with_provosts_server_added_to_his() {
         let file = Path::new("/made/up/mcp.json");
-        for words in [CLAUDE.unattended_words(&launch(file), false), CLAUDE.driven_words(&launch(file), false, None)] {
+        for resume in [false, true] {
+            let words = CLAUDE.unattended_words(&launch(file), resume);
             assert!(words.windows(2).any(|pair| pair == ["--mcp-config", "/made/up/mcp.json"]));
             // Nothing that narrows what he has: his servers, his settings and his own folder stand.
             for narrowing in ["--strict-mcp-config", "--setting-sources", "--settings", "--bare", "--restricted", "--disallowedTools", "--tools"] {
@@ -913,19 +846,6 @@ mod tests {
         let again = CLAUDE.unattended_words(&launch(file), true);
         assert_eq!(first[..first.len() - 2], again[..again.len() - 2], "the same settings, word for word");
         assert_eq!(again[again.len() - 2..], ["--resume", "0b1e4c1e-0000-4000-8000-000000000001"]);
-    }
-
-    #[test]
-    fn a_session_he_drives_has_no_print_mode_no_cap_and_its_first_prompt_last() {
-        let file = Path::new("/made/up/mcp.json");
-        let words = CLAUDE.driven_words(&launch(file), false, Some("Do nothing until he speaks."));
-        assert!(!words.iter().any(|word| word == "--print" || word == "--permission-prompts" || word == "--max-budget-usd"));
-        assert_eq!(words[words.len() - 3..], ["--session-id", "0b1e4c1e-0000-4000-8000-000000000001", "Do nothing until he speaks."]);
-        let resumed = CLAUDE.driven_words(&launch(file), true, None);
-        assert_eq!(resumed[resumed.len() - 2..], ["--resume", "0b1e4c1e-0000-4000-8000-000000000001"]);
-        // A session resumed is handed its first prompt too, after its number: who is at it now.
-        let resumed = CLAUDE.driven_words(&launch(file), true, Some("He is at it now."));
-        assert_eq!(resumed[resumed.len() - 3..], ["--resume", "0b1e4c1e-0000-4000-8000-000000000001", "He is at it now."]);
     }
 
     #[test]
@@ -956,9 +876,8 @@ mod tests {
         let launch = Launch { model: Some("example"), tool_session: Some("thread"), ..launch(Path::new("mcp")) };
         for tool in TABLE {
             for resume in [false, true] {
-                for args in [tool.unattended_words(&launch, resume), tool.driven_words(&launch, resume, Some("prompt"))] {
-                    assert!(args.windows(2).any(|pair| pair == ["--model", "example"]));
-                }
+                let args = tool.unattended_words(&launch, resume);
+                assert!(args.windows(2).any(|pair| pair == ["--model", "example"]));
             }
         }
     }
@@ -1004,31 +923,6 @@ mod tests {
     }
 
     #[test]
-    fn a_session_of_codex_he_drives_has_no_exec_and_no_bypass_and_is_resumed_by_its_number_or_the_newest() {
-        let file = Path::new("/made/up/mcp.json");
-        let words = CODEX.driven_words(&launch(file), false, Some("Do nothing until he speaks."));
-        assert_eq!(words[..2], ["-C", "/made/up/copy"]);
-        assert_eq!(words.last().map(String::as_str), Some("Do nothing until he speaks."));
-        // Its own update notice is switched off over a session he drives too, begun or resumed.
-        for words in [&words, &CODEX.driven_words(&Launch { tool_session: Some("made-up-thread-7"), ..launch(file) }, true, None), &CODEX.driven_words(&launch(file), true, None)] {
-            assert!(words.windows(2).any(|pair| pair == ["-c", "check_for_update_on_startup=false"]), "{words:?}");
-        }
-        assert!(words.iter().any(|word| word.starts_with("mcp_servers.provost.url=")));
-        // He answers its questions himself: nothing is said of approvals or of its sandbox.
-        for words in [&words, &CODEX.driven_words(&Launch { tool_session: Some("made-up-thread-7"), ..launch(file) }, true, None), &CODEX.driven_words(&launch(file), true, None)] {
-            assert!(!words.iter().any(|word| word == "exec" || word == "--json" || word.starts_with("--dangerously") || word == "-"), "{words:?}");
-        }
-        let by_number = CODEX.driven_words(&Launch { tool_session: Some("made-up-thread-7"), ..launch(file) }, true, None);
-        assert_eq!((by_number[..3].to_vec(), by_number.last().map(String::as_str)), (vec!["resume".to_owned(), "-C".to_owned(), "/made/up/copy".to_owned()], Some("made-up-thread-7")));
-        // Begun in a terminal, the kernel never saw its number: the newest he drove in that folder.
-        assert_eq!(CODEX.driven_words(&launch(file), true, None).last().map(String::as_str), Some("--last"));
-        // Its first prompt follows the number; with `--last` none is given, where it might be read as a number.
-        let prompted = CODEX.driven_words(&Launch { tool_session: Some("made-up-thread-7"), ..launch(file) }, true, Some("He is at it now."));
-        assert_eq!(prompted[prompted.len() - 2..], ["made-up-thread-7", "He is at it now."]);
-        assert_eq!(CODEX.driven_words(&launch(file), true, Some("He is at it now.")).last().map(String::as_str), Some("--last"));
-    }
-
-    #[test]
     fn antigravity_is_started_unattended_in_its_folder_with_its_checks_off_and_resumed_by_the_number_it_made() {
         let file = Path::new("/made/up/mcp.json");
         let settings = ["--input-format", "stream-json", "--output-format", "stream-json", "--dangerously-skip-permissions", "--disable-slash-commands"];
@@ -1057,21 +951,6 @@ mod tests {
         let message: serde_json::Value = serde_json::from_str(&wrapped).unwrap();
         assert_eq!(message, serde_json::json!({ "event": "user", "message": { "content": prompt } }));
         assert_eq!((CLAUDE.stdin_text(prompt), CODEX.stdin_text(prompt)), (prompt.to_owned(), prompt.to_owned()));
-    }
-
-    #[test]
-    fn a_session_of_antigravity_he_drives_says_nothing_of_permissions_and_is_resumed_by_its_number_or_the_newest() {
-        let file = Path::new("/made/up/mcp.json");
-        assert_eq!(ANTIGRAVITY.driven_words(&launch(file), false, Some("Do nothing until he speaks.")), ["--prompt-interactive", "Do nothing until he speaks."]);
-        assert!(ANTIGRAVITY.driven_words(&launch(file), false, None).is_empty());
-        let numbered = Launch { tool_session: Some("made-up-conversation-7"), ..launch(file) };
-        assert_eq!(ANTIGRAVITY.driven_words(&numbered, true, None), ["--conversation", "made-up-conversation-7"]);
-        assert_eq!(ANTIGRAVITY.driven_words(&numbered, true, Some("He is at it now.")), ["--conversation", "made-up-conversation-7", "--prompt-interactive", "He is at it now."]);
-        // Begun in a terminal, the kernel never saw its number: the newest in that folder.
-        assert_eq!(ANTIGRAVITY.driven_words(&launch(file), true, Some("He is at it now.")), ["--continue", "--prompt-interactive", "He is at it now."]);
-        for words in [ANTIGRAVITY.driven_words(&launch(file), false, Some("x")), ANTIGRAVITY.driven_words(&numbered, true, None), ANTIGRAVITY.driven_words(&launch(file), true, None)] {
-            assert!(!words.iter().any(|word| word.starts_with("--dangerously") || word.ends_with("-format")), "{words:?}");
-        }
     }
 
     fn git(dir: &Path, words: &[&str]) -> String {

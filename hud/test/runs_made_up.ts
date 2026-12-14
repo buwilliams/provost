@@ -28,9 +28,7 @@ export function run(n: number, over: Partial<RunRow> = {}): RunRow {
     cost_counted: false,
     paid_by: "sign_in",
     session: "0b1e6f6e-7a0c-4f3e-9d53-1c2a4a6f0e11",
-    of_run: null,
-    held_by: null,
-    can: { halt: true, open_session: false, open_session_why: "live" },
+    can: { halt: true },
     ...over,
   };
 }
@@ -45,7 +43,7 @@ export function ended(n: number, how: NonNullable<RunRow["end"]>["how"], over: P
     end: { how, turn: null, note: null },
     cost_cents: 42,
     cost_counted: true,
-    can: { halt: false, open_session: true, open_session_why: null },
+    can: { halt: false },
     ...over,
   });
 }

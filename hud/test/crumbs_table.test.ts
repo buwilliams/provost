@@ -54,7 +54,6 @@ describe("the breadcrumb's table", () => {
   it("a run or a session always reads Products › Product › Runs › RUN-n, however it was reached", () => {
     // The frame of a run's page holds the place he came from; the breadcrumb does not follow it.
     expect(shown(frame(DEEP), "/p/lantern/run/RUN-7")).toEqual(["Products /", "Lantern /p/lantern", "Runs /p/lantern?tab=runs", "RUN-7 /p/lantern/run/RUN-7"]);
-    expect(shown(frame([PRODUCTS, LANTERN]), "/p/lantern/terminal/RUN-10")).toEqual(["Products /", "Lantern /p/lantern", "Runs /p/lantern?tab=runs", "RUN-10 /p/lantern/terminal/RUN-10"]);
     expect(crumbsOf(frame(DEEP), at("/p/lantern/run/RUN-7")).at(-1)?.title).toBe("A run, and its technical detail");
   });
 
@@ -124,14 +123,12 @@ describe("the breadcrumb's table", () => {
     expect(shown(frame(DEEP), "/p/lantern/run/RUN-7?tab=package")).toEqual(["Products /", "Lantern /p/lantern", "Runs /p/lantern?tab=runs", "RUN-7 /p/lantern/run/RUN-7", "Package /p/lantern/run/RUN-7?tab=package"]);
     expect(read(frame(DEEP), "/p/lantern/run/RUN-7?tab=commands")).toBe("Products › Lantern › Runs › RUN-7 › Commands");
     expect(read(frame(DEEP), "/p/lantern/run/RUN-7?tab=run")).toBe("Products › Lantern › Runs › RUN-7");
-    expect(read(frame(DEEP), "/p/lantern/terminal/RUN-10?tab=package")).toBe("Products › Lantern › Runs › RUN-10");
     expect(placeOf(crumbsOf(frame(DEEP), at("/p/lantern/run/RUN-7?tab=package")))).toBe("RUN-7");
   });
 
   it("what belongs to no one Product stands under Products", () => {
     expect(shown(frame([PRODUCTS]), "/tokens")).toEqual(["Products /", "Tokens /tokens"]);
     expect(read(frame([PRODUCTS]), "/machines")).toBe("Products › Machines");
-    expect(read(frame([PRODUCTS]), "/terminals")).toBe("Products › Coding agent sessions");
   });
 
   it("a thing that is not found says so after the Product, or after Products where there is none", () => {
@@ -164,7 +161,6 @@ describe("the breadcrumb's table", () => {
     expect(crumbsOf(frame(DEEP), null).map((part) => part.label)).toEqual(["Products", "Lantern", "OUT-2", "REL-2", "FEA-9"]);
     expect(placeOf(crumbsOf(frame(DEEP), at("/p/lantern/f/FEA-9?tab=runs")))).toBe("FEA-9");
     expect(placeOf(crumbsOf(frame([PRODUCTS, LANTERN]), at("/p/lantern")))).toBe("Lantern");
-    expect(placeOf(crumbsOf(frame([PRODUCTS]), at("/terminals")))).toBe("Coding agent sessions");
     expect(placeOf([])).toBeNull();
   });
 });

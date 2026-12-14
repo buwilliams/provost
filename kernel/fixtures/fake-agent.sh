@@ -6,10 +6,7 @@
 # expects: with --print it reads its agent package on standard input, prints a
 # stream of events in Claude Code's stream-json shapes, calls Provost's
 # commands by the command line `provost` with the token in its environment,
-# and ends. Without --print it is a session someone drives: it prints a
-# banner with its arguments, echoes what is typed, says its window's size
-# when that changes, and takes three words typed alone on a line:
-# "fake: commit", "fake: leave" (a file left uncommitted), "fake: place".
+# and ends.
 #
 # It has a second voice, Codex's, chosen by its first word. `exec` (or
 # `exec resume <number>`) is an unattended run as the adaptor's row "codex"
@@ -28,8 +25,6 @@
 # While its helpers work it says what the real tool says and no more: one
 # `collab_tool_call`, `wait`, with no prompt and no states, begun and then
 # completed; nothing a helper does is in its stream.
-# `resume` as the first word is a session someone drives, resumed (by a
-# number, or `--last`): the banner as above. In this voice:
 #   fake: signin     the first session ends as the real tool does signed
 #                    out: "Reconnecting... n/5 (unexpected status 401
 #                    Unauthorized: ...)" as errors in its stream, then a
@@ -67,9 +62,6 @@
 # cache and 20000 x N of output. It says whether the file that names
 # Provost's server (.agents/mcp_config.json) is in its folder and holds its
 # token. Stopped mid-turn it says nothing and leaves with exit code 1.
-# `--prompt-interactive`, `--conversation` or `--continue` without
-# `--input-format` is a session someone drives: the banner as above. In
-# this voice:
 #   fake: signin     the first session ends as an `ERROR` result with the
 #                    words "authentication required", and exit code 1
 #   fake: nologin    the first session says those words on standard error
@@ -237,7 +229,7 @@ fi
 all="$*"
 # Conversations outside a Product and explicit profile drafts have no Product token.
 case " $all " in
-  *" --no-session-persistence "*|*" --ephemeral "*|" --print --disable-slash-commands ")
+  " --print --permission-mode auto --permission-prompts none "|" --print --dangerously-skip-permissions "|" exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox --color never - "|*" --no-session-persistence "*|*" --ephemeral "*|" --print --disable-slash-commands ")
     [ -z "$PROVOST_TOKEN" ] && [ -z "$PROVOST_PRODUCT" ] || exit 2
     draft=$(cat)
     case "$draft" in
@@ -382,30 +374,8 @@ while [ $# -gt 0 ]; do
 done
 
 if [ "$print" = 0 ]; then
-  echo "stand-in agent: session $session in $(pwd)"
-  # Its arguments, up to the first line of its first prompt.
-  echo "arguments: $(printf '%s' "$all" | head -n 1 | cut -c1-600)"
-  [ "$resume" = 1 ] && echo "resumed"
-  [ -n "$prompt" ] && echo "first prompt taken: $(printf '%s' "$prompt" | head -n 1 | cut -c1-80)"
-  echo "token: $([ -n "$PROVOST_TOKEN" ] && echo given || echo none); committer: $GIT_COMMITTER_NAME"
-  [ "$voice" = agy ] && echo "connection file: $(grep -q "Bearer $PROVOST_TOKEN\"" .agents/mcp_config.json 2> /dev/null && echo "names this session's token" || echo none)"
-  # When its window changes it says the new size, as a program that draws itself again would.
-  resized=0
-  trap 'resized=1; echo "size: $(stty size)"' WINCH
-  while :; do
-    if IFS= read -r typed; then
-      case "$typed" in
-        "fake: commit") printf 'made in a terminal\n' > terminal-made.txt && git add terminal-made.txt && GIT_AUTHOR_NAME='Stand-in Agent' GIT_AUTHOR_EMAIL=made-up GIT_COMMITTER_EMAIL=made-up git -c commit.gpgsign=false commit --quiet -m 'made in a terminal' && echo "committed" ;;
-        "fake: leave") printf 'half done\n' > terminal-left.txt && echo "left a file" ;;
-        "fake: place") provost place > /dev/null 2>&1 && echo "provost answered" || echo "provost refused" ;;
-        *) echo "you typed: $typed" ;;
-      esac
-    else
-      # A change of size cuts the read short; that is not the end of what is typed.
-      [ "$resized" = 1 ] || exit 0
-      resized=0
-    fi
-  done
+  echo "Expected a non-interactive coding agent request" >&2
+  exit 2
 fi
 
 if [ "$voice" = agy ]; then

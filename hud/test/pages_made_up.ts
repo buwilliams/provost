@@ -133,7 +133,6 @@ export function productPlace(over: Partial<PlaceAt<"product">["page"]> = {}): Pl
       doc: null,
       work: work(),
       runs: [],
-      terminals: [],
       bring: null,
       ...over,
     },

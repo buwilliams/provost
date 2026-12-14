@@ -78,7 +78,7 @@ fn workspace(copy: &Value) -> Screen {
 }
 
 pub fn working(page: &Value, delivery: &Value, view: &super::rows::AttemptView) -> Screen {
-    let mut rows = vec![Row::Item(Item::new("Runs and sessions").sub("runs"))];
+    let mut rows = vec![Row::Item(Item::new("Runs").sub("runs"))];
     for copy in delivery.list("workspaces") {
         let name = copy.text("run").map_or_else(|| "Working copy".to_owned(), |run| format!("{run} copy"));
         let mut note = local_changes(copy);

@@ -49,16 +49,14 @@ function evilRun(over: Partial<RunRow> = {}): RunRow {
     woke: EVIL,
     end: { how: "finished", turn: null, note: EVIL },
     session: EVIL,
-    held_by: EVIL,
-    of_run: EVIL,
     attempts: 2,
     ...over,
   });
 }
 
 describe("a run's row is drawn as text, every field of it", () => {
-  it("in the Product Runs list, working, ended and coordinating, excluding terminals", () => {
-    const rows = [evilRun(), evilRun({ id: "RUN-6", state: "finished", ended_ms: 1 }), evilRun({ id: "RUN-5", kind: "coordinating", task: null, at: null }), evilRun({ id: "RUN-4", kind: "terminal", task: null })];
+  it("in the Product Runs list, working, ended and coordinating", () => {
+    const rows = [evilRun(), evilRun({ id: "RUN-6", state: "finished", ended_ms: 1 }), evilRun({ id: "RUN-5", kind: "coordinating", task: null, at: null })];
     const data = productPlace({ runs: rows, work: work({ machine: { id: "mac-2", name: EVIL, here: false, state: "lost" } }) });
     render(<productPage.View data={data} route={parse("/p/lantern", "?tab=runs")} again={nothing} />, root);
     // The list contains the subject, role, machine and a short update. The full text appears on the Run.

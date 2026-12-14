@@ -3,7 +3,7 @@
 //! A Provost Agent Run opens on the exchange itself. Its usual menu is under "Run details".
 //!
 //! ```text
-//! … > Runs and sessions > Runs > RUN-31
+//! … > Runs > Runs > RUN-31
 //! V +0.260 ~ · P 42 min · E 2026-03-30 · !3
 //! Sort by date added · worker · builder
 //! Running · 4 min · cargo test
@@ -16,10 +16,9 @@
 //!  4 What the checks said (1)
 //!  5 What DEV serves · 012345678 · since 03-…
 //!  6 Its Task · TSK-31 Sort by date added
-//!  7 Open its session · not now: why
-//!  8 Cost, model and where
+//!  7 Cost, model and where
 //! s Stop Run
-//! 1-8 open · Tab type · 0 or Esc back · q leave
+//! 1-7 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
 //! While it works "What it ran" is its live view: on a `run` event of the stream for this run the page reads
@@ -27,16 +26,12 @@
 //! turns a page.
 //!
 //! Its screens: `""` (the above); `"package"`, `"ran"`, `"commits"` (a row reads that commit's diff and opens
-//! `"diff:<commit>"`), `"checks"`, `"features"` (a coordinating session's), `"why"` (why its session cannot be
-//! opened), `"facts"`. The acts: `s` Stop Run (`runs:halt:<product>/<run>`, asked first), "Open its session"
-//! (`claude:session`), "Read it again" where a read of more events failed (`follow`), and those of the parts
-//! (`crate::parts::detail`).
+//! the diff). Other items show checks, Features and Run facts.
 
 use super::{bold, loud, muted, t, Ask, Bit, Body, Cx, Effect, Item, Page, Screen};
 use crate::client::{Refusal, StreamEvent};
 use crate::json::J;
 use crate::parts::detail::{self, Committed, Ran};
-use crate::parts::openclaude::{held_in, why_not_words, OpenClaude};
 use crate::parts::runs::{halt_effect, halt_letter, is_ended, kind_words, loud as run_loud, made_up, state_words, STAND_IN};
 use crate::parts::says;
 use crate::place::Place;
@@ -64,7 +59,6 @@ pub struct Run {
     failure: Option<String>,
     halting: bool,
     halt_failure: Option<String>,
-    open: OpenClaude,
     ran: Ran,
     committed: Committed,
 }
@@ -82,7 +76,6 @@ pub fn woke_words(woke: &str) -> &str {
         "ready_work" => "work was ready",
         "task_made" => "a Task was made",
         "restart" => "Provost started again",
-        "terminal" => "a terminal of yours closed",
         "moved" => "the line was moved to another machine",
         "machine_back" => "its machine was heard from again",
         "refused_call" => "a call it had kept was refused",
@@ -129,17 +122,13 @@ fn facts(run: &Value, frame: &Value, zone: &str) -> Vec<(&'static str, String)> 
     facts.push(("When", times(run, zone)));
 
     let stand_in = run.text("model") == Some(STAND_IN);
-    let cost = if kind == "terminal" {
-        "not counted by run".to_owned()
-    } else {
-        match run.whole("cost_cents") {
-            // A tool that reports tokens, not dollars: the figure is Provost's estimate, and a session that
-            // ended telling no usage has none.
-            Some(cents) if agent::cost_about(run) => format!("{}{}{}", agent::about(&money(cents), true), made_up(run), agent::estimate_words(run)),
-            Some(cents) => format!("{}{}{}", money(cents), if run.b("cost_counted") { "" } else { " ~" }, made_up(run)),
-            None if ended && agent::cost_about(run) => "not known".to_owned(),
-            None => "none counted yet".to_owned(),
-        }
+    let cost = match run.whole("cost_cents") {
+        // A tool that reports tokens, not dollars: the figure is Provost's estimate, and a session that
+        // ended telling no usage has none.
+        Some(cents) if agent::cost_about(run) => format!("{}{}{}", agent::about(&money(cents), true), made_up(run), agent::estimate_words(run)),
+        Some(cents) => format!("{}{}{}", money(cents), if run.b("cost_counted") { "" } else { " ~" }, made_up(run)),
+        None if ended && agent::cost_about(run) => "not known".to_owned(),
+        None => "none counted yet".to_owned(),
     };
     let paid = if stand_in { " · paid by nobody: a stand-in agent worked it, and nothing was spent".to_owned() } else { format!(" · paid by {}", if run.s("paid_by") == "api_key" { "an API key" } else { "your sign-in" }) };
     if run.s("paid_by") == "subscription" {
@@ -170,8 +159,7 @@ fn facts(run: &Value, frame: &Value, zone: &str) -> Vec<(&'static str, String)> 
     if let Some(note) = crate::parts::runs::end_note(run.at("end")) {
         facts.push(("Its note", note.replace(|letter: char| letter.is_control(), " ")));
     }
-    let held = run.text("held_by").map(|held_by| format!(" · open in your terminal {held_by}")).unwrap_or_default();
-    facts.push(("Session", format!("{}{held}", run.s("session"))));
+    facts.push(("Session", run.s("session").to_owned()));
     facts
 }
 
@@ -279,7 +267,6 @@ impl Run {
             Item::new(format!("What the checks said ({})", latest.list("checks").len())).sub("checks"),
             detail::dev(latest.at("dev"), zone),
             works_on,
-            self.open.session_item(run, "why"),
             Item::new(if run.has("report") { "Agent report, cost, model and where" } else { "Cost, model and where" }).sub("facts"),
         ];
         let mut screen = Screen::menu(name, items)
@@ -293,7 +280,7 @@ impl Run {
     }
 
     fn controls(&self, run: &Value, mut screen: Screen) -> Screen {
-        screen.refusal = self.halt_failure.clone().or_else(|| self.open.refused().map(str::to_owned));
+        screen.refusal = self.halt_failure.clone();
         if run.at("can").b("halt") {
             screen = screen.act(halt_letter(run, self.halting));
         }
@@ -345,7 +332,7 @@ impl Page for Run {
         // the same run's is joined to what is held.
         let of = format!("{}/{}", cx.data.at("run").at("product").s("id"), cx.data.at("run").s("id"));
         if self.of != of {
-            *self = Run { of, open: std::mem::take(&mut self.open), ..Run::default() };
+            *self = Run { of, ..Run::default() };
         }
         self.take(cx.data);
         // A run still going is shown at its end, an ended one at its start: the text screen follows its end itself.
@@ -383,11 +370,6 @@ impl Page for Run {
             }).collect()).say("Current status of the Features this Run worked on."),
             "features" => Screen::items("Its Features", run.list("features").iter().map(|feature| Item::new(format!("{} {}", feature.s("id"), feature.s("name"))).go(feature.s("href"))).collect())
                 .say("The Features its agents have a pass open over now."),
-            "why" => {
-                // Where its session is held by a terminal of his, that terminal is one press away.
-                let items = held_in(run).map(|(held_by, href)| vec![Item::new(format!("Your terminal {held_by}")).go(href)]).unwrap_or_default();
-                Screen::menu("Open its session", items).say(why_not_words(run)?)
-            }
             "facts" => Screen::text(if run.has("report") { "Agent report, cost, model and where" } else { "Cost, model and where" }, facts(run, cx.frame, zone).into_iter().map(|(label, value)| vec![muted(format!("{label}: ")), t(value)]).collect::<Vec<Vec<Bit>>>()),
             _ => self.committed.screen(sub.strip_prefix("diff:")?, latest.list("commits"), zone),
         })
@@ -403,9 +385,6 @@ impl Page for Run {
         }
         let (product, run) = (cx.place.product.as_deref().unwrap_or_default(), cx.place.thing.as_deref().unwrap_or_default());
         if let Some(effects) = self.committed.press(act, product, run) {
-            return effects;
-        }
-        if let Some(effects) = self.open.press_session(act, product, run) {
             return effects;
         }
         match halt_effect(act) {
@@ -451,7 +430,7 @@ impl Page for Run {
         if let Some(effects) = self.committed.answered(tag, &answer) {
             return effects;
         }
-        self.open.answered(tag, &answer).unwrap_or_default()
+        Vec::new()
     }
 
     fn heard(&mut self, event: &StreamEvent, cx: &Cx) -> Vec<Effect> {
@@ -461,11 +440,6 @@ impl Page for Run {
         }
         let Ok(data) = serde_json::from_str::<Value>(&event.data) else { return Vec::new() };
         if Some(data.s("product")) == cx.place.product.as_deref() && Some(data.s("run")) == cx.place.thing.as_deref() { self.follow(cx) } else { Vec::new() }
-    }
-
-    fn sized(&mut self, columns: u16, rows: u16, _cx: &Cx) -> Vec<Effect> {
-        self.open.sized(columns, rows);
-        Vec::new()
     }
 }
 
@@ -492,8 +466,8 @@ mod tests {
                 "machine": { "id": "here", "name": "this machine", "here": true }, "state": state, "waiting_for": null,
                 "made_ms": NOON - 60_000, "started_ms": NOON, "ended_ms": if state == "finished" { json!(NOON + 200_000) } else { json!(null) }, "last_heard_ms": NOON + 180_000,
                 "in_flight": "cargo test", "attempts": 2, "woke": "ready_work", "end": if state == "finished" { json!({ "how": "finished", "turn": null, "note": "All of it is done." }) } else { json!(null) },
-                "cost_cents": 42, "cost_counted": false, "paid_by": "sign_in", "model": "stand-in", "session": "ses-3", "of_run": null, "held_by": null,
-                "can": { "halt": state != "finished", "open_session": state == "finished", "open_session_why": if state == "finished" { json!(null) } else { json!("live") } },
+                "cost_cents": 42, "cost_counted": false, "paid_by": "sign_in", "model": "stand-in", "session": "ses-3",
+                "can": { "halt": state != "finished" },
             },
             "package": null, "events": events, "events_total": total, "events_more": more, "commits": [], "checks": [], "dev": null, "diff": null,
         })
@@ -587,13 +561,11 @@ mod tests {
                 " 4 What the checks said (0)",
                 " 5 What DEV serves · nothing is known of DEV yet",
                 " 6 Its Task · TSK-31 Sort by date added",
-                " 7 Open its session · not now: why",
-                " 8 Cost, model and where",
+                " 7 Cost, model and where",
                 "s Stop Run",
             ]
         );
         assert_eq!(screen(page.as_mut(), AT, &data, "").unwrap().name, "RUN-3");
-        assert_eq!(shown(page.as_mut(), AT, &data, "why"), ["Stop this Run before opening its session."]);
         assert_eq!(
             shown(page.as_mut(), AT, &data, "facts"),
             [
@@ -641,11 +613,10 @@ mod tests {
             shown(page.as_mut(), AT, &data, "ran"),
             ["3 of 4 events", "× The kernel could not be reached.", "12:00:01 says", "│ It begins.", "12:00:02 says", "│ It goes on.", "12:00:03 says", "│ It ends.", " 1 Read it again"]
         );
-        // The row is the newest answer's: it has ended, so its session can be opened and Stop Run is gone.
+        // The row is the newest answer's: it has ended, so Stop Run is gone.
         let menu = shown(page.as_mut(), AT, &data, "");
         assert_eq!(menu[1], "Finished");
         assert_eq!(menu[4], " 2 What it ran · 3 of 4 events");
-        assert_eq!(menu[9], " 7 Open its session · the same conversation, in a terminal");
         assert!(!menu.contains(&"s Stop Run".to_owned()), "{menu:?}");
         assert!(shown(page.as_mut(), AT, &data, "facts").contains(&"Its note: All of it is done.".to_owned()));
         let again = with_cx(page.as_mut(), AT, &data, |page, cx| page.press("follow", cx));

@@ -6,7 +6,7 @@ mod support;
 use serde_json::json;
 use support::{fresh_key, kernel, PASSWORD};
 
-const PAGES: [&str; 24] = [
+const PAGES: [&str; 22] = [
     "/",
     "/p/lantern",
     "/p/lantern/o/OUT-2",
@@ -23,14 +23,12 @@ const PAGES: [&str; 24] = [
     "/p/lantern/report",
     "/p/lantern/history?thing=FEA-9",
     "/p/lantern/run/RUN-7",
-    "/p/lantern/terminal/RUN-9",
     "/p/lantern/leaving",
     "/p/lantern/limits?v=2",
     "/agents",
     "/emergency-stop",
     "/tokens",
     "/machines",
-    "/terminals",
 ];
 
 #[test]

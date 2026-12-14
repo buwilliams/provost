@@ -36,6 +36,8 @@ Both Features passed their individual checks. Did you get what you wanted? **Sha
 
 ![An example in the browser HUD showing two completed Features and a missed 60-second sharing goal](docs/readme/sharing.png)
 
+Open **Provost Agent** in Chrome or press **Tab** in the terminal to use your selected coding agent. It can inspect records, run commands and edit Provost itself from a source checkout. [How the Agent works](RUNBOOK.md#using-the-provost-agent)
+
 You can inspect the evidence or tell the Provost Agent, “Show recent contacts first and try again.” Once the work and its checks pass, Provost marks the Release met. You can come back when you choose.
 
 **Understanding comes before control.** The [contract](background.md#the-contract) organizes work around your intent. The [heads-up display](docs/hud/README.md#using-the-hud) and [metrics](background.md#the-metrics) condense what agents produce into a familiar structure you can understand and navigate.

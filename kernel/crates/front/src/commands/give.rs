@@ -230,8 +230,7 @@ impl Front {
 
     /// The secrets a run is handed in its environment, each under its own
     /// name: every secret he gave for the Product, for a line's session and
-    /// a run of its own for a job, on this machine. A turn of Provost has no code under it and is handed none;
-    /// his own terminal is his. The values go nowhere but the run's
+    /// a run of its own for a job, on this machine. The Provost Agent runs separately and receives no Product secrets. The values go nowhere but the run's
     /// environment: not its agent package, the stream, an entry or a log.
     pub fn secrets_for_run(&self, product: &str, run: &provost_model::Run) -> Result<Vec<(String, String)>, Refusal> {
         let mut handed = Vec::new();

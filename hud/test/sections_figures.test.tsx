@@ -113,7 +113,7 @@ describe("Limits", () => {
     expect(tabs()).toEqual([]);
     expect(factOf(root, "stretch")).toBe("no limit set");
     expect(factOf(root, "each")).toMatch(/^silent \d+ min before stalled$/);
-    expect(factOf(root, "fixed")).toBe("sessions closed after 30 idle min");
+    expect(factOf(root, "fixed")).toBeNull();
   });
 
   it("says that nothing can be changed inside the first Section, and on its header line, where the record can only be read", () => {

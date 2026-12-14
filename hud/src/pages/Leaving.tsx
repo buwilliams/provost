@@ -1,12 +1,11 @@
 // The verdict comes first, followed by ongoing work, blockers, the bill, thrashing, and the
-// record. His limit is said here and set on Limits; his open sessions of the Product's coding agent are one line in "What goes on".
+// record. His limit is said here and set on Limits.
 // Every figure is the kernel's, from `leaving`.
 
 import { read } from "../api";
 import type { Leaving, LeavingStop, MachineRow, RunState, Work } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
 import { money, recordWords, stampOf, timeOf, workNote } from "../format";
-import { tabHref } from "../parts/head";
 import { RunTable, countWords, endWords } from "../parts/runs";
 import { Section } from "../parts/Section";
 import { WorkStrip } from "../parts/work";
@@ -161,12 +160,6 @@ export function thrashWords(thrashing: Leaving["thrashing"], running: boolean): 
   };
 }
 
-/** His open sessions of the Product's coding agent (`tool`: its name as shown), as the one line that links to where each is listed and can be ended. */
-export function sessionsWords(open: number, idle: number, tool: string = "coding agent"): string {
-  if (open === 0) return "No " + tool + " session of yours is open.";
-  return open + (open === 1 ? " open " + tool + " session. It is yours: its cost is not counted by run. It is" : " open " + tool + " sessions. They are yours: their cost is not counted by run. Each is") + " closed after " + idle + " idle minutes.";
-}
-
 const PAGE = "leaving";
 
 /** The record's sentence as a Section's short fact: its first sentence, in lower case at its head, with no full stop. */
@@ -248,15 +241,6 @@ function View(props: PageProps<Leaving>) {
           </p>
           <p class="turn">{turnWords(work, zone, turnNow)}</p>
           <Where machines={data.machines} zone={zone} />
-          <p class="elsewhere">
-            {data.terminals.length === 0 ? (
-              <span class="sessions">{sessionsWords(0, limits.terminal_idle_minutes, frame.agent?.shown)}</span>
-            ) : (
-              <a class="sessions" href={tabHref(base, "runs", "product")} title="Each is listed on the Runs tab, where it can be opened or ended">
-                {sessionsWords(data.terminals.length, limits.terminal_idle_minutes, frame.agent?.shown)} &rsaquo;
-              </a>
-            )}
-          </p>
         </div>
       </Section>
       <Section page={PAGE} name="stops" title="What could stop work" fact={stopsFact}>

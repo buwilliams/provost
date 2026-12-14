@@ -26,18 +26,17 @@ function pageFor(route: Route): PageDef<any> {
   return files["./pages/" + pageFile(route.name) + ".tsx"]?.page ?? notFound;
 }
 
-/** The pages that draw run rows of the Product in view, the machines, the open terminals: what the stream reads again for. */
+/** The pages that draw run rows of the Product in view and the machines: what the stream reads again for. */
 /** The levels down the rail whose pages are tabs. */
 const LEVELS: RouteName[] = ["product", "outcome", "release", "feature", "task"];
 const SHOWS_RUNS: RouteName[] = ["product", "outcome", "release", "feature", "task", "leaving"];
 const SHOWS_MACHINES: RouteName[] = ["product", "machines", "leaving", "limits"];
-const SHOWS_TERMINALS: RouteName[] = ["product", "terminals", "leaving"];
 /** The pages that belong to no one Product: their frame is the glance's and they keep no place. */
-const APART: RouteName[] = ["tokens", "agents", "emergency-stop", "machines", "terminals"];
+const APART: RouteName[] = ["tokens", "agents", "emergency-stop", "machines"];
 
-/** A page that is not a stop of the rail and stands under one: the pages that hang from the Product, a run, a terminal. */
+/** A page that is not a stop of the rail and stands under one: the pages that hang from the Product, a run. */
 function under(name: RouteName): boolean {
-  return hangs(name) || name === "run" || name === "terminal";
+  return hangs(name) || name === "run";
 }
 
 interface Drawn {
@@ -117,7 +116,6 @@ function App() {
           products: at.name === "products" || at.name === "emergency-stop" || at.name === "agents" || at.name === "tokens" || at.name === "machines",
           runs: SHOWS_RUNS.includes(at.name),
           machines: SHOWS_MACHINES.includes(at.name),
-          terminals: SHOWS_TERMINALS.includes(at.name),
         };
       },
       again,

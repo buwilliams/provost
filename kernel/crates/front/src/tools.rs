@@ -77,14 +77,11 @@ pub fn notes(tool: &str, key_pays: bool, billing: provost_model::Billing) -> Vec
     match tool {
         "codex" => notes.extend([
             "A Feature being built by Codex's helpers is unseen: the stream shows only that the session waits for them.",
-            "Codex asks once for each folder whether to trust it, and saves the answer in its own settings. A terminal may stop at that question, which is yours to answer.",
-            "A terminal session begun fresh is reopened with `codex resume --last` in its folder, which can pick the wrong one where two sessions share a folder.",
             "Codex runs with its sandbox and its approvals off (`--dangerously-bypass-approvals-and-sandbox`): it refuses nothing. Claude Code's auto mode still refuses some things.",
         ]),
         "antigravity" => notes.extend([
             "Antigravity runs with its permission checks and its sandbox off (`--dangerously-skip-permissions`): it refuses only what your own deny and ask rules name. An action it refuses is skipped and the tool still ends as if all were well; Provost reads such an end as a session that did not end well.",
             "Provost's connection is a file written into the working copy for each session (`.agents/mcp_config.json`) that holds the session's token: it is kept out of commits, readable only by you, and removed when the session ends. If Provost is killed while a session works, the file stays until Provost starts again.",
-            "A terminal session begun fresh is reopened with `agy --continue` in its folder, which can pick the wrong one where two sessions share a folder.",
         ]),
         _ => {}
     }
@@ -293,7 +290,7 @@ mod tests {
     #[test]
     fn what_differs_for_codex_says_what_its_trial_found_and_the_line_on_who_pays_is_this_kernels() {
         let (plan, key) = (differs("codex", false), differs("codex", true));
-        assert_eq!((plan.len(), key.len()), (7, 7));
+        assert_eq!((plan.len(), key.len()), (5, 5));
         // The cost is "about", and leaves out its helpers and a session stopped for good: one paused and resumed is counted whole.
         assert!(plan[0].contains("\"about\"") && plan[0].contains("leaves out Codex's own helpers and any session stopped and never resumed") && plan[0].contains("runs low"), "{}", plan[0]);
         // Who pays: one line, and only that line turns on it.
@@ -302,9 +299,6 @@ mod tests {
         assert!(plan.iter().zip(&key).enumerate().all(|(at, (plan, key))| (plan == key) == (at != 1)));
         // A Feature's building unseen, and the question that is his.
         assert_eq!(plan[3], "A Feature being built by Codex's helpers is unseen: the stream shows only that the session waits for them.");
-        assert!(plan[4].starts_with("Codex asks once for each folder whether to trust it, and saves the answer in its own settings.") && plan[4].ends_with("which is yours to answer."), "{}", plan[4]);
-        // Which terminal meets the question is not proven, so none is named as the one that does.
-        assert_eq!(plan[4], "Codex asks once for each folder whether to trust it, and saves the answer in its own settings. A terminal may stop at that question, which is yours to answer.");
         assert!(plan.iter().chain(&key).all(|line| line.ends_with('.')));
         // Who pays changes nothing for the others.
         assert_eq!(differs("antigravity", false), differs("antigravity", true));

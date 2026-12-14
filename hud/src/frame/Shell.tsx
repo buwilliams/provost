@@ -1,7 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Frame, ProductsPage } from "../api";
-import { AgentInView } from "../parts/OpenClaude";
 import { RecordActions } from "../parts/head";
 import { deletionReview, pageUnder, productTab, withLine } from "../router";
 import type { Route } from "../router";
@@ -85,7 +84,6 @@ export function Shell(props: {
   const edge = useEdge(aside);
   const [waits, setWaits] = useState<Waits>({ fresh: 0, answering: false });
   return (
-    <AgentInView.Provider value={frame?.agent ?? null}>
       <Drafts>
         <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} route={props.route ?? null} rail={{ edge, waits }} />
 
@@ -108,6 +106,5 @@ export function Shell(props: {
         </div>
         <Talk frame={frame} portfolio={props.portfolio} route={props.route ?? null} edge={edge} aside={aside} waits={setWaits} />
       </Drafts>
-    </AgentInView.Provider>
   );
 }

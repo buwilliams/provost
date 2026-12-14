@@ -24,7 +24,7 @@ pub const PUBLIC: [(&str, &str); 11] = [
 
 /// The HUD's addresses. Each answers the HUD's one page; the page's own
 /// script reads the address and asks the kernel for what is there.
-pub const PAGES: [&str; 24] = [
+pub const PAGES: [&str; 22] = [
     "/",
     "/p/{product}",
     "/p/{product}/o/{outcome}",
@@ -41,20 +41,16 @@ pub const PAGES: [&str; 24] = [
     "/p/{product}/report",
     "/p/{product}/history",
     "/p/{product}/run/{run}",
-    "/p/{product}/terminal/{run}",
     "/p/{product}/leaving",
     "/p/{product}/limits",
     "/agents",
     "/emergency-stop",
     "/tokens",
     "/machines",
-    "/terminals",
 ];
 
 /// What else is signed-in only, beside the pages and `/api`.
 pub const STREAM: &str = "/stream";
-/// The output of one open terminal: his alone.
-pub const TERMINAL_STREAM: &str = "/terminal/{run}/stream";
 pub const SIGN_OUT: &str = "/signout";
 /// The two calls of a runner on another machine: behind a runner's token and nothing else.
 pub const RUNNER_CALLS: [&str; 2] = ["/runner/hello", "/runner/stream"];

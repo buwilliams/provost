@@ -45,7 +45,7 @@ const screen = <T,>(s: Omit<Screen, "def" | "data"> & { def: PageDef<T>; data: (
 const passes = [{ id: "LOOP-4", launched_ms: 1, landed_ms: 2, tasks_made: 2, tasks_open: 0 }];
 const SCREENS: Screen[] = [
 
-  screen({ name: "Product, Runs tab", def: productPage, data: () => productPlace({ runs: [run(7)], terminals: [run(10, { kind: "terminal", task: null })] }), path: "/p/lantern", search: "?tab=runs", sections: ["work", "sessions"] }),
+  screen({ name: "Product, Runs tab", def: productPage, data: () => productPlace({ runs: [run(7)] }), path: "/p/lantern", search: "?tab=runs", sections: ["work"] }),
   screen({ name: "Outcome, Outcome tab", def: outcomePage, data: () => outcomePlace({ doc: doc("outcomes/OUT-2.md") }), path: "/p/lantern/o/OUT-2", search: "", sections: ["document"] }),
   screen({ name: "Outcome, Features tab", def: outcomePage, data: () => outcomePlace(), path: "/p/lantern/o/OUT-2", search: "?tab=features", sections: ["features"] }),
   screen({ name: "Outcome, Runs tab", def: outcomePage, data: () => outcomePlace(), path: "/p/lantern/o/OUT-2", search: "?tab=runs", sections: ["runs"] }),

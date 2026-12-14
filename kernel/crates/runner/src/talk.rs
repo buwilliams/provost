@@ -1,8 +1,5 @@
-//! Provost's turns on words of his. He speaks; `say` writes his words and
-//! asks for a turn; the turn is a short run of judgement with no memory and
-//! no code under it, started like any run (the same adaptor, its agent package on
-//! standard input, a token of its own) and answering only through the
-//! commands.
+//! The Provost Agent runs the selected coding tool with conversation context.
+//! Its workspace is Provost itself, independently of the Product being discussed.
 //!
 //! It is his own asking, so it takes no room from the work: his pause, the
 //! limit on runs at once, this machine's floors and a budget that is spent
@@ -23,7 +20,39 @@ use std::path::{Path, PathBuf};
 /// What the program says where a turn ended and replied nothing.
 pub const NO_ANSWER: &str = "Your words are kept. Provost's turn ended without an answer.";
 
-/// The folder a line's turns run in: no code is there, so a Product with no remote can be spoken to.
+/// A source build is launched from <checkout>/kernel/target/{debug,release}.
+/// An installed binary has no checkout. Never assume that the caller's current
+/// directory belongs to Provost, or give cleanup code the source directory.
+fn checkout(executable: &Path) -> Option<PathBuf> {
+    let target = executable.parent()?.parent()?;
+    let root = target.parent()?.parent()?;
+    (target.ends_with("target") && target.parent()?.ends_with("kernel")
+        && root.join("kernel/crates/provost/Cargo.toml").is_file()
+        && root.join("RUNBOOK.md").is_file()).then(|| root.to_owned())
+}
+
+pub(crate) fn workspace(fallback: PathBuf) -> std::io::Result<PathBuf> {
+    if let Some(root) = std::env::current_exe().ok().and_then(|exe| checkout(&exe)) {
+        return Ok(root);
+    }
+    std::fs::create_dir_all(&fallback)?;
+    Ok(fallback)
+}
+
+#[test]
+fn a_source_build_finds_provost_and_an_install_does_not_guess() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let exe = root.join("kernel/target/release/provost");
+    assert_eq!(checkout(&exe), None);
+    std::fs::create_dir_all(root.join("kernel/crates/provost")).unwrap();
+    std::fs::write(root.join("kernel/crates/provost/Cargo.toml"), "").unwrap();
+    std::fs::write(root.join("RUNBOOK.md"), "").unwrap();
+    assert_eq!(checkout(&exe).as_deref(), Some(root));
+    assert_eq!(checkout(&root.join("bin/provost")), None);
+}
+
+/// The managed fallback folder of one Product line.
 pub(crate) fn folder(work: &Path, product: &str, line: u32) -> PathBuf {
     work.join(product).join(format!("talk-{line}"))
 }

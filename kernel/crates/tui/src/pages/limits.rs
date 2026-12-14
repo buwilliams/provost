@@ -260,17 +260,13 @@ pub fn page(_place: &Place) -> Box<dyn Page> {
 const STALL: (&str, &str) = ("stall_minutes", "Silent before stalled");
 
 /// The figures that are fixed, as one sentence in tones.
-fn fixed_bits(limits: &Value, frame: &Value) -> Vec<Bit> {
+fn fixed_bits(limits: &Value) -> Vec<Bit> {
     let mut fixed: Vec<Bit> = Vec::new();
     let starts = limits.i("starts_per_minute");
     if starts > 0 {
         fixed.extend([t("At most "), bold(starts.to_string()), t(format!(" {} a minute. ", if starts == 1 { "run starts" } else { "runs start" }))]);
     }
-    fixed.extend([
-        t(format!("An open {} of yours is closed after ", crate::words::agent::session(frame))),
-        bold(limits.i("terminal_idle_minutes").to_string()),
-        t(" idle minutes. How many runs work at once, and the memory and disk a machine keeps free, are set by machine, at Machines."),
-    ]);
+    fixed.push(t("Run, memory and disk limits are set for each machine at Machines."));
     fixed
 }
 
@@ -388,7 +384,7 @@ impl Page for Limits {
                 let banner = cx.frame.at("banner");
                 fine(&budgets_fine(banner.at("product").s("name"), own_of(banner).is_some()))
             }
-            "fixed" => Screen::text("Fixed", vec![fixed_bits(limits, cx.frame)]).with_items(vec![Item::new("Machines").go("/machines")]),
+            "fixed" => Screen::text("Fixed", vec![fixed_bits(limits)]).with_items(vec![Item::new("Machines").go("/machines")]),
             _ => return None,
         })
     }

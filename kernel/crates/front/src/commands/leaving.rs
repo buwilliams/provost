@@ -440,7 +440,6 @@ struct CapShown {
 struct Limits {
     stretch: Option<StretchRoom>,
     run: RunLimits,
-    terminal_idle_minutes: u64,
     starts_per_minute: u32,
     caps: Vec<CapShown>,
 }
@@ -453,7 +452,6 @@ struct Leaving {
     goes_on: Vec<RunRow>,
     ready: Vec<Link>,
     stops: Vec<Stop>,
-    terminals: Vec<RunRow>,
     rate: Rate,
     thrashing: Thrashing,
     room: RoomShown,
@@ -559,13 +557,11 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             // A session stopped where it was (his pause, a budget, a limit of his or a date reached) is not going on.
             goes_on: rows.rows(|run| run.works_the_line() && !run.ended() && crate::runs::stopped(&seen, run).is_none())?,
             ready: LineWork::of(&seen.rows, &seen.cap_releases, seen.line, seen.now_ms).free.iter().take(READY_SHOWN).filter_map(|feature| seen.link(kind::FEATURE, &feature.id)).collect(),
-            terminals: rows.terminals()?,
             rate: rate(&seen.runs),
             thrashing: seen.thrashing().clone(),
             limits: Limits {
                 stretch: room.stretch.clone(),
                 run: RunLimits { stall_minutes: seen.caps.stall_minutes },
-                terminal_idle_minutes: settings.terminal_idle_minutes,
                 starts_per_minute: settings.starts_per_minute,
                 caps,
             },

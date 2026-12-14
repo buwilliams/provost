@@ -1,8 +1,8 @@
 //! The whole tree, walked from the first screen by the keys he has: a digit opens an item, a letter an act,
 //! `n` the next page, Esc goes back. Every screen reached is listed with the HUD's route it is of, and the
 //! list is set beside the HUD's router (`hud/src/router.ts`): every route is reached by numbers from the top,
-//! but the four this kernel cannot have (it has no runner and no agent): a run and a Claude Code session,
-//! which `provost/tests/tui_run.rs` and `tui_session.rs` reach by numbers with the stand-in agent; what
+//! but the three this kernel cannot have (it has no runner and no agent): a run,
+//! which `provost/tests/tui_run.rs` reaches by numbers with the stand-in agent; what
 //! Provost made of a Product brought in (`provost/tests/tui_brought.rs`); and "not found", which no item
 //! opens (`page_notfound.rs`).
 //!
@@ -153,7 +153,6 @@ fn visit(walk: &mut Walk, tree: &mut Tree, keys: &str, kind: &(String, String), 
                     walk.key(KeyCode::Esc);
                     back_to(walk, here.len(), &label);
                 }
-                "session" => panic!("a session opened in a kernel that has no runner, at {label}"),
                 _ if walk.way().len() > here.len() => {
                     assert_eq!(walk.way().len(), here.len() + 1, "one press added more than one level at {label}");
                     let opened = key_of(walk);
@@ -202,7 +201,7 @@ fn every_route_of_the_hud_is_reached_by_numbers_from_the_first_screen_and_esc_go
     let hud = hud_routes();
     let ours: BTreeSet<String> = RouteName::ALL.iter().map(|route| route.as_str().to_owned()).collect();
     assert_eq!(hud, ours, "the TUI names the routes the HUD's router names");
-    assert_eq!(hud.len(), 27);
+    assert_eq!(hud.len(), 25);
 
     let mut walk = world.phone();
     let mut tree = Tree { listed: Vec::new(), moved: Vec::new(), seen: BTreeSet::new(), routes: BTreeSet::new(), fields: 0, in_place: 0 };
@@ -229,7 +228,7 @@ fn every_route_of_the_hud_is_reached_by_numbers_from_the_first_screen_and_esc_go
     std::fs::write(&out, &listing).expect("the list is written");
 
     // What a kernel with no runner and no agent cannot have; each is reached by numbers where the stand-in plays.
-    let elsewhere: BTreeSet<&str> = ["run", "terminal", "brought", "notfound"].into();
+    let elsewhere: BTreeSet<&str> = ["run", "brought", "notfound"].into();
     let reached: BTreeSet<&str> = tree.routes.iter().copied().collect();
     let wanted: BTreeSet<&str> = hud.iter().map(String::as_str).filter(|route| !elsewhere.contains(route)).collect();
     let missing: Vec<&&str> = wanted.difference(&reached).collect();

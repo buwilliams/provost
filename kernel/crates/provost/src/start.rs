@@ -292,7 +292,7 @@ impl Host for Link {
 
     fn leave(&self) -> Result<Running, String> {
         let answer = self.ask("leave")?;
-        Ok(Running { agents: answer["agents"].as_u64().unwrap_or(0), sessions: answer["sessions"].as_u64().unwrap_or(0) })
+        Ok(Running { agents: answer["agents"].as_u64().unwrap_or(0) })
     }
 
     fn stop(&self) -> Result<(), String> {

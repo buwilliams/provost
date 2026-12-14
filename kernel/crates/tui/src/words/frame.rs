@@ -194,7 +194,6 @@ pub fn name_of(name: RouteName) -> &'static str {
         RouteName::Leaving => "Work details",
         RouteName::Limits => "Limits",
         RouteName::Machines => "Machines",
-        RouteName::Terminals => super::agent::SESSIONS,
         RouteName::Variations => "Variations",
         RouteName::Brought => "What Provost made of it",
         RouteName::NotFound => "Not found",
@@ -204,7 +203,6 @@ pub fn name_of(name: RouteName) -> &'static str {
         RouteName::Feature => "Feature",
         RouteName::Task => "Task",
         RouteName::Run => "Run",
-        RouteName::Terminal => "Session",
     }
 }
 
@@ -228,7 +226,6 @@ pub const KEYS_FILE: &str = "Enter take it · Esc leave";
 pub const KEYS_SIGN_IN: &str = "Enter sign in · Ctrl+C leave";
 pub const KEYS_AWAY: &str = "q leave";
 /// After line 1 inside a session: every key is the session's but this one.
-pub const SESSION_LEAVES: &str = " · Ctrl+] leaves";
 
 /// The web address, on the first screen and on its own.
 pub const WEB: &str = "Web";
@@ -256,10 +253,6 @@ pub fn left_running(since_ms: i64, zone: &str) -> String {
 pub const LEAVE: &str = "Leave";
 pub const LEAVE_STOP: &str = "Stop the work and leave";
 pub const LEAVE_STOP_UNDER: &str = "it goes on at the next start";
-/// With only a session of his own open, there is no work to go on.
-pub const LEAVE_STOP_UNDER_ONLY_SESSIONS: &str = "the session is ended";
-/// Said with the counts where a session of his own is open: the stop ends it, and it is not opened again.
-pub const LEAVE_SESSIONS_END: &str = "Stopping ends a coding agent session: it is not opened again at the next start.";
 
 /// Said in the place of "Safe to leave" when Provost does not answer: what stands below is as it last stood.
 pub const NOT_ANSWERING: &str = "! Provost is not answering. What is below is as it last stood.";
@@ -286,27 +279,9 @@ pub fn update_ready_joined(version: &str) -> String {
 pub const LEAVE_KEEP: &str = "Keep Provost running in the background";
 pub const LEAVE_STAY: &str = "Stay";
 
-/// "2 agents are working, and 1 coding agent session is open."
-pub fn leave_counts(agents: u64, sessions: u64) -> String {
-    let agents_said = match agents {
-        0 => None,
-        1 => Some("1 agent is working".to_owned()),
-        more => Some(format!("{more} agents are working")),
-    };
-    let sessions_said = match sessions {
-        0 => None,
-        1 => Some("1 coding agent session is open".to_owned()),
-        more => Some(format!("{more} coding agent sessions are open")),
-    };
-    let said: Vec<String> = [agents_said, sessions_said].into_iter().flatten().collect();
-    format!("{}.", capital(&said.join(", and ")))
+pub fn leave_counts(agents: u64) -> String {
+    if agents == 1 { "1 agent is working.".to_owned() } else { format!("{agents} agents are working.") }
 }
-
-fn capital(text: &str) -> String {
-    let mut letters = text.chars();
-    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
-}
-
 
 #[cfg(test)]
 mod menu_tests {
@@ -322,8 +297,7 @@ mod menu_tests {
         for line in [menu.as_str(), KEYS_FIELD_KEEP_NEXT, KEYS_FIELD_KEEP, KEYS_FIELD_SEND, KEYS_FIELD_LINES, KEYS_FIELD_KEEP_LINES, KEYS_TYPING, KEYS_FILE, KEYS_SIGN_IN, KEYS_AWAY] {
             assert!(crate::menu::wide(line) <= crate::menu::FLOOR_W, "{line}");
         }
-        assert_eq!(leave_counts(2, 1), "2 agents are working, and 1 coding agent session is open.");
-        assert_eq!(leave_counts(0, 2), "2 coding agent sessions are open.");
+        assert_eq!(leave_counts(2), "2 agents are working.");
         assert_eq!(web_loopback("http://127.0.0.1:8123"), "From another device this address opens nothing: 127.0.0.1 is this machine.");
     }
 }
