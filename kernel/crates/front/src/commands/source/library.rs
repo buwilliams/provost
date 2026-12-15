@@ -16,10 +16,21 @@ struct Scope {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Origin {
+    Upload,
+    Note,
+    Link,
+}
+
+#[derive(Serialize, Deserialize)]
 pub(super) struct Source {
     pub id: String,
     pub name: String,
     pub kind: String,
+    // Older rows cannot distinguish a pasted note from an upload named Note.txt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    origin: Option<Origin>,
     pub size: u64,
     created_ms: i64,
     status: String,
@@ -125,7 +136,7 @@ pub(super) fn add(front: &Front, call: &Call, writes: &mut Writes) -> Result<Val
     {
         return Err(Refusal::invalid("name", "Give the Source a short name without a path."));
     }
-    let (bytes, offset, total, kind) = if file {
+    let (bytes, offset, total, kind, origin) = if file {
         if url.is_some() || call.text("text").is_some() {
             return Err(Refusal::invalid("action", "Send one file per upload."));
         }
@@ -138,10 +149,10 @@ pub(super) fn add(front: &Front, call: &Call, writes: &mut Writes) -> Result<Val
         if bytes.is_empty() || bytes.len() > CHUNK || total > MAX_FILE || offset + bytes.len() as u64 > total {
             return Err(Refusal::invalid("size", "Send up to 2 MiB per chunk, up to 1 GiB per file."));
         }
-        (bytes, offset, total, kind_of(name))
+        (bytes, offset, total, kind_of(name), Origin::Upload)
     } else {
-        let (text, kind) = match (call.text("text"), url) {
-            (Some(t), None) if !t.trim().is_empty() => (t, "text"),
+        let (text, kind, origin) = match (call.text("text"), url) {
+            (Some(t), None) if !t.trim().is_empty() => (t, "text", Origin::Note),
             (None, Some(u))
                 if u.len() <= 8192
                     && !u.chars().any(|c| c.is_whitespace() || c.is_control())
@@ -149,14 +160,14 @@ pub(super) fn add(front: &Front, call: &Call, writes: &mut Writes) -> Result<Val
                         .or_else(|| u.strip_prefix("http://"))
                         .is_some_and(|s| !s.starts_with('/') && !s.is_empty()) =>
             {
-                (u, "link")
+                (u, "link", Origin::Link)
             }
             _ => return Err(Refusal::invalid("text", "Give some text or one HTTP or HTTPS address.")),
         };
         if text.len() > CHUNK {
             return Err(Refusal::invalid("text", "Upload text over 2 MiB as a file."));
         }
-        (text.as_bytes().to_vec(), 0, text.len() as u64, kind)
+        (text.as_bytes().to_vec(), 0, text.len() as u64, kind, origin)
     };
     let dir = folder(front);
     fs::create_dir_all(&dir).map_err(Refusal::internal)?;
@@ -243,6 +254,7 @@ pub(super) fn add(front: &Front, call: &Call, writes: &mut Writes) -> Result<Val
         id: row.id,
         name: row.name,
         kind: kind.into(),
+        origin: Some(origin),
         size: total,
         created_ms: call.now_ms,
         status: "saved".into(),

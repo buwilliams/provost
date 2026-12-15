@@ -1,4 +1,4 @@
-//! The Sources drawer shares the HUD's ?sources= links. Keep the draft,
+//! The Product Sources tab and the HUD's ?sources= links. Keep the draft,
 //! selection and local file handles here. Saved Sources, proposals, citations
 //! and all authority over what can change belong to the kernel.
 mod review;
@@ -8,12 +8,15 @@ use super::{Ask, Bit, Cx, Effect, Field, Item, Letter, LetterAct, Page, Press, S
 use crate::client::Refusal;
 use crate::input::TextBox;
 use crate::json::J;
-use crate::place::{Place, with_query};
+use crate::place::{Place, RouteName, with_query};
 use crate::words::format::stamp_of;
 use serde_json::{Value, json};
 use transfers::{Download, Upload};
 
 fn address(place: &Place, tab: &str) -> String {
+    if place.name == RouteName::Product {
+        return with_query(&place.address, &[("tab", Some("sources".into())), ("sources", Some(tab.to_owned())), ("at", None)]);
+    }
     with_query(&place.address, &[("sources", Some(tab.to_owned())), ("at", None)])
 }
 
@@ -47,7 +50,12 @@ fn text_lines(text: &str) -> Vec<Vec<Bit>> {
 pub(super) fn shortcut(screen: Screen, cx: &Cx) -> Screen {
     let count = cx.data.at("page").i("source_count");
     let label = if count > 0 { format!("Sources {count}") } else { "Sources".into() };
-    let act = LetterAct::new(Letter::S, label, Press::go("Sources", address(cx.place, if locked(cx) { "here" } else { "add" })));
+    let href = if cx.place.name == RouteName::Product {
+        with_query(&cx.place.address, &[("tab", Some("sources".into())), ("at", None)])
+    } else {
+        address(cx.place, if locked(cx) { "here" } else { "add" })
+    };
+    let act = LetterAct::new(Letter::S, label, Press::go("Sources", href));
     if screen.acts.iter().filter(|a| a.summary.is_none()).count() >= 4 { screen.act(act.summary("Add or review")) } else { screen.act(act) }
 }
 
@@ -58,6 +66,7 @@ struct Sources {
     urls: TextBox,
     guidance: TextBox,
     filter: TextBox,
+    order: usize,
     destination: TextBox,
     locator: TextBox,
     quote: TextBox,
@@ -95,6 +104,7 @@ pub(super) fn page() -> Box<dyn Page> {
 }
 
 const RELATIONS: [&str; 5] = ["observation", "request", "inference", "decision", "evidence"];
+const ORDERS: [&str; 5] = ["Newest first", "Oldest first", "Name", "Type", "Largest first"];
 
 fn records<'a>(cx: &'a Cx, kind: &str) -> &'a [Value] {
     cx.data.at("sources").list(kind)
@@ -106,10 +116,22 @@ fn record<'a>(cx: &'a Cx, id: &str) -> Option<&'a Value> {
 }
 
 fn title(source: &Value) -> String {
-    match source.s("name") {
-        "Note.txt" | "Web reference" if !source.s("preview").is_empty() => source.s("preview").split_whitespace().collect::<Vec<_>>().join(" "),
-        name => name.to_owned(),
+    if let Some(url) = source.text("url") {
+        return url.to_owned();
     }
+    if source.s("name") == "Note.txt" && source.s("origin") != "upload" {
+        for line in source.s("preview").lines() {
+            let words = line.strip_prefix("Line ").and_then(|row| row.split_once(" | ")).map_or(line, |(_, text)| text);
+            if !words.trim().is_empty() {
+                return words.split_whitespace().collect::<Vec<_>>().join(" ");
+            }
+        }
+    }
+    source.s("name").to_owned()
+}
+
+fn source_type(source: &Value) -> &str {
+    if source.s("origin") == "note" || (!source.has("origin") && source.s("name") == "Note.txt") { "note" } else { source.s("kind") }
 }
 
 fn has_source(plan: &Value, id: &str) -> bool {
@@ -143,8 +165,11 @@ impl Sources {
     fn matches(&self, record: &Value) -> bool {
         let term = self.filter.text().trim().to_lowercase();
         term.is_empty()
-            || ["id", "name", "kind", "preview", "summary", "status"].iter().any(|field| record.s(field).to_lowercase().contains(&term))
-            || record.list("links").iter().any(|link| link.s("name").to_lowercase().contains(&term))
+            || ["id", "name", "kind", "origin", "preview", "summary", "status", "url"].iter().any(|field| record.s(field).to_lowercase().contains(&term))
+            || record.list("questions").iter().any(|q| q.as_str().is_some_and(|q| q.to_lowercase().contains(&term)))
+            || record.list("links").iter().any(|link| {
+                ["name", "thing", "relation"].iter().any(|field| link.s(field).to_lowercase().contains(&term))
+            })
     }
 
     fn filtered(&self, mut screen: Screen) -> Screen {
@@ -165,13 +190,16 @@ impl Sources {
             Field::new("Files · one path per line", "files").hint("Local paths to documents, video, audio, images or text"),
             Field::new("Links · one URL per line", "urls").hint("One http or https address per line"),
         ];
-        let mut items = vec![
-            Item::new("Organize with Agent · uses credits").act("organize"),
-            Item::new("Save only").act("save"),
+        let files = first_line(&self.files).is_some();
+        let mut items = vec![Item::new("Organize with Agent · uses credits").act("organize")];
+        if !files {
+            items.push(Item::new("Save only").act("save"));
+        }
+        items.extend([
             Item::new(format!("Select saved Sources ({})", self.selected.len())).sub("select"),
             Item::new(format!("{browse} ({saved})")).sub("library"),
             Item::new(format!("Plans ({})", plans.len())).note(format!("{ready} to review")).sub("plans"),
-        ];
+        ]);
         if cx.place.product.is_some() && !all {
             items.push(Item::new("All Sources").act("all"));
         }
@@ -182,27 +210,59 @@ impl Sources {
         if let Some(notice) = &self.notice {
             screen = screen.say(notice);
         }
-        screen.say("Give Provost what you know. The Agent proposes the work and how to show you got what you wanted.")
+        if files {
+            screen.say("Provost saves files and sends readable content to the default agent to organize. This can use credits.")
+        } else {
+            screen.say("Give Provost what you know. The Agent proposes the work and how to show you got what you wanted.")
+        }
     }
 
     fn library(&self, cx: &Cx, select: bool) -> Screen {
-        let items: Vec<Item> = records(cx, "sources")
-            .iter()
-            .filter(|s| self.matches(s))
+        let sources = records(cx, "sources");
+        let mut rows = sources.iter().filter(|s| self.matches(s)).collect::<Vec<_>>();
+        match self.order {
+            1 => {
+                // The library supplies the last upload first, even when two share a timestamp.
+                rows.reverse();
+                rows.sort_by_key(|s| s.i("created_ms"));
+            }
+            2 => rows.sort_by_cached_key(|s| title(s).to_lowercase()),
+            3 => rows.sort_by_cached_key(|s| (source_type(s), title(s).to_lowercase())),
+            4 => rows.sort_by_key(|s| std::cmp::Reverse(s.i("size"))),
+            _ => rows.sort_by_key(|s| std::cmp::Reverse(s.i("created_ms"))),
+        }
+        let items: Vec<Item> = rows
+            .into_iter()
             .map(|source| {
                 let id = source.s("id");
                 let checked = if self.selected.iter().any(|s| s == id) { "[x]" } else { "[ ]" };
-                let label = format!("{} {}", short(id), title(source));
+                let label = title(source);
                 if select {
                     Item::new(format!("{checked} {label}")).act(format!("toggle:{id}"))
                 } else {
-                    Item::new(label).note(format!("{} · {}", source.s("kind"), source.s("status"))).sub(format!("source:{id}"))
+                    let warning = if source.has("warning") { "! " } else { "" };
+                    let kind = source_type(source);
+                    let when = stamp_of(source.i("created_ms"), cx.zone);
+                    Item::new(format!("{warning}{label}"))
+                        .note(format!("{kind} · {when}"))
+                        .under(format!("{} · {} bytes · Linked work ({})", source.s("status"), source.i("size"), source.list("links").len()))
+                        .sub(format!("source:{id}"))
                 }
             })
             .collect();
         let empty = items.is_empty();
-        let mut screen = self.filtered(Screen::items(if select { "Select Sources" } else { "Library" }, items));
-        if records(cx, "sources").is_empty() {
+        let name = if select {
+            "Select Sources"
+        } else if self.include_all || cx.place.q("sources") == Some("all") {
+            "All Sources"
+        } else if cx.place.name == RouteName::Product {
+            "Product Sources"
+        } else {
+            "Library"
+        };
+        let summary = format!("{} · {} of {}", ORDERS[self.order], items.len(), sources.len());
+        let mut screen = self.filtered(Screen::items(name, items)).act(LetterAct::new(Letter::S, "Sort", Press::sub("Sort", "sort")).summary(summary));
+        if sources.is_empty() {
             screen = screen.say("No Sources saved here yet.");
         } else if empty {
             screen = screen.say("No matching Sources.");
@@ -210,11 +270,16 @@ impl Sources {
         if select {
             screen.say(format!("{} selected · choose to toggle · Esc to keep", self.selected.len())).flowing()
         } else {
-            screen.act(LetterAct::new(Letter::A, "Add", Press::sub("Add Sources", "add").off(locked(cx)))).act(LetterAct::new(
-                Letter::R,
-                "Plans",
-                Press::sub("Plans", "plans"),
-            ))
+            screen = screen
+                .act(LetterAct::new(Letter::A, "Add", Press::sub("Add Sources", "add").off(locked(cx))))
+                .act(LetterAct::new(Letter::R, "Plans", Press::sub("Plans", "plans")));
+            if cx.place.name == RouteName::Product
+                && let Some(product) = &cx.place.product
+            {
+                let href = super::configure::tab_href(product, "documents", cx.place.line);
+                screen = screen.act(LetterAct::new(Letter::D, "Documents", Press::go("Documents and specs", href)));
+            }
+            screen
         }
     }
 
@@ -224,7 +289,7 @@ impl Sources {
         let mut lines = vec![
             vec![bold(source.s("name"))],
             vec![muted(id)],
-            vec![t(format!("{} · {} bytes · {}", source.s("kind"), source.i("size"), source.s("status")))],
+            vec![t(format!("{} · {} bytes · {}", source_type(source), source.i("size"), source.s("status")))],
             vec![muted(stamp_of(source.i("created_ms"), cx.zone))],
         ];
         if let Some(warning) = source.text("warning") {
@@ -289,7 +354,7 @@ impl Sources {
         if let Some(busy) = &self.busy {
             return Some(Screen::menu("Sources", vec![]).say(busy).say("Stay here until this finishes."));
         }
-        let home = cx.place.q("sources").unwrap_or("add");
+        let home = cx.place.q("sources").unwrap_or("here");
         let sub = if sub.is_empty() { home } else { sub };
         let (what, id) = match sub.split_once(':') {
             Some(pair) => pair,
@@ -303,6 +368,14 @@ impl Sources {
             "select" => self.library(cx, true),
             "plans" => self.filtered(review::plans(records(cx, "plans").iter().filter(|p| self.matches(p)), cx.zone)),
             "filter" => Screen::field("Filter", Field::new("Find Sources or plans", "filter").hint("Empty for all"), "filtered"),
+            "sort" => Screen::menu(
+                "Sort Sources",
+                ORDERS
+                    .iter()
+                    .enumerate()
+                    .map(|(i, label)| Item::new(*label).note(if self.order == i { "selected" } else { "" }).act(format!("order:{i}")))
+                    .collect(),
+            ),
             "source" => self.source(cx, record(cx, id)?),
             "original" => self.original(cx, record(cx, id)?),
             "excerpt" => {
@@ -398,6 +471,10 @@ impl Sources {
         let (action, id) = act.split_once(':').unwrap_or((act, ""));
         Ok(match action {
             "filtered" => vec![Effect::Back],
+            "order" => {
+                self.order = id.parse::<usize>().ok().filter(|i| *i < ORDERS.len()).unwrap_or_default();
+                vec![Effect::Back]
+            }
             "all" => {
                 // Widen the library without leaving this draft or losing its selection.
                 self.include_all = true;
@@ -410,12 +487,12 @@ impl Sources {
                         .iter()
                         .map(|input| input.text().lines().filter(|line| !line.trim().is_empty()).count())
                         .sum::<usize>();
-                self.organize = action == "organize";
+                self.organize = action == "organize" || first_line(&self.files).is_some();
                 if new_count == 0 && (!self.organize || self.selected.is_empty()) {
                     return Err("Give Provost a note, a file path or a link, or select saved Sources to organize.".into());
                 }
                 if self.organize && self.selected.len() + new_count > 40 {
-                    return Err("Organize up to 40 Sources at a time. You can save the rest first.".into());
+                    return Err("Organize up to 40 Sources at a time. Split larger batches.".into());
                 }
                 self.next(cx.place)?
             }

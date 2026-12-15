@@ -44,7 +44,7 @@ You should see `Finished` from the first (a first build takes a few minutes) and
 
 ## 4. Before the person starts it: one question
 
-Before handing over, explain that they can start with their material or an existing repository. Saving Sources is local. Organizing uses the default agent and may cost money. Direct Product creation can start paid work immediately. They can set a spending limit before starting.
+Before handing over, explain that they can start with their material or an existing repository. Provost saves files locally and automatically asks the default agent to organize them. This may cost money. Direct Product creation can start paid work immediately. They can set a spending limit before starting.
 
 **“What would you like to accomplish, and what do you already have that could help Provost understand it?”**
 
@@ -77,10 +77,12 @@ Tell them these, in a few lines. Every one is a key on the screen in front of th
 
 ### Working with Sources
 
-Open **Sources** from Products or from a Product, Outcome, Release, Feature or Task. Starting from a record gives the Agent that context. Starting from Products lets it group material across Products.
+On **Products**, start below the list in Chrome or press **s** in the terminal. The installation’s default agent can group material across Products before you choose one. Open **Sources** on a Product, Outcome, Release, Feature or Task to give the Agent that context instead.
 
-1. In Chrome, paste your goal, drop files, add web references or record audio. Recording needs browser permission and localhost or HTTPS. In the terminal press **s**, then **1** for notes, **2** for local file paths or **3** for links. You can mix inputs. A link keeps the address. Paste the contents to have the Agent read them.
-2. Save for later or choose **Organize with Agent**. Originals are saved first. The Agent receives selected readings, available visual samples and relevant existing work. Provider charges can apply even when work is paused. Check [media support and transcription](docs/sources-media.md) if a reading is incomplete.
+On a Product, the **Sources** tab keeps three views together. **Originals** lists notes, prompts, links, uploads and recordings. Filter by type or status, search for a name or linked work, and select a column heading to sort. **Documents and specs** lets you read or edit the current revision. **Proposals** shows what the Agent suggested and which proposals you applied or dismissed. In the terminal press **s** on a Product, then **a** to add, **f** to filter, **s** to sort, **d** for documents or **r** for proposals.
+
+1. In Chrome, paste your goal, drop files on the Sources tab or page, add web references or record audio. Recording needs browser permission and localhost or HTTPS. In the terminal press **s**, then **1** for notes, **2** for local file paths or **3** for links. You can mix inputs. A link keeps the address. Paste the contents to have the Agent read them.
+2. Adding files or finishing a recording saves the originals and automatically sends available readings, visual samples and relevant work context to the default agent. In the terminal this happens when you submit the file paths. For notes and links alone, choose **Save only** or **Organize with Agent**. Provider charges can apply even when work is paused. Check [media support and transcription](docs/sources-media.md) if a reading is incomplete.
 3. Review the proposed work, questions and citations. Follow a citation to check the original. A quote matches the extracted text, which can contain transcription errors. Tell the Agent what to revise and organize again, or dismiss a proposal and keep its Sources.
 4. **Apply** approves one Product's proposed changes. Work, specifications, cited excerpts and notes enter its history and can travel with its record. An existing target receives context and keeps its current specification. A new Product starts paused. An existing Product keeps its controls and eligible work may start immediately. If work has changed since review, revise the proposal first.
 5. Follow a link to the work. **Tasks** shows what happens next. **Needs you** shows where you need to act. Open an Outcome for the latest acceptance evidence. A Source labeled **evidence** still requires verification. Approval grants no new permission to publish.

@@ -130,7 +130,7 @@ function frameHolds(address: string, product: boolean): void {
   expect(document.querySelectorAll("#where nav.crumbs a").length, "the breadcrumb" + at).toBeGreaterThanOrEqual(1);
   expect(clean(document.querySelector("#where nav.crumbs a")?.textContent), "the breadcrumb starts at Products" + at).toBe("Products");
   expect(document.querySelector("#rail")).toBeNull();
-  expect(document.querySelectorAll(".productnav .destination").length,at).toBe(product?9:0);
+  expect(document.querySelectorAll(".productnav .destination").length,at).toBe(product?10:0);
   expect(document.querySelectorAll(".productnav [aria-current]").length,at).toBe(product?1:0);
   expect(document.querySelector("#talk .lvb"), "the About drop-down" + at).not.toBeNull();
   expect(document.querySelector("#talk textarea"), "the many-line box" + at).not.toBeNull();
@@ -179,7 +179,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
   it("draws every address a link leads to, starting at the glance, with the frame holding at each", async () => {
     // Keep old report bookmarks readable.
     const queue = ["/","/p/lantern/report","/p/quill/report"];
-    const visits = { page: 0, add: 0, here: 0, all: 0 };
+    const visits = { page: 0, add: 0, here: 0, all: 0, docs: 0, plans: 0 };
     while (queue.length > 0) {
       const address = queue.shift()!;
       if (seen.has(address)) continue;
@@ -230,6 +230,9 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     }
     const addresses = [...seen.keys()];
     expect(addresses).toContain("/?sources=all");
+    for (const suffix of ["", "&sources=docs", "&sources=plans", "&sources=add"]) {
+      expect(addresses).toContain("/p/lantern?tab=sources" + suffix);
+    }
     for (const route of ["product", "outcome", "release", "feature", "task"]) {
       for (const view of ["add", "here", "all"]) {
         expect(addresses.some(href => seen.get(href) === route && href.includes("sources=" + view)), route + " " + view).toBe(true);

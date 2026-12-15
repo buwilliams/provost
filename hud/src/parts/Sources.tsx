@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { change, read } from "../api";
 import type { Place } from "../api";
 import type { PageProps } from "../frame/page";
+import { SourceDrop, useSourceDropHold } from "../frame/Drafts";
 import { go } from "../router";
-import { saveSource, sourceContext, sourceHref } from "./sourceData";
+import { maxBatch, maxFile, saveSource, sourceContext, sourceHref } from "./sourceData";
 import type { Library, Pending, Proposal, Source, Suggestions } from "./sourceData";
 import { SourceComposer } from "./SourceComposer";
-import { ProposalReview, SourceDetail, SourceLibrary } from "./SourceReview";
+import { Originals, Proposals, SourceDocuments } from "./SourceTables";
+import { ProposalReview, SourceDetail } from "./SourceReview";
 import "./sources.css";
 
 function message(error: unknown) {
@@ -27,10 +29,12 @@ export function Sources({ data, route, again }: PageProps<Place>) {
   const locked = data.frame.banner?.record.read_only ?? false;
   const count = data.page.source_count;
   const query = new URLSearchParams(address.split("?")[1]);
-  const view = query.get("sources") ?? (global ? "add" : "");
+  const product = data.stop === "product";
+  const view = query.get("sources") ?? (global ? "add" : product ? "here" : "");
+  const documents = product && view === "docs";
   const list = global ? "all" : "here";
   const composer = view === "add" && !locked;
-  const display = !!view && !composer;
+  const display = !!view && !composer && !documents;
   const id = view.startsWith("SRC-") ? view : undefined;
   const plan = view.startsWith("PLN-") ? view : undefined;
   const href = (key: string) => sourceHref(address, key);
@@ -47,7 +51,13 @@ export function Sources({ data, route, again }: PageProps<Place>) {
   const retry = useRef<{ request: string; key: string } | undefined>(undefined);
   const here = useRef(true);
   const panel = useRef<HTMLElement>(null);
+  const drop = useContext(SourceDrop);
+  const [skipped, setSkipped] = useState("");
+  const [drag, setDrag] = useState(false);
+  const [transfer, setTransfer] = useState<{ files: Pending[]; ids: string[] }>();
+  const picker = useRef<HTMLInputElement>(null);
   const busy = !!progress;
+  useSourceDropHold(busy || !!transfer);
   const library = loaded?.view === view ? loaded.library : undefined;
   const source = library?.sources.find(row => row.id === id);
   const proposal = library?.plans.find(row => row.id === plan);
@@ -70,6 +80,13 @@ export function Sources({ data, route, again }: PageProps<Place>) {
     );
     return () => { live = false; };
   }, [view, reload, count]);
+
+  // The shared tab may receive a drop before this Product has opened.
+  useEffect(() => {
+    if (!drop?.files.length || drop.address !== address) return;
+    drop.take("", []);
+    if (!locked && !drop.holds.size) upload(drop.files);
+  }, [drop?.files, address]);
 
   async function run(label: string, task: () => Promise<string | Notice>) {
     let moved = false;
@@ -95,7 +112,7 @@ export function Sources({ data, route, again }: PageProps<Place>) {
     }
   }
 
-  async function organize(ids: string[], prior?: Proposal, text?: string) {
+  async function organize(ids: string[], prior?: Proposal, text?: string, files = false) {
     setProgress("The Agent is organizing your Sources. This can take a few minutes…");
     // A saved proposal carries its own Product and variation, even when reached
     // from the full library on a different Product's page.
@@ -108,9 +125,45 @@ export function Sources({ data, route, again }: PageProps<Place>) {
     if (first && here.current) {
       setBatch(rows => prior && rows.some(row => row.id === prior.id)
         ? rows.flatMap(row => row.id === prior.id ? result.plans : [row]) : result.plans);
-      if (!prior) setSelected([]);
+      if (!prior && !files) setSelected([]);
     }
     return { view: first?.id ?? view, text: result.message || (first ? "Review the proposed work before applying it." : "No changes proposed.") };
+  }
+
+  // Only the newly dropped files go automatically. A draft and a prior selection
+  // stay private until the owner submits them. Retain receipts across retries.
+  function upload(files: File[]) {
+    if (!files.length || locked) return;
+    const valid: File[] = [], skipped: File[] = [];
+    for (const file of files) (file.size && file.size <= maxFile ? valid : skipped).push(file);
+    if (skipped.length) {
+      setSkipped("Choose nonempty files up to 1 GB. Skipped " + skipped.map(f => f.name).join(", ") + ".");
+    } else setSkipped("");
+    if (!valid.length) return;
+    const work = { files: valid.map(file => ({ file, name: file.name })), ids: [] };
+    setTransfer(work);
+    sendFiles(work);
+  }
+
+  function sendFiles(work: { files: Pending[]; ids: string[] }) {
+    void run("Saving files…", async () => {
+      while (work.files.length) {
+        const saved = await saveSource(work.files[0]!, context, setProgress);
+        work.ids.push(saved.id);
+        work.files.shift();
+      }
+      let result: Notice | undefined;
+      while (work.ids.length) {
+        try {
+          result = await organize(work.ids.slice(0, maxBatch), undefined, undefined, true);
+        } catch (error) {
+          throw new Error("Files saved. " + message(error));
+        }
+        work.ids.splice(0, maxBatch);
+      }
+      setTransfer(undefined);
+      return result!;
+    });
   }
 
   function save(items: Pending[], ask: boolean) {
@@ -139,30 +192,65 @@ export function Sources({ data, route, again }: PageProps<Place>) {
 
   const actions = library && { library, address, zone: data.frame.zone, run, locked, busy };
   const name = "Sources" + (count ? " (" + count + ")" : "");
+  const title = composer ? "Add Sources" : id ? "Source" : plan ? "Review proposal" : view === "all" ? "All Sources" : name;
+  const home = product && (view === "here" || view === "plans" || documents);
+  const add = selected.length ? "Use selected (" + selected.length + ") →" : "+ Add Sources";
+  const canDrop = product && !locked && !composer && !busy && !transfer && !query.has("doc");
+  const pendingPlans = home && library?.plans.filter(p => p.status === "proposed").length;
   return (
-    <section class={"sources" + (view ? " srcOpen" : "")} ref={panel} aria-label="Sources">
-      <div class="srcActions srcTop">
-        {composer && global ? (
+    <section class={"sources" + (product ? " srcPage" : view ? " srcOpen" : "") + (drag ? " srcDrag" : "")}
+      ref={panel} aria-label="Sources"
+      onDragOver={e => {
+        if (!e.dataTransfer?.types.includes("Files")) return;
+        e.preventDefault();
+        if (!composer) e.dataTransfer.dropEffect = canDrop ? "copy" : "none";
+        if (canDrop) setDrag(true);
+      }}
+      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
+      onDrop={e => {
+        e.preventDefault();
+        setDrag(false);
+        if (canDrop && e.dataTransfer) upload(Array.from(e.dataTransfer.files));
+      }}>
+      <div class={product ? "overviewHead" : "srcActions srcTop"}>
+        {product ? <h1>{home ? "Sources" : title}</h1> : composer && global ? (
           <h2>{first ? "What do you want to accomplish?" : "Give the Agent your Sources"}</h2>
-        ) : view ? (
-          <h2>{composer ? "Add Sources" : id ? "Source" : plan ? "Review proposal" : view === "all" ? "All Sources" : name}</h2>
-        ) : <a class="srcEntry" href={href(list)}>{name} <span aria-hidden="true">›</span></a>}
-        <div class="srcActions srcEnd">
+        ) : view ? <h2>{title}</h2>
+          : <a class="srcEntry" href={href(list)}>{name} <span aria-hidden="true">›</span></a>}
+        <div class={product ? "tools" : "srcActions srcEnd"}>
           {!busy && <>
-            {view !== list && view && <a href={href(list)}>{global ? "Browse " + name : "Sources here"}</a>}
-            {!global && display && view !== "all" && <a href={href("all")}>All Sources</a>}
-            {!composer && !locked && (!display || id || plan) && <a href={href(global ? "" : "add")}>+ Add Sources{selected.length ? " (" + selected.length + ")" : ""}</a>}
-            {view && !global && <a href={href("")}>Close</a>}
+            {view !== list && view && !home && <a href={href(list)}>{global ? "Browse " + name : "Sources here"}</a>}
+            {!global && display && view !== "all" && !plan && !id && <a href={href("all")}>All Sources</a>}
+            {!composer && !locked && <a class={product ? "btn sm srcMain" : ""} href={href(global ? "" : "add")}>{add}</a>}
+            {view && !global && !product && <a href={href("")}>Close</a>}
           </>}
         </div>
       </div>
+      {home && <nav class="srcViews" aria-label="Source views">
+        <a href={href("here")} aria-current={view === "here" ? "page" : undefined}>Originals</a>
+        <a href={href("docs")} aria-current={documents ? "page" : undefined}>Documents and specs</a>
+        <a href={href("plans")} aria-current={view === "plans" ? "page" : undefined}>Proposals{pendingPlans ? " (" + pendingPlans + " for review)" : ""}</a>
+      </nav>}
+      {canDrop && view === "here" && <div class="srcDrop">
+        <input type="file" multiple hidden ref={picker} aria-label="Upload Sources"
+          onChange={e => { upload(Array.from(e.currentTarget.files ?? [])); e.currentTarget.value = ""; }} />
+        <button class="srcTool" onClick={() => picker.current?.click()}>Choose files</button>
+        <span>or drop them here</span>
+        <span class="srcMuted">The Agent receives file readings, previews and Product context automatically. This can use credits.</span>
+      </div>}
+      {documents && <SourceDocuments data={data} line={route.line} address={address} selected={query.get("doc")} />}
       {composer && first && <p class="srcIntro">Give Provost everything you know. The Agent will organize the work and propose how to show you got what you wanted.</p>}
       {composer &&
-        <SourceComposer first={first} selected={selected} remove={remove} pending={pending} queue={setPending} busy={busy} save={save}
+        <SourceComposer global={global} first={first} selected={selected} remove={remove} pending={pending} queue={setPending} busy={busy || !!transfer} save={save} upload={upload}
           words={words} setWords={setWords} />}
       {progress && <p class="srcNotice" role="status">{progress}</p>}
       {status?.view === view && <p class="srcNotice" role="status">{status.text}</p>}
+      {skipped && <p role="alert" class="srcWarning">{skipped}</p>}
       {error && <p role="alert" class="err">{error}</p>}
+      {transfer && !busy && <div class="srcActions">
+        <button class="btn sm" onClick={() => sendFiles(transfer)}>Retry {transfer.files.length ? "upload" : "organization"}</button>
+        <button class="srcTool" onClick={() => { setTransfer(undefined); setError(""); }}>Dismiss</button>
+      </div>}
       {display && <>
         {!library && (loaded?.view === view && loaded.failure
           ? <p class="err" role="alert">{loaded.failure} <button class="btn" onClick={() => setReload(n => n + 1)}>Try again</button></p>
@@ -181,7 +269,14 @@ export function Sources({ data, route, again }: PageProps<Place>) {
               setWords={words => setFeedback(all => ({ ...all, [plan]: words }))}
               revise={(prior, text) => run("Revising proposal…", () => organize(prior.ids, prior, text))} />
           </> : <p role="alert">Proposal unavailable.</p>
-          : <SourceLibrary {...actions} selected={selected} toggle={toggle} />
+          : view === "plans" ? <Proposals rows={actions.library.plans} address={address} zone={actions.zone} />
+          : <>
+            <Originals rows={actions.library.sources} address={address} zone={actions.zone} locked={locked} selected={selected} toggle={toggle} />
+            {!home && actions.library.plans.length > 0 && <>
+              <h3>Proposals</h3>
+              <Proposals rows={actions.library.plans} address={address} zone={actions.zone} />
+            </>}
+          </>
         )}
       </>}
     </section>

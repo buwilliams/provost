@@ -13,8 +13,8 @@ fn from_local_sources_through_owner_review_to_a_verified_feature() {
     let client =
         provost_tui::client::Client::keeping(&scratch.origin(), &scratch.path().join("provost/tui-session")).unwrap();
     client.sign_in("a made-up password").unwrap();
-    let owner = |args: &[&str]| -> Value {
-        let out = std::process::Command::new(PROVOST)
+    let invoke = |args: &[&str]| {
+        std::process::Command::new(PROVOST)
             .args(args)
             .env_remove("PROVOST_TOKEN")
             .env("XDG_STATE_HOME", scratch.path())
@@ -22,18 +22,26 @@ fn from_local_sources_through_owner_review_to_a_verified_feature() {
             .env("PROVOST_HOME", scratch.home())
             .env("PROVOST_AGENT", &fake)
             .output()
-            .unwrap();
+            .unwrap()
+    };
+    let owner = |args: &[&str]| -> Value {
+        let out = invoke(args);
         assert!(out.status.success(), "{args:?} {}", text(&out.stderr));
         serde_json::from_slice(&out.stdout).unwrap()
     };
     let path = scratch.path().join("research.md");
-    std::fs::write(&path, "Find a book by title\nOther private background\n").unwrap();
-    let saved = owner(&["source", "--path", path.to_str().unwrap()]);
+    let mut contents = String::from("Find a book by title\nOther private background\n");
+    contents.push_str(&" ".repeat(2 * 1024 * 1024));
+    std::fs::write(&path, &contents).unwrap();
+    let saved = owner(&["source", "--path", path.to_str().unwrap(), "--text", "fake: work"]);
     let id = saved["source"]["id"].as_str().unwrap();
+    assert_eq!(saved["source"]["size"], contents.len());
+    assert!(saved["message"].as_str().unwrap().contains("Review the proposed catalog."));
     let reading = owner(&["sources", "--id", id]);
     assert!(reading["sources"][0]["text"].as_str().unwrap().contains("Line 1 | Find a book"));
-    let plan = owner(&["source", "--action", "organize", "--ids", &json!([id]).to_string(), "--text", "fake: work"]);
-    let proposal = &plan["plans"][0];
+    assert_eq!(reading["plans"].as_array().unwrap().len(), 1);
+    let proposal = &saved["plans"][0];
+    assert_eq!(proposal["ids"], json!([id]));
     assert_eq!(proposal["status"], "proposed");
     assert_eq!(proposal["items"][0]["citations"][0]["quote"], "Find a book");
     assert_eq!(scratch.read(&cookie, "/api/place")["page"]["products"], json!([]));
@@ -47,6 +55,37 @@ fn from_local_sources_through_owner_review_to_a_verified_feature() {
     );
     let feature = "/api/place?product=source-project&thing=FEA-1";
     assert_eq!(scratch.read(&cookie, feature)["page"]["source_count"], 1);
+    // A plain file upload also asks the Agent, carrying the current work into both requests.
+    let feedback = scratch.path().join("feedback.md");
+    std::fs::write(&feedback, "Support partial titles.").unwrap();
+    let scoped = owner(&[
+        "source",
+        "--path",
+        feedback.to_str().unwrap(),
+        "--product",
+        "source-project",
+        "--thing",
+        "FEA-1",
+        "--line",
+        "1",
+    ]);
+    assert_eq!(scoped["source"]["scope"], json!({"product":"source-project","thing":"FEA-1","line":1}));
+    assert_eq!(scoped["plans"][0]["product"], "source-project");
+    assert_eq!(scoped["plans"][0]["focus"], "FEA-1");
+    assert_eq!(scoped["plans"][0]["line"], 1);
+    assert_eq!(scoped["plans"][0]["items"][0]["target"], "FEA-1");
+
+    // With no Product supplied the stand-in proposes the same name again.
+    // That proposal is rejected, but the owner can recover the original by ID.
+    let rejected = invoke(&["source", "--path", feedback.to_str().unwrap()]);
+    assert!(!rejected.status.success());
+    let error = text(&rejected.stderr);
+    assert!(error.contains("was saved. Could not organize"), "{error}");
+    let retained = error.split_whitespace().find(|word| word.starts_with("SRC-")).unwrap();
+    let original = owner(&["sources", "--id", retained]);
+    assert_eq!(original["sources"][0]["id"], retained);
+    assert_ne!(retained, scoped["source"]["id"]);
+    assert!(original["plans"].as_array().unwrap().is_empty());
     scratch.his_ok(&cookie, "/api/limit", json!({"machine":"here","memory_floor_mb":1,"disk_floor_mb":1}));
     scratch.his_ok(&cookie, "/api/resume", json!({"product":"source-project"}));
     let began = Instant::now();

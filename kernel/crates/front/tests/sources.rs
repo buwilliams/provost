@@ -72,6 +72,35 @@ fn note(w: &World) -> Value {
 }
 
 #[test]
+fn source_origin_distinguishes_identical_text_and_preserves_legacy_rows() {
+    let w = world();
+    let note = w.owner("source", json!({"action":"add","text":"abc"})).unwrap();
+    let upload =
+        w.owner("source", json!({"action":"upload","name":"Note.txt","offset":0,"size":3,"data":"YWJj"})).unwrap();
+    let link = w.owner("source", json!({"action":"add","url":"https://example.org/"})).unwrap();
+    let library = w.owner("sources", json!({})).unwrap();
+    for (saved, origin) in [(&note, "note"), (&upload, "upload"), (&link, "link")] {
+        let row = &saved["source"];
+        assert_eq!(row["origin"], origin);
+        assert!(library["sources"].as_array().unwrap().contains(row));
+        if origin != "link" {
+            assert_eq!(row["name"], "Note.txt");
+            assert_eq!(row["kind"], "text");
+            assert_eq!(row["preview"], "abc");
+        }
+    }
+
+    let mut legacy = upload["source"].clone();
+    legacy.as_object_mut().unwrap().remove("origin");
+    let id = legacy["id"].as_str().unwrap();
+    w.front.own().save_sources(&[(id.into(), "source".into(), legacy.to_string())]).unwrap();
+    let detail = w.owner("sources", json!({"id":id})).unwrap();
+    assert!(detail["sources"][0].get("origin").is_none());
+    assert_eq!(detail["sources"][0]["text"], "abc");
+    assert_eq!(w.by(&w.agent(&w.product("Rail")), "sources", json!({"id":id})).unwrap_err().code, Code::NotAllowed);
+}
+
+#[test]
 fn originals_are_exact_resumable_and_private_across_restarts() {
     let w = world();
     let first = json!({"action":"upload","name":"guide.pdf","offset":0,"size":6,"data":"YWJj"});

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { sourceType } from "./SourceTables";
 import { change } from "../api";
 import { stampOf } from "../format";
 import { bytes, relations, seekTo, sourceHref, sourceTitle } from "./sourceData";
@@ -64,42 +65,6 @@ function Plans({ plans, address, zone }: { plans: Proposal[]; address: string; z
 interface Selection {
   selected: Source[];
   toggle: (source: Source) => void;
-}
-
-export function SourceLibrary({ library, address, zone, selected, toggle, locked }: View & Selection & { locked: boolean }) {
-  const [find, setFind] = useState("");
-  const needle = find.trim().toLowerCase();
-  const sources = library.sources.filter(row =>
-    [row.id, row.name, row.kind, row.preview, row.status, ...row.links.map(link => link.name)]
-      .some(value => value.toLowerCase().includes(needle)));
-  const plans = library.plans.filter(plan => [plan.name, plan.summary, plan.id, plan.status]
-    .some(value => value.toLowerCase().includes(needle)));
-  return <>
-    <div class="srcActions srcFilter">
-      <input type="search" aria-label="Find Sources and proposals" placeholder="Search" value={find}
-        onInput={e => setFind(e.currentTarget.value)} />
-      {!locked && <a class="btn srcEnd" href={sourceHref(address, address.startsWith("/?") ? "" : "add")}>
-        {selected.length ? "Use selected (" + selected.length + ") →" : "+ Add Sources"}
-      </a>}
-    </div>
-    <Plans plans={plans} address={address} zone={zone} />
-    <h3>Saved Sources ({sources.length})</h3>
-    {!sources.length && <p>{needle ? "No matching Sources." : "Saved notes, links and files will appear here."}</p>}
-    <div class="srcList">
-      {sources.map(source => <div key={source.id} class="srcRow">
-        {!locked && <input type="checkbox" aria-label={"Select " + sourceTitle(source)} checked={selected.some(row => row.id === source.id)}
-          onChange={() => toggle(source)} />}
-        <div>
-          <a class="srcName" href={sourceHref(address, source.id)}>{sourceTitle(source)}</a>
-          <span class="srcMuted"> · {title(source.kind)} · {bytes(source.size)} · {stampOf(source.created_ms, zone)}</span>
-          {sourceTitle(source) === source.name && <span class="srcExcerpt">{source.preview}</span>}
-          {source.warning && <p class="srcWarning">{source.warning}</p>}
-          {!!source.links.length && <Links links={source.links} compact />}
-        </div>
-        <span class="srcMuted">{title(source.status)}</span>
-      </div>)}
-    </div>
-  </>;
 }
 
 function LinkSource({ source, run, busy, context, library }: Actions & { source: Source; context: Context }) {
@@ -176,7 +141,7 @@ export function SourceDetail(props: Actions & Selection & { context: Context; so
   return <>
     <h3>{sourceTitle(source)}</h3>
     <div class="srcActions">
-      <span class="srcMuted">{title(source.kind)} · {bytes(source.size)} · {stampOf(source.created_ms, zone)}</span>
+      <span class="srcMuted">{sourceType(source)} · {title(source.status)} · {bytes(source.size)} · {stampOf(source.created_ms, zone)}</span>
       <a href={source.href} download={source.name}>Download original</a>
       {!props.locked && <button type="button" class="btn srcEnd" aria-pressed={checked} onClick={() => toggle(source)}>
         {checked ? "Selected ✓" : "Select for Agent"}

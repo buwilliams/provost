@@ -42,7 +42,7 @@ type At = PlaceAt<"product"> & {
 const PAGE = "product";
 
 /** The tabs of a Product, the first first. */
-const TABS = ["product", "outcomes", "releases", "features", "runs", "deploy", "velocity", "pace", "estimate", "needs", "settings", "vision", "tasks", "delivery", "committed", ...deliveryTabs] as const;
+const TABS = ["product", "sources", "outcomes", "releases", "features", "runs", "deploy", "velocity", "pace", "estimate", "needs", "settings", "vision", "tasks", "delivery", "committed", ...deliveryTabs] as const;
 
 /** What a list's "+ New" needs of the Product it is made in. */
 interface Making {
@@ -150,11 +150,10 @@ function View(props: PageProps<At>) {
     <>
       {isDelivery(tab) && <DeliveryDetail key={page.thing.id + tab} tab={tab} base={base} page={page} frame={frame} line={lineOf(props.route)} again={props.again} address={props.route.address} />}
       {tab === "delivery" && <DeliverySettings key={page.thing.id} page={page} base={base} again={props.again} locked={making.locked} />}
+      {tab === "sources" && <Sources {...props} />}
       {tab === "product" && (
         <>
-          <Overview again={props.again} page={page} frame={frame} line={lineOf(props.route)} measures={props.data.measures}>
-            <Sources {...props} />
-          </Overview>
+          <Overview again={props.again} page={page} frame={frame} line={lineOf(props.route)} measures={props.data.measures} />
           {bringing !== null && (!page.control?.paused || page.work.hold_from_start || bringing.state === "could_not") && (
             <Section page={PAGE} name="bringing" title="Bringing it in" fact={bringWords(bringing.state)} loud={bringing.state === "could_not"}>
               <p class="bringing">

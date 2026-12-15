@@ -10,7 +10,7 @@ import { DeliveryStrip, deliverySummary } from "./Delivery";
 import { withLine, productTab } from "../router";
 import { needsCount, velocityFigure, minutes, estimateWords, standingWords } from "../format";
 
-export function Overview({ frame, page, measures, line, again, children }: { children?: import("preact").ComponentChildren; again: () => void; frame: Frame; page: ProductPage; measures?: Measures; line: number | null }) {
+export function Overview({ frame, page, measures, line, again }: { again: () => void; frame: Frame; page: ProductPage; measures?: Measures; line: number | null }) {
   const [copied, setCopied] = useState("");
   const b = frame.banner;
   if (!b) return null;
@@ -69,7 +69,6 @@ export function Overview({ frame, page, measures, line, again, children }: { chi
       </div>
       {copied && copied !== "Copied" && <textarea aria-label="Copy summary" readOnly value={copied} onFocus={(e) => e.currentTarget.select()} />}
       {page.thing.text && <p class="purpose">{page.thing.text}</p>}
-      {children}
       <WorkStatus base={base} work={page.work} count={count} />
       <div class="scoreboard">
         {totals.map(([title, n, total, verb, parts]) => (

@@ -170,9 +170,9 @@ pub fn run_with_owner(words: &[String], owner: impl FnOnce(&str, &serde_json::Ma
     // inside JSON, nor forward a client path to the kernel or a token queue.
     let mut local = name;
     if name == "source" && let Some(path) = matches.subcommand_matches(name).and_then(|m| m.get_one::<String>("path")) {
-        if std::env::var_os("PROVOST_TOKEN").is_some() || asked.input.keys().any(|k| !matches!(k.as_str(), "product" | "thing" | "line" | "action"))
+        if std::env::var_os("PROVOST_TOKEN").is_some() || asked.input.keys().any(|k| !matches!(k.as_str(), "product" | "thing" | "line" | "action" | "text"))
             || asked.input.get("action").is_some_and(|a| a != "upload") {
-            complain("Choose --path with an owner session and optional --product, --thing or --line.");
+            complain("Choose --path with an owner session and optional --product, --thing, --line or --text.");
             return NOT_DONE;
         }
         local = "source upload";

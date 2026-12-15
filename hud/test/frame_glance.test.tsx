@@ -39,6 +39,13 @@ function quill() {
 }
 
 describe("the glance", () => {
+  it("keeps the Sources composer below the Product list and its page controls", () => {
+    const rows = Array.from({ length: 26 }, (_, i) => productsRow({ id: "reader-" + i, name: "Reader " + i }));
+    render(<View data={glance(rows, 0)} route={parse("/", "")} again={() => {}} />, root);
+    expect(root.querySelector(".rows + .turn + .sources h2")?.textContent).toBe("Give the Agent your Sources");
+    expect(root.querySelectorAll(".project")).toHaveLength(25);
+  });
+
   it("keeps repeated work off Products, even when there is also a spending warning", () => {
     const leaving = (verdict: "nothing_runs" | "runs_within_limits" | "runs_without_limit" | "waits_on_you", over: { unbounded?: boolean; thrashing?: boolean } = {}) => ({ verdict, unbounded: false, thrashing: false, href: "/p/x/leaving", ...over });
     const thimble = (over: object) => productsRow({ id: "thimble", name: "Thimble", href: "/p/thimble", ...over });

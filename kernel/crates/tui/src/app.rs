@@ -157,8 +157,8 @@ pub struct App {
     /// The levels he came by: line 1, and what Esc goes back through.
     stack: Stack,
     shown: Option<Shown>,
-    /// Preserve intent, profile and planning choices while managing profiles from a Product form.
-    making_product: Option<Box<dyn Page>>,
+    /// Keep the exact draft and selection while visiting Agent profiles or Product documents.
+    draft: Option<(Place, Box<dyn Page>)>,
     loading: Option<Loading>,
     /// A read that failed, in the kernel's words.
     failure: Option<String>,
@@ -236,7 +236,7 @@ impl App {
             place: Place::parse("/"),
             stack: Stack::default(),
             shown: None,
-            making_product: None,
+            draft: None,
             loading: None,
             failure: None,
             turn: 0,
@@ -415,7 +415,11 @@ impl App {
         self.turn += 1;
         let turn = self.turn;
         let page = pages::page_for(&place);
-        let asks = page.read(&place);
+        // A Sources draft can be browsing the wider library in a Product's context.
+        let asks = match &self.draft {
+            Some((from, draft)) if nav == Nav::Back && from == &place => draft.read(&place),
+            _ => page.read(&place),
+        };
         self.loading = Some(Loading { turn, place, page: Some(page), nav });
         self.spawn(move |client| Msg::Read { turn, result: App::read_all(client, &asks) });
         self.dirty = true;
@@ -524,16 +528,19 @@ impl App {
         let first = page.is_some();
         let page = match (page, self.shown.take()) {
             (Some(page), before) => {
-                let returning = self.making_product.take();
+                let returning = self.draft.take().filter(|(from, _)| nav == Nav::Back && from == &place);
                 if let Some(mut before) = before {
-                    if place.name == RouteName::Agents && before.place.name == RouteName::Products && self.stack.top().sub.starts_with("make") {
-                        self.making_product = Some(before.page);
+                    let profiles = place.name == RouteName::Agents && before.place.name == RouteName::Products && self.stack.top().sub.starts_with("make");
+                    let documents = place.name == RouteName::Configure && place.q("tab") == Some("documents")
+                        && before.place.name == RouteName::Product && (before.place.q("tab") == Some("sources") || before.place.q("sources").is_some());
+                    if nav == Nav::Open && (profiles || documents) {
+                        self.draft = Some((before.place, before.page));
                     } else {
                         before.page.left();
                     }
                 }
                 self.pages_made += 1;
-                if place.name == RouteName::Products && matches!(nav, Nav::Back) { returning.unwrap_or(page) } else { page }
+                returning.map_or(page, |(_, draft)| draft)
             }
             (None, Some(before)) => before.page,
             (None, None) => return,
@@ -839,7 +846,7 @@ impl App {
                 self.pending -= 1;
                 self.shown = None;
                 self.talk = Talk::default();
-                self.making_product = None;
+                self.draft = None;
                 self.change_keys.clear();
                 self.stack = Stack::default();
                 self.place = Place::parse("/");

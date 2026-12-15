@@ -65,11 +65,13 @@ With **Subscription**, Provost waits and retries automatically when your agent h
 
 ### Start with what you have
 
-1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. Write what you want, drop in files or record a voice note in Chrome. You can do this before naming a Product.
-2. Choose **Organize with Agent**. Review the proposed Products, Outcomes, Features and Tasks. Ask for changes in your own words or apply a proposal. Each new Product starts paused.
+1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. In Chrome, look below the Product list. Write what you want, drop files or record a voice note. You can start before naming a Product.
+2. Files and recordings go to the Agent automatically. For typed notes or links, choose **Organize with Agent**. Review the proposed Products, Outcomes, Features and Tasks. Ask for changes in your own words or apply a proposal. Each new Product starts paused.
 3. Open the Product, check the plan and limits, then choose **Start**. Return to any Outcome to see how the result compares with your goal. Open **Sources** there to see where it came from or add what you learned.
 
-Saving is local to your Provost installation. Organizing shares selected material and work context with the default agent and may use credits. [See what Provost can read](docs/sources-media.md) and [how approval works](RUNBOOK.md#working-with-sources).
+On an existing Product, open the **Sources** tab to search originals, edit working documents and specs, or review proposals. You can drop files directly on the tab.
+
+Provost keeps originals locally. Organizing sends available readings, previews and relevant work context to your default agent and may use credits. [See what Provost can read](docs/sources-media.md) and [how approval works](RUNBOOK.md#working-with-sources).
 
 ### Start directly from a brief or repository
 

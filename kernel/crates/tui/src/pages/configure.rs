@@ -92,6 +92,10 @@ const PREVIEW: &str = "configure:preview";
 
 /// The tab an address asks for; anything else is the first.
 pub fn tab_of(place: &Place) -> &'static str {
+    // A Product's Sources tab and Configure share the same document editor.
+    if place.name == crate::place::RouteName::Product && place.q("tab") == Some("sources") && place.q("sources") == Some("docs") {
+        return "documents";
+    }
     let asked = place.q("tab").unwrap_or("");
     TABS.iter().copied().find(|tab| *tab == asked).unwrap_or("budget")
 }
@@ -256,6 +260,7 @@ pub struct Configure {
     then: Then,
     add: NewThing,
     docs: Docs,
+    requested_doc: Option<String>,
     delete: DeleteProduct,
     /// The row that is open: its id and its name.
     open: Option<(String, String)>,
@@ -285,13 +290,14 @@ pub fn page(place: &Place) -> Box<dyn Page> {
     let kind = if tab == "budget" { "release" } else { shape(tab).1 };
     Box::new(Configure {
         tab,
-        menu: place.q("tab").is_none_or(|asked| !TABS.contains(&asked) || asked == "budget"),
+        menu: tab == "budget",
         busy: false,
         said: None,
         queue: VecDeque::new(),
         then: Then::Nothing,
         add: NewThing::new(kind, json!({})),
         docs: Docs::new(Some("This Product has no document yet.")),
+        requested_doc: place.q("doc").map(str::to_owned),
         delete: DeleteProduct::new(),
         open: None,
         starts: TextBox::line(),
@@ -1252,7 +1258,13 @@ impl Page for Configure {
         if (tag.starts_with("agent/") || tag == "home:review") && let Some(editor) = &mut self.profile_editor {
             return editor.answered(tag, answer, cx);
         }
-        if let Some(effects) = self.add.answered(tag, &answer).or_else(|| self.docs.answered(tag, &answer)).or_else(|| self.delete.answered(tag, &answer)) {
+        if let Some(mut effects) = self.add.answered(tag, &answer).or_else(|| self.docs.answered(tag, &answer)).or_else(|| self.delete.answered(tag, &answer)) {
+            if tag == "docs:list" && let Ok(list) = &answer && let Some(name) = self.requested_doc.take()
+                && list.list("docs").iter().any(|doc| doc.s("name") == name)
+                && let Some(open) = self.docs.press(&format!("docs:read:{name}"))
+            {
+                effects.extend(open);
+            }
             return effects;
         }
         if tag == PREVIEW {

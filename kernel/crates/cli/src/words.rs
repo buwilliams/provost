@@ -66,7 +66,7 @@ fn flag(spec: &'static CommandSpec) -> Vec<Arg> {
         args.push(arg);
     }
     if spec.name == "source" {
-        args.push(Arg::new("path").long("path").value_name("file").help("Upload a local file in chunks using your signed-in owner session"));
+        args.push(Arg::new("path").long("path").value_name("file").help("Save a local file and ask the default Agent to organize it (may use credits). Context comes from all Products unless you specify --product. Use --text for guidance."));
     }
     args.push(Arg::new(WHOLE).long(WHOLE).value_name("input").help("the whole input as JSON, or @<file>, or - for what is piped in; a field given beside it is laid over it"));
     args.push(

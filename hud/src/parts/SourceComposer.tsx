@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { bytes, maxBatch, maxFile, note, sourceTitle } from "./sourceData";
+import { useSourceDropHold } from "../frame/Drafts";
+import { bytes, maxBatch, note, sourceTitle } from "./sourceData";
 import type { Pending, Source } from "./sourceData";
 
 interface Props {
   words: string;
   setWords: (value: string) => void;
   first: boolean;
+  global: boolean;
   selected: Source[];
   remove: (id: string) => void;
   pending: Pending[];
   queue: (items: Pending[]) => void;
   busy: boolean;
   save: (items: Pending[], organize: boolean) => void;
+  upload: (files: File[]) => void;
 }
 
 function Icon({ path }: { path: string }) {
@@ -97,25 +100,20 @@ function notes(words: string): Pending[] {
   return lines.every(line => /^https?:\/\/\S+$/i.test(line.trim())) ? lines.map(note) : [note(words)];
 }
 
-export function SourceComposer({ words, setWords, first, selected, remove, pending, queue, busy, save }: Props) {
+export function SourceComposer({ global, words, setWords, first, selected, remove, pending, queue, busy, save, upload }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState("");
+  useSourceDropHold(recording);
   const additions = useMemo(() => notes(words), [words]);
   const batch = [...pending, ...additions];
   const count = batch.length + selected.length;
   const blocked = busy || recording || count > maxBatch;
 
   function addFiles(files: File[]) {
-    const list: Pending[] = [];
-    const refused: string[] = [];
-    for (const file of files) {
-      if (!file.size || file.size > maxFile) refused.push(file.name);
-      else list.push({ file, name: file.name });
-    }
-    setError(refused.length ? "Choose nonempty files of up to 1 GB each. Skipped " + refused.join(", ") + "." : "");
-    queue([...pending, ...list]);
+    setError("");
+    upload(files);
   }
 
   function submit(organize: boolean) {
@@ -128,12 +126,13 @@ export function SourceComposer({ words, setWords, first, selected, remove, pendi
   return (
     <fieldset disabled={busy} class="srcComposer">
       <div class={"srcPad" + (drag ? " srcDrag" : "")}
-        onDragOver={e => { e.preventDefault(); if (!blocked) setDrag(true); }}
+        onDragOver={e => { e.preventDefault(); if (!busy && !recording) setDrag(true); }}
         onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
         onDrop={e => {
           e.preventDefault();
+          e.stopPropagation();
           setDrag(false);
-          if (blocked || !e.dataTransfer) return;
+          if (busy || recording || !e.dataTransfer) return;
           const files = Array.from(e.dataTransfer.files);
           if (files.length) addFiles(files);
           else setWords([words, e.dataTransfer.getData("text/plain")].filter(Boolean).join("\n"));
@@ -166,7 +165,7 @@ export function SourceComposer({ words, setWords, first, selected, remove, pendi
           <Microphone add={file => addFiles([file])} recording={recording} setRecording={setRecording} error={setError} />
           {words.trim() && <button type="button" disabled={recording} class="srcTool" onClick={() => { queue(batch); setWords(""); }}>+ Add another note</button>}
           <div class="srcActions srcEnd">
-            <button type="button" class="srcTool" disabled={blocked || !batch.length} onClick={() => submit(false)}>Save only</button>
+            {!batch.some(item => item.file) && <button type="button" class="srcTool" disabled={blocked || !batch.length} onClick={() => submit(false)}>Save only</button>}
             <button type="button" class="btn srcMain" disabled={blocked || !count} onClick={() => submit(true)}>
               Organize with Agent{count > 1 && " (" + count + ")"} <span aria-hidden="true">→</span>
             </button>
@@ -175,8 +174,8 @@ export function SourceComposer({ words, setWords, first, selected, remove, pendi
       </div>
       {error && <div role="alert" class="err">{error}</div>}
       {count > maxBatch && <div role="alert" class="err">Choose up to {maxBatch} Sources at a time.</div>}
-      <p class="srcMuted">Documents, images, audio and video up to 1 GB each. Links are saved as references without fetching the page.</p>
-      <p class="srcMuted">Organizing sends readings and media samples to your configured Agent and can use credits. You approve the work first.</p>
+      <p class="srcMuted">Files and recordings are saved and sent for organization automatically. Up to 1 GB per file. Links are saved as references.</p>
+      <p class="srcMuted">Your configured Agent receives readings, previews and {global ? "context from across your Products" : "context from this Product"}. This can use credits. You approve proposed changes.</p>
     </fieldset>
   );
 }

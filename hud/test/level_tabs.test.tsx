@@ -132,7 +132,7 @@ describe("the tabs of each level", () => {
     const product=LEVELS[0]!;
     for(const [search,label] of [["","Overview"],["?tab=features","Features"],["?tab=needs","Needs you"],["?tab=settings","Settings"]] as const){
       draw(product,search);
-      expect(text(".productnav .destination").map(n=>n.split(" (")[0])).toEqual(["Overview","Needs you","Outcomes","Releases","Features","Tasks","Runs","Activity","Settings"]);
+      expect(text(".productnav .destination").map(n=>n.split(" (")[0])).toEqual(["Overview","Needs you","Sources","Outcomes","Releases","Features","Tasks","Runs","Activity","Settings"]);
       expect(text(".productnav [aria-current]")[0]).toContain(label);
       expect(!!root.querySelector(".scoreboard")).toBe(!search);
     }

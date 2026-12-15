@@ -154,6 +154,7 @@ export function moved(route: Route, anchor = ""): string | null {
   if (route.name === "product" || (route.name === "configure" && !asked)) {
     if (anchor === "#budget") return productTab(pageUnder(at, "configure"), "budget") + anchor;
     if (anchor === "#remote" && asked !== "settings") return productTab(at, "settings") + anchor;
+    if (route.name === "product" && query.has("sources") && !asked) return productTab(route.address, "sources");
     if (route.name === "product") return null;
   }
   // The old Configure index and its collection tabs now have a single home on the Product.

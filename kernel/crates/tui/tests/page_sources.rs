@@ -23,9 +23,10 @@ fn notes_links_and_local_files_can_be_given_together_and_read_before_any_product
         .paste(&format!("{}\n{}", paths[0].display(), paths[1].display()))
         .keys("\n")
         .paste("https://example.test/reference")
-        .keys("\n5")
+        .keys("\n")
         .holds();
-    walk.sees("4 selected").sees("Browse Sources (4)");
+    walk.sees_no("Save only").sees("Provost saves files").sees("default agent").sees("uses credits");
+    walk.keys("4").holds().sees("The default Agent is unavailable").sees("Sources are saved").sees("Select saved Sources (4)").sees("Browse Sources (4)");
     let library = world.read("/api/sources");
     assert_eq!(library["sources"].as_array().unwrap().len(), 4);
     assert_eq!(library["plans"], json!([]));
@@ -49,18 +50,67 @@ fn one_failed_file_keeps_the_rest_of_the_draft_and_retry_does_not_duplicate_save
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("not-ready.txt");
     let mut walk = world.walk();
-    walk.keys("s1").paste("A saved note").keys("\n").paste(path.to_str().unwrap()).keys("<5");
+    walk.keys("s1").paste("A saved note").keys("\n").paste(path.to_str().unwrap()).keys("<4");
     walk.sees("Choose a readable local file").sees("not-ready.txt").sees("Browse Sources (1)");
     std::fs::write(&path, "Now ready").unwrap();
-    walk.keys("5").sees("2 selected").sees("Browse Sources (2)");
+    walk.keys("4").sees("Your Sources are saved").sees("Select saved Sources (2)").sees("Browse Sources (2)");
     assert_eq!(world.read("/api/sources")["sources"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn product_sources_keep_material_plans_and_specifications_together() {
+    let world = support::lantern();
+    world.his_ok("/api/source", json!({"action":"add","text":"Unrelated note"}));
+    world.his_ok("/api/source", json!({"action":"add","product":"lantern","text":"Library feedback"}));
+    let source = world.read("/api/sources?product=lantern")["sources"][0]["id"].as_str().unwrap().to_owned();
+    let tab = "/p/lantern?tab=sources";
+    support::at_both(&world, |walk| {
+        walk.go("/p/lantern").keys("s").holds().sees("Library feedback").sees_no("Unrelated note");
+        assert_eq!(walk.app.address(), tab);
+        walk.sees("f Filter").sees("s Sort").sees("a Add").sees("r Plans").sees("d Documents").sees("note").sees("16 bytes");
+        walk.keys("a").holds().sees("Brief, notes or prompt");
+        walk.keys("<r").holds().sees("Organize Sources");
+        walk.keys("<d").waits_for("vision.md", 10).holds();
+        assert_eq!(walk.app.address(), "/p/lantern/configure?tab=documents");
+        walk.keys("<").holds().sees("Library feedback");
+        walk.go(&format!("{tab}&sources=here")).sees("Library feedback").sees_no("Unrelated note");
+        walk.go(&format!("{tab}&sources=add")).sees("Brief, notes or prompt");
+        walk.go(&format!("{tab}&sources={source}")).holds().sees("Library feedback").sees("Read extracted text");
+        walk.go(&format!("{tab}&sources=plans")).holds().sees("Organize Sources");
+        walk.go(&format!("{tab}&sources=docs")).waits_for("vision.md", 10).holds();
+        walk.go(&format!("{tab}&sources=docs&doc=vision.md")).waits_for("1 Edit", 10).holds().sees("vision.md · revision");
+        walk.go(tab).keys("a1").paste("My draft").keys("<9").sees("Unrelated note");
+        walk.keys("d").waits_for("vision.md", 10);
+        walk.keys("<").sees("Unrelated note");
+        walk.keys("<").sees("My draft");
+    });
+}
+
+#[test]
+fn the_source_list_sorts_by_date_name_type_and_size_and_respects_the_filter() {
+    let world = support::lantern();
+    for body in [
+        json!({"action":"add","product":"lantern","text":"Zebra"}),
+        json!({"action":"add","product":"lantern","url":"https://example.test/reference"}),
+        json!({"action":"add","product":"lantern","text":"Alpine"}),
+    ] {
+        world.his_ok("/api/source", body);
+    }
+    support::at_both(&world, |walk| {
+        walk.go("/p/lantern").keys("s").sees("Newest first").sees(" 1 Alpine");
+        walk.keys("s2").holds().sees("Oldest first").sees(" 1 Zebra");
+        walk.keys("s3").sees(" 1 Alpine").sees(" 2 ! https://").sees(" 3 Zebra");
+        walk.keys("s4").sees(" 1 ! https://").sees(" 2 Alpine").sees(" 3 Zebra");
+        walk.keys("f").paste("note").keys("\n").sees("2 of 3").sees_no("https://");
+        walk.keys("s5").sees("Largest first").sees(" 1 Alpine").sees(" 2 Zebra");
+    });
 }
 
 #[test]
 fn the_work_shortcut_keeps_its_context_and_a_citation_leads_back_to_the_record() {
     let world = support::lantern();
     let mut walk = world.phone();
-    for path in ["/p/lantern", "/p/lantern/o/OUT-2", "/p/lantern/r/REL-2", "/p/lantern/f/FEA-9", "/p/lantern/t/TSK-8?f=FEA-9"] {
+    for path in ["/p/lantern/o/OUT-2", "/p/lantern/r/REL-2", "/p/lantern/f/FEA-9", "/p/lantern/t/TSK-8?f=FEA-9"] {
         walk.go(path).holds().sees("s Sources");
         walk.keys("s").holds().sees("Brief, notes or prompt");
         assert_eq!(walk.app.address(), format!("{path}{}sources=add", if path.contains('?') { '&' } else { '?' }));

@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { DocRef, SpecRead } from "../api";
+import { useSourceDropHold } from "../frame/Drafts";
 import { stampOf } from "../format";
 import { Markdown, isMarkdown } from "./Markdown";
 import { Section } from "./Section";
@@ -119,6 +120,7 @@ export function Doc(props: { product: string; doc: DocRef | null; line: number |
     if (props.edit === true && editing === null) setEditing({ text: text.text, revision: Math.max(text.doc.revision, doc.revision), theirs: null });
   }, [askEdit, text]);
   const isEditing = editing !== null;
+  useSourceDropHold(isEditing);
   useEffect(() => {
     props.onEditing?.(isEditing);
   }, [isEditing]);

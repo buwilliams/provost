@@ -24,6 +24,7 @@ export interface SourceLink extends Attribution {
 export interface Source {
   id: string;
   name: string;
+  origin?: "upload" | "note" | "link";
   kind: "text" | "link" | "image" | "video" | "audio" | "document" | "file";
   size: number;
   created_ms: number;
@@ -77,7 +78,7 @@ export type Context = { product?: string; thing?: string; line?: number };
 
 /** Notes and references share filenames. Use their first words to distinguish them. */
 export function sourceTitle(source: Source): string {
-  const label = source.url || (source.name === "Note.txt"
+  const label = source.url || (source.origin !== "upload" && source.name === "Note.txt"
     ? source.preview.trim().replace(/^Line \d+\s*\|\s*/, "").split("\n")[0]
     : "");
   if (!label) return source.name;
@@ -92,6 +93,7 @@ export function sourceContext(route: Route): Context {
 export function sourceHref(address: string, view: string, at = ""): string {
   const [path, query] = address.split("?");
   const params = new URLSearchParams(query);
+  if (params.get("tab") === "sources") params.delete("doc");
   if (view) params.set("sources", view);
   else params.delete("sources");
   if (at) params.set("at", at);

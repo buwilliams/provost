@@ -1,3 +1,4 @@
+import { listen } from "../router";
 import { createContext } from "preact";
 import type { ComponentChildren } from "preact";
 import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -14,6 +15,25 @@ type Creation = {
 
 /** In memory only. A trip to Agent profiles should not discard a spec or how the owner wants to start. */
 export const Creations = createContext<{ main?: Creation; panel?: Creation } | null>(null);
+
+/** A drop on the navigation tab survives the read that opens the destination Product. */
+export const SourceDrop = createContext<{
+  address: string;
+  files: File[];
+  take: (address: string, files: File[]) => void;
+  holds: Set<symbol>;
+} | null>(null);
+
+/** Don't navigate away from an upload, retry, recording or document edit on drop. */
+export function useSourceDropHold(active: boolean) {
+  const holds = useContext(SourceDrop)?.holds;
+  useLayoutEffect(() => {
+    if (!active || !holds) return;
+    const token = Symbol();
+    holds.add(token);
+    return () => { holds.delete(token); };
+  }, [active, holds]);
+}
 
 function useEditor() {
   const [draft, setDraft] = useState<Profile | null>(null);
@@ -41,12 +61,18 @@ export function useDeliveryContext(product: string | null, target?: DestinationD
 /** Share the selected profile between the page and its Provost Agent, including while the panel is folded. */
 export function Drafts({ children }: { children: ComponentChildren }) {
   const creations = useRef({});
+  const [drop, setDrop] = useState({ address: "", files: [] as File[] });
+  const holds = useRef(new Set<symbol>());
+  // Cancel an unclaimed drop if the user leaves before the destination opens.
+  useLayoutEffect(() => listen(route => setDrop(d => d.address && d.address !== route.address ? { address: "", files: [] } : d)), []);
   const editor = useEditor();
   const [focus, select] = useState<Focus | null>(null);
   return (
     <Creations.Provider value={creations.current}>
       <ProfileEditor.Provider value={editor}>
-        <DeliveryContext.Provider value={{ focus, select }}>{children}</DeliveryContext.Provider>
+        <DeliveryContext.Provider value={{ focus, select }}>
+          <SourceDrop.Provider value={{ ...drop, holds: holds.current, take: (address, files) => setDrop({ address, files }) }}>{children}</SourceDrop.Provider>
+        </DeliveryContext.Provider>
       </ProfileEditor.Provider>
     </Creations.Provider>
   );

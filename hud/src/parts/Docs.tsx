@@ -50,7 +50,7 @@ interface ListProps {
 }
 
 /** The kernel's list of a line's documents, read again when `stamp` differs or he wrote one. */
-function useDocs(props: ListProps): { rows: DocRef[]; read: boolean; failed: string | null; wrote: () => void } {
+export function useDocs(props: ListProps): { rows: DocRef[]; read: boolean; failed: string | null; wrote: () => void } {
   const [docs, setDocs] = useState<DocRef[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [wrote, setWrote] = useState(0);

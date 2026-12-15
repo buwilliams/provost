@@ -30,6 +30,36 @@ fn owner() -> Result<Client, String> {
     Ok(client)
 }
 
+/// Keep the original before asking the Agent. Both operations use the same
+/// work context. Only the local file reader receives the path.
+fn source_upload(client: &Client, input: &serde_json::Map<String, Value>) -> Result<Value, String> {
+    let mut upload = provost_tui::SourceUpload::open(input["path"].as_str().ok_or("Choose a local file.")?)?;
+    let send = |mut body: Value| {
+        for key in ["product", "thing", "line"] {
+            if let Some(value) = input.get(key) {
+                body[key] = value.clone();
+            }
+        }
+        client.change("source", &body, &Client::fresh_key()).map_err(|e| e.to_string())
+    };
+    let mut saved = loop {
+        let (chunk, _) = upload.chunk()?;
+        let answer = send(chunk)?;
+        if answer.get("source").is_some() {
+            break answer;
+        }
+        upload.advance(&answer)?;
+    };
+    let id = saved["source"]["id"].as_str().ok_or("The upload returned no Source ID. Check provost sources.")?;
+    let mut request = json!({"action":"organize", "ids":[id]});
+    if let Some(guidance) = input.get("text") {
+        request["text"] = guidance.clone();
+    }
+    let mut result = send(request).map_err(|error| format!("Source {id} was saved. Could not organize it. {error}"))?;
+    result["source"] = saved["source"].take();
+    Ok(result)
+}
+
 /// Only these explicit owner operations use the signed-in TUI session.
 /// An agent token always uses the token path, even for a shared command.
 pub fn owner_call(name: &str, input: &serde_json::Map<String, Value>) -> Option<Result<Value, String>> {
@@ -46,16 +76,7 @@ pub fn owner_call(name: &str, input: &serde_json::Map<String, Value>) -> Option<
     }
     Some(owner().and_then(|client| {
         if name == "source upload" {
-            let mut upload = provost_tui::SourceUpload::open(input["path"].as_str().ok_or("Choose a local file.")?)?;
-            loop {
-                let (mut chunk, _) = upload.chunk()?;
-                for key in ["product","thing","line"] {
-                    if let Some(value) = input.get(key) { chunk[key] = value.clone(); }
-                }
-                let answer = client.change("source", &chunk, &Client::fresh_key()).map_err(|e| e.to_string())?;
-                if answer.get("source").is_some() {return Ok(answer)}
-                upload.advance(&answer)?;
-            }
+            return source_upload(&client, input);
         }
         if name == "sources" {
             let fields: Vec<_> = input.iter().map(|(k,v)| (k.clone(), v.as_str().map(str::to_owned).unwrap_or_else(|| v.to_string()))).collect();

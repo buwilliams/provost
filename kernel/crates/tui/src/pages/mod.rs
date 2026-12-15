@@ -276,6 +276,9 @@ pub trait Page {
 
 /// The page of an address.
 pub fn page_for(place: &Place) -> Box<dyn Page> {
+    if place.name == RouteName::Product && place.q("tab") == Some("sources") {
+        return if place.q("sources") == Some("docs") { configure::page(place) } else { sources::page() };
+    }
     if place.q("sources").is_some() && matches!(place.name, RouteName::Products | RouteName::Product | RouteName::Outcome | RouteName::Release | RouteName::Feature | RouteName::Task) {
         return sources::page();
     }

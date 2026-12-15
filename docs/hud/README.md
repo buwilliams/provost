@@ -8,7 +8,9 @@ See the [current design review](review.md) for the questions behind this revisio
 
 ## Using the HUD
 
-You can begin with **Sources** before you choose a Product. Paste a prompt, add notes or drop in a recording. In the terminal, press **s**. Choose **Organize with Agent**, check the cited material, then revise or apply the proposal. The work opens in ordinary Product pages. Each of those pages has **Sources** to trace the work back to its original context and add new material. [Walk through the steps](../../RUNBOOK.md#working-with-sources).
+Start below the Product list with a prompt, notes or a recording. In the terminal press **s**. Provost saves files and recordings and sends their readings and previews to the default agent automatically. This can use credits. For notes and links, choose **Organize with Agent** when ready.
+
+Open the **Sources** tab on a Product to filter and sort **Originals**, edit **Documents and specs**, or review **Proposals**. Drop files on the tab or choose **+ Add Sources** to give the Agent more context. Follow a Source to its linked work, or open Sources on an Outcome, Release, Feature or Task to trace it back to the original. [Walk through the steps](../../RUNBOOK.md#working-with-sources).
 
 On **Your Products**, select a Product name for its overview, a metric for its details, or **Needs you** for its decisions. Open the **Provost Agent** (press **Tab** in the terminal) to ask a question, plan a new Product or bring in a repository. You can ask follow-up questions before reviewing a proposed Product and choosing when to start. Choose an existing Product in **About** to work with its records.
 

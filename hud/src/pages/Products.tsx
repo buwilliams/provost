@@ -220,7 +220,6 @@ function View(props: PageProps<Glance>) {
   return (
     <>
       <LeavingLine products={page.products} running={page.running} />
-      <Sources {...props} />
       <div class="overviewHead portfolio">
         <h1>Your Products</h1>
         <div class="tools">
@@ -265,6 +264,7 @@ function View(props: PageProps<Glance>) {
           </button>
         </div>
       )}
+      <Sources {...props} />
     </>
   );
 }

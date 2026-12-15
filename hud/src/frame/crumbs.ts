@@ -25,7 +25,7 @@ export interface Part {
 
 /** The tabs of each level after its first, by their `?tab=` key: the first tab is the level's own part. */
 const TABS: Partial<Record<RouteName, Record<string, string>>> = {
-  product: { working: "Working", committed: "Main", main: "Main", dev: "DEV", production: "Production", delivery: "Delivery", settings:"Settings", vision:"Product vision",tasks:"Tasks",outcomes: "Outcomes", releases: "Releases", features: "Features", runs: "Runs", deploy: "Deployment", velocity: "Velocity", pace: "Pace", estimate: "Estimate", needs: "Needs you" },
+  product: { sources: "Sources", working: "Working", committed: "Main", main: "Main", dev: "DEV", production: "Production", delivery: "Delivery", settings:"Settings", vision:"Product vision",tasks:"Tasks",outcomes: "Outcomes", releases: "Releases", features: "Features", runs: "Runs", deploy: "Deployment", velocity: "Velocity", pace: "Pace", estimate: "Estimate", needs: "Needs you" },
   outcome: { features: "Features", runs: "Runs" },
   release: { features: "Features", runs: "Runs" },
   feature: { tasks: "Tasks", runs: "Runs" },

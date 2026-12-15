@@ -4,7 +4,7 @@ Save a note, recording, image or document before you have a Product. Provost kee
 
 Reading files happens on the machine running the Provost kernel. Saving a web address records the address only. Paste the relevant text if you want Provost to consider it. The readers need no online service and do not download models.
 
-**Organize** sends selected material, guidance and relevant work to the installation's default agent. The agent may use a remote provider and your normal billing applies. Check what you are sharing, including text in screenshots, before you organize. The proposal is for your review. Check its citations against the originals before approving it.
+**Files and recordings are organized automatically.** Before adding one, check what you are sharing, including text in screenshots. Provost saves the original first, then sends available readings, previews and relevant work context to the installation's default agent. Starting from Products can include context across all Products. Open one Product first to limit the work context to that Product. The agent may use a remote provider and your normal billing applies. **Save only** is available for notes and links. To share those later, select them and choose **Organize with Agent**. The proposal is for your review. Check its citations against the originals before approving it.
 
 ## What the local readers can use
 

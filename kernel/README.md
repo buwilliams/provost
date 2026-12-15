@@ -268,17 +268,23 @@ disk, the minutes after which it is lost) are not settings: they are rows, chang
 
 ## Sources
 
-Sign in with `provost tui` to use the owner CLI. The client reads local files and streams 2 MiB chunks. Each original can be up to 1 GiB. Choose up to 40 saved Sources per proposal request. Use the returned IDs in the following commands.
+Sign in with `provost tui` to use the owner CLI. `provost source --path FILE` saves the original in 2 MiB chunks, then automatically asks the default Agent to organize it. **This can use credits.** Each file can be up to 1 GiB. Add `--text` for guidance or `--product`, `--thing` and `--line` for existing work. The reply includes the saved `source`, a `message` and any proposed `plans`. If organizing fails, the error includes the saved Source ID so you can try again without uploading the file.
 
 ```sh
-provost source --action add --text 'A new reader should be able to share a book in under a minute.'
-provost source --path ./walkthrough.mp4
+provost source --path ./walkthrough.mp4 --text 'A new reader should be able to share a book in under a minute.'
+provost sources --plan PLN-…
+provost source --action apply --plan PLN-…
+provost source --path ./feedback.md --product library --thing FEA-1 --line 1
+provost sources --product library --thing FEA-1
+```
+
+To organize several saved Sources together, choose up to 40 IDs. Use `--plan` to revise an open proposal.
+
+```sh
+provost source --action add --text 'Readers want to share books by link.'
 provost sources
 provost source --action organize --ids '["SRC-…","SRC-…"]'
-provost sources --plan PLN-…
 provost source --action organize --ids '["SRC-…","SRC-…"]' --plan PLN-… --text 'Only plan sharing by link.'
-provost source --action apply --plan PLN-…
-provost sources --product library --thing FEA-1
 ```
 
 The signed owner API uses `GET /api/sources` and `POST /api/source` with an `Idempotency-Key` header on changes. Use `provost source --help` for fields. For example, to add a note before making any Product send `{"action":"add","text":"Readers need to share a book."}`. To upload bytes send `action=upload`, a filename in `name`, total byte `size`, byte `offset` starting at zero and standard base64 `data`. Until the final response includes `source`, send the returned `upload` and `offset` with the next chunk. Retries reuse the same key. A caller supplies no server path. `GET /api/source/file?id=SRC-…` streams one original to the owner and supports byte ranges.

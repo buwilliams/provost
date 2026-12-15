@@ -133,3 +133,42 @@
 }
 .main .recordHead:has(.sources) {flex-wrap: wrap}
 .main .hd > .sources {flex-basis: 100%; margin: 10px 0 0}
+
+/* On Products, the list and its pager come before intake. */
+.main :is(.rows,.turn) + .sources {margin-top:24px}
+.productnav a.srcDrag, .srcPage.srcDrag {background:var(--added);outline:2px solid var(--wood);outline-offset:-2px}
+.srcPage {min-height:50vh}
+.srcPage .tools a:not(.btn) {font-size:14px;text-decoration:underline}
+.srcViews {display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.srcViews a {text-decoration:none;padding:6px 0 10px;border-bottom:2px solid transparent;color:var(--ink2)}
+.srcViews a[aria-current] {color:var(--ink);border-color:currentColor;font-weight:600}
+.srcDrop {background:var(--cream);border:1px dashed var(--ctl);border-radius:8px;padding:12px 16px;display:flex;gap:4px;align-items:baseline;flex-wrap:wrap}
+.srcDrop button {padding:0;text-decoration:underline;text-underline-offset:3px}
+.srcDrop .srcMuted {margin-left:auto}
+.srcPage.srcDrag .srcDrop {background:transparent;border-color:var(--wood)}
+.srcIdentity {display:flex;align-items:center;min-width:0;gap:8px;padding-inline-start:10px}
+.srcIdentity input {accent-color:var(--wood);flex-shrink:0}
+.main .sources .sourceTable td:first-child a {font:600 14px/1.4 var(--sans);white-space:normal;overflow-wrap:anywhere;color:var(--ink)}
+.main .sources .srcIdentity a {padding-inline-start:0}
+.srcIdentity .srcWarning {display:block;font-size:12px;font-weight:400}
+.main .sources .sourceTable td:nth-child(2) {font-weight:400}
+.main .sources .sourceTable td[data-name="Linked work"] a {padding-block:4px;text-decoration:underline}
+.main .sources .sourceTable td[data-name="Linked work"] > span {margin-inline-start:14px}
+.main .sources .sourceTable td[data-name="Size"] a {white-space:nowrap}
+@media(min-width:651px) {
+  .main .sources .collection table.sourceTable th:last-child {min-width:0}
+  .sourceTable td:first-child {width:32%}
+  .sourceTable td[data-name="Linked work"] {max-width:180px}
+}
+@media(max-width:960px) {
+  .srcDrop .srcMuted {width:100%}
+  .srcViews {gap:0 12px}
+}
+@media(max-width:650px) {
+  .main .sources .collection table.sourceTable td a {padding:4px 0}
+  .main .sources .sourceTable td[data-name="Linked work"] > span {margin:0}
+  .srcIdentity {padding:0}
+  .srcPage .overviewHead {gap:10px 20px}
+  .srcViews a {font-size:13px}
+  .main .sources .collection .finders label:first-child {flex-basis:100%}
+}
