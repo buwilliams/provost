@@ -1,6 +1,8 @@
 # The jobs to be done
 
 > As artificial intelligence becomes more capable, humans should be able to accomplish more with less effort while retaining their understanding and authority over the work.
+>
+> **The user should be able to intervene without being obligated to supervise.**
 
 **Understanding comes before deciding.** When you return to a Product, you should be able to tell what you asked for, what changed, how close you are, what happens next and whether anything needs you.
 
@@ -8,11 +10,11 @@ The contract organizes information around your intent and gives you a structure 
 
 | Who | What they are responsible for |
 |---|---|
-| **You** | Decide what is worth doing, what you will commit to it and whether the result is valuable. |
+| **You** | Set the direction and limits. Make decisions that require your authority. |
 | **Provost** | Preserve your intent and authority, keep a reliable record and make the work easy to understand and steer. |
-| **Agents** | Work out how to achieve what you want, do the work, keep checking the result against your intent and advise you. |
+| **Agents** | Understand what you want, do the work, check the result against your intent and address gaps. Show you the evidence. |
 
-**You set direction and limits. Provost manages execution.** You should be able to tell what is happening, what happens next and whether you need to act. You can intervene at any time without having to manage individual Runs.
+You can question a result or change course at any time. If a check misses the goal, agents investigate and continue within your limits. If a decision needs your authority, Provost brings it to you in **Needs you**.
 
 A completed Release is a useful test. Once the work and checks demonstrate that the agreed scope is met, Provost records that result and keeps the figures. If evidence is missing, the agent should obtain it or explain the specific obstacle. Asking you for a routine sign-off, or treating every unread change as a decision, gives you work back. Publishing still follows your instructions.
 

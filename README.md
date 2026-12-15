@@ -14,6 +14,8 @@ Start with a conversation, a screen recording, a pile of documents or a few roug
 
 Step away. Come back. Understand what's happening at a glance. Stay in control.
 
+**You can intervene without having to supervise.**
+
 <p align="center"><img src="docs/readme/rink.jpg" alt="Two people roller-skating hand in hand under strings of lights" width="100%"></p>
 
 ## Go have dinner.

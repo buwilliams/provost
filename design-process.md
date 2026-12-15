@@ -10,7 +10,7 @@ Understanding comes first. The contract organizes information around your intent
 
 ### 1. Naming the actors: person, Provost, and agents
 
-An actor is anyone, or anything, that does part of the work. Here there are three: the person who sets the direction and judges the value of the result, the agents that plan, coordinate, build and evaluate the work, and Provost, which preserves the contract and gives the person one place to understand and steer the work. The README writes it as **You + Provost + Agents**.
+The person sets the direction and limits and can intervene at any time. Agents plan, coordinate and do the work. They check the result against the person's intent, address gaps and show the evidence. Provost preserves the contract and gives the person one place to understand and steer the work without having to supervise it.
 
 ### 2. Naming the interfaces between actors: the human interface and the agent interface
 
