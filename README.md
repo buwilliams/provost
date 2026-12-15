@@ -61,17 +61,18 @@ curl -fsSL https://raw.githubusercontent.com/buwilliams/provost/main/install.sh 
 provost
 ```
 
-With **Subscription**, Provost waits and retries automatically when your agent hits a usage limit. **Pay as you go** tracks API costs. [Check your account settings](RUNBOOK.md#how-you-pay).
+With **Subscription**, Provost waits and retries a Run automatically when your agent hits a usage limit. **Pay as you go** tracks API costs. [Check your account settings](RUNBOOK.md#how-you-pay).
 
 ### Start with what you have
 
-1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. In Chrome, look below the Product list. Write what you want, drop files or record a voice note. You can start before naming a Product.
-2. Files and recordings go to the Agent automatically. For typed notes or links, choose **Organize with Agent**. Review the proposed Products, Outcomes, Features and Tasks. Ask for changes in your own words or apply a proposal. Each new Product starts paused.
-3. Open the Product, check the plan and limits, then choose **Start**. Return to any Outcome to see how the result compares with your goal. Open **Sources** there to see where it came from or add what you learned.
+1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. In Chrome, drop files anywhere on the page or choose **Add Sources** in the **Provost Agent** panel to write what you want or record a voice note. You can start before naming a Product.
+2. Provost saves files and recordings and asks the Agent to organize them automatically. For notes or links, choose **Save only** or **Organize with Agent**. Keep the tab open until your files are saved. Then you can close it while Provost works.
+3. When you drop files on **Products**, the Agent looks for a matching Product or proposes a new one. Open **Uploads** from the footer or the Products breadcrumb menu to see where the files belong. In the terminal, press **u** from **Sources**. Ask for changes or apply a proposal. Each new Product starts paused.
+4. Open the Product, check the plan and limits, then choose **Start**. Return to any Outcome to see how the result compares with your goal. Open **Sources** there to see where it came from or add what you learned.
 
-On an existing Product, open the **Sources** tab to search originals, edit working documents and specs, or review proposals. You can drop files directly on the tab.
+Open a Product’s **Sources** tab to search its originals, working documents, specs and proposals in one list. Drop files on a record to give the Agent that context. On **Products**, open **Provost Agent → Add Sources → Awaiting a Product** to select saved Sources and organize them together.
 
-Provost keeps originals locally. Organizing sends available readings, previews and relevant work context to your default agent and may use credits. [See what Provost can read](docs/sources-media.md) and [how approval works](RUNBOOK.md#working-with-sources).
+Provost keeps originals locally. Organizing sends available readings, previews and relevant work context to your [system default agent](RUNBOOK.md#agent-profiles) and may use credits. [See what Provost can read](docs/sources-media.md) and [how approval works](RUNBOOK.md#working-with-sources).
 
 ### Start directly from a brief or repository
 

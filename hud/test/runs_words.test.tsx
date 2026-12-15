@@ -24,6 +24,7 @@ let root: HTMLElement;
 beforeEach(() => {
   root = document.createElement("div");
   document.body.appendChild(root);
+  vi.stubGlobal("fetch", kernel(address => address.startsWith("/api/runs?") ? { runs: [], more: false } : undefined).fetch);
 });
 afterEach(() => {
   render(null, root);
@@ -290,6 +291,19 @@ describe("runs on the pages down the rail", () => {
     render(<runPage.View data={runRead({run:row})} route={parse(row.href, "")} again={nothing} />,root);
     expect(root.textContent).toContain("The complete report");
     expect(root.textContent).toContain("FEA-4 Title 4");
+  });
+
+  it.each([false, true])("lists conversation Runs on the Product tab with a short work preview (has work %s)", async hasWork => {
+    const work = hasWork ? [run(7)] : [];
+    const exchange = ended(8, "turn", { kind: "conversation", task: null, role: null, line: 2, href: "/p/lantern/run/RUN-8?v=2" });
+    const k = kernel(() => ({ frame: productPlace().frame, runs: [exchange, ...work], more: false }));
+    vi.stubGlobal("fetch", k.fetch);
+    render(<productPage.View data={productPlace({ runs: work })} route={parse("/p/lantern", "?v=2&tab=runs")} again={nothing} />, root);
+    expect(root.textContent).not.toContain("Nothing has run for this Product yet.");
+    await vi.waitFor(() => expect(hrefs(".runs.bare td.id a")).toEqual([exchange.href, ...work.map(row => row.href)]));
+    expect(k.asked).toEqual(["/api/runs?product=lantern&line=2"]);
+    expect(text(".runs.bare td.wh small")[0]).toBe("Provost's turn on your words");
+    expect(root.querySelector("button.older")).toBeNull();
   });
 
   it("opens the whole list by `runs`, a page at a time", async () => {

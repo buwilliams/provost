@@ -1,12 +1,14 @@
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Place } from "../src/api";
+import { Uploads, type UploadJob } from "../src/frame/Uploads";
+import { page as uploads } from "../src/pages/Uploads";
 import { Drafts } from "../src/frame/Drafts";
 import { ProductNav } from "../src/frame/ProductNav";
 import { Sources } from "../src/parts/Sources";
 import { saveSource, seekTo, sourceHref } from "../src/parts/sourceData";
 import type { Library, Pending, Proposal, Source, SourceLink } from "../src/parts/sourceData";
-import { current, follow, listen } from "../src/router";
+import { current, follow, go, listen } from "../src/router";
 import { glance, T0 } from "./frame_made_up";
 import { featurePlace, productPlace } from "./pages_made_up";
 import { kernelOf, type, until } from "./speak_made_up";
@@ -46,9 +48,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function show(address: string, data: Place = glance([], 0)) {
+function show(address: string, data: Place = glance([], 0), signedIn = false) {
   window.history.replaceState(null, "", address);
-  const draw = () => render(<Sources data={data} route={current()} again={() => {}} />, root);
+  const draw = () => {
+    const route = current();
+    const viewing = route.name === "uploads";
+    render(<Uploads signedIn={signedIn} viewing={viewing}><Drafts>
+      {viewing ? <uploads.View data={glance([], 0)} route={route} again={() => {}} />
+        : <Sources data={data} route={route} again={() => {}} />}
+    </Drafts></Uploads>, root);
+  };
   off = listen(draw);
   draw();
 }
@@ -59,6 +68,13 @@ const area = () => root.querySelector("textarea")!;
 const text = () => root.textContent ?? "";
 async function enter(words: string) {
   type(area(), words);
+  await tick();
+}
+
+async function filter(column: string, value: string) {
+  const input = root.querySelector<HTMLInputElement | HTMLSelectElement>(`[aria-label="Filter by ${column}"]`)!;
+  input.value = value;
+  input.dispatchEvent(new Event(input.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
   await tick();
 }
 
@@ -75,10 +91,55 @@ function drop(selector: string, ...files: File[]) {
   expect(event.defaultPrevented).toBe(true);
 }
 
+const job: UploadJob = { id: "JOB-1", state: "ready", plans: [plan], ids: [source.id], names: ["Note.txt"], total: 1, updated_ms: T0, message: "" };
+const batch = { job: expect.stringMatching(/^JOB-[a-f0-9]{32}$/), total: 1, part: 0 };
+const uploadLink = () => root.querySelector<HTMLAnchorElement>('footer a[href="/uploads"]');
+async function openUploads() {
+  await until("upload status", () => !!uploadLink());
+  uploadLink()!.click();
+  await until("details", () => root.querySelector(".uploadList h1")?.textContent === "Uploads");
+  expect(current().address).toBe("/uploads");
+  expect(root.querySelector("dialog, .srcComposer")).toBeNull();
+}
+async function review() {
+  await until("review link", () => !!root.querySelector('.uploadList a[href*="PLN-1"]'));
+  root.querySelector<HTMLAnchorElement>('.uploadList a[href*="PLN-1"]')!.click();
+  await until("proposal", () => !!btn("Apply proposal"));
+}
+
 describe("Agent-first intake", () => {
+  it("distinguishes keeping reference files from proposing work", async () => {
+    kernelOf({ "GET /api/sources": () => library([{ ...plan, items: [] }]) });
+    show("/uploads?sources=PLN-1");
+    await until("filing proposal", () => !!btn("Apply proposal"));
+    expect(text()).toContain("Keep these Sources with Lantern. No work proposed.");
+    expect(text()).toContain("The new Product starts paused.");
+    expect(text()).not.toContain("Applying adds work");
+  });
+
+  it("lets you return to chat during a revision and ignores its late navigation", async () => {
+    let finish!: (result: unknown) => void;
+    kernelOf({
+      "GET /api/sources": () => library([plan]),
+      "POST /api/source": () => new Promise(done => { finish = done; }),
+    });
+    show("/?sources=PLN-1");
+    await until("review", () => !!btn("Revise with Agent"));
+    await enter("Only share with friends.");
+    btn("Revise with Agent").click();
+    await until("revision pending", () => !!finish && text().includes("Revising proposal"));
+    const back = root.querySelector<HTMLAnchorElement>('.srcTop a[href="/"]')!;
+    expect(back.textContent).toBe("Back to chat");
+    back.click();
+    await tick();
+    finish({ plans: [{ ...plan, id: "PLN-2" }] });
+    await tick();
+    expect(current().address).toBe("/");
+  });
+
   it("organizes files immediately without a Product and keeps the owner's unsent notes private", async () => {
     const calls = kernelOf({
-      "POST /api/source": ({ body }) => body?.action === "upload" ? { source } : { plans: [plan] },
+      "POST /api/source": ({ body }) => body?.action === "upload" ? { source, job } : { plans: [plan] },
       "GET /api/sources": () => library([plan]),
     });
     show("/");
@@ -87,76 +148,77 @@ describe("Agent-first intake", () => {
     await tick();
     await enter("Still typing");
     choose(new File(["abc"], "Note.txt"));
-    await until("review before approval", () => !!btn("Apply proposal"));
+    await openUploads();
+    await review();
     expect(calls.filter(c => c.method === "POST").map(c => c.body)).toEqual([
-      { action: "upload", name: "Note.txt", offset: 0, size: 3, data: "YWJj" },
-      { action: "organize", ids: [source.id] },
+      { ...batch, action: "upload", name: "Note.txt", offset: 0, size: 3, data: "YWJj" },
     ]);
-    root.querySelector<HTMLAnchorElement>('a[href="/"]')!.click();
+    expect(current().address).toBe("/uploads?sources=PLN-1");
+    expect(root.querySelector("h1")?.textContent).toBe("Review proposal");
+    go("/");
     await until("return to notes", () => !!btn("Queued but private"));
     expect(area().value).toBe("Still typing");
   });
 
   it("retries only the failed transfer or Agent turn for a dropped batch in the same variation", async () => {
     let failUpload = true;
-    let failOrganize = true;
+    const scoped = { ...job, ids: ["SRC-1", "SRC-2"], names: ["one.md", "two.md"], total: 2, product: "lantern",
+      line: 2, plans: [{...plan, product: "lantern", line: 2}] };
     const calls = kernelOf({
       "POST /api/source": ({ body }) => {
-        if (body?.action === "upload") {
-          if (body.name === "two.md" && failUpload) {
-            failUpload = false;
-            throw new Error("Disconnected");
-          }
-          return { source: { ...source, id: body.name === "one.md" ? "SRC-1" : "SRC-2" } };
+        if (body?.action === "retry") return { job: scoped };
+        if (body?.name === "one.md") return { source };
+        if (failUpload) {
+          failUpload = false;
+          throw new Error("Disconnected");
         }
-        if (failOrganize) {
-          failOrganize = false;
-          throw new Error("Timed out");
-        }
-        return { plans: [plan] };
+        return { source: { ...source, id: "SRC-2" },
+          job: { ...scoped, state: "failed", message: "Claude Code timed out.", plans: [] } };
       },
-      "GET /api/sources": () => library([plan]),
+      "GET /api/sources": ({ query }) => query.has("jobs") ? { jobs: [] } : library([plan]),
+      "GET /api/spec/read": () => ({ docs: [] }),
     });
     show("/p/lantern?v=2&tab=sources", productPlace());
     await until("originals", () => !!root.querySelector(".sourceTable"));
-    drop(".srcDrop", new File(["a"], "one.md"), new File(["b"], "two.md"));
+    drop(".sourceTable", new File(["a"], "one.md"), new File(["b"], "two.md"));
     const posts = () => calls.filter(c => c.method === "POST");
+    await openUploads();
     await until("upload failure", () => !!btn("Retry upload"));
     expect(posts().map(c => c.body?.name)).toEqual(["one.md", "two.md"]);
     btn("Retry upload").click();
     await until("organization failure", () => !!btn("Retry organization"));
-    expect(text()).toContain("Files saved.");
-    expect(posts()).toHaveLength(4);
+    expect(text()).toContain("Claude Code timed out.");
+    expect(text()).toContain("2 of 2 saved");
+    expect(root.querySelector('.uploadList a[href="/agents"]')).toBeTruthy();
+    expect(posts()).toHaveLength(3);
     btn("Retry organization").click();
-    await until("proposal", () => !!btn("Apply proposal"));
-    expect(current().address).toBe("/p/lantern?v=2&tab=sources&sources=PLN-1");
-    expect(posts().map(c => c.body?.action)).toEqual(["upload", "upload", "upload", "organize", "organize"]);
-    for (const c of posts()) expect(c.body).toMatchObject({ product: "lantern", line: 2 });
-    expect(posts()[3]?.body?.ids).toEqual(["SRC-1", "SRC-2"]);
-    for (const index of [1, 3]) {
-      expect(posts()[index]?.key).toBeTruthy();
-      expect(posts()[index + 1]?.key).toBe(posts()[index]?.key);
-      expect(posts()[index + 1]?.body).toEqual(posts()[index]?.body);
-    }
+    await review();
+    expect(current().address).toBe("/p/lantern?tab=sources&v=2&sources=PLN-1");
+    expect(posts().map(c => c.body?.action)).toEqual(["upload", "upload", "upload", "retry"]);
+    for (const c of posts().slice(0,3)) expect(c.body).toMatchObject({ product: "lantern", line: 2, total: 2 });
+    expect(posts()[3]?.body).toEqual({ action: "retry", job: scoped.id });
+    expect(posts()[1]?.key).toBeTruthy();
+    expect(posts()[2]?.key).toBe(posts()[1]?.key);
+    expect(posts()[2]?.body).toEqual(posts()[1]?.body);
   });
 
   it("carries a drop on the Sources tab to its Product once and preserves the variation", async () => {
     const calls = kernelOf({
-      "POST /api/source": ({ body }) => body?.action === "upload" ? { source } : { plans: [], message: "Saved for later." },
+      "POST /api/source": ({ body }) => body?.action === "upload" ? { source, job } : {},
     });
     const data = productPlace();
     window.history.replaceState(null, "", "/p/lantern/f/FEA-8?v=2");
-    const draw = () => render(<Drafts>
+    const draw = () => render(<Uploads><Drafts>
       <ProductNav frame={data.frame} route={current()} />
       {current().name === "product" && <Sources data={data} route={current()} again={() => {}} />}
-    </Drafts>, root);
+    </Drafts></Uploads>, root);
     off = listen(draw);
     draw();
     drop('.productnav a[href*="tab=sources"]', new File(["abc"], "brief.md"));
-    await until("file delivered", () => text().includes("Saved for later."));
+    await until("file delivered", () => text().includes("Ready to review"));
+    expect(current().address).toBe("/p/lantern/f/FEA-8?v=2");
     expect(calls.map(c => c.body)).toEqual([
-      { action: "upload", name: "brief.md", size: 3, data: "YWJj", offset: 0, product: "lantern", line: 2 },
-      { action: "organize", ids: ["SRC-1"], product: "lantern", line: 2 },
+      { ...batch, action: "upload", name: "brief.md", size: 3, data: "YWJj", offset: 0, product: "lantern", line: 2 },
     ]);
   });
 
@@ -169,7 +231,7 @@ describe("Agent-first intake", () => {
         if (body?.action === "add") return { source: body.url ? { ...source, id: "SRC-2" } : source };
         if (body?.action === "organize") {
           plans = body.plan ? [revision] : [plan, other];
-          return { message: "Ready to review.", plans };
+          return body.plan ? { message: "Ready to review.", plans } : { job: { ...job, plans } };
         }
         if (body?.action === "apply") {
           plans = [{ ...revision, status: "applied", product: "lantern", links: [link] }];
@@ -187,29 +249,28 @@ describe("Agent-first intake", () => {
     expect(calls).toHaveLength(0);
     expect(text()).toContain("configured Agent");
     btn("Organize with Agent").click();
-    await until("review", () => !!btn("Apply proposal"));
+    await openUploads();
+    expect(text()).toContain("Review Quill");
+    await review();
     const changes = () => calls.filter(call => call.method === "POST").map(call => call.body);
     expect(changes()).toEqual([
       { action: "add", text: "Let readers share a book" },
       { action: "add", url: "https://example.invalid/report" },
-      { action: "organize", ids: ["SRC-1", "SRC-2"] },
+      { action: "organize", background: true, ids: ["SRC-1", "SRC-2"] },
     ]);
-    expect(text()).toContain("2 proposals");
-    expect(text()).toContain("Quill");
     expect(text()).toContain("Who can share?");
     expect(root.querySelector("blockquote")?.textContent).toBe(link.quote);
-    expect(root.querySelector(".srcCitations a")?.getAttribute("href")).toBe("/?sources=SRC-1&at=Line+1");
+    expect(root.querySelector(".srcCitations a")?.getAttribute("href")).toBe("/uploads?sources=SRC-1&at=Line+1");
     await enter("Friends only.");
     expect(btn("Apply proposal").disabled).toBe(true);
     root.querySelector<HTMLAnchorElement>(".srcCitations a")!.click();
     await until("citation", () => root.querySelector("mark")?.textContent === "Line 1");
-    root.querySelector<HTMLAnchorElement>('.srcPlans a[href="/?sources=PLN-1"]')!.click();
+    root.querySelector<HTMLAnchorElement>('.srcPlans a[href="/uploads?sources=PLN-1"]')!.click();
     await until("return to draft", () => !!btn("Revise with Agent"));
     expect(area().value).toBe("Friends only.");
     btn("Revise with Agent").click();
     await until("revised", () => text().includes("Earlier proposal"));
     expect(changes().at(-1)).toEqual({ action: "organize", ids: ["SRC-1"], text: "Friends only.", plan: "PLN-1" });
-    expect(text()).toContain("Quill");
     btn("Apply proposal").click();
     await until("applied", () => !!root.querySelector('.srcLinks a[href="/p/lantern/f/FEA-8?v=2"]'));
     expect(changes().at(-1)).toEqual({ action: "apply", plan: "PLN-3" });
@@ -221,7 +282,7 @@ describe("Agent-first intake", () => {
     let attempts = 0;
     const calls = kernelOf({
       "POST /api/source": ({ body }) => {
-        if (body?.action === "organize") return { message: "More context needed.", plans: [] };
+        if (body?.action === "organize") return { job: { ...job, state: "complete", message: "More context needed.", plans: [] } };
         attempts++;
         if (attempts === 2) throw new Error("Disconnected");
         return { source: { ...source, id: "SRC-" + attempts } };
@@ -234,11 +295,12 @@ describe("Agent-first intake", () => {
     expect(calls).toHaveLength(2);
     expect(root.querySelectorAll(".srcChip")).toHaveLength(2);
     btn("Organize with Agent").click();
+    await openUploads();
     await until("answer", () => text().includes("More context needed."));
     expect(calls[1]?.key).toBeTruthy();
     expect(calls[2]?.key).toBe(calls[1]?.key);
     expect(calls[2]?.body).toEqual(calls[1]?.body);
-    expect(calls[3]?.body).toEqual({ action: "organize", ids: ["SRC-1", "SRC-3"] });
+    expect(calls[3]?.body).toEqual({ action: "organize", background: true, ids: ["SRC-1", "SRC-3"] });
   });
 
   it("uploads video in bounded binary chunks, retaining the last accepted offset on retry", async () => {
@@ -279,33 +341,367 @@ describe("Agent-first intake", () => {
 });
 
 describe("linked Sources", () => {
-  it("rejects another tab drop while an upload is waiting for a retry", async () => {
-    const calls = kernelOf({ "POST /api/source": () => { throw new Error("Offline"); } });
-    const data = productPlace();
-    window.history.replaceState(null, "", "/p/lantern?tab=sources&sources=add");
-    const draw = () => render(<Drafts>
-      <ProductNav frame={data.frame} route={current()} />
-      <Sources data={data} route={current()} again={() => {}} />
-    </Drafts>, root);
-    off = listen(draw);
-    draw();
-    choose(new File(["abc"], "first.md"));
-    await until("upload failed", () => !!btn("Retry upload"));
-    drop('.productnav a[href*="tab=sources"]', new File(["def"], "other.md"));
+  it.each(["/", "/?sources=all", "/?sources=here", "/?sources=plans"])("keeps Products for intake at %s", async address => {
+    const data = glance([], 0);
+    data.page.source_count = 21;
+    const calls = kernelOf({ "GET /api/sources": () => library([], []) });
+    show(address, data);
+    await until("intake", () => calls.length === 1);
+    expect(Object.fromEntries(calls[0]!.query)).toEqual({ unassigned: "true" });
+    expect(root.querySelector(".srcComposer")).toBeTruthy();
+    expect(root.querySelector('table, a[href*="sources=all"]')).toBeNull();
+    expect(text()).not.toMatch(/All Sources|Browse Sources|Sources \(21\)|Awaiting a Product/);
+  });
+
+  it("keeps unfinished intake accessible without offering a cross-Product list", async () => {
+    const data = glance([], 0);
+    data.page.source_count = 12;
+    const calls = kernelOf({
+      "GET /api/sources": ({ query }) => query.has("unassigned") ? library([plan], [
+        { ...source, status: "proposed" },
+        { ...source, id: "SRC-2", preview: "Saved before choosing a Product" },
+      ]) : library([plan]),
+    });
+    show("/", data);
+    await until("resume intake", () => !!root.querySelector("details"));
+    expect(text()).toContain("Awaiting a Product (2)");
+    expect(text()).toContain("Saved before choosing a Product");
+    expect(root.querySelector('a[href*="SRC-1"]')).toBeNull();
+    expect(root.querySelector("table")).toBeNull();
+    root.querySelector<HTMLAnchorElement>('a[href*="PLN-1"]')!.click();
+    await until("resume proposal", () => !!btn("Apply proposal"));
+    expect(Object.fromEntries(calls.at(-1)!.query)).toEqual({ plan: "PLN-1" });
+    expect(text()).not.toMatch(/All Sources|Browse Sources/);
+  });
+
+  it("keeps an old all bookmark inside the Product and variation, including details", async () => {
+    const calls = kernelOf({
+      "GET /api/sources": () => library([plan]),
+      "GET /api/spec/read": () => ({ docs: [] }),
+    });
+    show("/p/lantern?v=2&tab=sources&sources=all", productPlace());
+    await until("scoped list", () => !!root.querySelector(".sourceTable a"));
+    expect(text()).not.toContain("All Sources");
+    expect(root.querySelector('a[href*="sources=all"]')).toBeNull();
+    root.querySelector<HTMLAnchorElement>('.srcName[href*="PLN-1"]')!.click();
+    await until("scoped proposal", () => !!btn("Apply proposal"));
+    root.querySelector<HTMLAnchorElement>(".srcCitations a")!.click();
+    await until("scoped citation", () => !!root.querySelector("a[download]"));
+    expect(root.querySelector(".srcManual select")).not.toBeNull();
+    expect(root.querySelector(".srcManual option[value=lantern]")).toBeNull();
+    const context = { product: "lantern", line: "2" };
+    expect(calls.filter(call => call.path === "/api/sources").map(call => Object.fromEntries(call.query)))
+      .toEqual([context, { ...context, plan: "PLN-1" }, { ...context, id: "SRC-1" }]);
+  });
+
+  it("recovers after repeated identical status failures while the page stays open", async () => {
+    const later = window.setTimeout.bind(window);
+    vi.spyOn(window, "setTimeout").mockImplementation(((fn: TimerHandler, ms: number) =>
+      later(fn, ms === 5000 ? 5 : ms)) as typeof window.setTimeout);
+    let attempts = 0;
+    kernelOf({
+      "GET /api/sources": () => {
+        if (++attempts <= 2) throw new Error("Offline");
+        return { jobs: [job] };
+      },
+    });
+    render(<Uploads signedIn><span>Products</span></Uploads>, root);
+    await until("automatic recovery", () => text().includes("Ready to review"));
+    expect(attempts).toBe(3);
+  });
+
+  it("keeps transfer instructions visible while another batch is already organizing", async () => {
+    const second = { ...job, id: "JOB-2", state: "uploading", total: 2, plans: [] };
+    const first = { ...job, state: "organizing", plans: [] };
+    kernelOf({ "GET /api/sources": () => ({ jobs: [second, first] }) });
+    show("/", glance([], 0), true);
+    await openUploads();
+    expect(text()).toContain("Keep the sending tab open");
+    expect(text()).not.toContain("close the browser");
+  });
+
+  it("shows progress on Product originals and prevents submitting the same selection twice", async () => {
+    const data = productPlace({ source_count: 2 });
+    const next = { ...source, id: "SRC-2", name: "next.md" };
+    const partial = { ...job, ids: [source.id, next.id], names: [source.name, next.name], total: 2, state: "organizing" };
+    window.history.replaceState(null, "", "/p/lantern?tab=sources");
+    kernelOf({
+      "GET /api/sources": ({ query }) => query.has("jobs") ? { jobs: [partial] } : library([], [source, next]),
+      "GET /api/spec/read": () => ({ docs: [] }),
+    });
+    render(<Uploads signedIn><Sources data={data} route={current()} again={() => {}} /></Uploads>, root);
+    await until("active original", () => !!root.querySelector(".sourceTable input[type=checkbox]:disabled"));
+    expect(root.querySelector(".sourceTable")?.textContent).toContain("Organizing");
+    expect(root.querySelectorAll(".sourceTable input[type=checkbox]:disabled")).toHaveLength(1);
+    expect(root.querySelector(".sourceTable input:disabled")?.getAttribute("aria-label")).toBe("Select next.md");
+  });
+
+  it("offers recovery when previously saved files cannot be loaded", async () => {
+    const data = glance([], 0);
+    data.page.source_count = 6;
+    let retry = false;
+    kernelOf({ "GET /api/sources": () => {
+      if (!retry) throw new Error("Offline");
+      return library([]);
+    } });
+    show("/?sources=add", data);
+    await until("load failed", () => !!btn("Try again"));
+    retry = true;
+    btn("Try again").click();
+    await until("recovered", () => text().includes("Awaiting a Product (1)"));
+  });
+
+  it("restores saved failures after reopening, then dismisses the status without deleting originals", async () => {
+    const failed = { ...job, state: "failed", message: "Sign in to Claude Code.", plans: [] };
+    const calls = kernelOf({
+      "GET /api/sources": () => ({ jobs: [failed] }),
+      "POST /api/source": () => ({ message: "Dismissed" }),
+    });
+    show("/", glance([], 0), true);
+    await openUploads();
+    expect(text()).toContain("Sign in to Claude Code.");
+    expect(root.querySelector('a[href="/uploads?sources=SRC-1"]')).toBeTruthy();
+    await enter("An unsent correction");
+    btn("Dismiss").click();
+    await until("last status dismissed", () => text().includes("No recent uploads."));
+    expect(current().address).toBe("/uploads");
+    expect(uploadLink()).toBeNull();
+    expect(calls.filter(c => c.method === "POST").map(c => c.body)).toEqual([{ action: "dismiss_job", job: job.id }]);
+  });
+
+  it("shows where files belong and keeps existing proposals available while retrying the rest", async () => {
+    const existing = { ...plan, id: "PLN-2", product: "quill", name: "Quill", line: 2, ids: ["SRC-2"] };
+    const applied = { ...plan, id: "PLN-3", product: "reader", name: "Reader", ids: ["SRC-3"], status: "applied" as const };
+    let currentJob: UploadJob = {
+      ...job, state: "unassigned", plans: [plan, existing, applied], unassigned: ["SRC-4"],
+      names: ["new.md", "existing.md", "applied.md", "left.md"], ids: [source.id, "SRC-2", "SRC-3", "SRC-4"], total: 4,
+    };
+    const calls = kernelOf({
+      "GET /api/sources": () => ({ jobs: [currentJob] }),
+      "POST /api/source": () => {
+        currentJob = { ...currentJob, state: "queued", unassigned: [] };
+        return { job: currentJob };
+      },
+    });
+    show("/", glance([], 0), true);
+    await openUploads();
+    expect(uploadLink()?.textContent).toContain("Needs a Product");
+    const groups = () => [...root.querySelectorAll(".uploadDestination")];
+    expect(groups()[0]?.textContent).toContain("New Product · Lantern");
+    expect(groups()[0]?.querySelector(".uploadNames")?.textContent).toBe("new.md");
+    expect(groups()[0]?.querySelector(".btn")?.getAttribute("href")).toBe("/uploads?sources=PLN-1");
+    expect(groups()[1]?.textContent).toContain("Existing Product · Quill");
+    expect(groups()[1]?.querySelector(".uploadNames")?.textContent).toBe("existing.md");
+    expect(groups()[1]?.querySelector(".btn")?.getAttribute("href")).toBe("/p/quill?tab=sources&v=2&sources=PLN-2");
+    expect(groups()[2]?.textContent).toContain("Applied · Reader");
+    expect(groups()[2]?.querySelector(".btn")?.getAttribute("href")).toBe("/p/reader?tab=sources&v=1");
+    expect(root.querySelector("article > .uploadNames a")?.textContent).toBe("left.md");
+    expect(text()).toContain("Name an existing Product or suggest a new one.");
+    await enter("  Use Quill  ");
+    go("/");
+    await openUploads();
+    expect(area().value).toBe("  Use Quill  ");
+    btn("Retry organization").click();
+    await until("remaining files queued", () => text().includes("Queued"));
+    expect(calls.filter(c => c.method === "POST").map(c => c.body)).toEqual([
+      { action: "retry", job: job.id, text: "Use Quill" },
+    ]);
+    expect(groups()[0]?.querySelector(".btn")?.getAttribute("href")).toBe("/uploads?sources=PLN-1");
+    expect(root.querySelectorAll(".uploadNames a")).toHaveLength(4);
+    expect(btn("Retry organization")).toBeUndefined();
+  });
+
+  it("opens Uploads directly with a loading state and an empty result", async () => {
+    let finish!: (value: { jobs: UploadJob[] }) => void;
+    kernelOf({ "GET /api/sources": () => new Promise(resolve => { finish = resolve; }) });
+    show("/uploads", glance([], 0), true);
+    await until("status requested", () => !!finish);
+    expect(text()).toContain("Checking uploads…");
+    finish({ jobs: [] });
+    await until("no uploads", () => text().includes("No recent uploads."));
+    expect(root.querySelector(".uploadList h1")?.textContent).toBe("Uploads");
+    expect(uploadLink()).toBeNull();
+  });
+
+  it("keeps transferring while navigating between Uploads and the original page", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const jobs: UploadJob[] = [];
+    const calls = kernelOf({
+      "GET /api/sources": () => ({ jobs }),
+      "POST /api/source": async ({ body }) => {
+        await pending;
+        jobs.push({ ...job, id: String(body?.job) });
+        return { source, job: jobs[0] };
+      },
+    });
+    show("/?sources=add", glance([], 0), true);
+    await enter("Private draft");
+    drop(".srcPad", new File(["abc"], "Note.txt"));
+    await openUploads();
+    expect(text()).toContain("Keep this tab open");
+    window.history.back();
+    await until("draft restored", () => area()?.value === "Private draft");
+    expect(uploadLink()?.textContent).toContain("Uploading Note.txt");
+    finish();
+    await until("saved", () => uploadLink()?.textContent?.includes("Ready to review") ?? false);
+    window.history.forward();
+    await until("saved file on return", () => !!root.querySelector('.uploadList a[href="/uploads?sources=SRC-1"]'));
+    expect(calls.filter(c => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("stays on Uploads when the last skipped-file warning is dismissed", async () => {
+    const calls = kernelOf({});
+    show("/");
+    drop(".srcPad", new File([], "empty.txt"));
+    await openUploads();
+    expect(text()).toContain("Skipped empty.txt");
+    btn("Dismiss").click();
+    await until("warning dismissed", () => text().includes("No recent uploads."));
+    expect(current().address).toBe("/uploads");
+    expect(calls).toEqual([]);
+  });
+
+  it("keeps a failed transfer after dismissing a warning and restores the draft on return", async () => {
+    let failed = true;
+    const calls = kernelOf({
+      "GET /api/sources": () => ({ jobs: [] }),
+      "POST /api/source": () => {
+        if (failed) throw new Error("Disconnected");
+        return { source, job };
+      },
+    });
+    show("/");
+    await enter("Private draft");
+    const file = new File(["abc"], "Note.txt");
+    drop(".srcPad", new File([], "empty.txt"), file);
+    await openUploads();
+    await until("transfer failed", () => !!btn("Retry upload"));
+    btn("Dismiss").click();
+    await until("warning removed", () => !text().includes("Skipped empty.txt"));
+    expect(btn("Retry upload")).toBeTruthy();
+    btn("Dismiss").click();
+    await until("failure dismissed", () => text().includes("No recent uploads."));
+    go("/");
+    failed = false;
+    drop(".srcPad", file);
+    await until("new batch queued", () => text().includes("Ready to review"));
+    expect(root.querySelector(".uploadList")).toBeNull();
+    expect(area().value).toBe("Private draft");
+    const posts = calls.filter(c => c.method === "POST");
+    expect(posts.map(c => c.body?.action)).toEqual(["upload", "upload"]);
+    expect(posts[0]?.body?.job).not.toBe(posts[1]?.body?.job);
+  });
+
+  it("keeps a batch that arrives while the previous dismissal is pending", async () => {
+    let finish!: () => void;
+    const dismissal = new Promise<void>(resolve => { finish = resolve; });
+    kernelOf({
+      "POST /api/source": async ({ body }) => {
+        if (body?.action === "dismiss_job") {
+          await dismissal;
+          return { message: "Dismissed" };
+        }
+        return { source, job: { ...job, id: body?.job, names: [body?.name] } };
+      },
+    });
+    show("/");
+    drop(".srcPad", new File(["abc"], "first.txt"));
+    await openUploads();
+    await until("first batch", () => !!btn("Dismiss"));
+    btn("Dismiss").click();
+    go("/");
+    drop(".srcPad", new File(["abc"], "second.txt"));
+    await openUploads();
+    await until("second batch", () => !!root.querySelector('.uploadNames a') && text().includes("second.txt"));
+    finish();
+    await until("old batch dismissed", () => !text().includes("first.txt"));
+    expect(root.querySelector(".uploadList")?.textContent).toContain("second.txt");
+  });
+
+  it("submits previously saved unassigned files together without uploading again", async () => {
+    const data = glance([], 0);
+    data.page.source_count = 2;
+    const calls = kernelOf({
+      "GET /api/sources": () => library([], [source, { ...source, id: "SRC-2", name: "brief.md" }]),
+      "POST /api/source": () => ({ job }),
+    });
+    show("/?sources=add", data);
+    await until("saved batch", () => !!btn("Select all"));
+    btn("Select all").click();
     await tick();
-    btn("Retry upload").click();
-    await until("retry", () => calls.length >= 2);
-    expect(calls.map(c => c.body?.name)).toEqual(["first.md", "first.md"]);
-    expect(calls[0]!.key).toBe(calls[1]!.key);
+    btn("Organize with Agent").click();
+    await openUploads();
+    expect(calls.filter(c => c.method === "POST").map(c => c.body)).toEqual([
+      { action: "organize", background: true, ids: ["SRC-1","SRC-2"] },
+    ]);
+  });
+
+  it("lists originals, working documents and proposals together with one set of filters and sorting", async () => {
+    const doc = { name: "features/FEA-8.md", revision: 3, bytes: 52, changed_ms: T0 + 1 };
+    const calls = kernelOf({
+      "GET /api/spec/read": () => ({ docs: [doc] }),
+      "GET /api/sources": () => library([{ ...plan, created_ms: T0 + 2 }]),
+    });
+    show("/p/lantern?v=2&tab=sources", productPlace());
+    const types = () => Array.from(root.querySelectorAll('td[data-name="Type"]'), cell => cell.textContent);
+    await until("all categories", () => types().length === 3);
+    expect(root.querySelectorAll("table")).toHaveLength(1);
+    expect(root.querySelector("nav")).toBeNull();
+    expect(types()).toEqual(["Proposal", "Feature document", "Note or prompt"]);
+    expect(root.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+    expect(root.querySelector('td[data-name="Linked work"] a')?.getAttribute("href")).toBe("/p/lantern/f/FEA-8?v=2");
+    btn("Updated").click();
+    await tick();
+    expect(types()).toEqual(["Note or prompt", "Feature document", "Proposal"]);
+    await filter("Category", "Documents and specs");
+    expect(types()).toEqual(["Feature document"]);
+    await filter("Status", "For review");
+    expect(text()).toContain("No matching records.");
+    btn("Clear").click();
+    await tick();
+    expect(types()).toHaveLength(3);
+    await filter("Source", "Who can share");
+    expect(types()).toEqual(["Proposal"]);
+    expect(root.querySelector(".srcName")?.textContent).toContain("1 source · 1 item");
+    expect(calls).toHaveLength(2);
+    root.querySelector<HTMLAnchorElement>(".srcName")!.click();
+    await until("review", () => !!btn("Apply proposal"));
+    expect(current().address).toBe("/p/lantern?v=2&tab=sources&sources=PLN-1");
+    root.querySelector<HTMLAnchorElement>('a[href$="sources=here"]')!.click();
+    await until("return to filtered list", () => types().includes("Proposal"));
+    expect(types()).toEqual(["Proposal"]);
+    expect(root.querySelector<HTMLInputElement>('[aria-label="Filter by Source"]')?.value).toBe("Who can share");
+    expect(root.querySelector('th[aria-sort="ascending"]')?.textContent).toContain("Updated");
+  });
+
+  it("shows existing proposal bookmarks as a filter and keeps the list usable if document metadata fails", async () => {
+    kernelOf({
+      "GET /api/sources": () => library([plan]),
+      "GET /api/spec/read": () => { throw new Error("Disconnected"); },
+    });
+    show("/p/lantern?tab=sources&sources=plans", productPlace());
+    await until("filtered proposals", () => !!root.querySelector(".sourceTable tbody tr") && !!root.querySelector("[role=alert]"));
+    expect(root.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(text()).toContain("Could not load documents");
+    expect(root.querySelector<HTMLSelectElement>('select[aria-label="Filter by Category"]')?.value).toBe("Proposals");
+    btn("Clear").click();
+    await tick();
+    expect(root.querySelectorAll("tbody tr")).toHaveLength(2);
   });
 
   it("opens a working spec inside Sources with its own revision and variation", async () => {
     const doc = { name: "features/FEA-8.md", revision: 5, bytes: 40, changed_ms: T0 };
-    const calls = kernelOf({ "GET /api/spec/read": ({ query }) => query.get("name")
-      ? { doc, text: "People can find a book by title." } : { docs: [doc] } });
+    const calls = kernelOf({
+      "GET /api/sources": () => library([plan]),
+      "GET /api/spec/read": ({ query }) => query.get("name")
+        ? { doc, text: "People can find a book by title." } : { docs: [doc] },
+    });
     show("/p/lantern?v=2&tab=sources&sources=docs", productPlace());
     await until("spec metadata", () => !!root.querySelector(".sourceTable a"));
-    expect(root.querySelector('[data-name=Revision]')?.textContent).toBe("5");
+    expect(root.querySelector(".srcName")?.textContent).toContain("Revision 5");
+    expect(root.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(root.querySelector<HTMLSelectElement>('select[aria-label="Filter by Category"]')?.value).toBe("Documents and specs");
     root.querySelector<HTMLAnchorElement>(".sourceTable a")!.click();
     await until("read", () => text().includes("People can find a book"));
     expect(current().address).toBe("/p/lantern?v=2&tab=sources&sources=docs&doc=features%2FFEA-8.md");
@@ -320,20 +716,17 @@ describe("linked Sources", () => {
     const video: Source = { ...source, origin: "upload", id: "SRC-3", name: "Demo.mp4", kind: "video", created_ms: T0 + 1, size: 512 };
     const calls = kernelOf({
       "GET /api/sources": () => library([plan], [note, upload, video]),
+      "GET /api/spec/read": () => ({ docs: [] }),
       "POST /api/source": ({ body }) => body?.action === "upload"
-        ? { source: { ...upload, id: "SRC-4", name: "fresh.md" } }
+        ? { source: { ...upload, id: "SRC-4", name: "fresh.md" }, job }
         : { plans: [], message: "Organized files." },
     });
     show("/p/lantern?v=2&tab=sources", productPlace({ source_count: 3 }));
     const names = () => Array.from(root.querySelectorAll(".sourceTable .srcName"), a => a.textContent);
-    async function filter(column: string, value: string) {
-      const input = root.querySelector<HTMLInputElement>(`input[aria-label="Filter by ${column}"]`)!;
-      input.value = value;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      await tick();
-    }
-    await until("originals loaded", () => names().length === 3);
-    expect(Object.fromEntries(calls[0]!.query)).toEqual({ product: "lantern", line: "2" });
+    await until("list loaded", () => names().length === 4);
+    expect(calls).toHaveLength(2);
+    expect(calls.every(c => c.query.get("product") === "lantern" && c.query.get("line") === "2")).toBe(true);
+    await filter("Category", "Originals");
     expect(names()).toEqual(["Note.txt", "Demo.mp4", "Let readers share a book"]);
     expect(root.querySelector('.sourceTable a[href="/p/lantern/f/FEA-8?v=2"]')?.textContent).toBe("Comments");
     expect(text()).toContain("Note or prompt");
@@ -350,20 +743,20 @@ describe("linked Sources", () => {
     await filter("Source", "FEA-8");
     expect(names()).toEqual(["Let readers share a book"]);
     await filter("Source", "");
+    await filter("Category", "Originals");
     await filter("Status", "For review");
     expect(names()).toEqual(["Note.txt"]);
     expect(root.querySelector<HTMLInputElement>('input[aria-label="Select Note.txt"]')?.checked).toBe(true);
     root.querySelector<HTMLAnchorElement>('a[href$="sources=add"]')!.click();
     await until("use selected", () => !!btn("Organize with Agent"));
-    expect(calls).toHaveLength(1);
+    expect(calls.filter(c => c.method === "POST")).toHaveLength(0);
     await enter("Private draft");
     drop(".srcPad", new File(["abc"], "fresh.md"));
-    await until("new files organized", () => text().includes("Organized files."));
+    await until("new files organized", () => text().includes("Ready to review"));
     expect(area().value).toBe("Private draft");
     expect(btn("Note.txt")).toBeTruthy();
     expect(calls.filter(c => c.method === "POST").map(c => c.body)).toEqual([
-      { action: "upload", name: "fresh.md", size: 3, offset: 0, data: "YWJj", product: "lantern", line: 2 },
-      { action: "organize", ids: ["SRC-4"], product: "lantern", line: 2 },
+      { ...batch, action: "upload", name: "fresh.md", size: 3, offset: 0, data: "YWJj", product: "lantern", line: 2 },
     ]);
   });
 
@@ -410,8 +803,8 @@ describe("linked Sources", () => {
   });
 
   it("preserves the parent Feature of a Task and avoids treating page numbers as media offsets", () => {
-    expect(sourceHref("/p/lantern/t/TSK-6?f=FEA-8&v=2&sources=here&at=123", "all"))
-      .toBe("/p/lantern/t/TSK-6?f=FEA-8&v=2&sources=all");
+    expect(sourceHref("/p/lantern/t/TSK-6?f=FEA-8&v=2&sources=SRC-1&at=123", "here"))
+      .toBe("/p/lantern/t/TSK-6?f=FEA-8&v=2&sources=here");
     expect(seekTo("01:02:03.25")).toBe("#t=3723.25");
     expect(seekTo("8.5 seconds")).toBe("#t=8.5");
     expect(seekTo("Page 14")).toBe("");

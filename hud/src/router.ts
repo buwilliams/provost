@@ -21,6 +21,9 @@ export type RouteName =
   | "leaving"
   | "limits"
   | "agents"
+  | "agent-runs"
+  | "profile-runs"
+  | "uploads"
   | "emergency-stop"
   | "machines"
   | "variations"
@@ -52,7 +55,26 @@ const OF_A_THING: RouteName[] = ["history", "changed"];
 /** What the side-by-side view may be of, below the Product: an Outcome or a Feature. */
 const COMPARED = /^(OUT|FEA)-\d+$/;
 /** The pages that belong to no one Product. */
-const APART: RouteName[] = ["tokens", "agents", "emergency-stop", "machines"];
+const APART: RouteName[] = ["tokens", "agents", "uploads", "emergency-stop", "machines"];
+const CHAT_RUN = /^RUN-[1-9]\d*$/;
+
+export function agentRunsHref(scope: "products" | "profiles", run?: string): string {
+  return (scope === "profiles" ? "/agents/runs" : "/agent-runs") + (run ? "/" + run : "");
+}
+
+export function agentActivity(name?: RouteName): boolean {
+  return name === "agent-runs" || name === "profile-runs" || name === "uploads";
+}
+
+/** Uploads can open one original or proposal before there is a Product to host it. */
+export function uploadDetail(route: Route): string | null {
+  if (route.name !== "uploads") return null;
+  const key = new URLSearchParams(route.address.split("?")[1]).get("sources");
+  if (key?.startsWith("PLN-")) return "Review proposal";
+  if (key?.startsWith("SRC-")) return "Source";
+  return key === "add" ? "Add Sources" : null;
+}
+
 const LOWER: Record<string, { name: RouteName; id: RegExp }> = {
   o: { name: "outcome", id: /^OUT-\d+$/ },
   r: { name: "release", id: /^REL-\d+$/ },
@@ -85,6 +107,13 @@ export function parse(pathname: string, search: string): Route {
   }
   if (segments.length === 0) return route("products");
   if (segments.length === 1 && APART.includes(segments[0] as RouteName)) return route(segments[0] as RouteName);
+  const profiles = segments[0] === "agents" && segments[1] === "runs";
+  if (profiles || segments[0] === "agent-runs") {
+    const base = profiles ? 2 : 1;
+    const id = segments[base];
+    if (segments.length > base + 1 || (id && !CHAT_RUN.test(id))) return route("notfound");
+    return route(profiles ? "profile-runs" : "agent-runs", null, id);
+  }
   if (segments[0] !== "p" || segments.length < 2) return route("notfound");
   const product = segments[1]!;
   if (segments.length === 2) return route("product", product);
@@ -144,10 +173,16 @@ export function isRecordTab(tab: string | null): tab is "outcomes" | "releases" 
   return tab === "outcomes" || tab === "releases" || tab === "features" || tab === "tasks";
 }
 
-/** Old addresses for Product tabs keep the variation in view. Detail pages retain their addresses. */
+/** Keep bookmarks to earlier chat Runs and Product tabs working. */
 export function moved(route: Route, anchor = ""): string | null {
-  if (route.product === null || !["needs", "measures", "configure", "product"].includes(route.name)) return null;
   const query = new URLSearchParams(route.address.split("?")[1]?.split("#")[0]);
+  if (route.product === null) {
+    const run = query.get("agent_run");
+    if (!run || (run !== "history" && !CHAT_RUN.test(run))) return null;
+    const profiles = route.name === "agents" || route.name === "profile-runs";
+    return agentRunsHref(profiles ? "profiles" : "products", run === "history" ? undefined : run);
+  }
+  if (!["needs", "measures", "configure", "product"].includes(route.name)) return null;
   const asked = query.get("tab");
   const product = "/p/" + encodeURIComponent(route.product);
   const at = route.line !== null ? withLine(product, { v: route.line }) : product;
@@ -181,6 +216,7 @@ export function ofAThing(name: RouteName): boolean {
 
 /** The file under src/pages that draws a route: "feature" is drawn by Feature.tsx. */
 export function pageFile(name: RouteName): string {
+  if (name === "agent-runs" || name === "profile-runs") return "AgentRuns";
   if (name === "emergency-stop") return "EmergencyStop";
   if (name === "notfound") return "NotFound";
   return name.charAt(0).toUpperCase() + name.slice(1);

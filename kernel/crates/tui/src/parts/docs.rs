@@ -107,8 +107,18 @@ impl Docs {
         Effect::Read { tag: "docs:list".to_owned(), name: "spec/read".to_owned(), query }
     }
 
-    fn rows(&self) -> Vec<&Value> {
+    pub(crate) fn rows(&self) -> Vec<&Value> {
         self.docs.iter().flatten().filter(|doc| self.only.is_none_or(|only| only(doc.s("name")))).collect()
+    }
+
+    pub(crate) fn status(&self) -> Option<Vec<crate::pages::Bit>> {
+        if let Some(failed) = &self.failed {
+            Some(vec![loud(format!("! The documents could not be listed: {failed}"))])
+        } else if self.docs.is_none() {
+            Some(vec![muted("Reading…")])
+        } else {
+            None
+        }
     }
 
     fn open_row(&self) -> Option<&Value> {
@@ -147,15 +157,10 @@ impl Docs {
             Row::Item(Item::new(doc_name(name)).note(format!("{name} · {} · revision {}", doc_kind(name), doc.i("revision"))).act(format!("docs:read:{name}")))
         }));
         let mut screen = Screen::list("Documents", items);
-        if let Some(failed) = &self.failed {
-            screen = screen.say_bits(vec![loud(format!("! The documents could not be listed: {failed}"))]);
-        } else if self.docs.is_none() {
-            screen = screen.say_bits(vec![muted("Reading…")]);
-        } else {
-            // No count is said: each row names what kind of document it is.
-            if had + rows.len() == 0 {
-                screen = screen.say(self.none.unwrap_or("There is none."));
-            }
+        if let Some(status) = self.status() {
+            screen = screen.say_bits(status);
+        } else if had + rows.len() == 0 {
+            screen = screen.say(self.none.unwrap_or("There is none."));
         }
         Some(screen)
     }

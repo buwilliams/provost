@@ -1,13 +1,15 @@
 import {Banner} from "../src/frame/Banner";
 import { render } from "preact";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { crumbsOf } from "../src/frame/crumbs";
 import { Shell } from "../src/frame/Shell";
 import { parse } from "../src/router";
-import { banner, FEA8, frame, LANTERN, OUT2, PRODUCTS, REL2, velocity } from "./frame_made_up";
+import { banner, FEA8, frame, glance, LANTERN, OUT2, PRODUCTS, REL2, velocity } from "./frame_made_up";
+import { conversation, kernelOf } from "./speak_made_up";
 
 let root: HTMLElement;
 beforeEach(() => {
+  kernelOf({ "GET /api/place": () => glance([], 0), "GET /api/conversation": () => conversation([]) });
   root = document.createElement("div");
   document.body.appendChild(root);
 });
@@ -16,6 +18,7 @@ afterEach(async () => {
   root.remove();
   // What the frame's parts tidy away when they are taken down is done a moment after: the next test starts clean.
   await new Promise((done) => setTimeout(done, 0));
+  vi.unstubAllGlobals();
 });
 
 const text = (selector: string) => [...root.querySelectorAll(selector)].map((e) => e.textContent?.replace(/\s+/g, " ").trim());
@@ -233,6 +236,8 @@ describe("the frame, drawn from a Frame", () => {
       ["Your Products", "/"],
       ["New Product", "/#new"],
       ["Bring in a Product", "/#bring"],
+      ["Agent Runs", "/agent-runs"],
+      ["Uploads", "/uploads"],
       ["Agent profiles", "/agents"],
       ["Machines", "/machines"],
       ["Tokens", "/tokens"],

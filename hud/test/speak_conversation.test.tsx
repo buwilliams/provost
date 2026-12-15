@@ -69,7 +69,7 @@ describe("the conversation above the box", () => {
     expect(root.querySelector("#talk .pvb .tb")).toBeNull();
   });
 
-  it("says 'Provost is reading it' with a link to the turn while it waits, then draws the reply when the stream says so", async () => {
+  it("keeps the Run link when the working status gives way to the reply", async () => {
     let answered = false;
     const waiting = say(1, { turn: { state: "working", run: "RUN-12", href: "/p/lantern/run/RUN-12" } });
     const done = say(1, { turn: { state: "answered", run: "RUN-12", href: "/p/lantern/run/RUN-12" }, replies: [reply(1, { text: "Kept at FEA-8." })] });
@@ -92,6 +92,8 @@ describe("the conversation above the box", () => {
     await until("the reply is drawn", () => root.querySelector("#talk .pvb .said") !== null);
     expect(text("#talk .pvb .said")).toEqual(["Kept at FEA-8."]);
     expect(root.querySelector("#talk .pvb.wait")).toBeNull();
+    expect(text("#talk .pv .meta a")).toEqual(["RUN-12"]);
+    expect(root.querySelector("#talk .pv .meta a")?.getAttribute("href")).toBe("/p/lantern/run/RUN-12");
     expect(reads(calls).length).toBe(2);
   });
 
@@ -149,18 +151,26 @@ describe("the conversation above the box", () => {
     expect(root.querySelector("#talk .earlier")).toBeNull();
   });
 
-  it("reads again when the turn it waits on moves, and says so when the turn failed", async () => {
-    let failed = false;
-    const turn = (state: SayRow["turn"]["state"]) => say(1, { turn: { state, run: "RUN-12", href: "/p/lantern/run/RUN-12" } });
-    const calls = kernelOf({ "GET /api/conversation": () => conversation([turn(failed ? "failed" : "waiting")]) });
+  it("follows a queued turn through work and a program notice when the Agent never answered", async () => {
+    let state: SayRow["turn"]["state"] = "waiting";
+    const calls = kernelOf({ "GET /api/conversation": () => conversation([say(1, {
+      turn: { state, run: "RUN-12", href: "/p/lantern/run/RUN-12" },
+      replies: state === "failed" ? [reply(1, { by: "program", text: "The attempt stopped." })] : [],
+    })]) });
     await draw();
-    expect(text("#talk .pvb.wait")).toEqual(["Provost is reading it · RUN-12"]);
-    failed = true;
+    expect(text("#talk .pvb.wait")).toEqual(["Queued · RUN-12"]);
+    expect(root.querySelector("#talk .pvb.wait a")?.getAttribute("href")).toBe("/p/lantern/run/RUN-12");
+    state = "working";
+    source.tell("run", { product: "lantern", run: "RUN-12", seq: 8, moved: true });
+    await until("the Agent starts", () => text("#talk .pvb.wait")[0] === "Provost is reading it · RUN-12");
+    state = "failed";
     source.tell("run", { product: "lantern", run: "RUN-12", seq: 9, moved: true });
     await until("the failure is said", () => root.querySelector("#talk .pvb.failed") !== null);
     expect(text("#talk .pvb.failed")[0]).toContain("Provost's turn on these words failed. Your words are kept");
+    expect(text("#talk .pv .meta")).toEqual(["Provost · 03-21 12:01 · answered by the program"]);
+    expect(text("#talk .pv a")).toEqual(["RUN-12"]);
     expect(root.querySelector<HTMLAnchorElement>("#talk .pvb.failed a")?.getAttribute("href")).toBe("/p/lantern/run/RUN-12");
-    expect(reads(calls).length).toBe(2);
+    expect(reads(calls).length).toBe(3);
   });
 
   it("shows his own words at once after a send, with the waiting line, before any event comes", async () => {
@@ -174,7 +184,7 @@ describe("the conversation above the box", () => {
     enter(box);
     await until("his words are drawn", () => root.querySelector("#talk .me") !== null);
     expect(text("#talk .me .you")).toEqual(["Put the newest page first in the list, not second."]);
-    expect(text("#talk .pvb.wait")).toEqual(["Provost is reading it · RUN-12"]);
+    expect(text("#talk .pvb.wait")).toEqual(["Queued · RUN-12"]);
   });
 
   it("takes his words back: the call names the words, and what was put back and what was left are shown with why", async () => {
@@ -264,7 +274,20 @@ describe("the conversation above the box", () => {
     kernelOf({ "GET /api/conversation": () => conversation([say(1, { turn: { state: "none", run: null, href: null }, replies: [reply(1, { by: "program", text: "Kept. Nothing was changed." })] })]) });
     await draw();
     expect(text("#talk .pv .meta")).toEqual(["Provost · 03-21 12:01 · answered by the program, no turn"]);
+    expect(root.querySelector("#talk .pv .meta a")).toBeNull();
     expect(root.querySelector("#talk .pvb.wait")).toBeNull();
+  });
+
+  it("links once to the actual Run of a completed exchange with several replies", async () => {
+    const href = "/p/lantern/run/RUN-14?v=3";
+    kernelOf({ "GET /api/conversation": () => conversation([say(1, {
+      turn: { state: "answered", run: "RUN-14", href },
+      replies: [reply(1, { by: "program" }), reply(2)],
+    })]) });
+    await draw();
+    expect(text("#talk .pv .meta a")).toEqual(["RUN-14"]);
+    expect(root.querySelector("#talk .pv .meta a")?.getAttribute("href")).toBe(href);
+    expect(text("#talk .pv .meta")[1]).toBe("Provost · 03-21 12:02 · RUN-14");
   });
 
   it("loads the page before with 'Earlier', from the oldest words it holds", async () => {

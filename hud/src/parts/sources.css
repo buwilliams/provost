@@ -1,5 +1,5 @@
 /* Owner intake, saved Sources and review live on the same page as the work. */
-.main .sources {
+.main .sources, #talk .sources {
   margin: 0 0 18px;
   min-width: 0;
   font: 14px/1.5 var(--sans);
@@ -39,8 +39,7 @@
   line-height: 1.4;
 }
 .srcPad {background: var(--cream); padding: 13px 14px 10px}
-.srcPad:focus-within,.srcPad.srcDrag {outline: 1px solid var(--wood); outline-offset: 1px}
-.srcPad.srcDrag {background: var(--added)}
+.srcPad:focus-within {outline: 1px solid var(--wood); outline-offset: 1px}
 .srcPad textarea,.srcDecision textarea {
   width: 100%;
   display: block;
@@ -53,7 +52,7 @@
 .srcTool {padding: 6px 0; display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); font-weight: 550}
 .srcTool:not(:disabled):hover {color: var(--ink); text-decoration: underline; text-underline-offset: 3px}
 .srcTool.srcRecording {color: var(--acc)}
-#space .main .sources .btn.srcMain {
+#space .main .sources .btn.srcMain, #talk .sources .btn.srcMain {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -62,7 +61,7 @@
   background: var(--walnut);
   border-color: var(--walnut);
 }
-#space .main .sources .btn.srcMain:not(:disabled):hover {background: var(--wood)}
+#space .main .sources .btn.srcMain:not(:disabled):hover, #talk .sources .btn.srcMain:not(:disabled):hover {background: var(--wood)}
 .srcMuted,.srcClass,.srcExcerpt,.srcLinks {font: 13px/1.45 var(--sans); color: var(--mut)}
 .sources p.srcMuted {margin: 10px 0 0}
 .sources p.srcMuted + p.srcMuted {margin-top: 2px}
@@ -134,24 +133,26 @@
 .main .recordHead:has(.sources) {flex-wrap: wrap}
 .main .hd > .sources {flex-basis: 100%; margin: 10px 0 0}
 
-/* On Products, the list and its pager come before intake. */
-.main :is(.rows,.turn) + .sources {margin-top:24px}
-.productnav a.srcDrag, .srcPage.srcDrag {background:var(--added);outline:2px solid var(--wood);outline-offset:-2px}
+/* The Agent uses the full rail for intake and proposal review. */
+#talk .sources {flex:1;min-height:0;overflow:auto;background:transparent;border:0;margin:0;padding:0 18px 16px;scroll-padding-top:5em}
+#talk .srcTop {position:sticky;top:0;z-index:1;background:var(--chat);padding:16px 0 10px;border-bottom:1px solid var(--line)}
+#talk .sources h2, #talk .sources h3 {font-size:19px}
+#talk .srcTop a {font-size:13px}
+#talk .srcPad .srcEnd {width:100%;justify-content:space-between}
+#talk .srcPad .srcMain {flex:1}
+#talk .srcManual form {grid-template-columns:minmax(0,1fr)}
 .srcPage {min-height:50vh}
 .srcPage .tools a:not(.btn) {font-size:14px;text-decoration:underline}
-.srcViews {display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:16px;border-bottom:1px solid var(--line)}
-.srcViews a {text-decoration:none;padding:6px 0 10px;border-bottom:2px solid transparent;color:var(--ink2)}
-.srcViews a[aria-current] {color:var(--ink);border-color:currentColor;font-weight:600}
-.srcDrop {background:var(--cream);border:1px dashed var(--ctl);border-radius:8px;padding:12px 16px;display:flex;gap:4px;align-items:baseline;flex-wrap:wrap}
-.srcDrop button {padding:0;text-decoration:underline;text-underline-offset:3px}
-.srcDrop .srcMuted {margin-left:auto}
-.srcPage.srcDrag .srcDrop {background:transparent;border-color:var(--wood)}
+.main .sources .finders label {flex:1 1 122px;min-width:0}
+.main .sources .finders label:first-child {flex:2 1 174px}
+.main .sources .finders input,.main .sources .finders select {width:100%}
 .srcIdentity {display:flex;align-items:center;min-width:0;gap:8px;padding-inline-start:10px}
 .srcIdentity input {accent-color:var(--wood);flex-shrink:0}
 .main .sources .sourceTable td:first-child a {font:600 14px/1.4 var(--sans);white-space:normal;overflow-wrap:anywhere;color:var(--ink)}
 .main .sources .srcIdentity a {padding-inline-start:0}
 .srcIdentity .srcWarning {display:block;font-size:12px;font-weight:400}
 .main .sources .sourceTable td:nth-child(2) {font-weight:400}
+.main .sources .sourceTable td[data-name="Linked work"] {vertical-align:middle}
 .main .sources .sourceTable td[data-name="Linked work"] a {padding-block:4px;text-decoration:underline}
 .main .sources .sourceTable td[data-name="Linked work"] > span {margin-inline-start:14px}
 .main .sources .sourceTable td[data-name="Size"] a {white-space:nowrap}
@@ -160,15 +161,11 @@
   .sourceTable td:first-child {width:32%}
   .sourceTable td[data-name="Linked work"] {max-width:180px}
 }
-@media(max-width:960px) {
-  .srcDrop .srcMuted {width:100%}
-  .srcViews {gap:0 12px}
-}
 @media(max-width:650px) {
+  .main .sources .collection table.sourceTable td {padding:1px 12px}
   .main .sources .collection table.sourceTable td a {padding:4px 0}
   .main .sources .sourceTable td[data-name="Linked work"] > span {margin:0}
-  .srcIdentity {padding:0}
+  .srcIdentity {padding:0;flex:1}
   .srcPage .overviewHead {gap:10px 20px}
-  .srcViews a {font-size:13px}
   .main .sources .collection .finders label:first-child {flex-basis:100%}
 }

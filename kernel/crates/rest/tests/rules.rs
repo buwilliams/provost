@@ -169,7 +169,7 @@ fn the_public_list_is_the_contracts_eleven_lines_and_no_more() {
     // Nothing else does: every other address the kernel knows refuses a call
     // without a credential, and one it does not know is 404.
     let mut others: Vec<String> = api_routes().iter().filter(|route| route.method == "GET").map(|route| route.path.clone()).collect();
-    others.extend(PAGES.iter().map(|page| page.replace("{product}", "lantern").replace("{outcome}", "OUT-1").replace("{release}", "REL-1").replace("{feature}", "FEA-1").replace("{task}", "TSK-1").replace("{ask}", "ASK-1")));
+    others.extend(PAGES.iter().map(|page| page.replace("{product}", "lantern").replace("{outcome}", "OUT-1").replace("{release}", "REL-1").replace("{feature}", "FEA-1").replace("{task}", "TSK-1").replace("{ask}", "ASK-1").replace("{run}", "RUN-1")));
     others.extend(["/stream", "/assets/none.js", "/assets/", "/window/more", "/dev/other.js", "/dev/", "/window.html", "/signout", "/public/other.js", "/public/", "/index.html", "/signin.html", "/health/more"].map(str::to_owned));
     for path in others {
         let got = kernel.get(&path, &[]);

@@ -46,6 +46,8 @@ fn signed_in_owners_can_manage_agent_profiles_delivery_and_pauses_without_lendin
     let saved = owner(&["agent", "save", "--name", "Calendar editor", "--command", "claude --model sonnet"]);
     let id = saved["profile"]["id"].as_str().unwrap();
     assert!(owner(&["agents"])["profiles"].as_array().unwrap().contains(&saved["profile"]));
+    assert_eq!(owner(&["agent", "default", "--id", id])["id"], id);
+    assert_eq!(owner(&["agents"])["default_agent"]["name"], "Calendar editor");
     owner(&["make", "--kind", "product", "--name", "Almanac", "--agent-profile", "codex"]);
     assert_eq!(owner(&["agent", "almanac"])["agent_profile"], "codex");
     let selected = owner(&["agent", "almanac", "--profile", id, "--billing", "subscription"]);
@@ -68,12 +70,14 @@ fn signed_in_owners_can_manage_agent_profiles_delivery_and_pauses_without_lendin
     assert_eq!(owner(&start)["paused"], false);
     assert_eq!(owner(&pause)["paused"], true);
     let change = ["change", "--product", "almanac", "--thing", "almanac", "--agent-profile", "codex"];
-    for args in [&["agents"][..], &["agent", "almanac", "--profile", "codex"], &change, &enable, &pause, &start, &add] {
+    for args in [&["agents"][..], &["agent", "default", "--reset"], &["agent", "almanac", "--profile", "codex"], &change, &enable, &pause, &start, &add] {
         let denied = call(args, Some(&token));
         assert!(!denied.status.success(), "{args:?}");
         assert!(!e2e_support::text(&denied.stdout).contains("Calendar editor"));
     }
     assert_eq!(owner(&["agent", "almanac"])["agent_profile"], id);
+    assert_eq!(owner(&["agents"])["default_agent"]["id"], id);
+    assert!(owner(&["agent", "default", "--reset"])["id"].is_null());
     owner(&["agent", "delete", "--id", id]);
     let retained = owner(&["agent", "almanac"]);
     assert!(retained["agent_profile"].is_null());

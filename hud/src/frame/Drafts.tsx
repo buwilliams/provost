@@ -1,8 +1,11 @@
-import { listen } from "../router";
+import { UploadContext } from "./Uploads";
+import { sourceContext } from "../parts/sourceData";
+import { current, parse } from "../router";
 import { createContext } from "preact";
 import type { ComponentChildren } from "preact";
-import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { AgentProfile, Destination } from "../api";
+import type { Pending, Source } from "../parts/sourceData";
 
 type Profile = Omit<AgentProfile, "id"> & { id?: string };
 type Creation = {
@@ -16,15 +19,21 @@ type Creation = {
 /** In memory only. A trip to Agent profiles should not discard a spec or how the owner wants to start. */
 export const Creations = createContext<{ main?: Creation; panel?: Creation } | null>(null);
 
-/** A drop on the navigation tab survives the read that opens the destination Product. */
+/** A drop can open another Product. Keep each unfinished draft with the record it came from. */
+interface SourceDraft {
+  words: string;
+  pending: Pending[];
+  selected: Source[];
+  feedback: Record<string, string>;
+}
+
+/** Keep unsent text and selections separate from immediate file uploads. */
 export const SourceDrop = createContext<{
-  address: string;
-  files: File[];
-  take: (address: string, files: File[]) => void;
   holds: Set<symbol>;
+  drafts: Map<string, SourceDraft>;
 } | null>(null);
 
-/** Don't navigate away from an upload, retry, recording or document edit on drop. */
+/** Don't navigate away from an upload, retry, recording or unsaved edit on drop. */
 export function useSourceDropHold(active: boolean) {
   const holds = useContext(SourceDrop)?.holds;
   useLayoutEffect(() => {
@@ -33,6 +42,28 @@ export function useSourceDropHold(active: boolean) {
     holds.add(token);
     return () => { holds.delete(token); };
   }, [active, holds]);
+}
+
+function fileTransfer(event: DragEvent) {
+  const data = event.dataTransfer;
+  return data && (data.types.includes("Files") || data.files.length) ? data : null;
+}
+
+/** Local drop targets claim the event first. Never let a file replace the HUD, or intercept dragged text. */
+export function useFileDrop() {
+  const drop = useContext(SourceDrop);
+  const upload = useContext(UploadContext)?.upload;
+  return useCallback((event: DragEvent, address: string | null) => {
+    const data = fileTransfer(event);
+    if (event.defaultPrevented || !data) return false;
+    event.preventDefault();
+    const allowed = drop && address && upload && !drop.holds.size;
+    if (event.type === "dragover") data.dropEffect = allowed ? "copy" : "none";
+    if (event.type !== "drop" || !allowed || !data.files.length) return false;
+    const target = new URL(address, window.location.href);
+    upload(Array.from(data.files), sourceContext(parse(target.pathname, target.search)));
+    return true;
+  }, [drop, upload]);
 }
 
 function useEditor() {
@@ -59,19 +90,34 @@ export function useDeliveryContext(product: string | null, target?: DestinationD
 }
 
 /** Share the selected profile between the page and its Provost Agent, including while the panel is folded. */
-export function Drafts({ children }: { children: ComponentChildren }) {
+export function Drafts({ children, address }: { children: ComponentChildren; address?: string }) {
   const creations = useRef({});
-  const [drop, setDrop] = useState({ address: "", files: [] as File[] });
   const holds = useRef(new Set<symbol>());
-  // Cancel an unclaimed drop if the user leaves before the destination opens.
-  useLayoutEffect(() => listen(route => setDrop(d => d.address && d.address !== route.address ? { address: "", files: [] } : d)), []);
+  const drafts = useRef(new Map<string, SourceDraft>());
+  // During navigation the old frame stays visible. Block files before any of its targets can claim them.
+  useLayoutEffect(() => {
+    function guard(event: DragEvent) {
+      const data = fileTransfer(event);
+      if (!data || address === current().address) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type === "dragover") data.dropEffect = "none";
+    }
+    if (!address) return;
+    window.addEventListener("dragover", guard, true);
+    window.addEventListener("drop", guard, true);
+    return () => {
+      window.removeEventListener("dragover", guard, true);
+      window.removeEventListener("drop", guard, true);
+    };
+  }, [address]);
   const editor = useEditor();
   const [focus, select] = useState<Focus | null>(null);
   return (
     <Creations.Provider value={creations.current}>
       <ProfileEditor.Provider value={editor}>
         <DeliveryContext.Provider value={{ focus, select }}>
-          <SourceDrop.Provider value={{ ...drop, holds: holds.current, take: (address, files) => setDrop({ address, files }) }}>{children}</SourceDrop.Provider>
+          <SourceDrop.Provider value={{ holds: holds.current, drafts: drafts.current }}>{children}</SourceDrop.Provider>
         </DeliveryContext.Provider>
       </ProfileEditor.Provider>
     </Creations.Provider>

@@ -61,11 +61,8 @@ form.drop.out .err{flex:0 0 100%;margin:0}
 
 .needs .requests td small{display:block;white-space:normal;color:var(--ink2)}
 
-.generalTasks,.earlier{margin:14px 0;padding:12px 0;border-top:1px solid var(--ctl)}
-.generalTasks summary,.earlier summary{cursor:pointer;font-weight:600}
-.generalTasks .tools,.generalTasks article{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;overflow-wrap:anywhere}
-.generalTasks input{flex:1;min-width:180px}
-.generalTasks article p{flex-basis:100%;white-space:pre-wrap}
+.earlier{margin:14px 0;padding:12px 0;border-top:1px solid var(--ctl)}
+.earlier summary{cursor:pointer;font-weight:600}
 .assignments .collection small,.hist small.cause{display:block;white-space:normal;font-family:inherit}
 .assignments .collection td[data-name=Task] a{white-space:normal;overflow-wrap:anywhere}
 

@@ -129,6 +129,12 @@ describe("the breadcrumb's table", () => {
   it("what belongs to no one Product stands under Products", () => {
     expect(shown(frame([PRODUCTS]), "/tokens")).toEqual(["Products /", "Tokens /tokens"]);
     expect(read(frame([PRODUCTS]), "/machines")).toBe("Products › Machines");
+    expect(read(frame([PRODUCTS]), "/agent-runs/RUN-8")).toBe("Products › Agent Runs › RUN-8");
+    expect(read(frame([PRODUCTS]), "/agents/runs/RUN-9")).toBe("Products › Agent profiles › Agent Runs › RUN-9");
+    expect(read(frame([PRODUCTS]), "/uploads?sources=SRC-1")).toBe("Products › Uploads › Source");
+    expect(shown(frame([PRODUCTS]), "/uploads?sources=PLN-1")).toEqual([
+      "Products /", "Uploads /uploads", "Review proposal /uploads?sources=PLN-1",
+    ]);
   });
 
   it("a thing that is not found says so after the Product, or after Products where there is none", () => {

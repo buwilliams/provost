@@ -1,5 +1,7 @@
-//! Conversations before a Product is selected. Keep the last ten exchanges in this
-//! terminal session. Only a person opening the proposal reaches a Save or Start action.
+//! Conversations before a Product is selected. A capable kernel owns the queue and
+//! history. Only a person opening a proposal reaches a Save or Start action.
+
+mod history;
 
 use super::*;
 
@@ -9,6 +11,9 @@ const PRODUCTS: &str = "products";
 
 #[derive(Default)]
 struct Chat {
+    runs: history::Runs,
+    // Older kernels ask the terminal to carry the previous ten exchanges.
+
     history: Vec<Value>,
     proposal: Option<Value>,
 }
@@ -19,6 +24,7 @@ pub(super) struct Conversations {
     other_words: TextBox,
     other_file: Option<(String, String)>,
     pending: Option<Value>,
+    watching: Option<&'static str>,
 }
 
 impl Default for Conversations {
@@ -29,6 +35,7 @@ impl Default for Conversations {
             other_words: TextBox::lines(BOX_ROWS),
             other_file: None,
             pending: None,
+            watching: None,
         }
     }
 }
@@ -50,16 +57,22 @@ impl Talk {
     }
 
     pub(super) fn send_home(&mut self, text: String) -> Vec<Effect> {
-        let (scope, context) = match &self.topic {
+        let (scope, mut context) = match &self.topic {
             Some(AgentContext::Profiles(profile)) => {
-                let mut context = json!({"scope":PROFILES, "history":self.home.profiles.history});
+                let mut context = json!({"scope":PROFILES});
                 if let Some(fields) = profile {
                     context["profile"] = fields.clone();
                 }
                 (PROFILES, context)
             }
-            _ => (PRODUCTS, json!({"scope":PRODUCTS, "history":self.home.products.history})),
+            _ => (PRODUCTS, json!({"scope":PRODUCTS})),
         };
+        let queued = self.seen.frame.b("home_runs");
+        if queued {
+            context["queue"] = json!(true);
+        } else {
+            context["history"] = json!(self.chat(scope).history);
+        }
         let mut body = json!({"text":text});
         if let Some((name, contents)) = &self.file {
             if scope != PRODUCTS {
@@ -69,7 +82,7 @@ impl Talk {
             body["file_name"] = json!(name);
             body["file_text"] = json!(contents);
         }
-        self.home.pending = Some(json!({"text":text, "profile":context.get("profile")}));
+        self.home.pending = Some(json!({"text":text, "profile":context.get("profile"), "queued":queued}));
         body["home"] = context;
         self.sending = true;
         self.refusal = None;
@@ -87,42 +100,55 @@ impl Talk {
                 return Vec::new();
             }
         };
-        let chat = if scope == PROFILES { &mut self.home.profiles } else { &mut self.home.products };
-        chat.history.push(json!({"text":request["text"], "message":reply.s("message")}));
-        if chat.history.len() > KEEP {
-            chat.history.remove(0);
-        }
-        chat.proposal = if scope == PROFILES && reply.at("profile").is_object() {
-            let mut profile = reply.at("profile").clone();
-            // Reviewing an edit must never switch the selected executable to another id.
-            if request.at("profile").is_object() {
-                if let Some(fields) = profile.as_object_mut() {
-                    fields.remove("id");
-                }
-                if let Some(id) = request.at("profile").text("id") {
-                    profile["id"] = json!(id);
-                }
+        let chat = self.chat_mut(scope);
+        let route = if request.b("queued") {
+            let turn = reply.at("turn");
+            if !chat.runs.keep(scope, turn) {
+                if here { self.refusal = Some("No Run was returned. Check chat history before sending again.".to_owned()); }
+                return Vec::new();
             }
-            Some(json!({"profile":profile}))
-        } else if scope == PRODUCTS && reply.at("creation").is_object() {
-            Some(json!({"creation":reply.at("creation")}))
+            format!("{SUBS}:home:{scope}:{}", turn.s("run"))
         } else {
-            None
+            chat.history.push(json!({"text":request["text"], "message":reply.s("message")}));
+            if chat.history.len() > KEEP {
+                chat.history.remove(0);
+            }
+            chat.proposal = proposal(scope, request.at("profile"), &reply);
+            format!("{SUBS}:home:{scope}")
         };
         let (words, file) = if here { (&mut self.words, &mut self.file) } else { (&mut self.home.other_words, &mut self.home.other_file) };
         if words.text() == request.s("text") {
             words.clear();
             *file = None;
         }
-        if !here { return Vec::new(); }
-        vec![Effect::Sub(format!("{SUBS}:home:{scope}"))]
+        if !here || (request.b("queued") && self.home_scope() != Some(scope)) {
+            return Vec::new();
+        }
+        if scope == PROFILES && self.selection() != request.get("profile").filter(|v| v.is_object()) {
+            return Vec::new();
+        }
+        vec![Effect::Sub(route)]
     }
 
     fn chat(&self, scope: &str) -> &Chat {
         if scope == PROFILES { &self.home.profiles } else { &self.home.products }
     }
 
+    fn chat_mut(&mut self, scope: &str) -> &mut Chat {
+        if scope == PROFILES { &mut self.home.profiles } else { &mut self.home.products }
+    }
+
+    fn selection(&self) -> Option<&Value> {
+        match &self.topic {
+            Some(AgentContext::Profiles(profile)) => profile.as_ref(),
+            _ => None,
+        }
+    }
+
     pub(super) fn review_home(&self, scope: &str) -> Vec<Effect> {
+        if let Some((scope, run)) = scope.split_once(':') {
+            return self.review_run(scope, run);
+        }
         if (scope == PROFILES) != self.profiles_open() {
             return Vec::new();
         }
@@ -131,6 +157,9 @@ impl Talk {
     }
 
     pub(super) fn home_screen(&self, scope: &str) -> Screen {
+        if let Some((scope, run)) = scope.split_once(':') {
+            return self.run_screen(scope, run);
+        }
         let chat = self.chat(scope);
         let Some((latest, earlier)) = chat.history.split_last() else {
             return Screen::menu(YOU_AND_PROVOST, Vec::new());
@@ -141,14 +170,7 @@ impl Talk {
         lines.extend(latest.s("message").lines().map(|line| vec![t(line)]));
         let mut items = Vec::new();
         if let Some(proposal) = &chat.proposal {
-            let label = if scope == PROFILES {
-                "Review profile"
-            } else if proposal.at("creation").b("bring") {
-                "Review import"
-            } else {
-                "Review new Product"
-            };
-            items.push(Item::new(label).act(format!("{ACTS}review:{scope}")));
+            items.push(review_item(proposal, scope));
         }
         if !earlier.is_empty() {
             let rows = earlier.iter().rev().flat_map(|turn| [
@@ -159,6 +181,35 @@ impl Talk {
         }
         Screen::text(YOU_AND_PROVOST, lines).with_items(items)
     }
+}
+
+fn proposal(scope: &str, selection: &Value, reply: &Value) -> Option<Value> {
+    if scope == PROFILES && reply.at("profile").is_object() {
+        let mut profile = reply.at("profile").clone();
+        // Never let an edit switch to another executable, or an addition become an edit.
+        if selection.is_object() {
+            profile.as_object_mut()?.remove("id");
+            if let Some(id) = selection.text("id") {
+                profile["id"] = json!(id);
+            }
+        }
+        Some(json!({"profile":profile}))
+    } else if scope == PRODUCTS && reply.at("creation").is_object() {
+        Some(json!({"creation":reply.at("creation")}))
+    } else {
+        None
+    }
+}
+
+fn review_item(proposal: &Value, route: &str) -> Item {
+    let label = if proposal.has("profile") {
+        "Review profile"
+    } else if proposal.at("creation").b("bring") {
+        "Review import"
+    } else {
+        "Review new Product"
+    };
+    Item::new(label).act(format!("{ACTS}review:{route}"))
 }
 
 #[cfg(test)]

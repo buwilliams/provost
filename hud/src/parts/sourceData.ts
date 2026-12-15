@@ -1,3 +1,4 @@
+import type { UploadJob } from "../frame/Uploads";
 import { change } from "../api";
 import type { Route } from "../router";
 
@@ -144,7 +145,8 @@ async function encode(blob: Blob): Promise<string> {
 }
 
 /** Read only one chunk into memory. Keep the last acknowledged offset for retry. */
-export async function saveSource(item: Pending, context: Context, progress: (message: string) => void): Promise<Source> {
+export async function saveSource(item: Pending, context: Context, progress: (message: string) => void,
+  batch?: { job: string; part: number; total: number; received: (job: UploadJob) => void }): Promise<Source> {
   const { file, name, text, url } = item;
   if (!file) {
     return (await change<{ source: Source }>("source", { ...context, action: "add", text, url }, item.key ??= crypto.randomUUID())).source;
@@ -154,9 +156,15 @@ export async function saveSource(item: Pending, context: Context, progress: (mes
   for (;;) {
     progress("Uploading " + name + " · " + Math.floor(offset * 100 / size) + "%");
     const chunk = file.slice(offset, offset + 2 * 1024 ** 2);
-    const body = { ...context, action: "upload", name, size, offset, upload: item.resume?.upload, data: await encode(chunk) };
-    const result = await change<{ source: Source } | { upload: string; offset: number }>("source", body, item.key ??= crypto.randomUUID());
-    if ("source" in result) return result.source;
+    const body = { ...context, action: "upload", job: batch?.job, part: batch?.part, total: batch?.total, name, size, offset, upload: item.resume?.upload, data: await encode(chunk) };
+    const result = await change<{ source: Source; job?: UploadJob } | { upload: string; offset: number }>("source", body, item.key ??= crypto.randomUUID());
+    if ("source" in result) {
+      if (batch && batch.part + 1 === batch.total) {
+        if (!result.job) throw new Error("Provost did not confirm the upload status. Check your saved Sources before retrying.");
+        batch.received(result.job);
+      }
+      return result.source;
+    }
     if (!result.upload || result.offset !== offset + chunk.size || result.offset >= size) {
       throw new Error("Provost could not confirm how much of the file it received. Remove it and add it again.");
     }

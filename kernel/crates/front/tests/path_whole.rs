@@ -12,7 +12,7 @@ use support::*;
 const HIS: [&str; 33] = [
     "say", "decide", "park", "dismiss", "give", "seen", "vetted", "halt", "pause", "resume", "limit", "standard", "standing",
     "main", "dev", "token", "delete", "make", "change", "move", "drop", "take back",
-    "window open", "agent save", "agent delete", "agent draft", "general", "source",
+    "window open", "agent save", "agent default", "agent delete", "agent draft", "source",
     "destination save", "destination delete", "delivery automatic", "delivery promote", "destination report",
 ];
 const AGENTS: [&str; 16] = [
@@ -58,7 +58,7 @@ fn the_list_is_one_list_small_enough_to_read() {
         assert!(provost_front::command(name).unwrap().built, "{name} is built");
     }
     // What is his alone is never an agent's, and the reverse.
-    for name in ["say", "take back", "standing", "decide", "give", "pause", "resume", "limit", "standard", "token", "delete", "dev", "main", "tokens", "agents", "agent save", "agent delete", "agent draft", "destination save", "destination delete", "delivery automatic", "delivery promote"] {
+    for name in ["say", "take back", "standing", "decide", "give", "pause", "resume", "limit", "standard", "token", "delete", "dev", "main", "tokens", "agents", "agent save", "agent default", "agent delete", "agent draft", "destination save", "destination delete", "delivery automatic", "delivery promote"] {
         assert_eq!(provost_front::command(name).unwrap().who, Who::Owner, "{name}");
     }
 }

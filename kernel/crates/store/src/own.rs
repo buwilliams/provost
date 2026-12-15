@@ -26,6 +26,20 @@ pub struct AgentProfile {
     pub command: String,
 }
 
+/// One installation conversation turn. The idempotency key and the bytes of
+/// a private attachment are deliberately absent from the history projection.
+pub struct HomeTurn {
+    pub n: i64,
+    pub scope: String,
+    pub request: String,
+    pub state: String,
+    pub agent: Option<String>,
+    pub created_ms: Ms,
+    pub started_ms: Option<Ms>,
+    pub ended_ms: Option<Ms>,
+    pub answer: Option<String>,
+}
+
 /// One Product in this Provost's list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ProductRow {
@@ -156,16 +170,21 @@ pub enum SignIn {
 }
 
 const SHAPE: &str = "
+CREATE TABLE IF NOT EXISTS home_turn (
+    n INTEGER PRIMARY KEY, request_key TEXT NOT NULL UNIQUE, scope TEXT NOT NULL,
+    request TEXT NOT NULL, attachment TEXT, agent TEXT,
+    state TEXT NOT NULL CHECK (state IN ('queued','working','answered','failed')),
+    created_ms INTEGER NOT NULL, started_ms INTEGER, ended_ms INTEGER, answer TEXT
+);
+CREATE INDEX IF NOT EXISTS by_turn_state ON home_turn(state, n);
+CREATE INDEX IF NOT EXISTS by_turn_scope ON home_turn(scope, n);
 CREATE TABLE IF NOT EXISTS source_library (
     id TEXT PRIMARY KEY, category TEXT NOT NULL, value TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS by_source_category ON source_library(category);
+CREATE INDEX IF NOT EXISTS by_job_state ON source_library(json_extract(value,'$.state')) WHERE category='job';
 CREATE INDEX IF NOT EXISTS by_source_scope ON source_library(json_extract(value,'$.scope.product'),json_extract(value,'$.scope.line')) WHERE category='source';
 CREATE INDEX IF NOT EXISTS by_source_proposal ON source_library(json_extract(value,'$.product'),json_extract(value,'$.line')) WHERE category='plan';
-CREATE TABLE IF NOT EXISTS general_task (
-  id INTEGER PRIMARY KEY, request TEXT NOT NULL UNIQUE, action TEXT NOT NULL, assignee TEXT NOT NULL,
-  result TEXT, finished_ms INTEGER
-);
 CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS agent_profile (
     id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, command TEXT NOT NULL);
@@ -296,6 +315,20 @@ fn machine_row(row: &rusqlite::Row) -> rusqlite::Result<MachineOwn> {
     })
 }
 
+const HOME_TURN: &str = "SELECT n, scope, request, state, agent, created_ms, started_ms, ended_ms, answer FROM home_turn";
+
+fn home_turn_row(row: &rusqlite::Row) -> rusqlite::Result<HomeTurn> {
+    Ok(HomeTurn {
+        n: row.get("n")?, scope: row.get("scope")?, request: row.get("request")?, state: row.get("state")?,
+        agent: row.get("agent")?, created_ms: row.get("created_ms")?, started_ms: row.get("started_ms")?,
+        ended_ms: row.get("ended_ms")?, answer: row.get("answer")?,
+    })
+}
+
+fn agent_profile_row(row: &rusqlite::Row) -> rusqlite::Result<AgentProfile> {
+    Ok(AgentProfile { id: row.get(0)?, name: row.get(1)?, command: row.get(2)? })
+}
+
 fn product_row(row: &rusqlite::Row) -> rusqlite::Result<ProductRow> {
     Ok(ProductRow { id: row.get(0)?, name: row.get(1)?, remote: row.get(2)?, dir: row.get(3)?, made_ms: row.get(4)? })
 }
@@ -311,16 +344,74 @@ fn put_password(tx: &rusqlite::Transaction, hash: &str, now_ms: Ms) -> Result<()
     Ok(())
 }
 
-#[derive(Serialize)]
-pub struct GeneralTask {
-    pub id: i64,
-    pub action: String,
-    pub assignee: String,
-    pub result: Option<String>,
-    pub finished_ms: Option<Ms>,
-}
-
 impl Own {
+    // ---- Conversations outside Products ----
+
+    pub fn home_turn_for_key(&self, key: &str) -> Result<Option<HomeTurn>, StoreError> {
+        Ok(self.db.query_row(&format!("{HOME_TURN} WHERE request_key=?1"), [key], home_turn_row).optional()?)
+    }
+
+    pub fn enqueue_home_turn(&self, key: &str, scope: &str, request: &str, attachment: Option<&str>, now_ms: Ms) -> Result<HomeTurn, StoreError> {
+        self.db.execute(
+            "INSERT INTO home_turn(request_key,scope,request,attachment,state,created_ms)
+             VALUES (?1,?2,?3,?4,'queued',?5) ON CONFLICT(request_key) DO NOTHING",
+            params![key, scope, request, attachment, now_ms],
+        )?;
+        self.home_turn_for_key(key)?.ok_or_else(|| StoreError::NotFound("Agent turn".to_owned()))
+    }
+
+    pub fn home_turn(&self, scope: &str, n: i64) -> Result<Option<HomeTurn>, StoreError> {
+        Ok(self.db.query_row(&format!("{HOME_TURN} WHERE scope=?1 AND n=?2"), params![scope, n], home_turn_row).optional()?)
+    }
+
+    /// Newest first for cursor pagination. The caller reverses the requested page for display.
+    pub fn home_turns(&self, scope: &str, before: i64, limit: i64) -> Result<Vec<HomeTurn>, StoreError> {
+        let mut stmt = self.db.prepare(&format!("{HOME_TURN} WHERE scope=?1 AND n<?2 ORDER BY n DESC LIMIT ?3"))?;
+        Ok(stmt.query_map(params![scope, before, limit], home_turn_row)?.collect::<Result<_, _>>()?)
+    }
+
+    pub fn active_home_turns(&self) -> Result<usize, StoreError> {
+        Ok(self.db.query_row("SELECT count(*) FROM home_turn WHERE state IN ('queued','working')", [], |row| row.get::<_, i64>(0))? as usize)
+    }
+
+    /// Claim exactly one turn in arrival order. A concurrent worker cannot
+    /// pass a running request, even though the database is free while it runs.
+    pub fn claim_home_turn(&self, now_ms: Ms, agent: Option<&str>) -> Result<Option<(HomeTurn, Option<String>)>, StoreError> {
+        Ok(self.db.query_row(
+            "UPDATE home_turn SET state='working',started_ms=?1,agent=?2
+             WHERE n=(SELECT n FROM home_turn WHERE state='queued' ORDER BY n LIMIT 1)
+               AND NOT EXISTS (SELECT 1 FROM home_turn WHERE state='working')
+             RETURNING *",
+            params![now_ms, agent], |row| Ok((home_turn_row(row)?, row.get("attachment")?)),
+        ).optional()?)
+    }
+
+    /// Context is rebuilt when work starts, so it includes replies to earlier queued messages.
+    pub fn home_context(&self, scope: &str, before: i64) -> Result<Vec<(String, String)>, StoreError> {
+        let mut stmt = self.db.prepare(
+            "SELECT json_extract(request,'$.text'),json_extract(answer,'$.message') FROM home_turn
+             WHERE scope=?1 AND state='answered' AND n<?2 ORDER BY n DESC LIMIT 10",
+        )?;
+        let mut rows: Vec<_> = stmt.query_map(params![scope, before], |row| Ok((row.get(0)?, row.get(1)?)))?.collect::<Result<_, _>>()?;
+        rows.reverse();
+        Ok(rows)
+    }
+
+    pub fn finish_home_turn(&self, n: i64, answered: bool, answer: &str, now_ms: Ms) -> Result<(), StoreError> {
+        let state = if answered { "answered" } else { "failed" };
+        if self.db.execute(
+            "UPDATE home_turn SET state=?1,answer=?2,ended_ms=?3 WHERE n=?4 AND state='working'",
+            params![state, answer, now_ms, n],
+        )? != 1 {
+            return Err(StoreError::NotFound("Working Agent turn".to_owned()));
+        }
+        Ok(())
+    }
+
+    pub fn interrupt_home_turns(&self, answer: &str, now_ms: Ms) -> Result<usize, StoreError> {
+        Ok(self.db.execute("UPDATE home_turn SET state='failed',answer=?1,ended_ms=?2 WHERE state='working'", params![answer, now_ms])?)
+    }
+
     /// The installation's private originals, proposals and request receipts live outside Product history.
     pub fn source_entry(&self, id: &str) -> Result<Option<String>, StoreError> {
         Ok(self.db.query_row("SELECT value FROM source_library WHERE id=?1", [id], |r| r.get(0)).optional()?)
@@ -331,16 +422,33 @@ impl Own {
         Ok(stmt.query_map([category], |r| r.get(0))?.collect::<Result<_,_>>()?)
     }
 
+    pub fn active_source_jobs(&self, after: Ms) -> Result<usize, StoreError> {
+        Ok(self.db.query_row("SELECT count(*) FROM source_library WHERE category='job' AND
+            (json_extract(value,'$.state') IN ('queued','reading','organizing')
+             OR (json_extract(value,'$.state')='uploading' AND json_extract(value,'$.updated_ms')>=?1 AND NOT json_extract(value,'$.dismissed')))",
+            [after], |r|r.get::<_,i64>(0))? as usize)
+    }
+
+    /// Claim work in arrival order without loading completed jobs, instructions or proposals.
+    pub fn next_source_job(&self) -> Result<Option<String>, StoreError> {
+        Ok(self.db.query_row("SELECT value FROM source_library WHERE category='job'
+            AND json_extract(value,'$.state')='queued' ORDER BY rowid LIMIT 1", [], |r| r.get(0)).optional()?)
+    }
+
     pub fn source_count(&self) -> Result<usize, StoreError> {
         Ok(self.db.query_row("SELECT count(*) FROM source_library WHERE category='source'", [], |r| r.get::<_,i64>(0))? as usize)
     }
 
-    /// Page counts only need the Sources added here and outstanding
-    /// proposals here. Keep unrelated files and old proposal bodies cold.
+    /// An applied plan files the whole selection with the Product. Only
+    /// actual citations associate those files with individual records.
     pub fn source_scope(&self, product: &str, line: u32, thing: Option<&str>) -> Result<(Vec<String>,Vec<String>),StoreError> {
         let mut added = self.db.prepare("SELECT id FROM source_library WHERE category='source'
             AND json_extract(value,'$.scope.product')=?1 AND json_extract(value,'$.scope.line')=?2
-            AND (?3 IS NULL OR json_extract(value,'$.scope.thing')=?3)")?;
+            AND (?3 IS NULL OR json_extract(value,'$.scope.thing')=?3)
+            UNION ALL
+            SELECT input.value FROM source_library AS plan, json_each(plan.value,'$.ids') AS input
+            WHERE ?3 IS NULL AND plan.category='plan' AND json_extract(plan.value,'$.status')='applied'
+            AND json_extract(plan.value,'$.product')=?1 AND json_extract(plan.value,'$.line')=?2")?;
         let mut proposed = self.db.prepare("SELECT value FROM source_library WHERE category='plan'
             AND json_extract(value,'$.product')=?1 AND json_extract(value,'$.line')=?2
             AND json_extract(value,'$.status')='proposed'")?;
@@ -370,22 +478,6 @@ impl Own {
             tx.execute("INSERT INTO source_library(id,category,value) VALUES (?1,?2,?3) ON CONFLICT(id) DO UPDATE SET value=excluded.value",params![id,category,value])?;
         }
         Ok(tx.commit()?)
-    }
-
-    pub fn general_tasks(&self) -> Result<Vec<GeneralTask>, StoreError> {
-        let mut stmt = self.db.prepare("SELECT id,action,assignee,result,finished_ms FROM general_task ORDER BY finished_ms IS NOT NULL, id DESC")?;
-        let tasks = stmt.query_map([], |r| Ok(GeneralTask { id:r.get(0)?, action:r.get(1)?, assignee:r.get(2)?, result:r.get(3)?, finished_ms:r.get(4)? }))?;
-        Ok(tasks.collect::<Result<_,_>>()?)
-    }
-
-    pub fn add_general(&self, key: &str, action: &str, assignee: &str) -> Result<i64, StoreError> {
-        self.db.execute("INSERT OR IGNORE INTO general_task (request,action,assignee) VALUES (?1,?2,?3)", params![key,action,assignee])?;
-        Ok(self.db.query_row("SELECT id FROM general_task WHERE request=?1", [key], |r| r.get(0))?)
-    }
-
-    pub fn settle_general(&self, id: i64, result: &str, now: Ms) -> Result<(), StoreError> {
-        self.db.execute("UPDATE general_task SET result=?2,finished_ms=?3 WHERE id=?1 AND finished_ms IS NULL", params![id,result,now])?;
-        Ok(())
     }
 
     /// Opens the database, making it and adding what its shape lacks.
@@ -434,11 +526,29 @@ impl Own {
         Ok(())
     }
 
-    /// Creation order keeps the default first, even after renames.
+    /// Creation order is stable across renames and changes of the default.
     pub fn agent_profiles(&self) -> Result<Vec<AgentProfile>, StoreError> {
         let mut read = self.db.prepare("SELECT id, name, command FROM agent_profile ORDER BY rowid")?;
-        let rows = read.query_map([], |row| Ok(AgentProfile { id: row.get(0)?, name: row.get(1)?, command: row.get(2)? }))?;
+        let rows = read.query_map([], agent_profile_row)?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn agent_profile(&self, id: &str) -> Result<Option<AgentProfile>, StoreError> {
+        Ok(self.db.query_row("SELECT id, name, command FROM agent_profile WHERE id = ?1", [id], agent_profile_row).optional()?)
+    }
+
+    /// Only an explicit owner choice pins the installation to a saved profile.
+    pub fn default_profile(&self) -> Result<Option<String>, StoreError> {
+        Ok(self.db.query_row("SELECT value FROM meta WHERE name = 'default_agent_profile'", [], |row| row.get(0)).optional()?)
+    }
+
+    pub fn set_default_profile(&self, profile: Option<&str>) -> Result<(), StoreError> {
+        if let Some(id) = profile {
+            self.db.execute("INSERT OR REPLACE INTO meta (name, value) VALUES ('default_agent_profile', ?1)", [id])?;
+        } else {
+            self.db.execute("DELETE FROM meta WHERE name = 'default_agent_profile'", [])?;
+        }
+        Ok(())
     }
 
     /// A local display preference disambiguates profiles with identical
@@ -522,11 +632,12 @@ impl Own {
         tx.execute("DELETE FROM window_session WHERE product = ?1", [id])?;
         tx.execute("DELETE FROM meta WHERE name = ?1", [format!("agent_profile:{id}")])?;
         // A later Product may reuse this slug. Retain private originals,
-        // releasing their old scope and any outstanding proposals for it.
+        // releasing their old scope and any proposals filed with it.
+        tx.execute("DELETE FROM source_library WHERE category='job' AND json_extract(value,'$.product')=?1", [id])?;
         tx.execute("UPDATE source_library SET value=json_set(value,'$.scope',NULL)
             WHERE category IN ('source','upload') AND json_extract(value,'$.scope.product')=?1", [id])?;
         tx.execute("UPDATE source_library SET value=json_set(value,'$.product',NULL,'$.status','dismissed')
-            WHERE category='plan' AND json_extract(value,'$.product')=?1 AND json_extract(value,'$.status')='proposed'", [id])?;
+            WHERE category='plan' AND json_extract(value,'$.product')=?1 AND json_extract(value,'$.status') IN ('proposed','applied')", [id])?;
         let removed = tx.execute("DELETE FROM product WHERE id = ?1", [id])? == 1;
         tx.commit()?;
         Ok(removed)

@@ -4,6 +4,7 @@ import {SpecFile} from "./SpecFile";
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, change } from "../api";
+import { useSourceDropHold } from "../frame/Drafts";
 import { withLine } from "../router";
 import type { Id, MadeBelow, MakeBelow } from "../api";
 import "./making.css";
@@ -62,6 +63,7 @@ export function NewThing(props: {
     : feature.startsWith("REL-") ? { release: feature } : feature.startsWith("FEA-") ? { features: [feature] } : {};
   const [words, setWords] = useState("");
   const [paused, setPaused] = useState(false);
+  useSourceDropHold(!!words || !!feature || paused);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);

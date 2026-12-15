@@ -172,7 +172,7 @@ fn the_web_address_is_told_as_a_link_and_as_plain_text_and_can_be_copied() {
 }
 
 #[test]
-fn on_the_first_screen_no_product_is_picked_for_him_and_enter_with_none_picked_sends_nothing() {
+fn on_the_first_screen_chat_before_picking_a_product_is_separate_from_product_conversations() {
     let world = support::lantern();
     world.product("Thimble");
     world.product("Quill");
@@ -183,10 +183,11 @@ fn on_the_first_screen_no_product_is_picked_for_him_and_enter_with_none_picked_s
     walk.sees("About Products · Tab changes it").sees_no("About Lantern");
     walk.type_text("hello");
     walk.key(KeyCode::Enter).holds();
-    walk.sees("The default agent is unavailable").sees("hello");
+    walk.sees("Queued").sees("hello");
     walk.key(KeyCode::Esc).holds();
     walk.key(KeyCode::Tab).holds();
-    walk.sees("> hello");
+    walk.sees_no("> hello");
+    walk.type_text("hello");
     for product in ["lantern", "thimble", "quill"] {
         let said = world.read(&format!("/api/conversation?product={product}"));
         assert!(said["says"].as_array().is_none_or(|says| says.is_empty()), "{product}: {said}");
@@ -204,4 +205,78 @@ fn on_the_first_screen_no_product_is_picked_for_him_and_enter_with_none_picked_s
     let said = world.read(&format!("/api/conversation?product={}", name.to_lowercase()));
     assert_eq!(said["says"].as_array().map(Vec::len), Some(1), "{said}");
     assert!(world.read("/api/conversation?product=lantern")["says"].as_array().is_none_or(|says| says.is_empty()));
+}
+
+
+#[test]
+fn installations_keep_chat_before_a_product_exists_and_accept_more_than_one_pending_turn() {
+    let world = support::empty();
+    let mut first = world.phone();
+    first.keys("\t").type_text("Plan a notebook").keys("\n").holds().sees("RUN-1 · Queued").sees("Plan a notebook");
+    assert_eq!(first.app.address(), "/agent-runs/RUN-1");
+    first.keys("\t").type_text("Include search").keys("\n").holds().sees("RUN-2 · Queued").sees("Include search");
+    first.open_item("Chat history").holds().sees("Plan a notebook").sees("Include search");
+    assert_eq!(first.app.address(), "/agent-runs");
+    assert_eq!(first.way(), ["Products", "Provost Agent"]);
+    drop(first);
+
+    let mut next = world.phone();
+    next.keys("91").holds().sees("1 Queued · Include search").sees("2 Queued · Plan a notebook");
+    assert_eq!(next.app.address(), "/agent-runs");
+    next.open_item("Plan a notebook").keys("r").holds().sees("RUN-1 · Queued").sees("Plan a notebook");
+    assert_eq!(next.app.address(), "/agent-runs/RUN-1");
+    next.keys("\t").sees("About Products");
+    let page = world.read("/api/conversation?home=products");
+    assert_eq!(page["turns"][0]["text"], "Plan a notebook");
+    assert_eq!(page["turns"][1]["text"], "Include search");
+    assert_eq!(page["turns"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn agent_profiles_keep_a_separate_chat_and_the_editor_selection_through_history() {
+    let world = support::lantern();
+    world.his_ok("/api/agent/save", serde_json::json!({"name":"Daily", "command":"codex"}));
+    let mut first = world.phone();
+    first.keys("\t").type_text("Plan a notebook").keys("\n").holds().sees("Queued");
+    first.go("/agents").open_item("Daily").open_item("Provost Agent").holds().sees_no("Plan a notebook");
+    assert_eq!(first.app.address(), "/agents/runs");
+    first.keys("\t").sees("About Agent profiles · Daily");
+    first.type_text("Set the model").keys("\n").holds().sees("RUN-2 · Queued");
+    assert_eq!(first.app.address(), "/agents/runs/RUN-2");
+    drop(first);
+
+    let mut next = world.phone();
+    next.go("/agents").open_item("Daily").open_item("Provost Agent").sees_no("Plan a notebook");
+    next.open_item("Set the model").holds().sees("Profile · Daily");
+    next.keys("\t").sees("About Agent profiles · Daily");
+    next.type_text("Explain the options").keys("\n").holds().sees("RUN-3 · Queued");
+    let page = world.read("/api/conversation?home=profiles");
+    assert_eq!(page["turns"].as_array().unwrap().len(), 2);
+    for turn in page["turns"].as_array().unwrap() {
+        assert_eq!(turn["selection"]["name"], "Daily");
+        assert_eq!(turn["selection"]["command"], "codex");
+    }
+}
+
+#[test]
+fn direct_chat_run_links_open_in_the_right_conversation_even_outside_the_latest_page() {
+    let world = support::lantern();
+    for n in 1..=32 {
+        let scope = if n == 2 { "profiles" } else { "products" };
+        world.his_ok("/api/say", serde_json::json!({"text":format!("Question {n}."), "home":{"scope":scope,"queue":true}}));
+    }
+    let mut walk = world.phone();
+    walk.go("/agents/runs/RUN-1").holds().sees("Agent Run not found").sees_no("Question 1.");
+    walk.go("/agents/runs/RUN-2").holds().sees("Question 2.").sees_no("Question 1.");
+    assert_eq!(walk.app.address(), "/agents/runs/RUN-2");
+    walk.keys("<").sees("Agent profiles · Tab");
+    assert_eq!(walk.app.address(), "/agents/runs");
+    walk.keys("<").sees("Add profile");
+    assert_eq!(walk.app.address(), "/agents");
+    walk.go("/agent-runs/RUN-1").holds().sees("Question 1.").sees_no("Question 2.");
+    assert_eq!(walk.app.address(), "/agent-runs/RUN-1");
+    walk.keys("<").sees("Question 32.");
+    assert_eq!(walk.app.address(), "/agent-runs");
+    walk.keys("<");
+    assert_eq!(walk.app.address(), "/");
 }

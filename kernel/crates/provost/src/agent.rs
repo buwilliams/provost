@@ -6,16 +6,17 @@ const USAGE: &str = "provost agents
 provost agent PRODUCT [--profile ID] [--billing subscription|metered]
 provost agent save --name NAME --command COMMAND [--id ID]
 provost agent draft --words REQUEST [--id ID]
+provost agent default --id ID | --reset
 provost agent delete --id ID
 
 Sign in with provost tui first. Use provost agents to find an Agent profile ID.
 With no options, show the Product’s current settings and the available Agent profiles.
 Applying a profile copies its settings for new sessions. Editing a profile later leaves Products unchanged.";
 
-/// A Product can itself be named save, draft or delete. Its settings flags
+/// A Product can itself be named save, draft, default or delete. Its settings flags
 /// distinguish it from the corresponding profile commands.
 pub fn profile_command(words: &[String]) -> bool {
-    matches!(words, [action, flag, ..] if matches!(action.as_str(), "save" | "draft" | "delete")
+    matches!(words, [action, flag, ..] if matches!(action.as_str(), "save" | "draft" | "default" | "delete")
         && !matches!(flag.as_str(), "--profile" | "--agent-profile" | "--agent_profile" | "--agent" | "--model" | "--billing"))
 }
 
@@ -42,8 +43,12 @@ fn source_upload(client: &Client, input: &serde_json::Map<String, Value>) -> Res
         }
         client.change("source", &body, &Client::fresh_key()).map_err(|e| e.to_string())
     };
+    let background = input.get("background").and_then(Value::as_bool).unwrap_or(false);
     let mut saved = loop {
-        let (chunk, _) = upload.chunk()?;
+        let (mut chunk, _) = upload.chunk()?;
+        if background {
+            chunk["defer_reading"] = json!(true);
+        }
         let answer = send(chunk)?;
         if answer.get("source").is_some() {
             break answer;
@@ -52,6 +57,7 @@ fn source_upload(client: &Client, input: &serde_json::Map<String, Value>) -> Res
     };
     let id = saved["source"]["id"].as_str().ok_or("The upload returned no Source ID. Check provost sources.")?;
     let mut request = json!({"action":"organize", "ids":[id]});
+    if background { request["background"] = json!(true); }
     if let Some(guidance) = input.get("text") {
         request["text"] = guidance.clone();
     }
@@ -66,7 +72,7 @@ pub fn owner_call(name: &str, input: &serde_json::Map<String, Value>) -> Option<
     let profile = input.get("agent_profile").is_some_and(Value::is_string);
     match name {
         "sources" | "source" | "source upload" => {}
-        "agents" | "agent save" | "agent draft" | "agent delete" => {}
+        "agents" | "agent save" | "agent draft" | "agent default" | "agent delete" => {}
         "destinations" | "destination save" | "destination delete" | "destination report"
         | "delivery automatic" | "delivery promote" | "pause" | "resume" => {}
         "make" if input.get("paused").and_then(Value::as_bool) == Some(true) => {}
@@ -84,7 +90,7 @@ pub fn owner_call(name: &str, input: &serde_json::Map<String, Value>) -> Option<
         }
         if name == "agents" {
             let answer = client.read("agents", &[]).map_err(|e| e.to_string())?;
-            return Ok(json!({"profiles":answer["profiles"]}));
+            return Ok(json!({"profiles":answer["profiles"], "default_agent":answer["default_agent"]}));
         }
         if name == "destinations" {
             let product = input.get("product").and_then(Value::as_str).ok_or("Choose a Product with --product.")?;

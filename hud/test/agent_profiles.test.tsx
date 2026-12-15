@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AgentProfile } from "../src/api";
+import type { AgentProfile, AgentProfiles } from "../src/api";
 import { Shell } from "../src/frame/Shell";
 import { crumbsOf } from "../src/frame/crumbs";
 import { FOLDED_KEY } from "../src/frame/railsize";
@@ -29,13 +29,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function show(path: "/" | "/agents", profiles: AgentProfile[], again = () => {}) {
+function show(path: "/" | "/agents", profiles: AgentProfile[], again = () => {}, default_agent?: AgentProfiles["default_agent"]) {
   const route = parse(path, "");
   const place = glance([], 0);
   place.page.profiles = profiles;
   render(
     <Shell frame={frame} portfolio={path === "/" ? place.page : undefined} route={route} crumbs={crumbsOf(frame, route)} out={null} into={null} live>
-      {path === "/agents" ? <agents.View data={{ frame, profiles }} route={route} again={again} />
+      {path === "/agents" ? <agents.View data={{ frame, profiles, default_agent }} route={route} again={again} />
         : <products.View data={place} route={route} again={again} />}
     </Shell>, root,
   );
@@ -50,6 +50,28 @@ const put = (input: HTMLInputElement, text: string) => {
 };
 
 describe("Agent profiles", () => {
+  it("shows and changes the system default without starting a conversation or changing a Product", async () => {
+    const again = vi.fn();
+    const calls = kernelOf({ "POST /api/agent/default": () => ({ id: second.id }) });
+    const current = { id: null, name: "Claude Code", configured: "Claude Code", overridden: false };
+    show("/agents", [first, second], again, current);
+    expect(root.textContent).toContain("System default · Claude Code");
+    root.querySelector<HTMLButtonElement>('[aria-label="Make Careful the system default"]')!.click();
+    await until("selected", () => again.mock.calls.length === 1);
+    show("/agents", [first, second], again, { ...current, id: second.id, name: second.name });
+    expect(root.textContent).toContain("System default · Careful");
+    expect(root.querySelector('[aria-label="Delete Careful"]')).toBeNull();
+    button("Use configured agent (Claude Code)").click();
+    await until("reset", () => again.mock.calls.length === 2);
+    expect(calls.map((call) => [call.path, call.body])).toEqual([
+      ["/api/agent/default", { id: second.id }],
+      ["/api/agent/default", { reset: true }],
+    ]);
+    show("/agents", [first, second], again, { ...current, overridden: true });
+    expect(root.textContent).toContain("PROVOST_AGENT");
+    expect(button("Make system default")).toBeUndefined();
+  });
+
   it("has its own address and works without a Product", async () => {
     const calls = kernelOf({ "GET /api/agents": () => ({ frame, profiles: [first, second] }) });
     const route = parse("/agents", "");

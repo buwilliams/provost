@@ -216,6 +216,7 @@ struct Seen {
     /// A frame has been read.
     there: bool,
     products_page: bool,
+    agents_page: bool,
     frame: Value,
     /// His path; on Configure, cut at the Product: his words there are about the Product or the row he has open.
     path: Vec<Crumb>,
@@ -332,7 +333,7 @@ impl Talk {
 
     /// The levels of "About", the one selected for him, and the one his words are about now.
     fn levels(&self) -> (Vec<Level>, Option<usize>, Option<usize>) {
-        if self.profiles_open() { return (Vec::new(), None, None); }
+        if self.seen.agents_page || self.profiles_open() { return (Vec::new(), None, None); }
         let seen = &self.seen;
         let question = self.kept.as_ref().filter(|kept| kept.about.s("kind") == "ask").map(|kept| kept.about.s("name").to_owned());
         let levels = match seen.product() {
@@ -429,9 +430,10 @@ impl Talk {
 
     /// The conversation in view may have changed (he moved, picked a Product, or his Products came): it is read.
     fn follow(&mut self) -> Vec<Effect> {
+        let home = self.follow_home();
         let key = self.key_now();
         if key == self.key {
-            return Vec::new();
+            return home;
         }
         self.key = key;
         self.failure = None;
@@ -439,7 +441,7 @@ impl Talk {
         self.earlier = false;
         self.acts.clear();
         self.results.clear();
-        if self.key.is_empty() { Vec::new() } else { self.read_now(None) }
+        if self.key.is_empty() { home } else { self.read_now(None) }
     }
 
     /// He moved, or the page was read again: what is shown follows the place in view.
@@ -454,6 +456,7 @@ impl Talk {
         self.seen = Seen {
             there: !frame.is_null(),
             products_page: place.name == RouteName::Products,
+            agents_page: place.name == RouteName::Agents,
             frame: frame.clone(),
             path: path.to_vec(),
             ask: place.thing.as_ref().filter(|_| product_at.is_some()).filter(is_ask).cloned(),
@@ -491,13 +494,18 @@ impl Talk {
     /// An event of the live stream: the conversation is read again when it moved. It stays current from the
     /// stream: his words and Provost's replies as they are written, a turn as it moves.
     pub fn heard(&mut self, event: &StreamEvent) -> Vec<Effect> {
+        if event.event == "hello" && std::mem::take(&mut self.dropped) {
+            return if self.key.is_empty() { self.refresh_home() } else { self.read_now(None) };
+        }
+        if event.event == "products" {
+            return self.refresh_home();
+        }
         let Ok(data) = serde_json::from_str::<Value>(&event.data) else { return Vec::new() };
         let of = self.of();
         let ours = of.as_deref() == Some(data.s("product")) && !self.key.is_empty();
         match event.event.as_str() {
             "change" if ours && SPOKEN.contains(&data.s("command")) => self.read_now(None),
             "run" if ours && data.b("moved") && self.waits_on().contains(data.s("run")) => self.read_now(None),
-            "hello" if std::mem::take(&mut self.dropped) && !self.key.is_empty() => self.read_now(None),
             _ => Vec::new(),
         }
     }
@@ -519,6 +527,7 @@ impl Talk {
         let (what, rest) = rest.split_once(':').unwrap_or((rest, ""));
         match what {
             "home" => self.home_answered(rest, answer),
+            "history" => self.history_answered(rest, answer),
             "mine" => {
                 match answer {
                     Ok(place) => {
@@ -650,6 +659,7 @@ impl Talk {
         let (what, rest) = act.split_once(':').unwrap_or((act, ""));
         match what {
             "review" => self.review_home(rest),
+            "history" => self.history_press(rest),
             "again" => {
                 if self.key.is_empty() {
                     self.read_mine()
@@ -852,12 +862,17 @@ impl Talk {
 
     pub fn in_sight(&self, shown: bool) {
         let mut sight = self.sight.borrow_mut();
-        if sight.key != self.key {
+        let home = self.home_scope();
+        let key = home.unwrap_or(&self.key);
+        if sight.key != key {
             // Another conversation: what is read of it first is not news.
-            *sight = Sight { key: self.key.clone(), ..Sight::default() };
+            *sight = Sight { key: key.to_owned(), ..Sight::default() };
         }
-        if let Some(says) = self.says() {
-            let newest = says.iter().flat_map(|say| say.list("replies")).map(|reply| number_of(reply.s("id"))).max().unwrap_or(0);
+        let newest = match home {
+            Some(scope) => self.newest_home(scope),
+            None => self.says().map(|says| says.iter().flat_map(|say| say.list("replies")).map(|reply| number_of(reply.s("id"))).max().unwrap_or(0)),
+        };
+        if let Some(newest) = newest {
             if sight.known && newest > sight.newest && !shown {
                 sight.unseen = true;
             }
@@ -986,6 +1001,9 @@ impl Talk {
 
     /// "Provost Agent": the exchanges about what is in view, newest first. A row opens the exchange.
     pub fn list_screen(&self) -> Screen {
+        if let Some(scope) = self.home_scope() {
+            return self.history_screen(scope);
+        }
         let mut screen = Screen::items(YOU_AND_PROVOST, Vec::new());
         let mut items: Vec<Item> = Vec::new();
         if let Some(failure) = &self.failure {
@@ -1036,6 +1054,11 @@ impl Talk {
                 }
             }
         }
+        screen.body = crate::menu::Body::List(items.into_iter().map(crate::menu::Row::Item).collect());
+        self.with_file(screen)
+    }
+
+    fn with_file(&self, mut screen: Screen) -> Screen {
         if let Some((name, text)) = &self.file {
             let (lead, name, rest) = with_the_file(name, text.encode_utf16().count());
             screen = screen.say_bits(vec![muted(lead), bold(name), muted(rest)]);
@@ -1046,7 +1069,6 @@ impl Talk {
                 Some(_) => LetterAct::new(Letter::F, "No file", Press::act(LEAVE_IT_OUT, format!("{ACTS}leave"))),
             });
         }
-        screen.body = crate::menu::Body::List(items.into_iter().map(crate::menu::Row::Item).collect());
         screen
     }
 
@@ -1149,6 +1171,9 @@ impl Talk {
                 }
             }
         }
+        if state == "answered" && let Some(href) = turn.text("href") {
+            items.push(Item::new(capital(says::ITS_TURN)).note(turn.s("run")).go(href));
+        }
         // The same thing named twice is one item; nine at the most.
         let mut seen: HashSet<String> = HashSet::new();
         items.retain(|item| seen.insert(item.key()));
@@ -1215,10 +1240,12 @@ mod level_tests {
         let earlier = tag(talk.press("earlier"));
         talk.answered(&earlier, Ok(json!({"says":[{"id":"SAY-6","text":"Previous message"}], "more":false})));
         say["turn"]["state"] = json!("answered");
+        say["turn"]["href"] = json!("/p/lantern/run/RUN-3");
         say["replies"] = json!([{"id":"REP-3","by":"provost","text":"Both checks failed."}]);
         talk.answered(&newest, Ok(json!({"says":[say], "more":true})));
         let exchange = talk.exchange_screen("SAY-7").words();
         assert!(exchange.contains("Both checks failed.") && !exchange.contains(says::READING_IT), "{exchange}");
+        assert!(exchange.contains("RUN-3"), "{exchange}");
         assert!(talk.list_screen().words().contains("Previous message"));
     }
 

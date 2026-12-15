@@ -1,8 +1,8 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Frame, ProductsPage } from "../api";
 import { RecordActions } from "../parts/head";
-import { deletionReview, pageUnder, productTab, withLine } from "../router";
+import { agentActivity, deletionReview, pageUnder, productTab, withLine } from "../router";
 import type { Route } from "../router";
 import { ProductNav } from "./ProductNav";
 import { NavBar } from "./NavBar";
@@ -10,6 +10,7 @@ import type { NavDef } from "./page";
 import type { Part } from "./crumbs";
 
 import { Drafts } from "./Drafts";
+import { HomeRuns, useHomeRuns } from "./HomeRuns";
 import { Talk } from "./Talk";
 import { useEdge } from "./TalkEdge";
 import type { Waits } from "./TalkEdge";
@@ -25,6 +26,7 @@ import type { Below } from "./zoom";
 export function Shell(props: {
   frame: Frame | null;
   portfolio?: ProductsPage;
+  again?: () => void;
   live: boolean;
   out: string | null;
   into: string | null;
@@ -37,6 +39,8 @@ export function Shell(props: {
   children: ComponentChildren;
 }) {
   const frame = props.frame;
+  const profiles = props.route?.name === "agents" || props.route?.name === "profile-runs";
+  const history = useHomeRuns(frame?.home_runs && !frame.banner ? (profiles ? "profiles" : "products") : null);
   const record = props.route?.thing && ["feature", "outcome", "task", "release"].includes(props.route.name) ? props.route : null;
   const product = frame?.banner?.product;
   const base = product && withLine(product.href, { v: record?.line ?? undefined });
@@ -81,16 +85,22 @@ export function Shell(props: {
     </details>
   );
   const aside = useRef<HTMLElement>(null);
+  const main = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // Leave the sidebar in place, but open a new Run or upload at its heading.
+    if (main.current && agentActivity(props.route?.name)) main.current.scrollTop = 0;
+  }, [props.route?.address]);
   const edge = useEdge(aside);
   const [waits, setWaits] = useState<Waits>({ fresh: 0, answering: false });
   return (
-      <Drafts>
+    <HomeRuns.Provider value={history}>
+      <Drafts address={props.route?.address}>
         <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} route={props.route ?? null} rail={{ edge, waits }} />
 
         <div id="space">
           {frame?.banner && props.route && <ProductNav runs={props.nav?.def?.runs} frame={frame} route={props.route} />}
           <div id="field">
-            <div class="main">
+            <div class="main" ref={main}>
               {!record && props.nav && !props.nav.def.linesOnly && props.nav.def.tabs.length > 1 && (
                 <div class="localViews">{nav}</div>
               )}
@@ -104,7 +114,8 @@ export function Shell(props: {
             </div>
           </div>
         </div>
-        <Talk frame={frame} portfolio={props.portfolio} route={props.route ?? null} edge={edge} aside={aside} waits={setWaits} />
+        <Talk frame={frame} portfolio={props.portfolio} again={props.again} route={props.route ?? null} edge={edge} aside={aside} waits={setWaits} />
       </Drafts>
+    </HomeRuns.Provider>
   );
 }

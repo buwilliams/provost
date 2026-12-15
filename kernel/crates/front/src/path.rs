@@ -333,8 +333,12 @@ pub struct Front {
     said: Mutex<VecDeque<(String, Said)>>,
     /// Held while a Product is made or restored, so two are not made at once.
     making: Mutex<()>,
-    /// Serialize profile drafts without holding the owner's database during an agent call.
+    /// Serializing a proposal revision with its approval must not stall new uploads.
+    pub(crate) source_review: Mutex<()>,
     pub(crate) sourcing: Mutex<()>,
+    pub(crate) uploads: crate::workers::Worker,
+    pub(crate) chats: crate::workers::Worker,
+    /// Serialize profile drafts without holding the owner's database during an agent call.
     pub(crate) drafting: Mutex<()>,
     /// The runner, once the program has set one. With none, commands write their facts and nothing else happens.
     pub(crate) runner: RwLock<Option<Arc<dyn RunnerPort>>>,
@@ -548,7 +552,10 @@ impl Front {
             home_answers: Mutex::new(VecDeque::new()),
             said: Mutex::new(said),
             making: Mutex::new(()),
+            source_review: Mutex::new(()),
             sourcing: Mutex::new(()),
+            uploads: Default::default(),
+            chats: Default::default(),
             drafting: Mutex::new(()),
             runner: RwLock::new(None),
             streams,

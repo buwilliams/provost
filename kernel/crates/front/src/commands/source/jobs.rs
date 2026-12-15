@@ -1,0 +1,373 @@
+//! Durable, owner-only progress. A batch's final bytes, its queue entry and
+//! the upload receipt commit together. Only the daemon starts the worker.
+use super::*;
+use crate::{events::Event, path::lock};
+use std::sync::Arc;
+
+const STALLED_MS: i64 = 300_000;
+
+#[derive(Serialize, Deserialize, PartialEq, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum State {
+    Uploading,
+    Queued,
+    Reading,
+    Organizing,
+    Ready,
+    Unassigned,
+    Complete,
+    Failed,
+    Interrupted,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Job {
+    id: String,
+    state: State,
+    product: Option<String>,
+    thing: Option<String>,
+    line: u32,
+    names: Vec<String>,
+    ids: Vec<String>,
+    total: usize,
+    upload: Option<String>,
+    guidance: Option<String>,
+    created_ms: i64,
+    updated_ms: i64,
+    agent: Option<String>,
+    message: String,
+    plans: Vec<String>,
+    dismissed: bool,
+}
+
+// The status list follows revisions without loading proposal items or citations.
+#[derive(Deserialize, Serialize)]
+struct Review {
+    id: String,
+    ids: Vec<String>,
+    name: String,
+    product: Option<String>,
+    line: u32,
+    status: String,
+    #[serde(default, skip_serializing)]
+    superseded_by: Vec<String>,
+}
+
+impl Job {
+    fn new(call: &Call, id: String, total: usize) -> Self {
+        Self {
+            id,
+            state: State::Uploading,
+            total,
+            created_ms: call.now_ms,
+            updated_ms: call.now_ms,
+            product: call.text("product").map(String::from),
+            thing: call.text("thing").map(String::from),
+            line: call.line(),
+            names: vec![],
+            ids: vec![],
+            upload: None,
+            guidance: None,
+            message: String::new(),
+            agent: None,
+            plans: vec![],
+            dismissed: false,
+        }
+    }
+
+    fn stage(&self, writes: &mut Writes) -> Result<(), Refusal> {
+        save(writes, &self.id, "job", self)
+    }
+
+    fn reviews(&self, front: &Front) -> Result<Vec<Review>, Refusal> {
+        let mut plans = Vec::new();
+        let mut pending: Vec<_> = self.plans.iter().rev().cloned().collect();
+        while let Some(id) = pending.pop() {
+            let review: Review = get(front, &id)?;
+            if review.superseded_by.is_empty() {
+                plans.push(review);
+            } else {
+                pending.extend(review.superseded_by.into_iter().rev());
+            }
+        }
+        Ok(plans)
+    }
+
+    // A review is a decision for its inputs even if the owner dismissed it.
+    // Retrying a partial split must leave every existing review intact.
+    fn remaining(&self, plans: &[Review]) -> Vec<String> {
+        self.ids.iter().filter(|id| !plans.iter().any(|p| p.ids.contains(id))).cloned().collect()
+    }
+
+    fn check_destination(&self) -> bool {
+        self.product.is_none() && matches!(self.state, State::Complete | State::Ready | State::Unassigned)
+    }
+
+    // Never expose the continuation token or the owner's instructions in the list.
+    fn summary(&self, front: &Front) -> Result<Value, Refusal> {
+        let mut state = self.state;
+        let mut message = self.message.clone();
+        let plans = self.reviews(front)?;
+        let mut unassigned = vec![];
+        if self.check_destination() || (self.product.is_none() && !plans.is_empty()) {
+            unassigned = self.remaining(&plans);
+        }
+        // Derive this on read so earlier "complete" batches with no
+        // destination can also be recovered from Uploads.
+        if self.check_destination() && !unassigned.is_empty() {
+            state = State::Unassigned;
+        } else if state == State::Ready && !plans.iter().any(|p| p.status == "proposed") {
+            state = State::Complete;
+            message.clear();
+        }
+        if state == State::Uploading && front.now_ms() - self.updated_ms > STALLED_MS {
+            state = State::Interrupted;
+            message = format!("{} of {} saved. Drop the unfinished files again.", self.ids.len(), self.total);
+        }
+        Ok(json!({"id":self.id,"state":state,"names":self.names,"ids":self.ids,"total":self.total,
+            "product":self.product,"line":self.line,"thing":self.thing,"agent":self.agent,"message":message,
+            "created_ms":self.created_ms,"updated_ms":self.updated_ms,"plans":plans,"unassigned":unassigned}))
+    }
+
+    fn update(&mut self, front: &Front, state: State, writes: &mut Writes) -> Result<(), Refusal> {
+        self.state = state;
+        self.updated_ms = front.now_ms();
+        self.stage(writes)?;
+        // Do not recreate a job removed with its Product while the Agent was working.
+        let mut own = front.own();
+        if own.source_entry(&self.id)?.is_none() {
+            return Err(Refusal::not_found("Upload"));
+        }
+        own.save_sources(writes)?;
+        drop(own);
+        front.events().send(Event::Products);
+        if let Some(product) = &self.product {
+            front.events().send(Event::Record { product: product.clone() });
+        }
+        Ok(())
+    }
+
+    fn perform(&mut self, front: &Front) -> Result<(), Refusal> {
+        let ids = self.remaining(&self.reviews(front)?);
+        for id in &ids {
+            if front.source_worker_stopping() {
+                return Err(Refusal::internal("Provost stopped while reading. Retry from the saved Sources."));
+            }
+            library::read_saved(front, id)?;
+        }
+        let agent = front.installation_agent()?;
+        self.agent = Some(agent.name.clone());
+        self.update(front, State::Organizing, &mut vec![])?;
+        let mut input = json!({"action":"organize","ids":ids,"product":self.product,
+            "thing":self.thing,"text":self.guidance,"line":self.product.as_ref().map(|_|self.line)});
+        let input = input.as_object_mut().unwrap();
+        input.retain(|_, v| !v.is_null());
+        let call = Call {
+            caller: Caller::Owner,
+            spec: crate::list::command("source").unwrap(),
+            input: std::mem::take(input),
+            key: Some(self.id.clone()),
+            happened_ms: None,
+            now_ms: front.now_ms(),
+            signed_in_ms: None,
+            main_line: self.line,
+        };
+        let mut writes = vec![];
+        let result = organize::organize_with(front, &call, &mut writes, &agent)?;
+        self.message = limit(result["message"].as_str().unwrap_or_default(), 2048);
+        self.plans.extend(writes.iter().filter(|(_, category, _)| category == "plan").map(|(id, _, _)| id.clone()));
+        let state = if self.plans.is_empty() { State::Complete } else { State::Ready };
+        self.update(front, state, &mut writes)
+    }
+}
+
+pub(super) fn read(front: &Front, call: &Call) -> Result<Value, Refusal> {
+    let mut jobs = Vec::new();
+    for job in all::<Job>(front, "job")? {
+        if !job.dismissed
+            && call.text("product").is_none_or(|p| job.product.as_deref() == Some(p) && job.line == call.line())
+        {
+            jobs.push(job.summary(front)?);
+        }
+    }
+    Ok(json!({"jobs":jobs}))
+}
+
+pub(super) fn upload(front: &Front, call: &Call, writes: &mut Writes) -> Result<Value, Refusal> {
+    let id = checked(required(call, "job")?, "JOB-")?;
+    let total = call
+        .whole("total")
+        .filter(|n| (1..=40).contains(n))
+        .ok_or_else(|| Refusal::invalid("total", "Upload 1 to 40 files together."))? as usize;
+    let mut job: Job = match front.own().source_entry(id)? {
+        Some(data) => serde_json::from_str(&data).map_err(Refusal::internal)?,
+        None => Job::new(call, id.into(), total),
+    };
+    if job.dismissed
+        || job.state != State::Uploading
+        || job.total != total
+        || call.whole("part") != Some(job.ids.len() as i64)
+        || job.product.as_deref() != call.text("product")
+        || job.thing.as_deref() != call.text("thing")
+        || job.line != call.line()
+        || job.upload.as_deref() != call.text("upload")
+    {
+        return Err(Refusal::invalid("job", "This file does not match the next part of this batch."));
+    }
+    let mut answer = library::add(front, call, writes)?;
+    if job.upload.is_none() {
+        job.names.push(required(call, "name")?.trim().into());
+    }
+    job.upload = answer["upload"].as_str().map(String::from);
+    if let Some(id) = answer["source"]["id"].as_str() {
+        job.ids.push(id.into());
+        if job.ids.len() == total {
+            job.state = State::Queued;
+            job.message.clear();
+        }
+    }
+    job.updated_ms = call.now_ms;
+    job.stage(writes)?;
+    if job.state == State::Queued {
+        answer["job"] = job.summary(front)?;
+    }
+    Ok(answer)
+}
+
+// A second tab can still show the original as selectable when the first
+// has already queued it. Coalesce only identical, still-active requests.
+fn already_active(front: &Front, job: &Job, ids: &[String]) -> Result<Option<Job>, Refusal> {
+    for active in all::<Job>(front, "job")? {
+        if matches!(active.state, State::Queued | State::Reading | State::Organizing)
+            && active.product == job.product
+            && active.thing == job.thing
+            && active.line == job.line
+            && active.guidance == job.guidance
+        {
+            let pending = active.remaining(&active.reviews(front)?);
+            if pending.len() == ids.len() && pending.iter().all(|id| ids.contains(id)) {
+                return Ok(Some(active));
+            }
+        }
+    }
+    Ok(None)
+}
+
+pub(super) fn enqueue(front: &Front, call: &Call, writes: &mut Writes) -> Result<Value, Refusal> {
+    if call.text("plan").is_some() {
+        return Err(Refusal::invalid("plan", "Revise an open proposal directly."));
+    }
+    let ids = organize::selection(call)?;
+    let mut job = Job::new(call, uid("JOB"), ids.len());
+    job.guidance = call.text("text").map(String::from);
+    crate::acts::texted(&job.guidance)?;
+    for id in &ids {
+        job.names.push(library::source(front, id)?.name);
+    }
+    job.ids = ids;
+    if let Some(existing) = already_active(front, &job, &job.ids)? {
+        return Ok(json!({"job":existing.summary(front)?}));
+    }
+    job.state = State::Queued;
+    job.stage(writes)?;
+    Ok(json!({"job":job.summary(front)?}))
+}
+
+pub(super) fn change(front: &Front, call: &Call, writes: &mut Writes) -> Result<Value, Refusal> {
+    let mut job: Job = get(front, checked(required(call, "job")?, "JOB-")?)?;
+    let interrupted = job.state == State::Uploading && call.now_ms - job.updated_ms > STALLED_MS;
+    if job.dismissed
+        || (!interrupted && matches!(job.state, State::Uploading | State::Queued | State::Reading | State::Organizing))
+    {
+        return Err(Refusal::invalid("job", "This upload is no longer available or is still in progress."));
+    }
+    if call.text("action") == Some("dismiss_job") {
+        job.dismissed = true;
+        job.stage(writes)?;
+        return Ok(json!({"message":"Upload dismissed. Saved Sources and proposals are unchanged."}));
+    }
+    let remaining = job.remaining(&job.reviews(front)?);
+    if !(job.state == State::Failed || interrupted || job.check_destination()) || remaining.is_empty() {
+        return Err(Refusal::invalid("job", "Retry a failed upload or saved Sources still awaiting a Product."));
+    }
+    if let Some(guidance) = call.text("text") {
+        job.guidance = Some(guidance.into());
+        crate::acts::texted(&job.guidance)?;
+    }
+    if already_active(front, &job, &remaining)?.is_some() {
+        return Err(Refusal::invalid("job", "These Sources are already being organized. Check Uploads."));
+    }
+    job.total = job.ids.len();
+    job.names.truncate(job.total);
+    job.upload = None;
+    job.state = State::Queued;
+    job.agent = None;
+    job.message.clear();
+    job.updated_ms = call.now_ms;
+    job.stage(writes)?;
+    Ok(json!({"job":job.summary(front)?}))
+}
+
+impl Front {
+    pub fn active_source_jobs(&self) -> Result<usize, Refusal> {
+        Ok(self.own().active_source_jobs(self.now_ms() - STALLED_MS)?)
+    }
+
+    pub fn source_worker_stopping(&self) -> bool {
+        self.uploads.stopping()
+    }
+
+    pub fn stop_source_worker(&self) {
+        self.uploads.stop();
+    }
+
+    pub(super) fn wake_sources(&self) {
+        self.uploads.wake();
+    }
+
+    pub fn start_source_worker(self: &Arc<Self>) -> Result<(), Refusal> {
+        self.uploads.start(self, "uploads", Self::recover_source_jobs, Self::process_source_job)
+    }
+
+    fn recover_source_jobs(&self) -> Result<(), Refusal> {
+        // Do not silently repeat a possibly billed Agent turn after a restart.
+        for mut job in all::<Job>(self, "job")? {
+            if matches!(job.state, State::Organizing | State::Reading) {
+                job.message = "Provost stopped before finishing. Your Sources are saved. Retry to continue.".into();
+                job.update(self, State::Failed, &mut vec![])?;
+            }
+        }
+        Ok(())
+    }
+
+    fn process_source_job(&self) -> Result<bool, Refusal> {
+        let mut job = {
+            let _guard = lock(&self.sourcing);
+            let Some(data) = self.own().next_source_job()? else {
+                return Ok(false);
+            };
+            let mut job: Job = serde_json::from_str(&data).map_err(Refusal::internal)?;
+            job.update(self, State::Reading, &mut vec![])?;
+            job
+        };
+        // Neither the store nor the Sources command lock spans a reader or Agent call.
+        let previous = job.plans.len();
+        let result =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job.perform(self))).unwrap_or_else(|_| {
+                Err(Refusal::internal("Organization stopped unexpectedly. Retry from the saved Sources."))
+            });
+        if let Err(error) = result {
+            job.message = limit(&error.message, 2048);
+            job.plans.truncate(previous);
+            // A transient write error must not strand an active status. Retry
+            // only the status write, never the Agent turn. Deletion is final.
+            while let Err(refusal) = job.update(self, State::Failed, &mut vec![]) {
+                if refusal.code == crate::Code::NotFound || self.source_worker_stopping() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_secs(2));
+            }
+        }
+        Ok(true)
+    }
+}

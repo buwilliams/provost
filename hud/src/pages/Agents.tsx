@@ -21,6 +21,7 @@ function View({ data, route, again }: PageProps<AgentProfiles>) {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const empty = data.profiles.length === 0;
+  const current = data.default_agent;
   const draft = editor.draft ?? (empty ? blank : null);
 
   function open(profile: typeof blank | null) {
@@ -30,16 +31,20 @@ function View({ data, route, again }: PageProps<AgentProfiles>) {
     editor.open(profile);
   }
 
-  async function write(remove?: AgentProfile) {
+  async function write(action: "save" | "delete" | "default", saved?: AgentProfile) {
     if (editor.busy) return;
     editor.setBusy(true);
     setError("");
     setStatus("");
     try {
-      if (remove) {
-        await change("agent/delete", { id: remove.id });
+      if (action === "default") {
+        await change("agent/default", saved ? { id: saved.id } : { reset: true });
         setRemoving(null);
-        setStatus(remove.name + " deleted.");
+        setStatus(saved ? saved.name + " is the system default." : "Using the configured agent.");
+      } else if (action === "delete" && saved) {
+        await change("agent/delete", { id: saved.id });
+        setRemoving(null);
+        setStatus(saved.name + " deleted.");
       } else if (draft) {
         const { profile } = await change<{ profile: AgentProfile }>("agent/save", { ...draft, name: draft.name.trim(), command: draft.command.trim() });
         editor.open(null);
@@ -63,10 +68,19 @@ function View({ data, route, again }: PageProps<AgentProfiles>) {
           <Tell class="btn">Ask Provost Agent</Tell>
         </div>
       </div>
-      <p class="purpose">Choose a profile when you start a Product or change its agent in Settings. Editing a profile leaves existing Products unchanged.</p>
+      {current && <div class="tools profileDefault">
+        <strong>System default · {current.name}</strong>
+        {current.overridden && <span>Set by <code>PROVOST_AGENT</code>. Remove the override and restart Provost to choose a profile.</span>}
+        {!draft && current.id && (
+          <button class="btn sm" type="button" disabled={editor.busy} onClick={() => void write("default")}>
+            {current.overridden ? "Clear saved default" : "Use configured agent (" + current.configured + ")"}
+          </button>
+        )}
+      </div>}
+      <p class="purpose">The system default is used for Sources, Provost Agent outside a Product and new Products. Existing Products keep their settings.</p>
       {status && !editor.draft && <p class="profileNotice" role="status">{status}</p>}
       {draft && (
-        <form class="profileForm" aria-label={draft.id ? "Edit profile" : "New profile"} onSubmit={(event) => { event.preventDefault(); void write(); }}>
+        <form class="profileForm" aria-label={draft.id ? "Edit profile" : "New profile"} onSubmit={(event) => { event.preventDefault(); void write("save"); }}>
           <h2>{draft.id ? "Edit profile" : empty ? "Create your first profile" : "New profile"}</h2>
           <div class="profileFields">
             <label>
@@ -93,7 +107,7 @@ function View({ data, route, again }: PageProps<AgentProfiles>) {
           {visible.map((profile) => (
             <li key={profile.id}>
               <div class="profileDetails">
-                <b>{profile.name}</b>
+                <b>{profile.name}{current?.id === profile.id && (current.overridden ? " · Saved default" : " · System default")}</b>
                 <code>{profile.command}</code>
               </div>
               {!draft && (
@@ -101,13 +115,17 @@ function View({ data, route, again }: PageProps<AgentProfiles>) {
                   {removing === profile.id ? (
                     <>
                       <span>Delete {profile.name}?</span>
-                      <button class="btn" type="button" disabled={editor.busy} onClick={() => void write(profile)}>Yes, delete</button>
+                      <button class="btn" type="button" disabled={editor.busy} onClick={() => void write("delete", profile)}>Yes, delete</button>
                       <button class="btn" type="button" disabled={editor.busy} onClick={() => open(null)}>Cancel</button>
                     </>
                   ) : (
                     <>
+                      {current && !current.overridden && current.id !== profile.id && (
+                        <button class="btn" type="button" aria-label={"Make " + profile.name + " the system default"} disabled={editor.busy}
+                          onClick={() => void write("default", profile)}>Make system default</button>
+                      )}
                       <button class="btn" type="button" aria-label={"Edit " + profile.name} disabled={editor.busy} onClick={() => open(profile)}>Edit</button>
-                      <button class="btn" type="button" aria-label={"Delete " + profile.name} disabled={editor.busy} onClick={() => { open(null); setRemoving(profile.id); }}>Delete</button>
+                      {current?.id !== profile.id && <button class="btn" type="button" aria-label={"Delete " + profile.name} disabled={editor.busy} onClick={() => { open(null); setRemoving(profile.id); }}>Delete</button>}
                     </>
                   )}
                 </div>

@@ -9,7 +9,7 @@ use reads_support::*;
 use serde_json::{json, Value};
 use support::*;
 
-const FRAME: [&str; 12] = ["provost", "zone", "now_ms", "line", "change", "path", "banner", "changed", "dev", "in_view", "stand_in", "agent"];
+const FRAME: [&str; 13] = ["provost", "zone", "now_ms", "line", "change", "path", "banner", "changed", "dev", "in_view", "stand_in", "home_runs", "agent"];
 const CRUMB: [&str; 4] = ["stop", "id", "name", "href"];
 const BANNER: [&str; 10] = ["product", "velocity", "pace", "estimate", "needs", "spent", "record", "of_line", "last_loop_cents", "no_figures_yet"];
 const VELOCITY: [&str; 9] = ["of", "value", "standing", "approx", "frozen", "time", "cost", "scope", "quality"];

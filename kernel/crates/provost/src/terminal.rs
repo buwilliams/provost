@@ -7,7 +7,7 @@
 //! | `hello`   | a session made for this TUI, where to connect, the origin, whether a password is set, its role |
 //! | `session` | a fresh session (the kernel ended the one it had: setting the password ends them all) |
 //! | `setup`   | the one-time link that sets the password, as `provost setup` prints it |
-//! | `leave`   | what is running: agents at work |
+//! | `leave`   | what is running: agents at work and active uploads |
 //! | `stop`    | the daemon stops cleanly; only the TUI in the starter's place may ask. With it, the version of a newer program that waits for the next start, if one does (`update`) |
 //! | `keep`    | the starter's place is given up, and the daemon stays |
 //!
@@ -92,11 +92,13 @@ fn connect_address(listen: &str, port: u16) -> String {
     }
 }
 
-/// What is running, by the same reads the first screen uses.
+/// A chat or upload can be the only work in this home, even before its first Product.
 fn running(front: &Front) -> Result<u64, String> {
     let place = front.call(&Caller::Owner, "place", json!({}), None, None).map_err(|refusal| refusal.to_string())?;
     let agents = place["page"]["running"].as_u64().unwrap_or(0);
-    Ok(agents)
+    let uploads = front.active_source_jobs().map_err(|refusal| refusal.to_string())?;
+    let chats = front.active_home_turns().map_err(|refusal| refusal.to_string())?;
+    Ok(agents + uploads as u64 + chats as u64)
 }
 
 /// How long a daemon started for a terminal waits for that terminal's hello.
@@ -306,6 +308,23 @@ async fn answer(shared: &Arc<Shared>, id: u64, asked: &str, sessions: &mut Vec<S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn leaving_the_starter_keeps_a_first_upload_running_without_a_product() {
+        let scratch = tempfile::tempdir().unwrap();
+        let settings = provost_front::Settings::in_home(&scratch.path().join("home"));
+        let front = Front::open(settings, Arc::new(provost_front::SystemNow)).unwrap();
+        assert_eq!(running(&front).unwrap(), 0);
+        let upload = json!({"action":"upload", "name":"first.txt", "size":3, "offset":0,
+            "data":"YWJj", "job":"JOB-abcdef0123456789abcdef0123456789", "part":0, "total":1});
+        front.call(&Caller::Owner, "source", upload, Some("first-upload".into()), None).unwrap();
+        assert_eq!(running(&front).unwrap(), 1);
+        let (stop, stopping) = watch::channel(false);
+        let shared = Arc::new(Shared { front: Arc::new(front), place: Mutex::default(), stop });
+        starter_gone(&shared, "closed").await;
+        assert!(!*stopping.borrow());
+        assert!(shared.place().left_since_ms.is_some());
+    }
 
     #[test]
     fn a_program_on_this_machine_connects_to_where_the_kernel_listens() {

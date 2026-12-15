@@ -2,7 +2,6 @@
 //! registers it with the list; nothing else lists commands.
 
 mod agent_draft;
-mod general;
 pub(crate) mod source;
 mod home;
 pub(super) mod agents;

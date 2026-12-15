@@ -6,7 +6,7 @@ mod support;
 use serde_json::json;
 use support::{fresh_key, kernel, PASSWORD};
 
-const PAGES: [&str; 22] = [
+const PAGES: [&str; 27] = [
     "/",
     "/p/lantern",
     "/p/lantern/o/OUT-2",
@@ -25,7 +25,12 @@ const PAGES: [&str; 22] = [
     "/p/lantern/run/RUN-7",
     "/p/lantern/leaving",
     "/p/lantern/limits?v=2",
+    "/agent-runs",
+    "/agent-runs/RUN-7",
     "/agents",
+    "/agents/runs",
+    "/agents/runs/RUN-7",
+    "/uploads",
     "/emergency-stop",
     "/tokens",
     "/machines",
@@ -54,6 +59,9 @@ fn every_signed_in_route_answers_401_or_303_without_a_credential() {
     }
     // Where he was going is carried whole to the sign-in.
     assert_eq!(kernel.get("/p/lantern/t/TSK-7?f=FEA-9", &[]).location(), "/signin?next=%2Fp%2Flantern%2Ft%2FTSK-7%3Ff%3DFEA-9");
+    assert_eq!(kernel.get("/agent-runs/RUN-7", &[]).location(), "/signin?next=%2Fagent-runs%2FRUN-7");
+    assert_eq!(kernel.get("/agents/runs/RUN-7", &[]).location(), "/signin?next=%2Fagents%2Fruns%2FRUN-7");
+    assert_eq!(kernel.get("/uploads", &[]).location(), "/signin?next=%2Fuploads");
     // A path nobody knows is 404 with or without a credential.
     assert_eq!(kernel.get("/p/lantern/x/1", &[]).status, 404);
     assert_eq!(kernel.get("/p", &[]).status, 404);
@@ -78,7 +86,7 @@ fn agent_profiles_and_local_commands_are_only_for_the_owner() {
     assert_eq!(made.status, 200, "{}", made.body);
     let token = kernel.token(&cookie, "stone");
     assert_eq!(kernel.agents_read(&token, "/api/agents").status, 403);
-    for (path, input) in [("/api/agent/save", input), ("/api/agent/delete", json!({"id":id})), ("/api/agent/draft", json!({"words":"Change the model"}))] {
+    for (path, input) in [("/api/agent/save", input), ("/api/agent/default", json!({"id":id})), ("/api/agent/delete", json!({"id":id})), ("/api/agent/draft", json!({"words":"Change the model"}))] {
         let got = kernel.agents(&token, path, input);
         assert_eq!((got.status, got.code().as_str()), (403, "not_allowed"), "{path}");
     }

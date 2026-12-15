@@ -142,6 +142,10 @@ const SUB_CONFIRM: &str = "frame:confirm";
 const SUB_DETAIL: &str = "frame:detail";
 const SUB_LEAVE: &str = "frame:leave";
 
+fn chat_owner(scope: &str) -> &'static str {
+    if scope == "profiles" { "/agents" } else { "/" }
+}
+
 pub struct App {
     client: Arc<Client>,
     host: Option<Arc<dyn Host>>,
@@ -305,6 +309,9 @@ impl App {
 
     /// The address he is at (or on his way to).
     pub fn address(&self) -> &str {
+        if self.stack.top().address == self.place.address && let Some(href) = &self.stack.top().href {
+            return href;
+        }
         &self.place.address
     }
 
@@ -406,7 +413,28 @@ impl App {
         }
         let place = Place::parse(href);
         self.close_field();
+        if let Some(scope) = place.name.chat_scope()
+            && self.loading.is_none()
+            && self.shown.as_ref().is_some_and(|shown| shown.place.path() == chat_owner(scope) && shown.place.q("sources").is_none())
+        {
+            self.open_chat(scope, place.thing.as_deref());
+            return;
+        }
         self.arrive(place, Nav::Open);
+    }
+
+    /// Runs live on the frame, over the page that can review their proposals.
+    /// Keep an open editor and read a bookmarked Run even outside the latest page.
+    fn open_chat(&mut self, scope: &str, run: Option<&str>) {
+        self.typing = false;
+        let effects = self.talk.press("yours");
+        self.run(effects);
+        self.open_sub(SAY, Kept::Nothing, words::YOU_AND_PROVOST);
+        if let Some(run) = run {
+            let effects = self.talk.press(&format!("history:{scope}:{run}"));
+            self.run(effects);
+            self.open_sub(&format!("{SAY}:home:{scope}:{run}"), Kept::Nothing, run);
+        }
     }
 
     fn arrive(&mut self, place: Place, nav: Nav) {
@@ -468,8 +496,14 @@ impl App {
 
     /// Opens another screen of the page in view, or one of the frame's own: a new level, and nothing is read.
     fn open_sub(&mut self, name: &str, kept: Kept, named: &str) {
+        // Opening history from a receipt replaces that receipt, just as Esc
+        // returns to the list when the exchange was opened there.
+        if name == SAY && self.stack.top().sub.starts_with("frame:say:home:") {
+            self.stack.back();
+        }
         self.held_list = None;
         let mut level = Level::of(&self.stack.top().address, name);
+        level.href = self.talk.chat_href(name);
         level.kept = kept;
         level.name = named.to_owned();
         self.stack.open(level);
@@ -525,6 +559,11 @@ impl App {
 
     /// The page's read came: it is drawn, with the frame it carried, and the way he came moves as the read was for.
     fn settle(&mut self, place: Place, page: Option<Box<dyn Page>>, data: Value, nav: Nav) {
+        let chat = place.name.chat_scope().map(|scope| (scope, place.thing.clone()));
+        let place = if let Some((scope, _)) = &chat {
+            self.place = Place::parse(chat_owner(scope));
+            self.place.clone()
+        } else { place };
         let first = page.is_some();
         let page = match (page, self.shown.take()) {
             (Some(page), before) => {
@@ -590,6 +629,12 @@ impl App {
         }
         if let Some(effects) = self.with_page(|page, cx| page.took(cx, first)) {
             self.run(effects);
+        }
+        if let Some((scope, run)) = chat {
+            // A direct link skipped the draw that normally sets the conversation's context.
+            self.stack.top_mut().name = words::name_of(self.place.name).into();
+            self.talk.set_context((scope == "profiles").then_some(crate::menu::AgentContext::Profiles(None)));
+            self.open_chat(scope, run.as_deref());
         }
         self.dirty = true;
     }
@@ -1703,8 +1748,8 @@ impl App {
             Tab::Agent(topic) => Some(topic.clone()),
             _ => None,
         };
-        let context = if own && self.talk.topic.is_some() {
-            let below = self.stack.below().map(|level| level.sub.clone()).unwrap_or_default();
+        let context = if own && (self.talk.topic.is_some() || self.shown.as_ref().is_some_and(|shown| shown.place.name == RouteName::Agents)) {
+            let below = self.stack.beneath(say::SUBS).map(|level| level.sub.clone()).unwrap_or_default();
             self.with_page(|page, cx| {
                 // Saving a new destination can close its editor while the reply is
                 // open. Keep the Delivery topic, with no obsolete selection.

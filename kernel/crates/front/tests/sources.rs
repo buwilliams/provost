@@ -26,16 +26,45 @@ impl RunnerPort for Planner {
     fn home_turn(&self, prompt: &str) -> Result<String, Refusal> {
         let input: Value = serde_json::from_str(prompt.lines().last().unwrap()).unwrap();
         let guidance = input["guidance"].as_str().unwrap();
+        if guidance == "File with Rail" || guidance == "File with New Map" {
+            let product = (guidance == "File with Rail").then_some("rail");
+            assert_eq!(input["material"], json!([]));
+            assert_eq!(input["unreadable"][0]["name"], "archive.dat");
+            return Ok(json!({"message":"Keep this reference.","plans":[{
+                "product":product, "name":"New Map", "summary":"Map reference files.",
+                "ids":[input["unreadable"][0]["id"]], "items":[]
+            }]})
+            .to_string());
+        }
         let mut citation = json!({"source":input["material"][0]["id"],"relation":"request","locator":"Line 2","note":"Show the next stop."});
         if guidance == "unselected" {
             citation["source"] = json!("SRC-bad");
         }
-        if guidance == "split" {
-            let plans:Vec<_>=input["material"].as_array().unwrap().iter().enumerate().map(|(i,s)|json!({
+        if guidance == "empty" {
+            return Ok(json!({"message":"What is this for?","plans":[]}).to_string());
+        }
+        if guidance == "match Rail" {
+            assert!(input["product"].is_null());
+            assert!(input["work"]["rail"].is_object());
+            assert!(prompt.contains("Prefer an existing Product"));
+            return Ok(
+                json!({"message":"Reference only","plans":[{"product":"rail","name":"Rail","summary":"Rail notes",
+                "items":[{"ref":"p","kind":"product","target":"rail","name":"Rail","text":"Background on stops.",
+                    "citations":[citation]}]}]})
+                .to_string(),
+            );
+        }
+        if matches!(guidance, "split" | "partial" | "foreign input") {
+            let mut plans:Vec<_>=input["material"].as_array().unwrap().iter().take(2).enumerate().map(|(i,s)|json!({
                 "product":null,"name":format!("Rail {i}"),"summary":"A separate goal.",
                 "items":[{"ref":"a","kind":"outcome","name":"Destination","text":"Show the name.",
                     "citations":[{"source":s["id"],"relation":"inference","locator":"Line 2","note":"Help riders.","quote":"Invented passage"}]}]
             })).collect();
+            if guidance == "partial" {
+                plans[1]["ids"] = json!([input["material"][1]["id"], input["material"][2]["id"]]);
+            } else if guidance == "foreign input" {
+                plans[0]["ids"] = json!(["SRC-foreign"]);
+            }
             return Ok(json!({"message":"Two proposals","plans":plans}).to_string());
         }
         if guidance == "proof" {
@@ -208,6 +237,80 @@ fn explicit_links_span_products_and_never_count_as_acceptance() {
         assert!(w.by(&w.agent(&slug), "place", json!({"product":slug})).unwrap()["page"]["source_count"].is_null());
     }
     assert_eq!(w.owner("sources", json!({"id":id})).unwrap()["sources"][0]["links"].as_array().unwrap().len(), 2);
+    for slug in ["one", "two"] {
+        let detail = w.owner("sources", json!({"product":slug,"id":id})).unwrap();
+        assert_eq!(detail["sources"][0]["links"].as_array().unwrap().len(), 1);
+        assert_eq!(detail["sources"][0]["links"][0]["product"], slug);
+        assert_eq!(detail["products"].as_array().unwrap().len(), 1);
+        assert_eq!(detail["products"][0]["id"], slug);
+    }
+    assert_eq!(w.owner("sources", json!({"unassigned":true})).unwrap()["sources"], json!([]));
+}
+
+#[test]
+fn intake_only_recovers_material_that_still_needs_a_product() {
+    let w = world();
+    let one = w.product("One");
+    let two = w.product("Two");
+    w.front.set_runner(Arc::new(Planner));
+    let saved = note(&w);
+    let draft = note(&w);
+    let assigned = note(&w);
+    let scoped = w.owner("source", json!({"action":"add","product":one,"text":"One only"})).unwrap();
+    let new = w.owner("source", json!({"action":"organize","ids":[draft]})).unwrap();
+    let existing = w.owner("source", json!({"action":"organize","product":two,"ids":[assigned]})).unwrap();
+    let intake = w.owner("sources", json!({"unassigned":true})).unwrap();
+    assert_eq!(intake["plans"], new["plans"]);
+    let rows = intake["sources"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().any(|s| s["id"] == saved));
+    assert!(rows.iter().any(|s| s["id"] == draft));
+    let list = w.owner("sources", json!({"product":two})).unwrap();
+    assert_eq!(list["plans"], existing["plans"]);
+    assert_eq!(list["sources"].as_array().unwrap().len(), 1);
+    assert_eq!(list["sources"][0]["id"], assigned);
+    let other = w.owner("sources", json!({"product":two,"id":scoped["source"]["id"]})).unwrap();
+    assert_eq!(other["sources"], json!([]));
+    let other = w.owner("sources", json!({"product":one,"plan":existing["plans"][0]["id"]})).unwrap();
+    assert_eq!(other["plans"], json!([]));
+    assert_eq!(other["sources"], json!([]));
+    w.owner("source", json!({"action":"apply","plan":new["plans"][0]["id"]})).unwrap();
+    let intake = w.owner("sources", json!({"unassigned":true})).unwrap();
+    assert_eq!(intake["plans"], json!([]));
+    assert_eq!(intake["sources"].as_array().unwrap().len(), 1);
+    assert_eq!(intake["sources"][0]["id"], saved);
+    assert_eq!(w.owner("sources", json!({})).unwrap()["sources"].as_array().unwrap().len(), 4);
+}
+
+#[test]
+fn applied_reference_files_stay_in_the_product_without_becoming_citations() {
+    let w = world();
+    let cited = note(&w);
+    let background = note(&w);
+    w.front.set_runner(Arc::new(Planner));
+    let answer = w.owner("source", json!({"action":"organize","ids":[cited,background]})).unwrap();
+    let plan = &answer["plans"][0];
+    assert_eq!(plan["ids"], json!([cited, background]));
+    assert!(w.front.product_ids().is_empty());
+    w.owner("source", json!({"action":"apply","plan":plan["id"]})).unwrap();
+    let library = w.owner("sources", json!({"product":"rail"})).unwrap();
+    assert_eq!(library["sources"].as_array().unwrap().len(), 2);
+    assert_eq!(w.owner("place", json!({"product":"rail"})).unwrap()["page"]["source_count"], 2);
+    let reference = w.owner("sources", json!({"product":"rail","id":background})).unwrap();
+    assert_eq!(reference["sources"][0]["status"], "saved");
+    assert_eq!(reference["sources"][0]["links"], json!([]));
+    assert_eq!(w.owner("sources", json!({"unassigned":true})).unwrap()["sources"], json!([]));
+    let record = json!({"product":"rail","thing":"FEA-1"});
+    assert_eq!(w.owner("place", record.clone()).unwrap()["page"]["source_count"], 1);
+    let feature = w.owner("sources", record).unwrap();
+    assert_eq!(feature["sources"].as_array().unwrap().len(), 1);
+    assert_eq!(feature["sources"][0]["id"], cited);
+    let other = w.product("Other");
+    assert_eq!(w.owner("sources", json!({"product":other})).unwrap()["sources"], json!([]));
+    w.owner("delete", json!({"product":"rail","name":"Rail"})).unwrap();
+    assert_eq!(w.product("Rail"), "rail");
+    assert_eq!(w.owner("sources", json!({"product":"rail"})).unwrap()["sources"], json!([]));
+    assert_eq!(w.owner("sources", json!({"unassigned":true})).unwrap()["sources"].as_array().unwrap().len(), 2);
 }
 
 #[test]
@@ -216,6 +319,7 @@ fn related_inputs_can_split_into_separately_reviewed_products_and_quotes_are_gro
     let a = note(&w);
     let b = w.owner("source", json!({"action":"add","text":"A separate question."})).unwrap()["source"]["id"].clone();
     w.front.set_runner(Arc::new(Planner));
+    assert!(w.owner("source", json!({"action":"organize","ids":[a,b],"text":"foreign input"})).is_err());
     let result = w.owner("source", json!({"action":"organize","ids":[a,b],"text":"split"})).unwrap();
     let plans = &result["plans"];
     assert_eq!(plans[0]["ids"], json!([a]));
@@ -271,4 +375,235 @@ fn unreadable_material_never_authorizes_work_and_only_abandoned_parts_expire() {
     let answer = w.owner("source", json!({"action":"organize","ids":[id]})).unwrap();
     assert_eq!(answer["plans"], json!([]));
     assert_eq!(w.owner("sources", json!({"id":id,"offset":0})).unwrap()["data"], "/w==");
+}
+
+#[test]
+fn guidance_can_file_an_unreadable_original_without_creating_work_or_citations() {
+    let w = world();
+    w.front.set_runner(Arc::new(Planner));
+    let product = w.product("Rail");
+    let upload = json!({"action":"upload","offset":0,"name":"archive.dat","size":1,"data":"/w=="});
+    for (guidance, destination) in [("File with Rail", "rail"), ("File with New Map", "new-map")] {
+        let saved = w.owner("source", upload.clone()).unwrap();
+        let id = &saved["source"]["id"];
+        let organize = json!({"action":"organize","ids":[id],"text":guidance});
+        let answer = w.owner("source", organize).unwrap();
+        let plan = &answer["plans"][0];
+        assert_eq!(plan["ids"], json!([id]));
+        assert_eq!(plan["items"], json!([]));
+        assert_eq!(w.front.product_ids(), vec![product.clone()]);
+        let applied = w.owner("source", json!({"action":"apply","plan":plan["id"]})).unwrap();
+        assert_eq!(applied["product"], destination);
+        let library = w.owner("sources", json!({"product":destination})).unwrap();
+        assert_eq!(library["sources"][0]["id"], *id);
+        assert_eq!(library["sources"][0]["links"], json!([]));
+        assert_eq!(w.owner("place", json!({"product":destination})).unwrap()["page"]["outcomes"], json!([]));
+    }
+}
+
+fn await_job(front: &provost_front::Front, state: &str) -> Value {
+    let now = std::time::Instant::now();
+    loop {
+        let jobs = front.call(&Caller::Owner, "sources", json!({"jobs":true}), None, None).unwrap();
+        let row = &jobs["jobs"][0];
+        if row["state"] == state {
+            return row.clone();
+        }
+        assert!(now.elapsed().as_secs() < 5, "Expected {state}, got {row}");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn unplaced_uploads_can_retry_with_guidance_and_require_approval_to_join_an_existing_product() {
+    let w = world();
+    let product = w.product("Rail");
+    let before = w.count(&product);
+    let id = note(&w);
+    let queued = w.owner("source", json!({"action":"organize","background":true,"ids":[id],"text":"empty"})).unwrap();
+    let job = &queued["job"]["id"];
+    let front = Arc::new(w.front);
+    front.set_runner(Arc::new(Planner));
+    front.start_source_worker().unwrap();
+    let awaiting = await_job(&front, "unassigned");
+    assert_eq!(awaiting["unassigned"], json!([id]));
+    assert_eq!(awaiting["plans"], json!([]));
+    assert_eq!(awaiting["message"], "What is this for?");
+    // Earlier versions saved this state as Complete. It must be actionable without migration.
+    let saved: Value =
+        serde_json::from_str(&front.own().source_entry(job.as_str().unwrap()).unwrap().unwrap()).unwrap();
+    assert_eq!(saved["state"], "complete");
+    let retry = json!({"action":"retry","job":job,"text":"match Rail"});
+    front.call(&Caller::Owner, "source", retry, Some("retry-empty".into()), None).unwrap();
+    let ready = await_job(&front, "ready");
+    assert_eq!(ready["plans"][0]["ids"], json!([id]));
+    assert_eq!(ready["plans"][0]["product"], product);
+    assert_eq!(ready["unassigned"], json!([]));
+    assert!(ready.get("guidance").is_none());
+    assert_eq!(front.read(&product, |s| Ok(s.record().copy().count()?)).unwrap(), before);
+    let apply = json!({"action":"apply","plan":ready["plans"][0]["id"]});
+    front.call(&Caller::Owner, "source", apply, Some("apply-reference".into()), None).unwrap();
+    assert_eq!(await_job(&front, "complete")["plans"][0]["status"], "applied");
+    let sources = front.call(&Caller::Owner, "sources", json!({"product":product}), None, None).unwrap();
+    assert_eq!(sources["sources"][0]["links"][0]["thing"], product);
+    assert!(
+        front.call(&Caller::Owner, "source", json!({"action":"retry","job":job}), Some("again".into()), None).is_err()
+    );
+}
+
+#[test]
+fn a_partial_split_retries_only_missing_inputs_and_keeps_existing_reviews() {
+    let w = world();
+    let (a, b, reference, remaining) = (note(&w), note(&w), note(&w), note(&w));
+    let ids = json!([a, b, reference, remaining]);
+    let queued = w.owner("source", json!({"action":"organize","background":true,"ids":ids,"text":"partial"})).unwrap();
+    let job = &queued["job"]["id"];
+    let front = Arc::new(w.front);
+    front.set_runner(Arc::new(Planner));
+    front.start_source_worker().unwrap();
+    let split = await_job(&front, "unassigned");
+    assert_eq!(split["plans"][0]["ids"], json!([a]));
+    assert_eq!(split["plans"][1]["ids"], json!([b, reference]));
+    assert_eq!(split["unassigned"], json!([remaining]));
+    let retry = |text: &str| {
+        let input = json!({"action":"retry","job":job,"text":text});
+        front.call(&Caller::Owner, "source", input, Some(format!("retry-{text}")), None).unwrap();
+    };
+    retry("invalid");
+    let failed = await_job(&front, "failed");
+    assert_eq!(failed["plans"], split["plans"]);
+    assert_eq!(failed["unassigned"], json!([remaining]));
+    retry("separate");
+    let ready = await_job(&front, "ready");
+    assert_eq!(ready["ids"], ids);
+    assert_eq!(ready["plans"][0], split["plans"][0]);
+    assert_eq!(ready["plans"][1], split["plans"][1]);
+    assert_eq!(ready["plans"][2]["ids"], json!([remaining]));
+    assert_eq!(ready["unassigned"], json!([]));
+    assert!(front.product_ids().is_empty());
+}
+
+#[test]
+fn batch_receipts_survive_restart_and_only_the_last_file_queues_a_turn() {
+    let w = world();
+    let id = "JOB-0123456789abcdef0123456789abcdef";
+    let mut part =
+        json!({"action":"upload","job":id,"part":0,"total":2,"name":"one.txt","size":6,"data":"YWJj","offset":0});
+    let start = w.owner("source", part.clone()).unwrap();
+    let first = await_job(&w.front, "uploading");
+    assert_eq!(first["names"], json!(["one.txt"]));
+    assert_eq!(first["ids"], json!([]));
+    assert!(first.get("upload").is_none());
+    assert!(w.owner("source", part.clone()).is_err());
+    part["upload"] = start["upload"].clone();
+    part["offset"] = json!(3);
+    let mut wrong = part.clone();
+    wrong.as_object_mut().unwrap().remove("job");
+    assert!(w.owner("source", wrong).is_err());
+    let saved = w.owner("source", part).unwrap();
+    assert_eq!(saved["source"]["preview"], "");
+    assert_eq!(await_job(&w.front, "uploading")["ids"][0], saved["source"]["id"]);
+    let second =
+        json!({"action":"upload","job":id,"part":1,"total":2,"name":"two.txt","size":3,"data":"YWJj","offset":0});
+    let key = w.key();
+    let answer = w.front.call(&Caller::Owner, "source", second.clone(), Some(key.clone()), None).unwrap();
+    assert_eq!(answer["job"]["state"], "queued");
+    assert_eq!(answer["job"]["ids"].as_array().unwrap().len(), 2);
+    assert_eq!(w.front.call(&Caller::Owner, "source", second.clone(), Some(key), None).unwrap(), answer);
+    assert!(w.owner("source", second).is_err());
+    assert!(w.owner("source", json!({"action":"retry","job":id})).is_err());
+    assert!(w.owner("source", json!({"action":"dismiss_job","job":id})).is_err());
+    drop(w.front);
+    let front = Arc::new(open(&w.scratch.path().join("home"), w.clock, |_| {}));
+    front.set_runner(Arc::new(Planner));
+    front.start_source_worker().unwrap();
+    let ready = await_job(&front, "ready");
+    assert_eq!(ready["plans"][0]["name"], "Rail");
+    assert_eq!(ready["ids"], answer["job"]["ids"]);
+    let sources = front.call(&Caller::Owner, "sources", json!({}), None, None).unwrap();
+    assert_eq!(sources["sources"][1]["preview"], "abcabc");
+    assert_eq!(sources["plans"].as_array().unwrap().len(), 1);
+    assert!(front.product_ids().is_empty());
+    let revised = front
+        .call(
+            &Caller::Owner,
+            "source",
+            json!({
+                "action":"organize", "plan":ready["plans"][0]["id"], "ids":ready["ids"], "text":"revise"
+            }),
+            Some("revise-review".into()),
+            None,
+        )
+        .unwrap();
+    let ready = await_job(&front, "ready");
+    assert_eq!(ready["plans"][0]["id"], revised["plans"][0]["id"]);
+    front
+        .call(
+            &Caller::Owner,
+            "source",
+            json!({"action":"dismiss","plan":ready["plans"][0]["id"]}),
+            Some("dismiss-review".into()),
+            None,
+        )
+        .unwrap();
+    await_job(&front, "complete");
+}
+
+#[test]
+fn saved_sources_can_retry_a_failed_turn_without_duplicate_originals() {
+    let w = world();
+    let product = w.product("Rail");
+    let other = w.product("Other");
+    let source = note(&w);
+    let queued =
+        w.owner("source", json!({"action":"organize","product":product,"background":true,"ids":[source]})).unwrap();
+    let id = &queued["job"]["id"];
+    let again =
+        w.owner("source", json!({"action":"organize","product":product,"background":true,"ids":[source]})).unwrap();
+    assert_eq!(again["job"]["id"], *id);
+    assert_eq!(w.owner("sources", json!({"product":other,"jobs":true})).unwrap()["jobs"], json!([]));
+    assert_eq!(w.owner("sources", json!({"product":product,"jobs":true})).unwrap()["jobs"][0]["id"], *id);
+    let front = Arc::new(w.front);
+    front.start_source_worker().unwrap();
+    let failed = await_job(&front, "failed");
+    assert!(failed["message"].as_str().unwrap().contains("unavailable"));
+    front.set_runner(Arc::new(Planner));
+    front
+        .call(&Caller::Owner, "source", json!({"action":"retry","job":id}), Some("retry-failed".into()), None)
+        .unwrap();
+    let ready = await_job(&front, "ready");
+    assert_eq!(ready["id"], *id);
+    assert_eq!(ready["plans"][0]["product"], product);
+    front
+        .call(&Caller::Owner, "source", json!({"action":"dismiss_job","job":id}), Some("dismiss-job".into()), None)
+        .unwrap();
+    let sources = front.call(&Caller::Owner, "sources", json!({}), None, None).unwrap();
+    assert_eq!(sources["sources"].as_array().unwrap().len(), 1);
+    assert_eq!(sources["plans"][0]["status"], "proposed");
+    assert_eq!(front.call(&Caller::Owner, "sources", json!({"jobs":true}), None, None).unwrap()["jobs"], json!([]));
+}
+
+#[test]
+fn interrupted_turns_do_not_restart_silently_and_incomplete_transfers_are_identified() {
+    let w = world();
+    let id = "JOB-abcdef0123456789abcdef0123456789";
+    w.owner(
+        "source",
+        json!({"action":"upload","job":id,"part":0,"total":2,"name":"one.txt","size":3,"data":"YWJj","offset":0}),
+    )
+    .unwrap();
+    assert_eq!(w.front.active_source_jobs().unwrap(), 1);
+    w.tick(300_001);
+    assert_eq!(w.front.active_source_jobs().unwrap(), 0);
+    let interrupted = await_job(&w.front, "interrupted");
+    assert_eq!(interrupted["ids"].as_array().unwrap().len(), 1);
+    let mut job: Value = serde_json::from_str(&w.front.own().source_entry(id).unwrap().unwrap()).unwrap();
+    job["state"] = json!("organizing");
+    w.front.own().save_sources(&[(id.into(), "job".into(), job.to_string())]).unwrap();
+    let front = Arc::new(w.front);
+    front.set_runner(Arc::new(Planner));
+    front.start_source_worker().unwrap();
+    let failed = await_job(&front, "failed");
+    assert!(failed["message"].as_str().unwrap().contains("stopped"));
+    assert_eq!(front.call(&Caller::Owner, "sources", json!({}), None, None).unwrap()["plans"], json!([]));
 }

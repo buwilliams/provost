@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { UploadContext } from "../frame/Uploads";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { sourceType } from "./SourceTables";
 import { change } from "../api";
 import { stampOf } from "../format";
@@ -68,7 +69,8 @@ interface Selection {
 }
 
 function LinkSource({ source, run, busy, context, library }: Actions & { source: Source; context: Context }) {
-  const [product, setProduct] = useState(context.product ?? "");
+  const [chosen, setChosen] = useState("");
+  const product = context.product ?? chosen;
   const [thing, setThing] = useState(context.thing ?? "");
   const [relation, setRelation] = useState("observation");
   const [locator, setLocator] = useState("");
@@ -92,12 +94,12 @@ function LinkSource({ source, run, busy, context, library }: Actions & { source:
     <summary>Link this Source to existing work</summary>
     <p class="srcMuted">Your citation and notes will become part of the Product history.</p>
     <form onSubmit={e => { e.preventDefault(); submit(); }}>
-      <label>Product
-        <select value={product} required onChange={e => { setProduct(e.currentTarget.value); setThing(""); }}>
+      {!context.product && <label>Product
+        <select value={chosen} required onChange={e => { setChosen(e.currentTarget.value); setThing(""); }}>
           <option value="">Choose a Product</option>
           {library.products.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
         </select>
-      </label>
+      </label>}
       <label>Outcome, Release, Feature or Task ID
         <input value={thing} placeholder="Leave blank for the Product" onInput={e => setThing(e.currentTarget.value)} />
       </label>
@@ -135,18 +137,19 @@ function Reading({ text, at }: { text: string; at: string }) {
 
 export function SourceDetail(props: Actions & Selection & { context: Context; source: Source; at: string }) {
   const { source, at, library, selected, toggle, address, zone } = props;
+  const working = useContext(UploadContext)?.activeIds.get(source.id);
   const media = source.href + seekTo(at);
   const checked = selected.some(row => row.id === source.id);
 
   return <>
     <h3>{sourceTitle(source)}</h3>
     <div class="srcActions">
-      <span class="srcMuted">{sourceType(source)} · {title(source.status)} · {bytes(source.size)} · {stampOf(source.created_ms, zone)}</span>
+      <span class="srcMuted">{sourceType(source)} · {working ?? title(source.status)} · {bytes(source.size)} · {stampOf(source.created_ms, zone)}</span>
       <a href={source.href} download={source.name}>Download original</a>
-      {!props.locked && <button type="button" class="btn srcEnd" aria-pressed={checked} onClick={() => toggle(source)}>
+      {!props.locked && <button type="button" class="btn srcEnd" disabled={!!working} aria-pressed={checked} onClick={() => toggle(source)}>
         {checked ? "Selected ✓" : "Select for Agent"}
       </button>}
-      {checked && <a href={sourceHref(address, address.startsWith("/?") ? "" : "add")}>Use selected →</a>}
+      {checked && <a href={sourceHref(address, "add")}>Use selected →</a>}
     </div>
     {source.warning && <p class="srcWarning">{source.warning}</p>}
     {at && <p><b>Referenced at</b> · {at}</p>}
@@ -188,6 +191,7 @@ export function ProposalReview({ plan: loaded, address, zone, library, run, lock
       {(receipt?.href ?? product?.href) && <a class="btn srcEnd" href={receipt?.href ?? product?.href}>Open Product →</a>}
     </div>
     <p class="srcSummary">{plan.summary}</p>
+    {ready && !plan.items.length && <p>Keep these Sources with {plan.name}. No work proposed.</p>}
     {plan.previous && <p class="srcMuted">
       <a href={sourceHref(address, plan.previous)}>Earlier proposal</a>{plan.guidance && " · " + plan.guidance}
     </p>}
@@ -233,9 +237,11 @@ export function ProposalReview({ plan: loaded, address, zone, library, run, lock
         <button class="srcTool" disabled={busy} onClick={() => confirm("dismiss")}>Dismiss</button>
         <button class="btn srcMain srcEnd" disabled={busy || !!words.trim()} onClick={() => confirm("apply")}>Apply proposal</button>
       </div>
-      <p class="srcMuted">Applying adds work, cited excerpts and notes to Product history. {plan.product
-        ? "Approved work can start immediately if this Product is active."
-        : "The new Product starts paused. Review it and resume when ready."}</p>
+      <p class="srcMuted">
+        {!!plan.items.length && "Applying adds work, cited excerpts and notes to Product history. "}
+        {!plan.product ? "The new Product starts paused. Review it and resume when ready."
+          : !!plan.items.length && "Approved work can start immediately if this Product is active."}
+      </p>
     </div>}
   </>;
 }

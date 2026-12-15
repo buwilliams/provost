@@ -85,7 +85,7 @@
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   /* the tones the HUD needs between them */
   --paper-soft:#f8edd9; --paper-mid:#f0e0c3; --rule:#dccba6; --rule-soft:#e9dec6; --dart:#9c8a68; --bark:#73573f; --wood-light:#895f3a;
-  --shade:14,7,3;
+  --shade:14,7,3; --backdrop:rgba(var(--shade),.36);
 
   /* the HUD's roles. On the paper: */
   --ink:#1a100b; --ink2:#4a3a2c; --mut:var(--bark);

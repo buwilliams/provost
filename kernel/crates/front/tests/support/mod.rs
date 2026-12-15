@@ -7,11 +7,11 @@
 use provost_front::model::{Entry, Ms};
 use provost_front::{Caller, Front, Now, Refusal, Settings};
 use serde::de::DeserializeOwned;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 /// 2026-03-21 12:00 UTC, the moment Lantern's figures are worked out at.
 pub const T0: Ms = 1_774_094_400_000;
@@ -79,9 +79,13 @@ impl World {
 
     /// An agent's token for a Product's main line, as the caller it makes.
     pub fn agent(&self, product: &str) -> Caller {
-        let (row, secret) = self.front.own().make_token("agent", "a worker", product, 1, self.clock.now_ms()).expect("a token");
+        let (row, secret) =
+            self.front.own().make_token("agent", "a worker", product, 1, self.clock.now_ms()).expect("a token");
         let caller = self.front.caller(None, Some(&secret)).expect("the token is known");
-        assert_eq!(caller, Caller::Agent { token: row.id, name: "a worker".into(), product: product.into(), line: 1, run: None });
+        assert_eq!(
+            caller,
+            Caller::Agent { token: row.id, name: "a worker".into(), product: product.into(), line: 1, run: None }
+        );
         caller
     }
 

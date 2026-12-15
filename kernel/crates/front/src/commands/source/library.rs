@@ -51,6 +51,10 @@ struct Upload {
     size: u64,
     offset: u64,
     updated_ms: i64,
+    #[serde(default)]
+    job: Option<String>,
+    #[serde(default)]
+    defer_reading: bool,
     scope: Option<Scope>,
 }
 
@@ -162,7 +166,9 @@ pub(super) fn add(front: &Front, call: &Call, writes: &mut Writes) -> Result<Val
             {
                 (u, "link", Origin::Link)
             }
-            _ => return Err(Refusal::invalid("text", "Give some text or one HTTP or HTTPS address.")),
+            _ => {
+                return Err(Refusal::invalid("text", "Give some text or one HTTP or HTTPS address."));
+            }
         };
         if text.len() > CHUNK {
             return Err(Refusal::invalid("text", "Upload text over 2 MiB as a file."));
@@ -176,6 +182,8 @@ pub(super) fn add(front: &Front, call: &Call, writes: &mut Writes) -> Result<Val
     let (token, mut row) = if let Some(token) = upload {
         let row: Upload = get(front, checked(token, "UPL-")?)?;
         if !file
+            || row.defer_reading != call.flag("defer_reading")
+            || row.job.as_deref() != call.text("job")
             || row.offset != offset
             || row.size != total
             || row.name != name
@@ -205,7 +213,16 @@ pub(super) fn add(front: &Front, call: &Call, writes: &mut Writes) -> Result<Val
         }
         (
             uid("UPL"),
-            Upload { id: uid("SRC"), name: name.to_owned(), size: total, offset, updated_ms: call.now_ms, scope },
+            Upload {
+                id: uid("SRC"),
+                name: name.to_owned(),
+                size: total,
+                offset,
+                updated_ms: call.now_ms,
+                job: call.text("job").map(String::from),
+                defer_reading: file && call.flag("defer_reading"),
+                scope,
+            },
         )
     };
     let path = dir.join(&row.id);
@@ -231,23 +248,12 @@ pub(super) fn add(front: &Front, call: &Call, writes: &mut Writes) -> Result<Val
     if row.offset < total {
         return Ok(json!({"upload":token,"offset":row.offset}));
     }
-    let extraction = if let Some(url) = url {
-        crate::SourceExtraction {
-            text: url.into(),
-            warning: Some("Reference only. The page was not fetched. Add its contents to analyze them.".into()),
-        }
-    } else if let Some(runner) = front.runner() {
-        runner.extract_source(&path, if file { name } else { "note.txt" })
+    // Commit the original and the batch cursor together. Extraction may take
+    // minutes for media and belongs to the worker, outside the upload request.
+    let extraction = if row.job.is_some() || (row.defer_reading && kind != "text") {
+        crate::SourceExtraction { text: String::new(), warning: Some(PENDING.into()) }
     } else {
-        let mut bytes = Vec::new();
-        File::open(&path).and_then(|f| f.take(120001).read_to_end(&mut bytes)).map_err(Refusal::internal)?;
-        match String::from_utf8(bytes) {
-            Ok(text) if text.len() <= 120000 => crate::SourceExtraction { text, warning: None },
-            _ => crate::SourceExtraction {
-                text: String::new(),
-                warning: Some("No local reader available for this file.".into()),
-            },
-        }
+        extract(front, &path, if file { name } else { "note.txt" }, url)?
     };
     let source = Source {
         href: format!("/api/source/file?id={}", row.id),
@@ -270,6 +276,50 @@ pub(super) fn add(front: &Front, call: &Call, writes: &mut Writes) -> Result<Val
     Ok(json!({"source":source}))
 }
 
+const PENDING: &str = "Waiting to be read.";
+
+fn extract(
+    front: &Front,
+    path: &std::path::Path,
+    name: &str,
+    url: Option<&str>,
+) -> Result<crate::SourceExtraction, Refusal> {
+    Ok(if let Some(url) = url {
+        crate::SourceExtraction {
+            text: url.into(),
+            warning: Some("Reference only. The page was not fetched. Add its contents to analyze them.".into()),
+        }
+    } else if let Some(runner) = front.runner() {
+        runner.extract_source(path, name)
+    } else {
+        let mut bytes = Vec::new();
+        File::open(path).and_then(|f| f.take(120001).read_to_end(&mut bytes)).map_err(Refusal::internal)?;
+        match String::from_utf8(bytes) {
+            Ok(text) if text.len() <= 120000 => crate::SourceExtraction { text, warning: None },
+            _ => crate::SourceExtraction {
+                text: String::new(),
+                warning: Some("No local reader available for this file.".into()),
+            },
+        }
+    })
+}
+
+pub(super) fn read_saved(front: &Front, id: &str) -> Result<(), Refusal> {
+    let mut row = source(front, id)?;
+    if row.warning.as_deref() == Some(PENDING) {
+        let extraction = extract(front, &folder(front).join(id), &row.name, None)?;
+        let _guard = crate::path::lock(&front.sourcing);
+        row = source(front, id)?;
+        row.warning = extraction.warning;
+        row.preview = limit(&extraction.text, 280);
+        let mut writes = Vec::new();
+        save(&mut writes, id, "source", &row)?;
+        save(&mut writes, &format!("text:{id}"), "text", &extraction.text)?;
+        front.own().save_sources(&writes)?;
+    }
+    Ok(())
+}
+
 fn related(p: &Plan, product: Option<&str>, thing: Option<&str>, line: u32) -> bool {
     product.is_none_or(|product| {
         p.proposal.product.as_deref() == Some(product)
@@ -285,13 +335,11 @@ fn related(p: &Plan, product: Option<&str>, thing: Option<&str>, line: u32) -> b
     })
 }
 
-fn scoped(s: &Source, product: Option<&str>, thing: Option<&str>, line: u32, proposed: &BTreeSet<&str>) -> bool {
+fn scoped(s: &Source, product: Option<&str>, thing: Option<&str>, line: u32) -> bool {
     product.is_none_or(|product| {
-        proposed.contains(s.id.as_str())
-            || s.scope.as_ref().is_some_and(|a| {
-                a.product == product && a.line == line && thing.is_none_or(|t| a.thing.as_deref() == Some(t))
-            })
-            || s.links.iter().any(|l| l.product == product && l.line == line && thing.is_none_or(|t| l.thing == t))
+        s.scope.as_ref().is_some_and(|a| {
+            a.product == product && a.line == line && thing.is_none_or(|t| a.thing.as_deref() == Some(t))
+        }) || s.links.iter().any(|l| l.product == product && l.line == line && thing.is_none_or(|t| l.thing == t))
     })
 }
 
@@ -320,7 +368,9 @@ fn links(front: &Front, product: &str, line: Option<u32>) -> Result<Vec<Link>, R
 
 pub(crate) fn count(front: &Front, call: &Call) -> Result<usize, Refusal> {
     let count = front.own().source_count()?;
-    let Some(product) = call.text("product").filter(|_| count > 0) else { return Ok(count) };
+    let Some(product) = call.text("product").filter(|_| count > 0) else {
+        return Ok(count);
+    };
     let thing = call.text("thing");
     let line = call.line();
     let mut ids: BTreeSet<String> = links(front, product, Some(line))?
@@ -341,8 +391,20 @@ pub(crate) fn count(front: &Front, call: &Call) -> Result<usize, Refusal> {
 
 pub(super) fn read(front: &Front, call: &Call) -> Result<Value, Refusal> {
     owner(&call.caller)?;
+    if call.flag("jobs") {
+        return jobs::read(front, call);
+    }
     let (product, thing, line) = (call.text("product"), call.text("thing"), call.line());
     let id = call.text("id");
+    let unassigned = call.flag("unassigned");
+    if unassigned
+        && ["product", "thing", "line", "id", "plan", "offset"].iter().any(|key| call.input.contains_key(*key))
+    {
+        return Err(Refusal::invalid(
+            "unassigned",
+            "Use unassigned on its own to resume work before choosing a Product.",
+        ));
+    }
     if call.input.contains_key("offset") {
         let offset = size(call, "offset")?;
         let s = source(front, required(call, "id")?)?;
@@ -355,9 +417,24 @@ pub(super) fn read(front: &Front, call: &Call) -> Result<Value, Refusal> {
         return Ok(json!({"data":STANDARD.encode(&bytes),"offset":offset+bytes.len() as u64,"size":s.size}));
     }
     let mut plans = if call.text("plan").is_some() { vec![plan(front, call)?] } else { all::<Plan>(front, "plan")? };
+    // A pending proposal for an existing Product already puts its inputs in that Product's list.
+    let mut assigned = BTreeSet::new();
+    if unassigned {
+        plans.retain(|p| {
+            if p.proposal.product.is_some() && p.status != "dismissed" {
+                assigned.extend(p.ids.iter().cloned());
+            }
+            p.proposal.product.is_none() && p.status == "proposed"
+        });
+    }
     plans.retain(|p| related(p, product, thing, line) && id.is_none_or(|id| p.ids.iter().any(|s| s == id)));
     let proposed: BTreeSet<&str> =
         plans.iter().filter(|p| p.status == "proposed").flat_map(|p| p.ids.iter().map(String::as_str)).collect();
+    // Approval keeps every input with this Product, even if a reference file
+    // justified no change. Individual records still need a link or direct upload.
+    if product.is_some() && thing.is_none() {
+        assigned.extend(plans.iter().filter(|p| p.status == "applied").flat_map(|p| p.ids.iter().cloned()));
+    }
     let mut sources = if let Some(id) = id {
         let mut s = source(front, id)?;
         s.text = Some(reading(front, id)?);
@@ -370,10 +447,10 @@ pub(super) fn read(front: &Front, call: &Call) -> Result<Value, Refusal> {
     rows.sort_by_key(|row| std::cmp::Reverse(row.made_ms));
     let mut products = Vec::new();
     let mut index = BTreeMap::<String, Vec<Link>>::new();
-    for row in rows.into_iter().filter(|r| opened.contains(&r.id)) {
+    for row in rows.into_iter().filter(|r| opened.contains(&r.id) && product.is_none_or(|id| id == r.id)) {
         let slug = row.id;
         products.push(json!({"id":slug,"name":row.name,"href":format!("/p/{slug}")}));
-        let here = (product == Some(&slug)).then_some(line);
+        let here = product.map(|_| line);
         for link in links(front, &slug, here)? {
             index.entry(link.citation.source.clone()).or_default().push(link);
         }
@@ -387,7 +464,10 @@ pub(super) fn read(front: &Front, call: &Call) -> Result<Value, Refusal> {
         }
     }
     sources.retain(|s| {
-        scoped(s, product, thing, line, &proposed)
+        if unassigned {
+            return s.scope.is_none() && s.links.is_empty() && !assigned.contains(&s.id);
+        }
+        (scoped(s, product, thing, line) || proposed.contains(s.id.as_str()) || assigned.contains(&s.id))
             && (call.text("plan").is_none() || plans.iter().any(|p| p.ids.contains(&s.id)))
     });
     Ok(json!({"sources":sources,"plans":plans,"products":products}))

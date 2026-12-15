@@ -102,7 +102,6 @@ function notes(words: string): Pending[] {
 
 export function SourceComposer({ global, words, setWords, first, selected, remove, pending, queue, busy, save, upload }: Props) {
   const input = useRef<HTMLInputElement>(null);
-  const [drag, setDrag] = useState(false);
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState("");
   useSourceDropHold(recording);
@@ -125,20 +124,18 @@ export function SourceComposer({ global, words, setWords, first, selected, remov
 
   return (
     <fieldset disabled={busy} class="srcComposer">
-      <div class={"srcPad" + (drag ? " srcDrag" : "")}
-        onDragOver={e => { e.preventDefault(); if (!busy && !recording) setDrag(true); }}
-        onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
+      <div class="srcPad"
+        onDragOver={e => e.preventDefault()}
         onDrop={e => {
           e.preventDefault();
           e.stopPropagation();
-          setDrag(false);
           if (busy || recording || !e.dataTransfer) return;
           const files = Array.from(e.dataTransfer.files);
           if (files.length) addFiles(files);
           else setWords([words, e.dataTransfer.getData("text/plain")].filter(Boolean).join("\n"));
         }}>
         <textarea rows={first ? 4 : 2} value={words} aria-label="What do you want to accomplish?"
-          placeholder="Describe your goal, paste notes or links, or drop files here…"
+          placeholder="Describe your goal or paste notes and links…"
           onInput={e => setWords(e.currentTarget.value)}
           onPaste={e => {
             if (recording || !e.clipboardData?.files.length) return;

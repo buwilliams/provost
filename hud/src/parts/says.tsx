@@ -158,6 +158,11 @@ export function tookEffectHref(reply: ReplyRow, history: string | null): string 
   return history + (history.includes("?") ? "&" : "?") + "change=" + last;
 }
 
+function TurnLink({ turn }: Pick<SayRow, "turn">) {
+  if (!turn.run || !turn.href) return null;
+  return <> &middot; <a href={turn.href} title={"Open " + turn.run}>{turn.run}</a></>;
+}
+
 function Reply(props: { say: SayRow; reply: ReplyRow; zone: string; acts: SayActs; history: string | null; taken(result: TakenBack): void }) {
   const { reply, say } = props;
   const [busy, setBusy] = useState(false);
@@ -183,7 +188,8 @@ function Reply(props: { say: SayRow; reply: ReplyRow; zone: string; acts: SayAct
     <div class="pv">
       <div class="meta">
         <b>Provost</b> &middot; {stampOf(reply.at_ms, props.zone)}
-        {reply.by === "program" && <span class="prog"> &middot; answered by the program, no turn</span>}
+        {reply.by === "program" && <span class="prog"> &middot; answered by the program{!say.turn.run && ", no turn"}</span>}
+        {say.replies.at(-1) === reply && (say.turn.state === "answered" || say.turn.state === "none") && <TurnLink turn={say.turn} />}
       </div>
       <div class="pvb">
         {reply.placed !== null && placedAs !== null && (
@@ -332,26 +338,16 @@ export function Say(props: { say: SayRow; zone: string; inAsk: boolean; acts: Sa
       {(turn.state === "waiting" || turn.state === "working") && (
         <div class="pv">
           <div class="pvb wait" role="status">
-            Provost is reading it
-            {turn.href !== null && (
-              <>
-                {" "}
-                &middot; <a href={turn.href}>{turn.run ?? "its turn"}</a>
-              </>
-            )}
+            {turn.state === "waiting" ? "Queued" : "Provost is reading it"}
+            <TurnLink turn={turn} />
           </div>
         </div>
       )}
       {turn.state === "failed" && (
         <div class="pv">
           <div class="pvb wait failed" role="status">
-            Provost's turn on these words failed. Your words are kept; say them again, or open the turn to see why
-            {turn.href !== null && (
-              <>
-                {" "}
-                &middot; <a href={turn.href}>{turn.run ?? "its turn"}</a>
-              </>
-            )}
+            Provost's turn on these words failed. Your words are kept. You can send them again.
+            <TurnLink turn={turn} />
           </div>
         </div>
       )}

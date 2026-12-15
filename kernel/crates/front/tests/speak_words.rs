@@ -545,7 +545,8 @@ fn the_list_holds_the_commands_of_speaking_built_and_stays_under_its_limit() {
     }
     let required = |name: &str, field: &str| provost_front::command(name).unwrap().field(field).unwrap().required;
     assert!(!required("say", "product") && !required("say", "home"));
-    assert!(required("conversation", "product") && required("say", "text"));
+    assert!(!required("conversation", "product") && !required("conversation", "home"));
+    assert!(!required("conversation", "run") && required("say", "text"));
     assert!(!required("make", "name") && !required("standing", "id"));
 }
 

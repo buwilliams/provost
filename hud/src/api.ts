@@ -42,6 +42,8 @@ export interface Frame {
   agent?: AgentShown | null;
   /** A stand-in agent is playing: nothing is spent, its replies are canned and the costs its runs report are made up. */
   stand_in?: boolean;
+  /** The kernel queues and saves chats outside a Product. */
+  home_runs?: boolean;
   /** A newer Provost is downloaded, checked and waiting, as "N.N.N": the next start uses it. Absent when none is, which is nearly always. */
   update?: string;
 }
@@ -433,18 +435,11 @@ export interface AgentProfile {
 export interface AgentProfiles {
   frame: Frame;
   profiles: AgentProfile[];
+  default_agent?: { id: string | null; name: string; configured: string; overridden: boolean };
 }
 
-export interface GeneralTask {
-  id: number;
-  action: string;
-  assignee: "user" | "agent";
-  finished_ms: number | null;
-  result: string | null;
-}
 export interface ProductsPage {
   source_count?: number;
-  general?: GeneralTask[];
   /** An older kernel may omit this. An empty list means all profiles were removed. */
   profiles?: AgentProfile[];
   holding: number;

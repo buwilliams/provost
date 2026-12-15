@@ -56,6 +56,8 @@ pub struct Frame {
     pub in_view: Option<LineRow>,
     /// A stand-in agent is playing: nothing is spent, its replies are canned and every cost it reports is made up.
     pub stand_in: bool,
+    /// The installation can save and queue chats before a Product is selected.
+    pub home_runs: bool,
     /// The version of a newer release that is downloaded and waits for the next start; absent where none does.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub update: Option<String>,
@@ -505,6 +507,7 @@ pub fn frame_of_all(front: &Front) -> Frame {
         dev: None,
         in_view: None,
         stand_in: front.settings().stand_in,
+        home_runs: true,
         update: front.update_ready(),
         agent: None,
     }
@@ -1099,6 +1102,7 @@ impl Seen {
             dev: Some(self.dev()),
             in_view: self.in_view(at),
             stand_in: self.stand_in,
+            home_runs: true,
             update: self.update.clone(),
             agent: Some(self.agent.clone()),
         }

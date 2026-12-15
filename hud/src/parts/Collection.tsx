@@ -1,8 +1,15 @@
 import type { ComponentChildren } from "preact";
-import { useId, useState } from "preact/hooks";
+import { useId, useLayoutEffect, useState } from "preact/hooks";
 
 const size = 25;
 const compare = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+/** A parent can retain its list while it opens a detail in place. */
+export interface CollectionState {
+  filters?: Record<number, string>;
+  sort?: { index: number; reverse: boolean };
+  offset?: number;
+}
 
 export interface Column<T> {
   title: string;
@@ -11,7 +18,11 @@ export interface Column<T> {
   display?: (item: T) => ComponentChildren;
   standalone?: boolean;
   action?: (item: T) => ComponentChildren;
-  filter?: boolean | "search";
+  filter?: boolean | "search" | "select";
+  /** Known select values, optionally grouped with counts across the other active filters. */
+  filterOptions?: string[] | Record<string, string[]>;
+  /** A filter for a grouping that doesn't need its own table column. */
+  filterOnly?: boolean;
   initialFilter?: string;
   sortValue?: (item: T) => string | number;
   filterLabel?: string;
@@ -20,12 +31,14 @@ export interface Column<T> {
 /** A shared, keyboard-accessible list. The address comes from the kernel. */
 export function Collection<T>({
   rows,
-  columns,
+  columns: fields,
   href,
   rowKey = href,
   name,
   renderRow,
   tableClass,
+  state,
+  empty,
   initial = 0,
   newest = false,
 }: {
@@ -38,21 +51,27 @@ export function Collection<T>({
   initial?: number;
   renderRow?: (row: T) => ComponentChildren;
   tableClass?: string;
+  state?: CollectionState;
+  empty?: string;
 }) {
   const id = useId();
-  const [filters, setFilters] = useState<Record<number, string>>(() => Object.fromEntries(columns.map((col, index) => [index, col.initialFilter ?? ""])));
-  const [sort, setSort] = useState({ index: initial, reverse: newest });
+  const columns = fields.filter(col => !col.filterOnly);
+  const [filters, setFilters] = useState<Record<number, string>>(() => state?.filters ?? Object.fromEntries(fields.map((col, index) => [index, col.initialFilter ?? ""])));
+  const [sort, setSort] = useState(state?.sort ?? { index: initial, reverse: newest });
   const column = columns[sort.index];
-  const values = rows.filter((row) =>
-    columns.every((col, n) => {
+  function matches(row: T, except?: number) {
+    return fields.every((col, n) => {
+      if (n === except) return true;
       const query = filters[n]?.trim().toLowerCase();
       if (!query) return true;
       const text = String(col.value(row)).toLowerCase();
+      if (col.filter === "select") return text === query;
       // A complete key must not also match e.g. REL-10 when filtering for REL-1.
       if (/^[a-z]+-\d+$/.test(query)) return text.split(/[,\s]+/).includes(query);
       return text.includes(query);
-    }),
-  );
+    });
+  }
+  const values = rows.filter(row => matches(row));
   if (column)
     values.sort((a, b) => {
       const value = column.sortValue ?? column.value;
@@ -60,12 +79,49 @@ export function Collection<T>({
         right = value(b);
       return (sort.reverse ? -1 : 1) * (typeof left === "number" && typeof right === "number" ? left - right : compare.compare(String(left), String(right)));
     });
-  const { visible, pager, reset } = usePagination(values);
+  const { visible, pager, reset, offset } = usePagination(values, state?.offset);
+  useLayoutEffect(() => {
+    if (state) Object.assign(state, { filters, sort, offset });
+  }, [state, filters, sort, offset]);
+  function filter(n: number, value: string) {
+    setFilters({ ...filters, [n]: value });
+    reset();
+  }
+  function options(col: Column<T>, n: number) {
+    const known = col.filterOptions;
+    const choices = new Set([filters[n] ?? "", ...rows.map(row => String(col.value(row)))]);
+    choices.delete("");
+    if (!known || Array.isArray(known)) {
+      const items = known ? [...new Set([...known, ...choices])] : [...choices].sort();
+      return <>
+        <option value="">All {col.filterLabel}</option>
+        {items.map(value => <option key={value} value={value}>{value}</option>)}
+      </>;
+    }
+
+    const matching = filters[n] ? rows.filter(row => matches(row, n)) : values;
+    const counts = new Map<string, number>();
+    for (const row of matching) {
+      const value = String(col.value(row));
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+    function option(value: string) {
+      const count = counts.get(value) ?? 0;
+      return <option key={value} value={value} disabled={!count}>{value} ({count})</option>;
+    }
+    // Keep any new values from the kernel and a prior selection available after a refresh.
+    for (const value of Object.values(known).flat()) choices.delete(value);
+    return <>
+      <option value="">All {col.filterLabel} ({matching.length})</option>
+      {Object.entries(known).map(([label, group]) => <optgroup key={label} label={label}>{group.map(option)}</optgroup>)}
+      {[...choices].sort().map(option)}
+    </>;
+  }
   return (
     <div class="collection">
-      {columns.some((col) => col.filter) && (
+      {fields.some((col) => col.filter) && (
         <div class="finders">
-          {columns
+          {fields
             .map((col, n) => ({ col, n }))
             .sort(
               (a, b) =>
@@ -74,7 +130,13 @@ export function Collection<T>({
             )
             .map(
               ({ col, n }) =>
-                col.filter && (
+                col.filter === "select" ? (
+                  <label key={n}>
+                    <select aria-label={"Filter by " + col.title} value={filters[n] || ""} onChange={e => filter(n, e.currentTarget.value)}>
+                      {options(col, n)}
+                    </select>
+                  </label>
+                ) : col.filter && (
                   <label key={n}>
                     <span class="sr">Filter by {col.title}</span>
                     <input
@@ -83,10 +145,7 @@ export function Collection<T>({
                       placeholder={col.filter === "search" ? "Search " + col.filterLabel : "All " + (col.filterLabel ?? (col.title.endsWith("s") ? col.title : col.title + "s"))}
                       list={col.filter === "search" ? undefined : id + n}
                       value={filters[n] || ""}
-                      onInput={(e) => {
-                        setFilters({ ...filters, [n]: e.currentTarget.value });
-                        reset();
-                      }}
+                      onInput={(e) => filter(n, e.currentTarget.value)}
                     />
                     {col.filter !== "search" && (
                       <datalist id={id + n}>
@@ -159,15 +218,15 @@ export function Collection<T>({
           </tbody>
         </table>
       </div>
-      {!values.length && <p role="status">No matching records.</p>}
+      {!values.length && <p role="status">{!rows.length && empty ? empty : "No matching records."}</p>}
       {pager}
     </div>
   );
 }
 
 /** Apply the same page size and controls to tables and grouped lists. */
-export function usePagination<T>(rows: T[]) {
-  const [offset, setOffset] = useState(0);
+export function usePagination<T>(rows: T[], initialOffset = 0) {
+  const [offset, setOffset] = useState(initialOffset);
   const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / size) * size));
   const pager =
     rows.length > size ? (
@@ -183,5 +242,5 @@ export function usePagination<T>(rows: T[]) {
         </button>
       </div>
     ) : null;
-  return { visible: rows.slice(start, start + size), pager, reset: () => setOffset(0) };
+  return { visible: rows.slice(start, start + size), pager, offset, reset: () => setOffset(0) };
 }

@@ -1,0 +1,18 @@
+footer.sourceHint{gap:6px 18px;flex-wrap:wrap}
+.uploadToggle{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;font:600 13px var(--sans);border:0;border-radius:5px;background:var(--paper);box-shadow:0 0 0 1px var(--line);color:var(--ink);padding:4px 10px;text-decoration:none}
+.uploadToggle span{max-width:min(50vw,32em);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--acc)}
+.uploadToggle:hover{text-decoration:underline;text-underline-offset:2px}
+.uploadList{overflow-wrap:anywhere}
+.uploadList article.card{padding:16px 18px;margin-bottom:12px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.uploadList article>div{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.uploadList article>button{justify-self:start}
+.uploadList strong{font-size:15px;margin-right:auto}
+.uploadList small{font-size:12px;color:var(--ink2)}
+.uploadList .uploadNames{display:flex;flex-wrap:wrap;gap:3px 12px}
+.uploadList .uploadDestination{padding:10px 0;border-block:1px solid var(--line2)}
+.uploadDestination+.uploadDestination{border-top:none}
+.uploadDestination .uploadNames{flex-basis:100%}
+.uploadDestination .sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.uploadGuide{display:grid;gap:4px}
+.uploadGuide textarea{width:100%;resize:vertical;background:var(--sur);border:1px solid var(--ctl);border-radius:7px;padding:9px 12px;font:16px/1.45 var(--sans)}
+.uploadList a:not(.btn){text-decoration:underline;text-underline-offset:2px}

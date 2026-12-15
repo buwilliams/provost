@@ -83,6 +83,9 @@ pub(super) fn plan(cx: &Cx, plan: &Value, report: &str) -> Screen {
     } else {
         lines.push(vec![t("New Product · starts paused")]);
     }
+    if !plan.list("ids").is_empty() && plan.list("items").is_empty() && plan.s("status") == "proposed" {
+        lines.push(vec![t("Keep these Sources with the Product. No work proposed.")]);
+    }
     lines.extend(text_lines(report));
     if let Some(guidance) = plan.text("guidance").filter(|s| !s.is_empty()) {
         lines.push(vec![bold("Your revision")]);

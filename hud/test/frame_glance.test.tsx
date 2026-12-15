@@ -1,6 +1,8 @@
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page as products } from "../src/pages/Products";
+import { Uploads } from "../src/frame/Uploads";
+import { kernelOf, until } from "./speak_made_up";
 import { parse } from "../src/router";
 import { crumbsOf } from "../src/frame/crumbs";
 import { ask, productPlace, needsRead } from "./pages_made_up";
@@ -39,11 +41,46 @@ function quill() {
 }
 
 describe("the glance", () => {
-  it("keeps the Sources composer below the Product list and its page controls", () => {
+  it("keeps personal tasks off Products even with data from an older kernel", () => {
+    const data = glance([productsRow()], 0);
+    const page = { ...data.page, general: [{ id: 1, action: "Old reminder", assignee: "user", finished_ms: null }] };
+    render(<View data={{ ...data, page }} route={parse("/", "")} again={() => {}} />, root);
+    expect(root.textContent).not.toMatch(/General Tasks|Old reminder/);
+    expect(root.querySelector(".project .need small")?.textContent).toBe("Needs you");
+  });
+
+  it("shows proposed destinations for a drop alongside Products, with a way to recover any missing match", async () => {
+    const jobs = [{
+      id: "JOB-1", product: null, state: "unassigned", ids: ["a", "b", "c", "d"], unassigned: ["c"],
+      plans: [
+        { id: "PLN-1", name: "Reader", ids: ["a"], product: null, status: "proposed" },
+        { id: "PLN-2", name: "Quill", ids: ["b"], product: "quill", line: 1, status: "proposed" },
+        { id: "PLN-3", name: "Archive", ids: ["d"], product: null, status: "proposed" },
+      ],
+    }];
+    const calls = kernelOf({ "GET /api/sources": () => ({ jobs }) });
+    render(<Uploads signedIn><View data={glance([productsRow(), quill()], 0)} route={parse("/", "")} again={() => {}} /></Uploads>, root);
+    await until("Product proposals", () => !!root.querySelector(".requestSummary"));
+    expect(text(".rows > .project + .requestSummary h2")).toEqual(["Reader"]);
+    expect(text(".rows > .requestSummary + .requestSummary h2")).toEqual(["Archive"]);
+    expect(root.querySelector(".requestSummary a")?.getAttribute("href")).toBe("/uploads?sources=PLN-1");
+    expect(root.querySelector('.project .update a[href="/p/quill?tab=sources&v=1&sources=PLN-2"]')?.textContent).toContain("Review");
+    expect(root.querySelector('.rows > .fine a[href="/uploads"]')).toBeTruthy();
+    expect(calls.every(call => call.method === "GET" && call.query.get("jobs") === "true")).toBe(true);
+  });
+
+  it("keeps standalone Sources off Products without displacing pagination", () => {
     const rows = Array.from({ length: 26 }, (_, i) => productsRow({ id: "reader-" + i, name: "Reader " + i }));
     render(<View data={glance(rows, 0)} route={parse("/", "")} again={() => {}} />, root);
-    expect(root.querySelector(".rows + .turn + .sources h2")?.textContent).toBe("Give the Agent your Sources");
+    expect(root.querySelector(".sources, .srcComposer")).toBeNull();
+    expect(root.querySelector(".rows > .project + .turn span")?.textContent).toBe("1–25 of 26");
     expect(root.querySelectorAll(".project")).toHaveLength(25);
+  });
+
+  it.each(["", "?sources=add"])("leaves intake to the Agent before the first Product on /%s", search => {
+    render(<View data={glance([], 0)} route={parse("/", search)} again={() => {}} />, root);
+    expect(root.querySelector(".sources, .srcComposer")).toBeNull();
+    expect(text(".portfolio .tools button")).toEqual(["+ New Product", "Bring in a Product"]);
   });
 
   it("keeps repeated work off Products, even when there is also a spending warning", () => {

@@ -36,7 +36,7 @@ A Task says what needs doing next. Each open Task has one assignee.
 - **Provost** applies your instructions, enforces limits, checks what it can observe and performs authorized automatic actions.
 - **An agent** investigates, builds, tests and explains the result. The coordinating agent chooses from eligible work. Provost records each claim.
 
-A General Task belongs to the installation. Other Tasks link to a Product, Outcome, Release or Feature. One Task can serve several Features. A link gives context. It grants no extra authority.
+Each Task links to a Product, Outcome, Release or Feature. One Task can serve several Features. A link gives context. It grants no extra authority.
 
 One Run can claim multiple Tasks and work on several Features at once. A claim lasts until the work finishes or the Run ends. An interrupted Run leaves unfinished work available to a later Run, subject to the same permissions, pauses, limits and decisions.
 

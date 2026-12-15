@@ -16,7 +16,7 @@ fn the_first_screen_reads_top_to_bottom_with_a_row_for_each_product() {
         assert_eq!(lines[2], "Work goes on in 1 Product.");
         walk.sees(&format!("Web {}", world.origin));
         walk.sees(" 1 Needs you (1) · 1 pauses work").sees(" 2 Lantern · !1").sees(" 9 More");
-        walk.sees("a New · b Bring in · w Web").sees_no("h Halt all");
+        walk.sees("s Sources · a New · b Bring in · w Web").sees_no("h Halt all").sees_no("General Tasks");
         assert_eq!(walk.keys_line(), "1-9 open · Tab type · q leave");
         // The web address is a link he can open (Ctrl+click), and its plain text stands on the screen.
         assert_eq!(walk.links(), [world.origin.as_str()]);
@@ -47,6 +47,9 @@ fn with_no_product_the_first_screen_says_so() {
     let world = support::empty();
     let mut walk = world.phone();
     walk.holds().sees("0 Products · 0 running · 0 need you").sees("Nothing is running.").sees("Start with s Sources.").sees(" 1 Needs you (0)").sees(" 9 More");
+    walk.sees_no("General Tasks");
+    walk.keys("t");
+    assert_eq!(walk.way(), ["Products"]);
     // "Needs you (0)" keeps its number and opens nothing.
     walk.keys("1");
     assert_eq!(walk.way(), ["Products"]);
@@ -55,7 +58,7 @@ fn with_no_product_the_first_screen_says_so() {
     walk.sees("About Products");
     walk.type_text("A reading app");
     walk.keys("\n").holds();
-    walk.sees("The default agent is unavailable").sees("A reading app").sees_no("Start it");
+    walk.sees("Queued").sees("A reading app").sees_no("Start it");
     walk.keys("<a").holds().sees("New Product").sees("Start it");
 }
 
@@ -93,7 +96,8 @@ fn more_holds_the_rest_and_each_item_goes_where_the_huds_menu_goes() {
     let mut walk = world.phone();
     walk.keys("9").holds();
     walk.sees(" 1 Provost Agent").sees(" 2 Machines").sees(" 3 Tokens").sees(" 4 Agent profiles").sees(" 5 Emergency stop").sees(" 6 Sign out");
-    for (digit, address) in [("2", "/machines"), ("3", "/tokens"), ("4", "/agents"), ("5", "/emergency-stop")] {
+    walk.sees(" 7 Uploads");
+    for (digit, address) in [("1", "/agent-runs"), ("2", "/machines"), ("3", "/tokens"), ("4", "/agents"), ("5", "/emergency-stop"), ("7", "/uploads")] {
         walk.keys(digit);
         assert_eq!(walk.app.address(), address);
         walk.keys("<");
@@ -158,15 +162,4 @@ fn a_product_brought_in_with_no_place_in_his_words_is_refused_with_his_words_kep
     // Esc leaves the form.
     walk.key(KeyCode::Esc);
     assert_eq!(walk.way(), ["Products"]);
-}
-
-#[test]
-fn personal_general_task_does_not_need_a_product() {
-    let world = support::empty();
-    let mut walk = world.walk();
-    walk.keys("t1").type_text("Check home settings").keys("\n").holds().sees("GEN-1");
-    walk.open_item("Check home settings").open_item("Yes, confirm");
-    let page = world.read("/api/place");
-    assert!(page["page"]["general"][0]["finished_ms"].is_number());
-    assert_eq!(page["page"]["products"].as_array().unwrap().len(), 0);
 }

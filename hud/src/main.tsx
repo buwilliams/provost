@@ -1,18 +1,19 @@
 // The HUD: one page, the frame that holds still, and inside it the page of the address he is at.
 
 import { render } from "preact";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, read } from "./api";
 import type { Frame, Place, PlaceAt, Since } from "./api";
 import { crumbsOf, onATab } from "./frame/crumbs";
 import { crumbLine, lineName, placeKey } from "./frame/page";
 import type { PageDef } from "./frame/page";
+import { Uploads } from "./frame/Uploads";
 import { Shell } from "./frame/Shell";
 import { Settled } from "./parts/Section";
 import { keepPlace, placeAt, recallPlace, remember, stopsBelow, zoomIn, zoomKey, zoomOut } from "./frame/zoom";
 import { startLive } from "./live";
 import { page as notFound } from "./pages/NotFound";
-import { current, follow, go, hangs, listen, moved, ofAThing, pageFile, replace } from "./router";
+import { agentActivity, current, follow, go, hangs, listen, moved, ofAThing, pageFile, replace } from "./router";
 import type { Route, RouteName } from "./router";
 import "./style.css";
 import "./frame/overview.css";
@@ -31,8 +32,6 @@ function pageFor(route: Route): PageDef<any> {
 const LEVELS: RouteName[] = ["product", "outcome", "release", "feature", "task"];
 const SHOWS_RUNS: RouteName[] = ["product", "outcome", "release", "feature", "task", "leaving"];
 const SHOWS_MACHINES: RouteName[] = ["product", "machines", "leaving", "limits"];
-/** The pages that belong to no one Product: their frame is the glance's and they keep no place. */
-const APART: RouteName[] = ["tokens", "agents", "emergency-stop", "machines"];
 
 /** A page that is not a stop of the rail and stands under one: the pages that hang from the Product, a run. */
 function under(name: RouteName): boolean {
@@ -80,7 +79,7 @@ function App() {
         if (place !== null) frame = { ...frame, path: ofAThing(to.name) ? placeAt(place, to.thing) : place };
       } else {
         remember(frame.path, window.sessionStorage);
-        if (to.name !== "notfound" && !APART.includes(to.name)) keepPlace(frame.path, window.sessionStorage);
+        if (to.name !== "notfound" && (to.product || to.name === "products")) keepPlace(frame.path, window.sessionStorage);
       }
       setDrawn({ route: to, def, data, frame });
       setFailure(null);
@@ -113,7 +112,7 @@ function App() {
         return {
           product: at.product,
           every: at.name === "products" || at.name === "emergency-stop",
-          products: at.name === "products" || at.name === "emergency-stop" || at.name === "agents" || at.name === "tokens" || at.name === "machines",
+          products: at.product === null && at.name !== "notfound",
           runs: SHOWS_RUNS.includes(at.name),
           machines: SHOWS_MACHINES.includes(at.name),
         };
@@ -140,16 +139,18 @@ function App() {
   // What is on the page belongs to the address it was read for; while the next one is read the frame stays.
   const frame = drawn?.frame ?? null;
   const settled = drawn !== null && drawn.route.address === route.address ? drawn : null;
-  const out = frame ? zoomOut(frame.path, drawn !== null && under(drawn.route.name)) : null;
+  const crumbs = drawn !== null ? crumbsOf(drawn.frame, drawn.route, drawn.def.tail?.(drawn.data) ?? null) : null;
+  const activity = agentActivity(drawn?.route.name);
+  const out = activity ? crumbs?.at(-2)?.href ?? "/" : frame ? zoomOut(frame.path, drawn !== null && under(drawn.route.name)) : null;
   // Zoom in follows the tab on view: on a level's first tab it goes to the thing he last opened below, else to the
   // first row; on another tab (a `?tab=` the level has) to that tab's first row. A tab with no row of its own to open
   // goes where the first tab would: Zoom in has somewhere to go wherever it had before.
   const first = drawn !== null ? (drawn.def.first?.(drawn.data, drawn.route) ?? null) : null;
   const onTab = drawn !== null && LEVELS.includes(drawn.route.name) && onATab(drawn.route);
   const firstOfAll = drawn !== null && onTab && first === null ? (drawn.def.first?.(drawn.data) ?? null) : first;
-  const into = drawn !== null && frame ? (onTab && first !== null ? first : zoomIn(frame.path, firstOfAll, window.sessionStorage)) : null;
+  const into = !activity && drawn !== null && frame ? (onTab && first !== null ? first : zoomIn(frame.path, firstOfAll, window.sessionStorage)) : null;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const key = (event: KeyboardEvent) => {
       const way = zoomKey(event);
       const to = way === "out" ? out : way === "in" ? into : null;
@@ -161,19 +162,22 @@ function App() {
     return () => document.removeEventListener("keydown", key);
   }, [out, into]);
 
+  const activityTitle = activity ? crumbs?.slice(1).reverse().map(part => part.label).join(" · ") : null;
   useEffect(() => {
+    if (activityTitle) {
+      document.title = activityTitle + " · Provost";
+      return;
+    }
     const last = frame?.path[frame.path.length - 1];
     const line = last ? crumbLine(frame, last) : null;
     const variation = line !== null && frame !== null && frame.in_view !== null ? " · " + (frame.in_view.letter === line ? lineName(frame.in_view) : line) : "";
     document.title = last && last.stop !== "products" ? (last.id ?? last.name) + variation + " · Provost" : "Provost";
-  }, [frame]);
+  }, [frame, activityTitle]);
 
   const View = drawn?.def.View;
   const hanging = drawn !== null && under(drawn.route.name);
   // The stops below him are links on a stop of the rail; a page that hangs from one has none, as in the picture.
   const below = frame && !hanging ? stopsBelow(frame.path, into, window.sessionStorage) : [];
-  // The breadcrumb's parts are made for the address drawn; what the page says of itself is its last part's hover.
-  const crumbs = drawn !== null ? crumbsOf(drawn.frame, drawn.route, drawn.def.tail?.(drawn.data) ?? null) : null;
   // Record actions refresh the page after a change.
   const menu = drawn?.def.menu;
   const here = drawn !== null && menu ? (close: () => void) => menu(drawn.data, drawn.route, { again, close }) : null;
@@ -182,9 +186,10 @@ function App() {
   const nav = drawn !== null && navDef !== null ? { def: navDef, route: drawn.route } : null;
   // A read that failed belongs to the address asked for; once another page is drawn it is not shown over it.
   const failed = failure !== null && settled === null;
-  const portfolio = drawn?.route.name === "products" || drawn?.route.name === "emergency-stop" ? (drawn.data as PlaceAt<"products">).page : undefined;
+  const portfolio = drawn && (activity || drawn.route.name === "products" || drawn.route.name === "emergency-stop") ? (drawn.data as PlaceAt<"products">).page : undefined;
   return (
-    <Shell frame={frame} portfolio={portfolio} live={live} out={out} into={into} below={below} route={drawn?.route ?? null} crumbs={crumbs} here={here} nav={nav}>
+    <Uploads signedIn={!!frame} hint={!!frame && !frame.banner?.record.read_only} viewing={drawn?.route.name === "uploads"}>
+    <Shell frame={frame} portfolio={portfolio} again={again} live={live} out={out} into={into} below={below} route={drawn?.route ?? null} crumbs={crumbs} here={here} nav={nav}>
       {failure !== null && (
         <div class="err page" role="alert">
           <p>
@@ -210,6 +215,7 @@ function App() {
         failure === null && <p class="fine">Reading&hellip;</p>
       )}
     </Shell>
+    </Uploads>
   );
 }
 

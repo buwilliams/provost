@@ -7,16 +7,19 @@ import { NewProduct, BringIn } from "../parts/bring";
 import { Say } from "../parts/says";
 import { questionPreview } from "../parts/question";
 import { sourceHref } from "../parts/sourceData";
+import { Sources } from "../parts/Sources";
 import type { SayActs } from "../parts/says";
-import { go, pageUnder, productTab, reviewingRuns, withLine } from "../router";
+import { agentActivity, agentRunsHref, go, pageUnder, productTab, reviewingRuns, withLine } from "../router";
 import type { Route } from "../router";
 import { tellWordsAt, useOpenRow } from "./about";
 import type { OpenRow } from "./about";
+import { thingHref } from "./crumbs";
 import { crumbLine, lineShort, variationInView } from "./page";
 import { SPEECH_NOTICE, useSpeech } from "./speak";
 import { budgetHref } from "../parts/Budget";
-import { DeliveryContext, ProfileEditor } from "./Drafts";
-import { HomeConversation, useHomeConversation } from "./HomeConversation";
+import { DeliveryContext, ProfileEditor, useFileDrop, useSourceDropHold } from "./Drafts";
+import { HomeConversation, useLegacyConversation } from "./HomeConversation";
+import { HomeRuns } from "./HomeRuns";
 import { Grip, useFresh } from "./TalkEdge";
 import type { Edge, Waits } from "./TalkEdge";
 
@@ -71,7 +74,7 @@ function levelsOf(frame: Frame | null, path: Crumb[], product: Crumb, ask: Id | 
       (crumbLine(frame, crumb) !== null ? " · " + crumbLine(frame, crumb) : ""),
     kind: KIND[crumb.stop] + (view !== null && viewAt >= 0 && i > viewAt ? " · in " + viewOf + " " + lineShort(view) : ""),
     name: crumb.stop === "products" || crumb.stop === "product" ? null : crumb.name,
-    note: crumb.stop === "products" ? "kept with " + product.name : null,
+    note: crumb.stop === "products" ? "chat kept with " + product.name : null,
   }));
   if (ask !== null) {
     const own = path[path.length - 1];
@@ -231,17 +234,24 @@ export async function takeFile(
   keep({ name: picked.name, text });
 }
 
+/** Keep a Task's parent and the current variation when dropping onto the record itself. */
+function sourceAddress(route: Route | null | undefined, product?: { id: string; href: string }, thing?: string | null) {
+  if (!product) return sourceHref("/", "add");
+  const base = withLine(product.href, { v: route?.line });
+  if (!thing || thing === product.id) return sourceHref(productTab(base, "sources"), "add");
+  const address = route?.thing === thing && ["outcome", "feature", "release", "task"].includes(route.name)
+    ? route.address : thingHref(base, thing);
+  return address ? sourceHref(address, "add") : null;
+}
+
 /**
  * The right rail, "Provost Agent". It holds its place at every page: the conversation about what is in view,
  * "About" with the level chosen for him, and the box his words are sent from, kept word for word.
  * Its width and fold are the frame's (`edge`, on `aside`); what waits while it is folded is told up (`waits`),
  * for the toggle in the top bar to say.
  */
-export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; route?: Route | null; edge: Edge; aside: RefObject<HTMLElement | null>; waits?: (waits: Waits) => void }) {
+export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; again?: () => void; route?: Route | null; edge: Edge; aside: RefObject<HTMLElement | null>; waits?: (waits: Waits) => void }) {
   const frame = props.frame;
-  const intake = props.route && ["outcome", "feature", "task", "release"].includes(props.route.name)
-    ? props.route.address : frame?.banner
-      ? productTab(withLine(frame.banner.product.href, { v: props.route?.line }), "sources") : "/";
   // On Configure his words are about the Product, or about the row he has open there: not about the stop he came from.
   const configuring = props.route?.name === "configure";
   const review = reviewingRuns(props.route);
@@ -256,7 +266,7 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
   const own = path[path.length - 1] ?? null;
   const product = path.find((crumb) => crumb.stop === "product") ?? null;
   const profiles = useContext(ProfileEditor);
-  const editor = props.route?.name === "agents" ? profiles : null;
+  const editor = props.route?.name === "agents" || props.route?.name === "profile-runs" ? profiles : null;
   const glance = frame !== null && product === null && !editor;
   const routeThing = props.route?.thing ?? null;
   const ask = product !== null && routeThing !== null && /^ASK-\d+$/.test(routeThing) ? routeThing : null;
@@ -318,7 +328,10 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
   const at = pickedAt >= 0 ? pickedAt : ownAt;
   const level = levels[at] ?? null;
   const scope = editor ? "profiles" : glance && !level ? "products" : null;
-  const home = useHomeConversation(scope);
+  const saved = frame?.home_runs ? scope : null;
+  const home = useLegacyConversation(saved ? null : scope);
+  const history = useContext(HomeRuns)!;
+  const homeMark = saved ? [history.turns.at(-1)?.run, ...history.turns.filter(turn => turn.ended_ms == null).map(turn => turn.run + turn.state)].join(" ") : home.pending;
   const file = scope ? homeFile : productFile;
   const setFile = scope ? setHomeFile : setProductFile;
   const words = editor ? profileWords : scope ? homeWords : productWords;
@@ -368,10 +381,25 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
 
   const edge = props.edge;
   const folded = edge.folded;
+  // Before a Product is selected, intake and review belong to the Agent panel.
+  const sourceRoute = props.route?.name === "products" && new URLSearchParams(props.route.address.split("?")[1]).get("sources")
+    ? props.route : null;
+  const wasInSources = useRef(false);
+  useLayoutEffect(() => {
+    if (sourceRoute && folded) edge.fold(false);
+    if (!sourceRoute && wasInSources.current && props.route?.product && edge.window <= 960) edge.fold(true);
+    wasInSources.current = !!sourceRoute;
+  }, [sourceRoute?.address]);
+  // On narrow screens the panel covers the destination of its own links.
+  useLayoutEffect(() => {
+    if (agentActivity(props.route?.name) && !folded && edge.window <= 960) edge.fold(true);
+  }, [props.route?.address]);
   const wasFolded = useRef(folded);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setFailure(null);
     setRefusal(null);
+  }, [key, props.route?.address]);
+  useEffect(() => {
     if (key !== "") void readNow();
   }, [key, props.route?.address, readNow]);
 
@@ -408,10 +436,12 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
   // Folded away, the rail stays drawn: his words in the box and the conversation are as he left them when it comes back.
   useLayoutEffect(() => {
     if (conv.current !== null) conv.current.scrollTop = conv.current.scrollHeight;
-  }, [mark, folded, scope, home.turns.length, home.pending]);
+  }, [mark, folded, scope, home.turns.length, homeMark, !!sourceRoute]);
   // What arrives while it is folded is said on the toggle that brings it back.
-  const fresh = useFresh(folded, key, says === null || of === null ? null : says.flatMap((say) => say.replies.map((reply) => of + " " + reply.id)));
-  const answering = !!home.pending || (says ?? []).some((say) => say.taken_back_ms === null && (say.turn.state === "waiting" || say.turn.state === "working"));
+  const replies = saved ? history.loading ? null : history.turns.filter(row => row.ended_ms != null).map(row => saved + row.run)
+    : says === null || of === null ? null : says.flatMap((say) => say.replies.map((reply) => of + " " + reply.id));
+  const fresh = useFresh(folded, saved ?? key, replies);
+  const answering = (!!saved && history.pending) || !!home.pending || (says ?? []).some((say) => say.taken_back_ms === null && (say.turn.state === "waiting" || say.turn.state === "working"));
   const tell = props.waits;
   useEffect(() => {
     tell?.({ fresh, answering });
@@ -436,6 +466,31 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
   const wordsNow = useRef(words);
   wordsNow.current = words;
   const speech = useSpeech(() => wordsNow.current, setWords);
+  useSourceDropHold(speech.listening);
+
+  // The Agent follows About. The rest of the browser follows the record on screen.
+  const selected = glance && level ? portfolio?.products.find(row => row.id === level.product) : undefined;
+  const locked = !frame || frame.banner?.record.read_only;
+  const shown = props.route && ["outcome", "feature", "release", "task"].includes(props.route.name)
+    ? props.route.thing : configuring ? row?.id : null;
+  const page = locked ? null : sourceAddress(props.route, frame.banner?.product, shown);
+  const all = product && path[at]?.stop === "products";
+  const intake = locked || selected?.banner.record.read_only ? null
+    : sourceAddress(props.route, all ? undefined : selected ?? frame.banner?.product, level?.about);
+  const accept = useFileDrop();
+  useLayoutEffect(() => {
+    const files = (event: DragEvent) => {
+      const panel = event.target instanceof Element && event.target.closest("#talk");
+      const destination = panel ? intake : page;
+      accept(event, destination);
+    };
+    window.addEventListener("dragover", files);
+    window.addEventListener("drop", files);
+    return () => {
+      window.removeEventListener("dragover", files);
+      window.removeEventListener("drop", files);
+    };
+  }, [accept, page, intake]);
 
   /** Send what the box holds, as it is. */
   async function send(text: string): Promise<void> {
@@ -443,6 +498,23 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
     // The mic left on would bring the words just sent back into the box at the next word heard.
     speech.end();
     setWords(text);
+    if (saved) {
+      // Wait only for the local receipt. The Agent runs independently of this form.
+      flying.current = true;
+      setSending(true);
+      setRefusal(null);
+      try {
+        await history.send(text, editor?.draft ?? null, editor ? null : file);
+        if (!editor) setFile(null);
+        setWords("");
+      } catch (error) {
+        setRefusal(wordsOf(error));
+      } finally {
+        flying.current = false;
+        setSending(false);
+      }
+      return;
+    }
     if (scope) {
       flying.current = true;
       setSending(true);
@@ -532,7 +604,11 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
       <div id="talk-body" hidden={folded}>
         <div class="t-h">
           <b>Provost Agent</b>
+          {saved && !sourceRoute && <a class="go" href={agentRunsHref(saved)}>Runs</a>}
         </div>
+        {sourceRoute && frame && portfolio ? (
+          <Sources data={{ stop: "products", frame, page: portfolio }} route={sourceRoute} again={props.again ?? readMine} />
+        ) : <>
         <div class="t-c" id="conv" ref={conv}>
           {!editor && failure !== null && (
             <p class="err" role="alert">
@@ -543,10 +619,26 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
             </p>
           )}
           {scope ? (
-            <HomeConversation scope={scope} turns={home.turns} pending={home.pending}
-              review={({ words, bring }) => { setDraft(words); setBringing(bring); }}
-              reviewProfile={editor?.draft && edge.window <= 960 ? () => edge.fold(true) : undefined}
-            />
+            <>
+              {saved && history.error}
+              {saved && history.older && <p class="earlier">{history.older}</p>}
+              {saved && history.loading ? <p class="hint">Reading…</p> :
+                <HomeConversation scope={scope} turns={saved ? history.turns : home.turns} pending={home.pending}
+                  review={({ words, bring }) => { setDraft(words); setBringing(bring); }}
+                  reviewProfile={editor && !editor.busy && (saved || (editor.draft && edge.window <= 960)) ? (profile, selection) => {
+                    const active = editor.draft;
+                    if (profile && active && (active.id !== (selection?.id ?? undefined) ||
+                        active.name !== selection?.name || active.command !== selection?.command)) {
+                      setRefusal("Save or cancel your current profile edits before reviewing this draft.");
+                      return;
+                    }
+                    setRefusal(null);
+                    if (profile) editor.setDraft(profile);
+                    if (props.route?.name === "profile-runs") go("/agents");
+                    if (edge.window <= 960) edge.fold(true);
+                  } : undefined}
+                />}
+            </>
           ) : frame === null || key === "" ? null : says === null ? (
             failure === null && <p class="hint">Reading&hellip;</p>
           ) : says.length === 0 ? (
@@ -700,7 +792,7 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
                 ↑
               </button>
             </div>
-            {scope && <p class="fine said">Requests can use your default agent’s subscription or API credits.</p>}
+            {scope && <p class="fine said">Requests can use your default agent’s subscription or API credits.{!saved && " This server keeps chat in this tab only."}</p>}
             {!editor && frame && (
               <p class="fine said givefile">
                 {file === null ? (
@@ -725,8 +817,8 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
                     </button>
                   </>
                 )}
-                {!frame.banner?.record.read_only && <> · <a class="go" href={sourceHref(intake, "add")} onClick={() => {
-                  if (edge.window <= 960) edge.fold(true);
+                {intake && <> · <a class="go" href={intake} onClick={() => {
+                  if (edge.window <= 960 && intake !== sourceHref("/", "add")) edge.fold(true);
                   document.querySelector<HTMLTextAreaElement>(".srcComposer textarea")?.focus();
                 }}>Add Sources</a></>}
               </p>
@@ -759,6 +851,7 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
             )}
           </div>
         )}
+        </>}
       </div>
     </aside>
   );

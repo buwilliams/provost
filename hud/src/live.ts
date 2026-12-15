@@ -22,10 +22,17 @@ export interface LiveView {
 type RunListener = (event: StreamRun) => void;
 type ChangeListener = (event: StreamChange) => void;
 type LiveListener = (on: boolean) => void;
+const productsListeners = new Set<() => void>();
 const runListeners = new Set<RunListener>();
 const changeListeners = new Set<ChangeListener>();
 const liveListeners = new Set<LiveListener>();
 let liveNow = true;
+
+/** Installation changes include chat Runs that have no Product yet. */
+export function hearProducts(listener: () => void): () => void {
+  productsListeners.add(listener);
+  return () => void productsListeners.delete(listener);
+}
 
 /** Hear every `run` event of the stream. Returns the way to stop hearing. */
 export function hearRuns(listener: RunListener): () => void {
@@ -191,6 +198,7 @@ export function startLive(options: LiveOptions): Live {
   }
 
   function onProducts(): void {
+    for (const listener of productsListeners) listener();
     if (options.view().products) readAgain();
   }
 

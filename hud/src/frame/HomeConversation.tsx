@@ -1,15 +1,16 @@
 import { useState } from "preact/hooks";
 import type { AgentProfile } from "../api";
 import { change } from "../api";
+import { RunStatus, type HomeRun } from "./HomeRuns";
 
 export type Scope = "products" | "profiles";
-type Profile = Pick<AgentProfile, "name" | "command"> & { id?: string };
+export type Profile = Pick<AgentProfile, "name" | "command"> & { id?: string };
 type Creation = { words: string; bring: boolean };
-type Answer = { message: string; profile?: Profile; creation?: Creation };
+export type Answer = { message: string; profile?: Profile; creation?: Creation };
 type Turn = { text: string; message: string; file?: string; creation?: Creation; profile?: boolean };
 
-/** Outside a Product the conversation stays in this window. Each scope has its own recent history. */
-export function useHomeConversation(scope: Scope | null) {
+/** Older kernels accept only synchronous requests and the recent exchanges from this tab. */
+export function useLegacyConversation(scope: Scope | null) {
   const [history, setHistory] = useState<Record<Scope, Turn[]>>({ profiles: [], products: [] });
   const [pending, setPending] = useState<{ scope: Scope; text: string } | null>(null);
   const turns = scope ? history[scope] : [];
@@ -33,7 +34,8 @@ export function useHomeConversation(scope: Scope | null) {
 }
 
 export function HomeConversation({ scope, turns, pending, review, reviewProfile }: {
-  scope: Scope; turns: Turn[]; pending: string | null; review: (creation: Creation) => void; reviewProfile?: () => void;
+  scope: Scope; turns: (Turn | HomeRun)[]; pending: string | null;
+  review: (creation: Creation) => void; reviewProfile?: (profile?: Profile, selection?: Profile) => void;
 }) {
   return (
     <>
@@ -50,18 +52,26 @@ export function HomeConversation({ scope, turns, pending, review, reviewProfile 
             {turn.file && <div class="meta file">{turn.file}</div>}
           </div>
           <div class="pv">
-            <div class="meta"><b>Provost</b></div>
-            <div class="pvb">
+            <div class="meta">
+              <b>Provost</b>
+              {"run" in turn && <> · <span role="status"><RunStatus turn={turn} /></span></>}
+            </div>
+            {turn.message && <div class={"run" in turn && turn.state === "failed" ? "pvb wait failed" : "pvb"}>
               <div class="said">{turn.message}</div>
               {scope === "products" && turn.creation && (
                 <button type="button" class="btn sm" disabled={!!pending} onClick={() => review(turn.creation!)}>
                   {turn.creation.bring ? "Review import" : "Review new Product"}
                 </button>
               )}
-              {turn.profile && reviewProfile && index === turns.length - 1 && (
-                <button type="button" class="btn sm" onClick={reviewProfile}>Review draft</button>
+              {turn.profile && reviewProfile && ("run" in turn || index === turns.length - 1) && (
+                <button type="button" class="btn sm" onClick={() => {
+                  if ("run" in turn && turn.profile) {
+                    const id = turn.selection ? turn.selection.id : turn.profile.id;
+                    reviewProfile({ ...turn.profile, id: id ?? undefined }, turn.selection);
+                  } else reviewProfile();
+                }}>Review draft</button>
               )}
-            </div>
+            </div>}
           </div>
         </>
       ))}

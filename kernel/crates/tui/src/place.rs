@@ -24,6 +24,9 @@ pub enum RouteName {
     History,
     Tokens,
     Agents,
+    AgentRuns,
+    ProfileRuns,
+    Uploads,
     EmergencyStop,
     Run,
     Leaving,
@@ -36,7 +39,7 @@ pub enum RouteName {
 
 impl RouteName {
     /// Every page, in the order `router.ts` names them.
-    pub const ALL: [RouteName; 25] = [
+    pub const ALL: [RouteName; 28] = [
         RouteName::Products,
         RouteName::Product,
         RouteName::Outcome,
@@ -54,6 +57,9 @@ impl RouteName {
         RouteName::History,
         RouteName::Tokens,
         RouteName::Agents,
+        RouteName::AgentRuns,
+        RouteName::ProfileRuns,
+        RouteName::Uploads,
         RouteName::EmergencyStop,
         RouteName::Run,
         RouteName::Leaving,
@@ -83,6 +89,9 @@ impl RouteName {
             RouteName::History => "history",
             RouteName::Tokens => "tokens",
             RouteName::Agents => "agents",
+            RouteName::AgentRuns => "agent-runs",
+            RouteName::ProfileRuns => "profile-runs",
+            RouteName::Uploads => "uploads",
             RouteName::EmergencyStop => "emergency-stop",
             RouteName::Run => "run",
             RouteName::Leaving => "leaving",
@@ -100,9 +109,16 @@ impl RouteName {
 
     /// The pages that belong to no one Product: their frame is the glance's and they keep no place.
     pub fn apart(self) -> bool {
-        APART.contains(&self)
+        APART.contains(&self) || self.chat_scope().is_some()
     }
 
+    pub(crate) fn chat_scope(self) -> Option<&'static str> {
+        match self {
+            RouteName::AgentRuns => Some("products"),
+            RouteName::ProfileRuns => Some("profiles"),
+            _ => None,
+        }
+    }
 }
 
 const HANGING: [RouteName; 12] = [
@@ -120,7 +136,7 @@ const HANGING: [RouteName; 12] = [
     RouteName::Brought,
 ];
 const OF_A_THING: [RouteName; 2] = [RouteName::History, RouteName::Changed];
-const APART: [RouteName; 4] = [RouteName::Tokens, RouteName::Agents, RouteName::EmergencyStop, RouteName::Machines];
+const APART: [RouteName; 5] = [RouteName::Tokens, RouteName::Agents, RouteName::Uploads, RouteName::EmergencyStop, RouteName::Machines];
 
 /// Where he is: one of the HUD's addresses, read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -277,9 +293,18 @@ impl Place {
             return route(RouteName::Products, None, None, None);
         }
         if segments.len() == 1
-            && let Some(apart) = RouteName::named(&segments[0]).filter(|name| name.apart()) {
+            && let Some(apart) = RouteName::named(&segments[0]).filter(|name| APART.contains(name)) {
                 return route(apart, None, None, None);
             }
+        let profiles = segments[0] == "agents" && segments.get(1).is_some_and(|s| s == "runs");
+        if profiles || segments[0] == "agent-runs" {
+            let base = if profiles { 2 } else { 1 };
+            let run = segments.get(base).map(String::as_str);
+            if segments.len() > base + 1 || run.is_some_and(|id| !is_id("RUN", id) || id.starts_with("RUN-0")) {
+                return route(RouteName::NotFound, None, None, None);
+            }
+            return route(if profiles { RouteName::ProfileRuns } else { RouteName::AgentRuns }, None, run, None);
+        }
         if segments[0] != "p" || segments.len() < 2 {
             return route(RouteName::NotFound, None, None, None);
         }
@@ -398,6 +423,14 @@ mod tests {
         assert_eq!(at("/"), (RouteName::Products, None, None));
         assert_eq!(at("/tokens"), (RouteName::Tokens, None, None));
         assert_eq!(at("/agents"), (RouteName::Agents, None, None));
+        assert_eq!(at("/agent-runs"), (RouteName::AgentRuns, None, None));
+        assert_eq!(at("/agent-runs/RUN-12"), (RouteName::AgentRuns, None, some("RUN-12")));
+        assert_eq!(at("/agents/runs"), (RouteName::ProfileRuns, None, None));
+        assert_eq!(at("/agents/runs/RUN-2"), (RouteName::ProfileRuns, None, some("RUN-2")));
+        assert_eq!(at("/uploads?sources=SRC-1"), (RouteName::Uploads, None, None));
+        for path in ["/agent-runs/0", "/agents/runs/RUN-0", "/agent-runs/RUN-01", "/agents/runs/RUN-2/other", "/profile-runs"] {
+            assert_eq!(at(path), (RouteName::NotFound, None, None));
+        }
         assert_eq!(at("/emergency-stop"), (RouteName::EmergencyStop, None, None));
         assert_eq!(at("/machines"), (RouteName::Machines, None, None));
         assert_eq!(at("/needs"), (RouteName::NotFound, None, None));

@@ -5,7 +5,7 @@
 
 import type { Crumb, Frame } from "../api";
 import { tabHref } from "../parts/head";
-import { hangs, isRecordTab, reviewingRuns, ofAThing, pageUnder, productTab, withLine } from "../router";
+import { agentRunsHref, hangs, isRecordTab, reviewingRuns, ofAThing, pageUnder, productTab, uploadDetail, withLine } from "../router";
 import type { Route, RouteName } from "../router";
 import { crumbLine } from "./page";
 
@@ -116,7 +116,7 @@ export function onATab(route: Route): boolean {
 }
 
 /** The page of a thing under the Product's address, on the line the Product's address is on; null for a number that is no thing's. */
-function thingHref(productHref: string, thing: string): string | null {
+export function thingHref(productHref: string, thing: string): string | null {
   const letter = LETTER[thing.split("-")[0] ?? ""];
   if (letter === undefined || !/^[A-Z]+-\d+$/.test(thing)) return null;
   return pageUnder(productHref, letter + "/" + thing);
@@ -154,7 +154,16 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
     parts = product !== null ? [...top, product] : top;
     const own = (TITLES[name] ?? PAGES[name] ?? "");
 
-    if (name === "run") {
+    if (name === "uploads") {
+      parts.push(made("Uploads", "/uploads"));
+      const detail = uploadDetail(route);
+      if (detail) parts.push(made(detail, route.address));
+    } else if (name === "profile-runs" || name === "agent-runs") {
+      const profiles = name === "profile-runs";
+      if (profiles) parts.push(made("Agent profiles", "/agents"));
+      parts.push(made("Agent Runs", agentRunsHref(profiles ? "profiles" : "products")));
+      if (route.thing) parts.push(made(route.thing, route.address));
+    } else if (name === "run") {
       // A Run belongs under its Product.
       if (product !== null) parts.push(made("Runs", tabHref(product.href, "runs", "product"), "The runs of " + product.label));
       const run = route.thing ?? "A run";

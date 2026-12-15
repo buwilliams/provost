@@ -1,15 +1,19 @@
 //! The Product Sources tab and the HUD's ?sources= links. Keep the draft,
 //! selection and local file handles here. Saved Sources, proposals, citations
 //! and all authority over what can change belong to the kernel.
+mod library;
 mod review;
+mod uploads;
 pub(crate) mod transfers;
 
 use super::{Ask, Bit, Cx, Effect, Field, Item, Letter, LetterAct, Page, Press, Screen, Tab, bold, link, muted, t};
 use crate::client::Refusal;
 use crate::input::TextBox;
 use crate::json::J;
+use crate::parts::docs::Docs;
 use crate::place::{Place, RouteName, with_query};
 use crate::words::format::stamp_of;
+use library::Category;
 use serde_json::{Value, json};
 use transfers::{Download, Upload};
 
@@ -49,7 +53,7 @@ fn text_lines(text: &str) -> Vec<Vec<Bit>> {
 
 pub(super) fn shortcut(screen: Screen, cx: &Cx) -> Screen {
     let count = cx.data.at("page").i("source_count");
-    let label = if count > 0 { format!("Sources {count}") } else { "Sources".into() };
+    let label = if cx.place.product.is_some() && count > 0 { format!("Sources {count}") } else { "Sources".into() };
     let href = if cx.place.name == RouteName::Product {
         with_query(&cx.place.address, &[("tab", Some("sources".into())), ("at", None)])
     } else {
@@ -65,8 +69,12 @@ struct Sources {
     files: TextBox,
     urls: TextBox,
     guidance: TextBox,
+    // An unfinished instruction belongs only to the batch being retried.
+    retry_guidance: std::collections::HashMap<String, TextBox>,
     filter: TextBox,
     order: usize,
+    category: Option<Category>,
+    docs: Option<Docs>,
     destination: TextBox,
     locator: TextBox,
     quote: TextBox,
@@ -84,7 +92,7 @@ struct Sources {
     proposed: Vec<String>,
     report: String,
     showing_reply: bool,
-    include_all: bool,
+    proposal_reads: Vec<Ask>,
 }
 
 pub(super) fn page() -> Box<dyn Page> {
@@ -104,15 +112,36 @@ pub(super) fn page() -> Box<dyn Page> {
 }
 
 const RELATIONS: [&str; 5] = ["observation", "request", "inference", "decision", "evidence"];
-const ORDERS: [&str; 5] = ["Newest first", "Oldest first", "Name", "Type", "Largest first"];
+const ORDERS: [&str; 6] = ["Newest first", "Oldest first", "Name", "Type", "Largest first", "Status"];
 
 fn records<'a>(cx: &'a Cx, kind: &str) -> &'a [Value] {
     cx.data.at("sources").list(kind)
 }
 
+// Intake can recover unsorted material. Files already being organized
+// remain available in Uploads, and proposed work has its own review link.
+fn originals<'a>(cx: &'a Cx) -> impl Iterator<Item = &'a Value> {
+    let active = (cx.place.product.is_none() && detail(cx.place).is_none()).then(|| uploads::active_ids(cx));
+    records(cx, "sources").iter().filter(move |s| active.as_ref().is_none_or(|ids| s.s("status") == "saved" && !ids.contains(s.s("id"))))
+}
+
 fn record<'a>(cx: &'a Cx, id: &str) -> Option<&'a Value> {
     let key = if id.starts_with("PLN-") { "plans" } else { "sources" };
-    records(cx, key).iter().find(|s| s.s("id") == id)
+    records(cx, key).iter().chain(cx.data.at(id).list(key)).find(|s| s.s("id") == id)
+}
+
+fn detail(place: &Place) -> Option<(&'static str, &str)> {
+    match place.q("sources")? {
+        id if id.starts_with("SRC-") => Some(("id", id)),
+        id if id.starts_with("PLN-") => Some(("plan", id)),
+        _ => None,
+    }
+}
+
+// A citation can refer to other work in the same Product and variation.
+fn scoped(place: &Place) -> Ask {
+    let request = Ask::of("sources");
+    if place.product.is_some() { request.at(place) } else { request }
 }
 
 fn title(source: &Value) -> String {
@@ -162,28 +191,11 @@ fn remove_first(input: &mut TextBox) {
 }
 
 impl Sources {
-    fn matches(&self, record: &Value) -> bool {
-        let term = self.filter.text().trim().to_lowercase();
-        term.is_empty()
-            || ["id", "name", "kind", "origin", "preview", "summary", "status", "url"].iter().any(|field| record.s(field).to_lowercase().contains(&term))
-            || record.list("questions").iter().any(|q| q.as_str().is_some_and(|q| q.to_lowercase().contains(&term)))
-            || record.list("links").iter().any(|link| {
-                ["name", "thing", "relation"].iter().any(|field| link.s(field).to_lowercase().contains(&term))
-            })
-    }
-
-    fn filtered(&self, mut screen: Screen) -> Screen {
-        if !self.filter.text().is_empty() {
-            screen = screen.say(format!("Filter · {}", self.filter.text()));
-        }
-        screen.act(LetterAct::new(Letter::F, "Filter", Press::sub("Filter", "filter")))
-    }
-
     fn composer(&self, cx: &Cx) -> Screen {
-        let all = self.include_all || cx.place.q("sources") == Some("all");
-        let browse = if all { "Browse all Sources" } else { "Browse Sources" };
-        let saved = records(cx, "sources").len();
+        let intake = cx.place.product.is_none();
         let plans = records(cx, "plans");
+        let count = originals(cx).count();
+        let saved = count + plans.len() + self.docs.as_ref().map_or(0, |docs| docs.rows().len());
         let ready = plans.iter().filter(|p| p.s("status") == "proposed").count();
         let fields = vec![
             Field::new("Brief, notes or prompt", "brief").hint("What are you trying to accomplish?"),
@@ -195,15 +207,16 @@ impl Sources {
         if !files {
             items.push(Item::new("Save only").act("save"));
         }
-        items.extend([
-            Item::new(format!("Select saved Sources ({})", self.selected.len())).sub("select"),
-            Item::new(format!("{browse} ({saved})")).sub("library"),
-            Item::new(format!("Plans ({})", plans.len())).note(format!("{ready} to review")).sub("plans"),
-        ]);
-        if cx.place.product.is_some() && !all {
-            items.push(Item::new("All Sources").act("all"));
+        if !intake || count > 0 || !self.selected.is_empty() {
+            items.push(Item::new(format!("Select saved Sources ({})", self.selected.len())).sub("select"));
         }
-        let mut screen = Screen::form("Sources", fields, items);
+        if !intake {
+            items.push(Item::new(format!("Browse Sources ({saved})")).act("browse"));
+            items.push(Item::new(format!("Proposals ({})", plans.len())).note(format!("{ready} to review")).act("proposals"));
+        } else if saved > 0 && detail(cx.place).is_none() {
+            items.push(Item::new("Awaiting a Product").act("browse"));
+        }
+        let mut screen = uploads::shortcut(Screen::form("Sources", fields, items), cx, true);
         if let Some(context) = cx.place.thing.as_ref().or(cx.place.product.as_ref()) {
             screen = screen.say_bits(vec![muted("For "), bold(context)]);
         }
@@ -214,72 +227,6 @@ impl Sources {
             screen.say("Provost saves files and sends readable content to the default agent to organize. This can use credits.")
         } else {
             screen.say("Give Provost what you know. The Agent proposes the work and how to show you got what you wanted.")
-        }
-    }
-
-    fn library(&self, cx: &Cx, select: bool) -> Screen {
-        let sources = records(cx, "sources");
-        let mut rows = sources.iter().filter(|s| self.matches(s)).collect::<Vec<_>>();
-        match self.order {
-            1 => {
-                // The library supplies the last upload first, even when two share a timestamp.
-                rows.reverse();
-                rows.sort_by_key(|s| s.i("created_ms"));
-            }
-            2 => rows.sort_by_cached_key(|s| title(s).to_lowercase()),
-            3 => rows.sort_by_cached_key(|s| (source_type(s), title(s).to_lowercase())),
-            4 => rows.sort_by_key(|s| std::cmp::Reverse(s.i("size"))),
-            _ => rows.sort_by_key(|s| std::cmp::Reverse(s.i("created_ms"))),
-        }
-        let items: Vec<Item> = rows
-            .into_iter()
-            .map(|source| {
-                let id = source.s("id");
-                let checked = if self.selected.iter().any(|s| s == id) { "[x]" } else { "[ ]" };
-                let label = title(source);
-                if select {
-                    Item::new(format!("{checked} {label}")).act(format!("toggle:{id}"))
-                } else {
-                    let warning = if source.has("warning") { "! " } else { "" };
-                    let kind = source_type(source);
-                    let when = stamp_of(source.i("created_ms"), cx.zone);
-                    Item::new(format!("{warning}{label}"))
-                        .note(format!("{kind} · {when}"))
-                        .under(format!("{} · {} bytes · Linked work ({})", source.s("status"), source.i("size"), source.list("links").len()))
-                        .sub(format!("source:{id}"))
-                }
-            })
-            .collect();
-        let empty = items.is_empty();
-        let name = if select {
-            "Select Sources"
-        } else if self.include_all || cx.place.q("sources") == Some("all") {
-            "All Sources"
-        } else if cx.place.name == RouteName::Product {
-            "Product Sources"
-        } else {
-            "Library"
-        };
-        let summary = format!("{} · {} of {}", ORDERS[self.order], items.len(), sources.len());
-        let mut screen = self.filtered(Screen::items(name, items)).act(LetterAct::new(Letter::S, "Sort", Press::sub("Sort", "sort")).summary(summary));
-        if sources.is_empty() {
-            screen = screen.say("No Sources saved here yet.");
-        } else if empty {
-            screen = screen.say("No matching Sources.");
-        }
-        if select {
-            screen.say(format!("{} selected · choose to toggle · Esc to keep", self.selected.len())).flowing()
-        } else {
-            screen = screen
-                .act(LetterAct::new(Letter::A, "Add", Press::sub("Add Sources", "add").off(locked(cx))))
-                .act(LetterAct::new(Letter::R, "Plans", Press::sub("Plans", "plans")));
-            if cx.place.name == RouteName::Product
-                && let Some(product) = &cx.place.product
-            {
-                let href = super::configure::tab_href(product, "documents", cx.place.line);
-                screen = screen.act(LetterAct::new(Letter::D, "Documents", Press::go("Documents and specs", href)));
-            }
-            screen
         }
     }
 
@@ -354,7 +301,14 @@ impl Sources {
         if let Some(busy) = &self.busy {
             return Some(Screen::menu("Sources", vec![]).say(busy).say("Stay here until this finishes."));
         }
-        let home = cx.place.q("sources").unwrap_or("here");
+        let home = if cx.place.name == RouteName::Uploads && detail(cx.place).is_none() && cx.place.q("sources") != Some("add") {
+            "uploads"
+        } else if cx.place.product.is_none() && detail(cx.place).is_none() && cx.place.q("sources") != Some("uploads") {
+            // Stale Products links also open intake, never a pooled library.
+            "add"
+        } else {
+            cx.place.q("sources").unwrap_or("here")
+        };
         let sub = if sub.is_empty() { home } else { sub };
         let (what, id) = match sub.split_once(':') {
             Some(pair) => pair,
@@ -364,10 +318,11 @@ impl Sources {
         };
         Some(match what {
             "add" if !locked(cx) => self.composer(cx),
-            "library" | "all" | "here" | "add" => self.library(cx, false),
+            "library" | "all" | "here" | "add" | "docs" | "plans" => self.library(cx, false),
             "select" => self.library(cx, true),
-            "plans" => self.filtered(review::plans(records(cx, "plans").iter().filter(|p| self.matches(p)), cx.zone)),
-            "filter" => Screen::field("Filter", Field::new("Find Sources or plans", "filter").hint("Empty for all"), "filtered"),
+            "uploads" => uploads::list(cx),
+            "upload" | "upload_plans" | "upload_sources" | "retry" | "dismiss_job" => uploads::screen(cx, what, id)?,
+            "filter" => Screen::field("Filter", Field::new("Find Sources", "filter").hint("Name, type, status or linked work"), "filtered"),
             "sort" => Screen::menu(
                 "Sort Sources",
                 ORDERS
@@ -397,20 +352,23 @@ impl Sources {
                 screen
             }
             "proposals" => review::plans(self.proposed.iter().filter_map(|id| record(cx, id)), cx.zone),
-            "cited" => Screen::items(
-                "Sources",
-                review::ids(record(cx, id)?)
-                    .into_iter()
-                    .map(|id| {
-                        let label = record(cx, id).map(|source| format!("{} {}", short(id), title(source))).unwrap_or_else(|| id.to_owned());
-                        if record(cx, id).is_some() {
-                            Item::new(label).sub(format!("source:{id}"))
-                        } else {
-                            Item::new(label).go(address(cx.place, id))
-                        }
-                    })
-                    .collect(),
-            ),
+            "cited" => {
+                let plan = record(cx, id)?;
+                let rows = review::ids(plan).into_iter().map(|source_id| {
+                    if let Some(source) = record(cx, source_id) {
+                        Item::new(format!("{} {}", short(source_id), title(source))).sub(format!("source:{source_id}"))
+                    } else {
+                        let href = match (cx.place.product.as_ref(), plan.text("product")) {
+                            (None, Some(product)) => with_query(&format!("/p/{product}"), &[
+                                ("tab", Some("sources".into())), ("sources", Some(source_id.into())), ("v", plan.whole("line").map(|n| n.to_string())),
+                            ]),
+                            _ => address(cx.place, source_id),
+                        };
+                        Item::new(source_id).go(href)
+                    }
+                }).collect();
+                Screen::items("Sources", rows)
+            }
             "apply" | "dismiss" => review::confirm(record(cx, id)?, what == "apply")?,
             "revise" if record(cx, id)?.s("status") == "proposed" => Screen::form(
                 "Revise plan",
@@ -454,10 +412,12 @@ impl Sources {
             if !self.upload.as_ref().is_some_and(|u| u.matches(path)) {
                 self.upload = Some(Upload::open(path)?);
             }
-            let (body, progress) = self.upload.as_mut().unwrap().chunk()?;
+            let (mut body, progress) = self.upload.as_mut().unwrap().chunk()?;
+            // Save all inputs before reading media or sending the mixed batch.
+            body["defer_reading"] = json!(true);
             ("files", body, progress)
         } else if self.organize && !self.selected.is_empty() {
-            ("organize", json!({"action":"organize","ids":self.selected}), "The Agent is organizing your Sources…".into())
+            ("queue", json!({"action":"organize","ids":self.selected,"background":true}), "Queueing saved Sources…".into())
         } else {
             self.notice = Some(format!("Saved. {} selected for a plan.", self.selected.len()));
             self.upload = None;
@@ -471,15 +431,29 @@ impl Sources {
         let (action, id) = act.split_once(':').unwrap_or((act, ""));
         Ok(match action {
             "filtered" => vec![Effect::Back],
+            "refresh_uploads" => vec![Effect::Again],
+            "retry" | "dismiss_job" => {
+                let mut effects = vec![Effect::Back];
+                let progress = if action == "retry" { "Queueing saved Sources…" } else { "Dismissing status…" };
+                let mut body = json!({"action":action,"job":id});
+                if action == "retry" && let Some(text) = self.retry_guidance.get(id).map(|input| input.text().trim()).filter(|s| !s.is_empty()) {
+                    body["text"] = json!(text);
+                }
+                effects.extend(self.change(action, body, progress));
+                effects
+            }
+            "category" => {
+                let category = if id == "docs" { Category::Document } else { Category::Proposal };
+                self.category = (self.category != Some(category)).then_some(category);
+                vec![]
+            }
+            "browse" | "proposals" => {
+                self.category = (action == "proposals").then_some(Category::Proposal);
+                vec![Effect::Sub("library".into())]
+            }
             "order" => {
                 self.order = id.parse::<usize>().ok().filter(|i| *i < ORDERS.len()).unwrap_or_default();
                 vec![Effect::Back]
-            }
-            "all" => {
-                // Widen the library without leaving this draft or losing its selection.
-                self.include_all = true;
-                self.filter.clear();
-                vec![Effect::Again, Effect::Sub("library".into())]
             }
             "save" | "organize" => {
                 let new_count = usize::from(!self.brief.text().trim().is_empty())
@@ -527,7 +501,7 @@ impl Sources {
             }
             "read" => {
                 self.busy = Some("Reading Source…".into());
-                vec![Effect::Read { tag: "read".into(), name: "sources".into(), query: vec![("id".into(), id.into())] }]
+                vec![Effect::Read { tag: "read".into(), name: "sources".into(), query: scoped(cx.place).with("id", id).query }]
             }
             "copy" => {
                 let source = record(cx, id).ok_or("Choose the Source again.")?;
@@ -536,7 +510,7 @@ impl Sources {
             "download" => {
                 let source = record(cx, id).ok_or("Choose the Source again.")?;
                 let download = Download::start(source, self.destination.text())?;
-                let (effect, progress) = download.request();
+                let (effect, progress) = download.request(cx.place);
                 self.download = Some(download);
                 self.busy = Some(progress);
                 vec![effect]
@@ -596,10 +570,35 @@ impl Sources {
                 }
                 self.next(cx.place)?
             }
+            "queue" => {
+                answer.at("job").text("id").ok_or("Check Uploads before retrying. No upload ID was returned.")?;
+                self.selected.clear();
+                self.notice = Some("Saved. Follow progress in Uploads (u).".into());
+                vec![Effect::Again]
+            }
+            "retry" => {
+                self.retry_guidance.remove(answer.at("job").s("id"));
+                vec![Effect::Again]
+            }
+            "dismiss_job" => vec![Effect::Again],
             "organize" => {
                 // Keep the Agent's own caveats (including shortened readings)
                 // beside the fresh review. Never mix this batch with old plans.
                 self.proposed = answer.list("plans").iter().filter_map(|p| p.text("id").map(str::to_owned)).collect();
+                // A proposal targeting an existing Product leaves the unassigned list.
+                // Fetch just that proposal for review. A revision from a direct link also
+                // needs its new ID because the original URL addresses the prior record.
+                self.proposal_reads = answer.list("plans").iter().filter_map(|plan| {
+                    let id = plan.text("id")?;
+                    let query = if cx.place.product.is_none() && plan.has("product") {
+                        Ask::of("sources").with("product", plan.s("product")).maybe("line", plan.whole("line"))
+                    } else if detail(cx.place).is_some() {
+                        scoped(cx.place)
+                    } else {
+                        return None;
+                    };
+                    Some(query.with("plan", id).keyed(id))
+                }).collect();
                 self.report = answer.s("message").to_owned();
                 if self.proposed.is_empty() {
                     if self.report.is_empty() {
@@ -632,7 +631,7 @@ impl Sources {
                     self.notice = Some(format!("Saved to {}", self.destination.take()));
                     vec![]
                 } else {
-                    let (effect, progress) = download.request();
+                    let (effect, progress) = download.request(cx.place);
                     self.busy = Some(progress);
                     vec![effect]
                 }
@@ -646,35 +645,54 @@ impl Page for Sources {
     fn read(&self, place: &Place) -> Vec<Ask> {
         let key = if place.product.is_some() { "context" } else { "glance" };
         let here = Ask::of("place").at(place).maybe("thing", place.thing.as_deref()).maybe("f", place.f.as_deref()).keyed(key);
-        let all = Ask::of("sources");
-        let library = match place.q("sources") {
-            // A revision can return new plans outside the one deep link.
-            Some(id) if id.starts_with("SRC-") && self.proposed.is_empty() => all.with("id", id),
-            Some(id) if id.starts_with("PLN-") && self.proposed.is_empty() => all.with("plan", id),
-            Some(id) if id.starts_with("SRC-") || id.starts_with("PLN-") => all,
-            Some("all") => all,
-            _ if self.include_all => all,
-            _ => all.at(place).maybe("thing", place.thing.as_deref()),
+        let library = match detail(place) {
+            Some((key, id)) => scoped(place).with(key, id),
+            None if place.product.is_none() => Ask::of("sources").with("unassigned", true),
+            None => scoped(place).maybe("thing", place.thing.as_deref()),
         };
-        vec![here, library]
+        let uploads = scoped(place).with("jobs", true).keyed("uploads");
+        let mut requests = vec![here, library, uploads];
+        requests.extend(self.proposal_reads.iter().cloned());
+        requests
     }
 
     fn frame<'a>(&self, data: &'a Value) -> &'a Value {
         data.get("context").unwrap_or_else(|| data.at("glance")).at("frame")
     }
 
-    fn took(&mut self, cx: &Cx, _first: bool) -> Vec<Effect> {
+    fn took(&mut self, cx: &Cx, first: bool) -> Vec<Effect> {
+        let mut effects = vec![];
+        if first {
+            self.category = match cx.place.q("sources") {
+                Some("docs") if cx.place.name == RouteName::Product => Some(Category::Document),
+                Some("plans") if cx.place.product.is_some() => Some(Category::Proposal),
+                _ => None,
+            };
+        }
+        if cx.place.name == RouteName::Product && let Some(product) = &cx.place.product {
+            let docs = self.docs.get_or_insert_with(|| Docs::new(None));
+            effects.extend(docs.took(product, cx.place.line, cx.frame.whole("change")));
+        }
+        if self.busy.is_none() && !self.selected.is_empty() && detail(cx.place).is_none() {
+            // A linked or assigned Source can leave this list while the draft stays open.
+            let available: std::collections::HashSet<_> = originals(cx).map(|source| source.s("id")).collect();
+            self.selected.retain(|id| available.contains(id.as_str()));
+        }
         if !std::mem::take(&mut self.showing_reply) {
-            return vec![];
+            return effects;
         }
         let sub = match self.proposed.as_slice() {
             [one] if record(cx, one).is_some() => format!("plan:{one}"),
             _ => "report".to_owned(),
         };
-        vec![Effect::Sub(sub)]
+        effects.push(Effect::Sub(sub));
+        effects
     }
 
     fn text(&mut self, id: &str) -> Option<&mut TextBox> {
+        if let Some(job) = id.strip_prefix("retry:") {
+            return Some(self.retry_guidance.entry(job.to_owned()).or_insert_with(|| TextBox::lines(4)));
+        }
         Some(match id {
             "brief" => &mut self.brief,
             "urls" => &mut self.urls,
@@ -686,14 +704,18 @@ impl Page for Sources {
             "quote" => &mut self.quote,
             "note" => &mut self.note,
             "destination" => &mut self.destination,
-            _ => return None,
+            _ => return self.docs.as_mut()?.text(id),
         })
     }
 
     fn screen(&self, cx: &Cx, sub: &str) -> Option<Screen> {
+        if sub.starts_with("docs:") {
+            return self.docs.as_ref()?.screen(sub, cx.zone, !locked(cx), Vec::new());
+        }
         let screen = self.view(cx, sub).or_else(|| {
             sub.is_empty().then(|| {
-                Screen::menu("Sources", vec![Item::new("All Sources").go(address(cx.place, "all"))]).say("This Source or plan is unavailable.")
+                let back = if cx.place.product.is_some() { Item::new("Sources").go(address(cx.place, "here")) } else { Item::new("Add Sources").go(address(cx.place, "add")) };
+                Screen::menu("Sources", vec![back]).say("This Source or plan is unavailable.")
             })
         })?;
         Some(screen.refused(self.error.as_ref()).tab(Tab::No))
@@ -705,6 +727,9 @@ impl Page for Sources {
         }
         self.error = None;
         self.notice = None;
+        if act.starts_with("docs:") && let Some(docs) = &mut self.docs {
+            return docs.press(act).unwrap_or_default();
+        }
         self.choose(act, cx).unwrap_or_else(|message| {
             self.error = Some(message);
             Vec::new()
@@ -712,6 +737,9 @@ impl Page for Sources {
     }
 
     fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, cx: &Cx) -> Vec<Effect> {
+        if tag.starts_with("docs:") && let Some(docs) = &mut self.docs {
+            return docs.answered(tag, &answer).unwrap_or_default();
+        }
         self.busy = None;
         let retry = answer.as_ref().is_err_and(Refusal::not_reached);
         let result = answer.map_err(|r| r.message).and_then(|a| self.receive(tag, &a, cx));
@@ -730,6 +758,202 @@ impl Page for Sources {
 mod tests {
     use super::*;
 
+    fn with_context(place: &Place, data: &Value, run: impl FnOnce(Cx)) {
+        let client = std::sync::Arc::new(crate::client::Client::new("http://127.0.0.1:9").unwrap());
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let cx = Cx {
+            place,
+            data,
+            frame: &Value::Null,
+            zone: "UTC",
+            now_ms: 0,
+            way: &crate::pages::Way::default(),
+            client: &client,
+            wake: &crate::pages::Wake(tx),
+            live: true,
+            under_tmux: false,
+        };
+        run(cx);
+    }
+
+    #[test]
+    fn a_new_batch_queues_with_its_context_and_keeps_the_current_screen() {
+        let place = Place::parse("/p/lantern/f/FEA-9?v=3&sources=add");
+        let data = json!({"sources":{"sources":[{"id":"SRC-1"}]}});
+        with_context(&place, &data, |cx| {
+            let mut sources = page();
+            let jobs = Ask::of("sources").with("product", "lantern").with("line", 3).with("jobs", true).keyed("uploads");
+            assert!(sources.read(&place).contains(&jobs));
+            sources.press("toggle:SRC-1", &cx);
+            assert_eq!(sources.press("organize", &cx), [Effect::Change {
+                tag: "queue".into(),
+                name: "source".into(),
+                body: json!({"action":"organize","ids":["SRC-1"],"background":true,"product":"lantern","line":3,"thing":"FEA-9"}),
+            }]);
+            assert_eq!(sources.answered("queue", Ok(json!({"job":{"id":"JOB-1"}})), &cx), [Effect::Again]);
+            assert!(sources.took(&cx, false).is_empty());
+            assert!(sources.screen(&cx, "").unwrap().words().contains("Select saved Sources (0)"));
+        });
+    }
+
+    #[test]
+    fn failed_batches_offer_agent_settings_and_confirm_retry_or_dismissal_by_id() {
+        let place = Place::parse("/?sources=uploads");
+        let data = json!({"uploads":{"jobs":[{
+            "id":"JOB-1","names":["Brief.txt"],"ids":["SRC-1"],"total":1,
+            "state":"failed","message":"Check your agent credentials."
+        }]}});
+        with_context(&place, &data, |cx| {
+            let mut sources = page();
+            assert!(sources.read(&place).contains(&Ask::of("sources").with("jobs", true).keyed("uploads")));
+            assert!(sources.screen(&cx, "").unwrap().words().contains("Failed · Brief.txt"));
+            let detail = sources.screen(&cx, "upload:JOB-1").unwrap();
+            for term in ["Check your agent credentials", "Retry", "Agent profiles", "Dismiss status"] {
+                assert!(detail.words().contains(term));
+            }
+            let items = crate::menu::draw::items_of(&detail);
+            assert_eq!(items[1].press.as_ref().unwrap().act, crate::menu::Act::Go("/agents".into()));
+            for (action, warning) in [("retry", "credits"), ("dismiss_job", "stay available")] {
+                let sub = format!("{action}:JOB-1");
+                assert!(sources.screen(&cx, &sub).unwrap().words().contains(warning));
+                let change = Effect::Change { tag: action.into(), name: "source".into(), body: json!({"action":action,"job":"JOB-1"}) };
+                assert_eq!(sources.press(&sub, &cx), [Effect::Back, change]);
+                assert_eq!(sources.answered(action, Ok(json!({})), &cx), [Effect::Again]);
+            }
+        });
+    }
+
+    #[test]
+    fn an_unassigned_batch_keeps_review_links_and_accepts_guidance_only_for_that_batch() {
+        let place = Place::parse("/?sources=uploads");
+        let mut data = json!({"uploads":{"jobs":[
+            {"id":"JOB-1","names":["Plan.txt","Notes.txt"],"ids":["SRC-1","SRC-2"],"total":2,
+             "state":"unassigned","unassigned":["SRC-2"],"plans":[
+                {"id":"PLN-1","name":"Lantern","product":"lantern","line":3,"ids":["SRC-1"],"status":"proposed"}
+             ]},
+            {"id":"JOB-2","names":["Brief.txt"],"ids":["SRC-3"],"total":1,"state":"unassigned","unassigned":["SRC-3"]}
+        ]}});
+        let mut sources = page();
+        with_context(&place, &data, |cx| {
+            assert!(uploads::active_ids(&cx).is_empty());
+            let list = sources.screen(&cx, "").unwrap().words();
+            assert!(list.contains("Needs a Product · Plan.txt") && list.contains("Existing Product · lantern"));
+            let detail = sources.screen(&cx, "upload:JOB-1").unwrap().words();
+            for term in ["Review Lantern", "Notes.txt · Needs a Product", "Retry with guidance", "Dismiss status"] {
+                assert!(detail.contains(term), "{detail}");
+            }
+            assert!(!detail.contains("Plan.txt · Needs a Product") && !detail.contains("Agent profiles"));
+            let retry = sources.screen(&cx, "retry:JOB-1").unwrap().words();
+            for term in ["Guidance (optional)", "existing Product", "new one", "credits"] {
+                assert!(retry.contains(term), "{retry}");
+            }
+            sources.text("retry:JOB-1").unwrap().set("  Propose a new Product named Quill.  ");
+            assert_eq!(sources.press("retry:JOB-2", &cx), [Effect::Back, Effect::Change {
+                tag: "retry".into(), name: "source".into(), body: json!({"action":"retry","job":"JOB-2"}),
+            }]);
+            sources.answered("retry", Ok(json!({"job":{"id":"JOB-2"}})), &cx);
+            assert_eq!(sources.press("retry:JOB-1", &cx), [Effect::Back, Effect::Change {
+                tag: "retry".into(), name: "source".into(),
+                body: json!({"action":"retry","job":"JOB-1","text":"Propose a new Product named Quill."}),
+            }]);
+            sources.answered("retry", Ok(json!({"job":{"id":"JOB-1"}})), &cx);
+            assert_eq!(sources.text("retry:JOB-1").unwrap().text(), "");
+        });
+        data["uploads"]["jobs"][0]["state"] = json!("queued");
+        with_context(&place, &data, |cx| {
+            let detail = sources.screen(&cx, "upload:JOB-1").unwrap().words();
+            assert!(detail.contains("Review Lantern") && detail.contains("Saved Sources (2)"));
+            assert!(sources.screen(&cx, "retry:JOB-1").is_none());
+            let active = uploads::active_ids(&cx);
+            assert!(active.contains("SRC-2") && !active.contains("SRC-1"));
+        });
+    }
+
+    #[test]
+    fn an_interrupted_transfer_can_only_retry_saved_files() {
+        let place = Place::parse("/?sources=uploads");
+        let data = json!({"uploads":{"jobs":[
+            {"id":"JOB-1","names":["A.txt"],"ids":[],"total":1,"state":"interrupted","message":"Drop the unfinished files again."},
+            {"id":"JOB-2","names":["B.txt","C.txt"],"ids":["SRC-2"],"total":2,"state":"interrupted"},
+            {"id":"JOB-3","names":["D.txt"],"ids":[],"total":2,"state":"uploading"}
+        ]}});
+        with_context(&place, &data, |cx| {
+            let sources = page();
+            let interrupted = sources.screen(&cx, "upload:JOB-1").unwrap().words();
+            assert!(interrupted.contains("Drop the unfinished files again.") && interrupted.contains("Dismiss status"));
+            assert!(!interrupted.contains("Retry"));
+            assert!(sources.screen(&cx, "retry:JOB-1").is_none());
+            assert!(sources.screen(&cx, "retry:JOB-2").unwrap().words().contains("Unfinished files are excluded."));
+            assert_eq!(sources.screen(&cx, "upload_sources:JOB-2").unwrap().words(), "B.txt");
+            assert!(sources.screen(&cx, "upload:JOB-3").unwrap().words().contains("0 of 2 saved"));
+            assert!(sources.screen(&cx, "dismiss_job:JOB-3").is_none());
+        });
+    }
+
+    #[test]
+    fn a_filing_proposal_under_uploads_keeps_the_decision_with_the_owner() {
+        let place = Place::parse("/uploads?sources=PLN-1");
+        let data = json!({"sources":{"plans":[{
+            "id":"PLN-1","name":"Lantern","product":"lantern","status":"proposed","ids":["SRC-1"],"items":[]
+        }]}});
+        with_context(&place, &data, |cx| {
+            let sources = page();
+            let review = sources.screen(&cx, "").unwrap().words();
+            assert!(review.contains("Keep these Sources with the Product. No work proposed."));
+            assert!(review.contains("Apply plan") && review.contains("Dismiss"));
+        });
+    }
+
+    #[test]
+    fn uploads_reopen_each_proposal_in_its_product_and_variation() {
+        let place = Place::parse("/?sources=uploads");
+        let data = json!({"uploads":{"jobs":[{
+            "id":"JOB-1","names":["Brief.txt"],"ids":["SRC-1"],"state":"ready","plans":[
+                {"id":"PLN-1","name":"Existing","product":"lantern","line":3,"status":"proposed"},
+                {"id":"PLN-2","name":"New","product":null,"status":"proposed"}
+            ]
+        }]}});
+        with_context(&place, &data, |cx| {
+            let sources = page();
+            let detail = sources.screen(&cx, "upload:JOB-1").unwrap().words();
+            assert!(detail.contains("Proposals (2)") && !detail.contains("Retry"));
+            let plans = sources.screen(&cx, "upload_plans:JOB-1").unwrap();
+            assert!(plans.words().contains("Existing Product · lantern") && plans.words().contains("New Product · New"));
+            let items = crate::menu::draw::items_of(&plans);
+            assert_eq!(items[0].press.as_ref().unwrap().act, crate::menu::Act::Go("/p/lantern?tab=sources&sources=PLN-1&v=3".into()));
+            assert_eq!(items[1].press.as_ref().unwrap().act, crate::menu::Act::Go("/uploads?sources=PLN-2".into()));
+        });
+    }
+
+    #[test]
+    fn mixed_library_interleaves_documents_originals_and_proposals_and_filters_the_complete_list() {
+        let place = Place::parse("/p/lantern?tab=sources&v=3");
+        let data = json!({"sources":{
+            "sources":[{"id":"SRC-1","name":"Interview.mp4","created_ms":1000,"kind":"video"}],
+            "plans":[{"id":"PLN-1","name":"Change layout","created_ms":3000,"status":"proposed","ids":["SRC-1"],
+                "items":[{"name":"Move sidebar","target":"FEA-9"}],"links":[{"thing":"OUT-2","name":"Easy use"}]}]
+        }});
+        with_context(&place, &data, |cx| {
+            let mut library = page();
+            library.took(&cx, true);
+            let docs = json!({"docs":[{"name":"vision.md","changed_ms":2000,"revision":2,"bytes":42}]});
+            library.answered("docs:list", Ok(docs), &cx);
+            let mixed = library.screen(&cx, "").unwrap();
+            let items = crate::menu::draw::items_of(&mixed);
+            let labels: Vec<_> = items.iter().map(|item| crate::menu::plain(&item.label)).collect();
+            assert_eq!(labels, ["Change layout", "Vision", "Interview.mp4"]);
+            assert_eq!(items[0].press.as_ref().unwrap().act, crate::menu::Act::Sub("plan:PLN-1".to_string()));
+            let select = library.screen(&cx, "select").unwrap();
+            assert_eq!(select.words(), "0 selected · choose to toggle · Esc to keep\n[ ] Interview.mp4");
+            for term in ["Proposals", "For review", "OUT-2", "easy use", "Move sidebar", "FEA-9"] {
+                library.text("filter").unwrap().set(term);
+                let result = library.screen(&cx, "").unwrap();
+                assert_eq!(crate::menu::draw::items_of(&result).len(), 1);
+                assert!(result.words().contains("Change layout"));
+            }
+        });
+    }
+
     #[test]
     fn review_shows_citations_and_questions_and_revision_or_approval_requires_a_separate_press() {
         let place = Place::parse("/p/lantern/f/FEA-9?v=3&sources=PLN-1");
@@ -742,20 +966,10 @@ mod tests {
                     ]}
                 ]}]
         }});
-        let client = std::sync::Arc::new(crate::client::Client::new("http://127.0.0.1:9").unwrap());
-        let (tx, _rx) = std::sync::mpsc::channel();
-        let cx = Cx {
-            place: &place,
-            data: &data,
-            frame: &Value::Null,
-            zone: "UTC",
-            now_ms: 0,
-            way: &crate::pages::Way::default(),
-            client: &client,
-            wake: &crate::pages::Wake(tx),
-            live: true,
-            under_tmux: false,
-        };
+        with_context(&place, &data, |cx| review_permissions(cx, &data));
+    }
+
+    fn review_permissions(cx: Cx, data: &Value) {
         let mut review = page();
         let words = review.screen(&cx, "").unwrap().words();
         for term in

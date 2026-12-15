@@ -1,5 +1,6 @@
 //! Owner's inbox. The private library is separate from the Product record.
 //! Only explicit approval writes work or citations through the normal draft.
+mod jobs;
 mod library;
 mod organize;
 mod record;
@@ -17,6 +18,8 @@ inventory::submit! {
         name: "sources", who: Who::Owner, kind: CommandKind::Reads, built: true,
         fields: &[
             opt("product", Id, "Product id"), opt("thing", Id, "work mentioned"), LINE,
+            opt("jobs", Bool, "see progress and review links for uploads"),
+            opt("unassigned", Bool, "only material awaiting a Product and pending proposals for new Products"),
             opt("id", Id, "one Source including its reading"), opt("plan", Id, "one proposal"),
             opt("offset", Number, "read original bytes from this offset as base64"),
         ],
@@ -29,12 +32,17 @@ inventory::submit! {
     CommandSpec {
         name: "source", who: Who::Owner, kind: CommandKind::Changes, built: true,
         fields: &[
-            req("action", Text, "add, upload, organize, apply, dismiss or link"),
+            req("action", Text, "add, upload, organize, retry, dismiss_job, apply, dismiss or link"),
             opt("product", Id, "Product context"), opt("thing", Id, "work in view"), LINE,
             opt("name", Text, "display name or original filename"),
             opt("text", Text, "words to keep or guidance when organizing"),
             opt("url", Text, "HTTP or HTTPS reference"),
             opt("size", Number, "total bytes"), opt("data", Text, "base64 chunk, up to 2 MiB decoded"),
+            opt("defer_reading", Bool, "read an uploaded file later when organizing a mixed batch"),
+            opt("background", Bool, "queue organization of saved Sources"),
+            opt("job", Id, "upload batch or job to retry or dismiss"),
+            opt("total", Number, "number of files in this batch, up to 40"),
+            opt("part", Number, "file number in this batch, starting at zero"),
             opt("upload", Id, "upload in progress"), opt("offset", Number, "chunk position in bytes"),
             opt("ids", Json, "array of Source ids to organize"), opt("plan", Id, "proposal to apply, dismiss or revise"),
             opt("id", Id, "Source to cite"), opt("locator", Text, "page, line, timestamp or other location"),
@@ -149,6 +157,8 @@ struct Plan {
     links: Vec<Link>,
     #[serde(default)]
     previous: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    superseded_by: Vec<String>,
     #[serde(default)]
     focus: Option<String>,
     #[serde(default)]
@@ -167,13 +177,24 @@ fn plan(front: &Front, call: &Call) -> Result<Plan, Refusal> {
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     owner(&call.caller)?;
-    let _guard = crate::path::lock(&front.sourcing);
+    // Legacy synchronous turns and proposal approvals must serialize with
+    // one another. Intake and the background worker have a separate lock.
+    let review = match call.text("action") {
+        Some("apply" | "dismiss" | "link") => true,
+        Some("organize") => !call.flag("background"),
+        Some("upload") => call.text("job").is_none() && !call.flag("defer_reading"),
+        _ => false,
+    };
+    let _guard = crate::path::lock(if review { &front.source_review } else { &front.sourcing });
     let key = format!("receipt:{}", call.key.as_deref().unwrap_or_default());
     if let Some(first) = front.own().source_entry(&key)? {
         return serde_json::from_str(&first).map_err(Refusal::internal);
     }
     let mut writes = Vec::new();
     let answer = match call.text("action") {
+        Some("upload") if call.text("job").is_some() => jobs::upload(front, call, &mut writes)?,
+        Some("organize") if call.flag("background") => jobs::enqueue(front, call, &mut writes)?,
+        Some("retry" | "dismiss_job") => jobs::change(front, call, &mut writes)?,
         Some("add" | "upload") => library::add(front, call, &mut writes)?,
         Some("organize") => organize::organize(front, call, &mut writes)?,
         Some("link") => record::link(front, call)?,
@@ -191,10 +212,18 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             save(&mut writes, &p.id, "plan", &p)?;
             answer
         }
-        _ => return Err(Refusal::invalid("action", "Choose add, upload, organize, apply, dismiss or link.")),
+        _ => {
+            return Err(Refusal::invalid(
+                "action",
+                "Choose add, upload, organize, retry, dismiss_job, apply, dismiss or link.",
+            ));
+        }
     };
     save(&mut writes, &key, "receipt", &answer)?;
     front.own().save_sources(&writes)?;
+    if answer["job"]["state"] == "queued" {
+        front.wake_sources();
+    }
     if answer.get("upload").is_none() {
         front.events().send(crate::events::Event::Products);
         if let Some(product) = call.text("product") {

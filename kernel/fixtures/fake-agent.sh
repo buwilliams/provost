@@ -230,7 +230,12 @@ fi
 
 all="$*"
 # Conversations outside a Product and explicit profile drafts have no Product token.
-case " $all " in
+home_args="$all"
+case "$all" in
+  "exec --model "*) home_args="exec ${all#exec --model * }" ;;
+  "--model "*) home_args="${all#--model * }" ;;
+esac
+case " $home_args " in
   " --print --permission-mode auto --permission-prompts none "|" --print --dangerously-skip-permissions "|" exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox --color never - "|*" --no-session-persistence "*|*" --ephemeral "*|" --print --disable-slash-commands "|" --print --disable-slash-commands --mode plan --sandbox ")
     [ -z "$PROVOST_TOKEN" ] && [ -z "$PROVOST_PRODUCT" ] || exit 2
     draft=$(cat)
@@ -243,7 +248,14 @@ if data.startswith("{"):
     data=json.loads(data)["message"]["content"][-1]["text"]
 ctx=json.loads(data.splitlines()[-1])
 product=ctx["product"]
+if not product and "source-project" in ctx.get("work",{}) and ctx.get("guidance") != "fake: duplicate":
+    product="source-project"
 citations=[dict(source=s["id"],locator="Line 1",note="The owner supplied material for review.",relation="request") for s in ctx["material"]]
+if not citations:
+    ids=[s["id"] for s in ctx.get("unreadable",[])]
+    plan=dict(product=product,name="Source project",summary="Library reference files.",items=[],ids=ids)
+    print(json.dumps(dict(message="Review the destination.",plans=[plan])))
+    sys.exit()
 def item(ref,kind,name,parent=None):
     return dict(ref=ref,kind=kind,name=name,parent=parent,text="Demonstrate "+name.lower()+" with an example.",citations=citations)
 items=[item("o","outcome","Readers find a book"),item("f","feature","Search the catalog","o"),item("t","task","Exercise a search","f")]

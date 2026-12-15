@@ -1,6 +1,6 @@
 //! Only this client opens local paths. A transfer keeps one file open and moves
 //! one chunk per ordinary, authenticated HUD request.
-use super::{Effect, J, Value, json};
+use super::{Effect, J, Place, Value, json, scoped};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -106,8 +106,8 @@ impl Download {
         Ok(Self { id: source.s("id").into(), dest, temp, file, size: source.i("size") as u64, offset: 0 })
     }
 
-    pub fn request(&self) -> (Effect, String) {
-        let query = vec![("id".into(), self.id.clone()), ("offset".into(), self.offset.to_string())];
+    pub fn request(&self, place: &Place) -> (Effect, String) {
+        let query = scoped(place).with("id", &self.id).with("offset", self.offset).query;
         let progress = format!("Downloading {} · {} of {} bytes", self.id, self.offset, self.size);
         (Effect::Read { tag: "download".into(), name: "sources".into(), query }, progress)
     }

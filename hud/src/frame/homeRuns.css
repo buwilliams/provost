@@ -1,0 +1,17 @@
+#talk .t-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#talk .t-h .go{font-size:13px}
+#talk .meta a{text-decoration:underline;text-underline-offset:2px}
+.homeRuns{overflow-wrap:anywhere}
+.homeRuns .chatPreview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.homeRuns article{max-width:80ch}
+.homeRuns dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;border-block:1px solid var(--line);padding:16px 0;font-size:14px}
+.homeRuns dt{color:var(--ink2)}
+.homeRuns dd{margin:0}
+.homeRuns article h2{font-size:16px;margin:24px 0 6px}
+.homeRuns article p{white-space:pre-wrap;line-height:1.55;margin:0}
+.homeRuns .badge[data-value="Failed"]{color:var(--acc)}
+@media(max-width:650px){
+  .main .homeRuns .finders select{width:100%}
+  .main .homeRuns .collection tbody td{padding-inline:12px}
+  .main .homeRuns .collection tbody td a{padding:7px 0}
+}

@@ -75,9 +75,21 @@ fn from_local_sources_through_owner_review_to_a_verified_feature() {
     assert_eq!(scoped["plans"][0]["line"], 1);
     assert_eq!(scoped["plans"][0]["items"][0]["target"], "FEA-1");
 
-    // With no Product supplied the stand-in proposes the same name again.
-    // That proposal is rejected, but the owner can recover the original by ID.
-    let rejected = invoke(&["source", "--path", feedback.to_str().unwrap()]);
+    let background = owner(&["source", "--path", feedback.to_str().unwrap(), "--product", "source-project", "--background", "true"]);
+    assert_eq!(background["job"]["state"], "queued");
+    let uploads = owner(&["sources", "--jobs", "true"]);
+    assert_eq!(uploads["jobs"][0]["id"], background["job"]["id"]);
+    assert_eq!(uploads["jobs"][0]["ids"][0], background["source"]["id"]);
+
+    // From Products, a follow-up about the catalog belongs with the existing Product.
+    let matched = owner(&["source", "--path", feedback.to_str().unwrap()]);
+    assert_eq!(matched["plans"][0]["product"], "source-project");
+    assert_eq!(matched["plans"][0]["ids"], json!([matched["source"]["id"]]));
+    assert_eq!(matched["plans"][0]["items"][0]["target"], "FEA-1");
+    assert_eq!(scratch.read(&cookie, "/api/place")["page"]["products"].as_array().unwrap().len(), 1);
+
+    // A duplicate proposal is still rejected, but the owner can recover the original by ID.
+    let rejected = invoke(&["source", "--path", feedback.to_str().unwrap(), "--text", "fake: duplicate"]);
     assert!(!rejected.status.success());
     let error = text(&rejected.stderr);
     assert!(error.contains("was saved. Could not organize"), "{error}");

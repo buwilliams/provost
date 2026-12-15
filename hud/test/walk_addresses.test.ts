@@ -116,7 +116,7 @@ async function open(address: string): Promise<void> {
     const page = document.querySelector("#field .main > div[data-address]");
     if (document.querySelector(".err.page") !== null) return;
     // A page is drawn once it and its document block (read by a call of its own) have stopped reading.
-    const reading = [...document.querySelectorAll("#field .main p.fine")].some((p) => clean(p.textContent) === "Reading…");
+    const reading = [...document.querySelectorAll("#field .main p")].some((p) => clean(p.textContent) === "Reading…");
     if (page?.getAttribute("data-address") === window.location.pathname + window.location.search && !page.classList.contains("leaving") && !reading) return;
     await wait(5);
   }
@@ -132,7 +132,13 @@ function frameHolds(address: string, product: boolean): void {
   expect(document.querySelector("#rail")).toBeNull();
   expect(document.querySelectorAll(".productnav .destination").length,at).toBe(product?10:0);
   expect(document.querySelectorAll(".productnav [aria-current]").length,at).toBe(product?1:0);
-  expect(document.querySelector("#talk .lvb"), "the About drop-down" + at).not.toBeNull();
+  if (address === "/?sources=add") {
+    expect(document.querySelector("#talk .srcComposer"), "the Agent's intake" + at).not.toBeNull();
+    expect(document.querySelector('#talk .sources a[href="/"]')?.textContent).toBe("Back to chat");
+    expect(document.querySelector("#field .sources")).toBeNull();
+  } else {
+    expect(document.querySelector("#talk .lvb"), "the About drop-down" + at).not.toBeNull();
+  }
   expect(document.querySelector("#talk textarea"), "the many-line box" + at).not.toBeNull();
   expect(clean(document.querySelector("#talk")?.textContent), "Provost Agent" + at).toContain("Provost Agent");
   // xterm sizes its own screen by style attributes, inside the terminal's box and nowhere else (the kernel's policy allows styles for it).
@@ -156,6 +162,15 @@ beforeAll(async () => {
   const port = await freePort();
   base = "http://127.0.0.1:" + port;
   kernel = await startKernel(port);
+  // Leave a different Run in each installation conversation for the walk to follow.
+  for (const scope of ["products", "profiles"]) {
+    const receipt = await call("/api/say", {
+      method: "POST",
+      headers: { "Idempotency-Key": "walk-" + scope },
+      body: JSON.stringify({ home: { scope, queue: true }, text: "How do I use " + scope + "?" }),
+    });
+    expect(receipt.status).toBe(200);
+  }
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(base + "/");
   globalThis.fetch = call as typeof fetch;
   (globalThis as unknown as { EventSource: unknown }).EventSource = StreamOverHttp;
@@ -179,7 +194,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
   it("draws every address a link leads to, starting at the glance, with the frame holding at each", async () => {
     // Keep old report bookmarks readable.
     const queue = ["/","/p/lantern/report","/p/quill/report"];
-    const visits = { page: 0, add: 0, here: 0, all: 0, docs: 0, plans: 0 };
+    const visits = { page: 0, add: 0, here: 0, docs: 0, plans: 0 };
     while (queue.length > 0) {
       const address = queue.shift()!;
       if (seen.has(address)) continue;
@@ -225,16 +240,22 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
 
   it("has been to every kind of address the contract names, for the full Product and the empty one", () => {
     const kinds = new Set(seen.values());
-    for (const kind of ["products", "product", "outcome", "release", "feature", "task", "needs", "need", "outside", "configure", "changed", "cost", "report", "history", "tokens", "run", "leaving", "limits", "agents", "emergency-stop", "machines", "variations"]) {
+    for (const kind of ["products", "product", "outcome", "release", "feature", "task", "needs", "need", "outside", "configure", "changed", "cost", "report", "history", "tokens", "run", "leaving", "limits", "agents", "agent-runs", "profile-runs", "uploads", "emergency-stop", "machines", "variations"]) {
       expect(kinds.has(kind as RouteName), "an address of kind " + kind).toBe(true);
     }
     const addresses = [...seen.keys()];
-    expect(addresses).toContain("/?sources=all");
-    for (const suffix of ["", "&sources=docs", "&sources=plans", "&sources=add"]) {
-      expect(addresses).toContain("/p/lantern?tab=sources" + suffix);
+    for (const path of ["/agent-runs", "/agent-runs/RUN-1", "/agents/runs", "/agents/runs/RUN-2", "/uploads"]) {
+      expect(addresses).toContain(path);
     }
+    expect(addresses).toContain("/?sources=add");
+    expect(addresses.some(href => href.includes("sources=all"))).toBe(false);
+    expect(addresses).toContain("/p/lantern?tab=sources");
+    expect(addresses).toContain("/p/lantern?tab=sources&sources=add");
+    expect(addresses.some(address => address.startsWith("/p/lantern?tab=sources&sources=docs&doc="))).toBe(true);
+    expect(addresses).not.toContain("/p/lantern?tab=sources&sources=docs");
+    expect(addresses).not.toContain("/p/lantern?tab=sources&sources=plans");
     for (const route of ["product", "outcome", "release", "feature", "task"]) {
-      for (const view of ["add", "here", "all"]) {
+      for (const view of ["add", "here"]) {
         expect(addresses.some(href => seen.get(href) === route && href.includes("sources=" + view)), route + " " + view).toBe(true);
       }
     }
@@ -258,6 +279,32 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     expect(new Set(addresses.map((a) => /^\/p\/lantern\/t\/(TSK-\d+)/.exec(a)?.[1]).filter((id) => id !== undefined)).size).toBe(16);
     // Every run of the made-up Product that worked unattended was opened: in each state, a coordinating turn, one on another machine.
     expect(addresses.filter((a) => /^\/p\/lantern\/run\/RUN-\d+$/.test(a)).sort()).toEqual(["RUN-2", "RUN-3", "RUN-4", "RUN-5", "RUN-6", "RUN-7", "RUN-8", "RUN-9"].map((id) => "/p/lantern/run/" + id));
+  });
+
+  it("serves Agent Runs and Uploads at their own addresses with a path back through the breadcrumbs", async () => {
+    for (const [path, heading, crumbs] of [
+      ["/agent-runs", "Agent Runs", ["/", "/agent-runs"]],
+      ["/agent-runs/RUN-1", "Conversation", ["/", "/agent-runs", "/agent-runs/RUN-1"]],
+      ["/agents/runs", "Agent Runs", ["/", "/agents", "/agents/runs"]],
+      ["/agents/runs/RUN-2", "Conversation", ["/", "/agents", "/agents/runs", "/agents/runs/RUN-2"]],
+      ["/uploads", "Uploads", ["/", "/uploads"]],
+    ] as const) {
+      expect((await call(path)).status, path).toBe(200);
+      await open(path);
+      expect(document.querySelector("#field h1")?.textContent, path).toBe(heading);
+      expect(document.querySelector("dialog[open]"), path).toBeNull();
+      const trail = [...document.querySelectorAll("#where .crumbStep > a")].map(a => a.getAttribute("href"));
+      expect(trail, path).toEqual(crumbs);
+      if (path !== "/uploads") {
+        const scope = path.startsWith("/agents/") ? "profiles" : "products";
+        expect(document.querySelector("#field")?.textContent, path).toContain("How do I use " + scope + "?");
+      }
+    }
+    await open("/?agent_run=history");
+    expect(window.location.pathname + window.location.search).toBe("/agent-runs");
+    await open("/agents?agent_run=RUN-2");
+    expect(window.location.pathname + window.location.search).toBe("/agents/runs/RUN-2");
+    expect(document.querySelector("#field")?.textContent).toContain("How do I use profiles?");
   });
 
   it("opens the old Configure address in Settings and keeps one Product tab bar throughout", async () => {

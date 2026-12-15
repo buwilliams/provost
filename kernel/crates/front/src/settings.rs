@@ -70,6 +70,8 @@ pub struct Settings {
     /// The program the kernel's default agent tool is started by (`PROVOST_AGENT`): the first of `tools`,
     /// for every Product that sets no command of its own for it.
     pub agent: String,
+    /// An explicit environment override takes precedence over the saved profile.
+    pub agent_override: bool,
     /// The agent tools a Product may be set to, the kernel's default first. Not a setting: Provost's own
     /// list (`tools::LIST`), which the runner's table has a row for each of.
     pub tools: Vec<crate::tools::Tool>,
@@ -157,6 +159,7 @@ impl Settings {
             push_seconds: 10,
             unpushed_max: 1_000,
             agent: crate::tools::LIST[0].program.to_owned(),
+            agent_override: false,
             tools: crate::tools::LIST.to_vec(),
             starts_per_minute: 0,
             lock_key: None,
@@ -242,6 +245,7 @@ impl Settings {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(SettingsError::File { path: file.display().to_string(), why: error.to_string() }),
         }
+        settings.agent_override = named.iter().any(|(name, _)| name == "PROVOST_AGENT");
         for (name, value) in &named {
             if name != "PROVOST_HOME" {
                 settings.set(name, value, &mut origin)?;
@@ -397,13 +401,15 @@ mod tests {
         assert_eq!((plain.push_seconds, plain.unpushed_max), (10, 1_000));
         assert_eq!((plain.agent.as_str(), plain.starts_per_minute), ("claude", 0));
         let codex = Settings::load(env(&[("PROVOST_HOME", at), ("PROVOST_AGENT", "/bin/codex")])).unwrap();
+        assert!(codex.agent_override);
+        assert!(!plain.agent_override);
         assert_eq!(codex.tools[0].name, "codex");
         assert_eq!(crate::tools::command(&codex.tools, &codex.agent, &crate::tools::CLAUDE, None), "claude");
         let runs = Settings::load(env(&[("PROVOST_HOME", at), ("PROVOST_AGENT", "/made/up/agent.sh"), ("PROVOST_STARTS_PER_MINUTE", "60")])).unwrap();
         assert_eq!((runs.agent.as_str(), runs.starts_per_minute), ("/made/up/agent.sh", 60));
         assert_eq!(plain.origins(), ["http://127.0.0.1:8790", "http://localhost:8790"]);
 
-        std::fs::write(home.path().join("settings.json"), r#"{"port": 8801, "tz": "America/New_York"}"#).unwrap();
+        std::fs::write(home.path().join("settings.json"), r#"{"port": 8801, "tz": "America/New_York", "agent":"codex"}"#).unwrap();
         // The lock key is taken, and is never in what a setting shows of itself.
         let locked = Settings::load(env(&[("PROVOST_HOME", at), ("PROVOST_LOCK_KEY", "a-made-up-lock-key-0001")])).unwrap();
         assert_eq!(locked.lock_key, Some(Hidden("a-made-up-lock-key-0001".to_owned())));
@@ -413,6 +419,8 @@ mod tests {
         assert_eq!(plain.lock_key, None);
 
         let filed = Settings::load(env(&[("PROVOST_HOME", at)])).unwrap();
+        assert_eq!(filed.agent, "codex");
+        assert!(!filed.agent_override);
         assert_eq!((filed.port, filed.tz.as_str(), filed.origin.as_str()), (8801, "America/New_York", "http://127.0.0.1:8801"));
 
         let over = Settings::load(env(&[("PROVOST_HOME", at), ("PROVOST_PORT", "8802"), ("PROVOST_ORIGIN", "https://provost.example"), ("PROVOST_TOKEN", "x")])).unwrap();

@@ -18,7 +18,7 @@ inventory::submit! {
         built: true,
         fields: &[
             opt("product", FieldType::Id, "the Product’s id, required unless speaking from a home screen"),
-            opt("home", FieldType::Json, "before selecting a Product, the Products or Agent profiles screen and recent conversation"),
+            opt("home", FieldType::Json, "outside a Product, use scope products or profiles and queue=true for a durable Agent turn"),
             opt("view_run", FieldType::Id, "the Run being inspected"),
             req("text", FieldType::Text, "his words, kept exactly, line breaks too"),
             opt("about", FieldType::Id, "the level his words are about; the Product with none"),

@@ -1,38 +1,103 @@
-import type { PlaceAt } from "../api";
+import { useContext } from "preact/hooks";
+import { UploadContext } from "../frame/Uploads";
+import type { DocRef, PlaceAt } from "../api";
 import { stampOf } from "../format";
-import { Collection } from "./Collection";
+import { withLine } from "../router";
+import { Collection, type CollectionState } from "./Collection";
 import { DocSection } from "./Doc";
 import { docName, useDocs } from "./Docs";
 import { bytes, sourceHref, sourceTitle } from "./sourceData";
-import type { Proposal, Source } from "./sourceData";
+import type { Library, Source } from "./sourceData";
+
+const originalTypes = {
+  note: "Note or prompt", text: "Text file", document: "Document", link: "Link",
+  image: "Image", audio: "Audio", video: "Video", file: "File",
+} satisfies Record<Source["kind"] | "note", string>;
+const documentTypes = {
+  spec: "Product spec", Product: "Product document", Outcome: "Outcome document",
+  Feature: "Feature document", Release: "Release document",
+};
+const proposalType = "Proposal";
+const types = {
+  Originals: Object.values(originalTypes),
+  "Documents and specs": Object.values(documentTypes),
+  Proposals: [proposalType],
+};
 
 export function sourceType(row: Source) {
-  if (row.origin === "note" || (!row.origin && row.name === "Note.txt")) return "Note or prompt";
-  return { text: "Text file", document: "Document", video: "Video", image: "Image", audio: "Audio", link: "Link", file: "File" }[row.kind];
+  if (row.origin === "note" || (!row.origin && row.name === "Note.txt")) return originalTypes.note;
+  return Object.hasOwn(originalTypes, row.kind) ? originalTypes[row.kind] : row.kind;
 }
 
-export function Originals({ rows, address, zone, selected, toggle, locked }: {
-  rows: Source[]; address: string; zone: string; selected: Source[]; toggle: (source: Source) => void; locked: boolean;
-}) {
-  const href = (row: Source) => sourceHref(address, row.id);
-  if (!rows.length) return <p class="srcMuted">No saved Sources yet.</p>;
+interface Row {
+  category: keyof typeof types;
+  name: string;
+  href: string;
+  type: string;
+  status: string;
+  date: number;
+  size?: number;
+  links: { name: string; href: string; thing: string }[];
+  search: string;
+  detail?: string;
+  source?: Source;
+}
+
+interface TableProps {
+  address: string;
+  zone: string;
+  library?: Library;
+  selected: Source[];
+  toggle: (source: Source) => void;
+  locked: boolean;
+  view: string;
+  state?: CollectionState;
+}
+
+function rowsOf(library: Library, address: string, active?: Map<string, string>): Row[] {
+  const originals: Row[] = library.sources.map(source => ({
+    category: "Originals", name: sourceTitle(source), href: sourceHref(address, source.id), type: sourceType(source),
+    status: active?.get(source.id) ?? (source.status === "proposed" ? "For review" : source.status === "linked" ? "Linked" : "Saved"),
+    date: source.created_ms, size: source.size, links: source.links, source,
+    search: [source.id, source.name, source.url, source.origin, source.preview].join(" "),
+  }));
+  const proposals: Row[] = library.plans.map(plan => ({
+    category: "Proposals", name: plan.name, href: sourceHref(address, plan.id), type: proposalType,
+    status: plan.status === "proposed" ? "For review" : plan.status === "applied" ? "Applied" : "Dismissed",
+    date: plan.created_ms, links: plan.links,
+    detail: [plan.ids.length + (plan.ids.length === 1 ? " source" : " sources"),
+      plan.items.length + (plan.items.length === 1 ? " item" : " items"), plan.summary].join(" · "),
+    search: [plan.id, ...plan.ids, ...plan.questions, ...plan.items.flatMap(item => [item.name, item.target])].join(" "),
+  }));
+  return [...originals, ...proposals];
+}
+
+export function SourceTable({ library, zone, address, selected, toggle, locked, view, state, documents = [] }: TableProps & { documents?: Row[] }) {
+  const active = useContext(UploadContext)?.activeIds;
+  const rows = [...(library ? rowsOf(library, address, active) : []), ...documents];
+  const initialFilter = view === "docs" ? "Documents and specs" : view === "plans" ? "Proposals" : "";
   return (
-    <Collection name="Sources" rows={rows} href={href} initial={4} newest tableClass="sourceTable" columns={[
+    <Collection name="Sources" empty="No saved Sources yet." rows={rows} href={r => r.href} initial={4} newest tableClass="sourceTable" state={state} columns={[
       {
         title: "Source", filter: "search", filterLabel: "Sources", standalone: true,
-        value: r => [r.id, r.name, r.url, r.preview, ...r.links.map(l => l.thing + " " + l.name)].join(" "),
-        sortValue: sourceTitle,
-        display: r => <div class="srcIdentity">
-          {!locked && <input type="checkbox" aria-label={"Select " + sourceTitle(r)}
-            checked={selected.some(s => s.id === r.id)} onChange={() => toggle(r)} />}
-          <a class="srcName" href={href(r)}>
-            {sourceTitle(r)}
-            {r.warning && <span class="srcWarning">{r.warning}</span>}
-          </a>
-        </div>,
+        value: r => [r.name, r.search, r.detail, r.type, r.category, r.status, ...r.links.flatMap(l => [l.thing, l.name])].join(" "),
+        sortValue: r => r.name,
+        display: r => {
+          const source = r.source;
+          return <div class="srcIdentity">
+            {source && !locked && <input type="checkbox" aria-label={"Select " + r.name}
+              disabled={active?.has(source.id)} checked={selected.some(s => s.id === source.id)} onChange={() => toggle(source)} />}
+            <a class="srcName" href={r.href}>
+              {r.name}
+              {r.detail && <span class="srcExcerpt">{r.detail}</span>}
+              {source?.warning && <span class="srcWarning">{source.warning}</span>}
+            </a>
+          </div>;
+        },
       },
-      { title: "Type", filter: true, value: sourceType },
-      { title: "Status", filter: true, filterLabel: "statuses", value: r => r.status === "proposed" ? "For review" : r.status === "linked" ? "Linked" : "Saved" },
+      { title: "Category", filter: "select", filterOnly: true, filterLabel: "categories", filterOptions: Object.keys(types), initialFilter, value: r => r.category },
+      { title: "Type", filter: "select", filterLabel: "types", filterOptions: types, value: r => r.type },
+      { title: "Status", filter: "select", filterLabel: "statuses", value: r => r.status },
       {
         title: "Linked work", standalone: true,
         value: r => new Set(r.links.map(l => l.href)).size,
@@ -41,64 +106,51 @@ export function Originals({ rows, address, zone, selected, toggle, locked }: {
           if (!links.length) return <span class="srcMuted">—</span>;
           return <>
             <a href={links[0]!.href}>{links[0]!.name}</a>
-            {links.length > 1 && <a class="srcMuted" href={href(r)}>+{links.length - 1} more</a>}
+            {links.length > 1 && <a class="srcMuted" href={r.href}>+{links.length - 1} more</a>}
           </>;
         },
       },
-      { title: "Added", value: r => r.created_ms, display: r => stampOf(r.created_ms, zone) },
-      { title: "Size", value: r => r.size, display: r => bytes(r.size) },
+      { title: "Updated", value: r => r.date, display: r => stampOf(r.date, zone) },
+      { title: "Size", value: r => r.size ?? -1, display: r => r.size === undefined ? "—" : bytes(r.size) },
     ]} />
   );
 }
 
-export function Proposals({ rows, address, zone }: { rows: Proposal[]; address: string; zone: string }) {
-  if (!rows.length) return <p class="srcMuted">When the Agent organizes material for this Product, its proposals will appear here.</p>;
-  return <Collection name="Proposals" rows={rows} href={r => sourceHref(address, r.id)} initial={4} newest tableClass="sourceTable" columns={[
-    {
-      title: "Proposal", filter: "search", filterLabel: "proposals",
-      value: r => [r.name, r.summary, r.id, ...r.questions].join(" "), sortValue: r => r.name,
-      display: r => <>{r.name}<span class="srcExcerpt">{r.summary}</span></>,
-    },
-    { title: "Status", filter: true, filterLabel: "statuses", value: r => r.status === "proposed" ? "For review" : r.status === "applied" ? "Applied" : "Dismissed" },
-    { title: "Sources", value: r => r.ids.length },
-    { title: "Items", value: r => r.items.length },
-    { title: "Created", value: r => r.created_ms, display: r => stampOf(r.created_ms, zone) },
-  ]} />;
-}
-
-/** Working documents stay versioned in the Product record. Open the same editor used in Settings. */
-export function SourceDocuments({ data, line, address, selected }: {
-  data: PlaceAt<"product">; line: number | null; address: string; selected: string | null;
+/** List working documents by metadata only. Load their text in the shared editor on demand. */
+export function ProductSources({ data, line, document, ...table }: TableProps & {
+  data: PlaceAt<"product">; line: number | null; document: string | null;
 }) {
   const { page, frame } = data;
   const product = page.thing.id;
-  const can = !frame.banner?.record.read_only;
-  const docs = useDocs({ product, line, zone: frame.zone, can, stamp: frame.change });
-  const rows = [...page.outcomes, ...page.releases, ...page.features];
-  const names = new Map(rows.map(r => [r.id, r.name]));
-  const label = (path: string) => names.get(docName(path)) ?? docName(path);
-  if (docs.failed) return <p class="err" role="alert">{docs.failed}</p>;
-  if (!docs.read) return <p class="fine">Reading…</p>;
-  if (selected) {
-    const doc = docs.rows.find(r => r.name === selected);
-    return <>
-      <a class="go" href={sourceHref(address, "docs")}>← Documents and specs</a>
-      {doc ? <DocSection key={selected} page="product" name="document" title={label(selected)} product={product}
-        line={line} zone={frame.zone} doc={doc} edit={can} again={docs.wrote} />
-        : <p role="alert">This document is no longer listed.</p>}
-    </>;
+  const docs = useDocs({ product, line, zone: frame.zone, can: !table.locked, stamp: frame.change });
+  const records = new Map([...page.outcomes, ...page.releases, ...page.features].map(r => [r.id, r]));
+  const label = (path: string) => records.get(docName(path))?.name ?? docName(path);
+  const loading = docs.failed
+    ? <p class="err" role="alert">Could not load documents. {docs.failed} <button class="btn sm" onClick={docs.wrote}>Try again</button></p>
+    : !docs.read && <p class="fine">Reading…</p>;
+  if (document) {
+    const doc = docs.rows.find(r => r.name === document);
+    if (loading) return loading;
+    return doc ? <DocSection key={document} page="product" name="document" title={label(document)} product={product}
+      line={line} zone={frame.zone} doc={doc} edit={!table.locked} again={docs.wrote} />
+      : <p role="alert">This document is no longer listed.</p>;
   }
-  if (!docs.rows.length) return <p class="srcMuted">No working documents yet. Add a draft or a spec as a Source to get started.</p>;
-  return <Collection name="Documents and specs" rows={docs.rows} tableClass="sourceTable"
-    href={r => sourceHref(address, "docs") + "&doc=" + encodeURIComponent(r.name)} initial={3} newest columns={[
-      {
-        title: "Document", filter: "search", filterLabel: "documents", value: r => label(r.name) + " " + r.name,
-        sortValue: r => label(r.name), display: r => <>{label(r.name)}<span class="srcExcerpt">{r.name}</span></>,
-      },
-      { title: "Scope", filter: true, filterLabel: "levels", value: r => r.name.startsWith("outcomes/") ? "Outcome"
-        : r.name.startsWith("features/") ? "Feature" : r.name.startsWith("releases/") ? "Release" : "Product" },
-      { title: "Revision", value: r => r.revision },
-      { title: "Changed", value: r => r.changed_ms, display: r => stampOf(r.changed_ms, frame.zone) },
-      { title: "Size", value: r => r.bytes, display: r => bytes(r.bytes) },
-    ]} />;
+  function documentRow(doc: DocRef): Row {
+    const record = records.get(docName(doc.name));
+    const scope = doc.name.startsWith("outcomes/") ? "Outcome" : doc.name.startsWith("features/") ? "Feature"
+      : doc.name.startsWith("releases/") ? "Release" : "Product";
+    const parent = record ?? (scope === "Product" ? frame.banner?.product : null);
+    return {
+      category: "Documents and specs", name: label(doc.name), type: documentTypes[doc.name === "spec.md" ? "spec" : scope],
+      href: sourceHref(table.address, "docs") + "&doc=" + encodeURIComponent(doc.name),
+      status: "Current", date: doc.changed_ms, size: doc.bytes, detail: doc.name + " · Revision " + doc.revision,
+      links: parent ? [{ name: parent.id === product ? parent.name : parent.id, thing: parent.id, href: withLine(parent.href, { v: line }) }] : [],
+      search: scope,
+    };
+  }
+  const hasRows = docs.rows.length || table.library?.sources.length || table.library?.plans.length;
+  return <>
+    {loading}
+    {(hasRows || (table.library && !loading)) ? <SourceTable {...table} documents={docs.rows.map(documentRow)} /> : null}
+  </>;
 }

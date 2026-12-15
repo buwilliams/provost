@@ -13,7 +13,8 @@
 .profileList li+li{border-top:1px solid var(--line)}
 .profileDetails{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:baseline;gap:14px;flex:1 1 300px}
 .profileList code{color:var(--ink2);white-space:pre-wrap}
-.agentProfiles .tools{gap:8px}
+.agentProfiles .tools{gap:8px;flex-wrap:wrap}
+.profileDefault{overflow-wrap:anywhere;margin-bottom:8px}
 .profileNotice{color:var(--trend);overflow-wrap:anywhere}
 .newp .h2r{align-items:center;flex-wrap:wrap}
 .newp .h2r .btn{margin-left:auto}

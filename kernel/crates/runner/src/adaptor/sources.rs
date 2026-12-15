@@ -2,7 +2,8 @@
 //! Only generated, numbered previews can accompany the text.
 use super::Adaptor;
 use base64::{Engine, engine::general_purpose::STANDARD};
-use serde_json::{Value, json};
+use provost_front::{Code, Refusal, model::Billing};
+use serde_json::json;
 use std::io;
 use std::path::Path;
 
@@ -47,7 +48,10 @@ impl Adaptor {
             }
             "claude" => {
                 args.push("--restricted".to_owned());
-                if !images.is_empty() {
+                if images.is_empty() {
+                    // Preserve the service's status code and error category for text-only requests too.
+                    args.extend(["--output-format", "json"].map(String::from));
+                } else {
                     args.extend(
                         [
                             "--input-format",
@@ -73,22 +77,24 @@ impl Adaptor {
         Ok((args, input))
     }
 
-    pub(crate) fn source_reply(&self, output: String) -> Option<String> {
-        if self.tool.name == "claude" {
-            for line in output.lines().rev() {
-                let Ok(event) = serde_json::from_str::<Value>(line) else {
-                    continue;
-                };
-                if event["type"] == "result" {
-                    if event["is_error"] == true {
-                        return None;
-                    }
-                    return event["result"].as_str().map(String::from);
-                }
+    pub(crate) fn source_reply(&self, output: String, billing: Billing) -> Result<String, Refusal> {
+        if let Some(event) = self.claude_result(&output) {
+            if event["is_error"] == true
+                || event["subtype"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("error"))
+            {
+                return Err(self.answer_failure(billing, None, &output, ""));
             }
+            return event["result"].as_str().map(String::from).ok_or_else(|| {
+                Refusal::new(
+                    Code::RemoteFailed,
+                    "Claude Code returned no Source proposal. Try again.",
+                )
+            });
         }
         // Text mode and the fixture agent return a plain proposal.
-        Some(output)
+        Ok(output)
     }
 }
 
@@ -96,6 +102,7 @@ impl Adaptor {
 mod tests {
     use super::*;
     use crate::adaptor::{ANTIGRAVITY, CLAUDE, CODEX};
+    use serde_json::Value;
 
     #[test]
     fn only_named_previews_reach_the_agent_with_no_run_permissions() {
@@ -139,11 +146,70 @@ mod tests {
         assert_eq!(event["message"]["content"][0]["source"]["data"], "AQI=");
         assert_eq!(event["message"]["content"][1]["text"], "read\nthis");
         let output = "{\"type\":\"assistant\"}\n{\"type\":\"result\",\"result\":\"ok\"}\n";
-        assert_eq!(CLAUDE.source_reply(output.into()).as_deref(), Some("ok"));
+        assert_eq!(
+            CLAUDE
+                .source_reply(output.into(), Billing::Subscription)
+                .unwrap(),
+            "ok"
+        );
         assert!(
             CLAUDE
-                .source_reply(r#"{"type":"result","is_error":true}"#.into())
-                .is_none()
+                .source_reply(
+                    r#"{"type":"result","is_error":true}"#.into(),
+                    Billing::Subscription
+                )
+                .is_err()
         );
+    }
+
+    #[test]
+    fn claude_requests_a_structured_result_for_text_without_changing_the_input() {
+        let dir = crate::source_media::private_dir().unwrap();
+        let (flags, input) = CLAUDE
+            .source_input(dir.path(), "plain request", &[])
+            .unwrap();
+        assert_eq!(input, "plain request");
+        assert!(flags.windows(2).any(|a| a == ["--output-format", "json"]));
+        assert!(flags.windows(2).any(|a| a == ["--tools", ""]));
+        assert!(flags.iter().any(|a| a == "--restricted"));
+        let reply = r#"{"plans":[],"message":"Discuss the text 'not logged in'."}"#;
+        let output = json!({"type":"result","is_error":false,"result":reply}).to_string();
+        assert_eq!(
+            CLAUDE.source_reply(output, Billing::Subscription).unwrap(),
+            reply
+        );
+        assert_eq!(
+            CLAUDE
+                .source_reply(reply.to_owned(), Billing::Subscription)
+                .unwrap(),
+            reply
+        );
+    }
+
+    #[test]
+    fn claude_errors_survive_a_zero_exit_without_exposing_the_stream() {
+        for (status, reason, expected) in [
+            (400, "Prompt is too long", "smaller request"),
+            (401, "Failed to authenticate", "sign in"),
+            (403, "Permission denied", "permissions"),
+            (
+                404,
+                "There's an issue with the selected model",
+                "selected model",
+            ),
+            (429, "Request rejected", "rate limited"),
+            (529, "Overloaded", "service error"),
+        ] {
+            let input = json!({"type":"user","message":"Not logged in, private words"});
+            let result = json!({"type":"result","subtype":"success","is_error":true,
+                "api_error_status":status, "result":format!("{reason} private details")});
+            let refusal = CLAUDE
+                .source_reply(format!("{input}\n{result}\n"), Billing::Subscription)
+                .unwrap_err();
+            assert!(refusal.message.contains(expected), "{}", refusal.message);
+            assert!(refusal.message.contains(&format!("HTTP {status}")));
+            assert!(!refusal.message.contains("private"));
+            assert!(refusal.detail.is_none());
+        }
     }
 }

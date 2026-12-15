@@ -8,13 +8,19 @@ See the [current design review](review.md) for the questions behind this revisio
 
 ## Using the HUD
 
-Start below the Product list with a prompt, notes or a recording. In the terminal press **s**. Provost saves files and recordings and sends their readings and previews to the default agent automatically. This can use credits. For notes and links, choose **Organize with Agent** when ready.
+On **Products**, choose **Add Sources** in the **Provost Agent** panel to start with a prompt, notes or a recording. In the terminal press **s**. Provost saves files and recordings and sends their readings and previews to the system default agent automatically. This can use credits. For notes and links, choose **Save only** or **Organize with Agent**. To organize saved material together, expand **Awaiting a Product** and select the Sources you want.
 
-Open the **Sources** tab on a Product to filter and sort **Originals**, edit **Documents and specs**, or review **Proposals**. Drop files on the tab or choose **+ Add Sources** to give the Agent more context. Follow a Source to its linked work, or open Sources on an Outcome, Release, Feature or Task to trace it back to the original. [Walk through the steps](../../RUNBOOK.md#working-with-sources).
+Drop files anywhere in Chrome and keep working on the same page. On **Products**, the Agent looks for an existing Product that fits the batch or proposes a new one. A drop inside a Product uses the work in view. When you drop on the **Provost Agent** panel, **About** supplies the context.
+
+Open **Uploads** from the Products breadcrumb menu or the status in the footer. Keep the tab open until the files are saved. Then you can close it and leave Provost running. Return to **Uploads** to see the files grouped by Product and review each proposal. If you see **Needs a Product**, give the Agent more context and retry the unmatched files. In the terminal, press **u** from **Sources** or **Add Sources**.
+
+Each Product’s **Sources** tab lists its own originals, working documents, specs and proposals. Filter by category, type or status. The **Type** menu shows how many items match each type, including types with no matches. Select a row to read an original, edit a document or review a proposal. Follow a Source to its linked work, or open Sources on an Outcome, Release, Feature or Task to trace it back to the original. [Walk through the steps](../../RUNBOOK.md#working-with-sources).
 
 On **Your Products**, select a Product name for its overview, a metric for its details, or **Needs you** for its decisions. Open the **Provost Agent** (press **Tab** in the terminal) to ask a question, plan a new Product or bring in a repository. You can ask follow-up questions before reviewing a proposed Product and choosing when to start. Choose an existing Product in **About** to work with its records.
 
-The Provost Agent starts with the screen you’re looking at. Check **About** to see what it will use. You can simply ask “Why?” on a repeated-work warning or “What failed?” on a Run. Before you choose a Product, the default agent answers using the recent conversation on that screen. After you choose a Product, the conversation stays with its record.
+The Provost Agent starts with the screen you’re looking at. Check **About** to see what it will use. You can simply ask “Why?” on a repeated-work warning or “What failed?” on a Run. You can send another message while the Agent is working. Open the **RUN** number to follow it or return to the reply later.
+
+On **Products** with no Product selected, open **Provost Agent → Runs** or choose **Agent Runs** from the Products breadcrumb menu. Open a Run by number and select **Agent Runs** in the breadcrumb to return to the list. **Agent profiles** has its own history in its breadcrumb menu. With a Product selected, open the Product’s **Runs** tab. See [how Provost saves conversations](../../RUNBOOK.md#using-the-provost-agent).
 
 To find an earlier answer, open **Runs** and select the conversation Run. The browser and terminal both show your message and the saved reply first, even if the Agent panel is closed or you’ve moved on to another question.
 
@@ -62,7 +68,11 @@ Open **Attempts** under a Feature name for its Run history. Compare the approach
 | Stopped | Work ended early or the session was closed. Open the Run to see why. |
 | Failed | The Run could not start, crashed, lost its machine or ended without a required result. Open the Run to see what happened. |
 
-The arrow beside **Products** opens **Agent profiles**. Ask the Provost Agent about the available profiles or describe the change you want. Review the name and executable command, then choose **Save**. You can also fill in both fields yourself. Choose the saved profile when you start a Product or bring in a repository. For an existing Product, choose **Settings → Agent profiles** or press **8** then **8** in the terminal. The new command applies to new sessions. Payment stays separate. See [Agent profiles](../../RUNBOOK.md#agent-profiles) for examples. The same arrow leads to machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. For an emergency across all Products, use the arrow beside **Products** and select **Emergency stop**. In the terminal choose **Products → 9 More → Emergency stop**. Confirm to end Runs. Each Product stays stopped until you resume it. DEV hosting may still incur costs.
+The arrow beside **Products** opens **Agent profiles**. Choose **Make system default** beside a saved profile to use it for Sources, conversations outside a Product and new Products. Existing Products keep their settings.
+
+Ask the Provost Agent about the available profiles or describe the change you want. Review the name and executable command, then choose **Save**. You can also fill in both fields yourself. Choose the saved profile when you start a Product or bring in a repository. For an existing Product, choose **Settings → Agent profiles** or press **8** then **8** in the terminal. The new command applies to new sessions. Payment stays separate. See [Agent profiles](../../RUNBOOK.md#agent-profiles) for examples.
+
+The same arrow leads to machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. For an emergency across all Products, use the arrow beside **Products** and select **Emergency stop**. In the terminal choose **Products → 9 More → Emergency stop**. Confirm to end Runs. Each Product stays stopped until you resume it. DEV hosting may still incur costs.
 
 The panel icon at the top right shows or hides the Agent. Drag the panel edge to resize it. The Agent selects the current record for you. Check or change the selection above the message box before sending.
 

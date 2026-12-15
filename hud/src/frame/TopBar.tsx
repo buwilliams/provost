@@ -1,10 +1,11 @@
 import { destinations } from "./ProductNav";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { hearLive } from "../live";
 import type { Frame, PlaceAt } from "../api";
 import { read } from "../api";
 import { recordWords } from "../format";
 import type { Route } from "../router";
-import { withLine } from "../router";
+import { agentRunsHref, withLine } from "../router";
 import { crumbsOf } from "./crumbs";
 import type { Part } from "./crumbs";
 import { variationInView } from "./page";
@@ -17,11 +18,14 @@ const installation = {
   "Your Products": "/",
   "New Product": "/#new",
   "Bring in a Product": "/#bring",
+  "Agent Runs": agentRunsHref("products"),
+  Uploads: "/uploads",
   "Agent profiles": "/agents",
   Machines: "/machines",
   Tokens: "/tokens",
   "Emergency stop": "/emergency-stop",
 };
+const profileLinks = { "Agent profiles": "/agents", "Agent Runs": agentRunsHref("profiles") };
 
 /** Each breadcrumb links to its screen. Its arrow opens nearby destinations. */
 function Crumbs(props: { parts: Part[]; line?: number | null; into?: string | null; out?: string | null; frame: Frame | null }) {
@@ -124,7 +128,7 @@ function Crumbs(props: { parts: Part[]; line?: number | null; into?: string | nu
             {part.label}
             {part.line !== null && <span class="ln"> &middot; {part.line}</span>}
           </a>
-          {(i === 0 || product) && (
+          {(i === 0 || product || part.href === "/agents") && (
             <details
               class="jump"
               open={opened === i}
@@ -162,7 +166,7 @@ function Crumbs(props: { parts: Part[]; line?: number | null; into?: string | nu
                 <div class="jumpPanel" ref={panel}>
                   {nearby}
                   {nearby && <hr />}
-                  {Object.entries(i === 0 ? installation : destinations(withLine(product!.href, { v: line }))).map(([title, url]) => (
+                  {Object.entries(i === 0 ? installation : product ? destinations(withLine(product.href, { v: line })) : profileLinks).map(([title, url]) => (
                     <a key={url} href={url} onClick={() => show(null)}>
                       {title}
                     </a>
@@ -198,6 +202,40 @@ function Crumbs(props: { parts: Part[]; line?: number | null; into?: string | nu
   );
 }
 
+/** Reconnecting refreshes records, but a tab keeps the code it loaded.
+ * Check the actual browser bundle, since local builds can share a version.
+ * Keep the current tab intact for unsent drafts and in-flight transfers. */
+function InterfaceUpdate() {
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    const entry = (doc: Document) => doc.querySelector('script[type="module"][src^="/assets/"]')?.getAttribute("src");
+    const loaded = entry(document);
+    if (!loaded) return;
+    let request: AbortController | undefined;
+    let disconnected = false;
+    const stop = hearLive(on => {
+      if (!on) {
+        disconnected = true;
+        request?.abort();
+      } else if (disconnected) {
+        disconnected = false;
+        request = new AbortController();
+        const { signal } = request;
+        void fetch("/", { cache: "no-store", redirect: "error", signal }).then(async response => {
+          if (!response.ok) return;
+          const next = entry(new DOMParser().parseFromString(await response.text(), "text/html"));
+          if (next && !signal.aborted) setChanged(next !== loaded);
+        }).catch(() => { /* A reconnect or sign-in can interrupt the check. */ });
+      }
+    });
+    return () => { stop(); request?.abort(); };
+  }, []);
+  return changed ? <span role="status" class="interfaceUpdate">
+    <a href={window.location.href} target="_blank" rel="noopener"
+      title="Open this page in a new tab. Your drafts stay in this tab.">Open updated Provost ↗</a>
+  </span> : null;
+}
+
 /** Global controls live under Products. The top bar otherwise contains status and the Agent toggle. */
 export function TopBar(props: {
   frame: Frame | null;
@@ -225,6 +263,7 @@ export function TopBar(props: {
         </span>
       )}
       <span class="right">
+        {frame && <InterfaceUpdate />}
         {frame?.stand_in === true && (
           <span
             class="standin"

@@ -304,6 +304,11 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
     let halted = call.flag("halted");
     // The coding agent its sessions run on, where he names one as he makes it: the study starts before
     // Configure can be reached. Checked before anything is made.
+    let default = if ["agent_profile", "agent", "agent_command", "agent_model"].iter().any(|field| call.input.contains_key(*field)) {
+        None
+    } else {
+        Some(front.installation_agent()?).filter(|agent| agent.profile.is_some())
+    };
     let (agent, agent_command, agent_model) = if let Some(id) = call.text("agent_profile") {
         if let Some(field) = ["agent", "agent_command", "agent_model", "billing"].into_iter().find(|field| call.input.contains_key(*field)) {
             return Err(Refusal::invalid(field, format!("Choose an Agent profile or supply \"{field}\" separately.")));
@@ -311,6 +316,8 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
         let profile = super::agents::profile(front, id)?;
         let selected = super::agents::resolve(front, &profile)?;
         (Some(selected.tool.name.to_owned()), Some(selected.program), selected.model)
+    } else if let Some(selected) = &default {
+        (Some(selected.tool.name.to_owned()), Some(selected.program.clone()), selected.model.clone())
     } else {
         let agent = call.text("agent").map(str::trim).filter(|agent| !agent.is_empty());
         if let Some(agent) = agent {
@@ -571,7 +578,7 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
     answer["record"] = json!(store.record_state());
     front.note_said(&id, &mut store);
     front.hold(&id, store);
-    if let Some(profile) = call.text("agent_profile") {
+    if let Some(profile) = call.text("agent_profile").or_else(|| default.as_ref()?.profile.as_deref()) {
         front.own().select_profile(&id, profile)?;
     }
     answer["bring"] = front.read(&id, |store| {

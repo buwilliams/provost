@@ -80,3 +80,39 @@ fn home_conversations_answer_questions_and_keep_the_owner_in_charge_of_start_and
     assert!(world.front.product_ids().is_empty());
     assert_eq!(world.owner("say", json!({"home":{"scope":"products"},"text":"Hi","product":"lantern"})).unwrap_err().code, Code::NotAllowed);
 }
+
+#[test]
+fn a_saved_default_routes_chat_drafts_and_source_work_through_one_selected_tool_and_model() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    if std::process::Command::new("python3").arg("--version").output().is_err() { return; }
+    let mut world = world();
+    world.go_rows(&[CLAUDE, CODEX], fake_agent().to_str().unwrap());
+    // Log flags only, inside this test's temporary directory. Every invocation uses the stand-in.
+    let bin = tempfile::tempdir().unwrap();
+    let chosen = bin.path().join("codex");
+    let calls = bin.path().join("calls");
+    symlink(fake_agent(), bin.path().join("stand-in")).unwrap();
+    std::fs::write(&chosen, r#"#!/bin/sh
+printf '%s\n' "$*" >> "${0%/*}/calls"
+exec "${0%/*}/stand-in" "$@"
+"#).unwrap();
+    std::fs::set_permissions(&chosen, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let saved = world.owner("agent save", json!({"name":"Daily","command":format!("\"{}\" -m tidy", chosen.display())})).unwrap();
+    world.owner("agent default", json!({"id":saved["profile"]["id"]})).unwrap();
+    assert!(!calls.exists(), "choosing the default must not launch it");
+    let talk = || world.owner("say", json!({"text":"What can I do?", "home":{"scope":"products"}})).unwrap();
+    assert!(talk()["message"].is_string());
+    assert_eq!(world.owner("agent draft", json!({"words":"Make a Codex profile"})).unwrap()["profile"]["name"], "Quick");
+    let added = world.owner("source", json!({"action":"add", "text":"Find a book"})).unwrap();
+    world.owner("source", json!({"action":"organize", "ids":[added["source"]["id"]]})).unwrap();
+    let snapshot = world.front.installation_agent().unwrap();
+    world.owner("agent default", json!({"reset":true})).unwrap();
+    // A Source job retains the agent selected at the start, even across a concurrent reset.
+    let prompt = "Organize Provost Sources for the owner.\n{\"product\":null,\"material\":[{\"id\":\"SRC-fake\"}]}";
+    world.front.runner().unwrap().source_turn(&snapshot, prompt, &[]).unwrap();
+    assert!(talk()["message"].is_string());
+    let logged = std::fs::read_to_string(calls).unwrap();
+    assert_eq!(logged.lines().count(), 4);
+    assert!(logged.lines().all(|line| line.starts_with("exec --model tidy ")), "{logged}");
+    assert!(world.front.product_ids().is_empty());
+}

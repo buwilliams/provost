@@ -20,6 +20,8 @@ pub enum Kept {
 pub struct Level {
     /// One of the HUD's addresses: the page the screen is of.
     pub address: String,
+    /// A frame screen can have its own URL while keeping its page's editor alive.
+    pub href: Option<String>,
     /// The screen of that page ("" is the page's own menu).
     pub sub: String,
     /// Its name on line 1, as it was last drawn.
@@ -69,6 +71,12 @@ impl Stack {
     /// The level under the top one: where Esc goes. None on the first screen.
     pub fn below(&self) -> Option<&Level> {
         self.levels.len().checked_sub(2).map(|at| &self.levels[at])
+    }
+
+    /// Find the page that opened a conversation, through its list and any exchange.
+    pub fn beneath(&self, prefix: &str) -> Option<&Level> {
+        self.levels.iter().rev().take_while(|level| level.address == self.top().address)
+            .find(|level| !level.sub.starts_with(prefix))
     }
 
     /// Opens a screen: a new level; or, where that screen is already on the way, the way cut back to it.

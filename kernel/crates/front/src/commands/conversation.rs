@@ -3,7 +3,7 @@
 //! what needs him open, or only what came from outside.
 
 use crate::frame::{Frame, Seen, ThingLink};
-use crate::list::{opt, CommandKind, CommandSpec, FieldType, Who, LINE, PRODUCT};
+use crate::list::{opt, CommandKind, CommandSpec, FieldType, Who, LINE};
 use crate::path::{Call, Front};
 use crate::refusal::Refusal;
 use crate::words::{self, SayRow};
@@ -18,12 +18,14 @@ inventory::submit! {
         kind: CommandKind::Reads,
         built: true,
         fields: &[
-            PRODUCT,
+            opt("product", FieldType::Id, "the Product's id, required unless reading an installation conversation"),
+            opt("home", FieldType::Text, "owner only, the installation conversation for products or profiles"),
+            opt("run", FieldType::Id, "one installation Run in the selected home conversation"),
             opt("thing", FieldType::Id, "only the words whose level or place is this thing"),
             opt("ask", FieldType::Id, "only the words said with this row of what needs him open"),
             LINE,
             opt("outside", FieldType::Bool, "only what came from outside the work"),
-            opt("before", FieldType::Number, "only words before this number: 12 for those before SAY-12"),
+            opt("before", FieldType::Number, "the number of the first SAY or home RUN to exclude, returning earlier messages"),
             opt("limit", FieldType::Number, "how many, 1 to 100; 30 with none"),
         ],
         about: "The conversation: his words with Provost's replies, at a thing or for the whole line.",
@@ -46,6 +48,12 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     let limit = call.whole("limit").unwrap_or(LIMIT);
     if !(1..=LIMIT_MAX).contains(&limit) {
         return Err(Refusal::invalid("limit", format!("a limit is 1 to {LIMIT_MAX}")));
+    }
+    if let Some(scope) = call.text("home") {
+        return super::home::read(front, call, scope, limit);
+    }
+    if call.text("run").is_some() {
+        return Err(Refusal::invalid("run", "Choose a home conversation for this Run."));
     }
     let before = match call.whole("before") {
         Some(before) if before < 1 => return Err(Refusal::invalid("before", "words are numbered from 1")),

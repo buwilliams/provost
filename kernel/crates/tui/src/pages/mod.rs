@@ -277,13 +277,13 @@ pub trait Page {
 /// The page of an address.
 pub fn page_for(place: &Place) -> Box<dyn Page> {
     if place.name == RouteName::Product && place.q("tab") == Some("sources") {
-        return if place.q("sources") == Some("docs") { configure::page(place) } else { sources::page() };
+        return if place.q("sources") == Some("docs") && place.q("doc").is_some() { configure::page(place) } else { sources::page() };
     }
     if place.q("sources").is_some() && matches!(place.name, RouteName::Products | RouteName::Product | RouteName::Outcome | RouteName::Release | RouteName::Feature | RouteName::Task) {
         return sources::page();
     }
     match place.name {
-        RouteName::Products => products::page(place),
+        RouteName::Products | RouteName::AgentRuns => products::page(place),
         RouteName::Product => product::page(place),
         RouteName::Outcome => outcome::page(place),
         RouteName::Release => release::page(place),
@@ -299,7 +299,8 @@ pub fn page_for(place: &Place) -> Box<dyn Page> {
         RouteName::Report => report::page(place),
         RouteName::History => history::page(place),
         RouteName::Tokens => tokens::page(place),
-        RouteName::Agents => agents::page(place),
+        RouteName::Agents | RouteName::ProfileRuns => agents::page(place),
+        RouteName::Uploads => sources::page(),
         RouteName::EmergencyStop => emergency_stop::page(place),
         RouteName::Run => run::page(place),
         RouteName::Leaving => leaving::page(place),

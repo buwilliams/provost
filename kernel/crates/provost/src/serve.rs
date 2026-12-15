@@ -145,6 +145,8 @@ async fn serve(front: Arc<Front>, hud: Option<PathBuf>, for_terminal: bool) -> R
     // run calls back at once; its loop has a thread of its own.
     let runner = Runner::new(front.clone(), adaptor::TABLE, &settings.agent, Tuning::default(), say);
     front.set_runner(runner.clone());
+    front.start_home_worker().map_err(|error| format!("the chat worker could not start: {error}"))?;
+    front.start_source_worker().map_err(|error| format!("the upload worker could not start: {error}"))?;
     let runs = {
         let runner = runner.clone();
         std::thread::Builder::new().name("runner".to_owned()).spawn(move || runner.run()).map_err(|error| format!("the runner could not be started: {error}"))?
@@ -185,8 +187,10 @@ async fn serve(front: Arc<Front>, hud: Option<PathBuf>, for_terminal: bool) -> R
         say("stopped at once; changes not yet pushed are pushed at the next start");
         std::process::exit(1);
     });
-    // The runs' processes are ended first, and no fact is written: each run
-    // is resumed by its session at the next start.
+    // Stop taking upload jobs before draining the runner. A Source proposal
+    // interrupted here can be retried explicitly from the saved originals.
+    front.stop_home_worker();
+    front.stop_source_worker();
     runner.stop();
     match tokio::task::spawn_blocking(move || runs.join()).await {
         Ok(Ok(())) => {}

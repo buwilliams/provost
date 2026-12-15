@@ -38,10 +38,17 @@ describe("breadcrumb navigation", () => {
     arrow("Products").click();
     await tick();
     expect(arrow("Products").getAttribute("aria-expanded")).toBe("true");
-    expect(links()).toEqual(["/", "/#new", "/#bring", "/agents", "/machines", "/tokens", "/emergency-stop", "https://github.com/buwilliams/provost#readme"]);
+    expect(links()).toEqual(["/", "/#new", "/#bring", "/agent-runs", "/uploads", "/agents", "/machines", "/tokens", "/emergency-stop", "https://github.com/buwilliams/provost#readme"]);
     expect(panel()?.querySelector("hr")).toBeNull();
     expect(panel()?.querySelector('a[target="_blank"][rel="noopener"]')).not.toBeNull();
     expect(panel()?.querySelector('form[method="post"][action="/signout"] button[type="submit"]')?.textContent).toBe("Sign out");
+  });
+
+  it("opens the separate Agent profiles history from its own breadcrumb", async () => {
+    draw(frame([PRODUCTS]), "/agents");
+    arrow("Agent profiles").click();
+    await tick();
+    expect(links()).toEqual(["/agents", "/agents/runs"]);
   });
 
   it("only lists the Product's destinations under its name", async () => {

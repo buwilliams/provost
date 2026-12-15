@@ -155,6 +155,16 @@ pub(crate) struct ProfileCommand {
     pub model: Option<String>,
 }
 
+/// Resolved for a single installation request. Only the display name and
+/// profile ID belong in status messages.
+pub struct InstallationAgent {
+    pub name: String,
+    pub profile: Option<String>,
+    pub tool: Tool,
+    pub program: String,
+    pub model: Option<String>,
+}
+
 /// The initial profile for each tool uses this home's configured executable.
 /// A stand-in belongs to the trial, not to the list of real tools.
 pub(crate) fn initial_profiles(settings: &crate::Settings) -> impl Iterator<Item = provost_store::own::AgentProfile> + '_ {

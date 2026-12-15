@@ -1,9 +1,9 @@
-import { Sources } from "../parts/Sources";
 import { useContext, useState, useEffect } from "preact/hooks";
 import { change, read } from "../api";
-import type { GeneralTask, Made, PlaceAt, ProductsRow, ShutRow } from "../api";
+import type { Made, PlaceAt, ProductsRow, ShutRow } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
 import { Creations } from "../frame/Drafts";
+import { proposalHref, UploadContext, type UploadJob } from "../frame/Uploads";
 import { needsCount } from "../format";
 import { Mark, WORK, markOf } from "../frame/Mark";
 import { Figures } from "../parts/Figures";
@@ -46,43 +46,9 @@ export function loudWords(row: ProductsRow): string[] {
   return said;
 }
 
-function General({ rows, again }: { rows: GeneralTask[]; again: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [words, setWords] = useState("");
-  const [assignee, setAssignee] = useState("user");
-  const [error, setError] = useState("");
-  const mine = rows.filter(row => row.assignee === "user" && row.finished_ms === null).length;
-  async function send(body: object) {
-    setBusy(true);
-    setError("");
-    try {
-      await change("general", body);
-      if ("words" in body) setWords("");
-      again();
-    } catch (e) { setError(String(e)); }
-    finally { setBusy(false); }
-  }
-  return <details class="generalTasks">
-    <summary>General Tasks{mine > 0 && <strong> · Needs you ({mine})</strong>}</summary>
-    <form class="tools" onSubmit={e => { e.preventDefault(); void send({action:"add", words, assignee}); }}>
-      <input class="in" aria-label="General Task" placeholder="Work outside any Product" value={words} maxLength={2000} onInput={e => setWords(e.currentTarget.value)} />
-      <select class="in" aria-label="Assignee" value={assignee} onChange={e => setAssignee(e.currentTarget.value)}>
-        <option value="user">You</option><option value="agent">Agent advice</option>
-      </select>
-      <button class="btn sm" disabled={busy || !words.trim()}>Add Task</button>
-    </form>
-    {error && <p class="err" role="alert">{error}</p>}
-    {rows.map(r => <article key={r.id}>
-      <strong>GEN-{r.id} · {r.assignee === "user" ? "You" : "Agent"}</strong> {r.action}{" "}
-      {r.finished_ms !== null ? <p>{r.result}</p> : <button class="btn sm" disabled={busy}
-        onClick={() => send({action:r.assignee === "user" ? "finish" : "consult", number:r.id})}>
-        {r.assignee === "user" ? "Mark finished" : "Ask Agent (uses credits)"}
-      </button>}
-    </article>)}
-  </details>;
-}
+type Review = UploadJob["plans"][number];
 
-function Row({ row, zone }: { row: ProductsRow; zone: string }) {
+function Row({ row, zone, reviews }: { row: ProductsRow; zone: string; reviews: Review[] }) {
   const needs = row.banner.needs;
   const total = needsCount(needs);
   const runs = tabHref(row.href, "runs", "product") + "#" + WORK;
@@ -115,11 +81,12 @@ function Row({ row, zone }: { row: ProductsRow; zone: string }) {
         <div>{needs.holding ? needs.holding + " holding up work" : needs.to_vet ? "1 to confirm" : needs.actions?.length ? needs.actions.length + " to review" : needs.open ? "Can wait" : "Nothing pending"}</div>
         {total > 0 && <p>Review →</p>}
       </a>
-      {(mark || update || bring) && (
+      {(mark || update || bring || reviews.length > 0) && (
         <div class="update">
           <Mark banner={row.banner} zone={zone} />
           {update && <a href={runs}>{update}</a>}
           <BringLine bring={bring} />
+          {reviews.map(plan => <a key={plan.id} href={proposalHref(plan)}>Review proposed changes →</a>)}
         </div>
       )}
     </article>
@@ -195,6 +162,11 @@ function ShutRowView(props: { row: ShutRow; again: () => void }) {
 
 function View(props: PageProps<Glance>) {
   const page = props.data.page;
+  const batches = useContext(UploadContext)?.rows.filter(job => !job.product) ?? [];
+  const reviews = batches.flatMap(job => job.plans.filter(plan => plan.status === "proposed"));
+  const proposals = reviews.filter(plan => !plan.product);
+  const remaining = batches.filter(job => job.state === "unassigned")
+    .reduce((count, job) => count + (job.unassigned?.length ?? job.ids.length), 0);
   const drafts = useContext(Creations);
   const [form, setForm] = useState<"new" | "in" | null>(() => {
     if (location.hash === "#new" || location.hash === "#bring") return location.hash === "#new" ? "new" : "in";
@@ -231,8 +203,7 @@ function View(props: PageProps<Glance>) {
           </button>
         </div>
       </div>
-      <General rows={page.general ?? []} again={props.again} />
-      {!form && total === 0 && <p class="lede">Approved Products will appear here. You can also create one by hand or bring in an existing Product.</p>}
+      {!form && total === 0 && !proposals.length && !remaining && <p class="lede">Approved Products will appear here. You can also create one by hand or bring in an existing Product.</p>}
       {form === "new" && <NewProduct profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
       {form === "in" && <BringIn profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
       {made !== null && (
@@ -243,28 +214,40 @@ function View(props: PageProps<Glance>) {
           </a>
         </p>
       )}
-      <div class="rows">
+      <div class="rows productList">
         {page.products.slice(start, start + 25).map((row) => (
-          <Row key={row.id} row={row} zone={props.data.frame.zone} />
+          <Row key={row.id} row={row} zone={props.data.frame.zone} reviews={reviews.filter(plan => plan.product === row.id)} />
         ))}
         {page.shut.slice(Math.max(0, start - page.products.length), Math.max(0, start + 25 - page.products.length)).map((row) => (
           <ShutRowView key={row.id} row={row} again={props.again} />
         ))}
+        {total > 25 && (
+          <div class="turn">
+            <button class="btn" disabled={!start} onClick={() => setOffset(start - 25)}>
+              Previous
+            </button>
+            <span>
+              {start + 1}–{Math.min(total, start + 25)} of {total}
+            </span>
+            <button class="btn" disabled={start + 25 >= total} onClick={() => setOffset(start + 25)}>
+              Next
+            </button>
+          </div>
+        )}
+        {proposals.map(plan => (
+          <article class="requestSummary" key={plan.id}>
+            <div>
+              <h2>{plan.name}</h2>
+              Proposed new Product{plan.ids?.length ? " · " + plan.ids.length + (plan.ids.length === 1 ? " Source" : " Sources") : ""}
+            </div>
+            <a class="btn" href={proposalHref(plan)}>Review proposal</a>
+          </article>
+        ))}
+        {remaining > 0 && <p class="fine">
+          {remaining === 1 ? "One Source needs" : remaining + " Sources need"} a Product.{" "}
+          <a class="go" href="/uploads">Give the Agent more context in Uploads</a>
+        </p>}
       </div>
-      {total > 25 && (
-        <div class="turn">
-          <button class="btn" disabled={!start} onClick={() => setOffset(start - 25)}>
-            Previous
-          </button>
-          <span>
-            {start + 1}–{Math.min(total, start + 25)} of {total}
-          </span>
-          <button class="btn" disabled={start + 25 >= total} onClick={() => setOffset(start + 25)}>
-            Next
-          </button>
-        </div>
-      )}
-      <Sources {...props} />
     </>
   );
 }

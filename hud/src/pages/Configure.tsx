@@ -5,7 +5,7 @@ import { useContext, useEffect, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { ChangeBody, Configure, FeatureRow, Id, ReleaseRow, StandingBody, StandingRow } from "../api";
 import { useTellOpenRow } from "../frame/about";
-import { ProfileEditor } from "../frame/Drafts";
+import { ProfileEditor, useSourceDropHold } from "../frame/Drafts";
 import { ProfilePicker } from "../parts/ProfilePicker";
 import { go, isRecordTab, pageUnder, productTab, replace, withLine } from "../router";
 import type { PageDef, PageProps } from "../frame/page";
@@ -141,6 +141,7 @@ function ReleaseBoxes(props: { product: string; line: number | null; row: Releas
   const [starts, setStarts] = useState(row.starts ?? "");
   const [due, setDue] = useState(row.due ?? "");
   const [cap, setCap] = useState(capWas);
+  useSourceDropHold(starts !== (row.starts ?? "") || due !== (row.due ?? "") || cap !== capWas);
 
   async function save(): Promise<void> {
     const dates: { starts?: string; due?: string; clear?: string[] } = {};
@@ -454,6 +455,7 @@ function RecordEditor({ data, acts, line, row, detail, list }: {
   const [preview, setPreview] = useState<string | null>(null);
   // A live update must neither erase a draft nor let it overwrite a newer record.
   const stale = row.rev !== revision;
+  useSourceDropHold(name !== row.name || !!words || !!(row.feature && moveOf(row.feature, outcome, release)));
 
   function reload() {
     acts.say(null);

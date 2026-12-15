@@ -53,6 +53,7 @@ pub mod tools;
 pub mod who;
 pub mod window;
 pub mod words;
+mod workers;
 mod workspace;
 
 pub use days::ZoneDays;
@@ -66,6 +67,7 @@ pub use package::AgentPackage;
 pub use commands::machines::MACHINE_ASK;
 pub use runs::{machine_state, MachineState, ENDED_AFTER_REPORT};
 pub use settings::{Settings, SettingsError};
+pub use tools::InstallationAgent;
 pub use who::{SetupTrouble, SignInTrouble, SESSION_COOKIE, SESSION_LASTS_MS};
 
 /// The model and the store, for the kernel's own parts (the clock, the

@@ -247,8 +247,8 @@ Settings, each from the environment or `<home>/settings.json`: `PROVOST_HOME` (d
 `PROVOST_UPDATE` (`on`; `off`: a released program does not look for a newer release when the daemon starts. One built from source never looks), `PROVOST_RELEASES` (where releases are asked for, in place of the public repository's: for proving the update against a stand-in release),
 `PROVOST_TZ` (with none: this machine's own zone, from `/etc/timezone` or where `/etc/localtime` leads; UTC if neither names one),
 `PROVOST_BILLING` (`metered` or `subscription` for new Products, see [payment and retries](../RUNBOOK.md#how-you-pay)),
-`PROVOST_PUSH_SECONDS` (10), `PROVOST_UNPUSHED_MAX` (1000), `PROVOST_AGENT` (the program the adaptor's row
-`claude` starts; `claude`),
+`PROVOST_PUSH_SECONDS` (10), `PROVOST_UNPUSHED_MAX` (1000), `PROVOST_AGENT` (configured program, initially
+`claude`, with the environment taking precedence over the [saved system default](#agent-profiles)),
 `PROVOST_STARTS_PER_MINUTE` (none), `PROVOST_DEV_SECONDS` (60: how often a registered
 DEV is asked which commit it serves), `PROVOST_DEV_COST_MINUTES` (60: how often a variation's DEV that is up is
 costed), `PROVOST_LOCK_KEY` (the key his secrets are locked with, at least 16
@@ -268,7 +268,7 @@ disk, the minutes after which it is lost) are not settings: they are rows, chang
 
 ## Sources
 
-Sign in with `provost tui` to use the owner CLI. `provost source --path FILE` saves the original in 2 MiB chunks, then automatically asks the default Agent to organize it. **This can use credits.** Each file can be up to 1 GiB. Add `--text` for guidance or `--product`, `--thing` and `--line` for existing work. The reply includes the saved `source`, a `message` and any proposed `plans`. If organizing fails, the error includes the saved Source ID so you can try again without uploading the file.
+Sign in with `provost tui` to use the owner CLI. `provost source --path FILE` saves the original in 2 MiB chunks, then automatically asks the default Agent to organize it. **This can use credits.** Each file can be up to 1 GiB. Add `--text` for guidance or `--product`, `--thing` and `--line` for existing work. Add `--background true` to get a saved `source` and a `job` immediately after transfer. Follow it with `provost sources --jobs true`. By default the command waits and returns the saved `source`, a `message` and any proposed `plans`. If organizing fails, the error includes the saved Source ID so you can try again without uploading the file.
 
 ```sh
 provost source --path ./walkthrough.mp4 --text 'A new reader should be able to share a book in under a minute.'
@@ -287,15 +287,25 @@ provost source --action organize --ids '["SRC-…","SRC-…"]'
 provost source --action organize --ids '["SRC-…","SRC-…"]' --plan PLN-… --text 'Only plan sharing by link.'
 ```
 
-The signed owner API uses `GET /api/sources` and `POST /api/source` with an `Idempotency-Key` header on changes. Use `provost source --help` for fields. For example, to add a note before making any Product send `{"action":"add","text":"Readers need to share a book."}`. To upload bytes send `action=upload`, a filename in `name`, total byte `size`, byte `offset` starting at zero and standard base64 `data`. Until the final response includes `source`, send the returned `upload` and `offset` with the next chunk. Retries reuse the same key. A caller supplies no server path. `GET /api/source/file?id=SRC-…` streams one original to the owner and supports byte ranges.
+The signed owner API uses `GET /api/sources` and `POST /api/source` with an `Idempotency-Key` header on changes. Use `provost source --help` for fields. For example, to add a note before making any Product send `{"action":"add","text":"Readers need to share a book."}`. To upload bytes send `action=upload`, a filename in `name`, total byte `size`, byte `offset` starting at zero and standard base64 `data`. Until the final response includes `source`, send the returned `upload` and `offset` with the next chunk. Give each chunk a new key and reuse it when repeating that chunk. A caller supplies no server path. `GET /api/source/file?id=SRC-…` streams one original to the owner and supports byte ranges.
+
+For background organization, include the same client-generated `job` (`JOB-` followed by 32 hexadecimal digits), `total` (1–40 files) and work context on every upload request. Set `part` to the file’s zero-based index. The last chunk of the last file saves the receipt and queues the batch together. To queue previously saved Sources, send `{"action":"organize","background":true,"ids":["SRC-…"]}`. Use `GET /api/sources?unassigned=true` to find material awaiting a Product.
+
+Read `GET /api/sources?jobs=true` or run `provost sources --jobs` to see progress, errors and IDs for saved Sources and proposals. Once queued, a batch continues after the browser closes. On restart, the daemon resumes queued batches and marks interrupted reading or organization as failed to avoid repeating a billable turn. A transfer idle for five minutes appears interrupted. Send `{"action":"retry","job":"JOB-…"}` to organize the files already saved with the current system default. Upload any unfinished files again. Use `dismiss_job` to remove the status while keeping Sources and proposals.
 
 Saving keeps original bytes in `own/sources/` and readings, metadata, proposals and receipts in the installation database. Organizing runs the default agent on selected material and a bounded description of existing work. This can use credits. The owner can revise or dismiss a proposal. Applying it records the work and approved citations on the selected line. A direct link carries the owner's attribution without creating work. A Product token cannot access the private library. Runs receive the approved context, including applicable citations on Feature recovery passes. See [local readers](../docs/sources-media.md) and [approval and verification](../RUNBOOK.md#working-with-sources).
 
 ## Agent profiles
 
-The owner manages reusable commands in [Agent profiles](../RUNBOOK.md#agent-profiles). Provost seeds the local list once, even if the owner later deletes every entry. `GET /api/agents` lists the profiles. `POST /api/agent/save` takes `name` and `command`, plus the profile ID for an edit. `POST /api/agent/delete` takes its ID.
+The owner manages reusable commands in [Agent profiles](../RUNBOOK.md#agent-profiles). Provost seeds the local list once, even if the owner later deletes every entry. `GET /api/agents` lists the profiles and `default_agent`. `POST /api/agent/save` takes `name` and `command`, plus the profile ID for an edit. `POST /api/agent/delete` takes its ID.
 
-Before selecting a Product, the HUD sends `say` with `text` and `home`. The latter contains `scope` (`products` or `profiles`), up to ten recent exchanges in `history`, and an optional selected `profile`. The default agent runs in a temporary directory without a Product token. It answers with `message` and may propose a `creation` or a validated `profile` for review. The HUD keeps this history in memory. The standalone `agent draft` command remains available for scripts. Only saving writes the profile.
+Use `provost agent default --id PROFILE_ID` or send `{"id":"PROFILE_ID"}` to `POST /api/agent/default`. The saved choice applies to Sources, conversations outside a Product and new Products unless explicitly overridden. Existing Products keep their settings. Use `provost agent default --reset` or `{"reset":true}` to return to the configured program. Choose another default or reset before deleting the selected profile.
+
+The default agent works in the Provost workspace without a Product token when no Product is selected. It may propose a `creation` or a validated `profile` for review. Only saving writes the profile. Source proposals and the standalone `agent draft` command run in temporary directories.
+
+When `frame.home_runs` is true, the signed-in owner can send `{"text":"What can I do?","home":{"scope":"products","queue":true}}` to `POST /api/say`. Use the same idempotency key to retry a lost receipt. The response contains a saved `turn` with a local Run number. Use `scope: "profiles"` with an optional selected `profile` to discuss Agent profiles.
+
+Read `GET /api/conversation?home=products` or `?home=profiles` for `turns` and `more`. Add `&before=31&limit=30` for an older page or `&run=RUN-31` for one Run. The owner’s local database (`own/own.db`) keeps the two histories separate from Product records. The read shows the attachment name and omits its contents. States are `queued`, `working`, `answered` and `failed`. A single worker takes messages in order and supplies up to ten earlier successful exchanges from that scope. Restarting resumes queued messages and marks an interrupted Run failed to avoid repeating work. Older clients that omit `queue` still supply their own recent history and wait for a synchronous reply.
 
 The owner’s `configure` returns `profiles` and the matching `agent_profile` ID, or null if the current settings have no match. Both `make` and `change` accept `agent_profile` and copy the tool, executable and optional model. A profile with no model clears any previous model. Local profile names and IDs stay out of the Product record. Agent tokens cannot select a profile or read the owner’s list. Billing defaults apply at creation. Switching profiles preserves billing unless the owner also changes it. Restores keep their recorded settings.
 

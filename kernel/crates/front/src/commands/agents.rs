@@ -6,6 +6,7 @@ use crate::frame::frame_of_all;
 use crate::list::{opt, req, CommandKind, CommandSpec, FieldType, Who};
 use crate::path::{Call, Front};
 use crate::refusal::{Code, Refusal};
+use crate::tools::InstallationAgent;
 use provost_store::own::AgentProfile;
 use serde_json::{json, Value};
 
@@ -49,13 +50,86 @@ inventory::submit! {
     }
 }
 
+inventory::submit! {
+    CommandSpec {
+        name: "agent default",
+        who: Who::Owner,
+        kind: CommandKind::Changes,
+        built: true,
+        fields: &[
+            opt("id", FieldType::Id, "the saved profile to use as the system default"),
+            opt("reset", FieldType::Bool, "return to the configured agent"),
+        ],
+        about: "Choose the default for Provost Agent, Sources and new Products. Existing Products keep their settings.",
+        run: change,
+    }
+}
+
+fn overridden(front: &Front) -> bool {
+    let settings = front.settings();
+    settings.agent_override && !settings.stand_in
+}
+
+impl Front {
+    /// Resolve at the start of each request. Never use this to reassign an
+    /// existing Product or a session that is already running.
+    pub fn installation_agent(&self) -> Result<InstallationAgent, Refusal> {
+        let settings = self.settings();
+        if !overridden(self) {
+            let own = self.own();
+            if let Some(id) = own.default_profile()? {
+                let profile = own.agent_profile(&id)?.ok_or_else(|| Refusal::not_found("Default Agent profile"))?;
+                let selected = resolve(self, &profile)?;
+                return Ok(InstallationAgent {
+                    profile: Some(id), name: profile.name, tool: selected.tool, program: selected.program, model: selected.model,
+                });
+            }
+        }
+        let tool = settings.tools[0];
+        Ok(InstallationAgent {
+            profile: None, name: tool.shown.to_owned(), tool, program: settings.agent.clone(), model: None,
+        })
+    }
+}
+
 fn list(front: &Front, _: &Call) -> Result<Value, Refusal> {
-    let profiles = front.own().agent_profiles()?;
-    Ok(json!({ "frame": frame_of_all(front), "profiles": profiles }))
+    let own = front.own();
+    let profiles = own.agent_profiles()?;
+    let id = own.default_profile()?;
+    drop(own);
+    // Keep this page accessible even if a saved wrapper has since become invalid.
+    let override_active = overridden(front);
+    let configured = front.settings().tools[0].shown;
+    let saved = profiles.iter().find(|row| Some(&row.id) == id.as_ref());
+    let name = saved.filter(|_| !override_active).map_or(configured, |row| row.name.as_str());
+    Ok(json!({
+        "frame": frame_of_all(front), "profiles": profiles,
+        "default_agent": {"id": id, "name": name, "configured": configured, "overridden": override_active}
+    }))
+}
+
+/// Both Product creation forms start with the first profile.
+pub(super) fn for_creation(front: &Front) -> Result<Vec<AgentProfile>, Refusal> {
+    let own = front.own();
+    let mut profiles = own.agent_profiles()?;
+    let pinned = if overridden(front) { None } else { own.default_profile()? };
+    drop(own);
+    // A home may have been seeded by a different executable on a previous start.
+    let settings = front.settings();
+    let preferred = profiles.iter().position(|row| match &pinned {
+        Some(id) => &row.id == id,
+        None => resolve(front, row).is_ok_and(|selected| {
+            selected.tool == settings.tools[0] && selected.program == settings.agent && selected.model.is_none()
+        }),
+    });
+    if let Some(index) = preferred {
+        profiles[..=index].rotate_right(1);
+    }
+    Ok(profiles)
 }
 
 pub(super) fn profile(front: &Front, id: &str) -> Result<AgentProfile, Refusal> {
-    front.own().agent_profiles()?.into_iter().find(|row| row.id == id).ok_or_else(|| Refusal::not_found("Agent profile"))
+    front.own().agent_profile(id)?.ok_or_else(|| Refusal::not_found("Agent profile"))
 }
 
 /// Creation, reassignment and the current selection in Configure must agree.
@@ -85,8 +159,25 @@ fn change(front: &Front, call: &Call) -> Result<Value, Refusal> {
     if let Some(first) = front.home_answer(key) {
         return Ok(first);
     }
-    let answer = if call.spec.kind == CommandKind::Deletes {
+    let answer = if call.spec.name == "agent default" {
+        let id = call.text("id");
+        if id.is_some() == call.flag("reset") {
+            return Err(Refusal::invalid("id", "Choose one saved Agent profile or reset to the configured agent."));
+        }
+        if let Some(id) = id {
+            if overridden(front) {
+                return Err(Refusal::invalid("id", "PROVOST_AGENT sets the system default. Remove that override and restart Provost to choose a profile."));
+            }
+            let profile = own.agent_profile(id)?.ok_or_else(|| Refusal::not_found("Agent profile"))?;
+            resolve(front, &profile)?;
+        }
+        own.set_default_profile(id)?;
+        json!({ "id": id })
+    } else if call.spec.kind == CommandKind::Deletes {
         let id = call.text("id").unwrap_or_default();
+        if own.default_profile()?.as_deref() == Some(id) {
+            return Err(Refusal::invalid("id", "Choose another system default or reset to the configured agent before deleting this profile."));
+        }
         if !own.delete_agent_profile(id)? {
             return Err(Refusal::not_found("Agent profile"));
         }

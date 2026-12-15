@@ -28,7 +28,7 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{mpsc, Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{mpsc, Arc, Condvar, Mutex, MutexGuard, RwLock};
 use std::time::{Duration, Instant};
 
 /// The kind of the one ask raised when the agent tool says it is not signed in.
@@ -241,6 +241,8 @@ pub struct Runner {
     /// What it knows of the runners on other machines, and of the runs handed to them.
     pub(crate) far: Far,
     state: Mutex<State>,
+    // Chat, queued uploads and proposal revisions can each have an Agent child.
+    installation_turns: RwLock<()>,
     poke: Condvar,
     /// The last line said of each trouble, so the same one is said once.
     said: Mutex<HashMap<String, String>>,
@@ -263,7 +265,21 @@ impl Runner {
     pub fn new(front: Arc<Front>, rows: &[Adaptor], program: &str, tuning: Tuning, say: fn(&str)) -> Arc<Runner> {
         let far = Far::new(front.now_ms());
         front.strike_for_place(crate::host::held(rows, &|name| std::env::var(name).ok()));
-        Arc::new(Runner { front, tools: Tools::new(rows, program), tuning, far, state: Mutex::new(State::default()), poke: Condvar::new(), said: Mutex::new(HashMap::new()), say, keys: AtomicU64::new(since_1970_nanos()) })
+        Arc::new(Runner { front, tools: Tools::new(rows, program), tuning, far, state: Mutex::new(State::default()), installation_turns: RwLock::new(()), poke: Condvar::new(), said: Mutex::new(HashMap::new()), say, keys: AtomicU64::new(since_1970_nanos()) })
+    }
+
+    /// A profile change takes effect on the next request. Keep the original
+    /// tools and fallback unchanged for Product sessions.
+    fn installation_tools(&self, agent: &provost_front::InstallationAgent) -> Result<Tools, Refusal> {
+        if agent.profile.is_none() {
+            return Ok(self.tools.clone());
+        }
+        let row = self.tools.row(Some(agent.tool.name)).ok_or_else(|| {
+            Refusal::new(provost_front::Code::RemoteFailed, "The selected system agent is unavailable. Choose another in Agent profiles.")
+        })?;
+        let mut tools = Tools::new(&[*row], &agent.program);
+        tools.model.clone_from(&agent.model);
+        Ok(tools)
     }
 
     /// The agent tool a start of a run is on (items 254 to 256). A session that is resumed is resumed on
@@ -403,6 +419,9 @@ impl Runner {
                         self.trouble(&run, format!("could not record shutdown: {error}"));
                     }
                 }
+                // Serve joins this loop before it exits. Let each installation call
+                // terminate and reap its process group before that join returns.
+                drop(self.installation_turns.write().unwrap_or_else(|poisoned| poisoned.into_inner()));
                 return;
             }
             let now_ms = self.front.now_ms();
@@ -1730,28 +1749,46 @@ impl RunnerPort for Runner {
     }
 
     fn home_chat(&self, prompt: &str) -> Result<String, Refusal> {
+        self.home_chat_with(&self.front.installation_agent()?, prompt)
+    }
+
+    fn home_chat_with(&self, agent: &provost_front::InstallationAgent, prompt: &str) -> Result<String, Refusal> {
+        let _turn = self.installation_turns.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let stopping = || self.front.home_worker_stopping() || self.state().stopping;
         let dir = talk::workspace(self.front.home().work().join("agent")).map_err(Refusal::internal)?;
-        crate::profile::chat(&self.tools, self.front.settings().billing, prompt, &dir)
+        let tools = self.installation_tools(agent)?;
+        crate::profile::chat(&tools, self.front.settings().billing, prompt, &dir, &stopping).map_err(|error| {
+            // Only the adaptor's controlled messages may be kept in local Run history.
+            // Lower-level IO errors and raw process output never get this marker.
+            if error.code == Code::RemoteFailed {
+                error.with(serde_json::json!({"safe_agent_diagnostic": true}))
+            } else {
+                error
+            }
+        })
     }
 
     fn home_turn(&self, prompt: &str) -> Result<String, Refusal> {
-        crate::profile::draft(&self.tools, self.front.settings().billing, prompt)
+        let tools = self.installation_tools(&self.front.installation_agent()?)?;
+        crate::profile::draft(&tools, self.front.settings().billing, prompt)
     }
 
     fn extract_source(&self, path: &Path, name: &str) -> provost_front::SourceExtraction {
         crate::source_media::extract(path, name, self.front.settings().whisper_model.as_deref())
     }
 
-    fn source_images(&self, path: &Path, name: &str) -> Vec<Vec<u8>> {
-        if self.tools.default_row().accepts_source_images() {
+    fn source_images(&self, agent: &provost_front::InstallationAgent, path: &Path, name: &str) -> Vec<Vec<u8>> {
+        if self.installation_tools(agent).is_ok_and(|tools| tools.default_row().accepts_source_images()) {
             crate::source_media::images(path, name)
         } else {
             Vec::new()
         }
     }
 
-    fn source_turn(&self, prompt: &str, images: &[Vec<u8>]) -> Result<String, Refusal> {
-        crate::profile::sources(&self.tools, self.front.settings().billing, prompt, images)
+    fn source_turn(&self, agent: &provost_front::InstallationAgent, prompt: &str, images: &[Vec<u8>]) -> Result<String, Refusal> {
+        let _turn = self.installation_turns.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let stopping = || self.front.source_worker_stopping() || self.state().stopping;
+        crate::profile::sources(&self.installation_tools(agent)?, self.front.settings().billing, prompt, images, &stopping)
     }
 
     fn runner_hello(&self, machine: &MachineOwn, said: serde_json::Value) -> Result<serde_json::Value, Refusal> {
@@ -1766,6 +1803,41 @@ impl RunnerPort for Runner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stopping_sources_ends_the_agent_and_its_child_and_prevents_another_start() {
+        use nix::{fcntl::OFlag, sys::stat::Mode, unistd::mkfifo};
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+        let dir = tempfile::tempdir().unwrap();
+        let program = dir.path().join("agent");
+        // The child keeps the pipe open. EOF proves the whole group stopped.
+        let pipe = program.with_extension("pipe");
+        mkfifo(&pipe, Mode::S_IRUSR | Mode::S_IWUSR).unwrap();
+        let mut reader = std::fs::OpenOptions::new().read(true).custom_flags(OFlag::O_NONBLOCK.bits()).open(&pipe).unwrap();
+        std::fs::write(&program, "#!/bin/sh\n(printf x; exec sleep 10) > \"$0.pipe\" &\nwait\n").unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let settings = provost_front::Settings::in_home(&dir.path().join("home"));
+        let front = Arc::new(Front::open(settings, Arc::new(provost_front::SystemNow)).unwrap());
+        let agent = front.installation_agent().unwrap();
+        let runner = Runner::new(front.clone(), &[crate::adaptor::CLAUDE], program.to_str().unwrap(), Tuning::default(), |_| {});
+        let mut wait_for = |count| {
+            let deadline = Instant::now() + Duration::from_secs(4);
+            while !matches!(reader.read(&mut [0]), Ok(n) if n == count) {
+                assert!(Instant::now() < deadline, "waiting for {count} bytes from the agent's child");
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        };
+        std::thread::scope(|scope| {
+            let turn = scope.spawn(|| runner.source_turn(&agent, "organize", &[]));
+            wait_for(1);
+            front.stop_source_worker();
+            assert!(turn.join().unwrap().unwrap_err().message.contains("stopped"));
+            wait_for(0);
+        });
+        std::fs::remove_file(program).unwrap();
+        assert!(runner.source_turn(&agent, "later", &[]).unwrap_err().message.contains("stopped"));
+    }
 
     #[test]
     fn a_key_in_the_environment_pays_for_another_tool_only_where_the_place_says_keys_pay() {

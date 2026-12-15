@@ -59,6 +59,7 @@
 //! tokens and no dollars, step by step: its reader is `antigravity`, and
 //! its cost an estimate by `rates`, or not known where no rate is held.
 
+mod diagnostics;
 mod sources;
 
 use crate::antigravity::{self, read_antigravity, read_antigravity_error};
@@ -548,6 +549,7 @@ fn claude_mcp_file(origin: &str) -> String {
 pub struct Tools {
     rows: Vec<Adaptor>,
     program: String,
+    pub(crate) model: Option<String>,
 }
 
 impl Tools {
@@ -556,7 +558,7 @@ impl Tools {
         assert!(!rows.is_empty(), "a runner has a row for at least one agent tool");
         let mut rows = rows.to_vec();
         tools::order_for_program(&mut rows, program, |row| row.tool);
-        Tools { rows, program: program.to_owned() }
+        Tools { rows, program: program.to_owned(), model: None }
     }
 
     pub fn rows(&self) -> &[Adaptor] {
@@ -683,7 +685,7 @@ impl Adaptor {
         self.with_model(words, launch.model)
     }
 
-    fn with_model(&self, mut words: Vec<String>, model: Option<&str>) -> Vec<String> {
+    pub(crate) fn with_model(&self, mut words: Vec<String>, model: Option<&str>) -> Vec<String> {
         if let Some(model) = model {
             // Codex takes options after exec/resume and before the session id and prompt.
             let at = if self.tool.name == "codex" {

@@ -642,6 +642,18 @@ const TOOLS = [
 ];
 // Owner-local profiles survive navigation and remain independent of existing Products.
 const profiles = TOOLS.map(tool => ({ id: tool.name, name: tool.shown, command: tool.command }));
+let defaultProfile = null;
+function defaultAgent() {
+  const configured = TOOLS[0].shown;
+  const name = defaultProfile ? profileOf(defaultProfile).name : configured;
+  return { id: defaultProfile, name, configured, overridden: false };
+}
+function setDefaultAgent({ id, reset }) {
+  if (!!id === !!reset) throw new Refusal(400, "invalid", "Choose one profile or reset the system default.");
+  defaultProfile = reset ? null : profileOf(id).id;
+  send("products", {});
+  return { id: defaultProfile };
+}
 function profileOf(id) {
   const profile = profiles.find(item => item.id === id);
   if (!profile) throw new Refusal(404, "not_found", "That agent profile is no longer available.");
@@ -653,19 +665,6 @@ function profileSettings(command) {
   const tool = TOOLS.find(item => item.command === program || (program?.startsWith("/") && program.endsWith("/" + item.command)));
   if (!tool) throw new Refusal(400, "invalid", "Use a supported program and an optional model.", { field: "command" });
   return { agent: tool.name, agent_model: model ?? null, agent_command: tool.command === program ? null : program };
-}
-const generalTasks = [];
-function general(body) {
-  if (body.action === "add") {
-    const id = generalTasks.length + 1;
-    generalTasks.unshift({id, action:body.words, assignee:body.assignee, finished_ms:null, result:null});
-    return {number:id};
-  }
-  const row = generalTasks.find(r => r.id === body.number);
-  if (!row) throw new Refusal(404, "not_found", "No such General Task.");
-  row.finished_ms = own.now_ms;
-  row.result = body.action === "consult" ? "Sample advice from the stand-in agent." : "Completed by you.";
-  return {number:row.id};
 }
 
 function saveProfile(body) {
@@ -681,11 +680,26 @@ function saveProfile(body) {
   return { profile };
 }
 function deleteProfile({ id }) {
+  if (id === defaultProfile) throw new Refusal(400, "invalid", "Choose another system default before deleting this profile.");
   profiles.splice(profiles.indexOf(profileOf(id)), 1);
   send("products", {});
   return { deleted: id };
 }
-function homeTurn({ text, home }) {
+// Local chats have their own Run numbers, independent of each Product's Runs.
+const homeRuns = [];
+function homeTurn({ text, home, file_name }) {
+  const answer = homeAnswer(text, home);
+  if (!home.queue) return answer;
+  const turn = {
+    run: "RUN-" + (homeRuns.length + 1), scope: home.scope, state: "answered",
+    text, file: file_name, selection: home.profile, agent: defaultAgent().name,
+    created_ms: own.now_ms, started_ms: own.now_ms, ended_ms: own.now_ms, ...answer,
+  };
+  homeRuns.push(turn);
+  send("products", {});
+  return { turn };
+}
+function homeAnswer(text, home) {
   if (home.scope === "profiles") {
     if (/\?\s*$/.test(text)) return { message: "A profile keeps a name and the command to start your agent. You choose one for each Product." };
     const profile = home.profile ?? {};
@@ -741,7 +755,7 @@ function setAgent(p, body) {
 function frame(p, lower = [], velocityOf = "product", view = p ? mainLine(p) : null) {
   // A newer Provost that is ready is carried on every frame, as the kernel carries it; absent when none is.
   const base = { provost: own.provost, zone: own.zone, now_ms: own.now_ms, line: view?.n ?? 1, ...(updateReady !== null ? { update: updateReady } : {}) };
-  if (!p) return { ...base, in_view: null, change: null, path: [PRODUCTS_CRUMB], banner: null, changed: null, dev: null, agent: null };
+  if (!p) return { ...base, home_runs: true, in_view: null, change: null, path: [PRODUCTS_CRUMB], banner: null, changed: null, dev: null, agent: null };
   const crumbs = [{ stop: "product", id: p.product.id, name: p.product.name, href: hrefOf(p) }, ...lower];
   const path = [PRODUCTS_CRUMB, ...(view.main ? crumbs : inLine(crumbs, view.n))];
   const last = lower[lower.length - 1];
@@ -790,7 +804,8 @@ function glance() {
   });
   const running = rows.reduce((sum, row) => sum + row.running, 0);
   const holding = rows.reduce((sum, row) => sum + row.banner.needs.holding, 0);
-  return { frame: frame(null), stop: "products", page: { profiles, holding, running, products: rows, shut: [], general:generalTasks } };
+  const choices = [...profiles].sort((a, b) => Number(b.id === defaultProfile) - Number(a.id === defaultProfile));
+  return { frame: frame(null), stop: "products", page: { profiles: choices, holding, running, products: rows, shut: [] } };
 }
 
 /** A page of a Product on the line asked for: with a variation in view its rows' addresses carry it; the lines' own are theirs. */
@@ -1266,6 +1281,14 @@ const standingRow = (p, row) => ({ ...row, thing: thingLink(p, row.thing) });
 const sayNumber = (say) => Number(say.id.split("-")[1]);
 
 function conversation(query) {
+  if (query.has("home")) {
+    if (query.has("product")) throw new Refusal(400, "invalid", "Choose one conversation.");
+    const scope = query.get("home"), run = query.get("run");
+    const limit = Number(query.get("limit") ?? 30), before = Number(query.get("before") ?? Infinity);
+    const rows = homeRuns.filter(row => row.scope === scope && (!run || row.run === run) && Number(row.run.slice(4)) < before);
+    if (run && !rows.length) throw new Refusal(404, "not_found", "Run not found.");
+    return { turns: rows.slice(-limit), more: rows.length > limit };
+  }
   const p = productOf(query.get("product"));
   const thing = query.get("thing");
   const ask = query.get("ask");
@@ -1364,6 +1387,7 @@ function answerSay(p, say) {
 }
 
 function say(body, from = "hud") {
+  if (body.home && from === "window") throw new Refusal(403, "not_allowed", "Open Provost to use this conversation.");
   if (body.home) return homeTurn(body);
   const p = productOf(body.product);
   notReadOnly(p);
@@ -1869,11 +1893,11 @@ function tokensRead() {
   return { tokens: own.tokens, lines, setup_links: [] };
 }
 
-const sources = () => ({
+const sources = (query) => query.has("jobs") ? { jobs: [] } : ({
   sources: [], plans: [],
   products: [...products.values()].map(({ product: { id, name } }) => ({ id, name, href: "/p/" + id })),
 });
-const READS = { sources, agents: () => ({ frame: frame(null), profiles }), changed, configure, conversation, place, needs, measures, cost, report, history, "spec/read": specRead, since, tokens: tokensRead, runs, run, machines: machinesRead, leaving };
+const READS = { sources, agents: () => ({ frame: frame(null), profiles, default_agent: defaultAgent() }), changed, configure, conversation, place, needs, measures, cost, report, history, "spec/read": specRead, since, tokens: tokensRead, runs, run, machines: machinesRead, leaving };
 
 // ---- the changes ----
 
@@ -2246,7 +2270,8 @@ function make(body) {
   p.history[0].at_ms = own.now_ms;
   const held = remote !== null && remote.includes("held") && body.take_over !== true;
   const restored = remote !== null && remote.includes("held");
-  if (!restored && body.agent_profile) Object.assign(p.product, profileSettings(profileOf(body.agent_profile).command));
+  const profile = body.agent_profile ?? (body.agent || body.agent_command || body.agent_model ? null : defaultProfile);
+  if (!restored && profile) Object.assign(p.product, profileSettings(profileOf(profile).command));
   p.record = held
     ? { state: "not_holder", pushed_change: 1, pushed_ms: own.now_ms, waiting: 0, waiting_since_ms: null, reason: null, read_only: true, holder: "provost-other" }
     : remote
@@ -2736,7 +2761,7 @@ function promote(body) {
 const CHANGES = {
   "destination/save": saveDestination, "destination/delete": deleteDestination,
   "delivery/automatic": deliveryAutomatic, "delivery/promote": promote,
-  general, "agent/save": saveProfile, "agent/delete": deleteProfile, say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move };
+  "agent/save": saveProfile, "agent/default": setDefaultAgent, "agent/delete": deleteProfile, say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move };
 
 /** For trying the live view by hand: RUN-7 runs one more command, or (end) ends as finished with a made-up cost. */
 function devRun(query) {
@@ -2829,7 +2854,7 @@ function bodyOf(req) {
   });
 }
 
-const HUD_ADDRESS = /^\/($|(agents|emergency-stop|tokens|machines)$|p\/[^/]+($|\/(needs|measures|cost|report|history|leaving|limits|changed|configure|outside|variations|brought)$|\/needs\/ASK-\d+$|\/([ortf]|run)\/[A-Z]+-\d+$))/;
+const HUD_ADDRESS = /^\/($|(agents|emergency-stop|tokens|machines|uploads)$|(agent-runs|agents\/runs)(\/RUN-[1-9]\d*)?$|p\/[^/]+($|\/(needs|measures|cost|report|history|leaving|limits|changed|configure|outside|variations|brought)$|\/needs\/ASK-\d+$|\/([ortf]|run)\/[A-Z]+-\d+$))/;
 
 async function handle(req, res) {
   const url = new URL(req.url, "http://127.0.0.1");

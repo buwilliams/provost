@@ -70,8 +70,6 @@ struct ProductsPage {
     /// Unattended runs at work, over every Product.
     running: u32,
     products: Vec<ProductGlance>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    general: Vec<provost_store::own::GeneralTask>,
     /// Products in the list that are not found on this machine, each with why.
     shut: Vec<Shut>,
 }
@@ -239,7 +237,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             if let Some(field) = ["thing", "f", "compare", "deploy"].into_iter().find(|field| call.input.contains_key(*field)) {
                 return Err(Refusal::invalid(field, format!("\"{field}\" names a thing of a Product; which Product?")));
             }
-            all_products(front, call.caller == crate::Caller::Owner)?
+            all_products(front)?
         }
         Some(product) => {
             let thing = call.text("thing");
@@ -301,7 +299,7 @@ fn see_lines(front: &Front, product: &str, view: u32, thing: Option<&str>) {
     }
 }
 
-fn all_products(front: &Front, owner: bool) -> Result<Place, Refusal> {
+fn all_products(front: &Front) -> Result<Place, Refusal> {
     let mut products = Vec::new();
     // Each Product is read by itself, so the machines are read before any is held.
     let machines = super::machines::machine_rows(front, None)?;
@@ -337,8 +335,8 @@ fn all_products(front: &Front, owner: bool) -> Result<Place, Refusal> {
     let holding = products.iter().map(|product| product.banner.needs.holding).sum();
     let running = products.iter().map(|product| product.running).sum();
     let agents = if front.settings().stand_in { Vec::new() } else { super::configure::choices(front) };
-    let profiles = front.own().agent_profiles()?;
-    Ok(Place { frame: frame_of_all(front), stop: "products", page: Page::Products(ProductsPage { agents, profiles, holding, running, products, general: if owner { front.own().general_tasks()? } else { vec![] }, shut: front.shut() }), compare: None })
+    let profiles = super::agents::for_creation(front)?;
+    Ok(Place { frame: frame_of_all(front), stop: "products", page: Page::Products(ProductsPage { agents, profiles, holding, running, products, shut: front.shut() }), compare: None })
 }
 
 fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, thing: Option<&str>, came_by: Option<&str>, owner: bool) -> Result<Place, Refusal> {

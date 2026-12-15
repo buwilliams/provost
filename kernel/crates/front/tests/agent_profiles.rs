@@ -98,11 +98,17 @@ fn a_trial_uses_its_stand_in_even_when_a_different_profile_is_selected() {
     let fake = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/fake-agent.sh");
     let world = world_with(|settings| {
         settings.stand_in = true;
+        settings.agent_override = true;
         settings.agent = fake.to_owned();
     });
     let first = world.owner("agents", json!({})).unwrap();
     assert_eq!(first["profiles"][0]["command"], "claude");
     world.owner("agent save", json!({"id":"codex", "name":"Codex", "command":"codex --model=gpt-test"})).unwrap();
+    world.owner("agent default", json!({"id":"codex"})).unwrap();
+    let installation = world.front.installation_agent().unwrap();
+    assert_eq!(installation.tool.name, "codex");
+    assert_eq!(installation.program, fake);
+    assert_eq!(installation.model.as_deref(), Some("gpt-test"));
     world.owner("make", json!({"kind":"product", "name":"Trial", "agent_profile":"codex"})).unwrap();
     assert_eq!(world.front.agent_selection("trial").unwrap(), (Some("codex".into()), Some(fake.into()), Some("gpt-test".into())));
 }
@@ -189,4 +195,67 @@ fn profiles_with_the_same_command_keep_the_selected_name_only_in_this_home() {
     assert_eq!(apply(), first);
     assert_eq!(selected(), other);
     assert_eq!(world.count("diary"), count);
+}
+
+#[test]
+fn system_default_follows_the_saved_profile_across_restarts_but_products_keep_their_copy() {
+    let mut world = world();
+    world.owner("make", json!({"kind":"product","name":"Original"})).unwrap();
+    let before = world.json("original", "product", "original");
+    let saved = world.owner("agent save", json!({"name":"Daily", "command":"codex --model tidy"})).unwrap();
+    let id = &saved["profile"]["id"];
+    assert_eq!(world.owner("agent default", json!({})).unwrap_err().code, Code::Invalid);
+    assert_eq!(world.owner("agent default", json!({"id":id, "reset":true})).unwrap_err().code, Code::Invalid);
+    assert_eq!(world.owner("agent default", json!({"id":"missing"})).unwrap_err().code, Code::NotFound);
+    assert_eq!(world.front.installation_agent().unwrap().name, "Claude Code");
+    let key = world.key();
+    let select = || world.front.call(&Caller::Owner, "agent default", json!({"id":id}), Some(key.clone()), None).unwrap();
+    assert_eq!(select(), json!({"id":id}));
+    world.owner("agent default", json!({"id":"claude"})).unwrap();
+    assert_eq!(select(), json!({"id":id}));
+    assert_eq!(world.front.installation_agent().unwrap().profile.as_deref(), Some("claude"));
+    world.owner("agent default", json!({"id":id})).unwrap();
+    let home = world.front.settings().home.clone();
+    drop(world.front);
+    world.front = open(&home, world.clock.clone(), |_| {});
+    let default = world.front.installation_agent().unwrap();
+    assert_eq!((default.name.as_str(), default.tool.name, default.program.as_str(), default.model.as_deref()), ("Daily", "codex", "codex", Some("tidy")));
+    assert_eq!(world.owner("agents", json!({})).unwrap()["default_agent"], json!({
+        "id":id, "name":"Daily", "configured":"Claude Code", "overridden":false
+    }));
+    assert_eq!(world.owner("place", json!({})).unwrap()["page"]["profiles"][0]["id"], *id);
+    assert_eq!(world.owner("agent delete", json!({"id":id})).unwrap_err().code, Code::Invalid);
+    world.owner("make", json!({"kind":"product","name":"New"})).unwrap();
+    world.owner("make", json!({"kind":"product","name":"Explicit","agent_profile":"claude"})).unwrap();
+    assert_eq!(world.front.own().selected_profile("new").unwrap().as_deref(), id.as_str());
+    world.owner("agent save", json!({"id":id,"name":"Daily","command":"agy -m another"})).unwrap();
+    assert_eq!(world.front.installation_agent().unwrap().tool.name, "antigravity");
+    assert_eq!(world.front.agent_selection("new").unwrap(), (Some("codex".into()),Some("codex".into()),Some("tidy".into())));
+    assert_eq!(world.front.agent_set("explicit").unwrap().0.as_deref(), Some("claude"));
+    assert_eq!(world.json("original", "product", "original"), before);
+    world.owner("agent default", json!({"reset":true})).unwrap();
+    world.owner("agent delete", json!({"id":id})).unwrap();
+    assert_eq!(world.front.installation_agent().unwrap().name, "Claude Code");
+    assert!(world.front.installation_agent().unwrap().profile.is_none());
+}
+
+#[test]
+fn environment_override_wins_without_erasing_a_saved_default() {
+    let mut world = world();
+    world.owner("agent default", json!({"id":"codex"})).unwrap();
+    let home = world.front.settings().home.clone();
+    drop(world.front);
+    world.front = open(&home, world.clock.clone(), |settings| {
+        settings.agent_override = true;
+        settings.agent = "/private/configured-wrapper".to_owned();
+    });
+    assert_eq!(world.owner("agents", json!({})).unwrap()["default_agent"], json!({
+        "id":"codex","name":"Claude Code","configured":"Claude Code","overridden":true
+    }));
+    assert_eq!(world.front.installation_agent().unwrap().program, "/private/configured-wrapper");
+    assert!(world.front.installation_agent().unwrap().profile.is_none());
+    assert_eq!(world.owner("agent default", json!({"id":"claude"})).unwrap_err().code, Code::Invalid);
+    drop(world.front);
+    world.front = open(&home, world.clock.clone(), |_| {});
+    assert_eq!(world.front.installation_agent().unwrap().name, "Codex");
 }

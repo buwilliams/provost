@@ -680,18 +680,6 @@ fn linked_tasks_are_claimed_by_one_session_and_released_on_interruption() {
 }
 
 #[test]
-fn general_tasks_live_outside_products_and_require_the_assignee() {
-    let (world, _stub) = world_with_stub();
-    let made = world.owner("general", json!({"action":"add","words":"Review home settings"})).unwrap();
-    let number = made["number"].clone();
-    assert!(world.owner("general", json!({"action":"consult","number":number})).is_err());
-    let tasks = || read(&world,"place",json!({}))["page"]["general"].clone();
-    assert_eq!(tasks()[0]["assignee"], "user");
-    world.owner("general", json!({"action":"finish","number":number})).unwrap();
-    assert!(tasks()[0]["finished_ms"].is_number());
-}
-
-#[test]
 fn one_coordinator_keeps_two_feature_claims_and_passes_independent() {
     let (world, _stub) = world_with_stub();
     pebble(&world);

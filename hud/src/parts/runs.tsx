@@ -265,7 +265,8 @@ export function countWords(rows: RunRow[]): string {
  * Of one thing (`thing`: an Outcome, a Release, a Feature or a Task): the page's read carries no such list, so the
  * card reads `runs?thing=` itself, newest first, a page at a time; it reads again whenever `stamp` is another value
  * (give it the page's `data`, which is new at every read of the page).
- * `bare`: the rows only, with no card and no heading, for a Section (its fact: `countWords`); "All runs" is then under them.
+ * The Product Runs tab (`bare`) always opens the full list. Its preview can be empty
+ * even when the Product has conversation Runs.
  */
 export function RunsCard(
   props: { product: string; line: number | null; now: Ms; zone: string; again: () => void; bare?: boolean } & (
@@ -276,7 +277,7 @@ export function RunsCard(
   const given = props.thing === undefined ? props.rows : null;
   const [all, setAll] = useState<{ source: RunRow[] | null; of: string | null; rows: RunRow[]; more: boolean } | null>(null);
   const hasOlder = (given?.filter(hasEnded).length ?? 0) >= 5;
-  const [open, setOpen] = useState(props.bare === true && hasOlder);
+  const [open, setOpen] = useState(props.bare === true);
   const [failure, setFailure] = useState<string | null>(null);
   const asked = useRef(0);
 
@@ -304,7 +305,7 @@ export function RunsCard(
   const mine = all !== null && all.of === thing && all.source === given ? all : null;
   const rows = whole && mine ? mine.rows : (given ?? []);
   const last = rows[rows.length - 1];
-  const reading = thing !== null && mine === null && failure === null;
+  const reading = whole && mine === null && rows.length === 0 && failure === null;
   const allRuns = (
     <button class="btn sm allruns" type="button" onClick={() => setOpen(!open)}>
       {open ? "Only the live and the last" : "All runs"}
@@ -322,7 +323,7 @@ export function RunsCard(
       {reading ? (
         <p class="fine">Reading&hellip;</p>
       ) : rows.length === 0 ? (
-        (thing === null || failure === null) && <p class="fine">{thing !== null ? "Nothing has run for " + thing + " yet." : "Nothing has run for this Product yet."}</p>
+        failure === null && <p class="fine">{thing !== null ? "Nothing has run for " + thing + " yet." : "Nothing has run for this Product yet."}</p>
       ) : (
         <RunTable rows={rows} now={props.now} zone={props.zone} again={props.again} />
       )}
@@ -333,7 +334,7 @@ export function RunsCard(
           </button>
         </p>
       )}
-      {props.bare === true && thing === null && hasOlder && <p class="more all">{allRuns}</p>}
+      {props.bare === true && thing === null && (hasOlder || !open) && <p class="more all">{allRuns}</p>}
       {failure !== null && (
         <p class="err" role="alert">
           {failure}

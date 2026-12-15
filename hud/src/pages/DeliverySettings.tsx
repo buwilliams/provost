@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from "preact/hooks";
 import { change } from "../api";
 import type { Delivery, Destination, ProductPage } from "../api";
-import { useDeliveryContext } from "../frame/Drafts";
+import { useDeliveryContext, useSourceDropHold } from "../frame/Drafts";
 import type { DestinationDraft } from "../frame/Drafts";
 import { usePagination } from "../parts/Collection";
 import { Tell } from "../parts/tell";
@@ -74,6 +74,7 @@ function Destinations({ rows, product, again, locked }: { rows: Destination[]; p
     ? rows.find((row) => row.id === draft.id)
     : rows.find((row) => !known.has(row.id) && (!draft.name.trim() || row.name.toLowerCase() === draft.name.trim().toLowerCase())));
   const deleted = !!draft?.id && !current;
+  useSourceDropHold(!!draft && fields.some(key => draft[key] !== initial[key]));
   useDeliveryContext(locked ? null : product, deleted ? null : draft);
 
   function open(next: DestinationDraft | null) {

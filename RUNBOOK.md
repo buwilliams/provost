@@ -77,21 +77,42 @@ Tell them these, in a few lines. Every one is a key on the screen in front of th
 
 ### Working with Sources
 
-On **Products**, start below the list in Chrome or press **s** in the terminal. The installation’s default agent can group material across Products before you choose one. Open **Sources** on a Product, Outcome, Release, Feature or Task to give the Agent that context instead.
+On **Products**, choose **Add Sources** in the **Provost Agent** panel in Chrome or press **s** in the terminal. You can start before choosing a Product. In Chrome, expand **Awaiting a Product** to select previously saved Sources and organize them together or reopen a proposal for a new Product. Choose **Back to chat** to return to the conversation. In the terminal, choose **Select saved Sources**.
 
-On a Product, the **Sources** tab keeps three views together. **Originals** lists notes, prompts, links, uploads and recordings. Filter by type or status, search for a name or linked work, and select a column heading to sort. **Documents and specs** lets you read or edit the current revision. **Proposals** shows what the Agent suggested and which proposals you applied or dismissed. In the terminal press **s** on a Product, then **a** to add, **f** to filter, **s** to sort, **d** for documents or **r** for proposals.
+In Chrome, drop files anywhere without leaving the page. On a Product or one of its records, Provost uses the work in view. Drop on the **Provost Agent** panel to use the context selected in **About**. Dropping on the **Sources** tab uses the Product. Unsent messages stay private.
 
-1. In Chrome, paste your goal, drop files on the Sources tab or page, add web references or record audio. Recording needs browser permission and localhost or HTTPS. In the terminal press **s**, then **1** for notes, **2** for local file paths or **3** for links. You can mix inputs. A link keeps the address. Paste the contents to have the Agent read them.
-2. Adding files or finishing a recording saves the originals and automatically sends available readings, visual samples and relevant work context to the default agent. In the terminal this happens when you submit the file paths. For notes and links alone, choose **Save only** or **Organize with Agent**. Provider charges can apply even when work is paused. Check [media support and transcription](docs/sources-media.md) if a reading is incomplete.
-3. Review the proposed work, questions and citations. Follow a citation to check the original. A quote matches the extracted text, which can contain transcription errors. Tell the Agent what to revise and organize again, or dismiss a proposal and keep its Sources.
-4. **Apply** approves one Product's proposed changes. Work, specifications, cited excerpts and notes enter its history and can travel with its record. An existing target receives context and keeps its current specification. A new Product starts paused. An existing Product keeps its controls and eligible work may start immediately. If work has changed since review, revise the proposal first.
-5. Follow a link to the work. **Tasks** shows what happens next. **Needs you** shows where you need to act. Open an Outcome for the latest acceptance evidence. A Source labeled **evidence** still requires verification. Approval grants no new permission to publish.
+On **Products**, the Agent treats a drop as one batch. It looks for a matching Product and proposes a new one if it finds no match. When the material clearly spans several Products, you can review each proposal separately. In Chrome, look for **Review proposed changes** on an existing Product or **Review proposal** below the list for a new one. Applying a proposal keeps all its originals in that Product’s **Sources**, including background files that weren't cited.
+
+Each Product’s **Sources** tab lists its originals, working documents, specs and proposals together, newest first. When several Products use an original, each shows its own links to the work. Search by name or linked work, filter by category, type or status, and select a column heading to sort. **Type** shows every supported type and the number of matches under your other filters. Open a row to see the original, edit a document or review a proposal. Select originals to organize them together.
+
+In the terminal press **s** on a Product, then **a** to add, **f** to filter or **s** to sort. Press **d** to show only documents or **r** to show only proposals. Press the same key again to clear that filter.
+
+1. In Chrome, drop files or choose **+ Add Sources** on a Product to paste your goal, add web references or record audio. Recording needs browser permission and localhost or HTTPS. In the terminal, open the form to add Sources and press **1** for notes, **2** for local file paths or **3** for links. You can mix inputs. A link keeps the address. Paste the contents to have the Agent read them.
+2. Adding files or finishing a recording saves the originals and automatically sends available readings, visual samples and relevant work context to the [system default agent](#agent-profiles). In the terminal this happens when you submit the file paths. For notes and links alone, choose **Save only** or **Organize with Agent**. Provider charges can apply even when work is paused. Check [media support and transcription](docs/sources-media.md) if a reading is incomplete.
+3. Open **Uploads** from the browser footer or the **Products** breadcrumb menu. In the terminal press **u** from **Sources** or **Add Sources**. Keep the tab open while files are transferring. Once all files are saved, you can close the tab. Leave Provost running to read and organize them in the background.
+4. Return to **Uploads** to review the proposed work, questions and citations. Follow a citation to check the original. A quote matches the extracted text, which can contain transcription errors. Tell the Agent what to revise and organize again, or dismiss a proposal and keep its Sources.
+5. **Apply** approves one Product's proposed changes. Work, specifications, cited excerpts and notes enter its history and can travel with its record. An existing target receives context and keeps its current specification. A new Product starts paused. An existing Product keeps its controls and eligible work may start immediately. If work has changed since review, revise the proposal first.
+6. Follow a link to the work. **Tasks** shows what happens next. **Needs you** shows where you need to act. Open an Outcome for the latest acceptance evidence. A Source labeled **evidence** still requires verification. Approval grants no new permission to publish.
+
+If **Uploads** says **Needs a Product**, tell the Agent which Product you mean or suggest a new name, then choose **Retry organization**. Provost retries only the unmatched files. Earlier proposals stay available. If the Agent can identify the Product but has no work to propose, you can approve keeping the files there. A file the Agent couldn't read can be filed by name with your guidance. Add a transcript or text export for the Agent to use its contents.
+
+If a batch fails, open **Uploads** to see what was saved and what went wrong. In Chrome, use **Retry upload** while the sending tab is open. If you closed the tab too soon, drop only the unfinished files again. You can use **Organize saved files** for the rest.
+
+If the Agent failed, check **Agent profiles** and choose **Retry organization** in **Uploads**. A retry uses the current system default and can use credits. Dismissing the status keeps the Sources and proposals. After a restart, queued work resumes. A batch interrupted while reading or organizing waits for you to retry.
 
 To add feedback later, open Sources at the affected record. You can also link a saved Source directly with a location and a note. A Source can serve several records or Products. Deleting a Product leaves the installation's library intact. Back up the private Provost home to retain originals. Restoring a Product from Git alone brings back its approved citations and work. Original files and unapproved proposals stay with the installation.
 
 ### Using the Provost Agent
 
 Open **Provost Agent** in Chrome or press **Tab** in the terminal. In a Product, the Agent uses its selected coding tool and model and receives the record in view. From Products and Agent profiles it uses the installation default.
+
+Send follow-ups while the Agent works. Once you see a **RUN** number, Provost has saved the message and you can leave the page. Open that number to check progress or read the reply later. Choose **Earlier** to read older exchanges.
+
+- On **Products** with no Product selected, open **Provost Agent → Runs** or choose **Agent Runs** in the Products breadcrumb menu. **Agent profiles** has its own **Agent Runs** menu entry. Search the loaded messages or filter by state. Open a Run to see your message, status, times, the Agent that started it and the answer or error. Bookmark a Run to return to it. These conversations stay on this installation. The Agent gets up to ten earlier successful exchanges from the same screen.
+- With a Product selected in **About**, the conversation stays with the Product. Open the Product’s **Runs** tab for its history. A Run’s **Commands** tab shows the activity the coding tool reported.
+- In the terminal, choose **Provost Agent** for history, select a Run and press **r** to refresh its status.
+
+Messages outside Products run one at a time, in the order Provost receives them. A restart resumes queued messages. If Provost stopped during a Run, it marks that Run failed. Check what changed before sending the request again. A chat Run records the exchange. It does not reopen an interactive session in the coding tool.
 
 Try “Trace how Provost calculated this Feature’s attempt count and show me the evidence.” You can ask the same agent to edit Provost, run tests and explain what changed. A source build starts the agent in the Provost checkout. An installed binary without that checkout uses a working folder in Provost’s home. Selecting a Product supplies context without changing into that Product’s repository.
 
@@ -129,9 +150,7 @@ Use **+ Add Task** and choose the Product, an Outcome, a Release or a Feature. A
 
 **Needs you** is the shortcut for your open work. A required Main approval appears there. Earlier decisions and optional reviews remain available below the list. For a history of changes, open **Activity** and search for a record, a change or a reason.
 
-Open **General Tasks** on the Products screen for work outside any Product. These records stay in this installation. Mark personal work finished yourself. For advice, choose Agent and then select **Ask Agent**. That uses the default agent and can use credits. The reply completes the request for advice. The agent receives no Product token and has no authority to change the installation.
-
-In the terminal use **t** from Products for General Tasks, **a** from a Product for Tasks and **1** for Needs you. Press **r** in Needs you to include earlier decisions and optional reviews.
+In the terminal, open a Product and press **a** for Tasks or **1** for Needs you. Press **r** in Needs you to include earlier decisions and optional reviews.
 
 The following commands show the Product list of Tasks and create an Outcome-linked Task.
 
@@ -309,7 +328,7 @@ Each goes in front of the command, as `NAME=value`: in front of `./provost`, or 
 | `PROVOST_TZ` | The zone the pages count days in (`America/New_York`). This machine's own unless set. |
 | `PROVOST_WHISPER_MODEL` | Optional local model file for [Source audio transcription](docs/sources-media.md#local-speech-transcription). |
 | `PROVOST_BILLING` | Default for new Products. Use `subscription` or `metered` (pay as you go, the default). |
-| `PROVOST_AGENT` | Default program. Use `codex`, `claude` or `agy`, or their paths. Other executable names keep the Claude protocol. Without a setting the default is `claude`. |
+| `PROVOST_AGENT` | Overrides the saved system default. Use `codex`, `claude` or `agy`, or their paths. Other executable names keep the Claude protocol. With no profile or configuration the default is `claude`. |
 | `PROVOST_TUI_MODE` | `dark` or `light`: the TUI's colours, where the terminal does not say which it is or says it wrong. |
 | `PROVOST_UPDATE` | `off`: an installed Provost does not look for a newer release when it starts. A Provost built from source never updates itself; set this only on one new enough to know it (an older one refuses a setting it does not know). |
 
@@ -317,11 +336,13 @@ Each goes in front of the command, as `NAME=value`: in front of `./provost`, or 
 
 ## Choosing an agent and model
 
-The interactive installer offers a default on a fresh install and saves the program name in `settings.json` in Provost’s home. It leaves existing settings alone. Without a terminal, set `PROVOST_AGENT=codex` when starting Provost or choose a saved profile on the first Product form. Changing the machine default affects every Product without an explicit agent.
+The interactive installer offers a default on a fresh install and saves the program name in `settings.json` in Provost’s home. It leaves existing settings alone. A saved system default profile takes precedence over that file. If you set `PROVOST_AGENT` in the environment, remove the override and restart Provost to choose a default profile.
 
 ### Agent profiles
 
-In Chrome, open the arrow beside **Products** and choose **Agent profiles**. In the terminal, open **Products → More → Agent profiles**. Provost starts the list with your default tool first. You can add several profiles for the same tool.
+In Chrome, open the arrow beside **Products** and choose **Agent profiles**. In the terminal, open **Products → More → Agent profiles**. You can add several profiles for the same tool.
+
+Choose **Make system default** beside a saved profile. In the terminal, open the profile first. This sets the agent and optional model for Sources, the Provost Agent outside a Product and new Products unless you choose another profile. Existing Products keep their settings. The choice survives restarts. Choose **Use configured agent** to return to the installation setting.
 
 1. Choose **Add profile** or **Edit**. Give the profile a **Name** and a **Command**, such as `claude --model sonnet`, `codex` or `agy`. Use a supported executable, its absolute path or your configured wrapper. Quote paths containing spaces. The only optional argument is a model. Keep passwords and API keys out of the command.
 2. You can also open the **Provost Agent** on this screen, or press **Tab** in the terminal. Try “Call it Writing and use Claude with Sonnet.” Ask follow-up questions or request a change. The default agent can see the profiles and current form. It can use subscription or API credits. Review the proposed command and press **Save** to apply it.
