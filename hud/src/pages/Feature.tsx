@@ -5,6 +5,7 @@
 // See it on DEV is under Record actions.
 // The tabs and the variations are in the frame's navigation bar; every part of a tab is a Section.
 
+import { Sources } from "../parts/Sources";
 import { WorkControl } from "../parts/work";
 import { useState } from "preact/hooks";
 import { change, read } from "../api";
@@ -260,7 +261,10 @@ function View(props: PageProps<At>) {
           {thing.attempts && <> · <a href={tabHref(thing.href, "runs", "feature") + "#attempts"}>
             Attempts · {thing.attempts.day} in 24h · {thing.attempts.week} in 7d · {thing.attempts.month} in 30d
           </a></>}
-        </>} />
+        </>}
+      >
+        <Sources {...props} />
+      </Head>
       {tab === "feature" && (
         <>
           {parked && product !== null && (

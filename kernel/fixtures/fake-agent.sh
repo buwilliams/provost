@@ -231,10 +231,34 @@ fi
 all="$*"
 # Conversations outside a Product and explicit profile drafts have no Product token.
 case " $all " in
-  " --print --permission-mode auto --permission-prompts none "|" --print --dangerously-skip-permissions "|" exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox --color never - "|*" --no-session-persistence "*|*" --ephemeral "*|" --print --disable-slash-commands ")
+  " --print --permission-mode auto --permission-prompts none "|" --print --dangerously-skip-permissions "|" exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox --color never - "|*" --no-session-persistence "*|*" --ephemeral "*|" --print --disable-slash-commands "|" --print --disable-slash-commands --mode plan --sandbox ")
     [ -z "$PROVOST_TOKEN" ] && [ -z "$PROVOST_PRODUCT" ] || exit 2
     draft=$(cat)
     case "$draft" in
+      *"Organize Provost Sources for the owner."*)
+        printf '%s' "$draft" | python3 -c '
+import json,sys
+data=sys.stdin.read()
+if data.startswith("{"):
+    data=json.loads(data)["message"]["content"][-1]["text"]
+ctx=json.loads(data.splitlines()[-1])
+product=ctx["product"]
+citations=[dict(source=s["id"],locator="Line 1",note="The owner supplied material for review.",relation="request") for s in ctx["material"]]
+def item(ref,kind,name,parent=None):
+    return dict(ref=ref,kind=kind,name=name,parent=parent,text="Demonstrate "+name.lower()+" with an example.",citations=citations)
+items=[item("o","outcome","Readers find a book"),item("f","feature","Search the catalog","o"),item("t","task","Exercise a search","f")]
+if ctx.get("guidance")=="fake: work":
+    items[-1]["text"]+=" fake: work"
+    citations[0]["quote"]="Find a book"
+if product:
+    for w in ctx["work"][product]["work"]:
+        if w.get("kind")=="feature":
+            items=[dict(item("f","feature",w["name"]),target=w["id"])]
+            break
+plan=dict(product=product,name="Source project",summary="A small library catalog.",items=items,questions=["Which books should be included?"])
+print(json.dumps(dict(message="Review the proposed catalog.",plans=[plan])))
+'
+        exit $? ;;
       *"Provost Agent on the products screen."*|*"Provost Agent on the profiles screen."*)
         # Match the latest text field, ignoring the prior exchanges.
         latest=$(printf '%s' "$draft" | sed -n '$s/.*"text":"//p')

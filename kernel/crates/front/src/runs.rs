@@ -105,6 +105,19 @@ pub trait RunnerPort: Send + Sync {
         Err(Refusal::internal("The default agent is unavailable. You can still use the manual controls."))
     }
 
+    /// Read private material locally before the owner chooses whether to use an Agent.
+    fn extract_source(&self, _path: &std::path::Path, _name: &str) -> crate::SourceExtraction {
+        crate::SourceExtraction { text: String::new(), warning: Some("No local document reader is running.".into()) }
+    }
+
+    fn source_images(&self, _path: &std::path::Path, _name: &str) -> Vec<Vec<u8>> {
+        Vec::new()
+    }
+
+    fn source_turn(&self, prompt: &str, _images: &[Vec<u8>]) -> Result<String, Refusal> {
+        self.home_turn(prompt)
+    }
+
     /// Direct conversation with the installation's coding agent.
     fn home_chat(&self, prompt: &str) -> Result<String, Refusal> {
         self.home_turn(prompt)

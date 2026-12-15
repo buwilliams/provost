@@ -291,6 +291,8 @@ impl Front {
                 RunKind::Study => maker.for_study()?,
                 RunKind::Formalize => maker.for_formalize()?,
             }
+            let sources = crate::commands::source::context(store, &seen, None)?;
+            if !sources.is_empty() { maker.line(sources); }
             Ok(maker.finish())
         })
     }
@@ -717,6 +719,8 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
     }
     line(window_words(&seen.origin));
 
+    let sources = crate::commands::source::context(store, seen, Some(feature))?;
+    if !sources.is_empty() { line(sources); }
     // ---- then the Tools: Provost's commands, each once with its ids filled in, and the machine's own.
     line(format!("{TOOLS}\n"));
     line(format!("- Owed, and not put right in this pass: `provost make --kind task --name <a line> --text <what> --features '[\"{id}\"]'`. A fault that is not this Feature's alone (the same thing stops others; the way of working; the machine): say it once, as one Task, with every Feature it holds in `--features`. It shows on each, and to the session."));
@@ -2148,6 +2152,8 @@ impl<'a> Maker<'a> {
         self.part(WORK);
         self.cut_off()?;
         self.stands();
+        let sources = crate::commands::source::context(self.store, self.seen, None)?;
+        if !sources.is_empty() { self.line(sources); }
         let mut made_of = PackageOf { task: None, docs: self.docs, words: self.words, on_dev: self.on_dev, sent_ms: 0, bytes: 0 };
         made_of.bytes = self.text.len() as u64;
         Ok(AgentPackage { text: self.text, made_of, adds: true })

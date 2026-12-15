@@ -3,6 +3,7 @@
 
 mod agent_draft;
 mod general;
+pub(crate) mod source;
 mod home;
 pub(super) mod agents;
 mod ask_raise;

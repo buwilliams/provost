@@ -6,20 +6,21 @@
 //! 3 Products · 2 running · !4 need you
 //! Work goes on in 1 Product.
 //! Web http://127.0.0.1:8123
+//!  t General Tasks · 0 need you
 //!
 //!  1 Needs you (4) · 1 pauses work
 //!  2 Lantern · !3 · 1 of 3 Outcomes achieved
 //!  3 Thimble · 1 to confirm
 //!  4 Quill
 //!  9 More
-//! a New · b Bring in · w Web
+//! s Sources · a New · b Bring in · w Web
 //! 1-9 open · Tab type · q leave
 //! ```
 //!
 //! Its screens: `""` (the above), `"needs"` (every Product's asks, those that pause work first), `"more"`
 //! ("Provost Agent", Machines, Tokens, Agent profiles, Emergency stop, Sign out), `"make"` (a new Product, or one
 //! brought in: `make`, with "Take it over"), `"shut:<id>"` (a Product not found on this machine) and
-//! `"off:<id>"` (taking it off this machine: `delete`, its name typed). Its acts are `a`, `b` and `w`.
+//! `"off:<id>"` (taking it off this machine: `delete`, its name typed). Its acts are `s`, `t`, `a`, `b` and `w`.
 
 use super::{bold, link, loud, muted, t, Ask, Bit, Cx, Effect, Field, Item, Letter, LetterAct, Page, Press, Row, Screen, Tab, SAY, WEB};
 use crate::client::Refusal;
@@ -154,9 +155,9 @@ impl Products {
 
         let general = page.list("general");
         let mine = general.iter().filter(|t| t.s("assignee") == "user" && t.at("finished_ms").is_null()).count();
-        let mut screen = Screen::list(words::name_of(crate::place::RouteName::Products), rows)
-            .act(LetterAct::new(Letter::T, "General Tasks", Press::sub("General Tasks", "general")));
-        if mine > 0 { screen = screen.say(format!("General Tasks · {mine} need you")); }
+        let general_status = if mine == 1 { "1 needs you".to_owned() } else { format!("{mine} need you") };
+        let mut screen = super::sources::shortcut(Screen::list(words::name_of(crate::place::RouteName::Products), rows), cx)
+            .act(LetterAct::new(Letter::T, "General Tasks", Press::sub("General Tasks", "general")).summary(general_status));
         if cx.live {
             screen.says.push(leaving_line(products, page.i("running")));
         } else {
@@ -179,7 +180,7 @@ impl Products {
             screen = screen.say_bits(vec![muted(words::STAND_IN)]);
         }
         if products.len() + shut.len() == 0 {
-            screen = screen.say("There is no Product yet. Make the first one: a");
+            screen = screen.say("Start with s Sources. Give Provost notes, files or links to plan your first Product.");
         }
         if let Some(made) = &self.made {
             let product = made.at("product");
@@ -508,7 +509,7 @@ mod tests {
             // That Provost was left running is said before the lines that give way first.
             assert_eq!(says(&first)[1], "Provost was left running since 09:14.");
             let letters: Vec<(char, &str)> = first.acts.iter().map(|act| (act.letter.key(), act.short.as_str())).collect();
-            assert_eq!(letters, [('t', "General Tasks"), ('a', "New"), ('b', "Bring in"), ('w', "Web")]);
+            assert_eq!(letters, [('s', "Sources"), ('t', "General Tasks"), ('a', "New"), ('b', "Bring in"), ('w', "Web")]);
             assert!(page.press("work:halt-everything", cx).is_empty());
             // Bringing one in whose record another Provost holds: "Take it over" is a numbered item of the form.
             assert_eq!(page.press("form:in", cx), [Effect::Sub("make".to_owned())]);

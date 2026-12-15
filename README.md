@@ -8,7 +8,9 @@
 
 [Website](https://provost.fly.dev/) · [Watch the film](https://provost.fly.dev/#film) · [Get started](#get-started)
 
-Tell Provost what you want to accomplish. It coordinates your AI coding agents, keeps their work aligned with your goals, and shows you what actually happened and where you're needed.
+Give Provost everything you know about what you're trying to accomplish. Let it figure out how to organize the work, accomplish it, and demonstrate that you got what you wanted.
+
+Start with a conversation, a screen recording, a pile of documents or a few rough notes. **Sources** keeps the originals together. The Provost Agent proposes what to build and how to tell whether it works. Follow each proposal back to the passage or moment that prompted it.
 
 Step away. Come back. Understand what's happening at a glance. Stay in control.
 
@@ -59,9 +61,17 @@ provost
 
 With **Subscription**, Provost waits and retries automatically when your agent hits a usage limit. **Pay as you go** tracks API costs. [Check your account settings](RUNBOOK.md#how-you-pay).
 
-### Start your first product
+### Start with what you have
 
-**Agents can begin paid work as soon as you create a Product.** Use a trusted machine and repository. Unattended Codex and Antigravity sessions run without approval prompts or sandboxing. Cost estimates can miss work. [Check permissions and spending limits](RUNBOOK.md#choosing-an-agent-and-model).
+1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. Write what you want, drop in files or record a voice note in Chrome. You can do this before naming a Product.
+2. Choose **Organize with Agent**. Review the proposed Products, Outcomes, Features and Tasks. Ask for changes in your own words or apply a proposal. Each new Product starts paused.
+3. Open the Product, check the plan and limits, then choose **Start**. Return to any Outcome to see how the result compares with your goal. Open **Sources** there to see where it came from or add what you learned.
+
+Saving is local to your Provost installation. Organizing shares selected material and work context with the default agent and may use credits. [See what Provost can read](docs/sources-media.md) and [how approval works](RUNBOOK.md#working-with-sources).
+
+### Start directly from a brief or repository
+
+**Direct creation can start paid work immediately.** Use a trusted machine and repository. Unattended Codex and Antigravity sessions run without approval prompts or sandboxing. Cost estimates can miss work. [Check permissions and spending limits](RUNBOOK.md#choosing-an-agent-and-model).
 
 1. On **Products**, press **a** to start from your own words or **b** to bring in a repository. Prefer Chrome? Press **w**, then **2** for a browser setup link.
 2. Describe your idea or paste a spec, then choose a saved profile. You can add or edit one in [Agent profiles](RUNBOOK.md#agent-profiles). Choose **Start paused** to keep planning on your own, or **Plan with Agent** for help. Asking an agent can use credits.

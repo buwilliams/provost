@@ -346,7 +346,7 @@ pub enum Letter {
     O,
     /// Start or review a limit.
     R,
-    /// Sort a list or stop one Run.
+    /// Sources, sort a list or stop one Run.
     S,
     /// Features on Overview.
     T,

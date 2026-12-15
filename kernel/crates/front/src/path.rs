@@ -334,6 +334,7 @@ pub struct Front {
     /// Held while a Product is made or restored, so two are not made at once.
     making: Mutex<()>,
     /// Serialize profile drafts without holding the owner's database during an agent call.
+    pub(crate) sourcing: Mutex<()>,
     pub(crate) drafting: Mutex<()>,
     /// The runner, once the program has set one. With none, commands write their facts and nothing else happens.
     pub(crate) runner: RwLock<Option<Arc<dyn RunnerPort>>>,
@@ -547,6 +548,7 @@ impl Front {
             home_answers: Mutex::new(VecDeque::new()),
             said: Mutex::new(said),
             making: Mutex::new(()),
+            sourcing: Mutex::new(()),
             drafting: Mutex::new(()),
             runner: RwLock::new(None),
             streams,
@@ -804,6 +806,10 @@ impl Front {
     /// let by is the value of a secret he is giving, which is locked.
     fn strike_call(&self, spec: &CommandSpec, input: &mut Map<String, Value>, key: Option<String>) -> Option<String> {
         let Some(strikes) = input.get("product").and_then(Value::as_str).and_then(|product| self.strikes(product)) else { return key };
+        // Private originals stay byte-for-byte intact. Redact before Agent and record writes.
+        if spec.name == "source" && matches!(input.get("action").and_then(Value::as_str), Some("upload" | "add")) {
+            return key;
+        }
         let giving = (spec.name == "give").then(|| input.remove("value")).flatten();
         let mut whole = Value::Object(std::mem::take(input));
         strikes.value(&mut whole);

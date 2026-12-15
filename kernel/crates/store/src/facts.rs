@@ -79,6 +79,7 @@ fn known_kind(name: &str) -> bool {
             | kind::OUTCOME
             | kind::RELEASE
             | kind::FEATURE
+            | kind::CITATION
             | kind::TASK
             | kind::LINE
             | kind::LOOP
@@ -336,7 +337,7 @@ mod tests {
         for name in [
             kind::PRODUCT, kind::OUTCOME, kind::RELEASE, kind::FEATURE, kind::TASK, kind::LINE, kind::LOOP, kind::FINDING, kind::CHECK, kind::ASK,
             kind::COST, kind::DEPLOY, kind::PAUSE, kind::STANDARD, kind::DOC, kind::HOLDER, kind::RUN, kind::WAKE, kind::HOLD, kind::LIMIT, kind::RUN_CAPS,
-            kind::SAY, kind::REPLY, kind::STANDING, kind::SECRET, kind::MARK, kind::BRING, kind::DESTINATIONS,
+            kind::SAY, kind::REPLY, kind::STANDING, kind::SECRET, kind::MARK, kind::BRING, kind::DESTINATIONS, kind::CITATION,
         ] {
             assert!(known_kind(name), "{name}");
         }

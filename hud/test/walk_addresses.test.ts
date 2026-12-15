@@ -179,6 +179,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
   it("draws every address a link leads to, starting at the glance, with the frame holding at each", async () => {
     // Keep old report bookmarks readable.
     const queue = ["/","/p/lantern/report","/p/quill/report"];
+    const visits = { page: 0, add: 0, here: 0, all: 0 };
     while (queue.length > 0) {
       const address = queue.shift()!;
       if (seen.has(address)) continue;
@@ -213,8 +214,11 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
         expect(document.querySelector("#field section.sec button.secw")).toBeNull();
         for (const href of linksOnPage()) if (!seen.has(href)) queue.push(href);
       }
-      // Include the individual record action addresses, in addition to the read-only detail screens.
-      expect(seen.size, "the walk does not run away").toBeLessThan(550);
+      // The same page can open each Sources view. Keep the original bound for pages
+      // and check each new view independently so a runaway query still fails here.
+      const mode = new URLSearchParams(query?.split("#")[0]).get("sources") ?? "page";
+      expect(Object.hasOwn(visits, mode), address).toBe(true);
+      expect(++visits[mode as keyof typeof visits], "the walk does not run away").toBeLessThan(550);
     }
     expect(thrown).toEqual([]);
   }, 120000);
@@ -225,6 +229,12 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
       expect(kinds.has(kind as RouteName), "an address of kind " + kind).toBe(true);
     }
     const addresses = [...seen.keys()];
+    expect(addresses).toContain("/?sources=all");
+    for (const route of ["product", "outcome", "release", "feature", "task"]) {
+      for (const view of ["add", "here", "all"]) {
+        expect(addresses.some(href => seen.get(href) === route && href.includes("sources=" + view)), route + " " + view).toBe(true);
+      }
+    }
     // The measures and the list of what needs him are tabs of the Product (item 273): no page links to the measures'
     // old address, and the kernel's own address of the list ("needs", above) is walked and lands on the tab.
     expect(kinds.has("measures"), "no link leads to the old address of the measures").toBe(false);

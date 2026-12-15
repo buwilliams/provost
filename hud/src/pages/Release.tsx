@@ -3,6 +3,7 @@
 // The frame provides the navigation tabs.
 // Its dates and budget are said once, by "Budget and dates"; no line under the title repeats them.
 
+import { Sources } from "../parts/Sources";
 import { WorkControl } from "../parts/work";
 import { read } from "../api";
 import type { PlaceAt, ReleaseRow, Velocity } from "../api";
@@ -138,7 +139,10 @@ function View(props: PageProps<At>) {
     <>
       <Head
         right={page.control && product ? <WorkControl key={page.thing.id} control={page.control} product={product.id} thing={page.thing.id} line={lineOf(props.route)} locked={locked} again={props.again} /> : undefined}
-        kind={kindOf(page.thing, frame.zone)} id={page.thing.id} name={page.thing.name} one={reason || undefined} />
+        kind={kindOf(page.thing, frame.zone)} id={page.thing.id} name={page.thing.name} one={reason || undefined}
+      >
+        <Sources {...props} />
+      </Head>
       {tab === "release" && (
         <>
           {product !== null && (

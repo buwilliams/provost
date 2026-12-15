@@ -6,6 +6,7 @@
 // See it on DEV is under Record actions.
 // The frame provides the navigation tabs.
 
+import { Sources } from "../parts/Sources";
 import { read } from "../api";
 import type { PlaceAt, TaskPage } from "../api";
 import { lineOf } from "../frame/page";
@@ -63,7 +64,10 @@ function View(props: PageProps<At>) {
                 ))}
           </span>
         }
-        id={thing.id} name={thing.name} one={oneLine(page, label, frame.zone)} />
+        id={thing.id} name={thing.name} one={oneLine(page, label, frame.zone)}
+      >
+        <Sources {...props} />
+      </Head>
       {tab === "task" && (
         <Section page="task" name="owed" title="What is owed" fact={state}>
           {thing.text !== null && <p class="q1 asked">{thing.text}</p>}

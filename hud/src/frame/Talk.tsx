@@ -6,6 +6,7 @@ import { hearChanges, hearLive, hearRuns } from "../live";
 import { NewProduct, BringIn } from "../parts/bring";
 import { Say } from "../parts/says";
 import { questionPreview } from "../parts/question";
+import { sourceHref } from "../parts/sourceData";
 import type { SayActs } from "../parts/says";
 import { go, pageUnder, reviewingRuns, withLine } from "../router";
 import type { Route } from "../router";
@@ -238,6 +239,8 @@ export async function takeFile(
  */
 export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; route?: Route | null; edge: Edge; aside: RefObject<HTMLElement | null>; waits?: (waits: Waits) => void }) {
   const frame = props.frame;
+  const intake = props.route && ["outcome", "feature", "task", "release"].includes(props.route.name)
+    ? props.route.address : frame?.banner?.product.href ?? "/";
   // On Configure his words are about the Product, or about the row he has open there: not about the stop he came from.
   const configuring = props.route?.name === "configure";
   const review = reviewingRuns(props.route);
@@ -721,6 +724,10 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; rou
                     </button>
                   </>
                 )}
+                {!frame.banner?.record.read_only && <> · <a class="go" href={sourceHref(intake, "add")} onClick={() => {
+                  if (edge.window <= 960) edge.fold(true);
+                  document.querySelector<HTMLTextAreaElement>(".srcComposer textarea")?.focus();
+                }}>Add Sources</a></>}
               </p>
             )}
             {speech.asking && (

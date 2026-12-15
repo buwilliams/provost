@@ -276,7 +276,12 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             })?
         }
     };
-    serde_json::to_value(place).map_err(Refusal::internal)
+    let mut value = serde_json::to_value(place).map_err(Refusal::internal)?;
+    if call.caller == crate::Caller::Owner {
+        let count = super::source::count(front, call)?;
+        if count > 0 { value["page"]["source_count"] = serde_json::json!(count); }
+    }
+    Ok(value)
 }
 
 /// Before the side-by-side view: each of the thing's lines has its branch

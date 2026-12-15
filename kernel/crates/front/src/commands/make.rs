@@ -136,7 +136,7 @@ fn his_words(call: &Call) -> Result<Option<&str>, Refusal> {
 }
 
 /// A Product's id, from its name: "Lantern 2" is "lantern-2".
-fn slug(name: &str) -> String {
+pub(super) fn slug(name: &str) -> String {
     let mut slug = String::new();
     for letter in name.chars().flat_map(char::to_lowercase) {
         if letter.is_ascii_lowercase() || letter.is_ascii_digit() {
@@ -164,7 +164,7 @@ const NOT_A_PRODUCTS: [&str; 3] = ["streams", "runs", "claude"];
 /// it is, or one restored from a remote that carries its record. His alone.
 /// One box of words is all that is asked: the name is taken from them, and
 /// for a Product brought in, so is the place.
-fn make_product(front: &Front, call: &Call) -> Result<Value, Refusal> {
+pub(super) fn make_product(front: &Front, call: &Call) -> Result<Value, Refusal> {
     if call.caller.is_agent() {
         return Err(Refusal::not_allowed("a Product is made by him, on the HUD, never with a token"));
     }
@@ -361,7 +361,7 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
         }
     };
     // From his words with no remote: a bare repository under work/ stands in for it until he attaches one.
-    let on_stand_in = remote.is_none() && his_words.is_some();
+    let on_stand_in = remote.is_none() && (his_words.is_some() || call.spec.name == "source");
     let made = match remote {
         Some(remote) => ProductStore::make_new(&dir, Some(remote), front.provost(), front.limits(), call.now_ms),
         None if !on_stand_in => ProductStore::make_new(&dir, None, front.provost(), front.limits(), call.now_ms),

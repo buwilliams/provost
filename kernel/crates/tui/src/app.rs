@@ -567,7 +567,7 @@ impl App {
             self.typing = false;
         }
         // His Products at a glance, for line 2 where no Product is in view.
-        if place.name == RouteName::Products {
+        if place.name == RouteName::Products && data.has("page") {
             self.glance = Glance::of(data.at("page"));
         } else if !data.at("glance").at("page").is_null() {
             self.glance = Glance::of(data.at("glance").at("page"));

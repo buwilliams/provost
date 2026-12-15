@@ -443,6 +443,7 @@ export interface GeneralTask {
   result: string | null;
 }
 export interface ProductsPage {
+  source_count?: number;
   general?: GeneralTask[];
   /** An older kernel may omit this. An empty list means all profiles were removed. */
   profiles?: AgentProfile[];
@@ -515,6 +516,7 @@ export interface ScopeControl {
 }
 
 export interface ProductPage {
+  source_count?: number;
   recovery?: { investigated: number; recovered: number; rate: number | null };
   completions?: {
     outcomes_24h: number; outcomes_7d: number;
@@ -631,6 +633,7 @@ export interface AcceptanceCheck extends CheckRow {
 }
 
 export interface OutcomePage {
+  source_count?: number;
   control?: ScopeControl;
   intent?: string | null;
   acceptance?: AcceptanceCheck | null;
@@ -641,6 +644,7 @@ export interface OutcomePage {
 }
 
 export interface ReleasePage {
+  source_count?: number;
   control?: ScopeControl;
   thing: ReleaseRow;
   open_reason?: string | null;
@@ -651,6 +655,7 @@ export interface ReleasePage {
 }
 
 export interface FeaturePage {
+  source_count?: number;
   progress?: FeatureProgress;
   control?: ScopeControl;
   thing: FeatureRow;
@@ -667,6 +672,7 @@ export interface FeaturePage {
 }
 
 export interface TaskPage {
+  source_count?: number;
   thing: TaskRow & { text: string | null };
   features: Link[];
   feature: Id | null;
@@ -2051,8 +2057,8 @@ export async function read<T>(name: string, query: Query = {}): Promise<T> {
   return answer<T>(name, await send(address(name, query), { method: "GET", headers: { Accept: "application/json" } }));
 }
 
-/** A change: POST /api/<name> with a JSON body and a fresh Idempotency-Key. */
-export async function change<T>(name: string, body: object): Promise<T> {
+/** Use a fresh key per change. Pass the same key only to retry an identical request. */
+export async function change<T>(name: string, body: object, key: string = crypto.randomUUID()): Promise<T> {
   return answer<T>(
     name,
     await send("/api/" + name, {
@@ -2060,7 +2066,7 @@ export async function change<T>(name: string, body: object): Promise<T> {
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
-        "Idempotency-Key": crypto.randomUUID(),
+        "Idempotency-Key": key,
       },
       body: JSON.stringify(body),
     }),

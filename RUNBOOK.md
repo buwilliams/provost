@@ -44,9 +44,9 @@ You should see `Finished` from the first (a first build takes a few minutes) and
 
 ## 4. Before the person starts it: one question
 
-You cannot run `./provost` yourself: it needs a terminal to draw on. Before you hand over, ask the person one question, so that they know what their first Product will be and what it costs:
+Before handing over, explain that they can start with their material or an existing repository. Saving Sources is local. Organizing uses the default agent and may cost money. Direct Product creation can start paid work immediately. They can set a spending limit before starting.
 
-**"What is your first Product? Either a repository you already have (its git address or its folder), or a new one (a line or two, starting with its name). Agents start work on it as soon as it is made, and the chosen agent’s account on this machine pays for them. Nothing stops what they spend until you set a limit."**
+**“What would you like to accomplish, and what do you already have that could help Provost understand it?”**
 
 What real agents cost, honestly: it has not been measured since agents came to work a whole Feature at a time. In an earlier trial, where each run did one small piece, a run took 20 to 70 seconds and cost 6 to 32 cents. Now one session works the Product: it starts an agent for each Feature, several at once, and Provost keeps it going by itself until the work is done, needs the person, or reaches a limit. No agent is given a sum or a time of its own. What stops the work is the person's own: a limit for a stretch away, or a Release's budget or due date. When one is reached the agents are stopped where they are and the person is told once, with where to raise it. **Leaving** says at any time what is spent and whether anything is set.
 
@@ -64,7 +64,8 @@ If they will run it inside tmux, do "In a terminal, and from a phone" first: wit
 
 Tell them these, in a few lines. Every one is a key on the screen in front of them.
 
-- **The first Product.** Press **a** for a new Product or **b** to bring in a repository. Describe it or paste a spec, choose an **Agent profile** and save. For an import, include the Git address or folder. Choose **Start paused** to save the work before any study, planning or implementation begins. **Plan with Agent** allows planning and can use credits. A restored Product keeps its recorded controls.
+- **Start with Sources.** Press **s** to give the Agent notes, recordings, documents or links before choosing a Product. See [Working with Sources](#working-with-sources).
+- **Start directly.** Press **a** for a new Product or **b** to bring in a repository. Describe it or paste a spec, choose an **Agent profile** and save. For an import, include the Git address or folder. Choose **Start paused** to save the work before any study, planning or implementation begins. **Plan with Agent** allows planning and can use credits. A restored Product keeps its recorded controls.
 - **A spending limit,** if they want one before they look away: the Product, then **7** Cost and limits, **3** Limits, **1** A stretch away.
 - **The browser.** The web address on the first screen opens the UI in Google Chrome (Ctrl+click it where the terminal makes links; `w` then **1** copies it). The first time the browser has no password: `w`, then **2** "Make the link that sets the password", and open that link within fifteen minutes to choose a password of ten characters or more. From then on the browser asks for it. If it is lost, `./provost setup` in the clone prints a new link.
 - **The keys.** A digit opens that item at once. Esc, or `0`, goes back one level. Tab opens a line to type to Provost about what is in view; Enter sends. `q` leaves.
@@ -73,6 +74,18 @@ Tell them these, in a few lines. Every one is a key on the screen in front of th
 - **How it is put together:** they see and steer through the Human Interface, which is the HUD and the contract. The HUD is the UI in a browser and the TUI in a terminal: one interface in two forms. Each agent works through the Agent Interface: the contract, the agent package that Provost hands it (what it is part of, what they intend, and the work as it stands), and the tools (Provost's commands and this machine's own). `c` on a Product, Feature or Task opens the Product’s coding agent there: the direct way to the code, around Provost, for work by hand.
 - **It runs while they keep it running.** To have it start with the machine, see "On your own PC" in [deploy/README.md](deploy/README.md). To run it on a host, [RUNBOOK-CLOUD.md](RUNBOOK-CLOUD.md).
 - Anything in the steps that did not show what it should.
+
+### Working with Sources
+
+Open **Sources** from Products or from a Product, Outcome, Release, Feature or Task. Starting from a record gives the Agent that context. Starting from Products lets it group material across Products.
+
+1. In Chrome, paste your goal, drop files, add web references or record audio. Recording needs browser permission and localhost or HTTPS. In the terminal press **s**, then **1** for notes, **2** for local file paths or **3** for links. You can mix inputs. A link keeps the address. Paste the contents to have the Agent read them.
+2. Save for later or choose **Organize with Agent**. Originals are saved first. The Agent receives selected readings, available visual samples and relevant existing work. Provider charges can apply even when work is paused. Check [media support and transcription](docs/sources-media.md) if a reading is incomplete.
+3. Review the proposed work, questions and citations. Follow a citation to check the original. A quote matches the extracted text, which can contain transcription errors. Tell the Agent what to revise and organize again, or dismiss a proposal and keep its Sources.
+4. **Apply** approves one Product's proposed changes. Work, specifications, cited excerpts and notes enter its history and can travel with its record. An existing target receives context and keeps its current specification. A new Product starts paused. An existing Product keeps its controls and eligible work may start immediately. If work has changed since review, revise the proposal first.
+5. Follow a link to the work. **Tasks** shows what happens next. **Needs you** shows where you need to act. Open an Outcome for the latest acceptance evidence. A Source labeled **evidence** still requires verification. Approval grants no new permission to publish.
+
+To add feedback later, open Sources at the affected record. You can also link a saved Source directly with a location and a note. A Source can serve several records or Products. Deleting a Product leaves the installation's library intact. Back up the private Provost home to retain originals. Restoring a Product from Git alone brings back its approved citations and work. Original files and unapproved proposals stay with the installation.
 
 ### Using the Provost Agent
 
@@ -255,7 +268,9 @@ You should see `provost: serving at http://127.0.0.1:8790 ...` in the log, and `
 
 You should see `303`.
 
-**Make the first Product,** from the answer to step 4's question, with their own words as they said them. A new one:
+If they want to start from material, use the signed-in [Sources commands](kernel/README.md#sources) and show the proposal for review. Leave the new Product paused until they choose Start.
+
+**For direct Product creation**, use their own words. For a new Product use the following request.
 
     curl -s -b provost.jar -H "Origin: $O" -H 'Content-Type: application/json' -H "Idempotency-Key: $(openssl rand -hex 16)" \
       --data '{"kind":"product","words":"<their words>"}' $O/api/make
@@ -290,6 +305,7 @@ Each goes in front of the command, as `NAME=value`: in front of `./provost`, or 
 | `PROVOST_PORT` | The port, 8790 unless set. Use the port in every address. |
 | `PROVOST_HOME` | The folder Provost keeps everything in, `~/.local/share/provost` unless set. The same each time, and in front of every `provost setup`. |
 | `PROVOST_TZ` | The zone the pages count days in (`America/New_York`). This machine's own unless set. |
+| `PROVOST_WHISPER_MODEL` | Optional local model file for [Source audio transcription](docs/sources-media.md#local-speech-transcription). |
 | `PROVOST_BILLING` | Default for new Products. Use `subscription` or `metered` (pay as you go, the default). |
 | `PROVOST_AGENT` | Default program. Use `codex`, `claude` or `agy`, or their paths. Other executable names keep the Claude protocol. Without a setting the default is `claude`. |
 | `PROVOST_TUI_MODE` | `dark` or `light`: the TUI's colours, where the terminal does not say which it is or says it wrong. |

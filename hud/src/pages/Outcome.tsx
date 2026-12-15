@@ -3,6 +3,7 @@
 // The frame provides the navigation tabs.
 // Where the Outcome stands is three short words over its title, not a sentence under it.
 
+import { Sources } from "../parts/Sources";
 import { workColumn, WorkControl } from "../parts/work";
 import { useAttempts } from "../parts/Attempts";
 import { Collection } from "../parts/Collection";
@@ -105,7 +106,9 @@ function View(props: PageProps<At>) {
         kind={<span title={ACHIEVED}>{page.acceptance && page.thing.test === "none" ? "not achieved yet · acceptance unverified" : kindOf(page.thing)}</span>}
         name={page.thing.name}
         tag={<LineTag line={ownInView(page.lines)} />}
-      />
+      >
+        <Sources {...props} />
+      </Head>
       {tab === "outcome" && (
         <>
           <section class="evidence">

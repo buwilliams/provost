@@ -1,3 +1,4 @@
+import { Sources } from "../parts/Sources";
 import { useAttempts } from "../parts/Attempts";
 import { Collection } from "../parts/Collection";
 import { Overview } from "./Overview";
@@ -151,7 +152,9 @@ function View(props: PageProps<At>) {
       {tab === "delivery" && <DeliverySettings key={page.thing.id} page={page} base={base} again={props.again} locked={making.locked} />}
       {tab === "product" && (
         <>
-          <Overview again={props.again} page={page} frame={frame} line={lineOf(props.route)} measures={props.data.measures} />
+          <Overview again={props.again} page={page} frame={frame} line={lineOf(props.route)} measures={props.data.measures}>
+            <Sources {...props} />
+          </Overview>
           {bringing !== null && (!page.control?.paused || page.work.hold_from_start || bringing.state === "could_not") && (
             <Section page={PAGE} name="bringing" title="Bringing it in" fact={bringWords(bringing.state)} loud={bringing.state === "could_not"}>
               <p class="bringing">

@@ -6,12 +6,13 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 /// The names the kernel reads from the environment.
-const KERNEL_NAMES: [&str; 18] = [
+const KERNEL_NAMES: [&str; 19] = [
     "PROVOST_HOME",
     "PROVOST_PORT",
     "PROVOST_LISTEN",
     "PROVOST_ORIGIN",
     "PROVOST_HUD",
+    "PROVOST_WHISPER_MODEL",
     "PROVOST_TZ",
     "PROVOST_PUSH_SECONDS",
     "PROVOST_UNPUSHED_MAX",
@@ -58,6 +59,8 @@ pub struct Settings {
     pub origin: String,
     /// The folder of the HUD's built pages; `None`: the program looks beside itself.
     pub hud: Option<PathBuf>,
+    /// Trusted local speech model for the optional Source reader.
+    pub whisper_model: Option<PathBuf>,
     /// The IANA zone calendar days are in.
     pub tz: String,
     /// A Product's record is pushed at most once in this many seconds.
@@ -149,6 +152,7 @@ impl Settings {
             listen: "127.0.0.1".to_owned(),
             origin: String::new(),
             hud: None,
+            whisper_model: None,
             tz: "UTC".to_owned(),
             push_seconds: 10,
             unpushed_max: 1_000,
@@ -261,6 +265,12 @@ impl Settings {
                 }
                 *origin = Some(value.to_owned());
             }
+            "PROVOST_WHISPER_MODEL" => {
+                if !Path::new(value).is_absolute() {
+                    return Err(bad(name, value, "give the full path to a local Whisper model"));
+                }
+                self.whisper_model = Some(PathBuf::from(value));
+            }
             "PROVOST_HUD" => self.hud = Some(PathBuf::from(value)),
             "PROVOST_TZ" => {
                 if crate::days::ZoneDays::named(value).is_none() {
@@ -347,6 +357,16 @@ mod tests {
 
     fn env(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         pairs.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+    }
+
+    #[test]
+    fn local_speech_model_uses_an_explicit_path_and_environment_wins() {
+        let home = tempfile::tempdir().unwrap();
+        let at = home.path().to_str().unwrap();
+        std::fs::write(home.path().join("settings.json"), r#"{"whisper_model":"/models/one.pt"}"#).unwrap();
+        let settings = Settings::load(env(&[("PROVOST_HOME", at), ("PROVOST_WHISPER_MODEL", "/models/two.bin")])).unwrap();
+        assert_eq!(settings.whisper_model.as_deref(), Some(Path::new("/models/two.bin")));
+        assert!(Settings::load(env(&[("PROVOST_HOME", at), ("PROVOST_WHISPER_MODEL", "base")])).is_err());
     }
 
     #[test]

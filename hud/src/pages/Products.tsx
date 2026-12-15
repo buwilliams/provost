@@ -1,3 +1,4 @@
+import { Sources } from "../parts/Sources";
 import { useContext, useState, useEffect } from "preact/hooks";
 import { change, read } from "../api";
 import type { GeneralTask, Made, PlaceAt, ProductsRow, ShutRow } from "../api";
@@ -219,6 +220,7 @@ function View(props: PageProps<Glance>) {
   return (
     <>
       <LeavingLine products={page.products} running={page.running} />
+      <Sources {...props} />
       <div class="overviewHead portfolio">
         <h1>Your Products</h1>
         <div class="tools">
@@ -231,7 +233,7 @@ function View(props: PageProps<Glance>) {
         </div>
       </div>
       <General rows={page.general ?? []} again={props.again} />
-      {!form && total === 0 && <p class="lede">There is no Product yet. Make the first one with &ldquo;+ New Product&rdquo;.</p>}
+      {!form && total === 0 && <p class="lede">Approved Products will appear here. You can also create one by hand or bring in an existing Product.</p>}
       {form === "new" && <NewProduct profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
       {form === "in" && <BringIn profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
       {made !== null && (

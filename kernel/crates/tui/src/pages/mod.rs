@@ -83,6 +83,7 @@ pub mod products;
 pub mod release;
 pub mod report;
 pub mod run;
+pub(crate) mod sources;
 pub mod task;
 pub mod tokens;
 pub mod variations;
@@ -275,6 +276,9 @@ pub trait Page {
 
 /// The page of an address.
 pub fn page_for(place: &Place) -> Box<dyn Page> {
+    if place.q("sources").is_some() && matches!(place.name, RouteName::Products | RouteName::Product | RouteName::Outcome | RouteName::Release | RouteName::Feature | RouteName::Task) {
+        return sources::page();
+    }
     match place.name {
         RouteName::Products => products::page(place),
         RouteName::Product => product::page(place),

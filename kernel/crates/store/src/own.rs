@@ -156,6 +156,12 @@ pub enum SignIn {
 }
 
 const SHAPE: &str = "
+CREATE TABLE IF NOT EXISTS source_library (
+    id TEXT PRIMARY KEY, category TEXT NOT NULL, value TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS by_source_category ON source_library(category);
+CREATE INDEX IF NOT EXISTS by_source_scope ON source_library(json_extract(value,'$.scope.product'),json_extract(value,'$.scope.line')) WHERE category='source';
+CREATE INDEX IF NOT EXISTS by_source_proposal ON source_library(json_extract(value,'$.product'),json_extract(value,'$.line')) WHERE category='plan';
 CREATE TABLE IF NOT EXISTS general_task (
   id INTEGER PRIMARY KEY, request TEXT NOT NULL UNIQUE, action TEXT NOT NULL, assignee TEXT NOT NULL,
   result TEXT, finished_ms INTEGER
@@ -315,6 +321,57 @@ pub struct GeneralTask {
 }
 
 impl Own {
+    /// The installation's private originals, proposals and request receipts live outside Product history.
+    pub fn source_entry(&self, id: &str) -> Result<Option<String>, StoreError> {
+        Ok(self.db.query_row("SELECT value FROM source_library WHERE id=?1", [id], |r| r.get(0)).optional()?)
+    }
+
+    pub fn source_entries(&self, category: &str) -> Result<Vec<String>, StoreError> {
+        let mut stmt = self.db.prepare("SELECT value FROM source_library WHERE category=?1 ORDER BY rowid DESC")?;
+        Ok(stmt.query_map([category], |r| r.get(0))?.collect::<Result<_,_>>()?)
+    }
+
+    pub fn source_count(&self) -> Result<usize, StoreError> {
+        Ok(self.db.query_row("SELECT count(*) FROM source_library WHERE category='source'", [], |r| r.get::<_,i64>(0))? as usize)
+    }
+
+    /// Page counts only need the Sources added here and outstanding
+    /// proposals here. Keep unrelated files and old proposal bodies cold.
+    pub fn source_scope(&self, product: &str, line: u32, thing: Option<&str>) -> Result<(Vec<String>,Vec<String>),StoreError> {
+        let mut added = self.db.prepare("SELECT id FROM source_library WHERE category='source'
+            AND json_extract(value,'$.scope.product')=?1 AND json_extract(value,'$.scope.line')=?2
+            AND (?3 IS NULL OR json_extract(value,'$.scope.thing')=?3)")?;
+        let mut proposed = self.db.prepare("SELECT value FROM source_library WHERE category='plan'
+            AND json_extract(value,'$.product')=?1 AND json_extract(value,'$.line')=?2
+            AND json_extract(value,'$.status')='proposed'")?;
+        let ids = added.query_map(params![product,line,thing], |r| r.get(0))?.collect::<Result<_,_>>()?;
+        let plans = proposed.query_map(params![product,line], |r| r.get(0))?.collect::<Result<_,_>>()?;
+        Ok((ids, plans))
+    }
+
+    /// Only unfinished transfers can expire. A completed Source never
+    /// depends on retaining its upload receipt.
+    pub fn stale_source_uploads(&self, before: Ms) -> Result<Vec<(String, String)>, StoreError> {
+        let mut stmt = self.db.prepare("SELECT id, json_extract(value,'$.id') FROM source_library WHERE category='upload'
+            AND json_extract(value,'$.updated_ms')<?1
+            AND json_extract(value,'$.offset')<json_extract(value,'$.size')
+            AND NOT EXISTS (SELECT 1 FROM source_library s WHERE s.id=json_extract(source_library.value,'$.id'))")?;
+        Ok(stmt.query_map([before], |r| Ok((r.get(0)?,r.get(1)?)))?.collect::<Result<_,_>>()?)
+    }
+
+    pub fn forget_source_upload(&self, id: &str) -> Result<(), StoreError> {
+        self.db.execute("DELETE FROM source_library WHERE category='upload' AND id=?1", [id])?;
+        Ok(())
+    }
+
+    pub fn save_sources(&mut self, records: &[(String, String, String)]) -> Result<(), StoreError> {
+        let tx = self.db.transaction()?;
+        for (id,category,value) in records {
+            tx.execute("INSERT INTO source_library(id,category,value) VALUES (?1,?2,?3) ON CONFLICT(id) DO UPDATE SET value=excluded.value",params![id,category,value])?;
+        }
+        Ok(tx.commit()?)
+    }
+
     pub fn general_tasks(&self) -> Result<Vec<GeneralTask>, StoreError> {
         let mut stmt = self.db.prepare("SELECT id,action,assignee,result,finished_ms FROM general_task ORDER BY finished_ms IS NOT NULL, id DESC")?;
         let tasks = stmt.query_map([], |r| Ok(GeneralTask { id:r.get(0)?, action:r.get(1)?, assignee:r.get(2)?, result:r.get(3)?, finished_ms:r.get(4)? }))?;
@@ -464,6 +521,12 @@ impl Own {
         tx.execute("DELETE FROM window_code WHERE product = ?1", [id])?;
         tx.execute("DELETE FROM window_session WHERE product = ?1", [id])?;
         tx.execute("DELETE FROM meta WHERE name = ?1", [format!("agent_profile:{id}")])?;
+        // A later Product may reuse this slug. Retain private originals,
+        // releasing their old scope and any outstanding proposals for it.
+        tx.execute("UPDATE source_library SET value=json_set(value,'$.scope',NULL)
+            WHERE category IN ('source','upload') AND json_extract(value,'$.scope.product')=?1", [id])?;
+        tx.execute("UPDATE source_library SET value=json_set(value,'$.product',NULL,'$.status','dismissed')
+            WHERE category='plan' AND json_extract(value,'$.product')=?1 AND json_extract(value,'$.status')='proposed'", [id])?;
         let removed = tx.execute("DELETE FROM product WHERE id = ?1", [id])? == 1;
         tx.commit()?;
         Ok(removed)

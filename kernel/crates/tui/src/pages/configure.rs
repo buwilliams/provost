@@ -353,13 +353,14 @@ pub(crate) fn deletion_review(product: &str, id: &str, line: Option<u64>) -> Opt
 }
 
 pub(super) fn record_actions(screen: Screen, cx: &Cx) -> Screen {
-    if locked(cx.frame) { return screen; }
+    if locked(cx.frame) { return super::sources::shortcut(screen, cx); }
     let product = cx.frame.at("banner").at("product").s("id");
     let id = cx.data.at("page").at("thing").s("id");
-    match deletion_review(product, id, cx.place.line) {
+    let screen = match deletion_review(product, id, cx.place.line) {
         Some(href) if !product.is_empty() => screen.act(LetterAct::new(Letter::X, "Delete", Press::go(format!("Delete {id}…"), href))),
         _ => screen,
-    }
+    };
+    super::sources::shortcut(screen, cx)
 }
 
 impl Configure {

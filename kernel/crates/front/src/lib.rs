@@ -72,3 +72,10 @@ pub use who::{SetupTrouble, SignInTrouble, SESSION_COOKIE, SESSION_LASTS_MS};
 /// program) and for tests. A surface uses the commands, never these.
 pub use provost_model as model;
 pub use provost_store as store;
+
+/// A local reader can leave a warning alongside partial or unavailable text.
+#[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct SourceExtraction {
+    pub text: String,
+    pub warning: Option<String>,
+}

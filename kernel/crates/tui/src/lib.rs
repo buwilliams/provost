@@ -40,6 +40,8 @@ pub mod say;
 pub mod walk;
 pub mod words;
 
+pub use pages::sources::transfers::Upload as SourceUpload;
+
 use ratatui::crossterm::event;
 use std::io::{IsTerminal, Write};
 use std::sync::Arc;

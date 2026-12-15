@@ -19,7 +19,7 @@
 //!  7 Cost and limits
 //!  8 Configure
 //!  9 Settings
-//! u Pause · d DEV
+//! u Pause · t Features · a Tasks · s Sources
 //! 1-9 open · Tab type · 0 or Esc back · q leave
 //! ```
 //!
@@ -618,7 +618,7 @@ impl Page for Product {
         Some(match sub {
             // The address that asks for the budget (`#budget`, as the UI's does) opens at it: Esc is where he came from.
             "" if cx.place.hash == BUDGET => self.budget(cx),
-            "" => self.menu(cx),
+            "" => super::sources::shortcut(self.menu(cx), cx),
             "budget" => self.budget(cx),
             "budget:own" => self.own_form(cx)?,
             "outcomes" => self.outcomes(cx),

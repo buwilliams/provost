@@ -72,7 +72,7 @@ fn numbered(walk: &Walk) -> Vec<(char, String)> {
 fn letters(walk: &Walk) -> Vec<char> {
     let lines: Vec<String> = walk.lines().into_iter().filter(|line| !line.is_empty()).collect();
     let mut letters = Vec::new();
-    for prefix in [" w Working · ", " m Main · ", " v DEV · ", " o Production · "] {
+    for prefix in [" t General Tasks · ", " w Working · ", " m Main · ", " v DEV · ", " o Production · "] {
         if lines.iter().any(|line| line.starts_with(prefix)) {
             letters.push(prefix.chars().nth(1).unwrap());
         }

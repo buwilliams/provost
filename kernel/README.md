@@ -266,6 +266,25 @@ that still carries it starts. The limits he sets
 (a sum for a stretch away, the minutes a run may be silent, a machine's runs at once, its floors of memory and
 disk, the minutes after which it is lost) are not settings: they are rows, changed with `limit`.
 
+## Sources
+
+Sign in with `provost tui` to use the owner CLI. The client reads local files and streams 2 MiB chunks. Each original can be up to 1 GiB. Choose up to 40 saved Sources per proposal request. Use the returned IDs in the following commands.
+
+```sh
+provost source --action add --text 'A new reader should be able to share a book in under a minute.'
+provost source --path ./walkthrough.mp4
+provost sources
+provost source --action organize --ids '["SRC-…","SRC-…"]'
+provost sources --plan PLN-…
+provost source --action organize --ids '["SRC-…","SRC-…"]' --plan PLN-… --text 'Only plan sharing by link.'
+provost source --action apply --plan PLN-…
+provost sources --product library --thing FEA-1
+```
+
+The signed owner API uses `GET /api/sources` and `POST /api/source` with an `Idempotency-Key` header on changes. Use `provost source --help` for fields. For example, to add a note before making any Product send `{"action":"add","text":"Readers need to share a book."}`. To upload bytes send `action=upload`, a filename in `name`, total byte `size`, byte `offset` starting at zero and standard base64 `data`. Until the final response includes `source`, send the returned `upload` and `offset` with the next chunk. Retries reuse the same key. A caller supplies no server path. `GET /api/source/file?id=SRC-…` streams one original to the owner and supports byte ranges.
+
+Saving keeps original bytes in `own/sources/` and readings, metadata, proposals and receipts in the installation database. Organizing runs the default agent on selected material and a bounded description of existing work. This can use credits. The owner can revise or dismiss a proposal. Applying it records the work and approved citations on the selected line. A direct link carries the owner's attribution without creating work. A Product token cannot access the private library. Runs receive the approved context, including applicable citations on Feature recovery passes. See [local readers](../docs/sources-media.md) and [approval and verification](../RUNBOOK.md#working-with-sources).
+
 ## Agent profiles
 
 The owner manages reusable commands in [Agent profiles](../RUNBOOK.md#agent-profiles). Provost seeds the local list once, even if the owner later deletes every entry. `GET /api/agents` lists the profiles. `POST /api/agent/save` takes `name` and `command`, plus the profile ID for an edit. `POST /api/agent/delete` takes its ID.

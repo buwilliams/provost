@@ -39,6 +39,7 @@ pub mod kind {
     pub const OUTCOME: &str = "outcome";
     pub const RELEASE: &str = "release";
     pub const FEATURE: &str = "feature";
+    pub const CITATION: &str = "citation";
     pub const TASK: &str = "task";
     pub const LINE: &str = "line";
     pub const LOOP: &str = "loop";

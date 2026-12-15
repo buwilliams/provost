@@ -1,0 +1,135 @@
+/* Owner intake, saved Sources and review live on the same page as the work. */
+.main .sources {
+  margin: 0 0 18px;
+  min-width: 0;
+  font: 14px/1.5 var(--sans);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.sources.srcOpen {
+  background: var(--cream);
+  padding: clamp(14px, 1.5vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 24px;
+}
+.sources p {margin: 6px 0}
+.sources h2,.sources h3 {margin: 0; font: normal 25px/1.2 var(--serif)}
+.sources h3 {font-size: 22px; margin-block: 12px}
+.sources h4 {margin: 4px 0; font-size: 17px; line-height: 1.3}
+.sources a {text-underline-offset: 3px; text-decoration-color: var(--ctl)}
+.sources a:hover {text-decoration-color: currentColor}
+.srcActions,.srcBatch {display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0}
+.srcActions > *,.srcRow > * {min-width: 0}
+.srcEnd {margin-left: auto}
+.srcEntry {font-weight: 650; text-decoration: none}
+.srcEntry span {margin-left: 2px; color: var(--wood)}
+.srcTop {color: var(--ink2); font-size: 14px}
+.srcTop h2,.srcEntry {color: var(--ink)}
+.srcTop .srcEnd {font-weight: 550}
+.srcIntro {font-size: 15px; color: var(--ink2)}
+.srcComposer {min-inline-size: 0; border: 0; padding: 0; margin: 14px 0 0}
+.srcPad,.srcManual :is(input,select,textarea),.srcDecision textarea,.srcFilter input {
+  background: var(--sur);
+  border: 1px solid var(--ctl);
+  border-radius: 7px;
+  padding: 9px 12px;
+  max-width: 100%;
+  min-width: 0;
+  line-height: 1.4;
+}
+.srcPad {background: var(--cream); padding: 13px 14px 10px}
+.srcPad:focus-within,.srcPad.srcDrag {outline: 1px solid var(--wood); outline-offset: 1px}
+.srcPad.srcDrag {background: var(--added)}
+.srcPad textarea,.srcDecision textarea {
+  width: 100%;
+  display: block;
+  resize: vertical;
+  min-height: 60px;
+  font: 16px/1.45 var(--sans);
+}
+.srcPad textarea {border: 0; padding: 0; outline: none; background: transparent}
+.srcPad > .srcActions {border-top: 1px solid var(--line2); margin-top: 8px; padding-top: 9px}
+.srcTool {padding: 6px 0; display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); font-weight: 550}
+.srcTool:not(:disabled):hover {color: var(--ink); text-decoration: underline; text-underline-offset: 3px}
+.srcTool.srcRecording {color: var(--acc)}
+#space .main .sources .btn.srcMain {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--cream);
+  background: var(--walnut);
+  border-color: var(--walnut);
+}
+#space .main .sources .btn.srcMain:not(:disabled):hover {background: var(--wood)}
+.srcMuted,.srcClass,.srcExcerpt,.srcLinks {font: 13px/1.45 var(--sans); color: var(--mut)}
+.sources p.srcMuted {margin: 10px 0 0}
+.sources p.srcMuted + p.srcMuted {margin-top: 2px}
+.srcBatch {gap: 6px; margin: 8px 0}
+.srcChip {
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 550 13px/1.4 var(--sans);
+  color: var(--ink2);
+  background: var(--paper);
+  border-radius: 6px;
+  padding: 5px 10px;
+  text-decoration: none;
+}
+.srcChip span {overflow: hidden; white-space: nowrap; text-overflow: ellipsis}
+.srcChip:hover,.srcChip[aria-current] {background: var(--paper-warm); color: var(--ink)}
+.srcChip[aria-current] {box-shadow: inset 0 -2px var(--wood)}
+.srcFilter,.srcManual,.srcQuestions,.srcDecision,.srcTabs,.sources .srcNotice {margin-block: 14px}
+.srcNotice {color: var(--wood); font-weight: 550; white-space: pre-wrap}
+.srcWarning {color: var(--acc); font-size: 13px}
+.srcRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  border-block-start: 1px solid var(--line);
+  padding: 12px 0;
+}
+.srcRow > :last-child {margin-left: auto; flex-shrink: 0}
+.srcRow input {accent-color: var(--wood); flex-shrink: 0}
+.srcName,.srcRow strong {font-weight: 650; font-size: 15px}
+.srcExcerpt {display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--ink2); margin-top: 4px}
+.srcList,.srcPlans {max-height: 50vh; overflow: auto}
+.srcPlans a {text-decoration: none}
+.srcPlans a:hover strong {text-decoration: underline}
+.srcPreview {display: block; margin: 14px auto; max-width: 100%; max-height: 420px}
+.srcText {position: relative; padding: 16px; background: var(--tint); margin-block: 12px; max-height: 46vh; overflow: auto; white-space: pre-wrap}
+.srcText mark {color: var(--ink); background: var(--paper-warm); font-weight: 650}
+.srcQuestions {background: var(--paper); padding: 14px 18px; border-radius: 6px}
+.srcLinks,.srcQuestions ul {list-style: none; padding: 0; margin: 4px 0 0}
+.srcLinks li,.srcQuestions li {padding-block: 3px}
+.srcLinks a {color: var(--ink)}
+.srcLinks p {margin: 2px 0}
+.srcLinks blockquote {margin: 5px 0; white-space: pre-wrap; color: var(--ink); font-style: italic}
+.srcManual summary,.srcCitations summary {cursor: pointer; font-weight: 600}
+.srcCitations summary {font-size: 13px; color: var(--wood)}
+.srcManual form {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(250px,100%),1fr)); gap: 12px; align-items: end; margin-top: 12px}
+.srcManual label,.srcDecision label {display: grid; gap: 6px; font-weight: 550}
+.srcManual :is(input,select,textarea),.srcDecision textarea {font-weight: 400}
+.srcSummary,.srcItem p {white-space: pre-wrap}
+.srcItem,.srcDecision {padding-block: 16px; border-top: 1px solid var(--line)}
+.srcItem {margin-top: 8px}
+.srcItem .srcLinks {border-left: 2px solid var(--line); padding-left: 12px; margin-top: 10px}
+.srcClass {font-weight: 650; color: var(--wood)}
+.srcDecision {padding-bottom: 0; margin-bottom: 0}
+.srcDecision > .srcActions {margin-top: 12px}
+@media(max-width: 680px) {
+  .main .sources {font-size: 13px}
+  .sources h2 {font-size: 22px}
+  .srcActions {gap: 6px 10px}
+  .srcPad {padding: 10px}
+  .srcOpen .srcEnd {margin-left: 0}
+  .srcPad .srcEnd {width: 100%; justify-content: space-between}
+  .srcPad .srcMain {flex: 1}
+  .srcRow {align-items: start; gap: 8px}
+  .srcRow > :last-child {font-size: 12px; white-space: nowrap}
+}
+.main .recordHead:has(.sources) {flex-wrap: wrap}
+.main .hd > .sources {flex-basis: 100%; margin: 10px 0 0}

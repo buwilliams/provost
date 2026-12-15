@@ -54,6 +54,7 @@ pub fn router(rest: Rest) -> Router<Rest> {
             ),
         };
     }
+    router = router.route(crate::routes::SOURCE_FILE, get(source_file));
     router = router.route(STREAM, get(crate::stream::stream)).route(SIGN_OUT, post(sign_out));
     for page in PAGES {
         router = router.route(page, get(index));
@@ -218,4 +219,35 @@ pub async fn unknown(State(rest): State<Rest>, request: Request) -> Response {
 /// Any address of the HUD answers its one page.
 async fn index(State(rest): State<Rest>, request: Request) -> Response {
     rest.file("index.html", request, "no-cache").await
+}
+
+/// Stream only a registered original through the signed router. Never serve
+/// arbitrary documents as executable same-origin content.
+async fn source_file(State(rest): State<Rest>, Extension(signed): Extension<Signed>, request: Request) -> Response {
+    use axum::http::header::{CACHE_CONTROL,CONTENT_TYPE,CONTENT_DISPOSITION,HeaderValue};
+    let params = pairs(request.uri().query().unwrap_or_default());
+    let [(field,id)] = params.as_slice() else { return refused(&Refusal::invalid("id","Choose one Source.")) };
+    if field!="id" {return refused(&Refusal::invalid("id","Choose a Source."))}
+    let id=id.clone();
+    let (path,name)=match rest.at_front(move |front|front.source_file(&signed.caller,&id)).await{
+        Ok(found)=>found,
+        Err(error)=>return refused(&error),
+    };
+    let mime=match name.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str() {
+        "png"=>"image/png","jpg"|"jpeg"=>"image/jpeg","gif"=>"image/gif","webp"=>"image/webp","avif"=>"image/avif",
+        "mp4"|"m4v"=>"video/mp4","mov"=>"video/quicktime","webm"=>"video/webm","ogv"=>"video/ogg",
+        "mp3"=>"audio/mpeg","m4a"=>"audio/mp4","weba"=>"audio/webm","wav"=>"audio/wav","ogg"|"opus"|"oga"=>"audio/ogg","flac"=>"audio/flac",
+        _=>"application/octet-stream",
+    };
+    let mut answer=match tower_http::services::ServeFile::new(path).try_call(request).await{
+        Ok(response)=>response.map(axum::body::Body::new),
+        Err(_)=>return refused(&Refusal::not_found("Original file")),
+    };
+    let disposition=if mime=="application/octet-stream" {"attachment"} else {"inline"};
+    let disposition=format!("{disposition}; filename*=UTF-8''{}",encode(&name));
+    let headers=answer.headers_mut();
+    headers.insert(CONTENT_TYPE,HeaderValue::from_static(mime));
+    headers.insert(CONTENT_DISPOSITION,HeaderValue::from_str(&disposition).unwrap_or(HeaderValue::from_static("attachment")));
+    headers.insert(CACHE_CONTROL,HeaderValue::from_static("private, no-store"));
+    answer
 }

@@ -1625,7 +1625,7 @@ impl RunnerPort for Runner {
         // A Feature or a Task made or changed (a Feature back to building, a job of the kernel's made ready
         // by his press): the line is looked at, and woken where work is owed and no session is at work. Ready
         // work never stands still for want of a wake.
-        if matches!(command, "make" | "change" | "feature status") && things.iter().any(|thing| thing.starts_with("TSK-") || thing.starts_with("FEA-")) {
+        if matches!(command, "make" | "source" | "change" | "feature status") && things.iter().any(|thing| thing.starts_with("TSK-") || thing.starts_with("FEA-")) {
             state.tasks_made.push((product.to_owned(), line));
         }
         // A Task finished or parked while its run's process is still here: the run is given a short grace to end by itself.
@@ -1736,6 +1736,22 @@ impl RunnerPort for Runner {
 
     fn home_turn(&self, prompt: &str) -> Result<String, Refusal> {
         crate::profile::draft(&self.tools, self.front.settings().billing, prompt)
+    }
+
+    fn extract_source(&self, path: &Path, name: &str) -> provost_front::SourceExtraction {
+        crate::source_media::extract(path, name, self.front.settings().whisper_model.as_deref())
+    }
+
+    fn source_images(&self, path: &Path, name: &str) -> Vec<Vec<u8>> {
+        if self.tools.default_row().accepts_source_images() {
+            crate::source_media::images(path, name)
+        } else {
+            Vec::new()
+        }
+    }
+
+    fn source_turn(&self, prompt: &str, images: &[Vec<u8>]) -> Result<String, Refusal> {
+        crate::profile::sources(&self.tools, self.front.settings().billing, prompt, images)
     }
 
     fn runner_hello(&self, machine: &MachineOwn, said: serde_json::Value) -> Result<serde_json::Value, Refusal> {

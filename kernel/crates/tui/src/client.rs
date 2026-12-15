@@ -12,8 +12,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
-/// A change may wait on the kernel for as long as its own longest call (a push, a clone): 200 seconds.
+/// Allow time for a push or clone.
 const WHOLE_CALL: Duration = Duration::from_secs(200);
+/// Reading a batch of up to forty media files and waiting for the Agent can
+/// exceed the ordinary call limit. Keep the short connection timeout.
+const SOURCE_CALL: Duration = Duration::from_secs(20 * 60);
 const CONNECTING: Duration = Duration::from_secs(3);
 /// The live stream says `: keep` every 15 seconds; 20 with nothing read means the link is gone.
 const STREAM_QUIET: Duration = Duration::from_secs(20);
@@ -370,6 +373,9 @@ impl Client {
             .header("idempotency-key", key);
         if let Some(cookie) = self.cookie() {
             call = call.header("cookie", cookie);
+        }
+        if name == "source" {
+            call = call.config().timeout_global(Some(SOURCE_CALL)).build();
         }
         Client::answer(call.send(body.to_string()))
     }

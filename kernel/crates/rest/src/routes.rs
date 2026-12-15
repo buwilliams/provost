@@ -51,6 +51,8 @@ pub const PAGES: [&str; 22] = [
 
 /// What else is signed-in only, beside the pages and `/api`.
 pub const STREAM: &str = "/stream";
+/// Signed original bytes, separate from the JSON commands.
+pub const SOURCE_FILE: &str = "/api/source/file";
 pub const SIGN_OUT: &str = "/signout";
 /// The two calls of a runner on another machine: behind a runner's token and nothing else.
 pub const RUNNER_CALLS: [&str; 2] = ["/runner/hello", "/runner/stream"];

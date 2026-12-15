@@ -59,6 +59,8 @@
 //! tokens and no dollars, step by step: its reader is `antigravity`, and
 //! its cost an estimate by `rates`, or not known where no rate is held.
 
+mod sources;
+
 use crate::antigravity::{self, read_antigravity, read_antigravity_error};
 use crate::codex::{self, read_codex, read_codex_error};
 use crate::rates;

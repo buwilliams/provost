@@ -1869,7 +1869,11 @@ function tokensRead() {
   return { tokens: own.tokens, lines, setup_links: [] };
 }
 
-const READS = { agents: () => ({ frame: frame(null), profiles }), changed, configure, conversation, place, needs, measures, cost, report, history, "spec/read": specRead, since, tokens: tokensRead, runs, run, machines: machinesRead, leaving };
+const sources = () => ({
+  sources: [], plans: [],
+  products: [...products.values()].map(({ product: { id, name } }) => ({ id, name, href: "/p/" + id })),
+});
+const READS = { sources, agents: () => ({ frame: frame(null), profiles }), changed, configure, conversation, place, needs, measures, cost, report, history, "spec/read": specRead, since, tokens: tokensRead, runs, run, machines: machinesRead, leaving };
 
 // ---- the changes ----
 

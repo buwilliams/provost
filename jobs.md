@@ -18,6 +18,14 @@ A completed Release is a useful test. Once the work and checks demonstrate that 
 
 The Provost Agent is your selected coding agent. It can inspect and change Provost itself and use the record you are viewing to answer questions or steer work. A coordinating agent decides which work to start next. Provost supplies the context, applies permissions and records what started.
 
+## Start with what you know
+
+You should be able to give Provost a recording, a document and a few words without first deciding how many Products, Outcomes or Features they describe. The Agent should do that organizing, account for what you already have and bring back only the decisions that need you.
+
+Keep the original as a **Source**. A single interview may explain several goals. Several Sources may explain one Feature. From either side you should be able to follow the connection, see the relevant passage or moment and tell what the Agent inferred. A request, an observation, a proposed solution, your decision and a verified result each mean something different.
+
+When new material arrives, reconcile it with earlier decisions. Show disagreements and gaps. Applying an interpretation adds it to the work you can navigate and steer. Demonstrating the result still takes a check against the agreed goal.
+
 ## Give every Task one assignee
 
 A Task says what needs doing next. Each open Task has one assignee.

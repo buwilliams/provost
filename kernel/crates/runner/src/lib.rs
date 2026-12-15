@@ -34,6 +34,7 @@ pub mod machine;
 pub mod rates;
 pub mod remote;
 mod restart;
+mod source_media;
 pub mod stream;
 pub mod talk;
 mod wake;

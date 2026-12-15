@@ -65,6 +65,9 @@ fn flag(spec: &'static CommandSpec) -> Vec<Arg> {
         };
         args.push(arg);
     }
+    if spec.name == "source" {
+        args.push(Arg::new("path").long("path").value_name("file").help("Upload a local file in chunks using your signed-in owner session"));
+    }
     args.push(Arg::new(WHOLE).long(WHOLE).value_name("input").help("the whole input as JSON, or @<file>, or - for what is piped in; a field given beside it is laid over it"));
     args.push(
         Arg::new(FROM_FILE)
@@ -78,7 +81,7 @@ fn flag(spec: &'static CommandSpec) -> Vec<Arg> {
 
 fn leaf(word: &'static str, spec: &'static CommandSpec) -> Command {
     let who = match spec.who.as_str() {
-        "owner" if spec.name == "agents" || spec.name.starts_with("agent ") => "Owner only. Sign in with provost tui first.",
+        "owner" if matches!(spec.name, "agents" | "source" | "sources") || spec.name.starts_with("agent ") => "Owner only. Sign in with provost tui first.",
         "owner" if spec.name == "destination save" => "The owner or the Provost Agent in a Delivery conversation.",
         "owner" => "His alone, on the HUD: a token is refused.",
         "agent" => "An agent's, with its token.",

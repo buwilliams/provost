@@ -46,7 +46,7 @@ fn a_newer_provost_that_is_ready_is_said_in_one_quiet_line_on_the_first_screen()
 fn with_no_product_the_first_screen_says_so() {
     let world = support::empty();
     let mut walk = world.phone();
-    walk.holds().sees("0 Products · 0 running · 0 need you").sees("Nothing is running.").sees("There is no Product yet. Make the first one:").sees(" 1 Needs you (0)").sees(" 9 More");
+    walk.holds().sees("0 Products · 0 running · 0 need you").sees("Nothing is running.").sees("Start with s Sources.").sees(" 1 Needs you (0)").sees(" 9 More");
     // "Needs you (0)" keeps its number and opens nothing.
     walk.keys("1");
     assert_eq!(walk.way(), ["Products"]);

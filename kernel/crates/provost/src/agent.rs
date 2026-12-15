@@ -21,7 +21,7 @@ pub fn profile_command(words: &[String]) -> bool {
 
 fn owner() -> Result<Client, String> {
     if std::env::var_os("PROVOST_TOKEN").is_some() {
-        return Err("Only the owner can choose an Agent profile. Open a terminal outside the agent session.".into());
+        return Err("This operation needs an owner session. Open a terminal outside the agent session.".into());
     }
     let client = Client::from_env()?;
     if !client.signed_in() {
@@ -35,6 +35,7 @@ fn owner() -> Result<Client, String> {
 pub fn owner_call(name: &str, input: &serde_json::Map<String, Value>) -> Option<Result<Value, String>> {
     let profile = input.get("agent_profile").is_some_and(Value::is_string);
     match name {
+        "sources" | "source" | "source upload" => {}
         "agents" | "agent save" | "agent draft" | "agent delete" => {}
         "destinations" | "destination save" | "destination delete" | "destination report"
         | "delivery automatic" | "delivery promote" | "pause" | "resume" => {}
@@ -44,6 +45,22 @@ pub fn owner_call(name: &str, input: &serde_json::Map<String, Value>) -> Option<
         _ => return None,
     }
     Some(owner().and_then(|client| {
+        if name == "source upload" {
+            let mut upload = provost_tui::SourceUpload::open(input["path"].as_str().ok_or("Choose a local file.")?)?;
+            loop {
+                let (mut chunk, _) = upload.chunk()?;
+                for key in ["product","thing","line"] {
+                    if let Some(value) = input.get(key) { chunk[key] = value.clone(); }
+                }
+                let answer = client.change("source", &chunk, &Client::fresh_key()).map_err(|e| e.to_string())?;
+                if answer.get("source").is_some() {return Ok(answer)}
+                upload.advance(&answer)?;
+            }
+        }
+        if name == "sources" {
+            let fields: Vec<_> = input.iter().map(|(k,v)| (k.clone(), v.as_str().map(str::to_owned).unwrap_or_else(|| v.to_string()))).collect();
+            return client.read(name, &fields).map_err(|e| e.to_string());
+        }
         if name == "agents" {
             let answer = client.read("agents", &[]).map_err(|e| e.to_string())?;
             return Ok(json!({"profiles":answer["profiles"]}));

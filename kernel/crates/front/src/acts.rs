@@ -342,7 +342,7 @@ pub fn make(draft: &mut Draft, input: MakeInput) -> Result<Value, Refusal> {
             } else if let Some(id) = input.release {
                 draft.need::<Release>(kind::RELEASE, &id)?;
                 Some(ThingRef { kind: kind::RELEASE.into(), id })
-            } else if input.features.is_empty() && draft.command == "make" {
+            } else if input.features.is_empty() && matches!(draft.command, "make" | "source") {
                 Some(ThingRef { kind: kind::PRODUCT.into(), id: the_product(draft)?.id })
             } else { None };
             features_exist(draft, &input.features)?;
