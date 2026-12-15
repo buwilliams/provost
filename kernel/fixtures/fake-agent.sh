@@ -177,6 +177,8 @@
 #                        for "done", which Provost refuses while they are
 #                        open; the next pass finishes both, makes none,
 #                        and "done" is taken
+#   fake: recover        two unchanged passes, then a verified improvement
+#                        on the coordinator's recovery assignment
 #   fake: grow           lands the pass, finishes nothing, and records one
 #                        more Task on the Feature: it does not converge
 #   fake: plan           (in the Feature's document) as "fake: work"
@@ -1233,7 +1235,20 @@ case "$package" in
       esac
       runs "provost check record --kind full --name 'the tests' --complete true --by stand-in --minutes 0.02 --passed 3 --failed 0 --features '[{\"feature\": \"$feature\", \"passed\": true}]'"
       case "$(cat "$taken")" in
+        *"fake: recover"*)
+          if ! grep -q 'Recovery pass' "$taken"; then
+            runs "provost run report --loop $pass --progress unchanged --text 'Two skips against a target of three' --remaining 'One skip' --next 'Measure angle' --approach 'Adjust speed'"
+            runs "provost loop land --loop $pass --commit $commit"
+            continue
+          fi
+          runs "provost run report --loop $pass --judgment change --text 'Try angle because speed did not change the count.'"
+          runs "provost run report --loop $pass --progress improved --text 'Three skips in the same test' --remaining none --next 'Recheck with the full suite' --approach 'Adjust angle'"
+          ;;
         *"fake: grow"*)
+          if grep -q 'Attempt review for' "$taken"; then
+            runs "provost run report --loop $pass --judgment change --text 'Try another method for $pass and check again.'"
+          fi
+          runs "provost run report --loop $pass --progress unchanged --text 'Still finding gaps' --remaining 'Open Tasks' --approach 'Inspect $pass' --next 'Check the next case'"
           runs "provost make --kind task --name 'One more thing found on $feature' --text 'Found in $pass and not put right. fake: grow' --features '[\"$feature\"]'"
           runs "provost loop land --loop $pass --commit $commit"
           continue
@@ -1247,6 +1262,7 @@ case "$package" in
             done
             runs "provost make --kind task --name 'The file of $feature has no last line' --text 'Found in $pass while building: fake-$feature.txt ends without a newline. Not put right in this pass.' --features '[\"$feature\"]'"
             runs "provost make --kind task --name 'A rule: name the files of $feature in the README' --text 'Found in $pass: the README lists every file, and fake-$feature.txt is not in it.' --features '[\"$feature\"]'"
+            runs "provost run report --loop $pass --progress unchanged --text 'Missing final newline and README entry' --remaining 'Two edits' --next 'Check both files' --approach 'Inspect the output'"
             runs "provost loop land --loop $pass --commit $commit"
             # Asked for, and refused: a Feature is done only when no Task on it is open.
             runs "provost feature status --feature $feature --to done"
@@ -1261,6 +1277,10 @@ case "$package" in
           *) runs "provost task finish --task $note --result 'made fake-$feature.txt'" ;;
         esac
       done
+      case "$(cat "$taken")" in
+        *"fake: recover"*) ;;
+        *) runs "provost run report --loop $pass --progress improved --text 'The file passed all three checks' --remaining none --next 'Verify combined work' --approach 'Write the file and check its contents'" ;;
+      esac
       runs "provost loop land --loop $pass --commit $commit"
       runs "provost feature status --feature $feature --to done"
       case "$(cat "$taken")" in *"fake: cost "*) spent=$(sed -n 's/.*fake: cost \([0-9.]*\).*/\1/p' "$taken" | head -n 1) ;; esac

@@ -6,6 +6,8 @@ import { parse } from "../src/router";
 import { ask, needsRead } from "./pages_made_up";
 import { Whole } from "./draw_support";
 import { questionPreview } from "../src/parts/question";
+import { Assignments } from "../src/pages/Needs";
+import { RepeatedWork } from "../src/pages/RepeatedWork";
 
 let root: HTMLElement;
 beforeEach(() => {
@@ -28,6 +30,26 @@ const Needs = (props: { data: ReturnType<typeof made>; route: ReturnType<typeof 
 const at = parse("/p/lantern/needs", "");
 
 const REL3 = { kind: "release", id: "REL-3", name: "Later", href: "/p/lantern/r/REL-3" };
+
+it("keeps separate Feature investigations under Agent even when no Tasks remain", () => {
+  const data = needsRead([]);
+  const features = ["FEA-3", "FEA-9"].map((id, i) => ({
+    feature: { kind: "feature", id, name: "Reader " + i, href: "/p/lantern/f/" + id + "?v=2" },
+    recent: [], open_tasks: 0, reason: "Two passes without improvement.", action: i ? "Compare designs." : "Trace lookup."
+  }));
+  data.assignments = features.map(({ feature, action }) => ({
+    key: "Recovery-" + feature.id, links: [feature], href: feature.href, scope: feature.id, action, assignee: "agent", state: "open",
+  }));
+  data.thrashing = { problem: true, reason: "Two Features need attention.", cause: null, idle_sessions: 0, idle_runs: [], features };
+  render(<Assignments data={data} />, root);
+  expect(text("tbody tr")).toHaveLength(2);
+  expect(text("tbody tr").join(" ")).toContain("Recovery-FEA-9");
+  render(<Assignments data={data} mine />, root);
+  expect(root.textContent).toContain("Nothing pending.");
+  render(<RepeatedWork data={data} route={at} />, root);
+  expect(hrefs(".finding a")).toEqual(features.map(row => row.feature.href));
+  for (const row of features) expect(root.textContent).toContain(row.action);
+});
 
 /** Made-up asks: one that holds the work, two that hold nothing up, one parked; and two choices that ran on a default. */
 function made() {

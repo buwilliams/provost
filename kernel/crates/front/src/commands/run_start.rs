@@ -48,16 +48,6 @@ fn coordinator(draft: &crate::Draft) -> Result<Run, Refusal> {
     Ok(run)
 }
 
-fn allow_claim(draft: &crate::Draft, rows: &provost_model::Rows, releases: &[provost_model::Release]) -> Result<(), Refusal> {
-    let limit: Option<provost_model::StretchLimit> = draft.all(kind::LIMIT)?.pop();
-    let cap = crate::devs::product_cap(draft.store().record().copy())?;
-    if rows.paused_at(draft.now_ms) || crate::runs::open_hold(draft)?.is_some()
-        || crate::runs::Room::of(&rows.costs, releases, cap, limit.as_ref(), draft.now_ms).short().is_some() {
-        return Err(Refusal::invalid("task", "Work is paused, held or at its spending limit."));
-    }
-    Ok(())
-}
-
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     if let Some(key) = call.text("assignment") {
         if ["feature", "task", "kind", "woke", "role", "docs"].iter().any(|f| call.input.contains_key(*f)) {
@@ -68,7 +58,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             let seen = crate::frame::Seen::now(front, draft.store(), draft.line)?;
             let item = seen.assignments.iter().find(|a| a.key == key && a.assignee == crate::assignments::Owner::Agent && a.state == "open")
                 .ok_or_else(|| Refusal::invalid("assignment", "Choose an open Agent assignment from provost needs."))?;
-            allow_claim(draft, &seen.rows, &seen.cap_releases)?;
+            crate::assignments::allow_claim(draft, &seen.rows, &seen.cap_releases)?;
             session.assignments.push(key.into());
             draft.put(kind::RUN, &session.id, &session)?;
             let mut claimed = item.clone();
@@ -149,7 +139,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 let session = coordinator(draft)?;
                 let rows = draft.rows()?;
                 let releases = crate::devs::main_releases(draft.store().record().copy(), &rows.lines)?;
-                allow_claim(draft, &rows, &releases)?;
+                crate::assignments::allow_claim(draft, &rows, &releases)?;
                 let work = crate::runs::LineWork::of(&rows, &releases, draft.line, draft.now_ms);
                 if !crate::runs::agent_task_ready(&rows, &releases, &work, draft.line, draft.now_ms, &task) {
                     return Err(Refusal::stale("Choose a ready Task on this line with no holds.", json!(task)));
@@ -240,7 +230,7 @@ fn take_feature(front: &Front, call: &Call) -> Result<Value, Refusal> {
         }
         crate::planning::allow(&rows, &id, draft.now_ms)?;
         let by = draft.by_run.clone();
-        let pass = crate::acts::feature_take(draft, &mut feature, by.as_deref())?;
+        let pass = crate::acts::feature_take(draft, &mut feature, by.as_deref(), &rows)?;
         Ok(json!({ "kind": kind::FEATURE, "id": id, "feature": feature, "loop": pass }))
     })?;
     // The agent package is made from the facts as the take left them: the Feature building, its pass open.

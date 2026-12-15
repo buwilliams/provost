@@ -49,7 +49,7 @@ fn one_session_starts_an_agent_for_each_feature_at_once_and_what_is_his_holds_on
     said.sort_unstable();
     assert_eq!(
         said,
-        ["ask raise", "check record", "check record", "check record", "feature status", "feature status", "feature status", "loop land", "loop land", "loop land", "run start", "run start", "run start", "run start", "task finish", "task finish", "task finish", "turn end"]
+        ["ask raise", "check record", "check record", "check record", "feature status", "feature status", "feature status", "loop land", "loop land", "loop land", "run report", "run report", "run report", "run start", "run start", "run start", "run start", "task finish", "task finish", "task finish", "turn end"]
     );
     let rows = world.front.read(PEBBLE, |store| Ok(store.record().copy().rows(1)?)).unwrap();
     assert_eq!(rows.loops.len(), 4);

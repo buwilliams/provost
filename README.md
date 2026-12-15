@@ -26,6 +26,8 @@ Provost keeps track of the work while you're away.
 
 Open **Tasks** to see the next step, who owns it and the work it relates to. **Needs you** shows your part. **Activity** shows what changed and why.
 
+When a Feature stalls, the coordinating agent investigates and changes approach. Open the [Feature](RUNBOOK.md#when-work-keeps-repeating) to see what worked, what remains and what the agent plans to try next.
+
 ## Come back after dinner.
 
 Suppose you're building a reading app. You asked for one thing.

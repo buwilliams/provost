@@ -9,7 +9,7 @@ use crate::list::{CommandKind, CommandSpec, Who, LINE, PRODUCT};
 use crate::path::{Call, Caller, Front};
 use crate::refusal::Refusal;
 use crate::runs::{LineWork, MachineState, Room, RunRow, StretchRoom, Work};
-use provost_model::measures::{feature_passes, needs, not_converging, NearestCap};
+use provost_model::measures::{feature_passes, needs, NearestCap};
 use provost_model::{id_number, kind, Cents, Id, Ms, ReleaseState, Run, RunHow, RunKind, TurnState, WaitingFor};
 use provost_store::RecordState;
 use serde::Serialize;
@@ -115,14 +115,12 @@ pub(crate) fn rate(runs: &[Run]) -> Rate {
     Rate { cents_per_hour, from_ms: Some(from_ms), to_ms: Some(to_ms), runs: count }
 }
 
-/// Whether the agents are thrashing, seen at the Feature (items 63, 194): a Feature whose passes keep making
-/// Tasks and do not shrink toward none, or land and leave as many Tasks open as the pass before. Counted from the Tasks themselves, pass after pass.
+/// Repeated work, supported by Feature evidence or by idle coordinating sessions.
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct Thrashing {
     /// The Product's word for a loop.
     pub label: String,
-    /// The Features whose passes do not shrink: the later of the last two made as many Tasks as the earlier or
-    /// more, or left as many open, and Tasks on the Feature are still open.
+    /// Each unresolved investigation, with the next action for its coordinator.
     pub features: Vec<FeatureThrashing>,
     /// Open Tasks on the Features that are not done.
     pub open_tasks: u32,
@@ -138,6 +136,10 @@ pub(crate) struct Thrashing {
 
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct FeatureThrashing {
+    pub reason: String,
+    pub action: String,
+    #[serde(skip)]
+    task_warning: bool,
     pub feature: Link,
     /// The two landings behind this warning, earlier first.
     pub recent: Vec<RecentPass>,
@@ -231,6 +233,7 @@ fn reason(seen: &Seen, features: &[FeatureThrashing], idle: u32) -> String {
     {
         let id = &first.feature.id;
         let evidence = match (earlier.left, later.left) {
+            _ if !first.task_warning => format!("{id} — {}", first.reason),
             (Some(a), Some(b)) if b == a && b > 0 => {
                 let tasks = if b == 1 { "Task" } else { "Tasks" };
                 format!("Both recent passes on {id} left {b} {tasks} open.")
@@ -277,7 +280,9 @@ fn thrashing(seen: &Seen, idle_sessions: u32) -> Thrashing {
     for feature in rows.features.iter().filter(not_done) {
         let open = rows.open_tasks(&feature.id).count() as u32;
         open_tasks += open;
-        if not_converging(rows, &feature.id)
+        if !crate::runs::feature_in_scope(rows, seen.line, feature) { continue; }
+        let state = provost_model::measures::convergence(rows, &feature.id);
+        if state.stalled_passes >= 2
             && let Some(link) = seen.link(kind::FEATURE, &feature.id)
         {
             let landed: Vec<_> = feature_passes(rows, &feature.id).into_iter().filter(|pass| pass.landed_ms.is_some()).collect();
@@ -289,7 +294,9 @@ fn thrashing(seen: &Seen, idle_sessions: u32) -> Thrashing {
                     .map(|run| RunLink::of(seen, run));
                 Some(RecentPass { id: pass.id.clone(), run, at_ms: pass.landed_ms?, made: pass.tasks_made, left: pass.tasks_left })
             }).collect();
-            features.push(FeatureThrashing { feature: link, recent, passes, left, open_tasks: open });
+            let progress = crate::attempts::progress(seen, &feature.id);
+            features.push(FeatureThrashing { feature: link, recent, passes, left, open_tasks: open,
+                task_warning: state.task_warning, reason: progress.reason, action: progress.action });
         }
     }
     let problem = !features.is_empty() || idle_sessions >= 2;

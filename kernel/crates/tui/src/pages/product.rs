@@ -350,7 +350,12 @@ impl Product {
     /// it, its Outcome, its Release and since when.
     fn features(&self, cx: &Cx) -> Screen {
         let rows = cx.data.at("page").list("features");
-        let screen = Screen::items("All Features", self.attempts.sorted(rows).into_iter().map(|row| crate::parts::rows::feature_item(row, true, true, cx.zone, &self.attempts)).collect());
+        let mut screen = Screen::items("All Features", self.attempts.sorted(rows).into_iter().map(|row| crate::parts::rows::feature_item(row, true, true, cx.zone, &self.attempts)).collect());
+        let recovery = cx.data.at("page").at("recovery");
+        if recovery.i("investigated") > 0 {
+            let rate = recovery.number("rate").map(|v| format!(" ({}%)", (v * 100.0).round())).unwrap_or_default();
+            screen = screen.say(format!("Recovered · {} of {} investigated Features{rate}", recovery.i("recovered"), recovery.i("investigated")));
+        }
         if rows.is_empty() { screen.say("This Product has no Feature yet.") } else { self.attempts.controls(screen, "features") }
     }
 

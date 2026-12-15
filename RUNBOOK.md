@@ -127,9 +127,15 @@ The coordinating Run can take several Tasks at the same time. It uses `run start
 
 ### When work keeps repeating
 
-In **Tasks**, open **Runs** to review the evidence. The agent owns the investigation until it needs a decision from you. Provost raises one warning when two consecutive coordinating Runs record no progress, or when two passes on a Feature keep adding at least as many Tasks or leaving at least as many open while work remains.
+Open a Feature and look under **Progress** in Chrome or **Attempts → Progress** in the terminal. Compare the latest evidence with the best result the agent reported. Check what remains and what it plans to test next. Open **Attempts** for earlier approaches, their evidence and the Runs. A claimed landing is still waiting for confirmation.
 
-Check the results side by side. The warning can show that both Runs crashed, for example, or name a Task still open from the earlier pass. Select a Run to see its report. Open **Provost Agent** on the warning and ask “What is keeping this from moving forward?” The Agent sees the evidence for the warning. Open a particular Run and ask there to focus on that attempt. The warning clears when the pattern ends.
+Two landed passes without demonstrated improvement call for an investigation. After four the coordinator must change approach or identify a decision that needs you. After six it should seek independent judgment or compare alternatives. These are starting thresholds. An interrupted attempt counts toward **Attempts** and has no landed result. For older histories Provost can also recognize repeated work from Tasks made or left open.
+
+Look in **Tasks** for the investigation linked to that Feature. The coordinating agent owns it across Runs. It can continue authorized work while waiting for your decision on another Feature. You can ask **Provost Agent** “What have we tried, and what is still holding this up?” or let work continue. An investigation alone never grants permission to spend beyond a limit or change your requirements.
+
+On the Product’s **Features** list, **Recovered** shows how many Features that reached investigation have since reached Done with passing evidence. Dropped Features count in the total investigated. Reopening a Feature starts a fresh comparison.
+
+Two consecutive coordinating Runs without recorded progress also raise a warning. Open **Runs** to check for a common cause, such as both Runs crashing. The [kernel guide](kernel/README.md#runs) explains the reports and how Provost recognizes a stall.
 
 ### Delivery
 

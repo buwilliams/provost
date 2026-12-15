@@ -2,6 +2,9 @@
 use crate::frame::Seen;
 use provost_model::{id_number, measures::PassFigure, AttemptCounts, AttemptReview, Loop, Ms};
 use serde::Serialize;
+mod progress;
+pub use progress::{progress, recovery, Progress, Recovery};
+pub(crate) use progress::require_recovery;
 
 const DAY: Ms = 86_400_000;
 
@@ -52,7 +55,11 @@ pub fn due(loops: &[Loop], pass: &Loop) -> Option<(AttemptCounts, &'static str)>
         week &= age >= 7 * DAY || review.counts.week < 5;
         month &= age >= 30 * DAY || review.counts.month < 10;
     }
-    let reason = if month {
+    let reason = if pass.stalled_before.is_some_and(|n| n >= 6) {
+        "Seek independent judgment or test an alternative against the same target. Record change or a genuine decision."
+    } else if pass.stalled_before.is_some_and(|n| n >= 4) {
+        "Change the approach and explain how the next check will distinguish it. Record change or a genuine decision."
+    } else if month {
         "10 in 30d. Reassess the approach and whether the requirement is realistic."
     } else if week {
         "5 in 7d. Explain progress and persistent obstacles."
@@ -72,6 +79,7 @@ pub struct Attempt {
     run_href: Option<String>,
     result: &'static str,
     review: Option<AttemptReview>,
+    progress: Option<progress::PassResult>,
 }
 
 pub fn history(seen: &Seen, feature: &str) -> Vec<Attempt> {
@@ -105,6 +113,7 @@ pub fn history(seen: &Seen, feature: &str) -> Vec<Attempt> {
                 run_href,
                 result,
                 review: p.review.clone(),
+                progress: progress::result(p),
             }
         })
         .collect()
@@ -114,10 +123,11 @@ pub fn instruction(seen: &Seen, pass: &Loop) -> Option<String> {
     let (n, reason) = due(&seen.rows.loops, pass)?;
     let id = pass.feature.as_ref()?;
     let left = seen.rows.open_tasks(id).count();
+    let choices = if pass.stalled_before.is_some_and(|n| n >= 4) { "change|ask" } else { "continue|change|ask" };
     Some(format!("Attempt review for {id} ({day} in 24h, {week} in 7d, {month} in 30d, {left} Tasks open). Threshold: {reason}
-Before retrying, inspect `provost place --thing {id}` for Run IDs, results and Tasks remaining at landing. Compare checks. Distinguish a Provost interruption from ineffective work or steady progress. Identify what changed, what still fails, alternatives tried and the next measurable check. Continue if the evidence shows progress. If it does not, investigate the blocker and change tactics within your authority. If Provost itself failed, say what failed and what recovery you verified. Never stop or ask just because of the count.
+Before retrying, inspect `provost place --thing {id}` for Run IDs, results and Tasks remaining at landing. Compare checks. Distinguish a Provost interruption from ineffective work or steady progress. Identify what changed, what still fails, alternatives tried and the next measurable check. When progress stalls, investigate the blocker and change tactics within your authority. If Provost itself failed, say what failed and what recovery you verified. Never stop or ask just because of the count.
 Only for a consequential owner decision (scope, cost, date, standard or trade-off), reuse an existing question or use `provost ask raise --thing {id} --kind <scope|money|dates|way> --holds <true|false> --question <decision> --means <attempt counts, evidence, options and consequences> --default <recommendation>`. Hold only work that needs the answer. Respect earlier answers. If a standing answer settles it, apply that answer.
-Coordinator: record one judgment with `provost run report --loop {} --judgment <continue|change|ask> --text <evidence, reason and next check>`, adding --ask ASK-ID only for ask. If delegated, return your assessment to the coordinator.", pass.id, day=n.day, week=n.week, month=n.month))
+Coordinator: record one judgment with `provost run report --loop {} --judgment <{choices}> --text <evidence, reason and next check>`, adding --ask ASK-ID only for ask. If delegated, return your assessment to the coordinator.", pass.id, day=n.day, week=n.week, month=n.month))
 }
 
 #[cfg(test)]

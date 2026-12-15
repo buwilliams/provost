@@ -291,6 +291,8 @@ fn a_pause_still_in_force_is_taken_out_up_to_the_landing() {
         run: None,
         feature: None,
         tasks_left: None,
+        progress: None,
+        stalled_before: None,
         review: None,
     });
     rows.pauses.push(Pause { from_ms: at(20, 9, 30), to_ms: None, ..Pause::default() });
@@ -438,7 +440,7 @@ fn a_four_hour_pass() -> Rows {
     rows.loops.clear();
     rows.pauses.clear();
     rows.asks.clear();
-    rows.loops.push(Loop { id: "LOOP-1".into(), line: 1, launched_ms: at(20, 8, 0), landed_ms: Some(at(20, 12, 0)), commit: None, claimed: false, run: None, feature: Some("FEA-900".into()), review: None, tasks_left: None });
+    rows.loops.push(Loop { id: "LOOP-1".into(), line: 1, launched_ms: at(20, 8, 0), landed_ms: Some(at(20, 12, 0)), commit: None, claimed: false, run: None, feature: Some("FEA-900".into()), progress: None, stalled_before: None, review: None, tasks_left: None });
     rows
 }
 

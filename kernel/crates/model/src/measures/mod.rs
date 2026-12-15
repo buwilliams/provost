@@ -6,13 +6,15 @@
 //! before that moment. No agent writes a figure; nothing here reads a clock.
 //! The figures they return carry the same field names the reads give the HUD.
 
+mod convergence;
 mod estimate;
 mod pace;
 mod spent;
 mod velocity;
 
 pub use estimate::estimate;
-pub use pace::{feature_passes, loop_figure, not_converging, pace};
+pub use convergence::{convergence, Convergence, not_converging};
+pub use pace::{feature_passes, loop_figure, pace};
 pub use spent::spent;
 pub use velocity::{outcome_standing, product_velocity, release_velocity, standing, status_at, velocity_met_with, velocity_trend};
 

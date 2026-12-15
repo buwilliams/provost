@@ -159,11 +159,11 @@ describe("thrashing", () => {
   it("names a Feature whose passes keep making Tasks, with what each pass made, and says the Tasks open now", () => {
     expect(thrashWords(leavingRead().thrashing, true)).toEqual({
       figure: "Not thrashing",
-      words: "No Feature's passes keep making as many Tasks as before or more, or leave as many open. 1 Task is open on Features that are not done.",
+      words: "No repeated work detected. 1 Task is open on Features that are not done.",
     });
     // With nothing running it is said in plain words, and not as a figure in bold that reads as an alarm.
     const idle = thrashWords(leavingRead().thrashing, false);
-    expect([idle.figure, idle.words.startsWith("Nothing is running now. No Feature's passes")]).toEqual(["Not thrashing", true]);
+    expect([idle.figure, idle.words.startsWith("Nothing is running now. No repeated work")]).toEqual(["Not thrashing", true]);
     const growing = { label: "batch", features: [{ feature: guests, passes: [2, 3, 3], open_tasks: 5 }], open_tasks: 6, idle_sessions: 0, problem: true };
     expect(thrashWords(growing, true)).toEqual({
       figure: "Thrashing",
@@ -174,8 +174,15 @@ describe("thrashing", () => {
     expect(thrashWords(holding, true).words).toBe("FEA-3 Guest list is not converging: its passes landed and left 1, then 1, then 1 Tasks open, and 1 is open. 1 Task is open on Features that are not done.");
     expect(thrashWords({ label: "loop", features: [], open_tasks: 0, idle_sessions: 0, problem: false }, true)).toEqual({
       figure: "Not thrashing",
-      words: "No Feature's passes keep making as many Tasks as before or more, or leave as many open. No Task is open on a Feature that is not done.",
+      words: "No repeated work detected. No Task is open on a Feature that is not done.",
     });
+  });
+
+  it("prefers evidence of a plateau to a shrinking Task count", () => {
+    const row = { feature: guests, passes: [3, 0], open_tasks: 0, reason: "No demonstrated improvement.", action: "Compare designs." };
+    const summary = thrashWords({ label: "loop", features: [row], open_tasks: 0, idle_sessions: 0, problem: true }, true);
+    expect(summary.words).toContain("FEA-3 Guest list · No demonstrated improvement. · Compare designs.");
+    expect(summary.words).not.toContain("its passes made");
   });
 
   it("says sessions that settle nothing, one after another, as thrashing", () => {

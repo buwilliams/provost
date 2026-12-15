@@ -402,6 +402,8 @@ fn a_feature_whose_passes_do_not_shrink_is_named_as_thrashing() {
     assert_eq!(said["features"], json!([{
         "feature": { "id": "FEA-1", "name": "A path of gravel", "href": "/p/gravel/f/FEA-1" },
         "passes": [2, 2], "left": [2, 3], "open_tasks": 3,
+        "reason":"Tasks keep recurring or remain open without evidence of improvement.",
+        "action":"Investigate the gap and choose a measurable next check.",
         "recent": [
             {"id":first, "at_ms":T0+60_000, "run":link, "made":2, "left":2},
             {"id":second, "at_ms":T0+120_000, "run":link, "made":2, "left":3}
@@ -419,12 +421,12 @@ fn a_feature_whose_passes_do_not_shrink_is_named_as_thrashing() {
     assert_eq!(queue["thrashing"], said);
     assert_eq!(world.by(&its_own, "needs", json!({})).unwrap()["thrashing"], said);
     assert_eq!(queue["asks"], json!([]));
-    let assigned = || read(&world, "needs", json!({"product":"gravel"}))["assignments"].as_array().unwrap().iter().find(|i| i["scope"] == "Runs").cloned().unwrap();
+    let assigned = || read(&world, "needs", json!({"product":"gravel"}))["assignments"].as_array().unwrap().iter().find(|i| i["scope"] == "FEA-1" || i["scope"] == "Recovery-FEA-1").cloned().unwrap();
     assert_eq!(assigned()["assignee"], "agent");
-    world.by(&its_own, "run start", json!({"assignment":"Runs"})).unwrap();
+    world.by(&its_own, "run start", json!({"assignment":"Recovery-FEA-1"})).unwrap();
     assert_eq!(assigned()["state"], "running");
-    assert!(world.by(&its_own, "run start", json!({"assignment":"Runs"})).is_err());
-    let ask = json!({"kind":"scope","question":"Change the scope?","holds":true,"assignment":"Runs"});
+    assert!(world.by(&its_own, "run start", json!({"assignment":"Recovery-FEA-1"})).is_err());
+    let ask = json!({"kind":"scope","question":"Change the scope?","holds":true,"assignment":"Recovery-FEA-1"});
     let id = id_of(&world.by(&its_own, "ask raise", ask.clone()).unwrap());
     assert_eq!(assigned()["assignee"], "user");
     assert!(world.by(&its_own, "ask raise", ask).is_err());
@@ -439,7 +441,16 @@ fn a_feature_whose_passes_do_not_shrink_is_named_as_thrashing() {
         world.by(&its_own, "task finish", json!({ "task": task, "result": "Put right." })).unwrap();
     }
     world.tick(60_000);
-    land(&third);
+    assert_eq!(world.by(&its_own, "loop land", json!({"loop":third})).unwrap_err().detail.unwrap()["reason"], "missing_progress");
+    world.by(&its_own, "run report", json!({"loop":third,"progress":"improved","text":"The path drains after the rain.",
+        "remaining":"None","next":"Check the path","approach":"Regrade the bend"})).unwrap();
+    let work = world.scratch.path().join("gravel/work");
+    let commit = commit_code(&work, "Drain the path");
+    let at = git(&work, &["show","-s","--format=%ct",&commit]).parse::<i64>().unwrap() * 1000;
+    world.tick((at - world.front.now_ms()).max(0));
+    world.by(&its_own, "loop land", json!({"loop":third,"commit":commit})).unwrap();
+    assert_eq!(world.by(&its_own, "feature status", json!({"feature":"FEA-1","to":"done"})).unwrap_err().detail.unwrap()["reason"], "recovery_check");
+    world.by(&its_own, "check record", json!({"kind":"full","name":"Path","complete":true,"features":[{"feature":"FEA-1","passed":true}],"by":"test","passed":1,"commit":commit})).unwrap();
     let said = thrashing(&world);
     assert_eq!((&said["problem"], &said["features"], &said["open_tasks"]), (&json!(false), &json!([]), &json!(0)));
     assert_eq!(leaving(&world, "gravel")["frame"]["banner"]["pace"]["last"]["convergence"], -2);
@@ -482,6 +493,10 @@ fn passes_that_leave_the_same_tasks_open_are_thrashing_and_the_brake_holds_the_n
         let (session, its_own) = turn_at_work(&world, "gravel", "ready_work");
         let (pass, _) = take_feature(&world, &its_own, "FEA-1");
         world.tick(60_000);
+        if n == 2 {
+            world.by(&its_own, "run report", json!({"loop":pass,"progress":"unchanged","text":"Weeds remain.",
+                "remaining":"Weeds","next":"Inspect drainage","approach":"Raking"})).unwrap();
+        }
         world.by(&its_own, "loop land", json!({ "loop": pass })).unwrap();
         assert_eq!(world.by(&its_own, "feature status", json!({ "feature": "FEA-1", "to": "done" })).unwrap_err().detail.unwrap()["reason"], "open_tasks");
         end(&session, &its_own);
@@ -516,7 +531,7 @@ fn passes_that_leave_the_same_tasks_open_are_thrashing_and_the_brake_holds_the_n
     // Its agent package says so to the agent that takes it next.
     let (_, its_own) = turn_at_work(&world, "gravel", "ready_work");
     let (_, package) = take_feature(&world, &its_own, "FEA-1");
-    assert!(package.contains("### What keeps going wrong\n\n- This Feature is not converging: its last two passes did not bring its open Tasks down"), "{package}");
+    assert!(package.contains("Recovery for FEA-1") && package.contains("fresh full check"), "{package}");
     let queue = || read(&world, "needs", json!({"product":"gravel"}));
     // The stalled passes and the idle sessions are the same warning. A real
     // question takes precedence and remains the only record to answer.
@@ -567,10 +582,15 @@ fn a_tasks_page_names_the_pass_that_made_it_when_that_pass_is_older_than_paces_l
     let found = id_of(&world.by(&its_own, "make", json!({ "kind": "task", "name": "Weeds come through", "features": ["FEA-1"] })).unwrap());
     world.tick(60_000);
     world.by(&its_own, "loop land", json!({ "loop": first })).unwrap();
-    for _ in 0..11 {
+    for n in 0..11 {
         world.tick(60_000);
         let later = id_of(&world.by(&its_own, "loop start", json!({ "feature": "FEA-1" })).unwrap());
         world.tick(60_000);
+        world.by(&its_own, "run report", json!({"loop":later,"progress":"unchanged","text":"The same gap remains.",
+            "remaining":"Weeds","next":"Check the path","approach":format!("Trial {n}")})).unwrap();
+        if n >= 3 {
+            world.by(&its_own, "run report", json!({"loop":later,"judgment":"change","text":format!("Try the next alternative {n}.")})).unwrap();
+        }
         world.by(&its_own, "loop land", json!({ "loop": later })).unwrap();
     }
     let pace = read(&world, "measures", json!({ "product": "gravel" }));

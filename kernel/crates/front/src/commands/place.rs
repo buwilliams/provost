@@ -114,6 +114,7 @@ struct ProductThing {
 
 #[derive(Serialize)]
 struct ProductPage {
+    recovery: crate::attempts::Recovery,
     completions: crate::completions::Completions,
     control: crate::planning::Control,
     thing: ProductThing,
@@ -190,6 +191,7 @@ struct ReleasePage {
 
 #[derive(Serialize)]
 struct FeaturePage {
+    progress: crate::attempts::Progress,
     control: crate::planning::Control,
     thing: FeatureRow,
     outcome: Option<Link>,
@@ -344,6 +346,7 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
         let delivery = owner.then(|| Box::new(front.delivery(store, seen, runs)));
         let outcomes: Vec<_> = rows.outcomes.iter().map(|outcome| seen.outcome_row(outcome)).collect();
         let page = ProductPage {
+            recovery: crate::attempts::recovery(seen),
             completions: crate::completions::counts(store, seen, &outcomes)?,
             control: crate::planning::control(seen, None),
             thing: ProductThing {
@@ -400,6 +403,7 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
         Some(kind::FEATURE) => {
             let feature = rows.feature(id).ok_or_else(not_here)?;
             let page = FeaturePage {
+                progress: crate::attempts::progress(seen, id),
                 control: crate::planning::control(seen, Some(id)),
                 thing: seen.feature_row(feature),
                 outcome: feature.outcome.as_deref().and_then(|outcome| seen.link(kind::OUTCOME, outcome)),

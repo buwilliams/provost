@@ -227,7 +227,10 @@ function View(props: PageProps<At>) {
           {tab === "features" ? (
             <>
               {add.form}
-
+              {page.recovery && page.recovery.investigated > 0 && <p class="fine">
+                Recovered · {page.recovery.recovered} of {page.recovery.investigated} investigated Features
+                {page.recovery.rate != null && " (" + Math.round(page.recovery.rate * 100) + "%)"}
+              </p>}
               <Collection
                 key="features"
                 name="Features"

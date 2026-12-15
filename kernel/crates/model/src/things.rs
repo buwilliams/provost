@@ -656,6 +656,21 @@ pub struct Loop {
     pub tasks_left: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub review: Option<AttemptReview>,
+    /// The coordinator's comparison with the best result so far, distinct from a retry decision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress: Option<ProgressReport>,
+    /// Number of passes without demonstrated improvement at take. Absent on historical loops.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stalled_before: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProgressReport {
+    pub progress: String,
+    pub text: String,
+    pub remaining: String,
+    pub next: String,
+    pub approach: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -129,11 +129,38 @@ export interface LoopFigure {
   feature?: Id | null;
   /** The Tasks this pass made: what it found and did not finish. */
   tasks_made: number;
-  /** The Tasks this pass made less those the pass before it over the same Feature made: below 0, the Feature is converging. */
+  /** Change in Tasks made since the previous pass, independent of the evidence against the specification. */
   convergence: number;
 }
 
 export interface AttemptCounts { day: number; week: number; month: number }
+export interface PassProgress {
+  id: Id;
+  at_ms: Ms;
+  commit: string | null;
+  claimed: boolean;
+  progress: "improved" | "unchanged" | "regressed" | "unverified";
+  text: string;
+  remaining: string;
+  next: string;
+  approach: string;
+}
+export interface FeatureProgress {
+  stage: "tracking" | "investigate" | "change" | "alternatives" | "done" | "dropped";
+  reason: string;
+  action: string;
+  stalled_passes: number;
+  last_improved_ms: Ms | null;
+  latest: PassProgress | null;
+  best: PassProgress | null;
+  landed: number;
+  attempts: number;
+  elapsed_ms: Ms | null;
+  cost_cents: Cents | null;
+  decisions: number;
+  investigated: boolean;
+  recovered: boolean;
+}
 export interface AttemptReview {
   judgment: "continue" | "change" | "ask";
   text: string;
@@ -142,6 +169,7 @@ export interface AttemptReview {
   ask: Id | null;
 }
 export interface PassFigure {
+  progress?: PassProgress | null;
   run?: Id | null;
   run_href?: string | null;
   result?: "landed" | "claimed" | "active" | "interrupted" | "unlanded";
@@ -487,6 +515,7 @@ export interface ScopeControl {
 }
 
 export interface ProductPage {
+  recovery?: { investigated: number; recovered: number; rate: number | null };
   completions?: {
     outcomes_24h: number; outcomes_7d: number;
     features_24h: number; features_7d: number;
@@ -622,6 +651,7 @@ export interface ReleasePage {
 }
 
 export interface FeaturePage {
+  progress?: FeatureProgress;
   control?: ScopeControl;
   thing: FeatureRow;
   outcome: Link | null;
@@ -1060,7 +1090,7 @@ export interface Leaving {
   stops: LeavingStop[];
   rate: { cents_per_hour: number | null; from_ms: Ms | null; to_ms: Ms | null; runs: number };
   /** Whether the agents are thrashing: the Features whose passes keep making Tasks or leave as many open as before (each with the Tasks its passes made and, where counted, left open, oldest first), and sessions that settled nothing. */
-  thrashing: { label: string; features: { feature: Link; passes: number[]; left?: number[]; open_tasks: number }[]; open_tasks: number; idle_sessions: number; problem: boolean };
+  thrashing: { label: string; features: { feature: Link; passes: number[]; left?: number[]; open_tasks: number; reason?: string; action?: string }[]; open_tasks: number; idle_sessions: number; problem: boolean };
   room: { nearest_cap: Spent["nearest_cap"] };
   limits: {
     stretch: { cents: Cents; set_ms: Ms; spent_since_cents: Cents; room_cents: Cents } | null;
@@ -1153,6 +1183,8 @@ export interface Needs {
     idle_runs: { id: Id; href: string; at_ms: Ms; result?: string | null }[];
     features: {
       feature: Link;
+      reason?: string;
+      action?: string;
       open_tasks: number;
       recent: { id: Id; run: Pick<Link, "id" | "href"> | null; at_ms: Ms; made: number; left: number | null }[];
     }[];

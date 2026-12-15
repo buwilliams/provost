@@ -142,6 +142,10 @@ export function thrashWords(thrashing: Leaving["thrashing"], running: boolean): 
   const open = thrashing.open_tasks === 0 ? "No Task is open on a Feature that is not done." : thrashing.open_tasks + (thrashing.open_tasks === 1 ? " Task is" : " Tasks are") + " open on Features that are not done.";
   const said: string[] = [];
   for (const row of thrashing.features) {
+    if (row.reason) {
+      said.push([row.feature.id + " " + row.feature.name, row.reason, row.action].filter(Boolean).join(" · "));
+      continue;
+    }
     const made = row.passes.join(", then ");
     const last = row.passes[row.passes.length - 1] ?? 0;
     const before = row.passes[row.passes.length - 2] ?? 0;
@@ -156,7 +160,7 @@ export function thrashWords(thrashing: Leaving["thrashing"], running: boolean): 
   if (thrashing.problem) return { figure: "Thrashing", words: said.join(" ") + " " + open };
   return {
     figure: "Not thrashing",
-    words: (running ? "" : "Nothing is running now. ") + "No Feature's passes keep making as many Tasks as before or more, or leave as many open. " + open,
+    words: (running ? "" : "Nothing is running now. ") + "No repeated work detected. " + open,
   };
 }
 

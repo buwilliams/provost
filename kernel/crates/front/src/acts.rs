@@ -810,6 +810,7 @@ pub fn feature_status(draft: &mut Draft, input: FeatureStatusInput) -> Result<Va
             let message = format!("{} has {tasks} ({}): a Feature is done only when its Tasks are finished, or dropped with the reason", feature.id, open.join(", "));
             return Err(Refusal::new(Code::Invalid, message).with(json!({ "field": "to", "reason": "open_tasks", "tasks": open })));
         }
+        crate::attempts::require_recovery(&rows, &feature.id, draft.now_ms)?;
     }
     set_status(draft, feature, input.to)
 }
@@ -822,11 +823,36 @@ pub fn open_pass(draft: &Draft, feature: &str) -> Result<Option<Loop>, Refusal> 
     Ok(open.max_by_key(|pass| (pass.launched_ms, provost_model::id_number(&pass.id))))
 }
 
+/// Snapshot the comparison at launch so the coordinator gets the same
+/// obligation after a restart. A repeated take reuses the original snapshot.
+fn claim_recovery(draft: &mut Draft, rows: &provost_model::Rows, id: &str) -> Result<Option<usize>, Refusal> {
+    let Some(run) = draft.by_run.clone() else { return Ok(None); };
+    let mut session = crate::runs::find_run(draft, &run)?;
+    if session.kind != provost_model::RunKind::Coordinating { return Ok(None); }
+    let n = provost_model::measures::convergence(rows, id).stalled_passes;
+    let key = crate::assignments::recovery_key(id);
+    // A direct loop start (including a batch) must not claim blocked work.
+    // A normal Feature take already ran the full eligibility checks.
+    if n >= 2 && draft.command != "run start" {
+        let releases = crate::devs::main_releases(draft.store().record().copy(), &rows.lines)?;
+        let work = crate::runs::LineWork::of(rows, &releases, draft.line, draft.now_ms);
+        crate::assignments::allow_claim(draft, rows, &releases)?;
+        if !work.free.iter().any(|f| f.id == id) {
+            return Err(Refusal::invalid("feature", "Choose an eligible Feature for recovery."));
+        }
+    }
+    if n >= 2 && !session.assignments.contains(&key) {
+        session.assignments.push(key);
+        draft.put(kind::RUN, &run, &session)?;
+    }
+    Ok(Some(n))
+}
+
 /// An agent takes a Feature: it is building, and a pass over it is open from now. Pace times the pass from
 /// here to the commit that `loop land` names, and no agent reports either moment. Taken again by the same
 /// caller before its pass has landed, the pass it has is answered; a pass left open by a session that has
 /// ended is left as it is, and a new one opens.
-pub fn feature_take(draft: &mut Draft, feature: &mut Feature, by: Option<&str>) -> Result<Loop, Refusal> {
+pub fn feature_take(draft: &mut Draft, feature: &mut Feature, by: Option<&str>, rows: &provost_model::Rows) -> Result<Loop, Refusal> {
     if feature.status == FeatureStatus::Planned {
         let id = feature.id.clone();
         draft.changed(kind::FEATURE, &id, "status", Some(word(&feature.status)), Some(word(&FeatureStatus::Building)));
@@ -838,7 +864,8 @@ pub fn feature_take(draft: &mut Draft, feature: &mut Feature, by: Option<&str>) 
         return Ok(open);
     }
     let id = draft.next_id(kind::LOOP)?;
-    let pass = Loop { id: id.clone(), line: draft.line, launched_ms: draft.when_ms, landed_ms: None, commit: None, claimed: false, run: by.map(str::to_owned), feature: Some(feature.id.clone()), review: None, tasks_left: None };
+    let stalled_before = claim_recovery(draft, rows, &feature.id)?;
+    let pass = Loop { id: id.clone(), line: draft.line, launched_ms: draft.when_ms, landed_ms: None, commit: None, claimed: false, run: by.map(str::to_owned), feature: Some(feature.id.clone()), progress: None, stalled_before, review: None, tasks_left: None };
     draft.put(kind::LOOP, &id, &pass)?;
     Ok(pass)
 }
@@ -852,8 +879,15 @@ pub fn loop_start(draft: &mut Draft, input: LoopStartInput) -> Result<Value, Ref
             return Ok(shown(kind::LOOP, &open.id.clone(), json!(open)));
         }
     }
+    let stalled_before = match &input.feature {
+        Some(feature) if draft.by_run.is_some() && !brings_history(draft)? => {
+            let rows = draft.rows()?;
+            claim_recovery(draft, &rows, feature)?
+        }
+        _ => None,
+    };
     let id = new_id(draft, kind::LOOP, &input.id)?;
-    let started = Loop { id: id.clone(), line: draft.line, launched_ms: draft.when_ms, landed_ms: None, commit: None, claimed: false, run: draft.by_run.clone(), feature: input.feature, review: None, tasks_left: None };
+    let started = Loop { id: id.clone(), line: draft.line, launched_ms: draft.when_ms, landed_ms: None, commit: None, claimed: false, run: draft.by_run.clone(), feature: input.feature, progress: None, stalled_before, review: None, tasks_left: None };
     Ok(shown(kind::LOOP, &id, draft.put(kind::LOOP, &id, &started)?))
 }
 
@@ -876,6 +910,19 @@ pub fn loop_land(draft: &mut Draft, input: LoopLandInput) -> Result<Value, Refus
             return Ok(shown(kind::LOOP, &id, json!(landed)));
         }
     } else {
+        if landed.stalled_before.is_some() && landed.progress.is_none()
+            && let Some(id_feature) = &landed.feature
+            && provost_model::measures::convergence(&draft.rows()?, id_feature).investigated {
+            return Err(Refusal::invalid_because("loop", "missing_progress", format!(
+                "Before landing {id}, use run report --loop {id} --progress <improved|unchanged|regressed|unverified> --text <evidence> --remaining <gaps> --next <check> --approach <method>.")));
+        }
+        if landed.stalled_before.is_some_and(|n| n >= 4) && landed.review.is_none() {
+            return Err(Refusal::invalid_because("loop", "missing_change", format!(
+                "Record the new approach with run report --loop {id} --judgment change --text <reason and next check> or name the decision required.")));
+        }
+        if landed.progress.as_ref().is_some_and(|r| r.progress == "improved") && input.commit.is_none() {
+            return Err(Refusal::invalid("commit", "Name the commit that preserves the improved result."));
+        }
         landed.commit = input.commit.clone();
         // What the pass leaves owed on its Feature, counted here: no agent reports it (item 194).
         // A pass told in a load is not counted: its Tasks come in as the load has them, in no order of time.

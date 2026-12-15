@@ -50,6 +50,12 @@ export function RepeatedWork({ data, route }: { data: Needs; route: Route }) {
       <div class="card finding">
         <p>{thrashing?.reason ?? "This version of Provost has no evidence for this review."}</p>
         {thrashing?.problem && thrashing.cause && <p>{thrashing.cause}</p>}
+        {thrashing?.problem && thrashing.features.map(({ feature, reason, action }) => reason && (
+          <p key={feature.id}>
+            <a href={feature.href}>{feature.id} · {feature.name}</a> · {reason}
+            {action && <> <strong>Coordinator</strong> · {action}</>}
+          </p>
+        ))}
       </div>
       {runs.length > 0 && (
         <Collection

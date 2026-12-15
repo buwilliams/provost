@@ -324,6 +324,10 @@ fn a_feature_whose_passes_do_not_shrink_is_not_converging() {
     let mut rows = lantern();
     let landed = rows.loops.iter_mut().find(|pass| pass.id == "LOOP-5").unwrap();
     landed.landed_ms = Some(T0);
+    // In the fixture FEA-10 was reopened. Both launches predate that change.
+    assert!(!measures::not_converging(&rows, "FEA-10"));
+    // Compare those same passes in a single uninterrupted cycle.
+    rows.status_changes.retain(|change| change.feature != "FEA-10");
     // Two ended passes over FEA-10, the later making as many Tasks as the earlier, and Tasks still open.
     assert!(measures::not_converging(&rows, "FEA-10"));
     assert_eq!(measures::pace(&rows, T0).last.unwrap().convergence, 0);
@@ -341,6 +345,8 @@ fn a_feature_whose_passes_do_not_shrink_is_not_converging() {
 #[test]
 fn a_feature_whose_passes_leave_the_same_tasks_open_is_not_converging() {
     let mut rows = lantern();
+    // Keep the two passes in a single cycle for this comparison.
+    rows.status_changes.retain(|change| change.feature != "FEA-10");
     rows.tasks.iter_mut().filter(|task| task.loop_id.as_deref() == Some("LOOP-5")).for_each(|task| task.loop_id = None);
     let left = |rows: &mut provost_model::Rows, earlier: Option<u32>, later: Option<u32>| {
         for (id, left) in [("LOOP-3", earlier), ("LOOP-5", later)] {

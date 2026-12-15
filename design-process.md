@@ -67,9 +67,19 @@ For example, a coordinating agent picks two Features that share the same invitat
 
 **Keep the facts at their source.** Each Feature keeps its own status, Tasks, checks and passes. Link it back to the Run. Attach a shared check to each Feature it covers with its individual result. Count the cost of the Run once. Measure Pace for each Feature from when its work begins. If the Run stops early, preserve recorded results and show what remains unverified.
 
+**Compare each pass with the best demonstrated result.** Say what the agent tried, which requirements the evidence supports, what regressed or remains untested and what to try next. Preserve the commit and evidence together. Recheck earlier successes after changing the design. Fewer open Tasks can accompany a worse result.
+
+**Change course when progress stalls.** The coordinating agent owns [the investigation](jobs.md#when-a-feature-stalls) across Runs. It can look for a common cause, challenge a test, simplify the design, seek independent judgment or compare authorized Variations against the same criteria. Choose the approach that makes sense within the limits. If the investigation itself repeats, change how the problem is being investigated. A pause, a new plan or a decision leaves the original requirements in force unless the person changes them.
+
 **Keep checking the Outcome.** As evidence comes in, the agent compares the result with the person's intent. Even a passing check can miss the point. If a timing test starts after address lookup, explain the gap and measure the whole job. Correct what is within scope. When a decision belongs to the person, present the tradeoff and a recommendation where the person is already looking.
 
 **Test the design by returning to the work.** Can you tell what changed, how you know, what comes next and whether you need to act? Can you see a missing measurement or a failure even if the shared summary sounds positive? Try this in both forms of the HUD, then follow the evidence down to a single check.
+
+**Check whether recovery helps.** Compare Features of similar scope under the same acceptance criteria before and after a change. Include unfinished work. Look at typical attempts and elapsed time as well as the slowest tenth. Check [the recovery rate](kernel/README.md#runs), cost where known, owner decisions and occasions when you had to step in. Verify quality against the original requirements. An earlier history without pass reports can show time and repeated work but cannot tell us which strategy would have finished sooner.
+
+**Why count landed passes separately?** In one Product's history, 42 Features had 151 attempts and 73 landings. Thirty-three Features reached two launches. Only 14 reached two landings. Among the 17 that finished, the median was four attempts and the 90th percentile was ten. One unfinished Feature went from 18 open Tasks to seven while a full check still reported a miss for that Feature. Another reached Done after eight landings despite initially adding work.
+
+Replaying the previous Task warning at each landing gave 28 warnings on ten Features. Eight subsequently reached Done with a complete passing result for the Feature. Two remained open. This is a historical comparison. It cannot show how much an investigation helped or whether the trial thresholds of two, four and six passes are optimal.
 
 **Replace a workflow everywhere people use it.** Follow the same job through creation, import, an existing Product and recovery after a restart. Check the browser, terminal, commands and documentation. When Agent profiles replace editing a command and model, a person should choose a saved profile the same way on an existing Product as on a new one. Keep previously saved settings usable.
 

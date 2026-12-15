@@ -126,7 +126,8 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
     let product = place(&world, None);
     assert_keys("place", &product, &["frame", "stop", "page"]);
     assert_frame(&product["frame"]);
-    assert_keys("product", &product["page"], &["completions", "control", "thing", "lines", "outcomes", "releases", "features", "doc", "work", "runs", "bring", "delivery"]);
+    assert_keys("product", &product["page"], &["completions", "control", "thing", "lines", "outcomes", "releases", "features", "doc", "work", "runs", "bring", "delivery", "recovery"]);
+    assert_keys("product.recovery", &product["page"]["recovery"], &["investigated", "recovered", "rate"]);
     assert_keys("delivery", &product["page"]["delivery"], &[
         "working", "committed", "dev", "production", "active", "branch", "base", "tip", "base_tip", "ahead", "behind", "last_seen", "compare_url",
         "commits", "changes_href", "workspaces", "dev_version", "not_on_dev", "production_check",
@@ -134,7 +135,7 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
     ]);
     // With `deploy`, the same page and one key more: the three bars, DEV and the machines, for the Deploy tab.
     let with_bars = read(&world, "place", json!({ "product": "lantern", "deploy": true }));
-    assert_keys("product, with its bars", &with_bars["page"], &["completions", "control", "thing", "lines", "outcomes", "releases", "features", "doc", "work", "runs", "bring", "delivery", "deploy"]);
+    assert_keys("product, with its bars", &with_bars["page"], &["completions", "control", "thing", "lines", "outcomes", "releases", "features", "doc", "work", "runs", "bring", "delivery", "deploy", "recovery"]);
     assert_keys("deploy", &with_bars["page"]["deploy"], &["line", "bars", "landed", "coming", "no_bar", "dev", "not_on_dev", "marks", "machines"]);
     assert_keys("deploy.line", &with_bars["page"]["deploy"]["line"], &["n", "main", "branch", "apart_from"]);
     assert_each("deploy.bars", &with_bars["page"]["deploy"]["bars"], &["bar", "question", "asks", "red", "own", "standing", "commit", "short", "at_ms", "checks", "pass", "since"]);
@@ -167,13 +168,14 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
 
     let feature = place(&world, Some("FEA-7"));
     assert_frame(&feature["frame"]);
-    assert_keys("feature", &feature["page"], &["control", "thing", "outcome", "release", "lines", "tasks", "passes", "checks", "doc", "runs"]);
+    assert_keys("feature", &feature["page"], &["control", "thing", "outcome", "release", "lines", "tasks", "passes", "checks", "doc", "runs", "progress"]);
+    assert_keys("feature.progress", &feature["page"]["progress"], &["stage", "action", "reason", "stalled_passes", "last_improved_ms", "latest", "best", "landed", "attempts", "elapsed_ms", "cost_cents", "decisions", "recovered", "investigated"]);
     assert_keys("feature.thing", &feature["page"]["thing"], &FEATURE_ROW);
     assert_keys("feature.outcome", &feature["page"]["outcome"], &LINK);
     assert_keys("feature.release", &feature["page"]["release"], &LINK);
     assert_each("feature.lines", &feature["page"]["lines"], &LINE_ROW);
     assert_each("feature.tasks", &feature["page"]["tasks"], &TASK_ROW);
-    assert_each("feature.passes", &feature["page"]["passes"], &["id", "launched_ms", "landed_ms", "tasks_made", "tasks_open", "tasks_left", "run", "run_href", "result", "review"]);
+    assert_each("feature.passes", &feature["page"]["passes"], &["id", "launched_ms", "landed_ms", "tasks_made", "tasks_open", "tasks_left", "run", "run_href", "result", "review", "progress"]);
     assert_each("feature.checks", &feature["page"]["checks"], &CHECK_ROW);
     assert_eq!(feature["page"]["doc"], Value::Null);
 
@@ -215,7 +217,8 @@ fn the_other_reads_answer_in_the_contracts_shapes() {
     assert_eq!(changed["dev"]["state"], "no_dev");
 
     let measures = read(&world, "measures", lantern.clone());
-    assert_keys("measures", &measures, &["frame", "velocities", "trend", "pace", "estimate", "outside", "features", "no_figures_yet"]);
+    assert_keys("measures", &measures, &["frame", "velocities", "trend", "pace", "estimate", "outside", "features", "no_figures_yet", "recovery"]);
+    assert_keys("measures.recovery", &measures["recovery"], &["investigated", "recovered", "rate"]);
     assert_frame(&measures["frame"]);
     for velocity in measures["velocities"].as_array().unwrap() {
         assert_velocity("velocities", velocity);

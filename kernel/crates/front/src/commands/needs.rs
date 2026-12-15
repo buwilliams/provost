@@ -108,7 +108,7 @@ fn newest_first(ask: &Ask) -> std::cmp::Reverse<(Ms, u64)> {
 
 /// The thing an ask is about and what it sits under: a Task, the Features
 /// it serves, their Outcome and Release, the Product.
-fn touches(seen: &Seen, subject: Option<&ThingRef>) -> Vec<ThingLink> {
+pub(crate) fn touches(seen: &Seen, subject: Option<&ThingRef>) -> Vec<ThingLink> {
     let rows = &seen.rows;
     let mut chain: Vec<ThingRef> = Vec::new();
     let mut add = |thing_kind: &str, id: &str| {
@@ -208,7 +208,8 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             let work = crate::runs::LineWork::of(&seen.rows, &seen.cap_releases, seen.line, seen.now_ms);
             let blocked = seen.hold.is_some() || seen.rows.paused_at(seen.now_ms) || seen.room().short().is_some();
             for feature in work.free.iter().chain(&work.his).chain(&work.stopped).chain(&work.paused) {
-                if seen.rows.open_tasks(&feature.id).next().is_some() { continue; }
+                if seen.rows.open_tasks(&feature.id).next().is_some()
+                    || seen.thrashing().features.iter().any(|f| f.feature.id == feature.id) { continue; }
                 let active = seen.rows.loops.iter().filter(|pass| pass.feature.as_ref() == Some(&feature.id) && pass.landed_ms.is_none())
                     .filter_map(|pass| pass.run.as_deref()).find(|id| seen.runs.iter().any(|r| !r.ended() && r.id == *id));
                 assignments.push(Assignment {

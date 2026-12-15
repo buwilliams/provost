@@ -69,7 +69,7 @@ fn a_feature_owed_is_taken_by_the_session_landed_and_done_and_no_further_session
     let history = world.front.read(PEBBLE, |store| Ok(store.record().copy().history(None, None, 50)?)).unwrap();
     let by_session: Vec<&str> = history.iter().rev().filter(|entry| entry.who.run.as_deref() == Some("RUN-1")).map(|entry| entry.command.as_str()).collect();
     // The Feature's helper took it (`run start --feature`), which opened its pass: no `loop start` is said.
-    assert_eq!(by_session, ["run start", "check record", "task finish", "loop land", "feature status", "turn end"]);
+    assert_eq!(by_session, ["run start", "check record", "task finish", "run report", "loop land", "feature status", "turn end"]);
 
     // Nothing of it is in the kernel's own clone.
     assert!(world.working_copy().join("fake-FEA-1.txt").is_file());
@@ -180,4 +180,27 @@ fn three_features_are_worked_at_once_one_is_refused_done_until_its_tasks_are_clo
     assert_eq!(world.runs().len(), 2, "{:#?}", world.runs().iter().map(|run| (run.id.clone(), run.woke.clone())).collect::<Vec<_>>());
     let leaving = world.front.call(&provost_front::Caller::Owner, "leaving", json!({ "product": PEBBLE }), None, None).unwrap();
     assert_eq!((&leaving["work"]["parked"][0]["id"], &leaving["thrashing"]["problem"]), (&json!("FEA-2"), &json!(false)));
+}
+
+#[test]
+fn the_coordinator_recovers_a_plateau_across_runs_without_an_owner_prompt() {
+    let mut world = world();
+    pebble(&world, &["fake: recover"]);
+    world.tuning.owed_at_start = true;
+    world.go();
+    world.wait("a third pass to recover the Feature", || world.feature("FEA-1").status == FeatureStatus::Done);
+    world.settled();
+    let runs = world.runs();
+    assert_eq!(runs.len(), 3);
+    assert_eq!(runs[2].assignments, ["Recovery-FEA-1"]);
+    let page = |thing: Option<&str>| {
+        let mut input = json!({"product":PEBBLE});
+        if let Some(id) = thing { input["thing"] = json!(id); }
+        world.front.call(&provost_front::Caller::Owner, "place", input, None, None).unwrap()["page"].clone()
+    };
+    let feature = page(Some("FEA-1"));
+    assert_eq!(feature["progress"]["best"]["commit"], git(&world.remote(), &["rev-parse", "main"]));
+    assert_eq!(feature["progress"]["decisions"], 0);
+    assert_eq!(feature["progress"]["cost_cents"], 30);
+    assert_eq!(page(None)["recovery"], json!({"investigated":1,"recovered":1,"rate":1.0}));
 }

@@ -42,6 +42,11 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 input.thing = Some(task.id.clone());
             } else if !seen.assignments.iter().any(|assignment| assignment.key == *key && assignment.assignee == crate::assignments::Owner::Agent) {
                 return Err(Refusal::invalid("assignment", "Choose an open Agent assignment from provost needs."));
+            } else if let Some(feature) = crate::assignments::recovery_feature(key) {
+                if input.thing.as_deref().is_some_and(|id| id != feature) {
+                    return Err(Refusal::invalid("thing", "A recovery decision names the affected Feature."));
+                }
+                input.thing = Some(feature.to_owned());
             }
         }
         acts::ask_raise(draft, input)

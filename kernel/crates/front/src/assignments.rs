@@ -1,5 +1,6 @@
 //! Current responsibilities, derived from the evidence that opens and clears them.
 use crate::frame::Seen;
+use crate::refusal::Refusal;
 use provost_model::AskState;
 use provost_store::ProductStore;
 use serde::Serialize;
@@ -19,6 +20,24 @@ pub struct Assignment {
     pub action: String,
     pub state: String,
     pub href: String,
+}
+
+pub(crate) fn recovery_key(feature: &str) -> String {
+    format!("Recovery-{feature}")
+}
+
+pub(crate) fn recovery_feature(key: &str) -> Option<&str> {
+    key.strip_prefix("Recovery-")
+}
+
+pub(crate) fn allow_claim(draft: &crate::Draft, rows: &provost_model::Rows, releases: &[provost_model::Release]) -> Result<(), Refusal> {
+    let limit: Option<provost_model::StretchLimit> = draft.all(provost_model::kind::LIMIT)?.pop();
+    let cap = crate::devs::product_cap(draft.store().record().copy())?;
+    if rows.paused_at(draft.now_ms) || crate::runs::open_hold(draft)?.is_some()
+        || crate::runs::Room::of(&rows.costs, releases, cap, limit.as_ref(), draft.now_ms).short().is_some() {
+        return Err(Refusal::invalid("task", "Work is paused, held or at its spending limit."));
+    }
+    Ok(())
 }
 
 pub(crate) fn run_link(seen: &Seen, id: &str) -> crate::frame::Link {
@@ -76,13 +95,34 @@ pub(crate) fn collect(store: &ProductStore, seen: &Seen) -> Vec<Assignment> {
             add("DEV", Provost, "DEV", "Check which version DEV serves.", tab("dev"));
         }
     }
-    if seen.thrashing().problem && !seen.rows.asks.iter().any(|a| open(a) && a.kind.eq_ignore_ascii_case("thrashing")) {
+    if seen.thrashing().idle_sessions >= 2 && !seen.rows.asks.iter().any(|a| open(a) && a.kind.eq_ignore_ascii_case("thrashing")) {
         add("Runs", Agent, "Runs", "Review repeated work and identify what to change before retrying.", tab("needs&review=runs"));
     }
     match seen.record.state {
         "remote_moved" => add("Record", User, "Record", "Review the changed remote record and choose how to reconcile it.", seen.page_href("history")),
         "cannot_reach" => add("Record", Provost, "Record", "Retry saving the record to the remote.", seen.page_href("history")),
         _ => (),
+    }
+    // Reuse the technical assignment and its handoff. Eligibility is the
+    // Feature's own, including holds on its Release, Outcome or shared Tasks.
+    let work = crate::runs::LineWork::of(&seen.rows, &seen.cap_releases, seen.line, seen.now_ms);
+    for stalled in &seen.thrashing().features {
+        let id = &stalled.feature.id;
+        let key = recovery_key(id);
+        if seen.rows.asks.iter().any(|a| open(a) && a.holds && a.assignment.as_ref() == Some(&key)) {
+            continue;
+        }
+        let run = seen.runs.iter().find(|r| r.line == seen.line && !r.ended() && r.assignments.contains(&key));
+        let state = if seen.rows.paused_at(seen.now_ms) || seen.hold.is_some() || seen.room().short().is_some()
+            || !work.free.iter().any(|f| &f.id == id) {
+            "blocked"
+        } else if run.is_some() { "running" } else { "open" };
+        let subject = provost_model::ThingRef { kind: provost_model::kind::FEATURE.into(), id: id.clone() };
+        items.push(Assignment {
+            key, assignee: Agent, scope: id.clone(), action: stalled.action.clone(),
+            links: crate::commands::needs::touches(seen, Some(&subject)), state: state.into(),
+            href: stalled.feature.href.clone(), run: run.map(|r| run_link(seen, &r.id)),
+        });
     }
     items
 }

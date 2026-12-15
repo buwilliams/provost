@@ -157,6 +157,8 @@ fn lay(rows: &mut Rows, item: &LoadItem, when: Ms) {
             run: None,
             feature: start.feature.clone(),
             tasks_left: None,
+            progress: None,
+            stalled_before: None,
             review: None,
         }),
         LoadItem::LoopLand(land) => {

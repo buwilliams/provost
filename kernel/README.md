@@ -347,6 +347,17 @@ its document, or in the text of a Task on it).
   answers the same pass.
 - **Feature attempts.** Each distinct Feature loop counts once by launch time, including active and interrupted loops. Resuming that loop adds nothing. `place` includes rolling 24-hour, 7-day and 30-day counts. At launch the experimental thresholds are 3, 5 and 10 respectively. A recorded review covers the thresholds it met for their respective windows. The next attempt requests any outstanding review, including after an interruption or an upgrade.
   The coordinator records its evidence and next check with `provost run report --loop LOOP-3 --judgment continue --text "…"`. It can also choose `change` or, for a consequential owner decision, reuse or raise a question with `ask raise` and record `--judgment ask --ask ASK-2`. The question must concern the same Feature on the same line. The judgment stays with its attempt and leaves the shared Run report intact. Counts alone never hold work or create questions.
+- **One comparison per Feature pass.** Before landing, the coordinator reports how the result compares with the best demonstrated result under the same requirements. This report stays separate from the attempt review and the shared Run report. For example, an agent working on finding a friend in under ten seconds could record
+
+  ```sh
+  provost run report --loop LOOP-3 --progress unchanged \
+    --approach "Cache the contact list after the first request" \
+    --text "A new reader still waited 30 seconds in the cold-start test" \
+    --remaining "First lookup exceeds the ten-second target" \
+    --next "Measure server search with the same directory"
+  ```
+
+  Use `improved` for a new best, `unchanged` for no gain, `regressed` for a worse result and `unverified` when evidence is missing. Describe trade-offs and cite checks or measurements. An improvement needs a commit at landing. Provost keeps the earlier best until the landing is confirmed. The assessment is the agent's judgment and carries no authority to relax a requirement or mark work complete.
 - **One report per coordinating Run.** `provost run report --text "…"` replaces the current account
   on the calling Run. Only its own active coordinating token can do this. Report what changed, evidence
   against intent, uncertainty, next action and any decision needed. The report survives interruption.
@@ -397,12 +408,13 @@ its document, or in the text of a Task on it).
 - **What is owed is counted in Features.** `work.owed` counts the Features a line owes with no session at work
   (`ready`, `his`, `stopped`, `idle_sessions`); a session that ends with a Feature owed that nothing of his holds
   is started again, after the brake where it settled nothing.
-- **Repeated work in Needs you.** The kernel compares the two most recent landed passes on each
-  unfinished Feature with open Tasks. It flags a Feature if the later pass adds at least as many Tasks
-  as the earlier pass and adds at least one, or if the number left open stays the same or increases
-  above zero. Two consecutive coordinating Runs without recorded progress also trigger this warning.
-  The warning opens `?tab=needs&review=runs` and preserves the selected variation. An open question
-  about the same issue takes precedence, so there is only one item in Needs you.
+- **Feature recovery.** Only landed passes count toward a stall. Two successive passes without a new best trigger an investigation, including when evidence is missing on new passes. In older histories two passes with open work and as many or more Tasks added or left open can also trigger an investigation. A smaller Task count, a new Run or an answer alone cannot establish improvement.
+  The coordinating agent claims an open investigation with `provost run start --assignment Recovery-FEA-1`. Taking FEA-1 also claims its investigation. Check eligibility and respect pauses, limits and permissions. For a decision outside the agent’s authority, use `ask raise --assignment Recovery-FEA-1` with the usual question fields. The answer returns responsibility to the agent if work remains.
+  On a recovery pass the coordinator must record progress before landing. After four passes without improvement it must also record a review with `--judgment change` describing the change and next check, or `--judgment ask --ask ASK-2` for a genuine decision. After six, seek independent judgment or compare alternative solutions. These thresholds are experimental. The agent chooses the method.
+  After a stall, mark Done only after a confirmed landing with an `improved` or `unchanged` report. This applies to later passes in that cycle too. Close all open Tasks and record a fresh full check covering the Feature. It must be complete, pass for that Feature and have nothing unmeasured. Record it at or after the latest pass began, matching the landed commit when a commit is provided. Older histories can trigger an investigation without agents having to reconstruct missing reports.
+- **How to evaluate recovery.** Read `page.progress` and `page.passes` with `provost place --thing FEA-1`. Compare attempts, elapsed time since first launch, the last reported improvement, attributable Run cost, decisions and full checks. An unfinished, missing, shared or unpriced Run can leave cost unknown. Decisions count direct answers on that Feature. Check the history for other interventions.
+  `provost measures` returns `recovery`. The rate divides the number of investigated Features now Done with passing evidence by all Features that reached investigation on that line in their current cycle, including dropped ones. Reopening starts a new cycle. Earlier attempts stay in history. The rate excludes Features whose only attempts predate progress reporting. Their Task history can still prompt an investigation when work resumes.
+- **Repeated work across Runs.** Two consecutive coordinating Runs without recorded progress also trigger a warning.
   The `needs` and `leaving` reads expose the same `thrashing` object. It includes `problem`, a brief
   `reason` and, when the last two idle Runs report a common outcome, a `cause`. Each affected Feature
   includes its two `recent` passes, earlier first, with landing time, Tasks added (`made`), Tasks left
@@ -550,14 +562,12 @@ little, a view too narrow to see a fault that is not one's own, and rules nobody
   Features being worked beside it on the line). Intent: his words that made it and that stand at it and above;
   its document whole, headed as his intent, or as written by an agent with his words above it as what it must
   meet, or, where it has none, its text; the documents above it (its Outcome's, its Release's, the vision) and the
-  Product's way of working, named. The body of work: its open Tasks, each whole (one he made from his own words
-  with those words) with the pass that made it; its passes, with what each made and left; what stopped it before
-  (a pass over it that never landed, what he was asked about it and answered); and what keeps going wrong (that
-  it is not converging, and what holds or repeats across the line's Features). The tools: the commands with the
-  Feature's and the pass's ids filled in, the reads, and that the machine's tools are its own. A fault that is not
-  the Feature's alone is said once, as one Task that names every Feature it holds. The tools are about 1.7 KB
-  whatever the Feature, so the agent package of a small Feature is 4 KB, about two fifths of it the tools; one
-  with eighteen open Tasks is under 7 KB, half of it the body of work.
+  Product's way of working, named. The agent receives open Tasks in full, including the person's own words where available.
+  The pass history covers Tasks made and remaining, the latest and best reported results, interrupted work and earlier decisions.
+  During recovery the agent also sees earlier approaches and obstacles shared across Features.
+  The package supplies commands with the Feature and pass IDs filled in and explains where to read more.
+  A shared fault needs one Task linked to every Feature it holds. In the Thimble fixture the first pass receives about 5 KB.
+  With eighteen open Tasks the package stays under 8 KB.
 - **The coordinating session** chooses the order, grouping and delegation within the Product's limits.
   Each agent starts work on each Feature with `provost run start --feature <id>`
   and works from what it prints. The agent package then reaches the agent whole and exact, as the answer of a command
@@ -570,7 +580,7 @@ little, a view too narrow to see a fault that is not one's own, and rules nobody
   put in); the body of work is the Features with their open Tasks counted, the measures, what holds or repeats
   across the Features, DEV and the machines; the tools are the few things only the session tells Provost. The
   host's bill is asked for only where the Product has a machine or a DEV. For the last landed pass it is given
-  each step recorded in it with its minutes and what it caught, the Tasks it made and its convergence.
+  each step recorded in it with its minutes and what it caught, the Tasks it made and the change in that count. Open recovery assignments carry the evidence needed to compare results across Runs.
 - **A turn on his words** is oriented as Provost for that one message, with where he said it; his message whole,
   what he pointed at, the last three messages about the same thing (a line each), what stands and the thing's
   documents are his intent; the ask he had open and where the thing and the work stand are the body of work; how

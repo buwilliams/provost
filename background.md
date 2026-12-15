@@ -126,15 +126,17 @@ Time and budget are tracked at the Product and the Release. No agent is given a 
 
 ### Pace
 
-Pace has two parts, loop time and convergence. It is there so you know when to step in.
+Pace has two parts, loop time and convergence. They help you see whether work is moving toward Done and how agents respond when it stalls.
 
 **Loop time** is how long the last pass took, beside your standard. A pass is one go of an agent at a Feature. It is counted in minutes, from the agent taking the Feature to its commit landing, less the minutes you had the work paused. The standard is yours, 60 minutes unless you change it. Nothing stops at it.
 
 On Lantern, an agent takes a Feature at 09:00 and its commit lands at 10:10, with 15 minutes paused: 70 - 15 = 55. The HUD shows "55 min" over "standard 60 min", and a bar for each of the last ten landed passes with a dashed line at the standard.
 
-**Convergence** is the other half of Pace: whether "findings, rules, errors continue to generate tasks", so you can see "between feature loops if it is continuing to grow or converge to zero". Each pass records its Tasks on its Feature. The figure is the Tasks this pass made, less the Tasks the pass before it made on the same Feature. Below 0, the pass made fewer Tasks than the one before. Above 0, it made more. The Feature has converged when a pass makes no Tasks and none are left open.
+**Convergence** asks whether the Feature is getting closer to meeting its requirements. The figure under the Pace bars measures one part of that question. It counts the Tasks a pass made, less the Tasks the previous pass made on the same Feature. Four passes that make 5, 3, 1 and 0 Tasks give +5, −2, −2 and −1. The first figure counts all five because there is no earlier pass.
 
-Four passes on one Lantern Feature make 5, 3, 1 and 0 Tasks. The first has nothing before it, so it reads +5, which is only its own count. The rest read −2, −2 and −1. The HUD shows the figure of the last landed pass under the Pace bars. After the fourth pass that is "convergence −1". Passes that make 2, then 3, then 3, with Tasks still open, are not converging. The Feature is going round without getting closer, and that is when to step in.
+A shorter list can hide a problem. If a lookup still takes 30 seconds against a ten-second target, closing three Tasks leaves the same gap. Open the Feature's **Progress** to see what the agent tried, the best result it reported on a confirmed commit, what remains and the next check. **Attempts** keeps the evidence for each pass.
+
+After two landed passes without demonstrated improvement, the [coordinating agent investigates](jobs.md#when-a-feature-stalls). Further misses call for a change in approach and then a look at alternatives. The [recovery rate](kernel/README.md#runs) shows how many Features that reached investigation are now Done with passing evidence. A Feature's completion and the achievement of its Outcome remain separate questions.
 
 ### The estimate for completion
 

@@ -430,6 +430,43 @@ fn last_review(seen: &Seen, feature: &str) -> Option<String> {
     Some(format!("Last attempt review ({} on {}{ask}): {}", review.judgment, pass.id, cut(&review.text, RESULT_MAX)))
 }
 
+/// Give both sides of a handoff the same comparison, including when a Run resumes.
+/// Keep full reports on their passes so a long history doesn't crowd out the work.
+fn progress_lines(seen: &Seen, id: &str, progress: &crate::attempts::Progress) -> Vec<String> {
+    let mut lines = Vec::new();
+    if matches!(progress.stage, "investigate" | "change" | "alternatives") {
+        let time = progress.elapsed_ms.map_or("unknown".into(), |ms| format!("{} min", ms / 60_000));
+        let cost = progress.cost_cents.map_or("unknown".into(), |c| format!("{c} cents"));
+        lines.push(format!("Recovery for {id} ({} attempts, {} landed, elapsed {time}, cost {cost}). {} {}",
+            progress.attempts, progress.landed, progress.reason, progress.action));
+        let mut earlier: Vec<_> = seen.rows.loops.iter().filter(|p| {
+            p.feature.as_deref() == Some(id) && p.landed_ms.is_some() && !p.claimed
+                && progress.latest.as_ref().is_none_or(|last| last.id != p.id)
+                && progress.best.as_ref().is_none_or(|best| best.id != p.id)
+        }).filter_map(|p| p.progress.as_ref().map(|report| (p, report))).collect();
+        earlier.sort_by_key(|(p, _)| (p.launched_ms, id_number(&p.id)));
+        for (pass, report) in earlier.into_iter().rev().take(3) {
+            lines.push(format!("Earlier approach on {} ({}) — {}", pass.id, report.progress, cut(&report.approach, REPEAT_MAX)));
+        }
+    }
+    if progress.investigated && !matches!(progress.stage, "done" | "dropped") {
+        lines.push("After a stall, Done requires a confirmed landing, an improved or unchanged result and a fresh full check with complete, passing results for this Feature.".into());
+    }
+    let latest = progress.latest.as_ref().filter(|last| progress.best.as_ref().is_none_or(|best| best.id != last.id));
+    for (label, result) in [("Best reported result", progress.best.as_ref()), ("Latest result", latest)] {
+        let Some(result) = result else { continue };
+        let commit = result.commit.as_deref().unwrap_or("no commit recorded");
+        let pending = if result.claimed { ", landing unconfirmed" } else { "" };
+        lines.push(format!("{label} on {} ({commit}{pending}). Tried {}. Reported {}. {}", result.id,
+            cut(&result.report.approach, REPEAT_MAX), result.report.progress, cut(&result.report.text, 320)));
+    }
+    if let Some(last) = &progress.latest {
+        lines.push(format!("Remaining after {} — {}. Proposed next check — {}", last.id,
+            cut(&last.report.remaining, REPEAT_MAX), cut(&last.report.next, REPEAT_MAX)));
+    }
+    lines
+}
+
 /// Whether a parked Feature was parked by his halt: the newest pass over it never landed, and the session
 /// that had it was halted. It is then his to set building again, and no agent's.
 fn halted_by_him(seen: &Seen, feature: &Feature) -> bool {
@@ -495,7 +532,7 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
     line(format!("{AWARENESS}\n"));
     line(format!("{} You are one of them: this package covers one Feature. Keep its Tasks, checks and status separate even when working on several. Report back to Provost as you go.\n", part_of(&rows.product.name)));
     line(format!(
-        "Your Feature is {id}, on line of work {}{branch}; this pass belongs to the line’s coordinating session. It is done when {met} and no Task on it is open. What you find and do not put right in this pass (a defect, a rule, an error, a part left over), record as a Task on it: the next pass takes those up.\n",
+        "Your Feature is {id}, on line of work {}{branch}; this pass belongs to the line’s coordinating session. It is done when {met} and no Task on it is open. Record unfinished work as Tasks.\n",
         seen.line
     ));
     if let Some(apart) = apart_words(store, seen, true) {
@@ -507,7 +544,7 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
     line("### Where it sits\n".to_owned());
     if let Some(outcome) = feature.outcome.as_deref().and_then(|outcome| rows.outcome(outcome)) {
         line(format!("- Its Outcome: {} {}.", outcome.id, outcome.name));
-        line(format!("- Check the result against {}. Tell the coordinator about gaps in the plan or the test.", outcome_context(seen, outcome)));
+        line(format!("- Check the result against {} Report gaps in the plan or test.", outcome_context(seen, outcome)));
     }
     if let Some(release) = feature.release.as_deref().and_then(|release| rows.release(release)) {
         let due = release.due.as_ref().map(|due| format!(", due {due}")).unwrap_or_default();
@@ -634,6 +671,15 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
     } else {
         line(format!("Tasks made, pass by pass: {}. This pass is {}.\n", before.join("; "), pass.id));
     }
+    let progress = crate::attempts::progress(seen, id);
+    for detail in progress_lines(seen, id, &progress) {
+        line(detail);
+    }
+    if let Some(report) = &pass.progress {
+        line(format!("The coordinator already recorded this pass as {}. Check the saved evidence before landing.\n", report.progress));
+    } else {
+        line("Before landing, send the coordinator your approach, evidence against the best result, gaps, regressions and next check.\n".to_owned());
+    }
     if let Some(review) = last_review(seen, id) {
         line(review);
     }
@@ -657,11 +703,8 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
         }
         line(String::new());
     }
-    // What keeps going wrong: on this Feature (its passes do not converge) and across the line's Features (item 190).
-    let mut wrong = repeats(seen, seen.line, Some(feature));
-    if provost_model::measures::not_converging(rows, id) {
-        wrong.insert(0, "This Feature is not converging: its last two passes did not bring its open Tasks down".to_owned());
-    }
+    // Shared causes across this line's Features (item 190).
+    let wrong = repeats(seen, seen.line, Some(feature));
     if !wrong.is_empty() {
         line("### What keeps going wrong\n".to_owned());
         for repeat in wrong {
@@ -680,10 +723,14 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
     line("- A Task put right: `provost task finish --task <id> --result <one line>`. One not to be done: `provost drop --thing <id> --cause <why>`.".to_owned());
     line(format!("- The whole suite, run before you say done, recorded against MAIN: `provost check record --bar main --kind full --name <its name> --complete true --by <who ran it> --minutes <by the clock> --passed <n> --failed <n> --features '[{{\"feature\": \"{id}\", \"passed\": <true|false>}}]'`. `--passed` and `--failed` count its tests; `\"passed\"` says whether this Feature came through it."));
     // Who marks the Feature done, and who lands the pass (item 225): said here and in the session's package, the same way, once each.
-    line(format!("- You mark your own Feature done, with no Task on it open and the whole suite recorded passing: `provost feature status --feature {id} --to done`. Where you did not, the session does it, acting for Provost."));
+    if progress.investigated {
+        line(format!("- Recovery pass. The coordinator records your progress report before landing. Once landed, with all Tasks closed and the full suite recorded passing, the coordinator marks it Done with `provost feature status --feature {id} --to done`."));
+    } else {
+        line(format!("- You mark your own Feature done, with no Task on it open and the whole suite recorded passing: `provost feature status --feature {id} --to done`. Where you did not, the session does it, acting for Provost."));
+    }
     line(format!("- The session lands this pass: it sees your work onto this line's branch. Only if its first words say that you land it: `provost loop land --loop {} --commit <the commit that landed it>`.", pass.id));
     line(format!("- You cannot go on: a Task that says why, then `provost feature status --feature {id} --to parked`. The session takes it from there, and to him where it is his."));
-    line(format!("- `provost place --thing {id}`: this Feature as it stands now, with its Tasks and passes (so does any Outcome, Release or Task named here; a read prints JSON alone)."));
+    line(format!("- `provost place --thing {id}`: this Feature as it stands now, including Tasks and pass history in JSON."));
     line(format!("- `provost spec read --name <a document named above>`; `provost spec write --name {doc_name} --revision <the one you read> --file text=<a file>`. Documents are kept by Provost, not in your working copy.\n"));
     line(MACHINES_TOOLS.to_owned());
     if !secrets.is_empty() {
@@ -1231,9 +1278,16 @@ impl<'a> Maker<'a> {
         if self.run.kind == RunKind::Coordinating && !seen.assignments.is_empty() {
             self.line("Tasks (read provost needs for current assignments):");
             for item in &seen.assignments {
-                self.line(format!("- {:?} [{}] {}", item.assignee, item.key, item.action));
+                if let Some(id) = crate::assignments::recovery_feature(&item.key) {
+                    self.line(format!("- {:?} [{}] {}", item.assignee, item.key, item.state));
+                    for detail in progress_lines(seen, id, &crate::attempts::progress(seen, id)) {
+                        self.line(format!("  {detail}"));
+                    }
+                } else {
+                    self.line(format!("- {:?} [{}] {}", item.assignee, item.key, item.action));
+                }
             }
-            self.line("Claim open Agent items with provost run start --assignment KEY before investigating them. Record evidence and the next Task before retrying. Respect checks, limits and permissions. Assignment never authorizes promotion or deployment. Leave Provost actions to the kernel. If a consequential choice or access is required, use provost ask raise --assignment KEY with a specific question and options. Check needs before ending. Only say needs_him for an open question.");
+            self.line("Claim open Agent items with provost run start --assignment KEY before investigating them. Taking a Feature also claims its recovery. Skip blocked work. Respect checks, limits and permissions. Assignment never authorizes promotion or deployment. Leave Provost actions to the kernel. If a consequential choice or access is required, use provost ask raise --assignment KEY with a specific question and options. Check needs before ending. Only say needs_him for an open question.");
         }
         for feature in &work.his {
             self.line(format!("- Held by an ask of his: {}", said(feature)));
@@ -1366,8 +1420,7 @@ impl<'a> Maker<'a> {
 
     /// The last landed loop's steps, for the turn that weighs whether a
     /// step is worth its cost here: each check recorded in it with its
-    /// minutes and what it caught, the Tasks it made, and whether its
-    /// Feature is converging.
+    /// minutes and what it caught, and the change in Tasks made.
     fn last_loop_steps(&mut self, label: &str, last: &provost_model::measures::LoopFigure) {
         let rows = &self.seen.rows;
         let steps: Vec<String> = rows
@@ -1387,7 +1440,7 @@ impl<'a> Maker<'a> {
         for step in steps {
             self.line(step);
         }
-        self.line(format!("  - Tasks it made: {}. Convergence: {:+} (the Tasks it made less those the pass before it over the same Feature made; below 0, the Feature is converging).", last.tasks_made, last.convergence));
+        self.line(format!("  - Tasks it made: {}. Convergence: {:+} (change in Tasks made since the previous pass on this Feature). Judge progress from evidence against the requirements.", last.tasks_made, last.convergence));
     }
 
     /// The secrets in the run's environment, by name; nothing where he gave none.
@@ -1457,6 +1510,7 @@ impl<'a> Maker<'a> {
         self.part(WORK);
         self.cut_off()?;
         self.stands();
+        self.line("You own each Feature's recovery across Runs, even when delegating. Check the original request, current spec, earlier approaches and checks before retrying. Preserve the best commit and its evidence. Compare under the same conditions. If progress stalls, change course. Look for shared causes, question assumptions or tests, simplify, redesign, seek independent judgment or compare authorized Variations. If the investigation itself stalls, change how you investigate. Keep the requirements intact. Ask only for decisions outside your authority.\n");
         let repeats = repeats(seen, self.run.line, None);
         if !repeats.is_empty() {
             self.line("### What holds or repeats across the Features\n");
@@ -1471,9 +1525,10 @@ impl<'a> Maker<'a> {
         self.part(TOOLS);
         self.line("Record each Feature’s Tasks and checks in Provost. Follow any Product-specific tracking rules too.\n");
         self.line("- When a Feature package requests an attempt review, you own the judgment. Record it before repeating the work, even if you delegate.");
+        self.line("- Before landing each pass use `provost run report --loop <pass id> --progress <improved|unchanged|regressed|unverified> --text <evidence against best> --remaining <gaps or none> --next <measurable next check> --approach <method used>`. Use improved only for a new best supported by checks. Cite evidence and regressions. Report missing evidence as unverified.");
         self.line("- Land each pass separately once on the branch: `provost loop land --loop <pass id> --commit <commit>`. Where an agent is to land its own pass, say so in its first words. A shared commit can land several passes. For one shared full check, record one --features array with each Feature's own result.");
         // Who marks a Feature done (item 225): said here and in each agent's package, the same way, once each.
-        self.line("- Each agent marks its own Feature done, with no Task on it open and the whole suite recorded passing. Where one did not, you do it, acting for Provost: `provost feature status --feature <id> --to done`.");
+        self.line("- Each agent marks its own Feature done, with no Task on it open and the whole suite recorded passing. Where one did not, you do it, acting for Provost: `provost feature status --feature <id> --to done`. After any stall, do this yourself only after a confirmed landing, an improved or unchanged result and a fresh passing full check.");
         self.line("- Inspect `provost needs --tasks true`. Claim a ready Agent Task with `provost run start --task <id>` before working it. Take its Feature for the pass. Skip work held, claimed by others or outside this line. A Feature whose agent could not go on is parked, with why in a Task on it. Once that is put right: `provost task finish --task <id> --result <one line>` and `provost feature status --feature <id> --to building`.");
         self.line("- A job with a kernel role above (a landing, a DEV): `provost run start --task <id>`, then `provost task finish --task <id> --commit <the commit> --result <one line>`, or `provost task park --task <id> --result <why>` where it cannot be done.");
         self.line("- A machine of the Product you start or stop: `provost deploy record --machine <name> --hour_cents <its price by the hour>`, and `--machine <name> --off true`.");
@@ -1483,7 +1538,7 @@ impl<'a> Maker<'a> {
         }
         self.line("- Read `provost place --thing <OUT-id>` and its document if present. Record individual checks as `step`. Each acceptance result covers the whole Outcome. Count criteria without evidence in `not_measured` and set `complete` to false if any remain. `provost check record --kind acceptance --outcome <OUT-id> --name <observed result against target> --by <who> --complete <true|false> --passed <n> --failed <n> --not_measured <n>`.");
         self.line("- Record full checks against every Feature you verify. Provost marks the Release met automatically once the work and its checks pass, including acceptance for linked Outcomes. Resolve missing evidence yourself where possible. Leave publication and deployment to their own instructions.");
-        self.line("- Update one shared account after meaningful changes and before ending: `provost run report --text <what changed, evidence against the goal, uncertainty, next action and any decision needed>`. Use the person's terms. Keep each Feature's status independent. Reports never complete work.");
+        self.line("- Update the shared report separately after meaningful changes and before ending. Use `provost run report --text <what changed, evidence against the goal, uncertainty, next action and any decision needed>`. Use the person's terms. Reports never complete work.");
         self.line("- When you stop: `provost turn end --state <nothing_ready|needs_him> --note <one line>`. Provost starts the next session itself whenever work is left that is not his.\n");
         self.bars()?;
         self.line("### What is his\n");
@@ -1619,6 +1674,9 @@ impl<'a> Maker<'a> {
                 }
                 if let Some(review) = last_review(seen, &feature.id) {
                     self.line(review);
+                }
+                for detail in progress_lines(seen, &feature.id, &crate::attempts::progress(seen, &feature.id)) {
+                    self.line(format!("- {detail}"));
                 }
                 // The Tasks still owed on it are named; the ones that are closed are counted.
                 for task in rows.open_tasks(&feature.id) {
@@ -2061,6 +2119,9 @@ impl<'a> Maker<'a> {
                     self.line(instruction);
                 }
                 self.line(format!("- Taken and not landed: {} {} (the pass {})\n", feature.id, feature.name, pass.id));
+                if let Some(report) = &pass.progress {
+                    self.line(format!("- {} already has a progress report ({}). Check the saved evidence with `provost place --thing {}` before landing.", pass.id, report.progress, feature.id));
+                }
             }
         }
         if made.is_empty() {

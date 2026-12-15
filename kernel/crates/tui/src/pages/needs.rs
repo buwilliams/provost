@@ -269,6 +269,14 @@ fn repeated_work(cx: &Cx) -> Screen {
         let open = feature.i("open_tasks");
         let noun = if open == 1 { "Task" } else { "Tasks" };
         items.push(Item::new(format!("{} · {open} {noun} open", link.s("id"))).note(link.s("name")).go(link.s("href")));
+        if let Some(reason) = feature.text("reason").filter(|s| !s.is_empty()) {
+            let action = feature.s("action");
+            items.push(Item::new("Coordinator").note(action).detail(vec![
+                ("Feature".to_owned(), link.s("id").to_owned()),
+                ("Reason".to_owned(), reason.to_owned()),
+                ("Coordinator".to_owned(), action.to_owned()),
+            ]));
+        }
         for pass in feature.list("recent").iter().rev() {
             let run = pass.at("run");
             let made = pass.i("made");
@@ -368,6 +376,7 @@ mod tests {
             "problem":true, "reason":"Two Runs ended without progress.", "cause":"The agent could not start.",
             "idle_runs":[{"id":"RUN-6","href":"/p/lantern/run/RUN-6?v=2","at_ms":0}],
             "features":[{"feature":{"id":"FEA-9","name":"Sort books","href":"/p/lantern/f/FEA-9?v=2"},"open_tasks":2,
+                "reason":"Two attempts without improvement.","action":"Compare designs.",
                 "recent":[{"id":"PASS-2","run":null,"made":1,"left":null,"at_ms":0},
                           {"id":"PASS-3","run":{"id":"RUN-5","href":"/p/lantern/run/RUN-5?v=2"},"made":2,"left":2,"at_ms":1}]}]
         }});
@@ -377,6 +386,7 @@ mod tests {
             assert_eq!(review.tab, Tab::Agent(AgentContext::RepeatedWork));
             let words = review.words();
             assert!(words.contains("Two Runs ended without progress.") && words.contains("The agent could not start."));
+            assert!(words.contains("Coordinator · Compare designs."));
             assert!(words.contains("RUN-5 · 2 new Tasks · 2 left") && words.contains("PASS-2 · 1 new Task"));
             assert!(words.find("RUN-5").unwrap() < words.find("PASS-2").unwrap());
             let Body::List(rows) = review.body else { panic!() };

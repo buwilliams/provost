@@ -35,7 +35,7 @@ mod main;
 mod make;
 mod measures;
 mod r#move;
-mod needs;
+pub(crate) mod needs;
 mod dismiss;
 mod park;
 mod pause;

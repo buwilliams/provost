@@ -37,7 +37,7 @@ use crate::parts::work::Scope;
 use crate::parts::runs::Runs;
 use crate::parts::{head, rows};
 use crate::place::Place;
-use crate::words::format::{stamp_of, time_of};
+use crate::words::format::{minutes, money, stamp_of, time_of};
 use crate::words::frame as words;
 use serde_json::{json, Value};
 
@@ -73,6 +73,69 @@ fn open_pass(page: &Value) -> Option<&Value> {
 
 fn count(n: i64, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
+}
+
+fn progress_title(progress: &Value) -> &'static str {
+    match progress.s("stage") {
+        "investigate" => "Investigation needed",
+        "change" => "Change of approach needed",
+        "alternatives" => "Alternatives needed",
+        "done" if progress.b("recovered") => "Done after investigation",
+        "done" => "Done",
+        "dropped" => "Dropped",
+        _ if progress.at("latest").b("claimed") => "Landing unconfirmed",
+        _ => match progress.at("latest").s("progress") {
+            "improved" => "Improved",
+            "unchanged" => "Unchanged",
+            "regressed" => "Regressed",
+            "unverified" => "Unverified",
+            _ => "No report yet",
+        },
+    }
+}
+
+fn duration(ms: i64) -> String {
+    if ms < 3_600_000 { return minutes(ms as f64 / 60_000.0); }
+    let whole = ms.saturating_add(30_000) / 60_000;
+    let rest = whole % 60;
+    if rest == 0 { format!("{}h", whole / 60) } else { format!("{}h {rest}m", whole / 60) }
+}
+
+/// Keep the complete report one press away even when the next step is too long for the menu.
+fn progress_item(p: &Value, zone: &str, now: i64) -> Item {
+    let latest = p.at("latest");
+    let closed = matches!(p.s("stage"), "done" | "dropped");
+    let mut cells = Vec::new();
+    let mut add = |label: &str, value: &str| {
+        if !value.is_empty() { cells.push((label.to_owned(), value.to_owned())); }
+    };
+    add("Assessment", p.s("reason"));
+    if !closed && p.s("stage") != "tracking" { add("Coordinator", p.s("action")); }
+    if p.has("latest") {
+        let pending = if latest.b("claimed") { " (landing unconfirmed)" } else { "" };
+        add("Last report", &format!("{} · {}{pending} · {}", latest.s("id"), latest.s("progress"), latest.s("text")));
+        if !closed {
+            add("Remaining", latest.s("remaining"));
+            add("Proposed next", latest.s("next"));
+        }
+    }
+    if p.has("best") {
+        let best = p.at("best");
+        add("Best result", best.s("id"));
+        if best.s("id") != latest.s("id") { add("Evidence", best.s("text")); }
+        add("Commit", best.s("commit"));
+    }
+    let improved = match p.whole("last_improved_ms") {
+        None => "None recorded".to_owned(),
+        Some(at) if closed || at > now => stamp_of(at, zone),
+        Some(at) => format!("{} ago · {}", duration(now.saturating_sub(at)), stamp_of(at, zone)),
+    };
+    add("Last improvement", &improved);
+    add("Attempts", &format!("{} · {} landed", p.i("attempts"), p.i("landed")));
+    if let Some(ms) = p.whole("elapsed_ms") { add("Elapsed", &duration(ms)); }
+    add("Run cost", &p.whole("cost_cents").map(money).unwrap_or_else(|| "Unknown".into()));
+    add("Decisions", &p.i("decisions").to_string());
+    Item::new("Progress").note(progress_title(p)).detail(cells)
 }
 
 /// Whether the Feature's passes keep making Tasks or come to none, in his words: growing, or converging to zero.
@@ -151,6 +214,16 @@ fn pass_item(pass: &Value, open: Option<&str>, tasks_open: i64, zone: &str) -> I
     ];
     let review = pass.at("review");
     let mut note = format!("{run} · {result} · {left} remaining");
+    if pass.has("progress") {
+        let report = pass.at("progress");
+        note.push_str(&format!(" · {}", report.s("progress")));
+        for (label, key) in [("Progress", "progress"), ("Evidence", "text"), ("Remaining", "remaining"),
+            ("Approach", "approach"), ("Proposed next", "next"), ("Commit", "commit")] {
+            if let Some(value) = report.text(key).filter(|s| !s.is_empty()) {
+                cells.push((label.to_owned(), value.to_owned()));
+            }
+        }
+    }
     if let Some(judgment) = review.text("judgment") {
         note.push_str(&format!(" · {judgment}"));
         cells.push(("Review".to_owned(), format!("{judgment} · {}", review.s("text"))));
@@ -190,6 +263,17 @@ impl Feature {
             .say_bits(head::title_with(id, thing.s("name"), lines::line_tag(page.list("lines")), status));
         if thing.has("attempts") {
             screen = screen.say(rows::attempts(thing));
+        }
+        let progress = page.at("progress");
+        if progress.has("latest") || matches!(progress.s("stage"), "investigate" | "change" | "alternatives") {
+            screen = screen.say(format!("{} · See Attempts", progress_title(progress)));
+            if !matches!(progress.s("stage"), "done" | "dropped") {
+                let next = progress.at("latest").s("next");
+                let (who, step) = if next.is_empty() || progress.s("stage") != "tracking" {
+                    ("Coordinator", progress.s("action"))
+                } else { ("Proposed next", next) };
+                if !step.is_empty() { screen = screen.say(format!("{who} · {step}")); }
+            }
         }
         let dev = lines::dev_says(cx);
         if !dev.is_empty() {
@@ -239,7 +323,18 @@ impl Feature {
         let page = cx.data.at("page");
         let all = page.list("passes");
         let open = open_pass(page).map(|pass| pass.s("id"));
-        Screen::items("Attempts", all.iter().map(|pass| pass_item(pass, open, page.at("thing").i("tasks_open"), cx.zone)).collect()).say(if all.is_empty() { "No agent has taken it yet.".to_owned() } else { convergence_words(all, page.at("thing").i("tasks_open")) })
+        let tasks_open = page.at("thing").i("tasks_open");
+        let mut items: Vec<_> = all.iter().map(|pass| pass_item(pass, open, tasks_open, cx.zone)).collect();
+        let p = page.at("progress");
+        if p.i("attempts") > 0 {
+            let has_report = p.has("latest") || p.b("investigated");
+            items.insert(if has_report { 0 } else { items.len() }, progress_item(p, cx.zone, cx.now_ms));
+            if has_report {
+                let screen = Screen::items("Attempts", items);
+                return if p.s("reason").is_empty() { screen } else { screen.say(p.s("reason")) };
+            }
+        }
+        Screen::items("Attempts", items).say(if all.is_empty() { "No agent has taken it yet.".to_owned() } else { convergence_words(all, tasks_open) })
     }
 
     fn checks(&self, cx: &Cx) -> Screen {
@@ -364,6 +459,42 @@ mod tests {
 
     fn pass(made: i64, left: Option<i64>, landed: bool) -> Value {
         json!({ "id": "LOOP-1", "launched_ms": 0, "landed_ms": if landed { json!(1) } else { Value::Null }, "tasks_made": made, "tasks_open": 0, "tasks_left": left })
+    }
+
+    #[test]
+    fn progress_against_the_specification_survives_a_drop_in_the_task_count() {
+        use crate::pages::tokens::testing::with_cx;
+        let address = "/p/lantern/f/FEA-9";
+        let mut page = page(&Place::parse(address));
+        let report = json!({"id":"LOOP-3","progress":"regressed","text":"Sharing took 80 seconds.",
+            "remaining":"Save 20 seconds.","approach":"Index names.","next":"Measure rendering."});
+        let mut data = json!({"frame":{}, "page":{
+            "thing":{"name":"Share","status":"building","id":"FEA-9"},
+            "passes":[pass(7,Some(4),true), pass(1,Some(1),true), {"id":"LOOP-3","landed_ms":4,"tasks_made":0,"progress":report}],
+            "progress":{"stage":"investigate","investigated":true,"reason":"Two passes without improvement.",
+                "action":"Trace the slowdown.","attempts":3,"landed":3,"elapsed_ms":180000,"cost_cents":null,
+                "latest":report,"best":{"id":"LOOP-1","text":"Sharing took 72 seconds.","commit":"abc"}}
+        }});
+        with_cx(page.as_mut(), address, &data, |page, cx| {
+            let summary = page.screen(cx, "").unwrap().words();
+            assert!(summary.contains("Investigation needed") && summary.contains("Trace the slowdown."));
+            let attempts = page.screen(cx, "passes").unwrap().words();
+            assert!(attempts.contains("Two passes without improvement.") && !attempts.contains("Converged"));
+        });
+        let progress = &mut data["page"]["progress"];
+        progress["last_improved_ms"] = json!(1);
+        let details = progress_item(progress, "UTC", 3_720_001).detail;
+        assert!(details.iter().any(|(_, v)| v.starts_with("1h 2m ago")));
+        for value in ["Sharing took 72 seconds.", "abc", "Save 20 seconds.", "Measure rendering.", "Unknown", "3 min"] {
+            assert!(details.iter().any(|(_, v)| v == value), "{details:?}");
+        }
+        progress["stage"] = json!("done");
+        progress["recovered"] = json!(true);
+        progress["cost_cents"] = json!(123);
+        let recovered = progress_item(progress, "UTC", 3_720_001);
+        assert_eq!(recovered.note, "Done after investigation");
+        assert!(recovered.detail.iter().any(|(_, v)| v == "$1.23"));
+        assert!(!recovered.detail.iter().any(|(_, v)| v == "Measure rendering."));
     }
 
     /// The same sentences on the same cases as the HUD's own test of `convergenceWords`.

@@ -62,7 +62,7 @@ fn leaving_is_the_verdict_and_one_menu_of_what_stands_behind_it() {
         walk.keys("<4").holds();
         walk.sees("On this machine only: no remote");
         walk.keys("<5").holds();
-        walk.sees("Not thrashing. Nothing is running now.").sees("as many open. 4");
+        walk.sees("Not thrashing. Nothing is running now.").sees("repeated work detected. 4");
         walk.keys("<");
         assert_eq!(way(walk), "Products > Lantern > Runs > Work details");
     });

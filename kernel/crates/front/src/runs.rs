@@ -1250,7 +1250,9 @@ const SETTLES_NOTHING: [&str; 6] = ["run report", "turn end", "wake at", "ask ra
 /// that did nothing.
 fn settles(entry: &provost_model::Entry) -> bool {
     match entry.command.as_str() {
-        "run start" => entry.things.iter().any(|thing| thing.kind == kind::RUN),
+        // Claiming an investigation updates the coordinator itself. Only
+        // a new Run represents work dispatched by this command.
+        "run start" => entry.things.iter().any(|thing| thing.kind == kind::RUN && thing.rev == 1),
         command => !SETTLES_NOTHING.contains(&command),
     }
 }

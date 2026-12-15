@@ -8,10 +8,10 @@
 import { WorkControl } from "../parts/work";
 import { useState } from "preact/hooks";
 import { change, read } from "../api";
-import type { CheckRow, FeaturePage, PassFigure, PlaceAt } from "../api";
+import type { CheckRow, FeaturePage, FeatureProgress, PassFigure, PassProgress, PlaceAt } from "../api";
 import { lineOf } from "../frame/page";
 import type { MenuAt, NavDef, PageDef, PageProps } from "../frame/page";
-import { stampOf, timeOf } from "../format";
+import { minutes, money, stampOf, timeOf } from "../format";
 import { DocSection } from "../parts/Doc";
 import { SeeOnDev } from "../parts/changes";
 import { Head, HereLinks, tabHref, tabOf } from "../parts/head";
@@ -79,6 +79,55 @@ function count(n: number, one: string, many: string): string {
   return n + " " + (n === 1 ? one : many);
 }
 
+function progressTitle(p: FeatureProgress): string {
+  switch (p.stage) {
+    case "investigate": return "Investigation needed";
+    case "change": return "Change of approach needed";
+    case "alternatives": return "Alternatives needed";
+    case "done": return p.recovered ? "Done after investigation" : "Done";
+    case "dropped": return "Dropped";
+    case "tracking": return p.latest?.claimed ? "Landing unconfirmed" : p.latest ? capital(p.latest.progress) : "No report yet";
+  }
+}
+
+function passReference(result: PassProgress): string {
+  return [result.id, result.claimed && "landing unconfirmed", result.commit].filter(Boolean).join(" · ");
+}
+
+function duration(ms: number): string {
+  if (ms < 3600000) return minutes(ms / 60000);
+  const whole = Math.round(ms / 60000);
+  return Math.floor(whole / 60) + "h" + (whole % 60 ? " " + (whole % 60) + "m" : "");
+}
+
+function Progress({ progress: p, href, zone, now, needs }: { progress: FeatureProgress; href: string; zone: string; now: number; needs: number }) {
+  const { latest, best } = p;
+  const closed = p.stage === "done" || p.stage === "dropped";
+  const stalled = !closed && p.stage !== "tracking";
+  return (
+    <Section page="feature" name="progress" title="Progress" fact={progressTitle(p)} loud={stalled}>
+      <dl class="workstrip">
+        <div class="wf"><dt>Attempts</dt><dd><a href={href}>{p.attempts} · {p.landed} landed</a></dd></div>
+        {p.elapsed_ms != null && <div class="wf"><dt>Elapsed</dt><dd>{duration(p.elapsed_ms)}</dd></div>}
+        <div class="wf"><dt>Run cost</dt><dd>{p.cost_cents == null ? "Unknown" : money(p.cost_cents)}</dd></div>
+        <div class="wf"><dt>Decisions</dt><dd>{p.decisions}</dd></div>
+        <div class="wf"><dt>Last improvement</dt><dd>{p.last_improved_ms == null ? "None recorded" :
+          closed || now < p.last_improved_ms ? stampOf(p.last_improved_ms, zone) :
+          <span title={stampOf(p.last_improved_ms, zone)}>{duration(now - p.last_improved_ms)} ago</span>}</dd></div>
+        <div class="wf"><dt>Needs you here</dt><dd>{needs || "Nothing"}</dd></div>
+      </dl>
+      <dl class="form runfacts">
+        {p.reason && <><dt>Assessment</dt><dd>{p.reason}</dd></>}
+        {stalled && p.action && <><dt>Coordinator</dt><dd>{p.action}</dd></>}
+        {latest && <><dt>Last report</dt><dd>{latest.id} · {capital(latest.progress)}{latest.claimed && " (landing unconfirmed)"} · {latest.text}</dd></>}
+        {!closed && latest?.remaining && <><dt>Remaining</dt><dd>{latest.remaining}</dd></>}
+        {!closed && latest?.next && <><dt>Proposed next</dt><dd>{latest.next}</dd></>}
+        {best && <><dt>Best result</dt><dd>{best.id}{best.commit && <> · <code title={best.commit}>{best.commit.slice(0, 10)}</code></>}{latest?.id !== best.id && " · " + best.text}</dd></>}
+      </dl>
+    </Section>
+  );
+}
+
 /**
  * Whether the Feature's passes keep making Tasks or come to none, in his words: growing, or converging to zero.
  * Read from the Tasks each landed pass made, oldest first.
@@ -126,6 +175,14 @@ function Passes(props: { page: FeaturePage; zone: string }) {
             <td data-name="Result">
               {pass.result ?? (pass.landed_ms !== null ? "landed" : open?.id === pass.id ? "active" : "unlanded")}
               {pass.landed_ms !== null && " · " + stampOf(pass.landed_ms, props.zone)}
+              {pass.progress && <details>
+                <summary>Progress · {capital(pass.progress.progress)}</summary>
+                <p>{pass.progress.text}</p>
+                {pass.progress.remaining && <p>Remaining · {pass.progress.remaining}</p>}
+                {pass.progress.approach && <p>Approach · {pass.progress.approach}</p>}
+                {pass.progress.next && <p>Proposed next · {pass.progress.next}</p>}
+                <p class="fine">{passReference(pass.progress)}</p>
+              </details>}
               {pass.review && <details>
                 <summary>Review · {pass.review.judgment} {pass.review.ask}</summary>
                 {pass.review.text}
@@ -212,6 +269,7 @@ function View(props: PageProps<At>) {
             </Section>
           )}
           <ThisVariation page="feature" frame={frame} lines={page.lines} locked={locked} again={props.again} />
+          {page.progress && page.progress.attempts > 0 && <Progress progress={page.progress} href={tabHref(thing.href, "runs", "feature") + "#attempts"} zone={frame.zone} now={frame.now_ms} needs={thing.needs} />}
           <Section page="feature" name="checks" id={CHECKS} title="Verification" fact={checksFact(page.checks)} loud={page.checks.some((row) => !row.passed)}>
             {page.checks.length === 0 ? <p class="fine">No check has run on it yet.</p> : <CheckList rows={page.checks} zone={frame.zone} />}
           </Section>
@@ -243,8 +301,10 @@ function View(props: PageProps<At>) {
               <RunsCard bare product={product.id} line={lineOf(props.route)} thing={thing.id} stamp={props.data} now={frame.now_ms} zone={frame.zone} again={props.again} />
             </Section>
           )}
-          <Section page="feature" name="passes" id="attempts" title="Attempts" fact={passesFact(page.passes)}>
-            <p class="fine stands converge">{page.passes.length === 0 ? "No agent has taken it yet." : convergenceWords(page.passes, open)}</p>
+          <Section page="feature" name="passes" id="attempts" title="Attempts" fact={page.progress ? progressTitle(page.progress) : passesFact(page.passes)}>
+            {(!page.progress || page.passes.length === 0 || page.progress.reason) && <p class="fine stands converge">
+              {page.passes.length === 0 ? "No agent has taken it yet." : page.progress?.reason ?? convergenceWords(page.passes, open)}
+            </p>}
             {page.passes.length > 0 && <Passes page={page} zone={frame.zone} />}
           </Section>
         </>

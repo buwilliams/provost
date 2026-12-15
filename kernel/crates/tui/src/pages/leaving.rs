@@ -199,6 +199,12 @@ pub fn thrash_words(thrashing: &Value, running: bool) -> (&'static str, String) 
     let open = if open_tasks == 0 { "No Task is open on a Feature that is not done.".to_owned() } else { format!("{open_tasks}{} open on Features that are not done.", if open_tasks == 1 { " Task is" } else { " Tasks are" }) };
     let mut said: Vec<String> = Vec::new();
     for row in thrashing.list("features") {
+        if let Some(reason) = row.text("reason").filter(|s| !s.is_empty()) {
+            let feature = row.at("feature");
+            let action = row.text("action").filter(|s| !s.is_empty()).map(|s| format!(" · {s}")).unwrap_or_default();
+            said.push(format!("{} {} · {reason}{action}", feature.s("id"), feature.s("name")));
+            continue;
+        }
         let passes = row.list("passes");
         let at = |back: usize| passes.len().checked_sub(back).and_then(|at| passes.get(at)).and_then(Value::as_i64).unwrap_or(0);
         let (last, before) = (at(1), at(2));
@@ -221,7 +227,7 @@ pub fn thrash_words(thrashing: &Value, running: bool) -> (&'static str, String) 
     if thrashing.b("problem") {
         return ("Thrashing", format!("{} {open}", said.join(" ")));
     }
-    ("Not thrashing", format!("{}No Feature's passes keep making as many Tasks as before or more, or leave as many open. {open}", if running { "" } else { "Nothing is running now. " }))
+    ("Not thrashing", format!("{}No repeated work detected. {open}", if running { "" } else { "Nothing is running now. " }))
 }
 
 /// Whether a machine is heard, in words (`hud/src/pages/Machines.tsx`, machineWords). A machine whose runner's
@@ -621,7 +627,7 @@ mod tests {
         assert_eq!(turn_words(&json!({ "coordinating": { "at_work": null, "last": null, "wake_at_ms": null } }), "UTC", "paused"), "No session has run yet.");
         assert_eq!(
             thrash_words(&json!({ "open_tasks": 0, "features": [], "idle_sessions": 0, "problem": false }), false),
-            ("Not thrashing", "Nothing is running now. No Feature's passes keep making as many Tasks as before or more, or leave as many open. No Task is open on a Feature that is not done.".to_owned())
+            ("Not thrashing", "Nothing is running now. No repeated work detected. No Task is open on a Feature that is not done.".to_owned())
         );
         let thrashing = json!({ "open_tasks": 3, "features": [{ "feature": { "id": "FEA-9", "name": "Sort the reading list" }, "passes": [2, 3], "left": [], "open_tasks": 3 }], "idle_sessions": 2, "problem": true });
         assert_eq!(

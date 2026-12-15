@@ -37,6 +37,7 @@ struct Outside {
 
 #[derive(Serialize)]
 struct Measures {
+    recovery: crate::attempts::Recovery,
     frame: Frame,
     /// The Product's first, then each Release that has a figure: open before met.
     velocities: Vec<Velocity>,
@@ -75,6 +76,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         let dated: Vec<&Release> = seen.dated().collect();
         let in_dated = |release: &Option<Id>| release.as_ref().is_some_and(|id| dated.iter().any(|release| &release.id == id));
         Ok(Measures {
+            recovery: crate::attempts::recovery(&seen),
             frame: seen.frame(&At::Product),
             velocities,
             trend: if no_figures_yet { Vec::new() } else { seen.trend(TREND_DAYS) },

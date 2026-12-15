@@ -65,7 +65,7 @@ pub fn loop_figure(rows: &Rows, this: &Loop, landed_ms: Ms) -> LoopFigure {
 }
 
 /// The Tasks a pass made: those recorded while it was the open pass over their Feature.
-fn tasks_made(rows: &Rows, pass: &str) -> u32 {
+pub(super) fn tasks_made(rows: &Rows, pass: &str) -> u32 {
     rows.tasks.iter().filter(|task| !task.kernels() && task.loop_id.as_deref() == Some(pass)).count() as u32
 }
 
@@ -86,18 +86,6 @@ pub fn feature_passes(rows: &Rows, feature: &str) -> Vec<PassFigure> {
             tasks_left: pass.tasks_left.filter(|_| pass.landed_ms.is_some()),
         })
         .collect()
-}
-
-/// Whether a Feature's passes do not shrink, with Tasks on it still open: of its last two passes that have
-/// ended, the later made Tasks, as many as the earlier or more; or it left as many Tasks open as the earlier
-/// left, or more, so that pass after pass the Feature holds where it was. That is thrashing, seen at the
-/// Feature.
-pub fn not_converging(rows: &Rows, feature: &str) -> bool {
-    let ended: Vec<PassFigure> = feature_passes(rows, feature).into_iter().filter(|pass| pass.landed_ms.is_some()).collect();
-    let [.., earlier, later] = ended.as_slice() else { return false };
-    let grows = later.tasks_made > 0 && later.tasks_made >= earlier.tasks_made;
-    let holds = matches!((earlier.tasks_left, later.tasks_left), (Some(earlier), Some(later)) if later > 0 && later >= earlier);
-    (grows || holds) && rows.open_tasks(feature).next().is_some()
 }
 
 /// The milliseconds of a pass that were spent waiting on him (item 281): Pace is the inner loop's time, so

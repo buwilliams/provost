@@ -101,6 +101,45 @@ fn a_features_package_holds_its_document_whole_its_open_tasks_and_its_pass() {
 }
 
 #[test]
+fn recovery_hands_the_best_and_latest_evidence_to_the_next_session_and_its_agent() {
+    let (world, _stub) = world_with_stub();
+    lantern_with_a_task(&world);
+    let (turn, caller) = turn_at_work(&world, LANTERN, "ready_work");
+    let work = world.scratch.path().join("lantern/work");
+    let best = commit_code(&work, "Load recent contacts");
+    for (progress, approach, text) in [
+        ("improved", "Recent contacts", "Lookup fell from 40 to 30 seconds"),
+        ("unchanged", "Smaller payload", "Still 30 seconds"),
+        ("regressed", "Load all profiles", "Lookup rose to 35 seconds"),
+    ] {
+        let (pass, _) = take_feature(&world, &caller, "FEA-9");
+        if progress == "regressed" {
+            world.by(&caller, "run report", json!({"loop":pass, "judgment":"change", "text":"Measure the whole lookup."})).unwrap();
+        }
+        world.by(&caller, "run report", json!({
+            "loop":pass, "progress":progress, "approach":approach, "text":text,
+            "remaining":"Lookup exceeds ten seconds", "next":"Time the server query"
+        })).unwrap();
+        let commit = if progress == "improved" { best.clone() } else { commit_code(&work, approach) };
+        world.by(&caller, "loop land", json!({"loop":pass, "commit":commit})).unwrap();
+        world.tick(60_000);
+    }
+    world.by(&caller, "turn end", json!({"state":"waiting"})).unwrap();
+    world.front.run_ended(LANTERN, &turn, RunHow::Finished, Some(2), None).unwrap();
+    let (next, caller) = turn_at_work(&world, LANTERN, "ready_work");
+    let session = world.front.package_for(LANTERN, &next, false).unwrap().text;
+    let (_, agent) = take_feature(&world, &caller, "FEA-9");
+    for text in [&session, &agent] {
+        for detail in ["Recovery for FEA-9", "Best reported result", best.as_str(), "Lookup fell from 40 to 30 seconds",
+            "Smaller payload", "Load all profiles", "Lookup rose to 35 seconds", "Lookup exceeds ten seconds", "Time the server query"] {
+            assert!(text.contains(detail), "missing {detail}: {text}");
+        }
+    }
+    assert!(session.contains("Recovery-FEA-9") && session.contains("--progress <improved|unchanged|regressed|unverified>"));
+    assert!(agent.contains("Recovery pass") && !agent.contains("You mark your own Feature done"));
+}
+
+#[test]
 fn a_sessions_package_says_what_woke_it_and_where_the_line_stands() {
     let (world, _stub) = world_with_stub();
     lantern_with_a_task(&world);
@@ -373,6 +412,8 @@ fn feature_attempts_request_judgment_and_only_a_decision_reaches_needs() {
             assert_eq!(asked["attempt_review"]["counts"]["week"], 5);
             assert_eq!(asked["holds"], false);
         }
+        world.by(&caller, "run report", json!({"loop":id,"progress":"unchanged","text":"Still 75 seconds.",
+            "remaining":"15 seconds over target","next":"Time lookup","approach":"Measure sharing separately"})).unwrap();
         world.by(&caller, "loop land", json!({"loop":id,"commit":"0123456789abcdef0123456789abcdef01234567"})).unwrap();
     }
     assert_eq!(feature()["passes"][2]["review"]["judgment"], "change");

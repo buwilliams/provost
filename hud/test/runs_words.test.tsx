@@ -2,6 +2,7 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PassProgress } from "../src/api";
 import { Banner } from "../src/frame/Banner";
 import { atWorkFact, convergenceWords, page as featurePage, passesFact } from "../src/pages/Feature";
 import { stampOf, timeOf } from "../src/format";
@@ -343,6 +344,41 @@ describe("runs on the pages down the rail", () => {
 
 describe("a Feature's passes", () => {
   const pass = (n: number, made: number, open = 0, landed = true) => ({ id: "LOOP-" + n, launched_ms: T0 - (20 - n) * 3600000, landed_ms: landed ? T0 - (20 - n) * 3600000 + 1800000 : null, tasks_made: made, tasks_open: open });
+
+  it("shows the coordinator's response and best result even when the last pass made no Tasks", () => {
+    vi.stubGlobal("fetch", kernel(() => ({ runs: [], more: false })).fetch);
+    const best: PassProgress = { id: "LOOP-1", at_ms: T0, commit: "a".repeat(40), claimed: false,
+      progress: "improved", text: "Sharing took 72 seconds.", remaining: "Save 12 seconds.", approach: "Show recent contacts.", next: "Measure lookup." };
+    const latest: PassProgress = { ...best, id: "LOOP-3", progress: "regressed", text: "Sharing took 80 seconds.", approach: "Index names.",
+      remaining: "Save 20 seconds.", next: "Measure rendering.", commit: "b".repeat(40) };
+    const data = featurePlace({
+      progress: { latest, best, stage: "investigate", action: "Trace the slowdown.", reason: "Two passes without improvement.",
+        investigated: true, recovered: false, stalled_passes: 2, last_improved_ms: T0, attempts: 3, landed: 3,
+        elapsed_ms: 180000, cost_cents: null, decisions: 1 },
+      passes: [{ ...pass(1, 7), progress: best }, pass(2, 1), { ...pass(3, 0), progress: latest }],
+    });
+    data.frame.now_ms = T0 + 3_720_000;
+    const draw = (tab: string) => render(<featurePage.View data={data} route={parse("/p/lantern/f/FEA-8", tab)} again={nothing} />, root);
+    draw("");
+    const report = text("[data-section=progress]")[0]!;
+    for (const value of ["Investigation needed", best.text, latest.remaining, latest.next, "Trace the slowdown.", "3 min", "1h 2m ago", "Unknown"]) expect(report).toContain(value);
+    expect(root.querySelector("[data-section=progress] code")?.getAttribute("title")).toBe(best.commit);
+    expect(report).not.toContain("$0.00");
+    draw("?tab=runs");
+    expect(text("#attempts")[0]).not.toContain("converged");
+    expect(text("#attempts details")[1]).toContain("Index names.");
+    Object.assign(data.page.progress!, { stage: "done", recovered: true, cost_cents: 123 });
+    draw("");
+    expect(text("[data-section=progress]")[0]).toContain("Done after investigation");
+    expect(text("[data-section=progress]")[0]).toContain("$1.23");
+    expect(text("[data-section=progress]")[0]).not.toContain(latest.next);
+  });
+
+  it("reports recovery among investigated Features only", () => {
+    const data = productPlace({ recovery: { investigated: 3, recovered: 2, rate: 2 / 3 } });
+    render(<productPage.View data={data} route={parse("/p/lantern", "?tab=features")} again={nothing} />, root);
+    expect(root.textContent).toContain("Recovered · 2 of 3 investigated Features (67%)");
+  });
 
   it("say whether it keeps making Tasks or converges to zero, in his words", () => {
     expect(convergenceWords([], 0)).toBe("No pass has landed yet.");

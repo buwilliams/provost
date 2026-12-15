@@ -40,6 +40,8 @@ For example, repeated attempts at a slow test call for an agent to investigate. 
 
 **Continuously reconcile what is running with what is intended wherever the Product operates.**
 
+**Keep every Feature moving toward Done. When progress stalls, change the approach until the Feature is complete or a specific obstacle needs resolving.**
+
 If you return after a week, you should know what agents are building, what you can trust, what you can try and what your customers have access to.
 
 - **You** can plan without starting work. Choose the scope, grant authority to advance verified code and decide who should receive which version.
@@ -47,6 +49,16 @@ If you return after a week, you should know what agents are building, what you c
 - **Provost** preserves pauses and evidence. It checks the exact version before advancing `main`, shows what DEV serves and compares each deployment with its intended version. Unknown or outdated evidence stays visible.
 
 Suppose an early-access customer follows `main` while a school stays on last term’s release. Both can be healthy. The question is whether each has the version and service it was promised. A release check, a Git update and a customer receiving that update are three separate facts.
+
+### When a Feature stalls
+
+**Feature completion liveness** means an agent cannot keep postponing required progress. Reaching Done depends on stable requirements, a solution the agents can find and verify, sufficient time and resources, and eventual resolution of dependencies and decisions.
+
+You set the goal, the acceptable result and the limits. Provost keeps the evidence with the Feature across Runs and brings a lack of progress to the coordinating agent’s attention. The agent compares each attempt with the best result demonstrated so far, explains what remains and chooses how to close the gap.
+
+Suppose a lookup still takes 30 seconds after two attempts to speed it up. The agent finds that every request downloads the entire directory. It tries searching on the server and times the same lookup again. If that would send private information to a new service, the agent brings you the choice, its consequences and a recommendation. Other authorized work continues.
+
+The coordinator remains responsible through interruptions and changes of agent. An investigation can explain a stall. Only evidence against the agreed requirements can show that the Feature improved. If the obstacle needs your decision, the agent picks up the work after your answer. Changing scope remains your decision.
 
 ## How the jobs fit together
 
