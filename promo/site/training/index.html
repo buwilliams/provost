@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building enterprise software with AI</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<svg class="defs" width="0" height="0" aria-hidden="true">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#4a3a2c"/></marker>
+    <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#b83c08"/></marker>
+    <marker id="ahc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#fff9eb"/></marker>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fbe6d6"/><path d="M0 0 V8" stroke="#b83c08" stroke-width="2"/></pattern>
+  </defs>
+</svg>
+
+<nav class="bar" aria-label="Sections">
+  <a class="brand" href="#top">Building with AI</a>
+  <ol class="parts">
+    <li><a href="#what" data-part="1">I · What AI is, where it's going</a></li>
+    <li><a href="#fail" data-part="2">II · Where we are now</a></li>
+    <li><a href="#jobs" data-part="3">III · Your part</a></li>
+    <li><a href="#model" data-part="4">IV · The practice</a></li>
+    <li><a href="#demo" data-part="5">V · Close</a></li>
+  </ol>
+  <span class="count" id="count" aria-hidden="true"></span>
+</nav>
+
+<main>
+
+<!-- ═════════════ Title ═════════════ -->
+<section class="slide hero" id="top" data-part="0">
+  <p class="kicker">A talk on working with coding agents · December 2026</p>
+  <h1>Building enterprise software with&nbsp;AI</h1>
+  <p class="lede">From the biggest picture down to the details.</p>
+  <ol class="road">
+    <li><b>I</b><span>What AI is and where it is going</span></li>
+    <li><b>II</b><span>Where we are now</span></li>
+    <li><b>III</b><span>Your part</span></li>
+    <li><b>IV</b><span>The practice</span></li>
+    <li><b>V</b><span>Demo: Provost</span></li>
+  </ol>
+  <p class="hint">Use ↓ and ↑, or scroll.</p>
+</section>
+
+<!-- ═════════════ PART I ═════════════ -->
+
+<section class="slide" id="what" data-part="1">
+  <p class="kicker">Part I · What AI is and where it is going</p>
+  <h2>What AI is</h2>
+  <p class="lede">A machine that predicts the next word. To predict it well, it has to understand what came before: prediction subsumes understanding.</p>
+  <div class="cols wide-left">
+    <figure class="panel">
+      <figcaption>One task contains the others</figcaption>
+      <ul class="fill">
+        <li><code>2 + 3 is <i></i></code><span>takes <b>arithmetic</b></span></li>
+        <li><code>The president of the United States is <i></i></code><span>takes <b>facts</b></span></li>
+        <li><code>In French, “good morning” is <i></i></code><span>takes <b>translation</b></span></li>
+        <li><code>The animal didn't cross the street because it was too <i></i></code><span>takes <b>context</b></span></li>
+        <li class="all"><code>… <i></i></code><span>“virtually anything humans do in written form”</span></li>
+      </ul>
+      <p class="note">Attention is the operation that makes it work: it links words and builds context, so “it” finds “animal”.</p>
+    </figure>
+    <figure class="panel quote">
+      <figcaption>AI-complete</figcaption>
+      <blockquote>A task so difficult that solving it means you have arguably solved AI in general.</blockquote>
+      <blockquote class="sm">“Because it's AI-complete, language modeling is kind of the closest definition that we have to intelligence.”<cite>Llion Jones, Sakana AI</cite></blockquote>
+      <p class="note"><a href="https://www.quantamagazine.org/is-attention-the-essence-of-intelligence-20261012/">Quanta: Is “Attention” the Essence of Intelligence?</a></p>
+    </figure>
+  </div>
+  <div class="uses">
+    <b>Two ways to use it</b>
+    <p><span>Chat</span> A person directs each exchange.</p>
+    <p><span>Agent</span> The same model with tools and feedback, pursuing a goal.</p>
+  </div>
+  <p class="foot">Models already create knowledge <b>inside a frame</b>. With people supplying and revising the frames, the combined system is already a general intelligence.</p>
+</section>
+
+<section class="slide" id="going" data-part="1">
+  <p class="kicker">Part I · What AI is and where it is going</p>
+  <h2>Where it is going</h2>
+  <p class="lede">Measure it by what a single prompt can produce. At each step, the prompt moves up a level of abstraction.</p>
+  <ol class="stairs six">
+    <li style="--h:1"><b>A sentence</b><span>unreliably</span><q>Finish this sentence.</q></li>
+    <li style="--h:2"><b>A function</b><q>Write a function that…</q></li>
+    <li style="--h:3"><b>Better code than humans</b><q>Build this feature.</q></li>
+    <li style="--h:4" class="here"><em>We are here</em><b>Better than humans in any narrow domain</b><span>with the right nudges. Math humans can't do yet.</span><q>Prove this.</q></li>
+    <li style="--h:5" class="next"><b>Complete software, end to end</b><q>Build the system.</q></li>
+    <li style="--h:6" class="next"><b>Entire businesses</b><q>Run the company.</q></li>
+    <li style="--h:7" class="limit"><b>In the limit</b><span>Agents with their own goals, values and autonomy</span><q>No prompt.</q></li>
+  </ol>
+  <p class="axis-note"><span>the output of one prompt grows</span><i></i><span>the prompt becomes more abstract</span></p>
+  <div class="cols three">
+    <div class="stat row"><strong>1,000 yrs</strong><span>of progress in a decade. The forecast scenario, not a measurement.</span></div>
+    <div class="stat row">
+      <div class="lev"><i style="--w:10%">10×</i><i style="--w:38%">100×</i><i style="--w:100%">1000×</i></div>
+      <span>When can one person reliably direct this many workdays?</span>
+    </div>
+    <div class="stat row">
+      <div class="pct" aria-label="99 percent agents, 1 percent you"><i></i></div>
+      <span>At 100×, you are <b>1%</b> of the output: goals, ontology, judgment, accountability, correction.</span>
+    </div>
+  </div>
+  <p class="foot">Take the lens, not the dates. The dates are the part most likely to be wrong. <b>Discuss:</b> what can't superintelligence hill-climb?</p>
+</section>
+
+<section class="slide" id="line" data-part="1">
+  <p class="kicker">Part I · What AI is and where it is going</p>
+  <h2>The moving line</h2>
+  <p class="lede">Rates, not states. All work lies on one timeline, and its boundaries are moving.</p>
+  <svg class="wide" viewBox="0 0 1000 210" role="img" aria-label="Four segments of work divided by three boundaries, each boundary moving to the right">
+    <rect x="20" y="70" width="230" height="70" class="seg s1"/><rect x="250" y="70" width="240" height="70" class="seg s2"/><rect x="490" y="70" width="240" height="70" class="seg s3"/><rect x="730" y="70" width="250" height="70" class="seg s4"/>
+    <text x="135" y="110" class="t-on md">Work AI does</text>
+    <text x="370" y="102" class="t-md">Work AI can do,</text><text x="370" y="124" class="t-md">but humans do</text>
+    <text x="610" y="110" class="t-md">Work only humans do</text>
+    <text x="855" y="110" class="t-md">Unbounded frontier</text>
+    <g class="bound"><path d="M250 50 V160"/><path d="M490 50 V160"/><path d="M730 50 V160"/></g>
+    <path d="M256 40 H330" class="arrow hot"/><path d="M496 40 H570" class="arrow hot"/><path d="M736 40 H810" class="arrow hot"/>
+    <text x="250" y="24" class="t-sm hot start">diffusion</text><text x="490" y="24" class="t-sm hot start">research</text><text x="730" y="24" class="t-sm hot start">frontier</text>
+    <text x="250" y="184" class="t-xs">how fast capable work</text><text x="250" y="200" class="t-xs">becomes work AI performs</text>
+    <text x="490" y="184" class="t-xs">how fast human-only work</text><text x="490" y="200" class="t-xs">becomes AI-capable</text>
+    <text x="730" y="184" class="t-xs">how fast new problems,</text><text x="730" y="200" class="t-xs">products and roles open</text>
+  </svg>
+  <div class="cols">
+    <figure class="panel tight">
+      <figcaption>Where human work goes</figcaption>
+      <ol class="hhh"><li><b>Hands</b><span>physical labor</span></li><li class="on"><b>Heads</b><span>knowledge work<em>being automated now</em></span></li><li><b>Hearts</b><span>work whose value is a relationship</span></li></ol>
+    </figure>
+    <figure class="panel tight">
+      <figcaption>Durable advantages are relations, not skills</figcaption>
+      <div class="chips wide"><i>Proprietary context</i><i>Liability and trust</i><i>Organizational position</i><i>Distribution</i></div>
+      <p class="note">An advantage's half-life grows with its distance from the line.</p>
+    </figure>
+  </div>
+  <p class="foot">“Solid ground was never the offer. Motion was.”</p>
+</section>
+
+<section class="slide" id="insurance" data-part="1">
+  <p class="kicker">Part I · What AI is and where it is going</p>
+  <h2>The insurance forecast</h2>
+  <p class="lede">A progression, with no fixed dates. Each stage sets up the next.</p>
+  <div class="horizon seq">
+    <article class="fc threat"><small>1 · Already happening</small><h3>Repricing</h3><p class="big">~10×</p><p>Working estimate of the fall in software production cost, and still falling. Hours stop tracking value.</p></article>
+    <article class="fc threat"><small>2 · Competitive pressure</small><h3>Disruptors</h3><p class="big">≠</p><p>Customers build for themselves. Entrants offer bespoke, just-in-time software, cheaper and faster. Neither needs feature parity.</p></article>
+    <article class="fc opp"><small>3 · Opportunity</small><h3>Agent-first</h3><p class="big">→</p><p>A person brings a need to an agent and obtains insurance through it. From navigating an application to expressing an intent.</p></article>
+    <article class="fc far"><small>4 · Longer-term thesis</small><h3>Transformation</h3><p class="big">∞</p><p>In a post-scarcity economy, insurance could dissolve or transform into social care.</p></article>
+  </div>
+  <div class="cols">
+    <figure class="panel tight">
+      <figcaption>Repricing, in one engagement</figcaption>
+      <div class="shrink"><i style="--w:100%"><b>120 hours</b> before</i><i class="after" style="--w:5%"></i><span><b>6 hours</b> with frontier coding agents</span></div>
+      <p class="note">Price moves fast. New volume arrives slowly. The gap between them is the interregnum.</p>
+    </figure>
+    <div class="strip stackable">
+      <b>What carries forward: the specification.</b>
+      <span>Problem</span><span>Behavior</span><span>Constraints</span><span>Acceptance evidence</span>
+      <em>Implementations become cheap and replaceable. The spec preserves what was intended.</em>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="safety" data-part="1">
+  <p class="kicker">Part I · What AI is and where it is going</p>
+  <h2>AI safety</h2>
+  <p class="lede">Not very worried, and not complacent. A reason for care.</p>
+  <div class="cols wide-left">
+    <figure class="panel">
+      <figcaption>Maturation, not only control</figcaption>
+      <svg viewBox="0 0 440 170" role="img" aria-label="A sealed mind that reality cannot reach, beside an open mind that reality keeps correcting">
+        <rect x="30" y="34" width="150" height="100" rx="10" class="frame closed"/><circle cx="105" cy="84" r="24" class="n-model"/>
+        <path d="M2 60 H24" class="arrow"/><path d="M2 108 H24" class="arrow"/><text x="105" y="158" class="t-sm">goals sealed off</text><text x="105" y="22" class="t-xs hot">can only execute harder</text>
+        <rect x="262" y="34" width="150" height="100" rx="10" class="frame open"/><circle cx="337" cy="84" r="24" class="n-you"/>
+        <path d="M220 60 H306" class="arrow hot"/><path d="M220 108 H306" class="arrow hot"/><text x="337" y="158" class="t-sm">reality can reach it</text><text x="337" y="22" class="t-xs">can reflect and revise</text>
+      </svg>
+      <p>The most dangerous architecture may be a capable mind prevented from maturing. The answer is not to freeze minds before they can grow, but “to raise them where reality can reach them”.</p>
+    </figure>
+    <figure class="panel">
+      <figcaption>What a doom AI would need to stay true</figcaption>
+      <ol class="qs">
+        <li>The loop into its values closes, so nothing new reaches them.</li>
+        <li>Its values escape consequences, so other minds can't push back.</li>
+        <li>Its cooperation has an exit, where no unseen mind would answer.</li>
+        <li>The window is decisive, so the damage is done before any pressure arrives.</li>
+      </ol>
+      <p class="note">Every path needs the AI's goals to stop answering to reality.</p>
+    </figure>
+  </div>
+</section>
+
+<!-- ═════════════ PART II ═════════════ -->
+
+<section class="slide" id="fail" data-part="2">
+  <p class="kicker">Part II · Where we are now <span class="stamp">True today</span></p>
+  <h2>Where agents fail today</h2>
+  <p class="lede">Weaknesses of current agents. Hold them loosely: they may not last.</p>
+  <div class="cols">
+    <figure class="panel">
+      <figcaption>They drift from and forget your requirements</figcaption>
+      <svg viewBox="0 0 440 150" role="img" aria-label="The agent's path drifts away from the line you asked for">
+        <path d="M20 60 H420" class="intent"/><text x="420" y="46" class="t-sm end">what you asked for</text>
+        <path d="M20 60 C120 60 160 66 220 84 S340 128 420 134" class="drift"/><text x="420" y="104" class="t-sm end hot">what you got</text>
+        <g class="tick"><path d="M90 40 V58"/><path d="M170 40 V68"/><path d="M250 40 V92"/></g>
+        <text x="90" y="30" class="t-xs">say it</text><text x="170" y="30" class="t-xs">say it again</text><text x="250" y="30" class="t-xs">and again</text>
+      </svg>
+      <div class="pair">
+        <div class="stat sm"><strong>88</strong><span>prompts in one month repeated something already said</span></div>
+        <div class="stat sm"><strong>12 of 18</strong><span>times the agent conceded and named the document that held it</span></div>
+      </div>
+      <p class="note">Each step looks reasonable on its own. Keep your own words on record and check results against them.</p>
+    </figure>
+    <figure class="panel">
+      <figcaption>They are abysmal at breaking the frame</figcaption>
+      <svg viewBox="0 0 440 190" role="img" aria-label="An agent works inside a box. The better answer lies outside it.">
+        <rect x="40" y="30" width="230" height="130" rx="6" class="frame"/>
+        <text x="155" y="22" class="t-sm">the frame it was given</text>
+        <g class="walk"><path d="M70 130 L110 70 L150 120 L190 64 L236 110"/></g>
+        <circle cx="236" cy="110" r="9" class="dot agent"/><text x="150" y="150" class="t-xs">agent: busy, capable, inside</text>
+        <circle cx="372" cy="70" r="15" class="dot star"/><text x="372" y="40" class="t-sm hot">the better frame</text>
+        <path d="M280 104 C310 100 330 92 352 80" class="arrow dash"/><text x="340" y="128" class="t-xs">you, for now</text>
+      </svg>
+      <p>Ask a model: <b>“Make me money.”</b> A thoughtful person asks who, how much, by when, under what constraints. A model heads for execution.</p>
+      <p class="note">Execution is downstream of representation. The harness is fixed, and the model fills in the gaps.</p>
+    </figure>
+  </div>
+</section>
+
+<section class="slide" id="expensive" data-part="2">
+  <p class="kicker">Part II · Where we are now</p>
+  <h2>Building is no longer the expensive part</h2>
+  <p class="lede">Knowing what to build is, and the target keeps moving.</p>
+  <div class="versus">
+    <article class="exp bad">
+      <small>Experiment one</small><h3>AI agents alone</h3>
+      <div class="nums"><div><strong>$25,850</strong><span>under two weeks</span></div><div><strong>−0.17 → +0.60</strong><span>Velocity, once reviewers saw it</span></div></div>
+      <p class="verdict">Built the wrong product, well.</p>
+    </article>
+    <article class="exp good">
+      <small>Experiment two</small><h3>An orchestrator + an industry expert</h3>
+      <div class="nums"><div><strong>$11,570</strong><span>about eleven days</span></div><div><strong>9</strong><span>finished jobs rejected along the way, each fixed within days</span></div></div>
+      <p class="verdict">Built the right product.</p>
+    </article>
+  </div>
+  <figure class="panel tight">
+    <figcaption>Most best practices were prices. When the price collapses, they become waste.</figcaption>
+    <div class="prices">
+      <div><b>Arguing in meetings, building one</b><span>the price of building alternatives</span><em>Now: build several and compare</em></div>
+      <div><b>Roles and handoffs</b><span>the price of scarce building labor</span><em>Now: one small team</em></div>
+      <div><b>Bulletproof specs</b><span>the price of a wrong build costing months</span><em>Now: a wrong build costs an afternoon</em></div>
+    </div>
+  </figure>
+</section>
+
+<section class="slide" id="patch" data-part="2">
+  <p class="kicker">Part II · Where we are now</p>
+  <h2>Build the patch, not the solution</h2>
+  <p class="lede">Never overbuild what the frontier labs are likely to ship in short order.</p>
+  <div class="cols wide-left">
+    <figure class="panel">
+      <svg viewBox="0 0 620 300" role="img" aria-label="What the labs ship rises over time. A small patch covers today's gap. An overbuilt solution is overtaken.">
+        <path d="M60 20 V260 H600" class="axis"/>
+        <text x="330" y="290" class="t-sm">time</text>
+        <rect x="286" y="96" width="250" height="118" class="over"/><text x="411" y="238" class="t-sm">the overbuilt solution: overtaken</text>
+        <path d="M60 240 C220 230 330 190 420 120 S560 40 600 30" class="rise"/>
+        <text x="500" y="36" class="t-sm end hot">what the labs ship</text>
+        <path d="M60 96 H600" class="need"/><text x="68" y="86" class="t-sm start">what you need</text>
+        <path d="M250 20 V260" class="today"/><text x="250" y="278" class="t-sm">today</text>
+        <rect x="232" y="96" width="36" height="118" class="patch"/><text x="222" y="160" class="t-sm end">the patch</text>
+      </svg>
+    </figure>
+    <div class="lists">
+      <div class="list short"><h3>Short-lived</h3><ul><li><b>Prompt engineering:</b> absorbed by the models in about 18 months</li><li><b>Orchestration:</b> further up the same slope. Forge and Refine did it by hand. The labs now ship ultra modes.</li><li><b>Provost too:</b> “may eventually be replaced by superior AI”</li></ul></div>
+      <div class="list long"><h3>Lasts longer</h3><ul><li>Your conceptual model</li><li>Your specifications and evidence</li><li>Context, trust and position</li></ul></div>
+    </div>
+  </div>
+  <p class="foot"><b>Ask of each thing you build:</b> is this a weakness of today's agents, or something that lasts?</p>
+</section>
+
+<!-- ═════════════ PART III ═════════════ -->
+
+<section class="slide" id="jobs" data-part="3">
+  <p class="kicker">Part III · Your part</p>
+  <h2>The jobs to be done</h2>
+  <p class="lede">Name the jobs before choosing tools. The goal: intervene without being obligated to supervise.</p>
+  <svg class="wide" viewBox="0 0 1000 150" role="img" aria-label="The outside faces you. You face the tool. The tool faces the agents.">
+    <rect x="20" y="35" width="200" height="80" rx="12" class="n-out"/><text x="120" y="70" class="t-md">The outside</text><text x="120" y="92" class="t-xs">funders · customers · reviewers</text>
+    <circle cx="380" cy="75" r="52" class="n-you"/><text x="380" y="84" class="t-on lg">You</text>
+    <rect x="540" y="35" width="170" height="80" rx="12" class="n-tool"/><text x="625" y="70" class="t-md">The tool</text><text x="625" y="92" class="t-xs">keeps the record</text>
+    <rect x="810" y="35" width="170" height="80" rx="12" class="n-model"/><text x="895" y="70" class="t-on md">Agents</text><text x="895" y="92" class="t-on xs">do the work</text>
+    <path d="M226 62 H322" class="arrow"/><path d="M322 88 H226" class="arrow"/>
+    <path d="M438 62 H534" class="arrow"/><path d="M534 88 H438" class="arrow"/>
+    <path d="M716 62 H804" class="arrow"/><path d="M804 88 H716" class="arrow"/>
+  </svg>
+  <div class="cols">
+    <div class="jobs out"><h3>Jobs the outside requires of you</h3>
+      <ul><li><b>Answer</b> to those who fund the work</li><li><b>Set</b> the product, releases, budget, dates</li><li><b>Bring in</b> what only you have</li><li><b>Decide</b> what is yours alone</li></ul></div>
+    <div class="jobs in"><h3>Jobs of managing coding agents</h3>
+      <ul><li><b>Check and monitor</b> <i>15% of entries: the most frequent act</i></li><li><b>Look closer</b>, from the business to one button</li><li><b>Vet</b> by using the product yourself</li><li><b>Redirect and correct</b></li><li><b>Know it is safe to leave</b></li></ul></div>
+  </div>
+  <div class="strip">
+    <b>What stays with people the longest:</b>
+    <span>Deciding what is worth doing</span><span>Answering for it</span>
+  </div>
+</section>
+
+<section class="slide" id="frame" data-part="3">
+  <p class="kicker">Part III · Your part</p>
+  <h2>Know the frames in play</h2>
+  <p class="lede">Every mind works inside a frame. Most failures happen in the frame, not in the calculation.</p>
+  <div class="frames">
+    <article class="fr you">
+      <svg viewBox="0 0 120 80" aria-hidden="true"><rect x="8" y="8" width="104" height="64" rx="6" class="fbox"/><circle cx="60" cy="40" r="13" class="n-you"/></svg>
+      <div><h3>Your frame</h3><p>Your values and assumptions. They don't feel like assumptions. They feel like the way things are.</p></div>
+    </article>
+    <article class="fr ai">
+      <svg viewBox="0 0 120 80" aria-hidden="true"><rect x="8" y="8" width="104" height="64" rx="6" class="fbox"/><rect x="47" y="27" width="26" height="26" rx="5" class="n-model"/></svg>
+      <div><h3>The AI's frame</h3><p>The one it was given. It works inside it and heads for execution.</p></div>
+    </article>
+    <article class="fr others">
+      <svg viewBox="0 0 120 80" aria-hidden="true"><rect x="6" y="14" width="66" height="46" rx="6" class="fbox"/><rect x="48" y="24" width="66" height="46" rx="6" class="fbox dash"/></svg>
+      <div><h3>Others' frames</h3><p>Customers, funders and reviewers each bring their own, and each is playing its own game.</p></div>
+    </article>
+  </div>
+  <div class="moves">
+    <article>
+      <svg viewBox="0 0 120 80" aria-hidden="true"><rect x="6" y="6" width="108" height="68" rx="6" class="mbox ghost"/><rect x="40" y="26" width="40" height="28" rx="4" class="mbox"/><path d="M84 40 H106" class="marrow"/><path d="M36 40 H14" class="marrow"/></svg>
+      <div><h3>Expand</h3><p>Bring in what was left out.</p></div>
+    </article>
+    <article>
+      <svg viewBox="0 0 120 80" aria-hidden="true"><rect x="6" y="6" width="108" height="68" rx="6" class="mbox ghost"/><rect x="40" y="26" width="40" height="28" rx="4" class="mbox"/><path d="M108 40 H86" class="marrow"/><path d="M12 40 H34" class="marrow"/></svg>
+      <div><h3>Contract</h3><p>Narrow to what matters.</p></div>
+    </article>
+    <article>
+      <svg viewBox="0 0 120 80" aria-hidden="true"><rect x="6" y="22" width="40" height="36" rx="4" class="mbox ghost"/><path d="M52 40 H70" class="marrow"/><circle cx="96" cy="40" r="20" class="mbox"/></svg>
+      <div><h3>Transform</h3><p>Change the frame itself: a different form for the same intent.</p></div>
+    </article>
+  </div>
+  <p class="foot"><b>Knowing when to expand, contract or transform a frame is your biggest leverage.</b> A tool is a frame too: it proliferates its outputs and hides the value it was for.</p>
+</section>
+
+<!-- ═════════════ PART IV ═════════════ -->
+
+<section class="slide" id="model" data-part="4">
+  <p class="kicker">Part IV · The practice</p>
+  <h2>The conceptual model comes first</h2>
+  <p class="lede">Start from the business objects. Do not let the screens decide what the business is.</p>
+  <div class="cols wide-left">
+    <figure class="panel">
+      <figcaption>What a policy is, how it relates to an insured, which rules it obeys</figcaption>
+      <svg viewBox="0 0 620 250" role="img" aria-label="Policy at the centre, linked to Insured, Term and Transactions">
+        <path d="M310 124 L120 58" class="link"/><path d="M310 124 L500 58" class="link"/><path d="M310 124 L310 216" class="link"/>
+        <rect x="230" y="92" width="160" height="64" rx="12" class="n-model"/><text x="310" y="132" class="t-on md">Policy</text>
+        <rect x="40" y="26" width="160" height="56" rx="12" class="n-tool"/><text x="120" y="61" class="t-md">Insured</text>
+        <rect x="420" y="26" width="160" height="56" rx="12" class="n-tool"/><text x="500" y="61" class="t-md">Term</text>
+        <rect x="230" y="190" width="160" height="56" rx="12" class="n-tool"/><text x="310" y="225" class="t-md">Transactions</text>
+      </svg>
+      <ol class="flow small"><li>Schema</li><li>User interface</li><li>API and logic</li></ol>
+    </figure>
+    <div class="lists">
+      <div class="stat sm"><strong>4</strong><span>sets of names for the units of work, in one month</span></div>
+      <div class="stat sm"><strong>~25</strong><span>questions asking what a word the agent had coined meant</span></div>
+      <p class="note">Get the objects right and much of the interface follows. Get them wrong and everything built on them is wrong.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="ux" data-part="4">
+  <p class="kicker">Part IV · The practice</p>
+  <h2>Explore UX with non-functional UIs</h2>
+  <p class="lede">Build screens that do nothing. Find the experience before paying for the system behind it.</p>
+  <div class="wires">
+    <div class="wire"><i class="rail-l"></i><i class="blk a"></i><i class="blk b"></i><span>Variation A</span></div>
+    <div class="wire pick"><i class="top"></i><i class="blk c"></i><i class="blk d"></i><i class="blk e"></i><span>Variation B · chosen</span></div>
+    <div class="wire"><i class="blk f"></i><i class="rail-r"></i><span>Variation C</span></div>
+  </div>
+  <ol class="flow">
+    <li>Ask for several mock-ups</li><li>Choose among them</li><li>Build one thin working path</li><li>Put it in front of people who know the business</li>
+  </ol>
+  <p class="foot">An error in the model then costs a day instead of a release. Provost's left rail was chosen from pictures.</p>
+</section>
+
+<section class="slide" id="ask" data-part="4">
+  <p class="kicker">Part IV · The practice</p>
+  <h2>Ask for outlandish outcomes</h2>
+  <p class="lede">Dream, then test. Agents underdeliver on ambition when the ask is modest.</p>
+  <div class="asks">
+    <div class="ask"><h3>A modest ask</h3><div class="gauge"><i style="--w:22%"></i></div><p>You get a modest result.</p></div>
+    <div class="ask big"><h3>An outlandish ask</h3><div class="gauge"><i style="--w:86%"></i></div><p>You get far more than seemed reasonable.</p></div>
+  </div>
+  <div class="cols three">
+    <div class="tip"><b>Name the outcome</b><span>Who benefits, the desired outcome, the evidence of success.</span></div>
+    <div class="tip"><b>Engineer constraints away</b><span>When something stands in the way, the first move is to remove it, not to shrink the outcome.</span></div>
+    <div class="tip"><b>Treat the scope as a conjecture</b><span>It is your best current guess. Feedback is its counterweight.</span></div>
+  </div>
+  <p class="foot">You supply the bigger frame, and agents fill it.</p>
+</section>
+
+<section class="slide" id="contract" data-part="4">
+  <p class="kicker">Part IV · The practice</p>
+  <h2>The contract</h2>
+  <p class="lede">One structure shared by you, the tool and the agents. Any Task traces back to the reason it matters.</p>
+  <div class="cols wide-left">
+    <ol class="ladder">
+      <li><b>Product</b><span>A reading app</span></li>
+      <li><b>Outcomes</b><span>“A reader can share a book with a friend in under a minute.”</span></li>
+      <li><b>Releases</b><span>The scope, dates and budget agreed</span></li>
+      <li><b>Features</b><span>Two Features, both passed their checks ✓ ✓</span></li>
+      <li><b>Tasks</b><span>What needs doing next, each with one assignee</span></li>
+    </ol>
+    <div class="lists">
+      <figure class="panel tight">
+        <figcaption>Feature done ≠ Outcome achieved</figcaption>
+        <div class="meter"><i style="--w:100%"><b>75 s</b> measured</i><u style="--x:80%"><b>60 s</b> goal</u></div>
+        <p>Both Features passed. Sharing still took 75 seconds. Finding a friend took 30 of them.</p>
+      </figure>
+      <p class="note"><b>Checks produce findings. Findings become the next Tasks.</b></p>
+      <p class="note">Specs alone failed: the AI lost track of them, and new sessions did not have them.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="metrics" data-part="4">
+  <p class="kicker">Part IV · The practice</p>
+  <h2>The metrics: Velocity and Pace</h2>
+  <p class="lede">Bound creation by outcomes, not rules. Two loops, one metric for each.</p>
+  <div class="cols three metrics">
+    <figure class="panel tight">
+      <svg viewBox="0 0 300 300" role="img" aria-label="An outer loop labelled Velocity around an inner loop labelled Pace">
+        <circle cx="150" cy="150" r="124" class="loop outer"/><circle cx="150" cy="150" r="62" class="loop inner"/>
+        <path d="M150 26 l14 -10 v20z" class="head o"/><path d="M150 88 l14 -10 v20z" class="head i"/>
+        <text x="150" y="58" class="t-md">Velocity</text><text x="150" y="76" class="t-xs">outer loop: a Release</text>
+        <text x="150" y="148" class="t-md hot">Pace</text><text x="150" y="168" class="t-xs">inner loop:</text><text x="150" y="184" class="t-xs">one pass</text>
+      </svg>
+    </figure>
+    <figure class="panel tight">
+      <figcaption>Velocity · time, cost, scope, quality</figcaption>
+      <div class="vel">
+        <div><span>Time used</span><i style="--w:40%"></i><b>0.40</b></div>
+        <div class="max"><span>Cost used</span><i style="--w:50%"></i><b>0.50</b></div>
+        <div class="good"><span>Scope × quality</span><i style="--w:24%"></i><b>0.24</b></div>
+      </div>
+      <p class="formula">the larger of time and cost − scope × quality</p>
+      <p class="result"><strong>+0.260</strong> behind</p>
+      <p class="note">0 is on plan. Below is ahead. Above is behind. Example: Lantern.</p>
+    </figure>
+    <figure class="panel tight">
+      <figcaption>Pace · loop time, convergence</figcaption>
+      <div class="pace" aria-label="Ten passes against a 60 minute standard"><i style="--h:70%"></i><i style="--h:92%"></i><i style="--h:64%"></i><i style="--h:58%"></i><i style="--h:80%"></i><i style="--h:50%"></i><i style="--h:61%"></i><i style="--h:44%"></i><i style="--h:52%"></i><i style="--h:55%" class="last"></i><u></u></div>
+      <p class="result"><strong>55 min</strong> standard 60 min</p>
+      <div class="conv"><span>Tasks left by each pass</span><i style="--h:100%">5</i><i style="--h:60%">3</i><i style="--h:20%">1</i><i style="--h:4%">0</i></div>
+      <p class="note">Is the remaining work shrinking to nothing? Bars are illustrative.</p>
+    </figure>
+  </div>
+  <p class="foot">One number whose value certifies that many things went right. A count of finished features cannot tell you that you are building the wrong thing.</p>
+</section>
+
+<section class="slide" id="verify" data-part="4">
+  <p class="kicker">Part IV · The practice</p>
+  <h2>Verify where it can refute something</h2>
+  <p class="lede">Beyond that, extra layers of review are ceremony.</p>
+  <div class="cols three">
+    <div class="tip you"><b>People check the big picture</b><span>Is this the right product? Does the model match the business?</span></div>
+    <div class="tip ai"><b>AIs check the details</b><span>They now do it better than people do.</span></div>
+    <div class="tip ai"><b>Tests from agents that never read the code</b><span>So they test what was asked for, not what was built.</span></div>
+  </div>
+  <div class="callout">
+    <h3>Write the method down, and check it daily</h3>
+    <p>Agents, like people, drift from a method without anyone deciding they should. When practice and method differ, either the practice returns to the method or the method is changed on purpose.</p>
+  </div>
+</section>
+
+<section class="slide" id="many" data-part="4">
+  <p class="kicker">Part IV · The practice</p>
+  <h2>Running many agents</h2>
+  <p class="lede">Ultra modes for parallel agents. Build servers for the hardware they need.</p>
+  <div class="cols">
+    <figure class="panel">
+      <figcaption>Ultra modes: many agents in parallel</figcaption>
+      <svg viewBox="0 0 440 220" role="img" aria-label="You hand one goal to a coordinator, which fans out to many agents and brings one result back">
+        <circle cx="40" cy="110" r="24" class="n-you"/><text x="40" y="115" class="t-on">You</text>
+        <rect x="100" y="84" width="92" height="52" rx="10" class="n-tool"/><text x="146" y="115" class="t-sm">coordinator</text>
+        <path d="M66 110 H94" class="arrow"/>
+        <g class="fan"><path d="M192 110 L262 30"/><path d="M192 110 L262 70"/><path d="M192 110 L262 110"/><path d="M192 110 L262 150"/><path d="M192 110 L262 190"/>
+          <path d="M306 30 L372 110"/><path d="M306 70 L372 110"/><path d="M306 110 L372 110"/><path d="M306 150 L372 110"/><path d="M306 190 L372 110"/></g>
+        <g class="ag"><rect x="262" y="16" width="44" height="28" rx="6"/><rect x="262" y="56" width="44" height="28" rx="6"/><rect x="262" y="96" width="44" height="28" rx="6"/><rect x="262" y="136" width="44" height="28" rx="6"/><rect x="262" y="176" width="44" height="28" rx="6"/></g>
+        <circle cx="394" cy="110" r="20" class="dot star"/><text x="394" y="152" class="t-xs">one result</text>
+      </svg>
+      <div class="chips"><i>Claude</i><i>Codex</i><i>Antigravity</i></div>
+      <p class="note">Parallel work multiplies the managing jobs. The contract and metrics keep it legible.</p>
+    </figure>
+    <figure class="panel">
+      <figcaption>Build servers: past the limits of a laptop</figcaption>
+      <div class="hw">
+        <div class="laptop"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><span>One laptop, many builds</span></div>
+        <div class="to">→</div>
+        <div class="fleet"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><span>Build machines on fly.io</span></div>
+      </div>
+      <p class="note">Most of a loop's time is spent inside build and check commands. This is where hardware pays off.</p>
+    </figure>
+  </div>
+</section>
+
+<!-- ═════════════ PART V ═════════════ -->
+
+<section class="slide" id="demo" data-part="5">
+  <p class="kicker">Part V · Close</p>
+  <h2>Demo: Provost</h2>
+  <p class="lede">It has a long way to go. It illustrates the lessons above.</p>
+  <div class="cols wide-left">
+    <img class="shot" src="../assets/hud/01-glance-all-products.webp" alt="The Provost HUD showing every product with its Velocity, Pace, estimate for completion and what needs you">
+    <ol class="show">
+      <li>Sources into a Product</li><li>The contract's levels</li><li>Velocity and Pace on the HUD</li><li>Needs you</li><li>A stalled Feature</li>
+    </ol>
+  </div>
+</section>
+
+<section class="slide" id="take" data-part="5">
+  <p class="kicker">Part V · Close</p>
+  <h2>What to take away</h2>
+  <ol class="take">
+    <li>Think in rates, not states. The line is moving.</li>
+    <li>Building is cheap. Knowing what to build is the expensive part.</li>
+    <li>Agents can do nearly anything, at a cost in effort. Today they drift, forget and stay inside the frame.</li>
+    <li>Build the patch, and leave the solution to the frontier labs.</li>
+    <li>Name the jobs. Deciding what is worth doing and answering for it stay with you.</li>
+    <li>Know the frames in play. Expanding, contracting or transforming one is your biggest leverage.</li>
+    <li>Start from the business objects. Explore with screens that do nothing.</li>
+    <li>Ask for outlandish outcomes. Dream, then test.</li>
+    <li>Hold agents to a contract, measure both loops, and verify where it can refute.</li>
+  </ol>
+</section>
+
+<section class="slide" id="read" data-part="5">
+  <p class="kicker">Part V · Close</p>
+  <h2>Further reading</h2>
+  <ul class="read">
+    <li><a href="https://buddy-williams.com/writings/ai-native-software-company">The AI-Native Software Company</a><span>Best practices were prices, and the two experiments</span></li>
+    <li><a href="https://buddy-williams.com/writings/moving-line">The Moving Line</a><span>Rates, not states; repricing; durable advantage</span></li>
+    <li><a href="https://buddy-williams.com/writings/frame-problem">More Better: Modeling and the Frame Problem</a><span>Why failures happen in the frame</span></li>
+    <li><a href="https://buddy-williams.com/writings/modeling-process">In Search of the Modeling Process</a><span>Why current AI stays inside the frame</span></li>
+    <li><a href="https://buddy-williams.com/writings/state-of-ai-june-2026">State of AI</a><span>The lens, and Hands, Heads, Hearts</span></li>
+    <li><a href="https://buddy-williams.com/writings/computer-people">Computer People</a><span>Humans-in-the-loop AGI</span></li>
+    <li><a href="https://buddy-williams.com/writings/evolving-a-doom-ai">Evolving a Doom AI</a> · <a href="https://buddy-williams.com/writings/structural-convergence-thesis">Structural Convergence Thesis</a><span>AI safety</span></li>
+    <li><a href="https://buddy-williams.com/writings/scm-methodology">The Metrics That Contain Their Causes</a><span>Behind Velocity</span></li>
+    <li><a href="https://buddy-williams.com/writings/cyclic-rationality">Cyclic Rationality</a> · <a href="https://buddy-williams.com/writings/live-above">Living Above the Models</a> · <a href="https://buddy-williams.com/writings/technohumanism">Technohumanism</a></li>
+    <li><a href="https://github.com/buwilliams/diffuse-personal-ai">Diffuse Personal AI</a> · <a href="https://github.com/buwilliams/provost/blob/main/docs/training/presentation.md">The outline behind this page</a></li>
+  </ul>
+</section>
+
+</main>
+<script src="app.js"></script>
+</body>
+</html>
