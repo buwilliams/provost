@@ -57,8 +57,14 @@ fn a_run_sees_the_machines_environment_and_home_as_a_shell_does_and_the_tool_is_
         std::thread::sleep(Duration::from_millis(100));
     };
 
-    // What a shell started as the kernel was sees: this test's own environment with the same variables set.
-    let shell = std::process::Command::new("sh").args(["-c", "env; echo; cat \"$HOME/$STAND_IN_READS\""]).envs(the_machine).output().expect("a shell runs");
+    // Compare with a shell in the agent's terminal. The session owns its PTY, so its
+    // TERM describes that terminal even when the host has a different one or none.
+    let shell = std::process::Command::new("sh")
+        .args(["-c", "env; echo; cat \"$HOME/$STAND_IN_READS\""])
+        .envs(the_machine)
+        .env("TERM", "xterm-256color")
+        .output()
+        .expect("a shell runs");
     let shell = text(&shell.stdout);
     let (shells_env, shells_file) = shell.split_once("\n\n").expect("the shell's environment, then the file");
     let shells_env = pairs(shells_env);
