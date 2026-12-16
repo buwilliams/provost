@@ -15,7 +15,7 @@ import { Talk } from "./Talk";
 import { useEdge } from "./TalkEdge";
 import type { Edge, Waits } from "./TalkEdge";
 import { SessionDock } from "./SessionDock";
-import { TopBar } from "./TopBar";
+import { TopBar, type AgentNavigation } from "./TopBar";
 import type { Below } from "./zoom";
 
 /**
@@ -97,10 +97,10 @@ export function Shell(props: {
   }, [props.route?.address]);
   const edge = useEdge(aside);
   const [waits, setWaits] = useState<Waits>({ fresh: 0, answering: false });
-  const page = (edge: Edge) => <>
-        <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} lines={props.nav?.def.lines} route={props.route ?? null} rail={{ edge, waits }} />
+  const page = (edge: Edge, agent?: AgentNavigation) => <>
+        <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} lines={props.nav?.def.lines} route={props.route ?? null} rail={{ edge, waits, agent }} />
 
-        <div id="space">
+        <div id="space" inert={agent && !edge.folded}>
           {frame?.banner && props.route && <ProductNav runs={props.nav?.def?.runs} frame={frame} route={props.route} />}
           <div id="field">
             <div class="main" ref={main}>

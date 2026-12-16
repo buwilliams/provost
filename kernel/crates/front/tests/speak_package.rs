@@ -24,6 +24,33 @@ fn part<'a>(package: &'a str, heading: &str) -> &'a str {
 }
 
 #[test]
+fn opening_products_explains_provost_even_before_the_first_product_exists() {
+    let world = world();
+    let creation = std::path::Path::new("private/creation.json");
+    let empty = world.front.products_package(creation).unwrap();
+    lantern(&world);
+    let before = world.count(LANTERN);
+    let listed = world.front.products_package(creation).unwrap();
+    for package in [&empty, &listed] {
+        let text = &package.text;
+        assert!(text.starts_with("# Provost Agent\n\n## Situational awareness\n\nA person is using Provost"));
+        let opening = part(text, "## Situational awareness");
+        assert!(opening.contains("You are the Provost Agent on the Products screen. No Product is selected."));
+        assert!(opening.contains("The HUD connects the owner's words and Sources to work and evidence."));
+        assert!(opening.contains("Wait for the owner's request"));
+        assert!(!text.contains("## His intent") && !text.contains("provost place") && !text.contains("A person is building"));
+        let tools = part(text, "## The tools you answer with");
+        assert!(tools.contains("Only for a direct request") && tools.contains("private/creation.json"));
+        assert_eq!(package.made_of.bytes as usize, text.len());
+        assert!(package.made_of.words.is_empty() && package.made_of.docs.is_empty() && !package.adds);
+    }
+    assert!(empty.text.contains("Current Products: []"));
+    let products = listed.text.lines().find_map(|line| line.strip_prefix("Current Products: ")).unwrap();
+    assert_eq!(serde_json::from_str::<serde_json::Value>(products).unwrap(), json!([{"product":LANTERN,"name":"Lantern"}]));
+    assert_eq!(world.count(LANTERN), before);
+}
+
+#[test]
 fn opening_a_session_reads_the_selected_work_and_steering_without_creating_a_turn() {
     let world = world();
     lantern(&world);
@@ -109,7 +136,7 @@ fn the_conversation_package_holds_his_message_the_level_the_earlier_words_and_wh
     let all = package.text.as_str();
 
     assert!(all.starts_with(&format!("# {CONVERSATION_TITLE}\n\n## Situational awareness\n\nA person is building Lantern and has handed its running to Provost.")) && all.contains(&format!("\nProduct: Lantern (`lantern`), line of work 1, branch `main`. You are {}.\n", turn.id)), "{all}");
-    assert!(all.contains("You are the owner's selected coding agent, working directly on Provost."), "{all}");
+    assert!(all.contains("You are the owner's selected coding agent. You start in Provost's workspace."), "{all}");
     // The turn's pointer names the reads, and not the list of every command: what a turn may call is shown in full above.
     assert!(all.ends_with(TURN_POINTER) && !TURN_POINTER.contains("provost commands") && !all.contains("writes its document"), "{all}");
     // Who it is and its rules, in plain lines.

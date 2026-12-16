@@ -23,6 +23,11 @@ impl RunnerPort for Agent {
     }
     fn home_chat(&self, prompt: &str) -> Result<String, Refusal> {
         let data: Value = serde_json::from_str(prompt.lines().last().unwrap()).unwrap();
+        let scope = if data.get("products").is_some() { "products" } else { "profiles" };
+        assert!(prompt.starts_with("# Provost Agent\n\n## Situational awareness"));
+        assert!(prompt.contains(&format!("You are the Provost Agent on the {scope} screen. No Product is selected.")));
+        assert!(prompt.contains("The HUD connects the owner's words and Sources to work and evidence."));
+        assert!(!prompt.contains("Wait for the owner's request") && !prompt.contains("creation.json"));
         self.calls.lock().unwrap().push(data.clone());
         match data["text"].as_str().unwrap() {
             "wait" => {

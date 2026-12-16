@@ -100,6 +100,7 @@ fn packages_of(world: &World, product: &str, agent: &Caller, feature: &str) -> V
     let said = world.owner("say", json!({ "product": product, "text": "Put the newest first, not second.", "about": feature })).unwrap();
     let turn_on = world.front.make_turn_on_words(product, 1, said["id"].as_str().unwrap()).unwrap();
     all.push(("a turn on his words", package(&turn_on.id, false)));
+    all.push(("a native session", world.front.interactive_package(product, 1, Some(feature)).unwrap().text));
     world.front.run_ended(product, &turn_on.id, provost_front::model::RunHow::Finished, Some(1), None).unwrap();
     let landing = landing(world, product, feature);
     let (session, its_own) = turn_at_work(world, product, "ready_work");
@@ -256,12 +257,13 @@ fn the_packages_say_what_the_checks_found_they_did_not() {
 
 /// Which of his three each kind has something to say for. Planning a new Product from his words has no body
 /// of work yet: nothing is built and nothing was found, so that part is left out, head and all.
-const KINDS: [(&str, [bool; 3]); 9] = [
+const KINDS: [(&str, [bool; 3]); 10] = [
     ("a Feature's agent", [true, true, true]),
     ("a Feature's agent, 18 open Tasks", [true, true, true]),
     ("the coordinating session", [true, true, true]),
     ("the session, cut off", [true, true, true]),
     ("a turn on his words", [true, true, true]),
+    ("a native session", [true, true, true]),
     ("a kernel job", [true, true, true]),
     ("planning from his words", [true, true, false]),
     ("the study", [true, true, true]),
@@ -308,7 +310,7 @@ fn every_kind_of_package_transfers_his_three_in_his_order() {
         assert!(opening.starts_with("A person is building ") && opening.contains(" and has handed its running to Provost. Provost holds what he intends as a contract, at every level from the Product down to a Task, and hands the work to many agents. "), "{kind} of {product} does not open by orienting: {opening}");
         assert!(name.is_none_or(|name| opening.starts_with(&format!("A person is building {name} "))), "{opening}");
         let role = &opening[opening.find("many agents. ").unwrap() + 13..];
-        assert!(["You are one of them", "You are the owner's selected coding agent, working directly on Provost", "He brought this Product in", "He started this Product from the words below"].iter().any(|begins| role.starts_with(begins)), "{kind} of {product} is not told its role: {role}");
+        assert!(["You are one of them", "You are the owner's selected coding agent", "He brought this Product in", "He started this Product from the words below"].iter().any(|begins| role.starts_with(begins)), "{kind} of {product} is not told its role: {role}");
 
         // Situational awareness is high-level (item 219): no Task, pass or ask of the work is in it by id or by name.
         for specific in ["TSK-", "LOOP-", "ASK-"].iter().chain(&specifics) {
@@ -320,7 +322,13 @@ fn every_kind_of_package_transfers_his_three_in_his_order() {
         // 4. "insufficient instructions": every kind ends with the tools it answers with, and where to read more.
         assert!(cut.tools.contains("`provost ") && (text.trim_end().ends_with("The MCP server `provost` gives the same as tools.") || kind.starts_with("a Feature's agent") && cut.tools.contains("`provost spec read --name <a document named above>`")), "{kind} of {product}:\n{}", cut.tools);
         // Autonomous work has fixed commands. The interactive Agent can discover any command the owner asks about.
-        assert_eq!(text.contains("provost commands"), *kind == "a turn on his words", "{kind} of {product}");
+        let conversation = matches!(*kind, "a turn on his words" | "a native session");
+        assert_eq!(text.contains("provost commands"), conversation, "{kind} of {product}");
+        if conversation {
+            assert!(opening.contains("You start in Provost's workspace. Use its tools for Product records."));
+            assert!(opening.contains("The HUD connects the owner's words and Sources to work and evidence."));
+            assert_eq!(cut.awareness.contains("Wait for the owner's request"), *kind == "a native session");
+        }
         assert!(!text.contains("--help"), "{kind} of {product}");
         // 3. "give contradictory statements": no command is shown twice among the tools, so no two forms of it can differ.
         let shown: Vec<&str> = cut.tools.lines().filter(|line| line.starts_with("- ") && line.contains("`provost ")).collect();
@@ -329,11 +337,12 @@ fn every_kind_of_package_transfers_his_three_in_his_order() {
         }
         // 6. "insufficient priviledges / too many rules": a run that builds or reads code is told once that the
         // machine's own tools are its to use as they are set up; nothing fences it.
-        let uses_the_machine = *kind != "a turn on his words";
-        if !uses_the_machine {
+        if *kind == "a native session" {
+            assert!(cut.tools.contains("Use the native coding tools"));
+        } else if *kind == "a turn on his words" {
             assert!(cut.tools.contains("use your coding tools, shell, files, tests"));
         }
-        assert_eq!(cut.tools.matches("yours to use as they are set up").count(), usize::from(uses_the_machine), "{kind} of {product}:\n{}", cut.tools);
+        assert_eq!(cut.tools.matches("yours to use as they are set up").count(), usize::from(!conversation), "{kind} of {product}:\n{}", cut.tools);
         assert!(!text.contains("You may call only") && !text.contains("Every other command is refused") && !text.contains("You must not"), "{kind} of {product}");
     }
 

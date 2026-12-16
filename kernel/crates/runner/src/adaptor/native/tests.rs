@@ -34,6 +34,30 @@ fn emit(agent: &Native, command: &str, input: Value) -> String {
 }
 
 #[test]
+fn claude_keeps_the_package_separate_from_input_on_start_and_resume() {
+    let root = tempfile::tempdir().unwrap();
+    for (source, flag) in [("startup", "--session-id"), ("resume", "--resume")] {
+        let mut launch = launch(root.path());
+        launch.tool_session = (source == "resume").then_some(launch.session);
+        let package = format!("## Situational awareness\n\nCurrent package at \"{source}\".\n");
+        let mut agent = prepare("claude", "claude", &launch, root.path(), &package, None, &[], &[]).unwrap();
+        assert!(agent.args.windows(2).any(|w| w == [flag, launch.session]));
+        let file = &agent.args.windows(2).find(|w| w[0] == "--settings").unwrap()[1];
+        let settings: Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
+        let hook = |event: &str| settings["hooks"][event][0]["hooks"][0]["command"].as_str().unwrap();
+        let start = json!({"session_id": launch.session, "hook_event_name": "SessionStart", "source": source});
+        let context: Value = serde_json::from_str(&emit(&agent, hook("SessionStart"), start)).unwrap();
+        assert_eq!(context, json!({"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":package}}));
+        let session = NativeEvent::Session(launch.session.into());
+        assert_eq!(agent.events(), if source == "startup" { vec![session] } else { vec![] });
+        let words = "What is open?\n  Keep my spacing.";
+        let prompt = json!({"session_id": launch.session, "hook_event_name": "UserPromptSubmit", "prompt": words});
+        assert!(emit(&agent, hook("UserPromptSubmit"), prompt).is_empty());
+        assert_eq!(agent.events(), [NativeEvent::Prompt(words.into())]);
+    }
+}
+
+#[test]
 fn claude_hooks_preserve_original_prompts_and_ignore_subagents_and_the_background_order() {
     let root = tempfile::tempdir().unwrap();
     let request = "assignment".repeat(150_000);
@@ -76,14 +100,20 @@ fn antigravity_hooks_are_scoped_and_restore_the_working_copy() {
     let mut agent = prepare("antigravity", "agy", &launch, dir, "intent", None, &[], &[]).unwrap();
     assert!(agent.args.windows(2).any(|w| w == ["--conversation", "last"]));
     assert!(!agent.args.iter().any(|arg| arg.contains("skip-permissions")));
-    let other = prepare("antigravity", "agy", &launch, dir, "unrelated", None, &[], &[]).unwrap();
+    launch.tool_session = None;
+    let mut other = prepare("antigravity", "agy", &launch, dir, "fresh\npackage", None, &[], &[]).unwrap();
     let config: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     assert!(config["prior"].is_object());
     let hook = |event: &str| config["provost-session-events"][event][0]["command"].as_str().unwrap();
     let prompt = json!({"conversationId":"last","hookEventName":"PreInvocation","lastUserInput":"test this"});
-    assert!(emit(&agent, hook("PreInvocation"), prompt.clone()).contains("intent"));
-    assert!(emit(&agent, hook("PreInvocation"), prompt.clone()).is_empty());
-    assert!(emit(&other, hook("PreInvocation"), prompt).contains("unrelated"));
+    let context = |native: &Native, input| {
+        serde_json::from_str::<Value>(&emit(native, hook("PreInvocation"), input)).unwrap()
+    };
+    assert_eq!(context(&agent, prompt.clone()), json!({"injectSteps":[{"systemMessage":{"systemMessage":"intent"}}]}));
+    assert!(emit(&agent, hook("PreInvocation"), prompt).is_empty());
+    let fresh = json!({"conversationId":"new","hookEventName":"PreInvocation","lastUserInput":"my words"});
+    assert_eq!(context(&other, fresh), json!({"injectSteps":[{"systemMessage":{"systemMessage":"fresh\npackage"}}]}));
+    assert_eq!(other.events(), [NativeEvent::Session("new".into()), NativeEvent::Prompt("my words".into())]);
     drop(other);
     emit(&agent, hook("Stop"), json!({"conversationId":"last","hookEventName":"Stop","terminationReason":"USER_CANCELED"}));
     assert_eq!(
@@ -94,6 +124,9 @@ fn antigravity_hooks_are_scoped_and_restore_the_working_copy() {
             NativeEvent::Failed("USER_CANCELED".into())
         ]
     );
+    let follow_up = json!({"conversationId":"last","hookEventName":"PreInvocation","lastUserInput":"next turn"});
+    assert!(emit(&agent, hook("PreInvocation"), follow_up).is_empty());
+    assert_eq!(agent.events(), [NativeEvent::Prompt("next turn".into())]);
     drop(agent);
     assert_eq!(fs::read_to_string(&path).unwrap(), prior);
     super::super::put_back_left(dir);

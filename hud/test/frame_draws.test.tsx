@@ -59,7 +59,7 @@ describe("the frame, drawn from a Frame", () => {
   it("keeps the breadcrumb, notices and Agent toggle in the top bar", () => {
     draw(frame([PRODUCTS, LANTERN], { stand_in: true }), false);
     const bar = root.querySelector("#where")!;
-    expect([...bar.children].map((e) => e.tagName + "." + e.className)).toEqual(["A.mark", "SPAN.lbl", "NAV.crumbs", "SPAN.right"]);
+    expect([...bar.children].map((e) => e.tagName + "." + e.className)).toEqual(["A.mark", "SPAN.lbl", "NAV.crumbs", "DIV.right"]);
     expect([...bar.querySelector(".right")!.children].map((e) => e.className)).toEqual(["standin", "notlive", "t-fold on", "t-live"]);
     expect(root.querySelector(".clock")).toBeNull();
     expect(root.querySelector("#where .mark")?.getAttribute("href")).toBe("/");

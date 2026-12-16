@@ -64,7 +64,7 @@ describe("a newer Provost that is ready", () => {
   it("stands between the breadcrumb and the notices, a part of the bar of its own, and moves nothing else in it", () => {
     draw(frame([PRODUCTS, LANTERN], { stand_in: true, update: "0.2.0" }), false);
     const bar = root.querySelector("#where")!;
-    expect([...bar.children].map((e) => e.tagName + "." + e.className)).toEqual(["A.mark", "SPAN.lbl", "NAV.crumbs", "SPAN.update", "SPAN.right"]);
+    expect([...bar.children].map((e) => e.tagName + "." + e.className)).toEqual(["A.mark", "SPAN.lbl", "NAV.crumbs", "SPAN.update", "DIV.right"]);
     expect([...bar.querySelector(".right")!.children].map((e) => e.className)).toEqual(["standin", "notlive", "t-fold on", "t-live"]);
     // Cut short in a narrow window, the whole line is still its hover.
     expect(bar.querySelector(".update")?.getAttribute("title")).toBe(LINE);

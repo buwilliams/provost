@@ -197,7 +197,7 @@ pub(super) fn catalog(store: &ProductStore, line: u32, focus: Option<&str>) -> R
     Ok(cat)
 }
 
-const PROMPT: &str = r#"Organize Provost Sources for the owner. Return only a JSON object. No tools, network, commands or changes.
+const PROMPT: &str = r#"Return only a JSON object. No tools, network, commands or changes.
 
 Understand what the owner is trying to accomplish. Preserve their framing and words where they matter, including what they leave open. Use judgment about what each passage contributes. A document may express the goal, offer one useful finding among many, or show an approach to avoid. Its origin tells how it arrived. Existing work and previous proposals may reflect earlier interpretations. Use the owner's guidance and corrections in context. Distinguish requests, observations and your own inferences. Keep consequential uncertainties in questions without settling them by assumption.
 
@@ -595,7 +595,9 @@ pub(super) fn organize_with(
     let input = json!({"product":product,"focus":focus,"guidance":guidance,
         "previous_guidance":previous.as_ref().map(|p|&p.guidance),"previous":previous.as_ref().map(|p|&p.proposal),
         "work":work,"material":material,"unreadable":unreadable});
-    let mut prompt = format!("{PROMPT}\n{input}");
+    let name = product.and_then(|id| catalogs.get(id)?.rows.get(id)?["name"].as_str());
+    let opening = crate::package::opening("Sources", name, "Organize Provost Sources for the owner.");
+    let mut prompt = format!("{opening}\n{PROMPT}\n{input}");
     for slug in &slugs {
         prompt = front.strike(slug, &prompt);
     }

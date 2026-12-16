@@ -27,6 +27,10 @@ impl RunnerPort for Planner {
     }
     fn home_turn(&self, prompt: &str) -> Result<String, Refusal> {
         let input: Value = serde_json::from_str(prompt.lines().last().unwrap()).unwrap();
+        assert!(prompt.starts_with("# Sources\n\n## Situational awareness"));
+        assert!(prompt.contains("Organize Provost Sources for the owner."));
+        assert!(prompt.contains("Return only a JSON object. No tools, network, commands or changes."));
+        assert_eq!(prompt.contains("A person is building "), input["product"].is_string());
         let guidance = input["guidance"].as_str().unwrap();
         if guidance == "File with Rail" || guidance == "File with New Map" {
             let product = (guidance == "File with Rail").then_some("rail");

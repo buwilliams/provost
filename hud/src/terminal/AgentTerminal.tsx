@@ -3,7 +3,7 @@ import { change } from "../api";
 import { fromBase64, startKeys } from "./keys";
 import type { TermScreen } from "./screen";
 
-/** Only the visible terminal consumes an EventSource. Switching tabs releases
+/** Only the visible terminal consumes an EventSource. Switching sessions releases
  * the view, never the process. A new stream always begins with a full screen. */
 export function AgentTerminal({ id, focus, positions, refresh }: {
   id: string;
@@ -16,11 +16,11 @@ export function AgentTerminal({ id, focus, positions, refresh }: {
   const [connecting, setConnecting] = useState(true);
   const [retry, setRetry] = useState(0);
   const active = useRef<TermScreen | null>(null);
-  const wantFocus = useRef(false);
+  const focusFrom = useRef<Element | null>(null);
   useLayoutEffect(() => {
     if (!focus) return;
     if (active.current) active.current.focus();
-    else wantFocus.current = true;
+    else focusFrom.current = document.activeElement;
   }, [focus]);
 
   useEffect(() => {
@@ -74,10 +74,10 @@ export function AgentTerminal({ id, focus, positions, refresh }: {
             setConnecting(false);
             fit();
             if (offset) screen.scrollTo(offset);
-            if (wantFocus.current) {
-              screen.focus();
-              wantFocus.current = false;
-            }
+            // Don't dismiss a menu or interrupt typing elsewhere if focus
+            // moved while the terminal was connecting.
+            if (focusFrom.current && document.activeElement === focusFrom.current) screen.focus();
+            focusFrom.current = null;
           });
         } catch {
           failed("Could not read the session screen.");

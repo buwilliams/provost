@@ -1,15 +1,16 @@
 import { createContext, type ComponentChildren } from "preact";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { change, read, type Frame, type Session } from "../api";
-import { agentRunsHref, go, pageUnder, productTab, withLine, type Route } from "../router";
+import { agentRunsHref, go, pageUnder, withLine, type Route } from "../router";
 import { AgentTerminal } from "../terminal/AgentTerminal";
 import { hearProducts, hearRuns } from "../live";
 import { useOpenRow } from "./about";
 import { thingHref } from "./crumbs";
 import { DeliveryContext } from "./Drafts";
-import { useSplit } from "./SessionGrip";
+import { SessionTabs, sessionDescription } from "./SessionTabs";
 import { sourceAddress } from "./Talk";
 import { TELL, type Edge } from "./TalkEdge";
+import type { AgentNavigation } from "./TopBar";
 import "./sessions.css";
 
 function productHref(session: Session): string {
@@ -68,7 +69,7 @@ function useSessions() {
       const { sessions } = await read<{ sessions: Session[] }>("sessions");
       if (version.current !== ticket) return;
       // A new message may change the order of recent sessions on the server.
-      // Keep existing tabs still while someone is typing.
+      // Keep the session list still while someone is choosing.
       setList(old => {
         const remaining = new Map(sessions.map(s => [s.id, s]));
         const ordered: Session[] = [];
@@ -118,21 +119,28 @@ function useSessions() {
   return { list, refresh, receive, warning };
 }
 
-function status(s: Session) {
-  return [s.title, s.product, s.thing, s.run, s.state, s.detail].filter(Boolean).join(" · ");
-}
-
-function sessionOptions(visible: Session[], list: Session[], choose: (id: string) => void) {
-  const others = list.filter(s => !visible.includes(s) && (s.live || s.kind === "agent"));
-  if (!others.length) return null;
-  return <select class="allSessions" aria-label="Other sessions" value="" onChange={e => {
-    const value = e.currentTarget.value;
-    e.currentTarget.value = "";
-    if (value) choose(value);
-  }}>
-    <option value="" disabled>Sessions</option>
-    {others.map(s => <option key={s.id} value={s.id}>{status(s)}</option>)}
-  </select>;
+function SessionList({ label, rows, selected, busy, choose, detach }: {
+  label: string; rows: Session[]; selected?: string; busy: boolean;
+  choose(row: Session): void; detach?(row: Session): void;
+}) {
+  if (!rows.length) return null;
+  return <section class="sessionList" aria-label={label}>
+    <h3>{label}</h3>
+    <section class="nearby">
+      {rows.map(s => {
+        const detail = [s.product ?? (s.kind === "sources" ? "Uploads" : "Products"), s.thing, s.run ?? s.view_run, s.state].filter(Boolean).join(" · ");
+        return <section class="sessionChoice" key={s.id}>
+          <button type="button" onClick={() => choose(s)} title={sessionDescription(s)} disabled={busy}
+            aria-current={s.id === selected ? "true" : undefined}>
+            <span class="sessionDot" data-state={s.state} />
+            <span>{s.title}<small>{detail}</small></span>
+          </button>
+          {detach && <button type="button" class="detach" title="Detach without stopping work"
+            aria-label={"Detach " + s.title} onClick={() => detach(s)}>×</button>}
+        </section>;
+      })}
+    </section>
+  </section>;
 }
 
 /** The dock is the viewer. Opening an agent or resuming a saved conversation is
@@ -141,11 +149,10 @@ export function SessionDock({ frame, route, edge, children, requests }: {
   frame: Frame;
   route: Route;
   edge: Edge;
-  children(edge: Edge): ComponentChildren;
+  children(edge: Edge, agent: AgentNavigation): ComponentChildren;
   requests(edge: Edge): ComponentChildren;
 }) {
   const { list, refresh, receive, warning } = useSessions();
-  const { height, grip } = useSplit();
   const row = useOpenRow();
   const delivery = useContext(DeliveryContext)?.focus;
   const product = frame.banner?.product;
@@ -157,9 +164,6 @@ export function SessionDock({ frame, route, edge, children, requests }: {
   const scope: Scope = product ? { product: product.id, line: route.line ?? frame.line, thing } : {};
   const launch = { ...scope, view_run: pageRun };
   const intake = !frame.banner?.record.read_only && sourceAddress(route, product, thing);
-  const history = product ? productTab(withLine(product.href, { v: route.line }), "runs")
-    : agentRunsHref(profiles ? "profiles" : "products");
-
   const [selected, select] = useState<string>();
   const [visiblePage, setVisiblePage] = useState(document.visibilityState !== "hidden");
   useEffect(() => {
@@ -171,53 +175,60 @@ export function SessionDock({ frame, route, edge, children, requests }: {
   }, []);
   const [detached, hide] = useState<string[]>([]);
   const [pinned, pin] = useState<string[]>([]);
-  const [expanded, expand] = useState(false);
+  // An existing worker should never cover a record just because it is live.
+  // Only a deliberate entry or a switch of session opens the Agent view.
+  const [view, setView] = useState<string>();
   const [showRequests, show] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [focus, setFocus] = useState(0);
-  const flight = useRef(false);
+  const flight = useRef<"opening" | "hidden" | null>(null);
   const offsets = useRef(new Map<string, number>());
-  const bar = useRef<HTMLDivElement>(null);
-  const currentPage = useRef("");
-  currentPage.current = route.address;
-  const narrow = edge.window <= 780;
   const matches = (s: Session) => s.kind === "sources" ? route.name === "uploads"
     : belongs(s, launch) || (!!pageRun && belongs(s, { ...scope, run: pageRun }));
   const visible = list.filter(s => !detached.includes(s.id) && (s.live || pinned.includes(s.id)));
   const scoped = visible.filter(matches);
   const active = scoped.find(s => s.id === selected) ?? scoped.find(s => s.live);
   const primary = visible.find(s => s.kind === "agent" && belongs(s, launch));
-  const secondary = visible.filter(s => s !== primary);
-  const form = source || showRequests;
-  const open = !edge.folded && !!(form || active || problem || busy);
-  const big = open && (expanded || narrow);
+  const other = list.filter(s => !visible.includes(s) && (s.live || s.kind === "agent"));
+  const form = source ? "Add Sources" : showRequests ? "Requests" : undefined;
+  const open = source || (view === route.address && !!(form || active || problem || busy));
 
-  function prepare() {
-    if (source) go("/");
-    show(false);
+  function leaveTerminal() {
+    if (flight.current) flight.current = "hidden";
     setProblem("");
-    edge.fold(false);
+  }
+  function revealPage() {
+    leaveTerminal();
+    setView(undefined);
+    show(false);
   }
   function choose(s: Session, navigate = true) {
     select(s.id);
     hide(ids => ids.filter(id => id !== s.id));
     pin(ids => ids.includes(s.id) ? ids : [...ids, s.id]);
     setFocus(n => n + 1);
-    if (navigate && !matches(s)) go(sessionHref(s));
+    const target = navigate && !matches(s) ? sessionHref(s) : source ? "/" : route.address;
+    setView(target);
+    if (target !== route.address) go(target);
   }
   function detach(s: Session) {
     hide(ids => [...ids, s.id]);
     pin(ids => ids.filter(id => id !== s.id));
-    if (s.id === active?.id) {
-      select(undefined);
-      expand(false);
+    if (s.id !== active?.id) return;
+    select(undefined);
+    if (open && !form) {
+      const i = visible.indexOf(s);
+      const next = visible[i + 1] ?? visible[i - 1];
+      if (next) choose(next);
+      else revealPage();
     }
   }
   async function attach(s?: Session, request: { run?: string; fresh?: boolean } = {}) {
     if (flight.current) return;
-    const from = route.address;
-    prepare();
+    show(false);
+    setProblem("");
+    setView(route.address);
     if (s?.live) {
       choose(s);
       return;
@@ -227,17 +238,17 @@ export function SessionDock({ frame, route, edge, children, requests }: {
       return;
     }
     setBusy(true);
-    flight.current = true;
+    flight.current = "opening";
     try {
       const target = s ? { session: s.id } : request.run ? { ...scope, run: request.run } : { ...launch, ...request };
       const result = await change<Session>("session/open", { ...target, cols: 100, rows: 20 });
       receive(result);
       // A delayed launch must never redirect someone who has already moved on.
-      if (currentPage.current === from || (source && currentPage.current === "/")) choose(result, !request.run);
+      if (flight.current === "opening") choose(result, !request.run);
     } catch (error) {
-      if (currentPage.current === from) setProblem(error instanceof Error ? error.message : String(error));
+      if (flight.current === "opening") setProblem(error instanceof Error ? error.message : String(error));
     } finally {
-      flight.current = false;
+      flight.current = null;
       setBusy(false);
     }
   }
@@ -245,17 +256,17 @@ export function SessionDock({ frame, route, edge, children, requests }: {
     void attach(list.find(s => belongs(s, { ...scope, run })), { run });
   }
   function openRequests() {
-    setProblem("");
+    leaveTerminal();
     show(true);
-    edge.fold(false);
+    setView(route.address);
   }
   function toggle(folded: boolean) {
-    if (!folded && !form && !active) {
-      void attach(primary);
-      return;
+    if (folded) {
+      revealPage();
+      if (source) go("/");
+    } else if (!source) {
+      void attach(active ?? primary);
     }
-    edge.fold(folded);
-    if (folded) expand(false);
   }
   useEffect(() => {
     const tell = () => {
@@ -266,77 +277,49 @@ export function SessionDock({ frame, route, edge, children, requests }: {
     return () => window.removeEventListener(TELL, tell);
   });
   useLayoutEffect(() => {
-    setProblem("");
+    leaveTerminal();
     show(false);
-    if (!source) expand(false);
-    if (route.name === "emergency-stop") edge.fold(true);
+    setView(address => address === route.address ? address : undefined);
   }, [route.address]);
-  useLayoutEffect(() => {
-    bar.current?.querySelector(".sessionTab.selected")?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
-  }, [active?.id, open, form]);
-  const showMain = () => {
-    edge.fold(true);
-    expand(false);
+  const create = () => void attach(undefined, { fresh: true });
+  const navigation: AgentNavigation = {
+    run: active?.run && !form && <a href={runHref(active, active.run)} class="sessionRun"
+      title={sessionDescription(active)} onClick={revealPage}>
+      {active.run}<span role="img" aria-label={active.state} class="sessionDot" data-state={active.state} />
+    </a>,
+    menu: <>
+      {warning && <button type="button" onClick={refresh}>Sessions unavailable. Retry</button>}
+      <button type="button" disabled={busy} onClick={create}>New session here</button>
+      {!source && <button type="button" aria-pressed={showRequests && open} onClick={openRequests}>Requests</button>}
+      {intake && !source && <a href={intake} onClick={() => { if (product) revealPage(); }}>Add Sources</a>}
+      <SessionList label="Sessions" rows={visible} selected={form ? undefined : active?.id}
+        busy={busy} choose={attach} detach={detach} />
+      {active?.runs && active.runs.length > 1 && !form &&
+        <section class="sessionList" aria-label="Runs in this session">
+          <h3>Runs in this session</h3>
+          <section class="nearby">
+            {active.runs.slice().reverse().map(id => <a key={id} href={runHref(active, id)} onClick={revealPage}>{id}</a>)}
+          </section>
+        </section>}
+      <SessionList label="Other sessions" rows={other} busy={busy} choose={attach} />
+    </>,
+    revealPage,
   };
 
-  function tab(s?: Session) {
-    const on = !!s && !form && s.id === active?.id && open;
-    const title = !s || s === primary ? "Provost Agent"
-      : s.kind === "agent" && s.title === "Provost Agent" ? s.view_run ?? s.product ?? "Products" : s.title;
-    return <div key={s?.id ?? "start"} class={"sessionTab" + (on ? " selected" : "")}>
-      <button type="button" aria-pressed={on} disabled={busy}
-        title={s ? status(s) : "Open a coding session here"} onClick={() => void attach(s)}>
-        {s && <span class="sessionDot" role="img" data-state={s.state} aria-label={s.state} />}
-        <span class="sessionName">{title}</span>
-      </button>
-      {s && <button type="button" class="detach" title="Detach without stopping work"
-        aria-label={"Detach " + title} onClick={() => detach(s)}>×</button>}
-    </div>;
-  }
-
   return <Enter.Provider value={{ sessions: list, open: enter }}>
-    {children({ ...edge, folded: !open, fold: toggle })}
-    <section id="sessionDock" aria-label="Agent sessions" class={big ? "full" : open ? "split" : "compact"}
-      style={open && !big ? { height: height + "px" } : undefined}>
-      {open && !big && grip}
-      <div class="sessionBar">
-        <div class="sessionTabs" ref={bar}>
-          {tab(primary)}
-          {secondary.map(s => tab(s))}
-          <button type="button" class="newSession" title="New session here" aria-label="New session here" disabled={busy}
-            onClick={() => void attach(undefined, { fresh: true })}>+</button>
-          {sessionOptions(visible, list, id => { const session = list.find(s => s.id === id); if (session) void attach(session); })}
-        </div>
-        <div class="sessionActions">
-          {active?.run && !form && <a href={runHref(active, active.run)} class="sessionRun" onClick={() => { if (big) showMain(); }}>
-            {active.run}<span class="sessionState">{active.state}</span>
-          </a>}
-          {active?.runs && active.runs.length > 1 && !form && <select class="previousRuns" value="" aria-label="Runs in this session"
-            title="Runs in this session" onChange={event => {
-              const run = event.currentTarget.value;
-              event.currentTarget.value = "";
-              if (big) showMain();
-              if (run) go(runHref(active, run));
-            }}>
-            <option value="" disabled>Runs in this session</option>
-            {active.runs.slice().reverse().map(run => <option key={run} value={run}>{run}</option>)}
-          </select>}
-          <a href={history} onClick={() => { if (big) showMain(); }}>Runs</a>
-          <button type="button" aria-pressed={form && open} onClick={openRequests}
-            title="Queued messages, earlier conversations and contextual requests">Requests</button>
-          {intake && <a href={intake} onClick={() => { if (big && product) showMain(); }}>Add Sources</a>}
-          {open && !narrow && <button type="button" title={big ? "Show both" : "Expand session"}
-            aria-label={big ? "Show both" : "Expand session"} onClick={() => expand(!big)}>{big ? "↙" : "↗"}</button>}
-          {open && <button type="button" title="Show HUD" aria-label="Show HUD" onClick={showMain}>{narrow ? "HUD" : "⌄"}</button>}
-        </div>
+    {children({ ...edge, folded: !open, fold: toggle }, navigation)}
+    <section id="sessionDock" aria-label="Provost Agent" class={open ? "full" : "compact"}>
+      {open && <SessionTabs rows={visible} selected={active?.id} form={form}
+        busy={busy} choose={attach} detach={detach} create={create} />}
+      <div id="sessionPanel" role="tabpanel" aria-labelledby={form ? "tab-form" : active && "tab-" + active.id}>
+        {warning && <p class="sessionMessage" role="alert">Sessions unavailable. {warning} <button class="go" onClick={refresh}>Retry</button></p>}
+        {open && (busy || problem) && <p class="sessionMessage" role={problem ? "alert" : "status"}>{problem || "Opening session…"}</p>}
+        {open && visiblePage && !form && !problem && !busy && active && (active.live
+          ? <AgentTerminal key={active.id} id={active.id} positions={offsets.current} refresh={refresh} focus={active.id === selected ? focus : 0} />
+          : <p class="sessionMessage" role="status">{active.detail || "Session closed."}{" "}
+            {active.kind === "agent" && <button class="go" onClick={() => void attach(active)}>Resume session</button>}</p>)}
+        {requests({ ...edge, folded: !open || !form, fold: toggle })}
       </div>
-      {warning && <p class="sessionMessage" role="alert">Sessions unavailable. {warning} <button class="go" onClick={refresh}>Retry</button></p>}
-      {open && (busy || problem) && <p class="sessionMessage" role={problem ? "alert" : "status"}>{problem || "Opening session…"}</p>}
-      {open && visiblePage && !form && !problem && !busy && active && (active.live
-        ? <AgentTerminal key={active.id} id={active.id} positions={offsets.current} refresh={refresh} focus={active.id === selected ? focus : 0} />
-        : <p class="sessionMessage" role="status">{active.detail || "Session closed."}{" "}
-          {active.kind === "agent" && <button class="go" onClick={() => void attach(active)}>Resume session</button>}</p>)}
-      {requests({ ...edge, folded: !open || !form })}
     </section>
   </Enter.Provider>;
 }

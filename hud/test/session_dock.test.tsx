@@ -64,16 +64,17 @@ afterEach(() => {
 
 const feature = "/p/lantern/f/FEA-8?v=2";
 
-function draw(address = feature) {
+function draw(address = feature, opening?: Promise<void>) {
   window.history.replaceState(null, "", address);
   const calls = kernelOf({
     "GET /api/sessions": () => ({ sessions: requests }),
     "GET /api/conversation": () => conversation([]),
-    "POST /api/session/open": ({ body }) => {
+    "POST /api/session/open": async ({ body }) => {
+      await opening;
       const entry = { ...session, id: String(body?.session ?? session.id),
         view_run: typeof body?.view_run === "string" ? body.view_run : undefined,
         thing: typeof body?.thing === "string" ? body.thing : (!body?.view_run ? session.thing : undefined) };
-      requests = [entry];
+      requests = [...requests.filter(row => row.id !== entry.id), entry];
       return entry;
     },
     "POST /api/session/type": () => ({}),
@@ -93,6 +94,19 @@ function draw(address = feature) {
 }
 
 const button = (selector: string) => app.querySelector<HTMLButtonElement>(selector)!;
+const toggle = () => button("#where .t-fold");
+const tabs = () => [...app.querySelectorAll<HTMLButtonElement>('.sessionTabs [role="tab"]')];
+const inertPage = () => {
+  const page = app.querySelector<HTMLElement>("#space")!;
+  return page.hasAttribute("inert") || !!page.inert;
+};
+const arrow = () => app.querySelector<HTMLElement>("#where .agentJump summary")!;
+const action = (label: string) => [...app.querySelectorAll<HTMLButtonElement>(".agentMenu > button")]
+  .find(b => b.textContent === label)!;
+async function openMenu() {
+  arrow().click();
+  await until("Agent menu", () => !!app.querySelector("#where .agentMenu"));
+}
 
 describe("native agent sessions", () => {
   it("starts only on request and uses the Feature, Variation and active Run", async () => {
@@ -100,7 +114,9 @@ describe("native agent sessions", () => {
     await until("sessions", () => calls.some(c => c.path === "/api/sessions"));
     expect(calls.filter(c => c.method === "POST")).toHaveLength(0);
     expect(listeners).toHaveLength(0);
-    button(".sessionTab button").click();
+    expect(tabs()).toHaveLength(0);
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    toggle().click();
     await until("session", () => listeners.length === 1);
     expect(calls.find(c => c.path === "/api/session/open")?.body).toEqual({
       product: "lantern", thing: "FEA-8", line: 2, cols: 100, rows: 20,
@@ -116,43 +132,105 @@ describe("native agent sessions", () => {
       { session: session.id, cols: 101, rows: 24 },
       { session: session.id, data: toBase64(bytesOfText("hello\r")) },
     ]);
-    expect(app.querySelector(".sessionRun")?.getAttribute("href")).toBe("/p/lantern/run/RUN-2?v=2");
-    button(".detach").click();
+    expect(app.querySelector("#where .sessionRun")?.getAttribute("href")).toBe("/p/lantern/run/RUN-2?v=2");
+    expect(tabs()).toHaveLength(1);
+    expect(tabs()[0]?.getAttribute("aria-selected")).toBe("true");
+    await openMenu();
+    expect([...app.querySelectorAll('.agentMenu [aria-label="Runs in this session"] a')].map(a => a.getAttribute("href")))
+      .toEqual(["/p/lantern/run/RUN-2?v=2", "/p/lantern/run/RUN-1?v=2"]);
+    button(".agentMenu .detach").click();
     await until("detached", () => stream.closed);
     expect(calls.filter(c => c.method === "POST")).toHaveLength(3);
-    expect(app.querySelector(".allSessions option:last-child")?.getAttribute("value")).toBe(session.id);
+    expect(app.querySelector(".agentMenu")).toBeNull();
+    await openMenu();
+    const detached = button('.agentMenu [aria-label="Other sessions"] button');
+    expect(detached.textContent).toContain(session.title);
+    detached.click();
+    await until("reattached", () => listeners.length === 2);
+    expect(listeners[1]?.url).toBe(stream.url);
+    expect(calls.filter(c => c.method === "POST")).toHaveLength(3);
   });
 
-  it("attaches to the same worker when selecting a tab or entering its Run and keeps folding independent", async () => {
+  it("keeps the record visible when a session finishes opening after the user returns", async () => {
+    let finish!: () => void;
+    draw(feature, new Promise<void>(resolve => { finish = resolve; }));
+    toggle().click();
+    await until("opening", () => !!app.querySelector("#sessionDock.full"));
+    toggle().click();
+    await until("back", () => !inertPage());
+    finish();
+    await until("available in the header", () => !!app.querySelector("#where .sessionRun"));
+    expect(inertPage()).toBe(false);
+    expect(listeners).toHaveLength(0);
+  });
+
+  it("uses the breadcrumb menu's keyboard controls and opens only one header menu at a time", async () => {
+    const calls = draw();
+    const trigger = arrow();
+    trigger.focus();
+    trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    await until("first Agent action", () => document.activeElement === action("New session here"));
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await until("Agent menu closed", () => !app.querySelector(".agentMenu"));
+    expect(document.activeElement).toBe(trigger);
+    await openMenu();
+    button(".crumbs summary").click();
+    await until("Products menu", () => !!app.querySelector(".crumbs .jumpPanel"));
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await openMenu();
+    expect(app.querySelector(".crumbs .jumpPanel")).toBeNull();
+    expect(listeners).toHaveLength(0);
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
+  it("leaves focus in the Agent menu when the terminal finishes connecting", async () => {
+    draw();
+    toggle().click();
+    await until("connecting", () => listeners.length === 1);
+    await openMenu();
+    action("Requests").focus();
+    listeners[0]!.screen();
+    expect(output).toBe("Hello");
+    expect(vi.mocked(screens.make).mock.results.at(-1)?.value.focus).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(action("Requests"));
+  });
+
+  it("attaches to the same worker from the Agent menu or its Run and keeps folding independent", async () => {
     requests = [{ ...session, kind: "work", state: "running" }];
     const calls = draw("/p/lantern");
-    await until("tabs", () => app.querySelectorAll(".sessionTab").length === 2);
+    await openMenu();
+    await until("worker listed", () => !!app.querySelector(".sessionChoice"));
     expect(listeners).toHaveLength(0);
-    button(".sessionTab:nth-child(2) button").click();
+    button(".sessionChoice button").click();
     await until("worker", () => listeners.length === 1);
     expect(current().address).toBe(feature);
-    button('[aria-label="Show HUD"]').click();
+    expect(app.querySelector("#sessionDock.full")).toBeTruthy();
+    expect(inertPage()).toBe(true);
+    toggle().click();
     await until("hidden", () => listeners[0]?.closed ?? false);
     go("/p/lantern/run/RUN-2?v=2");
+    expect(inertPage()).toBe(false);
     button("#space .main button").click();
     await until("reconnected", () => listeners.length === 2);
     expect(current().address).toBe("/p/lantern/run/RUN-2?v=2");
     expect(listeners[1]?.url).toBe(listeners[0]?.url);
+    expect(inertPage()).toBe(true);
     expect(calls.filter(c => c.method === "POST")).toHaveLength(0);
     expect(app.querySelector("#content")).toBeTruthy();
   });
 
-  it("restores the selected saved conversation only on demand and requests a new one with +", async () => {
+  it("restores the selected saved conversation only on demand and offers a separate new session", async () => {
     requests = [{ ...session, live: false, id: "old" }];
     const calls = draw();
-    await until("saved session", () => !!app.querySelector(".allSessions"));
+    await openMenu();
+    const selector = '.agentMenu [aria-label="Other sessions"] button';
+    await until("saved session", () => !!app.querySelector(selector));
     expect(listeners.length).toBe(0);
-    const select = app.querySelector<HTMLSelectElement>(".allSessions")!;
-    select.value = "old";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
+    button(selector).click();
     await until("open", () => listeners.length === 1);
     expect(calls.find(c => c.method === "POST")?.body).toEqual({ session: "old", cols: 100, rows: 20 });
-    button(".newSession").click();
+    await openMenu();
+    action("New session here").click();
     await until("new", () => listeners.length === 2);
     expect(calls.filter(c => c.method === "POST").at(-1)?.body?.fresh).toBe(true);
   });
@@ -168,25 +246,90 @@ describe("native agent sessions", () => {
     expect(runHref({ ...session, product: undefined }, "RUN-1")).toBe("/agent-runs/RUN-1");
   });
 
-  it("supports keyboard resize, focus and a mobile HUD switch with the same session", async () => {
+  it.each([1366, 390])("only replaces the HUD on request and restores it at %ipx", async width => {
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(width);
+    localStorage.setItem("provost.talk.folded", "0");
     requests = [session];
+    const calls = draw();
+    const page = app.querySelector("#content");
+    await until("current Run", () => !!app.querySelector("#where .sessionRun"));
+    expect(app.querySelector("#sessionDock.compact")).toBeTruthy();
+    expect(inertPage()).toBe(false);
+    expect(listeners).toHaveLength(0);
+    expect(tabs()).toHaveLength(0);
+    toggle().click();
+    await until("agent", () => listeners.length === 1);
+    expect(app.querySelector("#sessionDock.full")).toBeTruthy();
+    expect(inertPage()).toBe(true);
+    expect(app.querySelector(".sessionExpand, .sessionGrip, #sessionDock.split")).toBeNull();
+    expect(tabs()).toHaveLength(1);
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    toggle().click();
+    await until("HUD", () => !!app.querySelector("#sessionDock.compact") && !!listeners[0]?.closed);
+    expect(inertPage()).toBe(false);
+    expect(app.querySelector("#content")).toBe(page);
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(app.querySelector("#where .sessionRun")?.textContent).toContain("RUN-2");
+    expect(tabs()).toHaveLength(0);
+    toggle().click();
+    await until("same session", () => listeners.length === 2);
+    expect(listeners[1]?.url).toBe(listeners[0]?.url);
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
+  it("moves focus with arrow keys and switches streams only when a session tab is activated", async () => {
+    requests = [session, { ...session, id: "session-2", title: "Review", run: "RUN-3", runs: ["RUN-3"] }];
+    const calls = draw();
+    await until("current Run", () => !!app.querySelector("#where .sessionRun"));
+    toggle().click();
+    await until("two live sessions", () => tabs().length === 2 && listeners.length === 1);
+    const first = tabs().find(t => t.getAttribute("aria-selected") === "true")!;
+    const next = tabs().find(t => t.getAttribute("aria-selected") === "false")!;
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect(document.activeElement).toBe(next);
+    expect(first.getAttribute("aria-selected")).toBe("true");
+    expect(listeners).toHaveLength(1);
+    next.click();
+    await until("second session", () => listeners.length === 2);
+    expect(next.getAttribute("aria-selected")).toBe("true");
+    expect(listeners[0]?.closed).toBe(true);
+    expect(listeners[1]?.url).toBe("/session/session-2/stream");
+    expect(app.querySelector("#where .sessionRun")?.textContent).toContain("RUN-3");
+    first.click();
+    await until("back to first", () => listeners.length === 3);
+    expect(listeners[1]?.closed).toBe(true);
+    expect(listeners[2]?.url).toBe(listeners[0]?.url);
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
+  it("distinguishes sessions with the same name even when Products share a Run number", async () => {
+    requests = [session, { ...session, id: "second", run: "RUN-3" },
+      { ...session, id: "third", product: "books" }];
     draw();
-    await until("split", () => !!app.querySelector(".sessionGrip"));
-    const grip = button(".sessionGrip");
-    const before = Number(grip.getAttribute("aria-valuenow"));
-    grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
-    await until("resize", () => Number(grip.getAttribute("aria-valuenow")) > before);
-    expect(app.querySelector<HTMLElement>("#sessionDock")?.style.height).toBe((before + 16) + "px");
-    button('[aria-label="Expand session"]').click();
-    await until("full", () => !!app.querySelector("#sessionDock.full"));
-    button('[aria-label="Show both"]').click();
-    await until("split again", () => !!app.querySelector("#sessionDock.split"));
-    vi.spyOn(window, "innerWidth", "get").mockReturnValue(390);
-    window.dispatchEvent(new Event("resize"));
-    await until("small", () => !!app.querySelector("#sessionDock.full"));
-    button('[aria-label="Show HUD"]').click();
-    await until("HUD", () => !!app.querySelector("#sessionDock.compact"));
-    expect(app.querySelector(".sessionTab button")).toBeTruthy();
+    await until("current Run", () => !!app.querySelector("#where .sessionRun"));
+    toggle().click();
+    await until("same names", () => tabs().length === 3);
+    expect(new Set(tabs().map(t => t.getAttribute("aria-label"))).size).toBe(3);
+    expect(tabs()[1]?.querySelector(".sessionSuffix")?.textContent).toBe("RUN-3");
+  });
+
+  it("can start a new session here and detach it from the Agent tabs", async () => {
+    requests = [{ ...session, id: "existing" }];
+    const calls = draw();
+    await until("current Run", () => !!app.querySelector("#where .sessionRun"));
+    toggle().click();
+    await until("first session", () => listeners.length === 1);
+    button('#sessionDock [aria-label="New session here"]').click();
+    await until("new session", () => listeners.length === 2);
+    expect(calls.find(c => c.path === "/api/session/open")?.body).toMatchObject({
+      product: "lantern", thing: "FEA-8", line: 2, fresh: true,
+    });
+    expect(tabs()).toHaveLength(2);
+    button('.sessionTabs [aria-selected="true"] + .detach').click();
+    await until("back to existing session", () => tabs().length === 1 && listeners.length === 3);
+    expect(listeners[2]?.url).toBe("/session/existing/stream");
+    expect(calls.filter(c => c.method === "POST")).toHaveLength(1);
   });
 
   it("offers a contextual agent on a Run without a live terminal and never retries its work", async () => {
@@ -195,7 +338,7 @@ describe("native agent sessions", () => {
     await until("sessions", () => calls.some(c => c.path === "/api/sessions"));
     expect(app.querySelector("#space .main button")).toBeNull();
     expect(current().address).toBe("/p/lantern/run/RUN-11?v=2");
-    button(".sessionTab button").click();
+    toggle().click();
     await until("context", () => listeners.length === 1);
     const opens = calls.filter(c => c.method === "POST");
     expect(opens.map(c => c.body)).toEqual([
@@ -208,13 +351,14 @@ describe("native agent sessions", () => {
   it("keeps Emergency stop in the breadcrumb and exposes its page even when the agent filled the window", async () => {
     requests = [session];
     const calls = draw();
-    await until("split", () => !!app.querySelector(".sessionGrip"));
-    button('[aria-label="Expand session"]').click();
-    await until("expanded", () => !!app.querySelector("#sessionDock.full"));
+    await until("current Run", () => !!app.querySelector("#where .sessionRun"));
+    toggle().click();
+    await until("agent", () => !!app.querySelector("#sessionDock.full"));
     button(".crumbs summary").click();
     await until("global stop", () => !!app.querySelector('.crumbs a[href="/emergency-stop"]'));
     go("/emergency-stop");
     await until("HUD", () => !!app.querySelector("#sessionDock.compact"));
+    expect(inertPage()).toBe(false);
     expect(app.querySelector("#content")).toBeTruthy();
     expect(calls.every(c => c.method === "GET")).toBe(true);
   });
@@ -222,13 +366,18 @@ describe("native agent sessions", () => {
   it("keeps requests and Sources available while the terminal is detached", async () => {
     requests = [session];
     const calls = draw();
+    await until("current Run", () => !!app.querySelector("#where .sessionRun"));
+    toggle().click();
     await until("connected", () => listeners.length === 1);
-    button(".sessionActions button").click();
+    await openMenu();
+    action("Requests").click();
     await until("hidden", () => listeners[0]?.closed ?? false);
     expect(app.querySelector("#talk:not(.folded) textarea")).toBeTruthy();
-    expect(app.querySelector('.sessionActions a[href*="sources=add"]')?.getAttribute("href")).toBe(feature + "&sources=add");
+    expect(tabs().find(t => t.getAttribute("aria-selected") === "true")?.textContent).toBe("Requests");
+    await openMenu();
+    expect(app.querySelector('.agentMenu a[href*="sources=add"]')?.getAttribute("href")).toBe(feature + "&sources=add");
     expect(calls.every(c => c.method === "GET")).toBe(true);
-    button(".sessionTab button").click();
+    button(".sessionChoice button").click();
     await until("same session", () => listeners.length === 2);
     expect(listeners[1]?.url).toBe(listeners[0]?.url);
   });

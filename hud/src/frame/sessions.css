@@ -1,50 +1,65 @@
-/* One stable frame. In compact mode the session bar is the sole extra row. */
-#app:has(>#sessionDock){
-  grid-template-columns:0 minmax(0,1fr) 0;
-  grid-template-rows:auto minmax(0,1fr) auto auto;
-}
-#app:has(>#sessionDock) footer.sourceHint{grid-row:4}
-#app:has(>#sessionDock.full){grid-template-rows:auto 0 minmax(0,1fr) auto}
-#app:has(>#sessionDock.full) #space{visibility:hidden;overflow:hidden}
+/* The Agent and the page share the content row. Keep the inactive page
+   mounted so its scroll position and unsaved edits survive a visit. */
+#app:has(>#sessionDock){grid-template-columns:0 minmax(0,1fr) 0}
+#app:has(>#sessionDock.full) #space{visibility:hidden}
 #sessionDock{
-  grid-row:3;grid-column:1/-1;min-height:0;min-width:0;position:relative;
-  display:flex;flex-direction:column;background:var(--chat);border-top:1px solid var(--ctl);
+  grid-area:2/2;min-height:0;min-width:0;display:flex;flex-direction:column;
+  background:var(--canvas);overflow:hidden;
 }
-#sessionDock.split{max-height:calc(100dvh - 210px)}
-.sessionGrip{position:absolute;inset:-5px 0 auto;height:10px;z-index:2;cursor:row-resize;touch-action:none}
-.sessionGrip:after{content:"";display:block;margin:3px auto 0;width:46px;height:4px;border-radius:3px;background:var(--ctl)}
-.sessionGrip:is(:hover,:focus-visible):after{background:var(--wood)}
-.sessionBar,.sessionTabs,.sessionActions,.sessionTab,.sessionTab button{display:flex;align-items:center}
-.sessionBar{
-  flex:none;gap:10px;min-width:0;padding:0 16px;color:var(--headline);font:600 13px/1.3 var(--sans);
-  background:var(--paper-warm);white-space:nowrap;
+#sessionDock.compact{display:none}
+#sessionPanel{min-height:0;flex:1;display:flex;flex-direction:column}
+.sessionTabs,.sessionTabs [role=tablist],.sessionTab,.sessionTabs button{
+  display:flex;align-items:center;min-width:0;
 }
-#sessionDock:not(.compact) .sessionBar{border-bottom:1px solid var(--ctl)}
-.sessionTabs,.sessionActions{gap:4px;min-width:0;overflow:auto;scrollbar-width:thin}
-.sessionTabs{flex:1}
-.sessionBar button,.sessionBar a,.allSessions{
-  display:inline-flex;align-items:center;gap:7px;justify-content:center;
-  height:38px;flex:none;min-width:30px;padding:0 9px;text-decoration:none;
+.sessionTabs{
+  flex:none;gap:10px;margin-inline:clamp(16px,2.6vw,48px);border-bottom:1px solid var(--line);
 }
-.sessionBar :is(a,button,select):hover{background:var(--canvas)}
-.sessionBar :is(a,button,select):focus-visible{outline:2px solid var(--wood);outline-offset:-3px}
-.sessionBar button:disabled{color:var(--ink2);cursor:wait}
-.sessionTab{flex:none}
-.sessionTab .detach,.sessionBar .newSession,.sessionActions button[aria-label]{font:normal 19px/1 var(--sans);padding-inline:4px}
-.sessionTab .detach{min-width:24px}
-.sessionName{max-width:200px;overflow:hidden;text-overflow:ellipsis}
-.sessionDot{width:7px;height:7px;border-radius:50%;background:var(--ctl)}
+.sessionTabs [role=tablist]{
+  overflow-x:auto;scrollbar-width:thin;gap:clamp(12px,1.5vw,28px);
+}
+.sessionTab,.sessionTabs button{flex:none;white-space:nowrap}
+.sessionTabs button{
+  height:50px;gap:8px;font:400 14px var(--sans);color:var(--ink);border-bottom:2px solid transparent;
+}
+.sessionTabs button[aria-selected=true],.sessionTabs button[role=tab]:hover{
+  border-color:var(--ink);font-weight:600;
+}
+.sessionTabs button:focus-visible{outline:2px solid var(--wood);outline-offset:-2px}
+.sessionTabs .sessionName{max-width:min(240px,52vw);overflow:hidden;text-overflow:ellipsis}
+.sessionTabs .sessionSuffix::before{content:"·";margin-right:8px}
+.sessionTabs .detach,.sessionTabs .newSession{justify-content:center;font-size:19px;width:30px;color:var(--ink2)}
+.sessionTabs .newSession{font-size:22px}
+.sessionTabs :is(.detach,.newSession):hover{background:var(--hover);color:var(--ink)}
+@media(max-width:960px){
+  .sessionTabs{margin-inline:12px}
+  .sessionTabs button{height:40px}
+}
+#where .sessionRun{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;
+  color:var(--summary);text-decoration:none;font:600 13px var(--sans);white-space:nowrap;
+}
+#where .sessionRun:hover{text-decoration:underline;text-underline-offset:3px}
+#where .right .t-fold:is(:hover,.on){background:var(--fplate)}
+#where .agentJump{margin-left:-8px}
+#where .agentJump summary{padding:7px 8px;text-align:center}
+#where .agentMenu{color:var(--ink);white-space:normal}
+#where .agentMenu button{
+  width:100%;text-align:left;color:inherit;padding:8px 12px;font:400 15px/1.45 var(--sans);
+}
+#where .agentMenu button:is(:hover,:focus-visible){background:var(--canvas)}
+#where .agentMenu button:disabled{opacity:.6;cursor:wait}
+#where .agentMenu .sessionList{border-top:1px solid var(--line);margin-top:5px}
+#where .sessionList h3{margin:10px 12px 4px;color:var(--ink2);font:600 12px/1.4 var(--sans)}
+#where .sessionChoice{display:flex;align-items:stretch}
+#where .sessionChoice button:first-child{display:flex;align-items:baseline;gap:9px;min-width:0;overflow-wrap:anywhere}
+#where .sessionChoice button[aria-current],#where .agentMenu button[aria-pressed=true]{
+  background:var(--tint);box-shadow:inset 3px 0 var(--ink);font-weight:650;
+}
+#where .sessionChoice small{display:block;color:var(--ink2);font:400 12px/1.5 var(--sans)}
+#where .sessionChoice .detach{flex:none;width:36px;padding:0;text-align:center;font-size:18px}
+.sessionDot{display:inline-block;width:7px;height:7px;flex:none;border-radius:50%;background:var(--ctl)}
 .sessionDot[data-state=running]{background:var(--trend)}
 .sessionDot[data-state=failed],.sessionDot[data-state=waiting]{background:var(--acc)}
-.sessionTab.selected,.sessionActions [aria-pressed=true]{background:var(--cream);box-shadow:inset 0 -3px var(--wood)}
-.sessionActions{margin-left:auto;border-left:1px solid var(--ctl);padding-left:10px}
-.sessionActions .sessionRun{color:var(--acc)}
-.sessionActions .sessionRun:hover{text-decoration:underline;text-underline-offset:3px}
-.sessionState{font-weight:400;color:var(--ink2)}
-@media(max-width:890px){.sessionState{display:none}}
-.allSessions{width:107px;border:0;background:transparent;cursor:pointer}
-.previousRuns{width:21px;height:30px;color:var(--ink);margin-left:-10px;border:none;background:transparent;cursor:pointer}
-.allSessions option,.previousRuns option{background:var(--cream)}
 .sessionMessage{padding:10px 20px;font-size:14px;overflow:auto}
 .sessionMessage[role=alert]{color:var(--acc)}
 .sessionTerminal{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;padding:6px 12px;background:var(--term);color:var(--term-ink)}
@@ -71,15 +86,13 @@
   #sessionDock #talk .lvm{position:relative;bottom:auto;margin-block:5px;max-height:140px}
 }
 @media(max-width:780px){
-  .sessionBar{flex-direction:column;align-items:stretch;gap:0;padding:0}
-  .sessionTabs,.sessionActions{flex:none;padding-inline:6px}
-  .sessionActions{margin:0;gap:0;border-left:none;border-top:1px solid var(--line)}
-  .sessionBar button,.sessionBar a,.allSessions{padding:0 7px;height:35px}
-  .sessionActions :is(button,a){padding-inline:5px}
-  .sessionActions .previousRuns{margin-left:-5px}
-  .sessionName{max-width:145px}
-  .sessionActions [aria-label="Show HUD"]{margin-left:auto;min-width:44px;position:sticky;right:0;font:600 13px var(--sans);background:var(--cream);padding-inline:10px}
-  #sessionDock.full .sessionBar{order:2;border-top:1px solid var(--ctl)}
+  #where .right:has(.agentJump){gap:6px;padding-inline:6px;max-width:100%;flex-wrap:wrap;justify-content:end}
+  #where .agentJump{margin-left:-4px}
+  #where .agentJump summary{padding-inline:12px}
   .sessionScreen{padding-left:2px}
   .sessionTerminal{padding:4px}
+}
+@media(max-width:650px){
+  #where:has(.agentJump) .crumbs{order:0;flex:1 1 128px;width:auto;padding-left:4px;gap:3px}
+  .sessionTabs .repeated,.sessionTabs .repeated + .sessionSuffix::before{display:none}
 }

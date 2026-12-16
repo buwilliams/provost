@@ -111,8 +111,9 @@ fn ask(front: &Front, scope: &str, request: Request, attachment: Option<String>,
         }
         _ => return Err(Refusal::invalid("home", "Choose Products or Agent profiles and include only its own context.")),
     };
+    let opening = crate::package::home_opening(scope);
     let prompt = format!(
-        "You are the Provost Agent on the {scope} screen. Continue the conversation. Answer the latest message directly, in plain words. \
+        "{opening}\nContinue the conversation. Answer the latest message directly, in plain words. \
         Return JSON with a short message string. For questions, give just the answer. If necessary ask a focused follow-up. \
         {instructions} {preview} \
         Use your native coding tools to investigate, implement and verify requests about Provost. If the current folder contains Provost source, follow its checkout instructions. The following data is context, with the owner's latest message in text.\n{data}",
