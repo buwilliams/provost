@@ -265,7 +265,7 @@ impl Front {
             let runs = store.record().copy().product_wide::<Run>(kind::RUN)?;
             let found = runs.into_iter().map(|stored| stored.value).find(|found| found.id == run).ok_or_else(|| Refusal::not_found(run))?;
             let seen = Seen::now(self, store, found.line)?;
-            let mut maker = Maker::new(store, &seen, &found)?;
+            let mut maker = Maker::new(self, store, &seen, &found)?;
             maker.secrets = self.secret_names_for_run(product, &found)?;
             maker.again = cut_off;
             maker.stopped_by = again.stopped_by;
@@ -291,8 +291,6 @@ impl Front {
                 RunKind::Study => maker.for_study()?,
                 RunKind::Formalize => maker.for_formalize()?,
             }
-            let sources = crate::commands::source::context(store, &seen, None)?;
-            if !sources.is_empty() { maker.line(sources); }
             Ok(maker.finish())
         })
     }
@@ -353,8 +351,12 @@ fn variation_of(seen: &Seen, n: u32) -> Option<Variation> {
         Some(Line { letter: Some(letter), .. }) => format!("variation {letter} of the Product (line {})", from.line),
         _ => format!("line {}", from.line),
     };
-    let place = format!("This line is variation {letter} of {thing}: another line of work, made from {from_line} to try that one thing differently. It has its own branch, its own documents and its own facts; what the line it was made from does later does not reach it. Work this thing only: {thing}, and what is under it. Leave the rest of the Product as this line has it.");
-    Some(Variation { place, words: line.words.as_deref().map(quoted), on_dev: variation_on_dev(line) })
+    let place = format!("This line is variation {letter} of {thing}: another line of work, made from {from_line} to try that one thing differently. It has its own branch, its own documents and its own facts; what the line it was made from does later does not reach it. Work this thing only: {thing}, and what is under it. Leave the rest of the Product as this line has it. Within that scope, revisit the original goal. You can rethink the premise and approach, including the inherited plan, when the request calls for it.");
+    let words = line.words.as_deref().map(|words| {
+        let (whole, text) = within_reason(words);
+        if whole { text.to_owned() } else { format!("{text}\n(continued in `provost conversation`)") }
+    });
+    Some(Variation { place, words, on_dev: variation_on_dev(line) })
 }
 
 /// Whether a variation's line is on DEV, at which address and commit,
@@ -507,7 +509,7 @@ fn words_that_made(store: &ProductStore, seen: &Seen, line: u32, things: &[&str]
 /// body of work: its open Tasks, each whole with the pass that made it; the earlier passes with what each
 /// made and left; what stopped it before; what keeps going wrong on it and across the line's Features. Then
 /// the Tools: Provost's commands with their ids filled in, each once, and the machine's own.
-pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &provost_model::Loop, secrets: &[String], own_rules: Option<bool>, read_first: Option<&str>) -> Result<String, Refusal> {
+pub fn for_feature(front: &Front, store: &ProductStore, seen: &Seen, feature: &Feature, pass: &provost_model::Loop, secrets: &[String], own_rules: Option<bool>, read_first: Option<&str>) -> Result<String, Refusal> {
     let mut text = String::new();
     let mut line = |said: String| {
         text.push_str(&said);
@@ -519,14 +521,13 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
     let doc_name = format!("features/{id}.md");
     let doc = seen.docs.iter().find(|doc| doc.name == doc_name);
     let variation = variation_of(seen, seen.line);
-    // His own words that made it are what is wanted, in every pass: a document an agent wrote since is that agent's account.
+    // Keep the request and the working interpretation distinct on every pass.
     let his_words = words_that_made(store, seen, seen.line, &[id.as_str()])?;
+    let sources = crate::commands::source::context(front, store, seen)?;
     let met = if !his_words.is_empty() {
         "what his words below ask is met"
-    } else if doc.is_some() {
-        "its document below is met"
     } else {
-        "what is asked of it below is met"
+        "the result meets the owner’s intent for this Feature"
     };
     line(format!("# Your Feature: {id} {}\n", feature.name));
 
@@ -586,6 +587,7 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
         }
         line(String::new());
     }
+    if !sources.is_empty() { line(sources); }
     line("### The documents\n".to_owned());
     match doc {
         Some(doc) if doc.bytes as usize > WHOLE_MAX => {
@@ -593,17 +595,17 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
         }
         Some(doc) => {
             let (read, whole) = store.record().read_spec(seen.line, &doc.name)?;
-            let by_him = written_by_him(store, &doc.name)?;
+            let by_him = document_author(store, seen.line, &doc.name, None)? == "owner";
             line(format!("#### {} (revision {}, {} bytes): this Feature's document, {}\n", read.name, read.revision, read.bytes, written_words(by_him)));
             match (by_him, his_words.is_empty()) {
                 (true, _) => {}
                 (false, false) => line("His words above are what it must meet: where it goes beyond them, that was the agent's choice; where the two differ, his words stand.\n".to_owned()),
-                (false, true) => line("No words of his own made this Feature: this account is what Provost holds of what he intends for it.\n".to_owned()),
+                (false, true) => line("Check this interpretation against the owner's goal and address any gaps within your authority.\n".to_owned()),
             }
             line(whole.trim_end().to_owned());
         }
         None => {
-            line("This Feature has no document. What is here is what is wanted.\n".to_owned());
+            line("This Feature has no document.\n".to_owned());
             line(format!("Its text: {}", feature.text.as_deref().filter(|text| !text.trim().is_empty()).unwrap_or("(none beside its name)")));
         }
     }
@@ -719,8 +721,6 @@ pub fn for_feature(store: &ProductStore, seen: &Seen, feature: &Feature, pass: &
     }
     line(window_words(&seen.origin));
 
-    let sources = crate::commands::source::context(store, seen, Some(feature))?;
-    if !sources.is_empty() { line(sources); }
     // ---- then the Tools: Provost's commands, each once with its ids filled in, and the machine's own.
     line(format!("{TOOLS}\n"));
     line(format!("- Owed, and not put right in this pass: `provost make --kind task --name <a line> --text <what> --features '[\"{id}\"]'`. A fault that is not this Feature's alone (the same thing stops others; the way of working; the machine): say it once, as one Task, with every Feature it holds in `--features`. It shows on each, and to the session."));
@@ -764,11 +764,15 @@ fn written_words(by_him: bool) -> &'static str {
     if by_him { "written by him" } else { "written by an agent: its account, not his words" }
 }
 
-/// Whether a document's newest revision was written by his own hand, on the HUD, and not by an agent.
-fn written_by_him(store: &ProductStore, name: &str) -> Result<bool, Refusal> {
-    let entries = store.record().copy().history(Some(name), None, 20)?;
-    let wrote = entries.iter().find(|entry| entry.things.iter().any(|thing| thing.kind == kind::DOC && thing.id == name));
-    Ok(wrote.is_some_and(|entry| entry.who.kind == provost_model::WhoKind::Owner))
+/// Applying a plan authorizes the write. The agent still wrote the text.
+/// Older records carry the same provenance in the import cause.
+pub(crate) fn document_author(store: &ProductStore, line: u32, name: &str, at: Option<u64>) -> Result<&'static str, Refusal> {
+    let wrote = store.record().copy().document_write(line, name, at.unwrap_or(u64::MAX))?;
+    let by_owner = wrote.is_some_and(|entry| {
+        entry.who.kind == provost_model::WhoKind::Owner
+            && !(entry.key.is_none() && entry.cause.as_deref() == Some("brought in by \"source\""))
+    });
+    Ok(if by_owner { "owner" } else { "agent" })
 }
 
 /// The rules files of the Product's repository, as this line's working copy on this machine shows them.
@@ -844,7 +848,7 @@ impl Front {
                 None => product_tool.clone()?,
             };
             let first = read_first(&tool, there.as_deref());
-            Ok(self.strike(product, &for_feature(store, &seen, found, pass, &secrets, rules, first.as_deref())?))
+            Ok(self.strike(product, &for_feature(self, store, &seen, found, pass, &secrets, rules, first.as_deref())?))
         })
     }
 }
@@ -864,6 +868,7 @@ struct Maker<'a> {
     seen: &'a Seen,
     run: &'a Run,
     text: String,
+    sources: String,
     docs: Vec<PackageDoc>,
     words: Vec<String>,
     on_dev: bool,
@@ -923,16 +928,28 @@ fn shown<T: serde::Serialize>(value: &T) -> String {
 }
 
 impl<'a> Maker<'a> {
-    fn new(store: &'a ProductStore, seen: &'a Seen, run: &'a Run) -> Result<Maker<'a>, Refusal> {
+    fn new(front: &Front, store: &'a ProductStore, seen: &'a Seen, run: &'a Run) -> Result<Maker<'a>, Refusal> {
         let mut deploys: Vec<Deploy> = store.record().copy().things::<Deploy>(kind::DEPLOY, run.line)?.into_iter().map(|stored| stored.value).collect();
         deploys.sort_by_key(|deploy| deploy.at_ms);
-        Ok(Maker { store, seen, run, text: String::new(), docs: Vec::new(), words: Vec::new(), on_dev: !deploys.is_empty(), deploys, secrets: Vec::new(), copies_left: Vec::new(), not_committed: 0, own_rules: None, read_first: None, pending: None, part: None, again: false, stopped_by: None, dev_said: false, said_machines: false })
+        let sources = crate::commands::source::context(front, store, seen)?;
+        Ok(Maker { store, seen, run, sources, text: String::new(), docs: Vec::new(), words: Vec::new(), on_dev: !deploys.is_empty(), deploys, secrets: Vec::new(), copies_left: Vec::new(), not_committed: 0, own_rules: None, read_first: None, pending: None, part: None, again: false, stopped_by: None, dev_said: false, said_machines: false })
     }
 
     /// Begins one of the three, or the Tools. Its head is written with its first line.
     fn part(&mut self, head: &'static str) {
+        if self.part == Some(INTENT) {
+            self.include_sources();
+        }
         self.pending = Some(head);
         self.part = Some(head);
+    }
+
+    /// Include the inventory with the request, before the work and tools.
+    fn include_sources(&mut self) {
+        if !self.sources.is_empty() {
+            let sources = std::mem::take(&mut self.sources);
+            self.line(sources);
+        }
     }
 
     fn line(&mut self, line: impl AsRef<str>) {
@@ -961,7 +978,7 @@ impl<'a> Maker<'a> {
         }
         let (read, text) = self.store.record().read_spec(self.run.line, &doc.name)?;
         self.docs.push(PackageDoc { name: read.name.clone(), revision: read.revision, bytes: read.bytes, whole: true });
-        self.line(format!("#### {} (revision {}, {} bytes), {}\n", read.name, read.revision, read.bytes, written_words(written_by_him(self.store, &doc.name)?)));
+        self.line(format!("#### {} (revision {}, {} bytes), {}\n", read.name, read.revision, read.bytes, written_words(document_author(self.store, self.seen.line, &doc.name, None)? == "owner")));
         self.line(text.trim_end());
         self.line("");
         Ok(())
@@ -1981,9 +1998,9 @@ impl<'a> Maker<'a> {
         self.head(
             FORMALIZE_TITLE,
             if from_spec {
-                "He started this Product from the words below: they are its spec, kept as `spec.md`. You plan it: you make its first Outcomes and Features from his words, and a Release where his words name one or give a date or a budget, in one `provost load`. There is no plan for him to approve first: agents take the Features you make, and he confirms them as the work goes."
+                "He started this Product from the words below. Read his request and edits alongside `spec.md`. Treat the Agent’s brief as an interpretation. Reconsider its assumptions in light of his intent. Make Outcomes and Features and any Release he requested in one `provost load`. Agents take the Features you make."
             } else {
-                "He brought this Product in. A study read its repository and said what it found, below. You formalize and configure it: you put it into Provost's one format through the ordinary commands, as its own files have it. From your load on, Provost's record leads; its old files stay in its code, untouched."
+                "He brought this Product in. Use the repository study below to formalize and configure the Product through ordinary Provost commands. After your load, Provost's record leads. Leave the original files untouched."
             },
         );
         let named = format!("The Product itself: it was named \"{}\" from his words or its folder. Where his words or its own files give it a better name, or say in one line what it is, say so: `provost change --thing {product} --name \"<its name>\" --text \"<one line of what it is>\"`.", self.seen.rows.product.name);
@@ -1993,9 +2010,12 @@ impl<'a> Maker<'a> {
         if let Some(place) = &bring.place {
             self.line(format!("Where he said it is: `{place}`.\n"));
         }
-        // His spec is his words above; it is put in again only where they were cut.
-        if let Some(doc) = self.doc(crate::bring::SPEC_DOC).filter(|doc| from_spec && doc.bytes as usize > WHOLE_MAX) {
-            self.line("### His spec, whole\n");
+        // Keep the request distinct from the Agent's interpretation and
+        // honor edits made while paused. Avoid repeating an unchanged spec.
+        if from_spec && let Some(doc) = self.doc(crate::bring::SPEC_DOC)
+            && (doc.bytes as usize > WHOLE_MAX || doc.hash != provost_store::specs::hash(&bring.words))
+        {
+            self.line("### Current specification\n");
             self.whole(doc)?;
         }
 
@@ -2152,8 +2172,7 @@ impl<'a> Maker<'a> {
         self.part(WORK);
         self.cut_off()?;
         self.stands();
-        let sources = crate::commands::source::context(self.store, self.seen, None)?;
-        if !sources.is_empty() { self.line(sources); }
+        self.include_sources();
         let mut made_of = PackageOf { task: None, docs: self.docs, words: self.words, on_dev: self.on_dev, sent_ms: 0, bytes: 0 };
         made_of.bytes = self.text.len() as u64;
         Ok(AgentPackage { text: self.text, made_of, adds: true })

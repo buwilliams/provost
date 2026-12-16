@@ -1,11 +1,11 @@
-//! An empty installation, private material, review, a real start and a finished Feature.
+//! An empty installation, private material, a paused Product, a real start and a finished Feature.
 mod e2e_support;
 use e2e_support::*;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
 #[test]
-fn from_local_sources_through_owner_review_to_a_verified_feature() {
+fn from_local_sources_through_a_paused_product_to_a_verified_feature() {
     let scratch = Scratch::new();
     let fake = fake_agent();
     let serving = scratch.serve_with(&[("PROVOST_AGENT", &fake)]);
@@ -36,17 +36,26 @@ fn from_local_sources_through_owner_review_to_a_verified_feature() {
     let saved = owner(&["source", "--path", path.to_str().unwrap(), "--text", "fake: work"]);
     let id = saved["source"]["id"].as_str().unwrap();
     assert_eq!(saved["source"]["size"], contents.len());
-    assert!(saved["message"].as_str().unwrap().contains("Review the proposed catalog."));
+    assert!(saved["message"].as_str().unwrap().contains("Created Source project. Work is paused."));
     let reading = owner(&["sources", "--id", id]);
     assert!(reading["sources"][0]["text"].as_str().unwrap().contains("Line 1 | Find a book"));
     assert_eq!(reading["plans"].as_array().unwrap().len(), 1);
     let proposal = &saved["plans"][0];
     assert_eq!(proposal["ids"], json!([id]));
-    assert_eq!(proposal["status"], "proposed");
+    assert_eq!(proposal["status"], "applied");
+    assert_eq!(proposal["product"], "source-project");
     assert_eq!(proposal["items"][0]["citations"][0]["quote"], "Find a book");
-    assert_eq!(scratch.read(&cookie, "/api/place")["page"]["products"], json!([]));
-    let result = owner(&["source", "--action", "apply", "--plan", proposal["id"].as_str().unwrap()]);
-    assert_eq!(result["href"], "/p/source-project");
+    assert_eq!(scratch.read(&cookie, "/api/place")["page"]["products"][0]["href"], "/p/source-project");
+    // Use the real token path, including the portion past the local reader's limit.
+    let token = scratch.token(&cookie, "source-project");
+    let list = scratch.cli(Some(&token), &["sources"]).answer();
+    assert_eq!(list["sources"][0]["id"], id);
+    assert!(list.get("plans").is_none() && list["sources"][0].get("text").is_none());
+    let detail = scratch.cli(Some(&token), &["sources", "--id", id]).answer();
+    assert_eq!(detail["sources"][0]["text"], reading["sources"][0]["text"]);
+    let tail = scratch.cli(Some(&token), &["sources", "--id", id, "--offset", &(contents.len()-3).to_string()]).answer();
+    assert_eq!(tail["data"], "ICAg");
+    assert_eq!(tail["offset"], contents.len());
     // A coordinator may already be queued. No process may have started.
     let runs = scratch.read(&cookie, "/api/runs?product=source-project");
     assert!(
@@ -54,7 +63,14 @@ fn from_local_sources_through_owner_review_to_a_verified_feature() {
         "{runs}"
     );
     let feature = "/api/place?product=source-project&thing=FEA-1";
-    assert_eq!(scratch.read(&cookie, feature)["page"]["source_count"], 1);
+    let view = scratch.read(&cookie, feature);
+    assert_eq!(view["page"]["source_count"], 1);
+    assert_eq!(view["page"]["outcome"]["id"], "OUT-1");
+    assert_eq!(view["page"]["release"]["id"], "REL-1");
+    let product = scratch.read(&cookie, "/api/place?product=source-project");
+    assert_eq!(product["page"]["thing"]["text"], "A small library catalog.");
+    assert_eq!(product["page"]["releases"].as_array().unwrap().len(), 1);
+    assert_eq!(product["frame"]["banner"]["product"]["paused"], true);
     // A plain file upload also asks the Agent, carrying the current work into both requests.
     let feedback = scratch.path().join("feedback.md");
     std::fs::write(&feedback, "Support partial titles.").unwrap();
@@ -71,11 +87,13 @@ fn from_local_sources_through_owner_review_to_a_verified_feature() {
     ]);
     assert_eq!(scoped["source"]["scope"], json!({"product":"source-project","thing":"FEA-1","line":1}));
     assert_eq!(scoped["plans"][0]["product"], "source-project");
+    assert_eq!(scoped["plans"][0]["status"], "proposed");
     assert_eq!(scoped["plans"][0]["focus"], "FEA-1");
     assert_eq!(scoped["plans"][0]["line"], 1);
     assert_eq!(scoped["plans"][0]["items"][0]["target"], "FEA-1");
 
-    let background = owner(&["source", "--path", feedback.to_str().unwrap(), "--product", "source-project", "--background", "true"]);
+    let background =
+        owner(&["source", "--path", feedback.to_str().unwrap(), "--product", "source-project", "--background", "true"]);
     assert_eq!(background["job"]["state"], "queued");
     let uploads = owner(&["sources", "--jobs", "true"]);
     assert_eq!(uploads["jobs"][0]["id"], background["job"]["id"]);
@@ -84,10 +102,15 @@ fn from_local_sources_through_owner_review_to_a_verified_feature() {
     // From Products, a follow-up about the catalog belongs with the existing Product.
     let matched = owner(&["source", "--path", feedback.to_str().unwrap()]);
     assert_eq!(matched["plans"][0]["product"], "source-project");
+    assert_eq!(matched["plans"][0]["status"], "proposed");
     assert_eq!(matched["plans"][0]["ids"], json!([matched["source"]["id"]]));
     assert_eq!(matched["plans"][0]["items"][0]["target"], "FEA-1");
     assert_eq!(scratch.read(&cookie, "/api/place")["page"]["products"].as_array().unwrap().len(), 1);
 
+    let pending = matched["source"]["id"].as_str().unwrap();
+    let denied = scratch.cli(Some(&token), &["sources", "--id", pending, "--offset", "0"]);
+    assert_ne!(denied.code, 0);
+    assert!(denied.last_line().contains("not_allowed"), "{}", denied.last_line());
     // A duplicate proposal is still rejected, but the owner can recover the original by ID.
     let rejected = invoke(&["source", "--path", feedback.to_str().unwrap(), "--text", "fake: duplicate"]);
     assert!(!rejected.status.success());

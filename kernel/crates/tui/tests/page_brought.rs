@@ -31,6 +31,19 @@ fn a_product_made_by_hand_has_nothing_here_to_confirm() {
 }
 
 #[test]
+fn a_paused_product_never_claims_planning_is_underway() {
+    let world = support::empty();
+    world.his_ok("/api/make", json!({"kind":"product","words":"Notebook","paused":true}));
+    support::at_both(&world, |walk| {
+        walk.keys("2").holds().sees("Planning paused").sees_no("formalizing");
+        walk.keys("9").holds().sees("Planning paused").sees_no("formalizing");
+        walk.keys("8").holds().sees("Planning is paused").sees_no("formalizing");
+        walk.keys("8").holds().sees("Planning is paused").sees_no("▶ now");
+        walk.keys("<9").holds().sees("Planning is paused").sees("Notebook");
+    });
+}
+
+#[test]
 fn while_provost_formalizes_a_spec_nothing_is_asked_and_the_step_at_work_is_marked() {
     let world = support::empty();
     let words = "A thimble counter: count the thimbles in a drawer.";

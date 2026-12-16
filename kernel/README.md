@@ -268,7 +268,7 @@ disk, the minutes after which it is lost) are not settings: they are rows, chang
 
 ## Sources
 
-Sign in with `provost tui` to use the owner CLI. `provost source --path FILE` saves the original in 2 MiB chunks, then automatically asks the default Agent to organize it. **This can use credits.** Each file can be up to 1 GiB. Add `--text` for guidance or `--product`, `--thing` and `--line` for existing work. Add `--background true` to get a saved `source` and a `job` immediately after transfer. Follow it with `provost sources --jobs true`. By default the command waits and returns the saved `source`, a `message` and any proposed `plans`. If organizing fails, the error includes the saved Source ID so you can try again without uploading the file.
+Sign in with `provost tui` to use the owner CLI. `provost source --path FILE` saves the original in 2 MiB chunks, then automatically asks the default Agent to organize it. **This can use credits.** Each file can be up to 1 GiB. Add `--text` for guidance or `--product`, `--thing` and `--line` for existing work. Add `--background true` to get a saved `source` and a `job` immediately after transfer. Follow it with `provost sources --jobs true`. By default the command waits and returns the saved `source`, a `message` and the resulting `plans`. If organizing fails, the error includes the saved Source ID so you can try again without uploading the file.
 
 ```sh
 provost source --path ./walkthrough.mp4 --text 'A new reader should be able to share a book in under a minute.'
@@ -293,7 +293,25 @@ For background organization, include the same client-generated `job` (`JOB-` fol
 
 Read `GET /api/sources?jobs=true` or run `provost sources --jobs` to see progress, errors and IDs for saved Sources and proposals. Once queued, a batch continues after the browser closes. On restart, the daemon resumes queued batches and marks interrupted reading or organization as failed to avoid repeating a billable turn. A transfer idle for five minutes appears interrupted. Send `{"action":"retry","job":"JOB-…"}` to organize the files already saved with the current system default. Upload any unfinished files again. Use `dismiss_job` to remove the status while keeping Sources and proposals.
 
-Saving keeps original bytes in `own/sources/` and readings, metadata, proposals and receipts in the installation database. Organizing runs the default agent on selected material and a bounded description of existing work. This can use credits. The owner can revise or dismiss a proposal. Applying it records the work and approved citations on the selected line. A direct link carries the owner's attribution without creating work. A Product token cannot access the private library. Runs receive the approved context, including applicable citations on Feature recovery passes. See [local readers](../docs/sources-media.md) and [approval and verification](../RUNBOOK.md#working-with-sources).
+Saving keeps original bytes in `own/sources/` and readings, metadata, proposals and receipts in the installation database. Organizing runs the default agent on selected material and a bounded description of existing work. This can use credits. For a new destination, Provost creates a paused Product using the system default. The returned plan has `status: "applied"`, `created_product: true` and the new `product` ID. Its work, citations and links to the originals are saved. For an existing Product the owner can revise, dismiss or apply the proposal. Applying it records the work and citations on the selected line. A direct link carries the owner's attribution without creating work. See [local readers](../docs/sources-media.md) and [working with Sources](../RUNBOOK.md#working-with-sources).
+
+### Reading Sources with a Product token
+
+A Run can revisit the material behind the work. The starting package includes a bounded inventory and excerpts, with a pointer to anything left out. Agents [judge relevance](../design-process.md#where-judgment-belongs) in light of the owner's goal. A generated document remains an agent interpretation when the owner applies a plan or makes a variation. `provost spec read --name vision.md` identifies the author of the current revision.
+
+- `provost sources` lists IDs, names, types, origins when known, sizes, availability and reading warnings. Add `--thing FEA-1` to narrow the list to that record.
+- `provost sources --id SRC-…` returns the saved reading, links on this line and any guidance shared with this selection. Guidance for a batch split across Products stays private to the organizer. Warnings describe incomplete readings. Use a pipe or a private temporary file to examine long responses.
+- `provost sources --id SRC-… --offset 0` returns up to 2 MiB of original bytes as base64 `data`. Decode each chunk separately. Request the next returned `offset` until it equals `size`. The original can be longer than its reading.
+
+These reads use the token's Product and variation, including direct saves, explicit links and all inputs of applied plans visible at the fork. A proposal by itself grants no access. An agent cannot use this command to list unassigned material, jobs or plans, follow another line, or change the library. The owner download endpoint still requires a signed-in owner. Restoring the Git record alone can leave a citation whose original is unavailable on this machine.
+
+Run packages and tool output can include Source material. Agents can read a Run’s details on their own line and compare activity through `provost runs`. Owners can open Runs on every variation.
+
+### Organizing work
+
+When a new plan includes Features, each Feature has an Outcome in `parent` and can name the Release by its local `release` reference. If a plan omits a Release, Provost creates an undated initial Release from the cited Features. Its citations label this grouping as an inference. Filing reference material alone creates no planned work.
+
+If an earlier version split an upload into pending new Products, the owner can combine the whole batch in an empty, paused Product created from a spec. Run `provost source --action combine --job JOB-… --product PRODUCT_ID` or send the same fields to `POST /api/source`. Optional `text` supplies a unified description. Provost keeps the spec, original files, questions and citations, uses the saved plans and retires a waiting first planning Run. It refuses a repository import, work already underway or an existing plan. No Agent turn is needed.
 
 ## Agent profiles
 
@@ -301,7 +319,7 @@ The owner manages reusable commands in [Agent profiles](../RUNBOOK.md#agent-prof
 
 Use `provost agent default --id PROFILE_ID` or send `{"id":"PROFILE_ID"}` to `POST /api/agent/default`. The saved choice applies to Sources, conversations outside a Product and new Products unless explicitly overridden. Existing Products keep their settings. Use `provost agent default --reset` or `{"reset":true}` to return to the configured program. Choose another default or reset before deleting the selected profile.
 
-The default agent works in the Provost workspace without a Product token when no Product is selected. It may propose a `creation` or a validated `profile` for review. Only saving writes the profile. Source proposals and the standalone `agent draft` command run in temporary directories.
+The default agent works in the Provost workspace without a Product token when no Product is selected. In a Products conversation, a new Product request returns `created_product` with `id`, `name` and `href`. The kernel creates it locally with the system default and work paused. The owner’s message and the generated spec are stored separately. Repository imports return `creation` with `bring: true` for review. On Agent profiles the agent can return a validated `profile`. Only saving writes the profile. Source organization and the standalone `agent draft` command run in temporary directories.
 
 When `frame.home_runs` is true, the signed-in owner can send `{"text":"What can I do?","home":{"scope":"products","queue":true}}` to `POST /api/say`. Use the same idempotency key to retry a lost receipt. The response contains a saved `turn` with a local Run number. Use `scope: "profiles"` with an optional selected `profile` to discuss Agent profiles.
 

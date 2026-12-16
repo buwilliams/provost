@@ -53,14 +53,15 @@ The Contract is the same on both sides: it applies "not just between humans and 
 
 The second line is the direct way, around Provost: a button in the HUD opens your chosen coding agent in the Product's working copy, "so that we can do manual work as needed".
 
-**The Agent package** is everything an agent is handed for its work. In the author's words: "The primary goal of the Agent Package is to transfer three things (situational awareness, user intent, and the current body of work)." Its five parts sit inside those three:
+**The Agent package** is everything an agent is handed for its work. In the author's words, "The primary goal of the Agent Package is to transfer three things (situational awareness, user intent, and the current body of work)."
 
 1. **Situational awareness** comes first. It orients the agent to what it is, what it is part of, and why.
    - **The Opening:** the first words the agent reads. A person is building this Product and has handed its running to Provost. Provost holds what the person intends as a contract, at every level, and hands the work to many agents. The agent sees where its Feature fits among the others. It reports back to Provost, so the person does not have to ask.
    - **The View up:** where the Feature sits: its Outcome and Release, and the other Features being worked beside it.
 2. **User intent.**
-   - **Your words:** what you said that stands at this Feature and above.
-   - **The Documents:** that intent written down at each level, by you or by an agent, and marked which: the Feature's document, and the others named with where to read them.
+   - **Your words** preserve what you said at this Feature and above.
+   - **Sources** give the agent a way back to the original material you shared and the context in which you shared it.
+   - **The Documents** show how you or an agent described the work at each level, who wrote it and where to read more. An agent can reconsider an earlier interpretation by returning to your words and Sources.
 3. **The current body of work.**
    - **The Standing:** where the work stands: open Tasks, earlier passes, what stopped it before, and what keeps going wrong: the errors and findings.
 
@@ -161,7 +162,7 @@ The HUD also shows counts, such as "needs you" and "Features left". They are cou
 ## What the design must respect
 
 - The effort is the problem, not the capability.
-- "Do not build anything that Agents can do."
+- "Do not build anything that Agents can do." See [where judgment belongs](design-process.md#where-judgment-belongs).
 - The HUD holds still: "while an AI can make any HUD, if the HUD changes all the time, it requires too much System 2 thinking for humans to navigate".
 - Collect nothing up front; learn it over time. Less is more. No distinction between experimenting and not.
 - Velocity and Pace stay.

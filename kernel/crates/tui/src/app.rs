@@ -417,7 +417,7 @@ impl App {
             && self.loading.is_none()
             && self.shown.as_ref().is_some_and(|shown| shown.place.path() == chat_owner(scope) && shown.place.q("sources").is_none())
         {
-            self.open_chat(scope, place.thing.as_deref());
+            self.open_chat(scope, place.thing.as_deref(), place.q("review") == Some("import"));
             return;
         }
         self.arrive(place, Nav::Open);
@@ -425,7 +425,7 @@ impl App {
 
     /// Runs live on the frame, over the page that can review their proposals.
     /// Keep an open editor and read a bookmarked Run even outside the latest page.
-    fn open_chat(&mut self, scope: &str, run: Option<&str>) {
+    fn open_chat(&mut self, scope: &str, run: Option<&str>, review_import: bool) {
         self.typing = false;
         let effects = self.talk.press("yours");
         self.run(effects);
@@ -434,6 +434,10 @@ impl App {
             let effects = self.talk.press(&format!("history:{scope}:{run}"));
             self.run(effects);
             self.open_sub(&format!("{SAY}:home:{scope}:{run}"), Kept::Nothing, run);
+            if review_import && scope == "products" && let Some(href) = &mut self.stack.top_mut().href {
+                // Only the bookmarked Run's own response can open its import.
+                href.push_str("?review=import");
+            }
         }
     }
 
@@ -504,6 +508,9 @@ impl App {
         self.held_list = None;
         let mut level = Level::of(&self.stack.top().address, name);
         level.href = self.talk.chat_href(name);
+        if name == "make" && let Some(href) = self.talk.chat_href(&self.stack.top().sub).filter(|href| href.starts_with("/agent-runs/RUN-")) {
+            level.href = Some(format!("{href}?review=import"));
+        }
         level.kept = kept;
         level.name = named.to_owned();
         self.stack.open(level);
@@ -559,6 +566,7 @@ impl App {
 
     /// The page's read came: it is drawn, with the frame it carried, and the way he came moves as the read was for.
     fn settle(&mut self, place: Place, page: Option<Box<dyn Page>>, data: Value, nav: Nav) {
+        let review_import = place.q("review") == Some("import");
         let chat = place.name.chat_scope().map(|scope| (scope, place.thing.clone()));
         let place = if let Some((scope, _)) = &chat {
             self.place = Place::parse(chat_owner(scope));
@@ -634,7 +642,7 @@ impl App {
             // A direct link skipped the draw that normally sets the conversation's context.
             self.stack.top_mut().name = words::name_of(self.place.name).into();
             self.talk.set_context((scope == "profiles").then_some(crate::menu::AgentContext::Profiles(None)));
-            self.open_chat(scope, run.as_deref());
+            self.open_chat(scope, run.as_deref(), review_import);
         }
         self.dirty = true;
     }
@@ -653,7 +661,8 @@ impl App {
                 Effect::Change { tag, name, body } => {
                     // The key is made once for the act, and used again if the same act is pressed again before the kernel answered it.
                     let act = format!("{name} {body}");
-                    let key = self.change_keys.entry(act.clone()).or_insert_with(Client::fresh_key).clone();
+                    let key = Talk::creation_key(&tag)
+                        .unwrap_or_else(|| self.change_keys.entry(act.clone()).or_insert_with(Client::fresh_key).clone());
                     let page = self.shown.as_ref().map_or(0, |shown| shown.id);
                     self.spawn(move |client| Msg::Answer { page, tag, key: Some(act), result: client.change(&name, &body, &key) });
                 }
@@ -850,7 +859,17 @@ impl App {
                     {
                         self.glance = Glance::of(place.at("page"));
                     }
-                    let effects = self.talk.answered(&tag, result);
+                    let succeeded = result.is_ok();
+                    let mut effects = self.talk.answered(&tag, result);
+                    if let Some(run) = tag.strip_prefix("talk:history:products:")
+                        && self.shown.as_ref().is_some_and(|shown| shown.id == page)
+                        && self.stack.top().href == Some(format!("/agent-runs/{run}?review=import"))
+                    {
+                        self.stack.top_mut().href = Some(format!("/agent-runs/{run}"));
+                        if succeeded {
+                            effects.extend(self.talk.import_review(run));
+                        }
+                    }
                     // A home reply remains in the conversation where it was sent. Do not
                     // put a profile or Product proposal over a different page.
                     if tag.starts_with("talk:home:") && self.shown.as_ref().is_none_or(|shown| shown.id != page) {

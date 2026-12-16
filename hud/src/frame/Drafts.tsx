@@ -16,8 +16,14 @@ type Creation = {
   paused: boolean;
 };
 
-/** In memory only. A trip to Agent profiles should not discard a spec or how the owner wants to start. */
-export const Creations = createContext<{ main?: Creation; panel?: Creation } | null>(null);
+/** Keep each import's edits separate from manual creation, including trips to Agent profiles. */
+interface CreationDrafts {
+  main?: Creation;
+  imports: Map<string, Creation>;
+  returnToImport?: string;
+  legacyImports: Map<string, string>;
+}
+export const Creations = createContext<CreationDrafts | null>(null);
 
 /** A drop can open another Product. Keep each unfinished draft with the record it came from. */
 interface SourceDraft {
@@ -91,7 +97,7 @@ export function useDeliveryContext(product: string | null, target?: DestinationD
 
 /** Share the selected profile between the page and its Provost Agent, including while the panel is folded. */
 export function Drafts({ children, address }: { children: ComponentChildren; address?: string }) {
-  const creations = useRef({});
+  const creations = useRef<CreationDrafts>({ imports: new Map(), legacyImports: new Map() });
   const holds = useRef(new Set<symbol>());
   const drafts = useRef(new Map<string, SourceDraft>());
   // During navigation the old frame stays visible. Block files before any of its targets can claim them.

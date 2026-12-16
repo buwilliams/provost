@@ -17,6 +17,8 @@ use library::Category;
 use serde_json::{Value, json};
 use transfers::{Download, Upload};
 
+const NEW_PRODUCT_NOTICE: &str = "New Products start paused. Changes to existing Products wait for your review.";
+
 fn address(place: &Place, tab: &str) -> String {
     if place.name == RouteName::Product {
         return with_query(&place.address, &[("tab", Some("sources".into())), ("sources", Some(tab.to_owned())), ("at", None)]);
@@ -223,6 +225,10 @@ impl Sources {
         if let Some(notice) = &self.notice {
             screen = screen.say(notice);
         }
+        if intake {
+            screen = screen.say(NEW_PRODUCT_NOTICE);
+        }
+        screen = screen.say("Product agents can read the originals filed with their work.");
         if files {
             screen.say("Provost saves files and sends readable content to the default agent to organize. This can use credits.")
         } else {
@@ -347,7 +353,7 @@ impl Sources {
             "report" => {
                 let mut screen = Screen::text("Agent", text_lines(&self.report));
                 if !self.proposed.is_empty() {
-                    screen = screen.with_items(vec![Item::new(format!("Review {} plans", self.proposed.len())).sub("proposals")]);
+                    screen = screen.with_items(vec![Item::new(format!("View {} plans", self.proposed.len())).sub("proposals")]);
                 }
                 screen
             }
@@ -382,7 +388,7 @@ impl Sources {
                     "Choose Product",
                     products.iter().map(|p| Item::new(p.s("name")).sub(format!("attribute:{id}:{}", p.s("id")))).collect(),
                 );
-                if products.is_empty() { screen.say("No Product yet. Organize with Agent to propose one.") } else { screen }
+                if products.is_empty() { screen.say("No Product yet. Organize with Agent to create one paused.") } else { screen }
             }
             "attribute" => {
                 let (source, product) = id.split_once(':')?;
@@ -901,6 +907,33 @@ mod tests {
             let review = sources.screen(&cx, "").unwrap().words();
             assert!(review.contains("Keep these Sources with the Product. No work proposed."));
             assert!(review.contains("Apply plan") && review.contains("Dismiss"));
+        });
+    }
+
+    #[test]
+    fn applied_uploads_go_directly_to_the_product_and_keep_originals_in_scope() {
+        let place = Place::parse("/uploads");
+        let plan = json!({"id":"PLN-1","name":"Reader","product":"reader","line":1,"status":"applied","created_product":true,"ids":["SRC-1"]});
+        let data = json!({"uploads":{"jobs":[
+            {"id":"JOB-1","names":["Brief.txt"],"ids":["SRC-1"],"state":"complete","plans":[plan]},
+            {"id":"JOB-2","names":["Plan.txt"],"ids":["SRC-2"],"state":"ready","plans":[plan,
+                {"id":"PLN-2","name":"Changes","product":"writer","status":"proposed","ids":["SRC-2"]}]}
+        ]},"sources":{"plans":[plan]}});
+        with_context(&place, &data, |cx| {
+            let sources = page();
+            assert!(sources.screen(&cx, "").unwrap().words().contains("Product created · Reader"));
+            for sub in ["upload:JOB-1", "plan:PLN-1", "upload_plans:JOB-2"] {
+                let detail = sources.screen(&cx, sub).unwrap();
+                let words = detail.words();
+                assert!(words.contains("Product created"));
+                assert!(words.contains("Open Product · Reader") && !words.contains("Apply plan") && !words.contains("Review Reader"), "{words}");
+                assert_eq!(crate::menu::draw::items_of(&detail)[0].press.as_ref().unwrap().act,
+                    crate::menu::Act::Go("/p/reader?v=1".into()));
+            }
+            assert!(sources.screen(&cx, "upload_plans:JOB-2").unwrap().words().contains("Review Changes"));
+            let saved = sources.screen(&cx, "upload_sources:JOB-1").unwrap();
+            assert_eq!(crate::menu::draw::items_of(&saved)[0].press.as_ref().unwrap().act,
+                crate::menu::Act::Go("/p/reader?tab=sources&sources=SRC-1&v=1".into()));
         });
     }
 

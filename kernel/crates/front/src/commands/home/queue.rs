@@ -8,7 +8,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 const INTERRUPTED: &str = "Provost stopped during this request. Check for any changes before asking again.";
 
 /// Project only the public request and the reply fields validated by ask().
-fn row(turn: HomeTurn) -> Result<Value, Refusal> {
+fn row(front: &Front, turn: HomeTurn) -> Result<Value, Refusal> {
     let request: Request = serde_json::from_str(&turn.request).map_err(Refusal::internal)?;
     let mut shown = json!({
         "run":format!("RUN-{}",turn.n), "scope":turn.scope, "state":turn.state,
@@ -26,13 +26,40 @@ fn row(turn: HomeTurn) -> Result<Value, Refusal> {
     }
     if let Some(reply) = turn.answer {
         let mut answer: Value = serde_json::from_str(&reply).map_err(Refusal::internal)?;
-        for key in ["message", "profile", "creation"] {
+        // A saved reply from before automatic creation may since have been
+        // used to create a Product. Match its creation receipt, never a title.
+        if turn.scope == "products" && answer["creation"]["bring"] == false
+            && let Some(words) = answer["creation"]["words"].as_str()
+            && let Some(product) = historical_product(front, turn.n, words)?
+        {
+            answer["creation"] = Value::Null;
+            answer["created_product"] = product;
+        }
+        for key in ["message", "profile", "creation", "created_product"] {
             if !answer[key].is_null() {
                 shown[key] = answer[key].take();
             }
         }
     }
     Ok(shown)
+}
+
+fn historical_product(front: &Front, run: i64, words: &str) -> Result<Option<Value>, Refusal> {
+    let key = format!("home-create-RUN-{run}");
+    let products = front.own().products()?;
+    for product in products {
+        let matched = front.read(&product.id, |store| {
+            let copy = store.record().copy();
+            let Some((n, _)) = copy.answer_for(&key)? else { return Ok(false) };
+            Ok(copy.entry(n)?.is_some_and(|entry| entry.command == "make" && entry.who == Caller::Owner.who()
+                && entry.things.iter().any(|thing| thing.kind == provost_model::kind::SAY
+                    && thing.state.get("text").and_then(|text| text.as_str()) == Some(words))))
+        });
+        if matches!(matched, Ok(true)) {
+            return Ok(Some(json!({"id":product.id,"name":product.name,"href":format!("/p/{}",product.id)})));
+        }
+    }
+    Ok(None)
 }
 
 pub(super) fn enqueue(front: &Front, call: &Call, scope: &str, request: &Request, attachment: Option<&str>) -> Result<Value, Refusal> {
@@ -52,7 +79,7 @@ pub(super) fn enqueue(front: &Front, call: &Call, scope: &str, request: &Request
     if turn.scope != scope {
         return Err(Refusal::invalid("home", "This key belongs to another conversation."));
     }
-    Ok(json!({"turn":row(turn)?}))
+    Ok(json!({"turn":row(front, turn)?}))
 }
 
 pub(in crate::commands) fn read(front: &Front, call: &Call, scope: &str, limit: i64) -> Result<Value, Refusal> {
@@ -75,7 +102,7 @@ pub(in crate::commands) fn read(front: &Front, call: &Call, scope: &str, limit: 
             .filter(|n| *n > 0 && run == format!("RUN-{n}"))
             .ok_or_else(|| Refusal::invalid("run", "Choose a Run such as RUN-1."))?;
         let turn = front.own().home_turn(scope, n)?.ok_or_else(|| Refusal::not_found("Agent Run"))?;
-        return Ok(json!({"turns":[row(turn)?],"more":false}));
+        return Ok(json!({"turns":[row(front, turn)?],"more":false}));
     }
     let before = match call.input.get("before") {
         Some(value) => value.as_i64().filter(|n| *n > 0)
@@ -85,7 +112,7 @@ pub(in crate::commands) fn read(front: &Front, call: &Call, scope: &str, limit: 
     let mut page = front.own().home_turns(scope, before, limit + 1)?;
     let more = page.len() > limit as usize;
     page.truncate(limit as usize);
-    let turns = page.into_iter().rev().map(row).collect::<Result<Vec<_>, _>>()?;
+    let turns = page.into_iter().rev().map(|turn| row(front, turn)).collect::<Result<Vec<_>, _>>()?;
     Ok(json!({"turns":turns,"more":more}))
 }
 
@@ -95,6 +122,7 @@ fn failure(reason: &Refusal) -> &str {
     match reason.code {
         Code::RemoteFailed if reason.detail.as_ref().is_some_and(|detail| detail["safe_agent_diagnostic"] == true) => &reason.message,
         Code::NotFound => "The selected Agent profile is no longer available. Choose a saved profile and ask again.",
+        Code::Invalid if reason.detail.as_ref().is_some_and(|d| d["field"] == "creation_name") => &reason.message,
         Code::Invalid => "Provost could not use the Agent profile or the proposed change. Check Agent profiles and try again.",
         Code::RemoteFailed if reason.message.starts_with("Provost stopped") => INTERRUPTED,
         Code::RemoteFailed if reason.message.starts_with("The agent could not give a usable reply") =>
@@ -129,7 +157,7 @@ impl Front {
             let request = serde_json::from_str(&turn.request).map_err(Refusal::internal)?;
             let earlier = self.own().home_context(&turn.scope, turn.n)?;
             let history = earlier.into_iter().map(|(text, message)| Exchange { text, message }).collect();
-            ask(self, &turn.scope, request, attachment, history, Some(&agent?))
+            ask(self, &turn.scope, request, attachment, history, Some(&agent?), format!("home-create-RUN-{}", turn.n))
         }));
         let (answered, reply) = match result {
             Ok(Ok(reply)) => (true, reply),

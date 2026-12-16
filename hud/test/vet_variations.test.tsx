@@ -3,6 +3,8 @@ import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChangeRow, LineDev, Needs as NeedsRead } from "../src/api";
 import { Rail } from "../src/frame/Rail";
+import { TopBar } from "../src/frame/TopBar";
+import { crumbsOf } from "../src/frame/crumbs";
 import { page as changedPage } from "../src/pages/Changed";
 import { needsPage } from "./draw_support";
 import { SeeOnDev, variationWords } from "../src/parts/changes";
@@ -44,7 +46,7 @@ function needs(variations: NeedsRead["vet"]["variations"]): NeedsRead {
 }
 
 describe("yours to confirm: variations ready for him to check", () => {
-  it("lists each one by its thing and letter, linking the side-by-side view, and says so where it is not on DEV", async () => {
+  it("lists each one by its thing and letter, linking to its Variations table, and says so where it is not on DEV", async () => {
     const outA = variation(3, "A", OUT3_THING, "Try keeping the whole shelf offline, not page by page.");
     const productA = variation(2, "A", LANTERN_THING, "Try the reading list as a week planner.", { dev: { ...UP, state: "behind" } });
     const data = needs([
@@ -109,17 +111,23 @@ describe("what changed: the variation named on a change", () => {
     expect(calls[0]!.body).toEqual({ product: "lantern", change: "c-4c1e9a7d2b60" });
   });
 
-  it("names the variation in the navigation bar on a variation's own page of what changed", () => {
-    const view = { ...A_UP, in_view: true };
-    const data = changedRead([], [acted("e-150", "A", "started")], { frame: frame([PRODUCTS, LANTERN], { line: 4, in_view: view }), line: 4 });
-    render(<Changed data={data} route={parse("/p/lantern/changed", "?v=4")} again={() => {}} />, root);
-    // The variation in view is named at the right of the navigation bar, as on every page that has no switch of its own.
-    expect(root.querySelector(".ph")).toBeNull();
-    expect(text("#navbar .lines a.inview")).toEqual(["variation A of FEA-9 ›"]);
-    render(null, root);
-    const ofProduct = variation(2, "A", LANTERN_THING, "Try the reading list as a week planner.", { in_view: true });
-    render(<Changed data={changedRead([], [], { frame: frame([PRODUCTS, LANTERN], { line: 2, in_view: ofProduct }), line: 2 })} route={parse("/p/lantern/changed", "?v=2")} again={() => {}} />, root);
-    expect(text("#navbar .lines a.inview")).toEqual(["variation A of Lantern ›"]);
+  it("links back to the active variation from the Change details breadcrumb", () => {
+    function show(view: typeof A_UP) {
+      const at = frame([PRODUCTS, LANTERN], { line: view.n, in_view: view });
+      const route = parse("/p/lantern/changed", "?v=" + view.n);
+      const data = changedRead([], [], { frame: at, line: view.n });
+      render(<>
+        <TopBar live frame={at} route={route} crumbs={crumbsOf(at, route)} />
+        <Changed data={data} route={route} again={() => {}} />
+      </>, root);
+      expect(root.querySelector("#navbar .lines, .ph")).toBeNull();
+    }
+    show({ ...A_UP, in_view: true });
+    expect(text(".crumbStep > a")).toEqual(["Products", "Lantern", "FEA-9 · A", "Change details"]);
+    expect(root.querySelector('.crumbStep > a[href="/p/lantern/f/FEA-9?v=4"]')).not.toBeNull();
+    show(variation(2, "A", LANTERN_THING, "Try the reading list as a week planner.", { in_view: true }));
+    expect(text(".crumbStep > a")).toEqual(["Products", "Lantern · A", "Change details"]);
+    expect(root.querySelector('.crumbStep > a[href="/p/lantern?v=2"]')).not.toBeNull();
   });
 });
 

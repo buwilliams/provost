@@ -202,7 +202,7 @@ export function Sources({ data, route, again }: PageProps<Place>) {
 
   const actions = library && { library, address, zone: data.frame.zone, run, locked, busy };
   const name = "Sources" + (count ? " (" + count + ")" : "");
-  const title = composer ? "Add Sources" : id ? "Source" : plan ? "Review proposal" : name;
+  const title = composer ? "Add Sources" : id ? "Source" : proposal?.created_product ? "Product summary" : plan ? "Review proposal" : name;
   const home = product && !document && (view === "here" || view === "plans" || view === "docs");
   const listState = useRef<CollectionState>({});
   const table = { library, address, view, zone: data.frame.zone, locked, selected, toggle, state: view === "here" ? listState.current : undefined };

@@ -1,6 +1,9 @@
 #talk .t-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 #talk .t-h .go{font-size:13px}
 #talk .meta a{text-decoration:underline;text-underline-offset:2px}
+.chatProduct{margin-top:10px}
+#talk .chatProduct a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.homeRuns .newp textarea.ta{min-height:clamp(160px,30vh,360px)}
 .homeRuns{overflow-wrap:anywhere}
 .homeRuns .chatPreview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .homeRuns article{max-width:80ch}

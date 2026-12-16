@@ -259,6 +259,39 @@ fn agent_profiles_keep_a_separate_chat_and_the_editor_selection_through_history(
 }
 
 #[test]
+fn historical_product_runs_create_paused_once_and_imports_stay_in_review() {
+    let world = support::empty();
+    for (bring, words) in [(false, "Notebook"), (true, "Import my repository")] {
+        world.his_ok("/api/say", serde_json::json!({"text":words, "home":{"scope":"products", "queue":true}}));
+        let own = world.front.own();
+        let (turn, _) = own.claim_home_turn(100, None).unwrap().unwrap();
+        let answer = serde_json::json!({"message":"Ready", "creation":{"words":words,"bring":bring}});
+        own.finish_home_turn(turn.n, true, &answer.to_string(), 101).unwrap();
+    }
+
+    let mut walk = world.walk();
+    let review = "/agent-runs/RUN-2?review=import";
+    walk.go(review).holds().sees("Its words · Import my repository").sees("Bring it in");
+    assert_eq!(walk.app.address(), review);
+    walk.keys("<").holds().sees("Review import");
+    assert_eq!(walk.app.address(), "/agent-runs/RUN-2");
+    walk.open_item("Review import").holds().sees("Bring it in");
+    assert_eq!(walk.app.address(), review);
+    walk.keys("<<<").go("/agent-runs/RUN-1?review=import").holds().sees("Create paused").sees_no("Bring it in");
+    assert_eq!(world.read("/api/place")["page"]["products"], serde_json::json!([]));
+    walk.open_item("Create paused").holds().sees("Open Product").sees_no("Agent profile");
+    let products = world.read("/api/place")["page"]["products"].clone();
+    assert_eq!(products.as_array().unwrap().len(), 1);
+    assert_eq!(products[0]["banner"]["product"]["paused"], true);
+    drop(walk);
+
+    let mut next = world.phone();
+    next.go("/agent-runs/RUN-1").holds().sees("Open Product").sees_no("Create paused");
+    next.open_item("Open Product");
+    assert_eq!(next.app.address(), products[0]["href"].as_str().unwrap());
+}
+
+#[test]
 fn direct_chat_run_links_open_in_the_right_conversation_even_outside_the_latest_page() {
     let world = support::lantern();
     for n in 1..=32 {

@@ -48,7 +48,7 @@ describe("Source type filter", () => {
     expect(sections.map(group => group.label)).toEqual(groups);
     expect(sections.map(group => Array.from(group.querySelectorAll("option"), item => item.value))).toEqual([
       ["Note or prompt", "Text file", "Document", "Link", "Image", "Audio", "Video", "File"],
-      ["Product spec", "Product document", "Outcome document", "Feature document", "Release document"],
+      ["Product spec", "Product document", "Outcome document", "Feature document", "Release document", "Product summary"],
       ["Proposal"],
     ]);
     expect(option("Video")).toMatchObject({ textContent: "Video (0)", disabled: true });
@@ -64,7 +64,7 @@ describe("Source type filter", () => {
     expect(Array.from(select("Category").options, item => item.value)).toEqual(["", ...groups]);
     expect(option("").disabled).toBe(false);
     const types = Array.from(select().querySelectorAll("optgroup option"));
-    expect(types).toHaveLength(14);
+    expect(types).toHaveLength(15);
     for (const type of types) expect(type).toMatchObject({ disabled: true, textContent: expect.stringMatching(/\(0\)$/) });
     await filter("Category", "Originals");
     expect(root.querySelector(".finders button")?.textContent).toBe("Clear");

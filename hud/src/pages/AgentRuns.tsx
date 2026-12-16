@@ -2,15 +2,37 @@ import { useContext, useEffect, useState } from "preact/hooks";
 import { read, type PlaceAt } from "../api";
 import { secondOf, stampOf } from "../format";
 import { HomeRuns, active, runStates, type History, type HomeRun } from "../frame/HomeRuns";
-import type { Scope } from "../frame/HomeConversation";
+import { ProductAction, type Scope } from "../frame/HomeConversation";
+import { Creations } from "../frame/Drafts";
 import type { PageDef, PageProps } from "../frame/page";
+import { BringIn } from "../parts/bring";
 import { Collection } from "../parts/Collection";
-import { agentRunsHref } from "../router";
+import { agentRunsHref, go, importReview, importReviewHref } from "../router";
 
 type Portfolio = PlaceAt<"products">;
 
+function ReviewImport({ id, turn, page }: { id: string; turn?: HomeRun; page: PageProps<Portfolio> }) {
+  const drafts = useContext(Creations);
+  const actions = useContext(HomeRuns)?.creations;
+  const product = turn?.created_product ?? actions?.results[id]?.product;
+  const back = turn ? agentRunsHref("products", id) : "/";
+  const words = turn
+    ? turn.state === "answered" && turn.creation?.bring && turn.creation.words
+    : drafts?.legacyImports.get(id);
+  if (product) return <a class="btn" href={product.href}>Open Product</a>;
+  if (!words) return <p>
+    {turn ? "This Run has no import to review." : "This import was available only in the original tab. Ask the Agent to prepare it again."}{" "}
+    <a href={back}>{turn ? "Back to conversation" : "Back to Products"}</a>
+  </p>;
+  return <BringIn review={{ address: importReviewHref(id), words }} profiles={page.data.page.profiles}
+    again={page.again} close={() => go(back)} made={(made, paused) => {
+      actions?.created(id, made.product);
+      go(made.product.href + (paused || made.restored || made.bring === null ? "" : "/brought"));
+    }} />;
+}
+
 /** A bookmarked Run may be older than the history loaded into the sidebar. */
-function Detail({ scope, id, zone, recent }: { scope: Scope; id: string; zone: string; recent?: HomeRun }) {
+function Detail({ scope, id, page, recent }: { scope: Scope; id: string; page: PageProps<Portfolio>; recent?: HomeRun }) {
   const [detail, setDetail] = useState<HomeRun>();
   const [failure, setFailure] = useState("");
   const [attempt, retry] = useState(0);
@@ -36,6 +58,8 @@ function Detail({ scope, id, zone, recent }: { scope: Scope; id: string; zone: s
   }, [scope, id, !!recent, attempt]);
 
   const turn = recent ?? detail;
+  const zone = page.data.frame.zone;
+  if (turn && importReview(page.route)) return <ReviewImport id={id} turn={turn} page={page} />;
   const time = (ms: number) => stampOf(ms, zone).split(" ")[0] + " " + secondOf(ms, zone);
   return <>
     {!recent && failure && <p role="alert" class="err">{failure} <button class="go" onClick={() => retry(attempt + 1)}>Retry</button></p>}
@@ -50,20 +74,24 @@ function Detail({ scope, id, zone, recent }: { scope: Scope; id: string; zone: s
       </dl>
       <h2>You</h2><p>{turn.text}</p>
       {turn.message && <><h2>{turn.state === "failed" ? "What went wrong" : "Provost Agent"}</h2><p>{turn.message}</p></>}
+      {scope === "products" && <ProductAction turn={turn} />}
     </article> : !failure && <p>Reading…</p>}
   </>;
 }
 
-function View({ data, route }: PageProps<Portfolio>) {
+function View(page: PageProps<Portfolio>) {
+  const { data, route } = page;
   const history = useContext(HomeRuns);
   const scope = route.name === "profile-runs" ? "profiles" : "products";
   const zone = data.frame.zone;
   const id = route.thing;
+  const review = importReview(route);
   return <div class="homeRuns">
-    <div class="overviewHead"><h1>{id ? "Conversation" : "Agent Runs"}</h1></div>
-    {!data.frame.home_runs || !history ? <p>Update the Provost server to save and reopen Agent Runs.</p>
+    <div class="overviewHead"><h1>{review ? "Review import" : id ? "Conversation" : "Agent Runs"}</h1></div>
+    {review && !id ? <ReviewImport key={review} id={review} page={page} />
+      : !data.frame.home_runs || !history ? <p>Update the Provost server to save and reopen Agent Runs.</p>
       : history.loading ? <p>Reading…</p>
-      : id ? <Detail key={scope + id} scope={scope} id={id} zone={zone} recent={history.turns.find(turn => turn.run === id)} />
+      : id ? <Detail key={scope + id} scope={scope} id={id} page={page} recent={history.turns.find(turn => turn.run === id)} />
       : <>
         {history.error}
         <Collection name="Agent Runs" rows={history.turns} newest state={history.table}

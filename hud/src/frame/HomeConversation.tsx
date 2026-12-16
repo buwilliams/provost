@@ -1,16 +1,19 @@
-import { useState } from "preact/hooks";
-import type { AgentProfile } from "../api";
+import { useContext, useState } from "preact/hooks";
+import type { AgentProfile, Made } from "../api";
 import { change } from "../api";
-import { RunStatus, type HomeRun } from "./HomeRuns";
+import { importReviewHref } from "../router";
+import { Creations } from "./Drafts";
+import { HomeRuns, RunStatus, type HomeRun } from "./HomeRuns";
 
 export type Scope = "products" | "profiles";
 export type Profile = Pick<AgentProfile, "name" | "command"> & { id?: string };
 type Creation = { words: string; bring: boolean };
-export type Answer = { message: string; profile?: Profile; creation?: Creation };
-type Turn = { text: string; message: string; file?: string; creation?: Creation; profile?: boolean };
+export type Answer = { message: string; profile?: Profile; creation?: Creation; created_product?: Made["product"] };
+type Turn = Omit<Answer, "profile"> & { local: string; text: string; file?: string; profile?: boolean };
 
 /** Older kernels accept only synchronous requests and the recent exchanges from this tab. */
 export function useLegacyConversation(scope: Scope | null) {
+  const drafts = useContext(Creations);
   const [history, setHistory] = useState<Record<Scope, Turn[]>>({ profiles: [], products: [] });
   const [pending, setPending] = useState<{ scope: Scope; text: string } | null>(null);
   const turns = scope ? history[scope] : [];
@@ -23,7 +26,9 @@ export function useLegacyConversation(scope: Scope | null) {
         home: { scope, profile: profile ?? undefined, history: turns.slice(-10).map(({ text, message }) => ({ text, message })) },
         file_name: file?.name, file_text: file?.text,
       });
-      const turn: Turn = { text, message: answer.message, file: file?.name, creation: answer.creation, profile: !!answer.profile };
+      const local = crypto.randomUUID();
+      if (scope === "products" && answer.creation?.bring) drafts?.legacyImports.set(local, answer.creation.words);
+      const turn: Turn = { ...answer, local, text, file: file?.name, profile: !!answer.profile };
       setHistory((old) => ({ ...old, [scope]: [...old[scope], turn] }));
       return answer.profile;
     } finally {
@@ -33,9 +38,27 @@ export function useLegacyConversation(scope: Scope | null) {
   return { send, turns, pending: pending?.scope === scope ? pending.text : null };
 }
 
-export function HomeConversation({ scope, turns, pending, review, reviewProfile }: {
+export function ProductAction({ turn }: { turn: Turn | HomeRun }) {
+  const actions = useContext(HomeRuns)?.creations;
+  if ("run" in turn && (turn.state !== "answered" || turn.scope !== "products")) return null;
+  const id = "run" in turn ? turn.run : turn.local;
+  const result = actions?.results[id];
+  const product = turn.created_product ?? result?.product;
+  const creation = turn.creation;
+  if (!product && !creation) return null;
+  return <div class="chatProduct">
+    {product ? <a class="btn sm" href={product.href} title={product.name}>Open Product</a>
+      : creation!.bring ? <a class="btn sm" href={importReviewHref(id)}>Review import</a>
+      : <button class="btn sm" type="button" disabled={result?.busy} onClick={() => void actions?.createPaused(id, creation!.words)}>
+        {result?.busy ? "Creating…" : "Create paused"}
+      </button>}
+    {result?.error && !product && <p role="alert" class="err">{result.error}</p>}
+  </div>;
+}
+
+export function HomeConversation({ scope, turns, pending, reviewProfile }: {
   scope: Scope; turns: (Turn | HomeRun)[]; pending: string | null;
-  review: (creation: Creation) => void; reviewProfile?: (profile?: Profile, selection?: Profile) => void;
+  reviewProfile?: (profile?: Profile, selection?: Profile) => void;
 }) {
   return (
     <>
@@ -56,13 +79,9 @@ export function HomeConversation({ scope, turns, pending, review, reviewProfile 
               <b>Provost</b>
               {"run" in turn && <> · <span role="status"><RunStatus turn={turn} /></span></>}
             </div>
-            {turn.message && <div class={"run" in turn && turn.state === "failed" ? "pvb wait failed" : "pvb"}>
-              <div class="said">{turn.message}</div>
-              {scope === "products" && turn.creation && (
-                <button type="button" class="btn sm" disabled={!!pending} onClick={() => review(turn.creation!)}>
-                  {turn.creation.bring ? "Review import" : "Review new Product"}
-                </button>
-              )}
+            {(turn.message || turn.created_product || turn.creation) && <div class={"run" in turn && turn.state === "failed" ? "pvb wait failed" : "pvb"}>
+              {turn.message && <div class="said">{turn.message}</div>}
+              {scope === "products" && <ProductAction turn={turn} />}
               {turn.profile && reviewProfile && ("run" in turn || index === turns.length - 1) && (
                 <button type="button" class="btn sm" onClick={() => {
                   if ("run" in turn && turn.profile) {

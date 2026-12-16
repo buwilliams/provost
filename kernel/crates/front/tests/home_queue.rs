@@ -31,7 +31,11 @@ impl RunnerPort for Agent {
                 resume.lock().unwrap().recv_timeout(std::time::Duration::from_secs(10)).unwrap();
             }
             "edit" => return Ok(json!({"message":"Review it","profile":{"name":"Quick","command":"codex --model tidy"}}).to_string()),
-            "plan" => return Ok(json!({"message":"Review it","creation":{"words":"A notebook","bring":false}}).to_string()),
+            "plan" => return Ok(json!({"message":"Review it","creation":{
+                "name":"Notebook", "words":"A notebook for field observations", "bring":false,
+                "paused":false,"agent_profile":"missing","remote":"/ignored"
+            }}).to_string()),
+            "import" => return Ok(json!({"message":"Import it","creation":{"words":"Bring in /no-such-repo","bring":true}}).to_string()),
             "panic" => panic!("private diagnostic"),
             "error" => return Err(Refusal::new(Code::RemoteFailed, "private diagnostic")),
             "limited" => return Err(Refusal::new(Code::RemoteFailed, "HTTP 429. Please try again later.")
@@ -62,7 +66,7 @@ fn reopen(mut w: World) -> World {
 }
 
 #[test]
-fn installation_runs_survive_restarts_and_retries_without_a_product_or_an_open_client() {
+fn a_product_request_creates_once_paused_with_the_default_and_survives_restarts() {
     let mut w = world();
     let key = w.key();
     let input = json!({"text":"plan","home":{"scope":"products","queue":true,"history":"untrusted"},
@@ -95,11 +99,15 @@ fn installation_runs_survive_restarts_and_retries_without_a_product_or_an_open_c
     assert_eq!(calls[0]["history"], json!([]));
     assert_eq!(calls[1]["selection"], selection);
     assert_eq!(calls[1]["history"], json!([]));
-    assert_eq!(calls[2]["history"], json!([{"text":"plan","message":"Review it"}]));
+    assert_eq!(calls[2]["history"][0]["text"], "plan");
+    assert!(calls[2]["history"][0]["message"].as_str().unwrap().contains("Created Notebook"));
+    assert_eq!(calls[2]["products"], json!([{"id":"notebook","name":"Notebook"}]));
     drop(calls);
     w = reopen(w);
     let plan = detail(&w, "products", "RUN-1");
-    assert_eq!(plan["creation"], json!({"words":"A notebook","bring":false}));
+    assert_eq!(plan["created_product"], json!({"id":"notebook","name":"Notebook","href":"/p/notebook"}));
+    assert!(plan.get("creation").is_none());
+    assert!(plan["message"].as_str().unwrap().contains("paused"));
     assert_eq!(plan["agent"], "Codex");
     assert_eq!(plan["state"], "answered");
     assert_eq!(plan["started_ms"], T0 + 5);
@@ -110,8 +118,92 @@ fn installation_runs_survive_restarts_and_retries_without_a_product_or_an_open_c
     assert_eq!(profile["selection"], selection);
     assert_eq!(profile["profile"], json!({"id":"codex","name":"Quick","command":"codex --model tidy"}));
     assert_eq!(w.front.own().agent_profile("codex").unwrap().unwrap().command, "codex");
-    assert!(w.front.product_ids().is_empty());
+    assert_eq!(w.front.product_ids(), ["notebook"]);
+    let configured = w.owner("configure", json!({"product":"notebook"})).unwrap();
+    assert_eq!(configured["agent_profile"], "codex");
+    assert!(configured["product"]["remote"].is_null());
+    assert_eq!(configured["frame"]["banner"]["product"]["paused"], true);
+    let original = w.owner("conversation", json!({"product":"notebook"})).unwrap();
+    assert_eq!(original["says"][0]["text"], "plan");
+    let spec = w.owner("spec read", json!({"product":"notebook","name":"spec.md"})).unwrap();
+    assert_eq!(spec["text"], "A notebook for field observations");
     assert_eq!(w.front.active_home_turns().unwrap(), 0);
+}
+
+#[test]
+fn planning_uses_the_latest_spec_and_distinguishes_it_from_the_original_request() {
+    for edited in [false, true] {
+        let w = world();
+        w.front.set_runner(Arc::new(Agent::default()));
+        w.owner("say", request("plan")).unwrap();
+        assert!(w.front.perform_home_turn().unwrap());
+        if edited {
+            w.owner("spec write", json!({"product":"notebook","name":"spec.md","revision":1,
+                "text":"A notebook for cooking recipes"})).unwrap();
+        }
+        w.owner("resume", json!({"product":"notebook"})).unwrap();
+        let run = w.by(&Caller::Kernel, "run start", json!({"product":"notebook","kind":"formalize"})).unwrap();
+        let package = w.front.package_for("notebook", run["id"].as_str().unwrap(), false).unwrap().text;
+        assert!(package.contains("### His words (SAY-1)") && package.contains("\nplan\n"));
+        assert!(package.contains("### Current specification"));
+        assert_eq!(package.contains("A notebook for field observations"), !edited);
+        assert_eq!(package.contains("A notebook for cooking recipes"), edited);
+        assert_eq!(package.contains("written by an agent"), !edited);
+    }
+}
+
+#[test]
+fn imports_wait_for_the_owner_and_a_collision_never_changes_the_existing_product() {
+    let w = world();
+    w.front.set_runner(Arc::new(Agent::default()));
+    w.owner("say", request("import")).unwrap();
+    assert!(w.front.perform_home_turn().unwrap());
+    let import = detail(&w, "products", "RUN-1");
+    assert_eq!(import["creation"]["bring"], true);
+    assert!(import.get("created_product").is_none());
+    assert!(w.front.product_ids().is_empty());
+    let existing = w.product("Notebook");
+    w.owner("say", request("plan")).unwrap();
+    assert!(w.front.perform_home_turn().unwrap());
+    let refused = detail(&w, "products", "RUN-2");
+    assert_eq!(refused["state"], "failed");
+    assert!(refused["message"].as_str().unwrap().contains("different Product name"));
+    assert_eq!(w.front.product_ids(), [existing]);
+    assert_eq!(w.owner("spec read", json!({"product":"notebook"})).unwrap()["docs"], json!([]));
+}
+
+#[test]
+fn an_agent_selected_name_never_overwrites_files_outside_the_product_list() {
+    for work in [false, true] {
+        let w = world();
+        w.front.set_runner(Arc::new(Agent::default()));
+        let home = w.front.home();
+        let folder = if work { home.work().join("notebook") } else { home.repo("notebook") };
+        std::fs::create_dir_all(&folder).unwrap();
+        let keep = folder.join("keep");
+        std::fs::write(&keep, "original").unwrap();
+        w.owner("say", request("plan")).unwrap();
+        assert!(w.front.perform_home_turn().unwrap());
+        assert_eq!(detail(&w, "products", "RUN-1")["state"], "failed");
+        assert!(w.front.product_ids().is_empty());
+        assert_eq!(std::fs::read_to_string(&keep).unwrap(), "original");
+    }
+}
+
+#[test]
+fn an_older_creation_offer_links_to_its_receipt_after_restart_without_replaying_the_chat() {
+    let mut w = world();
+    w.owner("say", request("a reading app")).unwrap();
+    w.front.own().claim_home_turn(T0, None).unwrap().unwrap();
+    let answer = json!({"message":"Review it","creation":{"words":"Library for readers","bring":false}});
+    w.front.own().finish_home_turn(1, true, &answer.to_string(), T0).unwrap();
+    assert_eq!(detail(&w, "products", "RUN-1")["creation"], answer["creation"]);
+    let made = w.front.call(&Caller::Owner, "make", json!({"kind":"product","name":"Books",
+        "words":"Library for readers","paused":true}), Some("home-create-RUN-1".into()), None).unwrap();
+    w = reopen(w);
+    let turn = detail(&w, "products", "RUN-1");
+    assert_eq!(turn["created_product"], made["product"]);
+    assert!(turn.get("creation").is_none());
 }
 
 #[test]

@@ -5,21 +5,20 @@
 
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LineChosen, LineRow, MainBack, MainChosen } from "../src/api";
+import type { LineChosen, MainBack, MainChosen } from "../src/api";
 import { page } from "../src/pages/Variations";
 import { OFFERED, Say, offerDoes } from "../src/parts/says";
 import { current, parse } from "../src/router";
-import { Variations } from "./draw_support";
+import { variationRow } from "./draw_support";
 import { frame, LANTERN, OUT2, PRODUCTS, REL2 } from "./frame_made_up";
 import { FEA9_THING, LANTERN_THING, variation } from "./lines_made_up";
 import { kernelOf, reply, say, until } from "./speak_made_up";
 import type { Called } from "./speak_made_up";
-import { FEA9_COMPARE, FEA9_CRUMB, FEA9_PAGE, column, devOf, feaA, feaB, feaBase, featureCompare, featureStanding, mainPreview, productCompare } from "./variations_made_up";
+import { FEA9_COMPARE, FEA9_CRUMB, column, devOf, feaA, feaB, feaBase, featureCompare, featureStanding, mainPreview, productCompare } from "./variations_made_up";
 
 let root: HTMLElement;
 let again = 0;
 beforeEach(() => {
-
   root = document.createElement("div");
   document.body.appendChild(root);
   again = 0;
@@ -43,13 +42,16 @@ function compare(columns = featureCompare()): void {
   render(<page.View data={columns} route={parse("/p/lantern/variations", "?of=FEA-9")} again={() => again++} />, root);
 }
 
-describe("choosing a variation of a Feature, in its column", () => {
+const actions = (n: number) => variationRow(root, n).querySelector('td[data-name="Actions"]')!;
+const choose = (n: number) => actions(n).querySelector<HTMLButtonElement>("button.choose")!.click();
+
+describe("choosing a variation of a Feature in its own row", () => {
   const chosen: MainChosen = { change: 160, line: feaA({ chosen: CHOSEN }), level: "feature", at_once: false, set_aside: [B_NAMED], came_off_dev: [], task: { id: "TSK-31", href: "/p/lantern/t/TSK-31" } };
 
   it("where it takes a line off DEV: shows what it would do first, and posts nothing more until the second press", async () => {
     const calls = kernelOf({ "POST /api/main": (call) => (call.body!.preview === true ? mainPreview(feaA(), { sets_aside: [B_NAMED], comes_off_dev: [B_NAMED] }) : chosen) });
     compare();
-    root.querySelector<HTMLButtonElement>(".cmp button.choose")!.click();
+    choose(4);
     await until("the preview is drawn", () => root.querySelector(".vdp.chs") !== null);
     expect(posts(calls)).toEqual([{ product: "lantern", variation: 4, preview: true }]);
     expect(text(".vdp.chs > b")).toEqual(["Choose variation A of FEA-9"]);
@@ -67,7 +69,7 @@ describe("choosing a variation of a Feature, in its column", () => {
     await until("it is closed", () => root.querySelector(".vdp.chs") === null);
     expect(calls.length).toBe(1);
 
-    root.querySelector<HTMLButtonElement>(".cmp button.choose")!.click();
+    choose(4);
     await until("the preview is drawn again", () => root.querySelector(".vdp.chs") !== null);
     root.querySelector<HTMLButtonElement>(".vdp.chs .dochoose")!.click();
     await until("it is read again", () => again === 1);
@@ -81,7 +83,7 @@ describe("choosing a variation of a Feature, in its column", () => {
     const calls = kernelOf({ "POST /api/main": (call) => (call.body!.preview === true ? mainPreview(feaA()) : call.body!.back === true ? back : chosen) });
     compare();
     // Nothing comes off DEV and nothing is left out: it is chosen at the one press, with no second question.
-    root.querySelector<HTMLButtonElement>(".cmp button.choose")!.click();
+    choose(4);
     await until("it says what happened", () => root.querySelector(".vsay .undo") !== null);
     expect(root.querySelector(".vdp.chs")).toBeNull();
     expect(posts(calls)).toEqual([{ product: "lantern", variation: 4, preview: true }, { product: "lantern", variation: 4 }]);
@@ -94,29 +96,32 @@ describe("choosing a variation of a Feature, in its column", () => {
   it("shows a refusal of the preview or of the choice in the kernel's plain words", async () => {
     kernelOf({ "POST /api/main": () => ({ status: 400, body: { error: { code: "invalid", message: "Variation B is chosen already. Undo that first.", detail: { field: "variation", reason: "another_chosen", line: 5 } } } }) });
     compare();
-    root.querySelector<HTMLButtonElement>(".cmp button.choose")!.click();
+    choose(4);
     await until("the refusal is shown", () => root.querySelector(".chp .err") !== null);
     expect(text(".chp .err")).toEqual(["Variation B is chosen already. Undo that first."]);
     expect(root.querySelector(".vdp.chs")).toBeNull();
   });
 
-  it("draws the chosen states in the column: not yet landed with its Task and Undo, could not be landed with why", () => {
+  it("shows the state of each choice in its row, not yet landed with its Task and Undo, could not be landed with why", () => {
     const a = feaA({ chosen: CHOSEN });
     compare(featureCompare([column(feaBase(), featureStanding()), column(a, featureStanding(), { can_undo: true })]));
-    expect(text('.cmp tr[data-row="Choose"] td')).toEqual(["Choose", "The main line", "Chosen, not yet landed · TSK-31Undo"]);
-    expect(root.querySelector(".cmp button.choose")).toBeNull();
+    expect(clean(variationRow(root, 4).querySelector(".chosen")?.textContent)).toBe("Chosen, not yet landed · TSK-31");
+    expect(variationRow(root, 4).querySelector(".chosen a")?.getAttribute("href")).toBe("/p/lantern/t/TSK-31");
+    expect(actions(4).querySelector(".undo")).not.toBeNull();
+    expect(root.querySelector("button.choose")).toBeNull();
     render(null, root);
 
     const parked = feaA({ chosen: { ...CHOSEN, state: "could_not", reason: "cannot be joined: both changed the list's heading" } });
     compare(featureCompare([column(feaBase(), featureStanding()), column(parked, featureStanding(), { can_undo: true })]));
-    expect(text('.cmp tr[data-row="Choose"] td')[2]).toBe("Chosen, could not be landed: cannot be joined: both changed the list's heading · TSK-31 · it needs you ›Undo");
-    expect(hrefs('.cmp tr[data-row="Choose"] a.toask')).toEqual(["/p/lantern/needs"]);
+    expect(clean(variationRow(root, 4).querySelector(".chosen")?.textContent)).toBe("Chosen, could not be landed: cannot be joined: both changed the list's heading · TSK-31 · it needs you ›");
+    expect(variationRow(root, 4).querySelector("a.toask")?.getAttribute("href")).toBe("/p/lantern/needs");
+    expect(actions(4).querySelector(".undo")).not.toBeNull();
     render(null, root);
 
     const undoing = feaA({ n: 6, state: "landed", chosen: { ...CHOSEN, state: "undoing", task: "TSK-40", task_href: "/p/lantern/t/TSK-40" } });
     compare(featureCompare([column(feaBase(), featureStanding()), column(undoing, featureStanding())]));
-    expect(text(".vrow .s")).toEqual(["Landed; agents are undoing the landing · TSK-40 · Building · 0 of 3 Tasks"]);
-    expect(text(".vrow .a")).toEqual([""]);
+    expect(clean(variationRow(root, 6).querySelector(".chosen")?.textContent)).toBe("Landed; agents are undoing the landing · TSK-40");
+    expect(actions(6).querySelector("button")).toBeNull();
   });
 
   it("undoing a landing names the Task that undoes it", async () => {
@@ -124,7 +129,7 @@ describe("choosing a variation of a Feature, in its column", () => {
     const back: MainBack = { change: 170, line: { ...landed, chosen: { ...landed.chosen!, state: "undoing", task: "TSK-40", task_href: "/p/lantern/t/TSK-40" } }, brought_back: [], task: { id: "TSK-40", href: "/p/lantern/t/TSK-40" } };
     const calls = kernelOf({ "POST /api/main": () => back });
     compare(featureCompare([column(feaBase(), featureStanding()), column(landed, featureStanding(), { can_undo: true })]));
-    root.querySelector<HTMLButtonElement>(".vrow .undo")!.click();
+    actions(6).querySelector<HTMLButtonElement>(".undo")!.click();
     await until("it is read again", () => again === 1);
     expect(posts(calls)).toEqual([{ product: "lantern", variation: 6, back: true }]);
     expect(text(".vsay")).toEqual(["You took your choice back. What the choice took off DEV stays off until you put it there again. Agents undo the landing: TSK-40."]);
@@ -141,7 +146,7 @@ describe("choosing a variation of the Product", () => {
     const calls = kernelOf({ "POST /api/main": (call) => (call.body!.preview === true ? mainPreview(A(), { level: "product", at_once: true, landings_not_in_it: 2, sets_aside: [EARLIER, OFF, B_NAMED], comes_off_dev: [OFF], dev: "main_dev_shows_earlier_line" }) : chosen) });
     window.history.replaceState(null, "", "/p/lantern/variations");
     render(<page.View data={productCompare()} route={parse("/p/lantern/variations", "")} again={() => again++} />, root);
-    root.querySelector<HTMLButtonElement>(".cmp button.choose")!.click();
+    choose(2);
     await until("the preview is drawn", () => root.querySelector(".vdp.chs") !== null);
     expect(text(".vdp.chs > b")).toEqual(["Choose variation A of Lantern"]);
     expect(text(".vdp.chs .does")).toEqual(["It becomes the main line of Lantern at once. Nothing is merged."]);
@@ -163,7 +168,7 @@ describe("choosing a variation of the Product", () => {
       kernelOf({ "POST /api/main": () => mainPreview(A(), { level: "product", at_once: true, landings_not_in_it: 1, dev }) });
       window.history.replaceState(null, "", "/p/lantern/variations");
       render(<page.View data={productCompare()} route={parse("/p/lantern/variations", "")} again={() => {}} />, root);
-      root.querySelector<HTMLButtonElement>(".cmp button.choose")!.click();
+      choose(2);
       await until("the preview is drawn", () => root.querySelector(".vdp.chs") !== null);
       expect(text(".vdp.chs .ondev")).toEqual([words]);
       expect(text(".vdp.chs .notin")).toEqual(["1 landing of the main line is not in it."]);
@@ -172,40 +177,36 @@ describe("choosing a variation of the Product", () => {
     }
   });
 
-  it("the base column of a chosen Product line reads 'The main line' with Undo", () => {
+  it("offers Undo on the new main line after a Product choice", () => {
     const data = productCompare();
     data.compare.columns[0]!.can_undo = true;
     window.history.replaceState(null, "", "/p/lantern/variations");
     render(<page.View data={data} route={parse("/p/lantern/variations", "")} again={() => {}} />, root);
-    expect(text('.cmp tr[data-row="Choose"] td')[1]).toBe("The main lineUndo");
+    expect(clean(variationRow(root, 1).querySelector(".op")?.textContent)).toContain("Main line");
+    expect(actions(1).querySelector(".undo")).not.toBeNull();
+    expect(actions(1).querySelector(".choose")).toBeNull();
   });
 });
 
-describe("under the switch, on the thing's own page", () => {
-  function onPage(line: LineRow): void {
-    window.history.replaceState(null, "", FEA9_PAGE + "?v=" + line.n);
-    const inView = { ...line, in_view: true };
-    render(<Variations frame={frame([PRODUCTS, LANTERN, OUT2, REL2, FEA9_CRUMB], { line: line.n, in_view: inView })} lines={[feaBase({ in_view: false }), inView]} of="FEA-9" again={() => again++} />, root);
-  }
-
-  it("'Choose this one' shows the same preview first, and the same words after", async () => {
-    const chosen: MainChosen = { change: 160, line: feaA({ chosen: CHOSEN }), level: "feature", at_once: false, set_aside: [], came_off_dev: [B_NAMED], task: { id: "TSK-31", href: "/p/lantern/t/TSK-31" } };
-    const calls = kernelOf({ "POST /api/main": (call) => (call.body!.preview === true ? mainPreview(feaA(), { comes_off_dev: [B_NAMED] }) : chosen) });
-    onPage(feaA());
-    expect(text(".vin .chh")).toEqual(["Choose this one"]);
-    root.querySelector<HTMLButtonElement>(".vin button.choose")!.click();
-    await until("the preview is drawn", () => root.querySelector(".vin .vdp.chs") !== null);
-    expect(posts(calls)).toEqual([{ product: "lantern", variation: 4, preview: true }]);
-    expect(text(".vdp.chs .offdev")).toEqual(["Comes off DEV: variation B of FEA-9."]);
-    root.querySelector<HTMLButtonElement>(".vdp.chs .dochoose")!.click();
+describe("confirming a choice after changing the order of the table", () => {
+  it("keeps the preview and the resulting choice on the requested variation", async () => {
+    const chosen: MainChosen = { change: 160, line: feaB({ chosen: CHOSEN }), level: "feature", at_once: false, set_aside: [], came_off_dev: [], task: { id: "TSK-31", href: "/p/lantern/t/TSK-31" } };
+    const other = { n: 4, letter: "A", of: FEA9_THING };
+    const calls = kernelOf({ "POST /api/main": (call) => call.body!.preview ? mainPreview(feaB(), { comes_off_dev: [other] }) : { ...chosen, came_off_dev: [other] } });
+    compare();
+    choose(5);
+    await until("B's preview", () => !!actions(5).querySelector(".vdp.chs"));
+    expect(posts(calls)).toEqual([{ product: "lantern", variation: 5, preview: true }]);
+    const first = root.querySelector("tbody tr [data-line]")?.getAttribute("data-line");
+    root.querySelector<HTMLButtonElement>("thead th:first-child button")!.click();
+    await until("the order changes", () => root.querySelector("tbody tr [data-line]")?.getAttribute("data-line") !== first);
+    expect(actions(4).querySelector(".vdp.chs")).toBeNull();
+    expect(clean(actions(5).querySelector(".offdev")?.textContent)).toContain("variation A of FEA-9");
+    actions(5).querySelector<HTMLButtonElement>(".dochoose")!.click();
     await until("it is read again", () => again === 1);
-    expect(text(".vsay")).toEqual(["You chose variation A of FEA-9. Chosen, not yet landed. Agents join it with what the line did since, about one loop, and the result comes to you to confirm. The landing is TSK-31. Taken off DEV: variation B of FEA-9. Undo"]);
-  });
-
-  it("a chosen one reads 'Chosen, not yet landed' with Undo, and is not offered again", () => {
-    onPage(feaA({ chosen: CHOSEN }));
-    expect(text(".vin .chh")).toEqual(["Chosen, not yet landed · TSK-31Undo"]);
-    expect(root.querySelector(".vin button.choose")).toBeNull();
+    expect(posts(calls).at(-1)).toEqual({ product: "lantern", variation: 5 });
+    expect(text(".vsay")[0]).toContain("You chose variation B of FEA-9.");
+    expect(text(".vsay")[0]).toContain("Taken off DEV: variation A of FEA-9.");
   });
 });
 
@@ -218,7 +219,7 @@ describe("an offer of a DEV in a reply of Provost", () => {
     expect(offerDoes({ label: "x", command: "dev", input: { product: "lantern", variation: 4 }, spends: true })).toBe("opens the prices; nothing is deployed until you press there");
   });
 
-  it("is a button that goes to the variation's page with the confirm open, and posts nothing", async () => {
+  it("opens the variation’s DEV confirmation in the Variations table and posts nothing", async () => {
     acts.press.mockClear();
     const a = { ...feaA({ dev: devOf("not_on_dev") }), in_view: true };
     const calls = kernelOf({ "GET /api/place": () => ({ frame: frame([PRODUCTS, LANTERN, OUT2, REL2, FEA9_CRUMB], { line: 4, in_view: a }), stop: "feature", page: {} }) });
@@ -228,7 +229,7 @@ describe("an offer of a DEV in a reply of Provost", () => {
     expect(text(".offer span")).toEqual(["yours alone · it opens the prices; nothing is deployed until you press there"]);
     root.querySelector<HTMLButtonElement>(".offer button")!.click();
     await until("he is at the confirm", () => current().put === 4);
-    expect(current().address).toBe("/p/lantern/f/FEA-9?v=4&put=4");
+    expect(current()).toMatchObject({ name: "variations", product: "lantern", thing: "FEA-9", line: 4, put: 4 });
     expect(calls.map((c) => c.method + " " + c.path)).toEqual(["GET /api/place"]);
     expect(Object.fromEntries(calls[0]!.query)).toEqual({ product: "lantern", line: "4" });
     expect(acts.press).not.toHaveBeenCalled();

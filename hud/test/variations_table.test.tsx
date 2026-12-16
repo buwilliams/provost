@@ -1,19 +1,15 @@
-// The variations of one thing, side by side: a column for each line and the same rows in the same order for every
-// column, at the three levels; a column with no figures yet; what is kept under the table, with the way back and
-// the explicit delete. Made-up data only.
-
+// One Variations table per level. Line actions must stay with their row through sorting and filtering.
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { factOf, titles } from "./open_support";
+import { variationRow } from "./draw_support";
 import { FIGURE_ROWS, page } from "../src/pages/Variations";
 import { parse } from "../src/router";
 import { kernelOf, until } from "./speak_made_up";
-import { FEA9_COMPARE, column, feaA, feaB, feaBase, featureCompare, featureStanding, outcomeCompare, productCompare } from "./variations_made_up";
+import { FEA9_COMPARE, FEA9_PAGE, column, devPreview, feaA, feaB, feaBase, featureCompare, featureStanding, outcomeCompare, productCompare } from "./variations_made_up";
 import type { Compared } from "../src/api";
 
 let root: HTMLElement;
 beforeEach(() => {
-
   root = document.createElement("div");
   document.body.appendChild(root);
 });
@@ -27,7 +23,21 @@ afterEach(() => {
 const clean = (value: string | null | undefined) => (value ?? "").replace(/\s+/g, " ").trim();
 const text = (selector: string) => [...root.querySelectorAll(selector)].map((e) => clean(e.textContent));
 const hrefs = (selector: string) => [...root.querySelectorAll(selector)].map((e) => e.getAttribute("href"));
-const rowOf = (label: string) => [...root.querySelectorAll('.cmp tr[data-row="' + label + '"] td')].map((e) => clean(e.textContent));
+const lineIds = () => [...root.querySelectorAll("tbody tr a.op")].map(link => Number(link.getAttribute("data-line")));
+const cell = (n: number, name: string) => variationRow(root, n).querySelector<HTMLTableCellElement>('td[data-name="' + name + '"]')!;
+const actions = (n: number) => cell(n, "Actions");
+const words = (n: number, name: string) => clean(cell(n, name).textContent);
+function figures(n: number, level: keyof typeof FIGURE_ROWS, expected: [string, string?][]) {
+  const items = [...cell(n, "Progress").querySelectorAll("[data-figure]")];
+  expect(items.map(item => item.getAttribute("data-figure"))).toEqual(FIGURE_ROWS[level]);
+  expect(items).toHaveLength(expected.length);
+  items.forEach((item, index) => {
+    const [value, detail = ""] = expected[index]!;
+    expect(clean(item.textContent)).toContain(FIGURE_ROWS[level][index]!);
+    expect(clean(item.querySelector("b, .none")?.textContent)).toBe(value);
+    expect(clean(item.querySelector("small")?.textContent)).toBe(detail);
+  });
+}
 
 let again = 0;
 function draw(data: Compared, address: string): void {
@@ -37,7 +47,7 @@ function draw(data: Compared, address: string): void {
   render(<page.View data={data} route={parse(path!, query !== undefined ? "?" + query : "")} again={() => again++} />, root);
 }
 
-describe("the side-by-side view", () => {
+describe("the Variations collection", () => {
   it("reads once, with compare, the thing and the line in view", async () => {
     const calls = kernelOf({ "GET /api/place": () => featureCompare() });
     await page.read(parse("/p/lantern/variations", "?of=FEA-9&v=4"));
@@ -45,92 +55,154 @@ describe("the side-by-side view", () => {
     expect(Object.fromEntries(calls[0]!.query)).toEqual({ product: "lantern", thing: "FEA-9", line: "4", compare: "true" });
   });
 
-  it("a Feature: the contract's rows in order, the same labels for every column", () => {
+  it("shows the main line and every Feature variation in one sortable table", () => {
     draw(featureCompare(), FEA9_COMPARE);
-    expect(titles(root)).toEqual(["Side by side"]);
-    expect(factOf(root, "side-by-side")).toBe("FEA-9 Invite a reader by name · the main line and 2 variations");
-    expect(text(".overviewHead h1")).toEqual(["Compare variations"]);
-    expect([...root.querySelectorAll(".cmp tbody tr:first-child [data-line]")].map(cell => cell.getAttribute("data-line"))).toEqual(["Main line", "A", "B"]);
-    expect(text("p.what")).toEqual(["A chosen one is not landed at once: agents join it with what the line did since, about one loop, and you confirm the result. The others are set aside and kept, off DEV."]);
-    expect(text(".secr .newvar")).toEqual(["+ New variation"]);
-    expect(text(".cmp thead th")).toEqual(["", "Main linein viewOpen FEA-9 ›", "AOpen FEA-9 in A ›", "BOpen FEA-9 in B ›"]);
-    expect(hrefs(".cmp thead a.op")).toEqual(["/p/lantern/f/FEA-9", "/p/lantern/f/FEA-9?v=4", "/p/lantern/f/FEA-9?v=5"]);
-    expect(text(".cmp tbody td.rh")).toEqual(["What it tries", "Tasks", "State", "What differs in the product", "On DEV", "Choose"]);
-    // Every row has a cell for every column.
-    for (const tr of root.querySelectorAll(".cmp tbody tr")) expect(tr.querySelectorAll("td").length).toBe(4);
-    expect(rowOf("What it tries")).toEqual(["What it tries", "The line as it stands.", "“Fold each list to one line”", "“One table for the whole list”"]);
-    expect(rowOf("Tasks")).toEqual(["Tasks", "0 of 3", "1 of 41 of its own", "0 of 41 of its own"]);
-    expect(rowOf("State")).toEqual(["State", "Building1 Task open", "Building", "Building1 Task open"]);
-    expect(rowOf("What differs in the product")).toEqual(["What differs in the product", "–", "3 commits of its ownDocuments: features/FEA-9.mdTSK-8", "Commits of its own: not known yet"]);
-    expect(hrefs('.cmp tr[data-row="What differs in the product"] a')).toEqual(["/p/lantern/t/TSK-8?v=4"]);
-    expect(rowOf("Choose")).toEqual(["Choose", "The main line", "Choose this one", "Choose this one"]);
-    // The column of the line in view is marked, in the head and in every row.
-    expect(root.querySelectorAll(".cmp .iv").length).toBe(7);
-    // B is not on DEV: said once, under the table. A Feature has nothing lower down.
-    expect(text(".fine.offdev")).toEqual(["A variation that is not on DEV can be checked by where it stands; it cannot be looked at."]);
-    expect(root.querySelector(".fine.below")).toBeNull();
+    expect(text("h1")).toEqual(["Variations"]);
+    expect(root.querySelectorAll("table")).toHaveLength(1);
+    expect(text(".collection thead th button").map(label => label.replace(/ [↑↓↕]$/, ""))).toEqual([
+      "Variation", "What it tries", "Status", "Progress", "What differs", "On DEV", "Actions",
+    ]);
+    expect(text(".newvar")).toEqual(["+ New variation"]);
+    expect(lineIds()).toEqual([1, 4, 5]);
+    expect(hrefs("tbody td:first-child a.op")).toEqual([FEA9_PAGE, FEA9_PAGE + "?v=4", FEA9_PAGE + "?v=5"]);
+    expect(text("tbody .op")).toEqual(["Main line", "Variation A", "Variation B"]);
+    expect(clean(variationRow(root, 1).querySelector(".tag")?.textContent)).toBe("in view");
+    expect(words(4, "What it tries")).toContain("Fold each list to one line");
+    expect(words(5, "What it tries")).toContain("One table for the whole list");
+    figures(1, "feature", [["0 of 3"], ["Building", "1 Task open"]]);
+    figures(4, "feature", [["1 of 4", "1 of its own"], ["Building"]]);
+    figures(5, "feature", [["0 of 4", "1 of its own"], ["Building", "1 Task open"]]);
+    expect(words(4, "What differs")).toBe("3 commits of its ownDocuments: features/FEA-9.mdTSK-8");
+    expect(cell(4, "What differs").querySelector("a")?.getAttribute("href")).toBe("/p/lantern/t/TSK-8?v=4");
+    expect(words(5, "What differs")).toBe("Commits of its own: not known yet");
+    expect(actions(1).querySelector(".choose")).toBeNull();
+    for (const n of [4, 5]) expect(actions(n).querySelector(".choose")?.textContent).toBe("Choose this one");
+    expect(text(".what")[0]).toContain("agents merge it with the latest changes for you to confirm");
+    expect(root.querySelector(".below")).toBeNull();
   });
 
-  it("an Outcome: Features done and its acceptance check, and what is lower down", () => {
+  it("marks the selected line and keeps running, waiting, and behind information on the right rows", () => {
+    const active = feaA({ in_view: true, running: 1, behind: { landings: 2, since_ms: Date.UTC(2026, 2, 19, 9) } });
+    const data = featureCompare([
+      column(feaBase({ in_view: false }), featureStanding()),
+      column(active, featureStanding()),
+      column(feaB({ waiting_for_room: true }), featureStanding()),
+    ], { line: 4, in_view: active });
+    draw(data, FEA9_COMPARE + "&v=4");
+    expect(text("tbody .tag")).toEqual(["in view"]);
+    expect(cell(4, "Variation").querySelector(".tag")).not.toBeNull();
+    expect(words(4, "Status")).toContain("1 run at work on it");
+    expect(words(4, "Status")).toContain("The main line has landed 2 changes since this began (03-19).");
+    expect(words(5, "Status")).toContain("the machine is full");
+  });
+
+  it("shows Features done and the acceptance check for each Outcome line", () => {
     draw(outcomeCompare(), "/p/lantern/variations?of=OUT-3");
-    expect(titles(root)).toEqual(["Side by side", "Lower down in OUT-3"]);
-    expect(factOf(root, "below")).toBe("1 also with variations");
-    expect(text(".cmp tbody td.rh")).toEqual(["What it tries", ...FIGURE_ROWS.outcome, "What differs in the product", "On DEV", "Choose"]);
-    expect(rowOf("Features done")).toEqual(["Features done", "0 of 3", "1 of 3"]);
-    expect(rowOf("Acceptance check")).toEqual(["Acceptance check", "None yet", "Failed"]);
-    expect(rowOf("What differs in the product")).toEqual(["What differs in the product", "–", "6 commits of its ownDocuments: outcomes/OUT-3.md"]);
-    expect(text(".fine.below")).toEqual(["Lower down in OUT-3, also with variations: FEA-11 · 1, none on DEV. They belong to the line they were made from: choose another, and they are set aside with it, off DEV."]);
-    expect(hrefs(".fine.below a")).toEqual(["/p/lantern/variations?of=FEA-11"]);
+    expect(lineIds()).toEqual([1, 3]);
+    figures(1, "outcome", [["0 of 3"], ["None yet"]]);
+    figures(3, "outcome", [["1 of 3"], ["Failed"]]);
+    expect(words(3, "What differs")).toBe("6 commits of its ownDocuments: outcomes/OUT-3.md");
+    expect(hrefs(".below a")).toEqual(["/p/lantern/variations?of=FEA-11"]);
   });
 
-  it("a Product: the banner's figures in the banner's words, and 'no figures yet' in a column that has none", () => {
+  it("uses the Product's banner figures and keeps unmeasured progress explicit", () => {
     draw(productCompare(), "/p/lantern/variations");
-    expect(factOf(root, "side-by-side")).toBe("Lantern · the main line and 1 variation");
-    expect(text("p.what")).toEqual(["A chosen one is the main line at once, nothing merged. The others are set aside and kept, off DEV."]);
-    expect(text(".cmp tbody td.rh")).toEqual(["What it tries", "Velocity", "Pace", "Estimate for completion", "What differs in the product", "On DEV", "Choose"]);
-    expect(rowOf("Velocity")).toEqual(["Velocity", "+0.116 ~behind", "no figures yet"]);
-    expect(rowOf("Pace")).toEqual(["Pace", "55 minstandard 60 min", "no figures yet"]);
-    expect(rowOf("Estimate for completion")).toEqual(["Estimate for completion", "03-26 ~due 04-10", "no figures yet"]);
-    expect(rowOf("What differs in the product")).toEqual(["What differs in the product", "–", "Nothing yet."]);
-    expect(text(".fine.below a")).toEqual(["OUT-3 · 1, none on DEV", "FEA-9 · 2, 1 on DEV"]);
+    expect(lineIds()).toEqual([1, 2]);
+    expect(text(".what")[0]).toContain("the main line at once");
+    figures(1, "product", [["+0.116 ~", "behind"], ["55 min", "standard 60 min"], ["03-26 ~", "due 04-10"]]);
+    figures(2, "product", [["no figures yet"], ["no figures yet"], ["no figures yet"]]);
+    expect(words(2, "What differs")).toBe("Nothing yet.");
+    expect(hrefs(".below a")).toEqual(["/p/lantern/variations?of=OUT-3", FEA9_COMPARE]);
   });
 
-  it("with no variation and nothing kept, says so and what a variation is", () => {
+  it("shows longer requests inline and leaves the actions disabled on a read-only Product", async () => {
+    const data = productCompare();
+    data.frame.banner!.record.read_only = true;
+    data.compare.columns[1]!.tries = "Reading lists. ".repeat(15) + "The final instruction.";
+    draw(data, "/p/lantern/variations");
+    expect(words(2, "What it tries")).not.toContain("The final instruction.");
+    cell(2, "What it tries").querySelector("button")!.click();
+    await vi.waitFor(() => expect(words(2, "What it tries")).toContain("The final instruction."));
+    expect(root.querySelector(".newvar, .choose, .undo, .put, .bringback, .delete")).toBeNull();
+  });
+
+  it("opens the right page for a direct DEV confirmation beyond the first 25 rows", async () => {
+    const rows = Array.from({ length: 26 }, (_, i) => column(feaB({ n: 10 + i, letter: String.fromCharCode(65 + i) }), featureStanding()));
+    const last = rows[25]!.line;
+    const data = featureCompare([column(feaBase(), featureStanding()), ...rows]);
+    const calls = kernelOf({ "POST /api/dev": () => devPreview(last) });
+    draw(data, FEA9_COMPARE + "&put=35");
+    await vi.waitFor(() => expect(calls[0]?.body).toEqual({ product: "lantern", variation: 35, preview: true }));
+    await vi.waitFor(() => expect(cell(35, "On DEV").querySelectorAll(".vdp.put label")).toHaveLength(2));
+  });
+
+  it("keeps the main line visible and offers the first variation", async () => {
     draw(featureCompare([column(feaBase(), featureStanding())]), FEA9_COMPARE);
-    expect(text("p.what")).toEqual(["FEA-9 has one line, and no variation yet."]);
-    expect(text(".card .how")).toEqual(["Start one from your words, here or in the Provost Agent. Once there is one, the lines are set side by side on this page: what each tries, where it stands, what differs, and whether it is on DEV."]);
-    expect(root.querySelector(".cmp")).toBeNull();
-    expect(text(".card .q1")).toEqual(["A variation is another line for FEA-9, beside the main line. It has all its own data. It goes on DEV only when you put it there."]);
-  });
-
-  it("'+ New variation' opens the small form in place, for this thing", () => {
-    draw(featureCompare(), FEA9_COMPARE);
-    root.querySelector<HTMLButtonElement>(".secr .newvar")!.click();
-    return until("the form is open", () => root.querySelector("form.newv") !== null).then(() => expect(text("form.newv h3")).toEqual(["A new variation of FEA-9"]));
+    expect(lineIds()).toEqual([1]);
+    expect(hrefs("tbody .op")).toEqual([FEA9_PAGE]);
+    expect(actions(1).querySelector("button")).toBeNull();
+    root.querySelector<HTMLButtonElement>("button.newvar")!.click();
+    await until("the form is open", () => root.querySelector("form.newv") !== null);
+    expect(text("form.newv h3")).toEqual(["A new variation of FEA-9"]);
   });
 });
 
-describe("what is set aside or landed, under the columns", () => {
+describe("live, set aside and landed variations", () => {
   const aside = () => feaB({ state: "set_aside", set_aside_ms: Date.UTC(2026, 2, 21, 9, 0) });
-  const landed = () => feaA({ n: 6, state: "landed", dev: feaB().dev, chosen: { state: "landed", at_ms: Date.UTC(2026, 2, 20, 17, 45), task: null, task_href: null, reason: null, commit: "4c1e9a7" } });
-  const kept = () => featureCompare([column(feaBase(), featureStanding()), column(feaA(), featureStanding()), column(aside(), featureStanding({ tasks_done: 1 })), column(landed(), featureStanding({ status: "done", tasks_done: 2, tasks_total: 2 }), { can_undo: true })]);
+  const landed = () => feaA({ n: 6, letter: "C", href: FEA9_PAGE + "?v=6", state: "landed", dev: feaB().dev, chosen: { state: "landed", at_ms: Date.UTC(2026, 2, 20, 17, 45), task: null, task_href: null, reason: null, commit: "4c1e9a7" } });
+  const kept = () => featureCompare([
+    column(feaBase(), featureStanding()),
+    column(feaA(), featureStanding()),
+    column(aside(), featureStanding({ tasks_done: 1 })),
+    column(landed(), featureStanding({ status: "done", tasks_done: 2, tasks_total: 2, tasks_open: 0 }), { can_undo: true }),
+  ]);
 
-  it("draws them after the live columns, quiet, each with what it can still do", () => {
+  it("keeps each line's status, progress and allowed actions in the same row", () => {
     draw(kept(), FEA9_COMPARE);
-    expect(text(".cmp thead th b")).toEqual(["Main line", "A"]);
-    expect(titles(root)).toEqual(["Side by side", "Set aside or landed, and kept"]);
-    expect(factOf(root, "kept")).toBe("2 · nothing in them runs; all of each is kept");
-    expect(text(".vrow .nm")).toEqual(["Variation B", "Variation A"]);
-    expect(text(".vrow .w")).toEqual(["“One table for the whole list”", "“Fold each list to one line”"]);
-    expect(text(".vrow .s")).toEqual(["Set aside · Building · 1 of 3 Tasks", "Landed · the result is yours to confirm › · Done · 2 of 2 Tasks"]);
-    expect(hrefs(".vrow .s a.tovet")).toEqual(["/p/lantern/changed"]);
-    expect(text(".vrow .a")).toEqual(["Bring it backDelete…", "Undo"]);
+    expect(root.querySelectorAll("table")).toHaveLength(1);
+    expect(lineIds()).toEqual([1, 4, 5, 6]);
+    expect(words(5, "Status")).toContain("Set aside");
+    expect(words(6, "Status")).toContain("Landed");
+    expect(words(5, "What it tries")).toContain("One table for the whole list");
+    figures(5, "feature", [["1 of 3", "0 of its own"], ["Building", "1 Task open"]]);
+    figures(6, "feature", [["2 of 2", "0 of its own"], ["Done"]]);
+    expect(variationRow(root, 6).querySelector("a.tovet")?.getAttribute("href")).toBe("/p/lantern/changed");
+    expect(words(5, "Actions")).toContain("Bring it back");
+    expect(actions(5).querySelector(".delete")).not.toBeNull();
+    expect(actions(6).querySelector(".undo")).not.toBeNull();
+    for (const n of [5, 6]) expect(variationRow(root, n).querySelector(".choose, .put, .takeoff")).toBeNull();
+  });
+
+  it("searches names and intent, combines filters and clears them without losing sort order", async () => {
+    draw(kept(), FEA9_COMPARE);
+    const search = root.querySelector<HTMLInputElement>('input[aria-label="Filter by Variation"]')!;
+    const status = root.querySelector<HTMLSelectElement>('select[aria-label="Filter by Status"]')!;
+    const onDev = root.querySelector<HTMLSelectElement>('select[aria-label="Filter by On DEV"]')!;
+    const change = (target: HTMLInputElement | HTMLSelectElement, value: string) => {
+      target.value = value;
+      target.dispatchEvent(new Event(target === search ? "input" : "change", { bubbles: true }));
+    };
+    root.querySelector<HTMLButtonElement>("th:first-child button")!.click();
+    await vi.waitFor(() => expect(lineIds()).toEqual([6, 5, 4, 1]));
+    change(search, "one table");
+    await vi.waitFor(() => expect(lineIds()).toEqual([5]));
+    change(status, "Live");
+    await vi.waitFor(() => expect(text(".collection [role=status]")).toContain("No matching records."));
+    change(search, "");
+    await vi.waitFor(() => expect(lineIds()).toEqual([4, 1]));
+    change(onDev, "On DEV");
+    await vi.waitFor(() => expect(lineIds()).toEqual([4]));
+    root.querySelector<HTMLButtonElement>(".finders button")!.click();
+    await vi.waitFor(() => expect(lineIds()).toEqual([6, 5, 4, 1]));
+    change(search, "variation B");
+    await vi.waitFor(() => expect(lineIds()).toEqual([5]));
+    expect(actions(5).querySelector(".bringback")).not.toBeNull();
   });
 
   it("'Bring it back' posts the change, says what happened and reads again", async () => {
     const calls = kernelOf({ "POST /api/change": () => ({ change: 150, line: feaB() }) });
     draw(kept(), FEA9_COMPARE);
-    root.querySelector<HTMLButtonElement>(".vrow .bringback")!.click();
+    actions(5).querySelector<HTMLButtonElement>(".bringback")!.click();
     await until("it is read again", () => again === 1);
     expect(calls.map((c) => c.method + " " + c.path)).toEqual(["POST /api/change"]);
     expect(calls[0]!.body).toEqual({ product: "lantern", variation: 5, state: "live" });
@@ -140,10 +212,10 @@ describe("what is set aside or landed, under the columns", () => {
   it("'Delete…' says what goes and what stays, and needs its letter typed", async () => {
     const calls = kernelOf({ "POST /api/delete": () => ({ product: "lantern", variation: 5, deleted: true, branch: "removed", said: "Its branch is removed. What it cost stays counted." }) });
     draw(kept(), FEA9_COMPARE);
-    root.querySelector<HTMLButtonElement>(".vrow .delete")!.click();
-    await until("the form is open", () => root.querySelector(".vrow form.del") !== null);
-    expect(text(".vrow form.del p")[0]).toBe("Delete variation B for good. Its branch, its working copy and its own documents go, and no page shows it again. What it cost stays counted, and the entry that it was deleted stays in the history. This is the one act that cannot be taken back.");
-    const form = root.querySelector<HTMLFormElement>(".vrow form.del")!;
+    actions(5).querySelector<HTMLButtonElement>(".delete")!.click();
+    await until("the form is open", () => actions(5).querySelector("form.del") !== null);
+    expect(text("tbody form.del p")[0]).toBe("Delete variation B for good. Its branch, its working copy and its own documents go, and no page shows it again. What it cost stays counted, and the entry that it was deleted stays in the history. This is the one act that cannot be taken back.");
+    const form = actions(5).querySelector<HTMLFormElement>("form.del")!;
     const box = form.querySelector<HTMLInputElement>("input")!;
     const type = (value: string) => {
       box.value = value;
@@ -151,8 +223,8 @@ describe("what is set aside or landed, under the columns", () => {
     };
     // With nothing typed, or another letter, nothing is posted.
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    await until("it is refused in the page", () => root.querySelector(".vrow form.del .err") !== null);
-    expect(text(".vrow form.del .err")).toEqual(["Type its letter, B, to delete it. Nothing is deleted."]);
+    await until("it is refused in the page", () => actions(5).querySelector("form.del .err") !== null);
+    expect(text("tbody form.del .err")).toEqual(["Type its letter, B, to delete it. Nothing is deleted."]);
     type("A");
     await until("the letter is in", () => box.value === "A");
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -168,16 +240,16 @@ describe("what is set aside or landed, under the columns", () => {
   it("shows the kernel's refusal of a delete in its plain words", async () => {
     kernelOf({ "POST /api/delete": () => ({ status: 400, body: { error: { code: "invalid", message: "It is still on DEV. Take it off first.", detail: { field: "variation", reason: "on_dev" } } } }) });
     draw(kept(), FEA9_COMPARE);
-    root.querySelector<HTMLButtonElement>(".vrow .delete")!.click();
-    await until("the form is open", () => root.querySelector(".vrow form.del") !== null);
-    const form = root.querySelector<HTMLFormElement>(".vrow form.del")!;
+    actions(5).querySelector<HTMLButtonElement>(".delete")!.click();
+    await until("the form is open", () => actions(5).querySelector("form.del") !== null);
+    const form = actions(5).querySelector<HTMLFormElement>("form.del")!;
     const box = form.querySelector<HTMLInputElement>("input")!;
     box.value = "B";
     box.dispatchEvent(new Event("input", { bubbles: true }));
     await new Promise((done) => setTimeout(done, 5));
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    await until("the refusal is shown", () => root.querySelector(".vrow form.del .err") !== null);
-    expect(text(".vrow form.del .err")).toEqual(["It is still on DEV. Take it off first."]);
+    await until("the refusal is shown", () => actions(5).querySelector("form.del .err") !== null);
+    expect(text("tbody form.del .err")).toEqual(["It is still on DEV. Take it off first."]);
     expect(again).toBe(0);
   });
 
@@ -185,7 +257,7 @@ describe("what is set aside or landed, under the columns", () => {
     const data = kept();
     data.frame.banner!.record.read_only = true;
     draw(data, FEA9_COMPARE);
-    expect(root.querySelector(".secr .newvar")).toBeNull();
-    expect(root.querySelectorAll(".cmp button.choose, .vrow button, .cmp .takeoff, .cmp a.put").length).toBe(0);
+    expect(root.querySelector(".newvar")).toBeNull();
+    expect(root.querySelectorAll('tbody [data-name="Actions"] button, tbody .takeoff, tbody .stop, tbody a.put').length).toBe(0);
   });
 });

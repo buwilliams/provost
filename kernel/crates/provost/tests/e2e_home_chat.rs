@@ -124,10 +124,12 @@ exec "$0.fake" "$@"
     let detail = scratch.read(&cookie, "/api/conversation?home=products&run=RUN-4");
     assert_eq!(detail["turns"][0]["state"], "answered");
     assert_eq!(
-        detail["turns"][0]["creation"],
-        json!({"words":"A notebook","bring":false})
+        detail["turns"][0]["created_product"],
+        json!({"id":"a-notebook","name":"A notebook","href":"/p/a-notebook"})
     );
     assert_eq!(starts(), 4);
-    assert_eq!(scratch.read(&cookie, "/api/place")["page"]["products"], json!([]));
+    let product = scratch.read(&cookie, "/api/place?product=a-notebook");
+    assert_eq!(product["frame"]["banner"]["product"]["paused"], true);
+    assert_eq!(product["frame"]["banner"]["product"]["running"], 0);
     serving.stop();
 }

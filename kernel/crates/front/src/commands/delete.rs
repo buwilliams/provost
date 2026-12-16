@@ -10,7 +10,7 @@ use crate::events::Event;
 use crate::list::{opt, CommandKind, CommandSpec, FieldType, Who, LINE, PRODUCT};
 use crate::path::{Call, Front, Shut};
 use crate::refusal::{Code, Refusal};
-use provost_model::{kind, kind_of_id, Ask, AskState, Product, Run};
+use provost_model::{kind, kind_of_id, Ask, AskState, Run};
 use provost_store::product::remove_unlisted;
 use provost_store::RemoteBranch;
 use serde::Serialize;
@@ -107,7 +107,13 @@ fn delete_product(front: &Front, call: &Call) -> Result<Value, Refusal> {
     if let Some(shut) = front.shut().into_iter().find(|shut| shut.id == id) {
         return delete_shut(front, call, key, &shut);
     }
-    let product: Product = front.read(id, |store| Ok(store.record().copy().rows(call.main_line)?.product))?;
+    let (product, creation_key) = front.read(id, |store| {
+        let copy = store.record().copy();
+        // Entry 2 creates the Product. A pending upload may have committed
+        // this entry before it could save the assignment in the library.
+        let key = copy.entry(2)?.filter(|entry| entry.command == "source").and_then(|entry| entry.key);
+        Ok((copy.rows(call.main_line)?.product, key))
+    })?;
     if call.text("name") != Some(product.name.as_str()) {
         return Err(Refusal::invalid("name", format!("to delete the Product, type its name exactly: {}", product.name)));
     }
@@ -136,10 +142,14 @@ fn delete_product(front: &Front, call: &Call) -> Result<Value, Refusal> {
             Err(error) => format!(" Whether the branch {branch}, which Provost made there, holds work could not be asked, so it is left: {error}"),
         }
     });
+    // Serialize with publication so it cannot restore a deleted assignment.
+    let review = crate::path::lock(&front.source_review);
     let store = front.take_product(id)?;
     let deleted = store.delete().map_err(|error| Refusal::internal(format!("the Product {id} could not be deleted whole: {error}")))?;
     // Its row in the list, and its tokens with it.
-    front.own().remove_product(id)?;
+    let plan = creation_key.as_deref().and_then(|key| key.strip_prefix("sources-create-"));
+    front.own().remove_product_with_plan(id, plan)?;
+    drop(review);
     front.strikes_forget(id);
     // All that is Provost's on this machine: the working copies, the stand-in repository, the talk folders.
     let work_left = remove_unlisted(&front.home().work().join(id)).err().map(|error| format!(" Its folder under work/ could not be removed whole: {error}"));

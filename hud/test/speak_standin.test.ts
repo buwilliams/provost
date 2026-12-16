@@ -85,6 +85,15 @@ describe("the stand-in kernel, spoken to", () => {
     expect((await fetch(base + "/api/conversation?product=lantern&thing=FEA-999")).status).toBe(404);
   });
 
+  it("opens a new Product from its Run and keeps repository imports for review", async () => {
+    const home = { scope: "products", queue: true };
+    const created = await post("say", { text: "Create a Product called Field Notes", home });
+    expect(created.body).toMatchObject({ turn: { state: "answered", created_product: { href: "/p/field-notes" } } });
+    expect(await get("place?product=field-notes")).toMatchObject({ frame: { banner: { product: { paused: true } } } });
+    const repository = await post("say", { text: "Bring in /work/existing", home });
+    expect(repository.body).toMatchObject({ turn: { creation: { bring: true } } });
+  });
+
   it("keeps his words exactly and at once, with a turn at work; a moment later the turn has answered and placed them", async () => {
     const words = "Put the newest page first in the list, not second.\n  (the second line, kept) ";
     const sent = await post("say", { product: "lantern", text: words, about: "FEA-9", at: "FEA-9" });

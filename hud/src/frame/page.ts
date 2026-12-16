@@ -28,9 +28,8 @@ export interface Tab {
   loud?: boolean;
 }
 
-/** What the navigation bar under the banner holds for a page: its tabs at the left, and at the right the variations of the thing in view. */
+/** Local tabs and the lines available in the breadcrumb menu. */
 export interface NavDef {
-  linesOnly?: boolean;
   runs?: {count:number;attention:boolean};
   /** The tabs, the first first. A page with one view gives one tab: its own name. */
   tabs: readonly [Tab, ...Tab[]];
@@ -39,11 +38,11 @@ export interface NavDef {
   /** The address the tab links are made from, where it is not the route's own (Changed drops `?change=`). */
   address?: string;
   /**
-   * The variation switch: given only where the thing in view has variations of its own (Product, Outcome, Feature).
+   * Breadcrumb choices, given only where the thing in view has variations of its own (Product, Outcome, Feature).
    * `lines` are the page's: the base line first, then every variation of the thing. `of` is the Outcome or the
-   * Feature; null is the Product. `locked`: the record is read-only, so none is started.
+   * Feature; null is the Product.
    */
-  lines?: { lines: LineRow[]; of: Id | null; locked: boolean } | null;
+  lines?: { lines: LineRow[]; of: Id | null } | null;
 }
 
 export interface PageDef<T> {
@@ -126,5 +125,6 @@ export function lineWords(n: number, frame: Frame | null): string | null {
  * edit) carries over. A tab, an open change or a "#…" of the same place is the same drawing.
  */
 export function placeKey(route: Route): string {
-  return route.address.split("#")[0]!.split("?")[0]! + "|" + (route.line ?? "");
+  const scope = route.name === "variations" && route.thing ? "|" + route.thing : "";
+  return route.address.split("#")[0]!.split("?")[0]! + "|" + (route.line ?? "") + scope;
 }

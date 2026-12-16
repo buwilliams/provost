@@ -5,7 +5,7 @@ import { Overview } from "./Overview";
 import { DeliveryDetail, deliveryTabs, isDelivery } from "./Delivery";
 import { DeliverySettings } from "./DeliverySettings";
 import { useEffect } from "preact/hooks";
-import { withLine, productTab, pageUnder, compareHref } from "../router";
+import { withLine, productTab, pageUnder } from "../router";
 import { ApiError, read } from "../api";
 import type { Cost, Measures, Needs, OutcomeRow, PlaceAt, ProductMachine, ReleaseRow } from "../api";
 import { lineOf } from "../frame/page";
@@ -16,7 +16,7 @@ import { reached } from "../parts/Budget";
 import { DocSection } from "../parts/Doc";
 import { DeployTab, Machines } from "../parts/deploy";
 import { tabOf } from "../parts/head";
-import { VariationsTag, ThisVariation } from "../parts/lines";
+import { VariationsTag } from "../parts/lines";
 import { DeleteProduct } from "../parts/Delete";
 import { useNew } from "../parts/NewThing";
 import { compareOf, ofWords } from "../parts/rows";
@@ -155,16 +155,15 @@ function View(props: PageProps<At>) {
         <>
           <Overview again={props.again} page={page} frame={frame} line={lineOf(props.route)} measures={props.data.measures} />
           {bringing !== null && (!page.control?.paused || page.work.hold_from_start || bringing.state === "could_not") && (
-            <Section page={PAGE} name="bringing" title="Bringing it in" fact={bringWords(bringing.state)} loud={bringing.state === "could_not"}>
+            <Section page={PAGE} name="bringing" title={bringing.from === "spec" ? "Product setup" : "Bringing it in"} fact={bringing.halted ? "Paused" : bringWords(bringing.state)} loud={bringing.state === "could_not"}>
               <p class="bringing">
-                {bringWords(bringing.state)}.{" "}
+                {bringing.halted ? "Setup is paused" : bringWords(bringing.state)}.{" "}
                 <a class="go" href={brought}>
                   See where it stands &rsaquo;
                 </a>
               </p>
             </Section>
           )}
-          <ThisVariation page={PAGE} frame={frame} lines={page.lines} locked={making.locked} again={props.again} />
         </>
       )}
       {tab === "vision" && (
@@ -197,7 +196,6 @@ function View(props: PageProps<At>) {
               <a href={config("documents")}>Documents</a>
               <a href={config("budget")}>Budget and dates</a>
               <a href={productTab(base, "delivery")}>Delivery</a>
-              <a href={compareHref(page.thing.id, null, lineOf(props.route))}>Compare variations</a>
             </div>
             <div class="prefs">
               <h2>Agent</h2>
@@ -327,12 +325,11 @@ function View(props: PageProps<At>) {
 }
 
 /** ProductNav owns the tabs. Keep the variation selector in the shared frame. */
-function nav({ frame, page }: At): NavDef {
+function nav({ page }: At): NavDef {
   return {
     tabs: [{ key: "product", label: "Overview" }],
-    linesOnly: true,
     runs: { count: page.work.running, attention: workDot(page.work) },
-    lines: { lines: page.lines, of: null, locked: frame.banner?.record.read_only ?? false },
+    lines: { lines: page.lines, of: null },
   };
 }
 

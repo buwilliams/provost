@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page as products } from "../src/pages/Products";
+import { page as uploads } from "../src/pages/Uploads";
 import { Uploads } from "../src/frame/Uploads";
 import { kernelOf, until } from "./speak_made_up";
 import { parse } from "../src/router";
@@ -49,24 +50,41 @@ describe("the glance", () => {
     expect(root.querySelector(".project .need small")?.textContent).toBe("Needs you");
   });
 
-  it("shows proposed destinations for a drop alongside Products, with a way to recover any missing match", async () => {
+  it("keeps both saved proposals from an older upload in Uploads without adding them to Products", async () => {
     const jobs = [{
-      id: "JOB-1", product: null, state: "unassigned", ids: ["a", "b", "c", "d"], unassigned: ["c"],
+      id: "JOB-1", product: null, state: "ready", total: 3, updated_ms: 2, ids: ["a", "b", "c"],
+      names: ["book.txt", "notes.md", "index.txt"],
       plans: [
-        { id: "PLN-1", name: "Reader", ids: ["a"], product: null, status: "proposed" },
-        { id: "PLN-2", name: "Quill", ids: ["b"], product: "quill", line: 1, status: "proposed" },
-        { id: "PLN-3", name: "Archive", ids: ["d"], product: null, status: "proposed" },
+        { id: "PLN-1", name: "Reader", ids: ["a", "b"], product: null, status: "proposed" },
+        { id: "PLN-2", name: "Archive", ids: ["b", "c"], product: null, status: "proposed" },
       ],
     }];
     const calls = kernelOf({ "GET /api/sources": () => ({ jobs }) });
-    render(<Uploads signedIn><View data={glance([productsRow(), quill()], 0)} route={parse("/", "")} again={() => {}} /></Uploads>, root);
-    await until("Product proposals", () => !!root.querySelector(".requestSummary"));
-    expect(text(".rows > .project + .requestSummary h2")).toEqual(["Reader"]);
-    expect(text(".rows > .requestSummary + .requestSummary h2")).toEqual(["Archive"]);
-    expect(root.querySelector(".requestSummary a")?.getAttribute("href")).toBe("/uploads?sources=PLN-1");
-    expect(root.querySelector('.project .update a[href="/p/quill?tab=sources&v=1&sources=PLN-2"]')?.textContent).toContain("Review");
-    expect(root.querySelector('.rows > .fine a[href="/uploads"]')).toBeTruthy();
+    const data = glance([quill()], 0);
+    render(<Uploads signedIn><View data={data} route={parse("/", "")} again={() => {}} /></Uploads>, root);
+    await until("saved upload", () => !!root.querySelector('.uploadToggle[href="/uploads"]'));
+    expect(text(".productList > .project h2")).toEqual(["Quill ›"]);
+    expect(root.querySelector(".productList .requestSummary")).toBeNull();
+    expect(root.textContent).not.toMatch(/Reader|Archive|Review proposal/);
+    render(<Uploads signedIn viewing><uploads.View data={data} route={parse("/uploads", "")} again={() => {}} /></Uploads>, root);
+    await until("both saved destinations", () => root.querySelectorAll(".uploadDestination").length === 2);
+    expect(text(".uploadDestination b")).toEqual(["Reader", "Archive"]);
+    expect([...root.querySelectorAll(".uploadDestination .btn")].map(a => a.getAttribute("href")))
+      .toEqual(["/uploads?sources=PLN-1", "/uploads?sources=PLN-2"]);
     expect(calls.every(call => call.method === "GET" && call.query.get("jobs") === "true")).toBe(true);
+  });
+
+  it("directs unmatched files to Uploads without adding proposal links to existing Products", async () => {
+    const jobs = [{
+      id: "JOB-2", product: null, state: "unassigned", ids: ["a", "b"], unassigned: ["b"],
+      plans: [{ id: "PLN-3", name: "Quill", ids: ["a"], product: "quill", line: 1, status: "proposed" }],
+    }];
+    kernelOf({ "GET /api/sources": () => ({ jobs }) });
+    render(<Uploads signedIn><View data={glance([quill()], 0)} route={parse("/", "")} again={() => {}} /></Uploads>, root);
+    await until("unmatched file", () => !!root.querySelector('.productList > .fine a[href="/uploads"]'));
+    expect(text(".productList > .fine")[0]).toContain("One Source needs a Product.");
+    expect(root.querySelector('.productList a[href*="PLN-"]')).toBeNull();
+    expect(root.textContent).not.toContain("Review proposed changes");
   });
 
   it("keeps standalone Sources off Products without displacing pagination", () => {

@@ -15,7 +15,7 @@ function View({ data, route, again }: PageProps<AgentProfiles>) {
   const back = product && productTab(withLine("/p/" + encodeURIComponent(product) + "/configure", { v: route.line }), "agent");
   const editor = useContext(ProfileEditor)!;
   const creations = useContext(Creations);
-  const creation = creations?.main ?? creations?.panel;
+  const creation = creations?.main;
   const { visible, pager } = usePagination(data.profiles);
   const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -135,7 +135,9 @@ function View({ data, route, again }: PageProps<AgentProfiles>) {
         </ul>
       )}
       {pager}
-      {!back && creation && <a class="btn" href="/">Return to {creation.from === "bring" ? "Bring in a Product" : "New Product"}</a>}
+      {!back && (creations?.returnToImport
+        ? <a class="btn" href={creations.returnToImport}>Return to import</a>
+        : creation && <a class="btn" href="/">Return to {creation.from === "bring" ? "Bring in a Product" : "New Product"}</a>)}
     </div>
   );
 }

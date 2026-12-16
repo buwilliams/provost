@@ -177,3 +177,38 @@ fn this_provosts_name_is_made_once_and_the_products_are_listed() {
     let given = Own::in_memory().unwrap();
     assert_eq!(given.provost_name(Some("the-pc")).unwrap(), "the-pc");
 }
+
+#[test]
+fn a_reused_product_id_inherits_no_source_history_or_links() {
+    use serde_json::{Value, json};
+    let mut own = Own::in_memory().unwrap();
+    let row = ProductRow { id: "almanac".into(), name: "Almanac".into(), remote: None, dir: "/scratch/repos/almanac".into(), made_ms: NOW };
+    own.add_product(&row).unwrap();
+    let plan = |product: &str, status: &str| json!({
+        "product":product, "status":status, "line":1, "ids":["SRC-1"],
+        "links":[{"href":format!("/p/{product}/FEA-1")}]
+    });
+    own.save_sources(&[
+        ("SRC-1".into(), "source".into(), json!({"scope":{"product":"almanac","line":1}}).to_string()),
+        ("PLN-1".into(), "plan".into(), plan("almanac", "dismissed").to_string()),
+        ("PLN-2".into(), "plan".into(), plan("almanac", "applied").to_string()),
+        ("PLN-3".into(), "plan".into(), plan("almanac", "proposed").to_string()),
+        ("PLN-4".into(), "plan".into(), plan("ledger", "applied").to_string()),
+        ("JOB-1".into(), "job".into(), json!({"state":"complete","product":null,"plans":["PLN-2","PLN-4"]}).to_string()),
+    ]).unwrap();
+    assert!(own.remove_product("almanac").unwrap());
+    own.add_product(&row).unwrap();
+    let read = |id: &str| serde_json::from_str::<Value>(&own.source_entry(id).unwrap().unwrap()).unwrap();
+    for id in ["PLN-1", "PLN-2", "PLN-3"] {
+        let saved = read(id);
+        assert_eq!(saved["product"], Value::Null);
+        assert_eq!(saved["status"], "dismissed");
+        assert_eq!(saved["links"], json!([]));
+    }
+    assert_eq!(read("SRC-1")["scope"], Value::Null);
+    assert_eq!(read("PLN-4"), plan("ledger", "applied"));
+    assert_eq!(read("JOB-1")["plans"], json!(["PLN-2", "PLN-4"]));
+    assert!(own.next_source_job().unwrap().is_none());
+    let (sources, proposals) = own.source_scope("almanac", 1, None).unwrap();
+    assert!(sources.is_empty() && proposals.is_empty());
+}

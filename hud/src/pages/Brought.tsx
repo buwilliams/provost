@@ -47,10 +47,15 @@ function Standing(props: { bring: Bring }) {
   );
 }
 
-function AtWork(props: { name: string; bring: Bring }) {
+function AtWork(props: { name: string; bring: Bring; paused: boolean }) {
   const { bring, name } = props;
   const inn = bring.from === "repository";
   const studying = bring.state === "studying";
+  if (bring.halted || props.paused) return <>
+    <Head kind="Product · Paused" name={name} />
+    {bring.halted ? <Standing bring={bring} /> : <p class="fine standing">Choose Start on Overview when ready.</p>}
+    <p class="quote said">{bring.words}</p>
+  </>;
   // A Product from a spec has no study of its own: the run that formalizes it reads his spec.
   const first = studying ? "now" : bring.study === null ? "in the same run" : "done";
   return (
@@ -386,7 +391,7 @@ function View(props: PageProps<At>) {
   return (
     <div class="brought" data-state={bring.state}>
       {bring.state === "studying" || bring.state === "formalizing" ? (
-        <AtWork name={name} bring={bring} />
+        <AtWork name={name} bring={bring} paused={frame.banner?.product.paused ?? false} />
       ) : bring.state === "could_not" ? (
         <CouldNot name={name} product={page.thing.id} remote={page.thing.remote !== null} bring={bring} />
       ) : (

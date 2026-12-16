@@ -49,7 +49,7 @@ fn a_features_package_holds_its_document_whole_its_open_tasks_and_its_pass() {
     // document is that agent's account, and is not handed over as his own words.
     assert!(
         text.contains(&format!(
-            "#### features/FEA-9.md (revision {revision}, {bytes} bytes): this Feature's document, written by an agent: its account, not his words\n\nNo words of his own made this Feature: this account is what Provost holds of what he intends for it.\n\n{}",
+            "#### features/FEA-9.md (revision {revision}, {bytes} bytes): this Feature's document, written by an agent: its account, not his words\n\nCheck this interpretation against the owner's goal and address any gaps within your authority.\n\n{}",
             feature_doc.trim_end()
         )),
         "{text}"
@@ -71,7 +71,7 @@ fn a_features_package_holds_its_document_whole_its_open_tasks_and_its_pass() {
     assert!(POINTER.contains("branch `provost`") && POINTER.contains("provost spec read"));
     // What it is part of and why, then its role; what else is on the line, so that a fault that is not its own can be seen and said.
     assert!(text.contains("## Situational awareness\n\nA person is building Lantern and has handed its running to Provost. Provost holds what he intends as a contract, at every level from the Product down to a Task, and hands the work to many agents. You are one of them: this package covers one Feature. Keep its Tasks, checks and status separate even when working on several. Report back to Provost as you go.\n"), "{text}");
-    assert!(text.contains("Your Feature is FEA-9, on line of work 1, branch `main`; this pass belongs to the line’s coordinating session") && text.contains("It is done when its document below is met and no Task on it is open."), "{text}");
+    assert!(text.contains("Your Feature is FEA-9, on line of work 1, branch `main`; this pass belongs to the line’s coordinating session") && text.contains("It is done when the result meets the owner’s intent for this Feature and no Task on it is open."), "{text}");
     let sits = text.split("### Where it sits").nth(1).unwrap().split("\n##").next().unwrap();
     assert!(sits.contains("- Its Outcome: OUT-2 ") && sits.contains("- Its Release: REL-2 ") && sits.contains("- Being worked beside it on this line now: FEA-10 Stop sharing."), "{sits}");
     // What he was asked about it and has not answered, with what is done meanwhile.

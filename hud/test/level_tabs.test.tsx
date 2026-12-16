@@ -18,7 +18,7 @@ import { parse } from "../src/router";
 import { Whole, expectSectionsVisible, sections } from "./draw_support";
 import { measuresRead, taking } from "./figures_made_up";
 import { banner, glance, productsRow } from "./frame_made_up";
-import { FEA9_THING, mainLine, variation } from "./lines_made_up";
+import { FEA9_THING, LANTERN_THING, mainLine, variation } from "./lines_made_up";
 import { ask, doc, feature, featurePlace, kernel, needsRead, outcomePlace, productPlace, releasePlace, taskPlace } from "./pages_made_up";
 import { ended, run, work } from "./runs_made_up";
 
@@ -113,9 +113,8 @@ describe("the tabs of each level", () => {
         const order = [...root.children].map((e) => e.id || e.className);
         expect(order[0]).toBe("navbar");
         expect(order[1]).toBe("hd");
-        // Nothing but tabs at the bar's left; a level with variations of its own has them at its right, the others nothing.
-        expect(root.querySelectorAll("#navbar > *").length).toBeLessThanOrEqual(2);
-        expect(root.querySelector("#navbar .lines") !== null).toBe(["Product", "Outcome", "Feature"].includes(l.name));
+        expect(root.querySelectorAll("#navbar > *")).toHaveLength(1);
+        expect(root.querySelector("#navbar .lines, button.newvar")).toBeNull();
       }
     });
 
@@ -132,7 +131,7 @@ describe("the tabs of each level", () => {
     const product=LEVELS[0]!;
     for(const [search,label] of [["","Overview"],["?tab=features","Features"],["?tab=needs","Needs you"],["?tab=settings","Settings"]] as const){
       draw(product,search);
-      expect(text(".productnav .destination").map(n=>n.split(" (")[0])).toEqual(["Overview","Needs you","Sources","Outcomes","Releases","Features","Tasks","Runs","Activity","Settings"]);
+      expect(text(".productnav .destination").map(n=>n.split(" (")[0])).toEqual(["Overview","Needs you","Sources","Outcomes","Releases","Features","Tasks","Runs","Activity","Variations","Settings"]);
       expect(text(".productnav [aria-current]")[0]).toContain(label);
       expect(!!root.querySelector(".scoreboard")).toBe(!search);
     }
@@ -187,6 +186,29 @@ describe("what each tab holds, and only that", () => {
   };
   const [product, outcome, release, feat, tsk] = LEVELS as [Level<unknown>, Level<unknown>, Level<unknown>, Level<unknown>, Level<unknown>];
 
+  it("keeps variation actions off Overview, Outcome and Feature even when a variation is selected", () => {
+    const productLine = variation(2, "A", LANTERN_THING, "Try a week planner", { in_view: true });
+    const outcomeLine = variation(3, "A", { kind: "outcome", id: "OUT-2", name: "Sharing", href: outcome.path }, "Try a short link", { in_view: true });
+    const featureLine = variation(4, "A", { kind: "feature", id: "FEA-8", name: "Comments on a shared book", href: feat.path }, "Try threaded comments", { in_view: true });
+    for (const [level, place, line] of [
+      [product, productPlace(), productLine],
+      [outcome, outcomePlace(), outcomeLine],
+      [feat, featurePlace(), featureLine],
+    ] as const) {
+      place.frame.in_view = line;
+      place.frame.line = line.n;
+      place.page.lines = [mainLine(level.path, { in_view: false }), line];
+      draw(level, "?v=" + line.n, place);
+      expect(root.querySelector(level === product ? ".scoreboard" : ".hd")).not.toBeNull();
+      expect(root.querySelector('[data-section="this-variation"], button.newvar, button.choose, .dvp, .vin')).toBeNull();
+      expect(root.textContent).not.toContain("This variation");
+      if (level === product) {
+        expect(root.querySelector('.productnav a[href="/p/lantern/variations?v=2"]')?.textContent).toBe("Variations");
+      }
+      render(null, root);
+    }
+  });
+
   it("keeps work and budget details off Overview",()=>{
     expect(at(product,"product").sections).toEqual([]);
     for (const key of ["outcomes","releases","features"]){
@@ -197,9 +219,8 @@ describe("what each tab holds, and only that", () => {
     at(product,"runs",productPlace({runs:[run(7)]}));
     expect(text("table.runs td.id")).toEqual(["RUN-7"]);
   });
-  it("the Outcome: itself with its variations (item 249), its Features, what ran for them", () => {
+  it("the Outcome: its specification, its Features and their Runs", () => {
     expect(at(outcome, "outcome", outcomePlace({ doc: doc("outcomes/OUT-2.md") }))).toEqual({ sections: ["document"], cards: [], parts: [] });
-    expect(root.querySelector("#navbar .lines")).not.toBeNull();
     expect(at(outcome, "features")).toEqual({ sections: ["features"], cards: [], parts: ["table.feas"] });
     expect(text("section.sec .secw")).toEqual(["Features · 4 of 6 done · by Release"]);
     expect(at(outcome, "runs")).toEqual({ sections: ["runs"], cards: [], parts: [".runs.bare"] });
@@ -214,10 +235,9 @@ describe("what each tab holds, and only that", () => {
     expect(at(release, "runs")).toEqual({ sections: ["runs"], cards: [], parts: [".runs.bare"] });
   });
 
-  it("the Feature: itself (parked, variations, latest checks, document); its Tasks; its runs, then its passes", () => {
+  it("the Feature: latest checks and document, its Tasks, then its Runs and passes", () => {
     expect(at(feat, "feature", featurePlace({ doc: doc("features/FEA-8.md") }))).toEqual({ sections: ["checks", "document"], cards: [], parts: [] });
     expect(sections(root)).toEqual(["checks","document"]);
-    expect(root.querySelector("#navbar .lines")).not.toBeNull();
     // No line of who is at work floats between the title and the first Section.
     expect(root.querySelector("p.atwork")).toBeNull();
     expect(at(feat, "tasks")).toEqual({ sections: ["tasks"], cards: [], parts: ["table.tasks"] });

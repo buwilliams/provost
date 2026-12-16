@@ -1,9 +1,8 @@
-// The variations of one thing, side by side: a column for each line, and the same rows in the same order
-// for every column (what it tries; that level's own figures; what differs; on DEV; choose). One read, `place` with
-// `compare`: every figure and every word of his here is the kernel's. The acts on a line are the same parts the
-// thing's own page draws (parts/lines.tsx).
-
-import "./detailPages.css";
+// The kernel supplies one comparison column per line. Each becomes a row in the
+// shared collection, with the figures and actions available at this level.
+import { lineHref, variationName } from "../frame/crumbs";
+import { Collection } from "../parts/Collection";
+import type { Column } from "../parts/Collection";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { change, read } from "../api";
@@ -12,11 +11,10 @@ import { Tilde } from "../frame/Banner";
 import { lineName, lineOf } from "../frame/page";
 import type { NavDef, PageDef, PageProps } from "../frame/page";
 import { estimateWords, minutes, standardWords, standingWords, velocityFigure } from "../format";
-import { Choose, ChosenState, DevSlot, NewVariation, PutNotHere, SaidLine, Undo, actsOf, choosingWords, triesWords } from "../parts/lines";
+import { Choose, ChosenState, DevSlot, NewVariation, PutNotHere, SaidLine, Undo, actsOf, choosingWords, devWords, lineActivity, triesWords } from "../parts/lines";
 import type { LineActs, Said } from "../parts/lines";
 import { capital, ofWords } from "../parts/rows";
 import { Section } from "../parts/Section";
-import "./sections-c.css";
 
 const PAGE = "variations";
 
@@ -25,7 +23,7 @@ const DASH = <span class="none">&ndash;</span>;
 
 type Level = Compare["level"];
 
-/** The rows of the level's own figures, in the order every column draws them. */
+/** Progress measures for each level, in display order. */
 export const FIGURE_ROWS: Record<Level, string[]> = {
   product: ["Velocity", "Pace", "Estimate for completion"],
   outcome: ["Features done", "Acceptance check"],
@@ -113,20 +111,29 @@ function Differs(props: { column: CompareColumn }) {
   );
 }
 
-/** A column's head, as the switch names its segments: "Main line", or the letter. */
-function columnName(line: LineRow): string {
-  return line.main ? "Main line" : (line.letter ?? "Earlier main line");
+function Intent({ words }: { words: string | null }) {
+  const [expanded, setExpanded] = useState(false);
+  if (!words) return <span class="none">The line as it stands.</span>;
+  const text = triesWords(words);
+  if (text.length <= 150) return <span>{text}</span>;
+  return <div>
+    {expanded ? text : text.slice(0, 147).trimEnd() + "…"}{" "}
+    <button class="vact" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      {expanded ? "Show less" : "Read more"}
+    </button>
+  </div>;
 }
 
-/** Where a line stands in one line of words, for a row of what is kept. */
-function standingLine(column: CompareColumn): string {
-  const s = column.standing;
-  if (s.level === "product") {
-    const figure = velocityFigure(s.velocity.value, s.velocity.standing);
-    return figure === null ? "No figures yet" : "Velocity " + figure + (s.pace.last !== null ? " · Pace " + minutes(s.pace.last.minutes) : "");
-  }
-  if (s.level === "outcome") return (s.features_total ? ofWords(s.features_done, s.features_total) + " Features done · acceptance check: " : "Acceptance check: ") + CHECK[s.test].toLowerCase();
-  return (s.status !== null ? capital(s.status) + " · " : "") + ofWords(s.tasks_done, s.tasks_total) + " Tasks";
+function status({ line }: CompareColumn): string {
+  if (line.state === "set_aside") return "Set aside";
+  if (line.state === "landed") return "Landed";
+  return line.chosen ? "Chosen" : "Live";
+}
+
+function progress({ standing }: CompareColumn): number {
+  if (standing.level === "product") return standing.velocity.value ?? -Infinity;
+  if (standing.level === "outcome") return standing.features_done / (standing.features_total || 1);
+  return standing.tasks_done / (standing.tasks_total || 1);
 }
 
 /** "Delete…": the one act that cannot be taken back. It says what goes and what stays, and asks for the letter typed. */
@@ -182,8 +189,7 @@ function Delete(props: { line: LineRow; acts: LineActs; close: () => void }) {
   );
 }
 
-/** A line that is not in the columns: set aside and kept, or landed. Quiet, with the way back and the explicit delete. */
-function KeptRow(props: { column: CompareColumn; acts: LineActs }) {
+function Actions(props: { column: CompareColumn; acts: LineActs }) {
   const { column, acts } = props;
   const line = column.line;
   const [deleting, setDeleting] = useState(false);
@@ -206,70 +212,23 @@ function KeptRow(props: { column: CompareColumn; acts: LineActs }) {
     }
   }
 
+  if (acts.locked) return DASH;
   return (
-    <div class={"vrow " + line.state} data-line={line.n}>
-      <span class="nm">
-        <b>{capital(lineName(line))}</b>
-      </span>
-      <span class="w">{column.tries !== null ? "“" + triesWords(column.tries) + "”" : "The line as it stood."}</span>
-      <span class="s">
-        {line.state === "landed" || line.chosen !== null ? <ChosenState line={line} acts={acts} /> : "Set aside"}
-        {" · "}
-        {standingLine(column)}
-      </span>
-      <span class="a">
-        {column.can_undo && !acts.locked && <Undo line={line} acts={acts} />}
-        {column.can_bring_back && !acts.locked && (
-          <button class="btn sm vact bringback" type="button" disabled={busy} title="It stands beside the line it was made from again, and can be chosen" onClick={() => void bringBack()}>
-            Bring it back
-          </button>
-        )}
-        {column.can_delete && line.letter !== null && !acts.locked && !deleting && (
-          <button class="btn sm q delete" type="button" onClick={() => setDeleting(true)}>
-            Delete&hellip;
-          </button>
-        )}
-      </span>
-      {deleting && <Delete line={line} acts={acts} close={() => setDeleting(false)} />}
-      {refusal !== null && (
-        <span class="err" role="alert">
-          {refusal}
-        </span>
+    <div class="lineActions">
+      {column.can_choose && !line.chosen && <Choose line={line} acts={acts} />}
+      {column.can_undo && <Undo line={line} acts={acts} />}
+      {column.can_bring_back && (
+        <button class="btn sm bringback" type="button" disabled={busy} onClick={() => void bringBack()}>
+          Bring it back
+        </button>
       )}
+      {column.can_delete && line.letter !== null && (
+        deleting ? <Delete line={line} acts={acts} close={() => setDeleting(false)} /> :
+          <button class="btn sm q delete" type="button" onClick={() => setDeleting(true)}>Delete&hellip;</button>
+      )}
+      {refusal !== null && <span class="err" role="alert">{refusal}</span>}
     </div>
   );
-}
-
-/** The "Choose" cell of a column: the base line named, a choice already made with its undo, or the way to choose. */
-function ChooseCell(props: { column: CompareColumn; base: boolean; acts: LineActs }) {
-  const { column, acts } = props;
-  const line = column.line;
-  const undo = column.can_undo && !acts.locked ? <Undo line={line} acts={acts} /> : null;
-  if (props.base) {
-    return (
-      <>
-        <span class="is">{line.main ? "The main line" : capital(lineName(line))}</span>
-        {line.main && line.letter !== null && (
-          <span class="was">
-            was variation {line.letter}
-            {line.words !== null ? ": “" + triesWords(line.words) + "”" : ""}
-            {line.made_from !== null ? ", chosen by you" : ""}
-          </span>
-        )}
-        {undo}
-      </>
-    );
-  }
-  if (line.chosen !== null) {
-    return (
-      <>
-        <ChosenState line={line} acts={acts} />
-        {undo}
-      </>
-    );
-  }
-  if (column.can_choose && !acts.locked) return <Choose line={line} acts={acts} />;
-  return DASH;
 }
 
 type At = Compared;
@@ -285,130 +244,96 @@ function View(props: PageProps<At>) {
   const of = compare.of;
   const name = of.kind === "product" ? of.name : of.id;
   const columns = compare.columns;
-  const live = columns.filter((column, i) => i === 0 || column.line.state === "live");
-  const kept = columns.filter((column, i) => i > 0 && column.line.state !== "live");
-  const variations = live.length - 1;
   const base = columns[0]?.line ?? null;
-  const offDev = live.some((column, i) => i > 0 && column.line.dev.state === "not_on_dev");
-  const figures = FIGURE_ROWS[compare.level];
-
-  function row(label: string, cell: (column: CompareColumn, i: number) => ComponentChildren) {
-    return (
-      <tr data-row={label}>
-        <td class="rh">{label}</td>
-        {live.map((column, i) => (
-          <td key={column.line.n} data-line={columnName(column.line)} class={column.line.in_view ? "iv" : undefined}>
-            {cell(column, i)}
-          </td>
-        ))}
-      </tr>
-    );
-  }
+  const scope = of.kind === "product" ? null : of.id;
+  // A new line starts from the Product line in view. A Feature or Outcome
+  // variation always uses its parent Product line as the starting point.
+  const start = scope ? base : columns.find(row => row.line.state === "live" && row.line.in_view)?.line ?? base;
+  const href = ({ line }: CompareColumn) => lineHref(line, scope);
+  const nameOf = ({ line }: CompareColumn) => variationName(line, scope);
+  const fields: Column<CompareColumn>[] = [
+    {
+      title: "Variation", filter: "search", filterLabel: "variations", standalone: true,
+      value: row => nameOf(row) + " " + (row.tries ?? row.line.words ?? ""),
+      sortValue: row => row.line.n === base?.n ? 0 : row.line.n,
+      display: row => <>
+        <a class="op" data-line={row.line.n} href={href(row)} title={"Open " + name + " on this line"}>{nameOf(row)}</a>
+        {row.line.in_view && <span class="tag">in view</span>}
+        {row.line.main && row.line.letter && <small class="was">was variation {row.line.letter}, chosen by you</small>}
+      </>,
+    },
+    {
+      title: "What it tries", value: row => row.tries ?? row.line.words ?? "", standalone: true,
+      display: row => <Intent words={row.tries ?? row.line.words} />,
+    },
+    {
+      title: "Status", filter: "select", filterLabel: "statuses", value: status, standalone: true,
+      display: row => <div>
+        {row.line.chosen ? <ChosenState line={row.line} acts={acts} /> : <span class="badge" data-value={status(row)}>{status(row)}</span>}
+        {lineActivity(row.line, acts.zone).map(message => <small key={message}>{message}</small>)}
+      </div>,
+    },
+    {
+      title: "Progress", value: progress, standalone: true,
+      display: row => <div class="figures">{FIGURE_ROWS[compare.level].map((label, i) => (
+        <div key={label} data-figure={label}>{label} {figureCell(row, i)}</div>
+      ))}</div>,
+    },
+    {
+      title: "What differs", value: row => row.differs?.commits ?? -1, standalone: true,
+      display: row => <Differs column={row} />,
+    },
+    {
+      title: "On DEV", filter: "select", filterLabel: "DEV states", value: row => devWords(row.line, acts.zone),
+      standalone: true, display: row => <DevSlot line={row.line} acts={acts} />,
+    },
+    {
+      title: "Actions", standalone: true,
+      value: row => row.can_undo ? "Undo" : row.can_choose ? "Choose" : row.can_bring_back ? "Bring it back" : row.can_delete ? "Delete" : "",
+      display: row => scope && row.line.n === base?.n ? DASH : <Actions column={row} acts={acts} />,
+    },
+  ];
 
   return (
     <>
-      <div class="overviewHead"><h1>Compare variations</h1></div>
-      <Section
-        page={PAGE}
-        name="side-by-side"
-        title="Side by side"
-        fact={name + (of.kind === "product" ? "" : " " + of.name) + " \u00b7 " + (variations === 0 ? "one line, no variation" + (kept.length > 0 ? " now" : " yet") : "the main line and " + variations + (variations === 1 ? " variation" : " variations"))}
-        right={
-          !acts.locked && (
-            <button class="add newvar" type="button" aria-expanded={adding} onClick={() => setAdding(true)}>
-              + New variation
-            </button>
-          )
-        }
-      >
-      <p class="fine what">{variations > 0 ? choosingWords(compare.level) : kept.length > 0 ? "One line now. What was set aside is kept, below." : name + " has one line, and no variation yet."}</p>
-      {adding && <NewVariation product={product.id} productName={product.name} of={of.kind === "product" ? null : of.id} called={name} base={base} banner={frame.banner} close={() => setAdding(false)} />}
+      <div class="overviewHead">
+        <h1>Variations</h1>
+        {!acts.locked && <div class="tools">
+          <button class="btn sm newvar" type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+            + New variation
+          </button>
+        </div>}
+      </div>
+      {scope && <p class="variationScope">{scope} · {of.name}</p>}
+      {adding && !acts.locked && <NewVariation product={product.id} productName={product.name} of={scope} called={name} base={start} banner={frame.banner} close={() => setAdding(false)} />}
       <SaidLine said={said} acts={acts} />
-      <PutNotHere lines={compare.columns.map((column) => column.line)} put={acts.put} />
-      {variations === 0 && kept.length === 0 ? (
-        <div class="card">
-          <p class="q1">
-            A variation is another line for {name}, beside the main line. It has all its own data. It goes on DEV only when you put it there.
-          </p>
-          <p class="sub2 how">
-            Start one from your words, here or in the Provost Agent. Once there is one, the lines are set side by side on this page: what each tries, where it stands, what differs, and whether it is on DEV.
-          </p>
-        </div>
-      ) : (
-        <div class="card cmpw">
-          <table class={"cmp n" + Math.min(live.length, 8)}>
-            <colgroup>
-              <col class="lb" />
-              {live.map((column) => (
-                <col key={column.line.n} />
-              ))}
-            </colgroup>
-            <thead>
-              <tr>
-                <th></th>
-                {live.map((column) => (
-                  <th key={column.line.n} class={column.line.in_view ? "iv" : undefined}>
-                    <span class="tl">
-                      <b>{columnName(column.line)}</b>
-                      {column.line.in_view && <span class="tag">in view</span>}
-                    </span>
-                    <a class="btn sm vact op" href={column.line.href} title={"Open " + name + " with this line in view"}>
-                      Open {name}
-                      {column.line.main ? "" : column.line.letter !== null ? " in " + column.line.letter : " in the earlier main line"} &rsaquo;
-                    </a>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {row("What it tries", (column) => (column.tries !== null ? <span class="wt4" title={column.tries}>&ldquo;{triesWords(column.tries)}&rdquo;</span> : <span class="none">The line as it stands.</span>))}
-              {figures.map((label, n) => row(label, (column) => figureCell(column, n)))}
-              {row("What differs in the product", (column) => (
-                <Differs column={column} />
-              ))}
-              {row("On DEV", (column) => (
-                <DevSlot line={column.line} acts={acts} />
-              ))}
-              {row("Choose", (column, i) => (
-                <ChooseCell column={column} base={i === 0} acts={acts} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {offDev && <p class="fine offdev">A variation that is not on DEV can be checked by where it stands; it cannot be looked at.</p>}
-      </Section>
-      {kept.length > 0 && (
-        <Section page={PAGE} name="kept" title="Set aside or landed, and kept" fact={kept.length + " \u00b7 nothing in them runs; all of each is kept"}>
-          <div class="card vp">
-            {kept.map((column) => (
-              <KeptRow key={column.line.n} column={column} acts={acts} />
+      <PutNotHere lines={columns.map(row => row.line)} put={acts.put} />
+      {columns.length < 2 && <p class="fine what">{name} has one line, and no variation yet.</p>}
+      <Collection
+        name="Variations" tableClass="variations" rows={columns} columns={fields}
+        href={href} rowKey={row => String(row.line.n)} initialKey={String(acts.put ?? frame.line)}
+      />
+      {columns.some(row => row.can_choose) && !acts.locked && <p class="fine what">{choosingWords(compare.level)}</p>}
+      {compare.below.length > 0 && (
+        <Section page={PAGE} name="below" title={scope ? "Feature variations" : "Outcome and Feature variations"} fact={String(compare.below.length)}>
+          <div class="below">
+            {compare.below.map(low => (
+              <a key={low.href} class="go" href={low.href}>
+                {low.thing.id} · {low.thing.name} · {low.variations} {low.variations === 1 ? "variation" : "variations"}, {low.on_dev} on DEV
+              </a>
             ))}
           </div>
-        </Section>
-      )}
-      {compare.below.length > 0 && (
-        <Section page={PAGE} name="below" title={"Lower down in " + name} fact={compare.below.length + " also with variations"}>
-        <p class="fine below">
-          Lower down in {name}, also with variations:{" "}
-          {compare.below.map((low, i) => (
-            <>
-              {i > 0 && "   "}
-              <a class="go" href={low.href} title={low.thing.name}>
-                {low.thing.id} &middot; {low.variations}, {low.on_dev === 0 ? "none on DEV" : low.on_dev + " on DEV"}
-              </a>
-            </>
-          ))}
-          . They belong to the line they were made from: choose another, and they are set aside with it, off DEV.
-        </p>
+          <p class="fine">If you set this line aside, Provost keeps these variations with it and takes them off DEV.</p>
         </Section>
       )}
     </>
   );
 }
 
-/** The bar names the page: one view, so one tab. */
-const nav = (): NavDef => ({ tabs: [{ key: "variations", label: "Variations" }] });
+const nav = ({ page, compare }: At): NavDef => ({
+  tabs: [{ key: "variations", label: "Variations" }],
+  lines: { lines: page.lines, of: compare.level === "product" ? null : compare.of.id },
+});
 
 export const page: PageDef<At> = {
   read: (route) => read<At>("place", { product: route.product, thing: route.thing, line: lineOf(route), compare: "true" }),

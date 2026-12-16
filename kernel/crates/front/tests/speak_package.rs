@@ -219,7 +219,7 @@ fn a_task_made_from_his_words_carries_every_line_of_them_to_the_agent_that_takes
     assert!(!package.contains("Every shelf, at a glance."), "words about another Feature are not here");
     // A Feature made from his words has no document: its agent is given those words whole, and its Task's own.
     let package = world.front.feature_package(LANTERN, 1, &feature, &pass(&feature), None).unwrap();
-    assert!(package.contains("This Feature has no document. What is here is what is wanted.") && !package.contains("write the document as you build"), "nothing orders a document: {package}");
+    assert!(package.contains("This Feature has no document.") && !package.contains("write the document as you build"), "nothing orders a document: {package}");
     assert!(package.contains(&format!("as he typed them. They are what is wanted:\n{WORDS_BEGIN}\nCount what is on a shelf.\nEvery shelf, at a glance.\n{WORDS_END}")), "{package}");
     assert!(package.contains(&format!("- {other} Count the shared shelves too.\n  His words that made it (")) && package.contains("It is done when what his words below ask is met and no Task on it is open."), "{package}");
     // An agent writes the Feature's document as it builds: every later pass still has his words, above a document headed as the agent's.

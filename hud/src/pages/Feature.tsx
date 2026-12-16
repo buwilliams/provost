@@ -18,7 +18,7 @@ import { SeeOnDev } from "../parts/changes";
 import { Head, HereLinks, tabHref, tabOf } from "../parts/head";
 import { Section } from "../parts/Section";
 import { PARKED } from "../frame/Mark";
-import { LineTag, ThisVariation, ownInView } from "../parts/lines";
+import { LineTag, ownInView } from "../parts/lines";
 import { useNew } from "../parts/NewThing";
 import { CheckList, TaskTable, capital, taskHref } from "../parts/rows";
 import { RunsCard } from "../parts/runs";
@@ -272,7 +272,6 @@ function View(props: PageProps<At>) {
               <BuildAgain product={product.id} feature={thing.id} line={lineOf(props.route)} again={props.again} />
             </Section>
           )}
-          <ThisVariation page="feature" frame={frame} lines={page.lines} locked={locked} again={props.again} />
           {page.progress && page.progress.attempts > 0 && <Progress progress={page.progress} href={tabHref(thing.href, "runs", "feature") + "#attempts"} zone={frame.zone} now={frame.now_ms} needs={thing.needs} />}
           <Section page="feature" name="checks" id={CHECKS} title="Verification" fact={checksFact(page.checks)} loud={page.checks.some((row) => !row.passed)}>
             {page.checks.length === 0 ? <p class="fine">No check has run on it yet.</p> : <CheckList rows={page.checks} zone={frame.zone} />}
@@ -351,7 +350,7 @@ export const page: PageDef<At> = {
       // How many agents are at work on it now: who is at work is said on that tab.
       { key: "runs", label: "Runs", count: data.page.runs.length > 0 ? data.page.runs.length : null },
     ],
-    lines: { lines: data.page.lines, of: data.page.thing.id, locked: data.frame.banner?.record.read_only ?? false },
+    lines: { lines: data.page.lines, of: data.page.thing.id },
   }),
   View,
 };

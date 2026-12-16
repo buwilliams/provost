@@ -4,7 +4,7 @@
 
 #![allow(dead_code)]
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -46,7 +46,8 @@ fn got(mut response: ureq::http::Response<ureq::Body>) -> Got {
 
 fn fresh_key() -> String {
     static KEYS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("a clock after 1970").as_nanos();
+    let nanos =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("a clock after 1970").as_nanos();
     format!("e2e-{}-{nanos}-{}", std::process::id(), KEYS.fetch_add(1, std::sync::atomic::Ordering::SeqCst))
 }
 
@@ -79,7 +80,8 @@ pub fn bare_remote(under: &Path) -> PathBuf {
 /// The made-up Product, as the input of one `load`.
 pub fn lantern_load(product: &str) -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/lantern.json");
-    let fixture: Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("the fixture")).expect("the fixture is JSON");
+    let fixture: Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).expect("the fixture")).expect("the fixture is JSON");
     json!({ "product": product, "items": fixture["items"], "cause": "brought in: the made-up Product as it stands" })
 }
 
@@ -88,7 +90,9 @@ impl Scratch {
         let folder = tempfile::tempdir().expect("a scratch folder");
         let hud = folder.path().join("hud");
         std::fs::create_dir_all(hud.join("public")).unwrap();
-        for (file, title) in [("index.html", "made-up HUD"), ("signin.html", "made-up sign-in"), ("setup.html", "made-up setup")] {
+        for (file, title) in
+            [("index.html", "made-up HUD"), ("signin.html", "made-up sign-in"), ("setup.html", "made-up setup")]
+        {
             std::fs::write(hud.join(file), format!("<!doctype html><title>{title}</title>")).unwrap();
         }
         let port = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port").local_addr().unwrap().port();
@@ -140,7 +144,13 @@ impl Scratch {
     pub fn serve_with(&self, settings: &[(&str, &str)]) -> Serving {
         let said = self.path().join("said.txt");
         let log = std::fs::OpenOptions::new().create(true).append(true).open(&said).unwrap();
-        let child = self.provost(&["serve"]).envs(settings.iter().copied()).stdout(Stdio::null()).stderr(log).spawn().expect("provost serve starts");
+        let child = self
+            .provost(&["serve"])
+            .envs(settings.iter().copied())
+            .stdout(Stdio::null())
+            .stderr(log)
+            .spawn()
+            .expect("provost serve starts");
         let mut serving = Serving { child: Some(child), said };
         let began = Instant::now();
         while http().get(format!("{}/health", self.origin())).call().is_err() {
@@ -148,7 +158,11 @@ impl Scratch {
             // said at once, with what it printed; one still starting is given 90.
             let stopped = serving.child.as_mut().and_then(|child| child.try_wait().ok().flatten());
             assert!(stopped.is_none(), "provost serve stopped before it answered ({stopped:?}): {}", serving.said());
-            assert!(began.elapsed() < Duration::from_secs(90), "provost serve did not answer in 90 seconds and is still running; it printed: {:?}", serving.said());
+            assert!(
+                began.elapsed() < Duration::from_secs(90),
+                "provost serve did not answer in 90 seconds and is still running; it printed: {:?}",
+                serving.said()
+            );
             std::thread::sleep(Duration::from_millis(50));
         }
         serving
@@ -159,9 +173,19 @@ impl Scratch {
         let out = self.provost(&["setup"]).output().expect("provost setup runs");
         assert!(out.status.success(), "{}", text(&out.stderr));
         let printed = text(&out.stdout);
-        let code = printed.lines().next().and_then(|link| link.split_once("/setup?code=")).unwrap_or_else(|| panic!("not a setup link: {printed}")).1.to_owned();
+        let code = printed
+            .lines()
+            .next()
+            .and_then(|link| link.split_once("/setup?code="))
+            .unwrap_or_else(|| panic!("not a setup link: {printed}"))
+            .1
+            .to_owned();
         let origin = self.origin();
-        let done = http().post(format!("{origin}/setup")).header("origin", &origin).send(format!("code={code}&password={PASSWORD}&again={PASSWORD}")).unwrap();
+        let done = http()
+            .post(format!("{origin}/setup"))
+            .header("origin", &origin)
+            .send(format!("code={code}&password={PASSWORD}&again={PASSWORD}"))
+            .unwrap();
         assert_eq!(done.status().as_u16(), 303);
         done.headers().get("set-cookie").expect("a cookie").to_str().unwrap().split(';').next().unwrap().to_owned()
     }
@@ -169,7 +193,13 @@ impl Scratch {
     /// A change of his, as a page of the HUD sends it.
     pub fn his(&self, cookie: &str, path: &str, body: Value) -> Got {
         let origin = self.origin();
-        got(http().post(format!("{origin}{path}")).header("cookie", cookie).header("origin", &origin).header("idempotency-key", fresh_key()).send(body.to_string()).unwrap())
+        got(http()
+            .post(format!("{origin}{path}"))
+            .header("cookie", cookie)
+            .header("origin", &origin)
+            .header("idempotency-key", fresh_key())
+            .send(body.to_string())
+            .unwrap())
     }
 
     /// The same, when it must go through.
@@ -188,12 +218,20 @@ impl Scratch {
 
     /// A read with an agent's token, over REST.
     pub fn read_by_token(&self, token: &str, path: &str) -> Got {
-        got(http().get(format!("{}{path}", self.origin())).header("authorization", format!("Bearer {token}")).call().unwrap())
+        got(http()
+            .get(format!("{}{path}", self.origin()))
+            .header("authorization", format!("Bearer {token}"))
+            .call()
+            .unwrap())
     }
 
     /// An agent's token for one Product, made by him.
     pub fn token(&self, cookie: &str, product: &str) -> String {
-        let made = self.his_ok(cookie, "/api/token", json!({ "act": "make", "kind": "agent", "product": product, "name": "a made-up agent" }));
+        let made = self.his_ok(
+            cookie,
+            "/api/token",
+            json!({ "act": "make", "kind": "agent", "product": product, "name": "a made-up agent" }),
+        );
         made["secret"].as_str().expect("the secret, once").to_owned()
     }
 
@@ -232,7 +270,10 @@ impl Scratch {
 
     /// Loads Lantern, moved to today, through the command line.
     pub fn load_lantern_today(&self, token: &str, product: &str) {
-        let now_ms = i64::try_from(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("a clock after 1970").as_millis()).expect("a time that fits");
+        let now_ms = i64::try_from(
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("a clock after 1970").as_millis(),
+        )
+        .expect("a time that fits");
         let input = self.path().join("lantern-today.json");
         std::fs::write(&input, moved(&lantern_load(product), (now_ms - WORKED_AT_MS) / DAY_MS).to_string()).unwrap();
         let loaded = self.cli(Some(token), &["load", "--json", &format!("@{}", input.display())]);
@@ -249,7 +290,11 @@ pub fn fake_agent() -> String {
 pub fn wait(what: &str, serving: &Serving, mut holds: impl FnMut() -> bool) {
     let began = Instant::now();
     while !holds() {
-        assert!(began.elapsed() < Duration::from_secs(60), "waited a minute for {what}; the kernel said: {}", serving.said());
+        assert!(
+            began.elapsed() < Duration::from_secs(60),
+            "waited a minute for {what}; the kernel said: {}",
+            serving.said()
+        );
         std::thread::sleep(Duration::from_millis(100));
     }
 }
@@ -269,7 +314,9 @@ pub fn moved(value: &Value, days: i64) -> Value {
                 .iter()
                 .map(|(name, inner)| {
                     let made = match inner {
-                        Value::Number(ms) if name.ends_with("_ms") => json!(ms.as_i64().expect("a whole time") + days * DAY_MS),
+                        Value::Number(ms) if name.ends_with("_ms") => {
+                            json!(ms.as_i64().expect("a whole time") + days * DAY_MS)
+                        }
                         Value::String(day) if name == "starts" || name == "due" => json!(day_moved(day, days)),
                         other => moved(other, days),
                     };
@@ -421,7 +468,8 @@ pub fn agree(a: &Value, b: &Value, at: &str) {
         }
         (Value::Number(a), Value::Number(b)) if a != b => {
             let (a, b) = (a.as_f64().unwrap(), b.as_f64().unwrap());
-            let near = if at.ends_with("_cents") { (a - b).abs() <= 1.0 } else { (a - b).abs() <= 1e-4 * a.abs().max(1.0) };
+            let near =
+                if at.ends_with("_cents") { (a - b).abs() <= 1.0 } else { (a - b).abs() <= 1e-4 * a.abs().max(1.0) };
             assert!(near, "{at}: {a} and {b}");
         }
         _ => assert_eq!(a, b, "{at}"),
@@ -434,7 +482,12 @@ pub fn fixtures() -> PathBuf {
 }
 
 pub fn node_is_here() -> bool {
-    Command::new("node").arg("--version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|status| status.success())
+    Command::new("node")
+        .arg("--version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
 }
 
 /// The made-up DEV, stopped when the test is done with it, whatever happened.
@@ -462,7 +515,11 @@ pub fn made_up_dev(provost: &str, commit_file: &Path) -> MadeUpDev {
         .expect("node starts the made-up DEV");
     let mut first = String::new();
     BufReader::new(child.stdout.take().expect("its output")).read_line(&mut first).expect("its first line");
-    let port = first.trim().strip_prefix("listening ").unwrap_or_else(|| panic!("the made-up DEV said \"{first}\"")).to_owned();
+    let port = first
+        .trim()
+        .strip_prefix("listening ")
+        .unwrap_or_else(|| panic!("the made-up DEV said \"{first}\""))
+        .to_owned();
     MadeUpDev { child, origin: format!("http://127.0.0.1:{port}") }
 }
 
@@ -477,7 +534,12 @@ pub fn by_window(scratch: &Scratch, token: &str, path: &str, body: Option<Value>
             .header("idempotency-key", fresh_key())
             .send(body.to_string())
             .unwrap(),
-        None => http().get(format!("{origin}{path}")).header("authorization", &bearer).header("sec-fetch-site", "same-origin").call().unwrap(),
+        None => http()
+            .get(format!("{origin}{path}"))
+            .header("authorization", &bearer)
+            .header("sec-fetch-site", "same-origin")
+            .call()
+            .unwrap(),
     };
     let text = response.body_mut().read_to_string().expect("an answer's body");
     (response.status().as_u16(), serde_json::from_str(&text).unwrap_or(Value::String(text)))
@@ -486,7 +548,11 @@ pub fn by_window(scratch: &Scratch, token: &str, path: &str, body: Option<Value>
 /// The frame trades a window's one-time code, from Provost's own page. Answers the session.
 pub fn window_session(scratch: &Scratch, address: &str) -> Value {
     let code = address.split_once("#provost=").unwrap_or_else(|| panic!("no code in {address}")).1;
-    let mut traded = http().post(format!("{}/window/session", scratch.origin())).header("origin", scratch.origin()).send(json!({ "code": code }).to_string()).unwrap();
+    let mut traded = http()
+        .post(format!("{}/window/session", scratch.origin()))
+        .header("origin", scratch.origin())
+        .send(json!({ "code": code }).to_string())
+        .unwrap();
     assert_eq!(traded.status().as_u16(), 200, "the code is traded");
     serde_json::from_str(&traded.body_mut().read_to_string().unwrap()).expect("a session")
 }
@@ -560,7 +626,10 @@ pub fn files_of(dir: &Path) -> Vec<(String, Vec<u8>)> {
             if entry.file_type().unwrap().is_dir() {
                 walk(root, &entry.path(), into);
             } else {
-                into.push((entry.path().strip_prefix(root).unwrap().to_str().unwrap().to_owned(), std::fs::read(entry.path()).unwrap()));
+                into.push((
+                    entry.path().strip_prefix(root).unwrap().to_str().unwrap().to_owned(),
+                    std::fs::read(entry.path()).unwrap(),
+                ));
             }
         }
     }

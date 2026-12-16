@@ -29,7 +29,8 @@ function Batch({ job, product, transferring }: { job: UploadJob; product?: strin
     {job.message && <p>{job.message}</p>}
     {job.plans.map(plan => <div class="uploadDestination" key={plan.id}>
       {plan.status === "dismissed" ? <span>Dismissed · {plan.name}</span> : plan.status === "applied"
-        ? <><span>Applied · <b>{plan.name}</b></span>
+        ? <><span>{plan.created_product ? "Created" : "Applied"} · <b>{plan.name}</b></span>
+          {plan.created_product && plan.product && <a class="btn sm" href={"/p/" + encodeURIComponent(plan.product)}>Open Product</a>}
           <a class="btn sm" href={productSourcesHref(plan)} aria-label={"Open Sources for " + plan.name}>Open Sources</a></>
         : <><span>{plan.product ? "Existing Product" : "New Product"} · <b>{plan.name}</b></span>
           <a class="btn sm" href={proposalHref(plan)}>Review<span class="sr"> {plan.name}</span></a></>}

@@ -243,8 +243,7 @@ describe("the Outcome", () => {
     expect(root.querySelector(".hd .kind span")!.getAttribute("title")).toBe("Achievement requires a passing acceptance check and completion of every linked Feature that has not been dropped.");
     expect(text("#navbar .tabs a")).toEqual(["Outcome", "Features", "Runs"]);
     expect(hrefs("#navbar .tabs a")).toEqual(["/p/lantern/o/OUT-2", "/p/lantern/o/OUT-2?tab=features", "/p/lantern/o/OUT-2?tab=runs"]);
-    // It has variations of its own (item 249): they are in the bar, on every tab.
-    expect(text("#navbar .lines .none")).toEqual(["no variations"]);
+    expect(root.querySelector("#navbar .lines")).toBeNull();
     menu(outcomePage, outcomePlace(), at);
     expect(text("#menu a.needs-here")).toEqual(["Needs you here · 1"]);
     expect(hrefs("#menu a")).toEqual(["/p/lantern/needs", "/p/lantern/history?thing=OUT-2"]);
@@ -289,7 +288,6 @@ describe("the Release", () => {
     expect(text("section.sec#budget dl.stands dt")).toEqual(["Features done", "Spent since it began", "It is"]);
     expect(text("section.sec#budget dl.stands dd")).toEqual(["4 of 6", "$379.50", "open"]);
     expect(text("#navbar .tabs a")).toEqual(["Release", "Features", "Runs"]);
-    // A Release has no variations of its own: the bar's right side is empty on the main line.
     expect(root.querySelector("#navbar .lines")).toBeNull();
     // The Section "Budget and dates" holds the Release tab's one act, "Change", and the Menu leads to it.
     expect(text(".budact button")).toEqual(["Change"]);
@@ -678,19 +676,14 @@ describe("every page down the rail", () => {
       <Whole def={historyPage} data={historyRead([entry(142)])} route={parse("/p/lantern/history", "")} />,
     ];
     const made: string[] = [];
-    const bar: string[] = [];
     for (const view of pages) {
       render(view, root);
       expect(root.querySelectorAll("[style]").length).toBe(0);
       made.push(text(".add").join(", "));
-      bar.push(text("#navbar button.newvar").join(", "));
+      expect(root.querySelector("button.newvar")).toBeNull();
       render(null, root);
     }
-    // In the content: only the list of the next thing down offers one. A variation is started from the bar.
     expect(made).toEqual(["", "+ Add Outcome", "+ Add Release", "+ Add Feature", "", "", "+ Add Feature", "", "+ Add Feature", "", "+ Add Task", "", "", ""]);
-    // In the bar: "+ New variation" on every tab of the three levels that have variations, and nowhere else.
-    const v = "+ New variation";
-    expect(bar).toEqual([v, v, v, v, v, v, v, "", "", v, v, "", "", ""]);
   });
 
   it("goes down by a Feature with no Outcome or Release without a broken link", () => {

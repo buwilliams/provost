@@ -1,20 +1,13 @@
-// Variations: the lines of work of one Product, Outcome or Feature. The switch of the thing's lines, "Compare" and
-// "+ New variation" are in the frame's navigation bar (frame/NavBar.tsx draws them, from the page's rows and the
-// small form `NewVariation` here); when a variation is in view, the Section "This variation" says what it tries and
-// where it stands. Drawn from the kernel's rows; nothing is worked out.
-// Here too are the acts on a line that are his alone, drawn the same on a thing's page and in the side-by-side view:
-// where its DEV stands with the confirm that shows the price first, choosing it with what that does first, and undo.
-
+// Shared variation actions for the Variations and Deploy tables.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, browser, change } from "../api";
 import type { Banner, Cents, DevBody, DevChanged, DevForm, DevPreview, DeletedVariation, Frame, Id, LineName, LineRow, MadeVariation, MainBack, MainBody, MainChosen, MainPreview, MakeVariation } from "../api";
-import { lineName, triesWords, variationInView } from "../frame/page";
+import { lineName, triesWords } from "../frame/page";
 export { triesWords };
 import { dayOf, money, stampOf, timeOf } from "../format";
-import { current, go, pageUnder, withLine } from "../router";
-import { devUp, notUpWords, openOnDev } from "./changes";
-import { Section } from "./Section";
+import { go, pageUnder, withLine } from "../router";
+import { openOnDev } from "./changes";
 import { capital, dateOf } from "./rows";
 import { Tell } from "./tell";
 import "./lines.css";
@@ -24,11 +17,6 @@ import { tilded } from "./Approx";
 /** The variation of this thing that is in view, from the page's own rows: never the base line, which comes first. */
 export function ownInView(lines: LineRow[]): LineRow | null {
   return lines.find((row, i) => i > 0 && row.in_view && !row.main) ?? null;
-}
-
-/** What a segment is called: "Main line" for the main line, else its letter. */
-export function segmentName(row: LineRow): string {
-  return row.main ? "Main line" : row.letter !== null ? row.letter : "Earlier main line";
 }
 
 const DEV_WORDS: Record<Exclude<LineRow["dev"]["state"], "stopping">, string> = {
@@ -58,7 +46,7 @@ export function chosenWords(line: LineRow): string | null {
 }
 
 /** What else is true of a line: that it waits for room, what runs on it, and how far it is behind the line it was made from. */
-function standingWords(line: LineRow, zone: string): string[] {
+export function lineActivity(line: LineRow, zone: string): string[] {
   const said: string[] = [];
   if (line.waiting_for_room) said.push("made, not started: the machine is full");
   if (line.running > 0) said.push(line.running === 1 ? "1 run at work on it" : line.running + " runs at work on it");
@@ -199,6 +187,10 @@ function PutConfirm(props: { line: LineRow; acts: LineActs }) {
   const [picked, setPicked] = useState<string | null>(null);
   const act = useAct();
   const back = withLine(browser.here(), { put: null });
+  const confirm = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    confirm.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [preview]);
 
   useEffect(() => {
     let wanted = true;
@@ -229,7 +221,7 @@ function PutConfirm(props: { line: LineRow; acts: LineActs }) {
 
   const cap = preview?.room.cap ?? null;
   return (
-    <div class="vdp put" role="group" aria-label={"Put " + shortName(line) + " on DEV"}>
+    <div ref={confirm} class="vdp put" role="group" aria-label={"Put " + shortName(line) + " on DEV"}>
       <b>Put {shortName(line)} on DEV</b>
       {preview === null && act.refusal === null && <p>Reading what it costs…</p>}
       {preview !== null && (
@@ -278,15 +270,14 @@ function PutConfirm(props: { line: LineRow; acts: LineActs }) {
 }
 
 /**
- * Where a line's DEV stands, with the acts on it that are his alone. One part, drawn the same under the switch and
- * in the side-by-side view's "On DEV" row. The main line's own DEV has neither act.
+ * The same DEV actions are available on Variations and Deploy.
  */
 export function DevSlot(props: { line: LineRow; acts: LineActs; see?: string }) {
   const { line, acts } = props;
   const dev = line.dev;
   const act = useAct();
   const up = dev.state === "on_dev" || dev.state === "behind";
-  const confirm = dev.his && dev.state === "not_on_dev" && acts.put === line.n && !acts.locked;
+  const confirm = line.state === "live" && dev.his && dev.state === "not_on_dev" && acts.put === line.n && !acts.locked;
 
   function off(): void {
     void act.run(async () => {
@@ -411,8 +402,8 @@ export function PutNotHere(props: { lines: LineRow[]; put: number | null }) {
 /** What choosing does at each level, in the page's fixed words. */
 export function choosingWords(level: "product" | "outcome" | "feature"): string {
   return level === "product"
-    ? "A chosen one is the main line at once, nothing merged. The others are set aside and kept, off DEV."
-    : "A chosen one is not landed at once: agents join it with what the line did since, about one loop, and you confirm the result. The others are set aside and kept, off DEV.";
+    ? "Choosing a Product variation makes it the main line at once. Provost keeps the other lines and takes them off DEV."
+    : "When you choose a variation, agents merge it with the latest changes for you to confirm. Provost keeps the other variations and takes them off DEV.";
 }
 
 function onDevWords(preview: MainPreview, product: string): string {
@@ -433,7 +424,6 @@ function worthShowing(preview: MainPreview): boolean {
  * the sentence above the lines says beforehand, it is chosen at the one press, and "Undo" takes it back. Where it
  * would take a line off DEV, keep a DEV that costs, or leave landings of the main line out, that is shown first,
  * and nothing is written until the second press.
- * `quiet`: the outlined button, under the switch.
  */
 export function Choose(props: { line: LineRow; acts: LineActs; quiet?: boolean }) {
   const { line, acts } = props;
@@ -467,7 +457,7 @@ export function Choose(props: { line: LineRow; acts: LineActs; quiet?: boolean }
     <span class="chp">
       {preview === null && (
         <span class="chh">
-          <button class={props.quiet === true ? "btn sm choose" : "btn sm p choose"} type="button" disabled={act.busy} onClick={press}>
+          <button class={props.quiet ? "btn sm choose" : "btn sm p choose"} type="button" disabled={act.busy} onClick={press}>
             Choose this one
           </button>
         </span>
@@ -638,64 +628,6 @@ export function SaidLine(props: { said: Said | null; acts: LineActs }) {
   );
 }
 
-/**
- * The variation in view, under the part: what it tries in his words, where its DEV stands with the acts on it, and
- * choosing it or what his choice came to.
- */
-export function InView(props: { line: LineRow; acts: LineActs }) {
-  const { line, acts } = props;
-  const standing = standingWords(line, acts.zone);
-  const name = lineName(line);
-  const canChoose = line.state === "live" && line.chosen === null && !acts.locked;
-  return (
-    <div class="vin">
-      <span class="w" title={line.words ?? undefined}>
-        <b>{name.charAt(0).toUpperCase() + name.slice(1)}</b>
-        {line.words !== null ? " tries: “" + triesWords(line.words) + "”" : ": the line as it stood."}
-      </span>
-      <DevSlot line={line} acts={acts} />
-      {line.chosen !== null && (
-        <span class="chh">
-          <ChosenState line={line} acts={acts} />
-          {line.chosen.state === "not_landed" && !acts.locked && <Undo line={line} acts={acts} />}
-        </span>
-      )}
-      {canChoose && <Choose line={line} acts={acts} quiet />}
-      {standing.length > 0 && <span class="s">{standing.join(" · ")}</span>}
-    </div>
-  );
-}
-
-/**
- * On the page of a thing that is not the one the variation in view belongs to: one row says which variation the
- * page is seen in, and gives the way back to the line this thing is otherwise seen on.
- */
-function Elsewhere(props: { line: LineRow; base: LineRow }) {
-  const line = props.line;
-  const isBase = line.n === props.base.n;
-  const back = isBase ? withLine(props.base.href, { v: null, put: null }) : props.base.href;
-  const backTo = isBase || props.base.main ? "the main line" : lineName(props.base);
-  return (
-    <div class="vin elsewhere">
-      <span class="w" title={line.words ?? undefined}>
-        In <b>{lineName(line)}</b>
-        {line.of !== null && (
-          <>
-            {" of "}
-            <a href={line.href}>{line.of.kind === "product" ? line.of.name : line.of.id}</a>
-          </>
-        )}
-        {line.words !== null && ": “" + triesWords(line.words) + "”"}
-      </span>
-      <span class="a">
-        <a class="go" href={back} title={"Put " + backTo + " back in view"}>
-          Back to {backTo}
-        </a>
-      </span>
-    </div>
-  );
-}
-
 /** The small form, open in place: his words only. An empty box is refused here, before any call. */
 export function NewVariation(props: { product: string; productName: string; of: Id | null; called: string; base: LineRow | null; close: () => void; banner?: Banner | null }) {
   const [words, setWords] = useState("");
@@ -737,7 +669,7 @@ export function NewVariation(props: { product: string; productName: string; of: 
       <h3>A new variation of {props.called}</h3>
       <p class="h">Say what to try differently, in your words. Typed or pasted. Nothing else is asked.</p>
       <textarea class="ta" ref={box} aria-label="What to try differently, in your words" placeholder="What this line tries." value={words} onInput={(e) => setWords(e.currentTarget.value)} />
-      <p class="then">It starts from {props.called} as it is in view now, with all its own data, and is in the switch at once.</p>
+      <p class="then">It starts from {props.base ? lineName(props.base) : "the main line"} of {props.productName} and appears in the breadcrumb menu.</p>
       <p class="quiet">
         Starting it deploys nothing: it goes on DEV only when you put it there, with the price first. The variation's cost is spent against {props.productName}'s budget.
       </p>
@@ -767,61 +699,6 @@ export function NewVariation(props: { product: string; productName: string; of: 
   );
 }
 
-/** Whether "This variation" has anything to draw: a variation in view (this thing's own, or one of a thing above), or a main line that was once a variation. */
-export function hasThisVariation(frame: Frame, lines: LineRow[]): boolean {
-  const base = lines[0] ?? null;
-  if (ownInView(lines) !== null) return true;
-  if (base === null) return false;
-  return variationInView(frame) !== null || (base.main && base.letter !== null && base.compare_href !== null);
-}
-
-/** The one short fact of "This variation": which it is, and where its DEV stands. */
-export function thisVariationFact(frame: Frame, lines: LineRow[]): string {
-  const line = ownInView(lines) ?? variationInView(frame);
-  if (line === null) {
-    const base = lines[0] ?? null;
-    return base !== null && base.letter !== null ? "the main line, once variation " + base.letter : "the main line";
-  }
-  const dev = line.main || !line.dev.his ? "" : " · " + (devUp(line) ? "on DEV" : notUpWords(line));
-  return shortName(line) + dev;
-}
-
-/**
- * "This variation": what stood under the line of variations inside the content, now a Section of its own. The
- * switch, Compare and "+ New variation" are in the frame's navigation bar (frame/NavBar.tsx), from the page's `nav`.
- * Recent actions and any invalid `?put=` request are shown above the section.
- * `lines` contains the base line followed by each variation of this thing.
- * Nothing is drawn where the main line is in view and was never a variation: ask `hasThisVariation` to know.
- */
-export function ThisVariation(props: { page: string; frame: Frame; lines: LineRow[]; locked?: boolean; again?: () => void }) {
-  const [said, setSaid] = useState<Said | null>(null);
-  const acts = actsOf(props.frame, current().put, setSaid, props.again ?? (() => {}), props.locked === true);
-  const base = props.lines[0] ?? null;
-  const compare = base !== null ? base.compare_href : null;
-  const own = ownInView(props.lines);
-  const view = variationInView(props.frame);
-  return (
-    <>
-      {acts !== null && <SaidLine said={said} acts={acts} />}
-      {acts !== null && <PutNotHere lines={props.lines} put={acts.put} />}
-      {hasThisVariation(props.frame, props.lines) && (
-        <Section page={props.page} name="this-variation" title="This variation" fact={thisVariationFact(props.frame, props.lines)}>
-          {base !== null && base.main && base.letter !== null && compare !== null && (
-            <p class="vsay wasvar">
-              The main line was variation {base.letter}
-              {base.words !== null ? ": “" + triesWords(base.words) + "”" : ""}. You chose it.{" "}
-              <a class="vact" href={compare} title="The lines side by side, with Undo">
-                See the lines, or undo &rsaquo;
-              </a>
-            </p>
-          )}
-          {own !== null && acts !== null ? <InView line={own} acts={acts} /> : view !== null && base !== null && <Elsewhere line={view} base={base} />}
-        </Section>
-      )}
-    </>
-  );
-}
-
 /** The tag beside a thing's name when a variation of it is in view: "variation A". */
 export function LineTag(props: { line: LineRow | null }) {
   if (props.line === null || props.line.main) return null;
@@ -832,11 +709,11 @@ export function LineTag(props: { line: LineRow | null }) {
   );
 }
 
-/** The small tag on the row of a thing that has variations: how many, and the way to see them side by side. */
+/** The small tag on the row of a thing that has variations: how many, and the way to compare them. */
 export function VariationsTag(props: { count: number; href: string }) {
   if (props.count <= 0) return null;
   return (
-    <a class="tag q vcount" href={props.href} title="See them side by side">
+    <a class="tag q vcount" href={props.href} title="Compare variations">
       {props.count} {props.count === 1 ? "variation" : "variations"}
     </a>
   );

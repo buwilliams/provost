@@ -6,6 +6,16 @@ The author has been thinking about the design process for Provost. Perhaps, he s
 
 Understanding comes first. The contract organizes information around your intent and gives you a structure you can understand and navigate. Metrics compress many events into a few signals. The HUD shows you what matters at the level you choose, with the evidence close at hand. Together they let you decide whether to act.
 
+## Where judgment belongs
+
+**Provost preserves information, organizes work and maintains continuity. Agents exercise judgment.**
+
+Provost gives agents the information, context and capabilities they need to understand and accomplish what you want. Agents judge what the information means, which parts matter, how they relate and what to do within the authority you give them.
+
+As artificial intelligence becomes more capable, reconsider which responsibilities agents can take on.
+
+> Are we implementing something that requires intelligence? If so, could we instead give the agent the information and capabilities necessary to do it well?
+
 ## The six steps
 
 ### 1. Naming the actors: person, Provost, and agents
@@ -26,7 +36,7 @@ The human interface is between the person and Provost. The agent interface is be
 
 A job to be done is something an actor needs to get done, stated plainly, before anything is built to do it. In the author's words, "the jobs to be done illuminates where each job that needs to be done lives". For Provost they are listed in [jobs.md](jobs.md), for the person, for Provost and for the agents, each set beside a month of real work.
 
-As agents improve, revisit who does each job. An agent can judge how to achieve an Outcome and recommend changing the plan. Provost keeps the original request, the recommendation and the decision available to everyone who needs them. The human can see and change the direction at any level.
+Suppose you share a research paper because one observation helps explain a problem. You may even disagree with the authors' conclusion. Provost keeps the paper and your words together. The agent uses that context to judge what bears on the work. Later agents can return to the paper and reconsider the first agent's interpretation.
 
 ### 4. Designing a contract that works for all actors
 

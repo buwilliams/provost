@@ -1,6 +1,6 @@
 import { createContext } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { change, read } from "../api";
+import { change, read, type Made } from "../api";
 import type { CollectionState } from "../parts/Collection";
 import { hearLive, hearProducts } from "../live";
 import { agentRunsHref } from "../router";
@@ -36,12 +36,41 @@ function merged(held: HomeRun[], incoming: HomeRun[]) {
   for (const row of incoming) {
     const old = rows.get(row.run);
     if (!old || old.state === "queued" || (old.state === "working" && row.state !== "queued")) rows.set(row.run, row);
+    else if (row.created_product && !old.created_product) rows.set(row.run, { ...old, created_product: row.created_product });
   }
   return [...rows.values()].sort((a, b) => number(a) - number(b));
 }
 
+type CreationState = { busy?: true; product?: Made["product"]; error?: string };
+
+/** Chat and the Run page can both show the same older creation request. */
+function useCreations() {
+  const [results, setResults] = useState<Record<string, CreationState>>({});
+  const pending = useRef(new Set<string>());
+  function created(id: string, product: Made["product"]) {
+    setResults(old => ({ ...old, [id]: { product } }));
+  }
+  async function createPaused(id: string, words: string) {
+    if (pending.current.has(id) || results[id]?.product) return;
+    pending.current.add(id);
+    setResults(old => ({ ...old, [id]: { busy: true } }));
+    try {
+      // The kernel can recover a saved Run's receipt after a lost reply or a refresh.
+      const key = id.startsWith("RUN-") ? "home-create-" + id : id;
+      const answer = await change<Made>("make", { kind: "product", words, paused: true }, key);
+      created(id, answer.product);
+    } catch (error) {
+      setResults(old => ({ ...old, [id]: { error: errorText(error) } }));
+    } finally {
+      pending.current.delete(id);
+    }
+  }
+  return { results, created, createPaused };
+}
+
 /** The kernel owns the queue and the context, even when no browser is open. */
 export function useHomeRuns(scope: Scope | null) {
+  const creations = useCreations();
   const [data, setData] = useState<(History & { scope: Scope }) | null>(null);
   const tables = useRef<Record<Scope, CollectionState>>({ products: {}, profiles: {} });
   const [failure, setFailure] = useState("");
@@ -122,7 +151,7 @@ export function useHomeRuns(scope: Scope | null) {
   const older = shown?.more && turns[0] ?
     <button type="button" class="go" disabled={earlier} onClick={() => void refresh(number(turns[0]!))}>Earlier</button> : null;
   const error = failure && <p role="alert" class="err">{failure} <button class="go" onClick={() => void refresh()}>Retry</button></p>;
-  return { turns, pending, send, older, error, table: scope ? tables.current[scope] : undefined, loading: !shown && !failure };
+  return { turns, pending, send, older, error, creations, table: scope ? tables.current[scope] : undefined, loading: !shown && !failure };
 }
 
 /** The page and the sidebar share a single live queue, including earlier pages. */

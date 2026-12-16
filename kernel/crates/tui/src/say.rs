@@ -527,6 +527,7 @@ impl Talk {
         let (what, rest) = rest.split_once(':').unwrap_or((rest, ""));
         match what {
             "home" => self.home_answered(rest, answer),
+            "create" => self.creation_answered(rest, answer),
             "history" => self.history_answered(rest, answer),
             "mine" => {
                 match answer {

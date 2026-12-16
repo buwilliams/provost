@@ -469,6 +469,18 @@ describe("linked Sources", () => {
     expect(calls.filter(c => c.method === "POST").map(c => c.body)).toEqual([{ action: "dismiss_job", job: job.id }]);
   });
 
+  it("links directly to a newly created Product and its saved Sources without a review step", async () => {
+    const created = { ...plan, product: "lantern", status: "applied", created_product: true };
+    kernelOf({ "GET /api/sources": () => ({ jobs: [{ ...job, state: "complete", plans: [created] }] }) });
+    show("/uploads", glance([], 0), true);
+    await until("created Product", () => !!root.querySelector(".uploadDestination"));
+    const destination = root.querySelector(".uploadDestination")!;
+    expect(destination.textContent).toContain("Created · Lantern");
+    expect(destination.querySelector('a[href="/p/lantern"]')?.textContent).toBe("Open Product");
+    expect(destination.querySelector('a[href="/p/lantern?tab=sources&v=1"]')?.textContent).toBe("Open Sources");
+    expect(destination.textContent).not.toContain("Review");
+  });
+
   it("shows where files belong and keeps existing proposals available while retrying the rest", async () => {
     const existing = { ...plan, id: "PLN-2", product: "quill", name: "Quill", line: 2, ids: ["SRC-2"] };
     const applied = { ...plan, id: "PLN-3", product: "reader", name: "Reader", ids: ["SRC-3"], status: "applied" as const };

@@ -439,6 +439,25 @@ impl Own {
         Ok(self.db.query_row("SELECT count(*) FROM source_library WHERE category='source'", [], |r| r.get::<_,i64>(0))? as usize)
     }
 
+    /// Local assignments only. A proposal, job or unfinished upload does not
+    /// give a Product token access. Omit the proposal content and all readings.
+    pub fn filed_sources(&self, product: &str, line: u32, thing: Option<&str>) -> Result<Vec<String>, StoreError> {
+        let mut query = self.db.prepare_cached(
+            "SELECT json_object('ids',json_array(id),'change',json_extract(value,'$.after_change'),
+                                'created_ms',json_extract(value,'$.created_ms'))
+             FROM source_library WHERE category='source'
+             AND json_extract(value,'$.scope.product')=?1 AND json_extract(value,'$.scope.line')=?2
+             AND (?3 IS NULL OR json_extract(value,'$.scope.thing')=?3)
+             UNION ALL
+             SELECT json_object('ids',json_extract(value,'$.ids'),'change',json_extract(value,'$.applied_at'),
+                                'plan',id,'guidance',CASE WHEN json_extract(value,'$.scoped_guidance')
+                                THEN json_extract(value,'$.guidance') END)
+             FROM source_library WHERE ?3 IS NULL AND category='plan' AND json_extract(value,'$.status')='applied'
+             AND json_extract(value,'$.product')=?1 AND json_extract(value,'$.line')=?2"
+        )?;
+        Ok(query.query_map(params![product,line,thing], |r| r.get(0))?.collect::<Result<_,_>>()?)
+    }
+
     /// An applied plan files the whole selection with the Product. Only
     /// actual citations associate those files with individual records.
     pub fn source_scope(&self, product: &str, line: u32, thing: Option<&str>) -> Result<(Vec<String>,Vec<String>),StoreError> {
@@ -624,6 +643,12 @@ impl Own {
     /// Takes a Product out of the list, and its tokens and secrets with it. `false`: it
     /// was not in the list.
     pub fn remove_product(&mut self, id: &str) -> Result<bool, StoreError> {
+        self.remove_product_with_plan(id, None)
+    }
+
+    /// The Product may have been created just before an interruption left
+    /// the originating plan without its Product id in the private library.
+    pub fn remove_product_with_plan(&mut self, id: &str, creation_plan: Option<&str>) -> Result<bool, StoreError> {
         let tx = self.db.transaction()?;
         tx.execute("DELETE FROM token WHERE product = ?1", [id])?;
         tx.execute("DELETE FROM token_run WHERE product = ?1", [id])?;
@@ -636,8 +661,12 @@ impl Own {
         tx.execute("DELETE FROM source_library WHERE category='job' AND json_extract(value,'$.product')=?1", [id])?;
         tx.execute("UPDATE source_library SET value=json_set(value,'$.scope',NULL)
             WHERE category IN ('source','upload') AND json_extract(value,'$.scope.product')=?1", [id])?;
-        tx.execute("UPDATE source_library SET value=json_set(value,'$.product',NULL,'$.status','dismissed')
-            WHERE category='plan' AND json_extract(value,'$.product')=?1 AND json_extract(value,'$.status') IN ('proposed','applied')", [id])?;
+        // Even a dismissed revision can show up in a later Product's
+        // history. Its links would resolve against the new record.
+        tx.execute("UPDATE source_library SET value=json_set(value,'$.product',NULL,'$.status','dismissed','$.links',json('[]'))
+            WHERE category='plan' AND (json_extract(value,'$.product')=?1
+                OR (id=?2 AND json_extract(value,'$.product') IS NULL AND json_extract(value,'$.status')='proposed'))",
+            params![id, creation_plan])?;
         let removed = tx.execute("DELETE FROM product WHERE id = ?1", [id])? == 1;
         tx.commit()?;
         Ok(removed)

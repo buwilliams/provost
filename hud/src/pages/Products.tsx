@@ -3,7 +3,7 @@ import { change, read } from "../api";
 import type { Made, PlaceAt, ProductsRow, ShutRow } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
 import { Creations } from "../frame/Drafts";
-import { proposalHref, UploadContext, type UploadJob } from "../frame/Uploads";
+import { UploadContext } from "../frame/Uploads";
 import { needsCount } from "../format";
 import { Mark, WORK, markOf } from "../frame/Mark";
 import { Figures } from "../parts/Figures";
@@ -46,16 +46,16 @@ export function loudWords(row: ProductsRow): string[] {
   return said;
 }
 
-type Review = UploadJob["plans"][number];
-
-function Row({ row, zone, reviews }: { row: ProductsRow; zone: string; reviews: Review[] }) {
+function Row({ row, zone }: { row: ProductsRow; zone: string }) {
   const needs = row.banner.needs;
   const total = needsCount(needs);
   const runs = tabHref(row.href, "runs", "product") + "#" + WORK;
   const mark = markOf(row.banner, zone);
   const loud = loudWords(row);
   const parked = row.work?.parked_features ?? 0;
-  const bring = row.bring?.state === "to_vet" || row.bring?.state === "vetted" ? null : row.bring;
+  const paused = row.banner.product.paused || row.banner.product.halted;
+  const bring = row.bring?.state === "to_vet" || row.bring?.state === "vetted"
+    || (paused && row.bring?.state !== "could_not") ? null : row.bring;
   const update = [row.work?.subscription_wait && "Subscription limit · " + row.work.subscription_wait, ...loud, parked && parked + " parked"].filter(Boolean).join(" · ");
   return (
     <article class="project">
@@ -81,12 +81,11 @@ function Row({ row, zone, reviews }: { row: ProductsRow; zone: string; reviews: 
         <div>{needs.holding ? needs.holding + " holding up work" : needs.to_vet ? "1 to confirm" : needs.actions?.length ? needs.actions.length + " to review" : needs.open ? "Can wait" : "Nothing pending"}</div>
         {total > 0 && <p>Review →</p>}
       </a>
-      {(mark || update || bring || reviews.length > 0) && (
+      {(mark || update || bring) && (
         <div class="update">
           <Mark banner={row.banner} zone={zone} />
           {update && <a href={runs}>{update}</a>}
           <BringLine bring={bring} />
-          {reviews.map(plan => <a key={plan.id} href={proposalHref(plan)}>Review proposed changes →</a>)}
         </div>
       )}
     </article>
@@ -162,11 +161,8 @@ function ShutRowView(props: { row: ShutRow; again: () => void }) {
 
 function View(props: PageProps<Glance>) {
   const page = props.data.page;
-  const batches = useContext(UploadContext)?.rows.filter(job => !job.product) ?? [];
-  const reviews = batches.flatMap(job => job.plans.filter(plan => plan.status === "proposed"));
-  const proposals = reviews.filter(plan => !plan.product);
-  const remaining = batches.filter(job => job.state === "unassigned")
-    .reduce((count, job) => count + (job.unassigned?.length ?? job.ids.length), 0);
+  const remaining = useContext(UploadContext)?.rows.filter(job => !job.product && job.state === "unassigned")
+    .reduce((count, job) => count + (job.unassigned?.length ?? job.ids.length), 0) ?? 0;
   const drafts = useContext(Creations);
   const [form, setForm] = useState<"new" | "in" | null>(() => {
     if (location.hash === "#new" || location.hash === "#bring") return location.hash === "#new" ? "new" : "in";
@@ -203,7 +199,7 @@ function View(props: PageProps<Glance>) {
           </button>
         </div>
       </div>
-      {!form && total === 0 && !proposals.length && !remaining && <p class="lede">Approved Products will appear here. You can also create one by hand or bring in an existing Product.</p>}
+      {!form && total === 0 && !remaining && <p class="lede">Ask the Provost Agent to create a Product, drop files here or bring in a repository.</p>}
       {form === "new" && <NewProduct profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
       {form === "in" && <BringIn profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
       {made !== null && (
@@ -216,7 +212,7 @@ function View(props: PageProps<Glance>) {
       )}
       <div class="rows productList">
         {page.products.slice(start, start + 25).map((row) => (
-          <Row key={row.id} row={row} zone={props.data.frame.zone} reviews={reviews.filter(plan => plan.product === row.id)} />
+          <Row key={row.id} row={row} zone={props.data.frame.zone} />
         ))}
         {page.shut.slice(Math.max(0, start - page.products.length), Math.max(0, start + 25 - page.products.length)).map((row) => (
           <ShutRowView key={row.id} row={row} again={props.again} />
@@ -234,15 +230,6 @@ function View(props: PageProps<Glance>) {
             </button>
           </div>
         )}
-        {proposals.map(plan => (
-          <article class="requestSummary" key={plan.id}>
-            <div>
-              <h2>{plan.name}</h2>
-              Proposed new Product{plan.ids?.length ? " · " + plan.ids.length + (plan.ids.length === 1 ? " Source" : " Sources") : ""}
-            </div>
-            <a class="btn" href={proposalHref(plan)}>Review proposal</a>
-          </article>
-        ))}
         {remaining > 0 && <p class="fine">
           {remaining === 1 ? "One Source needs" : remaining + " Sources need"} a Product.{" "}
           <a class="go" href="/uploads">Give the Agent more context in Uploads</a>

@@ -120,8 +120,7 @@ export function refusalWords(error: unknown): string {
 }
 
 interface BoxProps {
-  draft?: string;
-  onDraft?: (text: string) => void;
+  review?: { address: string; words: string };
   profiles?: AgentProfile[] | null;
   close: () => void;
   made: (made: Made, paused: boolean) => void;
@@ -132,9 +131,9 @@ interface BoxProps {
 /** New and existing Products share a profile picker and a single planning option. */
 function WordsBox(props: BoxProps & { title: string; aside: string; label: string; example: string | null; start: string; starting: string; empty: string; more: "bring" | "words"; body: (words: string) => MakeProduct }) {
   const drafts = useContext(Creations);
-  const scope = props.onDraft ? "panel" : "main";
-  const kept = drafts?.[scope];
-  const [words, setWords] = useState(kept?.words ?? props.draft ?? "");
+  const address = props.review?.address;
+  const kept = address ? drafts?.imports.get(address) : drafts?.main;
+  const [words, setWords] = useState(kept?.words ?? props.review?.words ?? "");
   const [profile, setProfile] = useState(kept?.profile || props.profiles?.[0]?.id || "");
   const [paused, setPaused] = useState(kept?.paused ?? false);
   const [planning, setPlanning] = useState(kept?.planning ?? false);
@@ -145,11 +144,18 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
     if (!profile && choice) setProfile(choice.id);
   }, [profile, choice?.id]);
   useLayoutEffect(() => {
-    if (drafts) drafts[scope] = { from: props.more, words, profile, planning, paused };
-    props.onDraft?.(words);
-  }, [words, profile, planning, paused]);
+    if (!drafts) return;
+    const draft = { from: props.more, words, profile, planning, paused };
+    drafts.returnToImport = address;
+    if (address) drafts.imports.set(address, draft);
+    else drafts.main = draft;
+  }, [address, words, profile, planning, paused]);
   function clear() {
-    if (drafts) delete drafts[scope];
+    if (!drafts) return;
+    if (address) {
+      drafts.imports.delete(address);
+      if (drafts.returnToImport === address) delete drafts.returnToImport;
+    } else delete drafts.main;
   }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -201,14 +207,13 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
       <div class="h2r">
         <h2>{props.title}</h2>
         <span>{props.aside}</span>
-        {scope === "main" && spec}
+        {spec}
       </div>
       <textarea ref={box} class="ta" aria-label={props.label} placeholder={props.label} value={words} onInput={(e) => setWords(e.currentTarget.value)} />
       <div class="tools creationOptions">
         {props.profiles !== undefined && (
           <ProfilePicker profiles={props.profiles} value={profile || choice?.id || ""} onChange={setProfile} disabled={busy} />
         )}
-        {scope === "panel" && spec}
         <button type="button" class="btn sm" aria-pressed={planning} disabled={busy} onClick={() => { setPlanning(!planning); setPaused(false); box.current?.focus(); }}>
           Plan with Agent
         </button>

@@ -10,6 +10,7 @@ import { glance, T0 } from "./frame_made_up";
 import { enter, kernelOf, stream, type, until } from "./speak_made_up";
 
 const profile = { id: "one", name: "Quick", command: "codex" };
+const book = { id: "library", name: "Library", href: "/p/library" };
 const make = (id: number, state: HomeRun["state"] = "answered", text = "Question " + id): HomeRun => ({
   run: "RUN-" + id, scope: "products", text, state, created_ms: T0, started_ms: state === "queued" ? null : T0,
   ended_ms: state === "answered" || state === "failed" ? T0 : null,
@@ -21,9 +22,10 @@ let stop: () => void;
 const box = () => root.querySelector<HTMLTextAreaElement>("#talk textarea")!;
 const text = (selector: string) => root.querySelector(selector)?.textContent;
 const links = () => [...root.querySelectorAll<HTMLAnchorElement>("#conv .meta a")];
-const show = (address: string) => {
+const show = (address: string, saved = true) => {
   const portfolio = glance([], 0);
-  const frame = { ...portfolio.frame, home_runs: true };
+  portfolio.page.profiles = [profile];
+  const frame = { ...portfolio.frame, home_runs: saved };
   const draw = () => {
     const route = current();
     render(<Shell frame={frame} route={route} crumbs={crumbsOf(frame, route)} live into={null} out={null} portfolio={portfolio.page}>
@@ -52,6 +54,127 @@ afterEach(() => {
 });
 
 describe("local Agent Runs", () => {
+  it("links directly to a created Product in chat and on the Run without resubmitting", async () => {
+    const turn = { ...make(1), created_product: book };
+    const calls = kernelOf({ "GET /api/conversation": () => ({ turns: [turn], more: false }) });
+    show("/agent-runs/RUN-1");
+    await until("Open Product on Run", () => !!text("#field .chatProduct a"));
+    for (const area of ["#conv", "#field"]) {
+      const link = root.querySelector(area + " .chatProduct a")!;
+      expect(link.textContent).toBe("Open Product");
+      expect(link.getAttribute("href")).toBe(book.href);
+    }
+    expect(root.querySelector(".newp")).toBeNull();
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
+  it("shares an older draft's paused creation, errors and retry key between chat and Run", async () => {
+    const creation = { words: "A library for friends", bring: false };
+    let fail!: () => void;
+    let attempts = 0;
+    const calls = kernelOf({
+      "GET /api/conversation": () => ({ turns: [{ ...make(1), creation }], more: false }),
+      "POST /api/make": () => ++attempts === 1 ? new Promise(resolve => {
+        fail = () => resolve({ status: 503, body: { error: { code: "unreadable", message: "Connection lost." } } });
+      }) : { product: book },
+    });
+    show("/agent-runs/RUN-1");
+    const button = (scope: string) => root.querySelector<HTMLButtonElement>(scope + " .chatProduct button")!;
+    await until("draft ready", () => button("#field")?.textContent === "Create paused");
+    type(box(), "Keep my follow-up");
+    button("#field").click();
+    button("#conv").click();
+    await until("action locked", () => button("#conv").disabled && button("#field").disabled);
+    expect(attempts).toBe(1);
+    fail();
+    await until("can retry", () => !!text("#conv .chatProduct [role=alert]"));
+    expect(text("#field .chatProduct [role=alert]")).toContain("Connection lost");
+    button("#conv").click();
+    await until("created", () => text("#field .chatProduct a") === "Open Product");
+    expect(text("#conv .chatProduct a")).toBe("Open Product");
+    expect(box().value).toBe("Keep my follow-up");
+    expect(root.querySelector(".newp")).toBeNull();
+    const requests = calls.filter(c => c.method === "POST");
+    expect(requests).toHaveLength(2);
+    for (const request of requests) {
+      expect(request.path).toBe("/api/make");
+      expect(request.key).toBe("home-create-RUN-1");
+      expect(request.body).toEqual({ kind: "product", words: creation.words, paused: true });
+    }
+  });
+
+  it("refreshes a completed Run when another tab has created its Product", async () => {
+    const turn: HomeRun = { ...make(2), creation: { words: "Library", bring: false } };
+    kernelOf({ "GET /api/conversation": () => ({ turns: [turn], more: false }) });
+    show("/agent-runs/RUN-2");
+    await until("offer", () => !!text("#conv .chatProduct button"));
+    turn.created_product = book;
+    connection.source.tell("products", {});
+    await until("resolved", () => text("#field .chatProduct a") === "Open Product");
+    expect(root.querySelector(".chatProduct button")).toBeNull();
+  });
+
+  it("uses the configured default for a legacy reply and accepts a direct receipt", async () => {
+    const words = "Library";
+    const calls = kernelOf({
+      "POST /api/say": c => c.body?.text === "Existing" ? { message: "Already created", created_product: book }
+        : { message: "Draft", creation: { words, bring: false } },
+      "POST /api/make": () => ({ product: book }),
+    });
+    show("/", false);
+    type(box(), words);
+    enter(box());
+    await until("offer", () => !!text("#conv .chatProduct button"));
+    root.querySelector<HTMLButtonElement>("#conv .chatProduct button")!.click();
+    await until("link", () => text("#conv .chatProduct a") === "Open Product");
+    type(box(), "Existing");
+    enter(box());
+    await until("direct link", () => root.querySelectorAll('#conv a[href="/p/library"]').length === 2);
+    expect(calls.filter(c => c.path === "/api/make").map(c => c.body)).toEqual([{ kind: "product", words, paused: true }]);
+  });
+
+  it("reviews imports on a separate page, retaining edits by Run and keeping chat usable", async () => {
+    const turns = [1, 2].map(id => ({ ...make(id), creation: { words: "Bring in /work/book-" + id, bring: true } }));
+    const calls = kernelOf({
+      "GET /api/conversation": () => ({ turns, more: false }),
+      "POST /api/make": () => ({ product: book, bring: null }),
+    });
+    show("/agent-runs/RUN-1");
+    await until("Review import", () => text("#field .chatProduct a") === "Review import");
+    const review = "/agent-runs/RUN-1?review=import";
+    const spec = () => root.querySelector<HTMLTextAreaElement>("#field .newp textarea")!;
+    expect(root.querySelector("#conv .chatProduct a")?.getAttribute("href")).toBe(review);
+    type(box(), "Follow-up");
+    root.querySelector<HTMLAnchorElement>("#field .chatProduct a")!.click();
+    await until("form", () => spec()?.value === turns[0]!.creation.words);
+    expect(current().address).toBe(review);
+    expect(root.querySelector("#talk .newp, dialog")).toBeNull();
+    expect(text("#field h1")).toBe("Review import");
+    expect(text(".crumbs .here")).toBe("Review import");
+    expect(crumbsOf(glance([], 0).frame, current()).map(p => p.href)).toEqual(["/", "/agent-runs", "/agent-runs/RUN-1", review]);
+    type(spec(), "Bring in /work/edited");
+    root.querySelector<HTMLInputElement>(".startPaused input")!.click();
+    await until("paused", () => text(".newp .btns button") === "Save paused");
+    go("/agent-runs/RUN-2?review=import");
+    await until("second form", () => spec()?.value === turns[1]!.creation.words);
+    expect(text(".newp .btns button")).toBe("Bring it in");
+    root.querySelector<HTMLButtonElement>(".newp .btns button:nth-child(2)")!.click();
+    await until("back to Run", () => current().address === "/agent-runs/RUN-2");
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+    root.querySelector<HTMLAnchorElement>("#conv .chatProduct a")!.click();
+    await until("restored", () => spec()?.value === "Bring in /work/edited");
+    expect(box().value).toBe("Follow-up");
+    expect(text(".newp .btns button")).toBe("Save paused");
+    root.querySelector<HTMLButtonElement>(".newp .btns button")!.click();
+    await until("imported", () => current().address === book.href);
+    expect(calls.filter(c => c.method === "POST").map(c => c.body)).toEqual([
+      { kind: "product", words: "Bring in /work/edited", bring_in: true, paused: true, agent_profile: profile.id },
+    ]);
+    go(review);
+    await until("existing", () => text("#field .homeRuns a") === "Open Product");
+    expect(spec()).toBeNull();
+  });
+
   it("keeps prior chat links working and isolates them from Product Runs", () => {
     expect(moved(parse("/", "?agent_run=history"))).toBe("/agent-runs");
     expect(moved(parse("/agents", "?agent_run=RUN-6"))).toBe("/agents/runs/RUN-6");

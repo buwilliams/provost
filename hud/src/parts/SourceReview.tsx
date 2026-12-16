@@ -51,14 +51,14 @@ function Links({ links, compact }: { links: SourceLink[]; compact?: boolean }) {
 function Plans({ plans, address, zone }: { plans: Proposal[]; address: string; zone: string }) {
   if (!plans.length) return null;
   return <div class="srcPlans">
-    <h3>Proposals</h3>
+    <h3>{plans.some(plan => plan.created_product) ? "Product history" : "Proposals"}</h3>
     {plans.map(plan => <a key={plan.id} class="srcRow" href={sourceHref(address, plan.id)}>
       <span>
         <strong>{plan.name}</strong>
-        <span class="srcMuted"> · {plan.product ? "Existing Product" : "New Product"} · {stampOf(plan.created_ms, zone)}</span>
+        <span class="srcMuted"> · {plan.created_product ? "Product summary" : plan.product ? "Existing Product" : "New Product"} · {stampOf(plan.created_ms, zone)}</span>
         <span class="srcExcerpt">{plan.summary}</span>
       </span>
-      <b>{plan.status === "proposed" ? "Review →" : title(plan.status)}</b>
+      <b>{plan.created_product ? "Created" : plan.status === "proposed" ? "Review →" : title(plan.status)}</b>
     </a>)}
   </div>;
 }
@@ -187,7 +187,8 @@ export function ProposalReview({ plan: loaded, address, zone, library, run, lock
   return <>
     <div class="srcActions">
       <h3>{plan.name}</h3>
-      <span class="srcMuted">{plan.product ? "Existing Product" : "New Product"} · {stampOf(plan.created_ms, zone)} · {ready ? "For review" : title(plan.status)}</span>
+      <span class="srcMuted">{plan.created_product ? "Product created" : plan.product ? "Existing Product" : "New Product"} · {stampOf(plan.created_ms, zone)}
+        {!plan.created_product && (" · " + (ready ? "For review" : title(plan.status)))}</span>
       {(receipt?.href ?? product?.href) && <a class="btn srcEnd" href={receipt?.href ?? product?.href}>Open Product →</a>}
     </div>
     <p class="srcSummary">{plan.summary}</p>
@@ -208,10 +209,12 @@ export function ProposalReview({ plan: loaded, address, zone, library, run, lock
     {plan.links.length > 0 && <><h3>Linked work</h3><Links links={plan.links} compact /></>}
     {plan.items.map(item => {
       const parent = plan.items.find(row => row.ref === item.parent);
+      const release = item.release && plan.items.find(row => row.ref === item.release);
       return <article key={item.ref} class={"srcItem src-" + item.kind}>
         <span class="srcClass">
-          {item.target ? "Link to " + item.target : "New " + title(item.kind)}
+          {item.target ? "Link to " + item.target : (plan.created_product ? "" : "New ") + title(item.kind)}
           {item.parent && <span class="srcMuted"> · {parent?.name ?? item.parent}</span>}
+          {item.release && <span class="srcMuted"> · {(release && release.name) || item.release}</span>}
         </span>
         <h4>{item.name}</h4>
         <p>{item.text}</p>

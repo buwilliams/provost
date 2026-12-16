@@ -15,7 +15,7 @@ import { lineOf } from "../frame/page";
 import type { MenuAt, NavDef, PageDef, PageProps } from "../frame/page";
 import { DocSection } from "../parts/Doc";
 import { Head, historyHref, HereLinks, tabOf } from "../parts/head";
-import { LineTag, ThisVariation, ownInView } from "../parts/lines";
+import { LineTag, ownInView } from "../parts/lines";
 import { useNew } from "../parts/NewThing";
 import { FeatureHead, FeatureLine, ofWords } from "../parts/rows";
 import { RunsCard } from "../parts/runs";
@@ -142,7 +142,6 @@ function View(props: PageProps<At>) {
               </div>
             )}
           </section>
-          <ThisVariation page="outcome" frame={frame} lines={page.lines} locked={locked} again={props.again} />
           {product !== null && (
             <DocSection
               page="outcome"
@@ -242,7 +241,7 @@ export const page: PageDef<At> = {
       { key: "features", label: "Features" },
       { key: "runs", label: "Runs" },
     ],
-    lines: { lines: data.page.lines, of: data.page.thing.id, locked: data.frame.banner?.record.read_only ?? false },
+    lines: { lines: data.page.lines, of: data.page.thing.id },
   }),
   View,
 };

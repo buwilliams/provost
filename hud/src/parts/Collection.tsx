@@ -34,6 +34,7 @@ export function Collection<T>({
   columns: fields,
   href,
   rowKey = href,
+  initialKey,
   name,
   renderRow,
   tableClass,
@@ -46,6 +47,8 @@ export function Collection<T>({
   columns: Column<T>[];
   href: (row: T) => string;
   rowKey?: (row: T) => string;
+  /** Open a deep link on the page containing its row. */
+  initialKey?: string;
   name: string;
   newest?: boolean;
   initial?: number;
@@ -79,7 +82,8 @@ export function Collection<T>({
         right = value(b);
       return (sort.reverse ? -1 : 1) * (typeof left === "number" && typeof right === "number" ? left - right : compare.compare(String(left), String(right)));
     });
-  const { visible, pager, reset, offset } = usePagination(values, state?.offset);
+  const start = initialKey ? Math.max(0, values.findIndex(row => rowKey(row) === initialKey)) : 0;
+  const { visible, pager, reset, offset } = usePagination(values, state?.offset ?? Math.floor(start / size) * size);
   useLayoutEffect(() => {
     if (state) Object.assign(state, { filters, sort, offset });
   }, [state, filters, sort, offset]);

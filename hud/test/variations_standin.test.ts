@@ -1,7 +1,6 @@
 // @vitest-environment node
-// The stand-in kernel over HTTP: the side-by-side read for the Product, an Outcome and a Feature in the contract's
-// shapes, a variation's DEV moved through its states by his acts alone, choosing with its preview and its undo,
-// and setting one aside, bringing it back and deleting it with its letter typed.
+// The Variations table uses a single read for the rows and their available actions at each level.
+// Exercise the same contract against the stand-in kernel over HTTP.
 
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
@@ -65,8 +64,8 @@ const compare = (of: string | null, line?: number) => get<Compared>("place?produ
 const column = (data: Compared, n: number) => data.compare.columns.find((c) => c.line.n === n)!;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-describe("the stand-in kernel: the lines side by side", () => {
-  it("the Product: its lines as columns, the base first, figures or none, and what is lower down", async () => {
+describe("the stand-in kernel's Variations read", () => {
+  it("returns the Product base first, the figures for each line and links to lower levels", async () => {
     const data = await compare(null);
     expect(data.stop).toBe("product");
     expect(data.compare.of).toEqual({ kind: "product", id: "lantern", name: "Lantern", href: "/p/lantern" });
@@ -103,8 +102,23 @@ describe("the stand-in kernel: the lines side by side", () => {
     expect([column(landed, 6).can_choose, column(landed, 6).can_undo, column(landed, 6).can_delete]).toEqual([false, true, false]);
   });
 
-  it("refuses compare below a Feature or on a Release", async () => {
-    const answer = await fetch(base + "/api/place?product=lantern&thing=REL-2&compare=true");
+  it("keeps a Feature's actions and links scoped to the selected Product line", async () => {
+    const own = await compare("FEA-9", 4);
+    expect(own.compare.columns.map(({ line }) => [line.n, line.in_view, line.href])).toEqual([
+      [1, false, "/p/lantern/f/FEA-9"],
+      [4, true, "/p/lantern/f/FEA-9?v=4"],
+      [5, false, "/p/lantern/f/FEA-9?v=5"],
+    ]);
+    const other = await compare("FEA-9", 2);
+    expect(other.compare.columns).toHaveLength(1);
+    expect(column(other, 2)).toMatchObject({
+      line: { href: "/p/lantern/f/FEA-9?v=2", in_view: true, of: { kind: "product" } },
+      can_choose: false, can_bring_back: false, can_delete: false,
+    });
+  });
+
+  it.each(["REL-2", "TSK-8"])("refuses comparison at %s", async (thing) => {
+    const answer = await fetch(base + "/api/place?product=lantern&thing=" + thing + "&compare=true");
     expect(answer.status).toBe(400);
     expect(((await answer.json()) as Refused).error.detail).toEqual({ field: "compare" });
   });

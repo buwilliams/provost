@@ -30,7 +30,7 @@ function pageFor(route: Route): PageDef<any> {
 /** The pages that draw run rows of the Product in view and the machines: what the stream reads again for. */
 /** The levels down the rail whose pages are tabs. */
 const LEVELS: RouteName[] = ["product", "outcome", "release", "feature", "task"];
-const SHOWS_RUNS: RouteName[] = ["product", "outcome", "release", "feature", "task", "leaving"];
+const SHOWS_RUNS: RouteName[] = ["product", "outcome", "release", "feature", "task", "leaving", "variations"];
 const SHOWS_MACHINES: RouteName[] = ["product", "machines", "leaving", "limits"];
 
 /** A page that is not a stop of the rail and stands under one: the pages that hang from the Product, a run. */

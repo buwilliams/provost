@@ -1,5 +1,7 @@
 //! Owner's inbox. The private library is separate from the Product record.
-//! Only explicit approval writes work or citations through the normal draft.
+//! New Products are filed paused. Existing Products still require approval.
+mod access;
+mod combine;
 mod jobs;
 mod library;
 mod organize;
@@ -15,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 inventory::submit! {
     CommandSpec {
-        name: "sources", who: Who::Owner, kind: CommandKind::Reads, built: true,
+        name: "sources", who: Who::AgentOrOwner, kind: CommandKind::Reads, built: true,
         fields: &[
             opt("product", Id, "Product id"), opt("thing", Id, "work mentioned"), LINE,
             opt("jobs", Bool, "see progress and review links for uploads"),
@@ -23,7 +25,7 @@ inventory::submit! {
             opt("id", Id, "one Source including its reading"), opt("plan", Id, "one proposal"),
             opt("offset", Number, "read original bytes from this offset as base64"),
         ],
-        about: "See saved Sources, proposals and links to work. Available before creating a Product.",
+        about: "List Sources or read one with --id. Agents can read their own Product and variation. Only the owner can browse the library, proposals and uploads.",
         run: library::read,
     }
 }
@@ -32,7 +34,7 @@ inventory::submit! {
     CommandSpec {
         name: "source", who: Who::Owner, kind: CommandKind::Changes, built: true,
         fields: &[
-            req("action", Text, "add, upload, organize, retry, dismiss_job, apply, dismiss or link"),
+            req("action", Text, "add, upload, organize, retry, dismiss_job, combine, apply, dismiss or link"),
             opt("product", Id, "Product context"), opt("thing", Id, "work in view"), LINE,
             opt("name", Text, "display name or original filename"),
             opt("text", Text, "words to keep or guidance when organizing"),
@@ -40,7 +42,7 @@ inventory::submit! {
             opt("size", Number, "total bytes"), opt("data", Text, "base64 chunk, up to 2 MiB decoded"),
             opt("defer_reading", Bool, "read an uploaded file later when organizing a mixed batch"),
             opt("background", Bool, "queue organization of saved Sources"),
-            opt("job", Id, "upload batch or job to retry or dismiss"),
+            opt("job", Id, "upload batch to retry, dismiss or combine into a paused Product"),
             opt("total", Number, "number of files in this batch, up to 40"),
             opt("part", Number, "file number in this batch, starting at zero"),
             opt("upload", Id, "upload in progress"), opt("offset", Number, "chunk position in bytes"),
@@ -48,7 +50,7 @@ inventory::submit! {
             opt("id", Id, "Source to cite"), opt("locator", Text, "page, line, timestamp or other location"),
             opt("quote", Text, "short exact passage from the reading"), opt("note", Text, "what the Source contributes"), opt("relation", Text, "observation, request, inference, decision or evidence"),
         ],
-        about: "Keep original material. Organize uses the default Agent. Only apply or link writes to a Product.",
+        about: "Keep original material. Organize uses the default Agent and creates new Products paused. Changes to existing Products require apply or link.",
         run,
     }
 }
@@ -130,6 +132,9 @@ struct Item {
     kind: String,
     target: Option<String>,
     parent: Option<String>,
+    /// A Feature serves an Outcome and can ship in a Release.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    release: Option<String>,
     name: String,
     text: String,
     citations: Vec<Citation>,
@@ -153,6 +158,8 @@ struct Plan {
     ids: Vec<String>,
     line: u32,
     status: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    created_product: bool,
     created_ms: i64,
     links: Vec<Link>,
     #[serde(default)]
@@ -163,6 +170,11 @@ struct Plan {
     focus: Option<String>,
     #[serde(default)]
     guidance: String,
+    // An instruction about several destinations cannot be shared with one of them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    scoped_guidance: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    applied_at: Option<u64>,
     #[serde(default)]
     snapshot: String,
 }
@@ -180,15 +192,29 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     // Legacy synchronous turns and proposal approvals must serialize with
     // one another. Intake and the background worker have a separate lock.
     let review = match call.text("action") {
-        Some("apply" | "dismiss" | "link") => true,
+        Some("apply" | "dismiss" | "link" | "combine") => true,
         Some("organize") => !call.flag("background"),
         Some("upload") => call.text("job").is_none() && !call.flag("defer_reading"),
         _ => false,
     };
     let _guard = crate::path::lock(if review { &front.source_review } else { &front.sourcing });
+    let _batch = (call.text("action") == Some("combine")).then(|| crate::path::lock(&front.sourcing));
     let key = format!("receipt:{}", call.key.as_deref().unwrap_or_default());
-    if let Some(first) = front.own().source_entry(&key)? {
-        return serde_json::from_str(&first).map_err(Refusal::internal);
+    let first = front.own().source_entry(&key)?;
+    let mut pending = None;
+    if let Some(first) = first {
+        let mut receipt: Value = serde_json::from_str(&first).map_err(Refusal::internal)?;
+        if receipt.get("creating").is_none() {
+            return Ok(receipt);
+        }
+        if call.text("action") != Some("organize")
+            || call.flag("background")
+            || call.text("product").is_some()
+            || call.text("plan").is_some()
+        {
+            return Err(Refusal::invalid("key", "This key belongs to a different organization request."));
+        }
+        pending = Some(serde_json::from_value(receipt["creating"].take()).map_err(Refusal::internal)?);
     }
     let mut writes = Vec::new();
     let answer = match call.text("action") {
@@ -196,7 +222,8 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         Some("organize") if call.flag("background") => jobs::enqueue(front, call, &mut writes)?,
         Some("retry" | "dismiss_job") => jobs::change(front, call, &mut writes)?,
         Some("add" | "upload") => library::add(front, call, &mut writes)?,
-        Some("organize") => organize::organize(front, call, &mut writes)?,
+        Some("organize") => organize::organize(front, call, &mut writes, &key, pending)?,
+        Some("combine") => jobs::combine(front, call, &mut writes)?,
         Some("link") => record::link(front, call)?,
         Some("apply" | "dismiss") => {
             let mut p = plan(front, call)?;
@@ -215,7 +242,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         _ => {
             return Err(Refusal::invalid(
                 "action",
-                "Choose add, upload, organize, retry, dismiss_job, apply, dismiss or link.",
+                "Choose add, upload, organize, retry, dismiss_job, combine, apply, dismiss or link.",
             ));
         }
     };
@@ -233,5 +260,5 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     Ok(answer)
 }
 
+pub(crate) use access::context;
 pub(crate) use library::count;
-pub(crate) use record::context;

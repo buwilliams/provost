@@ -1943,6 +1943,8 @@ impl RunRows<'_> {
                 "Pausing. Waiting for the remote machine to confirm."
             } else if finishing {
                 "Finishing current work. Nothing new will start."
+            } else if seen.runs.iter().any(|run| run.kind == RunKind::Formalize && run.state == RunState::Waiting && run.started_ms.is_none()) {
+                "Planning is paused. Choose Start when you’re ready."
             } else {
                 "Paused by you."
             }.to_owned();

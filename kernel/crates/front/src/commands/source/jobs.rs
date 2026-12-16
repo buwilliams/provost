@@ -37,6 +37,8 @@ struct Job {
     agent: Option<String>,
     message: String,
     plans: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    creating: Option<organize::Pending>,
     dismissed: bool,
 }
 
@@ -49,6 +51,8 @@ struct Review {
     product: Option<String>,
     line: u32,
     status: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    created_product: bool,
     #[serde(default, skip_serializing)]
     superseded_by: Vec<String>,
 }
@@ -71,6 +75,7 @@ impl Job {
             message: String::new(),
             agent: None,
             plans: vec![],
+            creating: None,
             dismissed: false,
         }
     }
@@ -148,16 +153,8 @@ impl Job {
     }
 
     fn perform(&mut self, front: &Front) -> Result<(), Refusal> {
-        let ids = self.remaining(&self.reviews(front)?);
-        for id in &ids {
-            if front.source_worker_stopping() {
-                return Err(Refusal::internal("Provost stopped while reading. Retry from the saved Sources."));
-            }
-            library::read_saved(front, id)?;
-        }
-        let agent = front.installation_agent()?;
-        self.agent = Some(agent.name.clone());
-        self.update(front, State::Organizing, &mut vec![])?;
+        let previous = self.reviews(front)?;
+        let ids = self.remaining(&previous);
         let mut input = json!({"action":"organize","ids":ids,"product":self.product,
             "thing":self.thing,"text":self.guidance,"line":self.product.as_ref().map(|_|self.line)});
         let input = input.as_object_mut().unwrap();
@@ -173,10 +170,37 @@ impl Job {
             main_line: self.line,
         };
         let mut writes = vec![];
-        let result = organize::organize_with(front, &call, &mut writes, &agent)?;
-        self.message = limit(result["message"].as_str().unwrap_or_default(), 2048);
-        self.plans.extend(writes.iter().filter(|(_, category, _)| category == "plan").map(|(id, _, _)| id.clone()));
-        let state = if self.plans.is_empty() { State::Complete } else { State::Ready };
+        let batch = if self.creating.is_none() {
+            for id in &ids {
+                if front.source_worker_stopping() {
+                    return Err(Refusal::internal("Provost stopped while reading. Retry from the saved Sources."));
+                }
+                library::read_saved(front, id)?;
+            }
+            let agent = front.installation_agent()?;
+            self.agent = Some(agent.name.clone());
+            self.update(front, State::Organizing, &mut vec![])?;
+            Some(organize::organize_with(front, &call, &mut writes, &agent)?)
+        } else {
+            None
+        };
+        // Serialize with owner decisions while publishing, never during
+        // extraction or the billed turn. Keep all destinations recoverable.
+        let _guard = lock(&front.source_review);
+        if let Some(pending) = batch.as_ref().and_then(organize::Batch::pending) {
+            self.creating = Some(pending);
+            self.update(front, State::Organizing, &mut writes)?;
+            writes.clear();
+        }
+        let result = match self.creating.take() {
+            Some(pending) => pending.finish(front, &call, &mut writes)?,
+            None => batch.ok_or_else(|| Refusal::internal("The upload lost its organization result."))?,
+        };
+        self.message = limit(&result.message, 2048);
+        let review =
+            previous.iter().any(|p| p.status == "proposed") || result.plans.iter().any(|p| p.status == "proposed");
+        self.plans.extend(result.plans.into_iter().map(|p| p.id));
+        let state = if review { State::Ready } else { State::Complete };
         self.update(front, state, &mut writes)
     }
 }
@@ -273,6 +297,30 @@ pub(super) fn enqueue(front: &Front, call: &Call, writes: &mut Writes) -> Result
     Ok(json!({"job":job.summary(front)?}))
 }
 
+/// An owner correction to a previously split batch. Publish the replacement
+/// and retire its old destinations together, including any shared originals.
+pub(super) fn combine(front: &Front, call: &Call, writes: &mut Writes) -> Result<Value, Refusal> {
+    let mut job: Job = get(front, checked(required(call, "job")?, "JOB-")?)?;
+    if job.dismissed || job.product.is_some() || job.state != State::Ready || job.creating.is_some() {
+        return Err(Refusal::invalid("job", "Choose an upload awaiting a new Product."));
+    }
+    let reviews = job.reviews(front)?;
+    if reviews.is_empty()
+        || reviews.iter().any(|p| p.status != "proposed" || p.product.is_some())
+        || !job.remaining(&reviews).is_empty()
+    {
+        return Err(Refusal::invalid("job", "Only a complete batch of pending new Products can be combined."));
+    }
+    let plans = reviews.into_iter().map(|p| get(front, &p.id)).collect::<Result<Vec<_>, _>>()?;
+    let (plan, answer) = super::combine::apply(front, call, plans, &job.ids, writes)?;
+    job.plans = vec![plan.id.clone()];
+    job.message = format!("Organized the uploaded Sources in {}.", plan.proposal.name);
+    job.state = State::Complete;
+    job.updated_ms = call.now_ms;
+    job.stage(writes)?;
+    Ok(answer)
+}
+
 pub(super) fn change(front: &Front, call: &Call, writes: &mut Writes) -> Result<Value, Refusal> {
     let mut job: Job = get(front, checked(required(call, "job")?, "JOB-")?)?;
     let interrupted = job.state == State::Uploading && call.now_ms - job.updated_ms > STALLED_MS;
@@ -333,8 +381,13 @@ impl Front {
         // Do not silently repeat a possibly billed Agent turn after a restart.
         for mut job in all::<Job>(self, "job")? {
             if matches!(job.state, State::Organizing | State::Reading) {
-                job.message = "Provost stopped before finishing. Your Sources are saved. Retry to continue.".into();
-                job.update(self, State::Failed, &mut vec![])?;
+                if job.creating.is_some() {
+                    // The Agent already finished. Resume only the local writes.
+                    job.update(self, State::Queued, &mut vec![])?;
+                } else {
+                    job.message = "Provost stopped before finishing. Your Sources are saved. Retry to continue.".into();
+                    job.update(self, State::Failed, &mut vec![])?;
+                }
             }
         }
         Ok(())
@@ -351,14 +404,18 @@ impl Front {
             job
         };
         // Neither the store nor the Sources command lock spans a reader or Agent call.
-        let previous = job.plans.len();
         let result =
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job.perform(self))).unwrap_or_else(|_| {
                 Err(Refusal::internal("Organization stopped unexpectedly. Retry from the saved Sources."))
             });
         if let Err(error) = result {
+            // The last commit may already include validated plans. A retry
+            // must keep their IDs even if the final write failed.
+            let Some(data) = self.own().source_entry(&job.id)? else {
+                return Ok(true);
+            };
+            job = serde_json::from_str(&data).map_err(Refusal::internal)?;
             job.message = limit(&error.message, 2048);
-            job.plans.truncate(previous);
             // A transient write error must not strand an active status. Retry
             // only the status write, never the Agent turn. Deletion is final.
             while let Err(refusal) = job.update(self, State::Failed, &mut vec![]) {

@@ -3,7 +3,6 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState }
 import { ApiError, change, read } from "../api";
 import type { Conversation, Crumb, Frame, Id, Offer, PlaceAt, ProductsPage, Said, SayBody, SayRow, Spent, TakenBack, ThingLink } from "../api";
 import { hearChanges, hearLive, hearRuns } from "../live";
-import { NewProduct, BringIn } from "../parts/bring";
 import { Say } from "../parts/says";
 import { questionPreview } from "../parts/question";
 import { sourceHref } from "../parts/sourceData";
@@ -285,10 +284,7 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; aga
   // His pick in About holds for the place it was made at; when he moves, the stop he is at is selected again.
   const [pick, setPick] = useState<{ where: string; key: string } | null>(null);
   const picked = pick !== null && pick.where === where ? pick.key : null;
-  const [draft, setDraft] = useState<string | null>(null);
-  const [bringing, setBringing] = useState(false);
   const [mine, setMine] = useState<ProductsPage | null>(null);
-  // Use the same live read for both creation forms, including profile removals in another tab.
   const portfolio = props.portfolio ?? mine;
   const [kept, setKept] = useState<Kept | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -597,7 +593,6 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; aga
     : at === ownAt && delivery ? ["What’s running in Production?", "How do we check its health?"]
     : [ask ? "What decision do you need from me?" : "What changed?", "What’s still unfinished?"];
   const lines = Math.min(12, words.split("\n").length);
-  const Creation = bringing ? BringIn : NewProduct;
   return (
     <aside id="talk" class={folded ? "folded" : undefined} aria-label="Provost Agent" ref={props.aside}>
       <Grip edge={edge} />
@@ -624,7 +619,6 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; aga
               {saved && history.older && <p class="earlier">{history.older}</p>}
               {saved && history.loading ? <p class="hint">Reading…</p> :
                 <HomeConversation scope={scope} turns={saved ? history.turns : home.turns} pending={home.pending}
-                  review={({ words, bring }) => { setDraft(words); setBringing(bring); }}
                   reviewProfile={editor && !editor.busy && (saved || (editor.draft && edge.window <= 960)) ? (profile, selection) => {
                     const active = editor.draft;
                     if (profile && active && (active.id !== (selection?.id ?? undefined) ||
@@ -686,31 +680,6 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; aga
             </>
           )}
         </div>
-        {glance && draft !== null ? (
-          <div class="agentCreation">
-            <div class="tools">
-              {["New Product", "Bring in a Product"].map((label, index) => (
-                <button class="btn" type="button" aria-pressed={bringing === !!index} onClick={() => setBringing(!!index)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            <Creation
-              draft={draft}
-              onDraft={setDraft}
-              profiles={portfolio ? portfolio.profiles : null}
-              again={() => void readMine()}
-              close={() => setDraft(null)}
-              made={(made, paused) => {
-                setDraft(null);
-                setWords("");
-                setFile(null);
-                void readMine();
-                go(made.product.href + (paused || made.restored || made.bring === null ? "" : "/brought"));
-              }}
-            />
-          </div>
-        ) : (
           <div class="t-f">
             {spent !== null && (
               <p class="fine said spent" role="status">
@@ -850,7 +819,6 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; aga
               </p>
             )}
           </div>
-        )}
         </>}
       </div>
     </aside>

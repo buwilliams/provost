@@ -10,7 +10,7 @@ import http from "node:http";
 import net from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { go, pageFile, parse } from "../src/router";
 import type { RouteName } from "../src/router";
 
@@ -130,7 +130,7 @@ function frameHolds(address: string, product: boolean): void {
   expect(document.querySelectorAll("#where nav.crumbs a").length, "the breadcrumb" + at).toBeGreaterThanOrEqual(1);
   expect(clean(document.querySelector("#where nav.crumbs a")?.textContent), "the breadcrumb starts at Products" + at).toBe("Products");
   expect(document.querySelector("#rail")).toBeNull();
-  expect(document.querySelectorAll(".productnav .destination").length,at).toBe(product?10:0);
+  expect(document.querySelectorAll(".productnav .destination").length,at).toBe(product?11:0);
   expect(document.querySelectorAll(".productnav [aria-current]").length,at).toBe(product?1:0);
   if (address === "/?sources=add") {
     expect(document.querySelector("#talk .srcComposer"), "the Agent's intake" + at).not.toBeNull();
@@ -305,6 +305,40 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     await open("/agents?agent_run=RUN-2");
     expect(window.location.pathname + window.location.search).toBe("/agents/runs/RUN-2");
     expect(document.querySelector("#field")?.textContent).toContain("How do I use profiles?");
+  });
+
+  it.each([
+    { label: "Lantern", path: "/p/lantern", line: 2, compare: "/p/lantern/variations" },
+    { label: "OUT-3", path: "/p/lantern/o/OUT-3", line: 3, compare: "/p/lantern/variations?of=OUT-3" },
+    { label: "FEA-9", path: "/p/lantern/f/FEA-9", line: 4, compare: "/p/lantern/variations?of=FEA-9" },
+  ])("switches lines from the $label breadcrumb and compares them in the Variations tab", async ({ label, path, line, compare }) => {
+    const tab = () => [...document.querySelectorAll(".productnav a")].find(a => clean(a.textContent) === "Variations");
+    const jump = (name: string) => document.querySelector<HTMLElement>(`.jump summary[aria-label="Jump from ${name}"]`)!.click();
+    const link = (name: string) => [...document.querySelectorAll(".jumpPanel a")].find(a => clean(a.textContent).startsWith(name))?.getAttribute("href");
+
+    await open(path + "?tab=runs");
+    expect(tab()?.getAttribute("href")).toBe(compare);
+    jump(label);
+    const selected = path + "?v=" + line + "&tab=runs";
+    await vi.waitFor(() => expect(link("Variation A")).toBe(selected));
+    expect(link("Main line")).toBe(path + "?tab=runs");
+    expect(link("Variations")).toBe(compare);
+    if (label === "FEA-9") {
+      expect(link("Variation B")).toBe(path + "?v=5&tab=runs");
+      // Its parent has a different Variation A. A Feature tab does not travel up to the Product.
+      jump("Lantern");
+      await vi.waitFor(() => expect(link("Variation A")).toBe("/p/lantern?v=2"));
+      expect(link("Variation B")).toBeUndefined();
+      expect(link("Variations")).toBe("/p/lantern/variations");
+    }
+
+    await open(selected);
+    const comparison = compare + (compare.includes("?") ? "&" : "?") + "v=" + line;
+    expect(tab()?.getAttribute("href")).toBe(comparison);
+    await open(comparison);
+    expect(document.querySelector(".productnav [aria-current=page]")).toBe(tab());
+    expect(tab()?.getAttribute("href")).toBe(comparison);
+    expect(document.querySelector(".crumbStep .here")?.textContent).toBe("Variations");
   });
 
   it("opens the old Configure address in Settings and keeps one Product tab bar throughout", async () => {

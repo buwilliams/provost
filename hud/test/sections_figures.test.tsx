@@ -14,7 +14,7 @@ import { page as reportPage } from "../src/pages/Report";
 import { page as tokensPage } from "../src/pages/Tokens";
 import { page as variationsPage } from "../src/pages/Variations";
 import { parse } from "../src/router";
-import { Whole, expectSectionsVisible, sections } from "./draw_support";
+import { Whole, expectSectionsVisible, sections, variationRow } from "./draw_support";
 import { costRead, measuresRead, reportRead, token } from "./figures_made_up";
 import { LANTERN, PRODUCTS, T0, banner, frame, glance, productsRow } from "./frame_made_up";
 import { leavingRead, machine } from "./leaving_made_up";
@@ -150,14 +150,23 @@ describe("from outside", () => {
   });
 });
 
-describe("variations, side by side", () => {
-  it("shows Side by side, the New variation action and the retained variations", async () => {
+describe("Variations", () => {
+  it("keeps active and set-aside lines together and offers creation on the Variations tab", () => {
     const kept = featureCompare([column(feaBase(), featureStanding()), column(feaA(), featureStanding()), column(feaB({ state: "set_aside", set_aside_ms: T0 }), featureStanding())]);
-    await keepsTheRule(variationsPage, kept, FEA9_COMPARE, "variations", ["side-by-side", "kept"], true);
-    expect(tabs()).toEqual(["Variations (on)"]);
-    expect(clean(root.querySelector('section.sec[data-section="side-by-side"] .secr button.newvar')?.textContent)).toBe("+ New variation");
-    window.localStorage.clear();
-    await keepsTheRule(variationsPage, outcomeCompare(), "/p/lantern/variations?of=OUT-3", "variations", ["side-by-side", "below"], true);
+    visit(variationsPage, kept, FEA9_COMPARE);
+    expect(tabs()).toEqual([]);
+    expect(root.querySelector(".productnav [aria-current]")?.textContent).toBe("Variations");
+    expect(clean(root.querySelector("button.newvar")?.textContent)).toBe("+ New variation");
+    expect(root.querySelectorAll(".collection table")).toHaveLength(1);
+    expect(root.querySelectorAll(".collection tbody tr")).toHaveLength(3);
+    expect(variationRow(root, 5).textContent).toContain("Set aside");
+    expect(variationRow(root, 5).querySelector("button.bringback")).not.toBeNull();
+  });
+
+  it("links from an Outcome to the variations of its Features", () => {
+    visit(variationsPage, outcomeCompare(), "/p/lantern/variations?of=OUT-3");
+    expect(root.querySelector(".productnav [aria-current]")?.getAttribute("href")).toBe("/p/lantern/variations?of=OUT-3");
+    expect(root.querySelector('a[href="/p/lantern/variations?of=FEA-11"]')).not.toBeNull();
   });
 });
 

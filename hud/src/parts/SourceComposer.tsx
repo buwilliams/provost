@@ -172,7 +172,7 @@ export function SourceComposer({ global, words, setWords, first, selected, remov
       {error && <div role="alert" class="err">{error}</div>}
       {count > maxBatch && <div role="alert" class="err">Choose up to {maxBatch} Sources at a time.</div>}
       <p class="srcMuted">Files and recordings are saved and sent for organization automatically. Up to 1 GB per file. Links are saved as references.</p>
-      <p class="srcMuted">Your configured Agent receives readings, previews and {global ? "context from across your Products" : "context from this Product"}. This can use credits. You approve proposed changes.</p>
+      <p class="srcMuted">Your configured Agent receives readings, previews and {global ? "context from across your Products" : "context from this Product"}. This can use credits. {global && "New Products start paused. "}You approve changes to existing Products. Product agents can read the originals filed with their work.</p>
     </fieldset>
   );
 }

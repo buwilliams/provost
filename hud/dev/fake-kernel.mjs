@@ -701,13 +701,18 @@ function homeTurn({ text, home, file_name }) {
 }
 function homeAnswer(text, home) {
   if (home.scope === "profiles") {
-    if (/\?\s*$/.test(text)) return { message: "A profile keeps a name and the command to start your agent. You choose one for each Product." };
+    if (/\?\s*$/.test(text)) return { message: "A profile keeps a name and the command to start your agent. New Products use your system default unless you choose another profile." };
     const profile = home.profile ?? {};
     const command = /sonnet/i.test(text) ? "claude --model sonnet" : "codex --model gpt-test";
     return { profile: { id: profile.id, name: profile.name || "Quick", command }, message: "Review the name and command, then save the profile." };
   }
-  if (!/\?\s*$/.test(text) && /^(?:a notebook|build |create |bring in |import )/i.test(text)) {
-    return { message: "Review your plan and choose the agent to use.", creation: { words: text, bring: /^(?:bring in |import )/i.test(text) } };
+  if (!/\?\s*$/.test(text) && /^(?:bring in |import )/i.test(text)) {
+    return { message: "Review the repository and startup options before bringing it in.", creation: { words: text, bring: true } };
+  }
+  if (!/\?\s*$/.test(text) && /^(?:a notebook|build |create )/i.test(text)) {
+    const name = text.replace(/^(?:build|create)\s+(?:(?:a |the )?(?:new )?product (?:called |named )?)?/i, "").split(/[.:\n]/)[0].trim();
+    const { product } = make({ kind: "product", name, words: text, paused: true });
+    return { message: "Created " + product.name + ". It’s paused. You can edit it now and choose Start when you’re ready.", created_product: product };
   }
   return { message: "You can plan a new Product, bring one in or select a Product to ask about its work." };
 }

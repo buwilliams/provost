@@ -266,7 +266,7 @@ describe("the box of 'Provost Agent'", () => {
     }
   });
 
-  it.each([false, true])("offers an explicit Product proposal for review before creation (bring %s)", async (bring) => {
+  it.each([false, true])("keeps older proposals actionable without replacing the composer (bring %s)", async (bring) => {
     const none = glance([], 0);
     const calls = quiet({
       "GET /api/place": () => none,
@@ -279,14 +279,11 @@ describe("the box of 'Provost Agent'", () => {
     await until("follow-up requested", () => text("#conv .said")[0] === "Which kind?");
     type(box(), "Offline");
     enter(box());
-    await until("offer", () => !!root.querySelector("#conv button"));
-    expect(root.querySelector(".agentCreation")).toBeNull();
+    await until("offer", () => !!root.querySelector("#conv .chatProduct"));
+    expect(root.querySelector("#talk .newp")).toBeNull();
     expect(said(calls)[1]?.body).toEqual({ text: "Offline", home: { scope: "products", history: [{ text: "A notebook", message: "Which kind?" }] } });
-    expect(text("#conv button")).toEqual([bring ? "Review import" : "Review new Product"]);
-    root.querySelector<HTMLButtonElement>("#conv button")!.click();
-    await until("review", () => !!root.querySelector(".agentCreation textarea"));
-    expect(root.querySelector<HTMLTextAreaElement>(".agentCreation textarea")!.value).toBe("An offline notebook");
-    expect(root.querySelector(".agentCreation .tools [aria-pressed=true]")?.textContent).toBe(bring ? "Bring in a Product" : "New Product");
+    expect(text("#conv .chatProduct")).toEqual([bring ? "Review import" : "Create paused"]);
+    expect(box().getAttribute("aria-label")).toBe("Ask or tell Provost");
     expect(calls.some(c => c.path === "/api/make")).toBe(false);
   });
 });

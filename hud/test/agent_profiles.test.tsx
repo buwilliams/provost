@@ -6,6 +6,7 @@ import { Shell } from "../src/frame/Shell";
 import { crumbsOf } from "../src/frame/crumbs";
 import { FOLDED_KEY } from "../src/frame/railsize";
 import { page as agents } from "../src/pages/Agents";
+import { page as runs } from "../src/pages/AgentRuns";
 import { page as products } from "../src/pages/Products";
 import { parse } from "../src/router";
 import { glance } from "./frame_made_up";
@@ -29,13 +30,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function show(path: "/" | "/agents", profiles: AgentProfile[], again = () => {}, default_agent?: AgentProfiles["default_agent"]) {
-  const route = parse(path, "");
+function show(path: string, profiles: AgentProfile[], again = () => {}, default_agent?: AgentProfiles["default_agent"]) {
+  const url = new URL(path, "https://provost.test");
+  const route = parse(url.pathname, url.search);
   const place = glance([], 0);
   place.page.profiles = profiles;
   render(
     <Shell frame={frame} portfolio={path === "/" ? place.page : undefined} route={route} crumbs={crumbsOf(frame, route)} out={null} into={null} live>
       {path === "/agents" ? <agents.View data={{ frame, profiles, default_agent }} route={route} again={again} />
+        : route.name === "agent-runs" ? <runs.View data={place} route={route} again={again} />
         : <products.View data={place} route={route} again={again} />}
     </Shell>, root,
   );
@@ -283,32 +286,46 @@ describe("Agent profiles", () => {
     expect(calls.every((call) => call.method === "GET")).toBe(true);
   });
 
-  it("uses one selected profile in the Products Agent draft, including Plan with Agent", async () => {
+  it("reviews a legacy import on its own page and keeps profile edits in the tab only", async () => {
     const place = glance([], 0);
     place.page.profiles = [first, second];
-    const words = "Design a book sharing service";
+    const words = "Import /work/library and plan book sharing";
     const calls = kernelOf({
       "GET /api/place": () => place,
-      "POST /api/say": () => ({ message: "Review the proposed Product.", creation: { words, bring: false } }),
+      "POST /api/say": () => ({ message: "Review the proposed import.", creation: { words, bring: true } }),
       "POST /api/make": () => ({ product: { href: "/p/library" }, bring: null }),
     });
     show("/", [first, second]);
     await tick();
     type(box(), words);
     enter(box());
-    await until("proposal", () => !!root.querySelector("#conv button"));
-    button("Review new Product").click();
-    await until("profile picker in the panel", () => !!picker());
+    await until("proposal", () => !!root.querySelector("#conv .chatProduct a"));
+    const review = root.querySelector("#conv .chatProduct a")!.getAttribute("href")!;
+    expect(review).toMatch(/^\/agent-runs\?review=import&local=[\da-f-]+$/);
+    show(review, [first, second]);
+    await until("profile picker on the page", () => !!root.querySelector("#field .profilePicker"));
+    expect(root.querySelector<HTMLTextAreaElement>("#field .newp textarea")!.value).toBe(words);
+    expect(root.querySelector("#talk .newp")).toBeNull();
+    expect(root.querySelector(".crumbs .here")?.textContent).toBe("Review import");
+    expect(root.querySelector('.crumbs a[href="/agent-runs"]')).toBeNull();
     expect(picker().value).toBe(first.id);
     picker().value = second.id;
     picker().dispatchEvent(new Event("change", { bubbles: true }));
     button("Plan with Agent").click();
     await tick();
+    show("/agents", [first, second]);
+    expect(root.querySelector(".agentProfiles a")?.getAttribute("href")).toBe(review);
+    show(review, [first, second]);
+    expect(picker().value).toBe(second.id);
     button("Prepare plan for review").click();
     await until("submitted", () => calls.some((call) => call.path === "/api/make"));
     expect(calls.filter((call) => call.method === "POST").map((call) => [call.path, call.body])).toEqual([
       ["/api/say", { text: words, home: { scope: "products", history: [] } }],
-      ["/api/make", { kind: "product", words, halted: true, agent_profile: second.id }],
+      ["/api/make", { kind: "product", words, bring_in: true, halted: true, agent_profile: second.id }],
     ]);
+    render(null, root);
+    show(review, [first, second]);
+    expect(root.querySelector("#field")?.textContent).toContain("original tab");
+    expect(root.querySelector("#field .newp")).toBeNull();
   });
 });

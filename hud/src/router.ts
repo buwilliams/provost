@@ -62,6 +62,19 @@ export function agentRunsHref(scope: "products" | "profiles", run?: string): str
   return (scope === "profiles" ? "/agents/runs" : "/agent-runs") + (run ? "/" + run : "");
 }
 
+/** A legacy chat has no Run. Its opaque key works only in the originating tab. */
+export function importReviewHref(id: string): string {
+  return CHAT_RUN.test(id) ? agentRunsHref("products", id) + "?review=import"
+    : "/agent-runs?review=import&local=" + encodeURIComponent(id);
+}
+
+export function importReview(route: Route): string | null {
+  if (route.name !== "agent-runs") return null;
+  const query = new URLSearchParams(route.address.split("?")[1]);
+  if (query.get("review") !== "import") return null;
+  return route.thing ?? query.get("local");
+}
+
 export function agentActivity(name?: RouteName): boolean {
   return name === "agent-runs" || name === "profile-runs" || name === "uploads";
 }
@@ -116,7 +129,13 @@ export function parse(pathname: string, search: string): Route {
   }
   if (segments[0] !== "p" || segments.length < 2) return route("notfound");
   const product = segments[1]!;
-  if (segments.length === 2) return route("product", product);
+  // DEV offers use the line's own Overview address. Its confirmation lives on Variations.
+  // An explicit tab such as Deploy keeps its own confirmation in place.
+  const overview = (name: "product" | "outcome" | "feature", thing: string | null = null) => {
+    const tab = query.get("tab");
+    return route(put !== null && (!tab || tab === name || tab === "overview") ? "variations" : name, product, thing);
+  };
+  if (segments.length === 2) return overview("product");
   if (segments.length === 3) {
     const page = segments[2] as RouteName;
     if (!HANGING.includes(page)) return route("notfound", product);
@@ -131,6 +150,7 @@ export function parse(pathname: string, search: string): Route {
     const lower = LOWER[segments[2]!];
     const id = segments[3]!;
     if (!lower || !lower.id.test(id)) return route("notfound", product);
+    if (lower.name === "feature" || lower.name === "outcome") return overview(lower.name, id);
     return route(lower.name, product, id, lower.name === "task" ? query.get("f") : null);
   }
   return route("notfound", product);
@@ -181,6 +201,10 @@ export function moved(route: Route, anchor = ""): string | null {
     if (!run || (run !== "history" && !CHAT_RUN.test(run))) return null;
     const profiles = route.name === "agents" || route.name === "profile-runs";
     return agentRunsHref(profiles ? "profiles" : "products", run === "history" ? undefined : run);
+  }
+  // Replace the Overview address before drawing so closing the confirm stays on the same Variations tab.
+  if (route.name === "variations" && route.put !== null && route.address.split("?")[0] !== compareHref(route.product, null, null)) {
+    return withLine(compareHref(route.product, route.thing, route.line), { put: route.put }) + anchor;
   }
   if (!["needs", "measures", "configure", "product"].includes(route.name)) return null;
   const asked = query.get("tab");

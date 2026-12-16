@@ -3,9 +3,9 @@
 // the parts for a tab, for the Runs a run is one of, and for a page that hangs from the Product are made here,
 // from the address. The kernel's path itself is left as it is: the rail, "About" and Zoom out read it.
 
-import type { Crumb, Frame } from "../api";
+import type { Crumb, Frame, LineRow } from "../api";
 import { tabHref } from "../parts/head";
-import { agentRunsHref, hangs, isRecordTab, reviewingRuns, ofAThing, pageUnder, productTab, uploadDetail, withLine } from "../router";
+import { agentRunsHref, hangs, importReview, isRecordTab, reviewingRuns, ofAThing, pageUnder, productTab, uploadDetail, withLine } from "../router";
 import type { Route, RouteName } from "../router";
 import { crumbLine } from "./page";
 
@@ -73,7 +73,7 @@ const TITLES: Partial<Record<RouteName, string>> = {
   leaving: "Work details",
   limits: "Edit limits",
   machines: "Machines",
-  variations: "Variations, side by side",
+  variations: "Compare variations",
   brought: "What Provost made of it",
 };
 
@@ -122,6 +122,33 @@ export function thingHref(productHref: string, thing: string): string | null {
   return pageUnder(productHref, letter + "/" + thing);
 }
 
+/** Product and record variations have separate names, even when they share a letter. */
+export function variationName(line: LineRow, of: string | null): string {
+  if (line.main) return "Main line";
+  if (line.letter === null) return "Earlier main line";
+  return (of && line.of?.kind === "product" ? "Product variation " : "Variation ") + line.letter;
+}
+
+/** Switching lines preserves the tab only for the same record. */
+export function keepTab(href: string, address?: string): string {
+  if (!address && typeof window === "undefined") return href;
+  const [here, search] = (address ?? window.location.pathname + window.location.search).split("#")[0]!.split("?");
+  const tab = new URLSearchParams(search).get("tab");
+  const [path, query] = href.split("?") as [string, string | undefined];
+  if (tab === null || path !== here) return href;
+  const asked = new URLSearchParams(query ?? "");
+  if (asked.has("tab")) return href;
+  asked.set("tab", tab);
+  return path + "?" + asked.toString();
+}
+
+/** A Product variation can be the base of a Feature or Outcome. Its own link leads
+ * to the Product, so keep the record in view when switching back to that base. */
+export function lineHref(row: LineRow, of: string | null): string {
+  if (of && /^\/p\/[^/?]+(?:\?|$)/.test(row.href)) return thingHref(row.href, of) ?? row.href;
+  return row.href;
+}
+
 /**
  * The breadcrumb of the page at `route`, drawn in `frame`. `title` is what the page says of itself (the question
  * of one thing that needs him): the last part's hover. With no route the parts are the kernel's path alone.
@@ -160,9 +187,11 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
       if (detail) parts.push(made(detail, route.address));
     } else if (name === "profile-runs" || name === "agent-runs") {
       const profiles = name === "profile-runs";
+      const review = importReview(route);
       if (profiles) parts.push(made("Agent profiles", "/agents"));
-      parts.push(made("Agent Runs", agentRunsHref(profiles ? "profiles" : "products")));
-      if (route.thing) parts.push(made(route.thing, route.address));
+      if (!review || route.thing) parts.push(made("Agent Runs", agentRunsHref(profiles ? "profiles" : "products")));
+      if (route.thing) parts.push(made(route.thing, review ? agentRunsHref("products", route.thing) : route.address));
+      if (review) parts.push(made("Review import", route.address));
     } else if (name === "run") {
       // A Run belongs under its Product.
       if (product !== null) parts.push(made("Runs", tabHref(product.href, "runs", "product"), "The runs of " + product.label));

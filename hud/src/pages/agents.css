@@ -22,7 +22,6 @@
 .agentField{display:flex;align-items:center;gap:8px 12px;min-width:0;max-width:100%;flex-wrap:wrap;font-size:13px}
 .agentField label{font-weight:600}
 .agentField select.in{flex:1 1 180px;width:220px}
-#talk .profilePicker select.in{flex-basis:100%}
 #talk .profileContext{padding-right:10px;overflow-wrap:anywhere}
 @container (max-width:600px){
  .profileFields,.profileDetails{grid-template-columns:minmax(0,1fr)}

@@ -141,6 +141,8 @@ fn at_work(bring: &Value) -> bool {
     matches!(bring.s("state"), "studying" | "formalizing")
 }
 
+const PLANNING_PAUSED: &str = "Planning is paused. Choose Start on the Product when you are ready.";
+
 impl Brought {
     /// The one menu: the same eight numbers whatever Provost is at.
     fn menu(&self, cx: &Cx, name: &str, bring: &Value) -> Screen {
@@ -153,7 +155,9 @@ impl Brought {
         let mut screen = Screen::menu("What Provost made of it", Vec::new());
         // Four lines stand above the menu on a phone: how it stands, and what Provost made. What he did, what he
         // said and how any of it is changed are whole one level down, under "Your part".
-        if working {
+        if working && cx.frame.at("banner").at("product").b("paused") {
+            screen = screen.say(PLANNING_PAUSED);
+        } else if working {
             screen = screen.say_bits(vec![bold(format!("Provost is {}{name}.", if state == "studying" { "studying " } else { "formalizing " }))]).say("Nothing is asked of you meanwhile.");
         } else if could_not {
             screen = screen.say_bits(vec![loud(format!("! Provost could not finish {}{name}.", if inn { "bringing in " } else { "starting " })), t(" Nothing in the product itself was changed.")]);
@@ -286,7 +290,7 @@ impl Brought {
     }
 
     /// The Features that stand ready to be worked, by Release: what his resume, or the first wake, starts.
-    fn ready(bring: &Value) -> Screen {
+    fn ready(bring: &Value, paused: bool) -> Screen {
         let groups = bring.list("ready");
         let all: i64 = groups.iter().map(|group| group.i("features")).sum();
         let rows = groups
@@ -303,7 +307,7 @@ impl Brought {
         Screen::items("What is ready", rows).say(format!(
             "{} ready. The coordinator chooses where to start. {}.",
             count(all, "Feature", "Features"),
-            if bring.b("halted") { "Work is paused. Choose Start when you are ready" } else { "Work can begin before you confirm it" }
+            if paused || bring.b("halted") { "Work is paused. Choose Start when you are ready" } else { "Work can begin before you confirm it" }
         ))
     }
 
@@ -322,11 +326,13 @@ impl Brought {
 
     /// His part: what he did and said while Provost is at work or could not finish; and, of what it made, how he
     /// reads it and has it changed.
-    fn part(bring: &Value) -> Screen {
+    fn part(bring: &Value, paused: bool) -> Screen {
         let inn = bring.s("from") == "repository";
         let state = bring.s("state");
         let said = vec![t(format!("You said: “{}”", bring.s("words")))];
-        let lines = if at_work(bring) {
+        let lines = if paused && at_work(bring) {
+            vec![vec![t(PLANNING_PAUSED)], Vec::new(), said]
+        } else if at_work(bring) {
             vec![
                 vec![t(if inn {
                     "You have done your part: you said where it is and what you want. Nothing is asked of you meanwhile, and nothing in the product itself is changed."
@@ -355,11 +361,14 @@ impl Brought {
     }
 
     /// Its runs. While Provost is at work: the three steps, the one at work marked, each with its run.
-    fn runs(bring: &Value) -> Screen {
+    fn runs(bring: &Value, paused: bool) -> Screen {
         let inn = bring.s("from") == "repository";
-        if !at_work(bring) {
+        if paused || !at_work(bring) {
             let rows: Vec<Item> = [run_item(bring.at("study")), run_item(bring.at("formalize"))].into_iter().flatten().collect();
-            let screen = Screen::items("Its run", rows);
+            let mut screen = Screen::items("Its run", rows);
+            if paused && at_work(bring) {
+                screen = screen.say(PLANNING_PAUSED);
+            }
             return if bring.i("runs_cents") > 0 {
                 screen.say(format!("{} cost {}, by the agent tool's own figures. That is counted in the Product’s Spent.", if inn { "Studying and formalizing it" } else { "Formalizing it" }, money(bring.i("runs_cents"))))
             } else {
@@ -452,6 +461,7 @@ impl Page for Brought {
     fn screen(&self, cx: &Cx, sub: &str) -> Option<Screen> {
         let page = cx.data.at("page");
         let (bring, thing) = (page.at("bring"), page.at("thing"));
+        let paused = cx.frame.at("banner").at("product").b("paused");
         let name = thing.s("name");
         let href = format!("/p/{}", encoded(thing.s("id")));
         if bring.is_null() {
@@ -466,10 +476,10 @@ impl Page for Brought {
             "docs" => Brought::docs(bring),
             "doc" => self.doc(cx)?,
             "counts" => Brought::counts(bring, &href),
-            "ready" => Brought::ready(bring),
+            "ready" => Brought::ready(bring, paused),
             "why" => Brought::why(bring, &href),
-            "runs" => Brought::runs(bring),
-            "part" => Brought::part(bring),
+            "runs" => Brought::runs(bring, paused),
+            "part" => Brought::part(bring, paused),
             "delete" => self.delete_screen(cx, name),
             "delete:name" => self.delete_name(name)?,
             _ => return None,

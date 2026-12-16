@@ -660,6 +660,23 @@ impl Copy {
         self.entries(&sql, &values)
     }
 
+    /// Copying specifications onto a variation records their state again
+    /// without changing the author. Follow the fork to the actual write.
+    pub fn document_write(&self, line: u32, name: &str, change: u64) -> Result<Option<Entry>, StoreError> {
+        for (at, last) in self.chain(line)? {
+            let mut writes = self.entries(
+                "SELECT e.json FROM state s JOIN entry e ON s.n=e.n
+                 WHERE s.kind=?1 AND s.id=?2 AND s.line=?3 AND s.n<=?4 AND (e.command != 'make' OR json_extract(e.json,'$.answer.kind') IS NOT 'variation')
+                 ORDER BY s.n DESC LIMIT 1",
+                &[&kind::DOC, &name, &at, &signed(last.min(change))],
+            )?;
+            if let Some(entry) = writes.pop() {
+                return Ok(Some(entry));
+            }
+        }
+        Ok(None)
+    }
+
     /// One entry by its change number.
     pub fn entry(&self, n: u64) -> Result<Option<Entry>, StoreError> {
         Ok(self.entries("SELECT json FROM entry WHERE n = ?1", &[&signed(n)])?.pop())

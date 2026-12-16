@@ -11,8 +11,8 @@ The contract organizes information around your intent and gives you a structure 
 | Who | What they are responsible for |
 |---|---|
 | **You** | Set the direction and limits. Make decisions that require your authority. |
-| **Provost** | Preserve your intent and authority, keep a reliable record and make the work easy to understand and steer. |
-| **Agents** | Understand what you want, do the work, check the result against your intent and address gaps. Show you the evidence. |
+| **Provost** | Preserve your words, Sources and decisions. Organize the work so you can steer it and agents can pick up where others left off. Enforce your limits. |
+| **Agents** | [Exercise judgment](design-process.md#where-judgment-belongs) about what you want, what matters and how to accomplish it. Do the work, check the result against your intent, address gaps and show you the evidence. |
 
 You can question a result or change course at any time. If a check misses the goal, agents investigate and continue within your limits. If a decision needs your authority, Provost brings it to you in **Needs you**.
 
@@ -26,7 +26,9 @@ You should be able to give Provost a recording, a document and a few words witho
 
 Keep the original as a **Source**. A single interview may explain several goals. Several Sources may explain one Feature. From either side you should be able to follow the connection, see the relevant passage or moment and tell what the Agent inferred. A request, an observation, a proposed solution, your decision and a verified result each mean something different.
 
-When new material arrives, reconcile it with earlier decisions. Show disagreements and gaps. Applying an interpretation adds it to the work you can navigate and steer. Demonstrating the result still takes a check against the agreed goal.
+When you ask for a new Product, Provost creates it where you can see and edit it. Research, designs and implementation notes for the same goal belong together. From those Sources, the Agent describes the Product, identifies Outcomes and connects the Features in each Release to the Outcomes they serve. The Product starts paused so you can decide when work begins.
+
+An agent's plan records its understanding at the time. Agents can return to your words and Sources as they build, check results or try a Variation. If the plan misses your goal, they can rethink the whole approach. They reconcile new information with your decisions, show disagreements and gaps, and check the result against your goal.
 
 ## Give every Task one assignee
 

@@ -22,7 +22,7 @@ export interface UploadJob extends Scope {
   agent?: string | null;
   message: string;
   unassigned?: string[];
-  plans: (Pick<Proposal, "id" | "product" | "line" | "name" | "status"> & { ids?: string[] })[];
+  plans: (Pick<Proposal, "id" | "product" | "line" | "name" | "status" | "created_product"> & { ids?: string[] })[];
 }
 
 export function productSourcesHref({ product, line }: Scope) {

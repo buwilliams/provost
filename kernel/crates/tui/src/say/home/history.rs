@@ -24,9 +24,14 @@ impl Runs {
         }
         self.run_errors.remove(row.s("run"));
         // A delayed receipt or older page can arrive after the worker's answer.
-        if let Some(old) = self.rows.get(&n)
+        if let Some(old) = self.rows.get_mut(&n)
             && (matches!(old.s("state"), "answered" | "failed") || (old.s("state") == "working" && row.s("state") == "queued"))
         {
+            // An older draft can be created on a different client. Merge its
+            // receipt without replacing the original answer with a stale page.
+            if old.s("state") == "answered" && !old.has("created_product") && row.at("created_product").has("href") {
+                old["created_product"] = row["created_product"].clone();
+            }
             return true;
         }
         self.rows.insert(n, row.clone());
@@ -181,13 +186,20 @@ impl Talk {
         })
     }
 
-    pub(super) fn review_run(&self, scope: &str, run: &str) -> Vec<Effect> {
-        let Some(row) = self.turn(scope, run) else { return Vec::new() };
+    pub(super) fn run_proposal(&self, scope: &str, run: &str) -> Option<Value> {
+        let row = self.turn(scope, run)?;
         if row.s("state") != "answered" || !self.matches_editor(row) {
-            return Vec::new();
+            return None;
         }
-        let Some(draft) = proposal(scope, row.at("selection"), row) else { return Vec::new() };
-        vec![Effect::Back, Effect::ReviewHome(draft)]
+        proposal(scope, row.at("selection"), row)
+    }
+
+    /// Opening a link may show a form, but can never submit a creation.
+    pub(crate) fn import_review(&self, run: &str) -> Vec<Effect> {
+        match self.run_proposal(PRODUCTS, run) {
+            Some(draft) if draft.at("creation").b("bring") => vec![Effect::ReviewHome(draft)],
+            _ => Vec::new(),
+        }
     }
 
     pub(super) fn run_screen(&self, scope: &str, run: &str) -> Screen {
@@ -225,7 +237,7 @@ impl Talk {
         let mut items = Vec::new();
         if state == "answered" && let Some(draft) = proposal(scope, row.at("selection"), row) {
             if self.matches_editor(row) {
-                items.push(review_item(&draft, &format!("{scope}:{run}")));
+                items.push(self.home_action(&draft, &format!("{scope}:{run}")));
             } else {
                 lines.push(vec![muted("Return to Agent profiles to review this draft.")]);
             }
@@ -302,16 +314,65 @@ mod tests {
         assert_eq!(talk.answered(tag, Ok(json!({"turn":row}))), [Effect::Sub(format!("{SUBS}:{route}"))]);
         assert!(!talk.sending && talk.words.is_empty() && talk.file.is_none());
         let words = talk.exchange_screen(route).words();
-        for text in ["Answered", "A reading app", "File · brief.md", "Here is a plan.", "Review new Product"] {
+        for text in ["Answered", "A reading app", "File · brief.md", "Here is a plan.", "Create paused"] {
             assert!(words.contains(text), "{words}");
         }
         let review = "review:products:RUN-42";
-        assert_eq!(talk.press(review), [Effect::Back, Effect::ReviewHome(json!({"creation":row["creation"]}))]);
+        let effects = talk.press(review);
+        let [Effect::Change { tag, name, body }] = effects.as_slice() else { panic!() };
+        assert_eq!(name, "make");
+        assert_eq!(body, &json!({"kind":"product","words":"Offline reading","paused":true}));
+        assert_eq!(Talk::creation_key(tag).as_deref(), Some("home-create-RUN-42"));
+        assert!(talk.press(review).is_empty());
+        let error = Refusal { status:409, code:"invalid".into(), message:"Check the name.".into(), detail:Value::Null };
+        talk.answered(tag, Err(error));
+        assert!(talk.exchange_screen(route).words().contains("Check the name."));
+        assert_eq!(talk.press(review), effects);
+        assert_eq!(talk.answered(tag, Ok(json!({"product":{"name":"Offline","href":"/p/offline"}}))), [Effect::Again]);
+        assert!(talk.exchange_screen(route).words().contains("Open Product · Offline"));
+        assert!(talk.press(review).is_empty());
         talk.mine = Some(vec![("lantern".into(),"Lantern".into())]);
         talk.step();
         assert!(talk.press(review).is_empty());
         assert!(!talk.exchange_screen(route).words().contains("Offline reading"));
         assert!(talk.heard(&StreamEvent { event:"products".into(), data:"{}".into() }).is_empty());
+    }
+
+    #[test]
+    fn answered_product_runs_open_the_created_product_and_only_imports_get_a_form() {
+        let (mut talk, start) = open(PRODUCTS);
+        let made = json!({"scope":"products","run":"RUN-1","state":"answered","message":"Created paused.",
+            "created_product":{"id":"books","name":"Books","href":"/p/books"}});
+        let import = json!({"scope":"products","run":"RUN-2","state":"answered","message":"Review import",
+            "creation":{"bring":true,"words":"Bring in my repository."}});
+        assert!(talk.answered(&start, Ok(json!({"turns":[made,import]}))).is_empty());
+        let screen = talk.exchange_screen("home:products:RUN-1");
+        assert!(screen.words().contains("Open Product · Books"));
+        assert!(!screen.words().contains("Create paused") && !screen.words().contains("Review"));
+        assert_eq!(crate::menu::draw::items_of(&screen)[0].press.as_ref().unwrap().act, crate::menu::Act::Go("/p/books".into()));
+        assert!(talk.press("review:products:RUN-1").is_empty());
+        assert!(talk.import_review("RUN-1").is_empty());
+        assert_eq!(talk.import_review("RUN-2"), [Effect::ReviewHome(json!({"creation":import["creation"]}))]);
+        assert_eq!(talk.press("review:products:RUN-2"), [Effect::ReviewHome(json!({"creation":import["creation"]}))]);
+    }
+
+    #[test]
+    fn historical_creations_follow_the_saved_product_across_clients_and_stale_reads() {
+        let (mut talk, start) = open(PRODUCTS);
+        let draft = json!({"scope":"products","run":"RUN-3","state":"answered","message":"First answer",
+            "creation":{"bring":false,"words":"A notebook."}});
+        talk.answered(&start, Ok(json!({"turns":[draft]})));
+        let route = "home:products:RUN-3";
+        assert!(talk.exchange_screen(route).words().contains("Create paused"));
+        assert!(talk.import_review("RUN-3").is_empty());
+        let read = read_tag(talk.press("history:products:RUN-3"), PRODUCTS, "run", "RUN-3");
+        let mut made = draft.clone();
+        made["created_product"] = json!({"id":"notes","name":"Notes","href":"/p/notes"});
+        for turn in [made, draft] {
+            talk.answered(&read, Ok(json!({"turns":[turn]})));
+            assert!(talk.exchange_screen(route).words().contains("Open Product · Notes"));
+            assert!(talk.press("review:products:RUN-3").is_empty());
+        }
     }
 
     #[test]

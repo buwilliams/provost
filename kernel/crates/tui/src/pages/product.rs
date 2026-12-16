@@ -221,6 +221,14 @@ fn reached_words(banner: &Value) -> &'static str {
     }
 }
 
+fn preparation(bring: &Value, banner: &Value) -> &'static str {
+    match bring.text("state") {
+        Some("studying" | "formalizing") if banner.at("product").b("paused") => "Planning paused",
+        Some(state) => bring::bring_words(state),
+        None => "",
+    }
+}
+
 impl Product {
     /// The acts on the work, and the coding agent and DEV: the same letters wherever they stand.
     fn acts(&self, cx: &Cx, mut screen: Screen, href: &str) -> Screen {
@@ -316,7 +324,7 @@ impl Product {
             Item::new("Measures").note(measures).go(under("measures")),
             Item::new(if cx.frame.at("agent").s("billing") == "subscription" { "Subscription and limits" } else { "Cost and limits" }).sub("cost"),
             Item::new("Configure").go(under("configure")),
-            Item::new("Settings").note(if to_confirm { brought.text("state").map(bring::bring_words).unwrap_or_default() } else { "" }).sub("more"),
+            Item::new("Settings").note(if to_confirm { preparation(brought, banner) } else { "" }).sub("more"),
         ];
         // A variation in view follows the Product's name on line 1: "Lantern · B".
         let named = match words::variation_in_view(frame) {
@@ -531,7 +539,7 @@ impl Product {
             Item::new("From outside").go(page_under(href, "outside")),
         ];
         let made = Item::new("What Provost made of it");
-        items.push(if brought.is_null() { Item::new("Standing instructions").go(super::configure::tab_href(page.at("thing").s("id"), "stands", cx.place.line)) } else { made.note(brought.text("state").map(bring::bring_words).unwrap_or_default()).go(page_under(href, "brought")) });
+        items.push(if brought.is_null() { Item::new("Standing instructions").go(super::configure::tab_href(page.at("thing").s("id"), "stands", cx.place.line)) } else { made.note(preparation(brought, banner)).go(page_under(href, "brought")) });
         // Where the record is stored up to: here and nowhere else (item 263). Its trouble is line 2's mark, and
         // is said whole behind this item. With no remote, this is the way to attach one.
         let (stored, trouble) = mark::record_short(banner.at("record"), cx.zone);

@@ -260,7 +260,8 @@ fn the_other_reads_answer_in_the_contracts_shapes() {
     assert_each("changed", &loaded["changed"], &["kind", "id", "field", "from", "to"]);
 
     let one = read(&world, "spec read", json!({ "product": "lantern", "name": "vision.md" }));
-    assert_keys("spec read", &one, &["doc", "text"]);
+    assert_keys("spec read", &one, &["doc", "text", "author"]);
+    assert_eq!(one["author"], "agent");
     assert_keys("doc", &one["doc"], &DOC);
     let list = read(&world, "spec read", lantern.clone());
     assert_keys("spec read, the list", &list, &["docs"]);

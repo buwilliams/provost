@@ -1,6 +1,6 @@
 // What three checks of items 262 and 263 found, each with the test that holds its fix:
 // sections remaining visible and drafts surviving a refresh,
-// the bar over a variation that was set aside; the heading "Needs you" beside the mark; a thing with no document;
+// the breadcrumb for a variation that was set aside; the heading "Needs you" beside the mark; a thing with no document;
 // what is his to confirm on the list Needs you opens; nothing floating over What changed; whose budget the
 // Product's "Budget" names; a parked Feature said where he arrives; and "~" with its meaning wherever it is drawn.
 
@@ -8,7 +8,7 @@ import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReleaseRow } from "../src/api";
 import { Mark } from "../src/frame/Mark";
-import { NavBar } from "../src/frame/NavBar";
+import { TopBar } from "../src/frame/TopBar";
 import { placeKey } from "../src/frame/page";
 import { page as changedPage } from "../src/pages/Changed";
 import { page as featurePage } from "../src/pages/Feature";
@@ -61,6 +61,8 @@ describe("visible sections when moving between two things of one level", () => {
 
   it("another thing, or another line, is another drawing; a tab, an open change or a '#…' of the same place is not", () => {
     const key = (path: string, search = "") => placeKey(parse(path, search));
+    expect(key("/p/lantern/variations", "?of=FEA-8")).not.toBe(key("/p/lantern/variations", "?of=OUT-2"));
+    expect(key("/p/lantern/variations", "?of=FEA-8")).toBe(key("/p/lantern/variations", "?of=FEA-8&put=4"));
     expect(key("/p/lantern/f/FEA-8")).not.toBe(key("/p/lantern/f/FEA-12"));
     expect(key("/p/lantern")).not.toBe(key("/p/quill"));
     expect(key("/p/lantern")).not.toBe(key("/p/lantern", "?v=4"));
@@ -142,23 +144,29 @@ describe("a thing with no document is not a blank screen", () => {
   });
 });
 
-describe("the bar over a variation that is no longer live", () => {
-  const F = frame([PRODUCTS, LANTERN], { banner: banner() });
-  const bar = (lines: ReturnType<typeof mainLine>[]) => render(<NavBar def={{ tabs: [{ key: "product", label: "Product" }], lines: { lines, of: null, locked: false } }} route={parse("/p/lantern", "?v=2")} frame={F} />, root);
+describe("the breadcrumb for a variation that is no longer live", () => {
+  async function menu(selected: boolean) {
+    const main = mainLine("/p/lantern", { in_view: !selected });
+    const kept = variation(2, "A", LANTERN_THING, "Fold each list", { state: "set_aside", in_view: selected });
+    const current = selected ? kept : main;
+    const at = frame([PRODUCTS, LANTERN], { line: current.n, in_view: current });
+    const route = parse("/p/lantern", selected ? "?v=2" : "");
+    render(<TopBar live frame={at} route={route} lines={{ lines: [main, kept], of: null }} />, root);
+    root.querySelector<HTMLElement>('.jump summary[aria-label="Jump from Lantern"]')!.click();
+    await vi.waitFor(() => expect(root.querySelector(".jumpPanel")).not.toBeNull());
+  }
 
-  it("a set-aside variation in view stands in the switch, marked as the one on, and the bar does not say 'no variations'", () => {
-    bar([mainLine("/p/lantern", { in_view: false }), variation(2, "A", LANTERN_THING, "Fold each list", { state: "set_aside", in_view: true })]);
-    expect(root.querySelector("#navbar .lines .none")).toBeNull();
-    expect(text("#navbar .switch a")).toEqual(["Main line", "A, set aside"]);
-    expect(text("#navbar .switch a.on")).toEqual(["A, set aside"]);
-    // The narrow form's button names it too, not "Main line".
-    expect(text("#navbar button.picked")[0]).toContain("Variation A, set aside");
-    expect(root.querySelector("#navbar a.compare")).not.toBeNull();
+  it("identifies a set-aside line opened directly and lets you return to main", async () => {
+    await menu(true);
+    expect(text(".jump .nearby a[aria-current]")).toEqual(["Variation A, set aside"]);
+    expect(root.querySelector('.jump .nearby a[href="/p/lantern"]')?.textContent).toBe("Main line");
+    expect(root.querySelector('.jumpPanel a[href="/p/lantern/variations?v=2"]')?.textContent).toBe("Variations");
   });
 
-  it("a set-aside variation that is not in view stays out of the switch, as before", () => {
-    bar([mainLine("/p/lantern"), variation(2, "A", LANTERN_THING, "Fold each list", { state: "set_aside", in_view: false })]);
-    expect(text("#navbar .lines .none")).toEqual(["no variations"]);
+  it("keeps inactive lines out of the switcher while the full table is reachable", async () => {
+    await menu(false);
+    expect(root.querySelector('.jump .nearby a[href="/p/lantern?v=2"]')).toBeNull();
+    expect(root.querySelector('.jumpPanel a[href="/p/lantern/variations"]')?.textContent).toBe("Variations");
   });
 });
 

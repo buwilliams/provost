@@ -2,18 +2,40 @@
 // brought in, and the one helper that writes an address with the line kept or dropped.
 
 import { afterEach, describe, expect, it } from "vitest";
-import { TO_CONFIRM, compareHref, current, go, hangs, listen, moved, pageFile, pageUnder, parse, productTab, withLine } from "../src/router";
+import { TO_CONFIRM, compareHref, current, go, hangs, listen, moved, pageFile, pageUnder, parse, productTab, replace, withLine } from "../src/router";
 
 afterEach(() => window.history.replaceState(null, "", "/"));
 
 describe("the router, with lines", () => {
-  it("reads the line in view and the open confirm from the address", () => {
+  it("reads the line in view and ignores invalid line numbers", () => {
     expect(parse("/p/lantern/f/FEA-9", "?v=4")).toMatchObject({ name: "feature", thing: "FEA-9", line: 4, put: null });
-    expect(parse("/p/lantern/f/FEA-9", "?v=4&put=5")).toMatchObject({ name: "feature", line: 4, put: 5, address: "/p/lantern/f/FEA-9?v=4&put=5" });
-    expect(parse("/p/lantern", "?put=2")).toMatchObject({ name: "product", line: null, put: 2 });
     // What is not a line's number is no line.
-    expect(parse("/p/lantern", "?v=A&put=x")).toMatchObject({ line: null, put: null });
+    expect(parse("/p/lantern", "?v=A&put=x")).toMatchObject({ name: "product", line: null, put: null });
     expect(parse("/p/lantern/t/TSK-8", "?f=FEA-9&v=4")).toMatchObject({ name: "task", f: "FEA-9", line: 4 });
+  });
+
+  it.each([
+    ["/p/lantern", "?put=2", null, null, 2, "/p/lantern/variations?put=2"],
+    ["/p/lantern/o/OUT-3", "?tab=outcome&v=3&put=3", "OUT-3", 3, 3, "/p/lantern/variations?of=OUT-3&v=3&put=3"],
+    ["/p/a%20b/f/FEA-9", "?v=4&put=5", "FEA-9", 4, 5, "/p/a%20b/variations?of=FEA-9&v=4&put=5"],
+  ] as const)("opens the DEV offer from %s on the same scope's Variations tab", (path, search, thing, line, put, canonical) => {
+    const route = parse(path, search);
+    expect(route).toMatchObject({ name: "variations", thing, line, put, address: path + search });
+    expect(moved(route)).toBe(canonical);
+    window.history.replaceState(null, "", canonical);
+    expect(moved(current())).toBeNull();
+    // “Not now” drops only the confirmation.
+    go(withLine(current().address, { put: null }));
+    expect(current()).toMatchObject({ name: "variations", thing, line, put: null });
+  });
+
+  it("keeps Deploy confirmations on Deploy and ignores unrelated tabs and records", () => {
+    const deploy = parse("/p/lantern", "?v=4&tab=deploy&put=5");
+    expect(deploy).toMatchObject({ name: "product", line: 4, put: 5 });
+    expect(moved(deploy)).toBeNull();
+    expect(parse("/p/lantern/f/FEA-9", "?tab=runs&put=5").name).toBe("feature");
+    expect(parse("/p/lantern/r/REL-2", "?put=5").name).toBe("release");
+    expect(parse("/p/lantern/t/TSK-8", "?put=5").name).toBe("task");
   });
 
   it("knows the side-by-side view of the Product, an Outcome and a Feature, and what was brought in", () => {
@@ -49,23 +71,24 @@ describe("the router, with lines", () => {
     const stop = listen((route) => heard.push(route.line));
     go("/p/lantern/f/FEA-9?v=4");
     go("/p/lantern/f/FEA-9?v=5");
-    // The confirm opens on the same page and the line stays in view.
+    // The HUD replaces a DEV offer's address before the confirmation is drawn.
     go(withLine(current().address, { put: 5 }));
-    expect(current()).toMatchObject({ name: "feature", thing: "FEA-9", line: 5, put: 5 });
+    replace(moved(current())!);
+    expect(current()).toMatchObject({ name: "variations", thing: "FEA-9", line: 5, put: 5 });
     const back = () =>
       new Promise<void>((done) => {
         window.addEventListener("popstate", () => done(), { once: true });
         window.history.back();
       });
     await back();
-    // Back closes the confirm and nothing else.
-    expect(current()).toMatchObject({ line: 5, put: null });
+    // Back returns directly to the Feature that offered it.
+    expect(current()).toMatchObject({ name: "feature", line: 5, put: null });
     await back();
     expect(current()).toMatchObject({ thing: "FEA-9", line: 4 });
     await back();
     expect(current()).toMatchObject({ thing: "FEA-9", line: null });
     stop();
-    expect(heard).toEqual([4, 5, 5, 5, 4, null]);
+    expect(heard).toEqual([4, 5, 5, 5, 5, 4, null]);
   });
 });
 

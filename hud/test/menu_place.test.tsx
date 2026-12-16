@@ -6,13 +6,14 @@ import { crumbsOf } from "../src/frame/crumbs";
 import { TopBar } from "../src/frame/TopBar";
 import { parse } from "../src/router";
 import { FEA8, frame, LANTERN, OUT2, PRODUCTS, REL2 } from "./frame_made_up";
+import { feature, featurePlace, productPlace } from "./pages_made_up";
 import { kernelOf, until } from "./speak_made_up";
 
 let root: HTMLElement;
 beforeEach(() => {
   root = document.createElement("div");
   document.body.appendChild(root);
-  kernelOf({ "GET /api/place": () => ({ page: { products: [] } }) });
+  kernelOf({ "GET /api/place": ({ query }) => query.has("product") ? productPlace() : { page: { products: [] } } });
 });
 afterEach(() => {
   render(null, root);
@@ -51,13 +52,13 @@ describe("breadcrumb navigation", () => {
     expect(links()).toEqual(["/agents", "/agents/runs"]);
   });
 
-  it("only lists the Product's destinations under its name", async () => {
+  it("lists the Product's destinations under its name when it has only the main line", async () => {
     draw();
     arrow("Lantern").click();
     await tick();
     expect(links()).toEqual([
       "/p/lantern", "/p/lantern?tab=needs", "/p/lantern?tab=sources", "/p/lantern?tab=outcomes", "/p/lantern?tab=releases",
-      "/p/lantern?tab=features", "/p/lantern?tab=tasks", "/p/lantern?tab=runs", "/p/lantern/history", "/p/lantern?tab=settings",
+      "/p/lantern?tab=features", "/p/lantern?tab=tasks", "/p/lantern?tab=runs", "/p/lantern/history", "/p/lantern/variations", "/p/lantern?tab=settings",
     ]);
     expect(panel()?.querySelector(".record")?.textContent).toBe("Record stored on the remote up to change 142, 11:58.");
     arrow("Lantern").click();
@@ -66,16 +67,19 @@ describe("breadcrumb navigation", () => {
   });
 
   it("keeps a variation in the Product links and in the sibling record request", async () => {
-    const calls = kernelOf({ "GET /api/place": () => ({ page: { features: [{ id: "FEA-9", name: "Invite", href: "/p/lantern/f/FEA-9?v=3" }] } }) });
+    kernelOf({
+      "GET /api/place": ({ query }) => query.has("thing") ? featurePlace()
+        : productPlace({ features: [feature(9, { name: "Invite", href: "/p/lantern/f/FEA-9?v=" + query.get("line") })] }),
+    });
     draw(atFeature, FEA8.href, "?v=3");
     arrow("Lantern").click();
     await tick();
     expect(links()).toContain("/p/lantern?v=3&tab=settings");
     expect(links()).toContain("/p/lantern/history?v=3");
+    expect(links()).toContain("/p/lantern/variations?v=3");
     expect(links().every((url) => url?.includes("?v=3"))).toBe(true);
     arrow("FEA-8").click();
     await until("the sibling Feature", () => !!panel()?.querySelector(".nearby a"));
-    expect(calls[0]?.query.get("line")).toBe("3");
     expect(links(".nearby a")).toEqual(["/p/lantern/f/FEA-9?v=3"]);
     expect(panel()?.querySelector(".record")).toBeNull();
   });

@@ -20,7 +20,7 @@ const documentTypes = {
 const proposalType = "Proposal";
 const types = {
   Originals: Object.values(originalTypes),
-  "Documents and specs": Object.values(documentTypes),
+  "Documents and specs": [...Object.values(documentTypes), "Product summary"],
   Proposals: [proposalType],
 };
 
@@ -62,8 +62,9 @@ function rowsOf(library: Library, address: string, active?: Map<string, string>)
     search: [source.id, source.name, source.url, source.origin, source.preview].join(" "),
   }));
   const proposals: Row[] = library.plans.map(plan => ({
-    category: "Proposals", name: plan.name, href: sourceHref(address, plan.id), type: proposalType,
-    status: plan.status === "proposed" ? "For review" : plan.status === "applied" ? "Applied" : "Dismissed",
+    category: plan.created_product ? "Documents and specs" : "Proposals", name: plan.name, href: sourceHref(address, plan.id),
+    type: plan.created_product ? "Product summary" : proposalType,
+    status: plan.created_product ? "Created" : plan.status === "proposed" ? "For review" : plan.status === "applied" ? "Applied" : "Dismissed",
     date: plan.created_ms, links: plan.links,
     detail: [plan.ids.length + (plan.ids.length === 1 ? " source" : " sources"),
       plan.items.length + (plan.items.length === 1 ? " item" : " items"), plan.summary].join(" · "),

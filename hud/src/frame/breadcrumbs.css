@@ -47,3 +47,4 @@
   border-top: 1px solid var(--line);
 }
 #where .jump .record.loud {color: var(--acc)}
+#where .jump .nearby a[aria-current]{font-weight:650;background:var(--tint);box-shadow:inset 3px 0 var(--ink)}

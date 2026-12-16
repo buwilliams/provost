@@ -158,13 +158,35 @@ fn product_json(id: &str, name: &str) -> Value {
 }
 
 /// Names a Product may not take: its folder under `work/` would be one of Provost's own.
-const NOT_A_PRODUCTS: [&str; 3] = ["streams", "runs", "claude"];
+const NOT_A_PRODUCTS: [&str; 5] = ["streams", "runs", "claude", "agent", "runner-heartbeat"];
 
 /// A new Product from his words or a spec, a Product brought in from where
 /// it is, or one restored from a remote that carries its record. His alone.
 /// One box of words is all that is asked: the name is taken from them, and
 /// for a Product brought in, so is the place.
 pub(super) fn make_product(front: &Front, call: &Call) -> Result<Value, Refusal> {
+    make_product_with_brief(front, call, None)
+}
+
+/// The Agent can supply a name and a brief. Only the owner can choose to
+/// start work, change the agent, or import a repository. Keep the original
+/// request in the conversation, separate from the generated specification.
+pub(super) fn from_chat(front: &Front, name: &str, request: &str, brief: &str, key: String) -> Result<Value, Refusal> {
+    let input = json!({"kind":"product", "name":name, "words":request, "paused":true});
+    let call = Call {
+        caller: Caller::Owner,
+        spec: crate::command("make").unwrap(),
+        input: input.as_object().unwrap().clone(),
+        key: Some(key),
+        happened_ms: None,
+        now_ms: front.now_ms(),
+        signed_in_ms: None,
+        main_line: MAIN_LINE,
+    };
+    make_product_with_brief(front, &call, Some(brief))
+}
+
+fn make_product_with_brief(front: &Front, call: &Call, brief: Option<&str>) -> Result<Value, Refusal> {
     if call.caller.is_agent() {
         return Err(Refusal::not_allowed("a Product is made by him, on the HUD, never with a token"));
     }
@@ -232,7 +254,7 @@ pub(super) fn make_product(front: &Front, call: &Call) -> Result<Value, Refusal>
                     return Err(Refusal::invalid_because("words", "already_here", message).with(json!({ "field": "words", "reason": "already_here", "product": there.id })));
                 }
             }
-            make_new(front, call, &name, New { remote: remote.as_deref(), place, bring_in, his_words }, key)?
+            make_new(front, call, &name, New { remote: remote.as_deref(), place, bring_in, his_words, brief }, key)?
         }
     };
     front.keep_home_answer(key, &answer);
@@ -257,10 +279,12 @@ struct New<'a> {
     place: Option<String>,
     bring_in: bool,
     his_words: Option<&'a str>,
+    /// A specification prepared by the Agent in a Products conversation.
+    brief: Option<&'a str>,
 }
 
 fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Result<Value, Refusal> {
-    let New { remote, place, bring_in, his_words } = new;
+    let New { remote, place, bring_in, his_words, brief } = new;
     let id = slug(name);
     if id.is_empty() {
         return Err(Refusal::invalid("name", "a Product's name needs a letter or a digit (a to z, 0 to 9) to make its id from"));
@@ -272,10 +296,15 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
     if front.own().product(&id)?.is_some() {
         return Err(Refusal::invalid("name", format!("a Product with the id \"{id}\" is here already; give this one another name")));
     }
-    // A folder no row names is what a making cut short left behind; it was never a Product.
-    remove_unlisted(&dir)?;
     let work = front.home().work().join(&id);
-    remove_unlisted(&work)?;
+    // A name can come from an Agent. Never infer that an unregistered path
+    // belongs to us or discard its contents just because the name matches.
+    for path in [&dir, &work] {
+        match std::fs::symlink_metadata(path) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+            _ => return Err(Refusal::invalid("name", format!("The path for \"{id}\" is unavailable. Give this Product another name."))),
+        }
+    }
     // The branch the repository of a Product brought in itself names as its main one.
     let theirs = match remote {
         Some(remote) if bring_in => provost_store::git::default_branch(remote)?,
@@ -489,7 +518,7 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
         branch_made_at: branch_made_at.clone(),
         ..crate::bring::new_row(from, place.clone(), his_words.unwrap_or_default(), said.clone(), call.now_ms)
     });
-    let spec = his_words.filter(|_| from == Some(BringFrom::Spec));
+    let spec = brief.or(his_words).filter(|_| from == Some(BringFrom::Spec));
     let who = call.caller.who();
     let mut numbers = Vec::new();
     let written = (|| -> Result<Value, Refusal> {
@@ -550,10 +579,10 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
                 line: MAIN_LINE,
                 at_ms: call.now_ms,
                 happened_ms: None,
-                who: who.clone(),
+                who: if brief.is_some() { provost_model::Who::of(provost_model::WhoKind::Provost) } else { who.clone() },
                 command: "spec write".to_owned(),
                 key: None,
-                cause: Some("his words that made the Product (SAY-1)".to_owned()),
+                cause: Some(if brief.is_some() { "Provost Agent specification from SAY-1" } else { "his words that made the Product (SAY-1)" }.to_owned()),
                 things: Vec::new(),
                 changed: Vec::new(),
                 answer: Raw::Null,

@@ -46,7 +46,7 @@ impl<'a> Entry<'a> {
             category: Category::Proposal,
             row,
             name: row.s("name").to_owned(),
-            kind: "Proposal",
+            kind: if row.b("created_product") { "Plan" } else { "Proposal" },
             date: row.i("created_ms"),
             bytes: None,
         }
@@ -74,7 +74,7 @@ impl<'a> Entry<'a> {
     }
 
     fn status(&self) -> &str {
-        match self.row.s("status") {
+        match super::review::status(self.row) {
             "proposed" => "For review",
             "" if self.category == Category::Document => "Current",
             status => status,

@@ -1,5 +1,5 @@
-//! Conversations before a Product is selected. A capable kernel owns the queue and
-//! history. Only a person opening a proposal reaches a Save or Start action.
+//! Installation conversations. New Products arrive paused. Imports and profile
+//! changes still require review. Older answers can have an uncreated Product.
 
 mod history;
 
@@ -18,6 +18,12 @@ struct Chat {
     proposal: Option<Value>,
 }
 
+enum Creation {
+    Saving,
+    Failed(String),
+    Created(Value),
+}
+
 pub(super) struct Conversations {
     profiles: Chat,
     products: Chat,
@@ -25,6 +31,9 @@ pub(super) struct Conversations {
     other_file: Option<(String, String)>,
     pending: Option<Value>,
     watching: Option<&'static str>,
+    // Only older Product drafts need a separate make request.
+    creations: HashMap<String, Creation>,
+    legacy_turn: u64,
 }
 
 impl Default for Conversations {
@@ -36,6 +45,8 @@ impl Default for Conversations {
             other_file: None,
             pending: None,
             watching: None,
+            creations: HashMap::new(),
+            legacy_turn: 0,
         }
     }
 }
@@ -100,6 +111,10 @@ impl Talk {
                 return Vec::new();
             }
         };
+        if !request.b("queued") && scope == PRODUCTS {
+            self.home.creations.remove(&format!("legacy-{}", self.home.legacy_turn));
+            self.home.legacy_turn += 1;
+        }
         let chat = self.chat_mut(scope);
         let route = if request.b("queued") {
             let turn = reply.at("turn");
@@ -145,15 +160,81 @@ impl Talk {
         }
     }
 
-    pub(super) fn review_home(&self, scope: &str) -> Vec<Effect> {
-        if let Some((scope, run)) = scope.split_once(':') {
-            return self.review_run(scope, run);
-        }
-        if (scope == PROFILES) != self.profiles_open() {
+    fn creation_id(&self, route: &str) -> String {
+        route.strip_prefix("products:").map(str::to_owned).unwrap_or_else(|| format!("legacy-{}", self.home.legacy_turn))
+    }
+
+    /// Match the browser's idempotency key when revisiting a saved draft, even
+    /// from a new terminal. Unnumbered replies use the normal per-press key.
+    pub(crate) fn creation_key(tag: &str) -> Option<String> {
+        let run = tag.strip_prefix("talk:create:")?.strip_prefix("RUN-")?;
+        Some(format!("home-create-RUN-{run}"))
+    }
+
+    pub(super) fn review_home(&mut self, route: &str) -> Vec<Effect> {
+        let draft = if let Some((scope, run)) = route.split_once(':') {
+            self.run_proposal(scope, run)
+        } else if (route == PROFILES) == self.profiles_open() {
+            self.chat(route).proposal.clone()
+        } else {
+            None
+        };
+        let Some(draft) = draft else { return Vec::new() };
+        if draft.has("created_product") {
             return Vec::new();
         }
-        let Some(proposal) = &self.chat(scope).proposal else { return Vec::new() };
-        vec![Effect::Back, Effect::ReviewHome(proposal.clone())]
+        if draft.has("profile") {
+            return vec![Effect::Back, Effect::ReviewHome(draft)];
+        }
+        let creation = draft.at("creation");
+        if creation.b("bring") {
+            // Escape returns to the exact Run that offered this import.
+            return vec![Effect::ReviewHome(draft)];
+        }
+        let Some(words) = creation.text("words").filter(|s| !s.trim().is_empty()) else { return Vec::new() };
+        let id = self.creation_id(route);
+        if matches!(self.home.creations.get(&id), Some(Creation::Saving | Creation::Created(_))) {
+            return Vec::new();
+        }
+        self.home.creations.insert(id.clone(), Creation::Saving);
+        vec![Effect::Change {
+            tag: format!("{TAG}create:{id}"), name: "make".into(),
+            body: json!({"kind":"product", "words":words, "paused":true}),
+        }]
+    }
+
+    pub(super) fn creation_answered(&mut self, id: &str, answer: Result<Value, Refusal>) -> Vec<Effect> {
+        let Some(state) = self.home.creations.get_mut(id) else { return Vec::new() };
+        if !matches!(state, Creation::Saving) {
+            return Vec::new();
+        }
+        *state = match answer {
+            Ok(made) if made.at("product").has("href") => Creation::Created(made["product"].clone()),
+            Ok(_) => Creation::Failed("Check Products before trying again. No Product link was returned.".into()),
+            Err(error) => Creation::Failed(error.message),
+        };
+        if self.seen.products_page && matches!(state, Creation::Created(_)) { vec![Effect::Again] } else { Vec::new() }
+    }
+
+    fn home_action(&self, proposal: &Value, route: &str) -> Item {
+        let action = format!("{ACTS}review:{route}");
+        if proposal.has("profile") {
+            return Item::new("Review profile").act(action);
+        }
+        let open = |product: &Value| Item::new("Open Product").note(product.s("name")).go(product.s("href"));
+        if proposal.has("created_product") {
+            return open(proposal.at("created_product"));
+        }
+        if proposal.at("creation").b("bring") {
+            return Item::new("Review import").act(action);
+        }
+        let create = Item::new("Create paused").act(action);
+        match self.home.creations.get(&self.creation_id(route)) {
+            Some(Creation::Saving) => Item::new("Creating Product…"),
+            Some(Creation::Created(product)) => open(product),
+            Some(Creation::Failed(message)) => create.under(message),
+            None => create,
+        }
     }
 
     pub(super) fn home_screen(&self, scope: &str) -> Screen {
@@ -170,7 +251,7 @@ impl Talk {
         lines.extend(latest.s("message").lines().map(|line| vec![t(line)]));
         let mut items = Vec::new();
         if let Some(proposal) = &chat.proposal {
-            items.push(review_item(proposal, scope));
+            items.push(self.home_action(proposal, scope));
         }
         if !earlier.is_empty() {
             let rows = earlier.iter().rev().flat_map(|turn| [
@@ -194,22 +275,13 @@ fn proposal(scope: &str, selection: &Value, reply: &Value) -> Option<Value> {
             }
         }
         Some(json!({"profile":profile}))
+    } else if scope == PRODUCTS && reply.at("created_product").has("href") {
+        Some(json!({"created_product":reply.at("created_product")}))
     } else if scope == PRODUCTS && reply.at("creation").is_object() {
         Some(json!({"creation":reply.at("creation")}))
     } else {
         None
     }
-}
-
-fn review_item(proposal: &Value, route: &str) -> Item {
-    let label = if proposal.has("profile") {
-        "Review profile"
-    } else if proposal.at("creation").b("bring") {
-        "Review import"
-    } else {
-        "Review new Product"
-    };
-    Item::new(label).act(format!("{ACTS}review:{route}"))
 }
 
 #[cfg(test)]
@@ -251,22 +323,28 @@ mod tests {
         let history = sent["home"].list("history");
         assert_eq!(history.len(), KEEP);
         assert_eq!(history.first().unwrap(), &json!({"text":"Question 2","message":"Answer"}));
-        assert!(talk.exchange_screen("home:products").words().contains("Review new Product"));
-        assert_eq!(talk.press("review:products"), [Effect::Back, Effect::ReviewHome(proposal)]);
+        assert!(talk.exchange_screen("home:products").words().contains("Create paused"));
+        let create = talk.press("review:products");
+        let [Effect::Change { name, tag, body }] = create.as_slice() else { panic!() };
+        assert_eq!(name, "make");
+        assert_eq!(body, &json!({"kind":"product","words":"A notebook","paused":true}));
+        assert!(Talk::creation_key(tag).is_none());
+        assert!(talk.press("review:products").is_empty());
+        talk.answered(tag, Ok(json!({"product":{"name":"A notebook","href":"/p/notebook"}})));
+        assert!(talk.exchange_screen("home:products").words().contains("Open Product"));
+        assert!(talk.press("review:products").is_empty());
         let mut page = products::page(&Place::parse("/"));
         let data = json!({"page":{"profiles":[{"id":"quick","name":"Quick"}]}});
         with_cx(page.as_mut(), "/", &data, |page, cx| {
-            for (bring, label) in [(true, "Review import"), (false, "Review new Product")] {
-                submit(&mut talk, "Plan", json!({"message":"Ready","creation":{"words":"A notebook","bring":bring}}));
-                assert!(talk.exchange_screen("home:products").words().contains(label));
-                assert!(page.screen(cx, "make").is_none());
-                let effects = talk.press("review:products");
-                let [Effect::Back, Effect::ReviewHome(draft)] = effects.as_slice() else { panic!() };
-                assert_eq!(page.answered("home:review", Ok(draft.clone()), cx), [Effect::Sub("make".into())]);
-                assert_eq!(page.text("make:words").unwrap().text(), "A notebook");
-                assert!(page.screen(cx, "make").unwrap().words().contains(if bring { "Bring it in" } else { "Start it" }));
-                page.press("make:cancel", cx);
-            }
+            submit(&mut talk, "Import", json!({"message":"Ready","creation":{"words":"A notebook","bring":true}}));
+            assert!(talk.exchange_screen("home:products").words().contains("Review import"));
+            assert!(page.screen(cx, "make").is_none());
+            let effects = talk.press("review:products");
+            let [Effect::ReviewHome(draft)] = effects.as_slice() else { panic!() };
+            assert_eq!(page.answered("home:review", Ok(draft.clone()), cx), [Effect::Sub("make".into())]);
+            assert_eq!(page.text("make:words").unwrap().text(), "A notebook");
+            assert!(page.screen(cx, "make").unwrap().words().contains("Bring it in"));
+            page.press("make:cancel", cx);
         });
     }
 

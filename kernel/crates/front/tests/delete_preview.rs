@@ -84,6 +84,31 @@ fn a_things_preview_names_what_still_names_it_and_the_asks_that_lapse() {
 }
 
 #[test]
+fn deletion_retires_only_the_owning_source_plan_after_an_interrupted_creation() {
+    let world = support::world();
+    let source = world.owner("source", json!({"action":"add","text":"Show the next stop."})).unwrap()["source"]["id"].clone();
+    let original = "PLN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let unrelated = "PLN-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    let pending = |id: &str| (id.into(), "plan".into(), json!({
+        "id":id, "ids":[source], "name":"Rail", "product":null, "summary":"Show the next stop.",
+        "items":[], "line":1, "status":"proposed", "created_ms":support::T0, "links":[]
+    }).to_string());
+    world.front.own().save_sources(&[pending(original)]).unwrap();
+    let apply = json!({"action":"apply","plan":original});
+    world.owner("source", apply.clone()).unwrap();
+
+    // Reproduce a stop after the Product commit, before the library recorded
+    // which Product this plan created. A second plan has the same title.
+    world.front.own().save_sources(&[pending(original), pending(unrelated)]).unwrap();
+    world.owner("delete", json!({"product":"rail","name":"Rail"})).unwrap();
+    let status = |id: &str| world.owner("sources", json!({"plan":id})).unwrap()["plans"][0]["status"].clone();
+    assert_eq!(status(original), "dismissed");
+    assert_eq!(status(unrelated), "proposed");
+    assert!(world.owner("source", apply).is_err());
+    assert!(world.front.product_ids().is_empty());
+}
+
+#[test]
 fn a_run_that_has_not_ended_is_not_deleted_and_a_deleted_products_runs_leave_nothing_for_the_next_of_its_name() {
     use provost_front::store::{StreamEvent, StreamKind};
     let (world, _stub) = world_with_stub();

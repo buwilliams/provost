@@ -117,10 +117,13 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     {
         return Err(Refusal::invalid("commit", format!("\"{commit}\" is not a commit's name")));
     }
-    // What the run pushed is read from the kernel's own fetch: the remote is looked at first, with the Product not held.
-    if let Ok(found) = front.run(product, id) {
-        front.see_code(product, found.line);
+    // A stored package or tool result can contain private Sources. Check
+    // before fetching code. Run IDs and their lines are immutable.
+    let found = front.run(product, id)?;
+    if let crate::Caller::Agent { line, .. } = &call.caller && *line != found.line {
+        return Err(Refusal::not_allowed("Read Run details on your own line. Use `provost runs` to compare activity across variations."));
     }
+    front.see_code(product, found.line);
     let page = front.read(product, |store| {
         let runs = store.record().copy().product_wide::<Run>(kind::RUN)?;
         let found = runs.into_iter().map(|stored| stored.value).find(|run| run.id == id).ok_or_else(|| Refusal::not_found(id))?;

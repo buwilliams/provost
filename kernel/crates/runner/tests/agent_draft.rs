@@ -71,13 +71,16 @@ fn home_conversations_answer_questions_and_keep_the_owner_in_charge_of_start_and
     assert_eq!(first, json!({"message":"You can plan a new Product or bring in a repository."}));
     let next = say("What did you suggest?", json!({"scope":"products","history":[{"text":"What can I do?", "message": first["message"]}]}));
     assert_eq!(next["message"], "I suggested planning or importing.");
-    assert_eq!(say("A notebook", products)["creation"], json!({"words":"A notebook","bring":false}));
+    let notebook = say("A notebook", products);
+    assert_eq!(notebook["created_product"]["href"], "/p/a-notebook");
+    assert!(notebook.get("creation").is_none());
     let profile = say("Call it Quick and use codex", json!({"scope":"profiles"}));
     assert_eq!(profile["profile"], json!({"name":"Quick","command":"codex --model gpt-test"}));
     let question = say("Which model?", json!({"scope":"profiles","profile":profile["profile"]}));
     assert_eq!(question, json!({"message":"Quick uses gpt-test."}));
     assert_eq!(world.owner("agents", json!({})).unwrap()["profiles"], before);
-    assert!(world.front.product_ids().is_empty());
+    assert_eq!(world.front.product_ids(), ["a-notebook"]);
+    assert_eq!(world.owner("place", json!({"product":"a-notebook"})).unwrap()["frame"]["banner"]["product"]["paused"], true);
     assert_eq!(world.owner("say", json!({"home":{"scope":"products"},"text":"Hi","product":"lantern"})).unwrap_err().code, Code::NotAllowed);
 }
 
@@ -114,5 +117,6 @@ exec "${0%/*}/stand-in" "$@"
     let logged = std::fs::read_to_string(calls).unwrap();
     assert_eq!(logged.lines().count(), 4);
     assert!(logged.lines().all(|line| line.starts_with("exec --model tidy ")), "{logged}");
-    assert!(world.front.product_ids().is_empty());
+    assert_eq!(world.front.product_ids(), ["source-project"]);
+    assert_eq!(world.owner("configure", json!({"product":"source-project"})).unwrap()["agent_profile"], saved["profile"]["id"]);
 }

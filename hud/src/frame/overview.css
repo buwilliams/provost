@@ -12,11 +12,9 @@
 #where .jump a{display:block;padding:9px 14px;color:var(--ft)}
 #where .jump a:hover{background:var(--fplate)}
 #space .main{padding:24px clamp(16px,2.6vw,48px) 36px}
-.productnav{display:flex;gap:clamp(14px,1.7vw,30px);margin-inline:clamp(16px,2.6vw,48px);border-bottom:1px solid var(--line);overflow:auto;flex:none}
+.productnav{display:flex;flex-wrap:wrap;gap:0 clamp(12px,1.5vw,28px);margin-inline:clamp(16px,2.6vw,48px);border-bottom:1px solid var(--line);overflow:auto;flex:none}
 .productnav a{font-size:14px;line-height:48px;white-space:nowrap;text-decoration:none;color:var(--ink);border-bottom:2px solid transparent}
 .productnav a[aria-current],.productnav a:hover{border-color:var(--ink);font-weight:600}
-#space #navbar:has(.lines:only-child){min-height:0;background:none;border:0}
-#space #navbar .lines:only-child .none{display:none}
 #space #navbar:has(.tabs:only-child a:only-child){display:none}
 .overviewHead,.tools,.requestSummary,.turn,.finders{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .overviewHead{margin-bottom:16px}
@@ -131,23 +129,23 @@ footer.sourceHint{grid-row:3;justify-content:center;padding:5px 12px;background:
 .main .overview .overviewHead{margin:0}
 .main .overviewHead h1,.main>h1{font:normal 36px/1.18 Georgia,serif;letter-spacing:-.6px;color:var(--headline)}
 .main .tools{gap:14px}
-#space .main :is(.btn,.add),#talk .agentCreation .btn,.main .prefs a{
+#space .main :is(.btn,.add),.main .prefs a{
  display:inline-flex;align-items:center;justify-content:center;gap:5px;font:600 14px/1.45 var(--sans);
  padding:6px 11px;height:auto;border:1px solid var(--ctl);border-radius:6px;background:var(--cream);color:var(--headline);text-decoration:none;cursor:pointer;vertical-align:middle
 }
-#space .main :is(.btn,.add):hover,#talk .agentCreation .btn:hover{background:var(--hover)}
-#space .main .btn:is([aria-current=page],[aria-pressed=true]),#talk .agentCreation .btn[aria-pressed=true]{background:var(--paper-warm);border-color:var(--wood);box-shadow:inset 0 -2px var(--wood)}
+#space .main :is(.btn,.add):hover{background:var(--hover)}
+#space .main .btn:is([aria-current=page],[aria-pressed=true]){background:var(--paper-warm);border-color:var(--wood);box-shadow:inset 0 -2px var(--wood)}
 .main .overviewHead .seedev:after{content:'↗'}
 .main .purpose{margin:7px 0 21px}
 #space .main:has(.productList){scrollbar-gutter:stable both-edges}
-.productList>:is(.requestSummary,.fine){margin-block:0}
+.productList>.fine{margin-block:0}
 .main .project,.main .scoreboard,.main .requestSummary,.main .prefs,.main .tablebox,.main .card,.main .newp{background:var(--cream);border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .main .project,.main .scoreboard{display:grid;grid-template-columns:1.65fr repeat(4,minmax(0,1fr));gap:0}
 .main .scoreboard{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 20px}
 .main .project a,.main .scoreboard a{background:transparent;color:inherit;text-decoration:none}
 .main .project a:hover,.main .scoreboard a:hover{background:var(--hover)}
 .main .project h2,.main .requestSummary h2{font:normal 25px/1.18 Georgia,serif;letter-spacing:-.6px;margin:0}
-.main .identity,.main .productList>.requestSummary{padding:18px;overflow-wrap:anywhere}
+.main .identity{padding:18px;overflow-wrap:anywhere}
 .main .identity i{color:var(--wood-light);font:22px Georgia}
 .main .project p{margin:6px 0 0;color:var(--ink2);font-size:14px}
 .main .metric{padding:16px 18px;display:flex;flex-direction:column;gap:5px;min-width:0;overflow-wrap:anywhere}
@@ -181,7 +179,7 @@ footer.sourceHint{grid-row:3;justify-content:center;padding:5px 12px;background:
 .main .collection td a{padding:13px 14px}
 .main .collection input{background:var(--cream)}
 .main .card{overflow:auto}
-.main .newp,#talk .agentCreation{padding:16px 18px}
+.main .newp{padding:16px 18px}
 #talk{background:var(--chat)}
 #talk .t-h{background:transparent;border:0;padding:19px 20px 0}
 #talk .t-h b{font:normal 21px Georgia,serif;letter-spacing:-.6px;text-transform:none}
@@ -189,10 +187,6 @@ footer.sourceHint{grid-row:3;justify-content:center;padding:5px 12px;background:
 #talk .sayrow{gap:6px;align-items:flex-end;margin:9px 0}
 #talk .sayrow .mic{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:var(--dark);color:var(--cream)}
 #talk .sayrow textarea{padding:8px 10px;min-height:36px;line-height:18px;border-radius:8px;background:var(--cream);font-size:13px}
-#talk .agentCreation{overflow:auto;background:var(--cream);border-top:1px solid var(--line);flex:1 0 70%}
-#talk .agentCreation .h2r{display:none}
-#talk .agentCreation .tools{margin-bottom:14px}
-#talk .agentCreation textarea{max-width:100%;width:100%;min-height:100px}
 @media(max-width:1250px){
  .main .project{grid-template-columns:repeat(4,minmax(0,1fr))}
  .main .project .identity{grid-column:1/-1;border-bottom:1px solid var(--line)}
@@ -276,17 +270,11 @@ footer.sourceHint{grid-row:3;justify-content:center;padding:5px 12px;background:
 .recordActions{position:relative;z-index:6}
 .recordActions summary{list-style:none}
 .recordActions>div{position:absolute;top:calc(100% + 4px);right:0;width:min(290px,90vw);max-height:65vh;overflow:auto;background:var(--cream);border:1px solid var(--line);border-radius:7px;padding:6px;box-shadow:var(--shadow-menu)}
-#space .main .recordActions #navbar,#space .main .recordActions #navbar .tabs,#space .main .recordActions #navbar .lines{display:block;padding:0;background:transparent;container-type:normal;border:none;margin:0}
-#space .main .recordActions #navbar .lines{height:auto}
-#space .main .recordActions #navbar .switch{flex-wrap:wrap;height:auto}
-#space .main .recordActions #navbar .switch a{min-height:36px}
+#space .main .recordActions #navbar,#space .main .recordActions #navbar .tabs{display:block;padding:0;background:transparent;container-type:normal;border:none;margin:0}
 #space .main .recordActions #navbar .tabs .n{margin-left:6px}
-#space .main .recordActions #navbar .lines .none{display:none}
-#space .main .recordActions #navbar :is(.tabs a,.compare,button.newvar),.recordActions>div>a{display:block;width:100%;height:auto;background:transparent;color:var(--ink);text-align:left;font:500 14px/1.45 var(--sans);text-decoration:none;padding:8px 12px;border:none}
+#space .main .recordActions #navbar .tabs a,.recordActions>div>a{display:block;width:100%;height:auto;background:transparent;color:var(--ink);text-align:left;font:500 14px/1.45 var(--sans);text-decoration:none;padding:8px 12px;border:none}
 #space .main .recordActions #navbar .tabs a:hover,.recordActions>div>a:hover{background:var(--canvas)}
-#space .main .recordActions #navbar .sheet{position:static;width:100%;padding:6px}
 .main>.hd:has(h1>b){min-width:0;display:block}
-.variationsPanel{margin:18px 0}
 .main .histcard{background:none;border:0;padding:0}
 .main .collection td a.vcount{display:inline-block;margin:0 14px 7px;padding:2px 6px;font-size:12px;border:1px solid var(--line)}
 #space .main .collection table:is(.hist,.runs) td{padding:11px 14px}
@@ -358,8 +346,6 @@ footer.sourceHint{grid-row:3;justify-content:center;padding:5px 12px;background:
 .main .std .sh{flex-wrap:wrap}
 .main .std .sh b{white-space:nowrap}
 @container page (max-width:520px){
- .main .vin{grid-template-columns:minmax(0,1fr);row-gap:8px}
- .main .vin :is(.dvh,.chh){grid-column:1;grid-row:auto;flex-wrap:wrap;white-space:normal;gap:8px}
 }
 @container page (max-width:820px){
  #space .main :is(table.tm,table.loops,table.feas,table.tasks,table.passes){display:block;width:100%;min-width:0;table-layout:auto}

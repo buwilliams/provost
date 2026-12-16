@@ -44,7 +44,7 @@ export function Shell(props: {
   const record = props.route?.thing && ["feature", "outcome", "task", "release"].includes(props.route.name) ? props.route : null;
   const product = frame?.banner?.product;
   const base = product && withLine(product.href, { v: record?.line ?? undefined });
-  const nav = props.nav && <NavBar def={props.nav.def} route={props.nav.route} frame={frame} />;
+  const nav = props.nav && <NavBar def={props.nav.def} route={props.nav.route} />;
   const review = record?.thing && product && !frame?.banner?.record.read_only && deletionReview(product.id, record.thing, record.line);
   const dropdown = useRef<HTMLDetailsElement>(null);
   const closeActions = () => { if (dropdown.current) dropdown.current.open = false; };
@@ -95,22 +95,16 @@ export function Shell(props: {
   return (
     <HomeRuns.Provider value={history}>
       <Drafts address={props.route?.address}>
-        <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} route={props.route ?? null} rail={{ edge, waits }} />
+        <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} lines={props.nav?.def.lines} route={props.route ?? null} rail={{ edge, waits }} />
 
         <div id="space">
           {frame?.banner && props.route && <ProductNav runs={props.nav?.def?.runs} frame={frame} route={props.route} />}
           <div id="field">
             <div class="main" ref={main}>
-              {!record && props.nav && !props.nav.def.linesOnly && props.nav.def.tabs.length > 1 && (
+              {!record && props.nav && props.nav.def.tabs.length > 1 && (
                 <div class="localViews">{nav}</div>
               )}
-              {!record && props.nav?.def.linesOnly && frame?.in_view && !frame.in_view.main && (
-                <div class="variationsPanel">{nav}</div>
-              )}
               <RecordActions.Provider value={actions}>{props.children}</RecordActions.Provider>
-              {props.nav?.def.linesOnly && new URLSearchParams(props.route?.address.split("?")[1]).get("tab") === "settings" && frame?.in_view?.main !== false && (
-                <div class="variationsPanel">{nav}</div>
-              )}
             </div>
           </div>
         </div>

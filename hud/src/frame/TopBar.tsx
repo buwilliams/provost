@@ -1,14 +1,15 @@
 import { destinations } from "./ProductNav";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { hearLive } from "../live";
-import type { Frame, PlaceAt } from "../api";
+import type { Frame, LineRow, PlaceAt } from "../api";
 import { read } from "../api";
 import { recordWords } from "../format";
 import type { Route } from "../router";
 import { agentRunsHref, withLine } from "../router";
-import { crumbsOf } from "./crumbs";
+import { crumbsOf, keepTab, lineHref, variationName } from "./crumbs";
 import type { Part } from "./crumbs";
-import { variationInView } from "./page";
+import { lineShort, triesWords, variationInView } from "./page";
+import type { NavDef } from "./page";
 import "./breadcrumbs.css";
 import { Fold } from "./TalkEdge";
 import type { Edge, Waits } from "./TalkEdge";
@@ -27,12 +28,46 @@ const installation = {
 };
 const profileLinks = { "Agent profiles": "/agents", "Agent Runs": agentRunsHref("profiles") };
 
+/** Reuse this page's live rows. Only an ancestor or a different screen needs a read. */
+function LineLinks(props: {
+  product: string; of: string | null; frame: Frame; address?: string; lines?: NavDef["lines"];
+  line?: number; close: () => void;
+}) {
+  const { product, of, frame, line } = props;
+  const local = props.lines?.of === of ? props.lines.lines : undefined;
+  const [fetched, setFetched] = useState<LineRow[]>([]);
+  useEffect(() => {
+    if (local) return;
+    let closed = false;
+    void read<PlaceAt<"product" | "feature" | "outcome">>("place", { product, thing: of, line })
+      .then(({ page }) => { if (!closed) setFetched(page.lines ?? []); })
+      .catch(() => { if (!closed) setFetched([]); });
+    return () => { closed = true; };
+  }, [product, of, line, frame.change, local]);
+  const rows = (local ?? fetched).filter((row, i) => !i || row.state === "live" || row.in_view);
+  if (rows.length < 2) return null;
+  const selected = rows.find(row => row.in_view)?.n ?? frame.in_view?.made_from?.line;
+  return <>
+    <section class="nearby" aria-label="Switch variation">
+      {rows.map(row => (
+        <a key={row.n} href={keepTab(lineHref(row, of), props.address)} onClick={props.close}
+          aria-current={row.n === selected ? "true" : undefined} title={row.words ? triesWords(row.words) : undefined}>
+          {variationName(row, of)}{row.state === "set_aside" ? ", set aside" : row.state === "landed" ? ", landed" : ""}
+        </a>
+      ))}
+    </section>
+    <hr />
+  </>;
+}
+
 /** Each breadcrumb links to its screen. Its arrow opens nearby destinations. */
-function Crumbs(props: { parts: Part[]; line?: number | null; into?: string | null; out?: string | null; frame: Frame | null }) {
+function Crumbs(props: { parts: Part[]; address?: string; lines?: NavDef["lines"]; line?: number | null; into?: string | null; out?: string | null; frame: Frame | null }) {
   const hovered = useRef<number | null>(null);
   const [opened, setOpened] = useState<number | null>(null);
   const product = props.frame?.banner?.product;
   const line = props.line ?? variationInView(props.frame)?.n;
+  const label = opened !== null ? props.parts[opened]?.label : null;
+  const of = opened === 1 ? null : label && /^(OUT|FEA)-\d+$/.test(label) ? label : props.lines?.of ?? null;
   const record = props.frame?.banner && opened === 1 ? recordWords(props.frame.banner.record, props.frame.zone) : null;
   const panel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -164,9 +199,13 @@ function Crumbs(props: { parts: Part[]; line?: number | null; into?: string | nu
               </summary>
               {opened === i && (
                 <div class="jumpPanel" ref={panel}>
+                  {i > 0 && product && props.frame && (i === 1 || part.label === of || part.label === "Variations") && (
+                    <LineLinks key={of ?? product.id} frame={props.frame} product={product.id} of={of} lines={props.lines}
+                      address={props.address} line={line} close={() => show(null)} />
+                  )}
                   {nearby}
                   {nearby && <hr />}
-                  {Object.entries(i === 0 ? installation : product ? destinations(withLine(product.href, { v: line })) : profileLinks).map(([title, url]) => (
+                  {Object.entries(i === 0 ? installation : product ? destinations(withLine(product.href, { v: line }), of) : profileLinks).map(([title, url]) => (
                     <a key={url} href={url} onClick={() => show(null)}>
                       {title}
                     </a>
@@ -243,19 +282,25 @@ export function TopBar(props: {
   into?: string | null;
   out?: string | null;
   crumbs?: Part[] | null;
+  lines?: NavDef["lines"];
   route?: Route | null;
   rail?: { edge: Edge; waits: Waits } | null;
 }) {
   const frame = props.frame;
   const parts = frame !== null ? (props.crumbs ?? crumbsOf(frame, null)) : [];
-  const path = parts[0]?.href === "/" ? parts : [PRODUCTS, ...parts];
+  const path = parts[0]?.href === "/" ? [...parts] : [PRODUCTS, ...parts];
+  // Keep a way back to the active variation on screens such as Activity and Runs.
+  const view = variationInView(frame);
+  if (view?.of && view.of.kind !== "product" && frame?.banner && !path.some(p => p.label === view.of?.id)) {
+    path.splice(2, 0, { label: view.of.id, href: view.href, title: view.of.name, line: lineShort(view), tab: false });
+  }
   return (
     <header id="where">
       <a class="mark" href="/">
         Provost
       </a>
       <span class="lbl">You are at</span>
-      <Crumbs into={props.into} out={props.out} key={props.route?.address} frame={frame} line={props.route?.line} parts={path} />
+      <Crumbs into={props.into} out={props.out} key={props.route?.address} frame={frame} line={props.route?.line} parts={path} lines={props.lines} address={props.route?.address} />
       {/* A newer Provost is ready: said once, here, in the frame's own grey. Nothing on the page is moved by it and nothing is pressed. */}
       {frame?.update !== undefined && (
         <span class="update" role="status" title={"Provost " + frame.update + " is ready. Quit and start provost again to use it."}>

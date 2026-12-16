@@ -2,6 +2,7 @@
 //! its originals for a later Agent turn or adds them to a Product's library.
 use super::{Cx, Field, Item, J, Letter, LetterAct, Press, Screen, Value, bold, locked, muted, stamp_of, text_lines, with_query};
 use crate::place::encoded;
+use super::review::open_product;
 
 fn jobs<'a>(cx: &'a Cx) -> &'a [Value] {
     cx.data.at("uploads").list("jobs")
@@ -92,6 +93,7 @@ pub(super) fn list(cx: &Cx) -> Screen {
             };
             let scope = match row.list("plans") {
                 [one] if one.s("status") == "proposed" => destination(one),
+                [one] if one.s("status") == "applied" => format!("{} · {}", super::review::status(one), one.s("name")),
                 _ => row.text("product").unwrap_or("Products").to_string(),
             };
             Item::new(format!("{} · {first}{extra}", state(row)))
@@ -115,6 +117,9 @@ fn target(row: &Value, id: &str) -> String {
 }
 
 fn proposal(plan: &Value) -> Item {
+    if let Some(open) = open_product(plan) {
+        return if plan.b("created_product") { open.under("Product created · started paused") } else { open };
+    }
     let proposed = plan.s("status") == "proposed";
     let action = if proposed { "Review" } else { "Open" };
     let item = Item::new(format!("{action} {}", plan.s("name"))).go(target(plan, plan.s("id")));
@@ -125,6 +130,10 @@ fn proposal(plan: &Value) -> Item {
     }
 }
 
+fn destinations(plans: &[Value]) -> &'static str {
+    if plans.iter().any(|plan| plan.s("status") == "applied") { "Destinations" } else { "Proposals" }
+}
+
 fn needs_product(row: &Value, index: usize) -> bool {
     finished(row) && row.list("ids").get(index).is_some_and(|id| row.list("unassigned").contains(id))
 }
@@ -132,7 +141,7 @@ fn needs_product(row: &Value, index: usize) -> bool {
 pub(super) fn screen(cx: &Cx, what: &str, id: &str) -> Option<Screen> {
     let row = job(cx, id)?;
     match what {
-        "upload_plans" => return Some(Screen::items("Proposals", row.list("plans").iter().map(proposal).collect())),
+        "upload_plans" => return Some(Screen::items(destinations(row.list("plans")), row.list("plans").iter().map(proposal).collect())),
         "upload_sources" => {
             let items = row
                 .list("ids")
@@ -141,7 +150,10 @@ pub(super) fn screen(cx: &Cx, what: &str, id: &str) -> Option<Screen> {
                 .filter_map(|(i, source)| {
                     let source = source.as_str()?;
                     let label = row.list("names").get(i).and_then(Value::as_str).unwrap_or(source);
-                    let item = Item::new(label).go(target(row, source));
+                    let scope = row.list("plans").iter().find(|plan| {
+                        plan.s("status") != "dismissed" && plan.has("product") && plan.list("ids").iter().any(|key| key == source)
+                    }).unwrap_or(row);
+                    let item = Item::new(label).go(target(scope, source));
                     Some(if needs_product(row, i) { item.note("Needs a Product") } else { item })
                 })
                 .collect();
@@ -155,7 +167,7 @@ pub(super) fn screen(cx: &Cx, what: &str, id: &str) -> Option<Screen> {
                     vec![Item::new("Retry with Agent · uses credits").act(format!("retry:{id}"))],
                 )
                 .say("Name an existing Product or ask for a new one. Only Sources without a proposal will be retried.")
-                .say("You can review each proposal before applying it."));
+                .say(super::NEW_PRODUCT_NOTICE));
             }
             return Some(Screen::confirm(
                 "Retry upload",
@@ -195,7 +207,7 @@ pub(super) fn screen(cx: &Cx, what: &str, id: &str) -> Option<Screen> {
     match row.list("plans") {
         [] => {}
         [one] => items.push(proposal(one)),
-        more => items.push(Item::new(format!("Proposals ({})", more.len())).sub(format!("upload_plans:{id}"))),
+        more => items.push(Item::new(format!("{} ({})", destinations(more), more.len())).sub(format!("upload_plans:{id}"))),
     }
     if retryable(row) {
         let label = if row.s("state") == "unassigned" { "Retry with guidance…" } else { "Retry · uses credits" };

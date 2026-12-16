@@ -43,12 +43,14 @@ export interface ProposalItem {
   kind: "product" | "outcome" | "feature" | "task" | "release";
   target: string | null;
   parent: string | null;
+  release?: string | null;
   name: string;
   text: string;
   citations: (Attribution & { source: string })[];
 }
 
 export interface Proposal {
+  created_product?: boolean;
   id: string;
   ids: string[];
   product: string | null;

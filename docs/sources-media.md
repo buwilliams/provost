@@ -4,7 +4,11 @@ Save a note, recording, image or document before you have a Product. Provost kee
 
 Reading files happens on the machine running the Provost kernel. Saving a web address records the address only. Paste the relevant text if you want Provost to consider it. The readers need no online service and do not download models.
 
-**Files and recordings are organized automatically.** Before adding one, check what you are sharing, including text in screenshots. Provost saves the original first, then sends available readings, previews and relevant work context to the installation's default agent. Starting from Products can include context across all Products. Open one Product first to limit the work context to that Product. The agent may use a remote provider and your normal billing applies. **Save only** is available for notes and links. To share those later, select them and choose **Organize with Agent**. The proposal is for your review. Check its citations against the originals before approving it.
+**Files and recordings are organized automatically.** Before adding one, check what you are sharing, including text in screenshots. Provost saves the original first, then sends available readings, previews and relevant work context to the installation's default agent. Starting from Products can include context across all Products. Open one Product first to limit the work context to that Product. The agent may use a remote provider and your normal billing applies. **Save only** skips the organizing turn for notes and links. To organize them later, select them and choose **Organize with Agent**. New Products appear paused in **Products**. Changes to existing Products wait for your approval. Follow citations to compare the Agent’s interpretation with the originals.
+
+**What Product agents can read.** Once you file a Source with a Product, its agents can [read the original bytes](../kernel/README.md#reading-sources-with-a-product-token), even when the reading is partial or the plan has no citation for that file. This includes notes saved directly to that Product. A variation inherits the Sources available at its starting point. Agents may send material they consult to the provider you selected. Use **Save only** from **Products** for a note or link you want to leave unassigned.
+
+A reading, transcript or preview can miss details. The original stays unchanged. Agents can compare it with the working specification and reconsider earlier assumptions. A web reference preserves the address alone.
 
 ## What the local readers can use
 
@@ -33,7 +37,7 @@ Save a short sample and check the transcript in Sources. The local reader tries 
 
 ## Limits and recovery
 
-Each reading is limited to 120,000 characters. Organizing shares a text budget across the selected Sources. Up to twelve visual previews can accompany one turn. For large collections, organize related files in smaller groups. If an original yields neither usable text nor a preview, the Agent cannot cite it. You can still keep and link it yourself. The readers keep up to six video samples or the first six scanned pages for visual review. A preview is at most 512 KiB. PDF text extraction covers up to 64 pages. ZIP-based Office files are limited to 96 MiB, with up to 8 MiB per XML part and 24 MiB of XML in total.
+Each reading is limited to 120,000 characters. Organizing shares a text budget across the selected Sources. Up to twelve visual previews can accompany one turn. Short readings leave more room for longer ones. The organizer reports when the selection was shortened. You can organize related files in smaller groups. If an original yields neither usable text nor a preview, the Agent cannot cite it. You can still keep and link it yourself. The readers keep up to six video samples or the first six scanned pages for visual review. A preview is at most 512 KiB. PDF text extraction covers up to 64 pages. ZIP-based Office files are limited to 96 MiB, with up to 8 MiB per XML part and 24 MiB of XML in total.
 
 Interrupted transfers can resume with the same upload ID and next byte offset. A new upload clears incomplete transfers idle for a week. Saved originals do not expire.
 

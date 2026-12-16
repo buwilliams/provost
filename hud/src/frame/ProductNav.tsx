@@ -5,7 +5,7 @@ import type { Frame } from "../api";
 import type { Route } from "../router";
 import { withLine, productTab, pageUnder, isRecordTab } from "../router";
 
-export function destinations(base: string) {
+export function destinations(base: string, of: string | null = null) {
   const tab = (key: string) => productTab(base, key);
   return {
     Overview: base,
@@ -17,6 +17,7 @@ export function destinations(base: string) {
     Tasks: tab("tasks"),
     Runs: tab("runs"),
     Activity: pageUnder(base, "history"),
+    Variations: pageUnder(base, of ? "variations?of=" + encodeURIComponent(of) : "variations"),
     Settings: tab("settings"),
   };
 }
@@ -25,17 +26,14 @@ export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?
   const b = frame.banner;
   if (!b) return null;
   const count = needsCount(b.needs);
-  const items = destinations(withLine(b.product.href, { v: route.line ?? undefined }));
+  const of = route.thing && /^(OUT|FEA)-\d+$/.test(route.thing) ? route.thing : null;
+  const items = destinations(withLine(b.product.href, { v: route.line ?? undefined }), of);
   const tab = new URLSearchParams(route.address.split("?")[1]?.split("#")[0]).get("tab");
   const editor = route.name === "configure" && isRecordTab(tab);
-  const key = route.name === "product" || editor
-    ? tab
-    : route.name === "variations"
-      ? (route.thing?.startsWith("OUT-") ? "outcome" : route.thing?.startsWith("FEA-") ? "feature" : "settings")
-      : route.name;
+  const key = route.name === "product" || editor ? tab : route.name;
   const files = (event: DragEvent) => accept(event, b.record.read_only ? null : items.Sources + "&sources=add");
   const active =
-    key === "sources" ? "Sources" : key === "needs" || key === "need"
+    key === "variations" ? "Variations" : key === "sources" ? "Sources" : key === "needs" || key === "need"
       ? "Needs you"
       : ["outcome", "outcomes"].includes(key || "")
         ? "Outcomes"

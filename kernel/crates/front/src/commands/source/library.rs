@@ -17,7 +17,7 @@ struct Scope {
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Origin {
+pub(super) enum Origin {
     Upload,
     Note,
     Link,
@@ -30,9 +30,13 @@ pub(super) struct Source {
     pub kind: String,
     // Older rows cannot distinguish a pasted note from an upload named Note.txt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    origin: Option<Origin>,
+    pub(super) origin: Option<Origin>,
     pub size: u64,
     created_ms: i64,
+    // Like an applied proposal, a direct upload belongs to the line as of
+    // its completion. Older rows have only the local clock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    after_change: Option<u64>,
     status: String,
     preview: String,
     pub warning: Option<String>,
@@ -263,6 +267,11 @@ pub(super) fn add(front: &Front, call: &Call, writes: &mut Writes) -> Result<Val
         origin: Some(origin),
         size: total,
         created_ms: call.now_ms,
+        after_change: row
+            .scope
+            .as_ref()
+            .map(|scope| front.read(&scope.product, |store| Ok(store.record().last_change())))
+            .transpose()?,
         status: "saved".into(),
         preview: limit(&extraction.text, 280),
         text: None,
@@ -380,6 +389,9 @@ pub(crate) fn count(front: &Front, call: &Call) -> Result<usize, Refusal> {
         .collect();
     let (added, proposals) = front.own().source_scope(product, line, thing)?;
     ids.extend(added);
+    if line != provost_model::MAIN_LINE {
+        ids.extend(access::assigned(front, product, line, thing)?);
+    }
     for raw in proposals {
         let plan: Plan = serde_json::from_str(&raw).map_err(Refusal::internal)?;
         if related(&plan, Some(product), thing, line) {
@@ -389,7 +401,28 @@ pub(crate) fn count(front: &Front, call: &Call) -> Result<usize, Refusal> {
     Ok(ids.len())
 }
 
+/// The caller has already established owner access or checked line membership.
+pub(super) fn original(front: &Front, call: &Call) -> Result<Value, Refusal> {
+    let offset = size(call, "offset")?;
+    let s = source(front, required(call, "id")?)?;
+    if offset > s.size {
+        return Err(Refusal::invalid("offset", "Past the end of the original."));
+    }
+    let mut file =
+        File::open(folder(front).join(&s.id)).map_err(|_| Refusal::not_found("Source original on this machine"))?;
+    let mut bytes = vec![0; CHUNK.min((s.size - offset) as usize)];
+    file.seek(SeekFrom::Start(offset)).and_then(|_| file.read_exact(&mut bytes)).map_err(Refusal::internal)?;
+    Ok(json!({"data":STANDARD.encode(&bytes),"offset":offset+bytes.len() as u64,"size":s.size}))
+}
+
+pub(super) fn available(front: &Front, source: &Source) -> bool {
+    fs::metadata(folder(front).join(&source.id)).is_ok_and(|m| m.is_file() && m.len() == source.size)
+}
+
 pub(super) fn read(front: &Front, call: &Call) -> Result<Value, Refusal> {
+    if let Caller::Agent { product, line, .. } = &call.caller {
+        return access::read(front, call, product, *line);
+    }
     owner(&call.caller)?;
     if call.flag("jobs") {
         return jobs::read(front, call);
@@ -406,15 +439,7 @@ pub(super) fn read(front: &Front, call: &Call) -> Result<Value, Refusal> {
         ));
     }
     if call.input.contains_key("offset") {
-        let offset = size(call, "offset")?;
-        let s = source(front, required(call, "id")?)?;
-        if offset > s.size {
-            return Err(Refusal::invalid("offset", "Past the end of the original."));
-        }
-        let mut file = File::open(folder(front).join(&s.id)).map_err(Refusal::internal)?;
-        let mut bytes = vec![0; CHUNK.min((s.size - offset) as usize)];
-        file.seek(SeekFrom::Start(offset)).and_then(|_| file.read_exact(&mut bytes)).map_err(Refusal::internal)?;
-        return Ok(json!({"data":STANDARD.encode(&bytes),"offset":offset+bytes.len() as u64,"size":s.size}));
+        return original(front, call);
     }
     let mut plans = if call.text("plan").is_some() { vec![plan(front, call)?] } else { all::<Plan>(front, "plan")? };
     // A pending proposal for an existing Product already puts its inputs in that Product's list.
@@ -434,6 +459,11 @@ pub(super) fn read(front: &Front, call: &Call) -> Result<Value, Refusal> {
     // justified no change. Individual records still need a link or direct upload.
     if product.is_some() && thing.is_none() {
         assigned.extend(plans.iter().filter(|p| p.status == "applied").flat_map(|p| p.ids.iter().cloned()));
+    }
+    if let Some(product) = product
+        && line != provost_model::MAIN_LINE
+    {
+        assigned.extend(access::assigned(front, product, line, thing)?);
     }
     let mut sources = if let Some(id) = id {
         let mut s = source(front, id)?;

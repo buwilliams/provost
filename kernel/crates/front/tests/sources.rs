@@ -1,4 +1,4 @@
-//! Owner-only imports, private originals and review before Product work.
+//! Owner-only imports, scoped readings and review before changing existing work.
 mod support;
 use provost_front::{
     Caller, Code, Live, MachineLive, Refusal, RunnerPort,
@@ -9,6 +9,8 @@ use std::sync::Arc;
 use support::*;
 
 struct Planner;
+const PASSAGE: &str = "Keep the next stop visible until I get off.";
+
 impl RunnerPort for Planner {
     fn changed(&self, _: &str, _: u32, _: &str, _: &[String]) {}
     fn own_changed(&self) {}
@@ -37,6 +39,14 @@ impl RunnerPort for Planner {
             .to_string());
         }
         let mut citation = json!({"source":input["material"][0]["id"],"relation":"request","locator":"Line 2","note":"Show the next stop."});
+        if guidance == "Use the rider's words." {
+            let material = &input["material"];
+            assert_eq!(material[0]["origin"], "note");
+            assert_eq!(material[1]["origin"], "upload");
+            assert_eq!(material[0]["partial"], false);
+            assert!(material[0]["text"].as_str().unwrap().ends_with(PASSAGE));
+            citation["quote"] = json!(PASSAGE);
+        }
         if guidance == "unselected" {
             citation["source"] = json!("SRC-bad");
         }
@@ -53,6 +63,16 @@ impl RunnerPort for Planner {
                     "citations":[citation]}]}]})
                 .to_string(),
             );
+        }
+        if matches!(guidance, "mixed" | "failure") || input["unreadable"][0]["name"] == "unplaced.dat" {
+            let a = &input["material"][0]["id"];
+            let b = if guidance.is_empty() { &input["unreadable"][0]["id"] } else { &input["material"][1]["id"] };
+            let existing = (guidance == "mixed").then_some("rail");
+            return Ok(json!({"message":"Review everything","plans":[
+                {"product":null,"name":"Almanac","summary":"The weather.","ids":[a],"items":[]},
+                {"product":existing,"name":"Streams","summary":"Schedules.","ids":[b],"items":[]}
+            ]})
+            .to_string());
         }
         if matches!(guidance, "split" | "partial" | "foreign input") {
             let mut plans:Vec<_>=input["material"].as_array().unwrap().iter().take(2).enumerate().map(|(i,s)|json!({
@@ -75,6 +95,9 @@ impl RunnerPort for Planner {
         }
         if guidance == "revise" {
             assert_eq!(input["previous"]["name"], "Rail");
+            if input["previous"]["product"].is_null() {
+                assert_eq!(input["previous_guidance"], "Keep my original question open.");
+            }
         }
         let mut items = json!([
             {"ref":"o","kind":"outcome","name":"Know where to exit","text":"Find the exit before arrival.","citations":[citation]},
@@ -83,6 +106,19 @@ impl RunnerPort for Planner {
         ]);
         if guidance == "bad parent" {
             items[1]["parent"] = json!("OUT-999");
+        }
+        if guidance == "bad release" {
+            items[1]["release"] = json!("o");
+        }
+        if guidance == "phases" {
+            items = json!([
+                {"ref":"p","kind":"product","name":"Rail","text":"Riders need to know when to get off.","citations":[citation]},
+                {"ref":"o","kind":"outcome","name":"Know where to exit","text":"Find the exit before arrival.","citations":[citation]},
+                {"ref":"r1","kind":"release","name":"Station display","text":"See the stop name.","citations":[citation]},
+                {"ref":"r2","kind":"release","name":"Announcements","text":"Hear the stop name.","citations":[citation]},
+                {"ref":"first","kind":"feature","name":"Visual display","text":"Display the stop.","parent":"r1","citations":[citation]},
+                {"ref":"second","kind":"feature","name":"Spoken alert","text":"Announce the stop.","parent":"o","release":"r2","citations":[citation]}
+            ]);
         }
         if guidance == "amend" {
             assert_eq!(
@@ -152,7 +188,7 @@ fn originals_are_exact_resumable_and_private_across_restarts() {
     assert!(w.front.source_file(&Caller::Owner, "../../other").is_err());
     assert!(w.owner("source", json!({"action":"add","url":"file:///etc/passwd"})).is_err());
     let user = w.agent(&w.product("Rail"));
-    assert_eq!(w.by(&user, "sources", json!({})).unwrap_err().code, Code::NotAllowed);
+    assert_eq!(w.by(&user, "sources", json!({})).unwrap(), json!({"sources":[]}));
     assert_eq!(w.front.source_file(&user, id).unwrap_err().code, Code::NotAllowed);
     assert_eq!(w.by(&user, "source", json!({"action":"add","text":"x"})).unwrap_err().code, Code::NotAllowed);
     assert_eq!(w.owner("place", json!({})).unwrap()["page"]["source_count"], 1);
@@ -162,36 +198,92 @@ fn originals_are_exact_resumable_and_private_across_restarts() {
 }
 
 #[test]
-fn organization_is_advisory_revision_replaces_and_only_approval_creates_a_paused_tree() {
+fn mixed_size_readings_keep_the_original_words_and_agent_authorship() {
+    let w = world();
+    let text = format!("{}\n{PASSAGE}", "Trip notes. ".repeat(6_000));
+    let note = w.owner("source", json!({"action":"add","text":text})).unwrap();
+    let upload =
+        w.owner("source", json!({"action":"upload","name":"Note.txt","offset":0,"size":3,"data":"YWJj"})).unwrap();
+    w.front.set_runner(Arc::new(Planner));
+    let ids = json!([note["source"]["id"], upload["source"]["id"]]);
+    let answer = w.owner("source", json!({"action":"organize","ids":ids,"text":"Use the rider's words."})).unwrap();
+    let plan = &answer["plans"][0];
+    assert_eq!(plan["ids"], ids);
+    assert_eq!(plan["links"][0]["quote"], PASSAGE);
+    assert!(plan["links"].as_array().unwrap().iter().all(|link| link["source"] == ids[0]));
+    let vision = w.owner("spec read", json!({"product":"rail","name":"vision.md"})).unwrap();
+    assert_eq!(vision["author"], "agent");
+    assert!(vision["text"].as_str().unwrap().contains("## Open questions\n\n- Which route?"));
+
+    let agent = w.agent("rail");
+    let detail = w.by(&agent, "sources", json!({"id":ids[0]})).unwrap();
+    assert_eq!(detail["sources"][0]["guidance"], json!(["Use the rider's words."]));
+    w.owner("resume", json!({"product":"rail"})).unwrap();
+    let pass = w.by(&agent, "loop start", json!({"feature":"FEA-1"})).unwrap();
+    let pass = serde_json::from_value(pass["thing"].clone()).unwrap();
+    let package = || w.front.feature_package("rail", 1, "FEA-1", &pass, None).unwrap();
+    assert!(package().contains("this Feature's document, written by an agent"));
+    let generated = w.count("rail");
+    let fork = w.owner("make", json!({"product":"rail","kind":"variation","words":"Reconsider the approach."})).unwrap();
+    w.owner("spec write", json!({"product":"rail","name":"features/FEA-1.md","revision":1,"text":PASSAGE})).unwrap();
+    assert!(package().contains("this Feature's document, written by him"));
+    let copy = w.by(&agent, "spec read", json!({"line":fork["thing"]["n"],"name":"features/FEA-1.md"})).unwrap();
+    assert_eq!(copy["author"], "agent");
+    assert_ne!(copy["text"], PASSAGE);
+    let earlier = w.by(&agent, "spec read", json!({"name":"features/FEA-1.md","at":generated})).unwrap();
+    assert_eq!(earlier["author"], "agent");
+    assert_eq!(earlier["text"], copy["text"]);
+}
+
+#[test]
+fn organizing_creates_a_paused_tree_with_the_default_and_preserves_existing_work_for_review() {
     let w = world();
     let id = note(&w);
     w.front.set_runner(Arc::new(Planner));
-    for guidance in ["unselected", "proof", "bad parent", "invalid"] {
+    for guidance in ["unselected", "proof", "bad parent", "bad release", "invalid"] {
         assert!(w.owner("source", json!({"action":"organize","ids":[id],"text":guidance})).is_err());
     }
-    let first = w.owner("source", json!({"action":"organize","ids":[id]})).unwrap();
-    let old = &first["plans"][0]["id"];
-    let next = w.owner("source", json!({"action":"organize","plan":old,"ids":[id],"text":"revise"})).unwrap();
     assert!(w.front.product_ids().is_empty());
-    assert!(w.owner("source", json!({"action":"apply","plan":old})).is_err());
-    let apply = json!({"action":"apply","plan":next["plans"][0]["id"]});
-    let plan_id = next["plans"][0]["id"].as_str().unwrap();
-    let before = w.front.own().source_entry(plan_id).unwrap().unwrap();
-    let done = w.owner("source", apply.clone()).unwrap();
-    // Simulate an interrupted approval after the record commit.
-    w.front.own().save_sources(&[(plan_id.into(), "plan".into(), before)]).unwrap();
-    assert!(w.owner("source", json!({"action":"dismiss","plan":plan_id})).is_err());
-    assert_eq!(w.owner("sources", json!({"plan":plan_id})).unwrap()["plans"][0]["status"], "applied");
-    assert_eq!(done["product"], "rail");
-    assert_eq!(done["plan"]["links"][1]["href"], "/p/rail/f/FEA-1");
-    assert_eq!(done, w.owner("source", apply).unwrap());
+    w.owner("agent default", json!({"id":"codex"})).unwrap();
+    let key = w.key();
+    let organize = || {
+        w.front
+            .call(&Caller::Owner, "source", json!({"action":"organize","ids":[id]}), Some(key.clone()), None)
+            .unwrap()
+    };
+    let first = organize();
+    assert_eq!(first["message"], "Created Rail. Work is paused.");
+    assert_eq!(first, organize());
+    let plan = &first["plans"][0];
+    assert_eq!(plan["product"], "rail");
+    assert_eq!(plan["status"], "applied");
+    assert_eq!(plan["created_product"], true);
+    assert_eq!(plan["links"][1]["href"], "/p/rail/r/REL-1");
+    assert_eq!(plan["links"][1]["relation"], "inference");
+    assert_eq!(plan["links"][2]["href"], "/p/rail/f/FEA-1");
+    assert_eq!(w.front.agent_set("rail").unwrap().0.as_deref(), Some("codex"));
+    let count = w.count("rail");
+    assert!(
+        w.owner("source", json!({"action":"organize","ids":[id]})).is_err(),
+        "an existing slug is never a new Product"
+    );
+    assert!(w.owner("source", json!({"action":"dismiss","plan":plan["id"]})).is_err());
+    assert_eq!(w.owner("source", json!({"action":"apply","plan":plan["id"]})).unwrap()["plan"], *plan);
+    assert_eq!(w.count("rail"), count);
     assert_eq!(w.json("rail", kind::FEATURE, "FEA-1")["outcome"], "OUT-1");
+    assert_eq!(w.json("rail", kind::FEATURE, "FEA-1")["release"], "REL-1");
+    let release = w.json("rail", kind::RELEASE, "REL-1");
+    assert_eq!(release["name"], "Initial release");
+    assert_eq!(release["state"], "open");
+    assert!(release["starts"].is_null() && release["due"].is_null() && release["cap_cents"].is_null());
     assert_eq!(w.json("rail", kind::TASK, "TSK-1")["features"], json!(["FEA-1"]));
     w.front
         .read("rail", |s| {
             let rows = s.record().copy().rows(1)?;
             assert_eq!(rows.pauses.len(), 1);
             assert_eq!(rows.product.main_branch, "provost-work");
+            assert_eq!(rows.product.text.as_deref(), Some("A train companion."));
+            assert!(s.record().read_spec(1, "releases/REL-1.md")?.1.contains("Next stop"));
             assert!(s.record().read_spec(1, "features/FEA-1.md")?.1.contains("departure"));
             assert!(s.record().read_spec(1, "vision.md")?.1.contains("companion"));
             for i in 1..=s.record().copy().last_change()? {
@@ -202,12 +294,15 @@ fn organization_is_advisory_revision_replaces_and_only_approval_creates_a_paused
         .unwrap();
     assert_eq!(w.owner("place", json!({"product":"rail","thing":"FEA-1"})).unwrap()["page"]["source_count"], 1);
     let view = w.owner("sources", json!({"id":id})).unwrap();
-    assert_eq!(view["sources"][0]["links"].as_array().unwrap().len(), 3);
+    assert_eq!(view["sources"][0]["links"].as_array().unwrap().len(), 4);
     assert_eq!(view["sources"][0]["status"], "linked");
     assert_eq!(view["sources"][0]["text"], "Private first line\nShow next stop");
     let second = note(&w);
     let later = json!({"action":"organize","product":"rail","ids":[second],"text":"amend"});
     let plan = w.owner("source", later.clone()).unwrap()["plans"][0].clone();
+    assert_eq!(plan["status"], "proposed");
+    assert!(plan.get("created_product").is_none());
+    assert_eq!(w.count("rail"), count);
     assert_eq!(plan["items"][0]["name"], "Next stop");
     w.owner("change", json!({"product":"rail","thing":"FEA-1","name":"Changed destination","rev":1})).unwrap();
     assert!(w.owner("source", json!({"action":"apply","plan":plan["id"]})).is_err());
@@ -220,6 +315,24 @@ fn organization_is_advisory_revision_replaces_and_only_approval_creates_a_paused
     assert_eq!(w.json("rail", kind::FEATURE, "FEA-1")["text"], "The next stop changes at departure.");
     assert!(w.json("rail", kind::FEATURE, "FEA-2").is_null());
     assert!(w.json("rail", kind::CHECK, "CHK-1").is_null());
+}
+
+#[test]
+fn source_features_keep_their_own_releases_and_the_outcome_they_serve() {
+    let w = world();
+    let id = note(&w);
+    w.front.set_runner(Arc::new(Planner));
+    w.owner("source", json!({"action":"organize","ids":[id],"text":"phases"})).unwrap();
+    let vision = w.owner("spec read", json!({"product":"rail","name":"vision.md"})).unwrap();
+    assert!(vision["text"].as_str().unwrap().contains("Riders need to know when to get off."));
+    assert_eq!(w.json("rail", kind::RELEASE, "REL-1")["name"], "Station display");
+    assert_eq!(w.json("rail", kind::RELEASE, "REL-2")["name"], "Announcements");
+    assert!(w.json("rail", kind::RELEASE, "REL-3").is_null());
+    for (id, release) in [("FEA-1", "REL-1"), ("FEA-2", "REL-2")] {
+        let feature = w.json("rail", kind::FEATURE, id);
+        assert_eq!(feature["outcome"], "OUT-1");
+        assert_eq!(feature["release"], release);
+    }
 }
 
 #[test]
@@ -260,11 +373,11 @@ fn intake_only_recovers_material_that_still_needs_a_product() {
     let new = w.owner("source", json!({"action":"organize","ids":[draft]})).unwrap();
     let existing = w.owner("source", json!({"action":"organize","product":two,"ids":[assigned]})).unwrap();
     let intake = w.owner("sources", json!({"unassigned":true})).unwrap();
-    assert_eq!(intake["plans"], new["plans"]);
+    assert_eq!(new["plans"][0]["status"], "applied");
+    assert_eq!(intake["plans"], json!([]));
     let rows = intake["sources"].as_array().unwrap();
-    assert_eq!(rows.len(), 2);
-    assert!(rows.iter().any(|s| s["id"] == saved));
-    assert!(rows.iter().any(|s| s["id"] == draft));
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["id"], saved);
     let list = w.owner("sources", json!({"product":two})).unwrap();
     assert_eq!(list["plans"], existing["plans"]);
     assert_eq!(list["sources"].as_array().unwrap().len(), 1);
@@ -291,8 +404,8 @@ fn applied_reference_files_stay_in_the_product_without_becoming_citations() {
     let answer = w.owner("source", json!({"action":"organize","ids":[cited,background]})).unwrap();
     let plan = &answer["plans"][0];
     assert_eq!(plan["ids"], json!([cited, background]));
-    assert!(w.front.product_ids().is_empty());
-    w.owner("source", json!({"action":"apply","plan":plan["id"]})).unwrap();
+    assert_eq!(w.front.product_ids(), ["rail"]);
+    assert_eq!(plan["status"], "applied");
     let library = w.owner("sources", json!({"product":"rail"})).unwrap();
     assert_eq!(library["sources"].as_array().unwrap().len(), 2);
     assert_eq!(w.owner("place", json!({"product":"rail"})).unwrap()["page"]["source_count"], 2);
@@ -307,6 +420,19 @@ fn applied_reference_files_stay_in_the_product_without_becoming_citations() {
     assert_eq!(feature["sources"][0]["id"], cited);
     let other = w.product("Other");
     assert_eq!(w.owner("sources", json!({"product":other})).unwrap()["sources"], json!([]));
+    let view = json!({"id":background});
+    assert_eq!(w.by(&w.agent(&other), "sources", view.clone()).unwrap_err().code, Code::NotAllowed);
+    let made = w.owner("make", json!({"product":"rail","kind":"variation","words":"Try a route map."})).unwrap();
+    let token =
+        w.owner("token", json!({"act":"make","product":"rail","name":"map","line":made["thing"]["n"]})).unwrap();
+    let variation = w.front.caller(None, token["secret"].as_str()).unwrap();
+    for agent in [w.agent("rail"), variation] {
+        let list = w.by(&agent, "sources", json!({})).unwrap();
+        assert_eq!(list["sources"].as_array().unwrap().len(), 2);
+        let detail = w.by(&agent, "sources", view.clone()).unwrap();
+        assert_eq!(detail["sources"][0]["id"], background);
+        assert_eq!(detail["sources"][0]["text"], "Private first line\nShow next stop");
+    }
     w.owner("delete", json!({"product":"rail","name":"Rail"})).unwrap();
     assert_eq!(w.product("Rail"), "rail");
     assert_eq!(w.owner("sources", json!({"product":"rail"})).unwrap()["sources"], json!([]));
@@ -314,7 +440,7 @@ fn applied_reference_files_stay_in_the_product_without_becoming_citations() {
 }
 
 #[test]
-fn related_inputs_can_split_into_separately_reviewed_products_and_quotes_are_grounded() {
+fn related_inputs_can_split_into_paused_products_and_quotes_are_grounded() {
     let w = world();
     let a = note(&w);
     let b = w.owner("source", json!({"action":"add","text":"A separate question."})).unwrap()["source"]["id"].clone();
@@ -325,11 +451,14 @@ fn related_inputs_can_split_into_separately_reviewed_products_and_quotes_are_gro
     assert_eq!(plans[0]["ids"], json!([a]));
     assert_eq!(plans[1]["ids"], json!([b]));
     assert!(plans[0]["items"][0]["citations"][0]["quote"].is_null());
+    assert_eq!(plans[0]["questions"], json!([]), "omitting a bad quote needs no owner decision");
     assert!(result["message"].as_str().unwrap().contains("omitted"));
-    w.owner("source", json!({"action":"dismiss","plan":plans[1]["id"]})).unwrap();
-    w.owner("source", json!({"action":"apply","plan":plans[0]["id"]})).unwrap();
-    assert_eq!(w.front.product_ids(), vec!["rail-0"]);
-    assert_eq!(w.owner("sources", json!({"id":b})).unwrap()["sources"][0]["status"], "saved");
+    assert_eq!(plans[0]["status"], "applied");
+    assert_eq!(plans[1]["status"], "applied");
+    assert_eq!(w.front.product_ids(), ["rail-0", "rail-1"]);
+    let detail = w.by(&w.agent("rail-0"), "sources", json!({"id":a})).unwrap();
+    assert!(!detail.to_string().contains("split"), "guidance for multiple destinations stays private");
+    assert_eq!(w.owner("sources", json!({"id":b})).unwrap()["sources"][0]["status"], "linked");
     let mut link = json!({"action":"link","id":b,"product":"rail-0","thing":"OUT-1","quote":"No such words"});
     assert!(w.owner("source", link.clone()).is_err());
     link["quote"] = json!("separate question");
@@ -391,13 +520,20 @@ fn guidance_can_file_an_unreadable_original_without_creating_work_or_citations()
         let plan = &answer["plans"][0];
         assert_eq!(plan["ids"], json!([id]));
         assert_eq!(plan["items"], json!([]));
-        assert_eq!(w.front.product_ids(), vec![product.clone()]);
+        if destination == "rail" {
+            assert_eq!(w.front.product_ids(), vec![product.clone()]);
+            assert_eq!(plan["status"], "proposed");
+        } else {
+            assert_eq!(w.front.product_ids(), ["new-map", "rail"]);
+            assert_eq!(plan["status"], "applied");
+        }
         let applied = w.owner("source", json!({"action":"apply","plan":plan["id"]})).unwrap();
         assert_eq!(applied["product"], destination);
         let library = w.owner("sources", json!({"product":destination})).unwrap();
         assert_eq!(library["sources"][0]["id"], *id);
         assert_eq!(library["sources"][0]["links"], json!([]));
         assert_eq!(w.owner("place", json!({"product":destination})).unwrap()["page"]["outcomes"], json!([]));
+        assert!(w.json(destination, kind::RELEASE, "REL-1").is_null());
     }
 }
 
@@ -474,13 +610,13 @@ fn a_partial_split_retries_only_missing_inputs_and_keeps_existing_reviews() {
     assert_eq!(failed["plans"], split["plans"]);
     assert_eq!(failed["unassigned"], json!([remaining]));
     retry("separate");
-    let ready = await_job(&front, "ready");
+    let ready = await_job(&front, "complete");
     assert_eq!(ready["ids"], ids);
     assert_eq!(ready["plans"][0], split["plans"][0]);
     assert_eq!(ready["plans"][1], split["plans"][1]);
     assert_eq!(ready["plans"][2]["ids"], json!([remaining]));
     assert_eq!(ready["unassigned"], json!([]));
-    assert!(front.product_ids().is_empty());
+    assert_eq!(front.product_ids(), ["rail", "rail-0", "rail-1"]);
 }
 
 #[test]
@@ -517,13 +653,29 @@ fn batch_receipts_survive_restart_and_only_the_last_file_queues_a_turn() {
     let front = Arc::new(open(&w.scratch.path().join("home"), w.clock, |_| {}));
     front.set_runner(Arc::new(Planner));
     front.start_source_worker().unwrap();
-    let ready = await_job(&front, "ready");
+    let ready = await_job(&front, "complete");
     assert_eq!(ready["plans"][0]["name"], "Rail");
+    assert_eq!(ready["plans"][0]["status"], "applied");
+    assert_eq!(ready["plans"][0]["product"], "rail");
+    assert_eq!(ready["message"], "Created Rail. Work is paused.");
     assert_eq!(ready["ids"], answer["job"]["ids"]);
     let sources = front.call(&Caller::Owner, "sources", json!({}), None, None).unwrap();
     assert_eq!(sources["sources"][1]["preview"], "abcabc");
     assert_eq!(sources["plans"].as_array().unwrap().len(), 1);
-    assert!(front.product_ids().is_empty());
+    assert_eq!(front.product_ids(), ["rail"]);
+}
+
+#[test]
+fn revisions_and_dismissals_still_update_the_job_for_an_existing_product() {
+    let w = world();
+    let id = note(&w);
+    let product = w.product("Rail");
+    let before = w.count(&product);
+    w.owner("source", json!({"action":"organize","background":true,"ids":[id],"product":product})).unwrap();
+    let front = Arc::new(w.front);
+    front.set_runner(Arc::new(Planner));
+    front.start_source_worker().unwrap();
+    let ready = await_job(&front, "ready");
     let revised = front
         .call(
             &Caller::Owner,
@@ -547,6 +699,7 @@ fn batch_receipts_survive_restart_and_only_the_last_file_queues_a_turn() {
         )
         .unwrap();
     await_job(&front, "complete");
+    assert_eq!(front.read(&product, |s| Ok(s.record().copy().count()?)).unwrap(), before);
 }
 
 #[test]
@@ -606,4 +759,235 @@ fn interrupted_turns_do_not_restart_silently_and_incomplete_transfers_are_identi
     let failed = await_job(&front, "failed");
     assert!(failed["message"].as_str().unwrap().contains("stopped"));
     assert_eq!(front.call(&Caller::Owner, "sources", json!({}), None, None).unwrap()["plans"], json!([]));
+}
+
+#[test]
+fn mixed_batches_publish_new_products_and_leave_other_destinations_reviewable() {
+    for text in ["mixed", "failure"] {
+        let w = world();
+        let rail = w.product("Rail");
+        let before = w.count(&rail);
+        let a = note(&w);
+        let b = note(&w);
+        w.owner("source", json!({"action":"organize","background":true,"ids":[a,b],"text":text})).unwrap();
+        let front = Arc::new(w.front);
+        front.set_runner(Arc::new(Planner));
+        front.start_source_worker().unwrap();
+        let ready = await_job(&front, "ready");
+        assert_eq!(ready["plans"][0]["status"], "applied");
+        assert_eq!(ready["plans"][0]["created_product"], true);
+        assert_eq!(ready["plans"][0]["product"], "almanac");
+        assert_eq!(ready["plans"][1]["status"], "proposed");
+        assert!(ready["plans"][1].get("created_product").is_none());
+        assert_eq!(ready["unassigned"], json!([]));
+        assert_eq!(front.product_ids(), ["almanac", "rail"]);
+        assert_eq!(front.read(&rail, |s| Ok(s.record().copy().count()?)).unwrap(), before);
+        let message = ready["message"].as_str().unwrap();
+        assert!(message.contains("Created Almanac. Work is paused."));
+        if text == "mixed" {
+            assert_eq!(ready["plans"][1]["product"], rail);
+            assert!(message.contains("Review the proposed changes to Rail"));
+        } else {
+            // "streams" is reserved for Provost and cannot become a Product.
+            assert_eq!(ready["plans"][1]["product"], Value::Null);
+            assert!(message.contains("Could not finish Streams"));
+            let plan = &ready["plans"][1]["id"];
+            let review = front.call(&Caller::Owner, "sources", json!({"plan":plan}), None, None).unwrap();
+            assert_eq!(review["plans"][0]["ids"], json!([b]));
+        }
+    }
+}
+
+#[test]
+fn a_filename_alone_does_not_create_a_second_product_from_a_mixed_upload() {
+    let w = world();
+    let a = note(&w);
+    let binary = json!({"action":"upload","offset":0,"name":"unplaced.dat","size":1,"data":"/w=="});
+    let b = w.owner("source", binary).unwrap()["source"]["id"].clone();
+    w.owner("source", json!({"action":"organize","background":true,"ids":[a,b]})).unwrap();
+    let front = Arc::new(w.front);
+    front.set_runner(Arc::new(Planner));
+    front.start_source_worker().unwrap();
+    let job = await_job(&front, "unassigned");
+    assert_eq!(front.product_ids(), ["almanac"]);
+    assert_eq!(job["plans"][0]["ids"], json!([a]));
+    assert_eq!(job["unassigned"], json!([b]));
+    assert!(job["message"].as_str().unwrap().contains("unreadable"));
+}
+
+#[test]
+fn applying_a_legacy_release_only_plan_keeps_its_release_and_uses_the_stated_goal_as_an_outcome() {
+    let w = world();
+    let source = note(&w);
+    let id = "PLN-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    let citations = json!([{"source":source,"relation":"request","locator":"Line 2","note":"Show the next stop."}]);
+    let old = json!({
+        "id":id,"ids":[source],"name":"Rail","product":null,"summary":"Riders know where to exit.",
+        "items":[
+            {"ref":"r","kind":"release","name":"Pilot","text":"Display the route.","citations":citations},
+            {"ref":"f","kind":"feature","name":"Next stop","text":"Show the next stop.","parent":"r","citations":citations}
+        ],
+        "line":1,"status":"proposed","created_ms":T0,"links":[]
+    });
+    w.front.own().save_sources(&[(id.into(), "plan".into(), old.to_string())]).unwrap();
+    let apply = json!({"action":"apply","plan":id});
+    let done = w.owner("source", apply.clone()).unwrap();
+    assert_eq!(w.json("rail", kind::OUTCOME, "OUT-1")["text"], "Riders know where to exit.");
+    assert_eq!(w.json("rail", kind::RELEASE, "REL-1")["name"], "Pilot");
+    assert_eq!(w.json("rail", kind::FEATURE, "FEA-1")["outcome"], "OUT-1");
+    assert_eq!(w.json("rail", kind::FEATURE, "FEA-1")["release"], "REL-1");
+    assert_eq!(done, w.owner("source", apply).unwrap());
+    assert!(w.json("rail", kind::RELEASE, "REL-2").is_null());
+}
+
+#[test]
+fn revising_an_older_new_product_proposal_still_waits_for_explicit_approval() {
+    let w = world();
+    let id = note(&w);
+    let old = "PLN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let legacy = json!({
+        "id":old,"ids":[id],"name":"Rail","product":null,"summary":"Train companion","items":[],
+        "guidance":"Keep my original question open.",
+        "line":1,"status":"proposed","created_ms":T0,"links":[]
+    });
+    w.front.own().save_sources(&[(old.into(), "plan".into(), legacy.to_string())]).unwrap();
+    w.front.set_runner(Arc::new(Planner));
+    let next = w.owner("source", json!({"action":"organize","plan":old,"ids":[id],"text":"revise"})).unwrap();
+    let plan = &next["plans"][0];
+    assert_eq!(plan["status"], "proposed");
+    assert_eq!(plan["previous"], old);
+    assert!(w.front.product_ids().is_empty());
+    assert!(w.owner("source", json!({"action":"apply","plan":old})).is_err());
+    let apply = json!({"action":"apply","plan":plan["id"]});
+    let done = w.owner("source", apply.clone()).unwrap();
+    let plan_id = plan["id"].as_str().unwrap();
+    // Simulate an interruption between the Product commit and the private library write.
+    w.front.own().save_sources(&[(plan_id.into(), "plan".into(), plan.to_string())]).unwrap();
+    assert!(w.owner("source", json!({"action":"dismiss","plan":plan_id})).is_err());
+    assert_eq!(w.owner("sources", json!({"plan":plan_id})).unwrap()["plans"][0]["status"], "applied");
+    assert_eq!(done, w.owner("source", apply).unwrap());
+}
+
+#[test]
+fn restarting_after_the_product_commit_finishes_the_batch_without_a_second_turn() {
+    let w = world();
+    let id = note(&w);
+    w.front.set_runner(Arc::new(Planner));
+    let organized = w.owner("source", json!({"action":"organize","ids":[id]})).unwrap();
+    let before = w.count("rail");
+    let mut plan = organized["plans"][0].clone();
+    let mut job = w.owner("source", json!({"action":"organize","background":true,"ids":[id]})).unwrap()["job"].clone();
+    let job_id = job["id"].as_str().unwrap().to_owned();
+    let plan_id = plan["id"].as_str().unwrap().to_owned();
+    job = serde_json::from_str(&w.front.own().source_entry(&job_id).unwrap().unwrap()).unwrap();
+    job["state"] = json!("organizing");
+    job["creating"] = json!({"plans":[plan_id],"message":""});
+    plan["status"] = json!("proposed");
+    plan.as_object_mut().unwrap().remove("created_product");
+    plan["product"] = Value::Null;
+    plan["links"] = json!([]);
+    w.front
+        .own()
+        .save_sources(&[(plan_id.clone(), "plan".into(), plan.to_string()), (job_id, "job".into(), job.to_string())])
+        .unwrap();
+    drop(w.front);
+    let front = Arc::new(open(&w.scratch.path().join("home"), w.clock, |_| {}));
+    // No runner is installed. Only recover already validated local writes.
+    front.start_source_worker().unwrap();
+    let finished = await_job(&front, "complete");
+    assert_eq!(finished["plans"][0]["id"], plan_id);
+    assert_eq!(finished["plans"][0]["product"], "rail");
+    assert_eq!(finished["plans"][0]["status"], "applied");
+    assert_eq!(front.read("rail", |s| Ok(s.record().copy().count()?)).unwrap(), before);
+    let saved = front.call(&Caller::Owner, "sources", json!({"plan":plan_id}), None, None).unwrap();
+    assert_eq!(saved["plans"][0]["links"], organized["plans"][0]["links"]);
+}
+
+/// Two old groups can share an original and use identical local references.
+fn saved_split(w: &World) -> Value {
+    let ids = vec![note(w), note(w), note(w)];
+    let job_id = w.owner("source", json!({"action":"organize","background":true,"ids":ids})).unwrap()["job"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut job: Value = serde_json::from_str(&w.front.own().source_entry(&job_id).unwrap().unwrap()).unwrap();
+    job["state"] = json!("ready");
+    for (i, id) in
+        ["PLN-11111111111111111111111111111111", "PLN-22222222222222222222222222222222"].into_iter().enumerate()
+    {
+        let citations = json!([{"source":ids[i],"relation":"request","locator":"Line 2","note":"Show the next stop."}]);
+        let plan = json!({"id":id,"name":format!("Group {i}"),"summary":format!("Purpose of group {i}."),"product":null,
+        "ids":[ids[i],ids[2]],"line":1,"status":"proposed","created_ms":T0,"links":[],"items":[
+            {"ref":"o","name":format!("Goal {i}"),"kind":"outcome","text":"Find the stop.","citations":citations},
+            {"ref":"f","name":format!("Display {i}"),"kind":"feature","text":"Show the stop.","parent":"o","citations":citations}
+        ]});
+        w.front.own().save_sources(&[(id.into(), "plan".into(), plan.to_string())]).unwrap();
+        job["plans"].as_array_mut().unwrap().push(json!(id));
+    }
+    w.front.own().save_sources(&[(job_id.clone(), "job".into(), job.to_string())]).unwrap();
+    json!({"action":"combine","job":job_id,"product":"transit","text":"Help riders catch their stop."})
+}
+
+#[test]
+fn the_owner_can_complete_a_paused_chat_product_from_an_older_split_batch_without_replanning() {
+    let w = world();
+    let input = saved_split(&w);
+    w.owner("make", json!({"kind":"product","name":"Transit","words":"Bring the groups together.","paused":true}))
+        .unwrap();
+    let run = w.by(&Caller::Kernel, "run start", json!({"product":"transit","kind":"formalize"})).unwrap();
+    let complete = w.owner("source", input.clone()).unwrap();
+    assert_eq!(complete["plan"]["created_product"], true);
+    assert_eq!(complete["plan"]["guidance"], input["text"]);
+    assert_eq!(complete["href"], "/p/transit");
+    let count = w.count("transit");
+    assert!(w.owner("source", input.clone()).is_err());
+    assert_eq!(count, w.count("transit"));
+    let source = w.owner("sources", json!({"product":"transit"})).unwrap();
+    assert_eq!(source["sources"].as_array().unwrap().len(), 3);
+    assert_eq!(source["plans"].as_array().unwrap().len(), 1);
+    assert_eq!(w.json("transit", kind::PRODUCT, "transit")["text"], input["text"]);
+    for id in [1, 2] {
+        let feature = w.json("transit", kind::FEATURE, &format!("FEA-{id}"));
+        assert_eq!(feature["outcome"], format!("OUT-{id}"));
+        assert_eq!(feature["release"], "REL-1");
+    }
+    assert_eq!(
+        w.owner("spec read", json!({"product":"transit","name":"spec.md"})).unwrap()["text"],
+        "Bring the groups together."
+    );
+    assert!(
+        w.owner("spec read", json!({"product":"transit","name":"vision.md"})).unwrap()["text"]
+            .as_str()
+            .unwrap()
+            .contains("Help riders")
+    );
+    let job = &w.owner("sources", json!({"jobs":true})).unwrap()["jobs"][0];
+    assert_eq!(job["state"], "complete");
+    assert_eq!(job["plans"].as_array().unwrap().len(), 1);
+    assert_eq!(job["plans"][0]["product"], "transit");
+    assert_eq!(w.owner("sources", json!({"unassigned":true})).unwrap()["plans"], json!([]));
+    let place = w.owner("place", json!({"product":"transit"})).unwrap();
+    assert_eq!(place["frame"]["banner"]["product"]["paused"], true);
+    assert!(place["page"]["bring"].is_null());
+    let old = w.json("transit", kind::RUN, run["id"].as_str().unwrap());
+    assert!(old["started_ms"].is_null());
+    assert!(old["ended_ms"].is_number());
+    w.owner("resume", json!({"product":"transit"})).unwrap();
+    assert!(w.by(&Caller::Kernel, "run start", json!({"product":"transit","kind":"formalize"})).is_err());
+}
+
+#[test]
+fn combining_a_batch_never_replaces_existing_work_or_a_running_product() {
+    for paused in [false, true] {
+        let w = world();
+        let input = saved_split(&w);
+        w.owner("make", json!({"kind":"product","name":"Transit","words":"A timetable","paused":paused})).unwrap();
+        if paused {
+            w.owner("make", json!({"product":"transit","kind":"outcome","name":"Original"})).unwrap();
+        }
+        let before = w.count("transit");
+        assert!(w.owner("source", input).is_err());
+        assert_eq!(w.count("transit"), before);
+        assert_eq!(w.owner("sources", json!({"jobs":true})).unwrap()["jobs"][0]["state"], "ready");
+    }
 }
