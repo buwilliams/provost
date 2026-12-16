@@ -184,6 +184,25 @@ fn a_load_is_refused_whole_when_one_item_is_refused() {
 }
 
 #[test]
+fn an_outcome_counts_the_last_status_in_an_import_even_when_all_changes_share_a_timestamp() {
+    let world = world();
+    let product = world.product("Lantern");
+    let agent = world.agent(&product);
+    world.by(&agent, "load", json!({ "items": [
+        { "act": "make", "kind": "outcome", "id": "OUT-1", "name": "Share a book in under a minute" },
+        { "act": "make", "kind": "feature", "id": "FEA-1", "name": "Find a friend", "outcome": "OUT-1" },
+        { "act": "feature_status", "feature": "FEA-1", "to": "building" },
+        { "act": "feature_status", "feature": "FEA-1", "to": "done" },
+        { "act": "check_record", "kind": "acceptance", "outcome": "OUT-1", "name": "Sharing took 75 seconds", "by": "reader", "complete": true, "failed": 1 }
+    ] })).unwrap();
+    let place = world.front.call(&Caller::Owner, "place", json!({ "product": product, "thing": "OUT-1" }), None, None).unwrap();
+    let page = &place["page"];
+    assert_eq!(page["features"][0]["status"], "done");
+    assert_eq!(page["thing"]["features_done"], 1);
+    assert_eq!(page["thing"]["achieved"], false);
+}
+
+#[test]
 fn a_kept_call_carries_the_time_it_was_made_marked_as_claimed() {
     let world = world();
     let product = world.product("Almanac");

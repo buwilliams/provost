@@ -541,14 +541,16 @@ impl Copy {
     pub fn status_changes(&self, line: u32) -> Result<Vec<StatusChange>, StoreError> {
         let mut read = self.db.prepare_cached(
             // The last column: the change came in a load and has no time of its own (it counts at the load's).
-            r#"SELECT c.id, c."from", c."to", c.at, c.n, (e.command = 'load' AND c.at = COALESCE(e.happened, e.at))
+            r#"SELECT c.at, c.n, c.seq, c.id, c."from", c."to", (e.command = 'load' AND c.at = COALESCE(e.happened, e.at))
                FROM change c JOIN entry e ON e.n = c.n
                WHERE c.kind = 'feature' AND c.field = 'status' AND c.line = ?1 AND c.n <= ?2 AND c."from" IS NOT NULL AND c."to" IS NOT NULL"#,
         )?;
-        let mut found: Vec<(i64, i64, String, String, String, bool)> = Vec::new();
+        // A single load can change a Feature more than once at the same instant.
+        // Sequence within the entry determines which status came last.
+        let mut found: Vec<(i64, i64, i64, String, String, String, bool)> = Vec::new();
         for (from, limit) in self.chain(line)? {
             let rows = read.query_map(params![from, signed(limit)], |row| {
-                Ok((row.get(3)?, row.get(4)?, row.get(0)?, row.get(1)?, row.get(2)?, row.get(5)?))
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?))
             })?;
             for row in rows {
                 found.push(row?);
@@ -561,7 +563,7 @@ impl Copy {
         };
         found
             .into_iter()
-            .map(|(at_ms, _, feature, from, to, undated)| {
+            .map(|(at_ms, _, _, feature, from, to, undated)| {
                 Ok(StatusChange { line, from: status(&from, &feature)?, to: status(&to, &feature)?, feature, at_ms, undated })
             })
             .collect()
