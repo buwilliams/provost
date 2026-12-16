@@ -8,9 +8,9 @@ See the [current design review](review.md) for the questions behind this revisio
 
 ## Using the HUD
 
-On **Products**, choose **Add Sources** in the **Provost Agent** panel to start with a prompt, notes or a recording. In the terminal press **s**. Provost saves files and recordings and sends their readings and previews to the system default agent automatically. This can use credits. For notes and links, choose **Save only** or **Organize with Agent**. To organize saved material together, expand **Awaiting a Product** and select the Sources you want.
+On **Products**, choose **Add Sources** on the session bar to start with a prompt, notes or a recording. In the terminal press **s**. Provost saves files and recordings and sends their readings and previews to the system default agent automatically. This can use credits. For notes and links, choose **Save only** or **Organize with Agent**. To organize saved material together, expand **Awaiting a Product** and select the Sources you want.
 
-Drop files anywhere in Chrome and keep working on the same page. On **Products**, the Agent looks for an existing Product that fits the batch or creates a new one, paused with the system default agent. Open the new Product to see its vision, Outcomes, Features and first Release. A drop inside a Product uses the work in view. When you drop on the **Provost Agent** panel, **About** supplies the context.
+Drop files anywhere in Chrome and keep working on the same page. On **Products**, the Agent looks for an existing Product that fits the batch or creates a new one, paused with the system default agent. Open the new Product to see its vision, Outcomes, Features and first Release. A drop inside a Product uses the work in view. When you drop on **Requests**, **About** supplies the context.
 
 Open **Uploads** from the Products breadcrumb menu or the status in the footer. Keep the tab open until the files are saved. Then you can close it and leave Provost running. Return to **Uploads** to see the files grouped by Product and open each new Product or review changes to existing ones. If you see **Needs a Product**, give the Agent more context and retry the unmatched files. In the terminal, press **u** from **Sources** or **Add Sources**.
 
@@ -20,9 +20,11 @@ Agents can read the originals filed with their work, including uncited research.
 
 Open **Variations** on a Product, Outcome or Feature to compare its lines of work. A variation inherits the Sources available when it starts. Its agents can revisit those originals and try a different approach. Search by name or description and filter by status or DEV. Each row shows progress, differences and the actions available for that line. Choose a line from the record’s breadcrumb menu to switch views. Opening a line leaves the main line unchanged.
 
-On **Your Products**, select a Product name for its overview, a metric for its details, or **Needs you** for its decisions. Open the **Provost Agent** (press **Tab** in the terminal) to ask a question, plan a new Product or bring in a repository. Ask the Agent to create a Product and choose **Open Product** in the reply or saved Run. The Product is already in the list. You can edit its spec in **Sources** and choose **Start** on Overview. Imports open **Bring in a Product** from the Run. Choose an existing Product in **About** to work with its records.
+On **Your Products**, select a Product name for its overview, a metric for its details, or **Needs you** for its decisions. Open **Provost Agent** or press **Ctrl+]** in the terminal to talk to the selected coding agent. Ask it to create a Product and open that Product from the list or its saved Run. Edit its spec in **Sources** and choose **Start** on Overview. Use **Bring in a Product** to import a repository.
 
-The Provost Agent starts with the screen you’re looking at. Check **About** to see what it will use. You can simply ask “Why?” on a repeated-work warning or “What failed?” on a Run. You can send another message while the Agent is working. Open the **RUN** number to follow it or return to the reply later.
+The agent opens below the HUD. Drag the divider to resize the split or expand either view. On a phone, switch between the session and **HUD**. Each tab follows its work. Choose **+** for another conversation, **×** to detach or **Enter session** to join a live worker from a Run. Open the **RUN** number to check progress and earlier replies. **Requests** keeps the queued conversations and **About** selector.
+
+In the terminal, **Ctrl+]** returns to the numbered menus. Press **/** for Sessions, **+** for a new conversation, **[** or **]** to switch tabs, **-** to detach and **F6** to expand the session. **Tab** still opens a quick request.
 
 On **Products** with no Product selected, open **Provost Agent → Runs** or choose **Agent Runs** from the Products breadcrumb menu. Open a Run by number and select **Agent Runs** in the breadcrumb to return to the list. **Agent profiles** has its own history in its breadcrumb menu. With a Product selected, open the Product’s **Runs** tab. See [how Provost saves conversations](../../RUNBOOK.md#using-the-provost-agent).
 

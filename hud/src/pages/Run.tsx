@@ -5,6 +5,7 @@
 // the events after the last it holds and adds them, so "Commands" has them whenever he opens it.
 
 import "./detailPages.css";
+import { EnterSession } from "../frame/SessionDock";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { read } from "../api";
 import type { Frame, RunEvent, RunRead, RunRow, SayRow, StreamRun } from "../api";
@@ -358,6 +359,7 @@ function View(props: PageProps<RunRead>) {
           <p class="one state">{stateWords(run, latest.frame.now_ms, zone)}</p>
         </div>
         <div class="hd-r tools">
+          <EnterSession run={run.id} product={frame.banner?.product.id} />
           {run.can.halt && <StopRun row={run} again={props.again} failed={setStopFailure} />}
         </div>
       </div>

@@ -82,7 +82,10 @@ fn a_run_sees_the_machines_environment_and_home_as_a_shell_does_and_the_tool_is_
     }
     // What the run has that the shell has not is Provost's own, and only that: what makes it Provost's run.
     let added: Vec<&str> = runs_env.keys().map(String::as_str).filter(|name| !shells_env.contains_key(*name) && !THE_SHELLS_OWN.contains(name)).collect();
-    assert_eq!(added, ["GIT_COMMITTER_NAME", "GIT_TERMINAL_PROMPT", "PROVOST_KEEP", "PROVOST_PRODUCT", "PROVOST_RUN", "PROVOST_RUN_FOLDER", "PROVOST_SESSION", "PROVOST_TOKEN", "PROVOST_URL"]);
+    assert_eq!(added, ["GIT_COMMITTER_NAME", "GIT_TERMINAL_PROMPT", "PROVOST_KEEP", "PROVOST_PREVIEW_SCOPE", "PROVOST_PRODUCT", "PROVOST_RUN", "PROVOST_RUN_FOLDER", "PROVOST_SESSION", "PROVOST_TOKEN", "PROVOST_URL"]);
+    // Agents can identify a temporary preview without marking their own processes for cleanup.
+    assert_eq!(runs_env["PROVOST_PREVIEW_SCOPE"].len(), 32);
+    assert!(!runs_env.contains_key("PROVOST_DEV_PREVIEW"));
     assert_eq!((runs_env["PROVOST_PRODUCT"].as_str(), runs_env["PROVOST_RUN"].as_str(), runs_env["PROVOST_URL"].as_str()), ("pebble", run.as_str(), scratch.origin().as_str()));
     // No setting of the kernel's own. The tool's own folder is whatever the machine says (nothing, or his
     // own setting of it), never one of Provost's making; and with no git credential of Provost's set,

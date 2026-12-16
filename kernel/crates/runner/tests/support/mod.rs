@@ -73,6 +73,10 @@ pub fn world() -> World {
 /// As `world`, with more agent tools in the front door's list than Provost's own, after them: a test's
 /// made-up tool, which a Product may then be set to. The runner is given a row for each (`go_rows`).
 pub fn world_with(more_tools: &[provost_front::tools::Tool]) -> World {
+    with_stand_in(more_tools, false)
+}
+
+pub fn with_stand_in(more_tools: &[provost_front::tools::Tool], stand_in: bool) -> World {
     let scratch = tempfile::tempdir().expect("a scratch folder");
     let hud = scratch.path().join("hud");
     std::fs::create_dir_all(&hud).unwrap();
@@ -84,6 +88,7 @@ pub fn world_with(more_tools: &[provost_front::tools::Tool]) -> World {
     settings.port = port;
     settings.origin = format!("http://127.0.0.1:{port}");
     settings.agent = fake_agent().to_str().unwrap().to_owned();
+    settings.stand_in = stand_in;
     settings.tools.extend_from_slice(more_tools);
     // The test's clock stands still, so the spacing of starts would never clear.
     settings.starts_per_minute = 1_000;

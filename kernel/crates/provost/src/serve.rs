@@ -217,6 +217,11 @@ async fn serve(front: Arc<Front>, hud: Option<PathBuf>, for_terminal: bool) -> R
         Some(Err(error)) => trouble = Some(format!("the server stopped: {error}")),
     }
     drop(setup_socket);
+    let cleanup = tokio::task::spawn_blocking(move || runner.cleanup_previews()).await;
+    if let Err(warning) = cleanup.unwrap_or(Err("Cleanup was interrupted. Some local DEV processes may still be running.")) {
+        say(warning);
+        terminal_socket.shutdown_warning(warning).await;
+    }
     // Held to here, so that the TUI that asked for the stop reads its closing as the stop's end.
     drop(terminal_socket);
 

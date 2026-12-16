@@ -178,6 +178,9 @@ CREATE TABLE IF NOT EXISTS home_turn (
 );
 CREATE INDEX IF NOT EXISTS by_turn_state ON home_turn(state, n);
 CREATE INDEX IF NOT EXISTS by_turn_scope ON home_turn(scope, n);
+CREATE TABLE IF NOT EXISTS agent_session (
+    id TEXT PRIMARY KEY, product TEXT, updated_ms INTEGER NOT NULL, value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS source_library (
     id TEXT PRIMARY KEY, category TEXT NOT NULL, value TEXT NOT NULL
 );
@@ -345,6 +348,38 @@ fn put_password(tx: &rusqlite::Transaction, hash: &str, now_ms: Ms) -> Result<()
 }
 
 impl Own {
+    // Session references live here, separate from sign-in cookies and terminal bytes.
+    pub fn save_agent_session(&self, id: &str, product: Option<&str>, ms: Ms, value: &str) -> Result<(), StoreError> {
+        let saved = self.db.execute(
+            "INSERT INTO agent_session(id,product,updated_ms,value)
+             SELECT ?1,?2,?3,?4 WHERE ?2 IS NULL OR EXISTS(SELECT 1 FROM product WHERE id=?2)
+             ON CONFLICT(id) DO UPDATE SET value=excluded.value,updated_ms=excluded.updated_ms",
+            params![id, product, ms, value],
+        )?;
+        if saved == 0 {
+            return Err(StoreError::NotFound("Product".into()));
+        }
+        Ok(())
+    }
+
+    pub fn agent_sessions(&self) -> Result<Vec<String>, StoreError> {
+        let mut query = self.db.prepare("SELECT value FROM agent_session WHERE product IS NULL OR product IN (SELECT id FROM product) ORDER BY updated_ms DESC")?;
+        Ok(query.query_map([], |r| r.get(0))?.collect::<Result<_,_>>()?)
+    }
+
+    pub fn start_session_turn(&self, key: &str, request: &str, agent: &str, now_ms: Ms) -> Result<i64, StoreError> {
+        Ok(self.db.query_row(
+            "INSERT INTO home_turn(request_key,scope,request,state,agent,created_ms,started_ms)
+             VALUES (?1,'products',?2,'working',?3,?4,?4) RETURNING n",
+            params![key,request,agent,now_ms], |row| row.get(0))?)
+    }
+
+    pub fn steer_session_turn(&self, n: i64, text: &str) -> Result<(), StoreError> {
+        self.db.execute("UPDATE home_turn SET request=json_set(request,'$.text',json_extract(request,'$.text')||char(10)||?2)
+             WHERE n=?1 AND state='working'",params![n,text])?;
+        Ok(())
+    }
+
     // ---- Conversations outside Products ----
 
     pub fn home_turn_for_key(&self, key: &str) -> Result<Option<HomeTurn>, StoreError> {
@@ -380,7 +415,7 @@ impl Own {
         Ok(self.db.query_row(
             "UPDATE home_turn SET state='working',started_ms=?1,agent=?2
              WHERE n=(SELECT n FROM home_turn WHERE state='queued' ORDER BY n LIMIT 1)
-               AND NOT EXISTS (SELECT 1 FROM home_turn WHERE state='working')
+               AND NOT EXISTS (SELECT 1 FROM home_turn WHERE state='working' AND request_key NOT LIKE 'native:%')
              RETURNING *",
             params![now_ms, agent], |row| Ok((home_turn_row(row)?, row.get("attachment")?)),
         ).optional()?)
@@ -531,6 +566,13 @@ impl Own {
         Ok(self.db.query_row("SELECT value FROM meta WHERE name = 'provost_name'", [], |row| row.get(0))?)
     }
 
+    /// A non-secret label for temporary processes on this machine. Keep
+    /// the same one across starts so cleanup can survive an interrupted stop.
+    pub fn preview_scope(&self) -> Result<String, StoreError> {
+        self.db.execute("INSERT OR IGNORE INTO meta (name, value) VALUES ('preview_scope', ?1)", [random_hex(16)])?;
+        Ok(self.db.query_row("SELECT value FROM meta WHERE name = 'preview_scope'", [], |row| row.get(0))?)
+    }
+
     // ---- Agent profiles ----
 
     /// Seed once, even if the owner later deletes every profile.
@@ -667,6 +709,7 @@ impl Own {
             WHERE category='plan' AND (json_extract(value,'$.product')=?1
                 OR (id=?2 AND json_extract(value,'$.product') IS NULL AND json_extract(value,'$.status')='proposed'))",
             params![id, creation_plan])?;
+        tx.execute("DELETE FROM agent_session WHERE product = ?1", [id])?;
         let removed = tx.execute("DELETE FROM product WHERE id = ?1", [id])? == 1;
         tx.commit()?;
         Ok(removed)

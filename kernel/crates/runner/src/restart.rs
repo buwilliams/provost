@@ -44,6 +44,14 @@ pub(crate) fn recover(runner: &Arc<Runner>, previous: Option<i64>) {
     }
     let to_ms = front.now_ms();
     for (product, run) in here {
+        if crate::local::sessions::interactive(&run) {
+            let note = Some("Interrupted interactive request. Check what changed before continuing.".to_owned());
+            match front.run_ended(&product, &run.id, RunHow::Crashed, None, note) {
+                Ok(ended) => crate::talk::after_turn(runner, &product, &ended),
+                Err(e) => runner.trouble(&run.id, e.to_string()),
+            }
+            continue;
+        }
         if run.state == RunState::Running && run.works_the_line()
             && let Some(from_ms) = previous.filter(|last| to_ms.saturating_sub(*last) > 60_000)
             && run.attempt_started_ms.or(run.started_ms).is_some_and(|start| start <= from_ms)
@@ -67,7 +75,7 @@ pub(crate) fn recover(runner: &Arc<Runner>, previous: Option<i64>) {
             (_, RunState::Running) => {
                 // Its session began if the tool was ever heard; for a tool that numbers its own sessions, only
                 // if that number reached the run's row (`Runner::choose`, by the tool's row).
-                let began = front.stream_seq(&product, &run.id).is_ok_and(|seq| seq > 0);
+                let began = run.tool_session.is_some() || front.stream_seq(&product, &run.id).is_ok_and(|seq| seq > 0);
                 // It is heard from now: the time the kernel was down is not its silence.
                 front.heard_now(&product, &run.id);
                 runner.launch(&product, &run, began, true);

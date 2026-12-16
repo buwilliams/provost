@@ -33,16 +33,18 @@ pub struct Hello {
     pub left_running_since_ms: Option<i64>,
 }
 
-/// The daemon asks before leaving while agents are working.
+/// The daemon asks before leaving while agents work or sessions are open.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Running {
     /// Agents at work.
     pub agents: u64,
+    /// Open conversations between turns. Their terminals may hold unsent input.
+    pub idle_sessions: u64,
 }
 
 impl Running {
     pub fn nothing(&self) -> bool {
-        self.agents == 0
+        self.agents == 0 && self.idle_sessions == 0
     }
 
     /// What the Leave question goes by: the daemon's count, and where that is nothing while the screen he is
@@ -50,7 +52,7 @@ impl Running {
     /// daemon counts none for a moment while the work goes on; he is never stopped unasked under a screen
     /// that says work is running.
     pub fn or_as_the_screen_says(self, on_screen: i64) -> Running {
-        if self.nothing() && on_screen > 0 { Running { agents: on_screen as u64 } } else { self }
+        if self.nothing() && on_screen > 0 { Running { agents: on_screen as u64, ..self } } else { self }
     }
 }
 
@@ -93,9 +95,11 @@ mod tests {
     fn the_leave_question_goes_by_the_screen_where_the_daemon_counts_nothing() {
         let none = Running::default();
         assert!(none.or_as_the_screen_says(0).nothing(), "nothing runs anywhere: nothing is asked");
-        assert_eq!(none.or_as_the_screen_says(1), Running { agents: 1 }, "the screen says 1 running: he is asked");
+        assert_eq!(none.or_as_the_screen_says(1), Running { agents: 1, idle_sessions: 0 }, "the screen says 1 running: he is asked");
         // The daemon's own count stands wherever it has one.
-        let counted = Running { agents: 2 };
+        let counted = Running { agents: 2, idle_sessions: 0 };
         assert_eq!(counted.or_as_the_screen_says(5), counted);
+        let idle = Running { agents: 0, idle_sessions: 1 };
+        assert!(!idle.or_as_the_screen_says(0).nothing());
     }
 }

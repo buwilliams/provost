@@ -25,7 +25,7 @@ Where this page or the code says "(item n)", it points to the record of the owne
 - `crates/rest`: the routers: `/api` made from the list, `/stream`, each terminal's output, the runner's two calls, the HUD's files, and the door of his window on DEV (`window.rs`).
 - `crates/mcp`: `/mcp`, the agents' tools made from the same list (token only).
 - `crates/cli`: the command line, made from the list.
-- `crates/tui`: the TUI, the HUD in a terminal: the same words, counts and acts as the UI, as numbered nested menus read from the top down (items 243 to 245). It is a client of a running kernel over the API, signed in as him, and names the front door and nothing else of the kernel. `client.rs` and `live.rs` speak to the kernel, `place.rs` reads the HUD's addresses, `app.rs` is the state and the one loop, `menu/` the one screen every page is drawn as (`draw.rs` the drawer and what gives way in a short window, `keys.rs` the keys, `stack.rs` the way he came, `status.rs` the one status line, `text.rs` long text by the screenful), `colour.rs` the dark and the light colours and how the mode is known, `say.rs` typing to Provost and its replies, `dev.rs` "See it on DEV", `host.rs` what the program that started it gives it (its sign-in, the web address, what runs, the stop), `pages/` one file for each of the HUD's 25 routes, `parts/` what pages share, `words/` the HUD's sentences held in Rust, `session.rs` a Claude Code session drawn through a terminal emulator, `leave.rs` the terminal given back as it was found.
+- `crates/tui`: the TUI, the HUD in a terminal: the same words, counts and acts as the UI, as numbered nested menus read from the top down (items 243 to 245). It is a client of a running kernel over the API, signed in as him, and names the front door and nothing else of the kernel. `client.rs` and `live.rs` speak to the kernel, `place.rs` reads the HUD's addresses, `app.rs` is the state and the one loop, `menu/` the one screen every page is drawn as (`draw.rs` the drawer and what gives way in a short window, `keys.rs` the keys, `stack.rs` the way he came, `status.rs` the one status line, `text.rs` long text by the screenful), `colour.rs` the dark and the light colours and how the mode is known, `say.rs` typing to Provost and its replies, `dev.rs` "See it on DEV", `host.rs` what the program that started it gives it (its sign-in, the web address, what runs, the stop), `pages/` one file for each of the HUD's 25 routes, `parts/` what pages share, `words/` the HUD's sentences held in Rust, `app/sessions.rs` the session tabs and terminal pane, `leave.rs` the terminal given back as it was found.
 - `crates/provost`: the binary, and the end-to-end tests. `start.rs` is the bare command (find the kernel or start it, sign the TUI in, the last words), `terminal.rs` the kernel's side of it (`<home>/own/terminal.sock`), `serve.rs` the kernel, `setup.rs` the setup link, `update.rs` the update on opening (a released program looks for a newer release at each start of the kernel, keeps it beside itself as `provost.new`, and the next start takes it up; item 252).
 - `fixtures/lantern.json`: the made-up Product the tests and the demonstration load.
 - `fixtures/fake-agent.sh`: the stand-in agent of the tests and the demonstration. It takes Claude Code's flags, reaches no model and spends nothing. It plays a line's coordinating session and the agents it starts, one for each Feature (each takes its Feature, reads the agent package it is handed, records Tasks and marks its own Feature done, or says why it cannot go on; the session lands each pass, and marks done a Feature whose agent did not), a run of the kernel's own for one of its jobs, a turn of Provost on his words, the study of a Product brought in and the run that formalizes one; the words and roles it answers to are listed at its top.
@@ -141,7 +141,7 @@ link that sets the browser's password, as `provost setup` prints), `leave` (what
 
 - **The one that started it stops it.** A kernel started `--for-terminal` has one starter's place, taken by the
   first `hello`. Leaving that TUI (`q`, Ctrl+C) stops the kernel cleanly, as Ctrl+C on `provost serve` does. While
-  an agent works or a Claude Code session is open it asks first: stop the work and leave, keep Provost running in
+  an agent works or an interactive session is open it asks first: stop the work and leave, keep Provost running in
   the background, or stay (item 244).
 - **Every other TUI joins,** and leaving it stops nothing (item 245). A kernel started by hand with
   `provost serve` has no starter's place: every TUI joins it.
@@ -223,8 +223,8 @@ the UI, as numbered nested menus. Against a kernel elsewhere it is `provost tui`
 - **A Markdown document** is read plain (`parts/markdown.rs`): headings bold with their `#`, bullets, strong in
   bold, code in its ticks or behind `│ ` on every row, links as their words and then the address. Edit shows
   the source.
-- **A Claude Code session** has the whole window but line 1, in its own colours; every key is its own but Ctrl+],
-  which leaves it open and returns to the menus.
+- **Sessions** open below the menus. Ctrl+] switches focus and F6 expands or restores the split.
+  Press / for the Sessions screen, + to start a new session, [ or ] to switch sessions and - to detach.
 - **Its sign-in.** Under the bare command the kernel gives it, with nothing typed. Under `provost tui` it asks for
   the password and keeps the sign-in in `~/.local/state/provost/tui-session` (or under `XDG_STATE_HOME`), mode
   0600, one line for each address, emptied at "Sign out". It does not send a password in the clear to an address
@@ -549,6 +549,12 @@ its document, or in the text of a Task on it).
   agent is handed for its work (`crates/front/src/package.rs`). The Tools are Provost's own commands (the one list,
   by the CLI or the MCP server) and the tools the machine already has, as it is set up.
 - **Provost Agent** opens the selected coding agent with the current record and conversation as context.
+  [Session lifecycle](../docs/agent-sessions.md) describes when a Run begins, how to enter it and what survives a restart.
+  `runner/src/local/sessions/` holds the terminal and connects native turn events to the record.
+  `runner/src/adaptor/native/` adapts the coding tools. The owner can list, open and type through
+  `/api/sessions`, `/api/session/open` and `/api/session/type`. `/session/{id}/stream` replays a bounded
+  screen buffer and streams live output. Terminal input bypasses the command journal. Submitted words,
+  provider references and work history survive closing a tab.
 
 **The agent package** (every kind is made from two made-up Products, measured and pinned in
 `crates/front/tests/package_kinds.rs`, and `PROVOST_PACKAGE_DUMP=<folder>` writes them out to be read, with a table
@@ -737,7 +743,7 @@ claude code, fly.io, and gh cli tools all already configured." So:
   environment as it is: his home, his PATH, every variable, as a shell on the machine has them. Nothing is
   cleared and nothing is picked. Provost sets only what makes it Provost's run: the folder of its own command
   first on `PATH`, `PROVOST_URL`, `PROVOST_TOKEN`, `PROVOST_PRODUCT`, `PROVOST_RUN`, `PROVOST_SESSION`,
-  `PROVOST_KEEP`, `PROVOST_RUN_FOLDER`, and `GIT_COMMITTER_NAME` (the run's number, item 179). An unattended
+  `PROVOST_KEEP`, `PROVOST_RUN_FOLDER`, `PROVOST_PREVIEW_SCOPE` (local only), and `GIT_COMMITTER_NAME` (the run's number, item 179). An unattended
   run also has `GIT_TERMINAL_PROMPT=0`, since nobody is at a terminal to answer git. The kernel's own settings
   (`PROVOST_HOME`, `PROVOST_PORT`, `PROVOST_LOCK_KEY` and the rest) are not handed on: they are the kernel's,
   and a run's own `provost` command reads the same names for the run.
@@ -924,6 +930,14 @@ reads "could not be landed" with the agents' reason and is one ask (`landing`). 
 minutes after its stop is one ask (`dev_stop`); a cap reached with a variation's DEV up is one ask (`dev_cap`).
 A variation's DEV is asked for no token of its own, and none is struck after `dev --off`: agents deploy with the
 logins the machine has.
+
+**Temporary local DEV previews.** The agent that starts a disposable preview passes
+`PROVOST_DEV_PREVIEW="$PROVOST_PREVIEW_SCOPE"` to the server in a clean environment. Keep the Run token and
+other secrets out of the server. The scope identifies this installation. A normal shutdown with marked processes
+left makes one request to the system default agent. It checks ownership and stops the previews. Provost checks
+again and warns if cleanup failed or any remain. The request has a 20-second limit and can use credits.
+An address alone never selects a process for cleanup. Shared services, persistent deployments and remote
+machines keep their own lifecycle. Starting Provost does not redeploy previews.
 
 **A new Product from his words, and bringing one in.** One box each; nothing else is asked.
 

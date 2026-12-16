@@ -169,7 +169,7 @@ fn with_work_running_he_is_asked_first_and_each_of_the_three_answers_is_taken() 
     let world = support::lantern();
     let leaving = |answer: &str| {
         let played = Played::of(&world, Role::Starter, true);
-        *played.running.lock().unwrap() = Running { agents: 2 };
+        *played.running.lock().unwrap() = Running { agents: 2, idle_sessions: 0 };
         let mut walk = played.walk(Walk::PHONE);
         walk.keys("2q").holds();
         assert!(!walk.app.quit, "nothing closes before he answers");
@@ -185,7 +185,7 @@ fn with_work_running_he_is_asked_first_and_each_of_the_three_answers_is_taken() 
     // A newer Provost that is ready is said where he decides whether to stop this one (item 252).
     world.front.set_update_ready("0.2.0");
     let played = Played::of(&world, Role::Starter, true);
-    *played.running.lock().unwrap() = Running { agents: 2 };
+    *played.running.lock().unwrap() = Running { agents: 2, idle_sessions: 0 };
     let mut walk = played.walk(Walk::PHONE);
     // The one that started Provost: its first screen says to quit and start again, which takes the new one up.
     walk.holds();
@@ -211,10 +211,27 @@ fn with_work_running_he_is_asked_first_and_each_of_the_three_answers_is_taken() 
 }
 
 #[test]
+fn idle_sessions_are_separate_from_work_and_ask_before_discarding_input() {
+    let world = support::empty();
+    let played = Played::of(&world, Role::Starter, true);
+    *played.running.lock().unwrap() = Running { agents: 0, idle_sessions: 1 };
+    let mut walk = played.walk(Walk::PHONE);
+    walk.keys("q").holds().sees("1 session is idle.").sees_no("working.").sees_no("next start");
+    walk.sees(" 1 Stop Provost and leave").sees("Open sessions close. Unsent text is lost.");
+    walk.keys("3");
+    assert!(!walk.app.quit);
+    *played.running.lock().unwrap() = Running { agents: 1, idle_sessions: 2 };
+    walk.keys("q").holds().sees("1 agent is working.").sees("2 sessions are idle.");
+    walk.sees(" 1 Stop the work and leave").sees(" 2 Keep Provost running in the background").sees(" 3 Stay");
+    walk.keys("1");
+    assert_eq!(walk.app.ended, Some(Ended::Stop));
+}
+
+#[test]
 fn a_tui_that_joined_leaves_at_once_and_asks_nothing_and_one_taking_the_place_says_since_when() {
     let world = support::lantern();
     let played = Played::of(&world, Role::Joined, true);
-    *played.running.lock().unwrap() = Running { agents: 2 };
+    *played.running.lock().unwrap() = Running { agents: 2, idle_sessions: 0 };
     let mut walk = played.walk(Walk::PHONE);
     walk.keys("q");
     assert_eq!((walk.app.quit, walk.app.ended), (true, Some(Ended::Joined)));

@@ -117,12 +117,16 @@ fn delete_product(front: &Front, call: &Call) -> Result<Value, Refusal> {
     if call.text("name") != Some(product.name.as_str()) {
         return Err(Refusal::invalid("name", format!("to delete the Product, type its name exactly: {}", product.name)));
     }
+    let _gate = front.session_gate();
     // Nothing of it goes on running: each process the runner holds for it is ended.
     let live: Vec<String> = front.live_runs()?.into_iter().filter(|(of, _)| of == id).map(|(_, run)| run.id).collect();
     if let Some(runner) = front.runner() {
         for run in &live {
             runner.end(id, run, provost_model::RunHow::Halted);
         }
+        // Idle terminals have no live Run. Revoke them before the Product
+        // id and its working directory can be used by a new Product.
+        runner.close_product_sessions(id)?;
     }
     // The work branch Provost made when it brought the Product in is taken off the remote again where it
     // still names the commit it was made at: it holds nothing of anyone's. One that has moved holds work, and stays.

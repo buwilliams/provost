@@ -9,6 +9,9 @@ publish.workspace = true
 
 [dependencies]
 base64 = { workspace = true }
+tungstenite = { workspace = true }
+portable-pty = { workspace = true }
+uuid = { workspace = true }
 chrono = { workspace = true }
 provost-front = { workspace = true }
 serde_json = { workspace = true }

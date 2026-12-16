@@ -35,6 +35,7 @@ pub struct Crumb {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Frame {
+    pub sessions: bool,
     /// This Provost's own name.
     pub provost: String,
     /// The zone every time is shown in.
@@ -495,6 +496,7 @@ pub enum At {
 /// The frame where no one Product is in view: the page of all his Products.
 pub fn frame_of_all(front: &Front) -> Frame {
     Frame {
+        sessions: true,
         provost: front.provost().to_owned(),
         zone: front.days().name().to_owned(),
         now_ms: front.now_ms(),
@@ -1091,6 +1093,7 @@ impl Seen {
 
     pub fn frame(&self, at: &At) -> Frame {
         Frame {
+            sessions: true,
             provost: self.provost.clone(),
             zone: self.days.name().to_owned(),
             now_ms: self.now_ms,

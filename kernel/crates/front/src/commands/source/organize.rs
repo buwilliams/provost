@@ -486,7 +486,7 @@ pub(super) fn organize(
     for id in selection(call)? {
         library::read_saved(front, &id)?;
     }
-    let batch = organize_with(front, call, writes, &front.installation_agent()?)?;
+    let batch = organize_with(front, call, writes, &front.installation_agent()?, &mut |_| Ok(()))?;
     if let Some(pending) = batch.pending() {
         save(writes, key, "receipt", &json!({"creating":pending}))?;
         front.own().save_sources(writes)?;
@@ -519,6 +519,7 @@ pub(super) fn organize_with(
     call: &Call,
     writes: &mut Writes,
     agent: &crate::InstallationAgent,
+    checkpoint: &mut dyn FnMut(&str) -> Result<(), Refusal>,
 ) -> Result<Batch, Refusal> {
     let ids = selection(call)?;
     let mut previous = call.text("plan").map(|_| plan(front, call)).transpose()?;
@@ -598,7 +599,14 @@ pub(super) fn organize_with(
     for slug in &slugs {
         prompt = front.strike(slug, &prompt);
     }
-    let reply = runner.source_turn(agent, &prompt, &images)?;
+    let mut guidance = guidance.to_owned();
+    let reply = runner.organize_session(agent, &prompt, &images, product, &mut |words| {
+        if !guidance.is_empty() {
+            guidance.push('\n');
+        }
+        guidance.push_str(words);
+        checkpoint(&guidance)
+    })?;
     let mut answer = parse(&reply)?;
     if answer.plans.len() > 20 {
         return Err(Refusal::invalid("plan", "Organize fewer Products together."));
@@ -704,7 +712,7 @@ pub(super) fn organize_with(
             links: Vec::new(),
             previous: previous.as_ref().map(|p| p.id.clone()),
             superseded_by: vec![],
-            guidance: guidance.into(),
+            guidance: guidance.clone(),
             applied_at: None,
             snapshot: cat.snapshot(&proposal, focus.as_deref()),
             focus: focus.clone(),

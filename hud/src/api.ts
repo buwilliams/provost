@@ -24,7 +24,27 @@ export interface AgentShown {
   cost_about: boolean;
 }
 
+/** A conversation survives its process. One session can have many bounded Runs. */
+export interface Session {
+  id: string;
+  title: string;
+  kind: "agent" | "work" | "sources";
+  state: "running" | "waiting" | "paused" | "idle" | "ended" | "failed";
+  live: boolean;
+  product?: string;
+  line?: number;
+  thing?: string;
+  run?: string;
+  runs?: string[];
+  view_run?: string;
+  features?: string[];
+  updated_ms: Ms;
+  detail?: string;
+}
+
 export interface Frame {
+  /** The server can host native coding sessions in both HUDs. */
+  sessions?: boolean;
   provost: string;
   zone: string;
   now_ms: Ms;

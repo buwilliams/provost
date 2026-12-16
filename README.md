@@ -42,7 +42,7 @@ Both Features passed their individual checks. Did you get what you wanted? **Sha
 
 ![An example in the browser HUD showing two completed Features and a missed 60-second sharing goal](docs/readme/sharing.png)
 
-Open **Provost Agent** in Chrome or press **Tab** in the terminal to use your selected coding agent. It can inspect records, run commands and edit Provost itself from a source checkout. [How the Agent works](RUNBOOK.md#using-the-provost-agent)
+Open **Provost Agent** in Chrome or press **Ctrl+]** in the terminal. Your selected coding agent opens beneath the HUD with the current record in view. Choose **Enter session** on a live Run to join the agent doing the work. You can leave and come back without interrupting it. [How sessions and Runs work](RUNBOOK.md#using-the-provost-agent)
 
 You can inspect the evidence or tell the Provost Agent, “Show recent contacts first and try again.” Once the work and its checks pass, Provost marks the Release met. You can come back when you choose.
 
@@ -65,7 +65,7 @@ With **Subscription**, Provost waits and retries a Run automatically when your a
 
 ### Start with what you have
 
-1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. In Chrome, drop files anywhere on the page or choose **Add Sources** in the **Provost Agent** panel to write what you want or record a voice note. You can start before naming a Product.
+1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. In Chrome, drop files anywhere on the page or choose **Add Sources** on the session bar to write what you want or record a voice note. You can start before naming a Product.
 2. Provost saves files and recordings and asks the Agent to organize them automatically. For notes or links, choose **Save only** or **Organize with Agent**. Keep the tab open until your files are saved. Then you can close it while Provost works.
 3. On **Products**, the Agent looks for a matching Product. When the material describes something new, Provost creates a paused Product with the system default agent. The Agent describes the Product, identifies Outcomes and groups the Features that serve them into a first Release. Open **Uploads** from the footer or the Products breadcrumb menu to go straight to it. In the terminal, press **u** from **Sources**. Changes to existing Products wait for you to apply them.
 4. Open the Product, make any changes you want and choose **Start** when you want agents to begin work. Return to any Outcome to see how the result compares with your goal. Open **Sources** there to see where it came from or add what you learned.
@@ -76,7 +76,7 @@ Provost keeps originals locally. Agents working on a Product can read the origin
 
 ### Start directly from a brief or repository
 
-From **Products**, ask the **Provost Agent** to create a Product and describe what you want. Choose **Open Product** in the reply or saved Run. The Product is already in the list, paused with the system default agent. You can edit the spec in **Sources**.
+From **Products**, ask the **Provost Agent** to create a Product and describe what you want. Open the Product from the list or its saved Run. The Product is already in the list, paused with the system default agent. You can edit the spec in **Sources**.
 
 **Creating a Product manually can start paid work immediately.** Use a trusted machine and repository. Unattended Codex and Antigravity sessions run without approval prompts or sandboxing. Cost estimates can miss work. [Check permissions and spending limits](RUNBOOK.md#choosing-an-agent-and-model).
 

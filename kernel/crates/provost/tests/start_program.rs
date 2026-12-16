@@ -360,6 +360,62 @@ fn the_first_start_brings_up_the_daemon_the_ui_and_the_tui_with_no_password_and_
 }
 
 #[test]
+fn the_starter_asks_once_for_all_temporary_dev_servers_and_warns_if_the_agent_is_out_of_credits() {
+    use provost_front::store::{Home, Own};
+    use std::fs;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    struct Preview(std::process::Child);
+    impl Drop for Preview {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    let scratch = Scratch::new();
+    let _nothing_left = NothingLeft(&scratch);
+    let scope = {
+        let home = Home::open(&scratch.home()).unwrap();
+        Own::open(&home.own_db()).unwrap().preview_scope().unwrap()
+    };
+    let agent = scratch.path().join("agent");
+    symlink(fake_agent(), agent.with_extension("fake")).unwrap();
+    fs::write(&agent, r#"#!/bin/sh
+if [ "$1" = "--version" ]; then exec "$0.fake" "$@"; fi
+case "$(cat)" in
+  "Provost is shutting down."*) echo cleanup >> "$0.calls"; echo "out of credits" >&2; exit 1 ;;
+  *) echo unexpected >> "$0.calls"; exit 2 ;;
+esac
+"#).unwrap();
+    fs::set_permissions(&agent, fs::Permissions::from_mode(0o700)).unwrap();
+    let quit = || {
+        let mut tty = Tty::start(&scratch, &[("PROVOST_AGENT", agent.to_str().unwrap()), ("PROVOST_UPDATE", "off")]);
+        tty.waits_for(&format!("Web {}", scratch.origin()));
+        tty.send(b"q");
+        assert_eq!(tty.ends(), 0, "{}", tty.screen());
+        nothing_runs(&scratch);
+        let last = tty.screen().split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(last.contains("Provost stopped."), "{last}");
+        last
+    };
+
+    let last = quit();
+    assert!(!agent.with_extension("calls").exists(), "no temporary server needs the agent");
+    assert!(!last.contains("may still be running"), "{last}");
+
+    let servers = [(); 2].map(|_| {
+        Preview(Command::new("sleep").arg("180").env_clear().env("PROVOST_DEV_PREVIEW", &scope).spawn().unwrap())
+    });
+    let last = quit();
+    assert_eq!(fs::read_to_string(agent.with_extension("calls")).unwrap(), "cleanup\n");
+    assert!(last.contains("out of credits") && last.contains("may still be running"), "{last}");
+    for server in &servers {
+        assert!(!last.contains(&server.0.id().to_string()), "{last}");
+    }
+}
+
+#[test]
 fn a_second_start_joins_and_leaving_it_stops_nothing() {
     let scratch = Scratch::new();
     let _nothing_left = NothingLeft(&scratch);
@@ -420,6 +476,34 @@ fn two_starts_at_once_make_one_daemon_and_both_are_in() {
         assert_eq!(other.ends(), 0);
         assert!(other.screen().contains("Provost stopped."), "{}", other.screen());
     }
+    nothing_runs(&scratch);
+}
+
+#[test]
+fn leaving_an_idle_native_session_warns_about_unsent_text_without_claiming_work() {
+    let scratch = Scratch::new();
+    let _nothing_left = NothingLeft(&scratch);
+    let agent = fake_agent();
+    let mut tty = Tty::start(&scratch, &[("PROVOST_AGENT", agent.as_str())]);
+    tty.waits_for("Ctrl+] Provost Agent");
+    tty.send(b"\x1d");
+    tty.waits_for("interactive session");
+    tty.send(b"unsent question");
+    tty.waits_for("unsent question");
+    {
+        let mut joined = Joined::open(&scratch);
+        joined.ask("hello");
+        assert_eq!(joined.ask("leave"), json!({"agents":1,"idle_sessions":1}));
+    }
+    tty.send(b"\x1d");
+    tty.waits_for("Web http");
+    tty.send(b"q");
+    tty.waits_for("1 session is idle.");
+    let asked = tty.screen();
+    assert!(!asked.contains("working.") && !asked.contains("next start"), "{asked}");
+    assert!(asked.contains("Stop Provost and leave") && asked.contains("Unsent text is lost."), "{asked}");
+    tty.send(b"1");
+    assert_eq!(tty.ends(), 0, "{}", tty.screen());
     nothing_runs(&scratch);
 }
 

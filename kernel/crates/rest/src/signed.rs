@@ -54,6 +54,10 @@ pub fn router(rest: Rest) -> Router<Rest> {
             ),
         };
     }
+    router = router.route("/api/sessions", get(crate::sessions::list))
+        .route("/api/session/open", post(crate::sessions::open))
+        .route("/api/session/type", post(crate::sessions::input))
+        .route("/session/{id}/stream", get(crate::sessions::stream));
     router = router.route(crate::routes::SOURCE_FILE, get(source_file));
     router = router.route(STREAM, get(crate::stream::stream)).route(SIGN_OUT, post(sign_out));
     for page in PAGES {
@@ -85,7 +89,7 @@ fn token_of(headers: &HeaderMap) -> Option<String> {
 
 /// A page of the HUD asked for by a browser, as against a call or a file.
 fn is_page(method: &Method, path: &str) -> bool {
-    method == Method::GET && !["/api/", "/assets/"].iter().any(|under| path.starts_with(under)) && path != STREAM
+    method == Method::GET && !["/api/", "/assets/", "/session/"].iter().any(|under| path.starts_with(under)) && path != STREAM
 }
 
 /// Who is it? No credential: a page goes to the sign-in, anything else is

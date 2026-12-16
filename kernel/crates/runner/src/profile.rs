@@ -14,13 +14,14 @@ const TEXT_LIMIT: u64 = 65_536;
 // A proposal can cover 120 KB of readings, the existing work and a dozen visual previews.
 const SOURCE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
-struct Limits<'a> {
+struct Options<'a> {
     timeout: Option<Duration>,
     output: u64,
     stopping: &'a dyn Fn() -> bool,
+    preview_scope: Option<&'a str>,
 }
 
-const CHAT: Limits<'static> = Limits { timeout: None, output: TEXT_LIMIT, stopping: &|| false };
+const CHAT: Options<'static> = Options { timeout: None, output: TEXT_LIMIT, stopping: &|| false, preview_scope: None };
 
 fn default_command(tools: &Tools, billing: Billing, args: &[&str]) -> Command {
     let row = tools.default_row();
@@ -40,12 +41,20 @@ fn default_command(tools: &Tools, billing: Billing, args: &[&str]) -> Command {
 
 pub(crate) fn draft(tools: &Tools, billing: Billing, prompt: &str) -> Result<String, Refusal> {
     let dir = tempfile::tempdir().map_err(Refusal::internal)?;
-    let limits = Limits { timeout: Some(Duration::from_secs(90)), ..CHAT };
+    let limits = Options { timeout: Some(Duration::from_secs(90)), ..CHAT };
     answer(tools, billing, prompt, dir.path(), tools.default_row().profile_args(), limits)
 }
 
-pub(crate) fn chat(tools: &Tools, billing: Billing, prompt: &str, dir: &std::path::Path, stopping: &dyn Fn() -> bool) -> Result<String, Refusal> {
-    answer(tools, billing, prompt, dir, tools.default_row().chat_args(), Limits { stopping, ..CHAT })
+pub(crate) fn chat(tools: &Tools, billing: Billing, prompt: &str, dir: &std::path::Path, scope: &str, stopping: &dyn Fn() -> bool) -> Result<String, Refusal> {
+    answer(tools, billing, prompt, dir, tools.default_row().chat_args(), Options { stopping, preview_scope: Some(scope), ..CHAT })
+}
+
+/// A single request with the default agent's tools, outside all Product
+/// checkouts and without a Run token. Its reply is never shown or logged.
+pub(crate) fn cleanup(tools: &Tools, billing: Billing, prompt: &str, timeout: Duration) -> Result<(), Refusal> {
+    let dir = tempfile::tempdir().map_err(Refusal::internal)?;
+    let options = Options { timeout: Some(timeout), ..CHAT };
+    answer(tools, billing, prompt, dir.path(), tools.default_row().chat_args(), options).map(|_| ())
 }
 
 pub(crate) fn sources(tools: &Tools, billing: Billing, prompt: &str, images: &[Vec<u8>], stopping: &dyn Fn() -> bool) -> Result<String, Refusal> {
@@ -59,7 +68,7 @@ pub(crate) fn sources(tools: &Tools, billing: Billing, prompt: &str, images: &[V
     // Allow for the JSON wrapper, escaped text and, when streamed, copies of image blocks.
     // The decoded proposal has the same text limit as before.
     let output = if images.is_empty() { 8 * TEXT_LIMIT } else { 10 * 1024 * 1024 };
-    let limits = Limits { timeout: Some(SOURCE_TIMEOUT), output, stopping };
+    let limits = Options { timeout: Some(SOURCE_TIMEOUT), output, stopping, ..CHAT };
     let output = answer(tools, billing, &input, dir.path(), &args, limits)?;
     let reply = row.source_reply(output, billing)?;
     if reply.len() > TEXT_LIMIT as usize {
@@ -80,8 +89,8 @@ fn diagnostic_tail(file: &mut std::fs::File) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
-fn answer(tools: &Tools, billing: Billing, prompt: &str, dir: &std::path::Path, args: &[&str], limits: Limits<'_>) -> Result<String, Refusal> {
-    let Limits { timeout, output: limit, stopping } = limits;
+fn answer(tools: &Tools, billing: Billing, prompt: &str, dir: &std::path::Path, args: &[&str], limits: Options<'_>) -> Result<String, Refusal> {
+    let Options { timeout, output: limit, stopping, preview_scope } = limits;
     let row = tools.default_row();
     let failure = |what: &str| Refusal::new(Code::RemoteFailed, format!("{} {what}", row.tool.shown));
     let interrupted = || Refusal::new(Code::RemoteFailed, "Provost stopped before the Agent finished. Check what changed before trying again.");
@@ -94,7 +103,11 @@ fn answer(tools: &Tools, billing: Billing, prompt: &str, dir: &std::path::Path, 
     if stopping() {
         return Err(interrupted());
     }
-    let mut child = default_command(tools, billing, args)
+    let mut command = default_command(tools, billing, args);
+    if let Some(scope) = preview_scope {
+        command.env("PROVOST_PREVIEW_SCOPE", scope);
+    }
+    let mut child = command
         .current_dir(dir)
         .stdin(input)
         .stdout(output.try_clone().map_err(Refusal::internal)?)
@@ -151,7 +164,7 @@ mod tests {
     fn simulate(script: &str, prompt: &str, timeout: Duration) -> Result<String, Refusal> {
         let dir = tempfile::tempdir().unwrap();
         let tools = Tools::new(&[CLAUDE], "/bin/sh");
-        answer(&tools, Billing::Subscription, prompt, dir.path(), &["-c", script], Limits { timeout: Some(timeout), ..CHAT })
+        answer(&tools, Billing::Subscription, prompt, dir.path(), &["-c", script], Options { timeout: Some(timeout), ..CHAT })
     }
 
     #[test]
@@ -169,7 +182,7 @@ mod tests {
             assert!(refusal.message.contains(expected), "{}", refusal.message);
             assert!(refusal.message.contains("exit code 7"));
             assert!(!refusal.message.contains("private"));
-            assert!(refusal.detail.is_none());
+            assert_eq!(refusal.detail, (expected == "usage limit").then(|| serde_json::json!({"reason": "usage_limit"})));
         }
     }
 

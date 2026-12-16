@@ -323,7 +323,7 @@ export function TopBar(props: {
             not live
           </span>
         )}
-        {props.rail != null && <Fold edge={props.rail.edge} waits={props.rail.waits} />}
+        {props.rail != null && <Fold sessions={frame?.sessions} edge={props.rail.edge} waits={props.rail.waits} />}
       </span>
     </header>
   );

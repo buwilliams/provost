@@ -59,6 +59,9 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         None if whole => front.product_ids(),
         None => return Err(Refusal::invalid("product", "which Product is that run or thing in?")),
     };
+    if whole && call.caller == crate::Caller::Owner && let Some(runner) = front.runner() {
+        runner.halt_sessions(call.text("product"));
+    }
     let mut all = Halted { held: whole, ..Halted::default() };
     let mut refused = None;
     for product in products {

@@ -99,6 +99,7 @@
   /* on the frame: */
   --frame:var(--walnut-deep); --fplate:var(--walnut); --fline:var(--walnut-mid);
   --ft:var(--paper-warm); --fm:var(--kraft); --fdim:var(--wall); --fmark:var(--wood-light); --hot:var(--lamp-hot);
+  --term:var(--night); --term-ink:var(--paper); --term-cursor:var(--lamp); --term-select:var(--walnut-mid);
   /* the charts: */
   --chart-soft:var(--dart);
 }

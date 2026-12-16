@@ -62,7 +62,7 @@ pub use events::{Event, Events};
 pub use list::{command, commands, CommandKind, CommandSpec, Field, FieldType, Who, LIST_LIMIT};
 pub use path::{Call, Caller, Front, FrontError, Now, Shut, SystemNow};
 pub use refusal::{Code, Refusal};
-pub use runs::{Heard, Live, MachineLive, RunnerPort};
+pub use runs::{Heard, Live, MachineLive, RunnerPort, SessionOutput, SessionWatch};
 pub use package::AgentPackage;
 pub use commands::machines::MACHINE_ASK;
 pub use runs::{machine_state, MachineState, ENDED_AFTER_REPORT};

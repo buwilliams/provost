@@ -201,8 +201,10 @@ pub fn is_conversation_turn(run: &Run) -> bool {
 /// The run of the turn on these words: a run whose row is at them. The
 /// words name it too (`Say::turn`), a moment after the row is made; where
 /// more than one run is at the same words, the one the words name.
+/// A message steering an existing Run links to it for history only. It
+/// cannot claim or take back the changes the Run made on another request.
 fn turn_of(say: &Say, runs: &[Run]) -> Option<Id> {
-    let mut at_these = runs.iter().filter(|run| say_of_turn(run) == Some(say.id.as_str()));
+    let mut at_these = runs.iter().filter(|run| run.kind == RunKind::Conversation && say_of_turn(run) == Some(say.id.as_str()));
     let named = at_these.clone().find(|run| say.turn.as_deref() == Some(run.id.as_str()));
     named.or_else(|| at_these.next_back()).map(|run| run.id.clone())
 }
@@ -348,12 +350,14 @@ impl<'a> Talk<'a> {
         let seen = self.seen;
         let replies: Vec<&Reply> = self.replies.iter().filter(|reply| reply.say == say.id).collect();
         let turn = turn_of(say, &seen.runs);
-        let run = turn.as_ref().and_then(|id| seen.runs.iter().find(|run| run.id == *id));
+        let run = turn.as_ref().or(say.turn.as_ref()).and_then(|id| seen.runs.iter().find(|run| run.id == *id));
         let answered = replies.iter().any(|reply| reply.by == ReplyBy::Provost);
         let state = match (answered, run) {
             (true, _) => "answered",
             (false, None) => "none",
             (false, Some(run)) => match run.state {
+                // A steering message shares the Run's result without a separate reply.
+                RunState::Finished if turn.is_none() => "answered",
                 RunState::Finished | RunState::Stopped | RunState::Failed => "failed",
                 RunState::Waiting | RunState::Paused => "waiting",
                 RunState::Running => "working",
@@ -405,7 +409,7 @@ impl<'a> Talk<'a> {
             pointed: say.pointed.clone(),
             outside: say.outside,
             taken_back_ms: say.taken_back_ms,
-            turn: TurnOut { state, href: turn.as_ref().map(|run| format!("/p/{}/run/{run}", seen.rows.product.id)), run: turn },
+            turn: TurnOut { state, href: run.map(|r| format!("/p/{}/run/{}", seen.rows.product.id, r.id)), run: run.map(|r| r.id.clone()) },
             replies,
             file: self.files.get(&say.id).cloned(),
         }

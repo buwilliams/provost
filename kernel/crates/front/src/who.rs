@@ -130,6 +130,10 @@ impl Front {
     /// The same, with when he signed in where the caller is him: the age of
     /// his sign-in, which the terminal's commands and its stream check.
     pub fn caller_signed(&self, session: Option<&str>, token: Option<&str>) -> Result<(Caller, Option<Ms>), Refusal> {
+        if let Some(secret) = token.filter(|t| t.starts_with("native-")) {
+            return self.runner().and_then(|runner| runner.session_identity(secret))
+                .map(|caller| (caller, None)).ok_or_else(Refusal::not_signed_in);
+        }
         let now_ms = self.now_ms();
         let own = self.own();
         if let Some(secret) = token {

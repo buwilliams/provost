@@ -180,7 +180,12 @@ impl Job {
             let agent = front.installation_agent()?;
             self.agent = Some(agent.name.clone());
             self.update(front, State::Organizing, &mut vec![])?;
-            Some(organize::organize_with(front, &call, &mut writes, &agent)?)
+            Some(organize::organize_with(front, &call, &mut writes, &agent, &mut |guidance| {
+                // The reader can be interrupted or return an invalid answer.
+                // Preserve the owner's words for the next retry in either case.
+                self.guidance = Some(guidance.to_owned());
+                self.update(front, State::Organizing, &mut vec![])
+            })?)
         } else {
             None
         };

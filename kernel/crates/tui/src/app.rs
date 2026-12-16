@@ -4,8 +4,12 @@
 //!
 //! One screen is drawn at a time, by `menu::draw`: the page's (`Page::screen`), or one of the frame's own
 //! ("Provost Agent" and a reply, the web address, a letter's confirm, a row's cells, the address on DEV,
-//! the Leave question, sign-in). His keys are in one of two modes: a menu (a digit opens, a letter acts,
-//! Up/Down and n/p turn the page, Esc goes back one level, Tab types to Provost, q leaves), or a field where Enter sends and Esc keeps a draft.
+//! the Leave question, sign-in). A menu takes his digits and letters. In a field Enter sends and Esc
+//! keeps a draft. Ctrl+] moves between the HUD and a session. The agent has its own terminal below
+//! the HUD when both fit, and takes the whole window and its keys when they don't.
+
+mod sessions;
+use sessions::Sessions;
 
 use crate::client::{Client, Refusal, SignInTrouble, StreamEvent};
 use crate::colour::Roles;
@@ -36,6 +40,8 @@ use std::time::{Duration, Instant};
 
 /// What comes back to the loop from another thread.
 pub enum Msg {
+    Sessions(String, Result<Value, Refusal>),
+    SessionOpened { ticket: String, follow: bool, result: Result<Value, Refusal> },
     /// The answer to a page's read.
     Read { turn: u64, result: Result<Value, Refusal> },
     /// The frame read for a page that could not be read: what "not found" is drawn inside.
@@ -190,6 +196,7 @@ pub struct App {
     /// Why the line could not be opened, said until his next key.
     said: Option<String>,
     talk: Talk,
+    sessions: Sessions,
     dev: Dev,
     web: Web,
     /// What the daemon said is running, for the Leave question.
@@ -259,6 +266,7 @@ impl App {
             typing_file: false,
             said: None,
             talk: Talk::default(),
+            sessions: Sessions::default(),
             dev: Dev::default(),
             web: Web::default(),
             running: Running::default(),
@@ -355,6 +363,7 @@ impl App {
         match self.mode {
             Mode::Away { .. } => "away",
             Mode::SignIn { .. } => "sign-in",
+            Mode::In if self.sessions.focused => "session",
             Mode::In if self.typing => "typing",
             Mode::In if self.field.is_some() => "field",
             Mode::In => "menu",
@@ -489,7 +498,9 @@ impl App {
         }
         if below.address == here.address && self.shown.as_ref().is_some_and(|shown| shown.place.address == below.address) {
             // Another screen of the same page: nothing is read.
+            let moved = below.href != here.href;
             self.stack.back();
+            if moved { self.session_moved(); }
             self.failure = None;
             self.dirty = true;
             return;
@@ -513,7 +524,11 @@ impl App {
         }
         level.kept = kept;
         level.name = named.to_owned();
+        // A home Run has its own address over Products, just as a Product
+        // Run has its own page. Its session must follow the Run either way.
+        let moved = level.href != self.stack.top().href;
         self.stack.open(level);
+        if moved { self.session_moved(); }
         self.dirty = true;
     }
 
@@ -525,6 +540,7 @@ impl App {
     }
 
     fn show_sign_in(&mut self, said: Option<String>) {
+        self.sessions = Sessions::default();
         self.loading = None;
         self.again_at = None;
         self.held.clear();
@@ -630,6 +646,7 @@ impl App {
         self.out.push(crate::link::title_sequence(&self.title));
         self.shown = Some(Shown { id: self.pages_made, place, page, data, frame, path, read_at: Instant::now() });
         self.failure = None;
+        if first { self.session_moved(); }
         // "Provost Agent" follows the place in view.
         if let Some(shown) = &self.shown {
             let effects = self.talk.moved(&shown.frame, &shown.path, &shown.place);
@@ -761,6 +778,14 @@ impl App {
             self.web = Web::default();
         }
         match msg {
+            Msg::Sessions(ticket, result) => {
+                self.pending -= 1;
+                self.sessions_read(ticket, result);
+            }
+            Msg::SessionOpened { ticket, follow, result } => {
+                self.pending -= 1;
+                self.session_opened(ticket, follow, result);
+            }
             Msg::Read { turn, result } => {
                 self.pending -= 1;
                 if self.loading.as_ref().is_none_or(|loading| loading.turn != turn) {
@@ -1016,6 +1041,7 @@ impl App {
     /// What the clock alone moves: a read that is due, the kernel tried again.
     pub fn tick(&mut self) {
         let now = Instant::now();
+        self.sessions_tick(now);
         if self.again_at.is_some_and(|due| due <= now) {
             self.again();
         }
@@ -1107,6 +1133,9 @@ impl App {
             }
             return;
         }
+        if self.sessions.focused && matches!(self.mode, Mode::In) {
+            return self.session_event(&event);
+        }
         match event {
             Event::Key(key) if key.kind != KeyEventKind::Release => self.key(key, more_waiting),
             Event::Paste(text) => self.paste(&text),
@@ -1132,6 +1161,9 @@ impl App {
     }
 
     fn key(&mut self, key: KeyEvent, more_waiting: bool) {
+        if self.sessions.focused && matches!(self.mode, Mode::In) {
+            return self.session_event(&Event::Key(key));
+        }
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         if ctrl && key.code == KeyCode::Char('c') {
             return self.leave();
@@ -1192,6 +1224,9 @@ impl App {
     }
 
     fn menu_key(&mut self, key: KeyEvent) {
+        if self.session_shortcut(key) {
+            return;
+        }
         let pressed = keys::menu(key);
         if pressed != Key::Nothing {
             self.said = None;
@@ -1302,6 +1337,7 @@ impl App {
     /// The presses of the frame's own screens.
     fn frame_act(&mut self, name: &str) {
         match name {
+            _ if name.starts_with(sessions::LIST) => self.session_act(name),
             "frame:again" => {
                 self.failure = None;
                 self.again();
@@ -1447,22 +1483,26 @@ impl App {
             return screen;
         }
         match sub {
+            _ if sub.starts_with(sessions::LIST) => self.sessions.screen(sub, &self.session_place()),
             WEB => self.web_screen(),
             dev::SUB => self.dev.screen(self.under_tmux),
             SUB_LEAVE => {
+                let stop = if self.running.agents == 0 { words::LEAVE_STOP_IDLE } else { words::LEAVE_STOP };
+                let under = if self.running.idle_sessions > 0 { words::LEAVE_STOP_SESSIONS } else { words::LEAVE_STOP_UNDER };
                 let mut screen = Screen::menu(
                     words::LEAVE,
                     vec![
-                        // What the stop does to each kind of work that runs: an agent's goes on at the next
-                        // start; a session of his own is ended.
-                        Item::new(words::LEAVE_STOP)
-                            .under(words::LEAVE_STOP_UNDER)
-                            .act("frame:leave:stop"),
+                        Item::new(stop).under(under).act("frame:leave:stop"),
                         Item::new(words::LEAVE_KEEP).act("frame:leave:keep"),
                         Item::new(words::LEAVE_STAY).press(Press::back("")),
                     ],
-                )
-                .say(words::leave_counts(self.running.agents));
+                );
+                if self.running.agents > 0 {
+                    screen = screen.say(words::leave_counts(self.running.agents));
+                }
+                if self.running.idle_sessions > 0 {
+                    screen = screen.say(words::leave_sessions(self.running.idle_sessions));
+                }
                 // A newer Provost is ready: said where he is deciding whether to stop this one.
                 if let Some(version) = self.shown.as_ref().and_then(|shown| shown.frame.text("update")) {
                     screen = screen.say_bits(vec![muted(words::update_ready(version))]);
@@ -1747,7 +1787,7 @@ impl App {
                 let drawn = draw::draw(area, buf, &View { names: &names, status: None, screen: &screen, page: 0, at_end: false, foot: Some(foot), keys: words::KEYS_SIGN_IN, roles: self.roles });
                 drawn.cursor
             }
-            Mode::In => self.draw_menus(area, buf, width, field_width),
+            Mode::In => self.draw_with_sessions(area, buf, width, field_width),
         }
     }
 
@@ -1838,6 +1878,7 @@ impl App {
         } else {
             None
         };
+        let hint = self.session_hint(area);
         let keys = if self.typing {
             if self.typing_file { words::KEYS_FILE.to_owned() } else { words::KEYS_TYPING.to_owned() }
         } else if let Some((id, sends)) = self.field.as_ref().map(|open| (open.field.id.clone(), open.send.is_some())) {
@@ -1856,12 +1897,12 @@ impl App {
             // The digits are known once the screen is laid out: it is laid out once to learn them.
             let mut scratch = Buffer::empty(area);
             let level = self.stack.top();
-            self.drawn = draw::draw(area, &mut scratch, &View { names: &names, status: status.clone(), screen: &screen, page: level.page, at_end: !level.moved, foot: None, keys: "", roles: self.roles });
+            self.drawn = draw::with_agent_keys(area, &mut scratch, &View { names: &names, status: status.clone(), screen: &screen, page: level.page, at_end: !level.moved, foot: None, keys: "", roles: self.roles }, hint.as_deref());
             self.menu_keys(&screen, width)
         };
         let level = self.stack.top();
         let view = View { names: &names, status, screen: &screen, page: level.page, at_end: !level.moved, foot, keys: &keys, roles: self.roles };
-        self.drawn = draw::draw(area, buf, &view);
+        self.drawn = draw::with_agent_keys(area, buf, &view, hint.as_deref());
         self.stack.top_mut().page = self.drawn.page;
         if self.held_list.is_none() {
             self.remember_list(&screen);

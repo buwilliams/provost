@@ -18,6 +18,7 @@ mod public;
 pub mod routes;
 mod runner_calls;
 mod signed;
+mod sessions;
 mod stream;
 mod window;
 

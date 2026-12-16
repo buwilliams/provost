@@ -31,9 +31,9 @@ fn pairs(lines: &[&str]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// What a clean stop may take at most: the runs ended (the interrupt's wait and the kill's), calls in hand, the last push.
+/// Allow for ending Runs, calls in hand, one local cleanup and the last push.
 fn a_clean_stop_seconds(settings: &Settings) -> u64 {
-    5 + 2 + 5 + settings.push_seconds + 5
+    5 + 2 + 5 + provost_runner::CLEANUP_TIMEOUT.as_secs() + settings.push_seconds + 5
 }
 
 #[test]

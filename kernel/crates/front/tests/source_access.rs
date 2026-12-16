@@ -103,6 +103,10 @@ fn a_variation_inherits_the_originals_and_citations_available_when_it_started() 
         save(&w, json!({"action":"upload","product":LANTERN,"name":"Later.txt","size":3,"offset":0,"data":"YWJj"}));
     let only_here = save(&w, json!({"action":"add","product":LANTERN,"line":line,"text":"Larger type."}));
 
+    let opening = w.front.interactive_package(LANTERN, line, Some("FEA-9")).unwrap().text;
+    assert!(opening.contains(&words) && opening.contains(&direct) && opening.contains(&linked));
+    assert!(opening.contains(&only_here) && !opening.contains(&later));
+
     let run = w
         .by(&Caller::Kernel, "run start", json!({"product":LANTERN,"line":line,"kind":"coordinating","woke":"made"}))
         .unwrap();

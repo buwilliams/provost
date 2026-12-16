@@ -326,6 +326,7 @@ pub struct Front {
     /// Products in the list that could not be opened at the start, with why.
     shut: Mutex<BTreeMap<String, Shut>>,
     provost: String,
+    preview_scope: String,
     now: Arc<dyn Now>,
     days: ZoneDays,
     events: Events,
@@ -335,6 +336,7 @@ pub struct Front {
     making: Mutex<()>,
     /// Serializing a proposal revision with its approval must not stall new uploads.
     pub(crate) source_review: Mutex<()>,
+    session_gate: Mutex<()>,
     pub(crate) sourcing: Mutex<()>,
     pub(crate) uploads: crate::workers::Worker,
     pub(crate) chats: crate::workers::Worker,
@@ -368,6 +370,12 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 fn may_call(caller: &Caller, spec: &CommandSpec) -> Result<(), Refusal> {
+    // An idle terminal can initialize MCP and inspect its scoped context.
+    // Its ephemeral credential may change records only during a recorded Run.
+    if let Caller::Agent { token, run: None, .. } = caller
+        && token.starts_with("session:") && spec.kind != CommandKind::Reads {
+        return Err(Refusal::not_allowed("This session has no active Run."));
+    }
     if let Caller::Window { .. } = caller {
         // The window's few, by name: nothing is let by for being a read, or for being his.
         return match crate::window::WINDOW_MAY.contains(&spec.name) {
@@ -503,6 +511,7 @@ impl Front {
         let streams = Streams::under(&home.work());
         let mut own = Own::open(&home.own_db())?;
         let provost = own.provost_name(None)?;
+        let preview_scope = own.preview_scope()?;
         own.seed_agent_profiles(crate::tools::initial_profiles(&settings))?;
         let limits = Limits { push_ms: settings.push_seconds as Ms * 1_000, unpushed_max: settings.unpushed_max };
         let now_ms = now.now_ms();
@@ -546,6 +555,7 @@ impl Front {
             products: RwLock::new(products),
             shut: Mutex::new(shut),
             provost,
+            preview_scope,
             now,
             days,
             events: Events::default(),
@@ -553,6 +563,7 @@ impl Front {
             said: Mutex::new(said),
             making: Mutex::new(()),
             source_review: Mutex::new(()),
+            session_gate: Mutex::new(()),
             sourcing: Mutex::new(()),
             uploads: Default::default(),
             chats: Default::default(),
@@ -685,6 +696,11 @@ impl Front {
         &self.provost
     }
 
+    /// Local agents use this installation's label only on temporary DEV processes.
+    pub fn preview_scope(&self) -> &str {
+        &self.preview_scope
+    }
+
     pub fn now_ms(&self) -> Ms {
         self.now.now_ms()
     }
@@ -701,6 +717,11 @@ impl Front {
     /// What belongs to no Product: the list of Products, sign-in, tokens.
     pub fn own(&self) -> MutexGuard<'_, Own> {
         lock(&self.own)
+    }
+
+    /// Serialize opening a terminal with retirement of a Product and its private workspaces.
+    pub fn session_gate(&self) -> MutexGuard<'_, ()> {
+        lock(&self.session_gate)
     }
 
     pub fn limits(&self) -> Limits {

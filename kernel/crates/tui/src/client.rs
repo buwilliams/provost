@@ -387,7 +387,7 @@ impl Client {
 
     /// Opens a stream of server-sent events and gives each to `each` as it comes, until the stream ends, hears
     /// nothing for 20 seconds, or `each` answers false. `path` is "/stream", or a terminal's
-    /// "/terminal/<run>/stream?product=<id>". Answers how it ended: a refusal where the kernel refused it or
+    /// "/session/<id>/stream". Answers how it ended: a refusal where the kernel refused it or
     /// could not be reached, nothing where the stream was open and then ended.
     ///
     /// The mark a browser puts on a call from Provost's own pages is sent with it: the kernel's door for a

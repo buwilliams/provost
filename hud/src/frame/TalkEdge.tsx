@@ -185,7 +185,7 @@ export interface Waits {
  * The one toggle of "Provost Agent", in the top bar. Folded, the rail
  * takes no room at all; this brings it back, and says what has arrived in the meantime. A reply does not open it.
  */
-export function Fold(props: { edge: Edge; waits: Waits }) {
+export function Fold(props: { sessions?: boolean; edge: Edge; waits: Waits }) {
   const edge = props.edge;
   const waits = edge.folded ? waitingWords(props.waits.fresh, props.waits.answering) : null;
   const fresh = waits !== null && props.waits.fresh > 0;
@@ -195,12 +195,12 @@ export function Fold(props: { edge: Edge; waits: Waits }) {
         class={"t-fold" + (edge.folded ? "" : " on") + (fresh ? " new" : "")}
         type="button"
         aria-expanded={!edge.folded}
-        aria-controls="talk"
+        aria-controls={props.sessions ? "sessionDock" : "talk"}
         aria-label={edge.folded ? "Show the Provost Agent" + (waits !== null ? ", " + waits : "") : "Hide the Provost Agent"}
         title={edge.folded ? "Open the Provost Agent. Your words and the conversation are as you left them." : "Fold the Provost Agent away; the page takes the room. One press brings it back."}
         onClick={() => edge.fold(!edge.folded)}
       >
-        <b class="sr">Provost Agent</b><svg viewBox="0 0 20 18" width="18" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="18" height="16" rx="3"/><path d="M12 1v16M5 6l3 3-3 3"/></svg>
+        <b class="sr">Provost Agent</b><svg viewBox="0 0 20 18" width="18" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="18" height="16" rx="3"/><path d={props.sessions ? "M1 12h18M7 5l3 3 3-3" : "M12 1v16M5 6l3 3-3 3"}/></svg>
         {waits !== null && <span class="t-waits">{waits}</span>}
         <i aria-hidden="true" />
       </button>

@@ -278,6 +278,10 @@ fn capped(mut lines: Vec<Vec<Bit>>, most: usize, width: u16) -> Vec<Vec<Bit>> {
 
 /// Draws the screen in `area`. Under the floor nothing of it is drawn: the frame says its one sentence.
 pub fn draw(area: Rect, buf: &mut Buffer, view: &View) -> Drawn {
+    with_agent_keys(area, buf, view, None)
+}
+
+pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>) -> Drawn {
     let roles = view.roles;
     let width = area.width.min(WIDEST);
     let height = usize::from(area.height);
@@ -319,6 +323,9 @@ pub fn draw(area: Rect, buf: &mut Buffer, view: &View) -> Drawn {
         }
     } else if screen.acts.iter().any(|act| act.summary.is_none()) {
         foot.push(acts_line(&screen.acts, width, roles));
+    }
+    if let Some(agent_keys) = agent_keys {
+        foot.push(Line::plain(agent_keys, roles.quiet()).cut(width));
     }
     let mut fixed = top.len() + foot.len() + 1;
 

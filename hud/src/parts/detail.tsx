@@ -94,7 +94,7 @@ export function Told(props: { package: AgentPackage | null; started: boolean; zo
         ))}
         {of.words.map((word) => (
           <li key={word.id}>
-            <span class="q">Your words that stand, {word.id}:</span> {word.text}
+            <span class="q">{word.id.startsWith("SAY-") ? "Your message" : "Your words that stand"}, {word.id}:</span> {word.text}
           </li>
         ))}
       </ul>

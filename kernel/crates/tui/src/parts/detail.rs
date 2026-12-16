@@ -149,7 +149,8 @@ pub fn told(package: &Value, started: bool, zone: &str) -> Screen {
         lines.push(vec![t(format!("· {} ", doc.s("name"))), muted(format!("revision {} · {} · {} bytes", doc.i("revision"), if doc.b("whole") { "whole" } else { "named only" }, doc.i("bytes")))]);
     }
     for word in of.list("words") {
-        lines.push(vec![muted(format!("· Your words that stand, {}: ", word.s("id"))), t(word.s("text"))]);
+        let label = if word.s("id").starts_with("SAY-") { "Your message" } else { "Your words that stand" };
+        lines.push(vec![muted(format!("· {label}, {}: ", word.s("id"))), t(word.s("text"))]);
     }
     for (name, text) in package_parts(package.s("text")) {
         if let Some(name) = name {

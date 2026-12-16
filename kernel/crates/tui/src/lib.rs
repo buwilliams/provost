@@ -8,8 +8,9 @@
 //! Every screen is a numbered menu read top to bottom (`menu/`): where he is, one status line, what the
 //! screen says, then numbered items in pages of nine, a line of lettered acts and the keys. One press of a
 //! digit opens an item; Esc goes back exactly one level; Tab opens the line to type to Provost; Enter sends
-//! what a field holds. No ground is painted and nothing is reversed: the few colours (`colour`) are quiet
-//! ones for the mode the terminal is in, dark or light.
+//! what a field holds. Ctrl+] switches to the coding agent and back, / opens Sessions. The HUD keeps
+//! the terminal's background and uses a few quiet colours (`colour`) for its dark or light mode. Inside
+//! a session the agent draws in its own colours.
 //!
 //! In this crate's comments "the HUD" alone, and every `hud/src/…` path, names the form in a browser: it is
 //! where each word and each rule here is taken from.

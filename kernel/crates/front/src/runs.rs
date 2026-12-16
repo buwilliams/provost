@@ -36,6 +36,19 @@ use std::sync::Arc;
 
 // ---- the seam ----
 
+#[derive(Clone)]
+pub enum SessionOutput {
+    Bytes(Arc<[u8]>),
+    End(String),
+}
+
+pub struct SessionWatch {
+    pub screen: Vec<u8>,
+    pub cols: u16,
+    pub rows: u16,
+    pub out: tokio::sync::broadcast::Receiver<SessionOutput>,
+}
+
 /// What the runner tells of a run it holds, at this moment.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Live {
@@ -70,6 +83,35 @@ pub struct Heard {
 /// on the calling thread. `changed`, `own_changed`, `wake` and `end` only
 /// leave word; the runner's own task does the work.
 pub trait RunnerPort: Send + Sync {
+    /// Native terminal I/O is ephemeral. It must never enter command logs,
+    /// offline queues or the Product record. Only submitted prompts are kept.
+    fn sessions(&self) -> Result<Value, Refusal> { Ok(json!({"sessions":[]})) }
+    fn open_session(self: Arc<Self>, _request: Value, _key: String) -> Result<Value, Refusal> {
+        Err(Refusal::not_found("Agent sessions"))
+    }
+    fn session_input(&self, _request: Value, _key: String) -> Result<Value, Refusal> {
+        Err(Refusal::not_found("Agent session"))
+    }
+    fn session_watch(&self, _id: &str) -> Result<SessionWatch, Refusal> {
+        Err(Refusal::not_found("Agent session"))
+    }
+    fn session_identity(&self, _secret: &str) -> Option<Caller> { None }
+    fn halt_sessions(&self, _product: Option<&str>) {}
+    fn close_product_sessions(&self, product: &str) -> Result<(), Refusal> {
+        self.halt_sessions(Some(product));
+        Ok(())
+    }
+    fn organize_session(
+        &self,
+        agent: &crate::InstallationAgent,
+        prompt: &str,
+        images: &[Vec<u8>],
+        _product: Option<&str>,
+        _submitted: &mut dyn FnMut(&str) -> Result<(), Refusal>,
+    ) -> Result<String, Refusal> {
+        self.source_turn(agent, prompt, images)
+    }
+
     /// An entry was written: rows changed, look now.
     fn changed(&self, product: &str, line: u32, command: &str, things: &[String]);
 
@@ -2125,5 +2167,65 @@ mod tests {
         costs.push(cost("COST-5", CostSource::Estimate, 12 * DAY - 1, 7));
         let same = Room::of(&costs, &[], None, Some(&limit), 12 * DAY + 120_000);
         assert_eq!(same.stretch.map(|stretch| (stretch.spent_since_cents, stretch.room_cents)), Some((8, 292)));
+    }
+}
+
+/// A submitted native turn already has a process. Reserve it in the same
+/// change as the owner's words so neither the queue nor restart dispatches
+/// a second agent to answer them.
+pub const INTERACTIVE: &str = "interactive session";
+
+impl Front {
+    pub fn session_prompt(
+        &self,
+        product: &str,
+        line: u32,
+        about: Option<&str>,
+        view_run: Option<&str>,
+        text: &str,
+        current: Option<&str>,
+    ) -> Result<Run, Refusal> {
+        let input = serde_json::from_value(json!({"text":text,"about":about,"view_run":view_run})).map_err(Refusal::internal)?;
+        let answer = self.kernel_change(product, line, &TURN_MADE, self.own_key(), |draft| {
+            let mut words = crate::words::keep(draft, input, provost_model::SayFrom::Hud)?;
+            let run = if let Some(id) = current {
+                let run = find_run(draft, id)?;
+                if run.ended() || run.line != line {
+                    return Err(Refusal::stale("This Run has ended.", json!(id)));
+                }
+                run
+            } else {
+                let at = Some(ThingRef { kind: kind::SAY.into(), id: words.id.clone() });
+                make_run(
+                    draft,
+                    NewRun {
+                        kind: RunKind::Conversation,
+                        task: None,
+                        at,
+                        role: Some(INTERACTIVE.into()),
+                        woke: None,
+                        docs: vec![],
+                    },
+                )?
+            };
+            words.turn = Some(run.id.clone());
+            draft.put(kind::SAY, &words.id, &words)?;
+            shown(&run)
+        })?;
+        run_of(answer)
+    }
+
+    pub fn session_reply(&self, product: &str, id: &str, message: &str) -> Result<(), Refusal> {
+        let run = self.run(product, id)?;
+        if run.ended() || self.turn_left(product, &run)?.replied {
+            return Ok(());
+        }
+        let text = message.chars().take(20_000).collect::<String>();
+        let input = serde_json::from_value(json!({"text":text})).map_err(Refusal::internal)?;
+        self.kernel_change(product, run.line, &TURN_MADE, self.own_key(), |draft| {
+            let reply = crate::words::reply(draft, Some(id), input)?;
+            Ok(json!({"kind":kind::REPLY,"id":reply.id}))
+        })?;
+        Ok(())
     }
 }

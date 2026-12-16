@@ -12,6 +12,7 @@
 //! the runner's own state; and the loop never calls the front door while it
 //! holds that state.
 
+pub(crate) mod sessions;
 use crate::adaptor::{Adaptor, Launch, Tools};
 use crate::stream::{Reading, ToolEnd};
 use crate::far::Far;
@@ -234,6 +235,7 @@ fn paid_by_of(row: &Adaptor, default: bool, place: PaidBy, env: &dyn Fn(&str) ->
 pub(crate) type Wake = (String, u32, String, Ms);
 
 pub struct Runner {
+    sessions: sessions::Sessions,
     pub(crate) front: Arc<Front>,
     /// The rows of the agent tools a run may be started on, the kernel's default first, with its command.
     pub(crate) tools: Tools,
@@ -265,7 +267,7 @@ impl Runner {
     pub fn new(front: Arc<Front>, rows: &[Adaptor], program: &str, tuning: Tuning, say: fn(&str)) -> Arc<Runner> {
         let far = Far::new(front.now_ms());
         front.strike_for_place(crate::host::held(rows, &|name| std::env::var(name).ok()));
-        Arc::new(Runner { front, tools: Tools::new(rows, program), tuning, far, state: Mutex::new(State::default()), installation_turns: RwLock::new(()), poke: Condvar::new(), said: Mutex::new(HashMap::new()), say, keys: AtomicU64::new(since_1970_nanos()) })
+        Arc::new(Runner { sessions: sessions::Sessions::default(), front, tools: Tools::new(rows, program), tuning, far, state: Mutex::new(State::default()), installation_turns: RwLock::new(()), poke: Condvar::new(), said: Mutex::new(HashMap::new()), say, keys: AtomicU64::new(since_1970_nanos()) })
     }
 
     /// A profile change takes effect on the next request. Keep the original
@@ -405,6 +407,7 @@ impl Runner {
         // the last tick, with at most one heartbeat interval of uncertainty.
         let heartbeat = self.front.home().work().join("runner-heartbeat");
         let previous = std::fs::read_to_string(&heartbeat).ok().and_then(|s| s.parse().ok());
+        self.sessions.recover(&self.front);
         restart::recover(self, previous);
         let mut beat = None;
         let mut last_ms = self.front.now_ms();
@@ -413,6 +416,7 @@ impl Runner {
             if self.state().stopping {
                 let active: Vec<_> = self.state().held.keys().cloned().collect();
                 self.end_all();
+                self.sessions.shutdown();
                 let _ = std::fs::remove_file(&heartbeat);
                 for (product, run) in active {
                     if let Err(error) = self.front.run_interruption(&product, &run, None) {
@@ -486,6 +490,14 @@ impl Runner {
         self.poke.notify_all();
     }
 
+    /// Ask the default agent once, after the other agents have exited.
+    pub fn cleanup_previews(&self) -> Result<(), &'static str> {
+        cleanup_previews(self.front.preview_scope(), |prompt| {
+            let tools = self.installation_tools(&self.front.installation_agent()?)?;
+            crate::profile::cleanup(&tools, self.front.settings().billing, prompt, crate::CLEANUP_TIMEOUT)
+        })
+    }
+
     fn read_machine(&self) {
         let work = self.front.home().work();
         let unpushed: i64 = copies::all(&work).iter().filter_map(|copy| copies::unpushed(copy)).sum();
@@ -523,7 +535,7 @@ impl Runner {
         };
         let limited = Self::limited(&live, now_ms);
         let mut waiting: Vec<(String, Run)> =
-            live.into_iter().filter(|(_, run)| run.machine.is_none() && run.state == RunState::Waiting).collect();
+            live.into_iter().filter(|(_, run)| run.machine.is_none() && run.state == RunState::Waiting && !sessions::interactive(run)).collect();
         waiting.sort_by_key(|(product, run)| (run.made_ms, id_number(&run.id), product.clone()));
         let per_minute = self.front.settings().starts_per_minute as usize;
         for (product, run) in waiting {
@@ -703,6 +715,7 @@ impl Runner {
     /// its helper, only where that variable is set (a host given one).
     pub(crate) fn environment(&self, product: &str, run: &Run, token: &str, folder: &Path) -> Vec<(String, String)> {
         let mut environment = environment_of(&self.front.settings().origin, &self.tuning.path_first, product, run, token, folder);
+        environment.push(("PROVOST_PREVIEW_SCOPE".to_owned(), self.front.preview_scope().to_owned()));
         environment.extend(crate::host::given(&|name| std::env::var(name).ok()));
         environment
     }
@@ -844,12 +857,24 @@ impl Runner {
         // itself stops at: it says what it cost only when it ends (item 196).
         let cap_cents = front.room_left(product, id).unwrap_or(None);
         let origin = front.settings().origin.clone();
-        let launch = Launch { model: model.as_deref(), session: &run.session, tool_session: run.tool_session.as_deref().filter(|_| resume), mcp_file: &mcp_file, origin: &origin, dir: &dir, cap_cents };
+        let launch = Launch { model: model.as_deref(), session: &run.session, tool_session: run.tool_session.as_deref().or_else(|| (!row.numbers_itself).then_some(run.session.as_str())).filter(|_| resume), mcp_file: &mcp_file, origin: &origin, dir: &dir, cap_cents };
         // What the tool must find in its folder, where its row has such a file: there until the session has ended.
         let copy_file = match row.write_copy_file(&dir, &origin, &token) {
             Ok(written) => written,
             Err(error) => return Gone::WouldNotStart(format!("{}'s file in its working copy could not be written: {error}", row.tool.shown)),
         };
+        // A hard cap requiring print-mode enforcement, a queued one-shot
+        // chat and a custom headless command keep their existing protocol.
+        let fake = front.settings().stand_in && Path::new(&program).ends_with("fake-agent.sh");
+        let terminal = cap_cents.is_none() && !front.settings().stand_in
+            && Path::new(&program).file_name().is_some_and(|name| name == row.tool.program)
+            && crate::adaptor::native::supports_background(row.tool.name, &dir);
+        if run.kind != RunKind::Conversation && (fake || terminal) {
+            let result = self.run_terminal(key, run, &row, &program, &launch, &package.text, environment, fake);
+            drop(copy_file);
+            self.close_copy(product, run);
+            return result;
+        }
         let mut command = Command::new(&program);
         for name in kernels_own() {
             command.env_remove(name);
@@ -1207,7 +1232,7 @@ impl Runner {
                     state.went_on.insert(key.clone(), why);
                 }
             }
-            let began = self.front.stream_seq(product, id).is_ok_and(|seq| seq > 0);
+            let began = run.tool_session.is_some() || self.front.stream_seq(product, id).is_ok_and(|seq| seq > 0);
             // It is heard from now: the time it stood stopped is not its silence.
             self.front.heard_now(product, id);
             self.launch(product, &run, began, true);
@@ -1558,26 +1583,27 @@ pub(crate) fn end_group(pgid: i32, signal: Signal) {
 /// Linux reads `/proc`; macOS has none and asks `ps` (below).
 pub(crate) fn carrying(run: &str, session: &str) -> Vec<i32> {
     let (run, session) = (format!("PROVOST_RUN={run}"), format!("PROVOST_SESSION={session}"));
+    carrying_all(&[&run, &session])
+}
+
+fn carrying_all(labels: &[&str]) -> Vec<i32> {
+    assert!(!labels.is_empty());
     #[cfg(not(target_os = "macos"))]
-    return carrying_in_proc(&run, &session);
+    return carrying_in_proc(labels);
     #[cfg(target_os = "macos")]
-    return carrying_by_ps(PS, &run, &session);
+    return carrying_by_ps(PS, labels);
 }
 
 /// The Linux form: each process's `/proc/<pid>/environ`.
 #[cfg(not(target_os = "macos"))]
-fn carrying_in_proc(run: &str, session: &str) -> Vec<i32> {
+fn carrying_in_proc(labels: &[&str]) -> Vec<i32> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
         let Some(pid) = entry.file_name().to_str().and_then(|name| name.parse::<i32>().ok()) else { continue };
         // Another user's process cannot be read, and is not ours.
         let Ok(environ) = std::fs::read(entry.path().join("environ")) else { continue };
-        let mut has = (false, false);
-        for variable in environ.split(|byte| *byte == 0) {
-            has.0 |= variable == run.as_bytes();
-            has.1 |= variable == session.as_bytes();
-        }
-        if has == (true, true) {
+        let variables = environ.split(|byte| *byte == 0);
+        if labels.iter().all(|label| variables.clone().any(|var| var == label.as_bytes())) {
             found.push(pid);
         }
     }
@@ -1599,29 +1625,24 @@ const PS: &str = "/bin/ps";
 /// test below holds it to what `/proc` says); that macOS's `ps` writes the
 /// same is to be shown by the suite on a Mac runner.
 #[cfg(any(target_os = "macos", test))]
-fn carrying_by_ps(ps: &str, run: &str, session: &str) -> Vec<i32> {
+fn carrying_by_ps(ps: &str, labels: &[&str]) -> Vec<i32> {
     match Command::new(ps).args(["axeww", "-o", "pid=", "-o", "command="]).stdin(Stdio::null()).stderr(Stdio::null()).output() {
-        Ok(output) => carrying_among(&String::from_utf8_lossy(&output.stdout), run, session),
+        Ok(output) => carrying_among(&String::from_utf8_lossy(&output.stdout), labels),
         Err(_) => Vec::new(),
     }
 }
 
 /// The processes of a `ps` listing (a number, then the command line and the
-/// environment, parted by spaces) that carry both words whole. `ps` does not
+/// environment, parted by spaces) that carry the requested words whole. `ps` does not
 /// say where the command line ends and the environment begins, so a process
 /// that names both words as arguments counts too: it is of the run all the same.
 #[cfg(any(target_os = "macos", test))]
-fn carrying_among(listing: &str, run: &str, session: &str) -> Vec<i32> {
+fn carrying_among(listing: &str, labels: &[&str]) -> Vec<i32> {
     let mut found = Vec::new();
     for line in listing.lines() {
         let mut words = line.split_whitespace();
         let Some(pid) = words.next().and_then(|pid| pid.parse::<i32>().ok()) else { continue };
-        let mut has = (false, false);
-        for word in words {
-            has.0 |= word == run;
-            has.1 |= word == session;
-        }
-        if has == (true, true) {
+        if labels.iter().all(|label| words.clone().any(|word| word == *label)) {
             found.push(pid);
         }
     }
@@ -1634,7 +1655,64 @@ pub(crate) fn end_carrying(run: &str, session: &str, signal: Signal) {
     }
 }
 
+/// Only agents know which processes are disposable. An address alone
+/// could belong to an unrelated service or have changed hands.
+fn cleanup_previews(scope: &str, ask: impl FnOnce(&str) -> Result<(), Refusal>) -> Result<(), &'static str> {
+    const INCOMPLETE: &str = "Cleanup was incomplete. Some local DEV processes may still be running.";
+    let label = format!("PROVOST_DEV_PREVIEW={scope}");
+    let candidates = carrying_all(&[&label]);
+    if candidates.is_empty() {
+        return Ok(());
+    }
+    let prompt = format!(
+        "Provost is shutting down. Clean up its temporary local DEV preview processes. Candidate PIDs: {candidates:?}. \
+         Before stopping each, verify its current environment contains the exact entry {label}. \
+         Check only that entry without printing the environment. Leave anything uncertain alone. \
+         Stop only these marked processes, verify they exited and finish. Leave files, deployments and other services alone."
+    );
+    if let Err(error) = ask(&prompt) {
+        return Err(match error.detail.as_ref().and_then(|v| v["reason"].as_str()) {
+            Some("out_of_credits") => "The agent is out of credits. Some local DEV processes may still be running.",
+            Some("usage_limit") => "The agent reached its usage limit. Some local DEV processes may still be running.",
+            _ => INCOMPLETE,
+        });
+    }
+    if carrying_all(&[&label]).is_empty() { Ok(()) } else { Err(INCOMPLETE) }
+}
+
 impl RunnerPort for Runner {
+    fn sessions(&self) -> Result<serde_json::Value, Refusal> {
+        self.sessions.list(&self.front)
+    }
+    fn open_session(self: Arc<Self>, request: serde_json::Value, key: String) -> Result<serde_json::Value, Refusal> {
+        self.open_terminal(request, key)
+    }
+    fn session_input(&self, request: serde_json::Value, key: String) -> Result<serde_json::Value, Refusal> {
+        self.sessions.input(request, key)
+    }
+    fn session_watch(&self, id: &str) -> Result<provost_front::SessionWatch, Refusal> {
+        self.sessions.watch(id)
+    }
+    fn session_identity(&self, secret: &str) -> Option<Caller> {
+        self.sessions.identity(secret)
+    }
+    fn halt_sessions(&self, product: Option<&str>) {
+        self.sessions.halt(product);
+    }
+    fn close_product_sessions(&self, product: &str) -> Result<(), Refusal> {
+        self.sessions.close_product(product)
+    }
+    fn organize_session(
+        &self,
+        agent: &provost_front::InstallationAgent,
+        prompt: &str,
+        images: &[Vec<u8>],
+        product: Option<&str>,
+        submitted: &mut dyn FnMut(&str) -> Result<(), Refusal>,
+    ) -> Result<String, Refusal> {
+        self.organize_native(agent, prompt, images, product, submitted)
+    }
+
     fn changed(&self, product: &str, line: u32, command: &str, things: &[String]) {
         // The runner's own entries tell it nothing new.
         if matches!(command, "run started" | "run ended" | "wake done") {
@@ -1686,6 +1764,7 @@ impl RunnerPort for Runner {
     }
 
     fn end(&self, product: &str, run: &str, how: RunHow) {
+        self.sessions.end_run(product,run);
         let mut state = self.state();
         let key = (product.to_owned(), run.to_owned());
         state.waits.remove(&key);
@@ -1757,7 +1836,7 @@ impl RunnerPort for Runner {
         let stopping = || self.front.home_worker_stopping() || self.state().stopping;
         let dir = talk::workspace(self.front.home().work().join("agent")).map_err(Refusal::internal)?;
         let tools = self.installation_tools(agent)?;
-        crate::profile::chat(&tools, self.front.settings().billing, prompt, &dir, &stopping).map_err(|error| {
+        crate::profile::chat(&tools, self.front.settings().billing, prompt, &dir, self.front.preview_scope(), &stopping).map_err(|error| {
             // Only the adaptor's controlled messages may be kept in local Run history.
             // Lower-level IO errors and raw process output never get this marker.
             if error.code == Code::RemoteFailed {
@@ -1803,6 +1882,37 @@ impl RunnerPort for Runner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_agent_cleans_only_its_homes_marked_previews_and_a_false_success_is_caught() {
+        struct Process(std::process::Child);
+        impl Drop for Process {
+            fn drop(&mut self) {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
+        let spawn = |name: &str, value: &str| {
+            Process(Command::new("sleep").arg("60").env_clear().env(name, value).spawn().unwrap())
+        };
+        let scope = format!("test-{}", since_1970_nanos());
+        let mut preview = spawn("PROVOST_DEV_PREVIEW", &scope);
+        let mut unrelated = spawn("PROVOST_PREVIEW_SCOPE", &scope);
+        let mut elsewhere = spawn("PROVOST_DEV_PREVIEW", &format!("{scope}-other"));
+        let warning = cleanup_previews(&scope, |_| Ok(())).unwrap_err();
+        assert!(warning.contains("may still be running") && !warning.contains("credits"));
+        assert!(preview.0.try_wait().unwrap().is_none());
+        cleanup_previews(&scope, |prompt| {
+            assert!(prompt.contains(&format!("PROVOST_DEV_PREVIEW={scope}")));
+            assert!(prompt.contains(&format!("Candidate PIDs: [{}]", preview.0.id())));
+            preview.0.kill().unwrap();
+            preview.0.wait().unwrap();
+            Ok(())
+        }).unwrap();
+        cleanup_previews(&scope, |_| panic!("nothing to clean up")).unwrap();
+        assert!(unrelated.0.try_wait().unwrap().is_none());
+        assert!(elsewhere.0.try_wait().unwrap().is_none());
+    }
 
     #[test]
     fn stopping_sources_ends_the_agent_and_its_child_and_prevents_another_start() {
@@ -1859,8 +1969,8 @@ mod tests {
     #[test]
     fn a_ps_listing_is_read_for_the_processes_that_carry_both_words() {
         let listing = "    1 /sbin/launchd\n  412 sleep 3600 HOME=/Users/someone PROVOST_RUN=RUN-7 PROVOST_SESSION=abc TERM=dumb\n  413 sleep 3600 PROVOST_RUN=RUN-70 PROVOST_SESSION=abc\n  414 PROVOST_SESSION=abc PROVOST_RUN=RUN-7 sh -c wait\n  415 (sleep)\nnot a number PROVOST_RUN=RUN-7 PROVOST_SESSION=abc\n  416 sh PROVOST_RUN=RUN-7\n";
-        assert_eq!(carrying_among(listing, "PROVOST_RUN=RUN-7", "PROVOST_SESSION=abc"), [412, 414]);
-        assert_eq!(carrying_among("", "PROVOST_RUN=RUN-7", "PROVOST_SESSION=abc"), Vec::<i32>::new());
+        assert_eq!(carrying_among(listing, &["PROVOST_RUN=RUN-7", "PROVOST_SESSION=abc"]), [412, 414]);
+        assert_eq!(carrying_among("", &["PROVOST_RUN=RUN-7", "PROVOST_SESSION=abc"]), Vec::<i32>::new());
     }
 
     /// The `ps` form finds a real process of this machine, and on Linux it
@@ -1873,17 +1983,17 @@ mod tests {
         let (run, session) = (format!("PROVOST_RUN=RUN-{mark}"), format!("PROVOST_SESSION=made-up-{mark}"));
         let mut child = Command::new("sleep").arg("60").env("PROVOST_RUN", format!("RUN-{mark}")).env("PROVOST_SESSION", format!("made-up-{mark}")).stdin(Stdio::null()).spawn().unwrap();
         let pid = child.id() as i32;
-        let by_ps = carrying_by_ps(ps, &run, &session);
+        let by_ps = carrying_by_ps(ps, &[&run, &session]);
         #[cfg(not(target_os = "macos"))]
-        let in_proc = carrying_in_proc(&run, &session);
-        let other = carrying_by_ps(ps, &run, "PROVOST_SESSION=another");
+        let in_proc = carrying_in_proc(&[&run, &session]);
+        let other = carrying_by_ps(ps, &[&run, "PROVOST_SESSION=another"]);
         child.kill().unwrap();
         child.wait().unwrap();
         assert_eq!(by_ps, [pid]);
         #[cfg(not(target_os = "macos"))]
         assert_eq!(in_proc, [pid]);
         assert_eq!(other, Vec::<i32>::new());
-        assert_eq!(carrying_by_ps(ps, &run, &session), Vec::<i32>::new(), "gone once it has ended");
-        assert_eq!(carrying_by_ps("/no/such/ps", &run, &session), Vec::<i32>::new());
+        assert_eq!(carrying_by_ps(ps, &[&run, &session]), Vec::<i32>::new(), "gone once it has ended");
+        assert_eq!(carrying_by_ps("/no/such/ps", &[&run, &session]), Vec::<i32>::new());
     }
 }

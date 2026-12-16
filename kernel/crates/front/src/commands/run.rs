@@ -145,8 +145,17 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         };
         let package = match (&found.package_of, front.streams.package(product, id)?) {
             (Some(of), Some(text)) => {
-                let stand = words_that_stand(&seen, &[]);
-                let words = of.words.iter().map(|id| Word { id: id.clone(), text: stand.iter().find(|word| word.id == *id).map(|word| word.text.clone()).unwrap_or_default() }).collect();
+                let scopes: Vec<_> = seen.rows.stands.iter().filter(|row| of.words.contains(&row.id)).map(|row| row.thing.clone()).collect();
+                let stand = words_that_stand(&seen, &scopes);
+                let mut words = Vec::with_capacity(of.words.len());
+                for id in &of.words {
+                    let value = if provost_model::kind_of_id(id) == Some(kind::SAY) {
+                        store.record().copy().thing::<Say>(kind::SAY, id, found.line)?.map(|row| row.value.text)
+                    } else {
+                        stand.iter().find(|word| word.id == *id).map(|word| word.text.clone())
+                    };
+                    words.push(Word { id: id.clone(), text: front.strike(product, value.as_deref().unwrap_or_default()) });
+                }
                 Some(PackageSent { sent_ms: of.sent_ms, bytes: text.len() as u64, text, made_of: MadeOf { task: of.task.clone(), docs: of.docs.clone(), words, on_dev: of.on_dev } })
             }
             _ => None,

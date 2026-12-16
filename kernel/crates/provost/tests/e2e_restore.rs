@@ -140,7 +140,18 @@ fn e2e_an_entry_of_a_kind_this_build_does_not_know_is_kept_and_said() {
     scratch.his_ok(&cookie, "/api/halt", json!({ "product": "almanac" }));
     let made = scratch.his_ok(&cookie, "/api/make", json!({ "kind": "feature", "product": "almanac", "name": "A day's page" }));
     let last = made["change"].as_u64().unwrap();
-    let before = scratch.read(&cookie, "/api/place?product=almanac");
+    // A page can show an earlier remote observation while refreshing.
+    // Compare the actual, current branch on each side of the restart.
+    let current = |serve: &e2e_support::Serving| {
+        let mut page = Value::Null;
+        e2e_support::wait("Almanac's current remote observation", serve, || {
+            page = scratch.read(&cookie, "/api/place?product=almanac");
+            let delivery = &page["page"]["delivery"];
+            delivery["last_seen"] == false && delivery["main_tip"].is_string()
+        });
+        page
+    };
+    let before = current(&serving);
     serving.stop();
 
     // A later build wrote one more entry: a kind of thing, a caller and a field this build has never heard of.
@@ -159,7 +170,7 @@ fn e2e_an_entry_of_a_kind_this_build_does_not_know_is_kept_and_said() {
     // This build starts on it: the copy is built, the entry is kept as it is, and it is said.
     let mut serving = scratch.serve();
     serving.wait_until_said("1 entries hold a kind or a field this build does not know; they are kept");
-    let after = scratch.read(&cookie, "/api/place?product=almanac");
+    let after = current(&serving);
     assert_eq!(after["frame"]["change"], last + 1);
     assert_eq!(after["page"], before["page"], "what this build knows is as it was");
     let history = scratch.read(&cookie, "/api/history?product=almanac&limit=1");

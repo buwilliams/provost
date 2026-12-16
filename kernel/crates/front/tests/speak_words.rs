@@ -340,6 +340,47 @@ fn the_conversation_is_read_by_thing_by_ask_from_outside_and_in_pages() {
 }
 
 #[test]
+fn steering_a_running_agent_links_to_its_run_without_claiming_its_changes() {
+    let world = world();
+    lantern(&world);
+    let id = run_row(&world, LANTERN, RunKind::Coordinating, None, None);
+    let agent = start(&world, LANTERN, &id);
+    let task = id_of(&world.by(&agent, "make", json!({ "kind": "task", "name": "Check the bookshelf", "features": ["FEA-9"] })).unwrap());
+    let before: Task = world.thing(LANTERN, kind::TASK, &task).unwrap();
+    world.front.session_prompt(LANTERN, 1, Some("FEA-9"), None, CORRECTION, Some(&id)).unwrap();
+    assert_eq!(said(&world, "SAY-1")["turn"], json!({ "state": "working", "run": id, "href": format!("/p/lantern/run/{id}") }));
+
+    world.by(&agent, "turn end", json!({ "state": "waiting" })).unwrap();
+    world.front.run_ended(LANTERN, &id, RunHow::Finished, None, None).unwrap();
+    let rollback = world.owner("take back", json!({ "product": LANTERN, "say": "SAY-1" }));
+    assert_eq!(rollback.unwrap_err().code, Code::Invalid);
+    assert_eq!(world.thing::<Task>(LANTERN, kind::TASK, &task).unwrap().state, before.state);
+    assert_eq!(conversation(&world, json!({ "product": LANTERN, "thing": task }))["says"], json!([]));
+    let row = said(&world, "SAY-1");
+    assert_eq!(row["turn"]["state"], "answered");
+    assert_eq!(row["replies"], json!([]));
+}
+
+#[test]
+fn only_the_initial_prompt_can_take_back_a_conversation_change() {
+    let world = world();
+    lantern(&world);
+    let run = world.front.session_prompt(LANTERN, 1, None, None, "Make it due 2026-03-20.", None).unwrap();
+    let agent = start(&world, LANTERN, &run.id);
+    world.by(&agent, "change", json!({ "thing": "REL-2", "due": "2026-03-20" })).unwrap();
+    world.front.session_prompt(LANTERN, 1, None, None, "Keep the rest as is.", Some(&run.id)).unwrap();
+    world.front.session_reply(LANTERN, &run.id, "I changed only the due date.").unwrap();
+    world.front.run_ended(LANTERN, &run.id, RunHow::Finished, None, None).unwrap();
+
+    assert_eq!(ids(&conversation(&world, json!({ "product": LANTERN, "thing": "REL-2" }))["says"]), ["SAY-1"]);
+    assert_eq!(said(&world, "SAY-2")["turn"], json!({ "state": "answered", "run": run.id, "href": format!("/p/lantern/run/{}", run.id) }));
+    assert_eq!(world.owner("take back", json!({ "product": LANTERN, "say": "SAY-2" })).unwrap_err().code, Code::Invalid);
+    assert_eq!(said(&world, "SAY-1")["replies"][0]["can_take_back"], true);
+    world.owner("take back", json!({ "product": LANTERN, "say": "SAY-1" })).unwrap();
+    assert_eq!(world.thing::<Release>(LANTERN, kind::RELEASE, "REL-2").unwrap().due.as_deref(), Some("2026-03-30"));
+}
+
+#[test]
 fn take_it_back_puts_back_what_provost_changed_and_leaves_what_has_changed_since() {
     let world = world();
     let (agent, _) = lantern(&world);

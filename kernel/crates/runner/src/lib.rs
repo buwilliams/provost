@@ -41,3 +41,6 @@ mod wake;
 pub mod wire;
 
 pub use local::{Runner, Tuning};
+
+/// One cleanup request must fit alongside shutdown of the Runs and the final push.
+pub const CLEANUP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);

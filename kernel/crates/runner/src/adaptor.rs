@@ -62,6 +62,7 @@
 mod diagnostics;
 mod sources;
 
+pub mod native;
 use crate::antigravity::{self, read_antigravity, read_antigravity_error};
 use crate::codex::{self, read_codex, read_codex_error};
 use crate::rates;
@@ -238,9 +239,13 @@ impl Was {
     /// The folder's file as it was: put back letter for letter and counted by git again, or taken away.
     fn put_back(&self, dir: &Path, path: &str) {
         let at = dir.join(path);
-        let _gone_already = std::fs::remove_file(&at);
-        if let Some((text, permissions)) = &self.file {
-            let _put_back = std::fs::write(&at, text).and_then(|()| std::fs::set_permissions(&at, permissions.clone()));
+        let edited = path == native::AGY_HOOKS.path
+            && native::preserve_changes(&at, self.file.as_ref().and_then(|(bytes, _)| std::str::from_utf8(bytes).ok()));
+        if !edited {
+            let _gone_already = std::fs::remove_file(&at);
+            if let Some((text, permissions)) = &self.file {
+                let _put_back = std::fs::write(&at, text).and_then(|()| std::fs::set_permissions(&at, permissions.clone()));
+            }
         }
         if dir.join(".git").exists() {
             // Only a file the repository tracks was passed over; for any other this says nothing.
@@ -283,6 +288,8 @@ impl Drop for Written {
         let Some(there) = all.get_mut(&at) else { return };
         there.live.retain(|(session, _)| *session != self.session);
         match there.live.last() {
+            // Every Antigravity session uses the same environment-relative hooks.
+            Some(_) if self.path == native::AGY_HOOKS.path => {}
             // Another session is still at work in the folder: the file is its own again, never this one's.
             Some((_, text)) => {
                 let _written_or_not = write_for_owner(&at, text);
@@ -302,7 +309,7 @@ impl Drop for Written {
 /// before any session does. A file that a session of this process has out is left as it is.
 pub fn put_back_left(dir: &Path) {
     let all = out();
-    for file in TABLE.iter().filter_map(|row| row.copy_file) {
+    for file in TABLE.iter().filter_map(|row| row.copy_file).chain([native::AGY_HOOKS]) {
         if all.contains_key(&dir.join(file.path)) {
             continue;
         }
@@ -315,6 +322,8 @@ pub fn put_back_left(dir: &Path) {
             // A working copy that keeps nothing had no session cut off in it.
             Some(_) => {}
             // No working copy: the folder is Provost's own, and a file of that name in it was a session's.
+            None if file.path == native::AGY_HOOKS.path && !std::fs::read_to_string(dir.join(file.path))
+                .is_ok_and(|text| text == (file.text)("", "", None)) => {}
             None => Was { file: None, made: true }.put_back(dir, file.path),
         }
     }

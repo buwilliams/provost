@@ -40,6 +40,9 @@ use std::collections::{BTreeMap, BTreeSet};
 /// The role of the Task that puts a variation on DEV, and of the one that takes it off.
 pub const DEV_UP: &str = "dev_up";
 pub const DEV_DOWN: &str = "dev_down";
+
+/// An agent marks only a preview it creates for this Provost session.
+pub const LOCAL_PREVIEW: &str = "For a temporary local DEV server you start, pass `PROVOST_DEV_PREVIEW=\"$PROVOST_PREVIEW_SCOPE\"` in a clean environment so an agent can stop it when Provost exits. Leave shared and persistent services unmarked.";
 /// A DEV that still answers this long after he took it off is one ask.
 pub const STOP_ASK_AFTER_MS: Ms = 600_000;
 /// A Product records at most this many forms.

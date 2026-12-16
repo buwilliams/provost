@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from "preact/hooks";
 import { read, type PlaceAt } from "../api";
+import { EnterSession } from "../frame/SessionDock";
 import { secondOf, stampOf } from "../format";
 import { HomeRuns, active, runStates, type History, type HomeRun } from "../frame/HomeRuns";
 import { ProductAction, type Scope } from "../frame/HomeConversation";
@@ -64,6 +65,7 @@ function Detail({ scope, id, page, recent }: { scope: Scope; id: string; page: P
   return <>
     {!recent && failure && <p role="alert" class="err">{failure} <button class="go" onClick={() => retry(attempt + 1)}>Retry</button></p>}
     {turn ? <article>
+      {scope === "products" && <EnterSession run={id} />}
       <dl>
         <dt>Status</dt><dd><span role="status" class="badge" data-value={runStates[turn.state]}>{runStates[turn.state]}</span></dd>
         {turn.agent && <><dt>Agent</dt><dd>{turn.agent}</dd></>}

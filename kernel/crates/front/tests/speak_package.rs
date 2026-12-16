@@ -24,6 +24,70 @@ fn part<'a>(package: &'a str, heading: &str) -> &'a str {
 }
 
 #[test]
+fn opening_a_session_reads_the_selected_work_and_steering_without_creating_a_turn() {
+    let world = world();
+    lantern(&world);
+    world.owner("standing", json!({ "product": LANTERN, "text": "Never ship a red button." })).unwrap();
+    let run = run_row(&world, LANTERN, RunKind::Coordinating, None, None);
+    world.front.run_started(LANTERN, &run, provost_front::model::PaidBy::SignIn, &world.front.package_for(LANTERN, &run, false).unwrap()).unwrap();
+    let text = format!("{CORRECTION}\n\n  {}\nKeep the last line too.", "A line from the owner. ".repeat(35));
+    world.front.session_prompt(LANTERN, 1, Some("FEA-9"), None, &text, Some(&run)).unwrap();
+    world.owner("say", json!({ "product": LANTERN, "about": "FEA-1", "text": "Something about another Feature." })).unwrap();
+    world.owner("say", json!({ "product": LANTERN, "about": "FEA-9", "text": "Feedback from outside.", "outside": true })).unwrap();
+
+    let before = world.count(LANTERN);
+    let package = world.front.interactive_package(LANTERN, 1, Some("FEA-9")).unwrap();
+    let all = &package.text;
+    assert!(all.contains("feature FEA-9 (Follow a shared shelf)") && all.contains("Its Task TSK-"), "{all}");
+    assert!(all.contains("Never ship a red button.") && all.contains(&format!("{WORDS_BEGIN}\n{text}\n{WORDS_END}")), "{all}");
+    assert!(!all.contains("Something about another Feature.") && !all.contains("Feedback from outside."));
+    assert!(all.contains("Wait for the owner's request") && all.ends_with(TURN_POINTER));
+    assert!(!all.contains("provost run start") && !all.contains("provost reply"));
+    assert!(package.made_of.docs.iter().any(|doc| doc.name == "features/FEA-9.md" && doc.whole));
+    assert_eq!(package.made_of.words, ["STD-1", "SAY-1"]);
+    assert_eq!(package.made_of.bytes as usize, package.text.len());
+    assert!(!package.adds);
+    let product = world.front.interactive_package(LANTERN, 1, None).unwrap();
+    assert!(product.text.contains("Something about another Feature.") && !product.text.contains("Feedback from outside."));
+    assert!(product.made_of.docs.iter().any(|doc| doc.name == "vision.md" && doc.whole));
+    assert!(world.front.interactive_package(LANTERN, 1, Some("FEA-999")).is_err());
+    assert_eq!(world.count(LANTERN), before);
+}
+
+#[test]
+fn older_original_requests_reach_a_session_even_after_more_recent_discussion() {
+    let world = world();
+    lantern(&world);
+    let words = "Show the number of pages on each shelf.\n\nLeave the count off shared shelves.";
+    let made = world.owner("make", json!({ "product": LANTERN, "kind": "task", "words": words, "features": ["FEA-9"] })).unwrap();
+    for n in 0..21 {
+        world.owner("say", json!({ "product": LANTERN, "text": format!("Later message {n}."), "about": "FEA-9" })).unwrap();
+    }
+    for level in [&id_of(&made), "FEA-9"] {
+        let package = world.front.interactive_package(LANTERN, 1, Some(level)).unwrap();
+        assert!(package.text.contains(&format!("{WORDS_BEGIN}\n{words}\n{WORDS_END}")), "{level}");
+        assert!(!package.text.contains("Later message 0.") && package.text.contains("Later message 20."));
+        assert_eq!(package.made_of.words.first().unwrap(), "SAY-1");
+    }
+}
+
+#[test]
+fn run_detail_resolves_an_interactive_packages_standing_and_direct_words() {
+    let world = world();
+    lantern(&world);
+    world.owner("standing", json!({ "product": LANTERN, "thing": "FEA-9", "text": "Show the newest first." })).unwrap();
+    let mut package = world.front.interactive_package(LANTERN, 1, Some("FEA-9")).unwrap();
+    let run = world.front.session_prompt(LANTERN, 1, Some("FEA-9"), None, CORRECTION, None).unwrap();
+    package.made_of.words.push(run.at.unwrap().id);
+    world.front.run_started(LANTERN, &run.id, provost_front::model::PaidBy::SignIn, &package).unwrap();
+    let detail = world.front.call(&Caller::Owner, "run", json!({ "product": LANTERN, "run": run.id }), None, None).unwrap();
+    assert_eq!(detail["package"]["made_of"]["words"], json!([
+        { "id": "STD-1", "text": "at FEA-9: Show the newest first." },
+        { "id": "SAY-1", "text": CORRECTION }
+    ]));
+}
+
+#[test]
 fn the_conversation_package_holds_his_message_the_level_the_earlier_words_and_what_stands() {
     let world = world();
     let (agent, _) = lantern(&world);

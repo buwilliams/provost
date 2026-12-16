@@ -7,8 +7,8 @@
 //! | `hello`   | a session made for this TUI, where to connect, the origin, whether a password is set, its role |
 //! | `session` | a fresh session (the kernel ended the one it had: setting the password ends them all) |
 //! | `setup`   | the one-time link that sets the password, as `provost setup` prints it |
-//! | `leave`   | what is running: agents at work and active uploads |
-//! | `stop`    | the daemon stops cleanly; only the TUI in the starter's place may ask. With it, the version of a newer program that waits for the next start, if one does (`update`) |
+//! | `leave`   | the total requiring confirmation, with the number of idle sessions in that total when present |
+//! | `stop`    | only the starter can ask. Acknowledges the stop with any pending `update`. A cleanup `warning` may follow before the connection closes. |
 //! | `keep`    | the starter's place is given up, and the daemon stays |
 //!
 //! Who can open the socket can already get a setup code and replace the password, so a session handed over
@@ -22,6 +22,7 @@
 //! TUI ever says hello (the command that started the daemon was killed while it waited).
 
 use provost_front::{Caller, Front, SESSION_LASTS_MS};
+use provost_tui::host::Running;
 use serde_json::{json, Value};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -35,15 +36,29 @@ pub fn socket_path(home: &Path) -> PathBuf {
     home.join("own").join("terminal.sock")
 }
 
+/// A terminal that has stopped reading cannot hold up shutdown.
+const STOP_REPLY_WAIT: Duration = Duration::from_millis(250);
+
 /// The socket of a running kernel. Dropping it takes the file away.
 pub struct TerminalSocket {
     path: PathBuf,
     answering: tokio::task::JoinHandle<()>,
+    shared: Arc<Shared>,
+}
+
+impl TerminalSocket {
+    /// Only a terminal that asked to stop Provost waits for these last words.
+    pub async fn shutdown_warning(&self, warning: &'static str) {
+        let Some(mut starter) = self.shared.place().stop_reply.take() else { return };
+        let line = format!("{}\n", json!({ "warning": warning }));
+        let _told_or_gone = tokio::time::timeout(STOP_REPLY_WAIT, starter.write_all(line.as_bytes())).await;
+    }
 }
 
 impl Drop for TerminalSocket {
     fn drop(&mut self) {
         self.answering.abort();
+        self.shared.place().stop_reply = None;
         if let Err(error) = std::fs::remove_file(&self.path)
             && error.kind() != std::io::ErrorKind::NotFound
         {
@@ -63,6 +78,8 @@ struct Place {
     left_since_ms: Option<i64>,
     /// A stop was asked: nothing more is decided about the place.
     stopping: bool,
+    /// Held until shutdown finishes, even when there is no warning.
+    stop_reply: Option<tokio::net::unix::OwnedWriteHalf>,
     /// Some TUI has taken the place at least once.
     greeted: bool,
     connections: u64,
@@ -93,12 +110,27 @@ fn connect_address(listen: &str, port: u16) -> String {
 }
 
 /// A chat or upload can be the only work in this home, even before its first Product.
-fn running(front: &Front) -> Result<u64, String> {
+fn running(front: &Front) -> Result<Running, String> {
     let place = front.call(&Caller::Owner, "place", json!({}), None, None).map_err(|refusal| refusal.to_string())?;
     let agents = place["page"]["running"].as_u64().unwrap_or(0);
     let uploads = front.active_source_jobs().map_err(|refusal| refusal.to_string())?;
     let chats = front.active_home_turns().map_err(|refusal| refusal.to_string())?;
-    Ok(agents + uploads as u64 + chats as u64)
+    let mut counts = Running { agents: agents + uploads as u64 + chats as u64, idle_sessions: 0 };
+    if let Some(runner) = front.runner() {
+        let sessions = runner.sessions().map_err(|err| err.to_string())?;
+        for session in sessions["sessions"].as_array().into_iter().flatten() {
+            // The Products tally covers unattended work. Home turns and
+            // uploads are counted above, including their native sessions.
+            if session["kind"] == "agent" && session["live"] == true {
+                if session["state"] != "running" {
+                    counts.idle_sessions += 1;
+                } else if session["product"].is_string() {
+                    counts.agents += 1;
+                }
+            }
+        }
+    }
+    Ok(counts)
 }
 
 /// How long a daemon started for a terminal waits for that terminal's hello.
@@ -109,7 +141,7 @@ const HELLO_WAIT: Duration = Duration::from_secs(30);
 /// stays, and the next `hello` takes the place.
 async fn starter_gone(shared: &Arc<Shared>, how: &str) {
     let front = shared.front.clone();
-    let nothing = matches!(tokio::task::spawn_blocking(move || running(&front)).await, Ok(Ok(0)));
+    let nothing = matches!(tokio::task::spawn_blocking(move || running(&front)).await, Ok(Ok(counts)) if counts.nothing());
     let mut place = shared.place();
     if place.held_by.is_some() || place.stopping {
         // Another TUI took the place while this was counted: it is that one's now.
@@ -156,11 +188,12 @@ pub fn listen(front: Arc<Front>, for_terminal: bool, stop: watch::Sender<bool>) 
             }
         });
     }
+    let clients = shared.clone();
     let answering = tokio::spawn(async move {
         loop {
             match listener.accept().await {
                 Ok((asker, _)) => {
-                    let shared = shared.clone();
+                    let shared = clients.clone();
                     let id = {
                         let mut place = shared.place();
                         place.connections += 1;
@@ -175,7 +208,7 @@ pub fn listen(front: Arc<Front>, for_terminal: bool, stop: watch::Sender<bool>) 
             }
         }
     });
-    Ok(TerminalSocket { path, answering })
+    Ok(TerminalSocket { path, answering, shared })
 }
 
 /// One TUI, for as long as it holds its connection.
@@ -187,13 +220,19 @@ async fn connection(shared: Arc<Shared>, asker: UnixStream, id: u64) {
     while let Ok(Some(line)) = lines.next_line().await {
         let asked = line.trim().to_owned();
         let answer = answer(&shared, id, &asked, &mut sessions).await;
-        if writing.write_all(format!("{answer}\n").as_bytes()).await.is_err() {
+        let line = format!("{answer}\n");
+        let send = writing.write_all(line.as_bytes());
+        if asked == "stop" && answer["stopping"] == true {
+            // Hand over the reply before waking serve. A starter lost during
+            // the acknowledgement has still asked us to stop.
+            if matches!(tokio::time::timeout(STOP_REPLY_WAIT, send).await, Ok(Ok(()))) {
+                shared.place().stop_reply = Some(writing);
+            }
+            let _serve_is_gone_already = shared.stop.send(true);
             break;
         }
-        if asked == "stop" && answer.get("trouble").is_none() {
-            // Heard and answered: now the stop itself. The connection is held open to the end, so the one
-            // that asked reads its closing as "stopped".
-            let _serve_is_gone_already = shared.stop.send(true);
+        if send.await.is_err() {
+            break;
         }
     }
     // The connection closed: its sessions end, and the starter's place is looked at.
@@ -274,7 +313,15 @@ async fn answer(shared: &Arc<Shared>, id: u64, asked: &str, sessions: &mut Vec<S
             }
         }
         "leave" => match tokio::task::spawn_blocking(move || running(&front)).await {
-            Ok(Ok(agents)) => json!({ "agents": agents }),
+            Ok(Ok(counts)) => {
+                // Older starters only check "agents". Keep them asking
+                // before they close an idle terminal with unsent input.
+                let mut reply = json!({ "agents": counts.agents + counts.idle_sessions });
+                if counts.idle_sessions != 0 {
+                    reply["idle_sessions"] = json!(counts.idle_sessions);
+                }
+                reply
+            }
             Ok(Err(why)) => trouble(why),
             Err(error) => trouble(error),
         },
@@ -310,15 +357,48 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    async fn only_the_starter_gets_one_warning_after_the_stop_reply() {
+        use tokio::io::AsyncReadExt;
+
+        async fn ask(client: &mut BufReader<UnixStream>, word: &str) -> Value {
+            client.get_mut().write_all(format!("{word}\n").as_bytes()).await.unwrap();
+            let mut line = String::new();
+            client.read_line(&mut line).await.unwrap();
+            serde_json::from_str(&line).unwrap()
+        }
+
+        let scratch = tempfile::tempdir().unwrap();
+        let settings = provost_front::Settings::in_home(&scratch.path().join("home"));
+        let front = Front::open(settings, Arc::new(provost_front::SystemNow)).unwrap();
+        let (stop, mut stopping) = watch::channel(false);
+        let socket = listen(Arc::new(front), true, stop).unwrap();
+        let mut starter = BufReader::new(UnixStream::connect(&socket.path).await.unwrap());
+        let mut joined = BufReader::new(UnixStream::connect(&socket.path).await.unwrap());
+        assert_eq!(ask(&mut starter, "hello").await["role"], "starter");
+        assert_eq!(ask(&mut joined, "hello").await["role"], "joined");
+        assert!(ask(&mut joined, "stop").await["trouble"].is_string());
+        socket.shutdown_warning("No stop was requested").await;
+        starter.get_mut().write_all(b"stop\n").await.unwrap();
+        tokio::time::timeout(Duration::from_secs(2), stopping.changed()).await.unwrap().unwrap();
+        socket.shutdown_warning("Check DEV").await;
+        socket.shutdown_warning("Duplicate").await;
+        assert_eq!(ask(&mut joined, "leave").await, json!({"agents":0}));
+        drop(socket);
+        let mut rest = String::new();
+        tokio::time::timeout(Duration::from_secs(2), starter.read_to_string(&mut rest)).await.unwrap().unwrap();
+        assert_eq!(rest, "{\"stopping\":true}\n{\"warning\":\"Check DEV\"}\n");
+    }
+
+    #[tokio::test]
     async fn leaving_the_starter_keeps_a_first_upload_running_without_a_product() {
         let scratch = tempfile::tempdir().unwrap();
         let settings = provost_front::Settings::in_home(&scratch.path().join("home"));
         let front = Front::open(settings, Arc::new(provost_front::SystemNow)).unwrap();
-        assert_eq!(running(&front).unwrap(), 0);
+        assert!(running(&front).unwrap().nothing());
         let upload = json!({"action":"upload", "name":"first.txt", "size":3, "offset":0,
             "data":"YWJj", "job":"JOB-abcdef0123456789abcdef0123456789", "part":0, "total":1});
         front.call(&Caller::Owner, "source", upload, Some("first-upload".into()), None).unwrap();
-        assert_eq!(running(&front).unwrap(), 1);
+        assert_eq!(running(&front).unwrap(), Running { agents: 1, idle_sessions: 0 });
         let (stop, stopping) = watch::channel(false);
         let shared = Arc::new(Shared { front: Arc::new(front), place: Mutex::default(), stop });
         starter_gone(&shared, "closed").await;

@@ -35,7 +35,7 @@ fn row(front: &Front, turn: HomeTurn) -> Result<Value, Refusal> {
             answer["creation"] = Value::Null;
             answer["created_product"] = product;
         }
-        for key in ["message", "profile", "creation", "created_product"] {
+        for key in ["message", "profile", "creation", "created_product", "usage", "cost_cents"] {
             if !answer[key].is_null() {
                 shown[key] = answer[key].take();
             }

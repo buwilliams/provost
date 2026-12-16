@@ -56,8 +56,7 @@
 //!    opens the next, and the form's numbered Save item sends.
 //!
 //! The rest of the trait has defaults, and most pages leave them: `frame`, `refuses`, `took`, `heard`, `woke`,
-//! and `paint`, `takes_keys`, `keys`, `sized`, `left` (a page that draws its own cells and takes every key:
-//! the Claude Code session).
+//! and `left`. An agent terminal is part of the frame and can stay open across pages.
 //!
 //! A page file's test is `tests/page_<name>.rs`; `tests/support/mod.rs` says how it starts a kernel and walks.
 

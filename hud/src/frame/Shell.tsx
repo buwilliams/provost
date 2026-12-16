@@ -13,15 +13,14 @@ import { Drafts } from "./Drafts";
 import { HomeRuns, useHomeRuns } from "./HomeRuns";
 import { Talk } from "./Talk";
 import { useEdge } from "./TalkEdge";
-import type { Waits } from "./TalkEdge";
+import type { Edge, Waits } from "./TalkEdge";
+import { SessionDock } from "./SessionDock";
 import { TopBar } from "./TopBar";
 import type { Below } from "./zoom";
 
 /**
- * The breadcrumb, Product tabs, current page and resizable Provost Agent.
- * `route` is the address the frame was read for: the right rail takes the line in view and an ask's row from it.
+ * The breadcrumb, Product tabs, current page and agent sessions.
  * `crumbs` are the breadcrumb's parts for that address; `here` gives the actions scoped to one record.
- * The frame owns the fold and width of "Provost Agent": the rail is drawn by them, and its one toggle is in the top bar.
  */
 export function Shell(props: {
   frame: Frame | null;
@@ -85,16 +84,20 @@ export function Shell(props: {
     </details>
   );
   const aside = useRef<HTMLElement>(null);
+  const positions = useRef(new Map<string, number>());
   const main = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    // Leave the sidebar in place, but open a new Run or upload at its heading.
-    if (main.current && agentActivity(props.route?.name)) main.current.scrollTop = 0;
+    const pane = main.current;
+    const address = props.route?.address;
+    if (pane && frame?.sessions && address) {
+      pane.scrollTop = positions.current.get(address) ?? 0;
+      return () => { positions.current.set(address, pane.scrollTop); };
+    }
+    if (pane && agentActivity(props.route?.name)) pane.scrollTop = 0;
   }, [props.route?.address]);
   const edge = useEdge(aside);
   const [waits, setWaits] = useState<Waits>({ fresh: 0, answering: false });
-  return (
-    <HomeRuns.Provider value={history}>
-      <Drafts address={props.route?.address}>
+  const page = (edge: Edge) => <>
         <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} lines={props.nav?.def.lines} route={props.route ?? null} rail={{ edge, waits }} />
 
         <div id="space">
@@ -108,7 +111,15 @@ export function Shell(props: {
             </div>
           </div>
         </div>
-        <Talk frame={frame} portfolio={props.portfolio} again={props.again} route={props.route ?? null} edge={edge} aside={aside} waits={setWaits} />
+  </>;
+  const talk = (edge: Edge) => <Talk frame={frame} embedded={frame?.sessions} portfolio={props.portfolio} again={props.again}
+    route={props.route ?? null} edge={edge} aside={aside} waits={setWaits} />;
+  return (
+    <HomeRuns.Provider value={history}>
+      <Drafts address={props.route?.address}>
+        {frame?.sessions && props.route
+          ? <SessionDock frame={frame} route={props.route} edge={edge} requests={talk}>{page}</SessionDock>
+          : <>{page(edge)}{talk(edge)}</>}
       </Drafts>
     </HomeRuns.Provider>
   );

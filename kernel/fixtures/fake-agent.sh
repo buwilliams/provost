@@ -223,6 +223,63 @@
 
 # Asked what it is, as any tool can be: the kernel reads this first word and says on every page that a
 # stand-in is playing.
+if [ "$1" = "--provost-session" ]; then
+  shift
+  exec python3 -u -c '
+import os,sys,json,time
+out=open(os.environ.pop("STAND_IN_SESSION_EVENTS"),"a")
+def event(k,v):
+    print(json.dumps({k:v}),file=out,flush=True)
+event("session",os.environ["PROVOST_SESSION"])
+print("Provost stand-in • interactive session")
+folder=os.environ.pop("STAND_IN_ATTACHED",None)
+if folder:
+    import subprocess,threading,signal
+    # As with the headless fixture, a crash leaves the worker for restart
+    # recovery. A clean stop still signals its process group.
+    signal.signal(signal.SIGHUP,signal.SIG_IGN)
+    def worker():
+        with open(folder+"/stand-in.prompt","rb") as src, open(folder+"/stand-in.stream","wb",buffering=0) as events:
+            task=subprocess.Popen(sys.argv[1:],stdin=src,stdout=subprocess.PIPE)
+            for line in task.stdout:
+                events.write(line)
+                try:
+                    body=json.loads(line)
+                except ValueError:
+                    continue
+                message=body.get("message") if isinstance(body,dict) else None
+                if isinstance(message,str):
+                    print(message)
+                if isinstance(message,dict) and isinstance(message.get("content"),list):
+                    for block in message["content"]:
+                        if isinstance(block,dict) and block.get("text"): print(block["text"])
+            os._exit(task.wait())
+    threading.Thread(target=worker,daemon=True).start()
+for s in sys.stdin:
+    s=s.rstrip("\r\n")
+    if s=="/exit": break
+    if not s: continue
+    if s=="fake: record a change" and not folder and os.environ.get("PROVOST_PRODUCT")=="pebble":
+        import subprocess
+        def command(*args):
+            return subprocess.run(["provost",*args],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0
+        idle=command("change","--thing","FEA-1","--name","No turn yet")
+        event("prompt",s)
+        # Wait for the submitted prompt to be recorded before calling tools.
+        for _ in range(100):
+            if command("change","--thing","FEA-1","--name","Changed by a live session"): break
+            time.sleep(0.025)
+        replied=command("reply","--text","Change saved.","--intervention","change")
+        event("done","Recorded once" if replied and not idle else "Scope check failed")
+        continue
+    event("prompt",s)
+    if folder: continue
+    if s.startswith("fake: wait"): time.sleep(2)
+    answer="Received "+s
+    print(answer)
+    event("done",answer)
+' "$@"
+fi
 if [ "$1" = "--version" ]; then
   echo "stand-in agent (it reaches no model and spends nothing)"
   exit 0
@@ -247,6 +304,9 @@ data=sys.stdin.read()
 if data.startswith("{"):
     data=json.loads(data)["message"]["content"][-1]["text"]
 ctx=json.loads(data.splitlines()[-1])
+if ctx.get("guidance")=="fake: wait for correction":
+    import time
+    time.sleep(12)
 product=ctx["product"]
 if not product and "source-project" in ctx.get("work",{}) and ctx.get("guidance") != "fake: duplicate":
     product="source-project"

@@ -255,6 +255,8 @@ pub fn left_running(since_ms: i64, zone: &str) -> String {
 pub const LEAVE: &str = "Leave";
 pub const LEAVE_STOP: &str = "Stop the work and leave";
 pub const LEAVE_STOP_UNDER: &str = "it goes on at the next start";
+pub const LEAVE_STOP_IDLE: &str = "Stop Provost and leave";
+pub const LEAVE_STOP_SESSIONS: &str = "Open sessions close. Unsent text is lost.";
 
 /// Said in the place of "Safe to leave" when Provost does not answer: what stands below is as it last stood.
 pub const NOT_ANSWERING: &str = "! Provost is not answering. What is below is as it last stood.";
@@ -283,6 +285,10 @@ pub const LEAVE_STAY: &str = "Stay";
 
 pub fn leave_counts(agents: u64) -> String {
     if agents == 1 { "1 agent is working.".to_owned() } else { format!("{agents} agents are working.") }
+}
+
+pub fn leave_sessions(count: u64) -> String {
+    if count == 1 { "1 session is idle.".to_owned() } else { format!("{count} sessions are idle.") }
 }
 
 #[cfg(test)]

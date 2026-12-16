@@ -241,6 +241,16 @@ pub struct Again {
 }
 
 impl Front {
+    /// Opening a native session gives the agent a snapshot of the selected
+    /// record. The first submitted message will create the Run.
+    pub fn interactive_package(&self, product: &str, line: u32, thing: Option<&str>) -> Result<AgentPackage, Refusal> {
+        self.read(product, |store| {
+            let seen = Seen::now(self, store, line)?;
+            let level = words::seen_ref(&seen, thing.unwrap_or(product), "thing")?;
+            Maker::new(self, store, &seen, ())?.interactive(&level)
+        })
+    }
+
     /// The agent package of a run, made from the store as it stands now. `cut_off`:
     /// the run was started before and is started again; the agent package then says
     /// so, and names the commands the run had already made.
@@ -483,11 +493,16 @@ fn halted_by_him(seen: &Seen, feature: &Feature) -> bool {
 /// made so is named by the first line of his words only, so the words go in whole, as he typed them. Words
 /// he took back are left out.
 fn words_that_made(store: &ProductStore, seen: &Seen, line: u32, things: &[&str]) -> Result<Vec<(String, Say)>, Refusal> {
-    let all = words::says(store, line)?;
-    let rows = words::say_rows(store, seen, &all)?;
+    original_requests(store, seen, &words::says(store, line)?, things)
+}
+
+fn original_requests(store: &ProductStore, seen: &Seen, all: &[Say], things: &[&str]) -> Result<Vec<(String, Say)>, Refusal> {
+    let rows = words::say_rows(store, seen, all)?;
     let mut made = Vec::new();
-    for say in all.iter().filter(|say| say.taken_back_ms.is_none() && !say.outside) {
-        let Some(row) = rows.iter().find(|row| row.id == say.id) else { continue };
+    for (say, row) in all.iter().zip(rows) {
+        if say.taken_back_ms.is_some() || say.outside {
+            continue;
+        }
         let typed = things.contains(&say.level.id.as_str()) && row.replies.iter().any(|reply| reply.by == ReplyBy::Program && reply.text.starts_with(&format!("Made {} ", say.level.id)));
         if typed {
             made.push((say.level.id.clone(), say.clone()));
@@ -863,10 +878,12 @@ pub fn window_words(origin: &str) -> String {
     )
 }
 
-struct Maker<'a> {
+/// A live session opens before any Run exists. Only a Maker holding a real
+/// Run can add an assignment, resume instructions or checkout rules.
+struct Maker<'a, R = &'a Run> {
     store: &'a ProductStore,
     seen: &'a Seen,
-    run: &'a Run,
+    run: R,
     text: String,
     sources: String,
     docs: Vec<PackageDoc>,
@@ -927,9 +944,9 @@ fn shown<T: serde::Serialize>(value: &T) -> String {
     serde_json::to_value(value).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_default()
 }
 
-impl<'a> Maker<'a> {
-    fn new(front: &Front, store: &'a ProductStore, seen: &'a Seen, run: &'a Run) -> Result<Maker<'a>, Refusal> {
-        let mut deploys: Vec<Deploy> = store.record().copy().things::<Deploy>(kind::DEPLOY, run.line)?.into_iter().map(|stored| stored.value).collect();
+impl<'a, R> Maker<'a, R> {
+    fn new(front: &Front, store: &'a ProductStore, seen: &'a Seen, run: R) -> Result<Self, Refusal> {
+        let mut deploys: Vec<Deploy> = store.record().copy().things::<Deploy>(kind::DEPLOY, seen.line)?.into_iter().map(|stored| stored.value).collect();
         deploys.sort_by_key(|deploy| deploy.at_ms);
         let sources = crate::commands::source::context(front, store, seen)?;
         Ok(Maker { store, seen, run, sources, text: String::new(), docs: Vec::new(), words: Vec::new(), on_dev: !deploys.is_empty(), deploys, secrets: Vec::new(), copies_left: Vec::new(), not_committed: 0, own_rules: None, read_first: None, pending: None, part: None, again: false, stopped_by: None, dev_said: false, said_machines: false })
@@ -976,7 +993,7 @@ impl<'a> Maker<'a> {
             self.line(format!("#### {} (revision {}, {} bytes): named, not put in\n\n{}\n", doc.name, doc.revision, doc.bytes, in_parts(&doc.name)));
             return Ok(());
         }
-        let (read, text) = self.store.record().read_spec(self.run.line, &doc.name)?;
+        let (read, text) = self.store.record().read_spec(self.seen.line, &doc.name)?;
         self.docs.push(PackageDoc { name: read.name.clone(), revision: read.revision, bytes: read.bytes, whole: true });
         self.line(format!("#### {} (revision {}, {} bytes), {}\n", read.name, read.revision, read.bytes, written_words(document_author(self.store, self.seen.line, &doc.name, None)? == "owner")));
         self.line(text.trim_end());
@@ -993,6 +1010,123 @@ impl<'a> Maker<'a> {
         self.line(format!("- {} (revision {}, {} bytes)", doc.name, doc.revision, doc.bytes));
     }
 
+    fn into_package(self, task: Option<String>, adds: bool) -> AgentPackage {
+        let made_of = PackageOf { task, docs: self.docs, words: self.words, on_dev: self.on_dev, sent_ms: 0, bytes: self.text.len() as u64 };
+        AgentPackage { text: self.text, made_of, adds }
+    }
+}
+
+impl Maker<'_, ()> {
+    fn interactive(mut self, level: &ThingRef) -> Result<AgentPackage, Refusal> {
+        let seen = self.seen;
+        let rows = &seen.rows;
+        let features = self.conversation_features(level);
+        self.line("# Provost Agent\n");
+        self.part(AWARENESS);
+        self.line(format!("The owner opened {} in {} on line {}.", named_thing(seen, level), rows.product.name, seen.line));
+        if let Some(variation) = variation_of(seen, seen.line) {
+            self.line(variation.place);
+        }
+        if let Some(branch) = apart_words(self.store, seen, false) {
+            self.line(branch);
+        }
+        self.line("This is context for a conversation. Wait for the owner's request. Opening this session assigns no work and grants no permission to act.");
+        self.line("");
+
+        self.part(INTENT);
+        self.line("The Product structure, its contents and the owner's direct statements are authoritative. Preserve the distinction between the owner's words and an agent's interpretation. Earlier messages provide history.\n");
+        self.variation_words();
+        self.words(std::slice::from_ref(level));
+        self.interactive_words(level, &features)?;
+        self.conversation_documents(level, &features)?;
+
+        self.part(WORK);
+        self.thing_stands(level);
+        for feature in &features {
+            if let Some(outcome) = feature.outcome.as_deref().and_then(|id| rows.outcome(id)) {
+                self.line(outcome_context(seen, outcome));
+            }
+        }
+        if seen.hold.is_some() {
+            self.line("The Product is halted.");
+        } else if rows.paused_at(seen.now_ms) {
+            self.line("The Product is paused. Planning and discussion can continue.");
+        }
+        if seen.room().short().is_some() {
+            self.line("Autonomous work has reached a spending limit.");
+        }
+        self.live_runs(None);
+        if !seen.assignments.is_empty() {
+            self.line("### Current responsibilities\n");
+            for item in &seen.assignments {
+                let run = item.run.as_ref().map_or(String::new(), |run| format!(", {}", run.id));
+                self.line(format!("- {} ({:?}, {}{run}) {}", item.scope, item.assignee, item.state, item.action));
+            }
+        }
+        self.line("");
+        self.dev_known();
+        self.variation_dev();
+
+        self.part(TOOLS);
+        self.line("Use the native coding tools and Provost commands within the owner's instructions. Check current records before making changes. `provost commands` lists commands and permissions. `provost run --run <id>` gives the evidence for a Run.\n");
+        self.line(TURN_POINTER.trim_end());
+        Ok(self.into_package(None, false))
+    }
+
+    /// A steering message can belong to any Run. Read the owner's words
+    /// directly, including those with no separate conversation reply.
+    fn interactive_words(&mut self, level: &ThingRef, features: &[&Feature]) -> Result<(), Refusal> {
+        let seen = self.seen;
+        let mut scope = vec![seen.rows.product.id.as_str(), level.id.as_str()];
+        for feature in features {
+            scope.push(&feature.id);
+            scope.extend(feature.outcome.as_deref());
+            scope.extend(feature.release.as_deref());
+        }
+        if level.kind == kind::FEATURE {
+            scope.extend(seen.rows.open_tasks(&level.id).map(|task| task.id.as_str()));
+        }
+        let all = words::says(self.store, seen.line)?;
+        let mut originals: BTreeSet<String> = original_requests(self.store, seen, &all, &scope)?
+            .into_iter().map(|(_, say)| say.id).collect();
+        originals.extend(crate::bring::row(self.store)?.and_then(|bring| bring.say));
+        if matches!(level.kind.as_str(), kind::RELEASE | kind::OUTCOME) {
+            scope.extend(seen.rows.features.iter().filter(|f| f.release.as_ref() == Some(&level.id) || f.outcome.as_ref() == Some(&level.id)).map(|f| f.id.as_str()));
+        }
+        let direct: Vec<Say> = all.into_iter()
+            .filter(|say| !say.outside && say.taken_back_ms.is_none())
+            .filter(|say| level.kind == kind::PRODUCT || originals.contains(&say.id) || scope.contains(&say.level.id.as_str())
+                || say.at.as_ref().is_some_and(|at| scope.contains(&at.id.as_str())))
+            .collect();
+        if direct.is_empty() {
+            return Ok(());
+        }
+        self.line("### Original requests and recent words from the owner\n");
+        let recent = direct.len().saturating_sub(WORDS_SINCE);
+        if recent > 0 {
+            self.line("Read earlier discussion with `provost conversation`.\n");
+        }
+        for (n, say) in direct.iter().enumerate() {
+            if n < recent && !originals.contains(&say.id) {
+                continue;
+            }
+            let run = say.turn.as_ref().map_or(String::new(), |run| format!(", {run}"));
+            self.line(format!("{} at {}{run}", say.id, named_thing(seen, &say.level)));
+            let (whole, text) = within_reason(&say.text);
+            self.line(WORDS_BEGIN);
+            self.line(text);
+            self.line(WORDS_END);
+            if !whole {
+                self.line(format!("Only the beginning is shown. Read the whole message with `provost conversation --before {} --limit 1`.", id_number(&say.id) + 1));
+            }
+            self.words.push(say.id.clone());
+        }
+        self.line("");
+        Ok(())
+    }
+}
+
+impl<'a> Maker<'a> {
     /// The title, then situational awareness begun with the Opening: what the agent is part of and why, and
     /// `role`, what it is in this piece of work. The View up is the kind's own to add.
     fn head(&mut self, title: &str, role: &str) {
@@ -1037,17 +1171,19 @@ impl<'a> Maker<'a> {
             self.line(format!("{apart}\n"));
         }
     }
+}
 
+impl<'a, R> Maker<'a, R> {
     /// On a variation's line: his words that started it, among his intent.
     fn variation_words(&mut self) {
-        if let Some(words) = variation_of(self.seen, self.run.line).and_then(|variation| variation.words) {
+        if let Some(words) = variation_of(self.seen, self.seen.line).and_then(|variation| variation.words) {
             self.line(format!("His words that started this variation:\n\n{words}\n"));
         }
     }
 
     /// On a variation's line: whether it is on DEV, where the agent package has not said so with DEV itself.
     fn variation_dev(&mut self) {
-        if let (false, Some(variation)) = (self.dev_said, variation_of(self.seen, self.run.line)) {
+        if let (false, Some(variation)) = (self.dev_said, variation_of(self.seen, self.seen.line)) {
             self.dev_said = true;
             self.line(format!("### DEV\n\n{}\n", variation.on_dev));
         }
@@ -1086,8 +1222,41 @@ impl<'a> Maker<'a> {
         self.line("");
     }
 
+    fn conversation_features(&self, level: &ThingRef) -> Vec<&'a Feature> {
+        let rows = &self.seen.rows;
+        match level.kind.as_str() {
+            kind::FEATURE => rows.feature(&level.id).into_iter().collect(),
+            kind::TASK => rows.task(&level.id).into_iter().flat_map(|task| &task.features).filter_map(|id| rows.feature(id)).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    fn conversation_documents(&mut self, level: &ThingRef, features: &[&Feature]) -> Result<(), Refusal> {
+        let mut whole: Vec<String> = features.iter().map(|feature| format!("features/{}.md", feature.id)).collect();
+        match level.kind.as_str() {
+            kind::OUTCOME => whole.push(format!("outcomes/{}.md", level.id)),
+            kind::RELEASE => whole.push(format!("releases/{}.md", level.id)),
+            kind::FEATURE | kind::TASK => {}
+            _ => whole.push("vision.md".to_owned()),
+        }
+        let found: Vec<&DocRef> = whole.iter().filter_map(|name| self.doc(name)).collect();
+        if !found.is_empty() {
+            self.line("### Its documents, whole\n");
+            for doc in found {
+                self.whole(doc)?;
+            }
+        }
+        self.above(features);
+        Ok(())
+    }
+}
+
+impl<'a> Maker<'a> {
     fn dev(&mut self) {
         let line = self.seen.rows.lines.iter().find(|line| line.n == self.run.line);
+        if self.run.machine.is_none() && line.is_none_or(|l| l.main || devs::standing(l) == devs::Standing::Putting) {
+            self.line(devs::LOCAL_PREVIEW);
+        }
         // An empty part is left out: with no DEV known and no deploy recorded, one line says how to tell of one.
         if line.is_none_or(|line| !devs::his(line)) && self.seen.line_dev().is_none() && self.deploys.is_empty() {
             self.line("No DEV is known for this line; `provost deploy record --commit <commit> --address <where>` tells Provost of one.\n");
@@ -1096,10 +1265,22 @@ impl<'a> Maker<'a> {
         self.dev_known();
         self.machines();
     }
+}
+
+impl<R> Maker<'_, R> {
+    fn live_runs(&mut self, except: Option<&str>) {
+        let live: Vec<String> = self.seen.runs.iter()
+            .filter(|run| run.line == self.seen.line && Some(run.id.as_str()) != except && !run.ended())
+            .map(|run| format!("{} ({}{}, {})", run.id, shown(&run.kind), run.task.as_ref().map(|task| format!(" on {task}")).unwrap_or_default(), shown(&run.state)))
+            .collect();
+        if !live.is_empty() {
+            self.line(format!("- Runs not ended: {}.", live.join("; ")));
+        }
+    }
 
     /// Where this line's DEV is and what it serves, as far as Provost knows; nothing where it knows of none.
     fn dev_known(&mut self) {
-        let line = self.seen.rows.lines.iter().find(|line| line.n == self.run.line);
+        let line = self.seen.rows.lines.iter().find(|line| line.n == self.seen.line);
         if line.is_none_or(|line| !devs::his(line)) && self.seen.line_dev().is_none() && self.deploys.is_empty() {
             return;
         }
@@ -1122,7 +1303,9 @@ impl<'a> Maker<'a> {
         }
         self.line("");
     }
+}
 
+impl<'a> Maker<'a> {
     /// The Product's own machines (what builds, tests and hosts for it), where its notes on them are, and how a run records one.
     fn machines(&mut self) {
         let has_notes = self.doc(crate::money::NOTES_DOC).is_some();
@@ -1342,13 +1525,7 @@ impl<'a> Maker<'a> {
         }
         let me: &Run = self.run;
         let others = || seen.runs.iter().filter(move |run| run.line == line && run.id != me.id);
-        let live: Vec<String> = others()
-            .filter(|run| !run.ended())
-            .map(|run| format!("{} ({}{}, {})", run.id, shown(&run.kind), run.task.as_ref().map(|task| format!(" on {task}")).unwrap_or_default(), shown(&run.state)))
-            .collect();
-        if !live.is_empty() {
-            self.line(format!("- Runs not ended: {}.", live.join("; ")));
-        }
+        self.live_runs(Some(&me.id));
         // Work an agent left in the line's copy and did not commit is nowhere else; Provost does not commit it (item 225).
         match self.not_committed {
             0 => {}
@@ -1662,7 +1839,9 @@ impl<'a> Maker<'a> {
         self.line("");
         Ok(())
     }
+}
 
+impl<'a, R> Maker<'a, R> {
     /// Where a thing stands, in a few lines: what `provost place --thing <id>` gives in full.
     fn thing_stands(&mut self, thing: &ThingRef) {
         let seen = self.seen;
@@ -1742,7 +1921,9 @@ impl<'a> Maker<'a> {
         }
         self.line("");
     }
+}
 
+impl<'a> Maker<'a> {
     /// The agent package of a turn of Provost on words of his, as his three. Awareness: that it is Provost
     /// for this one message, and where he said it. Intent: his message whole, what he pointed at, what was
     /// said there before, what stands, and the thing's documents. The body of work: the ask he had open,
@@ -1816,29 +1997,11 @@ impl<'a> Maker<'a> {
         things.extend(say.at.clone());
         things.push(product);
         self.words(&things);
-        let features: Vec<&Feature> = match say.level.kind.as_str() {
-            kind::FEATURE => rows.feature(&say.level.id).into_iter().collect(),
-            kind::TASK => rows.task(&say.level.id).into_iter().flat_map(|task| &task.features).filter_map(|id| rows.feature(id)).collect(),
-            _ => Vec::new(),
-        };
+        let features = self.conversation_features(&say.level);
         // His earlier words that made the thing he speaks at, whole: these words themselves are above.
         let made_here: Vec<&str> = (say.level.kind == kind::TASK).then_some(say.level.id.as_str()).into_iter().chain(features.iter().map(|feature| feature.id.as_str())).collect();
         self.made_from_words(&made_here, Some(say.id.as_str()))?;
-        let mut whole: Vec<String> = features.iter().map(|feature| format!("features/{}.md", feature.id)).collect();
-        match say.level.kind.as_str() {
-            kind::OUTCOME => whole.push(format!("outcomes/{}.md", say.level.id)),
-            kind::RELEASE => whole.push(format!("releases/{}.md", say.level.id)),
-            kind::FEATURE | kind::TASK => {}
-            _ => whole.push("vision.md".to_owned()),
-        }
-        let found: Vec<&DocRef> = whole.iter().filter_map(|name| self.doc(name)).collect();
-        if !found.is_empty() {
-            self.line("### Its documents, whole\n");
-            for doc in found {
-                self.whole(doc)?;
-            }
-        }
-        self.above(&features);
+        self.conversation_documents(&say.level, &features)?;
 
         self.part(WORK);
         self.cut_off()?;
@@ -1854,6 +2017,7 @@ impl<'a> Maker<'a> {
         self.stands();
         // Where DEV is, he may ask; a turn deploys nothing, so how a deploy is recorded is not said here.
         self.dev_known();
+        self.line(devs::LOCAL_PREVIEW);
         self.line(window_words(&self.seen.origin));
 
         self.part(TOOLS);
@@ -2173,9 +2337,7 @@ impl<'a> Maker<'a> {
         self.cut_off()?;
         self.stands();
         self.include_sources();
-        let mut made_of = PackageOf { task: None, docs: self.docs, words: self.words, on_dev: self.on_dev, sent_ms: 0, bytes: 0 };
-        made_of.bytes = self.text.len() as u64;
-        Ok(AgentPackage { text: self.text, made_of, adds: true })
+        Ok(self.into_package(None, true))
     }
 
     /// The Tools end the package: what of his the machine still lacks, that its own tools are the run's to
@@ -2189,9 +2351,8 @@ impl<'a> Maker<'a> {
             self.line(format!("{MACHINES_TOOLS}\n"));
         }
         self.line(if self.run.kind == RunKind::Conversation { TURN_POINTER } else { POINTER }.trim_end());
-        let mut made_of = PackageOf { task: self.run.task.clone(), docs: self.docs, words: self.words, on_dev: self.on_dev, sent_ms: 0, bytes: 0 };
-        made_of.bytes = self.text.len() as u64;
-        AgentPackage { text: self.text, made_of, adds: false }
+        let task = self.run.task.clone();
+        self.into_package(task, false)
     }
 }
 

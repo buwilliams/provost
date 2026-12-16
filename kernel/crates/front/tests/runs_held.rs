@@ -75,6 +75,7 @@ fn a_package_tells_not_recorded_with_provost_apart_from_not_deployed() {
     let (turn, _own) = turn_at_work(&world, PEBBLE, "his_word");
     let text = world.front.package_for(PEBBLE, &turn, false).unwrap().text;
     assert!(text.contains("No DEV is known for this line; `provost deploy record --commit <commit> --address <where>` tells Provost of one."), "{text}");
+    assert_eq!(text.matches("PROVOST_DEV_PREVIEW=\"$PROVOST_PREVIEW_SCOPE\"").count(), 1, "{text}");
     assert!(!text.contains("No DEV address is registered") && !text.contains("No deploy to DEV is recorded on this line"), "{text}");
     assert!(!text.contains("### DEV"), "an empty part has no head: {text}");
 }

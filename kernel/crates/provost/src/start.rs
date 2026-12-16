@@ -250,7 +250,13 @@ impl Link {
             rest.clear();
             match wire.reading.read_line(&mut rest) {
                 Ok(0) => return true,
-                Ok(_) => {}
+                Ok(_) => {
+                    if let Ok(message) = serde_json::from_str::<Value>(&rest)
+                        && let Some(warning) = message["warning"].as_str()
+                    {
+                        say(&folded(warning, provost_tui::leave::columns()));
+                    }
+                }
                 Err(error) if matches!(error.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted) => {}
                 // A connection reset is a daemon that is gone.
                 Err(_) => return true,
@@ -292,7 +298,9 @@ impl Host for Link {
 
     fn leave(&self) -> Result<Running, String> {
         let answer = self.ask("leave")?;
-        Ok(Running { agents: answer["agents"].as_u64().unwrap_or(0) })
+        let idle_sessions = answer["idle_sessions"].as_u64().unwrap_or(0);
+        let total = answer["agents"].as_u64().unwrap_or(0);
+        Ok(Running { agents: total.saturating_sub(idle_sessions), idle_sessions })
     }
 
     fn stop(&self) -> Result<(), String> {

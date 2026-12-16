@@ -78,9 +78,9 @@ Tell them these, in a few lines. Every one is a key on the screen in front of th
 
 ### Working with Sources
 
-On **Products**, choose **Add Sources** in the **Provost Agent** panel in Chrome or press **s** in the terminal. You can start before choosing a Product. In Chrome, expand **Awaiting a Product** to select previously saved Sources and organize them together. Choose **Back to chat** to return to the conversation. In the terminal, choose **Select saved Sources**.
+On **Products**, choose **Add Sources** on the session bar in Chrome or press **s** in the terminal. You can start before choosing a Product. In Chrome, expand **Awaiting a Product** to select previously saved Sources and organize them together. Choose **Back to chat** to return to the conversation. In the terminal, choose **Select saved Sources**.
 
-In Chrome, drop files anywhere without leaving the page. On a Product or one of its records, Provost uses the work in view. Drop on the **Provost Agent** panel to use the context selected in **About**. Dropping on the **Sources** tab uses the Product. Unsent messages stay private.
+In Chrome, drop files anywhere without leaving the page. On a Product or one of its records, Provost uses the work in view. Drop on **Requests** to use the context selected in **About**. Dropping on the **Sources** tab uses the Product. Unsent messages stay private.
 
 On **Products**, the Agent treats a drop as one batch and looks for a matching Product. When it identifies a new Product, Provost creates it with the system default agent and pauses work. Research, prototypes and implementation requirements for the same goal belong together. When the material describes work to do, the Agent writes a Product vision, Outcomes and Features. Each Feature links to its Outcome and Release. If no Release was named, Provost groups the Features into an initial Release and leaves dates and budget open. If the material spans several independent Products, **Uploads** shows each destination separately. Open **Uploads → Review** for proposed changes to existing Products. Each Product keeps the originals assigned to it in **Sources**, including background files the Agent didn’t cite.
 
@@ -109,17 +109,19 @@ To add feedback later, open Sources at the affected record. You can also link a 
 
 ### Using the Provost Agent
 
-Open **Provost Agent** in Chrome or press **Tab** in the terminal. In a Product, the Agent uses its selected coding tool and model and receives the record in view. From Products and Agent profiles it uses the installation default.
+**In Chrome**, choose **Provost Agent** below the HUD. Drag the divider to resize the terminal. Expand the session to fill the screen or choose **Show HUD** to return. On a phone, use **HUD** to switch back. The **×** beside a tab detaches it and leaves the agent running.
 
-On **Products**, you can discuss an idea or ask the Agent to create a Product. A creation request saves your words in the Product conversation and the Agent’s brief as an editable spec under **Sources**. Open the Product from the reply, its Run or the Products list. Choose **Start** on Overview when you want work to begin. The chat itself can use credits. Older Runs may offer **Create paused** for an unsaved brief. A repository import opens **Bring in a Product** from its Run so you can check the repository and startup options.
+**In the terminal**, press **Ctrl+]** to enter the agent and again to return to the menus. Press **/** for **Sessions** and Run history. Use **[** and **]** to switch live sessions, **-** to detach and **F6** to expand or split the screen. **Shift+Page Up** and **Shift+Page Down** scroll through terminal output.
 
-Send follow-ups while the Agent works. Once you see a **RUN** number, Provost has saved the message and you can leave the page. Open that number to check progress or read the reply later. Choose **Earlier** to read older exchanges.
+On either HUD, **+** opens a separate conversation at the current record. In a Product the agent receives its selected tool, model and the package for that record and Variation. From **Products** it uses the installation default. Ask it to create a Product. Provost saves your words, creates an editable Product paused and puts the brief in **Sources**. Choose **Start** on Overview when you are ready. Use **Bring in a Product** for a repository.
 
-- On **Products** with no Product selected, open **Provost Agent → Runs** or choose **Agent Runs** in the Products breadcrumb menu. **Agent profiles** has its own **Agent Runs** menu entry. Search the loaded messages or filter by state. Open a Run to see your message, status, times, the Agent that started it and the answer or error. Bookmark a Run to return to it. These conversations stay on this installation. The Agent gets up to ten earlier successful exchanges from the same screen.
-- With a Product selected in **About**, the conversation stays with the Product. Open the Product’s **Runs** tab for its history. A Run’s **Commands** tab shows the activity the coding tool reported.
-- In the terminal, choose **Provost Agent** for history, select a Run and press **r** to refresh its status.
+**Enter session** joins a live worker. It continues the same Run, with the same assignment. Select its tab to return to the work. Speaking to an idle agent starts a new Run. A correction while it works belongs to the current Run. Open the **RUN** number or **Runs in this session** for the history. On **Products**, **Agent Runs** is also in the breadcrumb menu. These conversations stay on this installation. Each Product has its own **Runs** tab.
 
-Messages outside Products run one at a time, in the order Provost receives them. A restart resumes queued messages. If Provost stopped during a Run, it marks that Run failed. Check what changed before sending the request again. A chat Run records the exchange. It does not reopen an interactive session in the coding tool.
+**Requests** in Chrome and **Tab** in the terminal still let you queue messages. Use Requests for the contextual forms, including Agent profiles and Delivery. A queued request has its own history. Messages outside Products are processed in queue order. A restart resumes unsent queued requests.
+
+When you close the browser, Provost keeps working. When you stop Provost, it closes the terminals it holds. Eligible background Runs resume on restart. Open a saved conversation to resume it in the coding tool. An interrupted interactive request stays in history. Check what changed before asking again.
+
+**Availability.** A Run offers entry when the runner has a terminal for it. Remote work, queued requests, custom headless commands and jobs requiring the agent’s spending cap use the existing Run history. Claude Code and Antigravity also use that path if the workspace would require a trust decision. Source organization uses a private reader unless the agent can offer equivalent isolation in a live terminal. Check **Uploads** for its progress. [Session design and limits](docs/agent-sessions.md)
 
 Try “Trace how Provost calculated this Feature’s attempt count and show me the evidence.” You can ask the same agent to edit Provost, run tests and explain what changed. A source build starts the agent in the Provost checkout. An installed binary without that checkout uses a working folder in Provost’s home. Selecting a Product supplies context without changing into that Product’s repository.
 
@@ -208,6 +210,7 @@ A report expires after 24 hours. The time shown is the last saved observation. P
 - **Signed in with nothing typed:** the TUI is given its sign-in by the daemon, over a socket in the home that only the person's own user can open (`own/terminal.sock`). The browser is not: it asks for the password.
 - **Provost already running** (started by another `./provost`, or by `provost serve`): the TUI joins it. Leaving a TUI that joined stops nothing, and it says "Provost is still running at <address>."
 - **Leaving (`q` or Ctrl+C) the TUI that started Provost stops Provost**: "Stopping Provost…", then "Provost stopped." While agents are at work it asks first: **1** stop the work and leave (a clean stop: the agents end, and their work goes on at the next start), **2** keep Provost running in the background, **3** stay.
+- **Temporary DEV previews.** If agents left local previews marked for cleanup, Provost asks the system default agent once to stop them. This can use credits and adds up to 20 seconds to a normal shutdown. Cleanup is quiet on success. If the agent runs out of credits or cleanup is incomplete, the terminal warns you and Provost still exits. Agents manage persistent and hosted deployments separately.
 - **Kept running in the background:** the next `./provost` takes the place of the one that started it, says that Provost was left running, and stops it when left, asking first as above.
 - **A terminal that is closed, or a TUI that is killed:** with nothing running, Provost stops itself. With work running it stays, and the next `./provost` takes the starter's place as above.
 - **Provost not answering** (stopped from outside under an open TUI): line 2 says `! not live` and the first screen says "Provost is not answering" in place of the leaving verdict. `q` still leaves.
@@ -240,6 +243,10 @@ It is signed in with nothing typed, and `q` leaves it ("What the one command doe
 | `1` to `9` | Opens that item at once. |
 | Esc, or `0` | Back exactly one level. On the first screen it does nothing. `0` is the same key for where Esc is slow or hard to reach (tmux without the line below; a phone's keyboard). |
 | Up / Down, or `p` / `n` | The page before and after, where a list or a text has more than one. |
+| Ctrl+] | Switches between the HUD and the coding agent. |
+| / | Opens Sessions and Run history. |
+| +, -, [ and ] | Start a new conversation, detach, or switch between live sessions. |
+| F6 | Expands the session or restores the split. |
 | Tab | Opens a line to type to Provost about the thing in view; Tab again steps to the next level of the way they came. Enter sends; the reply opens on its own screen; Esc returns. Earlier words are the item **Provost Agent**. On the first screen, with more than one Product, no Product is picked for them: Tab picks it. |
 | a letter of the acts line | Opens that act. A letter never changes anything by itself: it opens a field, a screen, or asks `1 Yes` / `2 No` first. |
 | Enter | Only in a field: keeps or sends what was typed. In a form of several fields it keeps the field and opens the next one; the keys line says so. |

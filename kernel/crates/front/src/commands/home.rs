@@ -114,8 +114,9 @@ fn ask(front: &Front, scope: &str, request: Request, attachment: Option<String>,
     let prompt = format!(
         "You are the Provost Agent on the {scope} screen. Continue the conversation. Answer the latest message directly, in plain words. \
         Return JSON with a short message string. For questions, give just the answer. If necessary ask a focused follow-up. \
-        {instructions} \
-        Use your native coding tools to investigate, implement and verify requests about Provost. If the current folder contains Provost source, follow its checkout instructions. The following data is context, with the owner's latest message in text.\n{data}"
+        {instructions} {preview} \
+        Use your native coding tools to investigate, implement and verify requests about Provost. If the current folder contains Provost source, follow its checkout instructions. The following data is context, with the owner's latest message in text.\n{data}",
+        preview = crate::devs::LOCAL_PREVIEW
     );
     let runner = front.runner().ok_or_else(|| Refusal::new(Code::RemoteFailed, "The default agent is unavailable. You can still use the manual controls."))?;
     let raw = match agent {
@@ -173,4 +174,23 @@ fn ask(front: &Front, scope: &str, request: Request, attachment: Option<String>,
         }
     }
     Ok(answer)
+}
+
+impl Front {
+    /// Native agents can request the same paused creation as a queued
+    /// conversation. The agent gets no owner credential or choice of program.
+    pub fn create_from_session(&self, n: i64, name: &str, brief: &str) -> Result<Value, Refusal> {
+        check_words("words", brief)?;
+        if name.chars().any(char::is_control) || super::make::slug(name).is_empty() {
+            return Err(Refusal::invalid("name", "Choose a Product name."));
+        }
+        let turn = self
+            .own()
+            .home_turn("products", n)?
+            .filter(|t| t.state == "working")
+            .ok_or_else(|| Refusal::not_found("Working session turn"))?;
+        let request: Request = serde_json::from_str(&turn.request).map_err(Refusal::internal)?;
+        let made = super::make::from_chat(self, name, &request.text, brief, format!("home-create-RUN-{n}"))?;
+        Ok(made["product"].clone())
+    }
 }

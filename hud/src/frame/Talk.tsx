@@ -234,7 +234,7 @@ export async function takeFile(
 }
 
 /** Keep a Task's parent and the current variation when dropping onto the record itself. */
-function sourceAddress(route: Route | null | undefined, product?: { id: string; href: string }, thing?: string | null) {
+export function sourceAddress(route: Route | null | undefined, product?: { id: string; href: string }, thing?: string | null) {
   if (!product) return sourceHref("/", "add");
   const base = withLine(product.href, { v: route?.line });
   if (!thing || thing === product.id) return sourceHref(productTab(base, "sources"), "add");
@@ -249,7 +249,7 @@ function sourceAddress(route: Route | null | undefined, product?: { id: string; 
  * Its width and fold are the frame's (`edge`, on `aside`); what waits while it is folded is told up (`waits`),
  * for the toggle in the top bar to say.
  */
-export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; again?: () => void; route?: Route | null; edge: Edge; aside: RefObject<HTMLElement | null>; waits?: (waits: Waits) => void }) {
+export function Talk(props: { embedded?: boolean; frame: Frame | null; portfolio?: ProductsPage; again?: () => void; route?: Route | null; edge: Edge; aside: RefObject<HTMLElement | null>; waits?: (waits: Waits) => void }) {
   const frame = props.frame;
   // On Configure his words are about the Product, or about the row he has open there: not about the stop he came from.
   const configuring = props.route?.name === "configure";
@@ -463,6 +463,9 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; aga
   wordsNow.current = words;
   const speech = useSpeech(() => wordsNow.current, setWords);
   useSourceDropHold(speech.listening);
+  useEffect(() => {
+    if (props.embedded && folded && speech.listening) speech.end();
+  }, [folded, props.embedded, speech.listening]);
 
   // The Agent follows About. The rest of the browser follows the record on screen.
   const selected = glance && level ? portfolio?.products.find(row => row.id === level.product) : undefined;
@@ -595,10 +598,10 @@ export function Talk(props: { frame: Frame | null; portfolio?: ProductsPage; aga
   const lines = Math.min(12, words.split("\n").length);
   return (
     <aside id="talk" class={folded ? "folded" : undefined} aria-label="Provost Agent" ref={props.aside}>
-      <Grip edge={edge} />
+      {!props.embedded && <Grip edge={edge} />}
       <div id="talk-body" hidden={folded}>
         <div class="t-h">
-          <b>Provost Agent</b>
+          <b>{props.embedded ? "Requests" : "Provost Agent"}</b>
           {saved && !sourceRoute && <a class="go" href={agentRunsHref(saved)}>Runs</a>}
         </div>
         {sourceRoute && frame && portfolio ? (
