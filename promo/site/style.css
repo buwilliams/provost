@@ -192,12 +192,11 @@ p { margin: 0 0 1em; text-wrap: pretty; }
 .hud-points { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 3.2em; }
 .hud-points .card { padding: 22px; }
 .hud-points p { font-size: .95rem; color: var(--ink2); margin: 0; }
-.hud-points .inset { margin-top: 14px; border-radius: 8px; border: 1px solid #dccba6; }
 .banner-fig { margin: 3.2em auto 0; max-width: 980px; }
 .banner-fig img { border-radius: 10px; box-shadow: var(--shadow); width: 100%; }
 .banner-fig figcaption { text-align: center; font-size: .9rem; opacity: .75; margin-top: 12px; }
-.shot-link { display: block; margin-top: 1.4em; border-radius: 10px; overflow: hidden; box-shadow: var(--shadow); aspect-ratio: 16 / 9; }
-.shot-link img { width: 100%; height: 100%; object-fit: cover; object-position: 26% 14%; transform: scale(1.5); transform-origin: 22% 16%; }
+.shot-link { display: block; margin-top: 1.4em; border-radius: 10px; overflow: hidden; box-shadow: var(--shadow); aspect-ratio: 16 / 10; }
+.shot-link img { width: 100%; height: 100%; object-fit: contain; }
 
 /* get started: the prompt you hand to your agent */
 .prompt { margin: 2.2em auto 0; max-width: 700px; text-align: left; background: var(--frame); border-radius: 12px; box-shadow: var(--shadow), 0 0 80px rgba(255,200,100,.18); overflow: hidden; }

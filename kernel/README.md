@@ -548,7 +548,7 @@ its document, or in the text of a Task on it).
 - **The agent interface** is the Contract, the agent package and the Tools. The agent package is everything an
   agent is handed for its work (`crates/front/src/package.rs`). The Tools are Provost's own commands (the one list,
   by the CLI or the MCP server) and the tools the machine already has, as it is set up.
-- **Provost Agent** opens the selected coding agent with the current record and conversation as context.
+- **Provost Agent** opens the selected coding agent with the [Agent package](../docs/agent-sessions.md#how-the-agent-gets-its-context) as context.
   [Session lifecycle](../docs/agent-sessions.md) describes when a Run begins, how to enter it and what survives a restart.
   `runner/src/local/sessions/` holds the terminal and connects native turn events to the record.
   `runner/src/adaptor/native/` adapts the coding tools. The owner can list, open and type through
@@ -556,16 +556,15 @@ its document, or in the text of a Task on it).
   screen buffer and streams live output. Terminal input bypasses the command journal. Submitted words,
   provider references and work history survive closing a tab.
 
-**The agent package** (every kind is made from two made-up Products, measured and pinned in
-`crates/front/tests/package_kinds.rs`, and `PROVOST_PACKAGE_DUMP=<folder>` writes them out to be read, with a table
-of each one's bytes and the share that is each part). Its goal is "to transfer three things (situational awareness,
-user intent, and the current body of work)" (item 217), and every kind is laid out as those three, in that order,
-under these heads, then the tools:
+**The agent package** aims "to transfer three things (situational awareness, user intent, and the current body of work)"
+(item 217). To inspect examples from two sample Products, run
+`PROVOST_PACKAGE_DUMP="$PWD/target/sample-packages" cargo test --locked --test package_kinds` in `kernel/`.
+The test writes the packages and a table showing each section's size. Product packages follow this order and
+omit sections that have no content.
 
-1. `## Situational awareness`. The Opening, the first words the agent reads: a person is building this Product
-   and has handed its running to Provost; Provost holds what he intends as a contract, at every level, and hands
-   the work to many agents; then what this agent is among them, and its role in this piece of work. Then the View
-   up: where the work sits. It is high-level and orients (item 219): no Task, pass or ask is in it.
+1. `## Situational awareness`. The Opening explains why Provost holds the owner's intent as a contract and
+   hands the work to agents. It names this agent's role. The View up places the selected record in that work.
+   Specific Tasks, passes and requests follow later (item 219).
 2. `## His intent`. His words that made the thing and that stand at it and above, and the Documents: the agent's
    own level whole, the levels above named with where to read them (item 191).
 3. `## The current body of work`. The Standing: the specifics, with the errors and findings among them.
@@ -640,6 +639,11 @@ little, a view too narrow to see a fault that is not one's own, and rules nobody
   across the Features, DEV and the machines; the tools are the few things only the session tells Provost. The
   host's bill is asked for only where the Product has a machine or a DEV. For the last landed pass it is given
   each step recorded in it with its minutes and what it caught, the Tasks it made and the change in that count. Open recovery assignments carry the evidence needed to compare results across Runs.
+- **A native conversation** starts with the Opening and a short explanation of how the HUD connects intent,
+  work and evidence. On Products, `Front::products_package` includes the Product list and creation instructions.
+  In a Product, `Front::interactive_package` gathers the record, the owner's words, Sources, documents and current work.
+  Both wait for a request. The first submitted message starts a Run. Queued requests and the Sources organizer
+  share the Opening and keep their own instructions for answering.
 - **A turn on his words** is oriented as Provost for that one message, with where he said it; his message whole,
   what he pointed at, the last three messages about the same thing (a line each), what stands and the thing's
   documents are his intent; the ask he had open and where the thing and the work stand are the body of work; how

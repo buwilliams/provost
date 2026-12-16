@@ -1,14 +1,12 @@
 # Coming back to Provost
 
-**Browser walkthrough and terminal study** · [Browser HUD](../readme/hud.png) · [Interactive example](preview.html)
+[Using the HUD](#using-the-hud) · [Browser screenshot](../readme/hud.png) · [Earlier design study and interactive prototype](#earlier-design-study)
 
 Open a Product to see whether you need to act, how much is complete and when the current Release is expected. Open Outcomes to compare what you wanted with what happened.
 
-See the [current design review](review.md) for the questions behind this revision. The [screen audit](audit.md) covers the [previous walkthrough](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html). This revision puts the specification, evidence and controls on the record they describe. **Runs** is back in the Product tabs. Current activity and individual records still lead directly to the relevant Run.
-
 ## Using the HUD
 
-On **Products**, choose **Add Sources** on the session bar to start with a prompt, notes or a recording. In the terminal press **s**. Provost saves files and recordings and sends their readings and previews to the system default agent automatically. This can use credits. For notes and links, choose **Save only** or **Organize with Agent**. To organize saved material together, expand **Awaiting a Product** and select the Sources you want.
+On **Products**, open the arrow beside the Agent icon at the top right and choose **Add Sources** to start with a prompt, notes or a recording. In the terminal press **s**. Provost saves files and recordings and sends their readings and previews to the system default agent automatically. This can use credits. For notes and links, choose **Save only** or **Organize with Agent**. To organize saved material together, expand **Awaiting a Product** and select the Sources you want.
 
 Drop files anywhere in Chrome and keep working on the same page. On **Products**, the Agent looks for an existing Product that fits the batch or creates a new one, paused with the system default agent. Open the new Product to see its vision, Outcomes, Features and first Release. A drop inside a Product uses the work in view. When you drop on **Requests**, **About** supplies the context.
 
@@ -22,13 +20,17 @@ Open **Variations** on a Product, Outcome or Feature to compare its lines of wor
 
 On **Your Products**, select a Product name for its overview, a metric for its details, or **Needs you** for its decisions. Open **Provost Agent** or press **Ctrl+]** in the terminal to talk to the selected coding agent. Ask it to create a Product and open that Product from the list or its saved Run. Edit its spec in **Sources** and choose **Start** on Overview. Use **Bring in a Product** to import a repository.
 
-The agent opens below the HUD. Drag the divider to resize the split or expand either view. On a phone, switch between the session and **HUD**. Each tab follows its work. Choose **+** for another conversation, **×** to detach or **Enter session** to join a live worker from a Run. Open the **RUN** number to check progress and earlier replies. **Requests** keeps the queued conversations and **About** selector.
+In Chrome, select the Agent icon at the top right. The agent fills the page below the breadcrumbs. Session tabs take the place of the Product tabs. Select a tab to switch sessions, **+** to start a new one or **×** to detach without stopping the agent. Select the Agent icon again to return to the record.
 
-In the terminal, **Ctrl+]** returns to the numbered menus. Press **/** for Sessions, **+** for a new conversation, **[** or **]** to switch tabs, **-** to detach and **F6** to expand the session. **Tab** still opens a quick request.
+The arrow beside the icon opens the Agent menu. Select a saved session to resume it. Choose **Requests** to queue messages and check or change the **About** selection before sending.
 
-On **Products** with no Product selected, open **Provost Agent → Runs** or choose **Agent Runs** from the Products breadcrumb menu. Open a Run by number and select **Agent Runs** in the breadcrumb to return to the list. **Agent profiles** has its own history in its breadcrumb menu. With a Product selected, open the Product’s **Runs** tab. See [how Provost saves conversations](../../RUNBOOK.md#using-the-provost-agent).
+Open the **RUN** number in the top bar to check progress or choose **Runs in this session** in the Agent menu for the history. If the Run offers **Enter session**, select it to join the agent doing the work.
 
-To find an earlier answer, open **Runs** and select the conversation Run. The browser and terminal both show your message and the saved reply first, even if the Agent panel is closed or you’ve moved on to another question.
+In the terminal, **Ctrl+]** returns to the numbered menus. From a menu, press **/** for Sessions, **+** for a new conversation, **[** or **]** to switch live sessions, **-** to detach or **Tab** to queue a request. **F6** expands the session or restores the split.
+
+On **Products** with no Product selected, choose **Agent Runs** from the Products breadcrumb menu. Open a Run by number and select **Agent Runs** in the breadcrumb to return to the list. **Agent profiles** has its own history in its breadcrumb menu. With a Product selected, open the Product’s **Runs** tab. See [how Provost saves conversations](../../RUNBOOK.md#using-the-provost-agent).
+
+Open a conversation Run to see your original message and any saved reply. Some [coding tools](../agent-sessions.md#what-you-can-enter) can signal completion without returning the final answer to Provost.
 
 Without a dated plan, **Velocity** shows the share of active Features completed. **Estimate** uses the net rate of completions over the last three days. If there is no positive rate yet, the HUD shows the remaining work without predicting a date.
 
@@ -80,15 +82,19 @@ Ask the Provost Agent about the available profiles or describe the change you wa
 
 The same arrow leads to machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. For an emergency across all Products, use the arrow beside **Products** and select **Emergency stop**. In the terminal choose **Products → 9 More → Emergency stop**. Confirm to end Runs. Each Product stays stopped until you resume it. DEV hosting may still incur costs.
 
-The panel icon at the top right shows or hides the Agent. Drag the panel edge to resize it. The Agent selects the current record for you. Check or change the selection above the message box before sending.
-
 When creating or bringing in a Product, **Load spec** reads a text or Markdown file into the draft. **Plan with Agent** starts a planning run and opens the proposed plan for review. Planning can consume subscription usage or API credits. Implementation and chat stay on hold until you resume the Product.
 
 In the terminal, open a Product and press **1** for Needs you, **2** for Activity, **3** for Outcomes, **4** for Releases, **t** for Features or **5** for Runs. **6** opens Measures, **7** opens limits, **8** opens Configure and **9** opens Settings. In Needs you, press **f** to filter, **s** to sort and **Enter** to open a request.
 
-The walkthrough below preserves the design study, including scripted conversations, sample measurements and proposed terminal shortcuts. The running HUD uses your own records and the actions the kernel permits.
+---
 
-## Try the browser prototype
+## Earlier design study
+
+The walkthrough and screenshots below document an earlier prototype. Its side panel, **Menu** button and terminal shortcuts differ from the current HUD. For today's controls, see [Using the HUD](#using-the-hud).
+
+The [design review](review.md) explains the choices behind this prototype. The [screen audit](audit.md) covers the [preceding walkthrough](https://github.com/buwilliams/provost/blob/b23e6ce/docs/hud/preview.html).
+
+### Try the browser prototype
 
 Open [preview.html](preview.html) locally in Chrome. On GitHub, use **Download raw file** first. The single file works offline without starting Provost.
 
@@ -106,7 +112,7 @@ The white strip is for reviewing the design. Its list has **118 numbered destina
 
 The records are fictional. Local edits, drafts, assignments and pause state reset on reload. The browser remembers the panel width and visibility. Agent replies, external evidence, creation forms, deployments and administrative confirmations are illustrative. Nothing contacts a kernel, runs agents or spends money. Use sample text only.
 
-## Try the changes without the Agent
+### Try the changes without the Agent
 
 Hide the Agent using the panel icon beside Menu. Both of these paths still work.
 
@@ -117,7 +123,7 @@ Hide the Agent using the panel icon beside Menu. Both of these paths still work.
 
 Each specification has a single editor. A record without a Markdown file shows its short description and **Start specification**. Record actions handle structural changes. Finished Features keep their assignments. To see a parked Feature, open **Reconnect**.
 
-## You can step away at any time
+### You can step away at any time
 
 The owner should never have to consult the HUD before closing it. Work continues within agreed limits. When a decision is needed, Provost saves progress and pauses the affected work. Independent work can continue. Silence grants no new authority.
 
@@ -125,7 +131,7 @@ Show what is running, what is waiting and what will restart automatically. A sub
 
 In the live HUD, the Product Overview shows the immediate status. **Runs → Work details** carries the detail. You can leave without visiting either screen.
 
-## One Product
+### One Product
 
 ![Lantern showing Product progress, performance and the Needs you section](browser.png)
 
@@ -139,7 +145,7 @@ Open [RUN-018](preview.html#RUN-018) or [OUT-001](preview.html#Sharing) and choo
 
 Open [Cost and limits](preview.html#Cost%20and%20limits) and switch between **Subscription wait** and **API cost unknown**. A temporary subscription hold retries automatically. An unknown API rate requires input. Recorded bills, remaining budgets and Run limits share this screen.
 
-## Responding to requests
+### Responding to requests
 
 Open [Overview](preview.html#Product) locally and select **Review (3)** or go straight to [Needs you](preview.html#Needs%20you~requests). The Products screen also opens this tab when you select the Needs you count. The first question holds up sharing. The others can wait. Open a row to respond. **For later**, **Dismissed** and **Answered** start collapsed and appear when they have items. In the terminal study, press **1** to open the list.
 
@@ -151,7 +157,7 @@ Open [Overview](preview.html#Product) locally and select **Review (3)** or go st
 
 Only open requests count. Answered requests show your response. **Reset examples** clears the sample responses and restores all three. These controls simulate the response locally. They never contact an agent.
 
-## Finding work
+### Finding work
 
 Needs you, Outcomes, Releases, Features, Tasks and Runs show their keys in the first column. Select a heading to sort, then select it again to reverse the order. Needs you puts requests that hold work first. Runs starts with the newest key. The other tables start in numeric key order. Lists remember their sort and filters while the tab stays open. Select anywhere on a row to open the record.
 
@@ -173,7 +179,7 @@ Collection controls sit beside the heading. Switch between **Features** and **Ta
 | Provost Agent | Use your selected coding agent to investigate records, run commands or work on Provost itself. |
 | Provost Agent | The conversation about the current view. Ask a question or redirect work. |
 
-## Moving around
+### Moving around
 
 Try **Features → Find a friend**. The main pane changes in place. The tabs and Agent stay put. Select a breadcrumb to go up, or open its arrow to jump sideways. In the picture, the Features menu takes you straight to Send a book. Copy the address, reload or use Back to revisit a record. The standalone study uses URL fragments. A live version would keep the existing HUD addresses.
 
@@ -199,13 +205,13 @@ Use **About** to override the selection for this view. Moving to a different vie
 
 The compact input grows as you type. Enter sends and Shift+Enter adds a line. The microphone sits beside Send. The conversation grows upward from the composer. Use the panel icon beside Menu to hide or show the Agent. Drag the divider or focus it and use the arrow keys. Double-click to reset. The browser remembers the size and visibility when local storage is available. On narrow screens the panel moves below the work.
 
-## Show on DEV
+### Show on DEV
 
 Select **Show on DEV** beside Lantern or press **d** in the terminal study. A new tab opens with the Provost Agent over a sample library. Choose **Point to an element**, then select the search field or Share book. The Agent’s About control follows your selection. Fold the overlay to use the library. The example runs locally and never contacts a DEV server.
 
 ![Provost Agent over Lantern with the recipient field selected](dev.png)
 
-## All Products
+### All Products
 
 ![Products with a next step on each active Product, comparable metrics and a second Product with no readings](products.png)
 
@@ -219,7 +225,7 @@ The prototype predates the current work controls. See [Using the HUD](#using-the
 
 Select the Product column to open the Product. Velocity, Pace, Estimate and Needs you each open their own detail for that Product. Keep the owner’s order and the same four readings for each Product. Keep the next step on the Product it belongs to. Leave missing readings blank with a dash. A Product with no work has no measured velocity.
 
-## Terminal
+### Terminal
 
 ![Terminal at 80 columns by 24 lines](terminal.png)
 
@@ -227,7 +233,7 @@ At 45×20, shorten the labels and drop the charts first. Keep the progress count
 
 ![Compact terminal with three progress counts and three readings](compact.png)
 
-## What gets simpler
+### What gets simpler
 
 | Keep visible | Change | Where the detail goes |
 |---|---|---|
@@ -237,9 +243,9 @@ At 45×20, shorten the labels and drop the charts first. Keep the progress count
 | Breadcrumbs, tabs and conversation | Replace the zoom rail with direct jumps | Retain the full contract hierarchy, scoped files, voice and session access. |
 | Work and cost controls | Use Overview to pause, resume or review a limit | Runs holds Work details. Settings holds costs. Overview opens DEV. |
 
-In the terminal, press Tab to give direction. Use the action shown on Overview to pause or resume, **c** for a coding session and **d** for DEV.
+The terminal study proposed **Tab** to give direction, **c** for a coding session and **d** for DEV. In the current HUD, press **Ctrl+]** for the agent.
 
-## Questions for further evaluation
+### Questions for further evaluation
 
 - **Evidence.** Both views should use the same kernel records. Keep agent explanations attributed. When the contract has only check text or counts, show those. Never infer a numeric target or a pass from a Run summary. Mark stale records and unknown costs. Opening the HUD should require no agent call.
 - **Scale.** This example has four Outcomes. Try forty. Keep blocked, missed and unverified results discoverable with counts and a route to the full list. Test long names, multiple holds and a changed goal with older evidence. Never carry a pass over to a changed goal without support.

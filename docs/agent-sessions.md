@@ -20,25 +20,38 @@ The design already has a direct way to an agent. [The two interfaces](../backgro
 ## The picture
 
 ```text
-┌────────────────────────────────────────────────────────┐
-│ Products › Reading app › Share a book › Find a friend  │
-│                                                        │
-│ The HUD, as it is today                                │
-│                                                        │
-├────────────────────────────────────────────────────────┤
-│ [Provost Agent]  [Find Share]  [Find a friend]  [+]    │
-│                                                        │
-│ The coding agent's own interface                       │
-│                                                        │
-└────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────┐
+│ Products › Reading app › OUT-1 › FEA-12      RUN-42 ●    [Agent ▾] │
+│ [Provost Agent ×]  [Find a friend ×]  [Share a book ×]   +         │
+├────────────────────────────────────────────────────────────────────┤
+│                                                                    │
+│ The coding agent’s own interface                                   │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
 ```
 
-- **The HUD stays within reach.** You see your Products, or the Product, Outcome, Feature or Run you selected. It is mission control for every agent below it.
-- **Each tab is a real coding agent session** in that agent's own interface. You can drop into any tab and take part. Agents start their own subagents and work however they work.
-- **The two halves follow each other.** Select a Feature and its sessions come forward. Switch to a tab and the HUD moves to the work that agent is on.
-- **Every session starts from the [Agent package](../background.md#the-two-interfaces).** That holds whether the Provost Agent launched it or you opened it to talk about a Feature. The agent begins with the right context.
+- **The HUD stays within reach.** In the browser, the Agent icon switches between the record and the agent. The breadcrumbs, Run link and Agent menu stay at the top. Session tabs replace the Product tabs while the agent is in view.
+- **Each session uses the coding agent's own interface.** You can join the agent and take part. Agents start their own subagents and work however they work.
+- **The record and session follow each other.** Open the Provost Agent from a Feature to discuss that Feature. Switch to another session and the breadcrumbs follow that agent’s work.
+- **Every session starts from the [Agent package](../background.md#the-two-interfaces).** Its Opening explains Provost and the agent's role before describing the work.
 
-Provost is the visual and structural part. It draws nothing inside an agent's tab and rewrites nothing you say there. "Do not build anything that Agents can do."
+Provost is the visual and structural part. It draws nothing inside the agent's terminal and rewrites nothing you say there. "Do not build anything that Agents can do."
+
+## How the agent gets its context
+
+Open the Provost Agent on a Feature and you may see an empty prompt. The package explains how the HUD connects your words and Sources to the work and its evidence. It identifies the Feature and Variation, gives the agent your instructions and the current state of the work, and shows how to read the originals. The agent starts in Provost's workspace and waits for your request. To join a worker already building the Feature, choose **Enter session** on its Run.
+
+On **Products**, the Opening explains the same relationship before you have a Product. The agent receives the names and IDs of your Products and how to create one when asked. A worker assigned a Feature gets the assignment and its reporting tools instead.
+
+The kernel builds the package. The runner delivers it separately from what you type. This works without an `AGENTS.md` file.
+
+| Coding agent | How a native session receives the package |
+| --- | --- |
+| Claude Code | Provost supplies a `SessionStart` hook that returns the package as `additionalContext`. |
+| Antigravity | The first `PreInvocation` hook of each launch supplies the package as a system message. Later turns in that process skip it. |
+| Codex | Provost appends the package to `developerInstructions` when the thread starts or resumes. |
+
+Switching tabs or joining a live session leaves its context alone. Relaunching a saved conversation builds a fresh package from the current record. Once a Product Run starts, open **Run → Package** to see what Provost supplied.
 
 ## Where judgment belongs
 
@@ -48,9 +61,9 @@ An agent has to judge which parts of a research document matter. An example in a
 
 ## A session and its Runs
 
-**Provost Agent** opens your selected coding tool at the record in view. Opening a tab starts no assignment. Selecting **+** starts a separate conversation. The HUD keeps its own navigation while the agent uses its native interface below it. On a small screen you can switch between the two.
+**Provost Agent** opens your selected coding tool at the record in view. Opening a session starts no assignment. Choose **+** for a separate conversation. In Chrome, select **×** on a tab to detach without stopping the agent.
 
-A session is the conversation you can return to. A [Run](../kernel/README.md#runs) records one period of work. Send a message to an idle agent and a new Run begins. Speak to it while it works and the correction belongs to that Run. A later request gets its own number. Waiting at the prompt adds no work time. An attempt records an execution of the assignment. Joining, leaving or resizing a tab starts no new attempt.
+A session is the conversation you can return to. A [Run](../kernel/README.md#runs) records one period of work. Send a message to an idle agent and a new Run begins. Speak to it while it works and the correction belongs to that Run. A later request gets its own number. Waiting at the prompt adds no work time. An attempt records an execution of the assignment. Joining, leaving or switching sessions starts no new attempt.
 
 For unattended work, **Enter session** connects to the agent already doing the work. You can leave that agent to finish. **Pause**, **Start**, limits, the Product record and the evidence required for completion still apply. Agents retain control over their own helpers.
 

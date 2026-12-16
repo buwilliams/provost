@@ -51,12 +51,12 @@ The two parts in parentheses are the two interfaces. Getting those right is "ver
 
 The Contract is the same on both sides: it applies "not just between humans and provost, but also provost to agents".
 
-The second line is the direct way, around Provost: a button in the HUD opens your chosen coding agent in the Product's working copy, "so that we can do manual work as needed".
+The second line lets you speak directly to your chosen coding agent, "so that we can do manual work as needed". The **Provost Agent** opens in Provost's workspace with the record in view as context. **Enter session** on a live Run joins the worker in its existing workspace.
 
 **The Agent package** is everything an agent is handed for its work. In the author's words, "The primary goal of the Agent Package is to transfer three things (situational awareness, user intent, and the current body of work)."
 
 1. **Situational awareness** comes first. It orients the agent to what it is, what it is part of, and why.
-   - **The Opening:** the first words the agent reads. A person is building this Product and has handed its running to Provost. Provost holds what the person intends as a contract, at every level, and hands the work to many agents. The agent sees where its Feature fits among the others. It reports back to Provost, so the person does not have to ask.
+   - **The Opening** explains Provost and this agent's role. Provost keeps the person's intent as a contract at every level and hands work to many agents. In a [conversation](docs/agent-sessions.md#how-the-agent-gets-its-context), even before the first Product exists, the agent learns how the HUD connects the person's words and Sources to the work and its evidence. It waits for a request. An agent assigned a Feature learns what to do and how to report back.
    - **The View up:** where the Feature sits: its Outcome and Release, and the other Features being worked beside it.
 2. **User intent.**
    - **Your words** preserve what you said at this Feature and above.
