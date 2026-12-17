@@ -240,6 +240,7 @@ Source: [jobs.md](../../jobs.md).
 
 Source: [background.md](../../background.md#the-contract).
 
+- **The gap it fills:** agents drift from your requirements and forget them.
 - One structure shared by you, the tool and the agents: Product > Outcomes > Releases > Features > Tasks.
 - Any Task traces back to the reason it matters.
 - Checks produce findings, which become the next Tasks.
@@ -250,6 +251,7 @@ Source: [background.md](../../background.md#the-contract).
 
 Sources: [background.md](../../background.md#the-metrics); [The Metrics That Contain Their Causes](https://buddy-williams.com/writings/scm-methodology).
 
+- **The gap it fills:** nothing shows where the work stands, so you have to ask.
 - Bound creation by outcomes, not rules.
 - **Velocity** is the outer loop: the larger of time and cost used, less scope done times quality. 0 is on plan. Lantern reads +0.260, behind.
 - **Pace** is the inner loop: loop time against your standard, and convergence. Is the remaining work shrinking to nothing?
