@@ -508,3 +508,7 @@ svg.objects{max-height:24vh}
 .plan .m{position:relative;display:flex;align-items:center;gap:.7rem;font-weight:700;font-size:1.05rem;padding:.5rem .9rem;border-top:3px solid var(--acc)}
 .plan .m i{flex:none;width:1.1rem;height:1.1rem;background:var(--acc);rotate:45deg}
 @media (max-width:900px){.road.four{grid-template-columns:1fr}.plan{grid-template-columns:1fr}.plan .ph,.plan .ph:nth-child(2){clip-path:none;margin:0;border-radius:10px;padding:.6rem 1rem}.plan .corner{display:none}}
+.plan .lane.profit{border-color:var(--ink);background:var(--ink);color:var(--cream)}.plan .lane.profit span{color:var(--lamp)}
+.plan .c.p{background:var(--ink);border-color:var(--ink);color:var(--cream);font-weight:600}
+.plan .c{min-height:4.5rem;padding:.5rem .9rem;font-size:.97rem}
+#plan{gap:.8rem}#plan .lede{font-size:1.35rem;max-width:none}
