@@ -39,9 +39,10 @@ The talk runs from the biggest picture down to the details. The lessons come fro
 
 **Part V. Close**
 
-18. [Demo: Provost](#18-demo-provost)
-19. [What to take away](#19-what-to-take-away)
-20. [Further reading](#20-further-reading)
+18. [Jobs to be done: before and after](#18-jobs-to-be-done-before-and-after)
+19. [Demo: Provost](#19-demo-provost)
+20. [What to take away](#20-what-to-take-away)
+21. [Further reading](#21-further-reading)
 
 ---
 
@@ -177,6 +178,9 @@ Sources: [More Better: Modeling and the Frame Problem](https://buddy-williams.co
 
 ## 11. The conceptual model comes first
 
+- You and the agents work the model out together. It is a collaboration.
+- You give a starting prompt. The agents draft a model. You review the results. Then you and the agents argue over the frame, again and again, until a mental model takes shape.
+- You built the model, and you keep correcting it along the way. It is the most important aspect of your human agency.
 - Start from the business objects. Do not let the screens decide what the business is.
 - Order of design: schema, then user interface, then API and logic.
 - The schema holds the business's own concepts: what a policy is, how it relates to an insured, which rules it obeys.
@@ -237,13 +241,28 @@ Source: The AI-Native Software Company.
 
 # Part V. Close
 
-## 18. Demo: Provost
+## 18. Jobs to be done: before and after
+
+Source: [jobs.md](../../jobs.md).
+
+- Add Provost, and jobs come off your plate.
+- Before, all of it is yours. After, Provost or the agents carry it:
+  - **Ask where the work stands** (179 entries, 15%, the most frequent act). Provost shows Velocity, Pace, estimates and what needs you at a glance.
+  - **Say it again** (88 prompts repeated what was already said). Provost keeps your words, Sources and decisions on record, so you say a thing once.
+  - **Carry the state between sessions by hand** (154 prompts, a third of everything typed). Provost keeps one record across agents, models and sessions.
+  - **Restart it and say “go on”** (124 entries, 11%; one night, 354 idle minutes). Provost keeps the work running within your limits and through interruptions.
+  - **Rewrite the way of working** (18 rewrites, 34% of everything typed). Provost holds one contract: Product, Outcomes, Releases, Features, Tasks.
+  - **Manage how the agents work** (stepped in unasked at least 72 times). Agents plan, coordinate and change approach. A coordinating agent picks what to start next.
+- Still on your plate: set direction and limits, decide what is yours alone, vet by using the product, redirect and correct, and answer for it.
+- The before figures come from one month on an earlier project, 1,173 entries. The after column is what Provost is designed to carry. It is not yet measured.
+
+## 19. Demo: Provost
 
 - Provost has a long way to go. The demo illustrates the lessons above.
 - Start with `scripts/demo.sh`, which uses a made-up Product.
 - Show: Sources into a Product, the contract's levels, Velocity and Pace on the HUD, Needs you, and a stalled Feature.
 
-## 19. What to take away
+## 20. What to take away
 
 1. Think in rates, not states. The line is moving.
 2. Building is cheap. Knowing what to build is the expensive part.
@@ -251,11 +270,11 @@ Source: The AI-Native Software Company.
 4. Build the patch, and leave the solution to the frontier labs.
 5. Name the jobs. Deciding what is worth doing and answering for it stay with you.
 6. Know the frames in play. Expanding, contracting or transforming one is your biggest leverage.
-7. Start from the business objects. Explore with screens that do nothing.
+7. Shape the conceptual model with the agents, and keep correcting it. Explore with screens that do nothing.
 8. Ask for outlandish outcomes. Dream, then test.
 9. Hold agents to a contract, measure both loops, and verify where it can refute.
 
-## 20. Further reading
+## 21. Further reading
 
 - [The AI-Native Software Company](https://buddy-williams.com/writings/ai-native-software-company)
 - [The Moving Line](https://buddy-williams.com/writings/moving-line)

@@ -24,7 +24,7 @@
     <li><a href="#fail" data-part="2">II · Where we are now</a></li>
     <li><a href="#jobs" data-part="3">III · Your part</a></li>
     <li><a href="#model" data-part="4">IV · The practice</a></li>
-    <li><a href="#demo" data-part="5">V · Close</a></li>
+    <li><a href="#plate" data-part="5">V · Close</a></li>
   </ol>
   <span class="count" id="count" aria-hidden="true"></span>
 </nav>
@@ -345,23 +345,37 @@
 <section class="slide" id="model" data-part="4">
   <p class="kicker">Part IV · The practice</p>
   <h2>The conceptual model comes first</h2>
-  <p class="lede">Start from the business objects. Do not let the screens decide what the business is.</p>
+  <p class="lede">You and the agents work it out together: prompt, review, and argue over the frame until a mental model takes shape.</p>
   <div class="cols wide-left">
     <figure class="panel">
-      <figcaption>What a policy is, how it relates to an insured, which rules it obeys</figcaption>
-      <svg viewBox="0 0 620 250" role="img" aria-label="Policy at the centre, linked to Insured, Term and Transactions">
-        <path d="M310 124 L120 58" class="link"/><path d="M310 124 L500 58" class="link"/><path d="M310 124 L310 216" class="link"/>
-        <rect x="230" y="92" width="160" height="64" rx="12" class="n-model"/><text x="310" y="132" class="t-on md">Policy</text>
-        <rect x="40" y="26" width="160" height="56" rx="12" class="n-tool"/><text x="120" y="61" class="t-md">Insured</text>
-        <rect x="420" y="26" width="160" height="56" rx="12" class="n-tool"/><text x="500" y="61" class="t-md">Term</text>
-        <rect x="230" y="190" width="160" height="56" rx="12" class="n-tool"/><text x="310" y="225" class="t-md">Transactions</text>
+      <figcaption>A collaboration between you and the agents</figcaption>
+      <ol class="collab">
+        <li class="you"><small>You</small><b>Give a starting prompt</b></li>
+        <li><small>Agents</small><b>Draft a model</b></li>
+        <li class="you"><small>You</small><b>Review the results</b></li>
+        <li class="both"><small>You and the agents</small><b>Argue over the frame</b></li>
+      </ol>
+      <p class="again"><span>again, until the model holds</span></p>
+      <svg class="objects" viewBox="0 0 620 166" role="img" aria-label="The model that results: Policy at the centre, linked to Insured, Term and Transactions">
+        <path d="M180 41 H235" class="link"/><path d="M385 41 H440" class="link"/><path d="M310 70 V114" class="link"/>
+        <rect x="235" y="12" width="150" height="58" rx="12" class="n-model"/><text x="310" y="47" class="t-on md">Policy</text>
+        <rect x="30" y="15" width="150" height="52" rx="12" class="n-tool"/><text x="105" y="47" class="t-md">Insured</text>
+        <rect x="440" y="15" width="150" height="52" rx="12" class="n-tool"/><text x="515" y="47" class="t-md">Term</text>
+        <rect x="235" y="114" width="150" height="52" rx="12" class="n-tool"/><text x="310" y="146" class="t-md">Transactions</text>
       </svg>
+      <p class="note">The model says what a policy is, how it relates to an insured and which rules it obeys.</p>
       <ol class="flow small"><li>Schema</li><li>User interface</li><li>API and logic</li></ol>
     </figure>
     <div class="lists">
-      <div class="stat sm"><strong>4</strong><span>sets of names for the units of work, in one month</span></div>
-      <div class="stat sm"><strong>~25</strong><span>questions asking what a word the agent had coined meant</span></div>
-      <p class="note">Get the objects right and much of the interface follows. Get them wrong and everything built on them is wrong.</p>
+      <div class="callout">
+        <h3>You built the model, and you keep correcting it</h3>
+        <p>It is the most important aspect of your human agency.</p>
+      </div>
+      <div class="pair">
+        <div class="stat sm"><strong>4</strong><span>sets of names for the units of work, in one month</span></div>
+        <div class="stat sm"><strong>~25</strong><span>questions asking what a word the agent had coined meant</span></div>
+      </div>
+      <p class="note">Start from the business objects, not the screens. Get them right and much of the interface follows. Get them wrong and everything built on them is wrong.</p>
     </div>
   </div>
 </section>
@@ -504,6 +518,34 @@
 
 <!-- ═════════════ PART V ═════════════ -->
 
+<section class="slide" id="plate" data-part="5">
+  <p class="kicker">Part V · Close</p>
+  <h2>Jobs to be done: before and after</h2>
+  <p class="lede">Add Provost, and jobs come off your plate.</p>
+  <div class="shift">
+    <div class="shift-head"><span>Before · all of it is on your plate</span><span>After, with Provost · who carries it</span></div>
+    <ol>
+      <li><div class="was"><em>You</em><p><b>Ask where the work stands</b><span>179 entries, 15%: the most frequent act</span></p></div>
+          <div class="now"><em>Provost</em><p><b>Shows it at a glance</b><span>Velocity, Pace, estimates and what needs you</span></p></div></li>
+      <li><div class="was"><em>You</em><p><b>Say it again</b><span>88 prompts repeated what was already said</span></p></div>
+          <div class="now"><em>Provost</em><p><b>Remembers, so you say a thing once</b><span>Your words, Sources and decisions stay on record</span></p></div></li>
+      <li><div class="was"><em>You</em><p><b>Carry the state between sessions by hand</b><span>154 prompts, a third of everything typed</span></p></div>
+          <div class="now"><em>Provost</em><p><b>Keeps one record</b><span>Across agents, models and sessions</span></p></div></li>
+      <li><div class="was"><em>You</em><p><b>Restart it and say “go on”</b><span>124 entries, 11%. One night, 354 idle minutes</span></p></div>
+          <div class="now"><em>Provost</em><p><b>Keeps the work running</b><span>Within your limits, and through interruptions</span></p></div></li>
+      <li><div class="was"><em>You</em><p><b>Rewrite the way of working</b><span>18 rewrites, 34% of everything typed</span></p></div>
+          <div class="now"><em>Provost</em><p><b>Holds one contract</b><span>Product, Outcomes, Releases, Features, Tasks</span></p></div></li>
+      <li><div class="was"><em>You</em><p><b>Manage how the agents work</b><span>Stepped in unasked at least 72 times</span></p></div>
+          <div class="now"><em class="ag">Agents</em><p><b>Plan, coordinate and change approach</b><span>A coordinating agent picks what to start next</span></p></div></li>
+    </ol>
+  </div>
+  <div class="strip kept">
+    <b>Still on your plate:</b>
+    <span>Set direction and limits</span><span>Decide what is yours alone</span><span>Vet by using the product</span><span>Redirect and correct</span><span>Answer for it</span>
+    <em>Before: one month on an earlier project, 1,173 entries. After: what Provost is designed to carry, not yet measured.</em>
+  </div>
+</section>
+
 <section class="slide" id="demo" data-part="5">
   <p class="kicker">Part V · Close</p>
   <h2>Demo: Provost</h2>
@@ -526,7 +568,7 @@
     <li>Build the patch, and leave the solution to the frontier labs.</li>
     <li>Name the jobs. Deciding what is worth doing and answering for it stay with you.</li>
     <li>Know the frames in play. Expanding, contracting or transforming one is your biggest leverage.</li>
-    <li>Start from the business objects. Explore with screens that do nothing.</li>
+    <li>Shape the conceptual model with the agents, and keep correcting it. Explore with screens that do nothing.</li>
     <li>Ask for outlandish outcomes. Dream, then test.</li>
     <li>Hold agents to a contract, measure both loops, and verify where it can refute.</li>
   </ol>
