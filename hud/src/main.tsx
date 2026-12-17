@@ -93,7 +93,7 @@ function App() {
   const again = useCallback(() => void load(routeNow.current), [load]);
 
   useEffect(() => listen(setRoute), []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const tab = moved(route, window.location.hash);
     if (tab !== null) replace(tab);
     else void load(route);

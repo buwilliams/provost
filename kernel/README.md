@@ -223,8 +223,13 @@ the UI, as numbered nested menus. Against a kernel elsewhere it is `provost tui`
 - **A Markdown document** is read plain (`parts/markdown.rs`): headings bold with their `#`, bullets, strong in
   bold, code in its ticks or behind `│ ` on every row, links as their words and then the address. Edit shows
   the source.
-- **Sessions** open below the menus. Ctrl+] switches focus and F6 expands or restores the split.
-  Press / for the Sessions screen, + to start a new session, [ or ] to switch sessions and - to detach.
+- **Sessions** open below the menus at 76 columns by 28 lines or larger. F6 expands or restores the split.
+  Ctrl+] switches focus. In smaller windows the focused view fills the screen. The pane follows the current
+  Product, Variation and record. Navigation can show a live session without starting or resuming one.
+  From a menu, press / for Sessions, + for a new conversation, [ or ] to switch live sessions here and - to detach.
+  The first message names the conversation. Choose **View Runs** next to its title to inspect that conversation
+  without resuming it. Press f to see all Runs again. Use the terminal's paste command for text. Shift+Enter
+  inserts a line break when the terminal reports that key separately and the agent supports it.
 - **Its sign-in.** Under the bare command the kernel gives it, with nothing typed. Under `provost tui` it asks for
   the password and keeps the sign-in in `~/.local/state/provost/tui-session` (or under `XDG_STATE_HOME`), mode
   0600, one line for each address, emptied at "Sign out". It does not send a password in the clear to an address
@@ -554,7 +559,7 @@ its document, or in the text of a Task on it).
   `runner/src/adaptor/native/` adapts the coding tools. The owner can list, open and type through
   `/api/sessions`, `/api/session/open` and `/api/session/type`. `/session/{id}/stream` replays a bounded
   screen buffer and streams live output. Terminal input bypasses the command journal. Submitted words,
-  provider references and work history survive closing a tab.
+  provider references and work history survive detaching or closing the browser.
 
 **The agent package** aims "to transfer three things (situational awareness, user intent, and the current body of work)"
 (item 217). To inspect examples from two sample Products, run

@@ -87,12 +87,15 @@ pub(in crate::commands) fn read(front: &Front, call: &Call, scope: &str, limit: 
         return Err(Refusal::not_allowed("Only the owner can read installation conversations."));
     }
     if !matches!(scope, "products" | "profiles")
-        || call.input.keys().any(|key| !matches!(key.as_str(), "home" | "run" | "limit" | "before"))
+        || call.input.keys().any(|key| !matches!(key.as_str(), "home" | "run" | "limit" | "before" | "session"))
     {
         return Err(Refusal::invalid("home", "Choose products or profiles without a Product or line."));
     }
     if call.input.contains_key("limit") && call.whole("limit").is_none() {
         return Err(Refusal::invalid("limit", "Choose a whole number from 1 to 100."));
+    }
+    if call.text("session").is_some() && (scope != "products" || call.text("run").is_some()) {
+        return Err(Refusal::invalid("session", "Choose a session on Products without a single Run."));
     }
     if let Some(run) = call.text("run") {
         if call.input.contains_key("before") {
@@ -109,7 +112,10 @@ pub(in crate::commands) fn read(front: &Front, call: &Call, scope: &str, limit: 
             .ok_or_else(|| Refusal::invalid("before", "Use a whole Run number of 1 or more."))?,
         None => i64::MAX,
     };
-    let mut page = front.own().home_turns(scope, before, limit + 1)?;
+    let mut page = match call.text("session") {
+        Some(id) => front.own().home_session_turns(id, before, limit + 1)?,
+        None => front.own().home_turns(scope, before, limit + 1)?,
+    };
     let more = page.len() > limit as usize;
     page.truncate(limit as usize);
     let turns = page.into_iter().rev().map(|turn| row(front, turn)).collect::<Result<Vec<_>, _>>()?;

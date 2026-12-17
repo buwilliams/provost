@@ -2,12 +2,13 @@
 
 use crate::frame::{frame_of_all, At, Frame, Seen};
 use crate::list::{opt, CommandKind, CommandSpec, FieldType, Who, LINE};
-use crate::path::{Call, Front};
+use crate::path::{Call, Caller, Front};
 use crate::refusal::Refusal;
 use crate::runs::RunRow;
-use provost_model::{id_number, kind, kind_of_id, Run, RunKind, RunState};
+use provost_model::{id_number, kind, kind_of_id, Run, RunKind, RunState, Say};
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::collections::HashSet;
 
 inventory::submit! {
     CommandSpec {
@@ -19,6 +20,7 @@ inventory::submit! {
             opt("product", FieldType::Id, "the Product's id; with none, every Product's runs"),
             LINE,
             opt("thing", FieldType::Id, "only runs of this Outcome, Release, Feature or Task"),
+            opt("session", FieldType::Id, "owner only, the Runs in one agent session on this Product and line"),
             opt("kind", FieldType::Text, "worker, coordinating, conversation, study or formalize"),
             opt("state", FieldType::Text, "waiting, running, paused, finished, stopped or failed. Groups: live, ended, all (default)"),
             opt("limit", FieldType::Number, "how many, 1 to 200; 50 with none"),
@@ -45,6 +47,9 @@ enum Which {
 }
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
+    if call.text("session").is_some() && call.caller != Caller::Owner {
+        return Err(Refusal::not_allowed("Only the owner can read agent session history."));
+    }
     let of_kind: Option<RunKind> = match call.text("kind") {
         None => None,
         Some(word) => Some(serde_json::from_value(json!(word)).map_err(|_| Refusal::invalid("kind", "choose worker, coordinating, conversation, study or formalize"))?),
@@ -76,7 +81,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     let matches_state = |row: &RunRow| !matches!(which, Which::State(state) if row.state != state);
 
     let Some(product) = call.text("product") else {
-        if let Some(field) = ["thing", "line", "before"].into_iter().find(|field| call.input.contains_key(*field)) {
+        if let Some(field) = ["thing", "line", "before", "session"].into_iter().find(|field| call.input.contains_key(*field)) {
             return Err(Refusal::invalid(field, format!("\"{field}\" goes with one Product: which Product?")));
         }
         // Every Product's, each read by itself, then set in the order they were made.
@@ -99,7 +104,14 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         Some(id) if kind_of_id(id) == Some(kind::RUN) => Some(id_number(id)),
         Some(_) => return Err(Refusal::invalid("before", "\"before\" is a run's id, such as RUN-12")),
     };
-    let on_line = call.whole("line").map(|line| line as u32);
+    let session: Option<HashSet<String>> = match call.text("session") {
+        Some(id) => {
+            let runs = front.own().agent_session_runs(id, Some(product), Some(call.line()))?;
+            Some(serde_json::from_str(&runs).map_err(Refusal::internal)?)
+        }
+        None => None,
+    };
+    let on_line = (session.is_some() || call.whole("line").is_some()).then(|| call.line());
     let answer = front.read(product, |store| {
         let seen = Seen::now(front, store, call.line())?;
         // A Feature with the Tasks recorded on it.
@@ -140,14 +152,22 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         let mut found: Vec<&Run> = seen
             .runs
             .iter()
+            .filter(|run| session.as_ref().is_none_or(|ids| ids.contains(&run.id)))
             .filter(|run| passes(run) && at_thing(run))
             .filter(|run| on_line.is_none_or(|line| run.line == line) && before.is_none_or(|before| id_number(&run.id) < before))
             .collect();
         found.sort_by_key(|run| std::cmp::Reverse(id_number(&run.id)));
         let mut runs = Vec::new();
         for run in found {
-            let row = rows.row(run)?;
+            let mut row = rows.row(run)?;
             if matches_state(&row) {
+                if session.is_some()
+                    && let Some(id) = crate::words::say_of_turn(run)
+                    && let Some(say) = store.record().copy().thing::<Say>(kind::SAY, id, run.line)?
+                {
+                    // Strike before shortening so a cut cannot expose part of a secret.
+                    row.prompt = crate::words::name_from_words(&front.strike(product, &say.value.text));
+                }
                 runs.push(row);
                 if runs.len() > limit {
                     break;

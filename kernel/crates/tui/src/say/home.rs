@@ -12,6 +12,8 @@ const PRODUCTS: &str = "products";
 #[derive(Default)]
 struct Chat {
     runs: history::Runs,
+    // Browsing a session never changes the queued requests or their pagination.
+    filtered: Option<history::Runs>,
     // Older kernels ask the terminal to carry the previous ten exchanges.
 
     history: Vec<Value>,

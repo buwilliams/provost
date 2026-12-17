@@ -1,14 +1,14 @@
 import { useContext, useEffect, useState } from "preact/hooks";
 import { read, type PlaceAt } from "../api";
-import { EnterSession } from "../frame/SessionDock";
+import { ConversationFilter, EnterSession } from "../frame/SessionDock";
 import { secondOf, stampOf } from "../format";
-import { HomeRuns, active, runStates, type History, type HomeRun } from "../frame/HomeRuns";
+import { HomeRuns, active, runStates, useHomeRuns, type History, type HomeRun } from "../frame/HomeRuns";
 import { ProductAction, type Scope } from "../frame/HomeConversation";
 import { Creations } from "../frame/Drafts";
 import type { PageDef, PageProps } from "../frame/page";
 import { BringIn } from "../parts/bring";
 import { Collection } from "../parts/Collection";
-import { agentRunsHref, go, importReview, importReviewHref } from "../router";
+import { agentRunsHref, go, importReview, importReviewHref, runsSession, withSession } from "../router";
 
 type Portfolio = PlaceAt<"products">;
 
@@ -81,6 +81,33 @@ function Detail({ scope, id, page, recent }: { scope: Scope; id: string; page: P
   </>;
 }
 
+function RunList({ history, scope, zone, session }: { session?: string; history: ReturnType<typeof useHomeRuns>; scope: Scope; zone: string }) {
+  return <>
+    {history.error}
+    <Collection name="Agent Runs" rows={history.turns} newest state={history.table}
+      href={turn => withSession(agentRunsHref(scope, turn.run), session)} empty="No messages yet."
+      columns={[
+        { title: "Run", value: turn => turn.run },
+        { title: "Message", value: turn => turn.text, display: turn => <span class="chatPreview">{turn.text}</span> },
+        { title: "State", value: turn => runStates[turn.state], filter: "select", filterLabel: "states", filterOptions: Object.values(runStates) },
+        { title: "Queued", value: turn => turn.created_ms, display: turn => stampOf(turn.created_ms, zone) },
+        { title: "Conversation", filterOnly: true, filter: "search", filterLabel: "Runs",
+          value: turn => [turn.run, turn.text, turn.message, turn.file, turn.agent].join(" ") },
+      ]} />
+    {history.older}
+  </>;
+}
+
+/** A filtered read must never replace the Agent's live Requests queue.
+ * Each session gets its own page cursor and table state. */
+function ConversationRuns({ session, zone }: { session: string; zone: string }) {
+  const history = useHomeRuns("products", session);
+  return <>
+    <ConversationFilter clear={agentRunsHref("products")} />
+    {history.loading ? <p>Reading…</p> : <RunList history={history} scope="products" zone={zone} session={session} />}
+  </>;
+}
+
 function View(page: PageProps<Portfolio>) {
   const { data, route } = page;
   const history = useContext(HomeRuns);
@@ -88,26 +115,15 @@ function View(page: PageProps<Portfolio>) {
   const zone = data.frame.zone;
   const id = route.thing;
   const review = importReview(route);
+  const session = runsSession(route);
   return <div class="homeRuns">
     <div class="overviewHead"><h1>{review ? "Review import" : id ? "Conversation" : "Agent Runs"}</h1></div>
     {review && !id ? <ReviewImport key={review} id={review} page={page} />
       : !data.frame.home_runs || !history ? <p>Update the Provost server to save and reopen Agent Runs.</p>
+      : session ? <ConversationRuns key={session} session={session} zone={zone} />
       : history.loading ? <p>Reading…</p>
       : id ? <Detail key={scope + id} scope={scope} id={id} page={page} recent={history.turns.find(turn => turn.run === id)} />
-      : <>
-        {history.error}
-        <Collection name="Agent Runs" rows={history.turns} newest state={history.table}
-          href={turn => agentRunsHref(scope, turn.run)} empty="No messages yet."
-          columns={[
-            { title: "Run", value: turn => turn.run },
-            { title: "Message", value: turn => turn.text, display: turn => <span class="chatPreview">{turn.text}</span> },
-            { title: "State", value: turn => runStates[turn.state], filter: "select", filterLabel: "states", filterOptions: Object.values(runStates) },
-            { title: "Queued", value: turn => turn.created_ms, display: turn => stampOf(turn.created_ms, zone) },
-            { title: "Conversation", filterOnly: true, filter: "search", filterLabel: "Runs",
-              value: turn => [turn.run, turn.text, turn.message, turn.file, turn.agent].join(" ") },
-          ]} />
-        {history.older}
-      </>}
+      : <RunList history={history} scope={scope} zone={zone} />}
   </div>;
 }
 

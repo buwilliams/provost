@@ -21,6 +21,7 @@ inventory::submit! {
             opt("product", FieldType::Id, "the Product's id, required unless reading an installation conversation"),
             opt("home", FieldType::Text, "owner only, the installation conversation for products or profiles"),
             opt("run", FieldType::Id, "one installation Run in the selected home conversation"),
+            opt("session", FieldType::Id, "owner only, the Runs in one agent session on Products"),
             opt("thing", FieldType::Id, "only the words whose level or place is this thing"),
             opt("ask", FieldType::Id, "only the words said with this row of what needs him open"),
             LINE,
@@ -54,6 +55,9 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     }
     if call.text("run").is_some() {
         return Err(Refusal::invalid("run", "Choose a home conversation for this Run."));
+    }
+    if call.text("session").is_some() {
+        return Err(Refusal::invalid("session", "Choose home products, or use runs for a Product session."));
     }
     let before = match call.whole("before") {
         Some(before) if before < 1 => return Err(Refusal::invalid("before", "words are numbered from 1")),

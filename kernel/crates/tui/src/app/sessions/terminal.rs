@@ -235,6 +235,10 @@ impl Emulator {
 
     /// One key as the bytes xterm sends for it; nothing for a key no terminal sends.
     pub fn bytes_of_key(&self, key: KeyEvent) -> Vec<u8> {
+        // In a multiline prompt, paste a line break without submitting it.
+        if key.code == KeyCode::Enter && key.modifiers == KeyModifiers::SHIFT && self.parser.screen().bracketed_paste() {
+            return self.bytes_of_paste("\n");
+        }
         key_bytes(key, self.parser.screen().application_cursor())
     }
 
@@ -301,6 +305,8 @@ pub fn key_bytes(key: KeyEvent, application_cursor: bool) -> Vec<u8> {
             }
         }
         KeyCode::Char(letter) => met(letter.to_string().into_bytes()),
+        // Preserve Shift+Enter as CSI u when the program hasn't enabled bracketed paste.
+        KeyCode::Enter if modifiers == KeyModifiers::SHIFT => b"\x1b[13;2u".to_vec(),
         KeyCode::Enter => met(vec![b'\r']),
         KeyCode::Tab if modifiers.contains(KeyModifiers::SHIFT) => b"\x1b[Z".to_vec(),
         KeyCode::Tab => met(vec![b'\t']),
@@ -656,6 +662,21 @@ mod tests {
         screen.feed(b"\x1b[?1h");
         assert_eq!(screen.bytes_of_key(key(KeyCode::Up, KeyModifiers::NONE)), b"\x1bOA");
         assert_eq!(screen.bytes_of_key(key(KeyCode::Up, KeyModifiers::CONTROL)), b"\x1b[1;5A");
+    }
+
+    #[test]
+    fn shift_enter_inserts_a_newline_without_sending_an_enter() {
+        let mut screen = Emulator::new(40, 10);
+        let newline = key(KeyCode::Enter, KeyModifiers::SHIFT);
+        assert_eq!(screen.bytes_of_key(newline), b"\x1b[13;2u");
+        screen.feed(b"\x1b[?2004h");
+        assert_eq!(screen.bytes_of_key(newline), b"\x1b[200~\r\x1b[201~");
+        assert_eq!(screen.bytes_of_key(key(KeyCode::Enter, KeyModifiers::NONE)), b"\r");
+        assert_eq!(screen.bytes_of_key(key(KeyCode::Char('j'), KeyModifiers::CONTROL)), b"\n");
+        assert_eq!(screen.bytes_of_key(key(KeyCode::Enter, KeyModifiers::ALT)), b"\x1b\r");
+        assert_eq!(screen.bytes_of_key(key(KeyCode::Enter, KeyModifiers::SHIFT | KeyModifiers::ALT)), b"\x1b\r");
+        screen.feed(b"\x1b[?2004l");
+        assert_eq!(screen.bytes_of_key(newline), b"\x1b[13;2u");
     }
 
     #[test]

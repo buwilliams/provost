@@ -78,7 +78,7 @@ pub struct Product {
     own_error: Option<String>,
 }
 
-pub fn page(_place: &Place) -> Box<dyn Page> {
+pub fn page(place: &Place) -> Box<dyn Page> {
     Box::new(Product {
         attempts: Default::default(),
         busy: false,
@@ -87,7 +87,7 @@ pub fn page(_place: &Place) -> Box<dyn Page> {
         lines: Lines::default(),
         new_outcome: NewThing::new("outcome", json!({})),
         new_release: NewThing::new("release", json!({})),
-        runs: Runs::default(),
+        runs: if place.q("tab") == Some("runs") { Runs::list(place.run_session()) } else { Runs::default() },
         doc: Doc::default(),
         // The way of working, his spec and the study have no thing of their own: they are read, and edited, here.
         docs: Docs::folded().only(has_no_other_place),
@@ -601,6 +601,7 @@ impl Page for Product {
                 Some(part @ ("main" | "production")) => return self.delivery.screen(cx, part, &href),
                 Some("delivery") => return self.delivery.screen(cx, "settings", &href),
                 Some("dev") => return Some(self.dev(cx, &href)),
+                Some("runs") => return Some(self.runs.screen(&[], cx.now_ms, cx.zone)),
                 _ => (),
             }
         }

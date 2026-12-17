@@ -1575,6 +1575,9 @@ pub enum RunWarning {
 pub struct RunRow {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub report: Option<String>,
+    /// The opening words of this Run, only in the owner's session history.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<String>,
     pub id: Id,
     pub product: ProductRef,
     pub href: String,
@@ -1861,6 +1864,7 @@ impl RunRows<'_> {
         };
         Ok(RunRow {
             report: run.report.clone(),
+            prompt: None,
             id: run.id.clone(),
             product: ProductRef { id: product.id.clone(), name: product.name.clone(), href: format!("/p/{}", product.id) },
             href: self.href_on(run.line, format!("/p/{}/run/{}", product.id, run.id)),

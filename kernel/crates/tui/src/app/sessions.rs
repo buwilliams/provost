@@ -7,8 +7,8 @@ mod terminal;
 use super::{App, Kept, Mode, Msg, SUB_CONFIRM, SUB_LEAVE};
 use crate::client::{Client, Refusal};
 use crate::json::J;
-use crate::menu::{self, Item, Press, Screen, Tab, WIDEST, cut, wide};
-use crate::place::{Place, RouteName, Set, encoded, with_line};
+use crate::menu::{self, Item, Letter, LetterAct, Press, Screen, Tab, WIDEST, cut, wide};
+use crate::place::{Place, RouteName, Set, encoded, with_line, with_query};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::Rect;
@@ -19,13 +19,17 @@ use terminal::Terminal;
 
 pub(super) const LIST: &str = "frame:sessions";
 const MENU: &str = "frame:sessions:menu:";
-const RUNS: &str = "frame:sessions:runs:";
 const OPEN: &str = "frame:sessions:open:";
 const REFRESH: Duration = Duration::from_secs(3);
 const NO_TERMINAL: &str = "This Run has no live session. Press + to discuss it in a new session.";
 
 fn run_page(place: &Place) -> bool {
-    matches!(place.name, RouteName::Run | RouteName::AgentRuns) && place.thing.is_some()
+    (matches!(place.name, RouteName::Run | RouteName::AgentRuns) || place.run_session().is_some())
+        && place.thing.as_deref().is_some_and(|id| id.starts_with("RUN-"))
+}
+
+fn record_id(id: &str) -> bool {
+    id.split_once('-').is_some_and(|(kind, number)| matches!(kind, "OUT" | "REL" | "FEA" | "TSK") && number.parse::<u64>().is_ok())
 }
 
 fn has_run(row: &Value, id: &str) -> bool {
@@ -59,7 +63,7 @@ fn request(place: &Place, id: Option<&str>, fresh: bool, pane: Rect) -> Value {
     if let Some(thing) = &place.thing {
         if run_page(place) {
             body[if fresh { "view_run" } else { "run" }] = json!(thing);
-        } else if matches!(thing.split('-').next(), Some("OUT" | "REL" | "FEA" | "TSK")) {
+        } else if record_id(thing) {
             body["thing"] = json!(thing);
         }
     }
@@ -103,37 +107,85 @@ fn matches_place(row: &Value, at: &Place) -> bool {
     if at.product.as_deref() != row.text("product") {
         return false;
     }
-    if at.product.is_some() && at.line.zip(row.whole("line")).is_some_and(|(line, row_line)| line as i64 != row_line) {
+    if at.product.is_some() && at.line != row.at("line").as_u64() {
         return false;
     }
     if run_page(at) {
         return at.thing.as_deref().is_some_and(|id| has_run(row, id) || row.s("view_run") == id);
     }
-    if at.thing.is_none() && row.s("kind") != "agent" {
+    if row.has("view_run") {
         return false;
     }
-    !row.has("view_run")
-        && (at.thing.as_deref() == row.text("thing") || at.thing.as_deref().is_some_and(|thing| row.list("features").iter().any(|v| v == thing)))
+    if row.s("kind") == "work" && !row.list("features").is_empty() {
+        let Some(thing) = at.thing.as_deref() else { return false };
+        if row.list("features").iter().any(|v| v == thing) {
+            return true;
+        }
+    }
+    at.thing.as_deref() == row.text("thing")
+}
+
+fn has_history(row: &Value) -> bool {
+    row.has("run") || !row.list("runs").is_empty()
+}
+
+fn keep_session(row: &Value) -> bool {
+    row.s("kind") != "agent" || row.b("live") || has_history(row) || row.has("conversation_title") || row.has("detail")
 }
 
 fn label(row: &Value) -> String {
-    let text = row.text("title").filter(|s| !s.is_empty()).unwrap_or("Provost Agent");
-    text.replace(char::is_control, " ")
+    if row.s("kind") == "agent" {
+        if let Some(name) = row.text("conversation_title") {
+            return name.replace(char::is_control, " ");
+        }
+        if !has_history(row) {
+            if row.has("detail") || !row.b("live") {
+                return row.s("title").replace(char::is_control, " ");
+            }
+            return if row.b("unused") { "New conversation" } else { "Unsent draft" }.to_owned();
+        }
+        if let Some(run) = row.text("view_run") {
+            return format!("About {run}");
+        }
+        if row.s("title") == "Provost Agent" {
+            return "Conversation".to_owned();
+        }
+    }
+    row.s("title").replace(char::is_control, " ")
 }
 
-fn runs(row: &Value) -> Vec<&str> {
-    let mut ids: Vec<_> = row.list("runs").iter().filter_map(Value::as_str).rev().collect();
-    if let Some(id) = row.text("run")
-        && !ids.contains(&id)
-    {
-        ids.insert(0, id);
-    }
-    ids
+fn history_href(row: &Value) -> String {
+    let base = if let Some(product) = row.text("product") {
+        with_query(&format!("/p/{}", encoded(product)), &[
+            ("v", row.whole("line").map(|line| line.to_string())),
+            ("tab", Some("runs".to_owned())),
+        ])
+    } else {
+        "/agent-runs".to_owned()
+    };
+    with_query(&base, &[("session", Some(row.s("id").to_owned()))])
 }
 
 struct Pane {
     info: Value,
     terminal: Terminal,
+}
+
+// Product tabs share one choice. Individual records and the Uploads screen
+// have their own, even if they share a live worker.
+#[derive(PartialEq, Eq, Hash)]
+struct Scope {
+    product: Option<String>,
+    line: Option<u64>,
+    thing: Option<String>,
+    uploads: bool,
+    session: Option<String>,
+}
+
+impl From<&Place> for Scope {
+    fn from(at: &Place) -> Self {
+        Self { product: at.product.clone(), line: at.line, thing: at.thing.clone(), uploads: at.name == RouteName::Uploads, session: at.run_session().map(str::to_owned) }
+    }
 }
 
 #[derive(Default)]
@@ -149,6 +201,7 @@ pub(super) struct Sessions {
     full: bool,
     window: Rect,
     open: bool,
+    selected: HashMap<Scope, String>,
     offsets: HashMap<String, usize>,
     early_keys: Vec<Event>,
     pane: Option<Pane>,
@@ -156,26 +209,40 @@ pub(super) struct Sessions {
 
 impl Sessions {
     fn matching(&self, at: &Place) -> Option<&Value> {
-        self.pane.as_ref().filter(|pane| matches_place(&pane.info, at) && !pane.terminal.ended).map(|pane| &pane.info).or_else(|| {
-            self.rows.iter().filter(|row| (row.b("live") || row.s("kind") == "agent") && matches_place(row, at)).max_by_key(|row| {
-                // A tab opened to discuss a Run can also match the Run page.
-                // Prefer the Run's own terminal when both are available.
-                let viewing = run_page(at) && row.text("view_run") == at.thing.as_deref();
-                (row.b("live"), !viewing, row.i("updated_ms"))
-            })
+        let selected = self.selected.get(&Scope::from(at)).map(String::as_str);
+        if at.run_session().is_some() {
+            let history = self.history_for(at)?;
+            if selected.is_none_or(|id| id == history.s("id")) {
+                return Some(history);
+            }
+        }
+        let current = self.pane.as_ref().map(|pane| pane.info.s("id"));
+        self.rows.iter().filter(|row| (row.b("live") || row.s("kind") == "agent") && matches_place(row, at)).max_by_key(|row| {
+            // Prefer a deliberate choice, then the Run's own terminal over
+            // a discussion about it. Background activity must not switch tabs.
+            let viewing = run_page(at) && row.text("view_run") == at.thing.as_deref();
+            let id = row.text("id");
+            (row.b("live"), id == selected, !viewing, id == current, !row.b("unused"), row.i("updated_ms"))
         })
+    }
+
+    /// Unused prompts are available through +. Never hide a draft with input.
+    fn visible_here<'a>(&'a self, at: &'a Place) -> impl Iterator<Item = &'a Value> {
+        let current = self.matching(at).map(|row| row.s("id"));
+        let known = at.run_session().is_none() || self.history_for(at).is_some();
+        self.rows.iter().filter(move |row| known && matches_place(row, at) && (!row.b("unused") || row.text("id") == current))
     }
 
     /// Keep tab order independent of timestamps. Progress on a different Run
     /// must not change which agent the next switch selects.
-    fn tabs(&self) -> Vec<&Value> {
-        let mut tabs: Vec<_> = self.rows.iter().filter(|row| row.b("live")).collect();
+    fn tabs<'a>(&'a self, at: &'a Place) -> Vec<&'a Value> {
+        let mut tabs: Vec<_> = self.visible_here(at).filter(|row| row.b("live")).collect();
         tabs.sort_by_key(|row| row.s("id"));
         tabs
     }
 
-    fn adjacent(&self, next: bool) -> Option<String> {
-        let tabs = self.tabs();
+    fn adjacent(&self, at: &Place, next: bool) -> Option<String> {
+        let tabs = self.tabs(at);
         if tabs.is_empty() {
             return None;
         }
@@ -227,7 +294,7 @@ impl Sessions {
             Ok(value) => {
                 self.failure = None;
                 self.listed = true;
-                self.rows = value.list("sessions").to_vec();
+                self.rows = value.list("sessions").iter().filter(|row| keep_session(row)).cloned().collect();
                 if let Some(pane) = &mut self.pane
                     && let Some(row) = self.rows.iter().find(|row| row.s("id") == pane.info.s("id"))
                 {
@@ -238,39 +305,48 @@ impl Sessions {
         }
     }
 
-    pub fn screen(&self, sub: &str, at: &Place) -> Screen {
-        if let Some(id) = sub.strip_prefix(RUNS) {
-            let Some(row) = self.rows.iter().find(|row| row.s("id") == id) else {
-                return Screen::menu("Runs", Vec::new()).say("This session is no longer available.").tab(Tab::No);
-            };
-            let items = runs(row).into_iter().map(|run| Item::new(run).go(link(row, Some(run)))).collect();
-            return Screen::items("Runs", items).say(label(row)).tab(Tab::No);
+    fn history_for(&self, at: &Place) -> Option<&Value> {
+        let id = at.run_session()?;
+        self.rows.iter().find(|row| {
+            row.s("id") == id && row.text("product") == at.product.as_deref()
+                && at.line.is_none_or(|line| row.at("line").as_u64() == Some(line))
+        })
+    }
+
+    pub(super) fn history_screen(&self, at: &Place, screen: Screen) -> Screen {
+        let name = self.history_for(at).map(label).unwrap_or_else(|| "Selected conversation".to_owned());
+        let all = with_query(&at.address, &[("session", None)]);
+        screen.say(format!("Session · {name}")).act(LetterAct::new(Letter::F, "All Runs", Press::go("All Runs", all)))
+    }
+
+    pub fn screen(&self, at: &Place) -> Screen {
+        if at.run_session().is_some() && self.history_for(at).is_none() {
+            let words = if self.listed { "This session is no longer available here." } else { crate::words::frame::READING };
+            return Screen::items("Sessions", Vec::new()).say(words).refused(self.failure.as_ref()).tab(Tab::No);
         }
-        let here = if run_page(at) {
+        let here = if run_page(at) && at.run_session().is_none() {
             enterable_run(&self.rows, at).map(|row| {
                 let action = if row.b("live") { "Enter" } else { "Resume session for" };
                 format!("{action} {}", at.thing.as_deref().unwrap_or("Run"))
             })
-        } else if let Some(row) = self.matching(at).filter(|row| row.s("kind") != "agent") {
-            Some(format!("Enter {}", label(row)))
         } else {
-            Some("Provost Agent here".to_owned())
+            Some(match self.matching(at) {
+                Some(row) if !row.b("live") => "Resume session here".to_owned(),
+                Some(row) if row.s("kind") != "agent" => format!("Enter {}", label(row)),
+                _ => "Provost Agent here".to_owned(),
+            })
         };
         let mut items = Vec::new();
         if let Some(here) = here {
             items.push(Item::new(here).act("frame:sessions:here"));
         }
         items.push(Item::new("New session here").act("frame:sessions:new"));
-        if let Some(pane) = &self.pane {
+        if self.open {
             items.push(Item::new("Detach").note("Keep work running").act("frame:sessions:detach"));
-            if !runs(&pane.info).is_empty() {
-                items.push(Item::new("Runs in this session").sub(format!("{RUNS}{}", pane.info.s("id"))));
-            }
         }
-        // Bring the selected record's sessions forward while holding each
-        // digit steady across refreshes, just like the other list screens.
-        let mut rows: Vec<_> = self.rows.iter().collect();
-        rows.sort_by_key(|row| (!matches_place(row, at), !row.b("live"), std::cmp::Reverse(row.i("updated_ms"))));
+        // Keep each digit steady across refreshes, like other list screens.
+        let mut rows: Vec<_> = self.visible_here(at).collect();
+        rows.sort_by_key(|row| (!row.b("live"), std::cmp::Reverse(row.i("updated_ms"))));
         for row in rows {
             let id = row.s("id");
             let status = match (row.s("state"), row.b("live")) {
@@ -292,6 +368,9 @@ impl Sessions {
             // A worker may finish while this menu is open. Keep the number
             // and switch that same row to its saved Run.
             items.push(item.press(action.key(id)));
+            if row.s("kind") == "agent" && has_history(row) {
+                items.push(Item::new("View Runs").note(label(row)).go(history_href(row)));
+            }
         }
         Screen::items("Sessions", items)
             .say("Ctrl+] switches focus. F6 fills the screen. Use [ and ] in the HUD to switch live sessions.")
@@ -304,25 +383,37 @@ impl App {
     /// A URL with no explicit Variation still points to a particular
     /// line. Bind the agent to the same snapshot the HUD is showing.
     pub(super) fn session_place(&self) -> Place {
+        self.session_place_for(self.screen.as_ref().map(|screen| &screen.tab))
+    }
+
+    fn session_place_for(&self, tab: Option<&Tab>) -> Place {
         let href = self.stack.beneath(LIST).and_then(|level| level.href.as_deref()).unwrap_or_else(|| self.address());
         let mut place = Place::parse(href);
+        // Product Runs are read by ID. Their stored line takes precedence
+        // over a stale ?v=, but only once this Run's own data has arrived.
         if let Some(shown) = &self.shown
             && place.product.is_some()
             && shown.place.product == place.product
-            && place.line.is_none()
+            && (place.line.is_none()
+                || (place.name == RouteName::Run && shown.data.at("run").text("id") == place.thing.as_deref()))
             && let Some(line) = shown.frame.whole("line").filter(|v| *v > 0)
         {
             place.line = Some(line as u64);
         }
         if place.name == RouteName::Configure {
             let from = self.stack.top().sub.strip_prefix(MENU);
-            let about = match self.screen.as_ref().map(|screen| &screen.tab) {
+            let about = match tab {
                 Some(Tab::About { id, .. }) => Some(id.as_str()),
                 _ => None,
             };
-            if let Some(id) = from.or(about).filter(|id| matches!(id.split('-').next(), Some("OUT" | "REL" | "FEA" | "TSK"))) {
-                place.thing = Some(id.to_owned());
-            }
+            place.thing = from.or(about).map(str::to_owned);
+        }
+        if let Some(row) = self.sessions.history_for(&place) {
+            place.thing = row.text("view_run").or_else(|| row.text("thing")).map(str::to_owned);
+        }
+        // Match the same scope the runner receives in an open request.
+        if !run_page(&place) {
+            place.thing = place.thing.filter(|id| record_id(id));
         }
         place
     }
@@ -345,10 +436,15 @@ impl App {
         }
         let here = self.stack.top().sub.starts_with(MENU).then(|| self.session_place());
         let available = here.as_ref().is_some_and(|at| enterable_run(&self.sessions.rows, at).is_some());
+        let previous = here.as_ref().map(|at| self.sessions.rows.iter().filter(|row| matches_place(row, at))
+            .map(|row| row.s("id").to_owned()).collect::<Vec<_>>());
         self.sessions.update(result);
-        if available != here.as_ref().is_some_and(|at| enterable_run(&self.sessions.rows, at).is_some()) {
-            // The list normally holds removed rows in their numbered slots.
-            // Never keep offering to enter a worker whose terminal has ended.
+        if let (Some(at), Some(previous)) = (here, previous)
+            && (available != enterable_run(&self.sessions.rows, &at).is_some()
+                || previous.iter().any(|id| !self.sessions.rows.iter().any(|row| row.s("id") == id && matches_place(row, &at))))
+        {
+            // Never hold a removed row in its numbered slot when a worker
+            // has ended or no longer claims this Feature.
             self.held_list = None;
         }
     }
@@ -372,6 +468,7 @@ impl App {
                 if let Some(row) = self.sessions.rows.iter_mut().find(|row| row.s("id") == pane.info.s("id")) {
                     row["live"] = json!(false);
                 }
+                self.sessions.rows.retain(keep_session);
                 if self.stack.top().sub.starts_with(MENU) {
                     self.held_list = None;
                 }
@@ -391,13 +488,24 @@ impl App {
         self.said = None;
         self.sessions.early_keys.clear();
         let at = self.session_place();
+        if (at.run_session().is_some() && self.sessions.history_for(&at).is_none())
+            || selected.is_some_and(|id| !self.sessions.visible_here(&at).any(|row| row.s("id") == id))
+        {
+            self.said = Some("This session is no longer available here.".to_owned());
+            self.refresh_sessions();
+            return;
+        }
         let from_menu = self.stack.top().sub.starts_with(MENU);
         if from_menu {
             self.back();
         }
         // "Enter RUN-…" always enters the Run itself. Ctrl+] can also
         // return focus to a separate conversation about that Run.
-        let scoped = if from_menu && run_page(&at) { enterable_run(&self.sessions.rows, &at) } else { self.sessions.matching(&at) };
+        let scoped = if from_menu && run_page(&at) && at.run_session().is_none() {
+            enterable_run(&self.sessions.rows, &at)
+        } else {
+            self.sessions.matching(&at)
+        };
         let id = selected.or_else(|| scoped.map(|row| row.s("id"))).filter(|_| !fresh);
         let check_run = id.is_none() && !fresh && run_page(&at);
         if check_run && self.sessions.listed {
@@ -409,6 +517,7 @@ impl App {
             && Some(pane.info.s("id")) == id
             && !pane.terminal.ended
         {
+            self.sessions.selected.insert(Scope::from(&at), pane.info.s("id").to_owned());
             self.sessions.focused = true;
             return;
         }
@@ -416,7 +525,6 @@ impl App {
         let ticket = Client::fresh_key();
         self.sessions.opening = Some(ticket.clone());
         self.sessions.focused = true;
-        let follow = selected.is_some();
         self.spawn(move |client| {
             let result = (|| {
                 // A shortcut can arrive before the initial list. Check once
@@ -426,11 +534,11 @@ impl App {
                 }
                 client.change("session/open", &body, &ticket)
             })();
-            Msg::SessionOpened { ticket, follow, result }
+            Msg::SessionOpened { ticket, result }
         });
     }
 
-    pub(super) fn session_opened(&mut self, ticket: String, follow: bool, result: Result<Value, Refusal>) {
+    pub(super) fn session_opened(&mut self, ticket: String, result: Result<Value, Refusal>) {
         if self.sessions.opening.as_ref() != Some(&ticket) {
             return;
         }
@@ -462,9 +570,14 @@ impl App {
         }
         self.sessions.rows.retain(|other| other.s("id") != id);
         self.sessions.rows.insert(0, row.clone());
-        if follow && !matches_place(&row, &self.session_place()) {
-            self.go(&link(&row, None));
+        let at = self.session_place();
+        if !matches_place(&row, &at) {
+            self.sessions.focused = false;
+            self.sessions.early_keys.clear();
+            self.said = Some("This session is no longer available here.".to_owned());
+            return;
         }
+        self.sessions.selected.insert(Scope::from(&at), id);
         self.sessions.attach(self.client.clone(), row);
     }
 
@@ -503,7 +616,7 @@ impl App {
                 }
             }
             KeyCode::Char('[' | ']') if key.modifiers.is_empty() => {
-                if let Some(id) = self.sessions.adjacent(key.code == KeyCode::Char(']')) {
+                if let Some(id) = self.sessions.adjacent(&self.session_place(), key.code == KeyCode::Char(']')) {
                     self.enter_session(Some(&id), false);
                 }
             }
@@ -546,19 +659,17 @@ impl App {
 impl App {
     /// Return to a previously opened live terminal as the user moves among
     /// records. This path can only subscribe to existing output.
-    pub(super) fn session_moved(&mut self) {
+    fn session_moved(&mut self) {
         if self.sessions.focused || !self.sessions.open {
             return;
         }
         let at = self.session_place();
-        if self.sessions.pane.as_ref().is_some_and(|pane| matches_place(&pane.info, &at)) {
-            return;
-        }
-        let found = self.sessions.matching(&at).filter(|row| row.b("live")).cloned();
-        if let Some(info) = found {
-            self.sessions.attach(self.client.clone(), info);
-        } else {
+        let Some(info) = self.sessions.matching(&at).filter(|row| row.b("live")) else {
             self.sessions.remember();
+            return;
+        };
+        if self.sessions.pane.as_ref().is_none_or(|pane| pane.info.s("id") != info.s("id") || pane.terminal.ended) {
+            self.sessions.attach(self.client.clone(), info.clone());
         }
     }
 
@@ -566,14 +677,14 @@ impl App {
         !self.sessions.full
             && self.sessions.window.width >= 76
             && self.sessions.window.height >= 28
-            && (self.sessions.pane.is_some() || self.sessions.opening.is_some())
+            && (self.sessions.open || self.sessions.opening.is_some())
             && !matches!(self.stack.top().sub.as_str(), SUB_LEAVE | SUB_CONFIRM)
             && (self.sessions.focused || !self.typing && self.field.is_none() && !self.stack.top().sub.starts_with(LIST))
     }
 
     /// The HUD has its original keys and numbers. The row just above them
     /// gives the actions that concern the agent in the current context.
-    pub(super) fn session_hint(&self, area: Rect) -> Option<String> {
+    pub(super) fn session_hint(&self, area: Rect, tab: &Tab) -> Option<String> {
         if area.height <= menu::FLOOR_H
             || self.shown.is_none()
             || !self.sessions.listed
@@ -585,7 +696,10 @@ impl App {
         {
             return None;
         }
-        let place = self.session_place();
+        let place = self.session_place_for(Some(tab));
+        if place.run_session().is_some() && self.sessions.history_for(&place).is_none() {
+            return None;
+        }
         let matched = self.sessions.matching(&place);
         let label = if run_page(&place) {
             let Some(row) = matched else {
@@ -598,13 +712,15 @@ impl App {
             } else {
                 label(row)
             }
+        } else if matched.is_some_and(|row| !row.b("live")) {
+            "Resume session".to_owned()
         } else {
             matched.map(label).unwrap_or_else(|| "Provost Agent".to_owned())
         };
-        let suffix = match (self.sessions.pane.is_some(), area.width) {
+        let suffix = match (self.sessions.open, area.width) {
             (true, 76..) if self.sessions.full && area.height >= 28 => " · / Sessions · + New · - Detach · F6 split",
             (true, 54..) => " · / Sessions · + New · - Detach",
-            (false, 54..) if self.sessions.rows.iter().filter(|row| row.b("live")).count() > 1 => " · / Sessions · + New · [ ] Switch",
+            (false, 54..) if self.sessions.tabs(&place).len() > 1 => " · / Sessions · + New · [ ] Switch",
             _ => " · / Sessions · + New",
         };
         let room = area.width.min(WIDEST).saturating_sub(wide(suffix) + wide("Ctrl+] "));
@@ -614,14 +730,41 @@ impl App {
     pub(super) fn draw_with_sessions(&mut self, area: Rect, buf: &mut Buffer, width: u16, field_width: u16) -> Option<(u16, u16)> {
         self.sessions.window = area;
         let split = self.showing_split();
-        if !split && !self.sessions.focused {
-            return self.draw_menus(area, buf, width, field_width);
-        }
         let terminal = self.sessions.pane_rect();
         let y = terminal.y - 1;
-        let hud_cursor = if split { self.draw_menus(Rect::new(area.x, area.y, area.width, y - area.y), buf, width, field_width) } else { None };
         let focus = self.sessions.focused;
-        let many = self.sessions.rows.iter().filter(|row| row.b("live")).count() > 1;
+        let hud_cursor = if split || !focus {
+            let hud = if split { Rect::new(area.x, area.y, area.width, y - area.y) } else { area };
+            let cursor = self.draw_menus(hud, buf, width, field_width);
+            // The page, Configure row, active Variation or session list can
+            // all change independently. Only follow the displayed selection.
+            self.session_moved();
+            if !split {
+                return cursor;
+            }
+            cursor
+        } else {
+            None
+        };
+        let place = self.session_place();
+        let many = self.sessions.tabs(&place).len() > 1;
+        if !focus && self.sessions.pane.is_none() {
+            let here = if place.name == RouteName::Uploads { "Uploads" } else { place.thing.as_deref().or(place.product.as_deref()).unwrap_or("Products") };
+            let (title, hint) = if place.run_session().is_some() && self.sessions.history_for(&place).is_none() {
+                ("Session unavailable".to_owned(), "- Detach".to_owned())
+            } else if let Some(row) = self.sessions.matching(&place) {
+                (label(row), "Ctrl+] Resume · / Sessions · + New · - Detach".to_owned())
+            } else if run_page(&place) {
+                ("Provost Agent".to_owned(), format!("/ Sessions · + New about {here} · - Detach"))
+            } else {
+                (format!("Provost Agent · {here}"), "Ctrl+] Start · / Sessions · + New · - Detach".to_owned())
+            };
+            let width = area.width.min(WIDEST);
+            let space = width.saturating_sub(wide(&hint) + 3);
+            menu::put(buf, area.x, y, &title, space, self.roles.plain_style());
+            menu::put(buf, area.x + width.saturating_sub(wide(&hint)), y, &hint, wide(&hint), self.roles.quiet());
+            return hud_cursor;
+        }
         let hint = if focus {
             if split {
                 "Ctrl+] HUD · F6 expand"
@@ -643,7 +786,13 @@ impl App {
         } else if let Some(pane) = &mut self.sessions.pane {
             let row = &pane.info;
             let mut title = label(row);
-            if title.is_empty() {
+            if row.has("conversation_title") {
+                let target = row.text("title").filter(|s| !s.is_empty() && *s != "Provost Agent")
+                    .or_else(|| row.text("view_run")).or_else(|| row.text("thing")).or_else(|| row.text("product"));
+                if let Some(target) = target {
+                    title = format!("{} · {title}", target.replace(char::is_control, " "));
+                }
+            } else if title.is_empty() {
                 title = pane.terminal.title().to_owned();
             }
             let detail = pane.terminal.notice.as_deref().or_else(|| row.text("run"));
@@ -665,23 +814,7 @@ impl App {
         } else {
             return hud_cursor;
         };
-        let used = menu::put(buf, area.x, y, &title, space, style);
-        // Live tabs in the space between the current title and the actions.
-        // The complete, scrollable list is always available from the HUD.
-        if many && let Some(current) = &self.sessions.pane {
-            let mut at = used;
-            for row in self.sessions.tabs() {
-                if row.s("id") == current.info.s("id") {
-                    continue;
-                }
-                let available = space.saturating_sub(at);
-                if available < 10 {
-                    break;
-                }
-                let tab = format!("  [{}]", cut(&label(row), 20.min(available - 4)));
-                at += menu::put(buf, area.x + at, y, &tab, available, self.roles.quiet());
-            }
-        }
+        menu::put(buf, area.x, y, &title, space, style);
         menu::put(buf, area.right().saturating_sub(wide(hint)), y, hint, wide(hint), self.roles.quiet());
         if focus { cursor } else { hud_cursor }
     }

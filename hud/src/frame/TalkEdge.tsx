@@ -181,6 +181,12 @@ export interface Waits {
   answering: boolean;
 }
 
+function sessionIcon(edge: Edge): string {
+  // The narrow layout puts the session below the page. Point in the direction the pane will move.
+  if (edge.window <= 1159) return edge.folded ? "M1 12h18M7 8l3-3 3 3" : "M1 12h18M7 5l3 3 3-3";
+  return edge.folded ? "M13 1v16M9 6l-3 3 3 3" : "M13 1v16M6 6l3 3-3 3";
+}
+
 /**
  * The one toggle of "Provost Agent", in the top bar. Folded, the rail
  * takes no room at all; this brings it back, and says what has arrived in the meantime. A reply does not open it.
@@ -189,6 +195,8 @@ export function Fold(props: { sessions?: boolean; edge: Edge; waits: Waits }) {
   const edge = props.edge;
   const waits = edge.folded ? waitingWords(props.waits.fresh, props.waits.answering) : null;
   const fresh = waits !== null && props.waits.fresh > 0;
+  const status = props.sessions && waits ? waits + " in Requests" : waits;
+  const label = edge.folded ? "Show the Provost Agent" + (status ? ", " + status : "") : "Hide the Provost Agent";
   return (
     <>
       <button
@@ -196,44 +204,37 @@ export function Fold(props: { sessions?: boolean; edge: Edge; waits: Waits }) {
         type="button"
         aria-expanded={!edge.folded}
         aria-controls={props.sessions ? "sessionDock" : "talk"}
-        aria-label={edge.folded ? "Show the Provost Agent" + (waits !== null ? ", " + waits : "") : "Hide the Provost Agent"}
-        title={edge.folded ? "Open the Provost Agent. Your words and the conversation are as you left them." : "Fold the Provost Agent away; the page takes the room. One press brings it back."}
+        aria-label={label}
+        title={props.sessions ? label : edge.folded ? "Open the Provost Agent. Your words and the conversation are as you left them." : "Fold the Provost Agent away; the page takes the room. One press brings it back."}
         onClick={() => edge.fold(!edge.folded)}
       >
-        <b class="sr">Provost Agent</b><svg viewBox="0 0 20 18" width="18" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="18" height="16" rx="3"/><path d={props.sessions ? "M1 12h18M7 5l3 3 3-3" : "M12 1v16M5 6l3 3-3 3"}/></svg>
-        {waits !== null && <span class="t-waits">{waits}</span>}
+        <b class="sr">Provost Agent</b>
+        <svg viewBox="0 0 20 18" width="18" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="1" y="1" width="18" height="16" rx="3"/>
+          <path d={props.sessions ? sessionIcon(edge) : "M12 1v16M5 6l3 3-3 3"}/>
+        </svg>
+        {props.sessions
+          ? fresh && <span class="t-badge" aria-hidden="true">{props.waits.fresh > 99 ? "99+" : props.waits.fresh}</span>
+          : waits !== null && <span class="t-waits">{waits}</span>}
         <i aria-hidden="true" />
       </button>
       <span class="t-live" role="status" aria-live="polite">
-        {fresh ? waits : ""}
+        {fresh ? status : ""}
       </span>
     </>
   );
 }
 
-/**
- * Replies that arrive while the rail is folded, counted until it is opened. A conversation first read while it is
- * folded (he moved to another page) counts nothing: only what arrives after is new. Kept in memory only.
- * `replies` names each reply of the conversation in view, the Product with it; null while it is not read yet.
- */
+/** The first read establishes the starting point for each conversation.
+ * Reading Requests clears that conversation alone. Browsing or watching
+ * the terminal leaves its unread replies for when the user returns. */
 export function useFresh(folded: boolean, key: string, replies: string[] | null): number {
-  const seen = useRef(new Set<string>());
-  const known = useRef(new Set<string>());
-  const [fresh, setFresh] = useState(0);
-  const mark = replies === null ? null : replies.join(" ");
-  useEffect(() => {
-    if (!folded) setFresh(0);
-    if (replies === null) return;
-    const before = known.current.has(key);
-    known.current.add(key);
-    let arrived = 0;
-    for (const id of replies) {
-      if (!seen.current.has(id)) {
-        seen.current.add(id);
-        arrived += 1;
-      }
-    }
-    if (folded && before && arrived > 0) setFresh((had) => had + arrived);
+  const read = useRef(new Map<string, Set<string>>());
+  const seen = read.current.get(key);
+  const mark = replies?.join(" ");
+  useLayoutEffect(() => {
+    if (replies && (!seen || !folded)) read.current.set(key, new Set(replies));
   }, [folded, key, mark]);
-  return folded ? fresh : 0;
+  if (!folded || !replies || !seen) return 0;
+  return replies.reduce((count, id) => seen.has(id) ? count : count + 1, 0);
 }

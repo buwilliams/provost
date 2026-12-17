@@ -78,7 +78,7 @@ Tell them these, in a few lines. Every one is a key on the screen in front of th
 
 ### Working with Sources
 
-On **Products** in Chrome, open the arrow beside the Agent icon at the top right and choose **Add Sources**. In the terminal, press **s**. You can start before choosing a Product. In Chrome, expand **Awaiting a Product** to select previously saved Sources and organize them together. Choose **Back to chat** to return to the conversation. In the terminal, choose **Select saved Sources**.
+On **Products** in Chrome, select the **Provost Agent** icon at the top right and choose **Sessions → Add Sources** in the pane. In the terminal, press **s**. You can start before choosing a Product. In Chrome, expand **Awaiting a Product** to select previously saved Sources and organize them together. Choose **Back to chat** to return to the conversation. In the terminal, choose **Select saved Sources**.
 
 In Chrome, drop files anywhere without leaving the page. On a Product or one of its records, Provost uses the work in view. Drop on **Requests** to use the context selected in **About**. Dropping on the **Sources** tab uses the Product. Unsent messages stay private.
 
@@ -109,21 +109,29 @@ To add feedback later, open Sources at the affected record. You can also link a 
 
 ### Using the Provost Agent
 
-**In Chrome**, select the **Provost Agent** icon at the top right. The agent fills the page below the breadcrumbs and session tabs replace the Product tabs. Select the icon again to return to the record.
+**In Chrome**, select the **Provost Agent** icon at the top right. This opens a live session for the record, resumes a saved one or starts your first conversation there. Select the icon again to hide the pane without stopping work.
 
-Select a tab to switch sessions, **+** to start a conversation at the current record or **×** to detach and leave the agent running. The arrow beside the Agent icon opens the Agent menu, where you can also return to a saved session.
+The pane sits beside the record on wide screens. Drag the divider to adjust the width. On narrow screens it sits below the record. Choose **Expand terminal** for more room and **Return to split view** to see both again.
 
-**In the terminal**, press **Ctrl+]** to enter the agent and again to return to the menus. From a menu, press **/** for **Sessions** and Run history, **+** for a new conversation, **[** and **]** to switch live sessions or **-** to detach. Use **F6** to expand or split the screen. **Shift+Page Up** and **Shift+Page Down** scroll through terminal output.
+Leave the pane open as you browse. Its heading names the work in view. The **Sessions** menu lists conversations and workers for the current Product, Variation and record. Navigation alone never starts or resumes a session.
+
+Under **Sessions here**, find a conversation by the opening words of your first message. The title stays the same across Runs. Select **×** to detach without stopping work. Choose **New session here** for another conversation. Provost reuses an untouched prompt for the same work and leaves any unsent typing in its own live terminal.
+
+In Chrome, **Ctrl+V** pastes text. **Ctrl+C** copies selected terminal text or interrupts the agent if nothing is selected. **Shift+Enter** adds a line in agents that support multiline input. **Enter** submits.
+
+**In the terminal**, press **Ctrl+]** to enter the agent and again to return to the menus. The agent appears below the menus when there’s room. **F6** expands the terminal or restores the split. In smaller windows, **Ctrl+]** switches between full views. **Shift+Page Up** and **Shift+Page Down** scroll through terminal output. See [menu keys](#in-a-terminal-and-from-a-phone) for session shortcuts.
 
 A new session can show an empty prompt. Provost passes the [Agent package](docs/agent-sessions.md#how-the-agent-gets-its-context) directly to the coding tool without sending a message on your behalf. The package explains Provost and the agent's role. In a Product, it includes the selected record and Variation, your instructions, relevant documents and current work. From **Products**, the installation default agent gets the Product list and instructions for creating a Product. This works without an `AGENTS.md` file.
 
-To inspect the package in Chrome, open a Product Run and select **Package**. Switching views leaves the conversation unchanged.
+To inspect the package in Chrome, open a Product Run and select **Package**. Changing pages leaves each conversation’s context intact.
 
 Ask the Agent on **Products** to create a Product. Provost saves your words, creates an editable Product paused and puts the brief in **Sources**. Choose **Start** on Overview when you are ready. Use **Bring in a Product** for a repository.
 
-**Enter session** joins a live worker. It continues the same Run, with the same assignment. Speaking to an idle agent starts a new Run. A correction while it works belongs to the current Run. In Chrome, open the **RUN** number at the top right for details or choose **Runs in this session** in the Agent menu for earlier Runs. The **Products** breadcrumb menu includes **Agent Runs**. These conversations stay on this installation. Each Product has its own **Runs** tab.
+**Enter session** joins a live worker. It continues the same Run, with the same assignment. Speaking to an idle agent starts a new Run. A correction while it works belongs to the current Run.
 
-To queue messages, choose **Requests** in the Agent menu in Chrome or press **Tab** in the terminal. Use Requests for the contextual forms, including Agent profiles and Delivery. A queued request has its own history. Messages outside Products are processed in queue order. A restart resumes unsent queued requests.
+In Chrome, select the **RUN** number in the pane heading for details. To review a whole conversation, open **Sessions** and choose **View Runs** beside its title. This opens the Product’s **Runs** tab or, for conversations on **Products**, the local **Agent Runs** screen. You can review a saved conversation without resuming it. Choose **Show all Runs** to clear the filter. In the terminal, press **/**, choose **View Runs** for the conversation and press **f** to clear the filter.
+
+To read replies or queue messages, choose **Sessions → Requests** in the Agent pane in Chrome or press **Tab** in the terminal. While the pane is hidden, the number on the Agent icon counts unread replies in the current conversation. Use Requests for the contextual forms, including Agent profiles and Delivery. A queued request has its own history. Messages outside Products are processed in queue order. A restart resumes unsent queued requests.
 
 When you close the browser, Provost keeps working. When you stop Provost, it closes the terminals it holds. Eligible background Runs resume on restart. Open a saved conversation to resume it in the coding tool. An interrupted interactive request stays in history. Check what changed before asking again.
 
@@ -190,7 +198,7 @@ Two consecutive coordinating Runs without recorded progress also raise a warning
 
 Start with the defaults. Open **Overview → Main** to see the latest checked version and the working branch. The full release suite must pass on the exact working commit. Approving an update advances `main` to that exact commit. If `main` moved independently, bring those changes into the work and test again. Provost never forces an update. Existing Products that already work directly on `main` keep that arrangement.
 
-**Settings → Delivery** is optional. To ask the Agent about Delivery or **Production**, choose **Requests** from the Agent menu on that screen or press **Tab** in the terminal. Ask “Which version is running in the west region?” to investigate, or “Add Library West and have it follow verified main” to configure it. The Agent can inspect the Product, update several destinations, read back the saved settings and explain the changes. It asks if a needed detail is missing. You can edit the same settings yourself.
+**Settings → Delivery** is optional. To ask the Agent about Delivery or **Production**, choose **Sessions → Requests** in the Agent pane on that screen or press **Tab** in the terminal. Ask “Which version is running in the west region?” to investigate, or “Add Library West and have it follow verified main” to configure it. The Agent can inspect the Product, update several destinations, read back the saved settings and explain the changes. It asks if a needed detail is missing. You can edit the same settings yourself.
 
 Keep credentials out of the conversation. Supply the exact monitoring address yourself if you want automatic checks. Supply the full Git commit if you need to pin a version. Leave the version blank to follow verified `main`. Enable automatic updates only if you want this installation to advance `main` when checks pass. Review any external automation triggered by a push to `main` first.
 
@@ -250,8 +258,10 @@ It is signed in with nothing typed, and `q` leaves it ("What the one command doe
 | Esc, or `0` | Back exactly one level. On the first screen it does nothing. `0` is the same key for where Esc is slow or hard to reach (tmux without the line below; a phone's keyboard). |
 | Up / Down, or `p` / `n` | The page before and after, where a list or a text has more than one. |
 | Ctrl+] | Switches between the HUD and the coding agent. |
-| / | Opens Sessions and Run history. |
-| +, -, [ and ] | Start a new conversation, detach, or switch between live sessions. |
+| / | Opens Sessions and Run history for the work in view. |
+| + | Starts a new conversation about the current record. On a Run, this leaves the worker alone. |
+| - | Detaches without stopping work. |
+| [ and ] | Switch between live sessions for this record. |
 | F6 | Expands the session or restores the split. |
 | Tab | Opens a request about the current record. Press Tab again to change **About**, Enter to queue the message or Esc to return. |
 | a letter of the acts line | Opens that act. A letter never changes anything by itself: it opens a field, a screen, or asks `1 Yes` / `2 No` first. |
@@ -365,7 +375,7 @@ In Chrome, open the arrow beside **Products** and choose **Agent profiles**. In 
 Choose **Make system default** beside a saved profile. In the terminal, open the profile first. This sets the agent and optional model for Sources, the Provost Agent outside a Product and new Products unless you choose another profile. Existing Products keep their settings. The choice survives restarts. Choose **Use configured agent** to return to the installation setting.
 
 1. Choose **Add profile** or **Edit**. Give the profile a **Name** and a **Command**, such as `claude --model sonnet`, `codex` or `agy`. Use a supported executable, its absolute path or your configured wrapper. Quote paths containing spaces. The only optional argument is a model. Keep passwords and API keys out of the command.
-2. You can also choose **Requests** from the Agent menu on this screen or press **Tab** in the terminal. Try “Call it Writing and use Claude with Sonnet.” Ask follow-up questions or request a change. The default agent can see the profiles and current form. It can use subscription or API credits. Review the proposed command and press **Save** to apply it.
+2. You can also choose **Sessions → Requests** in the Agent pane on this screen or press **Tab** in the terminal. Try “Call it Writing and use Claude with Sonnet.” Ask follow-up questions or request a change. The default agent can see the profiles and current form. It can use subscription or API credits. Review the proposed command and press **Save** to apply it.
 3. Keep the system default or pick another profile in **New Product** or **Bring in a Product**. Provost copies its settings when it creates the Product. Editing or deleting a profile later leaves existing Products alone. A restored Product retains its recorded choice.
 4. For an existing Product, open **Settings → Agent profiles** in Chrome or **8 Configure → 8 Agent profiles** in the terminal. Select the saved profile and apply it. To change the model, choose a profile with the model in its command. A command without a model uses the tool’s default.
 

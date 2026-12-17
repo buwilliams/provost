@@ -42,7 +42,7 @@ Both Features passed their individual checks. Did you get what you wanted? **Sha
 
 ![An example in the browser HUD showing two completed Features and a missed 60-second sharing goal](docs/readme/sharing.png)
 
-Select the **Provost Agent** icon at the top right in Chrome or press **Ctrl+]** in the terminal. Your coding agent opens with the current record as context. In Chrome, the session fills the page below the breadcrumbs. Select the icon again to return. If a Run offers **Enter session**, you can join the agent doing the work and leave without interrupting it. [How sessions and Runs work](RUNBOOK.md#using-the-provost-agent)
+Keep the evidence in view while you talk to your coding agent. Select the **Provost Agent** icon at the top right in Chrome or press **Ctrl+]** in the terminal. The pane follows you between records. Open **Sessions** to find a conversation by its first message. Choose **View Runs** beside it to see what happened. If a Run offers **Enter session**, you can join the agent doing the work and leave without interrupting it. [How sessions and Runs work](RUNBOOK.md#using-the-provost-agent)
 
 You can inspect the evidence or tell the Provost Agent, “Show recent contacts first and try again.” Once the work and its checks pass, Provost marks the Release met. You can come back when you choose.
 
@@ -65,12 +65,12 @@ With **Subscription**, Provost waits and retries a Run automatically when your a
 
 ### Start with what you have
 
-1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. In Chrome, drop files anywhere on the page. To write what you want or record a voice note, open the arrow beside the Agent icon and choose **Add Sources**. You can start before naming a Product.
+1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. In Chrome, drop files anywhere on the page. To write what you want or record a voice note, open the **Provost Agent** pane at the top right and choose **Sessions → Add Sources**. You can start before naming a Product.
 2. Provost saves files and recordings and asks the Agent to organize them automatically. For notes or links, choose **Save only** or **Organize with Agent**. Keep the tab open until your files are saved. Then you can close it while Provost works.
 3. On **Products**, the Agent looks for a matching Product. When the material describes something new, Provost creates a paused Product with the system default agent. The Agent describes the Product, identifies Outcomes and groups the Features that serve them into a first Release. Open **Uploads** from the footer or the Products breadcrumb menu to go straight to it. In the terminal, press **u** from **Sources**. Changes to existing Products wait for you to apply them.
 4. Open the Product, make any changes you want and choose **Start** when you want agents to begin work. Return to any Outcome to see how the result compares with your goal. Open **Sources** there to see where it came from or add what you learned.
 
-Open a Product’s **Sources** tab to search its originals, working documents, specs and proposals in one list. Drop files on a record to give the Agent that context. On **Products**, open **Provost Agent → Add Sources → Awaiting a Product** to select saved Sources and organize them together.
+Open a Product’s **Sources** tab to search its originals, working documents, specs and proposals in one list. Drop files on a record to give the Agent that context. To organize saved Sources together, return to **Add Sources** on **Products** and expand **Awaiting a Product**.
 
 Provost keeps originals locally. Agents working on a Product can read the originals filed with their work, including passages earlier agents left out. Organizing sends available readings, previews and relevant work context to your [system default agent](RUNBOOK.md#agent-profiles) and may use credits. [See what Provost can read](docs/sources-media.md) and [how Provost organizes Sources](RUNBOOK.md#working-with-sources).
 

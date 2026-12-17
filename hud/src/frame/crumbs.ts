@@ -5,7 +5,7 @@
 
 import type { Crumb, Frame, LineRow } from "../api";
 import { tabHref } from "../parts/head";
-import { agentRunsHref, hangs, importReview, isRecordTab, reviewingRuns, ofAThing, pageUnder, productTab, uploadDetail, withLine } from "../router";
+import { agentRunsHref, hangs, importReview, isRecordTab, reviewingRuns, ofAThing, pageUnder, productTab, uploadDetail, withLine, withSession } from "../router";
 import type { Route, RouteName } from "../router";
 import { crumbLine } from "./page";
 
@@ -179,6 +179,7 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
     if (product === null && banner !== null && route.product !== null) product = made(banner.name, banner.href);
     const top = at >= 0 ? stops.slice(0, at) : stops.filter((_, i) => path[i]!.stop === "products");
     parts = product !== null ? [...top, product] : top;
+    const fromSession = new URLSearchParams(route.address.split("?")[1]).get("session") || undefined;
     const own = (TITLES[name] ?? PAGES[name] ?? "");
 
     if (name === "uploads") {
@@ -189,12 +190,12 @@ export function crumbsOf(frame: Frame, route: Route | null, title: string | null
       const profiles = name === "profile-runs";
       const review = importReview(route);
       if (profiles) parts.push(made("Agent profiles", "/agents"));
-      if (!review || route.thing) parts.push(made("Agent Runs", agentRunsHref(profiles ? "profiles" : "products")));
+      if (!review || route.thing) parts.push(made("Agent Runs", withSession(agentRunsHref(profiles ? "profiles" : "products"), profiles ? undefined : fromSession)));
       if (route.thing) parts.push(made(route.thing, review ? agentRunsHref("products", route.thing) : route.address));
       if (review) parts.push(made("Review import", route.address));
     } else if (name === "run") {
       // A Run belongs under its Product.
-      if (product !== null) parts.push(made("Runs", tabHref(product.href, "runs", "product"), "The runs of " + product.label));
+      if (product !== null) parts.push(made("Runs", withSession(tabHref(product.href, "runs", "product"), fromSession), "The runs of " + product.label));
       const run = route.thing ?? "A run";
       if (tabLabel !== null) {
         // A tab of the run after its first: the run goes back to its first tab.

@@ -1,5 +1,5 @@
-//! Durable conversations and ephemeral terminals. Session rows only hold
-//! references. Existing Run, Say and installation history own the content.
+//! Durable conversations and ephemeral terminals. Session rows hold
+//! references and a short title. Run, Say and installation history own the content.
 mod sources;
 mod terminal;
 mod turns;
@@ -11,6 +11,7 @@ use provost_front::model::TokensUsed;
 use provost_front::{Event, SessionOutput, SessionWatch};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::sync::atomic::AtomicBool;
 use terminal::{Process, Terminal};
 use uuid::Uuid;
 
@@ -32,6 +33,9 @@ struct Record {
     id: String,
     kind: String,
     title: String,
+    /// A conversation's first submitted words. `title` names its target.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    conversation_title: Option<String>,
     product: Option<String>,
     thing: Option<String>,
     view_run: Option<String>,
@@ -50,14 +54,31 @@ struct Record {
     open: bool,
 }
 impl Record {
-    fn view(&self, live: bool) -> Value {
+    fn blank(&self) -> bool {
+        self.kind == "agent" && self.runs.is_empty() && self.conversation_title.is_none()
+            && self.state == "idle" && self.detail.is_none()
+    }
+    fn unused(&self, active: &Active) -> bool {
+        self.blank() && !active.has_input.load(Ordering::Acquire) && !active.term.stop.load(Ordering::Acquire)
+    }
+    fn view(&self, active: Option<&Active>) -> Value {
         let mut value = json!({"id":self.id,"kind":self.kind,"title":self.title,"tool":self.tool,
+            "conversation_title":self.conversation_title,
             "product":self.product,"thing":self.thing,"view_run":self.view_run,"line":self.line,"updated_ms":self.updated_ms,
-            "state":self.state,"detail":self.detail,"live":live,"run":self.runs.last(),"runs":self.runs});
+            "state":self.state,"detail":self.detail,"live":active.is_some(),"run":self.runs.last(),"runs":self.runs});
+        if active.is_some_and(|a| self.unused(a)) {
+            value["unused"] = json!(true);
+        }
         value.as_object_mut().unwrap().retain(|_, v| !v.is_null());
         value
     }
     fn store(&self, front: &Front) -> Result<(), Refusal> {
+        // Providers may issue an id at launch, before there is a conversation
+        // to resume. A closed, unused prompt has no Run or history to retain.
+        if !self.open && self.blank() {
+            front.own().discard_blank_session(&self.id)?;
+            return Ok(());
+        }
         front.own().save_agent_session(
             &self.id,
             self.product.as_deref(),
@@ -74,6 +95,9 @@ struct Active {
     record: Mutex<Record>,
     token: String,
     input: Mutex<VecDeque<String>>,
+    // Never copy drafts into the session record. Even a partial input means
+    // this terminal cannot safely be used as someone else's new conversation.
+    has_input: AtomicBool,
 }
 
 impl Active {
@@ -129,13 +153,14 @@ impl Sessions {
     }
     pub(super) fn list(&self, front: &Front) -> Result<Value, Refusal> {
         let rows = self.records(front)?;
-        let ids = lock(&self.live).keys().cloned().collect::<HashSet<_>>();
+        let live = lock(&self.live).clone();
         let sessions = rows
             .iter()
+            .filter(|rec| live.contains_key(&rec.id) || !rec.blank())
             .map(|rec| {
-                let mut view = rec.view(ids.contains(&rec.id));
+                let mut view = rec.view(live.get(&rec.id).map(Arc::as_ref));
                 if rec.kind == "work"
-                    && ids.contains(&rec.id)
+                    && live.contains_key(&rec.id)
                     && let (Some(product), Some(line), Some(id)) = (&rec.product, rec.line, rec.runs.last())
                 {
                     let features = front
@@ -180,6 +205,9 @@ impl Sessions {
         if !sent.contains(&key) {
             if session.term.stop.load(Ordering::Acquire) {
                 return Err(missing());
+            }
+            if !session.has_input.load(Ordering::Acquire) && !terminal::reports_only(&bytes) {
+                session.has_input.store(true, Ordering::Release);
             }
             session.term.input(&bytes, input.cols.zip(input.rows))?;
             if sent.len() >= 256 {
@@ -248,12 +276,18 @@ impl Sessions {
     }
 
     pub(super) fn recover(&self, front: &Front) {
+        let _gate = front.session_gate();
         if let Ok(records) = self.records(front) {
             for mut rec in records {
-                if !rec.open {
+                if lock(&self.live).contains_key(&rec.id) {
                     continue;
                 }
-                if matches!(rec.kind.as_str(), "agent" | "sources") {
+                // Read original messages once on upgrade, never on a HUD poll.
+                let titled = rec.restore_title(front);
+                if !rec.open && !titled && !rec.blank() {
+                    continue;
+                }
+                if rec.open && matches!(rec.kind.as_str(), "agent" | "sources") {
                     end_carrying(&rec.id, &rec.id, Signal::SIGKILL);
                 }
                 rec.open = false;
@@ -269,7 +303,9 @@ impl Sessions {
         record.open = true;
         record.store(front)?;
         let id = record.id.clone();
-        let active = Arc::new(Active { term, record: Mutex::new(record), token, input: Mutex::new(VecDeque::new()) });
+        let active = Arc::new(Active {
+            term, record: Mutex::new(record), token, input: Mutex::new(VecDeque::new()), has_input: AtomicBool::new(false),
+        });
         lock(&self.live).insert(id, active.clone());
         Ok(active)
     }
@@ -311,45 +347,49 @@ impl Runner {
         let mut rec = if let Some(found) = selected {
             found
         } else {
-            let mut rec = self.new_record(&req)?;
-            if !req.fresh
-                && let Some(old) = rows.into_iter().find(|r| {
-                    r.kind == "agent"
-                        && r.product == rec.product
-                        && r.line == rec.line
-                        && r.thing == rec.thing
-                        && r.view_run == rec.view_run
-                        && r.tool == rec.tool
-                        && r.model == rec.model
-                        && r.program == rec.program
-                })
-            {
-                rec = old;
-            }
-            rec
+            let new = self.new_record(&req)?;
+            rows.into_iter().find(|r| {
+                r.kind == "agent"
+                    && r.product == new.product
+                    && r.line == new.line
+                    && r.thing == new.thing
+                    && r.view_run == new.view_run
+                    && r.tool == new.tool
+                    && r.model == new.model
+                    && r.program == new.program
+                    && if req.fresh {
+                        self.sessions.get(&r.id).is_ok_and(|a| r.unused(&a))
+                    } else {
+                        !r.blank() || self.sessions.get(&r.id).is_ok()
+                    }
+            }).unwrap_or(new)
         };
-        if let Ok(active) = self.sessions.get(&rec.id) {
-            active.term.input(&[], Some(size))?;
-            return Ok(lock(&active.record).view(true));
-        }
-        if retry.is_some() {
-            return Ok(rec.view(false));
-        }
-        if rec.kind != "agent" {
-            return Err(busy("This session has ended. Open its Run for history."));
-        }
-        rec.state = "idle".into();
-        rec.detail = None;
-        rec.updated_ms = self.front.now_ms();
-        if self.front.settings().stand_in && !Path::new(&rec.program).ends_with("fake-agent.sh") {
-            return Err(busy("This home is running with the stand-in. Select the stand-in to open a session."));
-        }
         let id = rec.id.clone();
-        let result = self.start_terminal(rec, size)?;
-        if cache.len() >= 256 {
-            cache.pop_front();
+        let result = if let Ok(active) = self.sessions.get(&rec.id) {
+            active.term.input(&[], Some(size))?;
+            lock(&active.record).view(Some(&active))
+        } else {
+            if retry.is_some() {
+                return Ok(rec.view(None));
+            }
+            if rec.kind != "agent" {
+                return Err(busy("This session has ended. Open its Run for history."));
+            }
+            rec.restore_title(&self.front);
+            rec.state = "idle".into();
+            rec.detail = None;
+            rec.updated_ms = self.front.now_ms();
+            if self.front.settings().stand_in && !Path::new(&rec.program).ends_with("fake-agent.sh") {
+                return Err(busy("This home is running with the stand-in. Select the stand-in to open a session."));
+            }
+            self.start_terminal(rec, size)?
+        };
+        if retry.is_none() {
+            if cache.len() >= 256 {
+                cache.pop_front();
+            }
+            cache.push_back((key, id));
         }
-        cache.push_back((key, id));
         Ok(result)
     }
 
@@ -358,6 +398,7 @@ impl Runner {
             id: Uuid::new_v4().to_string(),
             kind: "agent".into(),
             title: "Provost Agent".into(),
+            conversation_title: None,
             product: req.product.clone(),
             thing: req.thing.clone(),
             view_run: req.view_run.clone(),

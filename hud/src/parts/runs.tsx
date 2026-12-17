@@ -1,5 +1,6 @@
 import { oneLine } from "./question";
 import { Collection } from "./Collection";
+import { withSession } from "../router";
 // A run in a row: what it is, what it works on, where it stands in plain words, what it has cost,
 // and the latest update. The only figure worked out here is the minutes since a time the kernel gave.
 // A command in flight, a note and a role are an agent's words: they are drawn as text.
@@ -270,11 +271,14 @@ export function countWords(rows: RunRow[]): string {
  */
 export function RunsCard(
   props: { product: string; line: number | null; now: Ms; zone: string; again: () => void; bare?: boolean } & (
-    { thing?: undefined; rows: RunRow[] } | { thing: string; stamp: unknown }
+    { thing?: undefined; rows: RunRow[]; session?: string } | { thing: string; stamp: unknown }
   ),
 ) {
   const thing = props.thing ?? null;
-  const given = props.thing === undefined ? props.rows : null;
+  const session = props.thing === undefined ? props.session : undefined;
+  // The Product preview contains unrelated work. Never show it, even
+  // for one paint while a conversation's history is being fetched.
+  const given = props.thing === undefined && !session ? props.rows : null;
   const [all, setAll] = useState<{ source: RunRow[] | null; of: string | null; rows: RunRow[]; more: boolean } | null>(null);
   const hasOlder = (given?.filter(hasEnded).length ?? 0) >= 5;
   const [open, setOpen] = useState(props.bare === true);
@@ -284,7 +288,7 @@ export function RunsCard(
   async function readAll(before: string | null, had: RunRow[]): Promise<void> {
     const turn = ++asked.current;
     try {
-      const answer = await read<Runs>("runs", thing !== null ? { product: props.product, line: props.line, thing, before } : { product: props.product, line: props.line, before });
+      const answer = await read<Runs>("runs", { product: props.product, line: props.line, thing, session, before });
       // An answer that comes late, for a thing he has left or behind a newer read, is dropped.
       if (turn !== asked.current) return;
       setAll({ source: given, of: thing, rows: [...had, ...answer.runs], more: answer.more });
@@ -296,10 +300,10 @@ export function RunsCard(
   }
 
   // The whole list belongs to the page's read: when the page was read again, so is the list.
-  const whole = thing !== null || open;
+  const whole = thing !== null || !!session || open;
   useEffect(() => {
     if (whole) void readAll(null, []);
-  }, [whole, thing, props.product, props.line, props.thing === undefined ? props.rows : props.stamp]);
+  }, [whole, thing, session, props.product, props.line, props.thing === undefined ? props.rows : props.stamp]);
 
   // A thing's list is its own read: until it has answered for this thing, nothing is listed.
   const mine = all !== null && all.of === thing && all.source === given ? all : null;
@@ -323,7 +327,18 @@ export function RunsCard(
       {reading ? (
         <p class="fine">Reading&hellip;</p>
       ) : rows.length === 0 ? (
-        failure === null && <p class="fine">{thing !== null ? "Nothing has run for " + thing + " yet." : "Nothing has run for this Product yet."}</p>
+        failure === null && <p class="fine">{session ? "No Runs in this conversation yet." : thing !== null ? "Nothing has run for " + thing + " yet." : "Nothing has run for this Product yet."}</p>
+      ) : session ? (
+        <Collection name="Runs" rows={rows} initial={-1} href={r => withSession(r.href, session)}
+          columns={[
+            { title: "Run", value: r => r.id },
+            { title: "Message", value: r => r.prompt ?? r.at?.name ?? kindWords(r) },
+            { title: "State", value: stateLabel, filter: "select", filterLabel: "states" },
+            { title: "Latest update", value: r => updatePreview(r, props.now, props.zone) },
+            { title: "Cost", value: costWords, sortValue: r => r.cost_cents ?? -1 },
+            { title: "Conversation", filterOnly: true, filter: "search", filterLabel: "Runs",
+              value: r => [r.id, r.prompt, r.report].join(" ") },
+          ]} />
       ) : (
         <RunTable rows={rows} now={props.now} zone={props.zone} again={props.again} />
       )}
@@ -334,7 +349,7 @@ export function RunsCard(
           </button>
         </p>
       )}
-      {props.bare === true && thing === null && (hasOlder || !open) && <p class="more all">{allRuns}</p>}
+      {props.bare === true && !session && thing === null && (hasOlder || !open) && <p class="more all">{allRuns}</p>}
       {failure !== null && (
         <p class="err" role="alert">
           {failure}

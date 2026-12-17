@@ -62,21 +62,18 @@ function LineLinks(props: {
 }
 
 export interface AgentNavigation {
-  run: ComponentChildren;
-  menu: ComponentChildren;
+  full: boolean;
   revealPage(): void;
 }
 
-type Jump = number | "agent";
-
 /** All header arrows share one open menu and the same pointer and keyboard behavior. */
 function useNavigation(props: { parts: Part[]; address?: string; lines?: NavDef["lines"]; line?: number | null; into?: string | null; out?: string | null; frame: Frame | null }) {
-  const hovered = useRef<Jump | null>(null);
-  const [menu, setMenu] = useState<{ at: Jump; address?: string } | null>(null);
+  const hovered = useRef<number | null>(null);
+  const [menu, setMenu] = useState<{ at: number; address?: string } | null>(null);
   const opened = menu && menu.address === props.address ? menu.at : null;
   const product = props.frame?.banner?.product;
   const line = props.line ?? variationInView(props.frame)?.n;
-  const label = typeof opened === "number" ? props.parts[opened]?.label : null;
+  const label = opened !== null ? props.parts[opened]?.label : null;
   const of = opened === 1 ? null : label && /^(OUT|FEA)-\d+$/.test(label) ? label : props.lines?.of ?? null;
   const record = props.frame?.banner && opened === 1 ? recordWords(props.frame.banner.record, props.frame.zone) : null;
   const panel = useRef<HTMLDivElement>(null);
@@ -110,7 +107,7 @@ function useNavigation(props: { parts: Part[]; address?: string; lines?: NavDef[
     show(null);
     setChoices(null);
   }, [props.address]);
-  function show(index: Jump | null, focusFrom?: HTMLElement) {
+  function show(index: number | null, focusFrom?: HTMLElement) {
     clearTimeout(timer.current);
     if (index === null) hovered.current = null;
     setMenu(index === null ? null : { at: index, address: props.address });
@@ -123,7 +120,7 @@ function useNavigation(props: { parts: Part[]; address?: string; lines?: NavDef[
     // On first open, ArrowDown waits for the Product links that precede Your Products.
     const waitForProducts = index === 0 && choices?.index !== 0;
     if (!waitForProducts) focusFirst();
-    if (typeof index !== "number" || index === 1) return;
+    if (index === null || index === 1) return;
     const put = (links: { name: string; href: string }[]) => {
       if (pending.current !== turn) return;
       setChoices({ index, links });
@@ -169,10 +166,10 @@ function useNavigation(props: { parts: Part[]; address?: string; lines?: NavDef[
       ))}
     </section>
   );
-  function jump(i: Jump, label: string, body: ComponentChildren) {
+  function jump(i: number, label: string, body: ComponentChildren) {
     return (
       <details
-        class={i === "agent" ? "jump agentJump" : "jump"}
+        class="jump"
         open={opened === i}
         onMouseEnter={() => {
           clearTimeout(timer.current);
@@ -261,11 +258,7 @@ function useNavigation(props: { parts: Part[]; address?: string; lines?: NavDef[
       ))}
     </nav>
   );
-  const agentMenu = (menu: ComponentChildren) => jump("agent", "Provost Agent menu",
-    <section class="agentMenu" onClick={e => {
-      if ((e.target as Element).closest("button, a")) show(null);
-    }}>{menu}</section>);
-  return { crumbs, agentMenu };
+  return crumbs;
 }
 
 /** Reconnecting refreshes records, but a tab keeps the code it loaded.
@@ -321,7 +314,7 @@ export function TopBar(props: {
   if (view?.of && view.of.kind !== "product" && frame?.banner && !path.some(p => p.label === view.of?.id)) {
     path.splice(2, 0, { label: view.of.id, href: view.href, title: view.of.name, line: lineShort(view), tab: false });
   }
-  const { crumbs, agentMenu } = useNavigation({ into: props.into, out: props.out, frame,
+  const crumbs = useNavigation({ into: props.into, out: props.out, frame,
     line: props.route?.line, parts: path, lines: props.lines, address: props.route?.address });
   const agent = props.rail?.agent;
   return (
@@ -357,9 +350,7 @@ export function TopBar(props: {
             not live
           </span>
         )}
-        {agent?.run}
         {props.rail != null && <Fold sessions={frame?.sessions} edge={props.rail.edge} waits={props.rail.waits} />}
-        {agent && agentMenu(agent.menu)}
       </div>
     </header>
   );

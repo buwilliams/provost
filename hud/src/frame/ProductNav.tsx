@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { useFileDrop } from "./Drafts";
 import { needsCount } from "../format";
 import { Mark } from "./Mark";
@@ -23,6 +24,21 @@ export function destinations(base: string, of: string | null = null) {
 }
 export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?: { count: number; attention: boolean } }) {
   const accept = useFileDrop();
+  const bar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const nav = bar.current;
+    if (!nav) return;
+    const showCurrent = () => {
+      if (nav.scrollWidth > nav.clientWidth) {
+        nav.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }
+    };
+    showCurrent();
+    if (typeof ResizeObserver === "undefined") return;
+    const resize = new ResizeObserver(showCurrent);
+    resize.observe(nav);
+    return () => resize.disconnect();
+  }, [route.address]);
   const b = frame.banner;
   if (!b) return null;
   const count = needsCount(b.needs);
@@ -50,7 +66,7 @@ export function ProductNav({ frame, route }: { frame: Frame; route: Route; runs?
                   ? "Settings"
                   : "Overview";
   return (
-    <nav class="productnav" aria-label="Product">
+    <nav ref={bar} class="productnav" aria-label="Product">
       {Object.entries(items).map(([name, url]) => (
         <a class="destination" key={name}
           {...(name === "Sources" ? { onDragOver: files, onDrop: files } : {})} href={url} aria-current={name === active ? "page" : undefined}>

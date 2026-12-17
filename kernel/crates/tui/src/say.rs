@@ -453,9 +453,11 @@ impl Talk {
             _ => path,
         };
         let is_ask = |thing: &&String| thing.strip_prefix("ASK-").is_some_and(|number| !number.is_empty() && number.bytes().all(|digit| digit.is_ascii_digit()));
+        let history = place.name == RouteName::AgentRuns;
+        self.filter_history(if history { place.run_session() } else { None });
         self.seen = Seen {
             there: !frame.is_null(),
-            products_page: place.name == RouteName::Products,
+            products_page: history || place.name == RouteName::Products,
             agents_page: place.name == RouteName::Agents,
             frame: frame.clone(),
             path: path.to_vec(),

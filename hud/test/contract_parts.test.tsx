@@ -53,6 +53,23 @@ describe("the runs of one thing", () => {
     expect(root.querySelector(".runs td button")).toBeNull();
   });
 
+  it("reads only the chosen session including older pages and never flashes the Product preview", async () => {
+    const k = taking(c => c.url.includes("before=RUN-8") ? answer([ended(1, "finished")]) : answer([{ ...run(8), prompt: "Show my notes" }], true));
+    vi.stubGlobal("fetch", k.fetch);
+    render(<RunsCard bare session="chat-3" product="lantern" line={4} rows={[run(12)]} now={T0} zone="UTC" again={() => undefined} />, root);
+    expect(root.textContent).not.toContain("RUN-12");
+    await vi.waitFor(() => expect(root.querySelector("button.older")).toBeTruthy());
+    expect(text('.runs td[data-name="Message"]')).toEqual(["Show my notes"]);
+    expect(root.querySelector(".runs tbody a")?.getAttribute("href")).toBe("/p/lantern/run/RUN-8?session=chat-3");
+    await press("button.older");
+    await vi.waitFor(() => expect(root.querySelectorAll(".runs tbody tr")).toHaveLength(2));
+    expect(k.calls.map(c => Object.fromEntries(new URL(c.url, "http://provost.test").searchParams))).toEqual([
+      { product: "lantern", line: "4", session: "chat-3" },
+      { product: "lantern", line: "4", session: "chat-3", before: "RUN-8" },
+    ]);
+    expect(root.querySelector(".allruns")).toBeNull();
+  });
+
   it("says so when nothing has run for it", async () => {
     vi.stubGlobal("fetch", taking(() => answer([])).fetch);
     render(<RunsCard product="lantern" line={null} thing="REL-2" stamp={1} now={T0} zone="UTC" again={() => undefined} />, root);

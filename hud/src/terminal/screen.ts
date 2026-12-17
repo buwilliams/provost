@@ -4,17 +4,15 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
+import { bindShortcuts } from "./shortcuts";
 import { bytesOfBinary, bytesOfText } from "./keys";
 
 export interface TermScreen {
   /** Bytes of the session, as they came; `then` is called once xterm has drawn them. */
   write(bytes: Uint8Array, then?: () => void): void;
-  /** Clear everything: the kernel's screen is about to be written. */
-  reset(): void;
-  resize(cols: number, rows: number): void;
   /** Make the terminal fill its box; answers its size, or null while the box has no size. */
   fit(): { cols: number; rows: number } | null;
-  /** What he types or pastes, as bytes. */
+  /** Replace the input destination on each attachment. */
   onKeys(listener: (bytes: Uint8Array) => void): void;
   distance(): number;
   scrollTo(distance: number): void;
@@ -29,8 +27,9 @@ function theme(): { background?: string; foreground?: string; cursor?: string; c
   return { background: role("--term"), foreground: role("--term-ink"), cursor: role("--term-cursor"), cursorAccent: role("--term"), selectionBackground: role("--term-select") };
 }
 
-function make(box: HTMLElement): TermScreen {
+function make(box: HTMLElement, cols: number, rows: number): TermScreen {
   const terminal = new Terminal({
+    cols, rows,
     cursorBlink: true,
     fontFamily: 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
     fontSize: 13,
@@ -38,25 +37,29 @@ function make(box: HTMLElement): TermScreen {
     theme: theme(),
   });
   const fitting = new FitAddon();
-  terminal.loadAddon(fitting);
-  terminal.open(box);
+  try {
+    terminal.loadAddon(fitting);
+    terminal.open(box);
+    bindShortcuts(terminal);
+  } catch (error) {
+    terminal.dispose();
+    throw error;
+  }
+  let send: (bytes: Uint8Array) => void = () => {};
+  terminal.onData(text => send(bytesOfText(text)));
+  terminal.onBinary(text => send(bytesOfBinary(text)));
   return {
     write: (bytes, then) => terminal.write(bytes, then),
-    reset: () => terminal.reset(),
-    resize: (cols, rows) => {
-      if (cols > 0 && rows > 0) terminal.resize(cols, rows);
-    },
     fit: () => {
       if (!box.clientWidth || !box.clientHeight) return null;
       const size = fitting.proposeDimensions();
       if (!size) return null;
-      terminal.resize(Math.max(20, Math.min(500, size.cols)), Math.max(8, Math.min(200, size.rows)));
+      const cols = Math.max(20, Math.min(500, size.cols));
+      const rows = Math.max(8, Math.min(200, size.rows));
+      if (cols !== terminal.cols || rows !== terminal.rows) terminal.resize(cols, rows);
       return { cols: terminal.cols, rows: terminal.rows };
     },
-    onKeys: (listener) => {
-      terminal.onData((text) => listener(bytesOfText(text)));
-      terminal.onBinary((text) => listener(bytesOfBinary(text)));
-    },
+    onKeys: listener => { send = listener; },
     distance: () => terminal.buffer.active.baseY - terminal.buffer.active.viewportY,
     scrollTo: distance => terminal.scrollToLine(Math.max(0, terminal.buffer.active.baseY - distance)),
     focus: () => terminal.focus(),

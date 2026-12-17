@@ -4,6 +4,56 @@ use super::*;
 use provost_front::AgentPackage;
 use std::os::unix::fs::DirBuilderExt;
 
+/// The full prompt stays in its original history. Later lines can include
+/// steering messages appended to an older installation Run.
+fn conversation_title(text: &str) -> Option<String> {
+    let line = text.lines().find(|s| !s.trim().is_empty())?;
+    let words = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut chars = words.chars().filter(|c| !c.is_control());
+    let mut title: String = chars.by_ref().take(80).collect();
+    if chars.next().is_some() {
+        title.pop();
+        title.push('…');
+    }
+    (!title.is_empty()).then_some(title)
+}
+
+impl Record {
+    fn begin(&mut self, id: String, text: &str) {
+        if self.runs.is_empty() {
+            self.conversation_title = conversation_title(text);
+        }
+        self.runs.push(id);
+        self.state = "running".into();
+        self.detail = None;
+    }
+
+    fn first_prompt(&self, front: &Front) -> Option<String> {
+        let id = self.runs.first()?;
+        if let Some(product) = &self.product {
+            let line = self.line?;
+            return front.read(product, |store| {
+                let copy = store.record().copy();
+                let Some(run) = copy.thing::<Run>(kind::RUN, id, line)? else { return Ok(None) };
+                let Some(say) = provost_front::words::say_of_turn(&run.value) else { return Ok(None) };
+                Ok(copy.thing::<provost_front::model::Say>(kind::SAY, say, line)?.map(|row| row.value.text))
+            }).ok().flatten();
+        }
+        let turn = front.own().home_turn("products", number(id).ok()?).ok()??;
+        let request = serde_json::from_str::<Value>(&turn.request).ok()?;
+        request["text"].as_str().map(str::to_owned)
+    }
+
+    pub(super) fn restore_title(&mut self, front: &Front) -> bool {
+        if self.kind != "agent" || self.conversation_title.is_some() {
+            return false;
+        }
+        let Some(text) = self.first_prompt(front) else { return false };
+        self.conversation_title = conversation_title(&front.strike(self.product.as_deref().unwrap_or(""), &text));
+        self.conversation_title.is_some()
+    }
+}
+
 impl Process {
     pub(super) fn events(&mut self) -> Vec<NativeEvent> {
         if let Some(agent) = &mut self.native {
@@ -150,8 +200,8 @@ impl Runner {
             )
         })?;
         process.copy = copy;
-        let view = rec.view(true);
         let active = self.sessions.register(front, rec, token, process.term.clone())?;
+        let view = lock(&active.record).view(Some(&active));
         let runner = self.clone();
         let task = active.clone();
         std::thread::Builder::new()
@@ -224,7 +274,7 @@ impl Runner {
         let rec = lock(&a.record).clone();
         let current = rec.runs.last().filter(|_| rec.state == "running");
         let text = self.front.strike(rec.product.as_deref().unwrap_or(""), text);
-        let id = if let (Some(p), Some(line)) = (&rec.product, rec.line) {
+        if let (Some(p), Some(line)) = (&rec.product, rec.line) {
             let run = self.front.session_prompt(
                 p,
                 line,
@@ -236,11 +286,7 @@ impl Runner {
             if current.is_none() {
                 // From here on even a failed package or stream write must
                 // end the reserved Run before this terminal can disappear.
-                a.update(&self.front, |r| {
-                    r.runs.push(run.id.clone());
-                    r.state = "running".into();
-                    r.detail = None;
-                })?;
+                a.update(&self.front, |r| r.begin(run.id.clone(), &text))?;
                 let mut package = package.clone();
                 package.made_of.words.extend(run.at.iter().map(|a| a.id.clone()));
                 let on = Some((rec.tool.as_str(), Some(rec.program.as_str()), rec.model.as_deref()));
@@ -250,10 +296,8 @@ impl Runner {
                 }
             }
             self.front.keep_stream(p, &run.id, vec![StreamEvent::new(StreamKind::Other, format!("You: {text}"))])?;
-            run.id
         } else if let Some(run) = current {
             self.front.own().steer_session_turn(number(run)?, &text)?;
-            run.clone()
         } else {
             let key = format!("native:{}", Uuid::new_v4());
             let n = self.front.own().start_session_turn(
@@ -262,15 +306,8 @@ impl Runner {
                 row.tool.shown,
                 self.front.now_ms(),
             )?;
-            format!("RUN-{n}")
-        };
-        a.update(&self.front, |r| {
-            if current.is_none() && rec.product.is_none() {
-                r.runs.push(id);
-            }
-            r.state = "running".into();
-            r.detail = None;
-        })?;
+            a.update(&self.front, |r| r.begin(format!("RUN-{n}"), &text))?;
+        }
         self.front.events().send(Event::Products);
         Ok(())
     }

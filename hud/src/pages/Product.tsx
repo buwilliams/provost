@@ -5,7 +5,8 @@ import { Overview } from "./Overview";
 import { DeliveryDetail, deliveryTabs, isDelivery } from "./Delivery";
 import { DeliverySettings } from "./DeliverySettings";
 import { useEffect } from "preact/hooks";
-import { withLine, productTab, pageUnder } from "../router";
+import { ConversationFilter } from "../frame/SessionDock";
+import { withLine, productTab, pageUnder, runsSession } from "../router";
 import { ApiError, read } from "../api";
 import type { Cost, Measures, Needs, OutcomeRow, PlaceAt, ProductMachine, ReleaseRow } from "../api";
 import { lineOf } from "../frame/page";
@@ -118,6 +119,7 @@ function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making
 function View(props: PageProps<At>) {
   const { frame, page } = props.data;
   const attempts = useAttempts();
+  const session = runsSession(props.route);
   const requested = tabOf(props.route.address, TABS);
   const tab = requested === "committed" ? "main" : requested;
   // External pushes and local edits can happen without a Provost event.
@@ -256,13 +258,14 @@ function View(props: PageProps<At>) {
         <>
           <div class="overviewHead">
             <h1>Runs</h1>
-            <div class="tools">
+            {!session && <div class="tools">
               {needs?.thrashing && <a class="btn sm" href={needs.thrashing}>Repeated work</a>}
               <a class="btn sm" href={pageUnder(base, "leaving")}>Work details</a>
-            </div>
+            </div>}
           </div>
-          <RunsCard bare product={page.thing.id} line={lineOf(props.route) ?? frame.line} rows={page.runs} now={frame.now_ms} zone={frame.zone} again={props.again} />
-          <Section
+          {session && <ConversationFilter clear={productTab(base, "runs")} />}
+          <RunsCard key={session} bare session={session} product={page.thing.id} line={lineOf(props.route) ?? frame.line} rows={page.runs} now={frame.now_ms} zone={frame.zone} again={props.again} />
+          {!session && <Section
             page={PAGE}
             name="work"
             id={WORK}
@@ -271,7 +274,7 @@ function View(props: PageProps<At>) {
             loud={workLoud(page.work)}
           >
             <WorkStrip productHref={base} work={page.work} zone={frame.zone} />
-          </Section>
+          </Section>}
         </>
       )}
       {(tab === "velocity" || tab === "pace" || tab === "estimate") && props.data.measures !== undefined && (
@@ -340,7 +343,7 @@ function first(data: At, route?: Route): string | null {
   if (tab === "outcomes") return page.outcomes[0]?.href ?? null;
   if (tab === "releases") return page.releases[0]?.href ?? null;
   if (tab === "features") return page.features[0]?.href ?? null;
-  if (tab === "runs") return page.runs[0]?.href ?? null;
+  if (tab === "runs") return route && runsSession(route) ? null : page.runs[0]?.href ?? null;
   return page.outcomes[0]?.href ?? page.releases[0]?.href ?? page.features[0]?.href ?? null;
 }
 

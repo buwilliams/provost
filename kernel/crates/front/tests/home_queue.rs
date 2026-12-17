@@ -310,6 +310,69 @@ fn context_is_bounded_and_history_is_paged_by_run_number_oldest_first() {
 }
 
 #[test]
+fn agent_session_history_filters_before_paging_and_keeps_run_numbers_in_their_own_scope() {
+    let w = world();
+    let product = w.product("Notebook");
+    let other = w.product("Calendar");
+    let mut ids = Vec::new();
+    let first = "🌿".repeat(150);
+    for text in [first.as_str(), "Another conversation", "Follow up on sample-secret-key"] {
+        ids.push(w.front.session_prompt(&product, 1, None, None, text, None).unwrap().id);
+    }
+    let record = json!({"kind":"agent","product":product,"line":1,"runs":[ids[0],ids[2]]});
+    w.front.own().save_agent_session("local", Some(&product), T0, &record.to_string()).unwrap();
+    let mut runs = Vec::new();
+    for n in 1..=80 {
+        let request = json!({"text":format!("Message {n}")});
+        w.front.own().start_session_turn(&format!("native-{n}"), &request.to_string(), "Stand-in", T0).unwrap();
+        if n % 2 == 1 {
+            runs.push(format!("RUN-{n}"));
+        }
+    }
+    let home = json!({"kind":"agent","product":null,"line":null,"runs":runs});
+    w.front.own().save_agent_session("root", None, T0, &home.to_string()).unwrap();
+    let w = reopen(w);
+
+    let page = w.owner("conversation", json!({"home":"products","session":"root"})).unwrap();
+    assert_eq!(page["more"], true);
+    let numbers = |rows: &Value| rows.as_array().unwrap().iter().map(|row| row["run"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+    assert_eq!(numbers(&page["turns"]), runs[10..]);
+    let older = w.owner("conversation", json!({"home":"products","session":"root","before":21})).unwrap();
+    assert_eq!(older["more"], false);
+    assert_eq!(numbers(&older["turns"]), runs[..10]);
+    w.owner("give", json!({"product":product,"what":"secret","name":"EXAMPLE","value":"sample-secret-key"})).unwrap();
+    let all = w.owner("runs", json!({"product":product})).unwrap();
+    assert!(all["runs"].as_array().unwrap().iter().all(|row| row.get("prompt").is_none()));
+    let page = w.owner("runs", json!({"product":product,"session":"local","limit":1})).unwrap();
+    assert_eq!(page["runs"][0]["id"], ids[2]);
+    assert_eq!(page["runs"][0]["prompt"], "Follow up on [secret EXAMPLE]");
+    assert_eq!(page["more"], true);
+    let older = w.owner("runs", json!({"product":product,"line":1,"session":"local","before":ids[2]})).unwrap();
+    assert_eq!(older["runs"].as_array().unwrap().len(), 1);
+    assert_eq!(older["runs"][0]["id"], ids[0]);
+    assert_eq!(older["runs"][0]["prompt"], "🌿".repeat(80));
+    assert_eq!(older["more"], false);
+
+    for (command, input, code) in [
+        ("runs", json!({"product":product,"session":"root"}), Code::NotFound),
+        ("runs", json!({"product":other,"session":"local"}), Code::NotFound),
+        ("runs", json!({"product":product,"line":2,"session":"local"}), Code::NotFound),
+        ("runs", json!({"session":"local"}), Code::Invalid),
+        ("conversation", json!({"home":"products","session":"local"}), Code::NotFound),
+        ("conversation", json!({"home":"products","session":"missing"}), Code::NotFound),
+        ("conversation", json!({"home":"profiles","session":"root"}), Code::Invalid),
+        ("conversation", json!({"home":"products","session":"root","run":"RUN-1"}), Code::Invalid),
+        ("conversation", json!({"product":product,"session":"local"}), Code::Invalid),
+    ] {
+        assert_eq!(w.owner(command, input.clone()).unwrap_err().code, code, "{input}");
+    }
+    for caller in [w.agent(&product), Caller::Window { session:"window".into(), product:product.clone(), line:1 }] {
+        assert_eq!(w.by(&caller, "runs", json!({"product":product,"session":"local"})).unwrap_err().code, Code::NotAllowed);
+        assert_eq!(w.by(&caller, "conversation", json!({"home":"products","session":"root"})).unwrap_err().code, Code::NotAllowed);
+    }
+}
+
+#[test]
 fn only_the_owner_can_use_a_home_scope_and_unrelated_requests_are_refused_before_queueing() {
     let w = world();
     let product = w.product("Notebook");

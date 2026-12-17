@@ -38,9 +38,14 @@ export function Shell(props: {
   children: ComponentChildren;
 }) {
   const frame = props.frame;
-  const profiles = props.route?.name === "agents" || props.route?.name === "profile-runs";
+  // The kernel reads a Run on its recorded Variation. Keep the agent,
+  // Requests and links out of that Run on the same line even with a stale ?v.
+  const route = props.route?.name === "run" && frame?.banner
+    ? { ...props.route, line: frame.in_view?.main && props.route.line === null ? null : frame.line }
+    : props.route;
+  const profiles = route?.name === "agents" || route?.name === "profile-runs";
   const history = useHomeRuns(frame?.home_runs && !frame.banner ? (profiles ? "profiles" : "products") : null);
-  const record = props.route?.thing && ["feature", "outcome", "task", "release"].includes(props.route.name) ? props.route : null;
+  const record = route?.thing && ["feature", "outcome", "task", "release"].includes(route.name) ? route : null;
   const product = frame?.banner?.product;
   const base = product && withLine(product.href, { v: record?.line ?? undefined });
   const nav = props.nav && <NavBar def={props.nav.def} route={props.nav.route} />;
@@ -88,20 +93,20 @@ export function Shell(props: {
   const main = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const pane = main.current;
-    const address = props.route?.address;
+    const address = route?.address;
     if (pane && frame?.sessions && address) {
       pane.scrollTop = positions.current.get(address) ?? 0;
       return () => { positions.current.set(address, pane.scrollTop); };
     }
-    if (pane && agentActivity(props.route?.name)) pane.scrollTop = 0;
-  }, [props.route?.address]);
+    if (pane && agentActivity(route?.name)) pane.scrollTop = 0;
+  }, [route?.address]);
   const edge = useEdge(aside);
   const [waits, setWaits] = useState<Waits>({ fresh: 0, answering: false });
   const page = (edge: Edge, agent?: AgentNavigation) => <>
-        <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} lines={props.nav?.def.lines} route={props.route ?? null} rail={{ edge, waits, agent }} />
+        <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} lines={props.nav?.def.lines} route={route ?? null} rail={{ edge, waits, agent }} />
 
-        <div id="space" inert={agent && !edge.folded}>
-          {frame?.banner && props.route && <ProductNav runs={props.nav?.def?.runs} frame={frame} route={props.route} />}
+        <div id="space" inert={agent?.full}>
+          {frame?.banner && route && <ProductNav runs={props.nav?.def?.runs} frame={frame} route={route} />}
           <div id="field">
             <div class="main" ref={main}>
               {!record && props.nav && props.nav.def.tabs.length > 1 && (
@@ -113,12 +118,12 @@ export function Shell(props: {
         </div>
   </>;
   const talk = (edge: Edge) => <Talk frame={frame} embedded={frame?.sessions} portfolio={props.portfolio} again={props.again}
-    route={props.route ?? null} edge={edge} aside={aside} waits={setWaits} />;
+    route={route ?? null} edge={edge} aside={aside} waits={setWaits} />;
   return (
     <HomeRuns.Provider value={history}>
-      <Drafts address={props.route?.address}>
-        {frame?.sessions && props.route
-          ? <SessionDock frame={frame} route={props.route} edge={edge} requests={talk}>{page}</SessionDock>
+      <Drafts address={route?.address}>
+        {frame?.sessions && route
+          ? <SessionDock frame={frame} route={route} edge={edge} requests={talk} fresh={waits.fresh}>{page}</SessionDock>
           : <>{page(edge)}{talk(edge)}</>}
       </Drafts>
     </HomeRuns.Provider>

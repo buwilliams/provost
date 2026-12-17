@@ -27,7 +27,10 @@ export interface AgentShown {
 /** A conversation survives its process. One session can have many bounded Runs. */
 export interface Session {
   id: string;
+  /** The work in view stays separate from the conversation about it. */
   title: string;
+  conversation_title?: string;
+  unused?: boolean;
   kind: "agent" | "work" | "sources";
   state: "running" | "waiting" | "paused" | "idle" | "ended" | "failed";
   live: boolean;
@@ -916,6 +919,8 @@ export interface MachineRef {
 }
 
 export interface RunRow {
+  /** Excerpt of the request on the owner's conversation history screen. */
+  prompt?: string;
   report?: string;
   id: Id;
   product: { id: string; name: string; href: string };

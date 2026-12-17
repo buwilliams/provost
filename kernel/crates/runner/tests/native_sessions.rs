@@ -29,6 +29,8 @@ fn attach_detach_and_resume_without_work_or_duplicate_turns() {
     let tab = open(&w, json!({"product":PEBBLE,"thing":"FEA-1"}));
     let id = tab["id"].as_str().unwrap();
     assert!(tab["run"].is_null());
+    assert!(tab["conversation_title"].is_null());
+    assert_eq!(tab["unused"], true);
     let another = open(&w, json!({"product":PEBBLE,"thing":"FEA-1"}));
     assert_eq!(another["id"], id);
     let runner = w.runner.clone().unwrap();
@@ -46,14 +48,109 @@ fn attach_detach_and_resume_without_work_or_duplicate_turns() {
     w.wait("second distinct Run", || session(&w, id)["run"] == "RUN-2" && session(&w, id)["state"] == "idle");
     assert_eq!(w.runs().len(), 2);
     assert_eq!(session(&w, id)["runs"], json!(["RUN-1", "RUN-2"]));
+    assert_eq!(session(&w, id)["conversation_title"], "Time the entire exchange.");
+    assert_eq!(session(&w, id)["title"], tab["title"]);
     let replay = runner.session_watch(id).unwrap();
     assert!(String::from_utf8_lossy(&replay.screen).contains("entire exchange"));
     w.stop_runner();
     assert!(runner.session_watch(id).is_err());
     w.go();
     assert_eq!(session(&w, id)["live"], false);
-    assert_eq!(open(&w, json!({"session":id}))["id"], id);
+    let restored = open(&w, json!({"session":id}));
+    assert_eq!(restored["id"], id);
+    assert_eq!(restored["conversation_title"], "Time the entire exchange.");
+    assert!(restored["unused"].is_null());
     assert_eq!(w.runs().len(), 2);
+    w.stop_runner();
+}
+
+#[test]
+fn fresh_reuses_only_an_untouched_terminal_here_and_old_drafts_are_left_alone() {
+    let mut w = world();
+    pebble(&w, &[]);
+    w.go();
+    let runner = w.runner.clone().unwrap();
+    let first = open(&w, json!({"product":PEBBLE}));
+    let id = first["id"].as_str().unwrap();
+    runner.session_input(json!({"session":id,"cols":100,"rows":21}), w.key()).unwrap();
+    let new = json!({"product":PEBBLE,"cols":90,"rows":20,"fresh":true});
+    let key = w.key();
+    let fresh = || runner.clone().open_session(new.clone(), key.clone()).unwrap();
+    assert_eq!(fresh()["id"], id);
+    assert_eq!(session(&w, id)["unused"], true);
+    let draft = json!({"session":id,"data":STANDARD.encode("Find a ")});
+    runner.session_input(draft, w.key()).unwrap();
+    assert!(session(&w, id)["unused"].is_null());
+    let blank = open(&w, new.clone());
+    assert_ne!(blank["id"], id);
+    assert_eq!(open(&w, new.clone())["id"], blank["id"]);
+    let feature = open(&w, json!({"product":PEBBLE,"thing":"FEA-1","fresh":true}));
+    assert_ne!(feature["id"], blank["id"]);
+    // Chrome and the terminal HUD can answer a program before the user types.
+    let feature_id = feature["id"].as_str().unwrap();
+    let report = b"\x1b[I\x1b[2;1R\x1b[?1;2c\x1b]11;rgb:1212/0b0b/0808\x1b\\\x1b[O";
+    runner.session_input(json!({"session":feature_id,"data":STANDARD.encode(report)}), w.key()).unwrap();
+    assert_eq!(open(&w, json!({"product":PEBBLE,"thing":"FEA-1","fresh":true}))["id"], feature_id);
+    let mixed = b"\x1b[0n\x1b[200~Draft\x1b[201~";
+    runner.session_input(json!({"session":feature_id,"data":STANDARD.encode(mixed)}), w.key()).unwrap();
+    assert!(session(&w, feature_id)["unused"].is_null());
+    assert!(w.runs().is_empty());
+    send(&w, id, "book");
+    w.wait("original input preserved", || session(&w, id)["conversation_title"] == "Find a book");
+    assert_eq!(fresh()["id"], id);
+    assert_eq!(w.runs().len(), 1);
+    w.stop_runner();
+    assert_eq!(w.front.own().agent_sessions().unwrap().len(), 1);
+    w.go();
+    assert_eq!(w.runner.as_ref().unwrap().sessions().unwrap()["sessions"][0]["id"], id);
+    w.stop_runner();
+}
+
+#[test]
+fn older_conversations_recover_their_names_from_their_own_first_runs() {
+    let mut w = world();
+    pebble(&w, &[]);
+    w.go();
+    let home = open(&w, json!({}));
+    let product = open(&w, json!({"product":PEBBLE}));
+    let home = home["id"].as_str().unwrap();
+    let product = product["id"].as_str().unwrap();
+    let long = format!("Who can borrow a book? {}", "文".repeat(100));
+    let title = format!("{}…", long.chars().take(79).collect::<String>());
+    for (id, words) in [(home, "Plan    a library"), (product, long.as_str())] {
+        send(&w, id, words);
+        w.wait("first prompt", || session(&w, id)["run"] == "RUN-1" && session(&w, id)["state"] == "idle");
+        send(&w, id, "Keep going.");
+        w.wait("second prompt", || session(&w, id)["run"] == "RUN-2" && session(&w, id)["state"] == "idle");
+    }
+    assert_eq!(session(&w, home)["conversation_title"], "Plan a library");
+    assert_eq!(session(&w, product)["conversation_title"], title);
+    w.stop_runner();
+    // Simulate the pre-title installation, including an unused saved prompt.
+    {
+        let own = w.front.own();
+        for row in own.agent_sessions().unwrap() {
+            let mut value: Value = serde_json::from_str(&row).unwrap();
+            value.as_object_mut().unwrap().remove("conversation_title");
+            own.save_agent_session(value["id"].as_str().unwrap(), value["product"].as_str(), T0, &value.to_string()).unwrap();
+            if value["id"] == home {
+                value["id"] = json!("unused");
+                value["runs"] = json!([]);
+                own.save_agent_session("unused", None, T0, &value.to_string()).unwrap();
+            }
+        }
+    }
+    w.go();
+    w.wait("names restored", || {
+        session(&w, home)["conversation_title"] == "Plan a library"
+            && session(&w, product)["conversation_title"] == title
+            && w.front.own().agent_sessions().unwrap().len() == 2
+    });
+    for id in [product, home] {
+        let row = session(&w, id);
+        assert_eq!(row["runs"], json!(["RUN-1", "RUN-2"]));
+        assert_eq!(row["live"], false);
+    }
     w.stop_runner();
 }
 

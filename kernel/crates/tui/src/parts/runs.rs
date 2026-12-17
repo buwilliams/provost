@@ -209,6 +209,7 @@ pub fn what_words(row: &Value) -> String {
 /// it what it cost and the small words of its end. The row opens the run's own screen (a terminal's row its session).
 /// `named` adds the Product's name (a list over every Product).
 pub fn item(row: &Value, now: i64, zone: &str, named: bool) -> Item {
+    let prompt = row.text("prompt").map(excerpt).filter(|s| !s.is_empty());
     let report = row.text("report").map(excerpt).filter(|s| !s.is_empty());
     // Prefer a current warning, hold or failure to an earlier report.
     let said = match &report {
@@ -216,7 +217,11 @@ pub fn item(row: &Value, now: i64, zone: &str, named: bool) -> Item {
         _ => state_words(row, now, zone),
     };
     let said = excerpt(&said);
-    let label = vec![t(format!("{} ", row.s("id"))), if loud(row) { loud_bit(format!("! {said}")) } else { t(said) }];
+    let mut label = vec![t(format!("{} ", row.s("id")))];
+    if let Some(prompt) = prompt {
+        label.push(t(format!("{prompt} · ")));
+    }
+    label.push(if loud(row) { loud_bit(format!("! {said}")) } else { t(said) });
     let features = row.list("features");
     let subject = if row.s("kind") == "coordinating" && !row.has("task") && !row.has("at") && features.len() > 2 {
         format!("The line’s session, working on {} +{}", features[0].s("id"), features.len() - 1)
@@ -269,6 +274,7 @@ pub struct Runs {
     /// The Outcome or Release whose runs these are (those of its Features and their Tasks): the UI's Runs tab
     /// of that level. None: the Product's.
     thing: Option<String>,
+    session: Option<String>,
 }
 
 impl Runs {
@@ -278,10 +284,18 @@ impl Runs {
         Runs { thing: Some(thing.to_owned()), ..Runs::default() }
     }
 
+    /// A direct link to the Runs list starts from the complete, paged read.
+    pub fn list(session: Option<&str>) -> Runs {
+        Runs { open: true, session: session.map(str::to_owned), ..Runs::default() }
+    }
+
     fn read(&self, product: &str, line: Option<u64>, before: Option<&str>) -> Effect {
         let mut query = vec![("product".to_owned(), product.to_owned())];
         if let Some(thing) = &self.thing {
             query.push(("thing".to_owned(), thing.clone()));
+        }
+        if let Some(id) = &self.session {
+            query.push(("session".to_owned(), id.clone()));
         }
         if let Some(line) = line {
             query.push(("line".to_owned(), line.to_string()));
@@ -305,9 +319,15 @@ impl Runs {
             _ => given,
         };
         let mut screen = Screen::items("Runs", rows.iter().map(|row| item(row, now, zone, false)).collect());
-        screen = if rows.is_empty() && self.open && self.all.is_some() {
+        screen = if self.session.is_some() {
+            match &self.all {
+                None if self.failure.is_none() => screen.say(crate::words::frame::READING),
+                Some((rows, _)) if rows.is_empty() => screen.say("No Runs in this conversation yet."),
+                _ => screen,
+            }
+        } else if rows.is_empty() && self.open && self.all.is_some() {
             screen.say(self.thing.as_ref().map_or_else(|| "Nothing has run for this Product yet.".to_owned(), |thing| format!("Nothing has run for {thing} yet.")))
-        } else if self.thing.is_some() && self.all.is_none() {
+        } else if self.all.is_none() && (self.thing.is_some() || (self.open && given.is_empty())) {
             // Its list is read when he opens it: until it has come there is nothing to say of it.
             if self.failure.is_some() { screen } else { screen.say(crate::words::frame::READING) }
         } else if let (Some(thing), true) = (&self.thing, self.open) {
@@ -332,6 +352,7 @@ impl Runs {
         // Older ones are read while the kernel says there are more; before the whole list was asked for, it may hold more.
         let older = match (&self.all, self.open) {
             (Some((all, more)), true) => *more && !all.is_empty(),
+            _ if self.session.is_some() => false,
             // The whole list is offered whether or not the short one holds anything, as the UI's "All runs" is.
             _ => true,
         };

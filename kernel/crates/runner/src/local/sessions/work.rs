@@ -47,6 +47,7 @@ impl Runner {
             id: run.session.clone(),
             kind: "work".into(),
             title,
+            conversation_title: None,
             product: Some(p.clone()),
             thing,
             view_run: None,

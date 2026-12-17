@@ -8,6 +8,34 @@ use tokio::sync::broadcast;
 
 const SCREEN: usize = 256 * 1024;
 
+/// Both HUDs answer terminal queries on the same wire as keystrokes.
+/// A reply can share a packet with typing. Only a complete sequence of
+/// reports leaves an empty prompt reusable. Always forward the whole packet.
+pub(super) fn reports_only(mut bytes: &[u8]) -> bool {
+    while !bytes.is_empty() {
+        if let Some(csi) = bytes.strip_prefix(b"\x1b[") {
+            // Focus, cursor position, status, device, geometry and mode reports.
+            let Some(end) = csi.iter().position(|b| !(0x20..=0x3f).contains(b)) else { return false };
+            match csi[end] {
+                b'I' | b'O' if end == 0 => {}
+                b'R' | b'n' | b'c' | b't' | b'y' if end > 0 => {}
+                _ => return false,
+            }
+            bytes = &csi[end + 1..];
+        } else if let Some(osc) = bytes.strip_prefix(b"\x1b]") {
+            // xterm replies to color queries with OSC ... ;rgb:... ST.
+            let Some(end) = osc.windows(2).position(|pair| pair == b"\x1b\\") else { return false };
+            if !osc[..end].windows(5).any(|part| part == b";rgb:") {
+                return false;
+            }
+            bytes = &osc[end + 2..];
+        } else {
+            return false;
+        }
+    }
+    true
+}
+
 struct Output {
     cols: u16,
     rows: u16,

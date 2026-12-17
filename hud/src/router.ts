@@ -62,6 +62,24 @@ export function agentRunsHref(scope: "products" | "profiles", run?: string): str
   return (scope === "profiles" ? "/agents/runs" : "/agent-runs") + (run ? "/" + run : "");
 }
 
+/** A detail keeps its originating Runs filter for the breadcrumb back. */
+export function withSession(href: string, session?: string) {
+  if (!session) return href;
+  const [path, search] = href.split("?");
+  const query = new URLSearchParams(search);
+  query.set("session", session);
+  return path + "?" + query;
+}
+
+/** Session history belongs to a Runs list, never to an individual Run. */
+export function runsSession(route: Route): string | undefined {
+  const query = new URLSearchParams(route.address.split("?")[1]);
+  if ((route.name === "product" && query.get("tab") === "runs") ||
+      (route.name === "agent-runs" && !route.thing && !importReview(route))) {
+    return query.get("session") || undefined;
+  }
+}
+
 /** A legacy chat has no Run. Its opaque key works only in the originating tab. */
 export function importReviewHref(id: string): string {
   return CHAT_RUN.test(id) ? agentRunsHref("products", id) + "?review=import"

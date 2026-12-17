@@ -69,7 +69,7 @@ function useCreations() {
 }
 
 /** The kernel owns the queue and the context, even when no browser is open. */
-export function useHomeRuns(scope: Scope | null) {
+export function useHomeRuns(scope: Scope | null, session?: string) {
   const creations = useCreations();
   const [data, setData] = useState<(History & { scope: Scope }) | null>(null);
   const tables = useRef<Record<Scope, CollectionState>>({ products: {}, profiles: {} });
@@ -91,10 +91,10 @@ export function useHomeRuns(scope: Scope | null) {
     try {
       // A busy queue or a long disconnect can span more than one page.
       // Catch up through the earliest pending Run, without losing older messages.
-      let result = await read<History>("conversation", { home: scope, before, limit: page });
+      let result = await read<History>("conversation", { home: scope, before, limit: page, session });
       while (!stale() && through && result.more && result.turns[0] && number(result.turns[0]) > number(through)) {
         const cursor = number(result.turns[0]);
-        const earlier = await read<History>("conversation", { home: scope, before: cursor, limit: page });
+        const earlier = await read<History>("conversation", { home: scope, before: cursor, limit: page, session });
         if (!earlier.turns[0] || number(earlier.turns[0]) >= cursor) break;
         result = { turns: [...earlier.turns, ...result.turns], more: earlier.more };
       }
@@ -111,7 +111,7 @@ export function useHomeRuns(scope: Scope | null) {
     } finally {
       if (before) setEarlier(false);
     }
-  }, [scope]);
+  }, [scope, session]);
 
   useEffect(() => {
     setFailure("");

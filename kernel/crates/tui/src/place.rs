@@ -351,6 +351,16 @@ impl Place {
         self.query.iter().find(|(name, _)| name == key).map(|(_, value)| value.as_str())
     }
 
+    /// Only Runs lists can carry a session filter. In particular a Run
+    /// detail or an unrelated Product view can't select another terminal.
+    pub(crate) fn run_session(&self) -> Option<&str> {
+        match self.name {
+            RouteName::Product if self.q("tab") == Some("runs") => self.q("session"),
+            RouteName::AgentRuns if self.path().trim_end_matches('/') == "/agent-runs" => self.q("session"),
+            _ => None,
+        }
+    }
+
     /// The address without its query and the part after "#".
     pub fn path(&self) -> &str {
         cut(&self.address).0

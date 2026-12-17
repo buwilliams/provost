@@ -41,7 +41,7 @@ use std::time::{Duration, Instant};
 /// What comes back to the loop from another thread.
 pub enum Msg {
     Sessions(String, Result<Value, Refusal>),
-    SessionOpened { ticket: String, follow: bool, result: Result<Value, Refusal> },
+    SessionOpened { ticket: String, result: Result<Value, Refusal> },
     /// The answer to a page's read.
     Read { turn: u64, result: Result<Value, Refusal> },
     /// The frame read for a page that could not be read: what "not found" is drawn inside.
@@ -423,6 +423,7 @@ impl App {
         let place = Place::parse(href);
         self.close_field();
         if let Some(scope) = place.name.chat_scope()
+            && place.run_session().is_none()
             && self.loading.is_none()
             && self.shown.as_ref().is_some_and(|shown| shown.place.path() == chat_owner(scope) && shown.place.q("sources").is_none())
         {
@@ -498,9 +499,7 @@ impl App {
         }
         if below.address == here.address && self.shown.as_ref().is_some_and(|shown| shown.place.address == below.address) {
             // Another screen of the same page: nothing is read.
-            let moved = below.href != here.href;
             self.stack.back();
-            if moved { self.session_moved(); }
             self.failure = None;
             self.dirty = true;
             return;
@@ -514,6 +513,9 @@ impl App {
         // Opening history from a receipt replaces that receipt, just as Esc
         // returns to the list when the exchange was opened there.
         if name == SAY && self.stack.top().sub.starts_with("frame:say:home:") {
+            if self.shown.as_ref().is_some_and(|s| s.place.name == RouteName::AgentRuns && s.place.run_session().is_some()) {
+                return self.back();
+            }
             self.stack.back();
         }
         self.held_list = None;
@@ -524,11 +526,7 @@ impl App {
         }
         level.kept = kept;
         level.name = named.to_owned();
-        // A home Run has its own address over Products, just as a Product
-        // Run has its own page. Its session must follow the Run either way.
-        let moved = level.href != self.stack.top().href;
         self.stack.open(level);
-        if moved { self.session_moved(); }
         self.dirty = true;
     }
 
@@ -583,7 +581,7 @@ impl App {
     /// The page's read came: it is drawn, with the frame it carried, and the way he came moves as the read was for.
     fn settle(&mut self, place: Place, page: Option<Box<dyn Page>>, data: Value, nav: Nav) {
         let review_import = place.q("review") == Some("import");
-        let chat = place.name.chat_scope().map(|scope| (scope, place.thing.clone()));
+        let chat = place.name.chat_scope().filter(|_| place.run_session().is_none()).map(|scope| (scope, place.thing.clone()));
         let place = if let Some((scope, _)) = &chat {
             self.place = Place::parse(chat_owner(scope));
             self.place.clone()
@@ -646,7 +644,6 @@ impl App {
         self.out.push(crate::link::title_sequence(&self.title));
         self.shown = Some(Shown { id: self.pages_made, place, page, data, frame, path, read_at: Instant::now() });
         self.failure = None;
-        if first { self.session_moved(); }
         // "Provost Agent" follows the place in view.
         if let Some(shown) = &self.shown {
             let effects = self.talk.moved(&shown.frame, &shown.path, &shown.place);
@@ -782,9 +779,9 @@ impl App {
                 self.pending -= 1;
                 self.sessions_read(ticket, result);
             }
-            Msg::SessionOpened { ticket, follow, result } => {
+            Msg::SessionOpened { ticket, result } => {
                 self.pending -= 1;
-                self.session_opened(ticket, follow, result);
+                self.session_opened(ticket, result);
             }
             Msg::Read { turn, result } => {
                 self.pending -= 1;
@@ -1483,7 +1480,7 @@ impl App {
             return screen;
         }
         match sub {
-            _ if sub.starts_with(sessions::LIST) => self.sessions.screen(sub, &self.session_place()),
+            _ if sub.starts_with(sessions::LIST) => self.sessions.screen(&self.session_place()),
             WEB => self.web_screen(),
             dev::SUB => self.dev.screen(self.under_tmux),
             SUB_LEAVE => {
@@ -1564,11 +1561,21 @@ impl App {
             if sub.starts_with(FRAME) {
                 return self.frame_screen(&sub);
             }
-            if self.shown.is_none() {
+            let Some(shown) = &self.shown else {
                 return Screen::menu(self.stack.top().name.clone(), Vec::new()).say_bits(vec![muted(words::READING)]).tab(Tab::No);
-            }
-            match self.with_page(|page, cx| page.screen(cx, &sub)).flatten() {
-                Some(screen) => return screen,
+            };
+            let list = if sub.is_empty() && shown.place.name == RouteName::AgentRuns && shown.place.run_session().is_some() {
+                Some(self.talk.list_screen())
+            } else {
+                self.with_page(|page, cx| page.screen(cx, &sub)).flatten()
+            };
+            match list {
+                Some(screen) => {
+                    if sub.is_empty() && let Some(shown) = &self.shown && shown.place.run_session().is_some() {
+                        return self.sessions.history_screen(&shown.place, screen);
+                    }
+                    return screen;
+                }
                 None if self.stack.below().is_some_and(|below| below.address == self.stack.top().address) => {
                     self.stack.back();
                 }
@@ -1878,7 +1885,7 @@ impl App {
         } else {
             None
         };
-        let hint = self.session_hint(area);
+        let hint = self.session_hint(area, &screen.tab);
         let keys = if self.typing {
             if self.typing_file { words::KEYS_FILE.to_owned() } else { words::KEYS_TYPING.to_owned() }
         } else if let Some((id, sends)) = self.field.as_ref().map(|open| (open.field.id.clone(), open.send.is_some())) {

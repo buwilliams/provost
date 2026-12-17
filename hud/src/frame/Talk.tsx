@@ -439,7 +439,7 @@ export function Talk(props: { embedded?: boolean; frame: Frame | null; portfolio
   const fresh = useFresh(folded, saved ?? key, replies);
   const answering = (!!saved && history.pending) || !!home.pending || (says ?? []).some((say) => say.taken_back_ms === null && (say.turn.state === "waiting" || say.turn.state === "working"));
   const tell = props.waits;
-  useEffect(() => {
+  useLayoutEffect(() => {
     tell?.({ fresh, answering });
   }, [tell, fresh, answering]);
 

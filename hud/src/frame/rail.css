@@ -15,18 +15,19 @@
 .t-grip:focus-visible,.t-grip.on{box-shadow:inset 2px 0 0 var(--ink)}
 .t-grip:focus-visible i,.t-grip.on i{background:var(--ink)}
 
-/* the toggle: in the top bar, to the left of the Menu, drawn as the Menu's button is. Its mark points to where the
-   rail is: right when it is folded away, down when it is open. */
+/* The Agent toggle remains in the main navigation when the pane is open. */
 #where .t-fold{flex:none;display:flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:1px solid var(--fmark);border-radius:6px;font:12px/1 var(--sans);color:var(--ft);background:none;cursor:pointer;white-space:nowrap}
 #where .t-fold:hover,#where .t-fold.on{border-color:var(--fm);color:var(--hot)}
 #where .t-fold:focus-visible{outline:0;border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp)}
 #where .t-fold b{font-weight:400}
 #where .t-fold i{display:block;width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);margin:0 2px 0 0}
 #where .t-fold.on i{transform:rotate(45deg);margin:-3px 1px 0 1px}
-/* what waits while it is folded: the words, and a dot when a reply has come */
+/* The older conversation rail retains its text. Native sessions use the badge. */
 #where .t-fold .t-waits{color:var(--fm);display:flex;align-items:center;gap:6px;padding-left:8px;border-left:1px solid var(--fmark)}
 #where .t-fold.new .t-waits{color:var(--hot);font-weight:600}
 #where .t-fold.new .t-waits::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--lamp);flex:none}
+#where .t-fold.new{position:relative}
+#where .t-fold .t-badge{position:absolute;right:-1px;top:0;min-width:15px;padding:0 4px;border-radius:9px;background:var(--lamp);color:var(--dark);font:700 11px/15px var(--sans);text-align:center}
 .t-f .spent{margin:0 2px 10px}
 .t-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 

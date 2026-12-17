@@ -69,6 +69,7 @@ impl Runner {
         let record = Record {
             id: id.clone(),
             title: "Organizing Sources".into(),
+            conversation_title: None,
             kind: "sources".into(),
             product: product.map(str::to_owned),
             thing: None,

@@ -54,6 +54,25 @@ afterEach(() => {
 });
 
 describe("local Agent Runs", () => {
+  it("pages through one session without filtering the Requests queue", async () => {
+    const calls = kernelOf({
+      "GET /api/conversation": ({ query }) => !query.has("session") ? { turns: [make(50)], more: false }
+        : query.get("before") === "42" ? { turns: [make(1)], more: false } : { turns: [make(42)], more: true },
+    });
+    show("/agent-runs?session=abc");
+    await until("filtered", () => !!text(".homeRuns tbody")?.includes("RUN-42"));
+    expect(text(".homeRuns tbody")).not.toContain("RUN-50");
+    expect(text("#conv")).toContain("Question 50");
+    expect(root.querySelector(".conversationFilter a")?.getAttribute("href")).toBe("/agent-runs");
+    root.querySelector<HTMLButtonElement>(".homeRuns button.go")!.click();
+    await until("older", () => !!text(".homeRuns tbody")?.includes("RUN-1"));
+    expect(calls.some(c => c.query.get("before") === "42" && c.query.get("session") === "abc")).toBe(true);
+    expect(text(".homeRuns tbody")).not.toContain("RUN-50");
+    root.querySelector<HTMLAnchorElement>(".homeRuns tbody a")!.click();
+    await until("Run detail", () => text(".crumbs .here") === "RUN-42");
+    expect(root.querySelector('.crumbs a[href="/agent-runs?session=abc"]')).toBeTruthy();
+  });
+
   it("links directly to a created Product in chat and on the Run without resubmitting", async () => {
     const turn = { ...make(1), created_product: book };
     const calls = kernelOf({ "GET /api/conversation": () => ({ turns: [turn], more: false }) });

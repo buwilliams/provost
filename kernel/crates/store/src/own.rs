@@ -362,9 +362,32 @@ impl Own {
         Ok(())
     }
 
+    /// Drop only an unused prompt once its terminal has closed. Recheck
+    /// storage so a stale snapshot can never discard recorded work.
+    pub fn discard_blank_session(&self, id: &str) -> Result<(), StoreError> {
+        self.db.execute(
+            "DELETE FROM agent_session WHERE id=?1 AND json_extract(value,'$.kind')='agent'
+             AND json_array_length(value,'$.runs')=0 AND json_extract(value,'$.state')='idle'
+             AND json_extract(value,'$.conversation_title') IS NULL AND json_extract(value,'$.detail') IS NULL",
+            [id],
+        )?;
+        Ok(())
+    }
+
     pub fn agent_sessions(&self) -> Result<Vec<String>, StoreError> {
         let mut query = self.db.prepare("SELECT value FROM agent_session WHERE product IS NULL OR product IN (SELECT id FROM product) ORDER BY updated_ms DESC")?;
         Ok(query.query_map([], |r| r.get(0))?.collect::<Result<_,_>>()?)
+    }
+
+    /// Only the JSON list of Run IDs, within its original namespace. An
+    /// installation conversation and a Product can both have a RUN-1.
+    pub fn agent_session_runs(&self, id: &str, product: Option<&str>, line: Option<u32>) -> Result<String, StoreError> {
+        self.db.query_row(
+            "SELECT json_extract(value,'$.runs') FROM agent_session
+             WHERE id=?1 AND product IS ?2 AND json_extract(value,'$.line') IS ?3
+             AND json_extract(value,'$.kind') IN ('agent','work')",
+            params![id,product,line], |row| row.get(0),
+        ).optional()?.ok_or_else(|| StoreError::NotFound("Agent session".into()))
     }
 
     pub fn start_session_turn(&self, key: &str, request: &str, agent: &str, now_ms: Ms) -> Result<i64, StoreError> {
@@ -403,6 +426,17 @@ impl Own {
     pub fn home_turns(&self, scope: &str, before: i64, limit: i64) -> Result<Vec<HomeTurn>, StoreError> {
         let mut stmt = self.db.prepare(&format!("{HOME_TURN} WHERE scope=?1 AND n<?2 ORDER BY n DESC LIMIT ?3"))?;
         Ok(stmt.query_map(params![scope, before, limit], home_turn_row)?.collect::<Result<_, _>>()?)
+    }
+
+    pub fn home_session_turns(&self, id: &str, before: i64, limit: i64) -> Result<Vec<HomeTurn>, StoreError> {
+        let runs = self.agent_session_runs(id, None, None)?;
+        // Match RUN-n references to the numeric primary key before paging.
+        let mut stmt = self.db.prepare(&format!(
+            "{HOME_TURN} WHERE scope='products' AND n<?1
+             AND n IN (SELECT substr(value,5) FROM json_each(?2) WHERE value LIKE 'RUN-%')
+             ORDER BY n DESC LIMIT ?3"
+        ))?;
+        Ok(stmt.query_map(params![before, runs, limit], home_turn_row)?.collect::<Result<_, _>>()?)
     }
 
     pub fn active_home_turns(&self) -> Result<usize, StoreError> {

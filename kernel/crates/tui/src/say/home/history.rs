@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub(super) struct Runs {
+    session: Option<String>,
     rows: BTreeMap<i64, Value>,
     loaded: bool,
     more: bool,
@@ -14,6 +15,16 @@ pub(super) struct Runs {
     run_errors: BTreeMap<String, String>,
     asked: u64,
     catch_up_to: Option<i64>,
+}
+
+impl Chat {
+    fn displayed(&self) -> &Runs {
+        self.filtered.as_ref().unwrap_or(&self.runs)
+    }
+
+    fn displayed_mut(&mut self) -> &mut Runs {
+        self.filtered.as_mut().unwrap_or(&mut self.runs)
+    }
 }
 
 impl Runs {
@@ -74,6 +85,14 @@ impl Talk {
             .map_or(0, |(n, _)| *n))
     }
 
+    pub(in crate::say) fn filter_history(&mut self, session: Option<&str>) {
+        let chat = &mut self.home.products;
+        if chat.displayed().session.as_deref() != session {
+            chat.filtered = session.map(|id| Runs { session: Some(id.to_owned()), ..Runs::default() });
+            self.home.watching = None;
+        }
+    }
+
     pub(in crate::say) fn follow_home(&mut self) -> Vec<Effect> {
         let scope = self.home_scope();
         if self.home.watching == scope {
@@ -85,13 +104,13 @@ impl Talk {
 
     pub(in crate::say) fn refresh_home(&mut self) -> Vec<Effect> {
         let Some(scope) = self.home_scope() else { return Vec::new() };
-        let runs = &mut self.chat_mut(scope).runs;
+        let runs = self.chat_mut(scope).displayed_mut();
         runs.asked += 1;
         // Refresh until we reach the earliest pending Run, or the end of the last
         // page we knew before a disconnect. New pages can straddle several reads.
         runs.catch_up_to = runs.rows.iter().find(|(_, row)| matches!(row.s("state"), "queued" | "working"))
             .map(|(n, _)| *n).or_else(|| runs.rows.keys().next_back().copied());
-        read(scope, &runs.asked.to_string(), None)
+        read(scope, &runs.asked.to_string(), None, runs.session.as_deref())
     }
 
     pub(in crate::say) fn history_press(&mut self, route: &str) -> Vec<Effect> {
@@ -99,21 +118,32 @@ impl Talk {
         if self.home_scope() != Some(scope) {
             return Vec::new();
         }
-        let runs = &mut self.chat_mut(scope).runs;
+        let runs = self.chat_mut(scope).displayed_mut();
         match action {
             "refresh" => self.refresh_home(),
             "earlier" if runs.more && !runs.earlier => {
                 runs.earlier = true;
-                read(scope, action, runs.oldest())
+                read(scope, action, runs.oldest(), runs.session.as_deref())
             }
-            run if run.starts_with("RUN-") => read(scope, run, None),
+            run if run.starts_with("RUN-") => {
+                // A new receipt from Tab is independent of whichever list is open.
+                let session = runs.session.as_deref().filter(|_| runs.rows.contains_key(&number_of(run)));
+                read(scope, run, None, session)
+            }
             _ => Vec::new(),
         }
     }
 
     pub(in crate::say) fn history_answered(&mut self, route: &str, answer: Result<Value, Refusal>) -> Vec<Effect> {
         let Some((scope, action)) = route.split_once(':') else { return Vec::new() };
-        let runs = &mut self.chat_mut(scope).runs;
+        let (action, session) = action.split_once(":session:").map_or((action, None), |(a, s)| (a, Some(s)));
+        let chat = self.chat_mut(scope);
+        // Keep an in-flight read of every Run out of the filtered screen,
+        // and discard a late page from a different conversation.
+        let runs = if session.is_some() { chat.displayed_mut() } else { &mut chat.runs };
+        if runs.session.as_deref() != session {
+            return Vec::new();
+        }
         let live = action.parse::<u64>().ok();
         if live.is_some_and(|asked| asked != runs.asked) {
             return Vec::new();
@@ -146,11 +176,11 @@ impl Talk {
         for row in page {
             runs.keep(scope, row);
         }
-        if catch_up { read(scope, action, first) } else { Vec::new() }
+        if catch_up { read(scope, action, first, session) } else { Vec::new() }
     }
 
     pub(in crate::say) fn history_screen(&self, scope: &str) -> Screen {
-        let runs = &self.chat(scope).runs;
+        let runs = self.chat(scope).displayed();
         let items = runs.rows.values().rev().map(|row| {
             let run = row.s("run");
             let state = capital(row.s("state"));
@@ -159,9 +189,14 @@ impl Talk {
                 .under(format!("{run} · {}", stamp_of(row.i("created_ms"), &self.seen.zone)))
                 .sub(format!("{SUBS}:home:{scope}:{run}"))
         }).collect();
-        let mut screen = Screen::items(YOU_AND_PROVOST, items).flowing().refused(runs.failure.as_ref());
+        let name = if runs.session.is_some() { "Agent Runs" } else { YOU_AND_PROVOST };
+        let mut screen = Screen::items(name, items).flowing().refused(runs.failure.as_ref());
         if !runs.loaded && runs.failure.is_none() && runs.rows.is_empty() {
             screen = screen.say(READING);
+        } else if runs.session.is_some() {
+            if runs.loaded && runs.rows.is_empty() {
+                screen = screen.say("No Runs in this conversation yet.");
+            }
         } else {
             screen = screen.say(if scope == PROFILES { "Agent profiles · Tab to ask a question." } else { "Products · Tab to ask a question or describe a Product." });
         }
@@ -169,14 +204,16 @@ impl Talk {
             screen = screen.more(Press::act(EARLIER, format!("{ACTS}history:{scope}:earlier")).off(runs.earlier));
         }
         screen.acts.push(refresh(scope, "refresh"));
-        if scope == PRODUCTS { self.with_file(screen) } else { screen }
+        if scope == PRODUCTS && runs.session.is_none() { self.with_file(screen) } else { screen }
     }
 
     fn turn(&self, scope: &str, run: &str) -> Option<&Value> {
         if self.home_scope() != Some(scope) || (scope == PROFILES) != self.profiles_open() {
             return None;
         }
-        self.chat(scope).runs.rows.get(&number_of(run)).filter(|row| row.s("run") == run)
+        let chat = self.chat(scope);
+        let n = number_of(run);
+        chat.displayed().rows.get(&n).or_else(|| chat.runs.rows.get(&n)).filter(|row| row.s("run") == run)
     }
 
     fn matches_editor(&self, row: &Value) -> bool {
@@ -203,7 +240,7 @@ impl Talk {
     }
 
     pub(super) fn run_screen(&self, scope: &str, run: &str) -> Screen {
-        let failure = self.chat(scope).runs.run_errors.get(run);
+        let failure = self.chat(scope).displayed().run_errors.get(run);
         let Some(row) = self.turn(scope, run) else {
             if self.home_scope() != Some(scope) {
                 return Screen::menu(YOU_AND_PROVOST, Vec::new()).say("Return to this conversation to read the Run.");
@@ -243,23 +280,30 @@ impl Talk {
             }
         }
         items.push(Item::new("Chat history").sub(SUBS));
-        let mut screen = Screen::text(YOU_AND_PROVOST, lines).with_items(items).refused(failure.or(self.chat(scope).runs.failure.as_ref()));
+        let mut screen = Screen::text(YOU_AND_PROVOST, lines).with_items(items).refused(failure.or(self.chat(scope).displayed().failure.as_ref()));
         screen.acts.push(refresh(scope, run));
         screen
     }
 }
 
-fn read(scope: &str, action: &str, before: Option<i64>) -> Vec<Effect> {
+fn read(scope: &str, action: &str, before: Option<i64>, session: Option<&str>) -> Vec<Effect> {
     let mut query = vec![("home".to_owned(), scope.to_owned())];
     if action.starts_with("RUN-") {
         query.push(("run".to_owned(), action.to_owned()));
     } else {
+        if let Some(id) = session {
+            query.push(("session".to_owned(), id.to_owned()));
+        }
         query.push(("limit".to_owned(), PAGE.to_string()));
         if let Some(n) = before {
             query.push(("before".to_owned(), n.to_string()));
         }
     }
-    vec![Effect::Read { tag: format!("{TAG}history:{scope}:{action}"), name: "conversation".to_owned(), query }]
+    let mut tag = format!("{TAG}history:{scope}:{action}");
+    if let Some(id) = session {
+        tag.push_str(&format!(":session:{id}"));
+    }
+    vec![Effect::Read { tag, name: "conversation".to_owned(), query }]
 }
 
 fn refresh(scope: &str, action: &str) -> LetterAct {
@@ -404,6 +448,32 @@ mod tests {
         assert_eq!(talk.press("review:profiles:RUN-6"), [Effect::Back, Effect::ReviewHome(json!({
             "profile":{"name":"Daily","command":"codex"}
         }))]);
+    }
+
+    #[test]
+    fn filtered_pages_stay_with_their_conversation_even_when_answers_arrive_late() {
+        let (mut talk, all) = open(PRODUCTS);
+        let switch = |talk: &mut Talk, id: &str| {
+            let place = Place::parse(&format!("/agent-runs?session={id}"));
+            read_tag(talk.moved(&json!({"home_runs":true}), &[], &place), PRODUCTS, "session", id)
+        };
+        let first = switch(&mut talk, "first");
+        let row = |n| json!({"scope":"products","run":format!("RUN-{n}"),"text":format!("Question {n}"),"state":"working"});
+        talk.answered(&first, Ok(json!({"turns":[row(8)],"more":true})));
+        let next = talk.press("history:products:earlier");
+        let earlier = read_tag(next.clone(), PRODUCTS, "before", "8");
+        assert_eq!(read_tag(next, PRODUCTS, "session", "first"), earlier);
+        let second = switch(&mut talk, "second");
+        talk.answered(&second, Ok(json!({"turns":[row(6)]})));
+        talk.answered(&all, Ok(json!({"turns":[row(9)]})));
+        talk.answered(&earlier, Ok(json!({"turns":[row(4)]})));
+        let screen = talk.list_screen();
+        assert!(screen.more.is_none());
+        let words = screen.words();
+        assert!(words.contains("Question 6"));
+        assert!(!words.contains("Question 8") && !words.contains("Question 4") && !words.contains("Question 9"));
+        talk.moved(&json!({"home_runs":true}), &[], &Place::parse("/"));
+        assert!(talk.list_screen().words().contains("Question 9"));
     }
 
     #[test]
