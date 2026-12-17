@@ -32,16 +32,19 @@ The talk runs from the biggest picture down to the details. The lessons come fro
 11. [The conceptual model comes first](#11-the-conceptual-model-comes-first)
 12. [Explore UX with non-functional UIs](#12-explore-ux-with-non-functional-uis)
 13. [Ask for outlandish outcomes](#13-ask-for-outlandish-outcomes)
-14. [The contract](#14-the-contract)
-15. [The metrics: Velocity and Pace](#15-the-metrics-velocity-and-pace)
-16. [Verify where it can refute something](#16-verify-where-it-can-refute-something)
-17. [Running many agents](#17-running-many-agents)
+14. [Verify where it can refute something](#14-verify-where-it-can-refute-something)
+15. [Running many agents](#15-running-many-agents)
 
-**Part V. Close**
+**Part V. The tool**
 
-18. [Jobs to be done: before and after](#18-jobs-to-be-done-before-and-after)
+16. [The same jobs, with Provost](#16-the-same-jobs-with-provost)
+17. [The contract](#17-the-contract)
+18. [The metrics: Velocity and Pace](#18-the-metrics-velocity-and-pace)
 19. [Demo: Provost](#19-demo-provost)
-20. [What to take away](#20-what-to-take-away)
+
+**Part VI. Conclusion**
+
+20. [Conclusion](#20-conclusion)
 21. [Further reading](#21-further-reading)
 
 ---
@@ -152,17 +155,19 @@ Source: The AI-Native Software Company.
 
 Source: [jobs.md](../../jobs.md).
 
-- Name the jobs before choosing tools. The goal: intervene without being obligated to supervise.
-- **Jobs the outside requires of you:** answer to those who fund the work; set the product, releases, budget and dates; bring in what only you have; decide what is yours alone.
-- **Jobs of managing coding agents:** check and monitor (15% of entries, the most frequent act); look closer; vet by using the product; redirect and correct; know it is safe to leave.
-- You set direction and limits. The tool keeps the record and enforces limits. Agents exercise judgment and do the work.
-- What stays with people the longest: deciding what is worth doing, and answering for it.
+- Your work is far more than prompting and coordinating agents. Without a tool, all 22 of these jobs are yours. The goal: intervene without being obligated to supervise.
+- **Answer to the outside:** answer to those who fund the work; set the product, releases, budget and dates (50 entries); bring in what only you have (107 entries); decide what is yours alone (279 choices put to one owner in a month).
+- **Direct the work:** start work; prompt and coordinate the agents, which is what most people think the job is (16 of 19 hand-overs carried by hand); redirect; correct (96 entries); try variations and choose; shape the way of working (18 rewrites, 34% of everything typed).
+- **Know where it stands:** check and monitor (179 entries, 15%, the most frequent act); look closer (62 entries); vet by using the product (69 entries); measure progress; know it is safe to leave; debug and dive into the detail.
+- **Keep it all going:** remember, and say it again (88 prompts); carry the state between sessions (154 prompts, a third of everything typed); keep the record; give each agent the right context; restart it and say “go on” (124 entries, 11%; one night, 354 idle minutes); hold the limits.
+- And away from the sessions: use the product, read, think, meet.
+- The figures come from one month of one owner's work with agents and no such tool, 1,173 entries.
 
 ## 10. Know the frames in play
 
 Sources: [More Better: Modeling and the Frame Problem](https://buddy-williams.com/writings/frame-problem); Growth School, Tool Literacy.
 
-- Every mind works inside a frame. Most failures happen in the frame, not in the calculation.
+- Every mind works inside a frame. Frame failures have high reputation and financial cost, while implementation and calculation errors are cheap.
 - Be aware of three frames:
   - **Yours.** Your values and assumptions. They don't feel like assumptions. They feel like the way things are.
   - **The AI's.** The one it was given. It works inside it and heads for execution.
@@ -202,27 +207,7 @@ Source: [Cyclic Rationality](https://buddy-williams.com/writings/cyclic-rational
 - Treat constraints as problems to engineer away. The first move is to remove one, not to shrink the outcome.
 - Treat the scope as a conjecture. Feedback is its counterweight.
 
-## 14. The contract
-
-Source: [background.md](../../background.md#the-contract).
-
-- One structure shared by you, the tool and the agents: Product > Outcomes > Releases > Features > Tasks.
-- Any Task traces back to the reason it matters.
-- Checks produce findings, which become the next Tasks.
-- A Feature being done and an Outcome being achieved are separate questions. Both Features passed, and sharing still took 75 seconds against a one-minute goal.
-- Specs alone failed: the AI lost track of them, and new sessions did not have them.
-
-## 15. The metrics: Velocity and Pace
-
-Sources: [background.md](../../background.md#the-metrics); [The Metrics That Contain Their Causes](https://buddy-williams.com/writings/scm-methodology).
-
-- Bound creation by outcomes, not rules.
-- **Velocity** is the outer loop: the larger of time and cost used, less scope done times quality. 0 is on plan. Lantern reads +0.260, behind.
-- **Pace** is the inner loop: loop time against your standard, and convergence. Is the remaining work shrinking to nothing?
-- Velocity is one number whose value certifies that many things went right.
-- A count of finished features cannot tell you that you are building the wrong thing.
-
-## 16. Verify where it can refute something
+## 14. Verify where it can refute something
 
 Source: The AI-Native Software Company.
 
@@ -232,29 +217,47 @@ Source: The AI-Native Software Company.
 - Beyond that, extra layers of review are ceremony.
 - Write the method down, and check it daily. Agents, like people, drift from a method without anyone deciding they should.
 
-## 17. Running many agents
+## 15. Running many agents
 
 - Claude, Codex and Antigravity each have an ultra mode that runs many agents in parallel.
-- Parallel work multiplies the managing jobs. The contract and metrics keep it legible.
+- Parallel work multiplies the managing jobs. That is where a tool starts to pay.
 - Many agents building at once will exhaust a laptop. Build machines on fly.io take that load.
 - Most of a loop's time is spent inside build and check commands.
 
-# Part V. Close
+# Part V. The tool
 
-## 18. Jobs to be done: before and after
+## 16. The same jobs, with Provost
 
 Source: [jobs.md](../../jobs.md).
 
-- Add Provost, and jobs come off your plate.
-- Before, all of it is yours. After, Provost or the agents carry it:
-  - **Ask where the work stands** (179 entries, 15%, the most frequent act). Provost shows Velocity, Pace, estimates and what needs you at a glance.
-  - **Say it again** (88 prompts repeated what was already said). Provost keeps your words, Sources and decisions on record, so you say a thing once.
-  - **Carry the state between sessions by hand** (154 prompts, a third of everything typed). Provost keeps one record across agents, models and sessions.
-  - **Restart it and say “go on”** (124 entries, 11%; one night, 354 idle minutes). Provost keeps the work running within your limits and through interruptions.
-  - **Rewrite the way of working** (18 rewrites, 34% of everything typed). Provost holds one contract: Product, Outcomes, Releases, Features, Tasks.
-  - **Manage how the agents work** (stepped in unasked at least 72 times). Agents plan, coordinate and change approach. A coordinating agent picks what to start next.
-- Still on your plate: set direction and limits, decide what is yours alone, vet by using the product, redirect and correct, and answer for it.
-- The before figures come from one month on an earlier project, 1,173 entries. The after column is what Provost is designed to carry. It is not yet measured.
+- A tool is not required. Provost can take 9 of the 22 off your plate and make 3 more lighter.
+- **Off your plate, to Provost:** shape the way of working (one contract that holds still); measure progress (Velocity and Pace, from the record); remember (you say a thing once); carry the state between sessions; keep the record; give each agent the right context; restart it and say “go on”; hold the limits (you set them, Provost enforces them).
+- **Off your plate, to agents:** prompt and coordinate the agents. A coordinating agent picks what starts next.
+- **Lighter:** check and monitor (the HUD shows it at a glance); look closer (one structure to move through); know it is safe to leave (your limits are enforced).
+- **Still yours:** everything under Answer to the outside; start work, redirect, correct, try variations and choose; vet by using the product; debug and dive into the detail.
+- You set direction and limits. Provost keeps the record and enforces limits. Agents exercise judgment and do the work.
+- What stays with people the longest: deciding what is worth doing, and answering for it.
+- Every job here can be done by hand, and was. This is what Provost is designed to carry. It is not yet measured.
+
+## 17. The contract
+
+Source: [background.md](../../background.md#the-contract).
+
+- One structure shared by you, the tool and the agents: Product > Outcomes > Releases > Features > Tasks.
+- Any Task traces back to the reason it matters.
+- Checks produce findings, which become the next Tasks.
+- A Feature being done and an Outcome being achieved are separate questions. Both Features passed, and sharing still took 75 seconds against a one-minute goal.
+- Specs alone failed: the AI lost track of them, and new sessions did not have them.
+
+## 18. The metrics: Velocity and Pace
+
+Sources: [background.md](../../background.md#the-metrics); [The Metrics That Contain Their Causes](https://buddy-williams.com/writings/scm-methodology).
+
+- Bound creation by outcomes, not rules.
+- **Velocity** is the outer loop: the larger of time and cost used, less scope done times quality. 0 is on plan. Lantern reads +0.260, behind.
+- **Pace** is the inner loop: loop time against your standard, and convergence. Is the remaining work shrinking to nothing?
+- Velocity is one number whose value certifies that many things went right.
+- A count of finished features cannot tell you that you are building the wrong thing.
 
 ## 19. Demo: Provost
 
@@ -262,17 +265,19 @@ Source: [jobs.md](../../jobs.md).
 - Start with `scripts/demo.sh`, which uses a made-up Product.
 - Show: Sources into a Product, the contract's levels, Velocity and Pace on the HUD, Needs you, and a stalled Feature.
 
-## 20. What to take away
+# Part VI. Conclusion
 
-1. Think in rates, not states. The line is moving.
-2. Building is cheap. Knowing what to build is the expensive part.
-3. Agents can do nearly anything, at a cost in effort. Today they drift, forget and stay inside the frame.
-4. Build the patch, and leave the solution to the frontier labs.
-5. Name the jobs. Deciding what is worth doing and answering for it stay with you.
-6. Know the frames in play. Expanding, contracting or transforming one is your biggest leverage.
-7. Shape the conceptual model with the agents, and keep correcting it. Explore with screens that do nothing.
-8. Ask for outlandish outcomes. Dream, then test.
-9. Hold agents to a contract, measure both loops, and verify where it can refute.
+## 20. Conclusion
+
+The talk in five lines, from the biggest picture down to the tool.
+
+1. **The line is moving.** AI takes on more of the work each year. Think in rates, not states.
+2. **Building is cheap.** Knowing what to build is the expensive part. Agents still drift, forget and stay inside the frame.
+3. **Your part is large.** Twenty-two jobs, far more than prompting agents. The frame is yours to expand, contract or transform.
+4. **Practice it.** Shape the model with the agents. Explore cheaply, ask for a lot, and verify where it can refute.
+5. **A tool can carry a lot.** The record, the limits and the measuring. It is a patch, and it is not required.
+
+What stays with you the longest: deciding what is worth doing, and answering for it.
 
 ## 21. Further reading
 

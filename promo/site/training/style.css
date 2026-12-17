@@ -46,7 +46,7 @@ figcaption{font-size:.8rem;font-weight:700;letter-spacing:.06em;text-transform:u
 
 /* ── Hero ── */
 .hero{gap:1.6rem}
-.road{display:grid;grid-template-columns:repeat(5,1fr);gap:.7rem;margin-top:1rem}
+.road{display:grid;grid-template-columns:repeat(6,1fr);gap:.7rem;margin-top:1rem}
 .road li{position:relative;background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:.9rem 1rem;display:flex;flex-direction:column;gap:.3rem}
 .road li:not(:last-child)::after{content:"→";position:absolute;right:-.62rem;top:50%;translate:0 -50%;color:var(--acc);font-weight:700;z-index:1}
 .road b{font:700 1.5rem var(--serif);color:var(--acc)}
@@ -211,20 +211,24 @@ blockquote cite{display:block;font-style:normal;font-weight:700;color:var(--lamp
 .mbox{fill:var(--amber);stroke:var(--lamp);stroke-width:3}.mbox.ghost{fill:none;stroke:var(--dart);stroke-dasharray:6 5}
 .marrow{fill:none;stroke:var(--cream);stroke-width:3;marker-end:url(#ahc)}
 
-/* ── Before and after ── */
-.shift{display:flex;flex-direction:column;gap:.4rem}
-.shift ol{display:flex;flex-direction:column;gap:.4rem}
-.shift li,.shift-head{display:grid;grid-template-columns:1fr 1fr;gap:2.8rem}
-.shift-head{font-size:.8rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
-.shift li>div{position:relative;display:grid;grid-template-columns:5.4rem 1fr;align-items:center;gap:.9rem;border-radius:10px;padding:.42rem .9rem;border:1px solid var(--rule);background:var(--card)}
-.shift .was{background:var(--accbg);border-color:var(--acc)}
-.shift .was::after{content:"→";position:absolute;right:-2.05rem;top:50%;translate:0 -50%;font-weight:700;font-size:1.4rem;color:var(--acc)}
-.shift em{font-style:normal;font-weight:700;font-size:.8rem;text-align:center;padding:.2rem 0;border-radius:99px;background:var(--acc);color:var(--cream)}
-.shift .now em{background:var(--ink)}
-.shift .now em.ag{background:var(--cream);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
-.shift p{display:flex;flex-direction:column;line-height:1.3}
-.shift p span{font-size:.88rem;color:var(--ink2)}
-.strip.kept b{color:var(--acc)}
+/* ── The jobs, without and with a tool ── */
+svg.who{max-height:11vh}
+.plate{display:grid;grid-template-columns:repeat(4,1fr);gap:.8rem;align-items:stretch}
+.plate .jobs{padding:.6rem .9rem .5rem}
+.plate .jobs.dir{border-top-color:var(--acc)}.plate .jobs.know{border-top-color:var(--ink)}.plate .jobs.keep{border-top-color:var(--amber)}
+.plate h3{margin-bottom:.3rem}
+.plate li{display:flex;flex-direction:column;padding:.26rem 0;line-height:1.25}
+.plate b{font-size:.95rem}
+.plate span{font-size:.8rem;color:var(--mut)}
+.plate em{font-style:normal;font-weight:700;font-size:.68rem;letter-spacing:.04em;text-transform:uppercase}
+.plate .known{margin:0 -.5rem;padding:.26rem .5rem;background:var(--accbg);border:1px solid var(--acc);border-radius:8px}
+.plate .known+li{border-top:0}
+.plate .known em{color:var(--acc)}
+.plate span em{display:inline-block;margin-right:.4rem;padding:.02rem .5rem;border-radius:99px;background:var(--ink);color:var(--cream)}
+.plate .off b{text-decoration:line-through;text-decoration-color:var(--acc);text-decoration-thickness:2px;color:var(--mut);font-weight:600}
+.plate .off span{color:var(--ink)}
+.plate .off.ag em{background:var(--cream);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.plate .lite em{background:var(--amber);color:var(--ink)}
 
 /* ── Conceptual model ── */
 .collab{display:grid;grid-template-columns:repeat(4,1fr);gap:1.3rem}
@@ -306,10 +310,14 @@ svg.objects{max-height:24vh}
 /* ── Close ── */
 .shot{border:1px solid var(--rule);border-radius:12px;box-shadow:0 14px 40px rgba(32,20,13,.18);align-self:center}
 .show{counter-reset:s;display:flex;flex-direction:column;gap:.6rem;justify-content:center}
-.show li,.take li{counter-increment:s;display:grid;grid-template-columns:2.6rem 1fr;align-items:center;background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:.7rem 1rem;font-size:1.08rem;font-weight:600}
-.show li::before,.take li::before{content:counter(s);font:700 1.7rem/1 var(--serif);color:var(--acc)}
-.take{counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}
-.take li{align-items:start;font-weight:500}
+.show li{counter-increment:s;display:grid;grid-template-columns:2.6rem 1fr;align-items:center;background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:.7rem 1rem;font-size:1.08rem;font-weight:600}
+.show li::before{content:counter(s);font:700 1.7rem/1 var(--serif);color:var(--acc)}
+.sum{display:grid;grid-template-columns:repeat(5,1fr);gap:.9rem}
+.sum li{display:flex;flex-direction:column;gap:.45rem;background:var(--card);border:1px solid var(--rule);border-top:8px solid var(--acc);border-radius:12px;padding:1rem 1.1rem 1.2rem}
+.sum b{font:700 1.6rem/1 var(--serif);color:var(--acc)}
+.sum h3{font:700 1.45rem/1.15 var(--serif)}
+.sum p{font-size:1rem;color:var(--ink2)}
+.sum li:last-child{border-top-color:var(--ink)}
 .read{display:grid;grid-template-columns:1fr 1fr;gap:.6rem 1.4rem}
 .read li{padding:.6rem 0;border-top:1px solid var(--rule);font-size:1.05rem}
 .read span{display:block;color:var(--mut);font-size:.9rem}
@@ -320,8 +328,8 @@ svg.objects{max-height:24vh}
   h1{font-size:3rem}h2{font-size:2.2rem}.lede{font-size:1.25rem}
   .parts{display:none}.bar{justify-content:space-between}
   .slide{min-height:auto;padding:4.5rem 5vw 2.5rem}
-  .cols,.cols.three,.cols.wide-left,.metrics,.horizon,.versus,.prices,.road,.stairs,.wires,.take,.read,.hhh,.uses,.frames,.moves,.collab,.shift li,.shift-head{grid-template-columns:1fr}
-  .flow{grid-auto-flow:row}.horizon.seq .fc:not(:last-child)::after,.flow li:not(:last-child)::after,.road li:not(:last-child)::after,.hhh li:not(:last-child)::after,.collab li:not(:last-child)::after,.shift .was::after,.shift-head span:last-child{display:none}
+  .cols,.cols.three,.cols.wide-left,.metrics,.horizon,.versus,.prices,.road,.stairs,.wires,.sum,.read,.hhh,.uses,.frames,.moves,.collab,.plate{grid-template-columns:1fr}
+  .flow{grid-auto-flow:row}.horizon.seq .fc:not(:last-child)::after,.flow li:not(:last-child)::after,.road li:not(:last-child)::after,.hhh li:not(:last-child)::after,.collab li:not(:last-child)::after{display:none}
   .again{height:auto;margin:0;border:0}.again::before{display:none}.again span{position:static;translate:none;padding:0}
   .ask{grid-template-columns:1fr}.stairs li{min-height:auto}.fill li{grid-template-columns:1fr}
   .ladder li{margin-left:0;grid-template-columns:1fr}
