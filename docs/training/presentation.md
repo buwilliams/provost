@@ -27,22 +27,20 @@ The talk runs from the biggest picture down to the details. The lessons come fro
 9. [The jobs to be done](#9-the-jobs-to-be-done)
 10. [Know the frames in play](#10-know-the-frames-in-play)
 
-**Part IV. The practice**
-
 11. [The conceptual model comes first](#11-the-conceptual-model-comes-first)
 12. [Explore UX with non-functional UIs](#12-explore-ux-with-non-functional-uis)
 13. [Ask for outlandish outcomes](#13-ask-for-outlandish-outcomes)
 14. [Verify where it can refute something](#14-verify-where-it-can-refute-something)
 15. [Running many agents](#15-running-many-agents)
 
-**Part V. The tool**
+**Part IV. The gap**
 
 16. [The same jobs, with Provost](#16-the-same-jobs-with-provost)
 17. [The contract](#17-the-contract)
 18. [The metrics: Velocity and Pace](#18-the-metrics-velocity-and-pace)
 19. [Demo: Provost](#19-demo-provost)
 
-**Part VI. Conclusion**
+**Part V. Conclusion**
 
 20. [Conclusion](#20-conclusion)
 21. [Further reading](#21-further-reading)
@@ -179,8 +177,6 @@ Sources: [More Better: Modeling and the Frame Problem](https://buddy-williams.co
 - Knowing when to expand, contract or transform a frame is your biggest leverage.
 - A tool is a frame too. It proliferates its outputs and hides the value it was for.
 
-# Part IV. The practice
-
 ## 11. The conceptual model comes first
 
 - You and the agents work the model out together. It is a collaboration.
@@ -220,17 +216,18 @@ Source: The AI-Native Software Company.
 ## 15. Running many agents
 
 - Claude, Codex and Antigravity each have an ultra mode that runs many agents in parallel.
-- Parallel work multiplies the managing jobs. That is where a tool starts to pay.
+- Parallel work multiplies the managing jobs. That is where the gap shows.
 - Many agents building at once will exhaust a laptop. Build machines on fly.io take that load.
 - Most of a loop's time is spent inside build and check commands.
 
-# Part V. The tool
+# Part IV. The gap
 
 ## 16. The same jobs, with Provost
 
 Source: [jobs.md](../../jobs.md).
 
-- A tool is not required. Provost can take 9 of the 22 off your plate and make 3 more lighter.
+- Today's agents leave a gap: they forget, drift and keep no record of their own. Provost is a patch that fills it.
+- A tool is not required. Provost can take 9 of the 22 jobs off your plate and make 3 more lighter.
 - **Off your plate, to Provost:** shape the way of working (one contract that holds still); measure progress (Velocity and Pace, from the record); remember (you say a thing once); carry the state between sessions; keep the record; give each agent the right context; restart it and say “go on”; hold the limits (you set them, Provost enforces them).
 - **Off your plate, to agents:** prompt and coordinate the agents. A coordinating agent picks what starts next.
 - **Lighter:** check and monitor (the HUD shows it at a glance); look closer (one structure to move through); know it is safe to leave (your limits are enforced).
@@ -265,17 +262,16 @@ Sources: [background.md](../../background.md#the-metrics); [The Metrics That Con
 - Start with `scripts/demo.sh`, which uses a made-up Product.
 - Show: Sources into a Product, the contract's levels, Velocity and Pace on the HUD, Needs you, and a stalled Feature.
 
-# Part VI. Conclusion
+# Part V. Conclusion
 
 ## 20. Conclusion
 
-The talk in five lines, from the biggest picture down to the tool.
+The talk in four lines, from the biggest picture down to the gap.
 
 1. **The line is moving.** AI takes on more of the work each year. Think in rates, not states.
 2. **Building is cheap.** Knowing what to build is the expensive part. Agents still drift, forget and stay inside the frame.
-3. **Your part is large.** Twenty-two jobs, far more than prompting agents. The frame is yours to expand, contract or transform.
-4. **Practice it.** Shape the model with the agents. Explore cheaply, ask for a lot, and verify where it can refute.
-5. **A tool can carry a lot.** The record, the limits and the measuring. It is a patch, and it is not required.
+3. **Your part is large.** Twenty-two jobs, far more than prompting agents. Own the frame and the model, ask for a lot, and verify where it can refute.
+4. **Agents leave a gap.** They forget, drift and keep no record. A tool can fill that for now. It is a patch, and it is not required.
 
 What stays with you the longest: deciding what is worth doing, and answering for it.
 

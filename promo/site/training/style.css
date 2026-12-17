@@ -46,7 +46,7 @@ figcaption{font-size:.8rem;font-weight:700;letter-spacing:.06em;text-transform:u
 
 /* ── Hero ── */
 .hero{gap:1.6rem}
-.road{display:grid;grid-template-columns:repeat(6,1fr);gap:.7rem;margin-top:1rem}
+.road{display:grid;grid-template-columns:repeat(5,1fr);gap:.7rem;margin-top:1rem}
 .road li{position:relative;background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:.9rem 1rem;display:flex;flex-direction:column;gap:.3rem}
 .road li:not(:last-child)::after{content:"→";position:absolute;right:-.62rem;top:50%;translate:0 -50%;color:var(--acc);font-weight:700;z-index:1}
 .road b{font:700 1.5rem var(--serif);color:var(--acc)}
@@ -312,7 +312,7 @@ svg.objects{max-height:24vh}
 .show{counter-reset:s;display:flex;flex-direction:column;gap:.6rem;justify-content:center}
 .show li{counter-increment:s;display:grid;grid-template-columns:2.6rem 1fr;align-items:center;background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:.7rem 1rem;font-size:1.08rem;font-weight:600}
 .show li::before{content:counter(s);font:700 1.7rem/1 var(--serif);color:var(--acc)}
-.sum{display:grid;grid-template-columns:repeat(5,1fr);gap:.9rem}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:.9rem}
 .sum li{display:flex;flex-direction:column;gap:.45rem;background:var(--card);border:1px solid var(--rule);border-top:8px solid var(--acc);border-radius:12px;padding:1rem 1.1rem 1.2rem}
 .sum b{font:700 1.6rem/1 var(--serif);color:var(--acc)}
 .sum h3{font:700 1.45rem/1.15 var(--serif)}
