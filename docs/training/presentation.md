@@ -242,8 +242,9 @@ Source: [jobs.md](../../jobs.md).
 
 Source: [background.md](../../background.md#the-contract).
 
-- **The gap it fills:** agents drift from your requirements and forget them.
-- One structure shared by you, the tool and the agents: Product > Outcomes > Releases > Features > Tasks.
+- **The gap it fills:** big software is hard to follow. A person can do everything in a coding agent session, but it is very effortful in large projects.
+- The contract is for the human. It organizes the work around your intent and gives you a predictable structure you can understand and navigate: Product > Outcomes > Releases > Features > Tasks.
+- Agents report in the same terms, even when they change how they organize the work.
 - Any Task traces back to the reason it matters.
 - Checks produce findings, which become the next Tasks.
 - A Feature being done and an Outcome being achieved are separate questions. Both Features passed, and sharing still took 75 seconds against a one-minute goal.
@@ -275,7 +276,7 @@ The talk in four lines, from the biggest picture down to the gap.
 1. **The line is moving.** AI takes on more of the work each year. Think in rates, not states.
 2. **Building is cheap.** Knowing what to build is the expensive part. Agents still drift, forget and stay inside the frame.
 3. **Your part is large.** Twenty-two jobs, far more than prompting agents. Own the frame and the model, ask for a lot, and verify where it can refute.
-4. **Agents leave a gap.** They forget, drift and keep no record. A tool can fill that for now. It is a patch, and it is not required.
+4. **Agents leave a gap.** They forget and drift, and big work gets hard to follow. A tool can fill that for now. It is a patch, and it is not required.
 
 What stays with you the longest: deciding what is worth doing, and answering for it.
 
