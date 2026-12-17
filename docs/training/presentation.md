@@ -227,13 +227,12 @@ Source: The AI-Native Software Company.
 Source: [jobs.md](../../jobs.md).
 
 - Today's agents leave a gap: they forget, drift and keep no record of their own. Provost is a patch that fills it.
-- A tool is not required. Provost can take 9 of the 22 jobs off your plate and make 11 more lighter.
+- A tool is not required. Provost can take 9 of the 22 jobs off your plate, and the other 13 get lighter. It either removes or lightens the effort of managing a large software product.
 - **Off your plate, to Provost:** shape the way of working (one contract that holds still); measure progress (Velocity and Pace, from the record); remember (you say a thing once); carry the state between sessions; keep the record; give each agent the right context; restart it and say “go on”; hold the limits (you set them, Provost enforces them).
 - **Off your plate, to agents:** prompt and coordinate the agents. A coordinating agent picks what starts next.
 - **Lighter, answering to the outside:** Provost supplies the figures in real time, so you do not have to invent a system to track them. Answer to those who fund the work (live figures); set the product, releases, budget and dates (tracked against the plan as work lands); bring in what only you have (kept as Sources, linked to the work); decide what is yours alone (Needs you brings each one, with the evidence).
-- **Lighter, knowing where it stands:** check and monitor (the HUD shows it at a glance); look closer (one structure to move through); know it is safe to leave (your limits are enforced).
+- **Lighter, knowing where it stands:** check and monitor (the HUD shows it at a glance); look closer (one structure to move through); vet by using the product (the Provost overlay lets you leave feedback right in your product's web UI); know it is safe to leave (your limits are enforced); debug and dive into the detail (enter the agent's session).
 - **Lighter, directing the work:** Provost offers these as built-in capabilities, so you do not have to invent them. Start work from Sources; redirect and correct at any level; try variations and choose.
-- **Still yours, unchanged:** vet by using the product; debug and dive into the detail.
 - You set direction and limits. Provost keeps the record and enforces limits. Agents exercise judgment and do the work.
 - What stays with people the longest: deciding what is worth doing, and answering for it.
 - Every job here can be done by hand, and was. This is what Provost is designed to carry. It is not yet measured.
