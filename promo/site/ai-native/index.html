@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From AI-assisted to AI-native</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="bar" aria-label="Sections">
+  <a class="brand" href="#top">AI-assisted → AI-native</a>
+  <ol class="parts">
+    <li><a href="#moat" data-part="1">I · Where we are</a></li>
+    <li><a href="#native" data-part="2">II · Where we need to go</a></li>
+    <li><a href="#asset" data-part="3">III · How to get there</a></li>
+  </ol>
+  <span class="count" id="count" aria-hidden="true"></span>
+</nav>
+
+<main>
+
+<!-- ═════════════ Title ═════════════ -->
+<section class="slide hero" id="top" data-part="0">
+  <p class="kicker">A gap analysis of how Insurity builds software · Draft, December 2026</p>
+  <h1>From AI-assisted to AI-native</h1>
+  <p class="lede">Software is no longer expensive to build, run or change. We are still organized as if it were.</p>
+  <ol class="road three">
+    <li><b>I</b><strong>Where we are</strong><span>The software moat is gone, and we build, run and change software the way we did when it stood.</span></li>
+    <li><b>II</b><strong>Where we need to go</strong><span>AI-native: agents build, run and change the software, small teams direct them, and the friction around each system is removed.</span></li>
+    <li><b>III</b><strong>How to get there</strong><span>One team, outside the existing process, with a real problem and a demo date.</span></li>
+  </ol>
+  <p class="hint">Use ↓ and ↑, or scroll.</p>
+</section>
+
+<!-- ═════════════ PART I · WHERE WE ARE ═════════════ -->
+
+<section class="slide" id="moat" data-part="1">
+  <p class="kicker">I · Where we are</p>
+  <h2>The software moat is gone</h2>
+  <p class="lede">Software was expensive to build, run and change, so having it was the defence. It no longer has to be.</p>
+  <div class="horizon three">
+    <article class="fc threat"><small>Already happening</small><h3>Repricing</h3><p class="big">~10×</p><p>Our working estimate of the fall in the cost of producing software, and still falling. An internal estimate, not an industry measurement.</p></article>
+    <article class="fc threat"><small>Competitive pressure</small><h3>Customers build for themselves</h3><p class="big">≠</p><p>A carrier can now have software made for it alone, when it needs it. Tailored fit no longer depends on a vendor's installed base.</p></article>
+    <article class="fc threat"><small>Competitive pressure</small><h3>Entrants don't need parity</h3><p class="big">→</p><p>A new provider can offer something cheaper and faster that covers what one customer needs. It doesn't have to match our whole suite.</p></article>
+  </div>
+  <div class="callout">
+    <h3>Software has gone from an asset you guard to a utility you run.</h3>
+    <p>If we can build a policy administration system in weeks, so can our customers and our competitors. We did.</p>
+  </div>
+</section>
+
+<section class="slide" id="proof" data-part="1">
+  <p class="kicker">I · Where we are <span class="stamp">The proof</span></p>
+  <h2>A policy administration system in eleven days</h2>
+  <p class="lede">Ratio PAS: commercial P&amp;C policy administration, built entirely by AI agents, directed by one person paired with one insurance expert.</p>
+  <div class="versus">
+    <article class="exp was">
+      <small>The traditional way · industry estimate</small><h3>About 25 people</h3>
+      <div class="nums"><div><strong>5–10 years</strong><span>to build a system of this kind</span></div><div><strong>$18.75M</strong><span>at $100,000 a person per year over 7.5 years</span></div></div>
+    </article>
+    <article class="exp good">
+      <small>Ratio PAS · measured</small><h3>One orchestrator + one industry expert</h3>
+      <div class="nums"><div><strong>~11 days</strong><span>151 of 151 complete jobs done</span></div><div><strong>$11,570</strong><span>total cost, AI and infrastructure</span></div></div>
+    </article>
+  </div>
+  <figure class="panel tight">
+    <figcaption>What it does</figcaption>
+    <div class="facts">
+      <div><b>7 commercial lines</b><span>plus surplus lines</span></div>
+      <div><b>The whole policy lifecycle</b><span>quote, bind, issue, endorse, cancel, reinstate, renew, audit</span></div>
+      <div><b>Premium to the cent</b><span>with state taxes, fees and surcharges</span></div>
+      <div><b>98% passed a full audit</b><span>about 11,000 automated tests run in full</span></div>
+      <div><b>A quote in 10 milliseconds</b><span>and a 10,000-location policy, import to issued documents</span></div>
+      <div><b>446 capabilities</b><span>each served as API, CLI, SDKs and tools for AI agents</span></div>
+    </div>
+  </figure>
+  <p class="foot">It runs on a development environment today. <b>A disruptor doesn't need parity with a mature suite.</b> It needs this much, for one customer.</p>
+</section>
+
+<section class="slide" id="current" data-part="1">
+  <p class="kicker">I · Where we are <span class="stamp">Assumed · replace with Insurity data</span></p>
+  <h2>How we build today: AI-assisted</h2>
+  <p class="lede">The same roles, handoffs and sign-offs as before, with an AI coding assistant on each developer's machine.</p>
+  <ol class="pipe">
+    <li><b>Idea</b><span>Product</span></li>
+    <li><b>Requirements</b><span>Product managers, business analysts</span></li>
+    <li><b>Backlog</b><span>Sprints and tickets</span></li>
+    <li class="ai"><b>Development</b><span>US and offshore developers</span><em>AI assists here</em></li>
+    <li><b>QA</b><span>Test and sign-off</span></li>
+    <li><b>Release</b><span>Change approval</span></li>
+    <li><b>Maintenance</b><span>A separate team</span></li>
+  </ol>
+  <p class="axis-note"><span>every arrow is a handoff</span><i></i><span>months to years</span></p>
+  <div class="cols four">
+    <div class="tbd"><strong>?</strong><span>months from idea to production</span></div>
+    <div class="tbd"><strong>?</strong><span>people per product, by role and location</span></div>
+    <div class="tbd"><strong>?</strong><span>days to get a new environment</span></div>
+    <div class="tbd"><strong>$ ?</strong><span>cost of a typical release</span></div>
+  </div>
+  <p class="foot"><b>AI-assisted speeds up one step.</b> Coding was never most of the time or the cost. Everything around it is unchanged.</p>
+</section>
+
+<section class="slide" id="zoo" data-part="1">
+  <p class="kicker">I · Where we are</p>
+  <h2>What actually holds us back</h2>
+  <p class="lede">Not how many systems we have. The friction around each one.</p>
+  <div class="cols">
+    <figure class="panel quote">
+      <figcaption>What we tell ourselves</figcaption>
+      <blockquote>“Constrained by maintaining existing systems. I don't want to add more to that. I don't want a zoo of software.”</blockquote>
+      <p class="note">True when every system needs people to maintain, operate, host and govern it by hand. Then each new system is a permanent cost, and fewer is better.</p>
+    </figure>
+    <figure class="panel">
+      <figcaption>What is true now</figcaption>
+      <p class="eq"><span>Cost of a portfolio</span><i>=</i><span>number of systems</span><i>×</i><span class="hot">friction per system</span></p>
+      <p><b>AI doesn't care whether a system is old or new, or whether there are 10 or 100,000 of them.</b> Agents read, change and test existing code as readily as new code.</p>
+      <p>What costs us is the friction per system. That is structural, and it can be removed.</p>
+    </figure>
+  </div>
+  <div class="cols three">
+    <div class="tip"><b>Software development</b><span>Building and changing it: roles, handoffs, and a separate team to maintain what others built.</span></div>
+    <div class="tip"><b>Infrastructure</b><span>Somewhere to build and run it: a request, a queue and a wait.</span></div>
+    <div class="tip"><b>Operations</b><span>Protecting and serving customers: risk, implementation, reliability and support, each done by hand.</span></div>
+  </div>
+  <p class="foot"><b>These three are the gap.</b> Part II takes them one at a time.</p>
+</section>
+
+<!-- ═════════════ PART II · WHERE WE NEED TO GO ═════════════ -->
+
+<section class="slide" id="native" data-part="2">
+  <p class="kicker">II · Where we need to go</p>
+  <h2>AI-native</h2>
+  <p class="lede">One small team and its agents build a product, run it and keep changing it, for as long as it lives.</p>
+  <ol class="flow loop">
+    <li><b>Intent</b><span>A customer need, a fix, a new regulation</span></li>
+    <li><b>Build or change</b><span>Agents do the work, on a new system or an existing one</span></li>
+    <li><b>Show</b><span>Working software, in front of people who know the business</span></li>
+    <li class="gate"><b>Go live</b><span>Operations accepts it for customers</span></li>
+    <li class="gate"><b>Run</b><span>Agents operate, test and repair it every day</span></li>
+  </ol>
+  <p class="again wide"><span>the same loop for the life of the product, in days, not quarters</span></p>
+  <div class="cols four team">
+    <div class="tip you"><b>Orchestrator</b><span>Directs the agents. Every day.</span></div>
+    <div class="tip you"><b>Business lead</b><span>Owns the problem and knows insurance. Confirms the product is right, daily.</span></div>
+    <div class="tip"><b>Operations</b><span>Sets the standard for going live. Joins at demos.</span></div>
+    <div class="tip"><b>Go-to-market</b><span>Knows what customers will buy. Joins at demos.</span></div>
+  </div>
+  <p class="foot"><b>One to a few people per product, for its whole life.</b> A new product is one trip around this loop. Every fix and change after it is another.</p>
+</section>
+
+<section class="slide" id="gap" data-part="2">
+  <p class="kicker">II · Where we need to go <span class="stamp">The gap at a glance</span></p>
+  <h2>Two ways to build, run and change software</h2>
+  <table class="gap">
+    <thead><tr><th></th><th>Current: AI-assisted <i>assumed</i></th><th>AI-native</th></tr></thead>
+    <tbody>
+      <tr><th>Who does the work</th><td>Developers, US and offshore, with AI assistants</td><td>AI agents, directed by one orchestrator</td></tr>
+      <tr><th>The team</th><td>Product, analysts, developers and QA, with handoffs between them</td><td>One to a few people who own the product end to end</td></tr>
+      <tr><th>Knowing what to build</th><td>Requirements written up front, checked at the end</td><td>Working software shown to insurance experts every few days</td></tr>
+      <tr><th>Testing</th><td>A QA phase after development</td><td>Agents write and run the tests as part of the build</td></tr>
+      <tr><th>Infrastructure</th><td>A request and a wait</td><td>A service agents provision the same day, inside a spending limit</td></tr>
+      <tr><th>Governance</th><td>Applied at every step of development</td><td>Applied at the boundary where a product goes live</td></tr>
+      <tr><th>Maintenance</th><td>Handed to a separate team</td><td>The team that built it keeps it and changes it</td></tr>
+      <tr><th>Customer support</th><td>A department that logs problems</td><td>The product's team, where a problem is fixed</td></tr>
+      <tr><th>What we measure</th><td>Hours, story points, tickets closed</td><td>Scope, quality, time and cost, in one number</td></tr>
+            <tr><th>A new product takes</th><td>Years and millions</td><td>Weeks and tens of thousands</td></tr>
+      <tr class="total"><th>Software is</th><td>Expensive to build, run and change</td><td>Cheap to build, run and change</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="slide" id="status" data-part="2">
+  <p class="kicker">II · Where we need to go</p>
+  <h2>Three kinds of friction, and where each stands</h2>
+  <p class="lede">Two have working answers. One is still to be designed.</p>
+  <div class="status">
+    <article class="st done">
+      <small>1 · Build and change</small><h3>Software development</h3>
+      <p class="badge">Working today</p>
+      <p><b>Provost.</b> Agents build, test and change the product, inside the outcomes and limits people set.</p>
+    </article>
+    <article class="st part">
+      <small>2 · Run</small><h3>Infrastructure</h3>
+      <p class="badge">Partly solved</p>
+      <p><b>Provost, on infrastructure as a service.</b> It provisions and deploys on a service such as fly.io. Ours is a request today.</p>
+    </article>
+    <article class="st open">
+      <small>3 · Run</small><h3>Operations</h3>
+      <p class="badge">To be designed</p>
+      <p><b>The principle is set. The operating model is not.</b> Risk before a product goes live. Implementation, reliability and support after.</p>
+    </article>
+  </div>
+  <p class="foot">The next four slides take them in this order.</p>
+</section>
+
+<section class="slide" id="keep" data-part="2">
+  <p class="kicker">II · Where we need to go <span class="stamp">Friction 1 of 3 · Software development</span></p>
+  <h2>The team that builds it keeps it</h2>
+  <p class="lede">No handoff to a maintenance team. The reason for one, that builders were too expensive to keep on a finished product, is gone.</p>
+  <div class="cols wide-left">
+    <figure class="panel tight">
+      <figcaption>The organization: four verticals, small teams composed from them</figcaption>
+      <table class="org">
+        <thead><tr><th></th><th>AI development</th><th>Business</th><th>Operations</th><th>Go-to-market</th></tr></thead>
+        <tbody>
+          <tr><th>Product A</th><td><i></i></td><td><i></i></td><td><i></i></td><td><i></i></td></tr>
+          <tr><th>Product B</th><td><i></i></td><td><i></i></td><td><i></i></td><td><i></i></td></tr>
+          <tr><th>Product C</th><td><i></i></td><td><i></i></td><td><i></i></td><td><i></i></td></tr>
+        </tbody>
+      </table>
+      <p class="note">Verticals hold expertise and standards. Teams do the work: new products and existing ones alike. Above them, a leader and a portfolio.</p>
+    </figure>
+    <div class="lists">
+      <div class="tip"><b>Fixes and changes</b><span>Come back to the team that owns the product, where a problem is fixed, not logged.</span></div>
+      <div class="tip"><b>Entropy</b><span>Systems decay when nobody can afford to tend them. Agents re-run every test in full, daily, and repair what drifts. The specification is kept. The code is replaceable.</span></div>
+      <div class="tip"><b>Testing</b><span>Agents write and run the tests as part of every build and every change. It is not a phase or a department.</span></div>
+    </div>
+  </div>
+  <p class="foot"><b>No fork between old systems and new ones.</b> The same team and the same loop serve both, so each system carries its own upkeep, not a share of a central queue.</p>
+</section>
+
+<section class="slide" id="oversee" data-part="2">
+  <p class="kicker">II · Where we need to go <span class="stamp">Friction 1 of 3 · Software development</span></p>
+  <h2>One number per product</h2>
+  <p class="lede">A leader can follow many products at once, and step in without having to supervise.</p>
+  <div class="cols wide-left">
+    <img class="shot" src="../assets/hud/01-glance-all-products.webp?v=11" alt="The Provost display listing every product with its Velocity, pace, estimate for completion and what needs a person">
+    <div class="lists">
+      <figure class="panel tight">
+        <figcaption>Velocity</figcaption>
+        <p class="formula plain">the larger of time and cost used − scope done × quality</p>
+        <p class="note">Zero is on plan. Below is ahead. Above is behind. Softening quality cannot improve it.</p>
+      </figure>
+      <div class="tip"><b>Every task traces to a reason</b><span>Product → Outcomes → Releases → Features → Tasks.</span></div>
+      <div class="tip"><b>Limits are enforced</b><span>People set the time and the spend. The system holds to them.</span></div>
+      <div class="tip"><b>People decide what is theirs</b><span>Each decision arrives with its evidence.</span></div>
+    </div>
+  </div>
+  <p class="foot"><b>Shown: Provost, the tool we built for this.</b> It carries software development, and provisions infrastructure where infrastructure is a service.</p>
+</section>
+
+<section class="slide" id="infra" data-part="2">
+  <p class="kicker">II · Where we need to go <span class="stamp">Friction 2 of 3 · Infrastructure</span></p>
+  <h2>Infrastructure is a service, not a request</h2>
+  <p class="lede">The control is a spending limit, not a ticket.</p>
+  <div class="versus">
+    <article class="exp was">
+      <small>Insurity today · assumed</small><h3>A Jira request</h3>
+      <ol class="chain"><li>Someone needs an environment</li><li>Files a ticket</li><li>Waits for approval</li><li>Waits for an infrastructure team</li></ol>
+      <p class="verdict">Days to weeks. The work stops while it waits.</p>
+    </article>
+    <article class="exp good">
+      <small>Ratio PAS · what we did</small><h3>A service agents call</h3>
+      <ol class="chain"><li>An agent needs a machine</li><li>Provisions it on fly.io</li><li>Uses it</li><li>Shuts it down when idle</li></ol>
+      <p class="verdict">Same day, no waiting. Nobody filed anything.</p>
+    </article>
+  </div>
+  <div class="cols three">
+    <div class="tip"><b>A card with a limit</b><span>Infrastructure and AI were paid for on a Brex card with limits. The most that could be spent was decided once, up front.</span></div>
+    <div class="tip"><b>Managed by agents</b><span>Forty build machines and two test machines, started on demand and stopped when idle. A dev environment with database recovery and a restore drill carried out.</span></div>
+    <div class="tip"><b>Still controlled</b><span>Build machines hold no keys. Secrets stay with the owner and never pass through an agent.</span></div>
+  </div>
+</section>
+
+<section class="slide" id="govern" data-part="2">
+  <p class="kicker">II · Where we need to go <span class="stamp">Friction 3 of 3 · Operations · to be designed</span></p>
+  <h2>Govern the boundary, not the workshop</h2>
+  <p class="lede">Operations is the part still to be designed. This is the principle to design it around.</p>
+  <div class="wall">
+    <div class="side unsafe">
+      <small>Unsafe infrastructure · belongs to the teams</small>
+      <h3>Where products are built</h3>
+      <p>Try a new tool or design the same afternoon, without asking anyone. Most of what is made here is an experiment and will be thrown away.</p>
+      <p class="note">No customer data. Nothing here reaches a customer.</p>
+    </div>
+    <div class="gate"><b>The gate</b><span>Operations' standards for risk</span><i>→</i><em>Operations can refuse</em></div>
+    <div class="side safe">
+      <small>Safe infrastructure · belongs to operations</small>
+      <h3>Where customers are served</h3>
+      <p>Implemented for each customer, kept reliable and supported. Every rule applies here.</p>
+      <p class="note">Only what passed the gate runs here.</p>
+    </div>
+  </div>
+  <div class="ops">
+    <div class="grp protect">
+      <h3>Protect <span>before it goes live</span></h3>
+      <div>
+        <div class="tbd design"><b>Risk</b><span>Security, governance and compliance, written as checks agents can run.</span></div>
+      </div>
+    </div>
+    <div class="grp serve">
+      <h3>Serve <span>once it is live</span></h3>
+      <div>
+        <div class="tbd design"><b>Implementation</b><span>Getting each customer live: configuration, data migration, onboarding.</span></div>
+        <div class="tbd design"><b>Service reliability</b><span>Running live products: monitoring, incidents and repair, with agents doing the watching.</span></div>
+        <div class="tbd design"><b>Customer support</b><span>What agents answer, and how a problem reaches the team that can fix it.</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="foot"><b>All four are still to be designed.</b> Applying them at every step of development charges for every experiment and protects nobody.</p>
+</section>
+
+<!-- ═════════════ PART III · HOW TO GET THERE ═════════════ -->
+
+<section class="slide" id="asset" data-part="3">
+  <p class="kicker">III · How to get there</p>
+  <h2>Start from what we already have</h2>
+  <p class="lede">Software is cheap. Knowing what it should do is not, and that is what Insurity knows.</p>
+  <div class="versus">
+    <article class="exp bad">
+      <small>Experiment one</small><h3>AI agents alone</h3>
+      <div class="nums"><div><strong>$25,850</strong><span>under two weeks, 892 features</span></div><div><strong>Rejected</strong><span>by industry reviewers: the insurance model was wrong</span></div></div>
+      <p class="verdict">Built the wrong product, well.</p>
+    </article>
+    <article class="exp good">
+      <small>Experiment two · Ratio PAS</small><h3>An orchestrator + an insurance expert</h3>
+      <div class="nums"><div><strong>$11,570</strong><span>about eleven days, 151 complete jobs</span></div><div><strong>98%</strong><span>passed a full audit</span></div></div>
+      <p class="verdict">Built the right product, for less than half the money.</p>
+    </article>
+  </div>
+  <figure class="panel tight">
+    <figcaption>The moat was the software. These are what remain, and we hold all four.</figcaption>
+    <div class="chips wide"><i>Knowledge of insurance</i><i>Customer trust and accountability</i><i>Our position with carriers</i><i>Distribution</i></div>
+  </figure>
+  <p class="foot"><b>Neither gets there alone.</b> The multiplier is pairing someone who can direct AI with someone who knows the business.</p>
+</section>
+
+<section class="slide" id="path" data-part="3">
+  <p class="kicker">III · How to get there</p>
+  <h2>A startup inside, not a reorganization</h2>
+  <p class="lede">Don't reform the existing process. Stand up one AI-native team outside it, and let the results argue for the next.</p>
+  <ol class="steps">
+    <li><b>Pick one real problem</b><span>A product or a system that matters, with a business lead who owns it.</span></li>
+    <li><b>Form one team</b><span>An orchestrator and the business lead. Operations and go-to-market join at demos.</span></li>
+    <li><b>Give it its own infrastructure</b><span>A cloud service agents can call, and a card with a limit. No tickets.</span></li>
+    <li><b>Set four outcomes and a demo date</b><span>Scope, quality, time and cost. Show working software within weeks.</span></li>
+    <li><b>Design operations alongside it</b><span>Risk at the gate. Implementation, reliability and support after it. This is the open design work.</span></li>
+    <li><b>Then the next team</b><span>Existing systems as well as new ones. Move people into teams as each one proves out.</span></li>
+  </ol>
+  <div class="cols three">
+    <div class="tip cand"><b>A candidate: Bridge</b><span>An older, highly configured policy system with little recent investment and at least five customers. Rebuild it AI-native, with those customers as the incubator, and move them from old to new. <i>To confirm.</i></span></div>
+    <div class="tip"><b>Why outside the existing process</b><span>The existing organization's customers, economics and identity reward the business it already has, however clearly its leaders see the change.</span></div>
+    <div class="tip"><b>The people</b><span>Good thinkers with hands-on AI time, more than credentials. About six months of real use to become competent. Far fewer people are needed per product, and that capacity can go to new products.</span></div>
+  </div>
+</section>
+
+<section class="slide" id="next" data-part="3">
+  <p class="kicker">III · How to get there <span class="stamp">Draft</span></p>
+  <h2>What we need next</h2>
+  <p class="lede">A decision to start. The first team is the test, and it produces the numbers no analysis can.</p>
+  <div class="cols">
+    <figure class="panel decide">
+      <figcaption>To start: decisions</figcaption>
+      <ul class="need">
+        <li>The first problem (Bridge is a candidate) and the business lead who owns it</li>
+        <li>An executive sponsor outside the existing delivery process</li>
+        <li>A budget with a hard limit, and infrastructure the team controls</li>
+        <li>A demo date</li>
+        <li>An owner for the design of AI-native operations</li>
+      </ul>
+      <p class="note">For scale: Ratio PAS cost $11,570. Both experiments together cost $37,420.</p>
+    </figure>
+    <figure class="panel">
+      <figcaption>The baseline to measure it against: Insurity today</figcaption>
+      <ul class="need">
+        <li>Time and cost of a typical release, and of a new product</li>
+        <li>People per product, by role and location</li>
+        <li>Time from an idea to production, step by step</li>
+        <li>Time to get a new environment</li>
+        <li>Share of spend on maintenance and operations</li>
+        <li>Where governance steps sit today, and what each one protects</li>
+      </ul>
+    </figure>
+  </div>
+  <p class="foot"><b>What would show we are wrong:</b> the team misses its four outcomes, or operations cannot accept what it builds. Either one is visible within weeks, for the cost of a small pilot.</p>
+</section>
+
+<section class="slide" id="take" data-part="3">
+  <p class="kicker">Conclusion</p>
+  <h2>One message</h2>
+  <ol class="sum three">
+    <li><b>I</b><h3>Where we are</h3><p>The software moat is gone. We proved it by building a policy administration system in eleven days. We still build, run and change software as if it were expensive.</p></li>
+    <li><b>II</b><h3>Where we need to go</h3><p>AI-native: agents build, run and change the software, small teams direct them, and the friction in software development, infrastructure and operations is removed by structure.</p></li>
+    <li><b>III</b><h3>How to get there</h3><p>One team outside the existing process, pairing an orchestrator with our insurance expertise, with four outcomes, a spending limit and a demo date. Operations is designed alongside it.</p></li>
+  </ol>
+  <div class="callout">
+    <h3>What stays with us the longest</h3>
+    <p>Deciding what is worth building, knowing insurance well enough to tell whether it is right, and answering for it.</p>
+  </div>
+  <ul class="read slim">
+    <li><a href="https://buddy-williams.com/writings/ai-native-software-company">The AI-Native Software Company</a><span>The structure and the two experiments</span></li>
+    <li><a href="https://growthlab.team/forecast">The insurance forecast</a><span>Repricing, disruptors and what follows</span></li>
+    <li><a href="https://provost.fly.dev/training/">Building enterprise software with AI</a><span>The working method, in detail</span></li>
+    <li><a href="https://provost.fly.dev">Provost</a><span>Following many products at once</span></li>
+  </ul>
+</section>
+
+</main>
+<script src="app.js"></script>
+</body>
+</html>
