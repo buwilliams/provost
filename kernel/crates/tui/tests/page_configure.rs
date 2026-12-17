@@ -220,6 +220,10 @@ fn configure_is_a_menu_of_the_seven_and_every_screen_under_it_is_one_level() {
         walk.keys("9");
         walk.holds();
         walk.sees(" 1 Minutes a loop is meant to take · 60").sees(" 2 The address of its DEV · not set").sees(" 3 Secrets given · none");
+        walk.sees(" 4 Copy Overlay script tag");
+        walk.keys("4");
+        let tag = walk.app.copied.as_deref().expect("Overlay tag");
+        assert!(tag.starts_with("<script defer src=\"http") && tag.ends_with("/dev/provost.js\"></script>"), "{tag}");
         walk.keys("3");
         walk.holds();
         assert!(said(walk).contains("Only the names. A value is locked away when you give it and is never shown."), "{}", walk.text());

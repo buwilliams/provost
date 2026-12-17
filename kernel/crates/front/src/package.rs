@@ -896,8 +896,7 @@ impl Front {
 pub fn window_words(origin: &str) -> String {
     format!(
         "### The Provost overlay (his window on DEV)\n\n\
-         A page in a browser takes it with `data-provost=\"<its id>\"` on what each Feature or Task made, and this line in a script. It is Provost's own: make no look-alike.\n\n\
-         \x20   if (location.hash.indexOf(\"#provost=\") === 0 || sessionStorage.getItem(\"provost-window\") === \"1\") document.head.appendChild(Object.assign(document.createElement(\"script\"), {{ src: \"{origin}/dev/provost.js\" }}));\n"
+         Include this tag once in the shared DEV page layout. It opens only from Show on DEV. Optional: mark what each Feature or Task made with `data-provost=\"<its id>\"` for direct links. Use Provost's own Overlay.\n\n    <script defer src=\"{origin}/dev/provost.js\"></script>\n"
     )
 }
 
@@ -2381,8 +2380,8 @@ mod window_tests {
     #[test]
     fn the_window_words_give_the_line_whole_with_provosts_own_address() {
         let words = super::window_words("http://127.0.0.1:8790");
-        assert!(words.starts_with("### The Provost overlay (his window on DEV)\n\nA page in a browser takes it with `data-provost=\"<its id>\"` on"), "{words}");
-        assert!(words.ends_with("\n\n    if (location.hash.indexOf(\"#provost=\") === 0 || sessionStorage.getItem(\"provost-window\") === \"1\") document.head.appendChild(Object.assign(document.createElement(\"script\"), { src: \"http://127.0.0.1:8790/dev/provost.js\" }));\n"), "{words}");
+        assert!(words.contains("data-provost"), "{words}");
+        assert!(words.ends_with("    <script defer src=\"http://127.0.0.1:8790/dev/provost.js\"></script>\n"), "{words}");
         assert!(words.len() < 460, "{}", words.len());
     }
 }

@@ -100,6 +100,7 @@ afterEach(() => {
 async function opened(features = ["TSK-7", "FEA-9", "FEA-8"]): Promise<void> {
   render(<Window />, root);
   await until("the window says it is ready", () => told.some((t) => t.message.type === "ready"));
+  root.querySelector<HTMLButtonElement>(".w-agent")!.click();
   window.dispatchEvent(new MessageEvent("message", { data: { provost: 1, type: "hello", screen: "/shelves?sort=added", title: "Reading list", features }, origin: session.dev_origin, source: window.parent }));
   await until("the banner is drawn", () => root.querySelector(".wstrip") !== null);
 }

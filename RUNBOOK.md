@@ -107,6 +107,42 @@ If the Agent failed, check **Agent profiles** and choose **Retry organization** 
 
 To add feedback later, open Sources at the affected record. You can also link a saved Source directly with a location and a note. A Source can serve several records or Products. Deleting a Product releases its Sources. Originals used nowhere else return to **Awaiting a Product**. Reusing a name starts a fresh record. Back up the private Provost home to retain originals. Restoring a Product from Git alone brings back its approved citations and work. Original files and unapproved proposals stay with the installation.
 
+### Leave feedback on DEV
+
+In the browser HUD, open the Product’s **Settings → Standing instructions**. Set **Its DEV address** to the development app’s address. Expand **Install the Provost Overlay** and choose **Copy tag**. In the terminal, open **Standing instructions → Your standard, its DEV, secrets → Copy Overlay script tag**. Put the tag once in the shared HTML layout on DEV, before scripts that might replace the URL fragment. For a local Provost it looks like this.
+
+```html
+<script defer src="http://127.0.0.1:8790/dev/provost.js"></script>
+```
+
+No framework package, API key or element annotations are required. Use the Provost origin the reviewer can reach. An HTTPS app should load an HTTPS Provost. If the app restricts scripts or frames, allow that origin in its `script-src` and `frame-src` policies. The tag loads a script from Provost on every page that includes it. Only include it on trusted DEV pages. Opening the app normally in a fresh tab leaves the Overlay inactive.
+
+Choose **Show on DEV** in Provost. The Overlay opens in **Feedback**. Type a comment or question and press **Enter** to save. **Shift+Enter** inserts a line. Use **Point** to select an element without clicking through to its normal action. Escape cancels pointing. The button at the right of the page name moves the panel to the other side. **Fold** keeps it out of the way.
+
+![An Analyze proposal in the Overlay on a sample reading app](docs/readme/overlay-feedback.png)
+
+- Select the page or element name to see what accompanies your note. Feedback records the time, Product, line, page path and title, known DEV commit, work IDs on the page and any selected element’s label or visible text and selector. It drops the URL query and fragment. Keep private information out of titles, paths, labels and notes. Use sample data for demos.
+- Optionally add `data-provost="FEA-9"` or `data-provost="TSK-3"` to connect elements to work, and `data-provost-label="Share book"` for a readable label. Mark a sensitive region with `data-provost-private` to omit its selection details. The script skips form values and editable text. It takes no screenshots or audio.
+- Keep going while notes save. If a save fails, **Retry** resumes the queue in order. Wait for **Saved to Sources** before closing the tab. With session storage available, the walkthrough follows full page loads in the same tab and origin. The script must be present on each page.
+- Open the note count to revisit a note, follow its link into **Sources**, or start a **New walkthrough**. Notes accumulate in one Product Source. Provost continues in another Source when a variation branches from this line or the text approaches 2 MiB. Earlier notes stay available.
+- **Discuss with Agent** prepares a message about one note. **Review with Agent** prepares a request to read the walkthrough, answer questions and suggest changes to Outcomes, Features and Tasks. Edit the draft and press Enter to send. Switch back to **Feedback** to keep going. **Agent** retains the existing conversation, comparison, Seen and Vetted controls.
+
+### Choose what happens after each note
+
+Each walkthrough starts in **Collect**. Switching affects future submissions only. A retry keeps the original mode. Each **Analyze** or **Build** note queues a separate turn with the default Sources agent and can use credits. The agent receives that note, its page context and current Product information. For a correction, include enough detail to understand it on its own.
+
+| Mode | What happens |
+| --- | --- |
+| **Collect** | Save without starting a turn. Agents on the Product line can read the Source immediately. |
+| **Analyze** | Look for an answer or **Review** link under the note. You decide whether to apply a proposal. |
+| **Build** | Let Provost add clearly requested work to this Product line and wake its normal coordinator. Implementation can use additional credits. Unresolved questions, missing request quotations, paused work or a stale proposal leave the decision with you. |
+
+For example, in Calculator, use **Analyze** to ask “What would help me reuse a previous result?” Use **Build** to request “Add a history list so I can click a previous result to reuse it.” Build uses the normal work and deployment settings. It does not resume a paused Product or publish a release. Check **Uploads** if analysis stops. Retrying a failed turn there produces a review only.
+
+Open the note count to follow earlier work. **Try it** appears when completed work has matching commits confirmed on DEV. It reloads your current page when you click it, so finish any unsaved form edits first. Without commit information the Overlay can show completed work while DEV remains unconfirmed. Closing the Overlay or starting another walkthrough leaves queued work in place.
+
+To review several notes together, open the Source and choose **Select for Agent → Use selected → Organize with Agent**.
+
 ### Using the Provost Agent
 
 **In Chrome**, select the **Provost Agent** icon at the top right. This opens a live session for the record, resumes a saved one or starts your first conversation there. Select the icon again to hide the pane without stopping work.

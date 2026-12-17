@@ -109,6 +109,17 @@ describe("the script on a DEV page: what it tells the frame", () => {
     expect(sent).toEqual([{ to: PROVOST, message: { provost: 1, type: "hello", screen: "/shelves?sort=added", title: "Reading list", features: ["FEA-9", "TSK-7", "FEA-7"] } }]);
   });
 
+  it("updates on client-side navigation and sizes Feedback to its content", async () => {
+    const frame = load()!;
+    say({ provost: 1, type: "size", open: true, height: 190 });
+    expect(frame.style.height).toBe("190px");
+    expect(frame.style.bottom).toBe("12px");
+    history.pushState({}, "", "/orders");
+    document.title = "Orders";
+    document.body.appendChild(document.createElement("main"));
+    await vi.waitFor(() => expect(sent.at(-1)?.message).toMatchObject({ type: "screen", screen: "/orders", title: "Orders" }));
+  });
+
   it("tells the screen again when the address moves", () => {
     load();
     window.dispatchEvent(new Event("popstate"));
@@ -180,6 +191,19 @@ describe("the script on a DEV page: pointing", () => {
     say({ provost: 1, type: "point", on: true });
     click(document.getElementById("secret")!);
     expect(JSON.stringify(sent)).not.toContain("typed by him");
+  });
+
+  it("omits editable text, fields inside a selection and marked private content", () => {
+    load();
+    const region = document.createElement("section");
+    region.innerHTML = '<textarea>do not share</textarea><div contenteditable>do not share</div><div data-provost-private><button aria-label="do not share">do not share</button></div>';
+    document.body.appendChild(region);
+    for (const element of [region, ...region.querySelectorAll("textarea, [contenteditable], button")]) {
+      say({ provost: 1, type: "point", on: true });
+      click(element);
+    }
+    expect(sent).toHaveLength(4);
+    expect(JSON.stringify(sent)).not.toContain("do not share");
   });
 
   it("ends pointing on Escape and tells the screen again, so the frame knows", () => {

@@ -207,7 +207,7 @@ fn a_code_is_traded_once_within_its_minute_by_provosts_own_page() {
 }
 
 #[test]
-fn the_window_reads_says_and_marks_and_nothing_more() {
+fn the_window_reads_saves_feedback_says_and_marks_and_nothing_more() {
     let world = world();
     let kernel = &world.kernel;
     let product = world.product.as_str();
@@ -223,6 +223,21 @@ fn the_window_reads_says_and_marks_and_nothing_more() {
     let changed = world.read(&token, &format!("/api/changed?product={product}")).json();
     let change = changed["groups"][1]["changes"][0]["id"].as_str().expect("the Feature an agent made is a change").to_owned();
     assert_eq!(changed["counts"]["not_seen"], 1, "{changed}");
+
+    // The Overlay can contribute feedback, without gaining the owner's Sources permissions.
+    let mut note = json!({"product": product, "walk": "290b10ac-cbed-4eb8-bc22-145cb9fb3871",
+        "note": "1958cc7a-dce0-4a55-b97f-92749b5cfbe7", "context": {"page":"/list?ignore=hidden"}, "text":"Keep the simple list."});
+    let saved = world.change(&token, "/api/window/feedback", note.clone());
+    assert_eq!(saved.status, 200, "{}", saved.body);
+    assert_eq!(world.change(&token, "/api/window/feedback", note.clone()).json(), saved.json());
+    let id = saved.json()["id"].as_str().unwrap().to_owned();
+    let path = format!("/api/sources?product={product}&id={id}");
+    assert_eq!(world.read(&token, &path).status, 403);
+    let source = kernel.his_read(&world.cookie, &path).json();
+    let text = source["sources"][0]["text"].as_str().unwrap();
+    assert!(text.contains("Keep the simple list.") && !text.contains("hidden"));
+    note["product"] = json!(other);
+    assert_eq!(world.change(&token, "/api/window/feedback", note).status, 403);
 
     // He points at a thing and speaks: his words arrive with the screen's address and what was pointed at.
     let pointed = json!({ "screen": "/list?sort=date", "mark": "FEA-1", "label": "Add a page", "text": "Add a page", "path": "main > button" });
@@ -253,6 +268,7 @@ fn the_window_reads_says_and_marks_and_nothing_more() {
 
     // What is his alone, what is an agent's, and every other read: refused, whatever the input.
     let refused_changes = [
+        ("/api/source", json!({ "product": product, "action": "organize", "ids": [id] })),
         ("/api/decide", json!({ "product": product, "ask": "ASK-1", "answer": "yes" })),
         ("/api/give", json!({ "product": product, "what": "secret", "name": "MAIL_KEY", "value": "not-a-real-key-123" })),
         ("/api/halt", json!({ "product": product })),

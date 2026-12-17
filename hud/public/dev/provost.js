@@ -1,4 +1,4 @@
-// Provost's window on DEV. A Product's DEV pages load this one plain script, and only when the address carries
+// Provost's window on DEV. The plain script activates only when the address carries
 // "#provost=<code>" or the page's own sessionStorage["provost-window"] is "1". It needs nothing else.
 //
 // What it does: takes the one-time code out of the address, sets that flag, and puts one fixed frame on the page
@@ -55,13 +55,15 @@
   frame.title = "Provost";
   frame.src = provost + "/window" + (code !== null ? "#code=" + encodeURIComponent(code) : "");
   var open = false;
+  var compact = 0;
+  var left = false;
 
   /** Open: 370 by 780 at the right edge, never taller than the viewport less 24. Folded: a 150 by 40 tab at the bottom right. */
   function size() {
     var width = open ? Math.min(370, Math.max(150, window.innerWidth - 2 * EDGE)) : 150;
-    var height = open ? Math.min(780, Math.max(40, window.innerHeight - 24)) : 40;
+    var height = open ? Math.min(compact || 780, Math.max(40, window.innerHeight - 24)) : 40;
     frame.style.cssText =
-      "position:fixed;right:" + EDGE + "px;" + (open ? "top:" + EDGE + "px;" : "bottom:" + EDGE + "px;") +
+      "position:fixed;" + (left ? "left:" : "right:") + EDGE + "px;" + (open && !compact ? "top:" + EDGE + "px;" : "bottom:" + EDGE + "px;") +
       "width:" + width + "px;height:" + height + "px;border:0;border-radius:10px;z-index:" + TOP + ";background:" + PAPER + ";" +
       "box-shadow:0 12px 40px rgba(" + SHADE + ",.3),0 0 0 1px rgba(" + SHADE + ",.2);color-scheme:light";
   }
@@ -176,7 +178,12 @@
   function pointedAt(element) {
     var marked = element.closest("[data-provost]");
     var label = element.getAttribute("aria-label") || element.getAttribute("data-provost-label") || (marked ? marked.getAttribute("data-provost-label") : null);
-    var text = (element.innerText || element.textContent || "").replace(/\s+/g, " ").trim();
+    if (element.closest("[data-provost-private]")) {
+      return { provost: 1, type: "pointed", screen: screenOf(), mark: null, label: "Private element", text: "", path: "" };
+    }
+    var fields = "input, textarea, select, [contenteditable], [data-provost-private]";
+    var privateText = element.closest(fields) || element.querySelector(fields);
+    var text = privateText ? "" : (element.innerText || "").replace(/\s+/g, " ").trim();
     return {
       provost: 1,
       type: "pointed",
@@ -230,8 +237,23 @@
   // ---- what the frame says ----
 
   function screenMoved() {
+    previous = JSON.stringify([location.href, document.title, featuresOf()]);
+    point(false);
     tellScreen("screen");
   }
+
+  // SPA routers often use pushState/replaceState without a popstate event.
+  // Observe the rendered page without replacing the application's history methods.
+  var previous = "";
+  var scan = 0;
+  function refresh() {
+    scan = 0;
+    var key = JSON.stringify([location.href, document.title, featuresOf()]);
+    if (previous !== key) screenMoved();
+  }
+  var observer = new MutationObserver(function () {
+    if (!scan) scan = requestAnimationFrame(refresh);
+  });
 
   function resized() {
     size();
@@ -255,6 +277,9 @@
   function end() {
     point(false);
     clearDots();
+    observer.disconnect();
+    if (scan) cancelAnimationFrame(scan);
+    if (window.navigation) window.navigation.removeEventListener("currententrychange", screenMoved);
     frame.remove();
     window.removeEventListener("message", hear);
     window.removeEventListener("popstate", screenMoved);
@@ -274,10 +299,13 @@
     if (message.type === "ready") tellScreen("hello");
     else if (message.type === "size") {
       open = message.open === true;
+      left = message.left === true;
+      compact = Number.isFinite(message.height) ? Math.min(780, Math.max(100, Math.ceil(message.height))) : 0;
       if (!open) point(false);
       size();
       drawDots();
     } else if (message.type === "point") point(message.on === true);
+    else if (message.type === "reload") window.location.reload();
     else if (message.type === "marks") {
       marks = [];
       var given = Array.isArray(message.marks) ? message.marks : [];
@@ -294,4 +322,7 @@
   window.addEventListener("hashchange", screenMoved);
   window.addEventListener("resize", resized);
   (document.body || document.documentElement).appendChild(frame);
+  previous = JSON.stringify([location.href, document.title, featuresOf()]);
+  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-provost"] });
+  if (window.navigation) window.navigation.addEventListener("currententrychange", screenMoved);
 })();

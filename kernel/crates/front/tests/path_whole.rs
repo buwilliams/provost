@@ -9,10 +9,10 @@ use serde_json::json;
 use std::collections::BTreeSet;
 use support::*;
 
-const HIS: [&str; 33] = [
+const HIS: [&str; 34] = [
     "say", "decide", "park", "dismiss", "give", "seen", "vetted", "halt", "pause", "resume", "limit", "standard", "standing",
     "main", "dev", "token", "delete", "make", "change", "move", "drop", "take back",
-    "window open", "agent save", "agent default", "agent delete", "agent draft", "source",
+    "window open", "window feedback", "agent save", "agent default", "agent delete", "agent draft", "source",
     "destination save", "destination delete", "delivery automatic", "delivery promote", "destination report",
 ];
 const AGENTS: [&str; 16] = [
@@ -20,9 +20,9 @@ const AGENTS: [&str; 16] = [
     "feature status", "check record", "deploy record", "ask raise", "spec write", "load",
     "stand",
 ];
-const READS: [&str; 20] = [
+const READS: [&str; 21] = [
     "place", "needs", "changed", "history", "conversation", "report", "leaving", "since", "spec read", "measures",
-    "cost", "tokens", "commands", "runs", "run", "machines", "configure", "agents", "destinations", "sources",
+    "cost", "tokens", "commands", "runs", "run", "machines", "configure", "agents", "destinations", "sources", "window progress",
 ];
 const BUILT_HERE: [&str; 21] = [
     "make", "change", "move", "drop", "loop start", "loop land", "task finish", "task park", "feature status",
@@ -44,7 +44,7 @@ fn the_list_is_one_list_small_enough_to_read() {
         assert!(!spec.about.is_empty(), "{} says what it is", spec.name);
         assert!(spec.fields.iter().all(|field| !field.about.is_empty()), "{} says what each field is", spec.name);
         assert_eq!(READS.contains(&spec.name), spec.kind == CommandKind::Reads, "{}", spec.name);
-        if READS.contains(&spec.name) && !matches!(spec.name, "tokens" | "agents" | "destinations" | "sources") {
+        if READS.contains(&spec.name) && !matches!(spec.name, "tokens" | "agents" | "destinations" | "sources" | "window progress") {
             assert_eq!(spec.who, Who::AnyoneSignedIn, "{}", spec.name);
         }
         let shown = spec.to_json();

@@ -1116,15 +1116,13 @@ No command was added: each act is a field on a command that was there (`crates/f
 
 ## The window on DEV
 
-Provost's window is drawn over a Product's own DEV page, in a frame served by Provost. A DEV page carries two
-lines of its own (the made-up page `fixtures/dev-page/index.html` has them):
+The [Overlay](../RUNBOOK.md#leave-feedback-on-dev) is a Provost frame on the Product’s DEV page. Include one tag in the DEV layout, using Provost’s own origin as in `fixtures/dev-page/index.html`. Marks and labels are optional.
 
-    if (location.hash.indexOf("#provost=") === 0 || sessionStorage.getItem("provost-window") === "1") {
-      document.head.appendChild(Object.assign(document.createElement("script"), { src: "<Provost's address>/dev/provost.js" }));
-    }
+    <script defer src="http://127.0.0.1:8790/dev/provost.js"></script>
 
-and marks what its Features and Tasks made with `data-provost="FEA-9"` (and, where it helps, `data-provost-label`).
-
+- `window feedback` appends a note to a Source scoped to this Product and line. The first note opens the walkthrough. The session and walkthrough UUID select the Source. A repeated note UUID returns the saved receipt. The frame cannot choose a Source ID, read other Sources or apply an arbitrary proposal.
+- The default `collect` saves only. With `analyze` or `build`, the same transaction queues a Sources job for that note’s byte range. Build can apply its own scoped proposal if new work cites the user’s request, the plan has no open questions and Product controls allow it. Normal scheduling handles the new work.
+- `window progress` resolves a walkthrough and note UUID within the current session. DEV readiness requires matching work and commit evidence.
 - `window open` (his, by cookie only) answers the DEV address with `#provost=<one-time code>`: 64 hex
   characters, kept as a hash in `own/`, good once, for 60 seconds, for that Product, line and DEV origin.
 - Three public addresses: `GET /dev/provost.js` (the script, readable by another site's page), `GET /window`
@@ -1134,7 +1132,7 @@ and marks what its Features and Tasks made with `data-provost="FEA-9"` (and, whe
   the HUD's built files with no cookie.
 - The session is a fourth kind of caller (`Caller::Window`, `who.kind: "window"` in the entries): a Bearer token
   kept as a hash for 12 hours, ended when he signs out or the line's DEV moves to another origin. It may call
-  `place`, `needs`, `changed`, `conversation`, `since`, `say`, `seen`, `vetted`, for its own Product and line, from
+  `place`, `needs`, `changed`, `conversation`, `since`, `say`, `seen`, `vetted`, `window feedback`, `window progress` and `window open` (for a flip), for its own Product, from
   Provost's own page; everything else, `/stream`, the terminal and MCP refuse it.
 
 ## A second machine

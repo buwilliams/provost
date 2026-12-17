@@ -560,6 +560,11 @@ describe("Configure", () => {
     expect(again).toHaveBeenCalledTimes(1);
   });
 
+  it("provides a single DEV tag with the current Provost origin and no credentials", () => {
+    draw("stands");
+    expect(text(".overlay-setup code")).toEqual([`<script defer src="${window.location.origin}/dev/provost.js"></script>`]);
+  });
+
   it("sets his standard for a loop by standard, and the DEV address by change on the Product", async () => {
     const calls = kernelOf({ "POST /api/standard": () => OK, "POST /api/change": () => OK });
     draw("stands");

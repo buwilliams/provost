@@ -724,6 +724,16 @@ function DevAddress(props: TabProps) {
   const { product, dev } = props.data;
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState(dev.address ?? "");
+  const [copy, setCopy] = useState("Copy tag");
+  const tag = `<script defer src="${window.location.origin}/dev/provost.js"></script>`;
+  async function copyTag() {
+    try {
+      await navigator.clipboard.writeText(tag);
+      setCopy("Copied ✓");
+    } catch {
+      setCopy("Select the tag to copy it manually");
+    }
+  }
   // An address ending "#dev" (the Deploy tab's "Give its address") arrives with the box open.
   useAskedFor(() => {
     if (props.can) setOpen(true);
@@ -766,6 +776,12 @@ function DevAddress(props: TabProps) {
           <span class="nt">{dev.address !== null ? "It is asked which commit it serves at " + (dev.commit_at ?? "/version") + "." : "With none, nothing can be said to be on DEV."}</span>
         </>
       )}
+      <details class="overlay-setup">
+        <summary>Install the Provost Overlay</summary>
+        <p>Add this tag once to the shared layout on DEV. Open the app through Show on DEV to leave feedback or talk to the Agent.</p>
+        <code>{tag}</code>
+        {props.can && <Lnk press={() => void copyTag()}>{copy}</Lnk>}
+      </details>
     </div>
   );
 }

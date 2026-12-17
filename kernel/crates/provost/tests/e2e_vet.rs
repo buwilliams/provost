@@ -88,7 +88,7 @@ fn a_runs_commit_is_on_dev_once_dev_serves_it_and_his_window_opens_over_the_dev_
     assert_eq!(page_address, format!("{}/", dev.origin));
     // The DEV page is the Product's own: it carries its marks and the two lines that load Provost's script.
     let screen = http().get(page_address).call().unwrap().body_mut().read_to_string().unwrap();
-    assert!(screen.contains(&format!("src: \"{}/dev/provost.js\"", scratch.origin())) && screen.contains("data-provost=\"FEA-9\"") && screen.contains("data-provost=\"TSK-3\""), "{screen}");
+    assert!(screen.contains(&format!("src=\"{}/dev/provost.js\"", scratch.origin())) && screen.contains("data-provost=\"FEA-9\"") && screen.contains("data-provost=\"TSK-3\""), "{screen}");
     let script = http().get(format!("{}/dev/provost.js", scratch.origin())).call().unwrap();
     assert_eq!((script.status().as_u16(), script.headers().get("cross-origin-resource-policy").unwrap().to_str().unwrap()), (200, "cross-origin"));
     // Only that DEV may hold the frame.

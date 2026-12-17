@@ -74,6 +74,10 @@ Open a Product’s **Sources** tab to search its originals, working documents, s
 
 Provost keeps originals locally. Agents working on a Product can read the originals filed with their work, including passages earlier agents left out. Organizing sends available readings, previews and relevant work context to your [system default agent](RUNBOOK.md#agent-profiles) and may use credits. [See what Provost can read](docs/sources-media.md) and [how Provost organizes Sources](RUNBOOK.md#working-with-sources).
 
+### Leave feedback in your running app
+
+[Add one script tag on DEV](RUNBOOK.md#leave-feedback-on-dev) and choose **Show on DEV**. Point at a button or comment on the whole page. Press Enter and keep going. The Overlay saves each note in **Sources**. **Collect** saves only. Choose **Analyze** for an answer or proposal, or **Build** to let Provost start clear requests on the current line. Both use agent credits. Open the note count to review it with the Agent, or switch to **Agent** for the conversation and change review.
+
 ### Start directly from a brief or repository
 
 From **Products**, ask the **Provost Agent** to create a Product and describe what you want. Open the Product from the list or its saved Run. The Product is already in the list, paused with the system default agent. You can edit the spec in **Sources**.

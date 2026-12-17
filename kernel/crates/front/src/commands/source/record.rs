@@ -152,6 +152,14 @@ pub(super) fn reconcile(front: &Front, call: &Call, p: &mut Plan) -> Result<(), 
 }
 
 pub(super) fn apply(front: &Front, call: &Call, p: &mut Plan) -> Result<Value, Refusal> {
+    apply_plan(front, call, p, false)
+}
+
+pub(super) fn apply_feedback(front: &Front, call: &Call, p: &mut Plan) -> Result<Value, Refusal> {
+    apply_plan(front, call, p, true)
+}
+
+fn apply_plan(front: &Front, call: &Call, p: &mut Plan, automatic: bool) -> Result<Value, Refusal> {
     if p.status == "dismissed" {
         return Err(Refusal::invalid("plan", "This proposal has been dismissed or revised."));
     }
@@ -189,6 +197,10 @@ pub(super) fn apply(front: &Front, call: &Call, p: &mut Plan) -> Result<Value, R
         );
         let mut retired = None;
         let result = front.change(&change, |draft| {
+            if automatic {
+                let seen = crate::frame::Seen::now(front, draft.store(), draft.line)?;
+                jobs::check_controls(&seen, true)?;
+            }
             let cat = organize::catalog(draft.store(), draft.line, p.focus.as_deref())?;
             if new
                 && (cat.rows.len() != 1

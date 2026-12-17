@@ -355,7 +355,7 @@ fn e2e_variations_started_seen_side_by_side_put_on_dev_chosen_landed_and_restore
         assert_eq!((&up["address"], &up["his"]), (&json!(dev_of(fold)), &json!(true)));
         assert_eq!(fetched(&format!("{}/version", dev_of(fold))).map(|served| served.contains(&main_commit)), Some(true), "it serves its line's commit");
         let screen = fetched(&format!("{}/", dev_of(fold))).expect("the variation's page");
-        assert!(screen.contains("data-provost=\"FEA-9\"") && screen.contains(&format!("src: \"{}/dev/provost.js\"", world.scratch.origin())), "{screen}");
+        assert!(screen.contains("data-provost=\"FEA-9\"") && screen.contains(&format!("src=\"{}/dev/provost.js\"", world.scratch.origin())), "{screen}");
         assert_eq!(world.line(Some("FEA-9"), table)["dev"]["state"], "not_on_dev", "the other is where he left it");
         let side = world.compare(Some("FEA-9"));
         assert_eq!(side["columns"].as_array().unwrap().iter().map(|column| column["line"]["dev"]["state"].as_str().unwrap()).collect::<Vec<_>>(), ["on_dev", "on_dev", "not_on_dev"]);
@@ -520,7 +520,7 @@ fn e2e_the_steps_commands_parse_on_the_command_line_and_reach_the_kernel() {
     let list = scratch.cli(None, &["commands"]);
     assert_eq!((list.code, list.stderr.lines().last()), (0, Some("ok commands")));
     let rows: Vec<&str> = list.stdout.lines().collect();
-    assert_eq!(rows.len(), 69, "every command is listed");
+    assert_eq!(rows.len(), 71, "every command is listed");
     assert!(!list.stdout.contains("not built yet"), "{}", list.stdout);
     for his in ["agent default", "main", "dev", "delivery promote", "delivery automatic", "destination save"] {
         let row = rows.iter().find(|row| row.split("  ").next() == Some(his)).unwrap_or_else(|| panic!("{his} is not listed"));

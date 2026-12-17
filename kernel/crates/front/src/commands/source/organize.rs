@@ -486,7 +486,7 @@ pub(super) fn organize(
     for id in selection(call)? {
         library::read_saved(front, &id)?;
     }
-    let batch = organize_with(front, call, writes, &front.installation_agent()?, &mut |_| Ok(()))?;
+    let batch = organize_with(front, call, writes, &front.installation_agent()?, None, &mut |_| Ok(()))?;
     if let Some(pending) = batch.pending() {
         save(writes, key, "receipt", &json!({"creating":pending}))?;
         front.own().save_sources(writes)?;
@@ -519,6 +519,7 @@ pub(super) fn organize_with(
     call: &Call,
     writes: &mut Writes,
     agent: &crate::InstallationAgent,
+    excerpt: Option<&str>,
     checkpoint: &mut dyn FnMut(&str) -> Result<(), Refusal>,
 ) -> Result<Batch, Refusal> {
     let ids = selection(call)?;
@@ -559,7 +560,10 @@ pub(super) fn organize_with(
     let mut shortened = false;
     let mut omitted_images = false;
     let mut readings = BTreeMap::new();
-    let texts = ids.iter().map(|id| library::reading(front, id)).collect::<Result<Vec<_>, _>>()?;
+    let texts = match excerpt {
+        Some(text) => vec![text.to_owned()],
+        None => ids.iter().map(|id| library::reading(front, id)).collect::<Result<Vec<_>, _>>()?,
+    };
     let per_reading = reading_limit(&texts);
     for (id, text) in ids.iter().zip(texts) {
         let s = library::source(front, id)?;

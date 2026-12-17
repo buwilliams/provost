@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 /// Everything the window's session may call, by name. `window open` is
 /// there for the flip to another line's DEV: it answers an address on a
 /// registered DEV of the same Product, and writes nothing.
-pub const WINDOW_MAY: [&str; 9] = ["place", "needs", "changed", "conversation", "since", "say", "seen", "vetted", "window open"];
+pub const WINDOW_MAY: [&str; 11] = ["place", "needs", "changed", "conversation", "since", "say", "seen", "vetted", "window open", "window feedback", "window progress"];
 /// The one command the window's session may name another line of its Product in.
 pub const WINDOW_FLIPS: &str = "window open";
 /// A one-time code is good once, for this long.

@@ -380,7 +380,7 @@ fn may_call(caller: &Caller, spec: &CommandSpec) -> Result<(), Refusal> {
         // The window's few, by name: nothing is let by for being a read, or for being his.
         return match crate::window::WINDOW_MAY.contains(&spec.name) {
             true => Ok(()),
-            false => Err(Refusal::not_allowed(format!("\"{}\" is not done from the window on DEV: it reads, says, and marks seen or confirmed; the rest is done on the HUD", spec.name))),
+            false => Err(Refusal::not_allowed(format!("\"{}\" is not done from the window on DEV: it reads, saves feedback, says, and marks seen or confirmed; the rest is done on the HUD", spec.name))),
         };
     }
     let may = match (caller, spec.who) {

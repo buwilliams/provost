@@ -438,3 +438,36 @@ fn the_window_flips_to_another_line_whose_dev_is_up_and_to_no_other() {
     let page = world.front.call(&on_a, "place", json!({ "product": LANTERN, "thing": "FEA-9" }), None, None).unwrap();
     assert_eq!((&page["frame"]["in_view"]["n"], &page["frame"]["in_view"]["dev"]["state"]), (&json!(a), &json!("on_dev")));
 }
+
+#[test]
+fn feedback_appends_once_per_observation_and_only_within_a_window() {
+    let (world, _stub) = lantern_with_forms();
+    let window = Caller::Window { session: "first".into(), product: LANTERN.into(), line: 1 };
+    let note = |text: &str| json!({
+        "product": LANTERN, "walk": "e8e53144-bc23-42d9-a930-46eb88682483",
+        "note": uuid::Uuid::new_v4().to_string(), "text": text,
+        "context": {"page":"/books?discard=secret","title":"Books","label":"Share"}
+    });
+    let first = note("Is this necessary?");
+    let saved = world.by(&window, "window feedback", first.clone()).unwrap();
+    assert_eq!(saved, world.by(&window, "window feedback", first.clone()).unwrap());
+    let next = world.by(&window, "window feedback", note("Keep it.")).unwrap();
+    assert_eq!(next["id"], saved["id"]);
+    assert_eq!(next["number"], 2);
+    let agent = world.agent(LANTERN);
+    let show = || world.front.call(&agent, "sources", json!({"product":LANTERN,"id":saved["id"]}), None, None).unwrap();
+    let result = show();
+    let text = result["sources"][0]["text"].as_str().unwrap();
+    assert_eq!(text.matches("Is this necessary?").count(), 1);
+    assert!(text.contains("Keep it.") && text.contains("Share") && !text.contains("secret"));
+    let other = Caller::Window { session: "second".into(), product: LANTERN.into(), line: 1 };
+    assert_ne!(world.by(&other, "window feedback", first.clone()).unwrap()["id"], saved["id"]);
+    assert!(world.by(&agent, "window feedback", first.clone()).is_err());
+    let mut wrong = first;
+    wrong["line"] = json!(2);
+    assert_eq!(world.by(&window, "window feedback", wrong).unwrap_err().code, Code::NotAllowed);
+    assert!(world.front.call(&window, "sources", json!({"product":LANTERN}), None, None).is_err());
+    variation(&world, Some("FEA-9"), "Another layout");
+    assert_ne!(world.by(&window, "window feedback", note("Later")).unwrap()["id"], saved["id"]);
+    assert_eq!(show(), result);
+}

@@ -16,6 +16,7 @@ import { Say } from "../parts/says";
 import type { SayActs } from "../parts/says";
 import { Ended, doorOf, enter, lastDevOrigin, leave } from "./door";
 import type { Door } from "./door";
+import { Feedback, useFeedback } from "./Feedback";
 import { hear, tell } from "./page";
 
 const THING = /^(FEA|TSK)-\d+$/;
@@ -254,6 +255,11 @@ function Open(props: { session: WindowSession; door: Door; ended(): void }) {
   const line = session.line;
   const dev = session.dev_origin;
 
+  const [closing, setClosing] = useState(false);
+  const [left, setLeft] = useState(false);
+  const [feedback, setFeedback] = useState(true);
+  const book = useFeedback(session, door);
+  const panel = useRef<HTMLDivElement>(null);
   const [folded, setFolded] = useState(false);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [pointed, setPointed] = useState<Pointed | null>(null);
@@ -273,7 +279,7 @@ function Open(props: { session: WindowSession; door: Door; ended(): void }) {
   const [notFlipped, setNotFlipped] = useState<string | null>(null);
 
   // The thing his words are about once he has pointed at something a Feature or a Task made.
-  const thing = pointed !== null && pointed.mark !== null && THING.test(pointed.mark) ? pointed.mark : null;
+  const thing = !feedback && pointed !== null && pointed.mark !== null && THING.test(pointed.mark) ? pointed.mark : null;
   const features = screen?.features.join(",") ?? "";
   const view = useRef({ thing, features, heard: screen !== null });
   view.current = { thing, features, heard: screen !== null };
@@ -364,19 +370,21 @@ function Open(props: { session: WindowSession; door: Door; ended(): void }) {
   const readAll = useCallback((): void => {
     setFailure(null);
     void readPlace();
+    if (feedback) return;
     void readTalk();
     void readChanged();
     void readLines();
-  }, [readPlace, readTalk, readChanged, readLines]);
+  }, [feedback, readPlace, readTalk, readChanged, readLines]);
 
   useEffect(() => {
     void readPlace();
-    void readTalk();
-  }, [thing, readPlace, readTalk]);
+    if (!feedback) void readTalk();
+  }, [feedback, thing, readPlace, readTalk]);
   useEffect(() => {
+    if (feedback) return;
     void readChanged();
     void readLines();
-  }, [features, screen === null, readChanged, readLines]);
+  }, [feedback, features, screen === null, readChanged, readLines]);
 
   // The DEV page's script: what screen this is, and what he pointed at.
   useEffect(() => {
@@ -403,8 +411,18 @@ function Open(props: { session: WindowSession; door: Door; ended(): void }) {
   }, [dev]);
 
   useEffect(() => {
-    tell(dev, { provost: 1, type: "size", open: !folded });
-  }, [dev, folded]);
+    const node = panel.current;
+    if (folded || !feedback || !node) {
+      tell(dev, { provost: 1, type: "size", open: !folded });
+      return;
+    }
+    const resize = () => tell(dev, { provost: 1, type: "size", open: true, height: node.offsetHeight || 190, left });
+    resize();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(resize);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [dev, folded, feedback, left]);
 
   // While it is open it asks every few seconds whether the record moved, and reads again when it did.
   useEffect(() => {
@@ -428,7 +446,7 @@ function Open(props: { session: WindowSession; door: Door; ended(): void }) {
   const all = changed === null ? [] : [...changed.groups[0].changes, ...changed.groups[1].changes].sort((a, b) => b.at_ms - a.at_ms);
   const rows = named ? (changed?.groups[0].changes ?? []) : all.filter((row) => row.seen_ms === null).slice(0, UNSEEN_MOST);
   const { marks, numbers } = named && screen !== null ? marksOf(rows, screen) : { marks: [], numbers: rows.map(() => null) };
-  const marksKey = JSON.stringify(marks);
+  const marksKey = JSON.stringify(feedback ? [] : marks);
   useEffect(() => {
     if (!folded) tell(dev, { provost: 1, type: "marks", marks: JSON.parse(marksKey) as { n: number; mark: string }[] });
   }, [dev, marksKey, folded]);
@@ -528,7 +546,17 @@ function Open(props: { session: WindowSession; door: Door; ended(): void }) {
     tell(dev, { provost: 1, type: "point", on });
   }
 
+  function switchMode(next: boolean) {
+    if (pointing) point(false);
+    setFeedback(next);
+  }
+
   function end(): void {
+    if (!closing && (book.pending || book.draft || words)) {
+      setClosing(true);
+      if (pointing) point(false);
+      return;
+    }
     tell(dev, { provost: 1, type: "end" });
     leave();
   }
@@ -541,7 +569,7 @@ function Open(props: { session: WindowSession; door: Door; ended(): void }) {
   const newestKey = newest === null ? "" : [newest.id, newest.replies.length, newest.turn.state].join("|");
   useLayoutEffect(() => {
     if (conv.current !== null) conv.current.scrollTop = conv.current.scrollHeight;
-  }, [newestKey]);
+  }, [newestKey, feedback, folded]);
 
   const crumbs = place?.frame.path ?? [];
   const here = crumbs[crumbs.length - 1] ?? null;
@@ -552,30 +580,38 @@ function Open(props: { session: WindowSession; door: Door; ended(): void }) {
   const inView = place?.frame.in_view ?? null;
   const overWords = inView === null ? null : inView.main ? "main line" : lineName(inView) + (inView.of !== null && inView.of.kind !== "product" ? " of " + inView.of.id : "");
   return (
-    <div class={folded ? "win folded" : "win"}>
+    <div ref={panel} class={folded ? "win folded" : feedback ? "win compact" : "win"}>
       <div class="win-h">
         <div class="r1">
           <a class="mark" href="/" title="Open Provost">
             Provost
           </a>
-          {!folded && (
+          {closing ? <>
+            <span>Discard unsaved work?</span>
+            <button type="button" class="fold" onClick={() => setClosing(false)}>Keep open</button>
+            <button type="button" class="fold" onClick={end}>Discard</button>
+          </> : !folded && (
             <>
-              <a class="openHud" href={here?.href ?? "/"} title="Open the HUD at this place, in a new tab">
+              <div class="w-mode" role="group" aria-label="Overlay mode">
+                <button aria-pressed={feedback} onClick={() => switchMode(true)}>Feedback</button>
+                <button class="w-agent" aria-pressed={!feedback} onClick={() => switchMode(false)}>Agent</button>
+              </div>
+              {!feedback && <a class="openHud" href={here?.href ?? "/"} title="Open the HUD at this place, in a new tab">
                 Open HUD
-              </a>
+              </a>}
               <button class="fold" type="button" title="Take Provost's window off this page" onClick={end}>
                 Close
               </button>
             </>
           )}
-          <button class="fold" type="button" title="Folded, the product works as itself. Open, you can point at a thing on the screen." onClick={() => {
+          {!closing && <button class="fold" type="button" title="Folded, the product works as itself. Open, you can point at a thing on the screen." onClick={() => {
               if (!folded && pointing) point(false);
               setFolded(!folded);
             }}>
             {folded ? "Open" : "Fold"}
-          </button>
+          </button>}
         </div>
-        {!folded && (
+        {!folded && !feedback && (
           <nav class="crumbs" aria-label="Where you are">
             {crumbs.map((crumb) => (
               <Fragment key={crumb.href}>
@@ -588,13 +624,24 @@ function Open(props: { session: WindowSession; door: Door; ended(): void }) {
             <span class="here">{title}, on DEV</span>
           </nav>
         )}
-        {!folded && banner !== null && overWords !== null && (
+        {!folded && !feedback && banner !== null && overWords !== null && (
           <p class="whose" title="The deployment this window is over">
             DEV of <b>{banner.product.name} &middot; {overWords}</b>
           </p>
         )}
       </div>
-      {!folded && (
+      {!folded && feedback && <Feedback book={book} session={session} screen={screen} pointed={pointed}
+        reload={() => tell(dev, { provost: 1, type: "reload" })}
+        left={left} move={() => setLeft(!left)} pointing={pointing} build={place?.frame.dev?.commit ?? undefined} point={point}
+        clear={() => { setPointed(null); setPick(null); }}
+        discuss={text => {
+          setWords(was => [was, text].filter(Boolean).join("\n\n") + "\n");
+          setPointed(null);
+          setPick(null);
+          switchMode(false);
+          requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".sayrow textarea")?.focus());
+        }} />}
+      {!folded && !feedback && (
         <div class="win-b">
           {banner !== null && <Strip banner={banner} />}
           {lines !== null && <LinesHere lines={lines} own={line} busy={flipping} refusal={notFlipped} flip={(row) => void flip(row)} />}

@@ -63,3 +63,7 @@
 .startPaused{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font:600 14px/1.4 var(--sans)}
 .startPaused input{margin:0;accent-color:var(--ink);width:16px;height:16px}
 .pauseCreation{margin:14px 0}
+.overlay-setup{flex:1 0 100%;min-width:0}
+.overlay-setup summary{cursor:pointer;font-weight:600}
+.overlay-setup p{margin:6px 0}
+.overlay-setup code{display:inline-block;max-width:100%;user-select:all;overflow-wrap:anywhere;padding:6px 8px;background:var(--tint);border-radius:5px}

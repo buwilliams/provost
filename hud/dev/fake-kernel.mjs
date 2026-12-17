@@ -1898,8 +1898,27 @@ function tokensRead() {
   return { tokens: own.tokens, lines, setup_links: [] };
 }
 
+const feedback = new Map();
+function windowFeedback(body, session) {
+  if (!session) throw new Refusal(403, "not_allowed", "Open the Overlay on DEV.");
+  const key = session.walkKey + "/" + body.walk;
+  let row = feedback.get(key);
+  if (!row) {
+    const id = "SRC-" + randomUUID().replaceAll("-", "");
+    row = { id, name: "Feedback.txt", kind: "text", origin: "note", created_ms: Date.now(), links: [], status: "saved",
+      preview: body.text, text: "", scope: session, notes: new Map() };
+    feedback.set(key, row);
+  }
+  if (!row.notes.has(body.note)) {
+    row.notes.set(body.note, row.notes.size + 1);
+    row.text += "Note " + row.notes.size + " · " + body.context.page + "\n" + body.text + "\n";
+  }
+  return { id: row.id, number: row.notes.get(body.note), job: body.mode && body.mode !== "collect" ? body.note : undefined };
+}
 const sources = (query) => query.has("jobs") ? { jobs: [] } : ({
-  sources: [], plans: [],
+  sources: [...feedback.values()].filter(row => (!query.has("product") || row.scope.product === query.get("product")) &&
+    (!query.has("line") || row.scope.line === Number(query.get("line"))) && (!query.has("id") || row.id === query.get("id")))
+    .map(({ scope, notes, ...row }) => ({ ...row, size: Buffer.byteLength(row.text), href: "data:text/plain," + encodeURIComponent(row.text) })), plans: [],
   products: [...products.values()].map(({ product: { id, name } }) => ({ id, name, href: "/p/" + id })),
 });
 const READS = { sources, agents: () => ({ frame: frame(null), profiles, default_agent: defaultAgent() }), changed, configure, conversation, place, needs, measures, cost, report, history, "spec/read": specRead, since, tokens: tokensRead, runs, run, machines: machinesRead, leaving };
@@ -2481,12 +2500,12 @@ function windowSession(body) {
   const p = productOf(kept.product);
   const line = viewOf(p, kept.line);
   const token = randomUUID();
-  windowSessions.set(token, { product: kept.product, line: kept.line });
+  windowSessions.set(token, { walkKey: randomUUID(), product: kept.product, line: kept.line });
   return { token, product: kept.product, line: kept.line, dev_origin: new URL(line.main ? p.dev.address : line.dev.address).origin, hud: OWN_ORIGIN, expires_ms: own.now_ms + 8 * 3600000 };
 }
 
-const WINDOW_READS = ["place", "needs", "changed", "conversation", "since"];
-const WINDOW_CHANGES = ["say", "seen", "vetted"];
+const WINDOW_READS = ["window/progress", "place", "needs", "changed", "conversation", "since"];
+const WINDOW_CHANGES = ["window/feedback", "say", "seen", "vetted"];
 
 /** The window's caller, from its Bearer token; null where the call carries none (the HUD's own, always signed in here). */
 function windowCaller(req) {
@@ -2766,7 +2785,7 @@ function promote(body) {
 const CHANGES = {
   "destination/save": saveDestination, "destination/delete": deleteDestination,
   "delivery/automatic": deliveryAutomatic, "delivery/promote": promote,
-  "agent/save": saveProfile, "agent/default": setDefaultAgent, "agent/delete": deleteProfile, say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move };
+  "agent/save": saveProfile, "agent/default": setDefaultAgent, "agent/delete": deleteProfile, say, "spec/write": specWrite, "take/back": takeBack, standing, decide, park, dismiss, vetted, seen, "window/open": windowOpen, "window/feedback": windowFeedback, make, change: changeThing, drop, delete: del, main, dev, standard, give, token, halt, pause, resume, limit, move };
 
 /** For trying the live view by hand: RUN-7 runs one more command, or (end) ends as finished with a made-up cost. */
 function devRun(query) {
@@ -2883,6 +2902,11 @@ async function handle(req, res) {
     if (path.startsWith("/api/")) {
       const session = windowCaller(req);
       if (session) windowMay(session, req, path.slice(5), url.searchParams.get("product"), url.searchParams.get("line"));
+      if (session && path === "/api/window/progress") {
+        const row = feedback.get(session.walkKey + "/" + url.searchParams.get("walk"));
+        if (!row?.notes.has(url.searchParams.get("note"))) throw new Refusal(404, "not_found", "Unknown note.");
+        return sendJson(res, 200, { state: "failed", message: "Note saved. The HUD fixture has no Agent." });
+      }
       const readOf = READS[path.slice(5)];
       if (!readOf) return sendError(res, new Refusal(404, "not_found", "There is no such command."));
       return sendJson(res, 200, readOf(url.searchParams));
@@ -2968,7 +2992,7 @@ async function handle(req, res) {
       }
       const session = windowCaller(req);
       if (session) windowMay(session, req, path.slice(5), body.product, body.line);
-      const first = [200, session && changeOf === say ? say(body, "window") : changeOf(body)];
+      const first = [200, changeOf === windowFeedback ? windowFeedback(body, session) : session && changeOf === say ? say(body, "window") : changeOf(body)];
       answered.set(key, first);
       return sendJson(res, ...first);
     }

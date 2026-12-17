@@ -910,7 +910,11 @@ impl Configure {
     fn more(&self, cx: &Cx, can: bool) -> Screen {
         let secrets = cx.data.list("secrets");
         let secret = Item::new("Secrets given").note(if secrets.is_empty() { "none".to_owned() } else { secrets.iter().map(|row| row.s("name")).collect::<Vec<_>>().join(", ") }).sub("secrets");
-        Screen::menu("Standard, DEV, secrets", vec![self.standard_item(cx, can), self.dev_item(cx, can), secret]).refused(self.said.as_ref())
+        let mut items = vec![self.standard_item(cx, can), self.dev_item(cx, can), secret];
+        if can {
+            items.push(Item::new("Copy Overlay script tag").under("Include once in the shared DEV layout. Open the page from Provost to leave feedback.").act("address:tag"));
+        }
+        Screen::menu("Standard, DEV, secrets", items).refused(self.said.as_ref())
     }
 
     /// The secrets he gave, by name and when: never a value.
@@ -1232,6 +1236,9 @@ impl Page for Configure {
             "agent:billing" => {
                 let billing = if product.s("billing") == "subscription" { "metered" } else { "subscription" };
                 return self.run(vec![("change", json!({ "product": id, "thing": id, "billing": billing, "rev": product.at("rev") }))], Then::Nothing);
+            }
+            "address:tag" => {
+                return vec![Effect::Copy(format!(r#"<script defer src="{}/dev/provost.js"></script>"#, cx.client.origin().trim_end_matches('/')))];
             }
             "address:open" => {
                 self.said = None;

@@ -213,6 +213,9 @@ try {
       return false;
     };
     const frameText = () => inFrame("document.body.innerText");
+    check("Feedback is the compact default", await frameUntil("document.querySelector('.feedback textarea') !== null && innerHeight < 300"), await frameText());
+    await photograph(name + "-feedback");
+    await inFrame("document.querySelector('.w-agent').click()");
     check("the window draws the breadcrumb, the Product's one line and what changed on this screen, and none of the banner's figures (item 258)", await frameUntil("/on DEV/.test(document.body.innerText) && /changed on this screen/i.test(document.body.innerText) && document.querySelector('.wstrip a.sj') !== null && !/velocity|estimate for completion/i.test(document.body.innerText) && document.querySelector('.wstrip .m') === null"), await frameText());
     check("the product's page carries the numbered marks", await until("document.querySelectorAll('[data-provost-dot]').length > 0", 4000), await evaluate("document.querySelectorAll('[data-provost-dot]').length"));
     await photograph(name);
@@ -276,12 +279,16 @@ try {
       }
       return false;
     };
+    await frameUntil("document.querySelector('.feedback textarea') !== null");
+    await frameIn("document.querySelector('.w-agent').click()");
     check("the window over the variation's DEV names the variation", await frameUntil("/variation [A-Z]/.test(document.body.innerText) && document.querySelector('.wv .lt') !== null"), await frameIn("document.body.innerText.slice(0, 300)"));
     check("its own line is marked, and a line not on DEV is no button", (await frameIn("document.querySelector('.wv .lt .on') !== null && document.querySelector('.wv .lt .off') !== null && document.querySelector('.wv .lt button.off') === null")) === true, await frameIn("document.querySelector('.wv')?.innerHTML"));
     await photograph(name);
     await frameIn("document.querySelector('.wv .lt button').click()");
     const moved = await until("location.origin !== " + JSON.stringify(first) + " && location.hash === '' && document.getElementById('provost-window-frame') !== null", 10000);
     check("a press on a line that is on DEV takes the tab to that line's DEV, the code gone from the address", moved, await evaluate("location.href"));
+    await frameUntil("document.querySelector('.feedback textarea') !== null");
+    await frameIn("document.querySelector('.w-agent').click()");
     check("the window is open there and names the main line", await frameUntil("/main line/.test(document.body.innerText) && document.querySelector('.wv .lt .on') !== null"), await frameIn("document.body.innerText.slice(0, 300)"));
     await photograph(name + "-flipped");
   };

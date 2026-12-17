@@ -1626,8 +1626,9 @@ export type FromDevPage =
 
 /** What the frame tells the DEV page's script (to `dev_origin` only). */
 export type ToDevPage =
+  | { provost: 1; type: "reload" }
   | { provost: 1; type: "ready" }
-  | { provost: 1; type: "size"; open: boolean }
+  | { provost: 1; type: "size"; open: boolean; height?: number; left?: boolean }
   | { provost: 1; type: "point"; on: boolean }
   | { provost: 1; type: "marks"; marks: { n: number; mark: string }[] }
   | { provost: 1; type: "go"; address: string }

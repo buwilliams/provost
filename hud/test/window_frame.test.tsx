@@ -117,6 +117,7 @@ afterEach(() => {
 async function opened(features = ["FEA-9", "TSK-7"]): Promise<void> {
   render(<Window />, root);
   await until("the window says it is ready", () => toldOf("ready").length === 1);
+  root.querySelector<HTMLButtonElement>(".w-agent")!.click();
   fromPage({ provost: 1, type: "hello", screen: "/shelves?sort=added", title: "Reading list", features });
   await until("what changed is drawn", () => root.querySelector(".ws") !== null && root.querySelector(".wstrip") !== null && root.querySelector(".wt .me") !== null);
 }
@@ -453,6 +454,7 @@ describe("the window on DEV: pointing and speaking", () => {
     handlers["GET /api/changed"] = () => changedRead([commit("aaa", { title: EVIL, seen_ms: null })], []);
     render(<Window />, root);
     await until("ready", () => toldOf("ready").length === 1);
+    root.querySelector<HTMLButtonElement>(".w-agent")!.click();
     fromPage({ provost: 1, type: "hello", screen: "/x", title: EVIL, features: ["FEA-8"] });
     await until("drawn", () => root.querySelector(".wl li") !== null);
     fromPage({ provost: 1, type: "pointed", screen: "/x", mark: null, label: EVIL, text: EVIL, path: EVIL });
@@ -460,5 +462,123 @@ describe("the window on DEV: pointing and speaking", () => {
     expect(root.querySelector("img")).toBeNull();
     expect(root.querySelector("script")).toBeNull();
     expect((window as unknown as { evil?: number }).evil).toBeUndefined();
+  });
+});
+
+describe("Feedback", () => {
+  async function begin() {
+    render(<Window />, root);
+    await until("ready for feedback", () => toldOf("ready").length === 1);
+    fromPage({ provost: 1, type: "hello", screen: "/books?secret=private", title: "Books", features: [] });
+    await until("page title", () => text(".fb-target span")[0] === "Books");
+    return root.querySelector<HTMLTextAreaElement>(".feedback textarea")!;
+  }
+  async function save(box: HTMLTextAreaElement, words: string) {
+    type(box, words);
+    await until("ready to save", () => !root.querySelector<HTMLButtonElement>(".fb-write button")!.disabled);
+    expect(enter(box, true)).toBe(false);
+    expect(enter(box)).toBe(true);
+    await until("composer clear", () => box.value === "");
+  }
+  it("binds mode to each new note and offers a reload only on confirmed DEV delivery", async () => {
+    const box = await begin();
+    let count = 0;
+    handlers["POST /api/window/feedback"] = () => ({ id: "SRC-a", number: ++count, job: count > 1 ? "JOB-" + count : undefined });
+    handlers["GET /api/window/progress"] = call => call.query.note === asked("/api/window/feedback")[1]!.body!.note ?
+      { state: "ready", message: "Propose a change", plan: "PLN-review" } :
+      { state: "on_dev", name: "History", href: "/p/lantern/f/FEA-3" };
+    await save(box, "For later.");
+    const modes = root.querySelectorAll<HTMLButtonElement>(".fb-modes button");
+    expect(modes[0]!.getAttribute("aria-pressed")).toBe("true");
+    modes[1]!.click();
+    await save(box, "Suggest a change.");
+    await until("review", () => !!root.querySelector('.fb-progress a[href*="PLN-review"]'));
+    expect(root.querySelector(".fb-progress button")).toBeNull();
+    modes[2]!.click();
+    await save(box, "Add history.");
+    await until("ready", () => !!root.querySelector(".fb-progress button"));
+    expect(asked("/api/window/feedback").map(c => c.body!.mode)).toEqual(["collect","analyze","build"]);
+    expect(asked("/api/window/progress")).toHaveLength(2);
+    expect(toldOf("reload")).toHaveLength(0);
+    root.querySelector<HTMLButtonElement>(".fb-progress button")!.click();
+    expect(toldOf("reload")).toHaveLength(1);
+  });
+
+  it("checks DEV again on return before offering a previously ready change", async () => {
+    const box = await begin();
+    handlers["POST /api/window/feedback"] = () => ({ id: "SRC-a", number: 1, job: "JOB-a" });
+    handlers["GET /api/window/progress"] = () => ({ state: "on_dev", name: "History" });
+    root.querySelectorAll<HTMLButtonElement>(".fb-modes button")[2]!.click();
+    await save(box, "Add history.");
+    await until("ready", () => !!root.querySelector(".fb-progress button"));
+    render(null, root);
+    setAddress("http://provost.test/window");
+    told = [];
+    handlers["GET /api/window/progress"] = () => ({ state: "waiting_dev", name: "History" });
+    await begin();
+    await until("rechecked", () => root.textContent!.includes("awaiting DEV confirmation"));
+    expect(root.querySelector(".fb-progress button")).toBeNull();
+    expect(asked("/api/window/feedback")).toHaveLength(1);
+  });
+
+  it("keeps each draft through mode changes and lets the user cancel closing", async () => {
+    const box = await begin();
+    expect(asked("/api/conversation")).toHaveLength(0);
+    type(box, "Not finished");
+    root.querySelector<HTMLButtonElement>(".w-agent")!.click();
+    await until("agent", () => !!root.querySelector(".sayrow"));
+    type(root.querySelector<HTMLTextAreaElement>(".sayrow textarea")!, "Separate question");
+    root.querySelector<HTMLButtonElement>(".w-mode button")!.click();
+    await until("draft", () => root.querySelector<HTMLTextAreaElement>(".feedback textarea")?.value === "Not finished");
+    root.querySelector<HTMLButtonElement>("button.fold")!.click();
+    await until("confirm", () => text("button.fold")[0] === "Keep open");
+    root.querySelector<HTMLButtonElement>("button.fold")!.click();
+    await until("cancelled", () => !!root.querySelector(".w-agent"));
+    expect(toldOf("end")).toHaveLength(0);
+    root.querySelector<HTMLButtonElement>(".w-agent")!.click();
+    await until("agent draft", () => root.querySelector<HTMLTextAreaElement>(".sayrow textarea")?.value === "Separate question");
+  });
+
+  it("keeps one walkthrough across pages and carries a saved note into an unsent Agent draft", async () => {
+    let count = 0;
+    handlers["POST /api/window/feedback"] = () => ({ id: "SRC-abc", number: ++count });
+    const box = await begin();
+    fromPage({ provost: 1, type: "pointed", screen: "/books?secret=private", text: "Share", path: "button#share" });
+    await save(box, "Why twice?");
+    await until("saved", () => root.textContent!.includes("Saved to Sources"));
+    expect(root.querySelector(".win-b")).toBeNull();
+    render(null, root);
+    setAddress("http://provost.test/window");
+    told = [];
+    const again = await begin();
+    await save(again, "Keep this.");
+    await until("second", () => count === 2);
+    const bodies = asked("/api/window/feedback").map(c => c.body!);
+    expect(bodies[0]!.walk).toEqual(bodies[1]!.walk);
+    expect(bodies[0]!.context).toMatchObject({ page: "/books", title: "Books", label: "Share" });
+    expect(JSON.stringify(bodies)).not.toContain("private");
+    root.querySelector<HTMLButtonElement>(".fb-count")!.click();
+    await until("history", () => text(".fb-history article").length === 2);
+    expect(root.querySelector<HTMLAnchorElement>(".fb-history article:last-child a")!.search).toContain("tab=sources");
+    root.querySelector<HTMLButtonElement>(".fb-history article:last-child button")!.click();
+    await until("draft", () => root.querySelector<HTMLTextAreaElement>(".sayrow textarea")?.value.includes("Why twice?") === true);
+    expect(asked("/api/say")).toHaveLength(0);
+  });
+  it("accepts further notes during a failure and retries in order with the same ID", async () => {
+    let count = 0;
+    handlers["POST /api/window/feedback"] = () => ++count === 1 ?
+      { status: 503, body: { error: { code: "busy", message: "Offline" } } } : { id: "SRC-abc", number: count - 1 };
+    const box = await begin();
+    await save(box, "First");
+    await until("retry", () => !!root.querySelector("[role=alert] button"));
+    root.querySelectorAll<HTMLButtonElement>(".fb-modes button")[2]!.click();
+    await until("Build selected", () => root.querySelector(".fb-modes button:last-child")?.getAttribute("aria-pressed") === "true");
+    await save(box, "Second");
+    root.querySelector<HTMLButtonElement>("[role=alert] button")!.click();
+    await until("both saved", () => count === 3 && root.textContent!.includes("Saved to Sources"));
+    const attempts = asked("/api/window/feedback").map(c => c.body!);
+    expect(attempts[0]).toEqual(attempts[1]);
+    expect(attempts.map(body => body.mode)).toEqual(["collect", "collect", "build"]);
+    expect(attempts[2]!.text).toBe("Second");
   });
 });

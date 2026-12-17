@@ -4,6 +4,9 @@ use super::*;
 use crate::{events::Event, path::lock};
 use std::sync::Arc;
 
+mod feedback;
+pub(super) use feedback::{Observation, progress, queue_note, check_controls};
+
 const STALLED_MS: i64 = 300_000;
 
 #[derive(Serialize, Deserialize, PartialEq, Clone, Copy)]
@@ -39,6 +42,8 @@ struct Job {
     plans: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     creating: Option<organize::Pending>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    observation: Option<Observation>,
     dismissed: bool,
 }
 
@@ -76,6 +81,7 @@ impl Job {
             agent: None,
             plans: vec![],
             creating: None,
+            observation: None,
             dismissed: false,
         }
     }
@@ -170,6 +176,7 @@ impl Job {
             main_line: self.line,
         };
         let mut writes = vec![];
+        let excerpt = self.observation.as_ref().map(|o| o.read(front, &call, &ids)).transpose()?;
         let batch = if self.creating.is_none() {
             for id in &ids {
                 if front.source_worker_stopping() {
@@ -180,7 +187,7 @@ impl Job {
             let agent = front.installation_agent()?;
             self.agent = Some(agent.name.clone());
             self.update(front, State::Organizing, &mut vec![])?;
-            Some(organize::organize_with(front, &call, &mut writes, &agent, &mut |guidance| {
+            Some(organize::organize_with(front, &call, &mut writes, &agent, excerpt.as_ref().map(|(text,_)| text.as_str()), &mut |guidance| {
                 // The reader can be interrupted or return an invalid answer.
                 // Preserve the owner's words for the next retry in either case.
                 self.guidance = Some(guidance.to_owned());
@@ -197,11 +204,32 @@ impl Job {
             self.update(front, State::Organizing, &mut writes)?;
             writes.clear();
         }
-        let result = match self.creating.take() {
+        let mut result = match self.creating.take() {
             Some(pending) => pending.finish(front, &call, &mut writes)?,
             None => batch.ok_or_else(|| Refusal::internal("The upload lost its organization result."))?,
         };
         self.message = limit(&result.message, 2048);
+        if self.observation.as_ref().is_some_and(|o| o.build)
+            && let Some((_, words)) = excerpt
+            && let [plan] = result.plans.as_mut_slice()
+        {
+            // Persist the exact proposal before applying it. If interrupted the
+            // same plan can be recovered using its original application key.
+            self.plans.push(plan.id.clone());
+            self.update(front, State::Organizing, &mut writes)?;
+            writes.clear();
+            if feedback::eligible(plan, &words, &call) {
+                match record::apply_feedback(front, &call, plan) {
+                    Ok(_) => {
+                        save(&mut writes, &plan.id, "plan", plan)?;
+                        self.message = "Added to the Product work queue.".into();
+                        return self.update(front, State::Complete, &mut writes);
+                    }
+                    Err(_) => self.message = "Review before applying. Check Product controls and current work.".into(),
+                }
+            }
+            return self.update(front, State::Ready, &mut writes);
+        }
         let review =
             previous.iter().any(|p| p.status == "proposed") || result.plans.iter().any(|p| p.status == "proposed");
         self.plans.extend(result.plans.into_iter().map(|p| p.id));
@@ -271,6 +299,7 @@ fn already_active(front: &Front, job: &Job, ids: &[String]) -> Result<Option<Job
             && active.product == job.product
             && active.thing == job.thing
             && active.line == job.line
+            && active.observation.is_none() && job.observation.is_none()
             && active.guidance == job.guidance
         {
             let pending = active.remaining(&active.reviews(front)?);
@@ -343,6 +372,7 @@ pub(super) fn change(front: &Front, call: &Call, writes: &mut Writes) -> Result<
     if !(job.state == State::Failed || interrupted || job.check_destination()) || remaining.is_empty() {
         return Err(Refusal::invalid("job", "Retry a failed upload or saved Sources still awaiting a Product."));
     }
+    if let Some(note) = &mut job.observation { note.build = false; }
     if let Some(guidance) = call.text("text") {
         job.guidance = Some(guidance.into());
         crate::acts::texted(&job.guidance)?;
@@ -386,7 +416,11 @@ impl Front {
         // Do not silently repeat a possibly billed Agent turn after a restart.
         for mut job in all::<Job>(self, "job")? {
             if matches!(job.state, State::Organizing | State::Reading) {
-                if job.creating.is_some() {
+                if job.observation.is_some() && !job.plans.is_empty() {
+                    // An interrupted automatic application is now owner review.
+                    // Applying the saved plan reuses the original journal key.
+                    job.update(self, State::Ready, &mut vec![])?;
+                } else if job.creating.is_some() {
                     // The Agent already finished. Resume only the local writes.
                     job.update(self, State::Queued, &mut vec![])?;
                 } else {

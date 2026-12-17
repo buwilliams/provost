@@ -6,6 +6,11 @@ import { ApiError } from "../api";
 import type { ErrorCode, Query, WindowSession } from "../api";
 
 const KEY = "provost-window";
+export const FEEDBACK_KEY = "provost-feedback";
+
+function forgetFeedback() {
+  try { sessionStorage.removeItem(FEEDBACK_KEY); } catch { /* Storage is optional. */ }
+}
 
 /** The session is over: the code was refused, or a call was answered 401. */
 export class Ended extends Error {
@@ -63,6 +68,7 @@ export async function enter(hash: string): Promise<WindowSession> {
     if (session === null) throw new Ended();
     return session;
   }
+  forgetFeedback();
   // The code is good once: it leaves the address before it is sent.
   window.history.replaceState(null, "", window.location.pathname);
   let response: Response;
@@ -82,6 +88,7 @@ export async function enter(hash: string): Promise<WindowSession> {
 
 /** Forget the session held here. */
 export function leave(): void {
+  forgetFeedback();
   store.set(null);
 }
 

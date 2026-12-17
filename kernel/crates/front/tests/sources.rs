@@ -1,4 +1,5 @@
 //! Owner-only imports, scoped readings and review before changing existing work.
+mod runs_support;
 mod support;
 use provost_front::{
     Caller, Code, Live, MachineLive, Refusal, RunnerPort,
@@ -43,6 +44,13 @@ impl RunnerPort for Planner {
             .to_string());
         }
         let mut citation = json!({"source":input["material"][0]["id"],"relation":"request","locator":"Line 2","note":"Show the next stop."});
+        let feedback = guidance.starts_with("DEV feedback,");
+        if feedback {
+            let text = input["material"][0]["text"].as_str().unwrap();
+            assert_eq!(text.matches("Note ").count(), 1);
+            assert!(!text.contains("Collect only"));
+            citation["quote"] = json!(PASSAGE);
+        }
         if guidance == "Use the rider's words." {
             let material = &input["material"];
             assert_eq!(material[0]["origin"], "note");
@@ -130,6 +138,12 @@ impl RunnerPort for Planner {
                 1
             );
             items = json!([{"ref":"f","kind":"feature","target":"FEA-1","name":"Incorrect name","text":"Show distance too.","citations":[citation]}]);
+        }
+        if feedback && input["product"] == "pebble" {
+            items = json!([{"ref":"t","kind":"task","name":"Keep visible","text":PASSAGE,"parent":"FEA-1","citations":[citation]}]);
+        }
+        if feedback && !input["material"][0]["text"].as_str().unwrap().contains("unsure") {
+            return Ok(json!({"message":"Review","plans":[{"product":input["product"],"name":"Rail","summary":"A train companion.","items":items}]}).to_string());
         }
         Ok(json!({"message":"Review","plans":[{"product":input["product"],"name":"Rail","summary":"A train companion.","questions":["Which route?"],"items":items}]}).to_string())
     }
@@ -994,4 +1008,85 @@ fn combining_a_batch_never_replaces_existing_work_or_a_running_product() {
         assert_eq!(w.count("transit"), before);
         assert_eq!(w.owner("sources", json!({"jobs":true})).unwrap()["jobs"][0]["state"], "ready");
     }
+}
+
+#[test]
+fn feedback_turns_are_opt_in_scoped_and_only_apply_clear_requests_once() {
+    for (mode, words, paused, expected) in [
+        ("analyze", PASSAGE, false, "ready"),
+        ("build", "Nice.", false, "ready"),
+        ("build", "I'm unsure. Keep the next stop visible until I get off.", false, "ready"),
+        ("build", PASSAGE, true, "ready"),
+        ("build", PASSAGE, false, "building"),
+    ] {
+        let w = world();
+        let product = w.product("Rail");
+        if paused {
+            w.owner("pause", json!({"product":product})).unwrap();
+        }
+        let window = |name: &str| Caller::Window { session: name.into(), product: product.clone(), line: 1 };
+        let walk = uuid::Uuid::new_v4().to_string();
+        let submit = |mode: &str, text: &str| {
+            json!({"product":product,"line":1,"walk":walk,
+            "note":uuid::Uuid::new_v4().to_string(),"text":text,"mode":mode,"context":{"page":"/","title":PASSAGE}})
+        };
+        let add = |input| w.by(&window("one"), "window feedback", input);
+        assert!(add(submit("other", "no")).is_err());
+        assert!(add(submit("collect", "Collect only")).unwrap().get("job").is_none());
+        let input = submit(mode, words);
+        let answer = add(input.clone()).unwrap();
+        assert!(answer["job"].is_string());
+        assert_eq!(answer, add(input.clone()).unwrap());
+        add(submit("collect", "Collect only")).unwrap();
+        let query = json!({"product":product,"line":1,"walk":walk,"note":input["note"]});
+        assert!(w.by(&window("other"), "window progress", query.clone()).is_err());
+        let front = Arc::new(w.front);
+        front.set_runner(Arc::new(Planner));
+        front.start_source_worker().unwrap();
+        let job = await_job(&front, if expected == "ready" { "ready" } else { "complete" });
+        let status = front.call(&window("one"), "window progress", query, None, None).unwrap();
+        assert_eq!(status["state"], expected, "{status}");
+        assert_eq!(status["plan"], job["plans"][0]["id"]);
+        assert_eq!(status["href"].is_string(), expected == "building");
+    }
+}
+
+#[test]
+fn feedback_waits_for_the_requested_work_on_dev() {
+    use runs_support::{PEBBLE, pebble, session, start, world_with_stub};
+    let (w, _stub) = world_with_stub();
+    let agent = pebble(&w);
+    w.owner("change", json!({"product":PEBBLE,"thing":PEBBLE,"dev_address":"http://127.0.0.1:9/"})).unwrap();
+    let run = session(&w, PEBBLE);
+    let _caller = start(&w, PEBBLE, &run);
+    let work = w.scratch.path().join("pebble/work");
+    let base = git(&work, &["rev-parse", "HEAD"]);
+    let window = Caller::Window { session: "preview".into(), product: PEBBLE.into(), line: 1 };
+    let query = json!({"walk":uuid::Uuid::new_v4().to_string(),"note":uuid::Uuid::new_v4().to_string()});
+    let mut input = query.clone();
+    input["mode"] = json!("build");
+    input["text"] = json!(PASSAGE);
+    input["context"] = json!({"page":"/"});
+    w.by(&window, "window feedback", input).unwrap();
+    let front = Arc::new(w.front);
+    front.set_runner(Arc::new(Planner));
+    front.start_source_worker().unwrap();
+    await_job(&front, "complete");
+    let status = || front.call(&window, "window progress", query.clone(), None, None).unwrap();
+    let task = status()["href"].as_str().unwrap().split('/').next_back().unwrap().to_owned();
+    assert!(task.starts_with("TSK-"), "{task}");
+    assert_eq!(status()["state"], "building");
+    git(
+        &work,
+        &["-c", &format!("user.name=Provost run {run}"), "commit", "--allow-empty", "-m", &format!("Deliver {task}")],
+    );
+    git(&work, &["push", "origin", "main"]);
+    let tip = git(&work, &["rev-parse", "HEAD"]);
+    front.call(&agent, "task finish", json!({"task":task,"result":"Visible."}), Some("finish".into()), None).unwrap();
+    front.dev_answered(PEBBLE, 1, Ok(base)).unwrap();
+    assert_eq!(status()["state"], "waiting_dev");
+    front.dev_answered(PEBBLE, 1, Ok(tip)).unwrap();
+    assert_eq!(status()["state"], "on_dev");
+    front.dev_answered(PEBBLE, 1, Err("offline".into())).unwrap();
+    assert_eq!(status()["state"], "waiting_dev");
 }

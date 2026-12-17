@@ -43,10 +43,7 @@
     document.getElementById("list").prepend(item);
     document.getElementById("said").textContent = "Added.";
   });
-  // The Product's two lines for Provost's window: its script is loaded only when Provost opened this page, or a page before it in this tab.
-  if (location.hash.indexOf("#provost=") === 0 || sessionStorage.getItem("provost-window") === "1") {
-    document.head.appendChild(Object.assign(document.createElement("script"), { src: "__PROVOST__/dev/provost.js" }));
-  }
 </script>
+<script defer src="__PROVOST__/dev/provost.js"></script>
 </body>
 </html>
