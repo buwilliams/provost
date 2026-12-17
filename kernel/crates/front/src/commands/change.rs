@@ -33,6 +33,7 @@ inventory::submit! {
             opt("loop_label", FieldType::Text, "the Product's own word for a loop"),
             opt("agent_profile", FieldType::Id, "copy a saved Agent profile for future Product sessions. Only the owner can choose it"),
             opt("agent", FieldType::Text, "the Product: the coding agent its sessions run on, by its name in Provost's list (`configure` lists them); it takes hold at the next session started. His alone"),
+            opt("feedback", FieldType::Text, "Overlay feedback for the Product: collect, analyze or build (owner only)"),
             opt("billing", FieldType::Text, "Product billing for new sessions: subscription or metered (pay as you go)"),
             opt("agent_model", FieldType::Text, "the Product's model name for new sessions, set by the owner"),
             opt("agent_command", FieldType::Text, "the Product: the command that coding agent is started by, a program's name or its path; with none, the tool's own. His alone"),
@@ -120,6 +121,9 @@ fn attach_remote(front: &Front, call: &Call) -> Result<Value, Refusal> {
 }
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
+    if call.input.contains_key("feedback") && call.caller != Caller::Owner {
+        return Err(Refusal::not_allowed("Only the owner can set feedback permissions."));
+    }
     if call.input.contains_key("variation") {
         if call.input.contains_key("thing") {
             return Err(Refusal::invalid("thing", "name the thing to change, or the variation to bring back, not both"));

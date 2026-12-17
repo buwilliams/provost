@@ -4,7 +4,7 @@ use super::*;
 use crate::{events::Event, path::lock};
 use std::sync::Arc;
 
-mod feedback;
+pub(super) mod feedback;
 pub(super) use feedback::{Observation, progress, queue_note, check_controls};
 
 const STALLED_MS: i64 = 300_000;
@@ -187,7 +187,7 @@ impl Job {
             let agent = front.installation_agent()?;
             self.agent = Some(agent.name.clone());
             self.update(front, State::Organizing, &mut vec![])?;
-            Some(organize::organize_with(front, &call, &mut writes, &agent, excerpt.as_ref().map(|(text,_)| text.as_str()), &mut |guidance| {
+            Some(organize::organize_with(front, &call, &mut writes, &agent, excerpt.as_ref(), &mut |guidance| {
                 // The reader can be interrupted or return an invalid answer.
                 // Preserve the owner's words for the next retry in either case.
                 self.guidance = Some(guidance.to_owned());
@@ -208,9 +208,29 @@ impl Job {
             Some(pending) => pending.finish(front, &call, &mut writes)?,
             None => batch.ok_or_else(|| Refusal::internal("The upload lost its organization result."))?,
         };
+        if excerpt.is_some()
+            && let [plan] = result.plans.as_mut_slice()
+            && let Some(id) = plan.previous.clone()
+        {
+            // Recheck under source_review. An owner decision made during the
+            // turn wins over the agent's proposed revision.
+            let mut previous: Plan = get(front, &id)?;
+            if previous.status != "proposed" || previous.ids != plan.ids
+                || previous.line != plan.line || previous.proposal.product != plan.proposal.product
+            {
+                plan.previous = None;
+                save(&mut writes, &plan.id, "plan", plan)?;
+                self.message = "Earlier work changed during analysis. Review this suggestion.".into();
+                self.plans.push(plan.id.clone());
+                return self.update(front, State::Ready, &mut writes);
+            }
+            previous.status = "dismissed".into();
+            previous.superseded_by = vec![plan.id.clone()];
+            save(&mut writes, &id, "plan", &previous)?;
+        }
         self.message = limit(&result.message, 2048);
         if self.observation.as_ref().is_some_and(|o| o.build)
-            && let Some((_, words)) = excerpt
+            && let Some(reading) = excerpt
             && let [plan] = result.plans.as_mut_slice()
         {
             // Persist the exact proposal before applying it. If interrupted the
@@ -218,7 +238,7 @@ impl Job {
             self.plans.push(plan.id.clone());
             self.update(front, State::Organizing, &mut writes)?;
             writes.clear();
-            if feedback::eligible(plan, &words, &call) {
+            if feedback::eligible(plan, &reading.words, &call) {
                 match record::apply_feedback(front, &call, plan) {
                     Ok(_) => {
                         save(&mut writes, &plan.id, "plan", plan)?;
@@ -439,6 +459,14 @@ impl Front {
                 return Ok(false);
             };
             let mut job: Job = serde_json::from_str(&data).map_err(Refusal::internal)?;
+            if let Some(note) = &job.observation {
+                let wait = note.due_ms - chrono::Utc::now().timestamp_millis();
+                if wait > 0 {
+                    drop(_guard);
+                    std::thread::sleep(std::time::Duration::from_millis(wait.min(200) as u64));
+                    return Ok(true);
+                }
+            }
             job.update(self, State::Reading, &mut vec![])?;
             job
         };

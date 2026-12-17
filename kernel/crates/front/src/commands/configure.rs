@@ -54,6 +54,7 @@ struct ProductConfigured {
     agent: Option<String>,
     agent_command: Option<String>,
     agent_model: Option<String>,
+    feedback: provost_model::FeedbackPolicy,
     billing: provost_model::Billing,
     rev: u64,
 }
@@ -241,6 +242,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 agent: agent_set,
                 agent_command: command_set,
                 agent_model: model_set,
+                feedback: own.value.feedback,
                 billing: own.value.billing,
                 rev: own.rev,
             },

@@ -786,6 +786,26 @@ function DevAddress(props: TabProps) {
   );
 }
 
+function FeedbackSettings({ data: { product }, can, acts }: TabProps) {
+  const policy = product.feedback ?? "collect";
+  if (!can) return <p class="fine">{policy === "collect" ? "Feedback saves to Sources only." : policy === "analyze" ? "Provost analyzes notes for review." : "Provost can implement clear requests."}</p>;
+  const disabled = acts.busy;
+  function set(feedback: NonNullable<ChangeBody["feedback"]>) {
+    void acts.run(() => change("change", { product: product.id, thing: product.id, rev: product.rev, feedback }));
+  }
+  return <div class="cfrow feedback-settings">
+    <b>After saving</b>
+    <div>
+      <label><input type="checkbox" checked={policy !== "collect"} disabled={disabled}
+        onChange={e => set(e.currentTarget.checked ? "analyze" : "collect")} /> Analyze feedback automatically</label>
+      <p class="fine">Group nearby notes, answer questions and propose changes. Uses agent credits. When off, notes only save to Sources.</p>
+      <label><input type="checkbox" checked={policy === "build"} disabled={disabled || policy === "collect"}
+        onChange={e => set(e.currentTarget.checked ? "build" : "analyze")} /> Implement clear requests automatically</label>
+      <p class="fine">Start work on the current line under its work controls. Uses additional credits. Uncertain requests stay in review.</p>
+    </div>
+  </div>;
+}
+
 function Stands(props: TabProps) {
   const { product, stands, lifted, secrets, frame } = props.data;
   return (
@@ -817,6 +837,9 @@ function Stands(props: TabProps) {
           </div>
         </Section>
       )}
+      <Section page={PAGE} name="feedback" id="feedback" title="Overlay feedback" fact={product.feedback === "build" ? "automatic implementation" : product.feedback === "analyze" ? "automatic analysis" : "save only"}>
+        <div class="card cf ones"><FeedbackSettings {...props} /></div>
+      </Section>
       <Section page={PAGE} name="ones" id="dev" title="The standard, DEV and secrets" fact={secrets.length === 0 ? "no secret given" : secrets.length + (secrets.length === 1 ? " secret given" : " secrets given")}>
       <div class="card cf ones">
         <Standard {...props} />

@@ -1121,8 +1121,9 @@ The [Overlay](../RUNBOOK.md#leave-feedback-on-dev) is a Provost frame on the Pro
     <script defer src="http://127.0.0.1:8790/dev/provost.js"></script>
 
 - `window feedback` appends a note to a Source scoped to this Product and line. The first note opens the walkthrough. The session and walkthrough UUID select the Source. A repeated note UUID returns the saved receipt. The frame cannot choose a Source ID, read other Sources or apply an arbitrary proposal.
-- The default `collect` saves only. With `analyze` or `build`, the same transaction queues a Sources job for that note’s byte range. Build can apply its own scoped proposal if new work cites the user’s request, the plan has no open questions and Product controls allow it. Normal scheduling handles the new work.
-- `window progress` resolves a walkthrough and note UUID within the current session. DEV readiness requires matching work and commit evidence.
+- The owner sets `change --product ID --thing ID --feedback collect|analyze|build`. New Products use `analyze`. Records without the field use `collect`. An older frame's mode can only reduce the Product's permissions.
+- With analysis enabled, the note and its Sources job commit together. A three-second quiet period groups nearby notes, up to fifteen seconds or 96,000 bytes. The default agent sees the batch, recent context and existing work. It can propose a replacement for the previous open proposal on this walkthrough. Only quotations from the current batch's owner text can support automatic work. The kernel rechecks permissions and work controls before applying.
+- `window progress` returns the current feedback permission. With a walkthrough and note UUID it returns progress for that batch in the current session. DEV readiness requires matching work and commit evidence.
 - `window open` (his, by cookie only) answers the DEV address with `#provost=<one-time code>`: 64 hex
   characters, kept as a hash in `own/`, good once, for 60 seconds, for that Product, line and DEV origin.
 - Three public addresses: `GET /dev/provost.js` (the script, readable by another site's page), `GET /window`

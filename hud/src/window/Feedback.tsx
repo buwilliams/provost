@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { Pointed, WindowSession } from "../api";
+import type { FeedbackPolicy, Pointed, WindowSession } from "../api";
 import { FEEDBACK_KEY, type Door } from "./door";
 import { sourceHref } from "../parts/sourceData";
 import { productTab, withLine } from "../router";
 
-const modes = {
+const notice = {
   collect: "Save only",
-  analyze: "Propose changes · uses credits",
-  build: "Start clear requests · uses credits",
+  analyze: "AI review · uses credits",
+  build: "Auto-build · uses credits",
 };
-type Mode = keyof typeof modes;
+
 interface Progress {
   state: string;
   message: string;
@@ -19,7 +19,7 @@ interface Progress {
 }
 
 interface Note {
-  mode?: Mode;
+  mode?: FeedbackPolicy; // Only for unsent notes from older frames.
   progress?: Progress;
   tried?: boolean;
   reconnecting?: boolean;
@@ -40,7 +40,6 @@ interface Note {
 }
 
 interface Walk {
-  mode?: Mode;
   walk: string;
   notes: Note[];
   draft: string;
@@ -70,6 +69,18 @@ function resume(session: WindowSession): Walk {
 // Save in order, independently of the composer. Replaying an interrupted POST
 // on a new document uses the same observation UUID, even if the reply was lost.
 export function useFeedback(session: WindowSession, door: Door) {
+  const [policy, setPolicy] = useState<FeedbackPolicy>();
+  useEffect(() => {
+    let live = true;
+    function read() {
+      if (document.hidden) return;
+      void door.read<{ feedback: FeedbackPolicy }>("window/progress", { product: session.product, line: session.line })
+        .then(result => { if (live) setPolicy(result.feedback); }, () => { if (live) setPolicy(undefined); });
+    }
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => { live = false; document.removeEventListener("visibilitychange", read); };
+  }, [session, door]);
   const [walk, set] = useState(() => resume(session));
   const [temporary, warn] = useState(false);
   const current = useRef(walk);
@@ -90,7 +101,7 @@ export function useFeedback(session: WindowSession, door: Door) {
     }
     const { note, text, context } = pending;
     void door.change<NonNullable<Note["saved"]>>("window/feedback", {
-      product: session.product, line: session.line, walk: walk.walk, note, text, context, mode: pending.mode ?? "collect",
+      product: session.product, line: session.line, walk: walk.walk, note, text, context, ...(pending.mode ? { mode: pending.mode } : {}),
     }).then(saved => finish({ saved }), e => finish({ error: e instanceof Error ? e.message : "Could not save." }));
     return () => { live = false; };
   }, [pending, door, session, walk.walk]);
@@ -111,7 +122,7 @@ export function useFeedback(session: WindowSession, door: Door) {
     let live = true, cursor = 0;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
-      const active = current.current.notes.filter(n => n.saved?.job && !n.tried &&
+      const active = current.current.notes.filter((n, i, notes) => n.saved?.job && n.saved.job !== notes[i+1]?.saved?.job && !n.tried &&
         (followed.current.has(n.note) || !["complete", "dismissed", "stopped", "failed", "ready"].includes(n.progress?.state ?? "")));
       if (!active.length) return;
       const batch = Array.from({ length: Math.min(4, active.length) }, () => active[cursor++ % active.length]!);
@@ -137,12 +148,11 @@ export function useFeedback(session: WindowSession, door: Door) {
     return () => { live = false; clearTimeout(timer); };
   }, [jobs, door, session, walk.walk, refresh]);
   return {
-    ...walk, pending, temporary, mode: walk.mode ?? "collect",
+    ...walk, pending, temporary, policy,
     follow: (n: Note) => followed.current.add(n.note),
-    choose: (mode: Mode) => update({ ...current.current, mode }),
     tried: (note: Note) => update({ ...current.current, notes: current.current.notes.map(n => n === note ? { ...n, tried: true } : n) }),
     draftText: (draft: string) => update({ ...current.current, draft }),
-    add: (text: string, context: Note["context"]) => update({ ...current.current, draft: "", notes: [...current.current.notes, { note: crypto.randomUUID(), text, context, mode: current.current.mode ?? "collect" }] }),
+    add: (text: string, context: Note["context"]) => update({ ...current.current, draft: "", notes: [...current.current.notes, { note: crypto.randomUUID(), text, context }] }),
     retry: () => update({ ...current.current, notes: current.current.notes.map(n => n === pending ? { ...n, error: undefined } : n) }),
     start: () => { followed.current.clear(); update(fresh()); },
   };
@@ -193,15 +203,18 @@ export function Feedback({ book, screen, session, pointed, pointing, build, poin
   }
   function status(n: Note) {
     if (!n.saved?.job) return null;
-    if (n.reconnecting) return <div class="fb-progress">#{n.saved.number} · Saved · Reconnecting…</div>;
+    const job = n.saved.job;
+    const first = notes.find(row => row.saved?.job === job)?.saved?.number;
+    const label = first && first < n.saved.number ? "Notes " + first + "–" + n.saved.number : "Note " + n.saved.number;
+    if (n.reconnecting) return <div class="fb-progress">{label} · Saved · Reconnecting…</div>;
     const p = n.progress;
     const labels: Record<string,string> = {
-      checking: "Checking DEV…", queued: "Queued", reading: "Reading…", organizing: "Analyzing…", ready: "Proposal ready",
+      checking: "Checking DEV…", queued: "Gathering notes…", reading: "Reading…", organizing: "Analyzing…", ready: "Proposal ready",
       failed: "Analysis stopped", dismissed: "Dismissed", complete: "Analyzed", building: "Work queued or underway",
       stopped: "Work set aside", paused: "Work paused", waiting_dev: "Done · awaiting DEV confirmation", on_dev: "Ready on DEV",
     };
     return <div class="fb-progress">
-      <span>#{n.saved.number} · {labels[p?.state ?? "queued"]} </span>
+      <span>{label} · {labels[p?.state ?? "queued"]} </span>
       {p?.href && <a href={p.href}>{p.name} ↗</a>}
       {p?.state === "on_dev" && !n.tried && <button disabled={!!pending || book.temporary} title="Reload this page to try the change"
         onClick={() => { book.tried(n); reload(); }}>Try it ↻</button>}
@@ -211,7 +224,7 @@ export function Feedback({ book, screen, session, pointed, pointing, build, poin
     </div>;
   }
   const latest = notes.at(-1);
-  const ready = notes.find(n => n.progress?.state === "on_dev" && !n.tried);
+  const ready = notes.find((n,i) => n.progress?.state === "on_dev" && !n.tried && n.saved?.job !== notes[i+1]?.saved?.job);
   const featured = ready ?? (latest?.saved?.job && !latest.tried ? latest : undefined);
   return (
     <section class="feedback" aria-label="Walkthrough">
@@ -219,7 +232,8 @@ export function Feedback({ book, screen, session, pointed, pointing, build, poin
         <button class="fb-count" aria-expanded={history} onClick={() => { inspect(false); show(!history); }}>
           {count} {count === 1 ? "note" : "notes"} {history ? "▴" : "▾"}
         </button>
-        <span role="status">{pending ? pending.error ? "Unsaved" : "Saving…" : count ? "✓ Saved to Sources" : "Saves to Product Sources"}</span>
+        <a class="fb-policy" title="Feedback settings for this Product" href={withLine("/p/" + encodeURIComponent(session.product) + "/configure?tab=stands#feedback", { v: session.line })}>{book.policy ? notice[book.policy] : "Feedback settings"} ↗</a>
+        <span role="status">{pending ? pending.error ? "Unsaved" : "Saving…" : count ? "✓ Saved to Sources" : "Saves to Sources"}</span>
       </div>
       {!history && featured && <div aria-live="polite">{status(featured)}</div>}
       {history && <div class="fb-history">
@@ -229,10 +243,10 @@ export function Feedback({ book, screen, session, pointed, pointing, build, poin
           <button disabled={!!pending} onClick={review} title="Prepare a request in Agent mode">Review with Agent</button>
           <button disabled={!!pending || !!draft} onClick={() => { book.start(); show(false); clear(); }}>New walkthrough</button>
         </div>}
-        {notes.slice().reverse().map(n => <article key={n.note}>
+        {notes.slice().reverse().map((n, i, entries) => <article key={n.note}>
           <small>{n.saved ? <a href={sourceHref(product, n.saved.id, "Note " + n.saved.number)}>Note {n.saved.number} ↗</a> : n.error ? "Unsaved" : "Queued"} · {n.context.label || n.context.title || n.context.page}</small>
           <p>{n.text}</p>
-          {status(n)}
+          {entries[i-1]?.saved?.job !== n.saved?.job && status(n)}
           <button onClick={() => discuss(["Let’s discuss this feedback.", n.saved && n.saved.id + " · Note " + n.saved.number, n.context.page, n.context.label, n.text].filter(Boolean).join("\n"))}>Discuss with Agent →</button>
         </article>)}
       </div>}
@@ -262,13 +276,6 @@ export function Feedback({ book, screen, session, pointed, pointing, build, poin
         {!!screen?.features.length && <p>{screen.features.join(", ")}</p>}
         <small>Includes the time. Product agents can read saved notes.</small>
       </div>}
-      <div class="fb-line fb-modes">
-        <div role="group" aria-label="After saving">
-          {(Object.keys(modes) as Mode[]).map(mode => <button key={mode} title={modes[mode]}
-            aria-pressed={mode === book.mode} onClick={() => book.choose(mode)}>{mode}</button>)}
-        </div>
-        <span>{modes[book.mode]}</span>
-      </div>
       <div class="fb-write">
         <textarea aria-label="Leave feedback" ref={input} rows={2} maxLength={8000} value={draft} placeholder="What did you notice?"
           title="Enter saves. Shift + Enter adds a line."

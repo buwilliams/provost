@@ -90,6 +90,7 @@ beforeEach(() => {
       return productPlace();
     },
     "GET /api/changed": () => screenChanges(),
+    "GET /api/window/progress": () => ({ feedback: "analyze" }),
     "GET /api/conversation": () => conversation(),
     "GET /api/since": () => ({ product: "lantern", change: 142, gap: false, changes: [] }),
   };
@@ -140,7 +141,7 @@ describe("the window on DEV: its session", () => {
       expect([call.path, call.bearer, call.credentials]).toEqual([call.path, "Bearer tok-made-up-1", "omit"]);
       expect(call.query.product).toBe("lantern");
     }
-    expect(new Set(api.map((call) => call.path))).toEqual(new Set(["/api/place", "/api/changed", "/api/conversation"]));
+    expect(new Set(api.map((call) => call.path))).toEqual(new Set(["/api/place", "/api/changed", "/api/conversation", "/api/window/progress"]));
   });
 
   it("on a later page, with no code, uses the token it holds and trades nothing", async () => {
@@ -480,7 +481,7 @@ describe("Feedback", () => {
     expect(enter(box)).toBe(true);
     await until("composer clear", () => box.value === "");
   }
-  it("binds mode to each new note and offers a reload only on confirmed DEV delivery", async () => {
+  it("uses Product permissions automatically and offers a reload only on confirmed DEV delivery", async () => {
     const box = await begin();
     let count = 0;
     handlers["POST /api/window/feedback"] = () => ({ id: "SRC-a", number: ++count, job: count > 1 ? "JOB-" + count : undefined });
@@ -488,27 +489,37 @@ describe("Feedback", () => {
       { state: "ready", message: "Propose a change", plan: "PLN-review" } :
       { state: "on_dev", name: "History", href: "/p/lantern/f/FEA-3" };
     await save(box, "For later.");
-    const modes = root.querySelectorAll<HTMLButtonElement>(".fb-modes button");
-    expect(modes[0]!.getAttribute("aria-pressed")).toBe("true");
-    modes[1]!.click();
+    expect(root.querySelector(".fb-modes")).toBeNull();
+    expect(root.querySelector(".fb-policy")?.textContent).toContain("uses credits");
     await save(box, "Suggest a change.");
     await until("review", () => !!root.querySelector('.fb-progress a[href*="PLN-review"]'));
     expect(root.querySelector(".fb-progress button")).toBeNull();
-    modes[2]!.click();
     await save(box, "Add history.");
     await until("ready", () => !!root.querySelector(".fb-progress button"));
-    expect(asked("/api/window/feedback").map(c => c.body!.mode)).toEqual(["collect","analyze","build"]);
-    expect(asked("/api/window/progress")).toHaveLength(2);
+    expect(asked("/api/window/feedback").every(c => !("mode" in c.body!))).toBe(true);
+    expect(asked("/api/window/progress").filter(c => c.query.note)).toHaveLength(2);
     expect(toldOf("reload")).toHaveLength(0);
     root.querySelector<HTMLButtonElement>(".fb-progress button")!.click();
     expect(toldOf("reload")).toHaveLength(1);
+  });
+
+  it("shows a single response with the range of notes the agent considered", async () => {
+    const box = await begin();
+    let count = 0;
+    handlers["POST /api/window/feedback"] = () => ({ id: "SRC-a", number: ++count, job: "JOB-a" });
+    handlers["GET /api/window/progress"] = () => ({ state: "ready", plan: "PLN-group", message: "One suggestion." });
+    await save(box, "Add search.");
+    await save(box, "Include authors too.");
+    await until("grouped", () => root.textContent!.includes("Notes 1–2"));
+    root.querySelector<HTMLButtonElement>(".fb-count")!.click();
+    await until("history", () => text(".fb-history article").length === 2);
+    expect(text(".fb-history .fb-progress")).toHaveLength(1);
   });
 
   it("checks DEV again on return before offering a previously ready change", async () => {
     const box = await begin();
     handlers["POST /api/window/feedback"] = () => ({ id: "SRC-a", number: 1, job: "JOB-a" });
     handlers["GET /api/window/progress"] = () => ({ state: "on_dev", name: "History" });
-    root.querySelectorAll<HTMLButtonElement>(".fb-modes button")[2]!.click();
     await save(box, "Add history.");
     await until("ready", () => !!root.querySelector(".fb-progress button"));
     render(null, root);
@@ -571,14 +582,12 @@ describe("Feedback", () => {
     const box = await begin();
     await save(box, "First");
     await until("retry", () => !!root.querySelector("[role=alert] button"));
-    root.querySelectorAll<HTMLButtonElement>(".fb-modes button")[2]!.click();
-    await until("Build selected", () => root.querySelector(".fb-modes button:last-child")?.getAttribute("aria-pressed") === "true");
     await save(box, "Second");
     root.querySelector<HTMLButtonElement>("[role=alert] button")!.click();
     await until("both saved", () => count === 3 && root.textContent!.includes("Saved to Sources"));
     const attempts = asked("/api/window/feedback").map(c => c.body!);
     expect(attempts[0]).toEqual(attempts[1]);
-    expect(attempts.map(body => body.mode)).toEqual(["collect", "collect", "build"]);
+    expect(attempts.every(body => !("mode" in body))).toBe(true);
     expect(attempts[2]!.text).toBe("Second");
   });
 });

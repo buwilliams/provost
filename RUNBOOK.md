@@ -119,7 +119,7 @@ No framework package, API key or element annotations are required. Use the Provo
 
 Choose **Show on DEV** in Provost. The Overlay opens in **Feedback**. Type a comment or question and press **Enter** to save. **Shift+Enter** inserts a line. Use **Point** to select an element without clicking through to its normal action. Escape cancels pointing. The button at the right of the page name moves the panel to the other side. **Fold** keeps it out of the way.
 
-![An Analyze proposal in the Overlay on a sample reading app](docs/readme/overlay-feedback.png)
+![One proposal for two notes in the Overlay on a sample reading app](docs/readme/overlay-feedback.png)
 
 - Select the page or element name to see what accompanies your note. Feedback records the time, Product, line, page path and title, known DEV commit, work IDs on the page and any selected element’s label or visible text and selector. It drops the URL query and fragment. Keep private information out of titles, paths, labels and notes. Use sample data for demos.
 - Optionally add `data-provost="FEA-9"` or `data-provost="TSK-3"` to connect elements to work, and `data-provost-label="Share book"` for a readable label. Mark a sensitive region with `data-provost-private` to omit its selection details. The script skips form values and editable text. It takes no screenshots or audio.
@@ -127,17 +127,16 @@ Choose **Show on DEV** in Provost. The Overlay opens in **Feedback**. Type a com
 - Open the note count to revisit a note, follow its link into **Sources**, or start a **New walkthrough**. Notes accumulate in one Product Source. Provost continues in another Source when a variation branches from this line or the text approaches 2 MiB. Earlier notes stay available.
 - **Discuss with Agent** prepares a message about one note. **Review with Agent** prepares a request to read the walkthrough, answer questions and suggest changes to Outcomes, Features and Tasks. Edit the draft and press Enter to send. Switch back to **Feedback** to keep going. **Agent** retains the existing conversation, comparison, Seen and Vetted controls.
 
-### Choose what happens after each note
+### Set feedback permissions for a Product
 
-Each walkthrough starts in **Collect**. Switching affects future submissions only. A retry keeps the original mode. Each **Analyze** or **Build** note queues a separate turn with the default Sources agent and can use credits. The agent receives that note, its page context and current Product information. For a correction, include enough detail to understand it on its own.
+Point and type. Each note saves immediately. The small link beside the note count shows what happens next and opens **Settings → Standing instructions → Overlay feedback**. In the terminal, open **Standing instructions → Your standard, its DEV, secrets**.
 
-| Mode | What happens |
-| --- | --- |
-| **Collect** | Save without starting a turn. Agents on the Product line can read the Source immediately. |
-| **Analyze** | Look for an answer or **Review** link under the note. You decide whether to apply a proposal. |
-| **Build** | Let Provost add clearly requested work to this Product line and wake its normal coordinator. Implementation can use additional credits. Unresolved questions, missing request quotations, paused work or a stale proposal leave the decision with you. |
+- **Analyze feedback automatically** is on for new Products. Existing Products start with analysis off. When off, notes stay in Sources for manual review and automatic implementation is disabled.
+- **Implement clear requests automatically** starts off. Enable it to let Provost create work on the current line and wake the normal coordinator. Pauses, limits and holds still apply. Unresolved questions, missing quotations or stale plans leave the decision with you.
 
-For example, in Calculator, use **Analyze** to ask “What would help me reuse a previous result?” Use **Build** to request “Add a history list so I can click a previous result to reuse it.” Build uses the normal work and deployment settings. It does not resume a paused Product or publish a release. Check **Uploads** if analysis stops. Retrying a failed turn there produces a review only.
+Analysis uses the default Sources agent and can use credits. Implementation can use additional credits. Provost waits three seconds for follow-up notes and groups up to fifteen seconds of continuous input into one analysis. Later turns get recent walkthrough context and can revise the previous open proposal. Separate walkthroughs stay separate. Enabling analysis leaves earlier save-only notes alone. Turning it off prevents queued analysis from starting. It does not cancel a turn or work already underway.
+
+For example, in Calculator, say “Add a history list.” Follow up with “Actually, put it on the left and let me click a result to reuse it.” Keep using the app. Look under your notes for an answer, a **Review** link or a link to the work. Check **Uploads** if analysis stops. Retrying a failed turn there produces a review only.
 
 Open the note count to follow earlier work. **Try it** appears when completed work has matching commits confirmed on DEV. It reloads your current page when you click it, so finish any unsaved form edits first. Without commit information the Overlay can show completed work while DEV remains unconfirmed. Closing the Overlay or starting another walkthrough leaves queued work in place.
 

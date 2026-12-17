@@ -244,10 +244,10 @@ describe("Configure", () => {
   });
 
   it("shows standing and lifted instructions, the standard, DEV and secrets", async () => {
-    await keepsTheRule(configurePage, configure(), "/p/lantern/configure?tab=stands", "configure", ["stands", "lifted", "ones"], false);
-    expect(titles(root)).toEqual(["Active", "Lifted", "The standard, DEV and secrets"]);
+    await keepsTheRule(configurePage, configure(), "/p/lantern/configure?tab=stands", "configure", ["stands", "lifted", "feedback", "ones"], false);
+    expect(titles(root)).toEqual(["Active", "Lifted", "Overlay feedback", "The standard, DEV and secrets"]);
     window.localStorage.clear();
-    await keepsTheRule(configurePage, configure({ lifted: [] }), "/p/lantern/configure?tab=stands", "configure", ["stands", "ones"], false);
+    await keepsTheRule(configurePage, configure({ lifted: [] }), "/p/lantern/configure?tab=stands", "configure", ["stands", "feedback", "ones"], false);
   });
 
   it("Documents is one Section, open, that lists the documents once it is drawn", async () => {

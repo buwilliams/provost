@@ -48,6 +48,8 @@ pub struct ChangeMore {
     #[serde(default)]
     pub billing: Option<String>,
     #[serde(default)]
+    pub feedback: Option<String>,
+    #[serde(default)]
     pub agent_model: Option<String>,
     #[serde(default)]
     pub agent_command: Option<String>,
@@ -436,7 +438,7 @@ pub fn change(draft: &mut Draft, input: ChangeInput, more: ChangeMore) -> Result
     let clear = &more.clear;
     let before = draft.changes();
     let product = the_product(draft)?;
-    let no_product_fields = [("billing", more.billing.is_some()), ("main_branch", more.main_branch.is_some()), ("loop_label", more.loop_label.is_some()), ("speed_kinds", more.speed_kinds.is_some()), ("agent", more.agent.is_some()), ("agent_command", more.agent_command.is_some()), ("agent_model", more.agent_model.is_some())];
+    let no_product_fields = [("feedback", more.feedback.is_some()), ("billing", more.billing.is_some()), ("main_branch", more.main_branch.is_some()), ("loop_label", more.loop_label.is_some()), ("speed_kinds", more.speed_kinds.is_some()), ("agent", more.agent.is_some()), ("agent_command", more.agent_command.is_some()), ("agent_model", more.agent_model.is_some())];
     let no_release_fields = [("starts", input.starts.is_some()), ("due", input.due.is_some()), ("cap_cents", input.cap_cents.is_some()), ("met_with", input.met_with.is_some())];
     // A Product has a budget of its own; the dates and the figures it was met with are a Release's.
     let not_a_products = [("starts", input.starts.is_some()), ("due", input.due.is_some()), ("met_with", input.met_with.is_some())];
@@ -449,6 +451,15 @@ pub fn change(draft: &mut Draft, input: ChangeInput, more: ChangeMore) -> Result
         if draft.by_agent && (agent_named || more.billing.is_some()) {
             // Which tool does the work, and by which command, is not an agent's to say (as the main branch is not).
             return Err(Refusal::not_allowed("the coding agent a Product's sessions run on, and its command, are his to set, on the HUD or the TUI, never with a token"));
+        }
+        if let Some(value) = more.feedback {
+            if draft.by_agent {
+                return Err(Refusal::not_allowed("Only the owner can set feedback permissions."));
+            }
+            let feedback: provost_model::FeedbackPolicy = serde_json::from_value(json!(value))
+                .map_err(|_| Refusal::invalid("feedback", "Choose collect, analyze or build."))?;
+            draft.changed(at.0, &at.1, "feedback", Some(word(&product.feedback)), Some(word(&feedback)));
+            product.feedback = feedback;
         }
         if let Some(value) = more.billing {
             let billing = crate::tools::billing(&value)?;

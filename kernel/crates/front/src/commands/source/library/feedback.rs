@@ -2,12 +2,13 @@
 //! and cannot browse other sessions or run arbitrary commands.
 use super::*;
 use crate::list::PRODUCT;
+use provost_model::FeedbackPolicy;
 
 inventory::submit! {
     CommandSpec {
         name: "window feedback", who: Who::Owner, kind: CommandKind::Changes, built: true,
         fields: &[PRODUCT, LINE, req("walk", Text, "walkthrough UUID"), req("note", Text, "observation UUID"),
-            opt("mode", Text, "collect (default), analyze or build"), req("text", Text, "your words"), req("context", Json, "page and optional selection")],
+            opt("mode", Text, "legacy limit, cannot increase Product permissions"), req("text", Text, "your words"), req("context", Json, "page and optional selection")],
         about: "Save a DEV observation in the current Overlay session's Product Sources.",
         run,
     }
@@ -31,14 +32,20 @@ struct Cursor {
     id: String,
     count: u64,
     fork: u64,
+    #[serde(default)]
+    job: Option<String>,
 }
 
 inventory::submit! {
     CommandSpec {
         name: "window progress", who: Who::Owner, kind: CommandKind::Reads, built: true,
-        fields: &[PRODUCT, LINE, req("walk", Text, "walkthrough UUID"), req("note", Text, "observation UUID")],
+        fields: &[PRODUCT, LINE, opt("walk", Text, "walkthrough UUID"), opt("note", Text, "observation UUID")],
         about: "Follow one observation in this Overlay session.",
         run: |front, call| {
+            if let Caller::Window {product,..} = &call.caller
+                && call.text("walk").is_none() && call.text("note").is_none() {
+                return front.read(product, |store| Ok(json!({"feedback": policy(store)?})));
+            }
             let (_, receipt) = keys(call)?;
             let answer: Value = get(front, &receipt)?;
             jobs::progress(front, call, answer["job"].as_str().ok_or_else(||Refusal::not_found("Feedback job"))?)
@@ -46,14 +53,23 @@ inventory::submit! {
     }
 }
 
+fn policy(store: &provost_store::ProductStore) -> Result<FeedbackPolicy, Refusal> {
+    Ok(store
+        .record()
+        .copy()
+        .product_wide::<provost_model::Product>(kind::PRODUCT)?
+        .first()
+        .ok_or_else(|| Refusal::not_found("Product"))?
+        .value
+        .feedback)
+}
+
 fn keys(call: &Call) -> Result<(String, String), Refusal> {
     let Caller::Window { session, .. } = &call.caller else {
         return Err(Refusal::not_allowed("Use Feedback in the Overlay on DEV."));
     };
-    let uuid = |field| {
-        uuid::Uuid::parse_str(required(call, field)?)
-            .map_err(|_| Refusal::invalid(field, "Expected a UUID."))
-    };
+    let uuid =
+        |field| uuid::Uuid::parse_str(required(call, field)?).map_err(|_| Refusal::invalid(field, "Expected a UUID."));
     let key = format!("feedback:{session}:{}", uuid("walk")?);
     let receipt = format!("{key}:{}", uuid("note")?);
     Ok((key, receipt))
@@ -61,19 +77,14 @@ fn keys(call: &Call) -> Result<(String, String), Refusal> {
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     let (key, receipt) = keys(call)?;
-    let Caller::Window { product, line, .. } = &call.caller else {
-        unreachable!()
-    };
+    let Caller::Window { product, line, .. } = &call.caller else { unreachable!() };
     let _guard = crate::path::lock(&front.sourcing);
     if let Some(answer) = front.own().source_entry(&receipt)? {
         return serde_json::from_str(&answer).map_err(Refusal::internal);
     }
-    let mode = call.text("mode").unwrap_or("collect");
-    if !matches!(mode, "collect" | "analyze" | "build") {
-        return Err(Refusal::invalid(
-            "mode",
-            "Choose Collect, Analyze or Build.",
-        ));
+    let limit_mode = call.text("mode");
+    if !matches!(limit_mode, None | Some("collect" | "analyze" | "build")) {
+        return Err(Refusal::invalid("mode", "Unknown feedback limit."));
     }
     let words = required(call, "text")?;
     if words.len() > 32768 {
@@ -96,26 +107,22 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         ("Observed", context.observed),
     ] {
         if let Some(value) = value.filter(|v| !v.trim().is_empty()) {
-            details.push(format!(
-                "{name}: {}",
-                limit(&value.replace(char::is_control, " "), 300)
-            ));
+            details.push(format!("{name}: {}", limit(&value.replace(char::is_control, " "), 300)));
         }
     }
     let prior = front.own().source_entry(&key)?;
-    let cursor: Option<Cursor> = prior
-        .map(|s| serde_json::from_str(&s))
-        .transpose()
-        .map_err(Refusal::internal)?;
+    let cursor: Option<Cursor> = prior.map(|s| serde_json::from_str(&s)).transpose().map_err(Refusal::internal)?;
     let dir = folder(front);
     fs::create_dir_all(&dir).map_err(Refusal::internal)?;
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).map_err(Refusal::internal)?;
     let answer = front.read(product, |store| {
+        let mode = match (policy(store)?, limit_mode) {
+            (_, Some("collect")) => FeedbackPolicy::Collect,
+            (FeedbackPolicy::Build, Some("analyze")) => FeedbackPolicy::Analyze,
+            (mode, _) => mode,
+        };
         // Keep inherited originals frozen when a variation branches during a review.
-        let lines = store
-            .record()
-            .copy()
-            .product_wide::<provost_model::Line>(kind::LINE)?;
+        let lines = store.record().copy().product_wide::<provost_model::Line>(kind::LINE)?;
         let fork = lines
             .iter()
             .filter_map(|l| l.value.made_from.as_ref())
@@ -123,26 +130,14 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             .map(|f| f.change)
             .max()
             .unwrap_or(0);
-        let mut cursor = cursor.unwrap_or(Cursor {
-            id: uid("SRC"),
-            count: 0,
-            fork,
-        });
+        let mut cursor = cursor.unwrap_or(Cursor { id: uid("SRC"), count: 0, job: None, fork });
         let time = chrono::DateTime::from_timestamp_millis(call.now_ms)
             .unwrap_or_default()
             .format("%Y-%m-%d %H:%M UTC")
             .to_string();
-        let mut original = if cursor.count == 0 {
-            String::new()
-        } else {
-            reading(front, &cursor.id)?
-        };
+        let mut original = if cursor.count == 0 { String::new() } else { reading(front, &cursor.id)? };
         if cursor.fork != fork || original.len() + words.len() + 4096 > CHUNK {
-            cursor = Cursor {
-                id: uid("SRC"),
-                count: 0,
-                fork,
-            };
+            cursor = Cursor { id: uid("SRC"), count: 0, job: None, fork };
             original.clear();
         }
         let mut row = if cursor.count == 0 {
@@ -161,11 +156,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 url: None,
                 href: format!("/api/source/file?id={}", cursor.id),
                 links: vec![],
-                scope: Some(Scope {
-                    product: product.clone(),
-                    line: *line,
-                    thing: None,
-                }),
+                scope: Some(Scope { product: product.clone(), line: *line, thing: None }),
                 text: None,
             }
         } else {
@@ -173,13 +164,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         };
         let start = original.len();
         cursor.count += 1;
-        original.push_str(&format!(
-            "\nNote {} · {}\n{}\n\n{}\n",
-            cursor.count,
-            time,
-            details.join("\n"),
-            words
-        ));
+        original.push_str(&format!("\nNote {} · {}\n{}\n\n{}\n", cursor.count, time, details.join("\n"), words));
         let file = dir.join(&cursor.id);
         let mut out = OpenOptions::new()
             .create_new(cursor.count == 1)
@@ -194,21 +179,13 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         row.size = original.len() as u64;
         let mut answer = json!({"id":row.id,"number":cursor.count});
         let mut writes = Vec::new();
-        if mode != "collect" {
+        let previous = cursor.job.take();
+        if mode != FeedbackPolicy::Collect {
             let end = original.len() - 1;
-            let excerpt = jobs::Observation {
-                start,
-                words: end - words.len(),
-                end,
-                build: mode == "build",
-            };
-            answer["job"] = json!(jobs::queue_note(
-                call,
-                &row,
-                cursor.count,
-                excerpt,
-                &mut writes
-            )?);
+            let observation = jobs::Observation::new(start, end - words.len(), end, mode == FeedbackPolicy::Build);
+            let job = jobs::queue_note(front, call, &row, cursor.count, previous, observation, &mut writes)?;
+            answer["job"] = json!(job);
+            cursor.job = Some(job);
         }
         save(&mut writes, &row.id, "source", &row)?;
         save(&mut writes, &format!("text:{}", row.id), "text", &original)?;
@@ -237,8 +214,6 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     if answer.get("job").is_some() {
         front.wake_sources();
     }
-    front.events().send(crate::events::Event::Record {
-        product: product.clone(),
-    });
+    front.events().send(crate::events::Event::Record { product: product.clone() });
     Ok(answer)
 }

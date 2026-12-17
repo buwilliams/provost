@@ -29,7 +29,7 @@ pub fn product(id: &str, name: &str) -> Product {
         speed_kinds: None,
         cap_cents: None,
         agent: None,
-        billing: Default::default(), agent_model: None, agent_command: None,
+        feedback: Default::default(), billing: Default::default(), agent_model: None, agent_command: None,
     }
 }
 

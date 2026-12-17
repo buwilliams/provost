@@ -199,6 +199,9 @@ fn apply_plan(front: &Front, call: &Call, p: &mut Plan, automatic: bool) -> Resu
         let result = front.change(&change, |draft| {
             if automatic {
                 let seen = crate::frame::Seen::now(front, draft.store(), draft.line)?;
+                if seen.rows.product.feedback != provost_model::FeedbackPolicy::Build {
+                    return Err(Refusal::not_allowed("Automatic implementation is off."));
+                }
                 jobs::check_controls(&seen, true)?;
             }
             let cat = organize::catalog(draft.store(), draft.line, p.focus.as_deref())?;

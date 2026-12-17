@@ -133,8 +133,24 @@ pub struct ThingRef {
     pub id: Id,
 }
 
+/// Older Product records never authorized paid feedback turns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FeedbackPolicy {
+    #[default]
+    Collect,
+    Analyze,
+    Build,
+}
+
+impl FeedbackPolicy {
+    fn saves_only(&self) -> bool { *self == Self::Collect }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Product {
+    #[serde(default, skip_serializing_if = "FeedbackPolicy::saves_only")]
+    pub feedback: FeedbackPolicy,
     #[serde(default, skip_serializing_if = "Billing::is_metered")]
     pub billing: Billing,
     /// A slug, such as "lantern".

@@ -1913,7 +1913,7 @@ function windowFeedback(body, session) {
     row.notes.set(body.note, row.notes.size + 1);
     row.text += "Note " + row.notes.size + " · " + body.context.page + "\n" + body.text + "\n";
   }
-  return { id: row.id, number: row.notes.get(body.note), job: body.mode && body.mode !== "collect" ? body.note : undefined };
+  return { id: row.id, number: row.notes.get(body.note), job: (productOf(session.product).product.feedback ?? "collect") !== "collect" ? body.note : undefined };
 }
 const sources = (query) => query.has("jobs") ? { jobs: [] } : ({
   sources: [...feedback.values()].filter(row => (!query.has("product") || row.scope.product === query.get("product")) &&
@@ -2003,6 +2003,12 @@ function changeThing(body) {
   if (body.record !== undefined) return ruleRecord(p, body);
   notReadOnly(p);
   const own_ = body.thing === p.product.id;
+  if (own_ && body.feedback !== undefined) {
+    const from = p.product.feedback ?? "collect";
+    p.product.feedback = body.feedback;
+    const change = wrote(p, "change", [{ kind:"product", id: body.thing, name:p.product.name }], [{ kind:"product", id:body.thing, field:"feedback", from, to:body.feedback }]);
+    return { kind:"product", id:body.thing, thing:p.product, change };
+  }
   if (own_ && body.remote !== undefined) return attachRemote(p, body);
   if (own_ && (body.agent_profile !== undefined || body.billing !== undefined || body.agent !== undefined || body.agent_command !== undefined || (body.clear ?? []).some((field) => field === "agent" || field === "agent_command"))) return setAgent(p, body);
   // A Feature the agents parked is set building again by him: the line then owes it, and Provost starts a session.
@@ -2294,6 +2300,7 @@ function make(body) {
   p.history[0].at_ms = own.now_ms;
   const held = remote !== null && remote.includes("held") && body.take_over !== true;
   const restored = remote !== null && remote.includes("held");
+  if (!restored) p.product.feedback = "analyze";
   const profile = body.agent_profile ?? (body.agent || body.agent_command || body.agent_model ? null : defaultProfile);
   if (!restored && profile) Object.assign(p.product, profileSettings(profileOf(profile).command));
   p.record = held
@@ -2903,6 +2910,7 @@ async function handle(req, res) {
       const session = windowCaller(req);
       if (session) windowMay(session, req, path.slice(5), url.searchParams.get("product"), url.searchParams.get("line"));
       if (session && path === "/api/window/progress") {
+        if (!url.searchParams.has("note")) return sendJson(res, 200, { feedback: productOf(session.product).product.feedback ?? "collect" });
         const row = feedback.get(session.walkKey + "/" + url.searchParams.get("walk"));
         if (!row?.notes.has(url.searchParams.get("note"))) throw new Refusal(404, "not_found", "Unknown note.");
         return sendJson(res, 200, { state: "failed", message: "Note saved. The HUD fixture has no Agent." });

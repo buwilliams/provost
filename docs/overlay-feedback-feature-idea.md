@@ -1,6 +1,6 @@
 # Feedback in the Provost Overlay
 
-*Feature proposal.* [The first version](../RUNBOOK.md#leave-feedback-on-dev) includes continuous text feedback, page and element context, linked Sources and review on request. The [current walkthrough](../RUNBOOK.md#choose-what-happens-after-each-note) also supports opt-in Analyze and Build for individual notes, with Try it on confirmed DEV delivery. Build works on the selected line. Automatic branching, richer recording, page operation and replay remain proposals.
+*Feature proposal.* The [current walkthrough](../RUNBOOK.md#leave-feedback-on-dev) includes continuous text feedback, page and element context, linked Sources, grouped analysis and **Try it** on confirmed DEV delivery. The owner [chooses automation once per Product](../RUNBOOK.md#set-feedback-permissions-for-a-product). Automatic branching, richer recording, page operation and replay remain proposals.
 
 Open **Show on DEV** and use the application. Point at something, ask a question, or think aloud. Keep going. Provost remembers what you said and what you were looking at. Agents can start making sense of it while you're still using the product.
 
@@ -63,7 +63,7 @@ With live organization enabled, an agent can read new observations immediately a
 
 Following [where judgment belongs](../design-process.md#where-judgment-belongs), Provost preserves the observations and their links. Agents judge how they fit together. They can answer questions, identify an unmet Outcome, propose Features or Tasks, refine acceptance criteria, or flag evidence worth reviewing. Several comments may describe one problem. Some need no action at all.
 
-Keep **Save only** available. Make it clear when analysis is running and may incur costs. Follow the existing [Sources approval model](sources-media.md) for proposed changes to a Product. Recording feedback grants no additional authority to change the Product, operate the page, or mark work as vetted.
+Let the owner disable automatic analysis in Product Settings. Make it clear when analysis is running and may incur costs. Follow the existing [Sources approval model](sources-media.md) for proposed changes to a Product. Recording feedback grants no additional authority to change the Product, operate the page, or mark work as vetted.
 
 ## Remember what led up to the comment
 

@@ -76,7 +76,7 @@ Provost keeps originals locally. Agents working on a Product can read the origin
 
 ### Leave feedback in your running app
 
-[Add one script tag on DEV](RUNBOOK.md#leave-feedback-on-dev) and choose **Show on DEV**. Point at a button or comment on the whole page. Press Enter and keep going. The Overlay saves each note in **Sources**. **Collect** saves only. Choose **Analyze** for an answer or proposal, or **Build** to let Provost start clear requests on the current line. Both use agent credits. Open the note count to review it with the Agent, or switch to **Agent** for the conversation and change review.
+[Add one script tag on DEV](RUNBOOK.md#leave-feedback-on-dev) and choose **Show on DEV**. Point at a button or comment on the whole page. Press Enter and keep going. The Overlay saves each note in **Sources**. New Products automatically group nearby notes for AI review, which can use credits. In **Settings → Standing instructions → Overlay feedback**, you can turn analysis off or allow clear requests to start work. Existing Products keep saving only until you enable analysis. Open the note count to review it with the Agent, or switch to **Agent** for the conversation and change review.
 
 ### Start directly from a brief or repository
 

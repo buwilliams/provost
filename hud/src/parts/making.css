@@ -67,3 +67,8 @@
 .overlay-setup summary{cursor:pointer;font-weight:600}
 .overlay-setup p{margin:6px 0}
 .overlay-setup code{display:inline-block;max-width:100%;user-select:all;overflow-wrap:anywhere;padding:6px 8px;background:var(--tint);border-radius:5px}
+.feedback-settings>div{flex:1 1 260px}
+.feedback-settings label{display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600}
+.feedback-settings label:has(:disabled){cursor:default;color:var(--mut)}
+.feedback-settings input{accent-color:var(--acc);margin:0}
+.feedback-settings p.fine{margin:4px 0 12px 21px;max-width:60ch}

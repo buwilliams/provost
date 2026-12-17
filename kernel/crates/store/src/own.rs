@@ -501,7 +501,7 @@ impl Own {
     /// Claim work in arrival order without loading completed jobs, instructions or proposals.
     pub fn next_source_job(&self) -> Result<Option<String>, StoreError> {
         Ok(self.db.query_row("SELECT value FROM source_library WHERE category='job'
-            AND json_extract(value,'$.state')='queued' ORDER BY rowid LIMIT 1", [], |r| r.get(0)).optional()?)
+            AND json_extract(value,'$.state')='queued' ORDER BY coalesce(json_extract(value,'$.observation.due_ms'),0),rowid LIMIT 1", [], |r| r.get(0)).optional()?)
     }
 
     pub fn source_count(&self) -> Result<usize, StoreError> {

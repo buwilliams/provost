@@ -914,6 +914,16 @@ impl Configure {
         if can {
             items.push(Item::new("Copy Overlay script tag").under("Include once in the shared DEV layout. Open the page from Provost to leave feedback.").act("address:tag"));
         }
+        let policy = cx.data.at("product").s("feedback");
+        let analysis = matches!(policy,"analyze"|"build");
+        let analyze = Item::new("Analyze feedback automatically").note(if analysis {"on"} else {"off"})
+            .under("Groups walkthrough notes for the Agent. Uses credits. Turning this off also stops automatic implementation.");
+        items.push(if can {analyze.act("feedback:analyze").off(self.busy)} else {analyze});
+        if analysis {
+            let build = Item::new("Implement clear requests automatically").note(if policy=="build" {"on"} else {"off"})
+                .under("Starts work on the current line. Can use additional credits.");
+            items.push(if can {build.act("feedback:build").off(self.busy)} else {build});
+        }
         Screen::menu("Standard, DEV, secrets", items).refused(self.said.as_ref())
     }
 
@@ -1236,6 +1246,15 @@ impl Page for Configure {
             "agent:billing" => {
                 let billing = if product.s("billing") == "subscription" { "metered" } else { "subscription" };
                 return self.run(vec![("change", json!({ "product": id, "thing": id, "billing": billing, "rev": product.at("rev") }))], Then::Nothing);
+            }
+            "feedback:analyze" | "feedback:build" => {
+                let previous = product.s("feedback");
+                let feedback = match (act, previous) {
+                    ("feedback:analyze","analyze"|"build") => "collect",
+                    ("feedback:build","analyze") => "build",
+                    _ => "analyze",
+                };
+                return self.run(vec![("change", json!({"product":id,"thing":id,"feedback":feedback,"rev":product.at("rev")}))], Then::Nothing);
             }
             "address:tag" => {
                 return vec![Effect::Copy(format!(r#"<script defer src="{}/dev/provost.js"></script>"#, cx.client.origin().trim_end_matches('/')))];

@@ -560,6 +560,24 @@ describe("Configure", () => {
     expect(again).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps automatic implementation separate from feedback analysis", async () => {
+    const calls = kernelOf({ "POST /api/change": () => OK });
+    const data = configure();
+    draw("stands", data);
+    const boxes = () => root.querySelectorAll<HTMLInputElement>(".feedback-settings input");
+    expect(boxes()[1]!.disabled).toBe(true);
+    boxes()[0]!.click();
+    await tick();
+    expect(sent(calls)).toEqual([["/api/change", {product:"lantern", thing:"lantern", rev:4, feedback:"analyze"}]]);
+    draw("stands", configure({ product: { ...data.product, feedback: "analyze" } }));
+    await tick();
+    expect(boxes()[0]!.checked).toBe(true);
+    expect(boxes()[1]!.checked).toBe(false);
+    boxes()[1]!.click();
+    await tick();
+    expect(sent(calls).at(-1)).toEqual(["/api/change", {product:"lantern", thing:"lantern", rev:4, feedback:"build"}]);
+  });
+
   it("provides a single DEV tag with the current Provost origin and no credentials", () => {
     draw("stands");
     expect(text(".overlay-setup code")).toEqual([`<script defer src="${window.location.origin}/dev/provost.js"></script>`]);

@@ -802,3 +802,19 @@ fn no_profiles_leaves_the_existing_agent_in_place_and_still_opens_management() {
     walk.open_item("Manage Agent profiles").sees("Add profile");
     assert_eq!(held(&world)["agent"]["name"], "claude");
 }
+
+#[test]
+fn the_owner_can_enable_feedback_work_and_return_to_save_only() {
+    let world = support::lantern();
+    let mut walk = world.walk();
+    walk.go("/p/lantern/configure?tab=stands");
+    walk.keys("9");
+    walk.sees("5 Analyze feedback automatically · on");
+    walk.sees("6 Implement clear requests automatically · off");
+    walk.keys("6");
+    assert_eq!(held(&world)["product"]["feedback"], "build");
+    walk.keys("5");
+    assert_eq!(held(&world)["product"]["feedback"], "collect");
+    walk.keys("5");
+    assert_eq!(held(&world)["product"]["feedback"], "analyze");
+}

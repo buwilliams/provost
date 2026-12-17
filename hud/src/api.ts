@@ -1520,7 +1520,10 @@ export interface MadeBelow {
 }
 
 /** POST /api/change. dev_address, dev_commit_at: only for the Product's own id. */
+export type FeedbackPolicy = "collect" | "analyze" | "build";
+
 export interface ChangeBody {
+  feedback?: FeedbackPolicy;
   product: string;
   thing: Id;
   name?: string;
@@ -1574,7 +1577,7 @@ export interface AgentChoice extends AgentShown {
 export interface Configure {
   frame: Frame;
   /** `agent`, `agent_command`: as he set them; null where he set none. */
-  product: { id: string; name: string; text: string | null; remote: string | null; main_branch: string; agent?: string | null; agent_command?: string | null; agent_model?: string | null; billing?: Billing; rev: number };
+  product: { id: string; name: string; text: string | null; remote: string | null; main_branch: string; agent?: string | null; agent_command?: string | null; agent_model?: string | null; billing?: Billing; feedback?: FeedbackPolicy; rev: number };
   /** The coding agent the next session starts on, and the ones he may choose, Provost's default first. Absent from an older kernel. */
   agent?: AgentConfigured;
   /** The saved command that matches this Product's settings, if any. Missing on older kernels. */

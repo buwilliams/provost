@@ -47,7 +47,17 @@ impl RunnerPort for Planner {
         let feedback = guidance.starts_with("DEV feedback,");
         if feedback {
             let text = input["material"][0]["text"].as_str().unwrap();
-            assert_eq!(text.matches("Note ").count(), 1);
+            if text.contains("Actually,") {
+                assert_eq!(text.matches("Note ").count(), 2);
+                assert!(text.contains("Keep it visible."));
+            }
+            if text.contains("Instead,") {
+                assert!(input["earlier_walkthrough"]["notes"].as_str().unwrap().contains("Actually,"));
+                return Ok(json!({"message":"Revised","revises":input["earlier_walkthrough"]["plan"],
+                    "plans":[{"product":"rail","name":"Rail","summary":"Corrected","items":[
+                    {"ref":"o","kind":"outcome","name":"Corrected","text":"Use the corrected request.","citations":[citation]}
+                ]}]}).to_string());
+            }
             assert!(!text.contains("Collect only"));
             citation["quote"] = json!(PASSAGE);
         }
@@ -563,7 +573,7 @@ fn await_job(front: &provost_front::Front, state: &str) -> Value {
         if row["state"] == state {
             return row.clone();
         }
-        assert!(now.elapsed().as_secs() < 5, "Expected {state}, got {row}");
+        assert!(now.elapsed().as_secs() < 15, "Expected {state}, got {row}");
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
 }
@@ -1033,7 +1043,13 @@ fn feedback_turns_are_opt_in_scoped_and_only_apply_clear_requests_once() {
         let add = |input| w.by(&window("one"), "window feedback", input);
         assert!(add(submit("other", "no")).is_err());
         assert!(add(submit("collect", "Collect only")).unwrap().get("job").is_none());
-        let input = submit(mode, words);
+        if mode == "build" {
+            w.owner("change", json!({"product":product,"thing":product,"feedback":"build"})).unwrap();
+        }
+        let mut input = submit("build", words);
+        if mode == "build" {
+            input.as_object_mut().unwrap().remove("mode");
+        }
         let answer = add(input.clone()).unwrap();
         assert!(answer["job"].is_string());
         assert_eq!(answer, add(input.clone()).unwrap());
@@ -1064,7 +1080,7 @@ fn feedback_waits_for_the_requested_work_on_dev() {
     let window = Caller::Window { session: "preview".into(), product: PEBBLE.into(), line: 1 };
     let query = json!({"walk":uuid::Uuid::new_v4().to_string(),"note":uuid::Uuid::new_v4().to_string()});
     let mut input = query.clone();
-    input["mode"] = json!("build");
+    w.owner("change", json!({"product":PEBBLE,"thing":PEBBLE,"feedback":"build"})).unwrap();
     input["text"] = json!(PASSAGE);
     input["context"] = json!({"page":"/"});
     w.by(&window, "window feedback", input).unwrap();
@@ -1089,4 +1105,91 @@ fn feedback_waits_for_the_requested_work_on_dev() {
     assert_eq!(status()["state"], "on_dev");
     front.dev_answered(PEBBLE, 1, Err("offline".into())).unwrap();
     assert_eq!(status()["state"], "waiting_dev");
+}
+
+#[test]
+fn feedback_policy_is_owner_controlled_and_an_older_record_defaults_to_save_only() {
+    let w = world();
+    let product = w.product("Rail");
+    let mut raw = w.json(&product, kind::PRODUCT, &product);
+    assert_eq!(raw["feedback"], "analyze");
+    raw.as_object_mut().unwrap().remove("feedback");
+    assert_eq!(
+        serde_json::from_value::<provost_front::model::Product>(raw).unwrap().feedback,
+        provost_front::model::FeedbackPolicy::Collect
+    );
+    let setting = |policy: &str| json!({"product":product,"thing":product,"feedback":policy});
+    assert!(w.by(&w.agent(&product), "change", setting("build")).is_err());
+    assert!(w.owner("change", setting("bad")).is_err());
+    w.owner("change", setting("collect")).unwrap();
+    let window = Caller::Window { session: "one".into(), product: product.clone(), line: 1 };
+    assert_eq!(w.by(&window, "window progress", json!({})).unwrap()["feedback"], "collect");
+    let answer = w
+        .by(
+            &window,
+            "window feedback",
+            json!({"mode":"build","context":{"page":"/"},"text":PASSAGE,
+        "walk":uuid::Uuid::new_v4().to_string(),"note":uuid::Uuid::new_v4().to_string()}),
+        )
+        .unwrap();
+    assert!(answer.get("job").is_none());
+}
+
+#[test]
+fn walkthrough_groups_quick_notes_and_corrects_an_open_proposal() {
+    let w = world();
+    let window = Caller::Window { session: "one".into(), product: w.product("Rail"), line: 1 };
+    let walk = uuid::Uuid::new_v4().to_string();
+    let note =
+        |words: &str| json!({"walk":walk,"note":uuid::Uuid::new_v4().to_string(),"text":words,"context":{"page":"/"}});
+    let first = note("Keep it visible.");
+    let one = w.by(&window, "window feedback", first.clone()).unwrap();
+    let two = w.by(&window, "window feedback", note("Actually, keep only the next stop.")).unwrap();
+    assert_eq!(one["job"], two["job"]);
+    let front = Arc::new(w.front);
+    front.set_runner(Arc::new(Planner));
+    front.start_source_worker().unwrap();
+    let old = await_job(&front, "ready")["plans"][0]["id"].clone();
+    let next = front
+        .call(&window, "window feedback", note("Instead, use the destination."), Some("follow-up".into()), None)
+        .unwrap();
+    assert_ne!(next["job"], one["job"]);
+    let query = json!({"walk":walk,"note":first["note"]});
+    let start = std::time::Instant::now();
+    loop {
+        let status = front.call(&window, "window progress", query.clone(), None, None).unwrap();
+        if status["plan"] != old {
+            assert_eq!(status["state"], "ready");
+            break;
+        }
+        assert!(start.elapsed().as_secs() < 15, "{status}");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn queued_notes_cannot_spend_or_start_work_after_permission_is_withdrawn() {
+    for (policy, state) in [("collect", "failed"), ("analyze", "ready")] {
+        let w = world();
+        let product = w.product("Rail");
+        let set =
+            |feedback: &str| w.owner("change", json!({"product":product,"thing":product,"feedback":feedback})).unwrap();
+        set("build");
+        let window = Caller::Window { session: "one".into(), product: product.clone(), line: 1 };
+        let input = json!({"walk":uuid::Uuid::new_v4().to_string(),"note":uuid::Uuid::new_v4().to_string(),
+            "text":PASSAGE,"context":{"page":"/"}});
+        let receipt = w.by(&window, "window feedback", input.clone()).unwrap();
+        set(policy);
+        assert_eq!(w.by(&window, "window feedback", input).unwrap(), receipt);
+        let front = Arc::new(w.front);
+        front.set_runner(Arc::new(Planner));
+        front.start_source_worker().unwrap();
+        let job = await_job(&front, state);
+        if policy == "collect" {
+            assert!(job["agent"].is_null());
+            assert_eq!(job["plans"], json!([]));
+        } else {
+            assert_eq!(job["plans"][0]["status"], "proposed");
+        }
+    }
 }

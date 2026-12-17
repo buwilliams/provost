@@ -359,6 +359,7 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
         (agent.map(str::to_owned), command.map(str::to_owned), call.text("agent_model").map(crate::tools::model).transpose()?)
     };
     let product = Product {
+        feedback: provost_model::FeedbackPolicy::Analyze,
         id: id.clone(),
         name: name.to_owned(),
         text: call.text("text").map(str::to_owned),

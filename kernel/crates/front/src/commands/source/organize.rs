@@ -215,6 +215,8 @@ Keep JSON under 55,000 UTF-8 bytes and 80 items per plan. For larger work organi
 
 #[derive(Deserialize)]
 struct Answer {
+    #[serde(default)]
+    revises: Option<String>,
     message: String,
     plans: Vec<Destination>,
 }
@@ -519,7 +521,7 @@ pub(super) fn organize_with(
     call: &Call,
     writes: &mut Writes,
     agent: &crate::InstallationAgent,
-    excerpt: Option<&str>,
+    excerpt: Option<&jobs::feedback::Reading>,
     checkpoint: &mut dyn FnMut(&str) -> Result<(), Refusal>,
 ) -> Result<Batch, Refusal> {
     let ids = selection(call)?;
@@ -561,7 +563,7 @@ pub(super) fn organize_with(
     let mut omitted_images = false;
     let mut readings = BTreeMap::new();
     let texts = match excerpt {
-        Some(text) => vec![text.to_owned()],
+        Some(reading) => vec![reading.text.clone()],
         None => ids.iter().map(|id| library::reading(front, id)).collect::<Result<Vec<_>, _>>()?,
     };
     let per_reading = reading_limit(&texts);
@@ -596,9 +598,12 @@ pub(super) fn organize_with(
     }
     let work: BTreeMap<_, _> =
         catalogs.iter().map(|(id, c)| (id, c.prompt(75000 / catalogs.len(), focus.as_deref()))).collect();
-    let input = json!({"product":product,"focus":focus,"guidance":guidance,
+    let mut input = json!({"product":product,"focus":focus,"guidance":guidance,
         "previous_guidance":previous.as_ref().map(|p|&p.guidance),"previous":previous.as_ref().map(|p|&p.proposal),
         "work":work,"material":material,"unreadable":unreadable});
+    if let Some(reading) = excerpt {
+        input["earlier_walkthrough"] = reading.earlier.clone();
+    }
     let name = product.and_then(|id| catalogs.get(id)?.rows.get(id)?["name"].as_str());
     let opening = crate::package::opening("Sources", name, "Organize Provost Sources for the owner.");
     let mut prompt = format!("{opening}\n{PROMPT}\n{input}");
@@ -716,7 +721,9 @@ pub(super) fn organize_with(
             created_product: false,
             created_ms: front.now_ms(),
             links: Vec::new(),
-            previous: previous.as_ref().map(|p| p.id.clone()),
+            previous: previous.as_ref().map(|p| p.id.clone()).or_else(|| {
+                answer.revises.clone().filter(|id| excerpt.is_some_and(|r| r.earlier["plan"].as_str() == Some(id.as_str())))
+            }),
             superseded_by: vec![],
             guidance: guidance.clone(),
             applied_at: None,
