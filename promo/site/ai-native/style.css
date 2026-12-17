@@ -512,3 +512,7 @@ svg.objects{max-height:24vh}
 .plan .c.p{background:var(--ink);border-color:var(--ink);color:var(--cream);font-weight:600}
 .plan .c{min-height:4.5rem;padding:.5rem .9rem;font-size:.97rem}
 #plan{gap:.8rem}#plan .lede{font-size:1.35rem;max-width:none}
+/* each vertical has its own colour, on its heading and on its people */
+.org thead th{border-bottom:.45rem solid var(--v)}
+.org td i{background:var(--v)}
+.org tr>:nth-child(2){--v:var(--acc)}.org tr>:nth-child(3){--v:var(--ok)}.org tr>:nth-child(4){--v:var(--amber)}.org tr>:nth-child(5){--v:#3d6f8e}
