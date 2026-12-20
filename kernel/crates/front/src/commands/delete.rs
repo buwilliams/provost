@@ -37,6 +37,9 @@ inventory::submit! {
 }
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
+    if call.caller.is_agent() && (call.text("thing").is_none() || call.input.contains_key("variation")) {
+        return Err(Refusal::not_allowed("An interactive session can delete individual records only."));
+    }
     if call.flag("from_record") {
         return Err(Refusal::new(Code::NotBuilt, "removing a thing from the record too is listed and not built yet"));
     }

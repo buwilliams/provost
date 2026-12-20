@@ -30,6 +30,7 @@ inventory::submit! {
             req("kind", FieldType::Text, "product, outcome, release, feature, task or variation"),
             opt("name", FieldType::Text, "its name; a thing made from his words may leave it out (their first line; for a Product brought in, the last part of where it is)"),
             opt("words", FieldType::Text, "his alone, typed by him on the HUD: his words that make it, kept exactly at the new thing; for a new Product, his words or the spec he pasted. An agent names its `cause` instead"),
+            opt("discover", FieldType::Bool, "open a blank Product or study an imported repository without planning work"),
             opt("bring_in", FieldType::Bool, "a new Product: bring in one that exists; where it is is taken from his words, or named as remote"),
             opt("product", FieldType::Id, "the Product it is made in; none for a new Product"),
             opt("text", FieldType::Text, "what it is, in a few words"),
@@ -61,7 +62,7 @@ inventory::submit! {
 }
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
-    const PRODUCTS_OWN: [&str; 10] = ["billing", "remote", "main_branch", "take_over", "bring_in", "halted", "agent_model", "agent", "agent_command", "agent_profile"];
+    const PRODUCTS_OWN: [&str; 11] = ["discover", "billing", "remote", "main_branch", "take_over", "bring_in", "halted", "agent_model", "agent", "agent_command", "agent_profile"];
     if call.flag("paused") {
         if call.caller != Caller::Owner && !front.his_by_turn(&call.caller, crate::command("pause").unwrap()) {
             return Err(Refusal::not_allowed("Only the owner may pause work."));
@@ -209,6 +210,10 @@ fn make_product_with_brief(front: &Front, call: &Call, brief: Option<&str>) -> R
     let bring_in = call.flag("bring_in");
     let given = call.text("remote").map(str::trim).filter(|remote| !remote.is_empty());
     // Where it is: named outright, or, for a Product brought in, the first word of his that is a path or a git address.
+    let discover = call.flag("discover");
+    if discover && (his_words.is_some() || bring_in != given.is_some() || call.flag("halted")) {
+        return Err(Refusal::invalid("discover", "Open a blank Product or provide a repository with bring_in and remote."));
+    }
     let place = match (given, bring_in, his_words) {
         (Some(remote), _, _) => Some(remote.to_owned()),
         (None, true, None) => return Err(Refusal::invalid_because("words", "empty", "say where it is and what you want of it")),
@@ -218,10 +223,23 @@ fn make_product_with_brief(front: &Front, call: &Call, brief: Option<&str>) -> R
         (None, false, _) => None,
     };
     let remote = match (&place, given) {
+        (Some(place), _) if discover => Some(crate::bring::place_for_git(place)),
         (Some(place), None) => Some(crate::bring::place_for_git(place)),
         (place, _) => place.clone(),
     };
     let named = call.text("name").map(str::trim).filter(|name| !name.is_empty()).map(str::to_owned);
+    // The creation lock covers both choosing a free name and registering it.
+    let named = if discover && !bring_in && named.is_none() {
+        let mut name = "Untitled Product".to_owned();
+        for n in 2.. {
+            let id = slug(&name);
+            if front.own().product(&id)?.is_none() && !front.home().repo(&id).exists() && !front.home().work().join(&id).exists() {
+                break;
+            }
+            name = format!("Untitled Product {n}");
+        }
+        Some(name)
+    } else { named };
     let name = named
         .or_else(|| place.as_deref().filter(|_| bring_in).and_then(crate::bring::name_of_place))
         .or_else(|| his_words.and_then(crate::bring::product_name_from_words))
@@ -316,7 +334,7 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
         (None, Some(_)) => WORK_BRANCH.to_owned(),
         // A new spec gets a working branch before its first agent starts.
         // A name-only record can still describe an existing direct-main project.
-        (None, None) if his_words.is_some() => "provost-work".to_owned(),
+        (None, None) if his_words.is_some() || call.flag("discover") => "provost-work".to_owned(),
         (None, None) => "main".to_owned(),
     };
     if main_branch.starts_with('-') || main_branch.contains(char::is_whitespace) {
@@ -515,6 +533,7 @@ fn make_new(front: &Front, call: &Call, name: &str, new: New, key: &str) -> Resu
     });
     let said = first_words.as_ref().map(|(say, _)| say.id.clone());
     let bring = from.map(|from| provost_model::Bring {
+        study_only: call.flag("discover"),
         apart_from: apart_from.clone(),
         branch_made_at: branch_made_at.clone(),
         ..crate::bring::new_row(from, place.clone(), his_words.unwrap_or_default(), said.clone(), call.now_ms)

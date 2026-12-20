@@ -133,6 +133,7 @@ fn put(draft: &mut Draft, before: &Bring, after: &Bring) -> Result<(), Refusal> 
 /// A new row, as `make` writes it with the Product's own entry.
 pub fn new_row(from: BringFrom, place: Option<String>, words: &str, say: Option<Id>, now_ms: Ms) -> Bring {
     Bring {
+        study_only: false,
         from,
         place,
         words: words.to_owned(),
@@ -459,7 +460,7 @@ impl Front {
                     Some(run) if run.ended() => Some(Due::FormalizeEnded(run)),
                     Some(_) => None,
                 },
-                BringState::ToVet | BringState::Vetted | BringState::CouldNot => None,
+                BringState::Studied | BringState::ToVet | BringState::Vetted | BringState::CouldNot => None,
             })
         })
     }
@@ -494,10 +495,12 @@ impl Front {
                 return Ok(json!({}));
             }
             let ended = crate::runs::find_run(draft, run)?;
-            let said = draft.store().record().copy().thing::<provost_model::DocRef>(kind::DOC, STUDY_DOC, draft.line)?.is_some();
+            let copy = draft.store().record().copy();
+            let report = copy.thing::<provost_model::DocRef>(kind::DOC, STUDY_DOC, draft.line)?.is_some();
+            let said = report && (!before.study_only || copy.thing::<provost_model::DocRef>(kind::DOC, SPEC_DOC, draft.line)?.is_some());
             let mut after = before.clone();
             if said {
-                after.state = BringState::Formalizing;
+                after.state = if before.study_only { BringState::Studied } else { BringState::Formalizing };
                 after.since_ms = draft.now_ms;
                 after.reason = note;
                 put(draft, &before, &after)?;
@@ -510,7 +513,8 @@ impl Front {
                 after.reason = Some(format!("{WAITING} the agent tool was not signed in, so the study did no work; it starts again when you have answered that"));
                 put(draft, &before, &after)?;
             } else {
-                could_not(draft, &before, format!("the study ended without saying what it found in {STUDY_DOC} ({}){last_words}", ended_how(&ended)))?;
+                let missing = if report { SPEC_DOC } else { STUDY_DOC };
+                could_not(draft, &before, format!("the study ended without saying what it found in {missing} ({}){last_words}", ended_how(&ended)))?;
             }
             Ok(json!({ "studied": said }))
         })?;
@@ -688,6 +692,7 @@ pub struct ReadyOut {
 /// The contract's `Bring`.
 #[derive(Debug, Clone, Serialize)]
 pub struct BringOut {
+    pub study_only: bool,
     pub from: BringFrom,
     #[serde(rename = "where")]
     pub place: Option<String>,
@@ -880,6 +885,7 @@ pub fn shown(front: &Front, store: &ProductStore, seen: &Seen) -> Result<Option<
         (reason, _) => reason.clone(),
     };
     Ok(Some(BringOut {
+        study_only: bring.study_only,
         from: bring.from,
         place: bring.place,
         words: bring.words,

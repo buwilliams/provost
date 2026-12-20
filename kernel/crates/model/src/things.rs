@@ -1491,6 +1491,7 @@ pub enum BringFrom {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BringState {
+    Studied,
     Studying,
     Formalizing,
     ToVet,
@@ -1525,6 +1526,9 @@ pub struct OwnCount {
 /// or brought in. One row, the Product's, kept under the id `bring`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bring {
+    /// Repository discovery stops after documenting the existing Product.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub study_only: bool,
     pub from: BringFrom,
     /// Where the repository is, as the kernel took it from his words.
     #[serde(default, rename = "where")]

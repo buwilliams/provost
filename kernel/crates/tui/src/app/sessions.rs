@@ -481,7 +481,7 @@ impl App {
         }
     }
 
-    fn enter_session(&mut self, selected: Option<&str>, fresh: bool) {
+    pub(super) fn enter_session(&mut self, selected: Option<&str>, fresh: bool) {
         if self.sessions.opening.is_some() {
             return;
         }

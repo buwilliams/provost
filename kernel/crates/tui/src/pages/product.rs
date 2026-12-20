@@ -298,7 +298,7 @@ impl Product {
         let runs_item = Item::bits(label).narrow(narrow).note(running_note.join(" · "));
         let brought = page.at("bring");
         // What Provost made of it waits for him: said on the way to it.
-        let to_confirm = brought.text("state").is_some_and(|state| state != "vetted");
+        let to_confirm = brought.text("state").is_some_and(|state| !matches!(state, "vetted" | "studied"));
         let features = page.list("features").iter().filter(|f| f.s("status") != "dropped").collect::<Vec<_>>();
         let releases = page.list("releases").iter().filter(|r| r.s("state") != "dropped").collect::<Vec<_>>();
         let recent = page.at("completions");
@@ -335,6 +335,13 @@ impl Product {
         screen.refusal = self.refusal.clone();
         let screen = self.acts(cx, screen, &href).act(LetterAct::new(Letter::T, "Features", Press::sub("Features", "features")));
         let screen = screen.act(LetterAct::new(Letter::A, "Tasks", Press::go("Tasks", crate::place::with_query(&href, &[("tab", Some("tasks".into()))]))));
+        if features.is_empty() && releases.is_empty() && page.list("outcomes").is_empty() && (!page.has("bring") || brought.s("state") == "vetted" || brought.b("study_only")) {
+            return screen.say(if brought.s("state") == "studied" {
+                "Repository study saved in Sources. Open the Provost Agent with Ctrl+]."
+            } else {
+                "Open the Provost Agent with Ctrl+] or press s for Sources."
+            });
+        }
         let screen = screen.say(with_recent(format!("Features · {completed} of {} done", features.len()), "features"));
         delivery::overview(screen, page.at("delivery"))
     }

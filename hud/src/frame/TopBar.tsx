@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { discoverProduct } from "../parts/discover";
 import { destinations } from "./ProductNav";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { hearLive } from "../live";
@@ -227,7 +228,13 @@ function useNavigation(props: { parts: Part[]; address?: string; lines?: NavDef[
               {nearby}
               {nearby && <hr />}
               {Object.entries(i === 0 ? installation : product ? destinations(withLine(product.href, { v: line }), of) : profileLinks).map(([title, url]) => (
-                <a key={url} href={url} onClick={() => show(null)}>
+                <a key={url} href={url} onClick={event => {
+                  show(null);
+                  if (url === "/#new" && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+                    event.preventDefault();
+                    void discoverProduct().catch(error => window.alert(String(error)));
+                  }
+                }}>
                   {title}
                 </a>
               ))}

@@ -1829,7 +1829,8 @@ export interface Bring {
   where: string | null;
   words: string;
   say: Id | null;
-  state: "studying" | "formalizing" | "to_vet" | "vetted" | "could_not";
+  study_only?: boolean;
+  state: "studied" | "studying" | "formalizing" | "to_vet" | "vetted" | "could_not";
   since_ms: Ms;
   /** could_not: why, in plain words. */
   reason: string | null;

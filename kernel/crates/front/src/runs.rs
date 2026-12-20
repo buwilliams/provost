@@ -781,7 +781,15 @@ impl Front {
     /// are his. Saving destinations additionally requires the Delivery context inside the write. He said it in words; the turn does it, and the entry carries the
     /// turn's run, so the record says whose words it was done on.
     pub(crate) fn his_by_turn(&self, caller: &Caller, spec: &CommandSpec) -> bool {
-        let Caller::Agent { product, run: Some(run), .. } = caller else { return false };
+        let Caller::Agent { product, line, token, run: Some(run), .. } = caller else { return false };
+        // Only the live owner terminal gets record deletion. Ordinary Run tokens,
+        // including autonomous turns and imported material, never inherit it.
+        if spec.name == "delete" {
+            return token.starts_with("session:") && self.run(product, run).is_ok_and(|found| {
+                found.line == *line && found.kind == RunKind::Conversation && found.role.as_deref() == Some(INTERACTIVE)
+                    && found.state == RunState::Running && !found.ended()
+            });
+        }
         TURN_HIS.contains(&spec.name) && self.run(product, run).is_ok_and(|found| crate::words::is_conversation_turn(&found) && !found.ended())
     }
 
@@ -795,6 +803,12 @@ impl Front {
             Err(refusal) => return Err(refusal),
         };
         if found.brings_in() {
+            if found.kind == RunKind::Study && spec.kind != crate::list::CommandKind::Reads
+                && !matches!(spec.name, "spec write" | "ask raise")
+                && self.read(product, |store| Ok(crate::bring::row(store)?.is_some_and(|row| row.study_only)))?
+            {
+                return Err(Refusal::not_allowed("Repository discovery can document findings but cannot create or change work."));
+            }
             return crate::bring::run_bounds(&found, spec, input);
         }
         if found.kind != RunKind::Conversation {

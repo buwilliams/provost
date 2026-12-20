@@ -212,7 +212,7 @@ function Production({ d, base, zone, selected, page }: { d: Delivery; base: stri
   const destination = rows.find((row) => row.id === selected);
   const waiting = page.control?.paused
     ? "Automatic status checks are on hold while the Product is paused."
-    : page.bring && page.bring.state !== "vetted"
+    : page.bring && page.bring.state !== "vetted" && page.bring.state !== "studied"
       ? "Automatic status checks wait until you confirm the Product plan."
       : null;
   if (destination) return (

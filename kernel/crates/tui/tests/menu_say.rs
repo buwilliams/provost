@@ -132,8 +132,8 @@ fn tab_is_offered_only_where_it_works() {
     walk.sees("About Lantern");
     walk.key(KeyCode::Esc);
     // Planning starts a new draft, even if the last conversation was about an existing Product.
-    for keys in ["a", "b"] {
-        walk.keys(keys);
+    for label in ["Plan from a specification", "Plan from a repository"] {
+        walk.keys("9").open_item(label);
         assert!(walk.keys_line().contains("Tab"), "{}", walk.text());
         walk.key(KeyCode::Tab);
         assert_eq!(walk.app.mode_name(), "typing");

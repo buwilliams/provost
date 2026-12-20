@@ -71,7 +71,7 @@ An agent must be able to start unattended, respect the same limits and work with
 
 **Uploads** shows progress for every batch of Sources. With Claude Code, you can enter **Organizing Sources** when the private workspace is already trusted. Provost leaves your trust settings alone. Codex cannot attach its terminal to the temporary thread used for Sources. Antigravity cannot reliably return the structured plan from a terminal. In those cases the private reader continues in the background.
 
-A new Product starts paused. You can see and edit its structure before choosing **Start**.
+A Product created through automatic Source organization starts paused. **+ New Product** opens an empty Product with the Agent ready for your first message. Ask it to investigate, save a specification in Sources or organize work when you know what you want. During an active interactive turn, you can also ask it to delete specific Product records, including finished Runs. Autonomous workers have no such permission.
 
 ## Leaving and returning
 

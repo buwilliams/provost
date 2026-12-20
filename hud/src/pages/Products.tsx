@@ -1,4 +1,5 @@
 import { useContext, useState, useEffect } from "preact/hooks";
+import { discoverProduct } from "../parts/discover";
 import { change, read } from "../api";
 import type { Made, PlaceAt, ProductsRow, ShutRow } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
@@ -7,7 +8,7 @@ import { UploadContext } from "../frame/Uploads";
 import { needsCount } from "../format";
 import { Mark, WORK, markOf } from "../frame/Mark";
 import { Figures } from "../parts/Figures";
-import { BringIn, BringLine, NewProduct } from "../parts/bring";
+import { BringIn, BringLine, NewProduct, refusalWords } from "../parts/bring";
 
 import { tabHref } from "../parts/head";
 
@@ -54,7 +55,7 @@ function Row({ row, zone }: { row: ProductsRow; zone: string }) {
   const loud = loudWords(row);
   const parked = row.work?.parked_features ?? 0;
   const paused = row.banner.product.paused || row.banner.product.halted;
-  const bring = row.bring?.state === "to_vet" || row.bring?.state === "vetted"
+  const bring = row.bring?.state === "to_vet" || row.bring?.state === "vetted" || row.bring?.state === "studied"
     || (paused && row.bring?.state !== "could_not") ? null : row.bring;
   const update = [row.work?.subscription_wait && "Subscription limit · " + row.work.subscription_wait, ...loud, parked && parked + " parked"].filter(Boolean).join(" · ");
   return (
@@ -164,12 +165,28 @@ function View(props: PageProps<Glance>) {
   const remaining = useContext(UploadContext)?.rows.filter(job => !job.product && job.state === "unassigned")
     .reduce((count, job) => count + (job.unassigned?.length ?? job.ids.length), 0) ?? 0;
   const drafts = useContext(Creations);
-  const [form, setForm] = useState<"new" | "in" | null>(() => {
-    if (location.hash === "#new" || location.hash === "#bring") return location.hash === "#new" ? "new" : "in";
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [remote, setRemote] = useState("");
+  async function discover(path?: string) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await discoverProduct(path);
+    } catch (failure) {
+      setError(refusalWords(failure));
+      props.again();
+    } finally {
+      setBusy(false);
+    }
+  }
+  const [form, setForm] = useState<"new" | "in" | "import" | null>(() => {
+    if (location.hash === "#bring") return "import";
     return drafts?.main ? (drafts.main.from === "bring" ? "in" : "new") : null;
   });
   useEffect(() => {
-    if (location.hash === "#new" || location.hash === "#bring") setForm(location.hash === "#new" ? "new" : "in");
+    if (location.hash === "#bring") setForm("import");
   }, [props.route.address, location.hash]);
   const [made, setMade] = useState<Made | null>(null);
 
@@ -191,15 +208,28 @@ function View(props: PageProps<Glance>) {
       <div class="overviewHead portfolio">
         <h1>Your Products</h1>
         <div class="tools">
-          <button class="btn new" type="button" aria-expanded={form === "new"} onClick={() => setForm("new")}>
+          <button class="btn new" type="button" disabled={busy} onClick={() => void discover()}>
             + New Product
           </button>
-          <button class="btn in" type="button" aria-expanded={form === "in"} onClick={() => setForm("in")}>
+          <button class="btn in" type="button" disabled={busy} aria-expanded={form === "import"} onClick={() => { setError(""); setForm("import"); }}>
             Bring in a Product
           </button>
         </div>
       </div>
-      {!form && total === 0 && !remaining && <p class="lede">Ask the Provost Agent to create a Product, drop files here or bring in a repository.</p>}
+      {form === "import" && <form class="newp" onSubmit={e => { e.preventDefault(); if (remote.trim()) void discover(remote.trim()); }}>
+        <label>Git address or repository folder<input class="ta" autoFocus required value={remote} onInput={e => setRemote(e.currentTarget.value)} /></label>
+        <p class="fine">The Agent will look for a specification and save its findings in Sources. This can use credits. Existing Provost records keep their settings.</p>
+        <div class="btns">
+          <button type="submit" class="btn p" disabled={busy || !remote.trim()}>{busy ? "Opening…" : "Open Product"}</button>
+          <button type="button" class="btn" disabled={busy} onClick={() => { setForm(null); setError(""); }}>Cancel</button>
+        </div>
+      </form>}
+      {error && <p role="alert" class="err">{error}</p>}
+      {!form && total === 0 && !remaining && <p class="lede">Start a conversation in a new Product, drop files here or bring in a repository.</p>}
+      {!form && <details class="fine"><summary>Start with a plan</summary>
+        <button class="go" onClick={() => setForm("new")}>Plan from a specification</button>{" · "}
+        <button class="go" onClick={() => setForm("in")}>Plan from a repository</button>
+      </details>}
       {form === "new" && <NewProduct profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
       {form === "in" && <BringIn profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
       {made !== null && (

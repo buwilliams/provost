@@ -259,6 +259,15 @@ for s in sys.stdin:
     s=s.rstrip("\r\n")
     if s=="/exit": break
     if not s: continue
+    if s=="fake: delete the Feature" and not folder and os.environ.get("PROVOST_PRODUCT")=="pebble":
+        import subprocess
+        event("prompt",s)
+        for _ in range(100):
+            result=subprocess.run(["provost","delete","--thing","FEA-1"],capture_output=True)
+            if result.returncode==0: break
+            time.sleep(0.025)
+        event("done","Removed the Feature" if result.returncode==0 else result.stderr.decode())
+        continue
     if s=="fake: record a change" and not folder and os.environ.get("PROVOST_PRODUCT")=="pebble":
         import subprocess
         def command(*args):
@@ -664,6 +673,17 @@ box_words() { printf '%s\n' "$package" | sed -n '/^----- his words begin -----$/
 folder=${PROVOST_RUN_FOLDER:-.}
 
 case "$package" in
+  *"# A study of a Product brought in"*"Locate the current specification"*)
+    if [ -f spec.md ]; then
+      cp spec.md "$folder/draft.md"
+    else
+      printf '%s\n' 'Draft reconstructed from repository files.' > "$folder/draft.md"
+    fi
+    printf '%s\n' 'Repository study. No production work requested.' > "$folder/study.md"
+    runs "provost spec write --name spec.md --file text=$folder/draft.md"
+    runs "provost spec write --name study.md --file text=$folder/study.md"
+    ends "The specification and findings are in Sources." 0.03
+    ;;
   *"# A study of a Product brought in"*)
     says "I am the study. I read NOTES.md, README.md and DEPLOY.md here, and change nothing."
     if [ ! -f NOTES.md ]; then

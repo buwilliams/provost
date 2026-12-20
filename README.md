@@ -65,6 +65,12 @@ With **Subscription**, Provost waits and retries a Run automatically when your a
 
 ### Start with what you have
 
+Select **+ New Product** (**a** in the terminal) to open an empty Product with the Provost Agent. Start with a question. Drop a brief into the Product, open **Sources** and ask the Agent to work through it with you. You can develop a specification before deciding what to build.
+
+For an existing Git repository, select **Bring in a Product** (**b**) and enter its folder or Git address. The Agent studies the repository and saves a draft specification and findings in Sources. A repository with a Provost record restores its existing work and controls.
+
+### Start with a collection of Sources
+
 1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. In Chrome, drop files anywhere on the page. To write what you want or record a voice note, open the **Provost Agent** pane at the top right and choose **Sessions → Add Sources**. You can start before naming a Product.
 2. Provost saves files and recordings and asks the Agent to organize them automatically. For notes or links, choose **Save only** or **Organize with Agent**. Keep the tab open until your files are saved. Then you can close it while Provost works.
 3. On **Products**, the Agent looks for a matching Product. When the material describes something new, Provost creates a paused Product with the system default agent. The Agent describes the Product, identifies Outcomes and groups the Features that serve them into a first Release. Open **Uploads** from the footer or the Products breadcrumb menu to go straight to it. In the terminal, press **u** from **Sources**. Changes to existing Products wait for you to apply them.
@@ -78,15 +84,13 @@ Provost keeps originals locally. Agents working on a Product can read the origin
 
 [Add one script tag on DEV](RUNBOOK.md#leave-feedback-on-dev) and choose **Show on DEV**. Point at a button or comment on the whole page. Press Enter and keep going. The Overlay saves each note in **Sources**. New Products automatically group nearby notes for AI review, which can use credits. In **Settings → Standing instructions → Overlay feedback**, you can turn analysis off or allow clear requests to start work. Existing Products keep saving only until you enable analysis. Open the note count to review it with the Agent, or switch to **Agent** for the conversation and change review.
 
-### Start directly from a brief or repository
+### When you know what to build
 
-From **Products**, ask the **Provost Agent** to create a Product and describe what you want. Open the Product from the list or its saved Run. The Product is already in the list, paused with the system default agent. You can edit the spec in **Sources**.
+Ask the Agent to organize the work, set your limits and say when to build. You can also choose **Start with a plan** in Chrome or **More** in the terminal to submit a specification or repository directly for planning. Choose **Plan with Agent** to review before implementation or **Start paused** to wait before planning.
 
-**Creating a Product manually can start paid work immediately.** Use a trusted machine and repository. Unattended Codex and Antigravity sessions run without approval prompts or sandboxing. Cost estimates can miss work. [Check permissions and spending limits](RUNBOOK.md#choosing-an-agent-and-model).
+**Repository study, planning and implementation can consume credits.** Use a trusted machine and repository. Unattended Codex and Antigravity sessions run without approval prompts or sandboxing. [Check permissions and spending limits](RUNBOOK.md#choosing-an-agent-and-model).
 
-1. On **Products**, press **a** to start from your own words or **b** to bring in a repository. Prefer Chrome? Press **w**, then **2** for a browser setup link.
-2. Describe your idea or paste a spec, then keep the default agent or choose another profile. You can add or edit one in [Agent profiles](RUNBOOK.md#agent-profiles). Choose **Start paused** to keep planning on your own, or **Plan with Agent** for help. Asking an agent can use credits.
-3. When you're ready to step away, return to the terminal menu with **Ctrl+]** if you're in the agent. Press **q**. If asked, choose **2** to keep Provost running in the background. Type `provost` when you return.
+Press **Ctrl+]** to return from the Agent to the terminal menu. Press **q** and, if asked, choose **2** to keep Provost running in the background. Type `provost` when you return.
 
 ## Come back to a version you can trust
 

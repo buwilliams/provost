@@ -40,6 +40,20 @@ function draw(tab: string, delivery: Delivery | undefined = d) {
 }
 
 describe("Work and deployment on Overview", () => {
+  it("shows discovery until a Contract exists, including after the last work was removed", () => {
+    const route = parse("/p/lantern", "");
+    for (const setup of [null, bring({state: "vetted"}), bring({state: "studied", study_only: true})]) {
+      const data = productPlace({ bring: setup, outcomes: [], features: [], releases: [], runs: [] });
+      render(<Whole def={product} data={data} route={route} />, root);
+      expect(root.querySelector(".discovery")?.textContent).toContain("Open Provost Agent");
+      expect(root.querySelector(".discovery a")?.getAttribute("href")).toContain("tab=sources");
+      expect(root.querySelector(".scoreboard")).toBeNull();
+    }
+    render(<Whole def={product} data={productPlace()} route={route} />, root);
+    expect(root.querySelector(".discovery")).toBeNull();
+    expect(root.querySelector(".scoreboard")).not.toBeNull();
+  });
+
   it("shows rolling completions under each progress total and Pace even without a recent loop", () => {
     const data = productPlace({ completions: { tasks_1h: 0, tasks_24h: 32, features_24h: 1, features_7d: 9, outcomes_24h: 0, outcomes_7d: 1, releases_24h: 1, releases_7d: 2 } });
     data.frame.banner!.pace.last = null;

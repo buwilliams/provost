@@ -8,6 +8,14 @@ The author has been thinking about the design process for Provost. Perhaps, he s
 
 Understanding comes first. The contract organizes information around your intent and gives you a structure you can understand and navigate. Metrics compress many events into a few signals. The HUD shows you what matters at the level you choose, with the evidence close at hand. Together they let you decide whether to act.
 
+## From an idea to working software and back
+
+Sources are the Product’s body of knowledge. Work with the Agent to develop a specification, drawing on originals, research, feedback and evidence. For existing software, the Agent can locate a specification or reconstruct one and identify where the software differs from it.
+
+When you know what you want to accomplish, the Agent translates your intent into the Contract or revises the existing one. You can inspect and intervene at any level. Agents build and verify the work you authorize. What you learn from the result informs the next revision of the specification.
+
+You can delegate the entire loop in one request or spend as long as you need on a single question. Exploring an idea creates no obligation to plan or build it.
+
 ## Where judgment belongs
 
 **Provost preserves information, organizes work and maintains continuity. Agents exercise judgment.**

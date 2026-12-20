@@ -36,6 +36,8 @@ use serde_json::{json, Value};
 pub struct Products {
     /// The one box that is open: a new Product, or one brought in.
     form: Option<MakeBox>,
+    creating: bool,
+    error: Option<String>,
     /// What the kernel made, where he is not taken to it: said here, with the way to open it.
     made: Option<Value>,
     /// The name of the shut Product he is taking off this machine, as he types it.
@@ -45,7 +47,7 @@ pub struct Products {
 }
 
 pub fn page(_place: &Place) -> Box<dyn Page> {
-    Box::new(Products { form: None, made: None, typed: TextBox::line(), off_busy: false, off_error: None })
+    Box::new(Products { form: None, creating: false, error: None, made: None, typed: TextBox::line(), off_busy: false, off_error: None })
 }
 
 fn running_sentence(running: i64) -> String {
@@ -173,8 +175,9 @@ impl Products {
             screen = screen.say_bits(vec![muted(words::STAND_IN)]);
         }
         if products.len() + shut.len() == 0 {
-            screen = screen.say("Start with s Sources. Give Provost notes, files or links to plan your first Product.");
+            screen = screen.say("Press a to open a new Product with the Agent, b for a repository or s for Sources.");
         }
+        screen.refusal = self.error.clone();
         if let Some(made) = &self.made {
             let product = made.at("product");
             screen = screen.say(format!("{} is made.{}", product.s("name"), if made.b("restored") { " Its record was already on the remote; it was taken from there and built again here." } else { "" }));
@@ -182,7 +185,7 @@ impl Products {
         let needs_note = if open == 0 { String::new() } else { need_words(open, holding) };
         let needs = Item::new(format!("Needs you ({open})")).note(needs_note);
         screen.pinned = (Some(if open > 0 { needs.sub("needs") } else { needs }), Some(Item::new("More").sub("more")));
-        screen = screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Product", "form:new"))).act(LetterAct::new(Letter::B, "Bring in", Press::act("Bring in an existing Product", "form:in")));
+        screen = screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Product", "discover"))).act(LetterAct::new(Letter::B, "Bring in", Press::act("Bring in an existing Product", "form:in")));
         screen.act(LetterAct::new(Letter::W, "Web", Press::sub(words::WEB, WEB)))
     }
 
@@ -193,6 +196,8 @@ impl Products {
             items.push(Item::new(words::SIGN_OUT).sub("signout"));
         }
         items.push(Item::new("Uploads").go("/uploads"));
+        items.push(Item::new("Plan from a specification").act("form:new"));
+        items.push(Item::new("Plan from a repository").act("form:plan-in"));
         Screen::menu("More", items)
     }
 
@@ -223,7 +228,12 @@ impl Products {
 
     /// Made, he is taken to what Provost is doing with it. One whose record was already at that place is said so here first.
     fn started(&mut self, made: Value) -> Vec<Effect> {
+        let discovery = self.form.as_ref().is_some_and(|form| form.discovery);
         self.form = None;
+        if discovery {
+            let href = made.at("product").s("href").to_owned();
+            return vec![if made.b("restored") { Effect::Go(href) } else { Effect::GoWithAgent(href) }];
+        }
         if made.b("paused") {
             // No study is running yet. Open the Product where Start is available.
             vec![Effect::Go(made.at("product").s("href").to_owned())]
@@ -274,12 +284,25 @@ impl Page for Products {
             return change;
         }
         match act {
-            "form:new" | "form:in" => {
-                let mut form = if act != "form:in" { MakeBox::new_product() } else { MakeBox::bring_in() };
+            "discover" => {
+                if self.creating { return Vec::new(); }
+                self.creating = true;
+                self.error = None;
+                return vec![Effect::Change { tag: "discover".to_owned(), name: "make".to_owned(), body: json!({"kind":"product","discover":true}) }];
+            }
+            "form:new" | "form:in" | "form:plan-in" => {
+                let mut form = match act {
+                    "form:in" => MakeBox::discover(),
+                    "form:plan-in" => MakeBox::bring_in(),
+                    _ => MakeBox::new_product(),
+                };
                 form.set_profiles(cx.data.at("page").list("profiles"));
                 self.form = Some(form);
                 self.made = None;
-                return vec![Effect::Sub("make".to_owned())];
+                // Advanced planning opens from More. Replace that menu so
+                // Back and the first Product breadcrumb work as in direct import.
+                let form = Effect::Sub("make".to_owned());
+                return if act == "form:in" { vec![form] } else { vec![Effect::Back, form] };
             }
             "make:cancel" => {
                 self.form = None;
@@ -305,6 +328,13 @@ impl Page for Products {
     }
 
     fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, cx: &Cx) -> Vec<Effect> {
+        if tag == "discover" {
+            self.creating = false;
+            return match answer {
+                Ok(made) => vec![Effect::GoWithAgent(made.at("product").s("href").to_owned())],
+                Err(failure) => { self.error = Some(failure.message); Vec::new() }
+            };
+        }
         if tag == "home:review" {
             if let Ok(reply) = answer && let Some(words) = reply.at("creation").text("words") {
                 let bringing = reply.at("creation").b("bring");
@@ -484,9 +514,9 @@ mod tests {
             let form = page.screen(cx, "make").expect("the form");
             assert_eq!(form.refusal.as_deref(), Some("The record at that place is held by another Provost, named a made-up desk. The Product was added here to be read only."));
             let crate::pages::Body::Form { items, .. } = &form.body else { panic!("a form") };
-            assert_eq!(items.iter().map(|item| plain(&item.label)).collect::<Vec<_>>(), ["Agent profile", "Plan with Agent", "Bring it in", "Start paused", "Take it over"]);
+            assert_eq!(items.iter().map(|item| plain(&item.label)).collect::<Vec<_>>(), ["Open Product", "Take it over"]);
             let sent = page.press("make:takeover", cx);
-            assert!(matches!(&sent[..], [Effect::Change { body, .. }] if body["take_over"] == true && body["words"] == "It is at a made-up place. Bring it in."), "{sent:?}");
+            assert!(matches!(&sent[..], [Effect::Change { body, .. }] if body["take_over"] == true && body["discover"] == true && body["remote"] == "It is at a made-up place. Bring it in."), "{sent:?}");
         });
     }
 }

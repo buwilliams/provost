@@ -34,7 +34,7 @@ const made = (id: string, name: string, over: object = {}) => ({ change: 1, prod
 
 async function open(label: string, again: () => void = () => {}): Promise<void> {
   render(<Glance data={glance([productsRow()], 1)} route={parse("/", "")} again={again} />, root);
-  button(label).click();
+  button(label === "+ New Product" ? "Plan from a specification" : "Plan from a repository").click();
   await tick();
 }
 
@@ -54,7 +54,7 @@ describe("the glance's two buttons", () => {
       { id: "quick", name: "Quick", command: "codex --model gpt-b" },
     ];
     render(<Glance data={data} route={parse("/", "")} again={() => {}} />, root);
-    button(label).click();
+    button(label === "+ New Product" ? "Plan from a specification" : "Plan from a repository").click();
     await tick();
     await say(SPEC);
     const select = root.querySelector<HTMLSelectElement>(".profilePicker select")!;
@@ -72,12 +72,37 @@ describe("the glance's two buttons", () => {
     expect(calls[0]!.body).toEqual({ kind: "product", words: SPEC, agent_profile: "quick", ...(submit === "Start" ? {} : { bring_in: true }) });
   });
 
+  it("opens an empty Product with the Agent and no setup questions", async () => {
+    const calls = kernelOf({ "POST /api/make": () => made("untitled-product", "Untitled Product", { bring: null }) });
+    render(<Glance data={glance([], 0)} route={parse("/", "")} again={() => {}} />, root);
+    button("+ New Product").click();
+    await until("destination", () => location.pathname === "/p/untitled-product");
+    expect(location.pathname).toBe("/p/untitled-product");
+    expect(sent(calls)).toEqual([["/api/make", {kind: "product", discover: true}]]);
+    expect(root.querySelector("form.newp")).toBeNull();
+  });
+
+  it("asks only for the repository and opens the Product while it is studied", async () => {
+    const calls = kernelOf({ "POST /api/make": () => made("tides", "Tides") });
+    render(<Glance data={glance([], 0)} route={parse("/", "")} again={() => {}} />, root);
+    button("Bring in a Product").click();
+    await tick();
+    const input = root.querySelector<HTMLInputElement>("form.newp input")!;
+    input.value = "/home/me/My Tides";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await tick();
+    button("Open Product").click();
+    await until("destination", () => location.pathname === "/p/tides");
+    expect(location.pathname).toBe("/p/tides");
+    expect(sent(calls)).toEqual([["/api/make", {kind:"product", discover:true, bring_in:true, remote: input.value}]]);
+  });
+
   it("stand side by side, and each opens one box in place with nothing else asked", async () => {
     render(<Glance data={glance([productsRow()], 1)} route={parse("/", "")} again={() => {}} />, root);
     expect(text('.portfolio button.btn')).toEqual(["+ New Product", "Bring in a Product"]);
     expect(root.querySelector("form.newp")).toBeNull();
 
-    button("+ New Product").click();
+    button("Plan from a specification").click();
     await tick();
     expect(text("form.newp .h2r h2")).toEqual(["New Product"]);
     // Starting paused requires no planning session.
@@ -88,7 +113,9 @@ describe("the glance's two buttons", () => {
     expect(root.querySelector("form.newp textarea")?.getAttribute("placeholder")).toBe("Your words, or a spec you paste");
     expect(text("form.newp .btns button")).toEqual(["Start", "Cancel"]);
 
-    button("Bring in a Product").click();
+    button("Cancel").click();
+    await tick();
+    button("Plan from a repository").click();
     await tick();
     expect(root.querySelectorAll("form.newp").length).toBe(1);
     expect(text("form.newp .h2r h2")).toEqual(["Bring in a Product"]);

@@ -51,7 +51,7 @@ impl Front {
 }
 
 pub(crate) fn reviewed(store: &ProductStore) -> Result<bool, Refusal> {
-    Ok(crate::bring::row(store)?.is_none_or(|bring| bring.state == BringState::Vetted))
+    Ok(crate::bring::row(store)?.is_none_or(|bring| matches!(bring.state, BringState::Vetted | BringState::Studied)))
 }
 
 /// The Release detail and the clock use the same decision. Only the first

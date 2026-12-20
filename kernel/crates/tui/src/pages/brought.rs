@@ -146,6 +146,11 @@ const PLANNING_PAUSED: &str = "Planning is paused. Choose Start on the Product w
 impl Brought {
     /// The one menu: the same eight numbers whatever Provost is at.
     fn menu(&self, cx: &Cx, name: &str, bring: &Value) -> Screen {
+        if bring.b("study_only") && bring.s("state") != "could_not" {
+            return Screen::menu("Repository study", Vec::new()).say(if bring.s("state") == "studied" {
+                "The Agent saved its findings in Sources."
+            } else { "The Agent is studying the repository for Sources." });
+        }
         let inn = bring.s("from") == "repository";
         let state = bring.s("state");
         let (working, could_not) = (at_work(bring), state == "could_not");

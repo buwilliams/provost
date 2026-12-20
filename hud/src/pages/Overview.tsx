@@ -1,3 +1,4 @@
+import { Tell } from "../parts/tell";
 import { LineTag, ownInView } from "../parts/lines";
 import { useState } from "preact/hooks";
 import type { Frame, ProductPage, Measures } from "../api";
@@ -16,6 +17,13 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
   if (!b) return null;
   const base = withLine(b.product.href, { v: line ?? undefined });
   const href = (key: string) => productTab(base, key);
+  const setup = page.bring;
+  const exploring = !page.outcomes.length && !page.features.length && !page.releases.length
+    && (!setup || setup.state === "vetted" || setup.study_only);
+  const prompt = setup?.state === "studied" ? "Explore the repository study"
+    : setup?.state === "studying" ? "Reading the repository"
+    : page.source_count || setup?.state === "vetted" ? "Develop your specification"
+    : "What are you thinking about?";
   const recent = page.completions;
   const windows = (day?: number, week?: number) =>
     day != null && week != null ? [`${day} in 24h`, `${week} in 7d`] : undefined;
@@ -57,20 +65,23 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
         </h1>
         <SeeOnDev product={page.thing.id} line={line} dev={frame.dev} view={frame.in_view} />
         <div class="tools">
-          <a class="btn sm" href={href("vision")}>
-            Product vision
-          </a>
-          <button class="btn sm" onClick={copy}>
-            {copied === "Copied" ? "Copied" : "Copy summary"}
-          </button>
+          {!exploring && <>
+            <a class="btn sm" href={href("vision")}>Product vision</a>
+            <button class="btn sm" onClick={copy}>{copied === "Copied" ? "Copied" : "Copy summary"}</button>
+          </>}
           <WorkControl control={page.control ?? { paused: page.work.overview?.action === "resume" || page.work.hold !== "none", inherited: null }}
             product={page.thing.id} locked={b.record.read_only} again={again} />
         </div>
       </div>
       {copied && copied !== "Copied" && <textarea aria-label="Copy summary" readOnly value={copied} onFocus={(e) => e.currentTarget.select()} />}
       {page.thing.text && <p class="purpose">{page.thing.text}</p>}
-      <WorkStatus base={base} work={page.work} count={count} />
-      <div class="scoreboard">
+      {(!exploring || page.work.hold !== "none" || count > 0 || page.runs.some(run => run.state === "running")) && <WorkStatus base={base} work={page.work} count={count} />}
+      {exploring && <section class="discovery">
+        <h2>{prompt}</h2>
+        <p>Talk through an idea, drop files here or ask the Agent to develop a specification with you.</p>
+        <div class="tools"><Tell class="btn p">Open Provost Agent</Tell><a class="btn" href={href("sources")}>Open Sources</a></div>
+      </section>}
+      {!exploring && <div class="scoreboard">
         {totals.map(([title, n, total, verb, parts]) => (
           <a class="metric" key={title} href={href(title.toLowerCase())}>
             <small>{title}</small>
@@ -82,8 +93,8 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
           </a>
         ))}
         <Figures tasksDone={tasksDone} banner={b} trend={measures?.trend ?? []} href={href} />
-      </div>
-      {page.delivery && <DeliveryStrip delivery={page.delivery} base={base} />}
+      </div>}
+      {page.delivery && (!exploring || page.delivery.can_promote || page.delivery.destinations.some(d => d.configured)) && <DeliveryStrip delivery={page.delivery} base={base} />}
       {needs && overviewOf(page.work).action !== "needs" && (
         <div class="requestSummary">
           <div>

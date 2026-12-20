@@ -312,6 +312,21 @@ fn home_agent_can_create_a_paused_product_and_links_its_original_run() {
 }
 
 #[test]
+fn the_owner_can_delete_a_record_in_an_interactive_product_session() {
+    let mut w = world();
+    pebble(&w, &[]);
+    w.go();
+    let tab = open(&w, json!({"product":PEBBLE}));
+    let id = tab["id"].as_str().unwrap();
+    send(&w, id, "fake: delete the Feature");
+    w.wait("delete on a live turn", || session(&w, id)["state"] == "idle" && session(&w, id)["run"] == "RUN-1");
+    let page = w.owner("place", json!({"product":PEBBLE})).unwrap();
+    assert_eq!(page["page"]["features"], json!([]), "{:?}", w.stream("RUN-1"));
+    assert_eq!(page["page"]["outcomes"].as_array().unwrap().len(), 1);
+    w.stop_runner();
+}
+
+#[test]
 fn native_connection_can_change_its_record_only_on_a_live_turn() {
     let mut w = world();
     pebble(&w, &[]);

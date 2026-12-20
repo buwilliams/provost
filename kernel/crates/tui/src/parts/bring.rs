@@ -22,6 +22,7 @@ const THAT_IS_ALL: &str = "That is all you do. Provost studies it, formalizes it
 /// Where Provost stands with a Product started from a spec or brought in, in one line.
 pub fn bring_words(state: &str) -> &'static str {
     match state {
+        "studied" => "Repository study saved in Sources",
         "studying" => "Provost is studying it",
         "formalizing" => "Provost is formalizing it",
         "to_vet" => "to confirm",
@@ -85,6 +86,7 @@ pub fn profile_items(profiles: &[Value], selected: Option<&str>, action: &str, e
 
 /// Intent and profile for a new Product or one brought in.
 pub struct MakeBox {
+    pub discovery: bool,
     /// Bringing an existing Product in; else a new one.
     bring: bool,
     profiles: Vec<Value>,
@@ -104,10 +106,14 @@ pub struct MakeBox {
 impl MakeBox {
     /// A new Product: his words, or a spec he pastes. Provost names it from them. No remote is asked here.
     pub fn new_product() -> MakeBox {
-        MakeBox { bring: false, profiles: Vec::new(), selected: None, words: TextBox::lines(10), halted: false, paused: false, busy: false, error: None, fine: None, held: false }
+        MakeBox { discovery: false, bring: false, profiles: Vec::new(), selected: None, words: TextBox::lines(10), halted: false, paused: false, busy: false, error: None, fine: None, held: false }
     }
 
     /// Bringing an existing Product in: where it is and what he wants of it, in his words.
+    pub fn discover() -> MakeBox {
+        MakeBox { discovery: true, ..Self::bring_in() }
+    }
+
     pub fn bring_in() -> MakeBox {
         MakeBox { bring: true, ..MakeBox::new_product() }
     }
@@ -133,6 +139,7 @@ impl MakeBox {
 
     /// Reviewing a proposal preserves the owner’s profile and planning choices.
     pub fn review(&mut self, words: &str, bring: bool) {
+        self.discovery = false;
         self.bring = bring;
         self.words.set(words);
         self.held = false;
@@ -143,6 +150,14 @@ impl MakeBox {
     /// Start and import both ask for intent and a profile. The kernel chooses the working branch.
     pub fn screen(&self) -> crate::pages::Screen {
         use crate::pages::{Field, Screen, Tab};
+        if self.discovery {
+            let mut items = vec![Item::new("Open Product").act("make:send").off(self.busy)];
+            if self.held { items.push(Item::new("Take it over").act("make:takeover").off(self.busy)); }
+            let mut screen = Screen::form("Bring in a Product", vec![Field::new("Git address or folder", "make:words")], items)
+                .say("The Agent studies the repository and saves its findings in Sources. This can use credits.");
+            screen.refusal = self.error.clone();
+            return screen;
+        }
         let (title, aside, label, start, starting) = if self.bring {
             ("Bring in a Product", "Say where it is and what you want.", "Where it is, and what you want of it", "Bring it in", "Bringing it in…")
         } else {
@@ -193,7 +208,7 @@ impl MakeBox {
             return Vec::new();
         }
         if self.words.text().trim().is_empty() {
-            self.error = Some(if self.bring { "Say where it is first: a folder or a git address, and what you want of it." } else { "Say what it is first: a line is enough." }.to_owned());
+            self.error = Some(if self.discovery { "Enter a Git address or repository folder." } else if self.bring { "Say where it is first: a folder or a git address, and what you want of it." } else { "Say what it is first: a line is enough." }.to_owned());
             self.fine = None;
             self.held = false;
             return Vec::new();
@@ -207,11 +222,14 @@ impl MakeBox {
         } else if self.halted {
             body["halted"] = json!(true);
         }
-        let Some(profile) = self.choice() else {
+        if self.discovery {
+            body = json!({"kind":"product","remote":self.words.text().trim(),"bring_in":true,"discover":true});
+        } else if let Some(profile) = self.choice() {
+            body["agent_profile"] = json!(profile.s("id"));
+        } else {
             self.error = Some("Choose an Agent profile first.".to_owned());
             return Vec::new();
-        };
-        body["agent_profile"] = json!(profile.s("id"));
+        }
         if take_over {
             body["take_over"] = json!(true);
         }

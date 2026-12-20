@@ -217,7 +217,7 @@ describe("Agent profiles", () => {
     const calls = kernelOf({ "GET /api/place": () => place });
     show("/", []);
     await tick();
-    button("+ New Product").click();
+    button("Plan from a specification").click();
     await tick();
     const idea = "A library for friends";
     type(root.querySelector<HTMLTextAreaElement>(".newp textarea")!, idea);
@@ -249,7 +249,7 @@ describe("Agent profiles", () => {
     const profiles = [first, second];
     const calls = kernelOf({});
     show("/", profiles);
-    button("Bring in a Product").click();
+    button("Plan from a repository").click();
     await tick();
     const spec = "Use /work/bookshop and keep existing titles.";
     type(root.querySelector<HTMLTextAreaElement>(".newp textarea")!, spec);
@@ -272,7 +272,7 @@ describe("Agent profiles", () => {
   it("blocks starting with a deleted profile instead of quietly picking another command", async () => {
     const calls = kernelOf({ "GET /api/place": () => glance([], 0) });
     show("/", [first, second]);
-    button("+ New Product").click();
+    button("Plan from a specification").click();
     await tick();
     type(root.querySelector<HTMLTextAreaElement>(".newp textarea")!, "Publish a book");
     show("/", [second]);

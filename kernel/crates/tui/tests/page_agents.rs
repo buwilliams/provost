@@ -61,7 +61,7 @@ fn a_product_draft_keeps_its_words_and_uses_the_first_profile_added_from_its_for
         world.his_ok("/api/agent/delete", json!({ "id":row["id"] }));
     }
     let mut walk = world.phone();
-    walk.keys("a1").type_text("A notebook").keys("\n").holds().sees("Agent profiles · add one to start");
+    walk.keys("9").open_item("Plan from a specification").keys("1").type_text("A notebook").keys("\n").holds().sees("Agent profiles · add one to start");
     walk.open_item("Agent profiles").open_item("Add profile");
     walk.keys("1").type_text("Quick").keys("\n").type_text("codex").keys("\n").open_item("Save");
     walk.keys("<").holds().sees("Its words · A notebook").sees("Agent profile · Quick");
@@ -79,7 +79,7 @@ fn bringing_in_a_product_preserves_the_profile_when_planning_and_leaves_git_to_t
     let world = support::empty();
     world.his_ok("/api/agent/save", json!({ "name":"Quick", "command":"codex --model gpt-test" }));
     let mut walk = world.phone();
-    walk.keys("b1").type_text("From a folder").keys("\n");
+    walk.keys("9").open_item("Plan from a repository").keys("1").type_text("From a folder").keys("\n");
     walk.open_item("Agent profile").open_item("Quick").holds();
     walk.keys("\t").type_text(" on disk").keys("\n");
     walk.holds().sees("Queued").sees("From a folder on disk");

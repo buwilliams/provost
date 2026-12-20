@@ -46,7 +46,7 @@ fn a_newer_provost_that_is_ready_is_said_in_one_quiet_line_on_the_first_screen()
 fn with_no_product_the_first_screen_says_so() {
     let world = support::empty();
     let mut walk = world.phone();
-    walk.holds().sees("0 Products · 0 running · 0 need you").sees("Nothing is running.").sees("Start with s Sources.").sees(" 1 Needs you (0)").sees(" 9 More");
+    walk.holds().sees("0 Products · 0 running · 0 need you").sees("Nothing is running.").sees("Press a to open a new Product").sees(" 1 Needs you (0)").sees(" 9 More");
     walk.sees_no("General Tasks");
     walk.keys("t");
     assert_eq!(walk.way(), ["Products"]);
@@ -59,7 +59,13 @@ fn with_no_product_the_first_screen_says_so() {
     walk.type_text("A reading app");
     walk.keys("\n").holds();
     walk.sees("Queued").sees("A reading app").sees_no("Start it");
-    walk.keys("<a").holds().sees("New Product").sees("Start it");
+    walk.keys("<a").holds().sees("Untitled Product").sees_no("Start it");
+    assert_eq!(walk.app.address(), "/p/untitled-product");
+    let page = world.read("/api/place?product=untitled-product");
+    assert!(page["page"]["bring"].is_null());
+    for key in ["outcomes", "features", "releases"] {
+        assert_eq!(page["page"][key], serde_json::json!([]));
+    }
 }
 
 #[test]
@@ -109,7 +115,7 @@ fn more_holds_the_rest_and_each_item_goes_where_the_huds_menu_goes() {
 fn a_new_product_is_started_from_his_words_alone() {
     let world = support::empty();
     let mut walk = world.phone();
-    walk.keys("a").holds();
+    walk.keys("9").open_item("Plan from a specification").holds();
     // The form is a menu of its fields, then what starts it.
     walk.sees(" 1 Its words · none").sees(" 2 Agent profile · ").sees(" 3 Plan with Agent · no").sees(" 4 Start it");
     assert_eq!(walk.app.mode_name(), "menu");
@@ -149,7 +155,7 @@ fn a_new_product_is_started_from_his_words_alone() {
 fn a_product_brought_in_with_no_place_in_his_words_is_refused_with_his_words_kept() {
     let world = support::lantern();
     let mut walk = world.phone();
-    walk.keys("b").holds();
+    walk.keys("9").open_item("Plan from a repository").holds();
     walk.sees_no("The branch to work on").sees(" 2 Agent profile · ").sees(" 3 Plan with Agent").sees(" 4 Bring it in").sees(" 5 Start paused · no");
     walk.keys("1");
     walk.type_text("Bring in the made-up almanac, wherever it is.");

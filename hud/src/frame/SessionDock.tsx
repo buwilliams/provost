@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState }
 import { change, read, type Frame, type Session } from "../api";
 import { agentRunsHref, go, pageUnder, runsSession, withLine, type Route } from "../router";
 import { AgentTerminal } from "../terminal/AgentTerminal";
+import { wantsAgent } from "../parts/discover";
 import { hearProducts, hearRuns } from "../live";
 import { useOpenRow } from "./about";
 import { lineName } from "./page";
@@ -327,6 +328,9 @@ export function SessionDock({ frame, route, edge, children, requests, fresh }: {
     if (route.name === "emergency-stop") follow(false);
   }, [route.address, place]);
   const create = () => void attach(undefined, { fresh: true });
+  useEffect(() => {
+    if (product && route.name === "product" && wantsAgent(product.id)) create();
+  }, [product?.id, route.name]);
 
   return <Enter.Provider value={{ sessions: here, history, open: enter }}>
     {children({ ...edge, folded: !open, fold: toggle }, { full, revealPage })}

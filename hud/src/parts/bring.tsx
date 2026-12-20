@@ -20,6 +20,8 @@ export const BRING_EXAMPLE = "It is in the folder ~/projects/my-product. Bring i
 /** Where Provost stands with a Product started from a spec or brought in, in one line. */
 export function bringWords(state: Bring["state"]): string {
   switch (state) {
+    case "studied":
+      return "Repository study saved in Sources";
     case "studying":
       return "Provost is studying it";
     case "formalizing":
@@ -36,7 +38,7 @@ export function bringWords(state: Bring["state"]): string {
 /** The one line on a Product's row and page while what Provost made of it is not vetted. Vetted, nothing is drawn. */
 export function BringLine(props: { bring: { state: Bring["state"]; href: string } | null }) {
   const bring = props.bring;
-  if (bring === null || bring.state === "vetted") return null;
+  if (bring === null || bring.state === "studied" || bring.state === "vetted") return null;
   return (
     <div class={bring.state === "could_not" ? "bringline loud" : bring.state === "to_vet" ? "bringline vet" : "bringline"}>
       <a href={bring.href}>

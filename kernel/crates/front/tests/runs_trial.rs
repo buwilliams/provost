@@ -318,3 +318,34 @@ fn no_feature_is_taken_while_the_work_has_nowhere_to_land() {
     assert_eq!((no.code, &detail["reason"], &detail["ask"]), (Code::Invalid, &json!("nowhere_to_land"), &json!("ASK-1")), "{no}");
     assert_eq!(world.json(&product, "feature", "FEA-1")["status"], "planned", "the Feature is left planned for when a remote is given");
 }
+
+#[test]
+fn discovery_opens_blank_products_and_import_stops_with_sources() {
+    let (world, _stub) = world_with_stub();
+    for id in ["untitled-product", "untitled-product-2"] {
+        let made = world.owner("make", json!({"kind":"product","discover":true})).unwrap();
+        assert_eq!(made["product"]["id"], id);
+        assert!(made["bring"].is_null());
+        assert_eq!(world.front.bring_due(id).unwrap(), None);
+        let package = world.front.interactive_package(id, 1, None).unwrap();
+        assert!(package.text.contains("body of knowledge"));
+    }
+
+    let (remote, _work) = remote_with_code(world.scratch.path());
+    let made = world.owner("make", json!({"kind":"product","discover":true,"bring_in":true,"remote":remote})).unwrap();
+    let product = made["product"]["id"].as_str().unwrap();
+    let run = id_of(&kernel(&world, "run start", json!({"product":product,"kind":"study"})).unwrap());
+    let agent = start(&world, product, &run);
+    assert!(world.by(&agent, "make", json!({"kind":"outcome","name":"Premature"})).is_err());
+    for name in ["spec.md", "study.md"] {
+        world.by(&agent, "spec write", json!({"name":name,"text":"Findings from existing code."})).unwrap();
+    }
+    world.front.run_ended(product, &run, RunHow::Finished, Some(0), None).unwrap();
+    world.front.bring_studied(product, &run, None).unwrap();
+    assert_eq!(bring_row(&world, product).state, provost_front::model::BringState::Studied);
+    assert_eq!(world.front.bring_due(product).unwrap(), None);
+    let page = world.owner("place", json!({"product":product})).unwrap();
+    for key in ["outcomes","features","releases"] {
+        assert_eq!(page["page"][key], json!([]));
+    }
+}

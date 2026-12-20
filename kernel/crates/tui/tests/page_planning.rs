@@ -48,12 +48,12 @@ fn the_planning_switch_in_a_words_box_is_optional_and_applied_on_creation() {
 fn a_paused_product_opens_at_start_and_can_be_planned_without_an_agent() {
     let world = support::empty();
     let mut walk = world.phone();
-    walk.keys("a1").type_text("Quill: a notebook.").keys("\n");
+    walk.keys("9").open_item("Plan from a specification").keys("1").type_text("Quill: a notebook.").keys("\n");
     walk.open_item("Plan with Agent").sees("Prepare plan for review");
     walk.open_item("Start paused").sees("Plan with Agent · no").sees("Start paused · yes");
     walk.open_item("Save paused").holds().sees("r Start");
     assert_eq!(walk.app.address(), "/p/quill");
     assert_eq!(world.read("/api/place?product=quill")["page"]["control"]["paused"], true);
-    walk.go("/").keys("b").open_item("Start paused").sees("Start paused · yes");
+    walk.go("/").keys("9").open_item("Plan from a repository").open_item("Start paused").sees("Start paused · yes");
     walk.open_item("Plan with Agent").sees("Start paused · no").sees("Plan with Agent · yes");
 }

@@ -193,6 +193,8 @@ impl Wake {
 pub enum Effect {
     /// Go to one of the HUD's addresses.
     Go(String),
+    /// Focus the Agent only after the new Product has loaded.
+    GoWithAgent(String),
     /// Back to where he came from.
     Back,
     /// Do the page's read again and draw the answer in place.

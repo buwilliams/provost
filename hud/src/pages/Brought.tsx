@@ -390,7 +390,9 @@ function View(props: PageProps<At>) {
   }
   return (
     <div class="brought" data-state={bring.state}>
-      {bring.state === "studying" || bring.state === "formalizing" ? (
+      {bring.study_only && bring.state !== "could_not" ? (
+        <p>{bring.state === "studied" ? "Repository study saved." : "Studying the repository. The Agent will save its findings in Sources."} <a href={href + "?tab=sources"}>Open Sources</a></p>
+      ) : bring.state === "studying" || bring.state === "formalizing" ? (
         <AtWork name={name} bring={bring} paused={frame.banner?.product.paused ?? false} />
       ) : bring.state === "could_not" ? (
         <CouldNot name={name} product={page.thing.id} remote={page.thing.remote !== null} bring={bring} />

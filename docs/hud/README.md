@@ -18,7 +18,7 @@ Agents can read the originals filed with their work, including uncited research.
 
 Open **Variations** on a Product, Outcome or Feature to compare its lines of work. A variation inherits the Sources available when it starts. Its agents can revisit those originals and try a different approach. Search by name or description and filter by status or DEV. Each row shows progress, differences and the actions available for that line. Choose a line from the record’s breadcrumb menu to switch views. Opening a line leaves the main line unchanged.
 
-On **Your Products**, select a Product name for its overview, a metric for its details, or **Needs you** for its decisions. Open **Provost Agent** or press **Ctrl+]** in the terminal to talk to the selected coding agent. Ask it to create a Product and open that Product from the list or its saved Run. Edit its spec in **Sources** and choose **Start** on Overview. Use **Bring in a Product** to import a repository.
+On **Your Products**, select **+ New Product** (**a**) to work directly with the Agent. Choose **Bring in a Product** (**b**) and enter a Git address or repository folder to have the Agent study it. Read the draft specification and findings in **Sources**. You can revisit your thinking before committing to any work. A restored Product keeps its previous controls.
 
 In Chrome, select the Agent icon at the top right to show or hide the pane. The pane sits beside the record, or below it on a narrow screen. Choose **Expand terminal** for more room, then **Return to split view**.
 
@@ -59,7 +59,7 @@ Select any of the four summaries under the figures to see the evidence for the l
 
 When you bring in a repository, Provost usually works on a separate branch. Your original checkout can stay unchanged while agents work. The **provost** branch holds the Product record and specifications. **Last seen** means the branch comparison uses an earlier observation. The HUD checks again while Overview or a detail screen is open.
 
-**Plan before starting.** Choose **Start paused** when you create a Product, Outcome, Release or Feature. Choose **Pause** (**u**) or **Start** (**r**) on its page later. A Feature waits while it, its Release, its Outcome or its Product is paused. Starting a parent preserves pauses you applied below it. A shared Run pauses together if it is already working on a held Feature. You can keep editing or ask the Provost Agent for help.
+**Plan before starting.** Choose **Start paused** in a Product planning form or when creating an Outcome, Release or Feature. Choose **Pause** (**u**) or **Start** (**r**) on its page later. A Feature waits while it, its Release, its Outcome or its Product is paused. Starting a parent preserves pauses you applied below it. A shared Run pauses together if it is already working on a held Feature. You can keep editing or ask the Provost Agent for help.
 
 **Where versions go.** Open **Settings → Delivery** or **Production → Delivery settings**. In the terminal press **d** from Settings or Production. The default Production destination follows verified `main`. Use **Add destination** or choose **Sessions → Requests** in the Agent pane to describe which destinations to configure. For example, “Keep Production on verified main and add a West region.” The Agent checks the existing settings, saves the requested changes and reports back. Asking a question leaves settings alone. Use **take it back** under the reply to undo the changes while they are still the latest ones. If another update or status check has intervened, edit the destination directly. Saving settings does not deploy anything. Pin a full commit to keep a customer on an earlier version. Read [Delivery](../../RUNBOOK.md#delivery) for service checks and automatic Git updates.
 
@@ -90,7 +90,7 @@ Choose **Sessions → Requests** in the Agent pane to ask about the available pr
 
 The same arrow leads to machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. For an emergency across all Products, use the arrow beside **Products** and select **Emergency stop**. In the terminal choose **Products → 9 More → Emergency stop**. Confirm to end Runs. Each Product stays stopped until you resume it. DEV hosting may still incur costs.
 
-When creating or bringing in a Product, **Load spec** reads a text or Markdown file into the draft. **Plan with Agent** starts a planning run and opens the proposed plan for review. Planning can consume subscription usage or API credits. Implementation and chat stay on hold until you resume the Product.
+In the optional planning forms under **Start with a plan**, **Load spec** reads a text or Markdown file into the draft. **Plan with Agent** starts a planning run and opens the proposed plan for review. Planning can consume subscription usage or API credits. Implementation and chat stay on hold until you resume the Product.
 
 In the terminal, open a Product and press **1** for Needs you, **2** for Activity, **3** for Outcomes, **4** for Releases, **t** for Features or **5** for Runs. **6** opens Measures, **7** opens limits, **8** opens Configure and **9** opens Settings. In Needs you, press **f** to filter, **s** to sort and **Enter** to open a request.
 

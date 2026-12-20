@@ -407,3 +407,8 @@ footer.sourceHint{grid-row:3;justify-content:center;padding:5px 12px;background:
  #space .main table.feas thead{position:static;clip-path:none;display:block;width:auto;height:auto}
  #space .main table.feas thead th:not(.attemptHeader){display:none}
 }
+
+.discovery{padding:clamp(24px,6vw,72px) 0;max-width:38rem}
+.discovery h2{font:normal clamp(25px,3vw,34px)/1.2 Georgia,serif;margin:0 0 12px}
+.discovery p{line-height:1.55;margin:0 0 20px}
+.newp input.ta{display:block;min-height:0;height:auto;margin-top:8px}

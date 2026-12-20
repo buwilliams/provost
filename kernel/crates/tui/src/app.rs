@@ -101,6 +101,7 @@ enum Nav {
 
 /// A read on its way.
 struct Loading {
+    open_agent: bool,
     turn: u64,
     place: Place,
     /// The page of the place he is going to; none where the page that is drawn is read again.
@@ -462,7 +463,7 @@ impl App {
             Some((from, draft)) if nav == Nav::Back && from == &place => draft.read(&place),
             _ => page.read(&place),
         };
-        self.loading = Some(Loading { turn, place, page: Some(page), nav });
+        self.loading = Some(Loading { open_agent: false, turn, place, page: Some(page), nav });
         self.spawn(move |client| Msg::Read { turn, result: App::read_all(client, &asks) });
         self.dirty = true;
     }
@@ -483,7 +484,7 @@ impl App {
         self.turn += 1;
         let turn = self.turn;
         let asks = shown.page.read(&shown.place);
-        self.loading = Some(Loading { turn, place: shown.place.clone(), page: None, nav: Nav::Stay });
+        self.loading = Some(Loading { open_agent: false, turn, place: shown.place.clone(), page: None, nav: Nav::Stay });
         self.last_read = Some(Instant::now());
         self.spawn(move |client| Msg::Read { turn, result: App::read_all(client, &asks) });
     }
@@ -666,6 +667,12 @@ impl App {
         for effect in effects {
             match effect {
                 Effect::Go(href) => self.go(&href),
+                Effect::GoWithAgent(href) => {
+                    self.go(&href);
+                    if let Some(loading) = &mut self.loading {
+                        loading.open_agent = true;
+                    }
+                }
                 Effect::Back => self.back(),
                 Effect::Again => {
                     // His own act changed the list: its rows are not held in their slots.
@@ -805,6 +812,9 @@ impl App {
                         self.mode = Mode::In;
                         self.start_live();
                         self.settle(loading.place, loading.page, data, loading.nav);
+                        if loading.open_agent {
+                            self.enter_session(None, true);
+                        }
                     }
                     Err(refusal) if refusal.not_signed_in() => self.show_sign_in(None),
                     Err(refusal) if refusal.not_reached() && self.shown.is_none() && !matches!(self.mode, Mode::SignIn { .. }) => {
@@ -824,7 +834,7 @@ impl App {
                         let (said, missing) = if known { (Some(refusal.message.clone()), Some(refusal.code == "not_found")) } else { (None, None) };
                         let place = loading.place.clone();
                         let nav = if again { Nav::Stay } else { loading.nav };
-                        self.loading = Some(Loading { turn, place: loading.place, page: None, nav });
+                        self.loading = Some(Loading { open_agent: false, turn, place: loading.place, page: None, nav });
                         self.spawn(move |client| {
                             let glance = || client.read("place", &[]);
                             let result = match &place.product {

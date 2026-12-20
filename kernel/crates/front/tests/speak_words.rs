@@ -735,3 +735,22 @@ fn deleting_a_dropped_release_is_an_owner_review_and_disappears_after_confirmati
     world.owner("delete",json!({"product":LANTERN,"thing":"REL-2"})).unwrap();
     assert_eq!(said(&world,"SAY-1")["replies"][0]["offers"],json!([]));
 }
+
+#[test]
+fn only_the_live_interactive_session_can_delete_an_individual_record() {
+    let world = world();
+    lantern(&world);
+    let run = world.front.session_prompt(LANTERN, 1, None, None, "Delete FEA-9.", None).unwrap();
+    let agent = start(&world, LANTERN, &run.id);
+    let session = Caller::Agent {
+        token: "session:fixture".into(), name: "Provost Agent".into(), product: LANTERN.into(), line: 1, run: Some(run.id.clone()),
+    };
+    let delete = |caller, body| world.by(caller, "delete", body);
+    let item = json!({"thing":"FEA-9"});
+    assert_eq!(delete(&agent, item.clone()).unwrap_err().code, Code::NotAllowed);
+    assert_eq!(delete(&session, json!({"name":"Lantern"})).unwrap_err().code, Code::NotAllowed);
+    assert_eq!(delete(&session, json!({"product":"another","thing":"FEA-9"})).unwrap_err().code, Code::NotAllowed);
+    assert_eq!(delete(&session, item).unwrap()["deleted"], true);
+    world.front.run_ended(LANTERN, &run.id, RunHow::Finished, None, None).unwrap();
+    assert_eq!(delete(&session, json!({"thing":"FEA-1"})).unwrap_err().code, Code::NotAllowed);
+}
