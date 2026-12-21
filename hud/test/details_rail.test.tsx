@@ -74,6 +74,11 @@ describe("Workspace menus", () => {
     expect(railView(parse("/p/lantern", "?rail=constructor"))).toBeNull();
     expect(railParent(parse("/p/lantern", "?v=3&tab=pace"))).toBe("/p/lantern?v=3&rail=measures");
   });
+  it("keeps Sources accessible without reserving space for a new Product hint", () => {
+    showProduct("", productPlace({ outcomes: [], releases: [], features: [], source_count: 0 }));
+    expect(root.querySelector('nav[aria-label="Product"] .detailNote')).toBeNull();
+    expect(links()).toContain("/p/lantern?tab=sources");
+  });
   it("uses Product facts and links, leaving the full summary behind Measures", () => {
     showProduct("?v=2");
     expect(root.querySelector(".scoreboard")).toBeNull();

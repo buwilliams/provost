@@ -150,12 +150,12 @@ function ProductMenu({ frame, page, base, view, again }: {
   const discovering = !setup && !page.outcomes?.length && !page.releases?.length && !page.features?.length;
   const hint = page.bring?.state === "studied" ? "Review the repository study in Sources with the Agent."
     : page.source_count ? "Work with the Agent to develop your specification from Sources."
-    : "Describe the Product to the Agent or add files to Sources.";
+    : null;
   return <nav aria-label="Product">
     {count > 0 && <Group>{needs}</Group>}
     {setup && <Row label="Product setup" note={setup.halted ? "Paused" : bringWords(setup.state)}
       href={pageUnder(base, "brought")} attention={setup.state === "could_not"} />}
-    {discovering && <p class="detailNote">{hint}</p>}
+    {discovering && hint && <p class="detailNote">{hint}</p>}
     <Group>
       <Row label="Outcomes" icon="target" href={links.Outcomes} />
       <Row label="Releases" icon="layers" href={links.Releases} />
