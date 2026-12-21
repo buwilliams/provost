@@ -2,7 +2,7 @@ import type { RefObject } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { read, type Configure, type Frame, type ProductsPage, type Session } from "../api";
 import type { Route } from "../router";
-import { idChoices, recordChoices, sessionChoices, workspaceChoices, type Target, type Visit } from "./commandChoices";
+import { currentRecordChoices, idChoices, recordChoices, sessionChoices, workspaceChoices, type Target, type Visit } from "./commandChoices";
 import { railChoices, reachControl } from "./commandControls";
 import { normalize, searchChoices, type Choice } from "./commandSearch";
 import "./commands.css";
@@ -13,6 +13,7 @@ export function openCommands() {
 
 interface Props {
   frame: Frame;
+  data?: unknown;
   route: Route;
   portfolio?: ProductsPage;
   sessions: Session[];
@@ -59,7 +60,7 @@ export function Commands(props: Props) {
 /** Read one Product's records per search, on demand. Naming another Product searches
  * its main line. Never offer the previous Product's results while a read is pending. */
 function useRecords(product: string | null, line: number | null, visit: Visit) {
-  const [found, setFound] = useState<{ product: string; line: number | null; items: Choice[]; error?: boolean }>();
+  const [found, setFound] = useState<{ product: string; line: number | null; items: ReturnType<typeof recordChoices>; error?: boolean }>();
   const navigate = useRef(visit);
   navigate.current = visit;
   useEffect(() => {
@@ -86,7 +87,7 @@ function keyOf(item: Choice) {
   return item.session ?? item.href ?? [item.title, item.detail].join("\n");
 }
 
-function Menu({ frame, route, portfolio, sessions, actions, choose, details, reveal, visit, dismiss }:
+function Menu({ frame, data, route, portfolio, sessions, actions, choose, details, reveal, visit, dismiss }:
   Props & { visit: Visit; dismiss(): void }) {
   const modal = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -101,14 +102,27 @@ function Menu({ frame, route, portfolio, sessions, actions, choose, details, rev
   const records = useRecords(product, line, visit);
   const find = useMemo(() => {
     const contextual = new Set(actions.map(action => action.href).filter(Boolean));
-    const destinations = [...workspaceChoices(frame, portfolio, route, visit), ...(records?.items ?? [])];
+    const current = currentRecordChoices(data, route, visit);
+    const others = records?.items.filter(item => item.product !== current[0]?.product || item.record !== current[0]?.record);
+    const destinations = [...current, ...workspaceChoices(frame, portfolio, route, visit, data), ...(others ?? [])];
     const choices: Choice[] = [
       ...sessionChoices(sessions, portfolio, route.product, choose),
       ...actions,
       ...destinations.filter(item => !item.href || !contextual.has(item.href)),
     ];
-    return searchChoices([...choices, ...railChoices(details?.current ?? null, choices, visit, reveal)]);
-  }, [frame, route, portfolio, sessions, actions, records, choose, visit, reveal, details]);
+    const search = searchChoices([...choices, ...railChoices(details?.current ?? null, choices, visit, reveal)]);
+    return (query: string) => {
+      const results = search(query);
+      const top = results[0];
+      // A late record label containing e.g. “acceptance” must not displace
+      // the current Outcome's exact alias while the user is pressing Enter.
+      if (query && top && "record" in top && !top.local && top.product === route.product && normalize(top.title) !== query) {
+        const match = results.find(item => item.local && "record" in item && normalize(item.keywords ?? "").split(" ").includes(query));
+        if (match) return [match, ...results.filter(item => item !== match)];
+      }
+      return results;
+    };
+  }, [frame, data, route, portfolio, sessions, actions, records, choose, visit, reveal, details]);
   const matches = useMemo(() => {
     const found = find(query);
     if (!/\d/.test(query)) return found;

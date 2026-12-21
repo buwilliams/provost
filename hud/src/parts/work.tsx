@@ -1,7 +1,9 @@
 // The Overview offers one action. Runs and the full work details show what is happening.
 import type { ComponentChildren } from "preact";
 import type { Column } from "./Collection";
-import { useState } from "preact/hooks";
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
+import { useContext, useState } from "preact/hooks";
 import { change } from "../api";
 import type { ScopeControl, Work } from "../api";
 import { timeOf } from "../format";
@@ -28,6 +30,8 @@ interface Figure {
 
 /** Details stay read-only here. Pause and Start belong to each scope’s heading. */
 export function WorkStrip(props: { productHref: string; work: Work; zone: string }) {
+  const rail = useContext(InDetailsRail);
+  let review = null;
   const work = props.work;
   const figures: Figure[] = [];
   const since = work.hold_since_ms !== null ? " since " + timeOf(work.hold_since_ms, props.zone) : "";
@@ -46,7 +50,8 @@ export function WorkStrip(props: { productHref: string; work: Work; zone: string
     const what = short.what === "product_cap" ? "budget" : short.what === "due" ? "due date" : "your limit for this stretch";
     const href = short.what === "stretch_limit" ? pageUnder(props.productHref, "limits") : at !== null ? budgetHref(at.href) : null;
     const words = what + (short.what !== "stretch_limit" && at !== null ? " of " + at.name : "") + " reached";
-    figures.push({ key: "short", label: "Paused", loud: true, value: href !== null ? <a class="tobudget" href={href}>{words}</a> : words });
+    if (rail && href) review = <DetailRow href={href} label={"Review " + what} />;
+    figures.push({ key: "short", label: "Paused", loud: true, value: !rail && href !== null ? <a class="tobudget" href={href}>{words}</a> : words });
   }
   figures.push({ key: "running", label: "Running", value: String(work.running) });
   if (work.waiting > 0 && work.hold === "none") figures.push({ key: "waiting", label: "Waiting", value: String(work.waiting) });
@@ -57,7 +62,7 @@ export function WorkStrip(props: { productHref: string; work: Work; zone: string
     figures.push({
       key: "parked",
       label: "Parked by the agents",
-      value: (
+      value: rail ? work.parked_features : (
         <>
           {work.parked_features}
           {work.parked.length > 0 && ": "}
@@ -88,6 +93,10 @@ export function WorkStrip(props: { productHref: string; work: Work; zone: string
           </div>
         ))}
       </dl>
+      {rail && (review || work.parked.length > 0) && <div class="detailGroup">
+        {review}
+        {work.parked.map(feature => <DetailRow key={feature.id} label={feature.name} note={feature.id + " · Parked"} href={feature.href} />)}
+      </div>}
     </>
   );
 }
@@ -191,10 +200,17 @@ export function RowWork({ row, work }: { row: WorkRow; work: ListWork }) {
 }
 
 export function WorkStatus(props: { base: string; work: Work; count: number }) {
+  const rail = useContext(InDetailsRail);
   const { action, text } = overviewOf(props.work);
   const target = props.work.short?.release?.href ?? props.base;
   const variation = new URLSearchParams(props.base.split("?")[1]).get("v");
   const budget = budgetHref(variation ? withLine(target, { v: Number(variation) }) : target);
+  if (rail) return <>
+    <p role="status" class="detailContext">{text}</p>
+    {(action === "budget" || action === "due") && <div class="detailGroup">
+      <DetailRow href={budget} label={action === "due" ? "Review date" : "Review budget"} />
+    </div>}
+  </>;
   return (
     <div class="workStatus">
       <span role="status">{text}</span>

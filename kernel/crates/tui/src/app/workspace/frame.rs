@@ -124,10 +124,11 @@ impl App {
 
         let count = desk.products.len();
         desk.rail.extend(desk.products.iter().map(|p| Command::Visit(p.href.clone())));
+        desk.rail.push(Command::Section("/".into(), "new-product"));
         desk.rail.extend(tabs.iter().map(|tab| Command::Watch(tab.id.clone())));
         desk.focus = desk.focus.filter(|&i| i < desk.rail.len());
         let current = desk.products.iter().position(|p| self.place.product.as_ref() == Some(&p.id));
-        let room = usize::from(desk.left.height - 8);
+        let room = usize::from(desk.left.height - 9);
         let products = count.min((room.saturating_sub(tabs.len().clamp(1, room / 2))) / 2);
         let start = desk.focus.filter(|&i| i < count).or(current).unwrap_or_default().saturating_add(1).saturating_sub(products);
         let mut row = y + 3;
@@ -142,10 +143,9 @@ impl App {
             desk.hits.push((rect, desk.rail[i].clone()));
             row += 2;
         }
-        if count == 0 {
-            desk.button(buf, Rect::new(x, row, w, 1), " Open Products", accent, Command::Visit("/".into()));
-            row += 1;
-        }
+        let style = if desk.focus == Some(count) { selected } else { quiet };
+        desk.button(buf, Rect::new(x, row, w, 1), " + New Product", style, desk.rail[count].clone());
+        row += 1;
         put(buf, x, row, &"─".repeat(w.into()), w, quiet);
         desk.button(buf, Rect::new(x, row + 1, w, 1), " OPEN SESSIONS", quiet, Command::Local);
         row += 2;
@@ -154,7 +154,7 @@ impl App {
         let room = if status { room / 2 } else { room };
         let start = desk
             .focus
-            .and_then(|i| i.checked_sub(count))
+            .and_then(|i| i.checked_sub(count + 1))
             .or_else(|| tabs.iter().position(|t| t.current))
             .unwrap_or_default()
             .saturating_add(1)
@@ -163,18 +163,19 @@ impl App {
             put(buf, x + 1, row, "No open sessions", w - 2, quiet);
         }
         for (i, tab) in tabs.iter().enumerate().skip(start).take(room) {
-            let rect = Rect::new(x, row, w, if status { 2 } else { 1 });
+            let rect = Rect::new(x, row, w - 3, if status { 2 } else { 1 });
             let marker = if tab.ready { " ● " } else { " ○ " };
             let style = if tab.current { accent } else { roles.plain_style() };
             put(buf, x, row, marker, 3, if tab.ready { roles.needs() } else { quiet });
-            put(buf, x + 3, row, &cut(&tab.title, w - 4), w - 4, style);
+            put(buf, x + 3, row, &cut(&tab.title, w - 6), w - 6, style);
             if status {
                 put(buf, x + 3, row + 1, &tab.state, w - 4, if tab.ready { roles.needs() } else { quiet });
             }
-            if desk.focus == Some(count + i) {
+            if desk.focus == Some(count + 1 + i) {
                 buf.set_style(rect, selected);
             }
-            desk.hits.push((rect, desk.rail[count + i].clone()));
+            desk.button(buf, Rect::new(x + w - 3, row, 3, 1), " × ", quiet, Command::CloseTab(tab.id.clone()));
+            desk.hits.push((rect, desk.rail[count + 1 + i].clone()));
             row += rect.height;
         }
         let summary = format!(" F3 {} live · {ready} ready", live.len());
@@ -250,7 +251,9 @@ impl App {
                     quiet
                 };
                 let cmd = if tab.current { Command::Agent } else { Command::Watch(tab.id.clone()) };
-                desk.button(buf, Rect::new(x, y, width, 1), &format!(" {}", cut(&tab.title, width - 2)), style, cmd);
+                let label = width - 3;
+                desk.button(buf, Rect::new(x, y, label, 1), &format!(" {}", cut(&tab.title, label - 1)), style, cmd);
+                desk.button(buf, Rect::new(x + label, y, 3, 1), " × ", style, Command::CloseTab(tab.id.clone()));
                 x += width;
             }
         }

@@ -1,0 +1,70 @@
+/* A rail list has one destination per record. Keep its controls together. */
+.workspace .detailRail .detailFilterControls{
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+  padding:0 var(--inset);margin-bottom:8px
+}
+.workspace .detailRail .detailFilterControls input[type=checkbox]{width:auto}
+.workspace .detailRail .detailFilters select{margin:0}
+.workspace .detailRail .detailSort{row-gap:6px}
+.workspace .detailRail .secb:has(.detailItems){overflow:visible}
+.workspace .detailRail .variationDetail :is(.vdp,.del){max-width:100%;width:auto}
+.workspace .detailRail .variationDetail :is(.chosen,.dvn,.dvh,.vact){white-space:normal}
+.workspace .detailRail .variationDetail :is(.chp,.lineActions){min-width:0;max-width:100%}
+.workspace .detailRail .variationDetail h2{
+  margin:14px var(--edge) 8px;padding:12px var(--inset) 0;border-top:1px solid var(--line);
+  font:500 14px/1.4 var(--sans)
+}
+.workspace .detailRail .variationDetail .lineActions{margin-top:8px}
+.workspace .detailRail .variationDetail .vdp{border-radius:0;border-color:var(--line)}
+.workspace .detailRail .vdp.put .detailActions{flex-basis:100%;margin-inline:0;padding-inline:0}
+.workspace .detailRail .variationDetail :is(.vq,button.vact){
+  margin-block:4px;padding:6px 9px;color:var(--type);font:500 12px/1.4 var(--sans);
+  border-radius:3px;border:1px solid var(--line);text-decoration:none
+}
+.workspace .detailRail .variationDetail :is(.vq,button.vact):hover{background:var(--wash)}
+.workspace .detailRail .variationDetail .figures>div{
+  display:flex;gap:12px;justify-content:space-between;padding-block:4px
+}
+.workspace .detailRail .variationDetail .figures dd{margin:0;text-align:right}
+.workspace .detailRail .variationDetail .figures small{display:block;color:var(--faint)}
+.workspace .detailRail .sources.srcOpen{
+  background:transparent;border:0;border-radius:0;padding:0
+}
+.workspace #talk:has(.detailRail) .t-h{display:none}
+.workspace #talk .detailRail .sources{padding:0;overflow:visible}
+.workspace .detailRail .sources .sourceChoice{
+  display:flex;align-items:center;gap:10px;width:100%;padding:9px var(--inset);min-height:var(--row)
+}
+.workspace .detailRail .sources .sourceChoice:has(input:enabled){cursor:pointer}
+.workspace .detailRail .sources .sourceChoice:has(input:enabled):hover{background:var(--wash)}
+.workspace .detailRail .sources .sourceChoice input{margin:0;accent-color:var(--accent)}
+.workspace .detailRail .sources .sourceChoice small{display:block;color:var(--faint)}
+.workspace .detailRail .sources .sourceRelation{padding:0 var(--inset);font-size:13px}
+.workspace .detailRail .sources .sourceRelation blockquote{
+  margin:6px 0;padding-left:10px;border-left:2px solid var(--line);white-space:pre-wrap
+}
+.workspace .detailRail .sources .srcManual{width:100%}
+.workspace .detailRail .sources .srcPad textarea{
+  padding:8px;border:1px solid var(--line);font-size:14px;min-height:90px
+}
+.workspace .detailRail .sources .srcPad:focus-within{outline:0}
+.workspace .detailRail .sources .srcPad textarea:focus{border-color:var(--accent)}
+.workspace .detailRail .sources .srcRecording{color:var(--accent);border-color:var(--accent)}
+.workspace .detailRail .sources :is(.srcItem,.srcDecision,.srcQuestions){min-width:0}
+.workspace .detailRail .sources .srcItem .srcCitations{margin-inline:var(--edge)}
+.workspace .detailRail .recordFacts>div{padding:8px 0;border-top:1px solid var(--line)}
+.workspace .detailRail .recordFacts dd{margin:2px 0;color:var(--faint);font-size:12px}
+.workspace .detailRail .recordFacts .failed{color:var(--accent)}
+.workspace .detailRail .deploymentDetail,.workspace .detailRail .deploymentDetail .sub{display:block}
+.workspace .detailRail .deploymentDetail :is(.sl,.pt){white-space:normal}
+.workspace .detailRail .deploymentDetail .sl{margin-right:8px}
+.workspace .detailRail .deploymentDetail .sub .sa{margin-top:6px}
+.workspace .detailRail .deploymentDetail p{margin:6px 0}
+.workspace .detailRail .secb:has(>.detailGroup){overflow:visible}
+.workspace .detailRail .detailItems .began{padding:8px var(--inset);color:var(--faint)}
+.workspace .detailRail .need .al{display:flex;gap:8px;align-items:center;font-size:13px}
+.workspace .detailRail .need .al input{flex:none;margin:0}
+.workspace .detailRail .need .releaseDates{display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:6px 0;border:0}
+.workspace .detailRail .need .releaseDates legend{font-weight:600;margin-bottom:4px}
+.workspace .detailRail .need .releaseDates label{flex:1 1 128px;min-width:0}
+.workspace .detailRail .need .releaseDates input{display:block;width:100%}

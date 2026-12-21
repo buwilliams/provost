@@ -1,12 +1,11 @@
-// A run: what it is and where it stands, and its technical detail, in three tabs. "Run" is its facts, what it
-// committed, what the checks said and what DEV serves; "Package" is what it was told; "Commands" is what it ran.
-// The head (its state, the way into its session, Stop Run) stands on every tab; the tabs are in the navigation bar.
-// While it works the page is its live view on every tab: on a `run` event of the stream for this run it reads only
-// the events after the last it holds and adds them, so "Commands" has them whenever he opens it.
+// The Run keeps following its live stream while the user inspects its package,
+// individual commits or commands. Returning to Commands shows the latest events.
 
 import "./detailPages.css";
 import { EnterSession } from "../frame/SessionDock";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
 import { read } from "../api";
 import type { Frame, RunEvent, RunRead, RunRow, SayRow, StreamRun } from "../api";
 import { lineWords } from "../frame/page";
@@ -14,7 +13,7 @@ import type { NavDef, PageDef, PageProps } from "../frame/page";
 import { money, stampOf, timeOf, workNote } from "../format";
 import { hearLive, hearRuns } from "../live";
 import { Approx } from "../parts/Approx";
-import { Checks, Committed, Dev, Ran, Told } from "../parts/detail";
+import { Checks, Committed, Dev, Ran, Told, commitWhere } from "../parts/detail";
 import { tabHref, tabOf } from "../parts/head";
 import { weeklyAttempts } from "../parts/Attempts";
 import { Markdown } from "../parts/Markdown";
@@ -128,6 +127,8 @@ function checksFact(rows: RunRead["checks"]): { words: string; loud: boolean } {
 /** Lead with the result, followed by the technical facts. */
 function Work(props: { work?: RunRead["work"]; run: RunRow }) {
   const { run } = props;
+  const rail = useContext(InDetailsRail);
+  if (rail && (run.task || props.work?.length || run.features?.length)) return null;
   return (
     <>
       {run.report && <><dt>Agent report</dt><dd class="report"><Markdown whole text={run.report} /></dd></>}
@@ -162,6 +163,40 @@ function Work(props: { work?: RunRead["work"]; run: RunRow }) {
       </dd>
     </>
   );
+}
+
+function RunMenu({ data, address }: { data: RunRead; address: string }) {
+  const { run, work } = data;
+  return <>
+    {run.report && <Markdown whole text={run.report} />}
+    <div class="detailGroup">
+      {run.task ? <DetailRow label={run.task.name} note={run.task.id} href={run.task.href} />
+        : work?.length ? work.map(feature => <DetailRow key={feature.id} label={feature.name} href={feature.href}
+          note={[feature.id, feature.status, feature.attempts && weeklyAttempts(feature.attempts.week),
+            feature.check === "none" ? "no full check" : "check " + feature.check].filter(Boolean).join(" · ")} />)
+        : run.features?.map(feature => <DetailRow key={feature.id} label={feature.name} note={feature.id} href={feature.href} />)}
+      <DetailRow label="Package" href={tabHref(address, "package", "run")} />
+      <DetailRow label="Commands" value={data.events_total} href={tabHref(address, "commands", "run")} />
+    </div>
+  </>;
+}
+
+function commitOf(route: Route) {
+  return new URLSearchParams(route.address.split("?")[1]).get("commit");
+}
+
+function CommitDetail({ data, commit }: { data: RunRead; commit: string }) {
+  const row = data.commits.find(entry => entry.commit === commit);
+  if (!row) return <p class="fine">This commit is unavailable.</p>;
+  return <>
+    <h1>{row.subject}</h1>
+    <p class="fine" title={row.commit}>{row.short} · {commitWhere(row)} · {stampOf(row.at_ms, data.frame.zone)}</p>
+    <p>{plural(row.files, "file", "files")} · +{row.added} −{row.removed}</p>
+    {data.diff?.commit === commit ? <>
+      <pre class="diff">{data.diff.text}</pre>
+      {data.diff.cut && <p class="fine">The diff was cut at 200,000 characters.</p>}
+    </> : <p class="fine">No difference is available for this commit.</p>}
+  </>;
 }
 
 /** The facts of the run's row, each on a line of its own. */
@@ -244,6 +279,7 @@ export function withEvents(held: RunEvent[], more: RunEvent[]): RunEvent[] {
 }
 
 function View(props: PageProps<RunRead>) {
+  const rail = useContext(InDetailsRail);
   const product = props.data.run.product.id;
   const id = props.data.run.id;
   const [saved, setLatest] = useState<RunRead>(props.data);
@@ -348,6 +384,12 @@ function View(props: PageProps<RunRead>) {
   const going = !hasEnded(run);
   const checked = checksFact(latest.checks);
   const told = latest.package ?? props.data.package;
+  const commit = rail && commitOf(props.route);
+  if (commit) return <CommitDetail data={props.data} commit={commit} />;
+  const actions = <>
+    <EnterSession run={run.id} product={frame.banner?.product.id} />
+    {run.can.halt && <StopRun row={run} again={props.again} failed={setStopFailure} />}
+  </>;
   return (
     <>
       <div class={conversation ? "hd recordHead" : "hd"}>
@@ -358,10 +400,7 @@ function View(props: PageProps<RunRead>) {
           </h1>
           <p class="one state">{stateWords(run, latest.frame.now_ms, zone)}</p>
         </div>
-        <div class="hd-r tools">
-          <EnterSession run={run.id} product={frame.banner?.product.id} />
-          {run.can.halt && <StopRun row={run} again={props.again} failed={setStopFailure} />}
-        </div>
+        {!rail && <div class="hd-r tools">{actions}</div>}
       </div>
       {stopFailure !== null && (
         <p class="err" role="alert">
@@ -371,12 +410,19 @@ function View(props: PageProps<RunRead>) {
       {tab === "run" && (
         <>
           {conversation && <Exchange message={conversation} zone={zone} going={going} />}
-          {run.report && <dl class="form runfacts"><Work run={run} work={latest.work} /></dl>}
+          {rail ? <RunMenu data={latest} address={props.route.address} />
+            : run.report && <dl class="form runfacts"><Work run={run} work={latest.work} /></dl>}
           <Section page="run" name="run" title={run.report || conversation ? "Run details" : "The run"} fact={<RunFact run={run} zone={zone} />}>
             <Facts work={latest.work} run={run} zone={zone} frame={frame} />
           </Section>
           {(!conversation || latest.commits.length > 0) && <Section page="run" name="committed" id="committed" title="What it committed" fact={latest.commits.length === 0 ? "nothing" : plural(latest.commits.length, "commit", "commits")}>
-            <Committed product={product} run={id} rows={latest.commits} zone={zone} />
+            {rail && latest.commits.length > 0
+              ? <div class="detailGroup">
+                {latest.commits.map(row => <DetailRow key={row.commit} label={row.subject}
+                  title={row.commit} note={row.short + " · " + commitWhere(row)}
+                  href={props.route.address + (props.route.address.includes("?") ? "&" : "?") + "commit=" + encodeURIComponent(row.commit)} />)}
+              </div>
+              : <Committed product={product} run={id} rows={latest.commits} zone={zone} />}
           </Section>}
           {(!conversation || latest.checks.length > 0) && <Section page="run" name="checks" id="checks" title="What the checks said" fact={checked.words} loud={checked.loud}>
             <Checks rows={latest.checks} zone={zone} />
@@ -384,6 +430,7 @@ function View(props: PageProps<RunRead>) {
           {!conversation && <Section page="run" name="dev" id="dev" title="What DEV serves" fact={latest.dev === null ? "not known yet" : "commit " + latest.dev.commit.slice(0, 9)}>
             <Dev dev={latest.dev} zone={zone} />
           </Section>}
+          {rail && <div class="detailActions">{actions}</div>}
         </>
       )}
       {tab === "package" && (
@@ -444,7 +491,7 @@ function nav(_data: RunRead, route: Route): NavDef {
 }
 
 export const page: PageDef<RunRead> = {
-  read: (route) => read<RunRead>("run", { product: route.product, run: route.thing }),
+  read: (route) => read<RunRead>("run", { product: route.product, run: route.thing, commit: commitOf(route) }),
   frame: (data) => data.frame,
   nav,
   View,

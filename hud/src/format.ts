@@ -4,12 +4,12 @@ import type { Banner, Cents, Day, Estimate, Ms, RecordState, Velocity } from "./
 
 const MINUS = "−";
 
-/** Velocity to three decimals with its sign; null where there is no figure yet. */
-export function velocityFigure(value: number | null, standing?: Velocity["standing"]): string | null {
+/** Velocity with its sign and the requested precision; null where there is no figure yet. */
+export function velocityFigure(value: number | null, standing?: Velocity["standing"], places = 3): string | null {
   if (value === null) return null;
   if (standing === "completion") return Math.round(value * 100) + "%";
-  const digits = Math.abs(value).toFixed(3);
-  if (digits === "0.000") return "0.000";
+  const digits = Math.abs(value).toFixed(places);
+  if (Number(digits) === 0) return digits;
   return (value < 0 ? MINUS : "+") + digits;
 }
 

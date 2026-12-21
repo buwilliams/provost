@@ -1,8 +1,10 @@
 // The report for those who fund the work: six lines made from the kernel's figures as they stand,
 // what they rest on beside them, and "Copy", which puts those same lines on the clipboard as plain text.
 
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
 import { Fragment } from "preact";
-import { useState } from "preact/hooks";
+import { useContext, useState } from "preact/hooks";
 import { read } from "../api";
 import type { Ms, Report } from "../api";
 import type { NavDef, PageDef, PageProps } from "../frame/page";
@@ -11,7 +13,8 @@ import { plain } from "./Measures";
 import { Section } from "../parts/Section";
 import "./figures.css";
 import "./detailPages.css";
-import { pageUnder, productTab } from "../router";
+import { railHref } from "../frame/detailLinks";
+import { pageUnder, productTab, withLine } from "../router";
 import { tilded } from "../parts/Approx";
 
 /** One line of the report: its label and its words, of which the middle part is drawn bold. */
@@ -127,11 +130,13 @@ export function atOf(address: string): number | null {
 }
 
 function View(props: PageProps<Report>) {
+  const rail = useContext(InDetailsRail);
   const report = props.data;
   const { frame, spent, estimate } = report;
   const product = frame.banner?.product ?? null;
   const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
   const asked = atOf(props.route.address);
+  const base = product && withLine(product.href, { v: props.route.line });
 
   const copy = async () => {
     try {
@@ -142,16 +147,18 @@ function View(props: PageProps<Report>) {
     }
   };
 
+  const copyButton = <button class="btn sm copy" type="button" onClick={() => void copy()}>Copy report</button>;
+  const copiedNotice = copied !== "no" && <p class="fine" role="status">{copied === "yes" ? "Copied, as plain text." : "The browser did not let it be copied. Select the lines and copy them by hand."}</p>;
   return (
     <>
       <div class="overviewHead">
         <h1>Report</h1>
-        <div class="tools">
+        {!rail && <div class="tools">
           {product && <a class="btn sm" href={pageUnder(product.href, "history")}>Activity</a>}
-          <button class="btn sm copy" type="button" onClick={() => void copy()}>Copy report</button>
-        </div>
+          {copyButton}
+        </div>}
       </div>
-      {copied !== "no" && <p class="fine" role="status">{copied === "yes" ? "Copied, as plain text." : "The browser did not let it be copied. Select the lines and copy them by hand."}</p>}
+      {!rail && copiedNotice}
       <Section page="report" name="report" title="Summary" fact={"as it stood " + stampOf(report.at_ms, frame.zone) + (asked !== null ? " \u00b7 an earlier report" : "")}>
         <div class="card lead">
           <p class="fine first as">{headOf(report)}</p>
@@ -177,19 +184,19 @@ function View(props: PageProps<Report>) {
               {spent.figure_as_of_ms === null
                 ? "You have given no cost figure."
                 : "Your figure of " + stampOf(spent.figure_as_of_ms, frame.zone) + ", " + ageWords(spent.figure_as_of_ms, report.at_ms) + "." + (spent.approx ? " What was spent since is an estimate." : "")}
-              {product !== null && frame.agent?.billing !== "subscription" && <a class="btn sm" href={pageUnder(product.href, "cost")}>Record a bill</a>}
+              {!rail && product !== null && frame.agent?.billing !== "subscription" && <a class="btn sm" href={pageUnder(product.href, "cost")}>Record a bill</a>}
             </dd>
             <dt>The date</dt>
             <dd class="date">
               {estimate.reason === "ok" || estimate.reason === "no_rate"
                 ? "A rate, not a date: the last three days, in which " + features(estimate.done_3d) + " reached done and " + estimate.regressed_3d + " regressed."
                 : "There is no date to rest on."}
-              {product !== null && <a class="btn sm" href={productTab(product.href, "velocity")}>View measures</a>}
+              {!rail && product !== null && <a class="btn sm" href={productTab(product.href, "velocity")}>View measures</a>}
             </dd>
             <dt>The record</dt>
             <dd class="record">
               As it stood {stampOf(report.at_ms, frame.zone)}, at change {report.change}.
-              {product !== null && (
+              {!rail && product !== null && (
                 <div class="tools">
                   <a class="btn sm again" href={pageUnder(product.href, "report?at=" + report.change)}>Open this snapshot</a>
                   {asked !== null && <a class="btn sm now" href={pageUnder(product.href, "report")}>Current report</a>}
@@ -199,6 +206,18 @@ function View(props: PageProps<Report>) {
           </dl>
         </div>
       </Section>
+      {rail && <>
+        {base && <nav class="detailGroup" aria-label="Related information">
+          {asked !== null
+            ? <DetailRow label="Current report" href={pageUnder(base, "report")} />
+            : <DetailRow label="Open this snapshot" href={pageUnder(base, "report?at=" + report.change)} />}
+          <DetailRow label="Measures" href={railHref(base, "measures")} />
+          <DetailRow label="Activity" href={pageUnder(base, "history")} />
+          {frame.agent?.billing !== "subscription" && <DetailRow label={frame.banner?.record.read_only ? "Bills" : "Record a bill"} href={pageUnder(base, "cost")} />}
+        </nav>}
+        {copiedNotice}
+        <div class="detailActions">{copyButton}</div>
+      </>}
     </>
   );
 }

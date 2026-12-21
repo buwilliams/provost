@@ -1,5 +1,7 @@
-import { useContext } from "preact/hooks";
+import { useContext, useState } from "preact/hooks";
 import { UploadContext } from "../frame/Uploads";
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
 import type { DocRef, PlaceAt } from "../api";
 import { stampOf } from "../format";
 import { withLine } from "../router";
@@ -75,10 +77,25 @@ function rowsOf(library: Library, address: string, active?: Map<string, string>)
 
 export function SourceTable({ library, zone, address, selected, toggle, locked, view, state, documents = [] }: TableProps & { documents?: Row[] }) {
   const active = useContext(UploadContext)?.activeIds;
+  const rail = useContext(InDetailsRail);
+  const [choosing, setChoosing] = useState(false);
+  const picking = rail && !locked && choosing;
   const rows = [...(library ? rowsOf(library, address, active) : []), ...documents];
   const initialFilter = view === "docs" ? "Documents and specs" : view === "plans" ? "Proposals" : "";
-  return (
-    <Collection name="Sources" empty="No saved Sources yet." rows={rows} href={r => r.href} initial={4} newest tableClass="sourceTable" state={state} columns={[
+  return <>
+    <Collection name="Sources" empty="No saved Sources yet." rows={picking ? rows.filter(r => r.source) : rows}
+      href={r => r.href} initial={4} newest tableClass="sourceTable" state={state}
+      railRow={row => {
+        const source = row.source;
+        const note = row.type + " · " + row.status;
+        if (picking && source) return <label class="sourceChoice">
+          <input type="checkbox" aria-label={"Select " + row.name} checked={selected.some(s => s.id === source.id)}
+            disabled={active?.has(source.id)} onChange={() => toggle(source)} />
+          <span>{row.name}<small>{note}</small></span>
+        </label>;
+        return <DetailRow href={row.href} label={row.name} note={note} attention={!!source?.warning} />;
+      }}
+      columns={[
       {
         title: "Source", preview: "title", filter: "search", filterLabel: "Sources", standalone: true,
         value: r => [r.name, r.search, r.detail, r.type, r.category, r.status, ...r.links.flatMap(l => [l.thing, l.name])].join(" "),
@@ -114,13 +131,25 @@ export function SourceTable({ library, zone, address, selected, toggle, locked, 
       { title: "Updated", value: r => r.date, display: r => stampOf(r.date, zone) },
       { title: "Size", value: r => r.size ?? -1, display: r => r.size === undefined ? "—" : bytes(r.size) },
     ]} />
-  );
+    {rail && !locked && <>
+      {(!picking || selected.length > 0) && <div class="detailGroup">
+        <DetailRow href={sourceHref(address, "add")} label={selected.length ? "Use selected Sources" : "Add Sources"}
+          value={selected.length || undefined} icon={selected.length ? "sources" : "add"} />
+      </div>}
+      {(picking || !!library?.sources.length) && <div class="detailActions">
+        <button type="button" class="btn sm" aria-pressed={picking} onClick={() => setChoosing(!picking)}>
+          {picking ? "Done selecting" : "Select Sources"}
+        </button>
+      </div>}
+    </>}
+  </>;
 }
 
 /** List working documents by metadata only. Load their text in the shared editor on demand. */
 export function ProductSources({ data, line, document, ...table }: TableProps & {
   data: PlaceAt<"product">; line: number | null; document: string | null;
 }) {
+  const rail = useContext(InDetailsRail);
   const { page, frame } = data;
   const product = page.thing.id;
   const docs = useDocs({ product, line, zone: frame.zone, can: !table.locked, stamp: frame.change });
@@ -132,9 +161,13 @@ export function ProductSources({ data, line, document, ...table }: TableProps & 
   if (document) {
     const doc = docs.rows.find(r => r.name === document);
     if (loading) return loading;
-    return doc ? <DocSection key={document} page="product" name="document" title={label(document)} product={product}
-      line={line} zone={frame.zone} doc={doc} edit={!table.locked} again={docs.wrote} />
-      : <p role="alert">This document is no longer listed.</p>;
+    if (!doc) return <p role="alert">This document is no longer listed.</p>;
+    const parent = rail && documentRow(doc).links[0];
+    return <>
+      <DocSection key={document} page="product" name="document" title={label(document)} product={product}
+        line={line} zone={frame.zone} doc={doc} edit={!table.locked} again={docs.wrote} />
+      {parent && <div class="detailGroup"><DetailRow href={parent.href} label={"Open " + parent.name} /></div>}
+    </>;
   }
   function documentRow(doc: DocRef): Row {
     const record = records.get(docName(doc.name));

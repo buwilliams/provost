@@ -1,4 +1,6 @@
 import { UploadContext } from "../frame/Uploads";
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { sourceType } from "./SourceTables";
 import { change } from "../api";
@@ -31,6 +33,26 @@ function Reason({ citation }: { citation: Attribution & { interpretation?: strin
 }
 
 function Links({ links, compact }: { links: SourceLink[]; compact?: boolean }) {
+  if (useContext(InDetailsRail)) {
+    const grouped = new Map<string, SourceLink[]>();
+    for (const link of links) {
+      const group = grouped.get(link.href);
+      if (group) group.push(link);
+      else grouped.set(link.href, [link]);
+    }
+    return <div class="detailGroup">
+      {Array.from(grouped, ([href, records]) => {
+        const first = records[0]!;
+        return <div key={href}>
+          <DetailRow label={first.name} href={href} note={title(first.kind)} />
+          {!compact && records.map((link, i) => <div class="sourceRelation" key={i}>
+            <b>{title(link.relation)}</b>{link.locator && " · " + link.locator}
+            <Reason citation={link} />
+          </div>)}
+        </div>;
+      })}
+    </div>;
+  }
   if (compact) {
     const unique = new Map(links.map(link => [link.href, link]));
     return <ul class="srcLinks srcBatch">
@@ -49,7 +71,15 @@ function Links({ links, compact }: { links: SourceLink[]; compact?: boolean }) {
 }
 
 function Plans({ plans, address, zone }: { plans: Proposal[]; address: string; zone: string }) {
+  const rail = useContext(InDetailsRail);
   if (!plans.length) return null;
+  if (rail) return <>
+    <h3>{plans.some(plan => plan.created_product) ? "Product history" : "Proposals"}</h3>
+    <div class="detailGroup">
+      {plans.map(plan => <DetailRow key={plan.id} label={plan.name} href={sourceHref(address, plan.id)}
+        note={(plan.created_product ? "Created" : title(plan.status)) + " · " + stampOf(plan.created_ms, zone)} />)}
+    </div>
+  </>;
   return <div class="srcPlans">
     <h3>{plans.some(plan => plan.created_product) ? "Product history" : "Proposals"}</h3>
     {plans.map(plan => <a key={plan.id} class="srcRow" href={sourceHref(address, plan.id)}>
@@ -69,6 +99,8 @@ interface Selection {
 }
 
 function LinkSource({ source, run, busy, context, library }: Actions & { source: Source; context: Context }) {
+  const rail = useContext(InDetailsRail);
+  const [editing, setEditing] = useState(false);
   const [chosen, setChosen] = useState("");
   const product = context.product ?? chosen;
   const [thing, setThing] = useState(context.thing ?? "");
@@ -90,8 +122,7 @@ function LinkSource({ source, run, busy, context, library }: Actions & { source:
     });
   }
 
-  return <details class="srcManual">
-    <summary>Link this Source to existing work</summary>
+  const form = <>
     <p class="srcMuted">Your citation and notes will become part of the Product history.</p>
     <form onSubmit={e => { e.preventDefault(); submit(); }}>
       {!context.product && <label>Product
@@ -119,7 +150,14 @@ function LinkSource({ source, run, busy, context, library }: Actions & { source:
       </label>
       <button class="btn" disabled={!product || busy}>Link Source</button>
     </form>
-  </details>;
+  </>;
+  if (rail) return <>
+    <button type="button" class="btn sm" disabled={busy} onClick={() => setEditing(!editing)}>
+      {editing ? "Cancel" : "Link to work"}
+    </button>
+    {editing && <div class="srcManual">{form}</div>}
+  </>;
+  return <details class="srcManual"><summary>Link this Source to existing work</summary>{form}</details>;
 }
 
 function Reading({ text, at }: { text: string; at: string }) {
@@ -136,31 +174,42 @@ function Reading({ text, at }: { text: string; at: string }) {
 }
 
 export function SourceDetail(props: Actions & Selection & { context: Context; source: Source; at: string }) {
+  const rail = useContext(InDetailsRail);
   const { source, at, library, selected, toggle, address, zone } = props;
   const working = useContext(UploadContext)?.activeIds.get(source.id);
   const media = source.href + seekTo(at);
   const checked = selected.some(row => row.id === source.id);
+  const meta = <span class="srcMuted">{sourceType(source)} · {working ?? title(source.status)} · {bytes(source.size)} · {stampOf(source.created_ms, zone)}</span>;
+  const select = !props.locked && <button type="button" class={rail ? "btn sm" : "btn srcEnd"} disabled={!!working} aria-pressed={checked} onClick={() => toggle(source)}>
+    {checked ? "Selected ✓" : "Select for Agent"}
+  </button>;
+  const link = !props.locked && library.products.length > 0 && <LinkSource {...props} />;
+  const url = source.url && /^https?:\/\//i.test(source.url) ? source.url : null;
 
   return <>
     <h3>{sourceTitle(source)}</h3>
-    <div class="srcActions">
-      <span class="srcMuted">{sourceType(source)} · {working ?? title(source.status)} · {bytes(source.size)} · {stampOf(source.created_ms, zone)}</span>
+    {rail ? meta : <div class="srcActions">
+      {meta}
       <a href={source.href} download={source.name}>Download original</a>
-      {!props.locked && <button type="button" class="btn srcEnd" disabled={!!working} aria-pressed={checked} onClick={() => toggle(source)}>
-        {checked ? "Selected ✓" : "Select for Agent"}
-      </button>}
+      {select}
       {checked && <a href={sourceHref(address, "add")}>Use selected →</a>}
-    </div>
+    </div>}
     {source.warning && <p class="srcWarning">{source.warning}</p>}
     {at && <p><b>Referenced at</b> · {at}</p>}
-    {source.url && /^https?:\/\//i.test(source.url) && <a href={source.url} target="_blank" rel="noopener noreferrer">{source.url} ↗</a>}
+    {!rail && url && <a href={url} target="_blank" rel="noopener noreferrer">{url} ↗</a>}
     {source.kind === "image" && <img class="srcPreview" src={source.href} alt={source.name} />}
     {source.kind === "video" && <video class="srcPreview" controls preload="metadata" src={media} />}
     {source.kind === "audio" && <audio class="srcPreview" controls preload="metadata" src={media} />}
     {(source.text || source.preview) && <Reading text={source.text || source.preview} at={at} />}
+    {rail && <div class="detailGroup">
+      {url && <DetailRow label="Open original link" note={url} href={url} external />}
+      <DetailRow label="Download original" href={source.href} download={source.name} />
+      {!props.locked && checked && <DetailRow label="Use selected Sources" value={selected.length} href={sourceHref(address, "add")} />}
+    </div>}
     {!!source.links.length && <><h3>Linked work</h3><Links links={source.links} /></>}
-    {!props.locked && library.products.length > 0 && <LinkSource {...props} />}
+    {!rail && link}
     <Plans plans={library.plans} address={address} zone={zone} />
+    {rail && !props.locked && <div class="detailActions">{select}{link}</div>}
   </>;
 }
 
@@ -170,9 +219,11 @@ export function ProposalReview({ plan: loaded, address, zone, library, run, lock
   setWords: (words: string) => void;
   revise: (plan: Proposal, words: string) => void;
 }) {
+  const rail = useContext(InDetailsRail);
   const [receipt, setReceipt] = useState<{ href?: string; plan: Proposal }>();
   const plan = receipt?.plan ?? loaded;
   const product = library.products.find(row => row.id === plan.product);
+  const productHref = receipt?.href ?? product?.href;
   const sources = new Map(library.sources.map(row => [row.id, sourceTitle(row)]));
   const sourceName = (id: string) => sources.get(id) ?? id;
   const ready = plan.status === "proposed";
@@ -189,16 +240,22 @@ export function ProposalReview({ plan: loaded, address, zone, library, run, lock
       <h3>{plan.name}</h3>
       <span class="srcMuted">{plan.created_product ? "Product created" : plan.product ? "Existing Product" : "New Product"} · {stampOf(plan.created_ms, zone)}
         {!plan.created_product && (" · " + (ready ? "For review" : title(plan.status)))}</span>
-      {(receipt?.href ?? product?.href) && <a class="btn srcEnd" href={receipt?.href ?? product?.href}>Open Product →</a>}
+      {!rail && productHref && <a class="btn srcEnd" href={productHref}>Open Product →</a>}
     </div>
     <p class="srcSummary">{plan.summary}</p>
     {ready && !plan.items.length && <p>Keep these Sources with {plan.name}. No work proposed.</p>}
+    {rail ? <div class="detailGroup">
+      {productHref && <DetailRow href={productHref} label="Open Product" />}
+      {plan.previous && <DetailRow href={sourceHref(address, plan.previous)} label="Earlier proposal" note={plan.guidance} />}
+      {plan.ids.map(id => <DetailRow key={id} href={sourceHref(address, id)} label={sourceName(id)} note="Source" />)}
+    </div> : <>
     {plan.previous && <p class="srcMuted">
       <a href={sourceHref(address, plan.previous)}>Earlier proposal</a>{plan.guidance && " · " + plan.guidance}
     </p>}
     <div class="srcBatch">
       {plan.ids.map(id => <a key={id} class="srcChip" href={sourceHref(address, id)}>{sourceName(id)}</a>)}
     </div>
+    </>}
     {library.sources.map(source => source.warning && <p key={source.id} class="srcWarning">
       {sourceTitle(source)} · {source.warning}
     </p>)}
@@ -218,7 +275,13 @@ export function ProposalReview({ plan: loaded, address, zone, library, run, lock
         </span>
         <h4>{item.name}</h4>
         <p>{item.text}</p>
-        {!!item.citations.length && <details class="srcCitations" open={item.citations.length <= 2}>
+        {!!item.citations.length && (rail ? <div class="srcCitations detailGroup">
+          {item.citations.map((cite, index) => <div key={index}>
+            <DetailRow href={sourceHref(address, cite.source, cite.locator)}
+              label={sourceName(cite.source)} note={[title(cite.relation), cite.locator].filter(Boolean).join(" · ")} />
+            <div class="sourceRelation"><Reason citation={cite} /></div>
+          </div>)}
+        </div> : <details class="srcCitations" open={item.citations.length <= 2}>
           <summary>Sources ({item.citations.length})</summary>
           <ul class="srcLinks">
             {item.citations.map((cite, index) => <li key={index}>
@@ -227,7 +290,7 @@ export function ProposalReview({ plan: loaded, address, zone, library, run, lock
             </a><Reason citation={cite} />
             </li>)}
           </ul>
-        </details>}
+        </details>)}
       </article>;
     })}
     {ready && !locked && <div class="srcDecision">
@@ -235,7 +298,7 @@ export function ProposalReview({ plan: loaded, address, zone, library, run, lock
         <textarea rows={2} value={words} onInput={e => setWords(e.currentTarget.value)}
           placeholder="Answer questions, clarify what counts as done, or correct the proposal…" />
       </label>
-      <div class="srcActions">
+      <div class={rail ? "detailActions" : "srcActions"}>
         <button class="btn" disabled={busy || !words.trim()} onClick={() => revise(plan, words)}>Revise with Agent (uses credits)</button>
         <button class="srcTool" disabled={busy} onClick={() => confirm("dismiss")}>Dismiss</button>
         <button class="btn srcMain srcEnd" disabled={busy || !!words.trim()} onClick={() => confirm("apply")}>Apply proposal</button>

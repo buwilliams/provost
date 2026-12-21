@@ -1,17 +1,28 @@
-import { useContext, useState } from "preact/hooks";
+import { useContext, useEffect, useState } from "preact/hooks";
 import { change, read } from "../api";
 import type { AgentProfile, AgentProfiles } from "../api";
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
 import { Creations, ProfileEditor } from "../frame/Drafts";
 import type { PageDef, PageProps } from "../frame/page";
 import { productTab, withLine } from "../router";
 import { usePagination } from "../parts/Collection";
 import { Tell } from "../parts/tell";
 import "./agents.css";
+import "./installation.css";
 
 const blank: { id?: string; name: string; command: string } = { name: "", command: "" };
 
 function View({ data, route, again }: PageProps<AgentProfiles>) {
-  const product = new URLSearchParams(route.address.split("?")[1]).get("for");
+  const rail = useContext(InDetailsRail);
+  const query = new URLSearchParams(route.address.split("?")[1]);
+  const product = query.get("for");
+  const selected = rail ? data.profiles.find(profile => profile.id === query.get("profile")) : undefined;
+  function profileHref(id: string) {
+    const params = new URLSearchParams(query);
+    params.set("profile", id);
+    return "/agents?" + params;
+  }
   const back = product && productTab(withLine("/p/" + encodeURIComponent(product) + "/configure", { v: route.line }), "agent");
   const editor = useContext(ProfileEditor)!;
   const creations = useContext(Creations);
@@ -23,6 +34,9 @@ function View({ data, route, again }: PageProps<AgentProfiles>) {
   const empty = data.profiles.length === 0;
   const current = data.default_agent;
   const draft = editor.draft ?? (empty ? blank : null);
+  // Profile drafts outlive navigation. Never put one profile's fields under another's name.
+  const otherDraft = selected && draft && selected.id !== draft.id;
+  useEffect(() => setRemoving(null), [route.address]);
 
   function open(profile: typeof blank | null) {
     setError("");
@@ -58,28 +72,52 @@ function View({ data, route, again }: PageProps<AgentProfiles>) {
     }
   }
 
+  const add = !draft && <button class="btn addProfile" type="button" disabled={editor.busy} onClick={() => open(blank)}>+ Add profile</button>;
+  const reset = current?.id && !draft && (
+    <button class="btn sm" type="button" disabled={editor.busy} onClick={() => void write("default")}>
+      {current.overridden ? "Clear saved default" : "Use configured agent (" + current.configured + ")"}
+    </button>
+  );
+  const identifier = current?.overridden ? "Saved default" : "System default";
+  function controls(profile: AgentProfile) {
+    if (draft) return null;
+    return <div class={rail ? "detailActions" : "tools"}>
+      {removing === profile.id ? <>
+        <span>Delete {profile.name}?</span>
+        <button class="btn" type="button" disabled={editor.busy} onClick={() => void write("delete", profile)}>Yes, delete</button>
+        <button class="btn" type="button" disabled={editor.busy} onClick={() => open(null)}>Cancel</button>
+      </> : <>
+        <button class="btn" type="button" aria-label={"Edit " + profile.name} disabled={editor.busy} onClick={() => open(profile)}>Edit</button>
+        {current && !current.overridden && current.id !== profile.id && (
+          <button class="btn" type="button" aria-label={"Make " + profile.name + " the system default"} disabled={editor.busy}
+            onClick={() => void write("default", profile)}>Make system default</button>
+        )}
+        {current?.id !== profile.id
+          ? <button class="btn" type="button" aria-label={"Delete " + profile.name} disabled={editor.busy} onClick={() => { open(null); setRemoving(profile.id); }}>Delete</button>
+          : rail && reset}
+      </>}
+    </div>;
+  }
+  const returnTo = creations?.returnToImport ?? (creation && "/");
+  const returnLabel = creations?.returnToImport ? "Return to import" : "Return to " + (creation?.from === "bring" ? "Bring in a Product" : "New Product");
   return (
     <div class="agentProfiles">
       <div class="overviewHead">
-        <h1>Agent profiles</h1>
-        <div class="tools">
+        <h1>{selected?.name ?? "Agent profiles"}</h1>
+        {!rail && <div class="tools">
           {back && <a class="btn sm" href={back}>Back to Product</a>}
-          {!draft && <button class="btn" type="button" disabled={editor.busy} onClick={() => open(blank)}>+ Add profile</button>}
+          {add}
           <Tell class="btn">Ask Provost Agent</Tell>
-        </div>
+        </div>}
       </div>
-      {current && <div class="tools profileDefault">
+      {current && (!selected || current.overridden) && <div class="tools profileDefault">
         <strong>System default · {current.name}</strong>
         {current.overridden && <span>Set by <code>PROVOST_AGENT</code>. Remove the override and restart Provost to choose a profile.</span>}
-        {!draft && current.id && (
-          <button class="btn sm" type="button" disabled={editor.busy} onClick={() => void write("default")}>
-            {current.overridden ? "Clear saved default" : "Use configured agent (" + current.configured + ")"}
-          </button>
-        )}
+        {!rail && reset}
       </div>}
-      <p class="purpose">The system default is used for Sources, Provost Agent outside a Product and new Products. Existing Products keep their settings.</p>
+      {!selected && <p class="purpose">The system default is used for Sources, Provost Agent outside a Product and new Products. Existing Products keep their settings.</p>}
       {status && !editor.draft && <p class="profileNotice" role="status">{status}</p>}
-      {draft && (
+      {draft && !otherDraft && (
         <form class="profileForm" aria-label={draft.id ? "Edit profile" : "New profile"} onSubmit={(event) => { event.preventDefault(); void write("save"); }}>
           <h2>{draft.id ? "Edit profile" : empty ? "Create your first profile" : "New profile"}</h2>
           <div class="profileFields">
@@ -95,49 +133,45 @@ function View({ data, route, again }: PageProps<AgentProfiles>) {
             </label>
           </div>
           <p class="fine">Use an installed command or path, such as <code>claude --model sonnet</code> or <code>agy</code>. Leave out passwords and API keys.</p>
-          <div class="tools">
+          <div class={rail ? "detailActions" : "tools"}>
             <button class="btn" type="submit" disabled={editor.busy || !draft.name.trim() || !draft.command.trim()}>Save</button>
             {(!empty || editor.draft) && <button class="btn" type="button" disabled={editor.busy} onClick={() => open(null)}>Cancel</button>}
           </div>
         </form>
       )}
       {error && <p class="err" role="alert">{error}</p>}
-      {!empty && (
-        <ul class="profileList" aria-label="Agent profiles">
-          {visible.map((profile) => (
-            <li key={profile.id}>
-              <div class="profileDetails">
-                <b>{profile.name}{current?.id === profile.id && (current.overridden ? " · Saved default" : " · System default")}</b>
-                <code>{profile.command}</code>
-              </div>
-              {!draft && (
-                <div class="tools">
-                  {removing === profile.id ? (
-                    <>
-                      <span>Delete {profile.name}?</span>
-                      <button class="btn" type="button" disabled={editor.busy} onClick={() => void write("delete", profile)}>Yes, delete</button>
-                      <button class="btn" type="button" disabled={editor.busy} onClick={() => open(null)}>Cancel</button>
-                    </>
-                  ) : (
-                    <>
-                      {current && !current.overridden && current.id !== profile.id && (
-                        <button class="btn" type="button" aria-label={"Make " + profile.name + " the system default"} disabled={editor.busy}
-                          onClick={() => void write("default", profile)}>Make system default</button>
-                      )}
-                      <button class="btn" type="button" aria-label={"Edit " + profile.name} disabled={editor.busy} onClick={() => open(profile)}>Edit</button>
-                      {current?.id !== profile.id && <button class="btn" type="button" aria-label={"Delete " + profile.name} disabled={editor.busy} onClick={() => { open(null); setRemoving(profile.id); }}>Delete</button>}
-                    </>
-                  )}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {pager}
-      {!back && (creations?.returnToImport
-        ? <a class="btn" href={creations.returnToImport}>Return to import</a>
-        : creation && <a class="btn" href="/">Return to {creation.from === "bring" ? "Bring in a Product" : "New Product"}</a>)}
+      {rail ? selected ? <>
+        {(!draft || otherDraft) && <dl class="installFacts">
+          <dt>Command</dt><dd><code>{selected.command}</code></dd>
+          {current?.id === selected.id && <><dt>Default</dt><dd>{identifier}</dd></>}
+        </dl>}
+        {otherDraft && <div class="detailGroup">
+          <DetailRow href={draft.id ? profileHref(draft.id) : "/agents"} label="Return to unsaved profile" note={draft.name} />
+        </div>}
+        {controls(selected)}
+      </> : <>
+        {!empty && <nav class="detailGroup" aria-label="Agent profiles">
+          {visible.map(profile => <DetailRow key={profile.id} href={profileHref(profile.id)} label={profile.name}
+            note={current?.id === profile.id ? identifier : undefined} />)}
+        </nav>}
+        {pager}
+        {(back || returnTo) && <div class="detailGroup">
+          <DetailRow href={back || returnTo!} label={back ? "Back to Product" : returnLabel} />
+        </div>}
+        <div class="detailActions">{add}<Tell class="btn">Ask Provost Agent</Tell></div>
+      </> : <>
+        {!empty && <ul class="profileList" aria-label="Agent profiles">
+          {visible.map(profile => <li key={profile.id}>
+            <div class="profileDetails">
+              <b>{profile.name}{current?.id === profile.id && " · " + identifier}</b>
+              <code>{profile.command}</code>
+            </div>
+            {controls(profile)}
+          </li>)}
+        </ul>}
+        {pager}
+        {!back && returnTo && <a class="btn" href={returnTo}>{returnLabel}</a>}
+      </>}
     </div>
   );
 }

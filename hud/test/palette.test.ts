@@ -296,7 +296,17 @@ describe("contrast", () => {
 
 
 describe("workspace theme contrast", () => {
+  const workspace = rules(read("src/frame/workspace.css"));
+  function properties(selector: string) {
+    const rule = workspace.find(entry => entry.selectors.includes(selector));
+    return declared(":root{" + rule?.body + "}");
+  }
+  const shared = properties(":root[data-workspace-theme]");
   it.each(["walnut", "paper", "pine", "dusk", "mocha", "tokyo", "nord", "dracula", "gruvbox", "rose", "solarized", "latte"])("keeps %s legible on the rails and terminal", theme => {
+    const colors = new Map([...PALETTE, ...shared, ...properties(":root[data-workspace-theme=" + theme + "]")]);
+    // Agent Runs and other collections share these table headings and chevrons.
+    expect(resolved(colors, "--paper-warm")).toBe(role("--" + theme + "-side"));
+    expect(resolved(colors, "--wood")).toBe(role("--" + theme + "-hot"));
     const check = (text: string, background: string) => {
       const key = (name: string) => "--" + theme + "-" + name;
       expect(contrast(key(text), key(background)), text + " on " + background).toBeGreaterThanOrEqual(4.5);

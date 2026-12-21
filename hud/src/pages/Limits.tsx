@@ -1,4 +1,6 @@
-import { useState } from "preact/hooks";
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
+import { useContext, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { Leaving } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
@@ -107,6 +109,7 @@ export function Stretch(props: { product: string; stretch: StretchLimit; zone: s
 }
 
 function View(props: PageProps<Leaving>) {
+  const rail = useContext(InDetailsRail);
   const { frame, limits } = props.data;
   const product = frame.banner?.product ?? null;
   const readOnly = props.data.record.read_only;
@@ -118,10 +121,10 @@ function View(props: PageProps<Leaving>) {
     <div class="limitsPage">
       <div class="overviewHead">
         <h1>{readOnly ? "Run limits" : "Edit limits"}</h1>
-        <div class="tools">
+        {!rail && <div class="tools">
           <a class="btn sm" href={productTab(cost, "budgets")}>Budget balances</a>
           <a class="btn sm" href={productTab(cost, "comes")}>Back to Cost and limits</a>
-        </div>
+        </div>}
       </div>
       <Section page={PAGE} name="stretch" title="Unattended spending" fact={readOnly ? "read only" : stretch === null ? "no limit set" : money(stretch.cents) + " \u00b7 " + (stretch.room_cents > 0 ? money(stretch.room_cents) + " left" : "nothing left")} loud={readOnly || (stretch !== null && stretch.room_cents <= 0)}>
         <div class="card lmt">
@@ -149,7 +152,7 @@ function View(props: PageProps<Leaving>) {
           />
         </div>
       </Section>
-      <Section page={PAGE} name="fixed" title="Fixed limits">
+      {(!rail || limits.starts_per_minute > 0) && <Section page={PAGE} name="fixed" title="Fixed limits">
         <div class="card lmt">
           <p class="fixed">
             {limits.starts_per_minute > 0 && (
@@ -157,10 +160,15 @@ function View(props: PageProps<Leaving>) {
                 At most <b>{limits.starts_per_minute}</b> {limits.starts_per_minute === 1 ? "run starts" : "runs start"} a minute.{" "}
               </>
             )}
-            <a class="btn sm" href="/machines">Machine limits</a>
+            {!rail && <a class="btn sm" href="/machines">Machine limits</a>}
           </p>
         </div>
-      </Section>
+      </Section>}
+      {rail && <nav class="detailGroup" aria-label="Related limits">
+        <DetailRow label="Machine limits" href="/machines" />
+        <DetailRow label="Budget balances" href={productTab(cost, "budgets")} />
+        <DetailRow label="Cost and limits" href={productTab(cost, "comes")} />
+      </nav>}
     </div>
   );
 }

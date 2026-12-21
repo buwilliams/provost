@@ -3,6 +3,8 @@ import { change, read } from "../api";
 import type { Place } from "../api";
 import type { PageProps } from "../frame/page";
 import { placeKey } from "../frame/page";
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
 import { UploadContext, type UploadJob } from "../frame/Uploads";
 import { SourceDrop, useSourceDropHold } from "../frame/Drafts";
 import { current, go } from "../router";
@@ -28,18 +30,40 @@ function AwaitingProduct({ library, address, selected, select }: {
   library: Library; address: string; selected: Source[]; select: (rows: Source[]) => void;
 }) {
   const uploads = useContext(UploadContext);
+  const rail = useContext(InDetailsRail);
+  const [choosing, setChoosing] = useState(false);
   const plans = library.plans.filter(plan => !plan.product && plan.status === "proposed");
   const saved = library.sources.filter(source => source.status === "saved" && !uploads?.activeIds.has(source.id));
   const ids = new Set(selected.map(row => row.id));
   const all = saved.every(row => ids.has(row.id));
   if (!plans.length && !saved.length) return null;
+  const toggleAll = () => select(all ? selected.filter(row => !saved.some(s => s.id === row.id))
+    : [...selected, ...saved.filter(row => !ids.has(row.id))]);
+  if (rail) return <>
+    <h3>Awaiting a Product</h3>
+    <div class="detailGroup">
+      {!choosing && plans.map(plan => <DetailRow key={plan.id} label={plan.name} note="Review proposal" href={sourceHref(address, plan.id)} />)}
+      {saved.map(source => choosing ? <label key={source.id} class="sourceChoice">
+        <input type="checkbox" checked={ids.has(source.id)}
+          onChange={() => select(ids.has(source.id) ? selected.filter(row => row.id !== source.id) : [...selected, source])} />
+        {sourceTitle(source)}
+      </label> : <DetailRow key={source.id} label={sourceTitle(source)} href={sourceHref(address, source.id)} />)}
+    </div>
+    {saved.length > 0 && <div class="detailActions">
+      <button type="button" class="btn sm" aria-pressed={choosing} onClick={() => setChoosing(!choosing)}>
+        {choosing ? "Done selecting" : "Select Sources"}
+      </button>
+      {choosing && saved.length > 1 && saved.length <= maxBatch && <button type="button" class="btn sm" onClick={toggleAll}>
+        {all ? "Clear selection" : "Select all"}
+      </button>}
+    </div>}
+  </>;
   return <details class="srcManual">
     <summary>Awaiting a Product ({plans.length + saved.length})</summary>
     <div class="srcBatch">
       {plans.map(plan => <a class="srcChip" key={plan.id} href={sourceHref(address, plan.id)}>Review {plan.name}</a>)}
       {saved.length > 1 && saved.length <= maxBatch && <button class="srcTool" type="button"
-        onClick={() => select(all ? selected.filter(row => !saved.some(s => s.id === row.id))
-          : [...selected, ...saved.filter(row => !ids.has(row.id))])}>{all ? "Clear selection" : "Select all"}</button>}
+        onClick={toggleAll}>{all ? "Clear selection" : "Select all"}</button>}
       {saved.map(source => <span class="srcChip" key={source.id}>
         <input type="checkbox" aria-label={"Select " + sourceTitle(source)} checked={ids.has(source.id)}
           onChange={() => select(ids.has(source.id) ? selected.filter(row => row.id !== source.id) : [...selected, source])} />
@@ -49,8 +73,20 @@ function AwaitingProduct({ library, address, selected, select }: {
   </details>;
 }
 
+/** Global intake is hosted by the requests panel, outside DetailsRail. */
+export function Sources(props: PageProps<Place>) {
+  const rail = useContext(InDetailsRail);
+  if (!rail && props.data.stop === "products" && props.data.frame.sessions) {
+    return <div class="detailRail">
+      <InDetailsRail.Provider value><SourceView {...props} /></InDetailsRail.Provider>
+    </div>;
+  }
+  return <SourceView {...props} />;
+}
+
 /** Browse within the Product or the record in view. Products itself is for intake. */
-export function Sources({ data, route, again }: PageProps<Place>) {
+function SourceView({ data, route, again }: PageProps<Place>) {
+  const rail = useContext(InDetailsRail);
   const context = sourceContext(route);
   const { address } = route;
   const global = data.stop === "products";
@@ -221,7 +257,10 @@ export function Sources({ data, route, again }: PageProps<Place>) {
         e.preventDefault();
         upload(Array.from(e.dataTransfer.files));
       }}>
-      <div class={page ? "overviewHead" : "srcActions srcTop"}>
+      {rail ? <>
+        {!view ? <div class="detailGroup"><DetailRow label={name} href={href("here")} /></div>
+          : (!id && !plan && !document) && <div class="overviewHead"><h1>{home ? "Sources" : title}</h1></div>}
+      </> : <div class={page ? "overviewHead" : "srcActions srcTop"}>
         {page ? <h1>{home ? "Sources" : document ? "Document" : title}</h1> : view ? <h2>{title}</h2>
           : <a class="srcEntry" href={href("here")}>{name} <span aria-hidden="true">›</span></a>}
         <div class={page ? "tools" : "srcActions srcEnd"}>
@@ -237,7 +276,7 @@ export function Sources({ data, route, again }: PageProps<Place>) {
             {view && !global && !product && <a href={href("")}>Close</a>}
           </>}
         </div>
-      </div>
+      </div>}
       {composer && first && <p class="srcIntro">Give Provost everything you know. The Agent will organize the work and propose how to show you got what you wanted.</p>}
       {composer &&
         <SourceComposer global={global} first={first} selected={selected} remove={remove} pending={pending} queue={setPending} busy={busy} save={save} upload={upload}
@@ -257,11 +296,13 @@ export function Sources({ data, route, again }: PageProps<Place>) {
             ? <SourceDetail {...actions} context={context} source={source} at={query.get("at") ?? ""} selected={selected} toggle={toggle} />
             : <p role="alert">Source unavailable.</p>
           : plan ? proposal ? <>
-            {batch.length > 1 && batch.some(row => row.id === plan) && <div class="srcActions srcTabs">
+            {batch.length > 1 && batch.some(row => row.id === plan) && (rail ? <div class="detailGroup">
+              {batch.filter(row => row.id !== plan).map(row => <DetailRow key={row.id} href={href(row.id)} label={row.name} note="Related proposal" />)}
+            </div> : <div class="srcActions srcTabs">
               <b>{batch.length} proposals</b>
               {batch.map(row => <a key={row.id} class="srcChip" href={href(row.id)}
                 aria-current={row.id === plan ? "page" : undefined}>{row.name}</a>)}
-            </div>}
+            </div>)}
             <ProposalReview {...actions} key={plan} plan={proposal} words={feedback[plan] ?? ""}
               setWords={words => setFeedback(all => ({ ...all, [plan]: words }))}
               revise={(prior, text) => run("Revising proposal…", () => organize(prior.ids, prior, text))} />

@@ -27,6 +27,7 @@ enum Command {
     Context,
     New,
     Detach,
+    CloseTab(String),
     FullAgent,
     Sessions,
     Watch(String),
@@ -84,7 +85,7 @@ impl Desk {
             .iter()
             .filter_map(|p| {
                 let banner = p.at("banner");
-                let velocity = crate::words::format::shown_velocity(banner.at("velocity")).unwrap_or_else(|| "—".into());
+                let velocity = crate::words::format::rail_velocity(banner.at("velocity")).unwrap_or_else(|| "—".into());
                 let pace = banner.at("pace").at("last").number("minutes").map(crate::words::format::minutes).unwrap_or_else(|| "—".into());
                 Some(Product {
                     id: p.text("id")?.into(),
@@ -279,6 +280,7 @@ impl App {
         ] {
             list.push((format!("Go to {label}"), Command::Visit(href.into())));
         }
+        list.push(("New Product".into(), Command::Section("/".into(), "new-product")));
         list.push(("Provost menu".into(), Command::Section("/".into(), "more")));
         for (name, root) in self.product_roots() {
             list.push((format!("Go to {name}"), Command::Visit(root.clone())));
@@ -379,6 +381,7 @@ impl App {
             Command::Context => self.sessions.release_focus(),
             Command::New => self.enter_session(None, true),
             Command::Detach => self.sessions.close(),
+            Command::CloseTab(id) => self.sessions.close_tab(id),
             Command::FullAgent => self.full_agent(),
             Command::Review(href, action) => {
                 self.desk.review = Some((href.clone(), action));

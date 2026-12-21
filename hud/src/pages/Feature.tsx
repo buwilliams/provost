@@ -1,13 +1,10 @@
-// A Feature, one focus at a time, by its three tabs: the Feature itself (set building again when parked, its
-// variations with the one in view, its latest checks, its document), its Tasks open and finished (each tagged with
-// the pass that made it), and its runs with its passes and the Tasks each made. Its status and where it sits stand
-// above the tabs; who is at work on it is the count on the Runs tab and the fact of the Runs section.
-// See it on DEV is under Record actions.
-// The tabs and the variations are in the frame's navigation bar; every part of a tab is a Section.
-
+import { RecordMenu, useRecordRail } from "../frame/RecordRail";
+import { DetailRow as Row } from "../frame/DetailRow";
+import { railHref } from "../frame/detailLinks";
 import { Sources } from "../parts/Sources";
 import { WorkControl } from "../parts/work";
-import { useState } from "preact/hooks";
+import { InDetailsRail } from "../frame/detailContext";
+import { useContext, useState } from "preact/hooks";
 import { change, read } from "../api";
 import type { CheckRow, FeaturePage, FeatureProgress, PassFigure, PassProgress, PlaceAt } from "../api";
 import { lineOf } from "../frame/page";
@@ -19,10 +16,10 @@ import { Head, HereLinks, tabHref, tabOf } from "../parts/head";
 import { Section } from "../parts/Section";
 import { PARKED } from "../frame/Mark";
 import { LineTag, ownInView } from "../parts/lines";
-import { useNew } from "../parts/NewThing";
+import { NewAction, useNew } from "../parts/NewThing";
 import { CheckList, TaskTable, capital, taskHref } from "../parts/rows";
 import { RunsCard } from "../parts/runs";
-import type { Route } from "../router";
+import { productTab, type Route } from "../router";
 
 type At = PlaceAt<"feature">;
 
@@ -102,13 +99,14 @@ function duration(ms: number): string {
 }
 
 function Progress({ progress: p, href, zone, now, needs }: { progress: FeatureProgress; href: string; zone: string; now: number; needs: number }) {
+  const rail = useContext(InDetailsRail);
   const { latest, best } = p;
   const closed = p.stage === "done" || p.stage === "dropped";
   const stalled = !closed && p.stage !== "tracking";
   return (
     <Section page="feature" name="progress" title="Progress" fact={progressTitle(p)} loud={stalled}>
       <dl class="workstrip">
-        <div class="wf"><dt>Attempts</dt><dd><a href={href}>{p.attempts} · {p.landed} landed</a></dd></div>
+        {!rail && <div class="wf"><dt>Attempts</dt><dd><a href={href}>{p.attempts} · {p.landed} landed</a></dd></div>}
         {p.elapsed_ms != null && <div class="wf"><dt>Elapsed</dt><dd>{duration(p.elapsed_ms)}</dd></div>}
         <div class="wf"><dt>Run cost</dt><dd>{p.cost_cents == null ? "Unknown" : money(p.cost_cents)}</dd></div>
         <div class="wf"><dt>Decisions</dt><dd>{p.decisions}</dd></div>
@@ -125,6 +123,7 @@ function Progress({ progress: p, href, zone, now, needs }: { progress: FeaturePr
         {!closed && latest?.next && <><dt>Proposed next</dt><dd>{latest.next}</dd></>}
         {best && <><dt>Best result</dt><dd>{best.id}{best.commit && <> · <code title={best.commit}>{best.commit.slice(0, 10)}</code></>}{latest?.id !== best.id && " · " + best.text}</dd></>}
       </dl>
+      {rail && <div class="detailGroup"><Row label="Attempts" value={p.attempts + " · " + p.landed + " landed"} href={href} /></div>}
     </Section>
   );
 }
@@ -149,6 +148,37 @@ export function convergenceWords(passes: PassFigure[], open: number): string {
   if (last < before) return "Converging: the last pass made " + last + ", down from " + before + "." + still;
   if (last === before) return "Not converging: the last two passes each made " + last + "." + still;
   return "Growing: the last pass made " + last + ", up from " + before + "." + still;
+}
+
+function AttemptList({ page, zone, route }: { page: FeaturePage; zone: string; route: Route }) {
+  const open = openPass(page);
+  const id = new URLSearchParams(route.address.split("?")[1]).get("attempt");
+  const selected = page.passes.find(pass => pass.id === id);
+  const result = (pass: PassFigure) => pass.result ?? (pass.landed_ms !== null ? "landed" : open?.id === pass.id ? "active" : "unlanded");
+  if (!selected) return <div class="detailGroup">
+    {page.passes.map(pass => <Row key={pass.id} label={pass.id + " · " + result(pass)}
+      note={stampOf(pass.launched_ms, zone)} href={railHref(route.address, "attempts") + "&attempt=" + encodeURIComponent(pass.id)} />)}
+  </div>;
+  const { progress, review } = selected;
+  return <>
+    <h1>{selected.id} · {result(selected)}</h1>
+    <dl class="form runfacts">
+      <dt>Started</dt><dd>{stampOf(selected.launched_ms, zone)}</dd>
+      {selected.landed_ms !== null && <><dt>Landed</dt><dd>{stampOf(selected.landed_ms, zone)}</dd></>}
+      <dt>Tasks remaining</dt><dd>{selected.tasks_left ?? (open?.id === id ? page.thing.tasks_open : "—")}</dd>
+      <dt>Tasks made</dt><dd>{selected.tasks_made} · {selected.tasks_open} open</dd>
+      {progress && <>
+        <dt>Progress · {capital(progress.progress)}</dt><dd>{progress.text}</dd>
+        {progress.remaining && <><dt>Remaining</dt><dd>{progress.remaining}</dd></>}
+        {progress.approach && <><dt>Approach</dt><dd>{progress.approach}</dd></>}
+        {progress.next && <><dt>Proposed next</dt><dd>{progress.next}</dd></>}
+        <dt>Reference</dt><dd>{passReference(progress)}</dd>
+      </>}
+      {review && <><dt>Review · {review.judgment} {review.ask}</dt><dd>{review.text}</dd></>}
+      {!selected.run_href && selected.run && <><dt>Run</dt><dd>{selected.run}</dd></>}
+    </dl>
+    {selected.run_href && <div class="detailGroup"><Row label={selected.run ?? "Run"} icon="runs" href={selected.run_href} /></div>}
+  </>;
 }
 
 /** The passes over the Feature, oldest first: when each was, how it ended, and the Tasks it made. */
@@ -253,9 +283,33 @@ function View(props: PageProps<At>) {
   const add = useNew({ line: lineOf(props.route), product: product?.id ?? null, productName: product?.name ?? "", kind: "task", parent: { features: [thing.id] }, locked: locked || thing.status === "dropped", again: props.again });
   // Parked, and his to set building again: that is said on the Feature tab, in place of who is at work on it.
   const parked = thing.status === "parked" && product !== null && !locked;
+  const { rail, view, panel, root } = useRecordRail(props);
+  if (panel) return view === "actions" && parked && product
+    ? <>{panel}<div class="detailActions"><BuildAgain product={product.id} feature={thing.id} line={lineOf(props.route)} again={props.again} /></div></>
+    : panel;
+  if (view === "progress" && !page.progress?.attempts) return <>
+    <h1>Progress</h1>
+    <p class="detailContext">No progress reported for {thing.name} on this line.</p>
+  </>;
+  if (view === "attempts" && new URLSearchParams(props.route.address.split("?")[1]).has("attempt"))
+    return <AttemptList page={page} zone={frame.zone} route={props.route} />;
+  if (rail && tab === "feature" && !view) {
+    return <RecordMenu {...props} status={capital(thing.status) + " · " + CHECK[thing.check]}>
+      <div class="detailGroup">
+        {page.progress && page.progress.attempts > 0 && <Row label="Progress" icon="activity" href={railHref(root,"progress")} />}
+        <Row label="Verification" icon="target" href={railHref(root,"checks")} value={page.checks.length} />
+        <Row label="Tasks" icon="tasks" href={productTab(root,"tasks")} value={open ? open + " open" : page.tasks.length} />
+        <Row label="Attempts" icon="clock" href={railHref(root,"attempts")} value={page.passes.length} />
+      </div>
+      {(page.outcome || page.release) && <div class="detailGroup">
+        {page.outcome && <Row label={page.outcome.name} note="Outcome" value={page.outcome.id} href={page.outcome.href} />}
+        {page.release && <Row label={page.release.name} note="Release" value={page.release.id} href={page.release.href} />}
+      </div>}
+    </RecordMenu>;
+  }
   return (
     <>
-      <Head
+      {!rail && <Head
         right={page.control && product ? <WorkControl key={page.thing.id} control={page.control} product={product.id} thing={page.thing.id} line={lineOf(props.route)} locked={locked} again={props.again} /> : undefined}
         name={thing.name} tag={<LineTag line={ownInView(page.lines)} />} one={<>{capital(thing.status) + ", since " + stampOf(thing.since_ms, frame.zone) + " · " + CHECK[thing.check] + "."}
           {thing.attempts && <> · <a href={tabHref(thing.href, "runs", "feature") + "#attempts"}>
@@ -264,19 +318,19 @@ function View(props: PageProps<At>) {
         </>}
       >
         <Sources {...props} />
-      </Head>
+      </Head>}
       {tab === "feature" && (
         <>
-          {parked && product !== null && (
+          {!rail && parked && product !== null && (
             <Section page="feature" name="parked" id={PARKED} title="Parked" fact="nothing starts it again by itself" loud>
               <BuildAgain product={product.id} feature={thing.id} line={lineOf(props.route)} again={props.again} />
             </Section>
           )}
-          {page.progress && page.progress.attempts > 0 && <Progress progress={page.progress} href={tabHref(thing.href, "runs", "feature") + "#attempts"} zone={frame.zone} now={frame.now_ms} needs={thing.needs} />}
-          <Section page="feature" name="checks" id={CHECKS} title="Verification" fact={checksFact(page.checks)} loud={page.checks.some((row) => !row.passed)}>
+          {(!rail || view === "progress") && page.progress && page.progress.attempts > 0 && <Progress progress={page.progress} href={rail ? railHref(root, "attempts") : tabHref(thing.href, "runs", "feature") + "#attempts"} zone={frame.zone} now={frame.now_ms} needs={thing.needs} />}
+          {(!rail || view === "checks") && <Section page="feature" name="checks" id={CHECKS} title="Verification" fact={checksFact(page.checks)} loud={page.checks.some((row) => !row.passed)}>
             {page.checks.length === 0 ? <p class="fine">No check has run on it yet.</p> : <CheckList rows={page.checks} zone={frame.zone} />}
-          </Section>
-          {product !== null && <DocSection page="feature" name="document" title="Specification" product={product.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!locked} again={props.again} />}
+          </Section>}
+          {(!rail || view === "document") && product !== null && <DocSection page="feature" name="document" title="Specification" product={product.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!locked} again={props.again} />}
         </>
       )}
       {tab === "tasks" && (
@@ -285,9 +339,9 @@ function View(props: PageProps<At>) {
           name="tasks"
           title="Tasks"
           fact={page.tasks.length === 0 ? "none yet" : (variation !== null ? own.length + " of its own, and the " + began.length + " it began with \u00b7 " : "") + open + " open, " + closed + " finished or dropped"}
-          right={add.button}
+          right={rail ? undefined : add.button}
         >
-          {add.form}
+          {!rail && add.form}
           {open > 0 && thing.status !== "done" && <p class="fine stands doneonly">It is done only when none is open.</p>}
           {page.tasks.length > 0 &&
             (variation !== null ? (
@@ -295,21 +349,22 @@ function View(props: PageProps<At>) {
             ) : (
               <TaskTable rows={page.tasks} label={label} by={thing.id} />
             ))}
+          {rail && <NewAction {...add} />}
         </Section>
       )}
-      {tab === "runs" && (
+      {(tab === "runs" || view === "attempts") && (
         <>
-          {product !== null && (
+          {view !== "attempts" && product !== null && (
             <Section page="feature" name="runs" title="Runs" fact={atWorkFact(page, label, frame.zone)}>
               <RunsCard bare product={product.id} line={lineOf(props.route)} thing={thing.id} stamp={props.data} now={frame.now_ms} zone={frame.zone} again={props.again} />
             </Section>
           )}
-          <Section page="feature" name="passes" id="attempts" title="Attempts" fact={page.progress ? progressTitle(page.progress) : passesFact(page.passes)}>
+          {(!rail || view === "attempts") && <Section page="feature" name="passes" id="attempts" title="Attempts" fact={page.progress ? progressTitle(page.progress) : passesFact(page.passes)}>
             {(!page.progress || page.passes.length === 0 || page.progress.reason) && <p class="fine stands converge">
               {page.passes.length === 0 ? "No agent has taken it yet." : page.progress?.reason ?? convergenceWords(page.passes, open)}
             </p>}
-            {page.passes.length > 0 && <Passes page={page} zone={frame.zone} />}
-          </Section>
+            {page.passes.length > 0 && (rail ? <AttemptList page={page} zone={frame.zone} route={props.route} /> : <Passes page={page} zone={frame.zone} />)}
+          </Section>}
         </>
       )}
     </>

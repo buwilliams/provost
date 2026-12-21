@@ -627,7 +627,7 @@ fn scrolling_the_left_rail_moves_keyboard_focus_out_of_the_terminal() {
     }), false);
     walk.settle().sees("Enter Open");
     assert_eq!(walk.app.mode_name(), "menu");
-    walk.key(KeyCode::Down).key(KeyCode::Enter).waits_for("native-work", 5);
+    walk.key(KeyCode::Down).key(KeyCode::Down).key(KeyCode::Enter).waits_for("native-work", 5);
     assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9?v=1");
     assert!(fake.typed.lock().unwrap().is_empty());
 }
@@ -652,4 +652,30 @@ fn palette_keys_held_during_a_narrow_screen_jump_never_reach_the_agent() {
     walk.key(KeyCode::Esc).key(KeyCode::Esc).waits_for("native-work", 5);
     walk.keys("x").waits_for("received", 5);
     assert_eq!(*fake.typed.lock().unwrap(), b"x");
+}
+
+#[test]
+fn close_tab_and_sidebar_row_without_stopping_work_or_navigating() {
+    use ratatui::crossterm::event::{Event, MouseButton, MouseEvent, MouseEventKind};
+    let (world, fake) = world();
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.resize(150, 32).waits_for("2 live", 5).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    for (title, tab) in [("Implementation", true), ("Shelf sharing", false)] {
+        let screen = walk.text();
+        let (row, text) = screen.lines().enumerate().find(|(i, s)| (*i == 0) == tab && s.contains(title)).unwrap();
+        let start = text.find(title).unwrap();
+        let end = start + text[start..].find('×').unwrap();
+        let column = text[..end].chars().count() as u16;
+        walk.app.event(Event::Mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left), column, row: row as u16, modifiers: KeyModifiers::NONE,
+        }), false);
+        walk.settle().sees_no(title).sees("2 live");
+        assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7");
+    }
+    walk.key(KeyCode::F(3)).keys("sharing").key(KeyCode::Enter).waits_for("native-agent", 5);
+    walk.sees("Shelf sharing").sees_no("Implementation");
+    walk.key(KeyCode::Left).key(KeyCode::Down).key(KeyCode::Enter).sees("Start with an idea");
+    assert!(fake.opens.lock().unwrap().is_empty());
+    assert!(fake.typed.lock().unwrap().is_empty());
 }

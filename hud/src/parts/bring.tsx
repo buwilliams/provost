@@ -1,3 +1,5 @@
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
 import {SpecFile} from "./SpecFile";
 // A new Product from his words or a spec, and bringing an existing Product in: the one box of each at the glance,
 // the line that says where Provost stands with it, the notice of a Product that is on one machine only, and the
@@ -61,6 +63,11 @@ export function remoteHref(bring: Bring | null): string | null {
 export function OneMachine(props: { href?: string | null; product?: string; again?: () => void; said?: boolean }) {
   const [open, setOpen] = useState(false);
   const href = props.href ?? null;
+  if (useContext(InDetailsRail)) return <>
+    {!props.said && <p class="detailContext">On this machine only</p>}
+    {href ? <div class="detailGroup"><DetailRow label="Attach a remote" href={href} /></div>
+      : props.product && <RemoteBox product={props.product} settled={false} again={props.again ?? (() => {})} />}
+  </>;
   return (
     <>
       <p class="onemachine">
@@ -132,6 +139,7 @@ interface BoxProps {
 
 /** New and existing Products share a profile picker and a single planning option. */
 function WordsBox(props: BoxProps & { title: string; aside: string; label: string; example: string | null; start: string; starting: string; empty: string; more: "bring" | "words"; body: (words: string) => MakeProduct }) {
+  const rail = useContext(InDetailsRail);
   const drafts = useContext(Creations);
   const address = props.review?.address;
   const kept = address ? drafts?.imports.get(address) : drafts?.main;
@@ -238,7 +246,7 @@ function WordsBox(props: BoxProps & { title: string; aside: string; label: strin
           {fine !== null && <span class="gitsaid">{fine}</span>}
         </p>
       )}
-      <div class="btns">
+      <div class={rail ? "detailActions" : "btns"}>
         <button class="btn p" type="submit" disabled={busy || unavailable}>
           {paused ? busy ? "Saving…" : "Save paused" : busy ? props.starting : planning ? "Prepare plan for review" : props.start}
         </button>

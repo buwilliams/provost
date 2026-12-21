@@ -7,16 +7,20 @@
 // draws (lines.tsx); none is new.
 
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useContext, useLayoutEffect, useState } from "preact/hooks";
 import type { BarCheck, BarMark, BarName, Deploy, DeployBar, DeployPass, Frame, LineRow, Ms, ProductMachine, ReleaseRow } from "../api";
 import { money, stampOf, timeOf } from "../format";
-import { pageUnder, withLine } from "../router";
+import { compareHref, pageUnder, replace, withLine } from "../router";
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
+import { variationName } from "../frame/crumbs";
+import { oneLine } from "./question";
 import { Approx } from "./Approx";
 import { SeeOnDev, devUp } from "./changes";
-import { Choose, ChosenState, DevSlot, PutNotHere, SaidLine, Undo, actsOf, triesWords } from "./lines";
+import { Choose, ChosenState, DevSlot, PutNotHere, SaidLine, Undo, actsOf, devWords, triesWords } from "./lines";
 import type { LineActs, Said } from "./lines";
 import { Markdown } from "./Markdown";
-import { Section } from "./Section";
+import { Section, Settled } from "./Section";
 import "./deploy.css";
 
 /** The Section an address ending "#asks" opens: what each bar asks. "#asks-dev" opens it at DEV's words. */
@@ -151,6 +155,13 @@ const joined = (parts: ComponentChildren[]): ComponentChildren =>
  */
 function Bar(props: { bar: DeployBar; commit?: string | null; first: ComponentChildren[]; right?: ComponentChildren; asksHref: string; children?: ComponentChildren }) {
   const { bar } = props;
+  if (useContext(InDetailsRail)) return <div class={"bar deploymentDetail " + bar.standing} data-bar={bar.bar}>
+    <p>{bar.question}</p>
+    <p><BarDot bar={bar.bar} mark={bar.standing} /> <strong>{WORD[bar.standing]}</strong> <Commit short={props.commit ?? null} /></p>
+    <p>{joined(props.first)}</p>
+    {props.right}
+    {props.children}
+  </div>;
   return (
     <div class={"bar " + bar.standing} data-bar={bar.bar}>
       <span class="bn">{NAME[bar.bar]}</span>
@@ -214,8 +225,9 @@ function VariationRow(props: { line: LineRow; marks: Deploy["marks"][number] | n
   );
 }
 
-function Bars(props: DeployProps) {
+function Bars(props: DeployProps & { selected?: BarName }) {
   const { deploy, frame, lines } = props;
+  const selected = props.selected;
   const [said, setSaid] = useState<Said | null>(null);
   const acts = actsOf(frame, props.put, setSaid, props.again, props.locked);
   const zone = frame.zone;
@@ -236,7 +248,7 @@ function Bars(props: DeployProps) {
     if (pass === null || pass === undefined || pass.feature === null) return null;
     const words = pass.feature + (pass.name !== null ? " " + pass.name : "");
     const href = props.featureHref(pass.feature);
-    return href !== null ? (
+    return href !== null && !selected ? (
       <a class="thing" href={href}>
         {words}
       </a>
@@ -320,36 +332,35 @@ function Bars(props: DeployProps) {
   if (release !== null) {
     prodNext.push(
       <>
-        <a class="thing" href={release.href}>
-          {release.id} {release.name}
-        </a>
+        {selected ? release.id : <a class="thing" href={release.href}>{release.id} {release.name}</a>}
         : {release.features_done} of {plural(release.features_total, "Feature")} done
       </>,
     );
   }
 
   return (
-    <Section page={props.page} name="bars" title="Bars">
+    <Section page={props.page} name="bars" title={selected ? NAME[selected] : "Bars"}>
       <div class="dq"><div class="bars">
         {empty && (
           <p class="fine nobar">
             {noBar > 0 && (noBar === 1 ? "The 1 check recorded so far names no bar, so it is on none. " : "The " + noBar + " checks recorded so far name no bar, so they are on none. ")}A mark fills when an agent records a check against its bar.
           </p>
         )}
-        <Bar bar={main} commit={main.standing === "none" ? (landed?.short ?? null) : (main.short ?? asked?.short ?? null)} first={mainFirst} right={branch} asksHref={asksHref("main")}>
+        {(!selected || selected === "main") && <Bar bar={main} commit={main.standing === "none" ? (landed?.short ?? null) : (main.short ?? asked?.short ?? null)} first={mainFirst} right={branch} asksHref={asksHref("main")}>
           {mainNext.length > 0 && (
             <Sub label="next" cls="next">
               {joined(mainNext)}
             </Sub>
           )}
-        </Bar>
-        <Bar bar={dev} commit={dev.short} first={devFirst} asksHref={asksHref("dev")}>
+        </Bar>}
+        {(!selected || selected === "dev") && <Bar bar={dev} commit={dev.short} first={devFirst} asksHref={asksHref("dev")}>
           {serves === null ? (
             <Sub
               label="on DEV"
               cls="serves none"
               act={
                 deploy.line.main &&
+                !selected &&
                 !props.locked && (
                   <a class="go giveaddr" href={pageUnder(props.product.href, "configure?tab=stands") + "#dev"}>
                     Give its address &rsaquo;
@@ -381,7 +392,7 @@ function Bars(props: DeployProps) {
               {devNext.join(" · ")}
             </Sub>
           )}
-          {acts !== null && (variations.length > 0 || said !== null || props.put !== null || (base !== null && base.main && base.letter !== null)) && (
+          {!selected && acts !== null && (variations.length > 0 || said !== null || props.put !== null || (base !== null && base.main && base.letter !== null)) && (
             <div class="dvars">
               <SaidLine said={said} acts={acts} />
               <PutNotHere lines={lines} put={acts.put} />
@@ -399,15 +410,26 @@ function Bars(props: DeployProps) {
               )}
             </div>
           )}
-        </Bar>
-        <Bar bar={prod} commit={prod.short} first={prodFirst} asksHref={asksHref("prod")}>
+        </Bar>}
+        {(!selected || selected === "prod") && <Bar bar={prod} commit={prod.short} first={prodFirst} asksHref={asksHref("prod")}>
           {prodNext.length > 0 && (
             <Sub label="next" cls="next">
               {joined(prodNext)}
             </Sub>
           )}
-        </Bar>
+        </Bar>}
       </div></div>
+      {selected && <div class="detailGroup">
+        <DetailRow href={deployHref(at, ASKS) + "#" + asksAt(selected)} label={"What " + NAME[selected] + " asks"} />
+        {selected === "dev" && !serves && deploy.line.main && !props.locked &&
+          <DetailRow href={pageUnder(props.product.href, "configure?tab=stands") + "#dev"} label="Give DEV its address" />}
+        {selected === "prod" && release && <DetailRow label={release.name} note={release.id} href={release.href} />}
+        {Array.from(new Set((selected === "main" ? [asked ?? landed, ...coming] :
+          selected === "dev" ? [dev.pass, serves?.pass] : [prod.pass]).map(pass => pass?.feature))).map(id => {
+          const href = id && props.featureHref(id);
+          return href && <DetailRow key={id} href={href} label={id} />;
+        })}
+      </div>}
     </Section>
   );
 }
@@ -434,12 +456,22 @@ export function machinesFact(machines: ProductMachine[]): string {
  * stops one. Drawn by itself too, where an older Provost gives the machines and not the bars.
  */
 export function Machines(props: { page: string; machines: ProductMachine[]; frame: Frame }) {
+  const rail = useContext(InDetailsRail);
   const machines = props.machines;
   const when = (ms: Ms): string => whenOf(ms, props.frame.now_ms, props.frame.zone);
   return (
     <Section page={props.page} name="machines" id={MACHINES} title="Machines" fact={machinesFact(machines)}>
       {machines.length === 0 ? (
         <p class="fine none">No machine is recorded. Its agents record the machines that build, check and host for it; Provost keeps no record of a build.</p>
+      ) : rail ? (
+        <dl class="recordFacts">
+          {machines.map((machine, i) => <div key={machine.name + i}>
+            <dt>{machine.name} · {upWords(machine, when)}</dt>
+            <dd>{[machine.what, machine.host].filter(Boolean).join(" · ")}</dd>
+            <dd>{machine.hour_cents !== null ? money(machine.hour_cents) + " an hour" : "Price not known"}
+              {" · "}{money(machine.cents)}{machine.claimed && <Approx why="as its agents recorded it, not from the host's bill" />} so far</dd>
+          </div>)}
+        </dl>
       ) : (
         <div class="dq"><table class="mt num pmach">
           <tbody>
@@ -476,6 +508,7 @@ export function asksFact(bars: DeployBar[]): string {
 
 /** What each bar asks, and what a red costs: Provost's default, or the Product's own words from its `way/bars.md`. */
 function Asks(props: DeployProps) {
+  const rail = useContext(InDetailsRail);
   const bars = props.deploy.bars;
   // The Product's own words are one document: the link opens it, not only the list it is in.
   const docs = pageUnder(props.product.href, "configure?tab=documents&doc=" + encodeURIComponent(OWN_DOC));
@@ -488,7 +521,7 @@ function Asks(props: DeployProps) {
               <b>{NAME[bar.bar]}</b>
               <span class="q">{bar.question}</span>
               <span class="src">
-                {bar.own ? (
+                {bar.own ? rail ? "Product" : (
                   <a class="go" href={docs} title="The Product's own words, in its way-of-working document way/bars.md">
                     its own &middot; way/bars.md &rsaquo;
                   </a>
@@ -508,12 +541,71 @@ function Asks(props: DeployProps) {
           </div>
         ))}
       </dl></div>
+      {rail && bars.some(bar => bar.own) && <div class="detailGroup">
+        <DetailRow href={docs} label="Product document" note={OWN_DOC} />
+      </div>}
     </Section>
   );
 }
 
-/** Show the bars, machines and checks together on the tab. */
+function deployHref(address: string, part: string) {
+  const [path, search] = address.split("?");
+  const params = new URLSearchParams(search);
+  params.set("bar", part);
+  return path + "?" + params;
+}
+
+function DeployMenu(props: DeployProps) {
+  const { address, deploy, lines } = props;
+  const [said, setSaid] = useState<Said | null>(null);
+  const settled = useContext(Settled);
+  const selected = new URLSearchParams(address.split("?")[1]).get("bar");
+  // Older links targeted a section on the long Deployment page.
+  useLayoutEffect(() => {
+    if (!settled || selected || props.put !== null) return;
+    const hash = location.hash.slice(1);
+    if (hash === MACHINES || hash === ASKS || deploy.bars.some(bar => asksAt(bar.bar) === hash)) {
+      replace(deployHref(address, hash === MACHINES ? MACHINES : ASKS) + location.hash);
+    }
+  });
+  if (props.put !== null) {
+    const line = lines.find(line => line.n === props.put);
+    const acts = actsOf(props.frame, props.put, setSaid, props.again, props.locked);
+    return <>
+      <PutNotHere lines={lines} put={props.put} />
+      {acts && line && <><SaidLine said={said} acts={acts} /><DevSlot line={line} acts={acts} /></>}
+    </>;
+  }
+  if (selected === MACHINES) return <Machines page={props.page} machines={deploy.machines} frame={props.frame} />;
+  if (selected === ASKS) return <Asks {...props} />;
+  if (selected === "main" || selected === "dev" || selected === "prod") return <Bars {...props} selected={selected} />;
+  const v = new URLSearchParams(address.split("?")[1]).get("v");
+  const compare = compareHref(props.product.id, null, v ? props.frame.line : null);
+  return <>
+    <div class="detailGroup">
+      {deploy.bars.map(bar => <DetailRow key={bar.bar} label={NAME[bar.bar]} note={bar.question}
+        attention={bar.standing === "red"} href={deployHref(address, bar.bar)} value={WORD[bar.standing]} />)}
+    </div>
+    <div class="detailGroup">
+      <DetailRow href={deployHref(address, MACHINES)} label="Machines" note={machinesFact(deploy.machines)} />
+      <DetailRow href={deployHref(address, ASKS)} label="What each bar asks" note={asksFact(deploy.bars)} />
+    </div>
+    {lines.length > 1 && <div class="detailGroup">
+      <DetailRow label="Variations" href={compare} />
+      {lines.slice(1).filter(line => line.state === "live" || line.in_view).map(line => {
+        const marks = deploy.marks.find(row => row.line === line.n);
+        const href = compare + (compare.includes("?") ? "&" : "?") + "variation=" + line.n;
+        return <DetailRow key={line.n} label={variationName(line, null)} href={href}
+          note={<>{[props.ready.includes(line.n) ? "Ready to check" : devWords(line, props.frame.zone),
+              line.words && oneLine(triesWords(line.words), 68)].filter(Boolean).join(" · ")}
+            {marks && <><br /><ThreeMarks {...marks} /></>}</>} />;
+      })}
+    </div>}
+  </>;
+}
+
 export function DeployTab(props: DeployProps) {
+  if (useContext(InDetailsRail)) return <DeployMenu {...props} />;
   return (
     <>
       <Bars {...props} />

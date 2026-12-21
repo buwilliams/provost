@@ -4,8 +4,10 @@ import { conversation, enter, kernelOf, LANTERN_LINK, reply, say, type, until } 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Delivery } from "../src/api";
 import { crumbsOf } from "../src/frame/crumbs";
+import { InDetailsRail } from "../src/frame/detailContext";
 import { page as product } from "../src/pages/Product";
 import { deliverySummary } from "../src/pages/Delivery";
+import { DeliverySettings } from "../src/pages/DeliverySettings";
 import { parse } from "../src/router";
 import { Whole } from "./draw_support";
 import { bring } from "./bring_made_up";
@@ -133,6 +135,29 @@ function settings(delivery = primary, again = () => {}, locked = false, tab = "d
 }
 
 describe("Delivery decisions", () => {
+  it("keeps editing and deletion on the selected destination in Details", async () => {
+    const page = productPlace({ delivery: primary }).page;
+    const show = (selection = "") => render(
+      <InDetailsRail.Provider value>
+        <DeliverySettings page={page} base="/p/lantern" address={"/p/lantern?tab=delivery" + selection} again={() => {}} locked={false} />
+      </InDetailsRail.Provider>, root,
+    );
+    show();
+    expect(root.querySelector('.detailRow[href$="&delivery=main"]')).not.toBeNull();
+    expect(root.querySelector('.detailRow[href$="&destination=production"]')).not.toBeNull();
+    expect(root.querySelector('.detailRow[href$="&delivery=add"]')).not.toBeNull();
+    expect(root.querySelector(".detailActions, form")).toBeNull();
+    show("&destination=production");
+    expect(root.querySelector('.detailActions button[aria-label="Delete Production"]')).not.toBeNull();
+    root.querySelector<HTMLButtonElement>('.detailActions button[aria-label="Edit Production"]')!.click();
+    await tick();
+    expect(input("Name").value).toBe("Production");
+    expect(root.querySelector('.detailActions button[type=submit]')).not.toBeNull();
+    show("&delivery=add");
+    expect(input("Name").value).toBe("");
+    expect(root.querySelector(".profileList")).toBeNull();
+  });
+
   it("offers only the exact checked candidate for approval on the current primary line", async () => {
     const calls = kernelOf({ "POST /api/delivery/promote": () => ({ message: "Main updated." }) });
     for (const skipped of [{ primary: false }, { automatic: true }, { last_seen: true }, { can_promote: false }]) {

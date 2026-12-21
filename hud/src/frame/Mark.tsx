@@ -5,6 +5,7 @@
 
 import type { Banner } from "../api";
 import { useContext } from "preact/hooks";
+import { DetailRow } from "./DetailRow";
 import { InDetailsRail } from "./detailContext";
 import { railHref, startAdvice } from "./detailLinks";
 import { recordWords, timeOf } from "../format";
@@ -128,8 +129,10 @@ export function markOf(banner: Banner, zone: string, rail = false): MarkOf | nul
 
 /** The mark, drawn: a short loud word that is a link to where it is fixed. Nothing when there is none. */
 export function Mark(props: { banner: Banner; zone: string }) {
-  const mark = markOf(props.banner, props.zone, useContext(InDetailsRail));
+  const rail = useContext(InDetailsRail);
+  const mark = markOf(props.banner, props.zone, rail);
   if (mark === null) return null;
+  if (rail) return <DetailRow attention label={mark.word} title={mark.title} href={mark.href} />;
   // "stopped: budget" is "stopped: " and "budget": a narrow cell shows the second alone, and the whole is the hover.
   const at = mark.word.indexOf(": ");
   const pre = at >= 0 ? mark.word.slice(0, at + 2) : "";

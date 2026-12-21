@@ -1,8 +1,7 @@
-// A Release, one focus at a time, by its three tabs: the Release itself ("Budget and dates" as its one act, its own
-// Velocity term by term, its document), its Features with their Outcome, and what ran for them.
-// The frame provides the navigation tabs.
-// Its dates and budget are said once, by "Budget and dates"; no line under the title repeats them.
-
+import { RecordMenu, useRecordRail } from "../frame/RecordRail";
+import { DetailRow as Row } from "../frame/DetailRow";
+import { readMeasures } from "./Measures";
+import { railHref, railView } from "../frame/detailLinks";
 import { Sources } from "../parts/Sources";
 import { WorkControl } from "../parts/work";
 import { read } from "../api";
@@ -15,10 +14,10 @@ import { BUDGET, BudgetAndDates, budgetHref, budgetWords, datesWords, reached } 
 import { DocSection } from "../parts/Doc";
 import { Head, HereLinks, tabOf } from "../parts/head";
 import { Section } from "../parts/Section";
-import { useNew } from "../parts/NewThing";
+import { NewAction, useNew } from "../parts/NewThing";
 import { FeatureTable, ofWords } from "../parts/rows";
 import { RunsCard } from "../parts/runs";
-import type { Route } from "../router";
+import { productTab, type Route } from "../router";
 
 // The form "Budget and dates" and its reading of an amount are a shared part now; Configure still asks for it here.
 
@@ -135,38 +134,55 @@ function View(props: PageProps<At>) {
   const reason = tab === "release" && page.thing.state === "open" ? page.open_reason?.trim() : undefined;
   // A Feature is made in a Release that is still open; one that is met or dropped takes no more.
   const add = useNew({ line: lineOf(props.route), product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { release: page.thing.id }, locked: locked || page.thing.state !== "open", again: props.again });
+  const { rail, view, panel, root } = useRecordRail(props);
+  if (panel) return panel;
+  if (view === "velocity" && !own) return <>
+    <h1>Velocity</h1>
+    <p class="detailContext">No velocity recorded for {page.thing.name} on this line.</p>
+  </>;
+  if (rail && tab === "release" && !view) {
+    return <RecordMenu {...props} status={kindOf(page.thing, frame.zone)}>
+      {reason && <p class="detailContext">{reason}</p>}
+      <div class="detailGroup">
+        <Row label="Features" icon="features" href={productTab(root, "features")} value={page.thing.features_done + "/" + page.thing.features_total} />
+        <Row label="Budget and dates" icon="clock" href={railHref(root,"budget")} />
+        {own && <Row label="Velocity" icon="activity" href={railHref(root,"velocity")} />}
+      </div>
+    </RecordMenu>;
+  }
   return (
     <>
-      <Head
+      {!rail && <Head
         right={page.control && product ? <WorkControl key={page.thing.id} control={page.control} product={product.id} thing={page.thing.id} line={lineOf(props.route)} locked={locked} again={props.again} /> : undefined}
         kind={kindOf(page.thing, frame.zone)} id={page.thing.id} name={page.thing.name} one={reason || undefined}
       >
         <Sources {...props} />
-      </Head>
+      </Head>}
       {tab === "release" && (
         <>
-          {product !== null && (
+          {(!rail || view === "budget") && product !== null && (
             <Section page="release" name="budget" id={BUDGET} title="Budget and dates" fact={<>{/* only the budget is trouble when it is reached: the dates beside it stay quiet */}<span class={reached(page.thing) ? "loudpart" : undefined}>{budgetWords(page.thing)}{reached(page.thing) && ", reached"}</span> &middot; {datesWords(page.thing)}{page.thing.starts === null && page.thing.due === null && <span title="With no dates it stands outside the Product's figures">, outside the figures</span>}</>}>
               <Stands row={page.thing} zone={frame.zone} />
-              <BudgetAndDates bare product={product.id} row={page.thing} locked={locked} again={props.again} />
+              <BudgetAndDates bare route={props.route} product={product.id} row={page.thing} locked={locked} again={props.again} />
             </Section>
           )}
-          {own !== null && (
+          {(!rail || view === "velocity") && own !== null && (
             <Section page="release" name="velocity" title="Velocity" fact={velocityFact(own, frame.banner?.approx_why)}>
               <Terms velocity={own} />
             </Section>
           )}
-          {product !== null && <DocSection page="release" name="document" title="Its document" product={product.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!locked} again={props.again} />}
+          {(!rail || view === "document") && product !== null && <DocSection page="release" name="document" title={rail ? "Specification" : "Its document"} product={product.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!locked} again={props.again} />}
         </>
       )}
       {tab === "features" && (
-        <Section page="release" name="features" title="Features" fact={featuresFact(page.thing, page.features.length)} right={add.button}>
-          {add.form}
+        <Section page="release" name="features" title="Features" fact={featuresFact(page.thing, page.features.length)} right={rail ? undefined : add.button}>
+          {!rail && add.form}
           {page.features.length === 0 ? (
             <p class="fine">This Release has no Feature yet.</p>
           ) : (
             <FeatureTable rows={page.features} show={{ outcome: true, work: product ? { product: product.id, line: lineOf(props.route), locked, again: props.again } : undefined }} zone={frame.zone} needsHref={frame.banner?.needs.href ?? null} />
           )}
+          {rail && <NewAction {...add} />}
         </Section>
       )}
       {tab === "runs" && product !== null && (
@@ -195,7 +211,14 @@ function menu(data: At, route: Route, at: MenuAt) {
 }
 
 export const page: PageDef<At> = {
-  read: (route) => read<At>("place", { product: route.product, thing: route.thing, line: lineOf(route) }),
+  read: async (route) => {
+    const place = await read<At>("place", { product: route.product, thing: route.thing, line: lineOf(route) });
+    if (railView(route) !== "velocity" || place.page.velocity) return place;
+    // Some versions only include the Release figure in Product measures.
+    const measures = await readMeasures(route);
+    const velocity = measures.velocities.find(v => v.of.kind === "release" && v.of.id === place.page.thing.id);
+    return velocity ? { ...place, page: { ...place.page, velocity } } : place;
+  },
   frame: (data) => data.frame,
   // The Runs tab lists no thing one stop down: its rows are runs, read by the card itself.
   first: (data, route) => (route && tabOf(route.address, TABS) === "runs" ? null : (data.page.features[0]?.href ?? null)),

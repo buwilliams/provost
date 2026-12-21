@@ -1,4 +1,7 @@
+import { useContext } from "preact/hooks";
 import type { Link, Needs } from "../api";
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
 import { stampOf } from "../format";
 import { Collection } from "../parts/Collection";
 import { Tell } from "../parts/tell";
@@ -35,33 +38,45 @@ function relatedRuns(evidence: Evidence) {
 }
 
 export function RepeatedWork({ data, route }: { data: Needs; route: Route }) {
+  const rail = useContext(InDetailsRail);
   const { frame, thrashing } = data;
   const runs = thrashing?.problem ? relatedRuns(thrashing) : [];
+  const href = (run: Run) => run.href ?? run.passes[0]!.feature.href;
+  const findings = thrashing?.problem ? thrashing.features.filter(item => item.reason || item.action) : [];
   return (
     <div class="needs repeat">
       <div class="overviewHead">
         <h1>Repeated work</h1>
-        <div class="tools">
+        {!rail && <div class="tools">
           <a class="btn sm" href={productTab(route.address, "needs")}>Back to Needs you</a>
           <a class="btn sm" href={productTab(route.address, "runs")}>All Runs</a>
           <Tell class="btn sm">Ask Provost Agent</Tell>
-        </div>
+        </div>}
       </div>
-      <div class="card finding">
+      <div class={rail ? "findings" : "card finding"}>
         <p>{thrashing?.reason ?? "This version of Provost has no evidence for this review."}</p>
         {thrashing?.problem && thrashing.cause && <p>{thrashing.cause}</p>}
-        {thrashing?.problem && thrashing.features.map(({ feature, reason, action }) => reason && (
+        {!rail && thrashing?.problem && thrashing.features.map(({ feature, reason, action }) => reason && (
           <p key={feature.id}>
             <a href={feature.href}>{feature.id} · {feature.name}</a> · {reason}
             {action && <> <strong>Coordinator</strong> · {action}</>}
           </p>
         ))}
       </div>
+      {rail && findings.length > 0 && <div class="detailGroup">
+        {findings.map(({ feature, reason, action }) => <DetailRow key={feature.id} href={feature.href} label={feature.name}
+          note={[feature.id, reason, action && "Coordinator · " + action].filter(Boolean).join(" · ")} />)}
+      </div>}
+      {rail && runs.length > 0 && <h2>Runs behind this review</h2>}
       {runs.length > 0 && (
         <Collection
           name="Runs behind this review"
           rows={runs}
-          href={(run) => run.href ?? run.passes[0]!.feature.href}
+          href={href}
+          rowKey={run => run.key}
+          railRow={run => <DetailRow href={href(run)} label={run.href ? run.key : run.passes[0]!.feature.name}
+            note={[!run.href && "No Run recorded", stampOf(run.at, frame.zone), ...run.passes.map(pass => pass.feature.id + " · " + pass.result),
+              !run.passes.length && (run.result || "No progress recorded")].filter(Boolean).join(" · ")} />}
           tableClass="repeatRuns"
           initial={3}
           newest
@@ -87,6 +102,10 @@ export function RepeatedWork({ data, route }: { data: Needs; route: Route }) {
           )}
         />
       )}
+      {rail && <>
+        <div class="detailGroup"><DetailRow href={productTab(route.address, "runs")} label="All Runs" /></div>
+        <div class="detailActions"><Tell class="btn sm">Ask Provost Agent</Tell></div>
+      </>}
     </div>
   );
 }

@@ -2,6 +2,8 @@ import { useContext, useState } from "preact/hooks";
 import type { AgentProfile, Made } from "../api";
 import { change } from "../api";
 import { importReviewHref } from "../router";
+import { DetailRow } from "./DetailRow";
+import { InDetailsRail } from "./detailContext";
 import { Creations } from "./Drafts";
 import { HomeRuns, RunStatus, type HomeRun } from "./HomeRuns";
 
@@ -39,6 +41,7 @@ export function useLegacyConversation(scope: Scope | null) {
 }
 
 export function ProductAction({ turn }: { turn: Turn | HomeRun }) {
+  const rail = useContext(InDetailsRail);
   const actions = useContext(HomeRuns)?.creations;
   if ("run" in turn && (turn.state !== "answered" || turn.scope !== "products")) return null;
   const id = "run" in turn ? turn.run : turn.local;
@@ -46,7 +49,11 @@ export function ProductAction({ turn }: { turn: Turn | HomeRun }) {
   const product = turn.created_product ?? result?.product;
   const creation = turn.creation;
   if (!product && !creation) return null;
-  return <div class="chatProduct">
+  if (rail && (product || creation?.bring)) return <div class="detailGroup">
+    {product ? <DetailRow label="Open Product" note={product.name} href={product.href} />
+      : <DetailRow label="Review import" href={importReviewHref(id)} />}
+  </div>;
+  return <div class={rail ? "detailActions" : "chatProduct"}>
     {product ? <a class="btn sm" href={product.href} title={product.name}>Open Product</a>
       : creation!.bring ? <a class="btn sm" href={importReviewHref(id)}>Review import</a>
       : <button class="btn sm" type="button" disabled={result?.busy} onClick={() => void actions?.createPaused(id, creation!.words)}>

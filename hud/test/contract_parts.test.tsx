@@ -1,6 +1,7 @@
 // Shared record controls for Runs, Release budgets and links from work status.
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { InDetailsRail } from "../src/frame/detailContext";
 import { BudgetAndDates, budgetHref, budgetWords, datesWords, ownWords } from "../src/parts/Budget";
 import { RunsCard } from "../src/parts/runs";
 import { WorkStrip } from "../src/parts/work";
@@ -164,6 +165,23 @@ describe("Budget and dates, on a Release's own tab", () => {
     expect(kernel.calls.map(call => [call.url, call.body])).toEqual([
       ["/api/give", { product: "lantern", what: "date", release: "REL-2", due: "2026-04-02" }],
       ["/api/change", { product: "lantern", thing: "REL-2", clear: ["cap_cents"] }],
+    ]);
+  });
+
+  it("sends a variation's dates and budget together from the selected Release in Details", async () => {
+    const kernel = taking(() => ({ status: 200, body: { change: 143 } }));
+    vi.stubGlobal("fetch", kernel.fetch);
+    const route = parse("/p/lantern/r/REL-2", "?v=4&rail=budget");
+    render(<InDetailsRail.Provider value>
+      <BudgetAndDates bare product="lantern" route={route} row={release(2)} locked={false} again={() => undefined} />
+    </InDetailsRail.Provider>, root);
+    await press(".detailActions button.budget");
+    await type("form.given label:nth-of-type(1) input", "");
+    await type("form.given label:nth-of-type(2) input", "2026-04-02");
+    await type('form.given input[inputmode="decimal"]', "");
+    await press("form.given .detailActions button[type=submit]");
+    expect(kernel.calls.map(call => [call.url, call.body])).toEqual([
+      ["/api/change", { product: "lantern", thing: "REL-2", line: 4, due: "2026-04-02", clear: ["starts", "cap_cents"] }],
     ]);
   });
 

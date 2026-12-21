@@ -10,7 +10,7 @@ fn navigation_and_confirmation_across_sizes() {
         walk.settle().sees("▸ Needs you").sees_no("1 Needs you");
         walk.key(KeyCode::Down);
         if walk.text().contains("◆ PROVOST") {
-            walk.sees("▸ Product summaries").sees("Provost menu");
+            walk.sees("▸ Products").sees("Provost menu");
             walk.key(KeyCode::Enter);
         }
         walk.sees("▸ Lantern");
@@ -135,17 +135,22 @@ fn product_summaries_follow_the_left_rail_without_reusing_a_changed_selection() 
     let world = support::lantern();
     let mut walk = world.walk();
     walk.app.workspace(true);
-    walk.settle().sees("Product summaries").sees("Provost menu").sees("a New");
+    walk.settle().sees("New Product").sees("Provost menu").sees("a New");
     assert_eq!(walk.text().matches("Lantern").count(), 1);
-    walk.key(KeyCode::Down).sees("▸ Product summaries");
-    walk.resize(82, 22).sees("▸ Needs you").sees_no("Product summaries").sees("Lantern");
+    walk.key(KeyCode::Down).sees("▸ Products");
+    walk.resize(82, 22).sees("▸ Needs you").sees_no("Provost menu").sees("Lantern");
     walk.key(KeyCode::Down).sees("▸ Lantern");
-    walk.resize(100, 22).sees("▸ Needs you").sees("Product summaries");
+    walk.resize(100, 22).sees("▸ Needs you").sees("Provost menu");
     assert_eq!(walk.text().matches("Lantern").count(), 1);
-    walk.key(KeyCode::F(5)).sees("Lantern").sees_no("Product summaries");
-    walk.key(KeyCode::Esc).sees("Product summaries");
+    walk.key(KeyCode::F(5)).sees("Lantern").sees_no("Provost menu");
+    walk.key(KeyCode::Esc).sees("Provost menu");
     walk.key(KeyCode::Down).key(KeyCode::Enter).sees("▸ Lantern");
-    walk.key(KeyCode::Esc).sees("▸ Product summaries");
-    walk.key(KeyCode::Down).sees("▸ Provost menu");
+    walk.key(KeyCode::Esc).sees("▸ Products");
+    walk.key(KeyCode::Down).sees("▸ New Product");
+    walk.key(KeyCode::Enter).sees("Start with an idea").sees("Use saved Sources");
+    walk.key(KeyCode::Esc).key(KeyCode::Down).sees("▸ Bring in a Product");
+    walk.key(KeyCode::Down).sees("▸ Uploads");
+    walk.key(KeyCode::Down).sees("▸ Agent Runs");
+    walk.key(KeyCode::Down).sees("▸ More");
     walk.key(KeyCode::Enter).sees("Shutdown");
 }

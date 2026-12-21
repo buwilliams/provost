@@ -1,7 +1,9 @@
 // Deleting, which is his alone and is done only here on the HUD: a whole Product (he types its name), or one thing
 // (one confirm). What will be removed is said first, in plain words; the kernel's own words say what became of it.
 
-import { useState } from "preact/hooks";
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
+import { useContext, useState } from "preact/hooks";
 import { ApiError, change } from "../api";
 import type { Id } from "../api";
 import "./docs.css";
@@ -84,6 +86,7 @@ function words(failure: unknown): string {
  * Product has one (with none, its code is on this machine only and goes too). `running`: its runs at work now.
  */
 export function DeleteProduct(props: { product: string; name: string; remote: boolean; running: number; done?: (answer: ProductDeleted) => void }) {
+  const rail = useContext(InDetailsRail);
   const [asking, setAsking] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -126,17 +129,17 @@ export function DeleteProduct(props: { product: string; name: string; remote: bo
         <p class="then">
           <b>{props.name} is deleted.</b> {gone.said}
         </p>
-        <p class="btns">
+        {rail ? <div class="detailGroup"><DetailRow label="Products" href="/?rail=summaries" /></div> : <p class="btns">
           <a class="btn sm" href="/">
             Back to your Products
           </a>
-        </p>
+        </p>}
       </div>
     );
   }
   if (!asking) {
     return (
-      <p class="del quiet">
+      <p class={rail ? "detailActions" : "del quiet"}>
         <button class="lnk delete" type="button" onClick={() => void ask()}>
           Delete {props.name}&hellip;
         </button>
@@ -177,7 +180,7 @@ export function DeleteProduct(props: { product: string; name: string; remote: bo
           <input class="in" aria-label={"The name of " + props.name} value={typed} onInput={(e) => setTyped(e.currentTarget.value)} autocomplete="off" />
         </label>
       </p>
-      <div class="btns">
+      <div class={rail ? "detailActions" : "btns"}>
         <button class="btn sm" type="submit" disabled={busy || typed !== props.name}>
           Delete it
         </button>

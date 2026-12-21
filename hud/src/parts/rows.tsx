@@ -4,6 +4,7 @@
 import { RowWork, type ListWork } from "./work";
 import { useContext } from "preact/hooks";
 import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
 import { useAttempts } from "./Attempts";
 import type { CheckRow, FeatureRow, Id, TaskRow } from "../api";
 import { stampOf, workNote } from "../format";
@@ -51,7 +52,6 @@ export interface FeatureColumns {
 }
 
 export function FeatureHead(props: { show: FeatureColumns; attempts: ReturnType<typeof useAttempts> }) {
-  if (useContext(InDetailsRail)) return <thead><tr>{props.attempts.heading}</tr></thead>;
   return (
     <thead>
       <tr>
@@ -82,26 +82,6 @@ export function compareOf(href: string, id: Id): string {
 export function FeatureLine(props: { row: FeatureRow; attempts: ReturnType<typeof useAttempts>; show: FeatureColumns; zone: string; needsHref: string | null }) {
   const row = props.row;
   const beside = besideState(row);
-  if (useContext(InDetailsRail)) return <tr>
-    <td class="detailItem">
-      <div class="detailItemHead">
-        <a href={row.href}>{row.name}</a>
-        <small>{row.id} · {row.status}{beside && " · " + beside}</small>
-      </div>
-      <details>
-        <summary aria-label={"Details for " + row.name} />
-        <dl>
-          {props.show.outcome && <div><dt>Outcome</dt><dd>{row.outcome ?? "none"}</dd></div>}
-          {props.show.release && <div><dt>Release</dt><dd>{row.release ?? "none"}</dd></div>}
-          <div><dt>Attempts</dt><dd>{props.attempts.value(row)}</dd></div>
-          <div><dt>Since</dt><dd>{dateOf(row.since_ms, props.zone)}</dd></div>
-          {row.needs > 0 && props.needsHref && <div><dt>Needs you</dt><dd><a href={props.needsHref}>{row.needs}</a></dd></div>}
-          {row.variations > 0 && <div><dt>Variations</dt><dd><VariationsTag count={row.variations} href={compareOf(row.href, row.id)} /></dd></div>}
-          {props.show.work && <div><dt>Work</dt><dd><RowWork row={row} work={props.show.work} /></dd></div>}
-        </dl>
-      </details>
-    </td>
-  </tr>;
   return (
     <tr class="lk">
       <td data-name="Key" class="id">
@@ -132,9 +112,35 @@ export function FeatureLine(props: { row: FeatureRow; attempts: ReturnType<typeo
   );
 }
 
+/** One ordering for all of an Outcome's Release groups. */
+export function AttemptFilters({ attempts }: { attempts: ReturnType<typeof useAttempts> }) {
+  return <details class="detailFilters">
+    <summary>Sort Features</summary>
+    <div class="detailSort">
+      <label>Sort by <select value={attempts.order} onChange={e => attempts.setOrder(e.currentTarget.value as typeof attempts.order)}>
+        <option value="none">Default</option>
+        <option value="descending">Most attempts</option>
+        <option value="ascending">Fewest attempts</option>
+      </select></label>
+      {attempts.order !== "none" && attempts.column.control}
+    </div>
+  </details>;
+}
+
+export function FeatureList({ rows, attempts }: { rows: FeatureRow[]; attempts: ReturnType<typeof useAttempts> }) {
+  return <div class="detailItems detailGroup" role="group" aria-label="Features">
+    {attempts.sorted(rows).map(row => <DetailRow key={row.id} label={row.name} href={row.href}
+      note={[row.id, row.status, attempts.order !== "none" ? attempts.column.sortNote(row) : besideState(row)].filter(Boolean).join(" · ")} />)}
+  </div>;
+}
+
 /** A table of Features, as they were given. */
 export function FeatureTable(props: { rows: FeatureRow[]; show: FeatureColumns; zone: string; needsHref: string | null }) {
   const attempts = useAttempts();
+  if (useContext(InDetailsRail)) return <>
+    {props.rows.length > 1 && <AttemptFilters attempts={attempts} />}
+    <FeatureList rows={props.rows} attempts={attempts} />
+  </>;
   return (
     <table class="feas">
       <FeatureHead attempts={attempts} show={props.show} />
@@ -177,23 +183,15 @@ export function taskState(row: TaskRow): string {
 export function TaskTable(props: { rows: TaskRow[]; label: string; by: Id | null; marked?: Id; began?: { rows: TaskRow[]; words: string } }) {
   const ordered = (rows: TaskRow[]) => [...rows.filter((row) => row.open), ...rows.filter((row) => !row.open)];
   if (useContext(InDetailsRail)) {
-    const item = (row: TaskRow) => <li key={row.id} class="detailItem">
-      <div class="detailItemHead">
-        {row.id === props.marked ? <span aria-current="true">{row.name}</span> : <a href={taskHref(row.href, props.by)}>{row.name}</a>}
-        <small>{row.id} · {taskState(row)}{row.loop && " · " + row.loop}</small>
-      </div>
-      {row.result && <details>
-        <summary aria-label={"Result for " + row.name} />
-        <p>{workNote(row.result)}</p>
-      </details>}
-    </li>;
-    return <ul class="detailItems" aria-label="Tasks">
+    const item = (row: TaskRow) => <DetailRow key={row.id} label={row.name} href={taskHref(row.href, props.by)}
+      current={row.id === props.marked} note={[row.id, taskState(row), row.loop].filter(Boolean).join(" · ")} />;
+    return <div class="detailItems detailGroup" role="group" aria-label="Tasks">
       {ordered(props.rows).map(item)}
       {props.began && props.began.rows.length > 0 && <>
-        <li class="began">{props.began.words}</li>
+        <p class="began">{props.began.words}</p>
         {ordered(props.began.rows).map(item)}
       </>}
-    </ul>;
+    </div>;
   }
   const row = (row: TaskRow) => {
     const here = row.id === props.marked;
@@ -238,6 +236,13 @@ export function TaskTable(props: { rows: TaskRow[]; label: string; by: Id | null
 
 /** Checks, plainly: number, kind, name, whether it passed, by whom and when. */
 export function CheckList(props: { rows: CheckRow[]; zone: string }) {
+  if (useContext(InDetailsRail)) return <dl class="recordFacts">
+    {props.rows.map(row => <div key={row.id}>
+      <dt>{row.name} · <strong class={row.passed ? undefined : "failed"}>{row.passed ? "Passed" : "Failed"}</strong></dt>
+      <dd>{[row.id, row.kind, row.bar?.toUpperCase(), row.by, stampOf(row.at_ms, props.zone),
+        row.minutes !== null && Math.round(row.minutes) + " min"].filter(Boolean).join(" · ")}</dd>
+    </div>)}
+  </dl>;
   return (
     <ul class="pl2 checks">
       {props.rows.map((row) => (

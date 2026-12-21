@@ -132,15 +132,21 @@ export function Workspace(props: Props) {
   const address = route.address;
   const home = product ? withLine(product.href, { v: route.line ?? undefined }) : "/";
   const crumb = props.crumbs?.at(-1);
-  const name = railTitle(route) ?? (address === home ? product?.name ?? "Products" : crumb?.label ?? product?.name ?? "Products");
+  const name = railTitle(route) ?? (address === home ? product?.name ?? "Provost" : crumb?.label ?? product?.name ?? "Products");
   const parent = props.crumbs?.at(-2);
   const trailIndex = trail.current.findIndex(at => at.href === address);
   const from = trailIndex > 0 ? trail.current[trailIndex-1] : undefined;
   const ancestor = railParent(route);
-  const back = window.location.hash ? address : from?.href ?? ancestor ?? parent?.href ?? home;
-  const backLabel = view || window.location.hash ? name : from?.label ?? (ancestor && ancestor !== parent?.href ? "Back" : parent?.label) ?? "Back";
-  const root = address === home && !view && !window.location.hash;
-  const scopeName = product?.name ?? "Products";
+  const hash = window.location.hash;
+  const planForm = hash === "#plan-spec" || hash === "#plan-repo";
+  const onboarding = !product && (planForm || hash === "#plan" || hash === "#new" || hash === "#bring");
+  const back = planForm ? "/#plan" : hash === "#plan" ? "/#new"
+    : onboarding ? "/" : from?.href ?? ancestor ?? parent?.href ?? home;
+  const scopeName = product?.name ?? "Provost";
+  const backLabel = view === "Add Sources" ? (ancestor === "/" ? "Provost" : "Add Sources")
+    : view ? name : planForm ? "Start with a plan" : hash === "#plan" ? "New Product"
+    : back === home ? scopeName : from?.label ?? (ancestor && ancestor !== parent?.href ? "Back" : parent?.label) ?? "Back";
+  const root = (address === home || address === "/?rail=workspace") && !view && !onboarding;
 
   useLayoutEffect(() => {
     document.documentElement.dataset.workspaceTheme = themeNames[theme];
@@ -150,10 +156,10 @@ export function Workspace(props: Props) {
   useLayoutEffect(() => {
     const pane = details.current;
     if (!pane) return;
-    const key = [address, view].join("|");
+    const key = [address, view, onboarding ? hash : ""].join("|");
     pane.scrollTop = positions.current.get(key) ?? 0;
     return () => { positions.current.set(key, pane.scrollTop); };
-  }, [address, view]);
+  }, [address, view, onboarding, hash]);
   useLayoutEffect(() => {
     if (trailIndex >= 0) {
       trail.current.length = trailIndex + 1;
@@ -171,7 +177,7 @@ export function Workspace(props: Props) {
   }, [dock.focus]);
   useLayoutEffect(() => {
     const tab = tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (tab) tab.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    if (tab) tab.parentElement?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [current?.id, mobile, left, right, full, dock.rows.length]);
   useLayoutEffect(() => {
     const outside = (e: Event) => {
@@ -211,13 +217,18 @@ export function Workspace(props: Props) {
     if (details.current) details.current.scrollTop = 0;
   }
   function goBack() {
-    if (view) { dock.close(); }
+    if (view === "Add Sources" && ancestor) navigate(ancestor);
+    else if (view) dock.close();
     else if (back) navigate(back);
   }
   function choose(s: Session) {
     expand(false);
     switchTo("session");
     dock.visit(s);
+  }
+  function closeSession(s: Session) {
+    return <button type="button" class="wsClose" disabled={dock.busy} aria-label={"Close session " + conversationName(s)}
+      title="Close session here and leave the agent running" onClick={() => dock.detach(s)}>×</button>;
   }
   function create() {
     expand(false);
@@ -270,7 +281,7 @@ export function Workspace(props: Props) {
     </nav>
     <aside class="wsWest" aria-label="Products and open sessions">
       <header>
-        <a class="wsBrand" href="/?rail=workspace" onClick={()=>{showRight(true);switchTo("details");dock.revealPage();}}>
+        <a class="wsBrand" href="/" onClick={()=>{showRight(true);switchTo("details");dock.revealPage();}}>
           <span aria-hidden="true" />PROVOST<Icon name="more" />
         </a>
         <SearchButton />
@@ -280,7 +291,7 @@ export function Workspace(props: Props) {
         {portfolio?.products?.map(row=>{
           const {velocity,pace} = row.banner;
           const active = row.id===product?.id;
-          const v = velocityFigure(velocity.value, velocity.standing);
+          const v = velocityFigure(velocity.value, velocity.standing, 2);
           return <a class="wsProducts" key={row.id} href={row.href} aria-current={active?"true":undefined}
             onClick={e=>{
               if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return;
@@ -288,20 +299,24 @@ export function Workspace(props: Props) {
               navigate(row.href,dock.linked?"session":"details");
             }}>
             <span>{row.name}</span>
-            <span>{v && velocity.approx ? "~" : ""}{v ?? "—"}</span>
+            <span title={velocity.approx ? "Approximate velocity" : undefined}>{v ?? "—"}</span>
             <span>{pace.last ? minutes(pace.last.minutes).replace(" min","m").replace(" sec","s") : "—"}</span>
           </a>;
         })}
-        {portfolio && !portfolio.products?.length && <a class="wsRow" href="/#new">New Product</a>}
+        <a class="wsRow wsNewProduct" href="/#new" onClick={event=>{
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
+          event.preventDefault();
+          navigate("/#new");
+        }}>+ New Product</a>
         {failure && <p role="alert" title={failure}>Products unavailable</p>}
         <button type="button" class="wsLabel sessionPicker" aria-expanded={picker} onClick={menu}>Open sessions
           {props.fresh>0 && <span class="wsUnread" title="Unread replies">{props.fresh}</span>}
         </button>
-        {dock.rows.map(s=><button key={s.id} class="wsSession" type="button" onClick={()=>choose(s)}
+        {dock.rows.map(s=><div key={s.id} class="wsOpenRow"><button class="wsSession" type="button" onClick={()=>choose(s)}
           aria-current={current?.id===s.id?"true":undefined} title={sessionDescription(s)}>
           <span class="sessionDot" data-state={ready(s)?"ready":s.state} />
           <span>{conversationName(s)}<small>{sessionState(s)}</small></span>
-        </button>)}
+        </button>{closeSession(s)}</div>)}
         {!dock.rows.length && dock.loaded && !dock.warning && <button class="wsRow" disabled={!dock.canCreate} onClick={create}>
           <Icon name="add" />New session</button>}
       </div>
@@ -326,17 +341,23 @@ export function Workspace(props: Props) {
         <button class="wsPanel" type="button" title={leftText} aria-label={leftText} onClick={toggleLeft}><Icon name="left"/></button>
         {dock.rows.length>0 && <div role="tablist" aria-label={scopeName+" sessions"} ref={tabs}
           onKeyDown={event=>{
-            if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
+            if (!(event.target as Element).matches('[role="tab"]')) return;
+            if (!["ArrowLeft","ArrowRight","Home","End","Delete"].includes(event.key)) return;
             const items=[...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')];
             const i=items.indexOf(event.target as HTMLButtonElement);
+            if (event.key==="Delete") {
+              event.preventDefault();
+              if (!event.repeat && !dock.busy) dock.detach(dock.rows[i]!);
+              return;
+            }
             const next=event.key==="Home"?0:event.key==="End"?items.length-1:(i+items.length+(event.key==="ArrowLeft"?-1:1))%items.length;
             event.preventDefault();
             items[next]?.click();
             items[next]?.focus();
           }}>
-          {dock.rows.map((s,i)=><button type="button" key={s.id} role="tab" aria-selected={current?.id===s.id}
+          {dock.rows.map((s,i)=><div class="wsTab" key={s.id} role="presentation"><button type="button" role="tab" aria-selected={current?.id===s.id}
             tabIndex={current?.id===s.id || (!i && !dock.rows.some(s=>s.id===current?.id)) ? 0 : -1}
-            aria-controls="sessionPanel" title={sessionDescription(s)} onClick={()=>choose(s)}>{conversationName(s)}</button>)}
+            aria-controls="sessionPanel" title={sessionDescription(s)} onClick={()=>choose(s)}>{conversationName(s)}</button>{closeSession(s)}</div>)}
         </div>}
         <button type="button" class="wsNew" aria-label={"New session for "+dock.target.name}
           title={"New session for "+dock.target.name} disabled={!dock.canCreate} onClick={create}><Icon name="add" /></button>
@@ -350,7 +371,7 @@ export function Workspace(props: Props) {
     <aside class="wsEast" aria-label="Supporting information">
       <header>
         {root ? <h2>{scopeName}</h2> :
-          <button type="button" class="wsBack" title={"Back to "+backLabel} onClick={goBack}>
+          <button type="button" class="wsBack" title={backLabel === "Back" ? "Back" : "Back to "+backLabel} onClick={goBack}>
             <Icon name="back" /><span>{backLabel}</span>
           </button>}
         <button class="wsHome" type="button" title={scopeName+" home"} aria-label={scopeName+" home"} onClick={toHome}><Icon name="home" /></button>
@@ -393,7 +414,7 @@ export function Workspace(props: Props) {
         </button>
       </RailFiles>
     </aside>
-    <Commands frame={frame} route={route} portfolio={portfolio} sessions={dock.sessions} choose={choose}
+    <Commands frame={frame} route={route} data={props.data} portfolio={portfolio} sessions={dock.sessions} choose={choose}
       navigate={navigate} actions={actions} details={details} reveal={()=>{showRight(true);switchTo("details");}} />
   </div>;
 }

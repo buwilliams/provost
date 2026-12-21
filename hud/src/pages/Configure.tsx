@@ -5,6 +5,9 @@ import { useContext, useEffect, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { ChangeBody, Configure, FeatureRow, Id, ReleaseRow, StandingBody, StandingRow } from "../api";
 import { useTellOpenRow } from "../frame/about";
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
+import { railHref } from "../frame/detailLinks";
 import { ProfileEditor, useSourceDropHold } from "../frame/Drafts";
 import { ProfilePicker } from "../parts/ProfilePicker";
 import { go, isRecordTab, pageUnder, productTab, replace, withLine } from "../router";
@@ -12,13 +15,14 @@ import type { PageDef, PageProps } from "../frame/page";
 import { lineOf, variationInView } from "../frame/page";
 import { approx, money, stampOf } from "../format";
 import { askThingPreview, deleteThing, deleteThingWords, thingPreviewWords, type ThingDeletePreview } from "../parts/Delete";
-import { documentHref, OtherDocs } from "../parts/Docs";
-import { useNew } from "../parts/NewThing";
-import { BUDGET, centsOf, GivenOwn } from "../parts/Budget";
+import { docName, documentHref, OtherDocs, useDocs } from "../parts/Docs";
+import { NewThing, useNew } from "../parts/NewThing";
+import { oneLine } from "../parts/question";
+import { BUDGET, GivenOwn, releaseBudgetEdit } from "../parts/Budget";
 import { Collection } from "../parts/Collection";
 import "./configureBudget.css";
-import { Tell } from "../parts/tell";
-import { Section, useAskedFor } from "../parts/Section";
+import { openTalk, Tell } from "../parts/tell";
+import { Section, Settled, useAskedFor } from "../parts/Section";
 import "../parts/making.css";
 import "./sections-c.css";
 import "./recordEditor.css";
@@ -107,6 +111,12 @@ interface TabProps {
   locked?: ComponentChildren;
 }
 
+function configureHref(props: TabProps, tab: TabKey) {
+  const { product, frame } = props.data;
+  const base = withLine(frame.banner?.product.href ?? "/p/" + encodeURIComponent(product.id), { v: props.line });
+  return productTab(pageUnder(base, "configure"), tab);
+}
+
 // ---- budget and dates ----
 
 type Release = Configure["releases"][number];
@@ -144,34 +154,10 @@ function ReleaseBoxes(props: { product: string; line: number | null; row: Releas
   useSourceDropHold(starts !== (row.starts ?? "") || due !== (row.due ?? "") || cap !== capWas);
 
   async function save(): Promise<void> {
-    const dates: { starts?: string; due?: string; clear?: string[] } = {};
-    const clear: string[] = [];
-    if (starts !== (row.starts ?? "")) {
-      if (starts === "") clear.push("starts");
-      else dates.starts = starts;
-    }
-    if (due !== (row.due ?? "")) {
-      if (due === "") clear.push("due");
-      else dates.due = due;
-    }
-    if (clear.length > 0) dates.clear = clear;
-    const capMoved = cap.trim() !== capWas;
-    const cents = cap.trim() === "" ? null : centsOf(cap);
-    if (capMoved && cap.trim() !== "" && cents === null) return props.acts.say("The budget is an amount in dollars, such as 1,000 or 1000.50.");
-    const dated = Object.keys(dates).length > 0;
-    if (!dated && !capMoved) return props.close();
-    const ended = await props.acts.run(async () => {
-      // The cap goes first: it carries the revision this page read, and is refused if the row has moved on.
-      const target = { product: props.product, line: props.line ?? undefined };
-      // Only change accepts a variation. Send its dates and cap together to avoid editing the main Release.
-      if (props.line !== null) {
-        if (capMoved && cents === null) clear.push("cap_cents");
-        return change("change", { ...target, thing: row.id, rev: row.rev, ...dates,
-          ...(clear.length ? { clear } : {}), ...(capMoved && cents !== null ? { cap_cents: cents } : {}) });
-      }
-      if (capMoved) await change("change", { ...target, thing: row.id, rev: row.rev, ...(cents === null ? { clear: ["cap_cents"] } : { cap_cents: cents }) });
-      if (dated) await change("give", { ...target, what: "date", release: row.id, ...dates });
-    });
+    const edit = releaseBudgetEdit(props.product, props.line, row, { starts, due, cap });
+    if (!edit) return props.close();
+    if ("error" in edit) return props.acts.say(edit.error);
+    const ended = await props.acts.run(edit.send);
     if (ended !== "refused") props.close();
   }
 
@@ -204,10 +190,10 @@ function ReleaseBoxes(props: { product: string; line: number | null; row: Releas
 }
 
 /** The Section consumes #budget once and opens the same editor as the button. */
-function ProductBudget(props: TabProps & { editing: boolean; edit: () => void; close: () => void }) {
+function ProductBudget(props: TabProps & { editing: boolean; edit?: () => void; close: () => void }) {
   const { product, budget, frame } = props.data;
   useAskedFor(() => {
-    if (props.can) props.edit();
+    if (props.can) props.edit?.();
   });
   const spent = budget.spent;
   const own = frame.banner?.product_cap ?? null;
@@ -244,21 +230,32 @@ function ProductBudget(props: TabProps & { editing: boolean; edit: () => void; c
   );
 }
 
-function Budget(props: TabProps) {
+function Budget(props: TabProps & { setting: string | null }) {
+  const rail = useContext(InDetailsRail);
   const { product, releases, frame } = props.data;
   const [open, setOpen] = useState<Id | null>(null);
   const { line } = props;
   const add = useNew({ product: product.id, productName: product.name, kind: "release", line, locked: !props.can, again: props.again });
   const base = withLine(frame.banner?.product.href ?? "/p/" + encodeURIComponent(product.id), { v: line });
   const releaseHref = (row: Release) => withLine(row.href, { v: line });
+  const here = configureHref(props, "budget");
   function edit(id: Id) {
     props.acts.say(null);
     setOpen(id);
   }
 
+  if (rail && props.setting === "release") return props.can
+    ? <NewThing kind="release" product={product.id} productName={product.name} line={line}
+      close={() => replace(here)} made={() => { props.again(); replace(here); }} />
+    : <>{props.locked}</>;
+  if (rail && props.setting === "product") return (
+    <Section page={PAGE} name="product" id={BUDGET} title="Product">
+      <ProductBudget {...props} editing close={() => replace(here)} />
+    </Section>
+  );
   return (
     <>
-      <Section page={PAGE} name="product" id={BUDGET} title="Product" right={props.can ? (
+      <Section page={PAGE} name="product" id={BUDGET} title="Product" right={!rail && props.can ? (
         <>
           <a class="btn sm" href={pageUnder(base, "cost")}>Update spending</a>
           {open !== "product" && (
@@ -268,10 +265,17 @@ function Budget(props: TabProps) {
           )}
         </>
       ) : null}>
-        <ProductBudget {...props} editing={open === "product"} edit={() => edit("product")} close={() => setOpen((current) => current === "product" ? null : current)} />
+        <ProductBudget {...props} editing={open === "product"}
+          edit={() => rail ? replace(here + "&setting=product") : edit("product")}
+          close={() => setOpen((current) => current === "product" ? null : current)} />
       </Section>
-      <Section page={PAGE} name="by-release" title="Releases" bare right={add.button}>
-        {props.can && add.form}
+      {rail && props.can && <div class="detailGroup">
+        <DetailRow label={frame.banner?.product_cap ? "Change Product budget" : "Set Product budget"} href={here + "&setting=product"} />
+        <DetailRow label="Update spending" href={pageUnder(base, "cost")} />
+        <DetailRow label="Add Release" href={here + "&setting=release"} />
+      </div>}
+      <Section page={PAGE} name="by-release" title="Releases" bare right={!rail && add.button}>
+        {!rail && props.can && add.form}
         <Said acts={props.acts} />
         {releases.length === 0 ? <p class="fine">No Releases yet.</p> : (
           <Collection<Release>
@@ -279,6 +283,10 @@ function Budget(props: TabProps) {
             tableClass="budgetGrid"
             rows={releases}
             href={releaseHref}
+            railRow={row => <DetailRow label={row.name} href={railHref(releaseHref(row), "budget")}
+              note={[row.id, releaseState(row), row.cap_cents !== null && money(row.cap_cents) + " budget",
+                releaseSpent(row) && releaseSpent(row) + " spent", row.starts && "Starts " + row.starts,
+                row.due && "Due " + row.due].filter(Boolean).join(" · ")} />}
             columns={[
               { title: "Key", value: (r) => r.id },
               { title: "Release", value: (r) => r.name },
@@ -354,6 +362,7 @@ function recordOf(data: Configure, tab: TabKey, id: Id | null): EditableRecord |
 function DeletionReview({ product, row, line, detail, list, acts }: {
   product: string; row: EditableRecord; line: number | null; detail: string; list: string; acts: Acts;
 }) {
+  const rail = useContext(InDetailsRail);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -377,7 +386,7 @@ function DeletionReview({ product, row, line, detail, list, acts }: {
       {preview && <p>{preview}</p>}
       {error && <p role="alert">{error}</p>}
       <Said acts={acts} />
-      <div class="editorButtons">
+      <div class={rail ? "detailActions" : "editorButtons"}>
         <button type="button" class="btn" disabled={acts.busy} onClick={() => replace(detail)}>Cancel</button>
         <button type="button" class="btn delete" disabled={acts.busy || preview === null} onClick={() => void confirm()}>Yes, delete {row.id}</button>
       </div>
@@ -386,6 +395,7 @@ function DeletionReview({ product, row, line, detail, list, acts }: {
 }
 
 function EditRecord(props: TabProps & { tab: TabKey; record: string | null; deleting: boolean }) {
+  const rail = useContext(InDetailsRail);
   const row = recordOf(props.data, props.tab, props.record);
   useTellOpenRow(row ? { id: row.id, name: row.name } : null);
   const { line } = props;
@@ -400,7 +410,7 @@ function EditRecord(props: TabProps & { tab: TabKey; record: string | null; dele
       <>
         <div class="overviewHead">
           <h1>{row ? row.id + " · " + row.name : "Record unavailable"}</h1>
-          <div class="tools"><a class="btn sm" href={detail}>Back to {row?.id ?? props.tab}</a></div>
+          {!rail && <div class="tools"><a class="btn sm" href={detail}>Back to {row?.id ?? props.tab}</a></div>}
         </div>
         {!row ? <p>This record is no longer available here.</p> : row.gone ? <p>This record was set aside.</p> : props.locked}
       </>
@@ -444,6 +454,7 @@ function RecordEditor({ data, acts, line, row, detail, list }: {
   detail: string;
   list: string;
 }) {
+  const rail = useContext(InDetailsRail);
   const product = data.product.id;
   const target = { product, thing: row.id, ...(line !== null ? { line } : {}) };
   const [revision, setRevision] = useState(row.rev);
@@ -535,14 +546,14 @@ function RecordEditor({ data, acts, line, row, detail, list }: {
               </label>
             </div>
           )}
-          <div class="editorButtons">
+          <div class={rail ? "detailActions" : "editorButtons"}>
             <button class="btn sm" type="submit">Save</button>
             <button class="btn sm" type="button" onClick={() => replace(detail)}>Cancel</button>
           </div>
         </fieldset>
       </form>
       {!stale && <Said acts={acts} />}
-      <div class="editorButtons recordOther">
+      <div class={rail ? "detailActions recordOther" : "editorButtons recordOther"}>
         {stale ? (
           <>
             <p role="alert">{row.id} changed while you were editing. Reloading replaces your draft with the latest version.</p>
@@ -588,6 +599,7 @@ function whereOf(row: StandingRow) {
 
 /** One thing that stands: its words, the words of his that made it and when, where it stands, and Change and Lift. */
 function Stand(props: { product: string; row: StandingRow; zone: string; acts: Acts; can: boolean }) {
+  const rail = useContext(InDetailsRail);
   const row = props.row;
   const [mode, setMode] = useState<"read" | "change" | "lift">("read");
   const [text, setText] = useState(row.text);
@@ -604,6 +616,15 @@ function Stand(props: { product: string; row: StandingRow; zone: string; acts: A
   }
 
   const lifted = row.state === "lifted";
+  const buttons = props.can && !lifted && mode === "read" && <>
+    <Lnk press={() => { props.acts.say(null); setText(row.text); setMode("change"); }}>Change</Lnk>
+    <Lnk press={() => { props.acts.say(null); setMode("lift"); }}>Lift</Lnk>
+  </>;
+  const origin = row.words !== null && (
+    <p class="from">
+      You said, {stampOf(row.words.said_ms, props.zone)}: <q>{row.words.text}</q>
+    </p>
+  );
   return (
     <li class={lifted ? "std lifted" : "std"}>
       <div class="sh">
@@ -615,32 +636,16 @@ function Stand(props: { product: string; row: StandingRow; zone: string; acts: A
           </span>
         )}
         {lifted && <span class="tag q">lifted{row.changed_ms !== null && " " + stampOf(row.changed_ms, props.zone)}</span>}
-        {props.can && !lifted && mode === "read" && (
-          <span class="r">
-            <Lnk
-              press={() => {
-                props.acts.say(null);
-                setText(row.text);
-                setMode("change");
-              }}
-            >
-              Change
-            </Lnk>
-            <Lnk
-              press={() => {
-                props.acts.say(null);
-                setMode("lift");
-              }}
-            >
-              Lift
-            </Lnk>
-          </span>
-        )}
+        {!rail && buttons && <span class="r">{buttons}</span>}
       </div>
+      {rail && <>
+        {origin}
+        {row.changed_ms !== null && !lifted && <p class="from">Changed {stampOf(row.changed_ms, props.zone)}</p>}
+      </>}
       {mode === "change" ? (
         <>
           <textarea class="ta" rows={2} aria-label={"Words of " + row.id} value={text} onInput={(e) => setText(e.currentTarget.value)} />
-          <p class="acts">
+          <p class={rail ? "detailActions" : "acts"}>
             <Lnk press={save} disabled={props.acts.busy}>
               Save
             </Lnk>
@@ -652,7 +657,7 @@ function Stand(props: { product: string; row: StandingRow; zone: string; acts: A
         <p class="said">{row.text}</p>
       )}
       {mode === "lift" && (
-        <p class="acts">
+        <p class={rail ? "detailActions" : "acts"}>
           Lift {row.id}? No agent is told it any more. It stays in history.
           <Lnk press={() => void send({ product: props.product, id: row.id, lift: true })} disabled={props.acts.busy}>
             Yes, lift it
@@ -660,21 +665,24 @@ function Stand(props: { product: string; row: StandingRow; zone: string; acts: A
           <Lnk press={() => setMode("read")}>No</Lnk>
         </p>
       )}
-      {row.words !== null && (
-        <p class="from">
-          You said, {stampOf(row.words.said_ms, props.zone)}: <q>{row.words.text}</q>
-        </p>
-      )}
-      <p class="from">
+      {rail && mode === "read" && <>
+        <div class="detailGroup">
+          <DetailRow label={row.thing.name || row.thing.id} href={row.thing.href} note="Applies here and below" />
+        </div>
+        {buttons && <div class="detailActions">{buttons}</div>}
+      </>}
+      {!rail && origin}
+      {!rail && <p class="from">
         {whereOf(row)}
         {row.changed_ms !== null && !lifted && " Changed " + stampOf(row.changed_ms, props.zone) + "."}
-      </p>
+      </p>}
     </li>
   );
 }
 
 /** His standard for a loop: the minutes Pace holds every loop against. */
 function Standard(props: TabProps) {
+  const rail = useContext(InDetailsRail);
   const was = props.data.standard.loop_minutes;
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState(String(was));
@@ -687,43 +695,35 @@ function Standard(props: TabProps) {
     if (ended !== "refused") setOpen(false);
   }
 
+  const buttons = open ? <>
+    <Lnk press={() => void save()} disabled={props.acts.busy}>Save</Lnk>
+    <Lnk press={() => setOpen(false)}>Cancel</Lnk>
+  </> : props.can && <Lnk press={() => {
+    props.acts.say(null);
+    setTyped(String(was));
+    setOpen(true);
+  }}>Change</Lnk>;
   return (
     <div class="cfrow standard">
       <b>Your standard for a {props.data.frame.banner?.pace.label ?? "loop"}</b>
       {open ? (
         <>
           <input class="in" aria-label="Minutes a loop is meant to take" value={typed} onInput={(e) => setTyped(e.currentTarget.value)} inputMode="numeric" autocomplete="off" /> minutes
-          <Lnk press={() => void save()} disabled={props.acts.busy}>
-            Save
-          </Lnk>
-          <Lnk press={() => setOpen(false)}>Cancel</Lnk>
         </>
       ) : (
         <>
           <span class="v">{was} minutes</span>
-          {props.can && (
-            <Lnk
-              press={() => {
-                props.acts.say(null);
-                setTyped(String(was));
-                setOpen(true);
-              }}
-            >
-              Change
-            </Lnk>
-          )}
         </>
       )}
+      {!rail && buttons}
       <span class="nt">Pace holds every one against it.</span>
+      {rail && buttons && <div class="detailActions">{buttons}</div>}
     </div>
   );
 }
 
-/** Where the Product's DEV is: the address the kernel asks which commit it serves, and the window opens over. */
-function DevAddress(props: TabProps) {
-  const { product, dev } = props.data;
-  const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState(dev.address ?? "");
+function InstallOverlay({ can }: { can: boolean }) {
+  const rail = useContext(InDetailsRail);
   const [copy, setCopy] = useState("Copy tag");
   const tag = `<script defer src="${window.location.origin}/dev/provost.js"></script>`;
   async function copyTag() {
@@ -734,6 +734,20 @@ function DevAddress(props: TabProps) {
       setCopy("Select the tag to copy it manually");
     }
   }
+  const button = can && <Lnk press={() => void copyTag()}>{copy}</Lnk>;
+  return <>
+    <p>Add this tag once to the shared layout on DEV. Open the app through Show on DEV to leave feedback or talk to the Agent.</p>
+    <code>{tag}</code>
+    {rail && button ? <div class="detailActions">{button}</div> : button}
+  </>;
+}
+
+/** Where the Product's DEV is: the address the kernel asks which commit it serves, and the window opens over. */
+function DevAddress(props: TabProps) {
+  const rail = useContext(InDetailsRail);
+  const { product, dev } = props.data;
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState(dev.address ?? "");
   // An address ending "#dev" (the Deploy tab's "Give its address") arrives with the box open.
   useAskedFor(() => {
     if (props.can) setOpen(true);
@@ -747,41 +761,35 @@ function DevAddress(props: TabProps) {
     if (ended !== "refused") setOpen(false);
   }
 
+  const buttons = open ? <>
+    <Lnk press={() => void save()} disabled={props.acts.busy}>Save</Lnk>
+    <Lnk press={() => setOpen(false)}>Cancel</Lnk>
+  </> : props.can && <Lnk press={() => {
+    props.acts.say(null);
+    setTyped(dev.address ?? "");
+    setOpen(true);
+  }}>{dev.address !== null ? "Change" : "Set it"}</Lnk>;
   return (
     <div class="cfrow dev">
-      <b>Its DEV address</b>
+      {!rail && <b>Its DEV address</b>}
       {open ? (
         <>
           <input class="in wide" aria-label="The address of its DEV" placeholder="https://dev.example.test" value={typed} onInput={(e) => setTyped(e.currentTarget.value)} autocomplete="off" spellcheck={false} />
-          <Lnk press={() => void save()} disabled={props.acts.busy}>
-            Save
-          </Lnk>
-          <Lnk press={() => setOpen(false)}>Cancel</Lnk>
+          {!rail && buttons}
           <span class="nt">Left empty, it has none.</span>
         </>
       ) : (
         <>
           <span class="v">{dev.address ?? UNSET}</span>
-          {props.can && (
-            <Lnk
-              press={() => {
-                props.acts.say(null);
-                setTyped(dev.address ?? "");
-                setOpen(true);
-              }}
-            >
-              {dev.address !== null ? "Change" : "Set it"}
-            </Lnk>
-          )}
+          {!rail && buttons}
           <span class="nt">{dev.address !== null ? "It is asked which commit it serves at " + (dev.commit_at ?? "/version") + "." : "With none, nothing can be said to be on DEV."}</span>
         </>
       )}
-      <details class="overlay-setup">
+      {rail && buttons && <div class="detailActions">{buttons}</div>}
+      {!rail && <details class="overlay-setup">
         <summary>Install the Provost Overlay</summary>
-        <p>Add this tag once to the shared layout on DEV. Open the app through Show on DEV to leave feedback or talk to the Agent.</p>
-        <code>{tag}</code>
-        {props.can && <Lnk press={() => void copyTag()}>{copy}</Lnk>}
-      </details>
+        <InstallOverlay can={props.can} />
+      </details>}
     </div>
   );
 }
@@ -804,6 +812,65 @@ function FeedbackSettings({ data: { product }, can, acts }: TabProps) {
       <p class="fine">Start work on the current line under its work controls. Uses additional credits. Uncertain requests stay in review.</p>
     </div>
   </div>;
+}
+
+function StandMenu(props: TabProps & { setting: string | null; instruction: string | null }) {
+  const { product, stands, lifted, secrets, frame, standard, dev } = props.data;
+  const here = configureHref(props, "stands");
+  const feedback = product.feedback === "build" ? "Automatic implementation" : product.feedback === "analyze" ? "Automatic analysis" : "Save only";
+  if (props.instruction) {
+    const row = [...stands, ...lifted].find(row => row.id === props.instruction);
+    if (!row) return <p class="fine">This instruction is unavailable.</p>;
+    return <>
+      {props.locked}
+      <ul class="stds">
+        <Stand key={row.id} product={product.id} row={row} zone={frame.zone} acts={props.acts} can={props.can} />
+      </ul>
+      <Said acts={props.acts} />
+    </>;
+  }
+  if (props.setting && ["feedback", "dev", "standard", "overlay", "secrets"].includes(props.setting)) return <>
+    {props.locked}
+    {props.setting === "feedback" && <Section page={PAGE} name="feedback" id="feedback" title="Overlay feedback" fact={feedback}>
+      <div class="card cf ones"><FeedbackSettings {...props} /></div>
+    </Section>}
+    {props.setting === "standard" && <div class="card cf ones"><Standard {...props} /></div>}
+    {props.setting === "dev" && <Section page={PAGE} name="ones" id="dev" title="DEV address">
+      <div class="card cf ones"><DevAddress {...props} /></div>
+    </Section>}
+    {props.setting === "overlay" && <div class="overlay-setup">
+      <h2>Install the Provost Overlay</h2>
+      <InstallOverlay can={props.can} />
+    </div>}
+    {props.setting === "secrets" && <>
+      <h2>Secrets given</h2>
+      <p class="fine">{secrets.length ? "Only names are shown. Secret values stay private." : "No secrets given."}</p>
+      {secrets.map(item => <p key={item.name}>{item.name} · {stampOf(item.given_ms, frame.zone)}</p>)}
+    </>}
+    <Said acts={props.acts} />
+  </>;
+  function list(rows: StandingRow[]) {
+    return <div class="detailGroup">
+      {rows.map(row => <DetailRow key={row.id} label={oneLine(row.text, 90)} note={row.id + " · " + row.thing.name}
+        href={here + "&instruction=" + encodeURIComponent(row.id)} />)}
+    </div>;
+  }
+  return <>
+    {props.locked}
+    <div class="detailGroup">
+      <DetailRow label="Overlay feedback" note={feedback} href={here + "&setting=feedback"} />
+      <DetailRow label="DEV address" note={dev.address || "Not set"} href={here + "&setting=dev"} />
+      <DetailRow label="Install the Provost Overlay" href={here + "&setting=overlay"} />
+      <DetailRow label="Pace standard" value={standard.loop_minutes + " min"} href={here + "&setting=standard"} />
+      <DetailRow label="Secrets given" value={secrets.length} href={here + "&setting=secrets"} />
+    </div>
+    <h2>Active</h2>
+    {stands.length ? list(stands) : <p class="fine">No active instructions.</p>}
+    {props.can && <div class="detailGroup">
+      <DetailRow label="Add instruction with Agent" action={openTalk} note="Tell the Agent what to do from now on." />
+    </div>}
+    {lifted.length > 0 && <><h2>Lifted</h2>{list(lifted)}</>}
+  </>;
 }
 
 function Stands(props: TabProps) {
@@ -869,6 +936,7 @@ function Stands(props: TabProps) {
 // ---- the coding agent ----
 
 function Agent(props: TabProps) {
+  const rail = useContext(InDetailsRail);
   const { product, agent, profiles, agent_profile } = props.data;
   const editor = useContext(ProfileEditor);
   const [pending, setPending] = useState("");
@@ -887,33 +955,46 @@ function Agent(props: TabProps) {
     if (ended !== "refused") setPending("");
   }
 
+  const saveProfile = profiles && !current && editor && !editor.draft && props.can && (
+    <button class="btn sm" type="button" disabled={editor.busy || props.acts.busy} onClick={() => {
+      editor.open({ name: "", command });
+      go(manage);
+    }}>Save as profile</button>
+  );
+  const applyProfile = props.can && next && (
+    <button class="btn" type="button" disabled={props.acts.busy} onClick={() => void apply()}>Apply profile</button>
+  );
+  const selectProfile = (id: string) => { setPending(id); props.acts.say(null); };
   return (
+    <>
     <Section page={PAGE} name="agent" title="Current agent" fact={agent.shown}>
       {props.locked}
       <div class="agentSettings">
         <div class="tools">
           <code>{command}</code>
-          {profiles && !current && editor && !editor.draft && props.can && (
-            <button class="btn sm" type="button" disabled={editor.busy || props.acts.busy} onClick={() => {
-              editor.open({ name: "", command });
-              go(manage);
-            }}>Save as profile</button>
-          )}
+          {!rail && saveProfile}
         </div>
         {profiles ? (
           <>
             <div class="tools">
-              <ProfilePicker
+              {rail ? (profiles.length ? <div class="agentField profilePicker">
+                <label for="product-profile">Agent profile</label>
+                <select class="in" id="product-profile" value={next?.id ?? current?.id ?? ""}
+                  disabled={!props.can || props.acts.busy} onChange={event => selectProfile(event.currentTarget.value)}>
+                  {!current && <option value="" disabled>Choose a profile</option>}
+                  {profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+                </select>
+              </div> : <p class="fine">No saved profiles.</p>) : <ProfilePicker
                 profiles={profiles}
                 value={pending || current?.id || ""}
                 manage={manage}
                 disabled={!props.can || props.acts.busy}
-                onChange={(id) => { setPending(id); props.acts.say(null); }}
-              />
+                onChange={selectProfile}
+              />}
               {props.can && next && (
                 <>
                   <code>{next.command}</code>
-                  <button class="btn" type="button" disabled={props.acts.busy} onClick={() => void apply()}>Apply profile</button>
+                  {!rail && applyProfile}
                 </>
               )}
             </div>
@@ -941,24 +1022,55 @@ function Agent(props: TabProps) {
         <Said acts={props.acts} />
       </div>
     </Section>
+    {rail && profiles && <div class="detailGroup"><DetailRow label="Manage profiles" href={manage} /></div>}
+    {rail && (applyProfile || saveProfile) && <div class="detailActions">{applyProfile}{saveProfile}</div>}
+    </>
   );
+}
+
+function Documents({ data, line, can }: TabProps) {
+  const { product, frame } = data;
+  const list = useDocs({ product: product.id, line, zone: frame.zone, can, stamp: frame.change });
+  if (list.failed) return <p class="err" role="alert">The documents could not be listed: {list.failed}</p>;
+  if (!list.read) return <p class="fine">Reading…</p>;
+  return <Collection name="Documents" rows={list.rows} empty="No documents yet." initial={-1}
+    href={doc => documentHref(product.id, line, doc.name)}
+    columns={[
+      { title: "Document", preview: "title", filter: "search", filterLabel: "documents",
+        value: doc => docName(doc.name) + " " + doc.name, display: doc => docName(doc.name) },
+      { title: "File", preview: "note", value: doc => doc.name },
+      { title: "Changed", preview: "note", value: doc => doc.changed_ms, display: doc => stampOf(doc.changed_ms, frame.zone) },
+    ]} />;
 }
 
 // ---- the page ----
 
 function View(props: PageProps<Configure>) {
+  const rail = useContext(InDetailsRail);
+  const settled = useContext(Settled);
   const data = props.data;
   const tab = tabOf(props.route.address);
   const query = new URLSearchParams(props.route.address.split("?")[1]);
   const record = query.get("record");
+  const setting = query.get("setting");
+  const instruction = query.get("instruction");
   const acts = useActs(props.again);
   const line = lineOf(props.route) ?? variationInView(data.frame)?.n ?? null;
   // A refusal said on one tab is not carried to the next.
-  useEffect(() => acts.say(null), [tab, record, line]);
+  useEffect(() => acts.say(null), [tab, record, line, setting, instruction]);
   const locked = data.frame.banner?.record.read_only ?? false;
   const lockedSaid = locked ? <p class="fine locked">This Product can only be read here, so nothing on this page can be changed.</p> : null;
   const share: TabProps = { data, acts, line, can: !locked, again: props.again, locked: lockedSaid };
   const base = withLine(data.frame.banner?.product.href ?? "/p/" + encodeURIComponent(data.product.id), { v: line ?? undefined });
+  // Existing links from Deployment and the feedback overlay open the same
+  // setting as the menu and keep #dev's request to start editing.
+  useEffect(() => {
+    if (!rail || !settled || setting || instruction) return;
+    const hash = window.location.hash;
+    if (tab === "stands" && (hash === "#dev" || hash === "#feedback")) {
+      replace(configureHref(share, tab) + "&setting=" + hash.slice(1) + hash);
+    }
+  });
   const titles: Partial<Record<TabKey, string>> = {
     budget: "Budget and dates",
     stands: "Standing instructions",
@@ -970,23 +1082,24 @@ function View(props: PageProps<Configure>) {
       {titles[tab] && (
         <div class="overviewHead">
           <h1>{titles[tab]}</h1>
-          <div class="tools">
+          {!rail && <div class="tools">
             {tab === "documents" && query.get("doc") ? (
               <a class="btn sm" href={documentHref(data.product.id, line)}>All documents</a>
             ) : (
               <a class="btn sm" href={productTab(base, "settings")}>Back to Settings</a>
             )}
-          </div>
+          </div>}
         </div>
       )}
       {tab === "budget" ? (
-        <Budget key={data.product.id + "/" + line} {...share} />
+        <Budget key={data.product.id + "/" + line} {...share} setting={setting} />
       ) : tab === "stands" ? (
-        <Stands key="stands" {...share} />
+        rail ? <StandMenu {...share} setting={setting} instruction={instruction} /> : <Stands key="stands" {...share} />
       ) : tab === "agent" ? (
         <Agent key={data.product.id + "/" + data.agent_profile} {...share} />
       ) : tab === "documents" ? (
-        <OtherDocs key="documents" page={PAGE} name="documents" title="Files" product={data.product.id} line={line} zone={data.frame.zone} can={!locked} selected={query.get("doc")} none="No documents yet." stamp={data.frame.change} />
+        rail && !query.get("doc") ? <Documents {...share} /> :
+          <OtherDocs key="documents" page={PAGE} name="documents" title="Files" product={data.product.id} line={line} zone={data.frame.zone} can={!locked} selected={query.get("doc")} none="No documents yet." stamp={data.frame.change} />
       ) : (
         <EditRecord key={tab + record} deleting={query.get("review") === "delete"} record={record} {...share} tab={tab} />
       )}

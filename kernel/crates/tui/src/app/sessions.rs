@@ -13,7 +13,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::Rect;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 use terminal::Terminal;
 
@@ -212,7 +212,7 @@ pub(super) struct Sessions {
     pub focused: bool,
     pub full: bool,
     pub unlinked: bool,
-    detached: Option<String>,
+    detached: HashSet<String>,
     watching: Option<(String, String)>,
     window: Rect,
     open: bool,
@@ -237,7 +237,7 @@ impl Sessions {
             // a discussion about it. Background activity must not switch tabs.
             let viewing = run_page(at) && row.text("view_run") == at.thing.as_deref();
             let id = row.text("id");
-            (row.b("live"), id == selected, !viewing, id == current, !row.b("unused"), row.i("updated_ms"))
+            (row.b("live"), !self.detached.contains(row.s("id")), id == selected, !viewing, id == current, !row.b("unused"), row.i("updated_ms"))
         })
     }
 
@@ -289,8 +289,8 @@ impl Sessions {
     fn attach(&mut self, client: std::sync::Arc<Client>, info: Value) {
         self.remember();
         self.open = true;
-        self.detached = None;
         let id = info.s("id");
+        self.detached.remove(id);
         let offset = self.offsets.remove(id).unwrap_or_default();
         self.pane = Some(Pane { terminal: Terminal::attach(client, id.to_owned(), offset), info });
     }
@@ -302,11 +302,19 @@ impl Sessions {
         self.opening = None;
     }
 
+    // Closing a tab only hides it in this workspace. The global picker
+    // still lists live agents and selecting one makes its tab visible again.
+    pub(super) fn close_tab(&mut self, id: String) {
+        if self.pane.as_ref().is_some_and(|pane| pane.info.s("id") == id) {
+            self.close();
+        } else {
+            self.detached.insert(id);
+        }
+    }
+
     pub(super) fn close(&mut self) {
-        // Suppress only the just-detached terminal on redraw. A different
-        // live agent can still follow the next selection while linked.
         if let Some(pane) = &self.pane {
-            self.detached = Some(pane.info.s("id").to_owned());
+            self.detached.insert(pane.info.s("id").to_owned());
         }
         self.remember();
         self.open = false;
@@ -322,7 +330,7 @@ impl Sessions {
     pub(super) fn product_tabs(&self, product: Option<&str>) -> Vec<LiveTab> {
         let active = self.pane.as_ref().map(|pane| pane.info.s("id"));
         let mut tabs: Vec<_> = self.rows.iter().filter(|row| {
-            row.b("live") && row.text("product") == product && (!row.b("unused") || row.text("id") == active)
+            row.b("live") && !self.detached.contains(row.s("id")) && row.text("product") == product && (!row.b("unused") || row.text("id") == active)
         }).map(|row| LiveTab {
             id: row.s("id").to_owned(), title: label(row), ready: ready(row),
             state: match row.s("state") {
@@ -702,7 +710,6 @@ impl App {
 
     pub(super) fn toggle_link(&mut self) {
         self.sessions.unlinked = !self.sessions.unlinked;
-        self.sessions.detached = None;
         if !self.sessions.unlinked && self.sessions.pane.as_ref().is_some_and(|pane| !matches_place(&pane.info, &self.session_place())) {
             self.sessions.release_focus();
             self.desk.hide_right = false;
@@ -877,7 +884,8 @@ impl App {
             self.sessions.remember();
             return;
         };
-        if self.sessions.detached.as_deref() == Some(info.s("id")) {
+        if self.sessions.detached.contains(info.s("id")) {
+            self.sessions.remember();
             return;
         }
         if self.sessions.pane.as_ref().is_none_or(|pane| pane.info.s("id") != info.s("id") || pane.terminal.ended) {

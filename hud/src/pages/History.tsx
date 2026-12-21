@@ -1,20 +1,22 @@
-import { Collection } from "../parts/Collection";
+import { Collection, type CollectionState } from "../parts/Collection";
 // History: every change to the record of a Product, or of one thing in it, newest first.
 // As Sections (item 262): the record itself first and loud while its branch on the remote stands moved by another
 // hand, then the history, then what Provost did or found about the record unasked.
 
 import { oneLine } from "../parts/question";
-import { useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useMemo, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { Frame, History, HistoryRow, Place, RecordEnd, RecordRuled, RecordSaid } from "../api";
 import { lineOf, lineWords } from "../frame/page";
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
 import type { PageDef, PageProps } from "../frame/page";
 import { stampOf, workNote } from "../format";
 
 import { Section } from "../parts/Section";
 import "../parts/parts.css";
 import "./sectioned.css";
-import { pageUnder } from "../router";
+import { pageUnder, withLine } from "../router";
 import type { Route } from "../router";
 
 /**
@@ -44,6 +46,8 @@ const NOTHING = "nothing";
 
 /** A command's own name is the machine's; what it did is said plainly, and the name is kept in the cell's title. */
 const DID: Record<string, string> = {
+  seen: "marked as seen",
+  vetted: "confirmation changed",
   hold: "this Provost holds the record",
   load: "brought in",
   "spec write": "document written",
@@ -79,6 +83,9 @@ function didWords(command: string): string {
 function activityType(command: string): string {
   const [verb] = command.split(" ");
   switch (verb) {
+    case "seen":
+    case "vetted":
+      return "Review";
     case "ask":
       return "Decision";
     case "check":
@@ -132,6 +139,27 @@ export function openedAt(route: Route): number | null {
   const at = route.address.indexOf("?");
   const n = at < 0 ? null : new URLSearchParams(route.address.slice(at)).get("change");
   return n !== null && /^\d+$/.test(n) ? Number(n) : null;
+}
+
+function Entry({ row, frame }: { row: HistoryRow; frame: Frame }) {
+  const things = row.things.filter(thing => thing.kind !== "holder");
+  const line = lineWords(row.line, frame);
+  return <>
+    <h1>Change {row.n}</h1>
+    <p>{didWords(row.command)} · {whoWords(row.who)}</p>
+    <p class="fine">{stampOf(row.at_ms, frame.zone)}{line && " · " + line}
+      {row.happened_ms !== null && " · said to be " + stampOf(row.happened_ms, frame.zone)}</p>
+    {row.cause && <p>{causeWords(row.cause)}</p>}
+    {row.changed.map((change, i) => <p key={i}>
+      <b>{row.things.length > 1 && change.id + " "}{shownWord(change.field)}</b><br />
+      {change.from === null ? NOTHING : shownWord(change.from)} → {change.to === null ? NOTHING : shownWord(change.to)}
+    </p>)}
+    {things.map(thing => !thing.href && <p class="fine" key={thing.id}>{thing.id} {thing.name}</p>)}
+    {things.some(thing => thing.href) && <div class="detailGroup">
+      {things.map(thing => thing.href && <DetailRow key={thing.id} label={thing.name || thing.id}
+        note={thing.name && thing.id} href={thing.href} />)}
+    </div>}
+  </>;
 }
 
 function Row(props: { row: HistoryRow; zone: string; frame: Frame; href: string; at: boolean }) {
@@ -202,6 +230,7 @@ function endWords(end: RecordEnd, zone: string): string {
  * when there is any). `part` draws one of the two; with none, both.
  */
 export function RecordCard(props: { record: RecordSaid; product: string; name: string; zone: string; again: () => void; part?: "record" | "noticed" }) {
+  const rail = useContext(InDetailsRail);
   const { said, said_before, moved } = props.record;
   const [asking, setAsking] = useState<"ours" | "theirs" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -259,7 +288,7 @@ export function RecordCard(props: { record: RecordSaid; product: string; name: s
                   </dd>
                 </dl>
                 {asking === null ? (
-                  <p class="btns">
+                  <p class={rail ? "detailActions" : "btns"}>
                     <button class="btn sm ours" type="button" onClick={() => setAsking("ours")}>
                       Keep this machine's&hellip;
                     </button>{" "}
@@ -288,12 +317,14 @@ export function RecordCard(props: { record: RecordSaid; product: string; name: s
                             " gone"
                           : "") +
                         ". Runs at work for it are ended first."}{" "}
-                    <button class="btn sm lnk yes" type="button" disabled={busy} onClick={() => void rule(asking)}>
-                      {asking === "ours" ? "Yes, this machine's stands" : "Yes, the remote's stands"}
-                    </button>{" "}
-                    <button class="btn sm lnk" type="button" disabled={busy} onClick={() => setAsking(null)}>
-                      No
-                    </button>
+                    <span class={rail ? "detailActions" : undefined}>
+                      <button class="btn sm lnk yes" type="button" disabled={busy} onClick={() => void rule(asking)}>
+                        {asking === "ours" ? "Yes, this machine's stands" : "Yes, the remote's stands"}
+                      </button>{" "}
+                      <button class="btn sm lnk" type="button" disabled={busy} onClick={() => setAsking(null)}>
+                        No
+                      </button>
+                    </span>
                   </p>
                 )}
               </div>
@@ -339,6 +370,8 @@ export function RecordCard(props: { record: RecordSaid; product: string; name: s
 function View(props: PageProps<History>) {
   const { frame, entries, more } = props.data;
   const { product, thing, address } = props.route;
+  const rail = useContext(InDetailsRail);
+  const filters = useMemo<CollectionState>(() => ({}), [product, thing, props.route.line]);
   // What "Older" has read on, below the newest rows; entries are never rewritten, so it holds while the head is read again.
   const [older, setOlder] = useState<{ rows: HistoryRow[]; more: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -347,7 +380,7 @@ function View(props: PageProps<History>) {
   useEffect(() => {
     setOlder(null);
     setFailure(null);
-  }, [address]);
+  }, [filters, rail ? null : address]);
 
   const head = new Set(entries.map((row) => row.n));
   const rows = older === null ? entries : [...entries, ...older.rows.filter((row) => !head.has(row.n))];
@@ -373,11 +406,16 @@ function View(props: PageProps<History>) {
   // The record's own trouble and what Provost noticed are the whole Product's: not drawn in one thing's history.
   const record = thing === null ? props.data.record : undefined;
   const product_at = frame.banner?.product ?? null;
+  if (rail && at !== null) {
+    const entry = entries.find(row => row.n === at);
+    return entry ? <Entry row={entry} frame={frame} /> : <p class="fine">Change {at} is unavailable.</p>;
+  }
+  const base = product_at && withLine(product_at.href, { v: props.route.line });
   return (
     <>
       <div class="overviewHead">
         <h1>Activity{thing ? " · " + thing : ""}</h1>
-        <div class="tools">
+        {!rail && <div class="tools">
           {product_at && thing === null && (
             <>
               <a class="btn sm" href={pageUnder(product_at.href, "outside")}>
@@ -393,11 +431,17 @@ function View(props: PageProps<History>) {
               All activity
             </a>
           )}
-        </div>
+        </div>}
       </div>
       {record !== undefined && product_at !== null && (
         <RecordCard part="record" record={record} product={product_at.id} name={product_at.name} zone={frame.zone} again={props.again} />
       )}
+      {rail && base && <div class="detailGroup">
+        {thing ? <DetailRow label="All activity" href={pageUnder(base, "history")} /> : <>
+          <DetailRow label="Change details" href={pageUnder(base, "changed")} />
+          <DetailRow label="Attach evidence" href={pageUnder(base, "outside")} />
+        </>}
+      </div>}
       <div class="histcard">
         {at !== null && all !== null && (
           <p class="fine from">
@@ -414,9 +458,12 @@ function View(props: PageProps<History>) {
             name="Activity"
             initial={-1}
             tableClass="hist"
+            state={rail ? filters : undefined}
             initialKey={at === null ? undefined : changeHref(address, at)}
             rows={rows}
             href={(r) => changeHref(address, r.n)}
+            railRow={row => <DetailRow label={activitySummary(row)} href={changeHref(address, row.n)}
+              note={[stampOf(row.at_ms, frame.zone), whoWords(row.who), activityType(row.command)].join(" · ")} />}
             columns={[
               { title: "When", value: (r) => r.at_ms },
               { title: "Activity", preview: "title", filter: "search", filterLabel: "changes and reasons", sortValue: activitySummary, display: activitySummary,

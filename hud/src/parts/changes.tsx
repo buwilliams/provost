@@ -1,7 +1,9 @@
 // What changed, drawn: one row of a change, its "vetted" tick, git's difference as plain text, where DEV stands,
 // and the button that opens the window on DEV. Everything an agent wrote is drawn as text, never as HTML.
 
-import { useState } from "preact/hooks";
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
+import { useContext, useState } from "preact/hooks";
 import { change } from "../api";
 import type { ChangeRow, Dev, Difference, LineRow, WindowOpenBody, WindowOpened } from "../api";
 import { stampOf } from "../format";
@@ -207,9 +209,12 @@ export async function openOnDev(body: WindowOpenBody): Promise<string | null> {
 export function SeeOnDev(props: { product: string; line: number | null; dev: Dev | null; view?: LineRow | null; path?: string; quiet?: boolean; done?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const rail = useContext(InDetailsRail);
   const view = props.view ?? null;
   if (view !== null && !view.main && view.dev.his) {
     if (!devUp(view)) {
+      if (rail && view.dev.state !== "putting" && view.dev.state !== "stopping" && view.state === "live")
+        return <DetailRow label="Put it on DEV…" note={notUpWords(view)} href={withLine(view.href, { put: view.n })} />;
       return (
         <span class="seedev-off">
           {notUpWords(view)}

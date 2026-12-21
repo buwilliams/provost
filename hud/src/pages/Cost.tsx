@@ -1,9 +1,12 @@
 // Spending, limits, bills and budget balances all use totals supplied by the kernel.
 
-import { useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { Cents, Cost, Figure, FigurePart, GiveFigure, Given, Leaving, Ms } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
+import { railHref } from "../frame/detailLinks";
 import { approx, money, stampOf } from "../format";
 import { pageUnder, go, productTab, replace, withLine } from "../router";
 import { Collection, usePagination } from "../parts/Collection";
@@ -126,6 +129,7 @@ export function askOf(address: string): string | null {
 }
 
 function Give(props: { product: string; zone: string; again: () => void; ask?: { id: string; list: string } | null }) {
+  const rail = useContext(InDetailsRail);
   const blank = (key: number, kind: FigurePart["kind"]): Line => ({ key, label: "", kind, amount: "" });
   const [lines, setLines] = useState<Line[]>([blank(0, "model"), blank(1, "hosting")]);
   const [next, setNext] = useState(2);
@@ -216,7 +220,7 @@ function Give(props: { product: string; zone: string; again: () => void; ask?: {
         <input type="text" class={refused?.at === "asof" ? "bad" : undefined} placeholder="2026-03-21 09:30" value={asOf} onInput={(e) => setAsOf(e.currentTarget.value)} />
         <span>The time the bills were read, in {props.zone}. Left empty, it is now.</span>
       </label>
-      <div class="btns">
+      <div class={rail ? "detailActions" : "btns"}>
         <button class="btn p" type="submit" disabled={busy}>
           Record bill
         </button>
@@ -266,6 +270,8 @@ function Balances({ data, base }: { data: Cost; base: string }) {
           tableClass="caps"
           rows={rows}
           href={row => row.href}
+          railRow={row => <DetailRow href={row.key === "Product" ? setBudget + "&setting=product" : railHref(row.href, "budget")} label={row.name}
+            note={row.key + " · " + balance(row.room, row.cap) + (row.nearest ? " · nearest" : "")} />}
           columns={[
             { title: "Key", value: row => row.key, sortValue: row => row.key === "Product" ? "" : row.key },
             { title: "Name", value: row => row.name, display: row => <>{row.name}{row.nearest && <span class="tag">nearest</span>}</> },
@@ -284,6 +290,7 @@ function balance(room: Cents, cap: Cents) {
 }
 
 function Summary({ data, cost }: { data: CostPage; cost: string }) {
+  const rail = useContext(InDetailsRail);
   const { frame, spent, limits } = data;
   const own = frame.banner?.product_cap;
   const nearest = own?.nearest ? { ...own, release: "Product" } : spent.nearest_cap;
@@ -293,7 +300,7 @@ function Summary({ data, cost }: { data: CostPage; cost: string }) {
       {(subscription || data.wait) && <p class="purpose" role="status">{data.wait ? "Subscription limit · " + data.wait : "Subscription · Work retries automatically after a usage limit."}</p>}
       <div class="costSummary">
         <Section page={PAGE} name="comes" title="Spending"
-          right={<a class="btn sm" href={productTab(cost, "budgets")}>Budget balances</a>}>
+          right={!rail && <a class="btn sm" href={productTab(cost, "budgets")}>Budget balances</a>}>
           <dl>
             <dt>Recorded</dt>
             <dd class="figure">{spent.figure_cents === null || spent.figure_as_of_ms === null ? "No bill yet" : money(spent.figure_cents) + " as of " + stampOf(spent.figure_as_of_ms, frame.zone)}</dd>
@@ -329,9 +336,37 @@ function Summary({ data, cost }: { data: CostPage; cost: string }) {
   );
 }
 
+function Bills({ data, href, selected, again }: { data: Cost; href: string; selected: string | null; again: () => void }) {
+  const { frame, figures } = data;
+  if (selected) {
+    const figure = figures.find(row => row.id === selected);
+    if (!figure) return <p class="fine">This bill is unavailable.</p>;
+    return <>
+      <h1>Bill {figure.id}</h1>
+      <p class="fine">As of {stampOf(figure.as_of_ms, frame.zone)} · Recorded {stampOf(figure.given_ms, frame.zone)}</p>
+      <Bill figure={figure} />
+      {figure === figures[0] && frame.banner && !frame.banner.record.read_only &&
+        <div class="detailActions">
+          <DeleteThing product={frame.banner.product.id} thing={figure.id} what="this figure" again={again} />
+        </div>}
+    </>;
+  }
+  return <>
+    <h1>Bills</h1>
+    <Collection name="Bills" rows={figures} initial={-1} empty="No bills recorded."
+      href={row => href + "&bill=" + encodeURIComponent(row.id)}
+      columns={[
+        { title: "Bill", preview: "title", value: row => row.id, display: row => row.id + " · " + money(row.total_cents) },
+        { title: "As of", preview: "note", value: row => row.as_of_ms, display: row => "As of " + stampOf(row.as_of_ms, frame.zone) },
+        { title: "Total", value: row => row.total_cents },
+      ]} />
+  </>;
+}
+
 const TABS = ["last", "comes", "budgets", "machines"] as const;
 
 function View(props: PageProps<CostPage>) {
+  const rail = useContext(InDetailsRail);
   const { frame, figures } = props.data;
   const product = frame.banner?.product ?? null;
   const last = figures[0] ?? null;
@@ -348,11 +383,18 @@ function View(props: PageProps<CostPage>) {
   }, [moved]);
   if (moved !== null) return null;
   const tab = asked === "machines" ? "last" : asked;
+  const billsHref = productTab(url, "bills");
+  const query = new URLSearchParams(props.route.address.split("?")[1]);
+  if (rail && (query.get("tab") === "bills" || (tab === "last" && readOnly))) {
+    return <div class="costPage">
+      <Bills data={props.data} href={billsHref} selected={query.get("bill")} again={props.again} />
+    </div>;
+  }
   return (
     <div class="costPage">
       <div class="overviewHead">
         <h1>{tab === "comes" ? "Cost and limits" : tab === "budgets" ? "Budget balances" : "Record a bill"}</h1>
-        <div class="tools">
+        {!rail && <div class="tools">
           {tab === "comes" ? (
             <>
               <a class="btn sm" href={cost}>{readOnly ? "Bills" : "Record a bill"}</a>
@@ -365,11 +407,23 @@ function View(props: PageProps<CostPage>) {
               <a class="btn sm" href={productTab(cost, "comes")}>Back to Cost and limits</a>
             </>
           )}
-        </div>
+        </div>}
       </div>
       {frame.stand_in && <p class="fine standin-cost" role="status">The stand-in agent simulates costs. No money was spent.</p>}
       {tab === "comes" && <Summary data={props.data} cost={cost} />}
       {tab === "budgets" && <Balances data={props.data} base={base} />}
+      {rail && tab === "comes" && <div class="detailGroup">
+        <DetailRow label="Budget balances" href={productTab(cost, "budgets")} />
+        <DetailRow label="Budget and dates" href={productTab(pageUnder(base, "configure"), "budget")} />
+        <DetailRow label={readOnly ? "View limits" : "Edit limits"} href={pageUnder(base, "limits")} />
+      </div>}
+      {rail && tab === "budgets" && <div class="detailGroup">
+        <DetailRow label="Budget and dates" href={productTab(pageUnder(base, "configure"), "budget")} />
+      </div>}
+      {rail && (tab === "comes" || (tab === "last" && !answers)) && <div class="detailGroup">
+        {!answers && <DetailRow label="Bills" href={billsHref} value={figures.length} note={last && "Latest bill · " + money(last.total_cents)} />}
+        {tab === "comes" && !readOnly && <DetailRow label="Record a bill" href={cost} />}
+      </div>}
       {tab === "last" && product !== null && (
         <Section page={PAGE} name="give" title="Bill items" fact={readOnly ? "read only" : answers !== null ? "answers " + answers : "what the bills say, in dollars"} loud={readOnly}>
           {readOnly ? (
@@ -381,7 +435,7 @@ function View(props: PageProps<CostPage>) {
           )}
         </Section>
       )}
-      {tab === "last" && (
+      {!rail && tab === "last" && (
         <Section page={PAGE} name="last" title="Latest bill" fact={last === null ? "none yet" : money(last.total_cents) + ", as of " + stampOf(last.as_of_ms, frame.zone)}>
           <div class="card last">
             {last === null ? (

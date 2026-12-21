@@ -121,7 +121,7 @@ export function Shell(props: {
         {frame?.sessions && route
           ? <SessionDock frame={frame} route={route}>{dock =>
               <Workspace {...props} frame={frame} route={route} edge={edge} requests={talk} fresh={waits.fresh} dock={dock}>
-                <RecordActions.Provider value={actions}>{props.children}</RecordActions.Provider>
+                {props.children}
               </Workspace>}
             </SessionDock>
           : <>{legacy(edge)}{talk(edge)}</>}

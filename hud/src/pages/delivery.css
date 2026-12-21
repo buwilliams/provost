@@ -72,6 +72,11 @@
 .destinationSettings .profileDetails span{color:var(--ink2);font-size:14px}
 .deliveryDetail .err{color:var(--acc)}
 .deliveryDetail .profileNotice{color:var(--trend)}
+.detailRail .deliveryDetail section{padding:0;background:none;border:0;border-radius:0}
+.detailRail .deliveryDetail h2{font:500 17px/1.35 var(--sans);color:var(--type)}
+.detailRail .deliveryDetail :is(dt,time,.fine){font-size:13px;color:var(--faint)}
+.detailRail .deliveryDetail .deliveryCommit{grid-template-columns:1fr auto;gap:4px 10px}
+.detailRail .deliveryDetail .deliveryCommit span{grid-row:2;grid-column:1/-1}
 .main .collection .deployments .badge[data-value=Healthy]{background:var(--added);color:var(--trend)}
 .main .collection .deployments .badge[data-value=Unhealthy]{background:var(--accbg);color:var(--acc)}
 @container (max-width:600px){

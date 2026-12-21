@@ -79,15 +79,15 @@ Tell them these, in a few lines. Every one is a key on the screen in front of th
 
 ### Working with Sources
 
-On **Products** in Chrome, choose **Open sessions → Add Sources**. In the terminal, press **s**. You can start before choosing a Product. In Chrome, expand **Awaiting a Product** to select previously saved Sources and organize them together. Choose **Back to chat** to return to the conversation. In the terminal, choose **Select saved Sources**.
+On **Products** in Chrome, choose **Open sessions → Add Sources**. In the terminal, press **s**. You can start before choosing a Product. In Chrome, choose **Select Sources** under **Awaiting a Product** to organize saved material together. Use **Back** to return to the previous view. In the terminal, choose **Select saved Sources**.
 
-In Chrome, drop files on the right rail or choose **Add files** in its footer. The destination is the record and Variation in view, even when a different agent is pinned. You can remove files before choosing **Save and organize**. Unsent messages stay private. The file picker and recorder inside **Add Sources** send their files directly for organization.
+In Chrome, drop files on the right rail or choose **Add files** in its footer. The destination is the record and Variation in view, even when a different agent is pinned. You can remove files before choosing **Save and organize**. Unsent messages stay private. Inside **Add Sources**, review pasted files and recordings before choosing **Organize with Agent**.
 
 On **Products**, the Agent treats a drop as one batch and looks for a matching Product. When it identifies a new Product, Provost creates it with the system default agent and pauses work. Research, prototypes and implementation requirements for the same goal belong together. When the material describes work to do, the Agent writes a Product vision, Outcomes and Features. Each Feature links to its Outcome and Release. If no Release was named, Provost groups the Features into an initial Release and leaves dates and budget open. If the material spans several independent Products, **Uploads** shows each destination separately. Open **Uploads → Review** for proposed changes to existing Products. Each Product keeps the originals assigned to it in **Sources**, including background files the Agent didn’t cite.
 
 A Source can express what you want, provide one useful finding or illustrate something you want to avoid. You can say why you included it. There is no need to classify every file. [Agents judge what matters](design-process.md#where-judgment-belongs) and can revisit the original when planning, building or checking the result. An agent’s specification records its current understanding. Later agents can question it and change course within your limits.
 
-Each Product’s **Sources** tab lists its originals, working documents, specs and proposals together, newest first. When several Products use an original, each shows its own links to the work. Search by name or linked work, filter by category, type or status, and select a column heading to sort. **Type** shows every supported type and the number of matches under your other filters. Open a row to see the original, edit a document or review a proposal. Select originals to organize them together.
+Each Product’s **Sources** menu lists its originals, working documents, specs and proposals together, newest first. When several Products use an original, each shows its own links to the work. Search by name or linked work, then open **Filter and sort** to narrow the list by category, type or status and change its order. **Type** shows every supported type and the number of matches under your other filters. Open a row to see the original, edit a document or review a proposal. Select originals to organize them together.
 
 In the terminal press **s** on a Product, then **a** to add, **f** to filter or **s** to sort. Press **d** to show only documents or **r** to show only proposals. Press the same key again to clear that filter.
 
@@ -147,9 +147,9 @@ To review several notes together, open the Source and choose **Select for Agent 
 
 **In Chrome**, choose a Product in the left rail. Its Velocity, Pace and open sessions stay visible while you explore. Pick a session from the list or its tab above the terminal. Use **Start session** to talk to an agent for the first time, **Resume session** for a saved conversation, or **+** for a separate conversation. The coding agent provides its own prompt.
 
-The right rail shows the record. Use **Back** for the previous view or the house for the Product home. Expand the rail to fill the window and press **Esc** to restore the workspace. The buttons at the ends of the session tabs hide either rail. On a phone, switch between **Workspace**, **Session** and **Details**. Choose a theme below the Product list.
+The right rail opens one level at a time. Select any row to open it. Choose **Record actions** on the selected Outcome, Release, Feature or Task to change it. Use **Filter and sort** to change the list. Use **Back** for the previous view or the house for the Product home. Expand the rail to fill the window and press **Esc** to restore the workspace. The buttons at the ends of the session tabs hide either rail. On a phone, switch between **Workspace**, **Session** and **Details**. Choose a theme below the Product list.
 
-Select the **Provost** logo for installation settings, Uploads, agent profiles and Shutdown. Open **Manage Product** for work controls, Measures, Variations, Delivery, documents and settings.
+The **Provost** logo opens the installation menu. Choose **Products** to compare progress or **Needs you** to review pending decisions across Products. The house returns to this menu when you’re outside a Product. Choose **+ New Product** at the end of the left list to start with an idea, bring in a repository or work from a plan. Open **Manage Product** for work controls, Measures, Variations, Delivery, documents and settings.
 
 Select **Open sessions** for saved conversations and Run history. Use **All Products** to widen the search. Try the opening words of a conversation, Product, record or Run. A conversation keeps its title across Runs.
 
@@ -157,7 +157,7 @@ The pane starts **Linked**. Choosing a session opens its record and Variation. B
 
 Select **Linked** to unlink the pane. You can keep talking to one agent while browsing other records, or choose another agent without moving the page. Select the conversation title to jump to its record and stay unlinked. Select **Unlinked** to follow the current page again.
 
-**New session here**, **Requests** and **Add Sources** always use the page in view. Provost reuses an untouched prompt for the same work and leaves any unsent typing in its own live terminal. Select **×** to detach without stopping work.
+**New session here**, **Requests** and **Add Sources** always use the page in view. Provost reuses an untouched prompt for the same work and leaves any unsent typing in its own live terminal. Select **×** on a session tab or left rail row to detach. In Chrome, **Delete** also works when the tab has keyboard focus. The agent keeps running. Use **Ctrl+K** to reconnect.
 
 In Chrome, **Ctrl+V** pastes text. **Ctrl+C** copies selected terminal text or interrupts the agent if nothing is selected. **Shift+Enter** adds a line in agents that support multiline input. **Enter** submits.
 
@@ -169,7 +169,7 @@ A new session can show an empty prompt. Provost passes the [Agent package](docs/
 
 To inspect the package in Chrome, open a Product Run and select **Package**. Changing pages leaves each conversation’s context intact.
 
-Ask the Agent on **Products** to create a Product. Provost saves your words, creates an editable Product paused and puts the brief in **Sources**. Choose **Start** on Overview when you are ready. Use **Bring in a Product** for a repository.
+Ask the Agent on **Products** to create a Product. Provost saves your words, creates an editable Product paused and puts the brief in **Sources**. Choose **Manage Product → Work controls → Start** when you are ready. Use **Bring in a Product** for a repository.
 
 **Enter session** joins a live worker. It continues the same Run, with the same assignment. Speaking to an idle agent starts a new Run. A correction while it works belongs to the current Run.
 
@@ -203,7 +203,7 @@ If you maintain a test reporter, record individual jobs as `step` checks. The la
 
 To correct an unsupported pass, record the updated assessment and fix the reporter that supplied the earlier result. The previous result stays in history.
 
-The Product overview shows Tasks completed in the last hour and 24 hours under Pace, and the last 24 hours and seven days for Outcomes achieved, Features completed and Releases met. An Outcome counts when passing acceptance and completion of its linked Features first hold together. Repeating a passing check does not reset that time. In the terminal, Task counts appear beside Measures. These rolling windows include downtime. Each item counts once while complete, using its recorded completion time. Reopened items, dropped work and imports without a completion time are excluded.
+The Product summary shows Tasks completed in the last hour and 24 hours, and the last 24 hours and seven days for Outcomes achieved, Features completed and Releases met. An Outcome counts when passing acceptance and completion of its linked Features first hold together. Repeating a passing check does not reset that time. In the terminal, Task counts appear beside Measures. These rolling windows include downtime. Each item counts once while complete, using its recorded completion time. Reopened items, dropped work and imports without a completion time are excluded.
 
 ### Delete a record
 
@@ -288,7 +288,7 @@ It is signed in with nothing typed, and `q` leaves it ("What the one command doe
 
 **The terminal workspace** runs on its own. At 100 columns by 14 rows or larger, Products and open sessions appear on the left, the live agent in the middle and the current record on the right. With 82 to 99 columns the Product list folds away. Below 82 columns or 14 rows, **Ctrl+]** switches between full views. The minimum size is 40 columns by 10 rows.
 
-- **Switch Products or sessions** with Left, Up or Down, then Enter. Right or Esc returns to the record. You can also click a row or tab and scroll with the wheel. From the Products home, open **Product summaries** to compare progress across Products when the left rail is visible.
+- **Switch Products or sessions** with Left, Up or Down, then Enter. Right or Esc returns to the record. You can also click a row or tab and scroll with the wheel. When the left rail is visible, choose **Products** in the Provost menu to compare progress. Choose **+ New Product** below the last Product to see the creation options.
 - **Browse the record** with Up and Down, Enter to open and Esc to go back. Home returns to the Product. Open **Manage Product** for less frequent controls.
 - **Find a command** with Ctrl+K. Ctrl+P, F2 and right click also work from the menus. Right opens a submenu marked ›. Left or Esc returns to the previous menu.
 - **Pick a theme** with F4. Move through the list to preview, Enter to save or Esc to cancel. The saved choice is in `$XDG_STATE_HOME/provost/tui-theme` (by default `~/.local/state/provost/tui-theme`). The theme supplies defaults for the terminal. Explicit agent colors still apply.

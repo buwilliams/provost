@@ -1,6 +1,8 @@
 // Keep the original submission with the agent's reply and its place in the Product.
 
-import { useState } from "preact/hooks";
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
+import { useContext, useState } from "preact/hooks";
 import { change, read } from "../api";
 import type { Conversation, ReplyRow, SayBody, SayRow, ThingLink } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
@@ -10,6 +12,7 @@ import { usePagination } from "../parts/Collection";
 import { withLine, pageUnder } from "../router";
 import { Section } from "../parts/Section";
 import { didField, didVerb } from "../parts/says";
+import { oneLine } from "../parts/question";
 import { Tell } from "../parts/tell";
 import "./needs.css";
 import "./sections-c.css";
@@ -70,6 +73,28 @@ function Given(props: { say: SayRow; zone: string; base: string }) {
   const say = props.say;
   const reply = say.replies[say.replies.length - 1] ?? null;
   const back = say.taken_back_ms !== null;
+  const rail = useContext(InDetailsRail);
+  if (rail) return <article>
+    <h1>From outside</h1>
+    <p class="fine">{say.id} · {stampOf(say.said_ms, props.zone)}</p>
+    <p class={back ? "quote back" : "quote"}>{say.text}</p>
+    {say.taken_back_ms !== null && <p class="fine">Taken back {stampOf(say.taken_back_ms, props.zone)}</p>}
+    <h2>Agent reply</h2>
+    <p class="quote">{reply ? [reply.will, reply.text].filter(Boolean).join(" ") : waitingWords(say)}</p>
+    {reply?.placed && <div class="detailGroup">
+      <DetailRow label={reply.placed.name || reply.placed.id} note={"Placed at " + reply.placed.id} href={reply.placed.href} />
+    </div>}
+    {reply && !reply.placed && <p class="fine">Kept with {say.level.name}.</p>}
+    {reply && reply.did.length > 0 && <div class="detailGroup">
+      {reply.did.map((row, i) => {
+        const text = [didVerb(row), didField(row)].filter(Boolean).join(" · ");
+        return row.thing
+          ? <DetailRow key={i} label={row.thing.name || row.thing.id} note={text} href={row.thing.href} />
+          : <p key={i} class="detailNote">{text}</p>;
+      })}
+      {!back && <DetailRow label="Change details" href={pageUnder(props.base, "changed")} />}
+    </div>}
+  </article>;
   return (
     <div class="card from">
       <div class="fh">
@@ -110,6 +135,7 @@ function Given(props: { say: SayRow; zone: string; base: string }) {
 }
 
 function View(props: PageProps<Outside>) {
+  const rail = useContext(InDetailsRail);
   const { talk } = props.data;
   const frame = talk.frame;
   const product = frame.banner?.product ?? null;
@@ -143,23 +169,46 @@ function View(props: PageProps<Outside>) {
   const newest = [...talk.says].reverse();
   const { visible, pager } = usePagination(newest);
   const base = withLine(product?.href ?? "/p/" + encodeURIComponent(props.route.product ?? ""), { v: props.route.line ?? undefined });
+  const selected = new URLSearchParams(props.route.address.split("?")[1]).get("say");
+  const say = selected && newest.find(row => row.id === selected);
+  if (rail && say) return <div class="outside"><Given say={say} zone={frame.zone} base={base} /></div>;
+  if (rail && selected !== "new") return <div class="outside">
+    <h1>From outside</h1>
+    {selected && <p role="status">This submission is no longer in the latest {MOST}.</p>}
+    <nav class="detailGroup" aria-label="From outside">
+      {product && <DetailRow label="New input" icon="add" href={pageUnder(base, "outside?say=new")} />}
+      <DetailRow label={frame.banner?.record.read_only ? "Bills" : "Record a bill"} href={pageUnder(base, "cost")} />
+      <DetailRow label="Activity" href={pageUnder(base, "history")} />
+    </nav>
+    <h2>Previous submissions</h2>
+    {newest.length === 0 && <p class="fine">No submissions yet.</p>}
+    <nav class="detailGroup" aria-label="Previous submissions">
+      {visible.map(row => <DetailRow key={row.id} label={oneLine(row.text, 100) || row.id}
+        note={[row.id, stampOf(row.said_ms, frame.zone), row.taken_back_ms !== null && "Taken back"].filter(Boolean).join(" · ")}
+        href={pageUnder(base, "outside?say=" + encodeURIComponent(row.id))} />)}
+    </nav>
+    {pager}
+    {talk.more && <p class="fine">Earlier submissions are in the conversation with the <Tell />.</p>}
+  </div>;
   return (
     <div class="outside">
       <div class="overviewHead">
         <h1>From outside</h1>
-        <div class="tools">
+        {!rail && <div class="tools">
           <a class="btn sm" href={pageUnder(base, "cost")}>{frame.banner?.record.read_only ? "Bills" : "Record a bill"}</a>
           <a class="btn sm" href={pageUnder(base, "history")}>Back to Activity</a>
-        </div>
+        </div>}
       </div>
       {product !== null && (
         <Section page={PAGE} name="give" title="New input">
-          <form class="drop out" onSubmit={give}>
-            <span>Paste feedback, a date or other information. The Provost Agent will tell you where it belongs.</span>
+          <form class={rail ? "out" : "drop out"} onSubmit={give}>
+            <span class={rail ? "fine" : undefined}>Paste feedback, a date or other information. The Provost Agent will tell you where it belongs.</span>
             <textarea class="ta" rows={4} aria-label="What came from outside" placeholder="A reviewer's words, a date you were given, anything only you have" value={words} onInput={(e) => setWords(e.currentTarget.value)} />
-            <button class="btn p sm" type="submit" disabled={busy || words.trim() === ""}>
-              {busy ? "Giving…" : "Give it to Provost"}
-            </button>
+            <div class={rail ? "detailActions" : undefined}>
+              <button class="btn p sm" type="submit" disabled={busy || words.trim() === ""}>
+                {busy ? "Giving…" : "Give it to Provost"}
+              </button>
+            </div>
             {kept !== null && <span class="kept">Kept word for word as {kept}. Provost's reply follows here and in the Provost Agent.</span>}
             {refusal !== null && (
               <p class="err" role="alert">
@@ -169,7 +218,10 @@ function View(props: PageProps<Outside>) {
           </form>
         </Section>
       )}
-      <Section page={PAGE} name="gave" title="Previous submissions" fact={newest.length === 0 ? "nothing yet" : newest.length + (talk.more ? ", the newest" : "")}>
+      {rail && kept && <div class="detailGroup">
+        <DetailRow label="View submission" value={kept} href={pageUnder(base, "outside?say=" + encodeURIComponent(kept))} />
+      </div>}
+      {!rail && <Section page={PAGE} name="gave" title="Previous submissions" fact={newest.length === 0 ? "nothing yet" : newest.length + (talk.more ? ", the newest" : "")}>
         {newest.length === 0 && <p class="fine">Nothing from outside has been given for {product?.name ?? "this Product"} yet.</p>}
         <div class="cg">
           {visible.map((say) => (
@@ -182,7 +234,7 @@ function View(props: PageProps<Outside>) {
             Only the newest {MOST} are listed here; the rest are in the conversation, in the <Tell />.
           </p>
         )}
-      </Section>
+      </Section>}
     </div>
   );
 }

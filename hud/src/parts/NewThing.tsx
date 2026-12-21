@@ -2,7 +2,8 @@ import {SpecFile} from "./SpecFile";
 // Making the next thing down, from his words alone: "+ New Outcome", "+ New Release", "+ New Feature", "+ New Task"
 // at the head of a list, and the one box that opens in place. Nothing but his words is asked.
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { InDetailsRail } from "../frame/detailContext";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, change } from "../api";
 import { useSourceDropHold } from "../frame/Drafts";
 import { withLine } from "../router";
@@ -57,6 +58,7 @@ export function NewThing(props: {
   close: () => void;
   made: (made: MadeBelow) => void;
 }) {
+  const rail = useContext(InDetailsRail);
   const choose = props.kind === "task" && props.features !== undefined && (props.parent?.features ?? []).length === 0;
   const [feature, setFeature] = useState<Id>("");
   const parent: NewParent = !choose ? props.parent ?? {} : feature.startsWith("OUT-") ? { outcome: feature }
@@ -115,7 +117,7 @@ export function NewThing(props: {
       )}
       <p class="then">
         It is numbered and joins this list at once. Your words are kept with it, word for word.
-        {props.kind === "release" && (
+        {!rail && props.kind === "release" && (
           <>
             {" "}
             You can set a budget and schedule after creating the Release in{" "}
@@ -134,7 +136,7 @@ export function NewThing(props: {
           {refusal}
         </p>
       )}
-      <div class="btns">
+      <div class={rail ? "detailActions" : "btns"}>
         <button class="btn sm p" type="submit" disabled={busy}>
           {paused ? busy ? "Saving…" : "Save paused" : busy ? "Starting…" : "Start it"}
         </button>
@@ -174,4 +176,9 @@ export function useNew(props: { product: string | null; line?: number | null; pr
       />
     ) : null,
   };
+}
+
+/** A rail list ends in a single action, replaced by its form while editing. */
+export function NewAction({ form, button }: ReturnType<typeof useNew>) {
+  return form ?? (button && <div class="detailActions">{button}</div>);
 }

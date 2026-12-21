@@ -1,0 +1,17 @@
+.detailRail .installFacts {
+  display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:10px 14px;
+  margin:12px 0;font:inherit;line-height:1.5;overflow-wrap:anywhere
+}
+.detailRail .installFacts dt{color:var(--faint)}
+.detailRail .installFacts dd{margin:0}
+.detailRail .installFacts code{white-space:pre-wrap;font:13px/1.5 var(--mono,monospace)}
+.detailRail .agentProfiles .profileForm{padding:0;border:0;border-radius:0;background:transparent}
+.detailRail .uploadList a.detailRow{text-decoration:none}
+.detailRail .uploadList article>.detailGroup{display:block;margin-block:4px}
+.detailRail .uploadList article>.detailGroup>:is(span,b,p){padding-inline:var(--inset)}
+.detailRail .machineLimits form.boxes{width:100%}
+.detailRail .machineLimits form.boxes label{
+  display:grid;grid-template-columns:minmax(0,1fr) 64px 48px;width:100%;line-height:1.4
+}
+.detailRail .machineLimits form.boxes label i{white-space:normal}
+.detailRail .machineLimits form.boxes input.in{width:100%}

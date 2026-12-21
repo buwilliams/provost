@@ -1,6 +1,8 @@
 // Shared variation actions for the Variations and Deploy tables.
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
 import { ApiError, browser, change } from "../api";
 import type { Banner, Cents, DevBody, DevChanged, DevForm, DevPreview, DeletedVariation, Frame, Id, LineName, LineRow, MadeVariation, MainBack, MainBody, MainChosen, MainPreview, MakeVariation } from "../api";
 import { lineName, triesWords } from "../frame/page";
@@ -182,6 +184,7 @@ function formAbout(form: DevForm): string {
  * and the one button that puts it on DEV. No size is picked for him, and a press without one is refused here.
  */
 function PutConfirm(props: { line: LineRow; acts: LineActs }) {
+  const rail = useContext(InDetailsRail);
   const { line, acts } = props;
   const [preview, setPreview] = useState<DevPreview | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -255,15 +258,16 @@ function PutConfirm(props: { line: LineRow; acts: LineActs }) {
           {act.refusal}
         </p>
       )}
-      <span class="bt">
+      <span class={rail ? "detailActions" : "bt"}>
         {preview !== null && preview.refused === null && (
           <button class="btn sm p doput" type="button" disabled={act.busy} onClick={press}>
             Put it on DEV
           </button>
         )}
+        {rail ? <button type="button" class="btn sm notnow" disabled={act.busy} onClick={() => go(back)}>Not now</button> :
         <a class="btn sm notnow" href={back}>
           Not now
-        </a>
+        </a>}
       </span>
     </div>
   );
@@ -274,10 +278,16 @@ function PutConfirm(props: { line: LineRow; acts: LineActs }) {
  */
 export function DevSlot(props: { line: LineRow; acts: LineActs; see?: string }) {
   const { line, acts } = props;
+  const rail = useContext(InDetailsRail);
   const dev = line.dev;
   const act = useAct();
   const up = dev.state === "on_dev" || dev.state === "behind";
   const confirm = line.state === "live" && dev.his && dev.state === "not_on_dev" && acts.put === line.n && !acts.locked;
+  if (rail && acts.put === line.n) {
+    if (confirm) return <PutConfirm key={line.n} line={line} acts={acts} />;
+    if (acts.locked) return <p class="fine">This Product is read-only.</p>;
+    return null; // PutNotHere explains why this line cannot be deployed.
+  }
 
   function off(): void {
     void act.run(async () => {
@@ -301,6 +311,9 @@ export function DevSlot(props: { line: LineRow; acts: LineActs; see?: string }) 
     // Set aside or landed: nothing of it is put on DEV until it is brought back.
     head = <span class="dvn none">{line.state === "landed" ? "Off DEV: it has landed" : "Off DEV while it is set aside"}</span>;
   } else if (dev.state === "not_on_dev") {
+    if (rail && !confirm && !acts.locked) return <div class="detailGroup">
+      <DetailRow href={withLine(browser.here(), { put: line.n })} label="Put on DEV" note="Review the price before deploying" />
+    </div>;
     head = (
       <>
         <span class="dvn">Not on DEV</span>
@@ -373,6 +386,7 @@ export function DevSlot(props: { line: LineRow; acts: LineActs; see?: string }) 
  * one quiet line says so where the confirm would be, with the way to clear it. Null where the confirm opens.
  */
 export function PutNotHere(props: { lines: LineRow[]; put: number | null }) {
+  const rail = useContext(InDetailsRail);
   if (props.put === null) return null;
   const line = props.lines.find((row) => row.n === props.put) ?? null;
   if (line !== null && line.dev.his && line.dev.state === "not_on_dev" && line.state === "live") return null;
@@ -389,6 +403,7 @@ export function PutNotHere(props: { lines: LineRow[]; put: number | null }) {
             : line.dev.state === "stopping"
               ? name + " is coming off DEV: wait until it reads not on DEV."
               : name + " is on DEV already.";
+  if (rail) return <p class="vsay putnot" role="status">{why}</p>;
   return (
     <p class="vsay putnot" role="status">
       {why}{" "}
@@ -536,8 +551,17 @@ export function Undo(props: { line: { n: number }; acts: LineActs }) {
 
 /** What his choice of a line came to, with where it leads: the landing Task, the result to vet, what it needs from him. */
 export function ChosenState(props: { line: LineRow; acts: LineActs }) {
+  const rail = useContext(InDetailsRail);
   const chosen = props.line.chosen;
   if (chosen === null) return null;
+  if (rail) return <>
+    {chosenWords(props.line)}
+    <div class="detailGroup">
+      {chosen.task && chosen.task_href && chosen.state !== "landed" && <DetailRow label={chosen.task} href={chosen.task_href} />}
+      {chosen.state === "landed" && <DetailRow label="Confirm the result" href={props.acts.hrefs.changed} />}
+      {chosen.state === "could_not" && <DetailRow label="Needs you" href={props.acts.hrefs.needs} attention />}
+    </div>
+  </>;
   return (
     <span class={"is chosen " + chosen.state}>
       {chosenWords(props.line)}
@@ -568,7 +592,9 @@ export function ChosenState(props: { line: LineRow; acts: LineActs }) {
 }
 
 function TaskLink(props: { task: { id: Id; href: string } | null; before: string }) {
+  const rail = useContext(InDetailsRail);
   if (props.task === null) return null;
+  if (rail) return <DetailRow label={props.task.id} href={props.task.href} note="Landing Task" />;
   return (
     <>
       {props.before}
@@ -579,6 +605,7 @@ function TaskLink(props: { task: { id: Id; href: string } | null; before: string
 
 /** What he has just done to a line, said once from the kernel's answer, with "Undo" beside a choice. */
 export function SaidLine(props: { said: Said | null; acts: LineActs }) {
+  const rail = useContext(InDetailsRail);
   const { said, acts } = props;
   if (said === null) return null;
   if (said.act === "off") {
@@ -623,7 +650,7 @@ export function SaidLine(props: { said: Said | null; acts: LineActs }) {
       {!answer.at_once && " Agents join it with what the line did since, about one loop, and the result comes to you to confirm."}
       <TaskLink task={answer.task} before=" The landing is " />
       {answer.set_aside.length > 0 ? " Set aside, and kept: " + listed(answer.set_aside) + "." : ""}
-      {answer.came_off_dev.length > 0 ? " Taken off DEV: " + listed(answer.came_off_dev) + "." : ""} <Undo line={answer.line} acts={acts} />
+      {answer.came_off_dev.length > 0 ? " Taken off DEV: " + listed(answer.came_off_dev) + "." : ""} {!rail && <Undo line={answer.line} acts={acts} />}
     </p>
   );
 }

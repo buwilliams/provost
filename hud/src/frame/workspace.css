@@ -6,6 +6,9 @@
   --ink:var(--type);--ink2:color-mix(in srgb,var(--type) 65%,var(--faint));--mut:var(--faint);
   --headline:var(--type);--bg:var(--surface);--sur:var(--surface);--canvas:var(--surface);
   --card:var(--surface);--paper:var(--surface);--tint:var(--side);--chat:var(--side);--cream:var(--surface);
+  /* Shared table headings, chevrons, chips and source controls also use the named paper colors. */
+  --paper-warm:var(--side);--wood:var(--accent);--wood-light:var(--faint);--wall:var(--faint);
+  --walnut:var(--type);--dark:var(--type);--frame:var(--type);--ft:var(--surface);--fm:var(--faint);
   --cur:var(--active);--cur2:var(--active);--you:var(--active);--hover:var(--wash);
   --acc:var(--accent);--accbg:var(--active);--accbg2:var(--active);--on:var(--surface);
   --ctl:var(--faint);--und:var(--faint);--focus2:var(--accent);--trend:var(--ready);

@@ -8,6 +8,8 @@ import { hearProducts, hearRuns } from "../live";
 import { useOpenRow } from "./about";
 import { lineName } from "./page";
 import { thingHref } from "./crumbs";
+import { DetailRow } from "./DetailRow";
+import { InDetailsRail } from "./detailContext";
 import { DeliveryContext } from "./Drafts";
 import { conversationName, sessionLocation } from "./SessionMenu";
 import { sourceAddress } from "./Talk";
@@ -54,10 +56,12 @@ const Enter = createContext<{ sessions: Session[]; history?: Session; open(run: 
  * including bookmarked history opened with the pane closed. */
 export function ConversationFilter({ clear }: { clear: string }) {
   const session = useContext(Enter)?.history;
+  const rail = useContext(InDetailsRail);
   return <div class="conversationFilter">
-    <span>Conversation</span>
+    <span>Conversation</span>{" "}
     {session && <strong>{conversationName(session)}</strong>}
-    <a class="go" href={clear}>Show all Runs</a>
+    {rail ? <div class="detailGroup"><DetailRow label="Show all Runs" href={clear} /></div>
+      : <a class="go" href={clear}>Show all Runs</a>}
   </div>;
 }
 

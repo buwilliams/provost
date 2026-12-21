@@ -1,8 +1,6 @@
-// An Outcome, one focus at a time, by its three tabs: the Outcome itself (its variations with the one in view, and
-// its document), its Features grouped by Release, and what ran for them.
-// The frame provides the navigation tabs.
-// Where the Outcome stands is three short words over its title, not a sentence under it.
-
+import { RecordMenu, useRecordRail } from "../frame/RecordRail";
+import { DetailRow as Row } from "../frame/DetailRow";
+import { railHref } from "../frame/detailLinks";
 import { Sources } from "../parts/Sources";
 import { workColumn, WorkControl } from "../parts/work";
 import { useAttempts } from "../parts/Attempts";
@@ -16,12 +14,12 @@ import type { MenuAt, NavDef, PageDef, PageProps } from "../frame/page";
 import { DocSection } from "../parts/Doc";
 import { Head, historyHref, HereLinks, tabOf } from "../parts/head";
 import { LineTag, ownInView } from "../parts/lines";
-import { useNew } from "../parts/NewThing";
-import { FeatureHead, FeatureLine, ofWords } from "../parts/rows";
+import { NewAction, useNew } from "../parts/NewThing";
+import { AttemptFilters, FeatureList, FeatureHead, FeatureLine, ofWords } from "../parts/rows";
 import { RunsCard } from "../parts/runs";
 import { Section } from "../parts/Section";
 import { openTalk } from "../parts/tell";
-import { pageUnder, withLine } from "../router";
+import { productTab, pageUnder, withLine } from "../router";
 import type { Route } from "../router";
 
 type At = PlaceAt<"outcome">;
@@ -99,25 +97,43 @@ function View(props: PageProps<At>) {
   const work = product ? { product: product.id, line: lineOf(props.route), locked, again: props.again } : undefined;
   const show = { release: true, work };
   const add = useNew({ line: lineOf(props.route), product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { outcome: page.thing.id }, locked, again: props.again });
+  const { rail, view, panel, root } = useRecordRail(props);
+  if (panel) return panel;
+  const thing = page.thing;
+  const status = thing.achieved ? "Achieved" : thing.test === "passed" ? "Features incomplete" : thing.test === "failed" ? "Missed" : "Unverified";
+  if (rail && tab === "outcome" && !view) {
+    return <RecordMenu {...props} status={status}>
+      <div class="detailGroup">
+        <Row label="Intent and evidence" icon="target" href={railHref(root, "evidence")} />
+        <Row label="Features" icon="features" href={productTab(root, "features")}
+          value={thing.features_total ? thing.features_done + "/" + thing.features_total : 0} />
+      </div>
+    </RecordMenu>;
+  }
   return (
     <>
-      <Head
+      {!rail && <Head
         right={page.control && product ? <WorkControl key={page.thing.id} control={page.control} product={product.id} thing={page.thing.id} line={lineOf(props.route)} locked={locked} again={props.again} /> : undefined}
         kind={<span title={ACHIEVED}>{page.acceptance && page.thing.test === "none" ? "not achieved yet · acceptance unverified" : kindOf(page.thing)}</span>}
         name={page.thing.name}
         tag={<LineTag line={ownInView(page.lines)} />}
       >
         <Sources {...props} />
-      </Head>
+      </Head>}
       {tab === "outcome" && (
         <>
-          <section class="evidence">
+          {view !== "document" && <section class="evidence">
+            {rail && <h1>Intent and evidence</h1>}
             {intent && intent !== page.thing.name.trim() && <p class="purpose"><b>What you wanted</b> · {intent}</p>}
-            <h2>{page.thing.achieved ? "Achieved" : page.thing.test === "passed" ? "Features incomplete" : page.thing.test === "failed" ? "Missed" : "Unverified"}</h2>
+            <h2 title={ACHIEVED}>{status}</h2>
             {page.acceptance && <Acceptance check={page.acceptance} zone={frame.zone} />}
             {page.thing.features_total > 0 && <p>{ofWords(page.thing.features_done, page.thing.features_total)} Features completed.</p>}
+            {rail && page.acceptance?.run && product && <div class="detailGroup">
+              <Row label="Acceptance Run" value={page.acceptance.run} href={withLine(pageUnder(product.href, "run/" + encodeURIComponent(page.acceptance.run)), { v: props.route.line })} />
+            </div>}
             {product && (
-              <div class="tools">
+              <div class={rail ? "detailActions" : "tools"}>
+                {!rail && <>
                 {page.thing.needs > 0 && needsHref && (
                   <a class="btn" href={needsHref}>
                     Needs you ({page.thing.needs})
@@ -131,8 +147,9 @@ function View(props: PageProps<At>) {
                     Open {page.acceptance.run}
                   </a>
                 )}
+                </>}
                 {!locked && (
-                  <button class="btn" type="button" title="Open the Provost Agent for this Outcome" onClick={() => {
+                  <button class="btn addEvidence" type="button" title="Open the Provost Agent for this Outcome" onClick={() => {
                     picked?.back();
                     openTalk();
                   }}>
@@ -141,8 +158,8 @@ function View(props: PageProps<At>) {
                 )}
               </div>
             )}
-          </section>
-          {product !== null && (
+          </section>}
+          {(!rail || view === "document") && product !== null && (
             <DocSection
               page="outcome"
               name="document"
@@ -155,7 +172,7 @@ function View(props: PageProps<At>) {
               again={props.again}
             />
           )}
-          {page.features.length > 0 && (
+          {!rail && page.features.length > 0 && (
             <div class="related">
               <h2>Features</h2>
               <Collection
@@ -181,11 +198,22 @@ function View(props: PageProps<At>) {
           name="features"
           title="Features"
           fact={page.thing.features_total ? ofWords(page.thing.features_done, page.thing.features_total) + " done · by Release" : undefined}
-          right={add.button}
+          right={rail ? undefined : add.button}
         >
-          {add.form}
+          {!rail && add.form}
           {page.features.length === 0 ? (
             <p class="fine">No Features are linked to this Outcome.</p>
+          ) : rail ? (
+            <>
+              <AttemptFilters attempts={attempts} />
+              {byRelease(page.features).map(group => <div key={group.release ?? "none"}>
+                {group.release && product ? <div class="detailGroup">
+                  <Row label={"Release " + group.release} icon="layers"
+                    href={withLine(pageUnder(product.href, "r/" + group.release), { v: props.route.line })} />
+                </div> : <h3>Unscheduled</h3>}
+                <FeatureList rows={group.rows} attempts={attempts} />
+              </div>)}
+            </>
           ) : (
             <table class="feas">
               <FeatureHead attempts={attempts} show={show} />
@@ -212,6 +240,7 @@ function View(props: PageProps<At>) {
               ))}
             </table>
           )}
+          {rail && <NewAction {...add} />}
         </Section>
       )}
       {tab === "runs" && product !== null && (

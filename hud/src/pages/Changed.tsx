@@ -1,15 +1,14 @@
-// What changed, for him to vet: what the agents made, as one list with two tabs: the product itself
-// (what he would see on DEV) and the project management (the documents and the plan), each grouped by the
-// Feature it is for. His own acts and Provost's bookkeeping are not listed. What he has not seen comes first;
-// "Open" shows a single change with git's difference and marks it seen; the "confirmed" tick is his alone.
-// The two tabs are in the navigation bar; each tab is one list, so its Section has a header line and no fold.
+// Product and plan changes share the same addresses in the rail and standalone views.
+// Opening a change marks it seen. Only the user can confirm it.
 
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { change, read } from "../api";
 import type { ChangeRow, Changed, Marked, SeenBody, ThingLink, VettedBody } from "../api";
 import type { NavDef, PageDef, PageProps, Tab } from "../frame/page";
 import { lineOf } from "../frame/page";
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
 import { stampOf } from "../format";
 import { tabHref } from "../parts/head";
 import { usePagination } from "../parts/Collection";
@@ -17,7 +16,7 @@ import { oneLine } from "../parts/question";
 import { Section } from "../parts/Section";
 import { DiffText, SeeOnDev, VetTick, changeWords, commitNote, devTag, devWords, movedWords, variationTag } from "../parts/changes";
 import type { Route } from "../router";
-import { pageUnder } from "../router";
+import { pageUnder, withLine } from "../router";
 import "../parts/docs.css";
 import "./detailPages.css";
 
@@ -177,6 +176,33 @@ function Row(props: { row: ChangeRow; acts: RowActs }) {
   );
 }
 
+function ChangeDetail({ row, acts }: { row: ChangeRow; acts: RowActs }) {
+  const difference = acts.data.difference;
+  const related = new Map([...row.features, ...row.tasks].map(thing => [thing.id, thing]));
+  if (row.thing) related.set(row.thing.id, row.thing);
+  const things = [...related.values()];
+  const note = [commitNote(row) ?? row.commit?.short, devTag(row), variationTag(row)].filter(Boolean).join(" · ");
+  return <div data-change={row.id}>
+    <h1>{changeWords(row)}</h1>
+    <p class="fine">{row.by} · {stampOf(row.at_ms, acts.zone)}</p>
+    {note && <p>{note}</p>}
+    {movedWords(row).map((move, i) => <p key={i}>{move}</p>)}
+    {difference?.change === row.id ? <DiffText difference={difference} /> :
+      <p class="fine">{row.has_difference ? "Reading what it changed…" : "There is no difference to show for this change."}</p>}
+    {things.map(thing => !opensIt(thing) &&
+      <p key={thing.id} class="fine">{thing.id} · {thing.name} · Unavailable on this line</p>)}
+    <div class="detailGroup">
+      {row.run && row.run_href && <DetailRow label={row.run} href={row.run_href} />}
+      {things.map(thing => opensIt(thing) &&
+        <DetailRow key={thing.id} label={thing.name} note={thing.id} href={thing.href} />)}
+    </div>
+    {row.vetted_ms !== null && <p class="fine">Confirmed by you {stampOf(row.vetted_ms, acts.zone)}</p>}
+    <div class="detailActions">
+      <VetTick on={row.vetted_ms !== null} busy={acts.busy !== null} toggle={() => acts.vet(row)} />
+    </div>
+  </div>;
+}
+
 /**
  * The rows grouped by what he would look at: the Feature a change is for (else the Outcome or Release it names),
  * in the order the newest change of each comes; what is tied to none comes last.
@@ -197,6 +223,20 @@ function Group(props: { name: string; title: string; rows: ChangeRow[]; acts: Ro
   const selected = props.rows.find((row) => row.id === props.acts.opened);
   const rows = selected ? [selected] : [...props.rows.filter((row) => row.seen_ms === null), ...props.rows.filter((row) => row.seen_ms !== null)];
   const { visible: shown, pager } = usePagination(rows);
+  if (useContext(InDetailsRail)) return <>
+    <h1>{props.title}</h1>
+    <p class="fine">{listFact(props.rows)}</p>
+    {byThing(shown).map(({ thing, rows }) => <div key={thing?.id ?? ""}>
+      <h2>{thing?.name ?? "Other changes"}</h2>
+      <div class="detailGroup">
+        {rows.map(row => <DetailRow key={row.id} href={addressWith(props.acts.here, row.id)}
+          label={oneLine(row.kind === "commit" && row.title ? row.title : changeWords(row), 90)}
+          note={[stampOf(row.at_ms, props.acts.zone), devTag(row), variationTag(row),
+            row.seen_ms === null && "not seen", row.vetted_ms !== null && "confirmed"].filter(Boolean).join(" · ")} />)}
+      </div>
+    </div>)}
+    {pager}
+  </>;
   return (
     <Section
       page="changed"
@@ -239,6 +279,7 @@ function Group(props: { name: string; title: string; rows: ChangeRow[]; acts: Ro
 }
 
 function View(props: PageProps<Changed>) {
+  const rail = useContext(InDetailsRail);
   const data = props.data;
   const frame = data.frame;
   const product = frame.banner?.product ?? null;
@@ -309,6 +350,34 @@ function View(props: PageProps<Changed>) {
         {busy === "seen" ? "Marking…" : "Mark all as seen"}
       </button>
     ) : undefined;
+  const error = refusal !== null && <p class="err page" role="alert">Provost did not take it: {refusal}</p>;
+  const see = product && devToSee(data) && <SeeOnDev product={product.id} line={lineOf(props.route)} dev={dev} view={frame.in_view} />;
+  if (rail) {
+    if (opened !== null) return <>
+      {error}
+      {openedRow ? <ChangeDetail row={openedRow} acts={acts} />
+        : <p class="fine">The change {opened} is not among those listed here.</p>}
+    </>;
+    if (tabAsked(props.route.address)) return <Group key={tab} name={tab}
+      title={tab === "product" ? "Product changes" : "Plan changes"}
+      rows={tab === "product" ? product_rows : management_rows} acts={acts} right={null} />;
+    const base = product && withLine(product.href, { v: line });
+    return <>
+      <h1>Change details{thing && " · " + thing}</h1>
+      <p class="fine">Changes made by agents · {devWords(dev, frame.zone)}</p>
+      <div class="detailGroup">
+        {data.groups.map(group => <DetailRow key={group.key} label={group.key === "product" ? "Product" : "Plan"}
+          note={listFact(group.changes)} href={tabHref(props.route.address, group.key, "")} />)}
+      </div>
+      {base && <div class="detailGroup">
+        {thing && <DetailRow label="All changes" href={pageUnder(base, "changed")} />}
+        <DetailRow label="Activity" href={pageUnder(base, "history")} />
+        {dev.state === "no_dev" && <DetailRow label="Set DEV address" href={pageUnder(base, "configure?tab=stands") + "#dev"} />}
+      </div>}
+      {error}
+      {(allSeenButton || see) && <div class="detailActions">{allSeenButton}{see}</div>}
+    </>;
+  }
   // What DEV serves, and that the list is of what the agents made: said inside the list's Section, at its head.
   // Nothing floats between the bar and the content.
   const devLine = (
@@ -336,15 +405,11 @@ function View(props: PageProps<Changed>) {
           <div class="tools">
             {thing && <a class="btn sm" href={pageUnder(product.href, "changed")}>All changes</a>}
             <a class="btn sm" href={pageUnder(product.href, "history")}>Activity</a>
-            {devToSee(data) && <SeeOnDev product={product.id} line={lineOf(props.route)} dev={dev} view={frame.in_view} />}
+            {see}
           </div>
         )}
       </div>
-      {refusal !== null && (
-        <p class="err page" role="alert">
-          Provost did not take it: {refusal}
-        </p>
-      )}
+      {error}
       {opened !== null && openedRow === null && <p class="fine made">The change {opened} is not among those listed here.</p>}
       {tab === "product" ? (
         <Group key="product" name="on-dev" title="What you would see on DEV" rows={product_rows} acts={acts} right={allSeenButton} lead={devLine} />

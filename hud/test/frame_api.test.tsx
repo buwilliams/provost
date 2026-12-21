@@ -89,6 +89,8 @@ describe("a change", () => {
 describe("figures in words", () => {
   it("writes Velocity to three decimals with its sign, and its standing", () => {
     expect(velocityFigure(0.116167)).toBe("+0.116");
+    expect(velocityFigure(0.270, "behind", 2)).toBe("+0.27");
+    expect(velocityFigure(-0.001, "behind", 2)).toBe("0.00");
     expect(velocityFigure(-0.196759)).toBe("−0.197");
     expect(velocityFigure(0)).toBe("0.000");
     expect(velocityFigure(-0.0004)).toBe("0.000");

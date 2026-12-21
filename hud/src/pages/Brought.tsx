@@ -3,6 +3,7 @@
 // to confirm. His answer appears first, followed by the information he needs to decide.
 
 import { useContext, useState } from "preact/hooks";
+import { DetailRow } from "../frame/DetailRow";
 import { InDetailsRail } from "../frame/detailContext";
 import { startAdvice } from "../frame/detailLinks";
 import { change, read } from "../api";
@@ -13,6 +14,7 @@ import { pageUnder, productTab, withLine } from "../router";
 import { DeleteProduct } from "../parts/Delete";
 import { documentHref } from "../parts/Docs";
 import { Head } from "../parts/head";
+import { questionPreview } from "../parts/question";
 import { stateLabel } from "../parts/runs";
 import { Section } from "../parts/Section";
 import { Tell } from "../parts/tell";
@@ -28,7 +30,9 @@ function StartAdvice() {
 }
 
 function RunLink(props: { run: { run: string; href: string; state: RunState } | null }) {
+  const rail = useContext(InDetailsRail);
   if (props.run === null) return null;
+  if (rail) return <DetailRow label={props.run.run} href={props.run.href} note={stateLabel(props.run)} />;
   return (
     <a class="run" href={props.run.href}>
       {props.run.run} &middot; {stateLabel(props.run)}
@@ -54,6 +58,7 @@ function Standing(props: { bring: Bring }) {
 }
 
 function AtWork(props: { name: string; bring: Bring; paused: boolean }) {
+  const rail = useContext(InDetailsRail);
   const { bring, name } = props;
   const inn = bring.from === "repository";
   const studying = bring.state === "studying";
@@ -82,13 +87,13 @@ function AtWork(props: { name: string; bring: Bring; paused: boolean }) {
           <span class="k">{first}</span>
           <b>{inn ? "Studies it" : "Reads your spec"}</b>
           {inn ? "Reads its code, its documents and its history, changing none of it, and says how it works today." : "Reads the spec, and asks only what it cannot work out."}
-          <RunLink run={bring.study} />
+          {!rail && <RunLink run={bring.study} />}
         </div>
         <div class={studying ? undefined : "now"} data-step="formalize">
           <span class="k">{studying ? "then" : "now"}</span>
           <b>Formalizes it</b>
           Puts {inn ? "what it finds" : "it"} into Product, Outcomes, Releases, Features and Tasks.
-          <RunLink run={bring.formalize} />
+          {!rail && <RunLink run={bring.formalize} />}
         </div>
         <div data-step="configure">
           <span class="k">then</span>
@@ -96,14 +101,14 @@ function AtWork(props: { name: string; bring: Bring; paused: boolean }) {
           Its budget, its dates and its documents, as far as {inn ? "it can find them" : "your words give them"}.
         </div>
       </div>
-      <p class="btns">
-        <span>It is a row among your Products meanwhile.</span>
-      </p>
+      {rail ? <div class="detailGroup"><RunLink run={bring.study} /><RunLink run={bring.formalize} /></div>
+        : <p class="btns"><span>It is a row among your Products meanwhile.</span></p>}
     </>
   );
 }
 
 function CouldNot(props: { name: string; product: string; remote: boolean; bring: Bring }) {
+  const rail = useContext(InDetailsRail);
   const { bring, name } = props;
   const inn = bring.from === "repository";
   return (
@@ -118,18 +123,28 @@ function CouldNot(props: { name: string; product: string; remote: boolean; bring
         <p class="why" role="alert">
           {bring.reason ?? "Provost gave no reason."}
         </p>
-        <p class="fine runs">
+        <div class={rail ? "detailGroup" : "fine runs"}>
           <RunLink run={bring.study} /> <RunLink run={bring.formalize} />
-        </p>
+        </div>
       </div>
       <Asks asks={bring.asks} none="Nothing is asked of you about it. To try again, delete it here and bring it in again." />
-      <DeleteProduct product={props.product} name={name} remote={props.remote} running={0} />
+      <div class={rail ? "detailActions" : undefined}>
+        <DeleteProduct product={props.product} name={name} remote={props.remote} running={0} />
+      </div>
     </>
   );
 }
 
 /** What only he can give, each one a row in what needs him. */
 function Asks(props: { asks: AskRow[]; none: string; bare?: boolean }) {
+  if (useContext(InDetailsRail)) return <>
+    <h2>Needs you</h2>
+    {!props.asks.length && <p class="fine">{props.none}</p>}
+    <nav class="detailGroup" aria-label="Needs you">
+      {props.asks.map(ask => <DetailRow key={ask.id} label={questionPreview(ask.question)} href={ask.href}
+        note={ask.id + " · " + (ask.holds ? "Pauses work" : "Does not pause work")} attention={ask.holds} />)}
+    </nav>
+  </>;
   return (
     <div class="card rows asks">
       {props.bare !== true && (
@@ -187,6 +202,7 @@ export function ofTree(name: string): boolean {
 
 /** The Features that stand ready to be worked, by Release: what his resume, or the first wake, starts. Said before he is asked whether it reads right. */
 function Ready(props: { bring: Bring }) {
+  const rail = useContext(InDetailsRail);
   const { bring } = props;
   const all = bring.ready.reduce((sum, group) => sum + group.features, 0);
   if (all === 0) return null;
@@ -194,7 +210,13 @@ function Ready(props: { bring: Bring }) {
     <Section page="brought" name="ready" title="The work that stands ready" fact={count(all, "Feature", "Features")}>
     <div class="card rows ready">
       <p class="fine">The coordinator chooses where to start. {bring.halted ? <StartAdvice /> : "Work can begin before you confirm it."}</p>
-      {bring.ready.map((group) => (
+      {rail && <nav class="detailGroup" aria-label="Ready Features by Release">
+        {bring.ready.map(group => group.release && group.href
+          ? <DetailRow key={group.release} label={group.name} value={count(group.features, "Feature", "Features")}
+              note={group.dated ? group.release : group.release + " · Missing dates, excluded from measures"} href={group.href} />
+          : <p key="none" class="detailNote">{count(group.features, "Feature", "Features")} outside a Release</p>)}
+      </nav>}
+      {!rail && bring.ready.map((group) => (
         <div class="vdr" key={group.release ?? "none"} data-ready={group.release ?? "none"}>
           <b>{group.release ?? "No Release"}</b>
           <span>
@@ -211,7 +233,10 @@ function Ready(props: { bring: Bring }) {
 
 /** Link to the documents without requesting every file in a large Product. */
 function Found(props: { product: string; line: number | null; found: Bring["found"]; fromSpec: boolean }) {
-  const one = (doc: Bring["found"][number]) => (
+  const rail = useContext(InDetailsRail);
+  const one = (doc: Bring["found"][number]) => rail
+    ? <DetailRow key={doc.name} label={docTitle(doc.name)} note={doc.name} href={documentHref(props.product, props.line, doc.name)} />
+    : (
     <a class="vdr" key={doc.name} href={documentHref(props.product, props.line, doc.name)}>
       <b>{docTitle(doc.name)}</b>
       <span class="file">{doc.name}</span>
@@ -222,14 +247,14 @@ function Found(props: { product: string; line: number | null; found: Bring["foun
     <div class="card rows found">
       <p class="fine">{props.fromSpec ? "What Provost wrote from your spec." : "How it works today, as Provost wrote it down."}</p>
       {props.found.length === 0 && <p class="fine">No document was written.</p>}
-      {props.found.filter((doc) => !ofTree(doc.name)).map(one)}
+      <div class={rail ? "detailGroup" : undefined}>{props.found.filter((doc) => !ofTree(doc.name)).map(one)}</div>
       {TREE.map(([folder, single, many]) => {
         const files = props.found.filter((doc) => doc.name.startsWith(folder));
         if (!files.length) return null;
         return (
           <div key={folder}>
             <h3>{count(files.length, single, many)}</h3>
-            {files.map(one)}
+            <div class={rail ? "detailGroup" : undefined}>{files.map(one)}</div>
           </div>
         );
       })}
@@ -238,7 +263,8 @@ function Found(props: { product: string; line: number | null; found: Bring["foun
 }
 
 /** What Provost made of it, for him to vet. */
-function Made(props: { line: number | null; name: string; product: string; href: string; bring: Bring; zone: string; locked: boolean; again: () => void }) {
+function Made(props: { setup: string | null; line: number | null; name: string; product: string; href: string; bring: Bring; zone: string; locked: boolean; again: () => void }) {
+  const rail = useContext(InDetailsRail);
   const { bring, name, product, href } = props;
   const inn = bring.from === "repository";
   const made = bring.brought;
@@ -262,6 +288,67 @@ function Made(props: { line: number | null; name: string; product: string; href:
 
   const documents = productTab(pageUnder(href, "configure"), "documents");
   const differ = bring.counts.filter((row) => row.differs).length;
+  const counts = (inn || bring.counts.length > 0) && (
+    <Section page="brought" name="counts" title="Its own counts beside Provost's" fact={bring.counts.length === 0 ? "its files state none" : differ === 0 ? "none differs" : differ + (differ === 1 ? " differs" : " differ")} loud={differ > 0}>
+      <div class="card rows counts">
+        <p class="fine">What its files state, and what Provost counts for the same thing.</p>
+        {bring.counts.length === 0 && <p class="fine">Its files state no count of their own.</p>}
+        {bring.counts.map((row) => (
+          <div class={row.differs ? "vdr differs" : "vdr"} key={row.what}>
+            <b>{countWords(row.what)}</b>
+            <span>
+              its files say {row.its} &middot; {row.provosts === null ? "Provost has no figure for this" : "Provost counts " + row.provosts}
+            </span>
+            {/* With no figure of Provost's beside it, nothing was compared: it is not "the same". */}
+            <span class={row.differs ? "mark" : "ok"}>{row.differs ? "differs" : row.provosts === null ? "not compared" : "the same"}</span>
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+  if (rail) {
+    const ready = bring.ready.reduce((n, group) => n + group.features, 0);
+    const to = (view: string) => pageUnder(href, "brought?setup=" + view);
+    if (props.setup === "questions") return <Asks asks={bring.asks} none="Nothing is asked of you now." />;
+    if (props.setup === "documents") return <Found line={props.line} product={product} found={bring.found} fromSpec={!inn} />;
+    if (props.setup === "ready" && ready) return <Ready bring={bring} />;
+    if (props.setup === "counts" && counts) return counts;
+    return <>
+      <h1>{name}</h1>
+      <p class="fine">{vetted ? "Confirmed" + (bring.vetted_ms !== null ? " " + stampOf(bring.vetted_ms, props.zone) : "")
+        : "Review what Provost made and tell the Agent what to change."}</p>
+      <Standing bring={bring} />
+      {bring.asks.length > 0 && <div class="detailGroup">
+        <DetailRow label="Needs you" href={to("questions")} value={bring.asks.length} attention />
+      </div>}
+      {made ? <>
+        <p class="fine">{inn ? "Brought in" + (made.short ? " from " + made.short : "") : "From your specification"}
+          {bring.runs_cents > 0 && " · " + money(bring.runs_cents) + " spent"}</p>
+        <div class="detailGroup">
+          <DetailRow label="Outcomes" href={productTab(href, "outcomes")} value={made.outcomes} />
+          <DetailRow label="Releases" href={productTab(href, "releases")} value={made.releases} />
+          <DetailRow label="Features" href={productTab(href, "features")} value={made.features} />
+          <DetailRow label="Tasks" href={productTab(href, "tasks")} value={made.tasks} />
+          <DetailRow label="Documents" href={documents} value={made.documents} />
+        </div>
+      </> : <p class="fine">Nothing was loaded yet.</p>}
+      <nav class="detailGroup" aria-label="Review Product">
+        {ready > 0 && <DetailRow label="Ready to work" href={to("ready")} value={ready} />}
+        {bring.found.length > 0 && <DetailRow label="What Provost wrote" href={to("documents")} value={bring.found.length} />}
+        {bring.judged_doc && <DetailRow label="What was judged" href={documentHref(product, props.line, bring.judged_doc)} note={bring.judged_doc} />}
+        {bring.counts.length > 0 && <DetailRow label="Compare counts" href={to("counts")} note={differ === 1 ? "1 difference" : (differ || "No") + " differences"} attention={!!differ} />}
+      </nav>
+      {refusal && <p class="err" role="alert">{refusal}</p>}
+      <div class="detailActions">
+        {vetted ? <button class="btn unvet" type="button" disabled={busy || props.locked}
+          onClick={() => void act({ product, brought: true, undo: true })}>Undo confirmation</button> : <>
+          <button class="btn p right" type="button" disabled={busy || props.locked}
+            onClick={() => void act({ product, brought: true })}>It reads right</button>
+          <Tell class="btn tell">Ask Provost Agent</Tell>
+        </>}
+      </div>
+    </>;
+  }
   return (
     <>
       <Head
@@ -355,29 +442,13 @@ function Made(props: { line: number | null; name: string; product: string; href:
       <Section page="brought" name="wrote" title="What Provost wrote" fact={count(bring.found.length, "document", "documents")}>
         {() => <Found line={props.line} product={product} found={bring.found} fromSpec={!inn} />}
       </Section>
-      {(inn || bring.counts.length > 0) && (
-        <Section page="brought" name="counts" title="Its own counts beside Provost's" fact={bring.counts.length === 0 ? "its files state none" : differ === 0 ? "none differs" : differ + (differ === 1 ? " differs" : " differ")} loud={differ > 0}>
-          <div class="card rows counts">
-            <p class="fine">What its files state, and what Provost counts for the same thing.</p>
-            {bring.counts.length === 0 && <p class="fine">Its files state no count of their own.</p>}
-            {bring.counts.map((row) => (
-              <div class={row.differs ? "vdr differs" : "vdr"} key={row.what}>
-                <b>{countWords(row.what)}</b>
-                <span>
-                  its files say {row.its} &middot; {row.provosts === null ? "Provost has no figure for this" : "Provost counts " + row.provosts}
-                </span>
-                {/* With no figure of Provost's beside it, nothing was compared: it is not "the same". */}
-                <span class={row.differs ? "mark" : "ok"}>{row.differs ? "differs" : row.provosts === null ? "not compared" : "the same"}</span>
-              </div>
-            ))}
-          </div>
-        </Section>
-      )}
+      {counts}
     </>
   );
 }
 
 function View(props: PageProps<At>) {
+  const rail = useContext(InDetailsRail);
   const { frame, page } = props.data;
   const bring = page.bring;
   const name = page.thing.name;
@@ -386,24 +457,25 @@ function View(props: PageProps<At>) {
     return (
       <div class="brought">
         <Head kind="Product" name={name} one={name + " was not started from a spec or brought in: there is nothing here to confirm."} />
-        <p class="btns">
-          <a class="btn" href={href}>
-            Open {name}
-          </a>
-        </p>
+        {rail ? <div class="detailGroup"><DetailRow label={name} href={href} /></div>
+          : <p class="btns"><a class="btn" href={href}>Open {name}</a></p>}
       </div>
     );
   }
   return (
     <div class="brought" data-state={bring.state}>
       {bring.study_only && bring.state !== "could_not" ? (
-        <p>{bring.state === "studied" ? "Repository study saved." : "Studying the repository. The Agent will save its findings in Sources."} <a href={href + "?tab=sources"}>Open Sources</a></p>
+        <>
+          <p>{bring.state === "studied" ? "Repository study saved." : "Studying the repository. The Agent will save its findings in Sources."}
+            {!rail && <> <a href={productTab(href, "sources")}>Open Sources</a></>}</p>
+          {rail && <div class="detailGroup"><DetailRow label="Sources" href={productTab(href, "sources")} /></div>}
+        </>
       ) : bring.state === "studying" || bring.state === "formalizing" ? (
         <AtWork name={name} bring={bring} paused={frame.banner?.product.paused ?? false} />
       ) : bring.state === "could_not" ? (
         <CouldNot name={name} product={page.thing.id} remote={page.thing.remote !== null} bring={bring} />
       ) : (
-        <Made line={props.route.line} name={name} product={page.thing.id} href={href} bring={bring} zone={frame.zone} locked={frame.banner?.record.read_only ?? false} again={props.again} />
+        <Made setup={new URLSearchParams(props.route.address.split("?")[1]).get("setup")} line={props.route.line} name={name} product={page.thing.id} href={href} bring={bring} zone={frame.zone} locked={frame.banner?.record.read_only ?? false} again={props.again} />
       )}
     </div>
   );

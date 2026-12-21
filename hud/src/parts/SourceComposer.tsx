@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { InDetailsRail } from "../frame/detailContext";
 import { useSourceDropHold } from "../frame/Drafts";
-import { bytes, maxBatch, note, sourceTitle } from "./sourceData";
+import { bytes, maxBatch, maxFile, note, sourceTitle } from "./sourceData";
 import type { Pending, Source } from "./sourceData";
 
 interface Props {
@@ -30,6 +31,7 @@ function Microphone({ add, error, recording, setRecording }: {
   setRecording: (on: boolean) => void;
 }) {
   const recorder = useRef<MediaRecorder | null>(null);
+  const rail = useContext(InDetailsRail);
   const alive = useRef(true);
   const [waiting, setWaiting] = useState(false);
   useEffect(() => {
@@ -86,7 +88,7 @@ function Microphone({ add, error, recording, setRecording }: {
   }
 
   return (
-    <button class={"srcTool" + (recording ? " srcRecording" : "")} type="button" disabled={waiting}
+    <button class={(rail ? "btn sm" : "srcTool") + (recording ? " srcRecording" : "")} type="button" disabled={waiting}
       onClick={() => recording ? recorder.current?.stop() : void start()}>
       <Icon path={recording ? "M6 6h12v12H6z" : "M9 5a3 3 0 0 1 6 0v6a3 3 0 1 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6"} />
       {waiting ? "Waiting for microphone…" : recording ? "Stop recording" : "Record audio"}
@@ -101,6 +103,7 @@ function notes(words: string): Pending[] {
 }
 
 export function SourceComposer({ global, words, setWords, first, selected, remove, pending, queue, busy, save, upload }: Props) {
+  const rail = useContext(InDetailsRail);
   const input = useRef<HTMLInputElement>(null);
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState("");
@@ -112,6 +115,14 @@ export function SourceComposer({ global, words, setWords, first, selected, remov
 
   function addFiles(files: File[]) {
     setError("");
+    // The rail footer handles drops and the file picker. Paste and recordings
+    // join this note's draft until the owner submits it.
+    if (rail) {
+      const valid = files.filter(file => file.size > 0 && file.size <= maxFile);
+      if (valid.length < files.length) setError("Choose nonempty files up to 1 GB.");
+      if (valid.length) queue([...pending, ...valid.map(file => ({ name: file.name, file }))]);
+      return;
+    }
     upload(files);
   }
 
@@ -121,6 +132,18 @@ export function SourceComposer({ global, words, setWords, first, selected, remov
     queue(batch);
     save(batch, organize);
   }
+
+  const tool = rail ? "btn sm" : "srcTool";
+  const noteTools = <>
+    <Microphone add={file => addFiles([file])} recording={recording} setRecording={setRecording} error={setError} />
+    {words.trim() && <button type="button" disabled={recording} class={tool} onClick={() => { queue(batch); setWords(""); }}>+ Add another note</button>}
+  </>;
+  const actions = <>
+    {!batch.some(item => item.file) && <button type="button" class={tool} disabled={blocked || !batch.length} onClick={() => submit(false)}>Save only</button>}
+    <button type="button" class={rail ? "btn p" : "btn srcMain"} disabled={blocked || !count} onClick={() => submit(true)}>
+      Organize with Agent{count > 1 && " (" + count + ")"}{!rail && <> <span aria-hidden="true">→</span></>}
+    </button>
+  </>;
 
   return (
     <fieldset disabled={busy} class="srcComposer">
@@ -150,7 +173,7 @@ export function SourceComposer({ global, words, setWords, first, selected, remov
               onClick={() => queue(pending.filter(x => x !== item))}><span>{item.name} {item.file && bytes(item.file.size)}</span> ×</button>)}
           </div>
         )}
-        <div class="srcActions">
+        {!rail && <div class="srcActions">
           <input ref={input} type="file" multiple hidden aria-label="Upload Sources" onChange={e => {
             addFiles(Array.from(e.currentTarget.files ?? []));
             e.currentTarget.value = "";
@@ -159,20 +182,15 @@ export function SourceComposer({ global, words, setWords, first, selected, remov
             <Icon path="m19 11-8.5 8.5a5.3 5.3 0 0 1-7.5-7.5l9.5-9.5a3.8 3.8 0 0 1 5.4 5.4L8.4 17.4a2.3 2.3 0 0 1-3.2-3.2L14 5.4" />
             Add files
           </button>
-          <Microphone add={file => addFiles([file])} recording={recording} setRecording={setRecording} error={setError} />
-          {words.trim() && <button type="button" disabled={recording} class="srcTool" onClick={() => { queue(batch); setWords(""); }}>+ Add another note</button>}
-          <div class="srcActions srcEnd">
-            {!batch.some(item => item.file) && <button type="button" class="srcTool" disabled={blocked || !batch.length} onClick={() => submit(false)}>Save only</button>}
-            <button type="button" class="btn srcMain" disabled={blocked || !count} onClick={() => submit(true)}>
-              Organize with Agent{count > 1 && " (" + count + ")"} <span aria-hidden="true">→</span>
-            </button>
-          </div>
-        </div>
+          {noteTools}
+          <div class="srcActions srcEnd">{actions}</div>
+        </div>}
       </div>
       {error && <div role="alert" class="err">{error}</div>}
       {count > maxBatch && <div role="alert" class="err">Choose up to {maxBatch} Sources at a time.</div>}
-      <p class="srcMuted">Files and recordings are saved and sent for organization automatically. Up to 1 GB per file. Links are saved as references.</p>
+      <p class="srcMuted">{rail ? "Paste files or record audio to include with your notes." : "Files and recordings are saved and sent for organization automatically."} Up to 1 GB per file. Links are saved as references.</p>
       <p class="srcMuted">Your configured Agent receives readings, previews and {global ? "context from across your Products" : "context from this Product"}. This can use credits. {global && "New Products start paused. "}You approve changes to existing Products. Product agents can read the originals filed with their work.</p>
+      {rail && <div class="detailActions">{noteTools}{actions}</div>}
     </fieldset>
   );
 }

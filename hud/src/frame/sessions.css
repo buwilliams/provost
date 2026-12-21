@@ -8,7 +8,7 @@
 .wsTabs [role=tablist]{display:flex;overflow-x:auto;scrollbar-width:none;min-width:0}
 .workspace .wsTabs [role=tab]{
   flex:none;display:block;white-space:nowrap;max-width:28ch;overflow:hidden;text-overflow:ellipsis;
-  padding:2px clamp(9px,1.25vw,21px) 0;border-bottom:2px solid transparent;text-align:center
+  padding:2px 2px 0 12px;border-bottom:2px solid transparent;text-align:center
 }
 .workspace .wsTabs [aria-selected=true]{color:var(--term-cursor);background:color-mix(in srgb,var(--term-cursor) 7%,var(--term));border-bottom-color:var(--term-cursor);font-weight:600}
 .workspace .wsTabs .wsJump{font-size:12px;color:var(--term-cursor);gap:4px;padding:0 6px;max-width:40%;flex:none}
@@ -49,6 +49,19 @@
 .wsEast #talk .t-c{min-height:100px;overflow:visible}
 .wsEast #talk .lvm{max-height:40dvh;overflow:auto}
 .wsEast #talk .sayrow{margin:5px 0}
-@media(max-width:840px){.workspace .wsTabs [role=tab]{font-size:12px;padding-inline:7px}}
+@media(max-width:840px){.workspace .wsTabs [role=tab]{font-size:12px;padding-inline:7px 1px}}
 @media(pointer:coarse){.agentMenu :is(button,a){min-height:44px}.sessionScope{display:flex;align-items:center;gap:8px;min-height:var(--row);padding:0 var(--inset)}
 .sessionList input[type=search]{font-size:16px}}
+
+.wsTab,.wsOpenRow{display:flex;align-items:stretch;flex:none}
+.wsOpenRow:has(.wsSession[aria-current=true]){background:var(--active)}
+.wsOpenRow .wsSession{min-width:0;flex:1}
+.workspace .wsOpenRow .wsSession{padding-right:0}
+.workspace .wsOpenRow .wsClose,.workspace .wsTab .wsClose{
+  flex:none;justify-content:center;min-width:26px;padding:0;font:16px/1 var(--sans)
+}
+.workspace .wsTab .wsClose{border-bottom:2px solid transparent;padding-top:2px}
+.workspace .wsTab [aria-selected=true]+.wsClose{border-bottom-color:var(--term-cursor);background:color-mix(in srgb,var(--term-cursor) 7%,var(--term))}
+.workspace .wsOpenRow .wsClose{min-width:34px;color:var(--faint)}
+.workspace .wsTab .wsClose:hover,.workspace .wsOpenRow .wsClose:hover{background:var(--divider,var(--wash));color:inherit}
+@media(max-width:680px){.workspace :is(.wsOpenRow,.wsTab) .wsClose{min-width:40px}}

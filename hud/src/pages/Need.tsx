@@ -1,10 +1,12 @@
 // A single decision. Keep the answer and its consequences together, and show supporting detail once.
 
 import { Fragment } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useContext, useRef, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { AskRow, Needs, NeedDetail, ThingLink } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
 import { lineOf, lineWords } from "../frame/page";
 import { stampOf } from "../format";
 import { RemoteBox } from "../parts/bring";
@@ -65,6 +67,7 @@ function Pill(props: { ask: AskRow }) {
 
 function Thing(props: { thing: ThingLink }) {
   const thing = props.thing;
+  if (useContext(InDetailsRail)) return thing.kind === "product" ? thing.name : [thing.id, thing.name].filter(Boolean).join(" · ");
   return (
     <>
       <a href={thing.href}>{thing.kind === "product" ? thing.name : thing.id}</a>
@@ -130,6 +133,7 @@ interface Dates {
 
 /** The Releases an ask about dates touches, each with a start and a due box. Only what he fills in is sent. */
 function DatesOf(props: { releases: ThingLink[]; busy: boolean; give(dates: { release: string; starts?: string; due?: string }[]): void; refuse(why: string): void }) {
+  const rail = useContext(InDetailsRail);
   const [boxes, setBoxes] = useState<Record<string, Dates>>({});
   const of = (id: string): Dates => boxes[id] ?? { starts: "", due: "" };
   const put = (id: string, field: keyof Dates, value: string) => setBoxes({ ...boxes, [id]: { ...of(id), [field]: value } });
@@ -147,9 +151,16 @@ function DatesOf(props: { releases: ThingLink[]; busy: boolean; give(dates: { re
     props.give(given);
   }
 
+  const field = (id: string, key: keyof Dates) => <input class="in" type="date"
+    aria-label={(key === "starts" ? "Start of " : "Due date of ") + id}
+    value={of(id)[key]} onInput={e => put(id, key, e.currentTarget.value)} />;
   return (
     <form class="card give dt" onSubmit={submit}>
-      <table>
+      {rail ? props.releases.map(release => <fieldset class="releaseDates" key={release.id}>
+        <legend><Thing thing={release} /></legend>
+        <label>Start{field(release.id, "starts")}</label>
+        <label>Due{field(release.id, "due")}</label>
+      </fieldset>) : <table>
         <thead>
           <tr>
             <th>Release</th>
@@ -164,21 +175,15 @@ function DatesOf(props: { releases: ThingLink[]; busy: boolean; give(dates: { re
                 <Thing thing={release} />
               </td>
               <td data-name="Start">
-                <input
-                  class="in"
-                  type="date"
-                  aria-label={"Start of " + release.id}
-                  value={of(release.id).starts}
-                  onInput={(e) => put(release.id, "starts", e.currentTarget.value)}
-                />
+                {field(release.id, "starts")}
               </td>
               <td data-name="Due">
-                <input class="in" type="date" aria-label={"Due date of " + release.id} value={of(release.id).due} onInput={(e) => put(release.id, "due", e.currentTarget.value)} />
+                {field(release.id, "due")}
               </td>
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>}
       <div class="btns">
         <button class="btn p sm" type="submit" disabled={props.busy}>
           Save dates
@@ -189,6 +194,7 @@ function DatesOf(props: { releases: ThingLink[]; busy: boolean; give(dates: { re
 }
 
 function View(props: PageProps<Need>) {
+  const rail = useContext(InDetailsRail);
   const { frame, detail } = props.data;
   const ask = detail.ask;
   const zone = frame.zone;
@@ -257,6 +263,11 @@ function View(props: PageProps<Need>) {
   // Only words or the default can become a standing answer.
   const everyTime = inWords || (worded && ask.default !== null);
   const raisedBy = ["kernel", "provost"].includes(detail.raised.by) ? "Provost" : detail.raised.by;
+  const related = new Map([ask.thing, ...detail.touches].filter((thing): thing is ThingLink => !!thing).map(thing => [thing.href, thing]));
+  const standing = ask.settled_by && product && productTab(pageUnder(product.href, "configure"), "stands");
+  const remember = everyTime && <label class="al">
+    <input type="checkbox" checked={always} onChange={(e) => setAlways(e.currentTarget.checked)} /> Remember this answer for similar questions
+  </label>;
 
   return (
     <div class="need questionPage">
@@ -300,7 +311,9 @@ function View(props: PageProps<Need>) {
             }
           />
         )}
-        {open && figure && !instead && (
+        {open && figure && !instead && (rail ? <div class="detailGroup">
+          <DetailRow label="Give a cost figure" note="Enter the amount from your bill" href={costFor(product.href, ask.id)} />
+        </div> :
           <div class="card give fig">
             <p class="q1">Enter the amount from your bill on the cost page.</p>
             <a class="btn p" href={costFor(product.href, ask.id)}>
@@ -345,7 +358,8 @@ function View(props: PageProps<Need>) {
             )}
           </p>
         )}
-        <div class="dec">
+        {rail && open && remember}
+        <div class={rail ? "dec detailActions" : "dec"}>
           {open ? (
             <>
               {inWords && (
@@ -387,12 +401,11 @@ function View(props: PageProps<Need>) {
                   {!instead ? "Answer in words instead" : dates ? "Set the dates instead" : "Give the figure instead"}
                 </button>
               )}
-              {everyTime && (
-                <label class="al">
-                  <input type="checkbox" checked={always} onChange={(e) => setAlways(e.currentTarget.checked)} /> Remember this answer for similar questions
-                </label>
-              )}
-              <span>
+              {!rail && remember}
+              {rail ? <>
+                <Tell class="btn sm">Ask Provost Agent</Tell>
+                {secret && <span>Use the secure field above. Never send secrets to the Provost Agent.</span>}
+              </> : <span>
                 {secret ? (
                   <>
                     Use the secure field above. Never send secrets to the <Tell />.
@@ -406,7 +419,7 @@ function View(props: PageProps<Need>) {
                     Or answer through the <Tell />.
                   </>
                 )}
-              </span>
+              </span>}
             </>
           ) : ask.state === "lapsed" ? (
             <span>This question has expired and no longer holds up work.</span>
@@ -428,9 +441,9 @@ function View(props: PageProps<Need>) {
               <span class="was">{ask.answer ?? (ask.ran_on_default && ask.default !== null ? "The default: " + ask.default : "Given.")}</span>
               <span>
                 {ask.decided_ms !== null && "Settled " + stampOf(ask.decided_ms, zone) + ". "}
-                {ask.settled_by !== null && product !== null && (
+                {!rail && standing && (
                   <>
-                    Answered by rule <a href={productTab(pageUnder(product.href, "configure"), "stands")}>{ask.settled_by}</a>.{" "}
+                    Answered by rule <a href={standing}>{ask.settled_by}</a>.{" "}
                   </>
                 )}
                 {ask.vetted_ms !== null && "Confirmed by you " + stampOf(ask.vetted_ms, zone) + "."}
@@ -454,7 +467,15 @@ function View(props: PageProps<Need>) {
           <Markdown whole text={ask.means} />
         </Section>
       )}
-      {detail.touches.length > 0 && (
+      {rail && (related.size > 0 || detail.raised.run_href || standing) && <Section page="need" name="touches" title="Related work">
+        <div class="detailGroup">
+          {Array.from(related.values(), thing => <DetailRow key={thing.href} href={thing.href}
+            label={thing.name || thing.id} note={thing.kind === "product" ? "Product" : thing.name && thing.id} />)}
+          {detail.raised.run_href && <DetailRow href={detail.raised.run_href} label="Run that raised this question" />}
+          {standing && <DetailRow href={standing} label={"Answered by rule " + ask.settled_by} />}
+        </div>
+      </Section>}
+      {!rail && detail.touches.length > 0 && (
         <Section page="need" name="touches" title="Related work">
           <dl class="form t">
             {detail.touches.map((thing) => (
@@ -471,7 +492,7 @@ function View(props: PageProps<Need>) {
       <p class="sub2">
         Raised by {raisedBy}, {stampOf(detail.raised.at_ms, zone)} · {ask.kind.replace(/_/g, " ")}
         {ask.his_alone && " · Only you can answer"}
-        {detail.raised.run_href !== null && (
+        {!rail && detail.raised.run_href !== null && (
           <>
             {" "}
             · <a href={detail.raised.run_href}>View run</a>

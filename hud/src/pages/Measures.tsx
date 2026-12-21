@@ -1,8 +1,12 @@
 // The measures, closer: Velocity term by term, Pace loop by loop, the estimate and what it rests on.
 // Every figure is the kernel's; this page only puts them into words and drawings.
 
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
+import { useContext } from "preact/hooks";
 import { read } from "../api";
-import { pageUnder } from "../router";
+import { pageUnder, productTab, withLine } from "../router";
+import { railHref } from "../frame/detailLinks";
 import type { Estimate, LoopFigure, Measures, Pace, Velocity } from "../api";
 import { lineName, lineOf } from "../frame/page";
 import { approx, countWord, dayOf, estimateWords, money, releaseBudgetWords, signed, stampOf, standingWords, term, velocityFigure } from "../format";
@@ -208,11 +212,12 @@ function DateLine(props: { estimate: Estimate }) {
   return <>{words.words}</>;
 }
 
-function EstimateCard(props: { data: Measures }) {
+function EstimateCard(props: { data: Measures; base: string }) {
+  const rail = useContext(InDetailsRail);
   const e = props.data.estimate;
   const outside = props.data.outside;
   return (
-    <div class="card msr est">
+    <div class={rail ? "msr est" : "card msr est"}>
       <dl class="form est">
         <dt>The date</dt>
         <dd class="date">
@@ -228,17 +233,26 @@ function EstimateCard(props: { data: Measures }) {
         <dd class="needed">
           {e.due === null ? "There is no due date to finish by." : e.needed_per_day === null ? "Due " + dayOf(e.due) + "." : plain(e.needed_per_day) + " a day to finish by the due date, " + dayOf(e.due) + "."}
         </dd>
-        <dt>Outside it</dt>
-        <dd class="outside">
-          {outside.length === 0
-            ? "Nothing: every Release has its dates."
-            : outside.map((release) => (
-                <div key={release.id}>
-                  <a href={release.href}>{release.id}</a> {release.name}: {features(release.features)} with no dates.
-                </div>
-              ))}
-        </dd>
+        {(!rail || !outside.length) && <>
+          <dt>Outside it</dt>
+          <dd class="outside">
+            {outside.length === 0
+              ? "Nothing: every Release has its dates."
+              : outside.map((release) => (
+                  <div key={release.id}>
+                    <a href={release.href}>{release.id}</a> {release.name}: {features(release.features)} with no dates.
+                  </div>
+                ))}
+          </dd>
+        </>}
       </dl>
+      {rail && outside.length > 0 && <>
+        <h2>Releases without dates</h2>
+        <nav class="detailGroup" aria-label="Releases without dates">
+          {outside.map(release => <DetailRow key={release.id} label={release.name} note={release.id + " · " + features(release.features)}
+            href={railHref(pageUnder(props.base, "r/" + release.id), "budget")} />)}
+        </nav>
+      </>}
     </div>
   );
 }
@@ -260,8 +274,11 @@ export function noFiguresYet(data: Measures): { line: string; others: boolean } 
 /** The measures, one to a tab of the Product: the banner's Velocity, Pace and estimate each open their own (item 273). */
 export type Measure = "velocity" | "pace" | "estimate";
 
-function VelocityCard(props: { data: Measures; others: boolean }) {
+function VelocityCard(props: { data: Measures; base: string }) {
+  const rail = useContext(InDetailsRail);
   const data = props.data;
+  const rows = rail ? data.velocities.filter(v => v.of.kind === "product") : data.velocities;
+  const releases = rail ? data.velocities.filter(v => v.of.kind === "release") : [];
   const frame = data.frame;
   const product = frame.banner?.product ?? null;
   const releaseHref = (v: Velocity) => (v.of.kind === "release" && product !== null ? pageUnder(product.href, "r/" + encodeURIComponent(v.of.id)) : null);
@@ -271,7 +288,7 @@ function VelocityCard(props: { data: Measures; others: boolean }) {
   const held = data.velocities.filter((v) => v.of.kind === "release" && v.cost !== null);
   const whose = (cap_cents: number) => (own !== null ? releaseBudgetWords(cap_cents, [...held.map((v) => ({ release: v.of.id, cap_cents: v.cost!.cap_cents })), frame.banner?.spent.nearest_cap ?? null]) : null);
   return (
-    <div class="card msr velocity">
+    <div class={rail ? "msr velocity" : "card msr velocity"}>
       <p class="fine first formula">{data.velocities[0]?.standing==="completion"?"Completed Features divided by all active Features.":"max(time used, cost used) − scope done × quality. 0 is on plan. Below 0 is ahead."}</p>
       <div class="vg">
         {data.trend.length > 0 && (
@@ -279,7 +296,7 @@ function VelocityCard(props: { data: Measures; others: boolean }) {
             <Sparkline points={data.trend} width={400} height={110} />
           </span>
         )}
-        <table class="tm num">
+        {rows.length > 0 && <table class="tm num">
           <thead>
             <tr>
               <th></th>
@@ -291,12 +308,20 @@ function VelocityCard(props: { data: Measures; others: boolean }) {
             </tr>
           </thead>
           <tbody>
-            {data.velocities.map((v) => (
+            {rows.map((v) => (
               <VelocityRow key={v.of.kind + v.of.id} velocity={v} href={releaseHref(v)} whose={v.of.kind === "product" && v.cost !== null ? whose(v.cost.cap_cents) : null} />
             ))}
           </tbody>
-        </table>
+        </table>}
       </div>
+      {releases.length > 0 && <nav class="detailGroup" aria-label="Release velocity">
+        {releases.map(v => {
+          const figure = velocityFigure(v.value, v.standing);
+          return <DetailRow key={v.of.id} label={v.of.name} value={figure ? approx(figure, v.approx) : "—"}
+            note={v.of.id + " · " + (v.frozen ? "When met" : standingWords(v.standing))}
+            href={railHref(pageUnder(props.base, "r/" + v.of.id), "velocity")} />;
+        })}
+      </nav>}
       <div class="rw">
         <p class="rh">Features counted toward scope and correctness.</p>
         {data.features.length === 0 ? (
@@ -315,17 +340,41 @@ function VelocityCard(props: { data: Measures; others: boolean }) {
   );
 }
 
-function PaceCard(props: { data: Measures }) {
+function PaceCard(props: { data: Measures; base: string; route?: Route }) {
+  const rail = useContext(InDetailsRail);
   const { frame, pace } = props.data;
+  const selected = new URLSearchParams(props.route?.address.split("?")[1]).get("loop");
+  const loop = rail && pace.loops.find(row => row.id === selected);
+  if (loop) return <>
+    <h2>{loop.id}</h2>
+    <dl class="form">
+      <dt>Launched</dt><dd>{stampOf(loop.launched_ms, frame.zone)}</dd>
+      <dt>Landed</dt><dd>{stampOf(loop.landed_ms, frame.zone)}{loop.claimed && " · Claimed"}</dd>
+      <dt>Duration</dt><dd>{Math.round(loop.minutes)} min</dd>
+      {!!loop.gap_minutes && <><dt>System downtime</dt><dd>{loop.gap_estimated && "About "}{Math.round(loop.gap_minutes)} min</dd></>}
+      <dt>Waiting on you</dt><dd>{Math.round(loop.waited_minutes)} min</dd>
+      <dt>Tasks made</dt><dd>{loop.tasks_made}</dd>
+      <dt>Change</dt><dd>{signed(loop.convergence)}</dd>
+    </dl>
+    {loop.feature && <div class="detailGroup">
+      <DetailRow label="Feature" value={loop.feature} href={pageUnder(props.base, "f/" + loop.feature)} />
+    </div>}
+  </>;
   return (
-    <div class="card msr pace">
+    <div class={rail ? "msr pace" : "card msr pace"}>
+      {rail && <p class="detailContext">{pace.loops.length} landed · {Math.round(pace.standard_minutes)} min standard</p>}
       {pace.loops.length > 0 && (
         <span class="big">
           <Bars loops={pace.loops} standard={pace.standard_minutes} width={400} height={110} />
         </span>
       )}
       <p class="fine">{paceLine(pace)}</p>
-      {pace.loops.length > 0 && (
+      {rail && pace.loops.length > 0 && <nav class="detailGroup" aria-label="Pace history">
+        {[...pace.loops].reverse().map(row => <DetailRow key={row.id} label={row.id} value={Math.round(row.minutes) + " min"}
+          note={[row.feature, stampOf(row.landed_ms, frame.zone)].filter(Boolean).join(" · ")}
+          href={productTab(props.base, "pace") + "&loop=" + encodeURIComponent(row.id)} />)}
+      </nav>}
+      {!rail && pace.loops.length > 0 && (
         <div class="rw">
           <LoopRows loops={pace.loops} label={pace.label} zone={frame.zone} />
         </div>
@@ -335,8 +384,10 @@ function PaceCard(props: { data: Measures }) {
 }
 
 /** One measure, as the Product's tab of that name draws it. */
-export function MeasureTab(props: { data: Measures; tab: Measure }) {
+export function MeasureTab(props: { data: Measures; tab: Measure; route?: Route }) {
+  const rail = useContext(InDetailsRail);
   const data = props.data;
+  const base = withLine(data.frame.banner?.product.href ?? "/p/" + encodeURIComponent(props.route?.product ?? ""), { v: props.route?.line });
   const none = noFiguresYet(data);
   const tab = props.tab;
   const pace = data.pace;
@@ -348,28 +399,21 @@ export function MeasureTab(props: { data: Measures; tab: Measure }) {
       {none.others && " What is below is the line it was made from, not " + none.line + "."}
     </p>
   );
-  return (
-    <>
-      {tab === "velocity" && (
-        <Section page="measures" name="velocity" title={others ? "Velocity \u00b7 of the line it was made from" : "Velocity"} fact={velocityFact(data)}>
-          {note}
-          <VelocityCard data={data} others={others} />
-        </Section>
-      )}
-      {tab === "pace" && (
-        <Section page="measures" name="pace" title="Pace" fact={(pace.loops.length === 0 ? "none landed yet" : "the last " + (pace.loops.length === 1 ? "one" : countWord(pace.loops.length).toLowerCase()) + " landed, in minutes") + "; your standard is " + Math.round(pace.standard_minutes)}>
-          {note}
-          <PaceCard data={data} />
-        </Section>
-      )}
-      {tab === "estimate" && (
-        <Section page="measures" name="estimate" title="Estimate for completion" fact={estimateFact(data)}>
-          {note}
-          <EstimateCard data={data} />
-        </Section>
-      )}
-    </>
-  );
+  const content = <>
+    {note}
+    {tab === "velocity" && <VelocityCard data={data} base={base} />}
+    {tab === "pace" && <PaceCard data={data} base={base} route={props.route} />}
+    {tab === "estimate" && <EstimateCard data={data} base={base} />}
+  </>;
+  if (rail) return <>
+    {tab === "velocity" && <p class="detailContext">{velocityFact(data)}</p>}
+    {content}
+  </>;
+  const title = tab === "pace" ? "Pace" : tab === "estimate" ? "Estimate for completion"
+    : others ? "Velocity · of the line it was made from" : "Velocity";
+  const fact = tab === "velocity" ? velocityFact(data) : tab === "estimate" ? estimateFact(data)
+    : (pace.loops.length === 0 ? "none landed yet" : "the last " + (pace.loops.length === 1 ? "one" : countWord(pace.loops.length).toLowerCase()) + " landed, in minutes") + "; your standard is " + Math.round(pace.standard_minutes);
+  return <Section page="measures" name={tab} title={title} fact={fact}>{content}</Section>;
 }
 
 /** The one short fact of Velocity: the Product's figure and where it stands, of the Releases that have their dates. */

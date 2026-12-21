@@ -24,6 +24,7 @@ The diagram in [The two interfaces](../background.md#the-two-interfaces) shows a
 - **The terminal is in the center.** Select Products and open sessions on the left. Read the record, take actions and navigate related work on the right. On a small screen, switch between panes.
 - **Each session uses the coding agent's own interface.** You can join the agent and take part. Agents start their own subagents and work however they work.
 - **The pane starts linked to the record.** Use **Ctrl+K** in either workspace for live agents across Products. In Chrome, **Open sessions** includes saved conversations. Selecting a session opens its record and Variation. A worker handling several Features can appear on each of them. Unlink the pane to browse and switch agents independently. Its conversation title links back to the work.
+- **Closing a tab detaches the session.** Select **×** in the tab or the left rail. The agent keeps running. Use **Ctrl+K** to return to it.
 - **Navigation alone never starts or resumes an agent.** Returning to a Feature shows the live session you selected there. If none is live, you can start a conversation or resume a saved one.
 - **Every session starts from the [Agent package](../background.md#the-two-interfaces).** Its Opening explains Provost and the agent's role before describing the work.
 

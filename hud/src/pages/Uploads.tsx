@@ -2,15 +2,19 @@ import { useContext } from "preact/hooks";
 import { read } from "../api";
 import type { PlaceAt } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
 import { activeUpload, productSourcesHref, proposalHref, UploadContext, uploadLabels } from "../frame/Uploads";
 import type { UploadJob } from "../frame/Uploads";
 import { sourceHref } from "../parts/sourceData";
 import { Sources } from "../parts/Sources";
 import { uploadDetail } from "../router";
+import "./installation.css";
 
 type Portfolio = PlaceAt<"products">;
 
 function Batch({ job, product, transferring }: { job: UploadJob; product?: string | null; transferring: boolean }) {
+  const rail = useContext(InDetailsRail);
   const { act, busy, guidance, guide } = useContext(UploadContext)!;
   const active = activeUpload(job);
   const retry = job.state === "unassigned" || job.state === "failed";
@@ -19,7 +23,8 @@ function Batch({ job, product, transferring }: { job: UploadJob; product?: strin
   const originals = job.names.map((name, index) => ({ name, index, id: job.ids[index] }));
   const remaining = originals.filter(row => !row.id || !assigned.has(row.id));
   const files = (rows: typeof originals, address = productSourcesHref(job)) => rows.map(({ name, index, id }) => id
-    ? <a key={index} href={sourceHref(address, id)}>{name}</a>
+    ? rail ? <DetailRow key={index} href={sourceHref(address, id)} label={name} />
+      : <a key={index} href={sourceHref(address, id)}>{name}</a>
     : <span key={index}>{name}</span>);
 
   return <article class="card">
@@ -27,7 +32,15 @@ function Batch({ job, product, transferring }: { job: UploadJob; product?: strin
       <small>{new Date(job.updated_ms).toLocaleString()}</small></div>
     <small>{job.ids.length} of {job.total} saved{!job.plans.length && product && " · " + product}{job.agent && " · " + job.agent}</small>
     {job.message && <p>{job.message}</p>}
-    {job.plans.map(plan => <div class="uploadDestination" key={plan.id}>
+    {job.plans.map(plan => rail ? <nav class="detailGroup" key={plan.id} aria-label={plan.name}>
+      {plan.status === "dismissed" ? <p class="fine">Dismissed · {plan.name}</p> : plan.status === "applied"
+        ? <>
+          {plan.created_product && plan.product && <DetailRow href={"/p/" + encodeURIComponent(plan.product)} label={plan.name} note="Created Product" />}
+          <DetailRow href={productSourcesHref(plan)} label="Open Sources" note={"Applied · " + plan.name} />
+        </>
+        : <DetailRow href={proposalHref(plan)} label={"Review " + plan.name} note={plan.product ? "Existing Product" : "New Product"} />}
+      {files(originals.filter(row => row.id && plan.ids?.includes(row.id)), productSourcesHref(plan.status === "dismissed" ? job : plan))}
+    </nav> : <div class="uploadDestination" key={plan.id}>
       {plan.status === "dismissed" ? <span>Dismissed · {plan.name}</span> : plan.status === "applied"
         ? <><span>{plan.created_product ? "Created" : "Applied"} · <b>{plan.name}</b></span>
           {plan.created_product && plan.product && <a class="btn sm" href={"/p/" + encodeURIComponent(plan.product)}>Open Product</a>}
@@ -38,7 +51,7 @@ function Batch({ job, product, transferring }: { job: UploadJob; product?: strin
         {files(originals.filter(row => row.id && plan.ids?.includes(row.id)), productSourcesHref(plan.status === "dismissed" ? job : plan))}
       </div>}
     </div>)}
-    {!!remaining.length && <div class="uploadNames">
+    {!!remaining.length && <div class={rail ? "detailGroup" : "uploadNames"}>
       {pending && !!job.plans.length && <b>Awaiting a Product</b>}
       {files(remaining)}
     </div>}
@@ -51,11 +64,12 @@ function Batch({ job, product, transferring }: { job: UploadJob; product?: strin
       <textarea rows={2} value={guidance[job.id] ?? ""} onInput={e => guide(job.id, e.currentTarget.value)}
         disabled={busy === job.id} />
     </label>}
-    {!active && <div>
+    {rail && job.state === "failed" && <nav class="detailGroup"><DetailRow href="/agents" label="Agent profiles" /></nav>}
+    {!active && <div class={rail ? "detailActions" : undefined}>
       {(retry || job.state === "interrupted") && !!job.ids.length &&
         <button class="btn sm" disabled={!!busy} onClick={() => void act(job, "retry")}>
           {job.state === "interrupted" ? "Organize saved files" : "Retry organization"}</button>}
-      {job.state === "failed" && <a href="/agents">Agent profiles</a>}
+      {!rail && job.state === "failed" && <a href="/agents">Agent profiles</a>}
       <button class="btn sm" disabled={!!busy} onClick={() => void act(job, "dismiss_job")}>Dismiss</button>
     </div>}
   </article>;
@@ -63,10 +77,14 @@ function Batch({ job, product, transferring }: { job: UploadJob; product?: strin
 
 function View(props: PageProps<Portfolio>) {
   const { data, route } = props;
+  const rail = useContext(InDetailsRail);
   const uploads = useContext(UploadContext);
   if (!uploads) return null;
   if (uploadDetail(route)) return <Sources {...props} />;
   const { rows, sending, warning, offline, error, visible, loading, refresh, send, dismissLocal } = uploads;
+  const jobId = new URLSearchParams(route.address.split("?")[1]).get("job");
+  const selected = rail ? rows.find(job => job.id === jobId) : undefined;
+  const productName = (job: UploadJob) => data.page.products.find(row => row.id === job.product)?.name ?? job.product;
   const transferring = sending.length > 0 || rows.some(row => row.state === "uploading");
   return <div class="uploadList">
     <div class="overviewHead"><h1>Uploads</h1></div>
@@ -86,8 +104,11 @@ function View(props: PageProps<Portfolio>) {
           <button class="btn sm" onClick={() => dismissLocal(item)}>Dismiss</button></div>
       </> : <p>Keep this tab open until the files are saved. You can keep working.</p>}
     </article>)}
-    {rows.map(job => <Batch key={job.id} job={job} transferring={transferring}
-      product={data.page.products.find(row => row.id === job.product)?.name ?? job.product} />)}
+    {rail && !selected ? <nav class="detailGroup" aria-label="Uploads">
+      {rows.map(job => <DetailRow key={job.id} label={job.names[0] || "Upload"}
+        note={[job.total > 1 && job.total + " files", productName(job), uploadLabels[job.state]].filter(Boolean).join(" · ")}
+        href={"/uploads?job=" + encodeURIComponent(job.id)} attention={["failed", "interrupted", "unassigned"].includes(job.state)} />)}
+    </nav> : (selected ? [selected] : rows).map(job => <Batch key={job.id} job={job} transferring={transferring} product={productName(job)} />)}
   </div>;
 }
 

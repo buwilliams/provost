@@ -16,10 +16,15 @@ form.given.own .fine{color:var(--ink2)}
 .budgetState button{position:relative;z-index:1}
 .releaseEdit{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
 .releaseEdit b,.releaseEdit small{flex-basis:100%;white-space:normal;overflow-wrap:anywhere}
-.releaseEdit label,form.given.own label{display:grid;gap:4px;font-size:13px;color:var(--ink2);min-width:0;flex:1 1 146px}
+.releaseEdit label,form.given.own label,.detailRail form.given label{display:grid;gap:4px;font-size:13px;color:var(--ink2);min-width:0;flex:1 1 146px}
 form.given.own label{max-width:220px}
-.releaseEdit input,form.given.own input{font:inherit;color:var(--ink);background:var(--cream);min-width:0;padding:6px 8px;border:1px solid var(--ctl);border-radius:6px;min-height:34px}
+.releaseEdit input,form.given.own input,.detailRail form.given input{font:inherit;color:var(--ink);background:var(--cream);min-width:0;padding:6px 8px;border:1px solid var(--ctl);border-radius:6px;min-height:34px}
+.detailRail form.given{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0 0}
 .releaseEdit small{color:var(--ink2)}
+.detailRail .configure .budgetOverview{grid-template-columns:1fr;gap:10px}
+.detailRail .configure .budgetOverview>div+div{border:0;border-top:1px solid var(--line);padding:10px 0 0}
+.detailRail .configure .cfrow>.detailActions{flex-basis:100%}
+.detailRail .configure .std .sh{flex-wrap:wrap}
 @media(min-width:651px){
  .main .collection table.budgetGrid td:nth-child(n+3):not(:last-child){white-space:nowrap}
  .main .collection table.budgetGrid td:nth-child(2){min-width:120px}

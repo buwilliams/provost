@@ -1,5 +1,5 @@
 //! The first screen: his Products. When the left rail lists them, the same
-//! detailed rows are available together under Product summaries.
+//! detailed rows are available together under Products on the Provost menu.
 //! `hud/src/pages/Products.tsx`.
 //!
 //! ```text
@@ -153,14 +153,21 @@ impl Products {
         let open: i64 = products.iter().map(|product| crate::words::format::needs_count(product.at("banner").at("needs"))).sum();
         let holding: i64 = products.iter().map(|product| product.at("banner").at("needs").i("holding")).sum::<i64>().max(pausing);
 
-        let mut rows = if compact && !products.is_empty() {
-            vec![Row::Item(Item::new("Product summaries").sub("summaries"))]
+        let mut rows = if compact {
+            vec![
+                Row::Item(Item::new("Products").sub("summaries")),
+                Row::Item(Item::new("New Product").sub("new-product")),
+                Row::Item(Item::new("Bring in a Product").act("form:in")),
+                Row::Item(Item::new("Uploads").go("/uploads")),
+                Row::Item(Item::new("Agent Runs").go("/agent-runs")),
+            ]
         } else {
             Self::summaries(cx)
         };
         rows.extend(shut.iter().map(|product| Row::Item(Item::bits(vec![t(product.s("name")), loud(" · ! not found")]).press(Press::sub("", format!("shut:{}", product.s("id")))))));
 
-        let mut screen = super::sources::shortcut(Screen::list(words::name_of(crate::place::RouteName::Products), rows), cx);
+        let name = if compact { "Provost menu" } else { words::name_of(crate::place::RouteName::Products) };
+        let mut screen = super::sources::shortcut(Screen::list(name, rows), cx);
         if cx.live {
             screen.says.push(leaving_line(products, page.i("running")));
         } else {
@@ -192,7 +199,7 @@ impl Products {
         }
         let needs_note = if open == 0 { String::new() } else { need_words(open, holding) };
         let needs = Item::new(format!("Needs you ({open})")).note(needs_note);
-        let menu = Item::new(if compact { "Provost menu" } else { "More" }).sub("more");
+        let menu = Item::new("More").sub("more");
         screen.pinned = (Some(if open > 0 { needs.sub("needs") } else { needs }), Some(menu));
         screen = screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Product", "discover"))).act(LetterAct::new(Letter::B, "Bring in", Press::act("Bring in an existing Product", "form:in")));
         screen.act(LetterAct::new(Letter::W, "Web", Press::sub(words::WEB, WEB)))
@@ -279,7 +286,14 @@ impl Page for Products {
         }
         match sub {
             "" | "workspace" => Some(self.first(cx, sub == "workspace")),
-            "summaries" => Some(Screen::list("Product summaries", Self::summaries(cx))),
+            "new-product" => Some(Screen::menu("New Product", vec![
+                Item::new("Start with an idea").act("discover"),
+                Item::new("Use saved Sources").go("/uploads"),
+                Item::new("Bring in a Product").act("form:in"),
+                Item::new("Plan from a specification").act("form:new"),
+                Item::new("Plan from a repository").act("form:plan-in"),
+            ])),
+            "summaries" => Some(Screen::list("Products", Self::summaries(cx))),
             "needs" => Some(super::needs::list(cx, sub)),
             "more" => Some(self.more(cx)),
             "make" => self.form.as_ref().map(MakeBox::screen),

@@ -42,7 +42,7 @@ Both Features passed their individual checks. Did you get what you wanted? **Sha
 
 ![An example in the browser HUD showing two completed Features and a missed 60-second sharing goal](docs/readme/sharing.png)
 
-The [browser and terminal workspaces](docs/hud/README.md#using-the-hud) put the coding agent in the center. Select a Product on the left. Its open sessions appear below it and in the tabs above the terminal. Use the right side to explore the work. Press **Ctrl+K** to find an agent across Products, jump to a record or look up an action.
+The [browser and terminal workspaces](docs/hud/README.md#using-the-hud) put the coding agent in the center. Select a Product on the left. Its open sessions appear below it and in the tabs above the terminal. Select **×** on a tab or session row to detach and leave the agent running. On the right, open a record to see its details and actions. Press **Ctrl+K** to find an agent across Products, jump to a record or look up an action.
 
 With **Linked** on, choosing a session opens its record and browsing selects that record’s live agent. Click **Linked** or press **F9** in the terminal to browse and switch agents independently. Use the jump arrow or **F10** to return to the session’s record.
 

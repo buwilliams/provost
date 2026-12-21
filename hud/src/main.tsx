@@ -92,7 +92,8 @@ function App() {
 
   const again = useCallback(() => void load(routeNow.current), [load]);
 
-  useEffect(() => listen(setRoute), []);
+  // A bookmarked address can redirect on the first layout pass.
+  useLayoutEffect(() => listen(setRoute), []);
   useLayoutEffect(() => {
     const tab = moved(route, window.location.hash);
     if (tab !== null) replace(tab);

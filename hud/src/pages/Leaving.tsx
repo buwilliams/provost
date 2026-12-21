@@ -2,8 +2,11 @@
 // record. His limit is said here and set on Limits.
 // Every figure is the kernel's, from `leaving`.
 
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
+import { useContext } from "preact/hooks";
 import { read } from "../api";
-import { startAdvice } from "../frame/detailLinks";
+import { railHref, startAdvice } from "../frame/detailLinks";
 import type { Leaving, LeavingStop, MachineRow, RunState, Work } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
 import { money, recordWords, stampOf, timeOf, workNote } from "../format";
@@ -175,7 +178,15 @@ export function recordFact(text: string): string {
 }
 
 function Where(props: { machines: MachineRow[]; zone: string }) {
+  const rail = useContext(InDetailsRail);
   if (props.machines.length === 0) return null;
+  if (rail) return <nav class="detailGroup" aria-label="Machines">
+    {props.machines.map(machine => {
+      const said = machineWords(machine, props.zone);
+      return <DetailRow key={machine.id} label={machine.name} href={"/machines?machine=" + encodeURIComponent(machine.id)}
+        note={said.text} attention={said.loud} />;
+    })}
+  </nav>;
   return (
     <p class="where">
       It works on{" "}
@@ -196,6 +207,7 @@ function Where(props: { machines: MachineRow[]; zone: string }) {
 }
 
 function View(props: PageProps<Leaving>) {
+  const rail = useContext(InDetailsRail);
   const data = props.data;
   const { frame, work, limits } = data;
   const zone = frame.zone;
@@ -216,24 +228,54 @@ function View(props: PageProps<Leaving>) {
   const holding = data.stops.filter((stop) => stop.holds_now).map((stop) => stopWords(stop, data, zone).name.toLowerCase());
   const stopsFact = data.stops.length === 0 ? "nothing given" : holding.length > 0 ? "paused now by: " + holding.join(", ") : data.stops.length + ", nearest first";
   const leftFact = left === null ? "no budget set" : left.room_cents < 0 ? "over the nearest budget by " + money(-left.room_cents) : money(left.room_cents) + " left";
+  const spending = frame.agent?.billing !== "subscription" || data.unbounded || !!frame.banner?.spent.total_cents;
+  const cost = productTab(pageUnder(base, "cost"), "comes");
+  const report = pageUnder(base, "history") + "#record";
+  const workView = new URLSearchParams(props.route.address.split("?")[1]).get("work");
+  const section = (key: string) => !rail || workView === key;
+  const to = (view: string) => pageUnder(base, "leaving?work=" + view);
+  const summary = <p class={"verdict " + (pausedInFlight(data) ? "paused" : data.verdict)}>
+    {verdictWords(data, zone, frame.agent?.billing === "subscription")}
+  </p>;
+  if (rail && !["goes", "stops", "thrashing", "record", ...(spending ? ["bill"] : [])].includes(workView ?? "")) return <>
+    <h1>Work details</h1>
+    {summary}
+    <nav class="detailGroup" aria-label="Work details">
+      <DetailRow label="Current work" note={countWords(data.goes_on)} href={to("goes")} />
+      <DetailRow label="What could stop work" note={stopsFact} href={to("stops")} attention={holding.length > 0} />
+      {spending && <DetailRow label="Spending" note={data.unbounded ? "No limit set" : leftFact} href={to("bill")} attention={data.unbounded} />}
+      <DetailRow label="Repeated work" note={thrash.figure} href={to("thrashing")} attention={thrashing} />
+      <DetailRow label="Product record" note={recordFact(record.text)} href={to("record")} attention={record.loud} />
+    </nav>
+    <div class="detailGroup">
+      <DetailRow label="Cost and limits" href={cost} />
+      <DetailRow label="Runs" href={productTab(base, "runs")} />
+    </div>
+  </>;
   return (
     <>
-      <div class="overviewHead">
-        <h1>Work details</h1>
-        <div class="tools">
-          <a class="btn sm" href={productTab(pageUnder(base, "cost"), "comes")}>Cost and limits</a>
-          <a class="btn sm" href={productTab(base, "runs")}>Back to Runs</a>
+      {!rail && <>
+        <div class="overviewHead">
+          <h1>Work details</h1>
+          <div class="tools">
+            <a class="btn sm" href={cost}>Cost and limits</a>
+            <a class="btn sm" href={productTab(base, "runs")}>Back to Runs</a>
+          </div>
         </div>
-      </div>
-      <p class={"verdict " + (pausedInFlight(data) ? "paused" : data.verdict)}>
-        {verdictWords(data, zone, frame.agent?.billing === "subscription")}
-      </p>
-      <Section page={PAGE} name="goes" title="Current work" fact={data.goes_on.length === 0 ? "nothing is running" : countWords(data.goes_on) + " across all variations"}>
+        {summary}
+      </>}
+      {section("goes") && <Section page={PAGE} name="goes" title="Current work" fact={data.goes_on.length === 0 ? "nothing is running" : countWords(data.goes_on) + " across all variations"}>
         <div class="card goes">
           {/* Where the work stands, as figures: no sentence of it is said on any page (item 262). */}
           <WorkStrip productHref={base} work={work} zone={zone} />
           {data.goes_on.length === 0 ? <p class="fine first">No session or agent is running or waiting.</p> : <RunTable rows={data.goes_on} now={frame.now_ms} zone={zone} again={props.again} />}
-          <p class="next">
+          {rail && data.ready.length ? <>
+            <h2>Ready next</h2>
+            <nav class="detailGroup" aria-label="Ready next">
+              {data.ready.map(feature => <DetailRow key={feature.id} label={feature.name} value={feature.id} href={feature.href} />)}
+              {work.owed.ready > data.ready.length && <DetailRow label="All Features" href={productTab(base, "features")} value={work.owed.ready - data.ready.length + " more"} />}
+            </nav>
+          </> : <p class="next">
             <b>Ready next</b>
             {data.ready.length === 0
               ? "No Feature is ready to be worked."
@@ -243,12 +285,12 @@ function View(props: PageProps<Leaving>) {
                   </a>
                 ))}
             {work.owed.ready > data.ready.length && <span class="q2">and {work.owed.ready - data.ready.length} more</span>}
-          </p>
+          </p>}
           <p class="turn">{turnWords(work, zone, turnNow)}</p>
           <Where machines={data.machines} zone={zone} />
         </div>
-      </Section>
-      <Section page={PAGE} name="stops" title="What could stop work" fact={stopsFact}>
+      </Section>}
+      {section("stops") && <Section page={PAGE} name="stops" title="What could stop work" fact={stopsFact}>
         <div class="card stops full">
           {data.stops.length === 0 ? (
             <p class="none">Nothing is given that would stop it.</p>
@@ -270,8 +312,8 @@ function View(props: PageProps<Leaving>) {
           )}
           <p class="q">Nearest first.</p>
         </div>
-      </Section>
-      {(frame.agent?.billing !== "subscription" || data.unbounded || frame.banner?.spent.total_cents) ? <Section page={PAGE} name="bill" title="Spending" fact={data.unbounded === true ? "no limit is set" : rate.figure + " \u00b7 " + leftFact} loud={data.unbounded === true}>
+      </Section>}
+      {section("bill") && spending ? <Section page={PAGE} name="bill" title="Spending" fact={data.unbounded === true ? "no limit is set" : rate.figure + " \u00b7 " + leftFact} loud={data.unbounded === true}>
         <div class="card bill-card">
           <dl class="form lv">
             <dt>Rate</dt>
@@ -304,9 +346,7 @@ function View(props: PageProps<Leaving>) {
           {(data.machines_up ?? []).length > 0 && (
             <p class="machsup">
               {data.machines_up!.length === 1 ? "Its machine " + data.machines_up![0] + " is" : "Its machines " + data.machines_up!.join(", ") + " are"} recorded as up; {data.machines_up!.length === 1 ? "it costs" : "they cost"} by the hour whether or not anything runs.{" "}
-              <a class="go" href={productTab(pageUnder(base, "cost"), "comes")}>
-                What they cost
-              </a>
+              {!rail && <a class="go" href={cost}>What they cost</a>}
             </p>
           )}
           {data.devs_up > 0 && (
@@ -314,21 +354,27 @@ function View(props: PageProps<Leaving>) {
               {data.devs_up} {data.devs_up === 1 ? "DEV is" : "DEVs are"} up; their hosting goes on whether or not anything runs.
             </p>
           )}
-          <p class="more">
+          {rail ? <div class="detailGroup">
+            <DetailRow label="Cost and limits" href={cost} />
+            <DetailRow label={data.record.read_only ? "Run limits" : "Edit limits"} href={pageUnder(base, "limits")} />
+          </div> : <p class="more">
             <a class="btn sm go tolimits" href={pageUnder(base, "limits")}>
               Edit limits
             </a>
-          </p>
+          </p>}
         </div>
       </Section> : null}
-      <Section page={PAGE} name="thrashing" id="thrashing" title="Repeated work" fact={thrashing ? "the agents are thrashing" : "not thrashing"} loud={thrashing}>
+      {section("thrashing") && <Section page={PAGE} name="thrashing" id="thrashing" title="Repeated work" fact={thrashing ? "the agents are thrashing" : "not thrashing"} loud={thrashing}>
         <div class={thrashing ? "card thrash loud" : "card thrash"}>
           <p class="thr">
             {/* Only trouble is said in bold: a plain "not thrashing" does not read as an alarm. */}
             {thrashing ? <b>{thrash.figure}.</b> : thrash.figure + "."} {thrash.words}
           </p>
           {data.thrashing.features.length > 0 && (
-            <p class="thr-at">
+            rail ? <div class="detailGroup">
+              {data.thrashing.features.map(({ feature }) => <DetailRow key={feature.id} label={feature.name} note={feature.id + " · Attempts"}
+                href={railHref(feature.href, "attempts")} />)}
+            </div> : <p class="thr-at">
               {data.thrashing.features.map((row) => (
                 <a key={row.feature.id} class="go" href={row.feature.href}>
                   {row.feature.id}: its passes
@@ -337,14 +383,17 @@ function View(props: PageProps<Leaving>) {
             </p>
           )}
         </div>
-      </Section>
-      <Section page={PAGE} name="record" title="Product record" fact={recordFact(record.text)} loud={record.loud}>
-        <p class="elsewhere">
-          <a class={record.loud ? "rec loud" : "rec"} href={pageUnder(base, "history") + "#record"} title="View the record in Activity">
+      </Section>}
+      {section("record") && <Section page={PAGE} name="record" title="Product record" fact={recordFact(record.text)} loud={record.loud}>
+        {rail ? <>
+          <p>{record.text}</p>
+          <div class="detailGroup"><DetailRow label="View in Activity" href={report} /></div>
+        </> : <p class="elsewhere">
+          <a class={record.loud ? "rec loud" : "rec"} href={report} title="View the record in Activity">
             {record.text} &rsaquo;
           </a>
-        </p>
-      </Section>
+        </p>}
+      </Section>}
     </>
   );
 }

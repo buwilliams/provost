@@ -26,12 +26,20 @@ pub fn shown_velocity(v: &Value) -> Option<String> {
 
 /// Velocity to three decimals with its sign; none where there is no figure yet.
 pub fn velocity_figure(value: Option<f64>) -> Option<String> {
-    let value = value?;
-    let digits = fixed(value.abs(), 3);
-    if digits == "0.000" {
-        return Some(digits);
+    Some(signed_decimal(value?, 3))
+}
+
+pub fn rail_velocity(v: &Value) -> Option<String> {
+    if v.s("standing") == "completion" { return shown_velocity(v); }
+    Some(signed_decimal(v.number("value")?, 2))
+}
+
+fn signed_decimal(value: f64, places: usize) -> String {
+    let digits = fixed(value.abs(), places);
+    if digits.chars().all(|c| c == '0' || c == '.') {
+        return digits;
     }
-    Some(format!("{}{digits}", if value < 0.0 { MINUS } else { "+" }))
+    format!("{}{digits}", if value < 0.0 { MINUS } else { "+" })
 }
 
 /// A term of Velocity (time, cost, scope, quality): three decimals, no sign.
@@ -232,6 +240,9 @@ mod tests {
         assert_eq!(velocity_figure(Some(-0.5)).as_deref(), Some("−0.500"));
         assert_eq!(velocity_figure(Some(0.0001)).as_deref(), Some("0.000"));
         assert_eq!(velocity_figure(None), None);
+        assert_eq!(rail_velocity(&json!({"value":0.270,"approx":true})).as_deref(), Some("+0.27"));
+        assert_eq!(rail_velocity(&json!({"value":-0.003})).as_deref(), Some("0.00"));
+        assert_eq!(rail_velocity(&json!({"value":0.6,"standing":"completion"})).as_deref(), Some("60%"));
         assert_eq!(minutes(42.4), "42 min");
         assert_eq!(minutes(0.66), "40 sec");
         assert_eq!(minutes(0.0), "0 sec");

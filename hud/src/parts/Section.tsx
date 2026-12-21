@@ -10,14 +10,6 @@ export const Settled = createContext<boolean>(true);
 
 const Asked = createContext<number>(0);
 
-// The record's state and urgent actions stay visible. Supporting evidence
-// and long documents open in place, including when a link targets the body.
-const supporting = new Set([
-  "feature-progress", "feature-checks", "feature-document", "feature-passes",
-  "release-budget", "release-velocity", "release-document", "outcome-document",
-  "product-work", "product-delete",
-]);
-
 /** Let a form respond when its section was reached through a deep link. */
 export function useAskedFor(asked: () => void): void {
   const count = useContext(Asked);
@@ -39,8 +31,7 @@ export function Section(props: {
   children: ComponentChildren | (() => ComponentChildren);
 }) {
   const settled = useContext(Settled);
-  const fold = useContext(InDetailsRail) && supporting.has(props.page + "-" + props.name);
-  const disclosure = useRef<HTMLDetailsElement>(null);
+  const rail = useContext(InDetailsRail);
   const [asked, setAsked] = useState(0);
   const [target, setTarget] = useState<string | null>(null);
   const box = useRef<HTMLElement>(null);
@@ -49,7 +40,6 @@ export function Section(props: {
     if (!settled) return;
     const hash = window.location.hash.slice(1);
     if (!hash || (hash !== props.id && !props.inside?.includes(hash))) return;
-    if (disclosure.current) disclosure.current.open = true;
     setAsked((n) => n + 1);
     setTarget(hash);
     window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
@@ -82,14 +72,9 @@ export function Section(props: {
   );
   return (
     <section ref={box} class={props.bare ? "sec bare" : "sec"} id={props.id} data-section={props.name}>
-      {fold ? (
-        <details class="detailSection" ref={disclosure} open={props.loud}>
-          <summary class="sechr">{title}</summary>
-          {right}{body}
-        </details>
-      ) : (
-        <><div class="sechr">{title}{right}</div>{body}</>
-      )}
+      <div class="sechr">{title}{!rail && right}</div>
+      {body}
+      {rail && right && <div class="detailActions">{right}</div>}
     </section>
   );
 }

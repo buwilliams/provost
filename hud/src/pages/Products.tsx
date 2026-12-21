@@ -1,6 +1,7 @@
 import { useContext, useState, useEffect, useRef } from "preact/hooks";
 import { DetailMenu, InDetailsRail } from "../frame/detailContext";
-import { railHref } from "../frame/detailLinks";
+import { railHref, railView } from "../frame/detailLinks";
+import { DetailRow } from "../frame/DetailRow";
 import { discoverProduct } from "../parts/discover";
 import { change, read } from "../api";
 import type { Made, PlaceAt, ProductsRow, ShutRow } from "../api";
@@ -22,6 +23,7 @@ type Glance = PlaceAt<"products">;
 /** Keep exceptional holds visible without asking for a routine review. */
 function LeavingLine(props: { products: ProductsRow[]; running: number }) {
   const known = props.products.filter((p) => p.leaving !== undefined);
+  const rail = useContext(InDetailsRail);
   const named = (rows: ProductsRow[]) =>
     rows.map((p, i) => (
       <>
@@ -32,6 +34,9 @@ function LeavingLine(props: { products: ProductsRow[]; running: number }) {
       </>
     ));
   const noLimit = known.filter((p) => p.leaving!.unbounded);
+  if (rail && noLimit.length) return <div class="detailGroup">
+    {noLimit.map(p => <DetailRow key={p.id} label={p.name} note="Work has no limit set" href={p.leaving!.href} attention />)}
+  </div>;
   if (noLimit.length > 0) return <h1 class="verdict leave">Work has no limit set · {named(noLimit)}</h1>;
   if (props.running === 0 && known.some((p) => p.work?.subscription_wait)) {
     return <h1 class="verdict leave">Waiting for subscription usage to reset. Provost will retry automatically.</h1>;
@@ -100,6 +105,7 @@ function Row({ row, zone }: { row: ProductsRow; zone: string }) {
  * He brings it back by naming its remote again, or takes it off this machine by typing its name.
  */
 function ShutRowView(props: { row: ShutRow; again: () => void }) {
+  const rail = useContext(InDetailsRail);
   const row = props.row;
   const [asking, setAsking] = useState(false);
   const [typed, setTyped] = useState("");
@@ -153,9 +159,9 @@ function ShutRowView(props: { row: ShutRow; again: () => void }) {
             )}
           </form>
         ) : (
-          <button class="go" type="button" onClick={() => setAsking(true)}>
-            Take it off this machine
-          </button>
+          <div class={rail ? "detailActions" : undefined}>
+            <button class="go" type="button" onClick={() => setAsking(true)}>Take it off this machine</button>
+          </div>
         )}
       </div>
     </div>
@@ -230,43 +236,85 @@ function View(props: PageProps<Glance>) {
     } else go(answer.product.href + "/brought");
   }
   if (menu) return menu;
+  if (rail && railView(props.route) === "summaries") {
+    const missing = new URLSearchParams(props.route.address.split("?")[1]).get("missing");
+    const shut = page.shut.find(p => p.id === missing);
+    if (shut) return <ShutRowView row={shut} again={props.again} />;
+    return <nav aria-label="Products">
+      <h1>Products</h1>
+      <LeavingLine products={page.products} running={page.running} />
+      <div class="detailGroup">
+        {page.products.map(row => {
+          const needs = needsCount(row.banner.needs);
+          const progress = row.outcomes_total ? row.outcomes_achieved + " of " + row.outcomes_total + " Outcomes achieved" : null;
+          const note = [progress, needs ? needs + " need you" : null, ...loudWords(row)].filter(Boolean).join(" · ");
+          return <DetailRow key={row.id} label={row.name} note={note} href={row.href} />;
+        })}
+        {page.shut.map(row => <DetailRow key={row.id} label={row.name} note="Not found on this machine" attention
+          href={railHref("/", "summaries") + "&missing=" + encodeURIComponent(row.id)} />)}
+      </div>
+      <div class="detailGroup">
+        <DetailRow label="New Product" icon="add" href="/#new" />
+        <DetailRow label="Bring in a Product" icon="sources" href="/#bring" />
+        {remaining > 0 && <DetailRow label="Uploads" value={remaining} href="/uploads" />}
+      </div>
+    </nav>;
+  }
   const summaries = page.products.slice(start, start + 25).map((row) => (
     <Row key={row.id} row={row} zone={props.data.frame.zone} />
   ));
-  const pending = page.products.reduce((count, p) => count + (p.banner?.needs ? needsCount(p.banner.needs) : 0), 0);
   const choosing = rail && location.hash === "#new";
+  const planning = rail && location.hash.startsWith("#plan");
+  const closePlan = () => rail ? go("/#plan") : setForm(null);
+  const startProduct = <button ref={create} class="btn new" type="button" disabled={busy} onClick={() => void discover()}>
+    {choosing ? "Start with an idea" : "+ New Product"}
+  </button>;
   return (
     <>
-      <LeavingLine products={page.products} running={page.running} />
-      <div class="overviewHead portfolio">
-        {!rail ? <h1>Your Products</h1> : location.hash && <h1>New Product</h1>}
-        <div class="tools">
-          <button ref={create} class="btn new" type="button" disabled={busy} onClick={() => void discover()}>
-            {choosing ? "Start with an idea" : "+ New Product"}
-          </button>
-          {choosing && <a class="btn" href="/uploads">Use saved Sources</a>}
-          <button class="btn in" type="button" disabled={busy} aria-expanded={form === "import"} onClick={() => { setError(""); setForm("import"); }}>
-            Bring in a Product
-          </button>
+      {rail ? <>
+        <h1>{choosing ? "New Product" : planning ? "Start with a plan" : "Bring in a Product"}</h1>
+        {choosing && <>
+          <div class="detailGroup">
+            <DetailRow label="Use saved Sources" href="/uploads" icon="upload" />
+            <DetailRow label="Bring in a Product" href="/#bring" icon="sources" />
+            <DetailRow label="Start with a plan" href="/#plan" icon="report" />
+          </div>
+          <div class="detailActions">{startProduct}</div>
+        </>}
+        {location.hash === "#plan" && <div class="detailGroup">
+          <DetailRow label="Plan from a specification" href="/#plan-spec" />
+          <DetailRow label="Plan from a repository" href="/#plan-repo" />
+        </div>}
+      </> : <>
+        <LeavingLine products={page.products} running={page.running} />
+        <div class="overviewHead portfolio">
+          <h1>Your Products</h1>
+          <div class="tools">
+            {startProduct}
+            <button class="btn in" type="button" disabled={busy} aria-expanded={form === "import"} onClick={() => { setError(""); setForm("import"); }}>
+              Bring in a Product
+            </button>
+          </div>
         </div>
-      </div>
-      {form === "import" && <form class="newp" onSubmit={e => { e.preventDefault(); if (remote.trim()) void discover(remote.trim()); }}>
+      </>}
+      {(rail ? location.hash === "#bring" : form === "import") && <form class="newp" onSubmit={e => { e.preventDefault(); if (remote.trim()) void discover(remote.trim()); }}>
         <label>Git address or repository folder<input ref={address} class="ta" required value={remote} onInput={e => setRemote(e.currentTarget.value)} /></label>
         <p class="fine">The Agent will look for a specification and save its findings in Sources. This can use credits. Existing Provost records keep their settings.</p>
-        <div class="btns">
+        <div class={rail ? "detailActions" : "btns"}>
           <button type="submit" class="btn p" disabled={busy || !remote.trim()}>{busy ? "Opening…" : "Open Product"}</button>
-          <button type="button" class="btn" disabled={busy} onClick={() => { setForm(null); setError(""); }}>Cancel</button>
+          <button type="button" class="btn" disabled={busy} onClick={() => { setForm(null); setError(""); if (rail) go("/"); }}>Cancel</button>
         </div>
       </form>}
       {error && <p role="alert" class="err">{error}</p>}
-      {!form && total === 0 && !remaining && <p class="lede">Start a conversation in a new Product, drop files here or bring in a repository.</p>}
-      {!form && <details ref={plan} class="fine"><summary>Start with a plan</summary>
+      {!rail && !form && total === 0 && !remaining && <p class="lede">Start a conversation in a new Product, drop files here or bring in a repository.</p>}
+      {!rail && !form && <details ref={plan} class="fine"><summary>Start with a plan</summary>
         <button class="go" onClick={() => setForm("new")}>Plan from a specification</button>{" · "}
         <button class="go" onClick={() => setForm("in")}>Plan from a repository</button>
       </details>}
-      {form === "new" && <NewProduct profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
-      {form === "in" && <BringIn profiles={page.profiles} close={() => setForm(null)} again={props.again} made={started} />}
-      {made !== null && (
+      {(rail ? location.hash === "#plan-spec" : form === "new") && <NewProduct profiles={page.profiles} close={closePlan} again={props.again} made={started} />}
+      {(rail ? location.hash === "#plan-repo" : form === "in") && <BringIn profiles={page.profiles} close={closePlan} again={props.again} made={started} />}
+      {made && rail && <div class="detailGroup"><DetailRow label={made.product.name} note={made.restored ? "Restored from the remote" : "Product created"} href={made.product.href} /></div>}
+      {made !== null && !rail && (
         <p class="fine made" role="status">
           <b>{made.product.name}</b> is made.{made.restored && " Its record was already on the remote; it was taken from there and built again here."}{" "}
           <a class="go" href={made.product.href}>
@@ -274,15 +322,8 @@ function View(props: PageProps<Glance>) {
           </a>
         </p>
       )}
-      {rail && <nav class="detailGroup" aria-label="Workspace">
-        {pending > 0 && <a class="detailRow attention" href={railHref("/", "decisions")}><span>Needs you</span><em>{pending}</em> ›</a>}
-        <a class="detailRow" href={railHref("/", "workspace")}><span>Provost menu</span> ›</a>
-      </nav>}
-      <div class="rows productList">
-        {rail && summaries.length ? <details class="detailSummaries">
-          <summary>Product summaries</summary>
-          {summaries}
-        </details> : summaries}
+      {!rail && <div class="rows productList">
+        {summaries}
         {page.shut.slice(Math.max(0, start - page.products.length), Math.max(0, start + 25 - page.products.length)).map((row) => (
           <ShutRowView key={row.id} row={row} again={props.again} />
         ))}
@@ -303,7 +344,7 @@ function View(props: PageProps<Glance>) {
           {remaining === 1 ? "One Source needs" : remaining + " Sources need"} a Product.{" "}
           <a class="go" href="/uploads">Give the Agent more context in Uploads</a>
         </p>}
-      </div>
+      </div>}
     </>
   );
 }

@@ -2,11 +2,15 @@ import type { Target, Visit } from "./commandChoices";
 import type { Choice } from "./commandSearch";
 import { parse } from "../router";
 
-const selectors: Record<Exclude<Target, "profile">, string> = {
+const selectors: Record<Target, string> = {
   add: "button.add[aria-expanded]",
-  control: ".recordHead .scopeControl button,.detailWork .scopeControl button",
+  evidence: ".detailActions button.addEvidence",
+  dev: ".detailActions button.seedev, .detailActions .seedev-off a",
+  restart: ".detailActions .parked button.ready",
+  control: ".detailActions .scopeControl button,.detailWork .scopeControl button",
   deletion: ".del.quiet button.delete",
   machine: "button.addmach",
+  profile: "button.addProfile",
   variation: "button.newvar[aria-expanded]",
   token: "button.make[aria-expanded]",
   signout: 'form[action="/signout"] button',
@@ -31,12 +35,11 @@ function focus(node: HTMLElement) {
 
 /** Resolve a form only after the destination has rendered, including on a slow connection. */
 export function reachControl(area: HTMLElement, target: Target) {
-  const node = target === "profile"
-    ? [...area.querySelectorAll("button")].find(b => b.textContent?.trim() === "+ Add profile")
-    : area.querySelector<HTMLElement>(selectors[target]);
+  const node = area.querySelector<HTMLElement>(selectors[target]);
   if (node?.matches(":disabled")) return;
   if (node) focus(node);
   const field = fields[target];
+  if (target === "evidence") node?.click(); // Open the draft request, leaving Send to the user.
   if (!field) return;
   if (node && node.getAttribute("aria-expanded") !== "true") node.click();
   requestAnimationFrame(() => {
@@ -61,14 +64,17 @@ export function railChoices(area: HTMLElement | null, known: Choice[], visit: Vi
   const staged = area.closest(".wsEast")?.querySelectorAll<HTMLButtonElement>(".wsFiles button:not(:disabled)");
   for (const node of [...controls, ...(staged ?? [])]) {
     if (node.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],dialog:not([open]),.leaving')) continue;
-    const title = label(node).replace(/^\+\s*/, "");
+    const rowLabel = node.matches(".detailRow") && node.querySelector(":scope > span");
+    const name = rowLabel ? Array.from(rowLabel.childNodes).filter(child => child.nodeName !== "SMALL").map(child => child.textContent).join(" ") : "";
+    const title = (name?.trim() || label(node)).replace(/^\+\s*/, "");
     if (!title) continue;
     if (node instanceof HTMLAnchorElement) {
       const href = node.pathname + node.search + node.hash;
       if (node.origin !== location.origin || seen.has(href) || node.target || node.hasAttribute("download") ||
         parse(node.pathname, node.search).name === "notfound") continue;
       seen.add(href);
-      choices.push({ title, detail: "This page", local: true, href, run: () => visit(href) });
+      const detail = rowLabel && [rowLabel.querySelector("small")?.textContent, node.querySelector(":scope > em")?.textContent].filter(Boolean).join(" · ");
+      choices.push({ title, detail: detail || "This page", local: true, href, run: () => visit(href) });
       continue;
     }
     if (labels.has(title.toLowerCase())) continue;

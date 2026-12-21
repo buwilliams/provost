@@ -1,10 +1,11 @@
 // The Release and Product budget editors share the same dollar validation.
 // Each displayed budget and spending figure comes from the kernel.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, change } from "../api";
 import type { Banner, ReleaseRow } from "../api";
 import { dayOf, money } from "../format";
+import { InDetailsRail } from "../frame/detailContext";
 import type { Route } from "../router";
 import { useAskedFor } from "./Section";
 import "./parts.css";
@@ -57,48 +58,62 @@ function useAsked(route: Route | undefined, asked: () => void, off = false): voi
   }, [route]);
 }
 
-/**
- * Budget and dates: his own word on when a Release starts, when it is due and what it may cost.
- * Only what he changed is sent; the page is read again and every figure follows.
- */
-export function Given(props: { product: string; row: ReleaseRow; again: () => void; close: () => void }) {
+/** Both Release editors validate and send only the fields that changed. */
+export function releaseBudgetEdit(product: string, line: number | null, row: ReleaseRow & { rev?: number },
+  fields: { starts: string; due: string; cap: string }): { error: string } | { send: () => Promise<void> } | null {
+  const dates: { starts?: string; due?: string; clear?: string[] } = {};
+  const clear: string[] = [];
+  for (const field of ["starts", "due"] as const) {
+    if (fields[field] === (row[field] ?? "")) continue;
+    if (fields[field] === "") clear.push(field);
+    else dates[field] = fields[field];
+  }
+  if (clear.length) dates.clear = clear;
+  const dated = Object.keys(dates).length > 0;
+  const cap = fields.cap.trim();
+  const capMoved = cap !== (row.cap_cents === null ? "" : (row.cap_cents / 100).toFixed(2));
+  if (!dated && !capMoved) return null;
+  const cents = centsOf(cap);
+  if (capMoved && cap && cents === null) return { error: "The budget is an amount in dollars, such as 1,000 or 1000.50." };
+
+  const target = { product, thing: row.id, rev: row.rev };
+  async function send() {
+    // Only change accepts a variation. Keep dates and budget together on its Release.
+    if (line !== null) {
+      const empty = capMoved && cents === null ? [...clear, "cap_cents"] : clear;
+      await change("change", { ...target, line, ...dates, clear: empty.length ? empty : undefined,
+        cap_cents: capMoved && cents !== null ? cents : undefined });
+      return;
+    }
+    const setCap = () => change("change", { ...target, ...(cents === null ? { clear: ["cap_cents"] } : { cap_cents: cents }) });
+    // Settings supplies a revision. Check it before changing dates on the main line.
+    if (capMoved && row.rev !== undefined) await setCap();
+    if (dated) await change("give", { product, what: "date", release: row.id, ...dates });
+    if (capMoved && row.rev === undefined) await setCap();
+  }
+  return { send };
+}
+
+export function Given(props: { product: string; line: number | null; row: ReleaseRow; again: () => void; close: () => void }) {
+  const rail = useContext(InDetailsRail);
   const row = props.row;
-  const capWas = row.cap_cents !== null ? (row.cap_cents / 100).toFixed(2) : "";
   const [starts, setStarts] = useState(row.starts ?? "");
   const [due, setDue] = useState(row.due ?? "");
-  const [cap, setCap] = useState(capWas);
+  const [cap, setCap] = useState(row.cap_cents !== null ? (row.cap_cents / 100).toFixed(2) : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const box = useCursorIn();
 
   async function submit(event: Event): Promise<void> {
     event.preventDefault();
-    const dates: { starts?: string; due?: string; clear?: string[] } = {};
-    const clear: string[] = [];
-    if (starts !== (row.starts ?? "")) {
-      if (starts === "") clear.push("starts");
-      else dates.starts = starts;
-    }
-    if (due !== (row.due ?? "")) {
-      if (due === "") clear.push("due");
-      else dates.due = due;
-    }
-    if (clear.length > 0) dates.clear = clear;
-    const capMoved = cap.trim() !== capWas;
-    const cents = cap.trim() === "" ? null : centsOf(cap);
-    if (capMoved && cap.trim() !== "" && cents === null) {
-      setError("The budget is an amount in dollars, such as 1,000 or 1000.50.");
-      return;
-    }
-    if (Object.keys(dates).length === 0 && !capMoved) {
-      props.close();
-      return;
-    }
+    if (busy) return;
+    const edit = releaseBudgetEdit(props.product, props.line, row, { starts, due, cap });
+    if (!edit) return props.close();
+    if ("error" in edit) return setError(edit.error);
     setBusy(true);
     setError(null);
     try {
-      if (Object.keys(dates).length > 0) await change("give", { product: props.product, what: "date", release: row.id, ...dates });
-      if (capMoved) await change("change", cents === null ? { product: props.product, thing: row.id, clear: ["cap_cents"] } : { product: props.product, thing: row.id, cap_cents: cents });
+      await edit.send();
       props.again();
       props.close();
     } catch (failure) {
@@ -109,9 +124,17 @@ export function Given(props: { product: string; row: ReleaseRow; again: () => vo
     }
   }
 
+  const actions = <>
+    <button class="btn p sm" type="submit" disabled={busy}>
+      {rail ? (busy ? "Saving…" : "Save") : (busy ? "Giving…" : "Give them")}
+    </button>
+    <button class="btn sm" type="button" disabled={busy} onClick={props.close}>Cancel</button>
+  </>;
   return (
     <form class="given" onSubmit={submit}>
-      <p class="h">Its dates and its budget are yours to give. Leave one empty and it has none.</p>
+      <p class="h">{props.line !== null
+        ? "Changes stay on this variation. The main line sets spending limits."
+        : "Clear a field to remove its value."}</p>
       <div class="row">
         <label>
           Starts <input class="in" type="date" value={starts} onInput={(e) => setStarts(e.currentTarget.value)} />
@@ -122,18 +145,14 @@ export function Given(props: { product: string; row: ReleaseRow; again: () => vo
         <label>
           Budget, in dollars <input class="in" ref={box} value={cap} onInput={(e) => setCap(e.currentTarget.value)} inputMode="decimal" autocomplete="off" />
         </label>
-        <button class="btn p sm" type="submit" disabled={busy}>
-          {busy ? "Giving…" : "Give them"}
-        </button>
-        <button class="btn sm" type="button" onClick={props.close}>
-          Cancel
-        </button>
+        {!rail && actions}
       </div>
       {error !== null && (
         <p class="err" role="alert">
           {error}
         </p>
       )}
+      {rail && <div class="detailActions">{actions}</div>}
     </form>
   );
 }
@@ -145,14 +164,15 @@ export function Given(props: { product: string; row: ReleaseRow; again: () => vo
  * `bare`: it stands inside a Section whose id is "budget"; the Section answers the address and this opens its form.
  */
 export function BudgetAndDates(props: { product: string; row: ReleaseRow; locked: boolean; again: () => void; route?: Route; bare?: boolean }) {
+  const rail = useContext(InDetailsRail);
   const [giving, setGiving] = useState(false);
   useAsked(props.route, () => setGiving(true), props.bare === true);
   useAskedFor(() => setGiving(true));
   if (props.row.state !== "open" || props.locked) return null;
   return (
-    <div class="budact" id={props.bare === true ? undefined : BUDGET}>
+    <div class={rail ? (giving ? undefined : "detailActions") : "budact"} id={props.bare === true ? undefined : BUDGET}>
       {giving ? (
-        <Given product={props.product} row={props.row} again={props.again} close={() => setGiving(false)} />
+        <Given product={props.product} line={props.route?.line ?? null} row={props.row} again={props.again} close={() => setGiving(false)} />
       ) : (
         <button class="go budget" type="button" onClick={() => setGiving(true)}>
           {/* Inside the Section "Budget and dates" the Section's name says what it changes. */}
@@ -215,6 +235,7 @@ export function reached(row: ReleaseRow): boolean {
 
 /** Set or clear the Product budget. The Release budgets remain independent. */
 export function GivenOwn(props: { product: string; line: number | null; cap: Banner["product_cap"]; again: () => void; close: () => void }) {
+  const rail = useContext(InDetailsRail);
   const cap = props.cap ?? null;
   const was = cap !== null ? (cap.cap_cents / 100).toFixed(2) : "";
   const [typed, setTyped] = useState(was);
@@ -252,6 +273,10 @@ export function GivenOwn(props: { product: string; line: number | null; cap: Ban
     }
   }
 
+  const actions = <>
+    <button class="btn sm" type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+    <button class="btn sm" type="button" onClick={props.close} disabled={busy}>Cancel</button>
+  </>;
   return (
     <form class="given own" aria-label="Product budget" onSubmit={submit}>
       <div class="row">
@@ -259,15 +284,15 @@ export function GivenOwn(props: { product: string; line: number | null; cap: Ban
           Budget ($)
           <input class="in" aria-label="Product budget in dollars" ref={box} value={typed} onInput={(e) => setTyped(e.currentTarget.value)} inputMode="decimal" autocomplete="off" />
         </label>
-        <button class="btn sm" type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
-        <button class="btn sm" type="button" onClick={props.close} disabled={busy}>Cancel</button>
+        {!rail && actions}
       </div>
-      <p class="fine">Work pauses at the first budget reached. Clear this field to remove the Product budget.</p>
+      <p class="fine">{props.line !== null && "The Product budget applies to every variation. "}Work pauses at the first budget reached. Clear this field to remove the Product budget.</p>
       {error !== null && (
         <p class="err" role="alert">
           {error}
         </p>
       )}
+      {rail && <div class="detailActions">{actions}</div>}
     </form>
   );
 }

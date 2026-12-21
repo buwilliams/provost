@@ -1,13 +1,14 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Session } from "../src/api";
+import type { Place, Session } from "../src/api";
 import { Commands, openCommands } from "../src/frame/Commands";
 import { sessionChoices, workspaceChoices } from "../src/frame/commandChoices";
 import { searchChoices } from "../src/frame/commandSearch";
 import { parse } from "../src/router";
 import { banner, frame, glance, LANTERN, PRODUCTS, productsRow } from "./frame_made_up";
-import { feature } from "./pages_made_up";
+import { token } from "./figures_made_up";
+import { feature, featurePlace, releasePlace, task, taskPlace, outcomePlace } from "./pages_made_up";
 import { kernelOf, until } from "./speak_made_up";
 
 const current = frame([PRODUCTS, LANTERN], { sessions: true });
@@ -43,8 +44,8 @@ function search(value: string) {
     input().dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-function draw(at = route) {
-  act(() => render(<Commands frame={current} route={at} portfolio={portfolio} sessions={sessions}
+function draw(at = route, data?: Place) {
+  act(() => render(<Commands frame={data?.frame ?? current} data={data} route={at} portfolio={portfolio} sessions={sessions}
     choose={choose} navigate={navigate} actions={actions} details={{ current: area }} />, app));
 }
 beforeEach(() => {
@@ -75,11 +76,25 @@ describe("fuzzy command search", () => {
     expect(find("grove sttngs")[0]?.href).toBe("/p/grove?tab=settings");
     expect(find("grv sttngs")[0]?.href).toBe("/p/grove?tab=settings");
     expect(find("cmpln")[0]?.title).toBe("Compare lines");
+    expect(find("Provost menu")[0]?.href).toBe("/");
+    expect(find("Products")[0]?.href).toBe("/?rail=summaries");
+    expect(find("new input")[0]?.href).toBe("/p/lantern/outside?say=new&v=3");
+    expect(find("copy report")[0]?.href).toBe("/p/lantern/report?v=3");
+    expect(find("product record")[0]?.href).toBe("/p/lantern/leaving?work=record&v=3");
     expect(find("machnes")[0]?.href).toBe("/machines");
     expect(find("shutdown")[0]?.href).toBe("/emergency-stop");
     expect(find("theme")[0]?.title).toBe("Walnut");
     expect(find("zqxzzvvqqqqx")).toHaveLength(0);
     expect(find("RUN-2").some(item => item.status)).toBe(false);
+  });
+  it("opens a token for review without striking it or reading tokens elsewhere", () => {
+    const calls = kernelOf({});
+    const installation = { tokens: [token(11, { name: "Writer" })] };
+    const find = searchChoices(workspaceChoices(current, portfolio, parse("/tokens", ""), navigate, installation));
+    find("strike writer")[0]?.run();
+    expect(navigate).toHaveBeenCalledWith("/tokens?token=tok-11", undefined);
+    expect(workspaceChoices(current, portfolio, route, navigate, installation).some(choice => choice.title === "Writer")).toBe(false);
+    expect(calls).toHaveLength(0);
   });
   it("opens ahead of the focused terminal, lists open sessions globally, and restores focus", () => {
     const calls = kernelOf({});
@@ -164,6 +179,82 @@ describe("fuzzy command search", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.query.get("product")).toBe("lantern");
     expect(calls[0]?.query.get("line")).toBe("3");
+  });
+  it("prioritizes the current record immediately and only focuses its work button", () => {
+    const data = featurePlace({ control: { paused: false, inherited: null } });
+    const path = data.page.thing.href;
+    draw(parse(path, "?v=3"), data);
+    act(openCommands);
+    search("pause work");
+    expect(active()).toContain("FEA-8");
+    press(input(), "Enter");
+    expect(navigate).toHaveBeenCalledWith(path + "?v=3&rail=actions");
+    area.innerHTML = '<div class="detailActions"><div class="scopeControl"><button>Pause</button></div></div>';
+    const pause = area.querySelector("button")!;
+    pause.onclick = vi.fn();
+    draw(parse(path, "?v=3&rail=actions"), data);
+    expect(document.activeElement).toBe(pause);
+    expect(pause.onclick).not.toHaveBeenCalled();
+    act(openCommands);
+    search("add task");
+    press(input(), "Enter");
+    expect(navigate).toHaveBeenLastCalledWith(path + "?v=3&tab=tasks");
+  });
+  it.each([
+    ["checks", featurePlace(), "rail=checks"],
+    ["attempts", featurePlace(), "rail=attempts"],
+    ["specification", outcomePlace(), "rail=document"],
+    ["acceptance", outcomePlace(), "rail=evidence"],
+    ["budget", releasePlace(), "rail=budget"],
+    ["velocity", releasePlace(), "rail=velocity"],
+    ["runs", taskPlace(), "tab=runs"],
+    ["actions", taskPlace(), "rail=actions"],
+  ] as const)("reaches %s on the record and its Variation", (query, data, parameter) => {
+    const path = data.page.thing.href;
+    draw(parse(path, "?v=3"), data);
+    act(openCommands);
+    search(query);
+    press(input(), "Enter");
+    expect(navigate).toHaveBeenCalledWith(path + "?v=3&" + parameter);
+  });
+  it("retains the originating Feature on a Task", () => {
+    const data = taskPlace();
+    const path = data.page.thing.href;
+    draw(parse(path, "?f=FEA-8&v=3&tab=runs"), data);
+    act(openCommands);
+    search("record actions");
+    press(input(), "Enter");
+    expect(navigate).toHaveBeenCalledWith(path + "?f=FEA-8&v=3&rail=actions");
+  });
+  it("keeps the current Outcome's acceptance command ahead of later partial Task names", async () => {
+    const data = outcomePlace();
+    kernelOf({ "GET /api/configure": () => ({
+      product: data.frame.banner!.product, frame: data.frame, outcomes: [data.page.thing], releases: [], features: [],
+      tasks: [task(2, { name: "Check the sort against the acceptance steps" })],
+    }) });
+    draw(parse(data.page.thing.href, "?v=3"), data);
+    act(openCommands);
+    search("acceptance");
+    expect(active()).toContain("Intent and evidence");
+    await until("Task arrived", () => !!app.textContent?.includes("Check the sort"));
+    expect(active()).toContain("Intent and evidence");
+    expect(options().filter(option => option.textContent?.includes("Intent and evidence"))).toHaveLength(1);
+  });
+  it("opens a draft request for evidence only on the selected Outcome", () => {
+    const data = outcomePlace();
+    const path = data.page.thing.href;
+    draw(parse(path, "?v=3"), data);
+    act(openCommands);
+    search("add evidence");
+    press(input(), "Enter");
+    expect(navigate).toHaveBeenCalledWith(path + "?v=3&rail=evidence");
+    area.innerHTML = '<div class="detailActions"><button class="addEvidence">Add evidence</button><button>Send</button></div>';
+    const draft = vi.fn(), send = vi.fn();
+    area.querySelector("button")!.onclick = draft;
+    area.querySelectorAll("button")[1]!.onclick = send;
+    draw(parse(path, "?v=3&rail=evidence"), data);
+    expect(draft).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
   });
   it("waits for Add Task's own page to render and only opens the form", () => {
     draw();

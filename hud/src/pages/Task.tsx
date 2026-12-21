@@ -1,11 +1,5 @@
-// A Task: a note of something owed on a Feature (a defect, a rule, an error, a part left over, a correction of
-// his). Its text, the Features it holds, the pass that made it, whether it is open, finished or dropped, and
-// how it closed. No agent is started for a Task: the Feature's agent takes it up on its next pass.
-// Two tabs: the Task itself (what is owed), and the runs that worked it. The Tasks beside it are the Feature's
-// Tasks tab.
-// See it on DEV is under Record actions.
-// The frame provides the navigation tabs.
-
+import { RecordMenu, useRecordRail } from "../frame/RecordRail";
+import { DetailRow as Row } from "../frame/DetailRow";
 import { Sources } from "../parts/Sources";
 import { read } from "../api";
 import type { PlaceAt, TaskPage } from "../api";
@@ -46,9 +40,22 @@ function View(props: PageProps<At>) {
   const product = frame.banner?.product ?? null;
   const label = frame.banner?.pace.label ?? "loop";
   const state = taskState(thing);
+  const { rail, panel } = useRecordRail(props);
+  if (panel) return panel;
+  if (rail && tab === "task") {
+    const linked = page.features.length ? page.features : thing.linked ? [thing.linked] : [];
+    return <RecordMenu {...props} status={oneLine(page, label, frame.zone)}>
+      {(thing.text || thing.result) && <div class="detailContext">
+        {thing.text && <p>{thing.text}</p>}{thing.result && <p>{workNote(thing.result)}</p>}
+      </div>}
+      {linked.length > 0 && <div class="detailGroup">
+        {linked.map(item => <Row key={item.id} label={item.name} value={item.id} href={item.href} />)}
+      </div>}
+    </RecordMenu>;
+  }
   return (
     <>
-      <Head
+      {!rail && <Head
         kind={
           <span class="in-of" title={thing.open && page.features.length > 0 ? "It holds \u201cdone\u201d on " + page.features.map((feature) => feature.id).join(", ") + ", until it is finished or dropped with a reason." : undefined}>
             Task &middot;{" "}
@@ -67,7 +74,7 @@ function View(props: PageProps<At>) {
         id={thing.id} name={thing.name} one={oneLine(page, label, frame.zone)}
       >
         <Sources {...props} />
-      </Head>
+      </Head>}
       {tab === "task" && (
         <Section page="task" name="owed" title="What is owed" fact={state}>
           {thing.text !== null && <p class="q1 asked">{thing.text}</p>}

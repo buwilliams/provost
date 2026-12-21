@@ -1,11 +1,13 @@
 import { oneLine } from "./question";
 import { Collection } from "./Collection";
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
 import { withSession } from "../router";
 // A run in a row: what it is, what it works on, where it stands in plain words, what it has cost,
 // and the latest update. The only figure worked out here is the minutes since a time the kernel gave.
 // A command in flight, a note and a role are an agent's words: they are drawn as text.
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { change, read } from "../api";
 import type { Halted, Ms, RunHow, RunRow, Runs, TurnState, WaitingFor } from "../api";
 import { money, stampOf, timeOf, workNote } from "../format";
@@ -180,6 +182,12 @@ function featureKeys(row: RunRow) {
     .join(", ");
 }
 
+function runLabel(row: RunRow) {
+  if (row.kind === "study") return "Studies " + row.product.name;
+  if (row.kind === "formalize") return "Formalizes " + row.product.name;
+  return row.task?.name ?? row.at?.name ?? (row.kind === "coordinating" ? "Coordination" : kindWords(row));
+}
+
 /** A table of runs, as they were given. Each row goes to the run's page. `named` adds the Product's name (a list over every Product). */
 export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: () => void; named?: boolean }) {
   return (
@@ -189,6 +197,8 @@ export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: 
         initial={-1}
         rows={props.rows}
         href={(r) => r.href}
+        railRow={row => <DetailRow href={row.href} label={runLabel(row)} attention={loud(row)}
+          note={[row.id, props.named && row.product.name, stateLabel(row)].filter(Boolean).join(" · ")} />}
         columns={[
           { title: "Key", preview: "note", value: (r) => r.id },
           { title: "Run", preview: "title", value: (r) => r.task?.name ?? r.at?.name ?? kindWords(r) },
@@ -275,6 +285,7 @@ export function RunsCard(
   ),
 ) {
   const thing = props.thing ?? null;
+  const rail = useContext(InDetailsRail);
   const session = props.thing === undefined ? props.session : undefined;
   // The Product preview contains unrelated work. Never show it, even
   // for one paint while a conversation's history is being fetched.
@@ -300,7 +311,7 @@ export function RunsCard(
   }
 
   // The whole list belongs to the page's read: when the page was read again, so is the list.
-  const whole = thing !== null || !!session || open;
+  const whole = thing !== null || !!session || open || rail;
   useEffect(() => {
     if (whole) void readAll(null, []);
   }, [whole, thing, session, props.product, props.line, props.thing === undefined ? props.rows : props.stamp]);
@@ -321,7 +332,7 @@ export function RunsCard(
         <div class="h2r">
           <h2>Runs</h2>
           <span>{thing !== null ? "of " + thing + ", newest first" : open ? "all of them, newest first" : countWords(given ?? [])}</span>
-          {thing === null && <span class="r">{allRuns}</span>}
+          {thing === null && !rail && <span class="r">{allRuns}</span>}
         </div>
       )}
       {reading ? (
@@ -330,6 +341,9 @@ export function RunsCard(
         failure === null && <p class="fine">{session ? "No Runs in this conversation yet." : thing !== null ? "Nothing has run for " + thing + " yet." : "Nothing has run for this Product yet."}</p>
       ) : session ? (
         <Collection name="Runs" rows={rows} initial={-1} href={r => withSession(r.href, session)}
+          railRow={row => <DetailRow href={withSession(row.href, session)}
+            label={oneLine(row.prompt?.trim() || runLabel(row), 120)}
+            note={row.id + " · " + stateLabel(row)} attention={loud(row)} />}
           columns={[
             { title: "Run", preview: "note", value: r => r.id },
             { title: "Message", preview: "title", value: r => r.prompt ?? r.at?.name ?? kindWords(r) },
@@ -349,7 +363,7 @@ export function RunsCard(
           </button>
         </p>
       )}
-      {props.bare === true && !session && thing === null && (hasOlder || !open) && <p class="more all">{allRuns}</p>}
+      {!rail && props.bare === true && !session && thing === null && (hasOlder || !open) && <p class="more all">{allRuns}</p>}
       {failure !== null && (
         <p class="err" role="alert">
           {failure}

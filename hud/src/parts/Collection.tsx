@@ -1,6 +1,8 @@
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { useContext, useId, useLayoutEffect, useState } from "preact/hooks";
 import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
+import "./record-lists.css";
 
 const size = 25;
 const compare = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
@@ -16,6 +18,7 @@ export interface Column<T> {
   title: string;
   /** A record list in the rail leads with a title and a short line of context. */
   preview?: "title" | "note";
+  sortNote?: (item: T) => string;
   control?: ComponentChildren;
   value: (item: T) => string | number;
   display?: (item: T) => ComponentChildren;
@@ -40,6 +43,8 @@ export function Collection<T>({
   initialKey,
   name,
   renderRow,
+  railRow,
+  controls,
   tableClass,
   state,
   empty,
@@ -56,6 +61,9 @@ export function Collection<T>({
   newest?: boolean;
   initial?: number;
   renderRow?: (row: T) => ComponentChildren;
+  /** A custom rail row replaces the table row, including its actions. */
+  railRow?: (row: T) => ComponentChildren;
+  controls?: ComponentChildren;
   tableClass?: string;
   state?: CollectionState;
   empty?: string;
@@ -63,7 +71,7 @@ export function Collection<T>({
   const id = useId();
   const rail = useContext(InDetailsRail);
   const columns = fields.filter(col => !col.filterOnly);
-  const title = rail && columns.find(col => col.preview === "title");
+  const title = columns.find(col => col.preview === "title");
   const [filters, setFilters] = useState<Record<number, string>>(() => state?.filters ?? Object.fromEntries(fields.map((col, index) => [index, col.initialFilter ?? ""])));
   const [sort, setSort] = useState(state?.sort ?? { index: initial, reverse: newest });
   const column = columns[sort.index];
@@ -178,38 +186,26 @@ export function Collection<T>({
     </div>
   );
 
-  const note = columns.filter(col => col.preview === "note");
-  function entry(row: T, label: Column<T>) {
-    const text = (col: Column<T>) => col.display?.(row) ?? col.value(row);
-    const key = rowKey(row);
-    return <li key={key} class="detailItem">
-      <div class="detailItemHead">
-        {label.standalone ? text(label) : <a href={href(row)}>{text(label)}</a>}
-        {note.length > 0 && <small>{note.map((col, i) => <span key={i}>{text(col)}</span>)}</small>}
-      </div>
-      <details open={initialKey === key || undefined}>
-        <summary aria-label={"Details for " + (label.sortValue ?? label.value)(row)} />
-        {renderRow
-          ? <table class={tableClass}><tbody>{renderRow(row)}</tbody></table>
-          : <dl>
-              {columns.map((col, i) => !col.preview || col.action ? <div key={i}>
-                <dt>{col.title}</dt>
-                <dd>{col.preview ? null : text(col)}{col.action?.(row)}</dd>
-              </div> : null)}
-            </dl>}
-      </details>
-    </li>;
-  }
   const end = <>
     {!values.length && <p role="status">{!rows.length && empty ? empty : "No matching records."}</p>}
     {pager}
   </>;
-  if (title) {
+  if (rail && (title || railRow)) {
     const filtered = Object.values(filters).filter(Boolean).length;
+    const notes = columns.filter(col => col.preview === "note");
+    function entry(row: T) {
+      if (railRow) return railRow(row);
+      if (!title) return null;
+      const text = (col: Column<T>) => col.display?.(row) ?? col.value(row);
+      const note = [...notes.map(text), column?.sortNote?.(row)].filter(value => value != null && value !== "");
+      return <DetailRow href={href(row)} label={text(title)}
+        note={note.length ? note.map((value, i) => <Fragment key={i}>{i > 0 && " · "}{value}</Fragment>) : undefined} />;
+    }
     return (
       <div class="collection">
-        {rows.length > 0 && <details class="detailFilters">
+        {(rows.length > 1 || !!controls || filtered > 0) && <details class="detailFilters">
           <summary>Filter and sort{filtered > 0 && " · " + values.length + " of " + rows.length}</summary>
+          {controls && <div class="detailFilterControls">{controls}</div>}
           {finders}
           <div class="detailSort">
             <label>Sort by <select value={sort.index} onChange={e => {
@@ -223,16 +219,19 @@ export function Collection<T>({
               setSort({ ...sort, reverse: !sort.reverse });
               reset();
             }}>{sort.reverse ? "Descending ↓" : "Ascending ↑"}</button>}
-            {columns.map(col => col.control)}
+            {column?.control}
           </div>
         </details>}
-        <ul class={tableClass ? "detailItems " + tableClass : "detailItems"} aria-label={name}>{visible.map(row => entry(row, title))}</ul>
+        <div class={"detailItems detailGroup" + (tableClass ? " " + tableClass : "")} role="group" aria-label={name}>
+          {visible.map(row => <Fragment key={rowKey(row)}>{entry(row)}</Fragment>)}
+        </div>
         {end}
       </div>
     );
   }
   return (
     <div class="collection">
+      {controls}
       {finders}
       <div class="tablebox">
         <table class={tableClass} aria-label={name}>

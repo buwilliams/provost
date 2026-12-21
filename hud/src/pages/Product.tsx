@@ -5,7 +5,9 @@ import { Overview } from "./Overview";
 import { DeliveryDetail, deliveryTabs, isDelivery } from "./Delivery";
 import { DeliverySettings } from "./DeliverySettings";
 import { useContext, useEffect } from "preact/hooks";
-import { DetailMenu } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
+import { railHref, railView } from "../frame/detailLinks";
+import { DetailMenu, InDetailsRail } from "../frame/detailContext";
 import { ConversationFilter } from "../frame/SessionDock";
 import { withLine, productTab, pageUnder, runsSession } from "../router";
 import { ApiError, read } from "../api";
@@ -20,7 +22,7 @@ import { DeployTab, Machines } from "../parts/deploy";
 import { tabOf } from "../parts/head";
 import { VariationsTag } from "../parts/lines";
 import { DeleteProduct } from "../parts/Delete";
-import { useNew } from "../parts/NewThing";
+import { NewAction, useNew } from "../parts/NewThing";
 import { compareOf, ofWords } from "../parts/rows";
 import { RunsCard } from "../parts/runs";
 import { Section } from "../parts/Section";
@@ -56,14 +58,15 @@ interface Making {
 }
 
 function Outcomes({ rows, making }: { rows: OutcomeRow[]; making: Making }) {
+  const rail = useContext(InDetailsRail);
   const add = useNew({ ...making, kind: "outcome" });
   return (
     <>
       <div class="overviewHead">
         <h1>Outcomes</h1>
-        {add.button}
+        {!rail && add.button}
       </div>
-      {add.form}
+      {!rail && add.form}
       <Collection
         name="Outcomes"
         rows={rows}
@@ -80,16 +83,18 @@ function Outcomes({ rows, making }: { rows: OutcomeRow[]; making: Making }) {
           },
         ]}
       />
+      {rail && <NewAction {...add} />}
     </>
   );
 }
 function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making: Making; base: string; estimate: string | null }) {
+  const rail = useContext(InDetailsRail);
   const add = useNew({ ...making, kind: "release" });
   return (
     <>
       <div class="overviewHead">
         <h1>Releases</h1>
-        <div class="tools">
+        {!rail && <div class="tools">
           <a class="btn sm" href={productTab(base, "deploy")}>
             Environments
           </a>
@@ -97,9 +102,9 @@ function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making
             Budget and dates
           </a>
           {add.button}
-        </div>
+        </div>}
       </div>
-      {add.form}
+      {!rail && add.form}
       <Collection
         name="Releases"
         rows={rows}
@@ -114,6 +119,13 @@ function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making
           { title: "State", preview: "note", value: (r) => r.state + (reached(r) ? " · budget reached" : "") },
         ]}
       />
+      {rail && <>
+        <div class="detailGroup">
+          <DetailRow href={productTab(base, "deploy")} label="Environments" />
+          <DetailRow href={productTab(pageUnder(base, "configure"), "budget")} label="Budget and dates" />
+        </div>
+        <NewAction {...add} />
+      </>}
     </>
   );
 }
@@ -147,19 +159,50 @@ function View(props: PageProps<At>) {
     features: tab === "tasks" ? [...page.outcomes, ...page.releases.filter(r => r.state !== "dropped"), ...page.features.filter(f => f.status !== "dropped")].map(({ id, name }) => ({ id, name })) : undefined,
   });
   const menu = useContext(DetailMenu);
+  const rail = useContext(InDetailsRail);
+  const view = rail && railView(props.route);
   if (tab === "product" && menu) return menu;
   // Show planning progress until the interpretation is ready to confirm in Needs you.
   const bringing = page.bring !== null && (page.bring.state === "studying" || page.bring.state === "formalizing" || page.bring.state === "could_not") ? page.bring : null;
   const noRemote = page.bring !== null ? page.bring.one_machine : frame.banner?.record.state === "no_remote";
+  const mayDelete = !making.locked && props.route.line === null && frame.in_view?.main !== false;
+  const remote = noRemote && <Section page={PAGE} name="remote" id={REMOTE} title="Remote" fact="none attached">
+    <OneMachine href={needs?.remote ?? remoteHref(page.bring)} product={page.thing.id} again={props.again} />
+  </Section>;
+  const deletion = mayDelete && <Section page={PAGE} name="delete" title="Delete this Product" fact="Cannot be undone">
+    <DeleteProduct product={page.thing.id} name={page.thing.name} remote={page.thing.remote !== null} running={frame.banner?.product.running ?? 0} />
+  </Section>;
+  const work = <Section page={PAGE} name="work" id={WORK} title="Current work" fact={workFact(page.work)} loud={workLoud(page.work)}>
+    <WorkStrip productHref={base} work={page.work} zone={frame.zone} />
+  </Section>;
+  if (view === "work") return work;
+  if (view === "remote") return remote || <p class="fine">A remote is attached.</p>;
+  if (view === "deletion") return deletion || <p class="fine">Deletion is unavailable on this line.</p>;
+  if (rail && tab === "settings") return <nav aria-label="Settings">
+    <h1>Settings</h1>
+    <div class="detailGroup">
+      <DetailRow label="Product record" href={pageUnder(base, "history") + "#record"} />
+      <DetailRow label="Standing instructions" href={config("stands")} />
+      <DetailRow label="Documents" href={config("documents")} />
+      <DetailRow label="Budget and dates" href={config("budget")} />
+      <DetailRow label="Delivery" href={productTab(base, "delivery")} />
+      {noRemote && <DetailRow label="Remote" note="None attached" href={railHref(base, "remote")} />}
+    </div>
+    <div class="detailGroup">
+      <DetailRow label="Agent profiles" href={config("agent")} />
+      <DetailRow label="Cost and limits" href={productTab(pageUnder(base, "cost"), "comes")} />
+    </div>
+    {mayDelete && <div class="detailGroup"><DetailRow label="Delete Product…" href={railHref(base, "deletion")} /></div>}
+  </nav>;
   return (
     <>
       {isDelivery(tab) && <DeliveryDetail key={page.thing.id + tab} tab={tab} base={base} page={page} frame={frame} line={lineOf(props.route)} again={props.again} address={props.route.address} />}
-      {tab === "delivery" && <DeliverySettings key={page.thing.id} page={page} base={base} again={props.again} locked={making.locked} />}
+      {tab === "delivery" && <DeliverySettings key={page.thing.id} address={props.route.address} page={page} base={base} again={props.again} locked={making.locked} />}
       {tab === "sources" && <Sources {...props} />}
       {tab === "product" && (
         <>
           <Overview again={props.again} page={page} frame={frame} line={lineOf(props.route)} measures={props.data.measures} />
-          {bringing !== null && (!page.control?.paused || page.work.hold_from_start || bringing.state === "could_not") && (
+          {!rail && bringing !== null && (!page.control?.paused || page.work.hold_from_start || bringing.state === "could_not") && (
             <Section page={PAGE} name="bringing" title={bringing.from === "spec" ? "Product setup" : "Bringing it in"} fact={bringing.halted ? "Paused" : bringWords(bringing.state)} loud={bringing.state === "could_not"}>
               <p class="bringing">
                 {bringing.halted ? "Setup is paused" : bringWords(bringing.state)}.{" "}
@@ -175,7 +218,7 @@ function View(props: PageProps<At>) {
         <>
         <div class="overviewHead">
           <h1>Product vision</h1>
-          <div class="tools"><a class="btn sm" href={base}>Back to Overview</a></div>
+          {!rail && <div class="tools"><a class="btn sm" href={base}>Back to Overview</a></div>}
         </div>
         <DocSection
           page={PAGE}
@@ -208,16 +251,8 @@ function View(props: PageProps<At>) {
               <a href={productTab(pageUnder(base, "cost"), "comes")}>Cost and limits</a>
             </div>
           </div>
-          {noRemote && (
-            <Section page={PAGE} name="remote" id={REMOTE} title="Remote" fact="none attached">
-              <OneMachine href={needs?.remote ?? remoteHref(page.bring)} product={page.thing.id} again={props.again} />
-            </Section>
-          )}
-          {!making.locked && props.route.line === null && frame.in_view?.main !== false && (
-            <Section page={PAGE} name="delete" title="Delete this Product" fact="Cannot be undone">
-              <DeleteProduct product={page.thing.id} name={page.thing.name} remote={page.thing.remote !== null} running={frame.banner?.product.running ?? 0} />
-            </Section>
-          )}
+          {remote}
+          {deletion}
         </>
       )}
       {tab === "outcomes" && <Outcomes rows={page.outcomes} making={making} />}
@@ -226,12 +261,12 @@ function View(props: PageProps<At>) {
         <>
           <div class="overviewHead">
             <h1>{tab === "tasks" ? "Tasks" : "Features"}</h1>
-            <div class="tools">{tab === "features" ? add.button : task.button}</div>
+            {!rail && <div class="tools">{tab === "features" ? add.button : task.button}</div>}
           </div>
-          {tab === "tasks" && task.form}
+          {!rail && tab === "tasks" && task.form}
           {tab === "features" ? (
             <>
-              {add.form}
+              {!rail && add.form}
               {page.recovery && page.recovery.investigated > 0 && <p class="fine">
                 Recovered · {page.recovery.recovered} of {page.recovery.investigated} investigated Features
                 {page.recovery.rate != null && " (" + Math.round(page.recovery.rate * 100) + "%)"}
@@ -255,50 +290,46 @@ function View(props: PageProps<At>) {
           ) : (
             props.data.needs && <Assignments data={props.data.needs} />
           )}
+          {rail && <NewAction {...(tab === "features" ? add : task)} />}
         </>
       )}
       {tab === "runs" && (
         <>
           <div class="overviewHead">
             <h1>Runs</h1>
-            {!session && <div class="tools">
+            {!session && !rail && <div class="tools">
               {needs?.thrashing && <a class="btn sm" href={needs.thrashing}>Repeated work</a>}
               <a class="btn sm" href={pageUnder(base, "leaving")}>Work details</a>
             </div>}
           </div>
           {session && <ConversationFilter clear={productTab(base, "runs")} />}
           <RunsCard key={session} bare session={session} product={page.thing.id} line={lineOf(props.route) ?? frame.line} rows={page.runs} now={frame.now_ms} zone={frame.zone} again={props.again} />
-          {!session && <Section
-            page={PAGE}
-            name="work"
-            id={WORK}
-            title="Current work"
-            fact={workFact(page.work)}
-            loud={workLoud(page.work)}
-          >
-            <WorkStrip productHref={base} work={page.work} zone={frame.zone} />
-          </Section>}
+          {!session && (rail ? <div class="detailGroup">
+            <DetailRow label="Current work" href={railHref(base, "work")} note={workFact(page.work)} />
+            {needs?.thrashing && <DetailRow label="Repeated work" href={needs.thrashing} />}
+            <DetailRow label="Work details" href={pageUnder(base, "leaving")} />
+          </div> : work)}
         </>
       )}
       {(tab === "velocity" || tab === "pace" || tab === "estimate") && props.data.measures !== undefined && (
         <>
           <div class="overviewHead">
-            <h1>Measures</h1>
-            <div class="tools">
+            <h1>{rail ? tab[0]!.toUpperCase() + tab.slice(1) : "Measures"}</h1>
+            {!rail && <div class="tools">
               <a class="btn sm" href={base}>Back to Overview</a>
               {["velocity", "pace", "estimate"].map(key => (
                 <a key={key} class="btn sm" href={productTab(base, key)} aria-current={key === tab ? "page" : undefined}>{key[0]!.toUpperCase() + key.slice(1)}</a>
               ))}
-            </div>
+            </div>}
           </div>
-          <MeasureTab data={props.data.measures} tab={tab} />
+          <MeasureTab route={props.route} data={props.data.measures} tab={tab} />
         </>
       )}
       {tab === "needs" && props.data.needs !== undefined && <NeedsTab data={props.data.needs} route={props.route} again={props.again} />}
       {tab === "deploy" && (
         <div class="overviewHead">
-          <h1>Deployment</h1>
-          <div class="tools"><a class="btn sm" href={productTab(base, "releases")}>Back to Releases</a></div>
+          <h1>{rail ? "Environments" : "Deployment"}</h1>
+          {!rail && <div class="tools"><a class="btn sm" href={productTab(base, "releases")}>Back to Releases</a></div>}
         </div>
       )}
       {tab === "deploy" &&

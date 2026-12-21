@@ -1,10 +1,13 @@
 // The kernel supplies one comparison column per line. Each becomes a row in the
 // shared collection, with the figures and actions available at this level.
 import { lineHref, variationName } from "../frame/crumbs";
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
+import { oneLine } from "../parts/question";
 import { Collection } from "../parts/Collection";
 import type { Column } from "../parts/Collection";
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useContext, useState } from "preact/hooks";
 import { change, read } from "../api";
 import type { BringBackVariation, BroughtBackVariation, Compare, CompareColumn, Compared, DeleteVariation, DeletedVariation, LineRow } from "../api";
 import { Tilde } from "../frame/Banner";
@@ -87,10 +90,18 @@ function figureCell(column: CompareColumn, row: number): ComponentChildren {
 
 /** What differs from the base line: commits of its own, the documents named, the things linked. */
 function Differs(props: { column: CompareColumn }) {
+  const rail = useContext(InDetailsRail);
   const differs = props.column.differs;
   if (differs === null) return DASH;
   const commits = differs.commits === null ? "Commits of its own: not known yet" : differs.commits === 0 ? null : differs.commits === 1 ? "1 commit of its own" : differs.commits + " commits of its own";
   if (commits === null && differs.documents.length === 0 && differs.things.length === 0) return <span class="none">Nothing yet.</span>;
+  if (rail) return <>
+    {commits && <p>{commits}</p>}
+    {differs.documents.map(path => <p key={path}>{path}</p>)}
+    {differs.things.length > 0 && <div class="detailGroup">
+      {differs.things.map(thing => <DetailRow key={thing.href} href={thing.href} label={thing.name} note={thing.id} />)}
+    </div>}
+  </>;
   return (
     <ul class="dif">
       {commits !== null && <li>{commits}</li>}
@@ -233,11 +244,47 @@ function Actions(props: { column: CompareColumn; acts: LineActs }) {
 
 type At = Compared;
 
+function VariationDetail({ column, scope, acts, base }: {
+  column: CompareColumn; scope: string | null; acts: LineActs; base: boolean;
+}) {
+  const { line, standing } = column;
+  const intent = column.tries ?? line.words;
+  const canAct = !acts.locked && !(scope && base) && (column.can_choose || column.can_undo || column.can_bring_back || column.can_delete);
+  return <article class="variations variationDetail">
+    <h1>{variationName(line, scope)}</h1>
+    <div class="fine">{line.chosen ? <ChosenState line={line} acts={acts} /> : status(column)}
+      {line.in_view && " · in view"}
+      {line.main && line.letter && " · was variation " + line.letter}</div>
+    {lineActivity(line, acts.zone).map(message => <p key={message} class="fine">{message}</p>)}
+    {intent && <p>{triesWords(intent)}</p>}
+    <div class="detailGroup">
+      <DetailRow label={"Open " + (scope ?? acts.product.name)} note="View this line" href={lineHref(line, scope)} />
+    </div>
+    <dl class="figures">
+      {FIGURE_ROWS[standing.level].map((label, i) => <div key={label}>
+        <dt>{label}</dt>
+        <dd>{figureCell(column, i)}</dd>
+      </div>)}
+    </dl>
+    {column.differs && <><h2>What differs</h2><Differs column={column} /></>}
+    <h2>DEV</h2>
+    <DevSlot line={line} acts={acts} />
+    {canAct && <div class="detailActions">
+      {column.can_choose && <p class="fine">{choosingWords(standing.level)}</p>}
+      <Actions column={column} acts={acts} />
+    </div>}
+  </article>;
+}
+
 function View(props: PageProps<At>) {
   const { frame, compare } = props.data;
-  const [said, setSaid] = useState<Said | null>(null);
+  const rail = useContext(InDetailsRail);
+  const [path, search] = props.route.address.split("?");
+  const selected = rail ? props.route.put?.toString() ?? new URLSearchParams(search).get("variation") : null;
+  const [receipt, setReceipt] = useState<{ selection: string | null; message: Said | null }>();
+  const said = receipt?.selection === selected ? receipt.message : null;
   const [adding, setAdding] = useState(false);
-  const acts = actsOf(frame, props.route.put, setSaid, props.again);
+  const acts = actsOf(frame, props.route.put, message => setReceipt({ selection: selected, message }), props.again);
   const product = frame.banner?.product ?? null;
   if (acts === null || product === null) return null;
 
@@ -251,6 +298,23 @@ function View(props: PageProps<At>) {
   const start = scope ? base : columns.find(row => row.line.state === "live" && row.line.in_view)?.line ?? base;
   const href = ({ line }: CompareColumn) => lineHref(line, scope);
   const nameOf = ({ line }: CompareColumn) => variationName(line, scope);
+  if (selected !== null) {
+    const column = columns.find(row => String(row.line.n) === selected);
+    if (acts.put !== null) return <article class="variations variationDetail">
+      <PutNotHere lines={columns.map(row => row.line)} put={acts.put} />
+      {column && <DevSlot line={column.line} acts={acts} />}
+    </article>;
+    return <>
+      <SaidLine said={said} acts={acts} />
+      {column ? <VariationDetail key={selected} column={column} scope={scope} acts={acts} base={column.line.n === base?.n} />
+        : said?.act !== "deleted" && <p role="status">This variation is no longer available.</p>}
+    </>;
+  }
+  function variationHref(n: number) {
+    const params = new URLSearchParams(search);
+    params.set("variation", String(n));
+    return path + "?" + params;
+  }
   const fields: Column<CompareColumn>[] = [
     {
       title: "Variation", preview: "title", filter: "search", filterLabel: "variations", standalone: true,
@@ -294,27 +358,36 @@ function View(props: PageProps<At>) {
     },
   ];
 
+  const add = !acts.locked && <button class="btn sm newvar" type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+    + New variation
+  </button>;
+  const form = adding && !acts.locked && <NewVariation product={product.id} productName={product.name} of={scope}
+    called={name} base={start} banner={frame.banner} close={() => setAdding(false)} />;
   return (
     <>
       <div class="overviewHead">
         <h1>Variations</h1>
-        {!acts.locked && <div class="tools">
-          <button class="btn sm newvar" type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            + New variation
-          </button>
-        </div>}
+        {!rail && add && <div class="tools">{add}</div>}
       </div>
       {scope && <p class="variationScope">{scope} · {of.name}</p>}
-      {adding && !acts.locked && <NewVariation product={product.id} productName={product.name} of={scope} called={name} base={start} banner={frame.banner} close={() => setAdding(false)} />}
-      <SaidLine said={said} acts={acts} />
+      {!rail && form}
+      {!rail && <SaidLine said={said} acts={acts} />}
       <PutNotHere lines={columns.map(row => row.line)} put={acts.put} />
       {columns.length < 2 && <p class="fine what">{name} has one line, and no variation yet.</p>}
       <Collection
         name="Variations" tableClass="variations" rows={columns} columns={fields}
         href={href} rowKey={row => String(row.line.n)} initialKey={String(acts.put ?? frame.line)}
+        railRow={row => <DetailRow href={variationHref(row.line.n)} label={nameOf(row)}
+          note={[status(row), row.line.in_view && "in view", oneLine(row.tries ?? row.line.words ?? "", 82)].filter(Boolean).join(" · ")} />}
       />
-      {columns.some(row => row.can_choose) && !acts.locked && <p class="fine what">{choosingWords(compare.level)}</p>}
-      {compare.below.length > 0 && (
+      {!rail && columns.some(row => row.can_choose) && !acts.locked && <p class="fine what">{choosingWords(compare.level)}</p>}
+      {compare.below.length > 0 && (rail ? <>
+        <h2>{scope ? "Feature variations" : "Outcome and Feature variations"}</h2>
+        <div class="detailGroup">
+          {compare.below.map(low => <DetailRow key={low.href} label={low.thing.name} href={low.href}
+            note={low.thing.id + " · " + low.variations + (low.variations === 1 ? " variation" : " variations") + " · " + low.on_dev + " on DEV"} />)}
+        </div>
+      </> : (
         <Section page={PAGE} name="below" title={scope ? "Feature variations" : "Outcome and Feature variations"} fact={String(compare.below.length)}>
           <div class="below">
             {compare.below.map(low => (
@@ -325,7 +398,8 @@ function View(props: PageProps<At>) {
           </div>
           <p class="fine">If you set this line aside, Provost keeps these variations with it and takes them off DEV.</p>
         </Section>
-      )}
+      ))}
+      {rail && add && <div class="detailActions">{form || add}</div>}
     </>
   );
 }

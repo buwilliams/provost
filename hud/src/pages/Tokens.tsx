@@ -2,16 +2,19 @@
 // A runner's token belongs to a machine and no Product: it is shown as that kind, with a link to Machines, where it is made.
 // A token's secret is shown once, in the answer to making it, and is never kept by this page.
 
-import { useState } from "preact/hooks";
+import { useContext, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { PlaceAt, TokenMade, TokenRow, Tokens, TokenStruck } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
+import { InDetailsRail } from "../frame/detailContext";
+import { DetailRow } from "../frame/DetailRow";
 import { stampOf } from "../format";
 import { Section } from "../parts/Section";
 import "./figures.css";
 import "./sections-c.css";
 import { Collection } from "../parts/Collection";
 import "./detailPages.css";
+import "./installation.css";
 
 const PAGE = "tokens";
 
@@ -172,7 +175,10 @@ function Make(props: { products: { id: string; name: string }[]; lines: LineChoi
 }
 
 function View(props: PageProps<TokensRead>) {
+  const rail = useContext(InDetailsRail);
   const { tokens, glance, lines } = props.data;
+  const id = new URLSearchParams(props.route.address.split("?")[1]).get("token");
+  const selected = rail ? tokens.find(row => row.id === id) : undefined;
   const links = props.data.setup_links ?? [];
   const zone = glance.frame.zone;
   const products = glance.page.products.map((p) => ({ id: p.id, name: p.name }));
@@ -200,59 +206,105 @@ function View(props: PageProps<TokensRead>) {
 
   const live = tokens.filter((t) => t.struck_ms === null).length;
   const usedLinks = links.filter((link) => link.used_ms !== null).length;
+  function strikeButton(row: TokenRow) {
+    return row.struck_ms === null && (
+      <button class="btn sm strike" type="button" disabled={busy !== null} onClick={() => void strike(row)}>
+        Strike
+      </button>
+    );
+  }
+  const href = (row: TokenRow) => "/tokens?token=" + encodeURIComponent(row.id);
+  const make = <button class="btn sm make" type="button" aria-expanded={making} disabled={secret} title={secret ? "Hide the current secret first." : undefined} onClick={() => setMaking(!making)}>
+    {making ? "Close" : "+ Make a token"}
+  </button>;
+  const form = making && <Make products={products} lines={lines ?? []} again={props.again} secret={setSecret} done={() => setMaking(false)} />;
+  const list = tokens.length === 0 ? (
+    <p class="fine">No token has been made.</p>
+  ) : (
+    <Collection
+      name="Tokens"
+      tableClass="toks num"
+      rows={tokens}
+      initial={-1}
+      href={href}
+      railRow={row => <DetailRow href={href(row)} label={row.name} value={row.struck_ms !== null ? "Struck" : "Live"}
+        note={row.kind === "runner" ? "Runner" : nameOf(row.product) + " · Line " + row.line} />}
+      columns={[
+        { title: "Name", value: row => row.name },
+        { title: "Product", value: row => row.kind === "runner" ? "Runner" : nameOf(row.product) },
+        { title: "Line", value: row => row.kind === "runner" ? "" : row.line },
+        { title: "Made", value: row => row.made_ms },
+        { title: "Last used", value: row => row.last_used_ms ?? 0 },
+        { title: "Struck", value: row => row.struck_ms ?? 0 },
+      ]}
+      renderRow={(row) => (
+        <tr key={row.id} class={row.struck_ms !== null ? "gone" : undefined}>
+          <td class="nm" data-name="Name">{row.name}</td>
+          <td data-name="Product">{row.kind === "runner" ? <a href="/machines">a machine's runner</a> : nameOf(row.product)}</td>
+          <td class="n" data-name="Line">{row.kind === "runner" ? "" : row.line}</td>
+          <td class="q" data-name="Made">{stampOf(row.made_ms, zone)}</td>
+          <td class="q" data-name="Last used">{row.last_used_ms !== null ? stampOf(row.last_used_ms, zone) : "never"}</td>
+          <td class="q" data-name="Struck">
+            <span class="tokenState">
+              {row.struck_ms !== null ? stampOf(row.struck_ms, zone) : "live "}
+              {strikeButton(row)}
+            </span>
+          </td>
+        </tr>
+      )}
+    />
+  );
+  const setup = links.length > 0 && (
+    <Section page={PAGE} name="setup-links" title="Setup links made since you set a password" fact={usedLinks > 0 ? links.length + " \u00b7 " + usedLinks + " used" : String(links.length)} loud={usedLinks > 0}>
+    <div class="card setuplinks">
+      <p class="fine first what">Made on the kernel's own machine with "provost setup"; using one replaces your password and ends every session.</p>
+      <ul>
+        {links.map((link, i) => (
+          <li key={i} class={link.used_ms !== null ? "loud" : undefined}>
+            Made {stampOf(link.made_ms, zone)}:{" "}
+            {link.used_ms !== null ? "used " + stampOf(link.used_ms, zone) + "; the password was replaced then." : link.good_until_ms !== null ? "not used; good until " + stampOf(link.good_until_ms, zone) + "." : "not used; no longer good."}
+          </li>
+        ))}
+      </ul>
+    </div>
+    </Section>
+  );
+
+  if (rail) return <>
+    <h1>{selected?.name ?? "Tokens"}</h1>
+    {form}
+    {refused && <p class="err" role="alert">{refused}</p>}
+    {selected ? <>
+      <dl class="installFacts">
+        <dt>Access</dt><dd>{selected.kind === "runner" ? "Machine runner" : nameOf(selected.product) + " · Line " + selected.line}</dd>
+        <dt>Made</dt><dd>{stampOf(selected.made_ms, zone)}</dd>
+        <dt>Last used</dt><dd>{selected.last_used_ms !== null ? stampOf(selected.last_used_ms, zone) : "Never"}</dd>
+        <dt>Status</dt><dd>{selected.struck_ms !== null ? "Struck " + stampOf(selected.struck_ms, zone) : "Live"}</dd>
+      </dl>
+      {selected.kind === "runner" && <div class="detailGroup"><DetailRow label="Machines" href="/machines" /></div>}
+      {selected.struck_ms === null && <div class="detailActions">{strikeButton(selected)}</div>}
+    </> : <>
+      <p class="fine">{live} live · Each agent token grants access to one Product line.</p>
+      {list}
+      {setup}
+      <div class="detailGroup"><DetailRow label="Machines" note="Create runner tokens" href="/machines" /></div>
+      <div class="detailActions">{make}</div>
+    </>}
+  </>;
   return (
     <>
       <div class="overviewHead">
         <h1>Tokens</h1>
         <div class="tools">
           <a class="btn sm" href="/machines">Machines</a>
-          <button class="btn sm make" type="button" aria-expanded={making} disabled={secret} title={secret ? "Hide the current secret first." : undefined} onClick={() => setMaking(!making)}>
-            {making ? "Close" : "+ Make a token"}
-          </button>
+          {make}
         </div>
       </div>
       <Section page={PAGE} name="tokens" title="Agent access" fact={tokens.length + " · " + live + " live"}>
       <div class="card toks">
         <p class="fine first what">Each agent token grants access to one Product line. Create runner tokens on Machines.</p>
-        {making && <Make products={products} lines={lines ?? []} again={props.again} secret={setSecret} done={() => setMaking(false)} />}
-        {tokens.length === 0 ? (
-          <p class="fine">No token has been made.</p>
-        ) : (
-          <Collection
-            name="Tokens"
-            tableClass="toks num"
-            rows={tokens}
-            initial={-1}
-            href={(row) => row.kind === "runner" ? "/machines" : "/tokens"}
-            columns={[
-              { title: "Name", value: row => row.name },
-              { title: "Product", value: row => row.kind === "runner" ? "Runner" : nameOf(row.product) },
-              { title: "Line", value: row => row.kind === "runner" ? "" : row.line },
-              { title: "Made", value: row => row.made_ms },
-              { title: "Last used", value: row => row.last_used_ms ?? 0 },
-              { title: "Struck", value: row => row.struck_ms ?? 0 },
-            ]}
-            renderRow={(row) => (
-              <tr key={row.id} class={row.struck_ms !== null ? "gone" : undefined}>
-                <td class="nm" data-name="Name">{row.name}</td>
-                <td data-name="Product">{row.kind === "runner" ? <a href="/machines">a machine's runner</a> : nameOf(row.product)}</td>
-                <td class="n" data-name="Line">{row.kind === "runner" ? "" : row.line}</td>
-                <td class="q" data-name="Made">{stampOf(row.made_ms, zone)}</td>
-                <td class="q" data-name="Last used">{row.last_used_ms !== null ? stampOf(row.last_used_ms, zone) : "never"}</td>
-                <td class="q" data-name="Struck">
-                  <span class="tokenState">
-                    {row.struck_ms !== null ? stampOf(row.struck_ms, zone) : "live "}
-                    {row.struck_ms === null && (
-                      <button class="btn sm strike" type="button" disabled={busy !== null} onClick={() => void strike(row)}>
-                        Strike
-                      </button>
-                    )}
-                  </span>
-                </td>
-              </tr>
-            )}
-          />
-        )}
+        {form}
+        {list}
         {refused !== null && (
           <p class="err" role="alert">
             {refused}
@@ -260,21 +312,7 @@ function View(props: PageProps<TokensRead>) {
         )}
       </div>
       </Section>
-      {links.length > 0 && (
-        <Section page={PAGE} name="setup-links" title="Setup links made since you set a password" fact={usedLinks > 0 ? links.length + " \u00b7 " + usedLinks + " used" : String(links.length)} loud={usedLinks > 0}>
-        <div class="card setuplinks">
-          <p class="fine first what">Made on the kernel's own machine with "provost setup"; using one replaces your password and ends every session.</p>
-          <ul>
-            {links.map((link, i) => (
-              <li key={i} class={link.used_ms !== null ? "loud" : undefined}>
-                Made {stampOf(link.made_ms, zone)}:{" "}
-                {link.used_ms !== null ? "used " + stampOf(link.used_ms, zone) + "; the password was replaced then." : link.good_until_ms !== null ? "not used; good until " + stampOf(link.good_until_ms, zone) + "." : "not used; no longer good."}
-              </li>
-            ))}
-          </ul>
-        </div>
-        </Section>
-      )}
+      {setup}
     </>
   );
 }

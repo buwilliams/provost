@@ -1,7 +1,11 @@
-import { useState } from "preact/hooks";
+import { InDetailsRail } from "../frame/detailContext";
+import { railHref } from "../frame/detailLinks";
+import { DetailRow } from "../frame/DetailRow";
+import { useContext, useState } from "preact/hooks";
 import { change, read } from "../api";
 import type { Halted, PlaceAt } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
+import { go } from "../router";
 
 type Portfolio = PlaceAt<"products">;
 
@@ -11,6 +15,7 @@ function count(n: number, noun: string) {
 
 /** Opening this page only reads the portfolio. The explicit confirmation is the sole global stop. */
 function View({ data }: PageProps<Portfolio>) {
+  const rail = useContext(InDetailsRail);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Halted | null>(null);
   const [error, setError] = useState("");
@@ -48,18 +53,18 @@ function View({ data }: PageProps<Portfolio>) {
         )}
         <p>Start each Product separately from Manage Product → Work controls. DEV stays up and may still incur costs.</p>
         {error && <p class="err" role="alert">Some work may have stopped. Check your Products before retrying. {error}</p>}
-        <div class="tools">
-          {result ? (
-            <a class="btn" href="/">Back to Products</a>
-          ) : (
-            <>
-              <a class="btn" href="/">Cancel</a>
-              <button class="btn stopAll" type="button" disabled={busy} onClick={() => void stop()}>
-                {busy ? "Stopping…" : "Stop all work"}
-              </button>
-            </>
-          )}
-        </div>
+        {result ? (
+          rail ? <div class="detailGroup"><DetailRow href={railHref("/", "summaries")} label="Products" /></div>
+            : <div class="tools"><a class="btn" href="/">Back to Products</a></div>
+        ) : (
+          <div class={rail ? "detailActions" : "tools"}>
+            {rail ? <button class="btn" type="button" disabled={busy} onClick={() => go("/")}>Cancel</button>
+              : <a class="btn" href="/">Cancel</a>}
+            <button class="btn stopAll" type="button" disabled={busy} onClick={() => void stop()}>
+              {busy ? "Stopping…" : "Stop all work"}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

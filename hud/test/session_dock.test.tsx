@@ -179,6 +179,48 @@ describe("native agent sessions", () => {
     expect(calls.every(c=>c.method==="GET")).toBe(true);
   });
 
+  it("closes an inactive tab and the active sidebar row without stopping either session", async () => {
+    requests = [session, { ...session, id: "task", kind: "work", thing: "TSK-2", conversation_title: "Other work" }];
+    const calls = draw();
+    await loaded(calls);
+    await until("connected", () => listeners.length > 0);
+    const stream = listeners[0]!;
+    button('.wsTabs [aria-selected=false] + .wsClose').click();
+    await until("tab removed", () => app.querySelectorAll(".wsOpenRow").length === 1);
+    expect(stream.closed).toBe(false);
+    expect(current().address).toBe(feature);
+    button(".wsOpenRow .wsClose").click();
+    await until("detached", () => stream.closed && !app.querySelector(".wsTab,.wsOpenRow"));
+    await openMenu();
+    expect(choices()).toHaveLength(2);
+    expect(choices().every(row => row.textContent?.includes("detached"))).toBe(true);
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
+  it("uses the next session on the same record when Delete closes a selected tab", async () => {
+    requests = [session, { ...session, id: "second", conversation_title: "Second session" }];
+    const calls = draw();
+    await loaded(calls);
+    button(".wsTabs [aria-selected=true]").dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+    await until("next session", () => listeners.at(-1)?.url === "/session/second/stream");
+    expect(app.querySelectorAll(".wsOpenRow")).toHaveLength(1);
+    expect(current().address).toBe(feature);
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
+  it("shows compact velocity and creation after the last Product", async () => {
+    const calls = draw();
+    await loaded(calls);
+    await until("Products", () => !!app.querySelector("a.wsProducts"));
+    expect(button("a.wsProducts span:nth-child(2)").textContent).toBe("+0.12");
+    const create = button("a.wsProducts + .wsNewProduct");
+    expect(create.textContent).toBe("+ New Product");
+    create.click();
+    await until("new Product", () => location.hash === "#new");
+    expect(location.pathname).toBe("/");
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
   it("keeps a single terminal during full-screen browsing, rail toggles and theme changes", async () => {
     requests = [session];
     const calls = draw();
@@ -646,7 +688,7 @@ describe("unlinked Agent panel", () => {
     await openMenu();
     action("Requests").click();
     await until("Requests", () => !!app.querySelector("#talk:not(.folded) textarea"));
-    button(".wsTabs [role=tab]:nth-child(2)").click();
+    button(".wsTabs .wsTab:nth-child(2) [role=tab]").click();
     await until("picked", () => listeners.at(-1)?.url === "/session/plan/stream");
     expect(app.querySelector("#talk:not(.folded) textarea")).toBeTruthy();
     expect(current().address).toBe(feature);

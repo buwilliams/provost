@@ -1,6 +1,8 @@
 import { Tell } from "../parts/tell";
 import { LineTag, ownInView } from "../parts/lines";
-import { useState } from "preact/hooks";
+import { DetailRow } from "../frame/DetailRow";
+import { InDetailsRail } from "../frame/detailContext";
+import { useContext, useState } from "preact/hooks";
 import type { Frame, ProductPage, Measures } from "../api";
 import { Figures, Recent } from "../parts/Figures";
 import { Mark, markOf } from "../frame/Mark";
@@ -12,6 +14,7 @@ import { withLine, productTab } from "../router";
 import { needsCount, velocityFigure, minutes, estimateWords, standingWords } from "../format";
 
 export function Overview({ frame, page, measures, line, again }: { again: () => void; frame: Frame; page: ProductPage; measures?: Measures; line: number | null }) {
+  const rail = useContext(InDetailsRail);
   const [copied, setCopied] = useState("");
   const b = frame.banner;
   if (!b) return null;
@@ -56,6 +59,28 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
       setCopied(summary);
     }
   };
+  if (rail) return <nav aria-label="Product summary">
+    <h1>Product summary</h1>
+    {page.thing.text && <p class="purpose">{page.thing.text}</p>}
+    <div class="detailGroup">
+      {needs && <DetailRow label="Needs you" attention href={href("needs")} note={needs} />}
+      {totals.map(([title, n, total, verb, parts]) =>
+        <DetailRow key={title} label={title} value={n + " of " + total}
+          href={href(title.toLowerCase())} note={parts && verb + " · " + parts.join(" · ")} />)}
+      <DetailRow label="Tasks" note={tasksDone?.slice(1).join(" · ")} href={href("tasks")} />
+    </div>
+    <div class="detailGroup">
+      <DetailRow label="Velocity" value={velocityFigure(b.velocity.value, b.velocity.standing) ?? "—"} note={standingWords(b.velocity.standing)} href={href("velocity")} />
+      <DetailRow label="Pace" value={b.pace.last ? minutes(b.pace.last.minutes) : "—"} href={href("pace")} />
+      <DetailRow label="Estimate" note={b.estimate.date ?? estimateWords(b.estimate).words} href={href("estimate")} />
+    </div>
+    {page.delivery && <DeliveryStrip delivery={page.delivery} base={base} />}
+    <div class="detailActions">
+      <button class="btn sm" onClick={copy}>{copied === "Copied" ? "Copied" : "Copy summary"}</button>
+      <SeeOnDev product={page.thing.id} line={line} dev={frame.dev} view={frame.in_view} />
+    </div>
+    {copied && copied !== "Copied" && <textarea aria-label="Copy summary" readOnly value={copied} onFocus={(e) => e.currentTarget.select()} />}
+  </nav>;
   return (
     <div class="overview">
       <div class="overviewHead">
