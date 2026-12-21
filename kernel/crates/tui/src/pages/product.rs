@@ -263,7 +263,7 @@ impl Product {
     }
 
     /// The Product's own menu: what needs him, then the structure, then the rest.
-    fn menu(&self, cx: &Cx) -> Screen {
+    fn menu(&self, cx: &Cx, section: &str) -> Screen {
         let (frame, page) = (cx.frame, cx.data.at("page"));
         let thing = page.at("thing");
         let banner = frame.at("banner");
@@ -303,6 +303,9 @@ impl Product {
         let releases = page.list("releases").iter().filter(|r| r.s("state") != "dropped").collect::<Vec<_>>();
         let recent = page.at("completions");
         let with_recent = |total: String, key: &str| {
+            if section == "workspace" {
+                return total;
+            }
             match (recent.whole(&format!("{key}_24h")), recent.whole(&format!("{key}_7d"))) {
                 (Some(day), Some(week)) => format!("{total} · 24h {day} · 7d {week}"),
                 _ => total,
@@ -315,7 +318,7 @@ impl Product {
         };
         let completed = features.iter().filter(|f| f.s("status") == "done").count();
         let met = releases.iter().filter(|r| r.s("state") == "met").count();
-        let items = vec![
+        let mut items = vec![
             Item::new(format!("Needs you ({open})")).note(if open > 0 { need_words(open, holding) } else { String::new() }).go(needs.text("href").map_or_else(|| under("needs"), str::to_owned)),
             Item::new("Activity").note(if changed.i("not_seen") > 0 { format!("{} not seen", changed.i("not_seen")) } else { String::new() }).go(changed.text("href").map_or_else(|| under("changed"), str::to_owned)),
             Item::new("Outcomes").note(with_recent(achieved_words(page.list("outcomes")), "outcomes")).sub("outcomes"),
@@ -331,10 +334,24 @@ impl Product {
             Some(line) => format!("{} · {}", thing.s("name"), words::line_short(line)),
             None => thing.s("name").to_owned(),
         };
+        if section == "manage" {
+            return Screen::menu("Manage Product", items.split_off(5));
+        }
+        if section == "workspace" {
+            items.truncate(5);
+            items.insert(4, Item::new("Features").note(format!("{completed} of {} done", features.len())).sub("features"));
+            for (label, tab) in [("Tasks", "tasks"), ("Sources", "sources")] {
+                items.push(Item::new(label).go(crate::place::with_query(&href, &[("tab", Some(tab.into()))])));
+            }
+            items.push(Item::new("Manage Product").sub("manage"));
+        }
         let mut screen = Screen::menu(named, items);
         screen.refusal = self.refusal.clone();
         let screen = self.acts(cx, screen, &href).act(LetterAct::new(Letter::T, "Features", Press::sub("Features", "features")));
         let screen = screen.act(LetterAct::new(Letter::A, "Tasks", Press::go("Tasks", crate::place::with_query(&href, &[("tab", Some("tasks".into()))]))));
+        if section == "workspace" {
+            return screen;
+        }
         if features.is_empty() && releases.is_empty() && page.list("outcomes").is_empty() && (!page.has("bring") || brought.s("state") == "vetted" || brought.b("study_only")) {
             return screen.say(if brought.s("state") == "studied" {
                 "Repository study saved in Sources. Open the Provost Agent with Ctrl+]."
@@ -634,7 +651,8 @@ impl Page for Product {
         Some(match sub {
             // The address that asks for the budget (`#budget`, as the UI's does) opens at it: Esc is where he came from.
             "" if cx.place.hash == BUDGET => self.budget(cx),
-            "" => super::sources::shortcut(self.menu(cx), cx),
+            "" | "workspace" => super::sources::shortcut(self.menu(cx, sub), cx),
+            "manage" => self.menu(cx, sub),
             "budget" => self.budget(cx),
             "budget:own" => self.own_form(cx)?,
             "outcomes" => self.outcomes(cx),

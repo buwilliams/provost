@@ -95,8 +95,8 @@ export function Assignments({ data, mine = false }: { data: Needs; mine?: boolea
     {!rows.length ? <p class="fine none">{mine ? "Nothing pending." : level ? "No matching Tasks." : "No open Tasks."}</p> :
       <Collection name={mine ? "Needs you" : "Tasks"} rows={rows} rowKey={r => r.key} href={r => r.href} initial={-1}
         columns={[
-          { title: "Key", value: r => r.key },
-          { title: "Task", filter: "search", filterLabel: "tasks and links", value: r => [r.key, r.action, ...r.links.flatMap(t => [t.id,t.name])].join(" "),
+          { title: "Key", preview: "note", value: r => r.key },
+          { title: "Task", preview: "title", filter: "search", filterLabel: "tasks and links", value: r => [r.key, r.action, ...r.links.flatMap(t => [t.id,t.name])].join(" "),
             sortValue: r => r.action, display: r => {
               const review = reviews.get(r.key);
               return <>{questionPreview(r.action)}{review && <small>{reviewSummary(review)}</small>}</>;
@@ -107,7 +107,7 @@ export function Assignments({ data, mine = false }: { data: Needs; mine?: boolea
             display: r => r.links.length ? "" : r.scope,
             action: r => <span class="taskLinks">{r.links.filter(t => r.links.length === 1 || t.kind !== "product").map(t =>
               <a key={t.id} href={t.href} title={t.name}>{t.kind === "product" ? "Product" : t.id}</a>)}</span> },
-          { title: "State", filter: true, value: r => r.state === "holding" ? "Holding up work" : r.state },
+          { title: "State", preview: "note", filter: true, value: r => r.state === "holding" ? "Holding up work" : r.state },
         ]} />}
   </div>;
 }
@@ -140,9 +140,9 @@ function Queue(props: { data: Needs; route: Route }) {
           rowKey={(r) => (r.variation === undefined ? r.href : "variation-" + r.variation)}
           initial={3}
           columns={[
-            { title: "Key", value: (r) => r.key },
+            { title: "Key", preview: "note", value: (r) => r.key },
             {
-              title: "Question",
+              title: "Question", preview: "title",
               value: (r) => r.key + " " + r.question,
               sortValue: (r) => r.question,
               display: (r) => <>{questionPreview(r.question)}{r.review && <small>{r.review}</small>}</>,
@@ -151,7 +151,7 @@ function Queue(props: { data: Needs; route: Route }) {
             },
             { title: "Scope", value: (r) => r.scope, filter: true },
             {
-              title: "Impact",
+              title: "Impact", preview: "note",
               value: (r) => r.impact,
               sortValue: (r) => priority.indexOf(r.impact),
               filter: true,

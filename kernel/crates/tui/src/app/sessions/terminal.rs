@@ -192,13 +192,14 @@ impl Emulator {
         self.parser.screen().scrollback() > 0
     }
 
-    /// Draws the cells into `area`. The session's default colours are the terminal's own: no ground is painted
-    /// and no ink chosen. Colours the program itself sets are drawn as it sets them.
+    /// Draw terminal cells with the workspace's default foreground and background.
+    /// Explicit colours from the native agent always take priority.
     /// Answers where the cursor stands, where the program shows one.
-    pub fn paint(&self, area: Rect, buf: &mut Buffer) -> Option<(u16, u16)> {
+    fn paint(&self, area: Rect, buf: &mut Buffer, plain: Style) -> Option<(u16, u16)> {
         let screen = self.parser.screen();
-        let ground = Style::default().fg(Color::Reset).bg(Color::Reset);
-        buf.set_style(area, ground);
+        let foreground = plain.fg.unwrap_or(Color::Reset);
+        let background = plain.bg.unwrap_or(Color::Reset);
+        buf.set_style(area, Style::default().fg(foreground).bg(background));
         let colour = |colour: vt100::Color, plain: Color| match colour {
             vt100::Color::Default => plain,
             vt100::Color::Idx(index) => Color::Indexed(index),
@@ -210,7 +211,7 @@ impl Emulator {
                 if cell.is_wide_continuation() {
                     continue;
                 }
-                let mut style = Style::default().fg(colour(cell.fgcolor(), Color::Reset)).bg(colour(cell.bgcolor(), Color::Reset));
+                let mut style = Style::default().fg(colour(cell.fgcolor(), foreground)).bg(colour(cell.bgcolor(), background));
                 for (on, modifier) in [
                     (cell.bold(), Modifier::BOLD),
                     (cell.dim(), Modifier::DIM),
@@ -571,12 +572,12 @@ impl Terminal {
         }
     }
 
-    pub fn paint(&mut self, area: Rect, buf: &mut Buffer) -> Option<(u16, u16)> {
+    pub fn paint(&mut self, area: Rect, buf: &mut Buffer, plain: Style) -> Option<(u16, u16)> {
         if self.ready && self.screen.size() != (area.width, area.height) {
             self.screen.resize(area.width, area.height);
             self.keys.size(area.width, area.height);
         }
-        self.screen.paint(area, buf).filter(|_| self.ready)
+        self.screen.paint(area, buf, plain).filter(|_| self.ready)
     }
 }
 #[cfg(test)]
@@ -698,7 +699,7 @@ mod tests {
         assert_eq!(screen.text(), "one\ntwo");
         let area = Rect::new(5, 2, 20, 4);
         let mut buf = Buffer::empty(Rect::new(0, 0, 30, 8));
-        let cursor = screen.paint(area, &mut buf);
+        let cursor = screen.paint(area, &mut buf, Style::default());
         assert_eq!(cursor, Some((8, 3)));
         assert_eq!(buf[(5, 2)].symbol(), "o");
         assert_eq!(buf[(5, 3)].symbol(), "t");
@@ -712,7 +713,7 @@ mod tests {
         assert_eq!(buf[(4, 2)].bg, Color::Reset);
         // A cursor the program hides is not shown.
         screen.feed(b"\x1b[?25l");
-        assert_eq!(screen.paint(area, &mut buf), None);
+        assert_eq!(screen.paint(area, &mut buf, Style::default()), None);
     }
 
     #[test]
@@ -730,7 +731,7 @@ mod tests {
         let mut screen = Emulator::new(10, 3);
         screen.feed("日本".as_bytes());
         let mut buf = Buffer::empty(Rect::new(0, 0, 10, 3));
-        screen.paint(Rect::new(0, 0, 10, 3), &mut buf);
+        screen.paint(Rect::new(0, 0, 10, 3), &mut buf, Style::default());
         assert_eq!(buf[(0, 0)].symbol(), "日");
         assert_eq!(buf[(2, 0)].symbol(), "本");
         screen.resize(30, 6);

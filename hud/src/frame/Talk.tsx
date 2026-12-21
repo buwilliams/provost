@@ -249,7 +249,7 @@ export function sourceAddress(route: Route | null | undefined, product?: { id: s
  * Its width and fold are the frame's (`edge`, on `aside`); what waits while it is folded is told up (`waits`),
  * for the toggle in the top bar to say.
  */
-export function Talk(props: { embedded?: boolean; frame: Frame | null; portfolio?: ProductsPage; again?: () => void; route?: Route | null; edge: Edge; aside: RefObject<HTMLElement | null>; waits?: (waits: Waits) => void }) {
+export function Talk(props: { embedded?: boolean; requestsOnly?: boolean; frame: Frame | null; portfolio?: ProductsPage; again?: () => void; route?: Route | null; edge: Edge; aside: RefObject<HTMLElement | null>; waits?: (waits: Waits) => void }) {
   const frame = props.frame;
   // On Configure his words are about the Product, or about the row he has open there: not about the stop he came from.
   const configuring = props.route?.name === "configure";
@@ -378,11 +378,11 @@ export function Talk(props: { embedded?: boolean; frame: Frame | null; portfolio
   const edge = props.edge;
   const folded = edge.folded;
   // Before a Product is selected, intake and review belong to the Agent panel.
-  const sourceRoute = props.route?.name === "products" && new URLSearchParams(props.route.address.split("?")[1]).get("sources")
+  const sourceRoute = !props.requestsOnly && props.route?.name === "products" && new URLSearchParams(props.route.address.split("?")[1]).get("sources")
     ? props.route : null;
   const wasInSources = useRef(false);
   useLayoutEffect(() => {
-    if (sourceRoute && folded) edge.fold(false);
+    if (!props.embedded && sourceRoute && folded) edge.fold(false);
     if (!sourceRoute && wasInSources.current && props.route?.product && edge.window <= 960) edge.fold(true);
     wasInSources.current = !!sourceRoute;
   }, [sourceRoute?.address]);
@@ -480,7 +480,7 @@ export function Talk(props: { embedded?: boolean; frame: Frame | null; portfolio
   useLayoutEffect(() => {
     const files = (event: DragEvent) => {
       const panel = event.target instanceof Element && event.target.closest("#talk");
-      const destination = panel ? intake : page;
+      const destination = props.embedded ? null : panel ? intake : page;
       accept(event, destination);
     };
     window.addEventListener("dragover", files);
@@ -489,7 +489,7 @@ export function Talk(props: { embedded?: boolean; frame: Frame | null; portfolio
       window.removeEventListener("dragover", files);
       window.removeEventListener("drop", files);
     };
-  }, [accept, page, intake]);
+  }, [accept, page, intake, props.embedded]);
 
   /** Send what the box holds, as it is. */
   async function send(text: string): Promise<void> {
@@ -597,11 +597,11 @@ export function Talk(props: { embedded?: boolean; frame: Frame | null; portfolio
     : [ask ? "What decision do you need from me?" : "What changed?", "What’s still unfinished?"];
   const lines = Math.min(12, words.split("\n").length);
   return (
-    <aside id="talk" class={folded ? "folded" : undefined} aria-label="Provost Agent" ref={props.aside}>
+    <aside id="talk" class={folded ? "folded" : undefined} aria-label={props.embedded ? "Requests" : "Provost Agent"} ref={props.aside}>
       {!props.embedded && <Grip edge={edge} />}
       <div id="talk-body" hidden={folded}>
         <div class="t-h">
-          <b>{props.embedded ? "Requests" : "Provost Agent"}</b>
+          <b>{sourceRoute && props.embedded ? "Sources" : props.embedded ? "Requests" : "Provost Agent"}</b>
           {saved && !sourceRoute && <a class="go" href={agentRunsHref(saved)}>Runs</a>}
         </div>
         {sourceRoute && frame && portfolio ? (
@@ -688,7 +688,8 @@ export function Talk(props: { embedded?: boolean; frame: Frame | null; portfolio
               <p class="fine said spent" role="status">
                 The budget of {spent.release} is spent.{" "}
                 {halted
-                  ? "Work is also stopped. Choose Start on Overview to get a reply."
+                  ? props.embedded ? "Work is stopped. Open Manage Product → Work controls and choose Start to get a reply."
+                    : "Work is also stopped. Choose Start on Overview to get a reply."
                   : "The agents' work has stopped; Provost still answers you here, and what each answer costs is counted."}{" "}
                 Raise {halted ? "the budget" : "it"} on the {spent.own ? "Product's" : "Release's"} page, under{" "}
                 <a class="go" href={spent.href}>

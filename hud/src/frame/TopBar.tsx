@@ -26,7 +26,7 @@ const installation = {
   "Agent profiles": "/agents",
   Machines: "/machines",
   Tokens: "/tokens",
-  "Emergency stop": "/emergency-stop",
+  Shutdown: "/emergency-stop",
 };
 const profileLinks = { "Agent profiles": "/agents", "Agent Runs": agentRunsHref("profiles") };
 
@@ -60,11 +60,6 @@ function LineLinks(props: {
     </section>
     <hr />
   </>;
-}
-
-export interface AgentNavigation {
-  full: boolean;
-  revealPage(): void;
 }
 
 /** All header arrows share one open menu and the same pointer and keyboard behavior. */
@@ -271,7 +266,7 @@ function useNavigation(props: { parts: Part[]; address?: string; lines?: NavDef[
 /** Reconnecting refreshes records, but a tab keeps the code it loaded.
  * Check the actual browser bundle, since local builds can share a version.
  * Keep the current tab intact for unsent drafts and in-flight transfers. */
-function InterfaceUpdate() {
+export function InterfaceUpdate() {
   const [changed, setChanged] = useState(false);
   useEffect(() => {
     const entry = (doc: Document) => doc.querySelector('script[type="module"][src^="/assets/"]')?.getAttribute("src");
@@ -311,7 +306,7 @@ export function TopBar(props: {
   crumbs?: Part[] | null;
   lines?: NavDef["lines"];
   route?: Route | null;
-  rail?: { edge: Edge; waits: Waits; agent?: AgentNavigation } | null;
+  rail?: { edge: Edge; waits: Waits } | null;
 }) {
   const frame = props.frame;
   const parts = frame !== null ? (props.crumbs ?? crumbsOf(frame, null)) : [];
@@ -323,13 +318,8 @@ export function TopBar(props: {
   }
   const crumbs = useNavigation({ into: props.into, out: props.out, frame,
     line: props.route?.line, parts: path, lines: props.lines, address: props.route?.address });
-  const agent = props.rail?.agent;
   return (
-    <header id="where" onClick={event => {
-      // The current breadcrumb can also return to its page without a route change.
-      if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey &&
-          (event.target as Element).closest(".crumbs a, .mark")) agent?.revealPage();
-    }}>
+    <header id="where">
       <a class="mark" href="/">
         Provost
       </a>

@@ -32,7 +32,9 @@ function make(box: HTMLElement, cols: number, rows: number): TermScreen {
     cols, rows,
     cursorBlink: true,
     fontFamily: 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
-    fontSize: 13,
+    fontSize: 14,
+    lineHeight: 1.15,
+    minimumContrastRatio: 4.5,
     scrollback: 5000,
     theme: theme(),
   });
@@ -45,6 +47,9 @@ function make(box: HTMLElement, cols: number, rows: number): TermScreen {
     terminal.dispose();
     throw error;
   }
+  // Update the native screen in place, including parked sessions with scrollback.
+  const colors = new MutationObserver(() => { terminal.options.theme = theme(); });
+  colors.observe(document.documentElement, { attributes: true, attributeFilter: ["data-workspace-theme"] });
   let send: (bytes: Uint8Array) => void = () => {};
   terminal.onData(text => send(bytesOfText(text)));
   terminal.onBinary(text => send(bytesOfBinary(text)));
@@ -63,7 +68,7 @@ function make(box: HTMLElement, cols: number, rows: number): TermScreen {
     distance: () => terminal.buffer.active.baseY - terminal.buffer.active.viewportY,
     scrollTo: distance => terminal.scrollToLine(Math.max(0, terminal.buffer.active.baseY - distance)),
     focus: () => terminal.focus(),
-    dispose: () => terminal.dispose(),
+    dispose: () => { colors.disconnect(); terminal.dispose(); },
   };
 }
 

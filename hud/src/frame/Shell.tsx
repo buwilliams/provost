@@ -14,17 +14,19 @@ import { HomeRuns, useHomeRuns } from "./HomeRuns";
 import { Talk } from "./Talk";
 import { useEdge } from "./TalkEdge";
 import type { Edge, Waits } from "./TalkEdge";
+import { Workspace } from "./Workspace";
 import { SessionDock } from "./SessionDock";
-import { TopBar, type AgentNavigation } from "./TopBar";
+import { TopBar } from "./TopBar";
 import type { Below } from "./zoom";
 
 /**
- * The breadcrumb, Product tabs, current page and agent sessions.
+ * The session workspace and the page-only fallback for older kernels.
  * `crumbs` are the breadcrumb's parts for that address; `here` gives the actions scoped to one record.
  */
 export function Shell(props: {
   frame: Frame | null;
   portfolio?: ProductsPage;
+  data?: unknown;
   again?: () => void;
   live: boolean;
   out: string | null;
@@ -76,7 +78,7 @@ export function Shell(props: {
     >
       <summary class="btn">Record actions ▾</summary>
       <div>
-        {nav}
+        {!frame?.sessions && nav}
         {!frame?.banner?.record.read_only && (
           <>
             <a href={productTab(pageUnder(base, "configure"), record.name + "s") + "&record=" + record.thing}>Change {record.thing}</a>
@@ -89,23 +91,17 @@ export function Shell(props: {
     </details>
   );
   const aside = useRef<HTMLElement>(null);
-  const positions = useRef(new Map<string, number>());
   const main = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const pane = main.current;
-    const address = route?.address;
-    if (pane && frame?.sessions && address) {
-      pane.scrollTop = positions.current.get(address) ?? 0;
-      return () => { positions.current.set(address, pane.scrollTop); };
-    }
     if (pane && agentActivity(route?.name)) pane.scrollTop = 0;
   }, [route?.address]);
   const edge = useEdge(aside);
   const [waits, setWaits] = useState<Waits>({ fresh: 0, answering: false });
-  const page = (edge: Edge, agent?: AgentNavigation) => <>
-        <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} lines={props.nav?.def.lines} route={route ?? null} rail={{ edge, waits, agent }} />
+  const legacy = (edge: Edge) => <>
+        <TopBar into={props.into} out={props.out} frame={frame} live={props.live} crumbs={props.crumbs} lines={props.nav?.def.lines} route={route ?? null} rail={{ edge, waits }} />
 
-        <div id="space" inert={agent?.full}>
+        <div id="space">
           {frame?.banner && route && <ProductNav runs={props.nav?.def?.runs} frame={frame} route={route} />}
           <div id="field">
             <div class="main" ref={main}>
@@ -117,14 +113,18 @@ export function Shell(props: {
           </div>
         </div>
   </>;
-  const talk = (edge: Edge) => <Talk frame={frame} embedded={frame?.sessions} portfolio={props.portfolio} again={props.again}
+  const talk = (edge: Edge, requestsOnly = false) => <Talk frame={frame} requestsOnly={requestsOnly} embedded={frame?.sessions} portfolio={props.portfolio} again={props.again}
     route={route ?? null} edge={edge} aside={aside} waits={setWaits} />;
   return (
     <HomeRuns.Provider value={history}>
       <Drafts address={route?.address}>
         {frame?.sessions && route
-          ? <SessionDock frame={frame} route={route} edge={edge} requests={talk} fresh={waits.fresh}>{page}</SessionDock>
-          : <>{page(edge)}{talk(edge)}</>}
+          ? <SessionDock frame={frame} route={route}>{dock =>
+              <Workspace {...props} frame={frame} route={route} edge={edge} requests={talk} fresh={waits.fresh} dock={dock}>
+                <RecordActions.Provider value={actions}>{props.children}</RecordActions.Provider>
+              </Workspace>}
+            </SessionDock>
+          : <>{legacy(edge)}{talk(edge)}</>}
       </Drafts>
     </HomeRuns.Provider>
   );

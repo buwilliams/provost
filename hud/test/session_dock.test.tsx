@@ -7,7 +7,7 @@ import { current, go, listen, runsSession } from "../src/router";
 import { bytesOfText, toBase64 } from "../src/terminal/keys";
 import { screens } from "../src/terminal/screen";
 import { featurePlace, productPlace } from "./pages_made_up";
-import { glance } from "./frame_made_up";
+import { glance, productsRow } from "./frame_made_up";
 import { variation } from "./lines_made_up";
 import { FakeSource, FEA8_LINK, conversation, kernelOf, reply, say, until } from "./speak_made_up";
 
@@ -68,15 +68,17 @@ afterEach(() => {
 
 const feature = "/p/lantern/f/FEA-8?v=2";
 
-function draw(address = feature, opening?: Promise<void>, runLine?: number) {
+function draw(address = feature, opening?: Promise<void>, runLine?: number, deferPage?: () => boolean) {
   window.history.replaceState(null, "", address);
   const calls = kernelOf({
+    "GET /api/place": () => glance([productsRow()], 0),
     "GET /api/sessions": () => ({ sessions: requests }),
     "GET /api/conversation": ({ query }) => conversation(query.get("thing") === "FEA-8"
       ? [say(1, { replies: Array.from({ length: replies }, (_, i) => reply(i + 1)) })] : []),
     "POST /api/session/open": async ({ body }) => {
       await opening;
-      const entry = { ...session, id: String(body?.session ?? session.id),
+      const saved = requests.find(s => s.id === body?.session);
+      const entry = saved ? { ...saved, live: true } : { ...session,
         view_run: typeof body?.view_run === "string" ? body.view_run : undefined,
         thing: typeof body?.thing === "string" ? body.thing : (!body?.view_run ? session.thing : undefined) };
       requests = [...requests.filter(row => row.id !== entry.id), entry];
@@ -96,26 +98,22 @@ function draw(address = feature, opening?: Promise<void>, runLine?: number) {
       {route.name === "run" && <EnterSession run={route.thing!} product={route.product!} />}
     </Shell>, app);
   }
-  release = listen(redraw);
+  release = listen(() => { if (!deferPage?.()) redraw(); });
   redraw();
   return calls;
 }
 
 const button = (selector: string) => app.querySelector<HTMLButtonElement>(selector)!;
-const toggle = () => button("#where .t-fold");
+
 const choices = () => [...app.querySelectorAll<HTMLButtonElement>(".sessionChoice button:first-child")];
-const context = () => app.querySelector("#agentContext strong")?.textContent;
-const loaded = (calls: ReturnType<typeof draw>) => until("session list", () => calls.some(c => c.path === "/api/sessions"));
-const inertPage = () => {
-  const page = app.querySelector<HTMLElement>("#space")!;
-  return page.hasAttribute("inert") || !!page.inert;
-};
-const arrow = () => button("#sessionDock .sessionPicker");
+const context = () => app.querySelector("#sessionPanel")?.getAttribute("aria-label")?.split(" · ").at(-1);
+const loaded = (calls: ReturnType<typeof draw>) => until("session list", () =>
+  calls.some(c => c.path === "/api/sessions") && (!!app.querySelector(".sessionStart button,.sessionMessage,.sessionStart p") || listeners.length > 0));
 const action = (label: string) => [...app.querySelectorAll<HTMLButtonElement>(".agentMenu > button")]
   .find(b => b.textContent === label)!;
 async function openMenu() {
-  arrow().click();
-  await until("Agent menu", () => !!app.querySelector("#sessionDock .agentMenu"));
+  button(".sessionPicker").click();
+  await until("Agent menu", () => !!app.querySelector(".wsEast .agentMenu"));
 }
 
 describe("native agent sessions", () => {
@@ -125,8 +123,8 @@ describe("native agent sessions", () => {
     expect(calls.filter(c => c.method === "POST")).toHaveLength(0);
     expect(listeners).toHaveLength(0);
     expect(app.querySelector("#sessionDock [role=tab]")).toBeNull();
-    expect(toggle().getAttribute("aria-expanded")).toBe("false");
-    toggle().click();
+    await loaded(calls);
+    button(".sessionStart button").click();
     await until("session", () => listeners.length === 1);
     expect(calls.find(c => c.path === "/api/session/open")?.body).toEqual({
       product: "lantern", thing: "FEA-8", line: 2, cols: 100, rows: 20,
@@ -143,115 +141,72 @@ describe("native agent sessions", () => {
       { session: session.id, cols: 101, rows: 24 },
       { session: session.id, data: toBase64(bytesOfText("hello\r")) },
     ]);
-    expect(app.querySelector("#where .sessionRun, #where .sessionPicker")).toBeNull();
-    expect(context()).toBe("Comments on a shared book");
-    expect(app.querySelector("#agentContext small")?.textContent).toBe("Lantern · FEA-8 · variation A");
-    expect(app.querySelector("#sessionDock .sessionRun")?.getAttribute("href")).toBe("/p/lantern/run/RUN-2?v=2");
-    expect(app.querySelector("#sessionDock [role=tab]")).toBeNull();
-    expect(app.querySelector("#sessionDock.split")).toBeTruthy();
+
+    expect(button("#sessionPanel").getAttribute("aria-label")).toBe("Lantern · FEA-8 · variation A · Comments on a shared book");
+    expect(button(".wsTabs [aria-selected=true]").textContent).toBe(session.conversation_title);
+    expect(app.querySelector("#sessionDock textarea")).toBeNull();
     await openMenu();
-    expect(choices()[0]?.textContent).toContain(session.conversation_title);
-    expect(app.querySelector(".agentMenu")?.textContent).not.toContain("RUN-");
-    expect(app.querySelector(".conversationRuns")?.getAttribute("href")).toBe("/p/lantern?v=2&tab=runs&session=session-1");
+    expect(button('.agentMenu a[href*="/run/"]').getAttribute("href")).toBe("/p/lantern/run/RUN-2?v=2");
+    expect(button(".conversationRuns").getAttribute("href")).toBe("/p/lantern?v=2&tab=runs&session=session-1");
     button(".agentMenu .detach").click();
     await until("detached", () => stream.closed);
-    expect(calls.filter(c => c.method === "POST")).toHaveLength(3);
-    expect(app.querySelector(".agentMenu")).toBeNull();
-    await openMenu();
-    const detached = choices()[0]!;
-    expect(detached.textContent).toContain("detached");
-    detached.click();
+    expect(choices()[0]?.textContent).toContain("detached");
+    expect(app.querySelector(".wsSession,[role=tab]")).toBeNull();
+    choices()[0]!.click();
     await until("reattached", () => listeners.length === 2);
     expect(listeners[1]?.url).toBe(stream.url);
     expect(calls.filter(c => c.method === "POST")).toHaveLength(3);
   });
 
-  it("keeps the record visible when a session finishes opening after the user returns", async () => {
-    let finish!: () => void;
-    draw(feature, new Promise<void>(resolve => { finish = resolve; }));
-    toggle().click();
-    await until("opening", () => !!app.querySelector("#sessionDock.split"));
-    toggle().click();
-    await until("back", () => !inertPage());
-    finish();
-    await until("launch finished", () => requests.length === 1);
-    expect(app.querySelector("#sessionDock.compact")).toBeTruthy();
-    expect(app.querySelector(".sessionRun")).toBeNull();
-    expect(inertPage()).toBe(false);
-    expect(listeners).toHaveLength(0);
+  it("keeps the tabs and left rail on this Product, with saved and other sessions available globally", async () => {
+    requests = [session, { ...session, id: "other", product: "books" }, { ...session, id: "saved", live: false },
+      { ...session, id: "task", kind: "work", state: "running", title: "Write tests", thing: "TSK-2" }];
+    const calls = draw();
+    await loaded(calls);
+    expect(app.querySelectorAll(".wsSession")).toHaveLength(2);
+    expect(button(".wsSession").textContent).toContain("Ready");
+    expect(app.querySelectorAll("[role=tab]")).toHaveLength(2);
+    expect(app.querySelector(".wsWest canvas,.wsWest .trend,.wsWest .chart")).toBeNull();
+    await openMenu();
+    expect(choices()).toHaveLength(3);
+    button(".sessionScope input").click();
+    await until("global list", () => choices().length === 4);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await until("closed", () => !app.querySelector(".agentMenu"));
+    button("[role=tab]").dispatchEvent(new KeyboardEvent("keydown", { key:"ArrowRight", bubbles:true }));
+    await until("task", () => listeners.at(-1)?.url === "/session/task/stream");
+    expect(current().thing).toBe("TSK-2");
+    expect(calls.every(c=>c.method==="GET")).toBe(true);
   });
 
-  it("supports keyboard and pointer dismissal while keeping the picker out of the breadcrumb", async () => {
+  it("keeps a single terminal during full-screen browsing, rail toggles and theme changes", async () => {
     requests = [session];
     const calls = draw();
     await loaded(calls);
-    toggle().click();
-    await until("connected", () => listeners.length === 1);
-    const trigger = arrow();
-    trigger.focus();
-    trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-    await until("first Agent action", () => document.activeElement === action("New session here"));
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    await until("Agent menu closed", () => !app.querySelector(".agentMenu"));
-    expect(document.activeElement).toBe(trigger);
-    await openMenu();
-    button(".crumbs summary").focus();
-    button(".crumbs summary").click();
-    await until("Products menu", () => !!app.querySelector(".crumbs .jumpPanel"));
-    expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    trigger.focus();
-    await openMenu();
-    expect(app.querySelector(".crumbs .jumpPanel")).toBeNull();
-    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-    await until("closed", () => !app.querySelector(".agentMenu"));
+    const space = button(".workspace");
+    button(".wsPanel").click();
+    await until("collapsed", () => space.dataset.left==="false");
+    button(".wsFull").click();
+    await until("full", () => space.dataset.full==="true");
+    expect(button(".wsHome")).toBeTruthy();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key:"Escape", bubbles:true }));
+    await until("restored", () => space.dataset.full==="false");
+    expect(space.dataset.left).toBe("false");
+    button(".wsPanel").click();
+    button(".wsThemes button").click();
+    await until("themes", () => !!app.querySelector(".wsThemeList"));
+    button(".wsThemeList button:nth-child(3)").click();
+    await until("pine", () => document.documentElement.dataset.workspaceTheme==="pine");
+    expect(localStorage.getItem("provost.workspace.theme")).toBe("Pine");
     expect(listeners).toHaveLength(1);
-    expect(calls.every(c => c.method === "GET")).toBe(true);
-  });
-
-  it("leaves focus in the Agent menu when the terminal finishes connecting", async () => {
-    draw();
-    toggle().click();
-    await until("connecting", () => listeners.length === 1);
-    await openMenu();
-    action("Requests").focus();
-    listeners[0]!.screen();
-    await until("first screen", () => output === "Hello");
-    expect(output).toBe("Hello");
-    expect(vi.mocked(screens.make).mock.results.at(-1)?.value.focus).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(action("Requests"));
-  });
-
-  it("attaches to the same worker from the Agent menu or its Run and keeps folding independent", async () => {
-    requests = [{ ...session, kind: "work", state: "running" }];
-    const calls = draw();
-    await loaded(calls);
-    toggle().click();
-    await until("worker", () => listeners.length === 1);
-    await openMenu();
-    expect(choices()[0]!.textContent).toContain("Worker");
-    choices()[0]!.click();
-    await until("same worker", () => !app.querySelector(".agentMenu"));
-    expect(current().address).toBe(feature);
-    expect(app.querySelector("#sessionDock.split")).toBeTruthy();
-    expect(inertPage()).toBe(false);
-    toggle().click();
-    await until("hidden", () => listeners[0]?.closed ?? false);
-    go("/p/lantern/run/RUN-2?v=2");
-    expect(inertPage()).toBe(false);
-    button("#space .main button").click();
-    await until("reconnected", () => listeners.length === 2);
-    expect(current().address).toBe("/p/lantern/run/RUN-2?v=2");
-    expect(listeners[1]?.url).toBe(listeners[0]?.url);
-    expect(inertPage()).toBe(false);
-    expect(calls.filter(c => c.method === "POST")).toHaveLength(0);
-    expect(app.querySelector("#content")).toBeTruthy();
+    expect(listeners[0]!.closed).toBe(false);
+    expect(calls.every(c=>c.method==="GET")).toBe(true);
   });
 
   it("restores the selected saved conversation only on demand and offers a separate new session", async () => {
     requests = [{ ...session, live: false, id: "old" }, { ...session, thing: "FEA-9", id: "nearby" }];
     const calls = draw("/p/lantern/f/FEA-9?v=2");
     await loaded(calls);
-    toggle().click();
     await until("neighbor", () => listeners.length === 1);
     go(feature);
     await until("saved", () => !!app.querySelector(".sessionStart"));
@@ -278,93 +233,12 @@ describe("native agent sessions", () => {
     expect(runHref({ ...session, product: undefined }, "RUN-1")).toBe("/agent-runs/RUN-1");
   });
 
-  it.each([1366, 390])("opens beside the HUD and only replaces it on explicit expansion at %ipx", async width => {
-    vi.spyOn(window, "innerWidth", "get").mockReturnValue(width);
-    localStorage.setItem("provost.talk.folded", "0");
-    requests = [session];
-    const calls = draw();
-    const page = app.querySelector("#content");
-    await loaded(calls);
-    expect(app.querySelector("#sessionDock.compact")).toBeTruthy();
-    expect(inertPage()).toBe(false);
-    expect(listeners).toHaveLength(0);
-    expect(app.querySelector("#sessionDock [role=tab]")).toBeNull();
-    toggle().click();
-    await until("agent", () => listeners.length === 1);
-    expect(app.querySelector("#sessionDock.split")).toBeTruthy();
-    expect(inertPage()).toBe(false);
-    expect(app.querySelector("#sessionDock [role=tab]")).toBeNull();
-    button(".sessionExpand").click();
-    await until("full terminal", inertPage);
-    expect(app.querySelector("#sessionDock.full")).toBeTruthy();
-    button(".sessionExpand").click();
-    await until("split", () => !inertPage());
-    expect(listeners.length).toBe(1);
-    expect(toggle().getAttribute("aria-expanded")).toBe("true");
-    toggle().click();
-    await until("HUD", () => !!app.querySelector("#sessionDock.compact") && !!listeners[0]?.closed);
-    expect(inertPage()).toBe(false);
-    expect(app.querySelector("#content")).toBe(page);
-    expect(toggle().getAttribute("aria-expanded")).toBe("false");
-    expect(app.querySelector(".sessionRun, .sessionPicker")).toBeNull();
-    expect(app.querySelector("#sessionDock [role=tab]")).toBeNull();
-    toggle().click();
-    await until("same session", () => listeners.length === 2);
-    expect(listeners[1]?.url).toBe(listeners[0]?.url);
-    expect(calls.every(c => c.method === "GET")).toBe(true);
-  });
-
-  it("follows the page, remembering a local selection and never launching a session by navigation", async () => {
-    requests = [
-      session,
-      { ...session, id: "choice", title: "Review" },
-      { ...session, id: "elsewhere", title: "Another Feature", thing: "FEA-9" },
-      { ...session, id: "other-line", title: "Other line", line: 3 },
-      { ...session, id: "product", title: "Lantern", thing: undefined },
-    ];
-    const calls = draw();
-    await loaded(calls);
-    toggle().click();
-    await until("only this Feature", () => listeners.length === 1);
-    await openMenu();
-    expect(choices()).toHaveLength(2);
-    choices()[1]!.click();
-    await until("chosen", () => listeners.at(-1)?.url === "/session/choice/stream");
-    await openMenu();
-    expect(app.querySelectorAll(".sessionChoice")).toHaveLength(2);
-    expect(app.querySelector(".agentMenu")?.textContent).not.toContain("Another Feature");
-    go("/p/lantern/f/FEA-9?v=2");
-    await until("follow", () => listeners.at(-1)?.url === "/session/elsewhere/stream");
-    expect(app.querySelector(".agentMenu")).toBeNull();
-    expect(context()).toBe("Another Feature");
-    expect(app.querySelector("#sessionDock [role=tab]")).toBeNull();
-    expect(listeners.filter(s => !s.closed)).toHaveLength(1);
-    go("/p/lantern/f/FEA-8?v=3");
-    await until("another Variation", () => listeners.at(-1)?.url === "/session/other-line/stream");
-    go("/p/lantern?v=2");
-    await until("Product", () => listeners.at(-1)?.url === "/session/product/stream");
-    expect(context()).toBe("Lantern");
-    go("/p/lantern/f/FEA-13?v=2");
-    await until("no session", () => !!app.querySelector(".sessionStart"));
-    expect(listeners.every(s => s.closed)).toBe(true);
-    expect(toggle().getAttribute("aria-expanded")).toBe("true");
-    go(feature);
-    await until("remembered here", () => listeners.at(-1)?.url === "/session/choice/stream");
-    expect(calls.every(c => c.method === "GET")).toBe(true);
-    toggle().click();
-    await until("closed", () => listeners.every(s => s.closed));
-    go("/p/lantern/f/FEA-9?v=2");
-    await until("remains closed", () => !!app.querySelector("#sessionDock.compact"));
-    expect(listeners.filter(s => !s.closed)).toHaveLength(0);
-  });
-
   it("names the worker's Task when it covers the Feature in view", async () => {
     requests = [{ ...session, kind: "work", thing: "TSK-3", features: ["FEA-8"], title: "Store comments" }];
     const calls = draw();
     await loaded(calls);
-    toggle().click();
     await until("Task", () => context() === "Store comments");
-    expect(app.querySelector("#agentContext small")?.textContent).toContain("TSK-3 for FEA-8");
+    expect(button("#sessionPanel").getAttribute("aria-label")).toContain("TSK-3 for FEA-8");
     expect(calls.every(c => c.method === "GET")).toBe(true);
   });
 
@@ -375,37 +249,36 @@ describe("native agent sessions", () => {
     ];
     const calls = draw("/uploads");
     await loaded(calls);
-    toggle().click();
     await until("Sources", () => context() === "Organizing Sources");
+    expect(button(".wsSession[aria-current=true]").textContent).toContain("Organizing Sources");
+    expect(button(".wsTabs [aria-selected=true]").textContent).toBe("Organizing Sources");
     await openMenu();
     choices()[1]!.click();
     await until("Products", () => context() === "Products");
-    expect(app.querySelector(".sessionRun")?.getAttribute("href")).toBe("/agent-runs/RUN-5");
+    expect(current().address).toBe("/");
+    await openMenu();
+    expect(app.querySelector('.agentMenu a[href*="/agent-runs/"]')?.getAttribute("href")).toBe("/agent-runs/RUN-5");
     expect(calls.every(c => c.method === "GET")).toBe(true);
   });
 
-  it("keeps the same Sessions control before a first Run and marks the current local choice", async () => {
-    requests = ["first", "second"].map(id => ({ ...session, id, run: undefined, runs: [], conversation_title: undefined }));
-    const calls = draw();
+  it("rejects start controls on the previous page during navigation", async () => {
+    let pending = false;
+    const calls = draw(feature, undefined, undefined, () => pending);
     await loaded(calls);
-    toggle().click();
-    await until("connected", () => listeners.length === 1);
-    expect(arrow().textContent).toContain("Sessions");
-    expect(app.querySelector(".sessionRun")).toBeNull();
-    await openMenu();
-    expect(choices()[1]?.textContent).toContain("Unsent draft");
-    expect(app.querySelector(".conversationRuns")).toBeNull();
-    choices()[1]!.click();
-    await until("switched", () => listeners.at(-1)?.url === "/session/second/stream");
-    await openMenu();
-    expect(choices()[1]?.getAttribute("aria-current")).toBe("true");
+    pending = true;
+    go("/p/lantern/f/FEA-9?v=2");
+    button(".wsNew").click();
+    button(".sessionStart button").click();
+    await Promise.resolve();
     expect(calls.every(c => c.method === "GET")).toBe(true);
+    expect(listeners).toHaveLength(0);
   });
 
   it("will not attach an old launch to the next record or start work there", async () => {
     let finish!: () => void;
     const calls = draw(feature, new Promise<void>(resolve => { finish = resolve; }));
-    toggle().click();
+    await loaded(calls);
+    button(".sessionStart button").click();
     await until("opening", () => calls.some(c => c.path === "/api/session/open"));
     go("/p/lantern/f/FEA-9?v=2");
     await until("empty pane", () => !!app.querySelector(".sessionStart"));
@@ -426,22 +299,22 @@ describe("native agent sessions", () => {
       { ...session, id: "worker", kind: "work", state: "running" },
     ];
     const calls = draw("/p/lantern/run/RUN-2?v=4", undefined, 2);
-    await until("enter", () => !!app.querySelector("#space .main button"));
-    toggle().click();
+    await until("enter", () => !!app.querySelector(".wsPage button"));
     await until("worker", () => listeners.length === 1);
     expect(listeners[0]?.url).toBe("/session/worker/stream");
     expect(context()).toBe("Comments");
     expect(calls.find(c => c.path === "/api/conversation")?.query.get("line")).toBe("2");
-    expect(app.querySelector('.productnav a[aria-current="page"]')?.getAttribute("href")).toContain("v=2");
+    expect(button(".wsHome").title).toBe("Lantern home");
     await openMenu();
     expect(app.querySelector('.agentMenu a[href*="sources=add"]')?.getAttribute("href")).toContain("v=2");
-    expect(choices()).toHaveLength(2);
-    choices()[0]!.click();
+    expect(choices()).toHaveLength(3);
+    expect(choices()[2]?.getAttribute("aria-current")).toBe("true");
+    choices()[1]!.click();
     await until("discussion", () => listeners.length === 2);
     expect(listeners[1]?.url).toBe("/session/talk/stream");
     expect(context()).toBe("About RUN-2");
-    expect(app.querySelector(".sessionRun")?.textContent).toContain("RUN-9");
-    button("#space .main button").click();
+    expect(button(".wsTabs [aria-selected=true]").title).toContain("RUN-9");
+    button(".wsPage button").click();
     await until("worker again", () => listeners.length === 3);
     expect(listeners[2]?.url).toBe("/session/worker/stream");
     expect(calls.every(c => c.method === "GET")).toBe(true);
@@ -451,7 +324,6 @@ describe("native agent sessions", () => {
     requests = [session, { ...session, id: "session-2", title: "Review", run: "RUN-3", runs: ["RUN-3"] }];
     const calls = draw();
     await loaded(calls);
-    toggle().click();
     await until("active", () => listeners.length === 1);
     await openMenu();
     const [first, next] = choices() as [HTMLButtonElement, HTMLButtonElement];
@@ -466,7 +338,7 @@ describe("native agent sessions", () => {
     expect(choices()[1]?.getAttribute("aria-current")).toBe("true");
     expect(listeners[0]?.closed).toBe(true);
     expect(listeners[1]?.url).toBe("/session/session-2/stream");
-    expect(app.querySelector("#sessionDock .sessionRun")?.textContent).toContain("RUN-3");
+    expect(app.querySelector('.agentMenu a[href*="/run/"]')?.textContent).toContain("RUN-3");
     choices()[0]!.click();
     await until("back to first", () => listeners.length === 3);
     expect(listeners[1]?.closed).toBe(true);
@@ -474,24 +346,119 @@ describe("native agent sessions", () => {
     expect(calls.every(c => c.method === "GET")).toBe(true);
   });
 
-  it("distinguishes local sessions and excludes namesakes in other Products", async () => {
+  it("distinguishes namesakes in different Products without moving the current selection", async () => {
     requests = [session, { ...session, id: "second", run: "RUN-3", conversation_title: "Add replies to comments" },
       { ...session, id: "third", product: "books" }];
     const calls = draw();
     await loaded(calls);
-    toggle().click();
     await until("first", () => listeners.length === 1);
     await openMenu();
+    expect(choices()).toHaveLength(2);
+    button(".sessionScope input").click();
+    await until("global list", () => choices().length === 3);
     expect(choices().map(c => c.querySelector(".conversationName")?.textContent))
-      .toEqual(["Can readers edit a comment?", "Add replies to comments"]);
+      .toEqual(["Can readers edit a comment?", "Add replies to comments", "Can readers edit a comment?"]);
+    expect(choices()[0]?.textContent).toContain("lantern · Line 2 · FEA-8");
+    expect(choices()[2]?.textContent).toContain("books · Line 2 · FEA-8");
+    expect(choices()[0]?.getAttribute("aria-current")).toBe("true");
+    expect(choices()[2]?.getAttribute("aria-current")).toBeNull();
+  });
+
+  it("filters by earlier Runs and opens the exact session and Variation on Enter", async () => {
+    requests = [session, { ...session, id: "default", line: 3 }, {
+      ...session, id: "chosen", line: 3, runs: ["RUN-41", "RUN-52"], run: "RUN-52",
+    }];
+    const calls = draw();
+    await loaded(calls);
+    await until("first session", () => listeners.length === 1);
+    await openMenu();
+    const field = app.querySelector<HTMLInputElement>(".sessionList input")!;
+    field.focus();
+    field.value = "nothing matches";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await until("no matches", () => choices().length === 0);
+    expect(app.querySelector(".sessionList")?.textContent).toContain("No matching sessions");
+    field.value = "run-41";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await until("one match", () => choices().length === 1);
+    expect(choices()[0]?.textContent).toContain("Line 3");
+    expect(listeners).toHaveLength(1);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await until("selected", () => listeners.at(-1)?.url === "/session/chosen/stream");
+    expect(current().address).toBe("/p/lantern/f/FEA-8?v=3");
+    expect(listeners).toHaveLength(2);
+    await openMenu();
+    expect(choices()).toHaveLength(3);
+    expect(choices()[2]?.getAttribute("aria-current")).toBe("true");
+    go(feature);
+    await until("first selection", () => listeners.at(-1)?.url === "/session/session-1/stream");
+    go("/p/lantern/f/FEA-8?v=3");
+    await until("remembered", () => listeners.at(-1)?.url === "/session/chosen/stream");
+    expect(calls.every(call => call.method === "GET")).toBe(true);
+  });
+
+  it("makes the global picker available on a page with no agent without starting work", async () => {
+    requests = [session, { ...session, id: "other", live: false, thing: "FEA-9" }];
+    const calls = draw("/");
+    // Clicking before the global list arrives must not look like a first launch.
+    await loaded(calls);
+    await until("no current session", () => !!app.querySelector(".sessionStart"));
+    await openMenu();
+    expect(choices()).toHaveLength(2);
+    expect(app.querySelector(".sessionChoice [aria-current]")).toBeNull();
+    choices()[0]!.click();
+    await until("existing terminal", () => listeners.at(-1)?.url === "/session/session-1/stream");
+    expect(current().address).toBe(feature);
+    go("/p/lantern/f/FEA-9?v=2");
+    await until("saved conversation", () => !!app.querySelector(".sessionStart"));
+    await openMenu();
+    expect(choices()[1]?.textContent).toContain("saved");
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
+  it("forgets a saved selection when Back interrupts its page load", async () => {
+    let loading = false;
+    requests = [session, { ...session, id: "archived", thing: "FEA-9", live: false }];
+    const calls = draw(feature, undefined, undefined, () => loading);
+    await loaded(calls);
+    await until("first session", () => listeners.length === 1);
+    await openMenu();
+    loading = true;
+    choices()[1]!.click();
+    await until("leaving", () => current().address !== feature);
+    const destination = current().address;
+    expect(destination).toBe("/p/lantern/f/FEA-9?v=2");
+    loading = false;
+    go(feature);
+    await until("back at Feature", () => current().address === feature);
+    go(destination);
+    await until("offer resume", () => !!app.querySelector(".sessionStart"));
+    expect(calls.some(c => c.path === "/api/session/open")).toBe(false);
+    expect(listeners).toHaveLength(1);
+  });
+
+  it.each([true, false])("resumes only the selected saved ID across records when linked is %s", async linked => {
+    requests = [session, { ...session, id: "existing", thing: "FEA-9" },
+      { ...session, id: "archived", thing: "FEA-9", live: false, conversation_title: "What changed?" }];
+    const calls = draw();
+    await loaded(calls);
+    await until("first session", () => listeners.length === 1);
+    if (!linked) button(".sessionLink").click();
+    await openMenu();
+    choices()[2]!.click();
+    await until("resumed", () => listeners.at(-1)?.url === "/session/archived/stream");
+    expect(current().address).toBe(linked ? "/p/lantern/f/FEA-9?v=2" : feature);
+    expect(listeners).toHaveLength(2);
+    expect(calls.filter(c => c.path === "/api/session/open").map(c => c.body)).toEqual([
+      { session: "archived", cols: 100, rows: 20 },
+    ]);
   });
 
   it("explains an unavailable history link without joining another session", async () => {
     requests = [{ ...session, thing: undefined }];
     const calls = draw("/p/lantern?v=2&tab=runs&session=missing");
     await loaded(calls);
-    toggle().click();
-    await until("missing conversation", () => !!app.querySelector(".sessionMessage")?.textContent?.includes("unavailable here"));
+    await until("missing conversation", () => !!app.querySelector(".sessionStart")?.textContent?.includes("unavailable here"));
     expect(listeners).toHaveLength(0);
     expect(calls.every(c => c.method === "GET")).toBe(true);
   });
@@ -500,7 +467,6 @@ describe("native agent sessions", () => {
     requests = [session, { ...session, id: "saved", live: false, conversation_title: "Earlier design" }];
     const calls = draw();
     await loaded(calls);
-    toggle().click();
     await until("active", () => listeners.length === 1);
     await openMenu();
     const saved = app.querySelectorAll<HTMLAnchorElement>(".conversationRuns")[1]!;
@@ -521,7 +487,6 @@ describe("native agent sessions", () => {
     requests = [{ ...session, id: "home", product: undefined, thing: undefined, line: undefined, runs: ["RUN-2"] }];
     const calls = draw("/");
     await loaded(calls);
-    toggle().click();
     await until("connected", () => listeners.length === 1);
     await openMenu();
     expect(app.querySelector(".conversationRuns")?.getAttribute("href")).toBe("/agent-runs?session=home");
@@ -534,11 +499,10 @@ describe("native agent sessions", () => {
       { ...blank, id: "typed" }];
     const calls = draw();
     await loaded(calls);
-    toggle().click();
     await until("started", () => listeners.length === 1);
     expect(listeners[0]?.url).toBe("/session/session-1/stream");
     await openMenu();
-    expect(choices().map(c => c.querySelector(".conversationName")?.textContent)).toEqual([session.conversation_title, "Unsent draft"]);
+    expect(choices().map(c => c.querySelector(".conversationName")?.textContent)).toEqual(["New conversation", session.conversation_title, "Unsent draft"]);
     expect(calls.every(c => c.method === "GET")).toBe(true);
   });
 
@@ -546,7 +510,6 @@ describe("native agent sessions", () => {
     requests = [{ ...session, id: "existing" }];
     const calls = draw();
     await loaded(calls);
-    toggle().click();
     await until("first session", () => listeners.length === 1);
     await openMenu();
     action("New session here").click();
@@ -566,9 +529,10 @@ describe("native agent sessions", () => {
     requests = [{ ...session, kind: "work", run: "RUN-11", live: false }];
     const calls = draw("/p/lantern/run/RUN-11?v=2");
     await until("sessions", () => calls.some(c => c.path === "/api/sessions"));
-    expect(app.querySelector("#space .main button")).toBeNull();
+    expect(app.querySelector(".wsPage button")).toBeNull();
     expect(current().address).toBe("/p/lantern/run/RUN-11?v=2");
-    toggle().click();
+    await loaded(calls);
+    button(".sessionStart button").click();
     await until("context", () => listeners.length === 1);
     const opens = calls.filter(c => c.method === "POST");
     expect(opens.map(c => c.body)).toEqual([
@@ -578,27 +542,10 @@ describe("native agent sessions", () => {
     expect(sessionHref({ ...session, view_run: "RUN-11" })).toBe("/p/lantern/run/RUN-11?v=2");
   });
 
-  it("keeps Emergency stop in the breadcrumb and exposes its page even when the agent filled the window", async () => {
-    requests = [session];
-    const calls = draw();
-    await loaded(calls);
-    toggle().click();
-    await until("agent", () => !!app.querySelector("#sessionDock.split"));
-    button(".sessionExpand").click();
-    await until("full terminal", inertPage);
-    button(".crumbs summary").click();
-    await until("global stop", () => !!app.querySelector('.crumbs a[href="/emergency-stop"]'));
-    go("/emergency-stop");
-    await until("HUD", () => !!app.querySelector("#sessionDock.compact"));
-    expect(inertPage()).toBe(false);
-    expect(app.querySelector("#content")).toBeTruthy();
-    expect(calls.every(c => c.method === "GET")).toBe(true);
-  });
-
   it("keeps unread replies with their conversation until Requests is opened there", async () => {
     requests = [session];
     const calls = draw();
-    const badge = () => toggle().querySelector(".t-badge")?.textContent;
+    const badge = () => app.querySelector(".wsUnread")?.textContent;
     await until("initial conversation", () => calls.some(c => c.path === "/api/conversation"));
     replies = 8;
     go(feature + "&tab=sources");
@@ -607,36 +554,121 @@ describe("native agent sessions", () => {
     await until("no Feature badge at Product", () => !badge());
     go(feature);
     await until("unread on return", () => badge() === "8");
-    toggle().click();
-    await until("terminal", () => listeners.length === 1);
     await openMenu();
     const count = button(".requestCount");
     expect(count.textContent).toBe("8");
     count.click();
     await until("Requests", () => !!app.querySelector("#talk:not(.folded) textarea"));
-    toggle().click();
-    await until("closed", () => !!app.querySelector("#sessionDock.compact"));
+    button(".wsBack").click();
+    await until("closed", () => !app.querySelector("#talk:not(.folded)"));
     expect(badge()).toBeUndefined();
     expect(calls.every(c => c.method === "GET")).toBe(true);
   });
 
-  it("keeps requests and Sources available while the terminal is detached", async () => {
+
+  it("keeps the terminal live while Requests and Add Sources use the right rail", async () => {
     requests = [session];
     const calls = draw();
     await loaded(calls);
-    toggle().click();
-    await until("connected", () => listeners.length === 1);
     await openMenu();
     action("Requests").click();
-    await until("hidden", () => listeners[0]?.closed ?? false);
-    expect(app.querySelector("#talk:not(.folded) textarea")).toBeTruthy();
-    expect(app.querySelector(".sessionRun")).toBeNull();
+    await until("Requests", () => !!app.querySelector(".wsEast #talk:not(.folded) textarea"));
+    expect(listeners[0]?.closed).toBe(false);
     await openMenu();
-    expect(action("Requests").getAttribute("aria-pressed")).toBe("true");
-    expect(app.querySelector('.agentMenu a[href*="sources=add"]')?.getAttribute("href")).toBe(feature + "&sources=add");
+    expect(button('.agentMenu a[href*="sources=add"]').getAttribute("href")).toBe(feature + "&sources=add");
     expect(calls.every(c => c.method === "GET")).toBe(true);
-    button(".sessionChoice button").click();
-    await until("same session", () => listeners.length === 2);
-    expect(listeners[1]?.url).toBe(listeners[0]?.url);
+  });
+});
+
+describe("unlinked Agent panel", () => {
+  const product = "/p/lantern?v=2";
+  const productAgent = { ...session, id: "plan", thing: undefined, title: "Lantern", conversation_title: "Review the plan" };
+  const link = () => button(".sessionLink");
+  const jump = () => app.querySelector(".wsJump")?.getAttribute("href");
+
+  async function unlink(address = feature) {
+    const calls = draw(address);
+    await loaded(calls);
+    await until("first terminal", () => listeners.length === 1);
+    expect(link().getAttribute("aria-pressed")).toBe("true");
+    link().click();
+    await until("unlinked", () => link().getAttribute("aria-pressed") === "false");
+    return calls;
+  }
+
+  it("keeps navigation and session selection independent until an explicit jump or relink", async () => {
+    requests = [session, productAgent, { ...session, id: "share", thing: "FEA-9", conversation_title: "Sharing books" }];
+    const calls = await unlink();
+    go(product);
+    await until("jump back to comments", () => jump() === feature);
+    expect(listeners[0]?.closed).toBe(false);
+    await openMenu();
+    choices().find(choice => choice.textContent?.includes("Sharing books"))!.click();
+    await until("sharing terminal", () => listeners.at(-1)?.url === "/session/share/stream");
+    expect(current().address).toBe(product);
+    expect(jump()).toBe("/p/lantern/f/FEA-9?v=2");
+    go(jump()!);
+    expect(current().thing).toBe("FEA-9");
+    expect(link().getAttribute("aria-pressed")).toBe("false");
+    go(product);
+    await until("still watching sharing", () => jump() === "/p/lantern/f/FEA-9?v=2");
+    expect(listeners.at(-1)?.closed).toBe(false);
+    link().click();
+    await until("relinked to the page", () => listeners.at(-1)?.url === "/session/plan/stream");
+    expect(link().getAttribute("aria-pressed")).toBe("true");
+    expect(current().address).toBe(product);
+    expect(listeners.map(stream => stream.url)).toEqual([
+      "/session/session-1/stream", "/session/share/stream", "/session/plan/stream",
+    ]);
+    expect(listeners.filter(stream => !stream.closed)).toHaveLength(1);
+    expect(calls.some(c => c.path === "/api/session/open")).toBe(false);
+  });
+
+  it.each(["ends", "disappears"])("never switches to another live agent when the pinned session %s", async change => {
+    requests = [session, productAgent];
+    const calls = await unlink();
+    go(product);
+    await until("pinned elsewhere", () => jump() === feature);
+    requests = [productAgent];
+    if (change === "ends") requests.push({ ...session, live: false, state: "ended", detail: "Comments session closed." });
+    window.dispatchEvent(new Event("online"));
+    await until("original stream closed", () => !!listeners[0]?.closed);
+    await openMenu();
+    expect(listeners).toHaveLength(1);
+    expect(choices().find(choice => choice.textContent?.includes("Review the plan"))?.getAttribute("aria-current")).toBeNull();
+    expect(current().address).toBe(product);
+    expect(calls.some(c => c.path === "/api/session/open")).toBe(false);
+  });
+
+  it("leaves Requests open when switching unlinked agent tabs", async () => {
+    requests = [session, productAgent];
+    const calls = await unlink();
+    await openMenu();
+    action("Requests").click();
+    await until("Requests", () => !!app.querySelector("#talk:not(.folded) textarea"));
+    button(".wsTabs [role=tab]:nth-child(2)").click();
+    await until("picked", () => listeners.at(-1)?.url === "/session/plan/stream");
+    expect(app.querySelector("#talk:not(.folded) textarea")).toBeTruthy();
+    expect(current().address).toBe(feature);
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
+  it("targets Requests and New session here at the page while another agent is pinned", async () => {
+    requests = [productAgent];
+    const calls = await unlink(product);
+    go(feature);
+    await until("Product pinned", () => jump() === product);
+    await openMenu();
+    action("Requests").click();
+    await until("Feature requests", () => !!app.querySelector("#talk:not(.folded) textarea"));
+    expect(app.querySelector("#talk .lvb")?.textContent).toContain("FEA-8");
+    expect(calls.some(c => c.path === "/api/session/open")).toBe(false);
+    await openMenu();
+    action("New session here").click();
+    await until("new Feature terminal", () => listeners.at(-1)?.url === "/session/session-1/stream");
+    expect(calls.filter(c => c.path === "/api/session/open").map(c => c.body)).toEqual([
+      expect.objectContaining({ product: "lantern", line: 2, thing: "FEA-8", fresh: true }),
+    ]);
+    expect(current().address).toBe(feature);
   });
 });

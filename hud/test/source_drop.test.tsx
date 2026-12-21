@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Place } from "../src/api";
+import { openCommands } from "../src/frame/Commands";
 import { Shell } from "../src/frame/Shell";
 import { Uploads } from "../src/frame/Uploads";
 import { page as uploadPage } from "../src/pages/Uploads";
@@ -31,7 +32,7 @@ afterEach(() => {
 });
 
 /** A file transfer can span several requests. Only the last part queues the saved batch. */
-function show(address: string, options: { locked?: boolean; fail?: boolean; editing?: boolean; empty?: boolean } = {}) {
+function show(address: string, options: { workspace?: boolean; locked?: boolean; fail?: boolean; editing?: boolean; empty?: boolean } = {}) {
   const row = productsRow();
   const portfolio = glance(options.empty ? [] : [row], 0);
   const product = productPlace();
@@ -43,6 +44,7 @@ function show(address: string, options: { locked?: boolean; fail?: boolean; edit
   const jobs: Record<string, unknown>[] = [];
   let failNext = options.fail;
   const calls = kernelOf({
+    "GET /api/sessions": () => ({ sessions: [] }),
     "GET /api/conversation": () => conversation([]),
     "GET /api/sources": ({ query }) => query.get("jobs") === "true" ? { jobs } : { plans: [], sources: [], products: [] },
     "GET /api/spec/read": () => ({ docs: [] }),
@@ -72,8 +74,8 @@ function show(address: string, options: { locked?: boolean; fail?: boolean; edit
     const data = pages[route.name]!;
     const sources = data.stop !== "products" && (data.stop !== "product" || route.address.includes("tab=sources"));
     render(
-      <Uploads signedIn viewing={route.name === "uploads"} hint={!data.frame.banner?.record.read_only}>
-        <Shell frame={data.frame} portfolio={portfolio.page} route={route} live out={null} into={null}>
+      <Uploads signedIn embedded={options.workspace} viewing={route.name === "uploads"} hint={!data.frame.banner?.record.read_only}>
+        <Shell frame={{ ...data.frame, sessions: options.workspace }} portfolio={portfolio.page} route={route} live out={null} into={null}>
           <div id="content">
             {route.name === "uploads" ? <uploadPage.View data={portfolio} route={route} again={() => {}} />
               : data.stop === "products" ? <products.View data={data} route={route} again={() => {}} /> : "Page content"}
@@ -125,7 +127,81 @@ async function about(name: string) {
   await until("Agent selection", () => app.querySelector("#talk .lvb b")?.textContent === name);
 }
 
-describe("drop files anywhere in the signed-in HUD", () => {
+describe("workspace files", () => {
+  it("lets search focus staged-file actions without removing or sending files", async () => {
+    const posted = show("/", { workspace: true });
+    expect(drag(".wsEast", ["comments.txt"])).toBe("copy");
+    await until("staged", () => !!app.querySelector(".wsFiles"));
+    for (const title of ["Remove comments.txt", "Save and organize"]) {
+      openCommands();
+      await until("search", () => !!app.querySelector('dialog [role="combobox"]'));
+      const input = app.querySelector<HTMLInputElement>('dialog [role="combobox"]')!;
+      input.value = title;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await until("selected", () => !!app.querySelector('dialog [aria-selected="true"]')?.textContent?.includes(title));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      const button = title.startsWith("Remove") ? '[aria-label="Remove comments.txt"]' : ".go";
+      await until("review", () => document.activeElement === app.querySelector(".wsFiles " + button));
+      expect(app.querySelector(".wsFiles")?.textContent).toContain("comments.txt");
+      expect(posted()).toEqual([]);
+    }
+  });
+
+  it("stages right-rail drops for a record and line until explicitly saved", async () => {
+    const feature = "/p/lantern/f/FEA-8?v=2";
+    const posted = show(feature, { workspace: true });
+    expect(app.textContent).not.toContain("Drop files anywhere");
+    for (const target of [".wsWest", "#sessionDock", document.body]) expect(drag(target)).toBe("none");
+    expect(app.querySelector(".wsFiles")).toBeNull();
+    expect(drag(".wsEast #content", ["skip.md", "use.md"])).toBe("copy");
+    await until("staged", () => !!app.querySelector(".wsFiles"));
+    app.querySelector<HTMLButtonElement>('.wsFiles [aria-label="Remove skip.md"]')!.click();
+    await until("removed", () => !app.querySelector(".wsFiles")!.textContent?.includes("skip.md"));
+    go("/p/lantern");
+    await until("different destination", () => !app.querySelector(".wsFiles"));
+    go(feature);
+    await until("restored", () => !!app.querySelector(".wsFiles"));
+    expect(posted()).toEqual([]);
+    app.querySelector<HTMLButtonElement>(".wsFiles button.go")!.click();
+    await until("queued", () => !!app.querySelector(".wsUpload")?.textContent?.includes("Queued"));
+    expect(posted()).toEqual([expect.objectContaining({ product:"lantern", thing:"FEA-8", line:2, name:"use.md" })]);
+    expect(current().address).toBe(feature);
+  });
+
+  it("keeps a drop in the Sources editor local until the user confirms", async () => {
+    const posted = show("/?sources=add", { workspace:true });
+    await until("editor", () => !!draft());
+    type(draft(), "An unfinished thought");
+    expect(drag(draft())).toBe("copy");
+    await until("file staged", () => !!app.querySelector(".wsFiles"));
+    expect(posted()).toEqual([]);
+    expect(draft().value).toBe("An unfinished thought");
+  });
+
+  it("switches between Add Sources, Sessions and Requests without losing the Source draft", async () => {
+    const posted = show("/?sources=add", { workspace:true });
+    await until("editor", () => !!draft());
+    type(draft(), "My ideas");
+    await Promise.resolve();
+    app.querySelector<HTMLButtonElement>(".sessionPicker")!.click();
+    await until("menu", () => !!app.querySelector(".agentMenu"));
+    const requests = [...app.querySelectorAll<HTMLButtonElement>(".agentMenu > button")].find(b=>b.textContent==="Requests");
+    requests!.click();
+    await until("requests", () => !!agent());
+    app.querySelector<HTMLButtonElement>(".wsBack")!.click();
+    await until("restored", () => draft()?.value === "My ideas");
+    expect(posted()).toEqual([]);
+  });
+
+  it("refuses drops on a read-only Product", () => {
+    const posted = show("/p/lantern", { workspace:true, locked:true });
+    expect(drag(".wsEast")).toBe("none");
+    expect(app.querySelector(".wsDrop input,.wsFiles")).toBeNull();
+    expect(posted()).toEqual([]);
+  });
+});
+
+describe("file drops in the legacy HUD", () => {
   it("saves a batch before any Product exists, leaving the page and unsent Agent words alone", async () => {
     const posted = show("/", { empty: true });
     expect(app.querySelector("footer")?.textContent).toContain("Drop files anywhere on the page and Provost will sort them out for you.");

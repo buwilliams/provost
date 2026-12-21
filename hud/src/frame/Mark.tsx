@@ -4,6 +4,9 @@
 // One mark at a time: where two things hold, the outer one shows and the other is in its hover.
 
 import type { Banner } from "../api";
+import { useContext } from "preact/hooks";
+import { InDetailsRail } from "./detailContext";
+import { railHref, startAdvice } from "./detailLinks";
 import { recordWords, timeOf } from "../format";
 import { budgetHref } from "../parts/Budget";
 import { tabHref } from "../parts/head";
@@ -70,20 +73,22 @@ function recordWord(banner: Banner): string {
 }
 
 /** The work's own mark, from `banner.stopped`; where the kernel gives none, from the hold the banner always carried. */
-function stoppedOf(banner: Banner, zone: string): MarkOf | null {
+function stoppedOf(banner: Banner, zone: string, rail: boolean): MarkOf | null {
   const product = banner.product;
   const stopped: BannerStopped | null = banner.stopped ?? (product.halted ? { what: "halted", thing: null, since_ms: null } : product.paused ? { what: "paused", thing: null, since_ms: null } : null);
   if (stopped === null) return null;
   const since = stopped.since_ms !== null ? " since " + timeOf(stopped.since_ms, zone) : "";
   const also = stopped.also != null ? " Also: " + ALSO[stopped.also] + "." : "";
   const of = stopped.thing !== null ? " of " + stopped.thing.name : "";
+  const start = startAdvice(rail);
+  const controls = rail ? railHref(product.href, "controls") : product.href;
   switch (stopped.what) {
     case "halted":
       return stopped.from_start === true
-        ? { what: "not_started", word: "not started", href: product.href, title: "Paused by you" + since + ", from the start. Choose Start on Overview when ready." + also }
-        : { what: "halted", word: "stopped", href: product.href, title: "Stopped by you" + since + ". Choose Start on Overview to continue." + also };
+        ? { what: "not_started", word: "not started", href: controls, title: "Paused by you" + since + ", from the start. " + start + " when ready." + also }
+        : { what: "halted", word: "stopped", href: controls, title: "Stopped by you" + since + ". " + start + " to continue." + also };
     case "paused":
-      return { what: "paused", word: "paused", href: product.href, title: "Paused by you" + since + ". Choose Start on Overview to continue." + also };
+      return { what: "paused", word: "paused", href: controls, title: "Paused by you" + since + ". " + start + " to continue." + also };
     case "product_cap":
       return { what: "product_cap", word: "stopped: budget", href: budgetHref(stopped.thing?.href ?? product.href), title: "Stopped: the budget" + of + " is reached. Raise it here." };
     case "stretch_limit":
@@ -108,8 +113,8 @@ function sentence(text: string): string {
  * The one mark of a banner: a record that takes no change first, then what stops the work. Null while the work
  * goes and the record is kept. Where both hold, the second is in the first's words.
  */
-export function markOf(banner: Banner, zone: string): MarkOf | null {
-  const work = stoppedOf(banner, zone);
+export function markOf(banner: Banner, zone: string, rail = false): MarkOf | null {
+  const work = stoppedOf(banner, zone, rail);
   const record = recordWords(banner.record, zone);
   if (!record.loud) return work;
   return {
@@ -123,7 +128,7 @@ export function markOf(banner: Banner, zone: string): MarkOf | null {
 
 /** The mark, drawn: a short loud word that is a link to where it is fixed. Nothing when there is none. */
 export function Mark(props: { banner: Banner; zone: string }) {
-  const mark = markOf(props.banner, props.zone);
+  const mark = markOf(props.banner, props.zone, useContext(InDetailsRail));
   if (mark === null) return null;
   // "stopped: budget" is "stopped: " and "budget": a narrow cell shows the second alone, and the whole is the hover.
   const at = mark.word.indexOf(": ");

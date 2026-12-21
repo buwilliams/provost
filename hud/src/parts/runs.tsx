@@ -190,11 +190,11 @@ export function RunTable(props: { rows: RunRow[]; now: Ms; zone: string; again: 
         rows={props.rows}
         href={(r) => r.href}
         columns={[
-          { title: "Key", value: (r) => r.id },
-          { title: "Run", value: (r) => r.task?.name ?? r.at?.name ?? kindWords(r) },
+          { title: "Key", preview: "note", value: (r) => r.id },
+          { title: "Run", preview: "title", value: (r) => r.task?.name ?? r.at?.name ?? kindWords(r) },
           { title: "Features", filterLabel: "Features", value: featureKeys, filter: true },
           { title: "Latest update", value: (r) => updatePreview(r, props.now, props.zone) },
-          { title: "State", filterLabel: "states", value: stateLabel, filter: true },
+          { title: "State", preview: "note", filterLabel: "states", value: stateLabel, filter: true },
         ]}
         renderRow={(row) => {
           const subject = row.task ?? row.at;
@@ -331,9 +331,9 @@ export function RunsCard(
       ) : session ? (
         <Collection name="Runs" rows={rows} initial={-1} href={r => withSession(r.href, session)}
           columns={[
-            { title: "Run", value: r => r.id },
-            { title: "Message", value: r => r.prompt ?? r.at?.name ?? kindWords(r) },
-            { title: "State", value: stateLabel, filter: "select", filterLabel: "states" },
+            { title: "Run", preview: "note", value: r => r.id },
+            { title: "Message", preview: "title", value: r => r.prompt ?? r.at?.name ?? kindWords(r) },
+            { title: "State", preview: "note", value: stateLabel, filter: "select", filterLabel: "states" },
             { title: "Latest update", value: r => updatePreview(r, props.now, props.zone) },
             { title: "Cost", value: costWords, sortValue: r => r.cost_cents ?? -1 },
             { title: "Conversation", filterOnly: true, filter: "search", filterLabel: "Runs",

@@ -28,6 +28,7 @@ pub struct Level {
     pub name: String,
     /// The page of its list or its text he is on.
     pub page: usize,
+    pub selected: Option<usize>,
     /// A form of one field has been opened with its field ready: it is not opened by itself again.
     pub opened: bool,
     /// He has turned the pages of a text that follows its end: it no longer does.

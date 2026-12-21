@@ -1,4 +1,5 @@
-//! The first screen: his Products. One numbered row for each Product, drawn from what the kernel gives.
+//! The first screen: his Products. When the left rail lists them, the same
+//! detailed rows are available together under Product summaries.
 //! `hud/src/pages/Products.tsx`.
 //!
 //! ```text
@@ -17,7 +18,7 @@
 //! ```
 //!
 //! Its screens: `""` (the above), `"needs"` (every Product's asks, those that pause work first), `"more"`
-//! ("Provost Agent", Machines, Tokens, Agent profiles, Emergency stop, Sign out), `"make"` (a new Product, or one
+//! ("Provost Agent", Machines, Tokens, Agent profiles, Shutdown, Sign out), `"make"` (a new Product, or one
 //! brought in: `make`, with "Take it over"), `"shut:<id>"` (a Product not found on this machine) and
 //! `"off:<id>"` (taking it off this machine: `delete`, its name typed). Its acts are `s`, `a`, `b` and `w`.
 
@@ -137,8 +138,14 @@ fn row(product: &Value, zone: &str) -> Item {
 }
 
 impl Products {
-    /// The first screen.
-    fn first(&self, cx: &Cx) -> Screen {
+    fn summaries(cx: &Cx) -> Vec<Row> {
+        let mut ordered: Vec<_> = cx.data.at("page").list("products").iter().collect();
+        ordered.sort_by_key(|product| product.at("banner").at("needs").i("holding") == 0);
+        ordered.into_iter().map(|product| Row::Item(row(product, cx.zone))).collect()
+    }
+
+    /// Keep missing Products directly reachable. They have no left-rail entry.
+    fn first(&self, cx: &Cx, compact: bool) -> Screen {
         let page = cx.data.at("page");
         let (products, shut) = (page.list("products"), page.list("shut"));
         let asks: Vec<&Value> = products.iter().flat_map(|product| product.list("asks")).collect();
@@ -146,10 +153,11 @@ impl Products {
         let open: i64 = products.iter().map(|product| crate::words::format::needs_count(product.at("banner").at("needs"))).sum();
         let holding: i64 = products.iter().map(|product| product.at("banner").at("needs").i("holding")).sum::<i64>().max(pausing);
 
-        // Those that hold work first, shut ones last.
-        let mut ordered: Vec<&Value> = products.iter().collect();
-        ordered.sort_by_key(|product| product.at("banner").at("needs").i("holding") == 0);
-        let mut rows: Vec<Row> = ordered.into_iter().map(|product| Row::Item(row(product, cx.zone))).collect();
+        let mut rows = if compact && !products.is_empty() {
+            vec![Row::Item(Item::new("Product summaries").sub("summaries"))]
+        } else {
+            Self::summaries(cx)
+        };
         rows.extend(shut.iter().map(|product| Row::Item(Item::bits(vec![t(product.s("name")), loud(" · ! not found")]).press(Press::sub("", format!("shut:{}", product.s("id")))))));
 
         let mut screen = super::sources::shortcut(Screen::list(words::name_of(crate::place::RouteName::Products), rows), cx);
@@ -184,14 +192,15 @@ impl Products {
         }
         let needs_note = if open == 0 { String::new() } else { need_words(open, holding) };
         let needs = Item::new(format!("Needs you ({open})")).note(needs_note);
-        screen.pinned = (Some(if open > 0 { needs.sub("needs") } else { needs }), Some(Item::new("More").sub("more")));
+        let menu = Item::new(if compact { "Provost menu" } else { "More" }).sub("more");
+        screen.pinned = (Some(if open > 0 { needs.sub("needs") } else { needs }), Some(menu));
         screen = screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Product", "discover"))).act(LetterAct::new(Letter::B, "Bring in", Press::act("Bring in an existing Product", "form:in")));
         screen.act(LetterAct::new(Letter::W, "Web", Press::sub(words::WEB, WEB)))
     }
 
     /// The rest of the first screen.
     fn more(&self, cx: &Cx) -> Screen {
-        let mut items = vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new("Machines").go("/machines"), Item::new("Tokens").go("/tokens"), Item::new("Agent profiles").go("/agents"), Item::new("Emergency stop").go("/emergency-stop")];
+        let mut items = vec![Item::new(words::YOU_AND_PROVOST).sub(SAY), Item::new("Machines").go("/machines"), Item::new("Tokens").go("/tokens"), Item::new("Agent profiles").go("/agents"), Item::new("Shutdown").go("/emergency-stop")];
         if cx.way.by_password {
             items.push(Item::new(words::SIGN_OUT).sub("signout"));
         }
@@ -269,7 +278,8 @@ impl Page for Products {
             return self.off(cx, id);
         }
         match sub {
-            "" => Some(self.first(cx)),
+            "" | "workspace" => Some(self.first(cx, sub == "workspace")),
+            "summaries" => Some(Screen::list("Product summaries", Self::summaries(cx))),
             "needs" => Some(super::needs::list(cx, sub)),
             "more" => Some(self.more(cx)),
             "make" => self.form.as_ref().map(MakeBox::screen),

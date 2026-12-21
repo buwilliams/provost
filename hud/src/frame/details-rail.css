@@ -1,0 +1,246 @@
+/* The workspace uses the width of the details pane, even on a wide display.
+   Inset text, but let the hit targets and dividers reach both edges. */
+.detailRail{
+  padding:12px var(--inset);--edge:calc(-1 * var(--inset));color:var(--type);
+  overflow-wrap:anywhere;min-width:0;font:inherit
+}
+.detailRail :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.detailRail :is(.detailGroup,.detailLines,.detailSummaries,.detailWarning,.detailItems,.detailFilters,.detailSection,.settingsGrid,.deliveryStrip){
+  margin-inline:var(--edge)
+}
+.detailRail .detailGroup{margin-block:12px}
+.detailRail nav>.detailGroup:first-child{margin-top:0}
+.detailRail .detailGroup+.detailGroup{border-top:1px solid var(--line);padding-top:12px}
+.detailRail .detailRow,.detailRail .prefs a{
+  display:flex;align-items:center;gap:10px;width:100%;min-height:var(--row);
+  margin:0;padding:9px var(--inset);background:transparent;border:0;border-radius:0;
+  font:inherit;text-align:left;text-decoration:none;color:var(--type);cursor:pointer
+}
+.detailRail :is(.detailRow,.prefs a,.detailFilters>summary,.detailItemHead,.detailItem summary,.detailSection>summary,.detailLines>summary,.detailSummaries>summary):hover{
+  background:var(--wash)
+}
+.detailRail .detailRow>span{flex:1}
+.detailRail .detailRow svg{
+  flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;
+  stroke-linecap:round;stroke-linejoin:round;color:var(--faint)
+}
+.detailRail .detailRow small,.detailItemHead small{display:block;font-size:11.5px;margin-top:2px;color:var(--faint)}
+.detailRail .detailRow em{font:400 12px/1.4 var(--mono,monospace);color:var(--faint)}
+.detailRail .detailRow.attention,.detailRail .detailRow.attention :is(svg,em){color:var(--accent);font-weight:600}
+.detailRail .detailRow[aria-current=true]{background:var(--active)}
+.detailRail .detailNote,.detailRail .detailWarning{
+  padding:7px var(--inset);margin:10px var(--edge);line-height:1.55;
+  border-left:2px solid var(--accent);color:var(--faint);font-size:13px
+}
+.detailRail .detailWork{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0}
+.detailRail .detailWork .workStatus{margin:0;flex:1 1 auto}
+.detailRail>.detailRow,.detailRail nav:not(.detailGroup)>.detailRow{margin-inline:var(--edge);width:calc(100% + 2 * var(--inset))}
+.detailRail #navbar{background:transparent;margin:0 var(--edge) 12px;padding:0;border-color:var(--line)}
+.detailRail #navbar .tabs{gap:0}
+.detailRail #navbar .tabs a{padding-inline:var(--inset);color:var(--faint)}
+.detailRail #navbar .tabs a.on{border-color:var(--accent);color:var(--type)}
+.detailRail #navbar .tabs a:hover{background:var(--wash);color:var(--type)}
+.detailRail .detailLines{margin-bottom:6px}
+.detailRail :is(.detailLines,.detailSummaries,.detailFilters)>summary{
+  font:500 12px/1.5 var(--sans);padding:8px var(--inset);cursor:pointer;color:var(--faint)
+}
+.detailRail .detailLines[open]{padding-bottom:8px;border-bottom:1px solid var(--line)}
+
+/* Existing create, edit and review forms share the same controls and labels. */
+.workspace .main .detailRail h1{font:500 23px/1.25 var(--serif);letter-spacing:0;margin:5px 0}
+.workspace .detailRail :is(.overviewHead,.hd,.hd-r,.tools,.scopeControl,.turn,.btns,.finders,.secr,.srcTop){
+  gap:7px;flex-wrap:wrap;max-width:100%;align-items:center
+}
+.workspace .detailRail .overviewHead{margin-bottom:10px}
+.workspace .detailRail :is(.hd .one,.purpose,.fine,.secb,.secb .doc,.card){font-size:13px;line-height:1.52}
+.workspace .detailRail :is(.scopeControl,.hd-r){display:flex}
+.workspace .detailRail .go{white-space:normal}
+.workspace .detailRail :is(input,textarea,select,img,video,pre,iframe,fieldset){max-width:100%;min-width:0;box-sizing:border-box}
+.workspace .detailRail :is(pre,.tablebox){overflow:auto}
+.workspace .detailRail :is(.btn,.add,.hd-r .go,.secr .go,.btns .go,.lnk){
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  height:auto;min-height:30px;max-width:100%;padding:5px 9px;
+  font:500 12px/1.4 var(--sans);text-align:left;white-space:normal;cursor:pointer;
+  color:var(--type);background:transparent;border:1px solid var(--line);border-radius:3px;text-decoration:none
+}
+.workspace .detailRail :is(.btn,.add,.hd-r .go,.secr .go,.btns .go,.lnk):hover{background:var(--wash)}
+.workspace .detailRail .btn:is(.p,.stopAll,[aria-current=page],[aria-pressed=true]),.workspace .detailRail .add{
+  color:var(--accent);border-color:var(--accent)
+}
+.workspace .detailRail .recordActions>div{
+  width:min(290px,calc(100cqw - 2 * var(--inset)));background:var(--surface);border-radius:0;padding:4px 0
+}
+.workspace .detailRail .recordActions>div :is(.go,.btn,a){
+  display:flex;width:100%;justify-content:flex-start;border:0;background:none;border-radius:0;
+  font:400 13px/1.45 var(--sans);padding:9px var(--inset);white-space:normal;text-align:left
+}
+.workspace .detailRail .recordActions>div :is(a,button):hover{background:var(--wash)}
+.workspace .detailRail .recordActions>div .oc{display:block}
+.workspace .detailRail :is(.newp,.evidence,.requestSummary,.card,.secb,.tablebox,.project,.scoreboard,.deliveryStrip,.prefs,.srcPad){
+  background:transparent;border:0;border-radius:0;padding:0
+}
+.workspace .detailRail .newp{padding-block:10px;border-block:1px solid var(--line)}
+.workspace .detailRail .settingsGrid{display:block}
+.workspace .detailRail .prefs h2,.workspace .detailRail .metric>small{
+  font:650 10.5px/1.5 var(--sans);letter-spacing:1px;text-transform:uppercase;color:var(--faint)
+}
+.workspace .detailRail .prefs h2{padding:0 var(--inset);margin:0 0 4px}
+.workspace .detailRail .prefs a{justify-content:space-between}
+.workspace .detailRail .prefs a:after{content:"›";color:var(--faint)}
+.workspace .detailRail .prefs+.prefs{padding-top:12px;border-top:1px solid var(--line)}
+.workspace .detailRail .deliveryStrip{display:block}
+.workspace .detailRail .deliveryStrip a{padding:9px var(--inset);gap:2px}
+.workspace .detailRail .deliveryStrip a:hover{background:var(--wash)}
+.workspace .detailRail .deliveryStrip a small{color:var(--type);font:inherit;letter-spacing:0;text-transform:none}
+.workspace .detailRail .deliveryStrip a strong{font:400 12px/1.5 var(--sans);color:var(--faint)}
+
+/* A record opens from its name. Adjacent disclosures reveal the secondary
+   fields and the same actions as a table, without a horizontal scroll. */
+.workspace .detailRail .detailItems{padding:0;margin-block:0;list-style:none;max-width:none}
+.detailItem{position:relative;padding:0}
+.detailItemHead{position:relative;margin-right:var(--row);padding:9px 0 9px var(--inset)}
+.detailItemHead>a,.detailItemHead .srcName{display:block;text-decoration:none;color:var(--type);font:inherit}
+.detailItemHead>a:after,.detailItemHead .srcName:after{content:"";position:absolute;inset:0}
+.detailItemHead>small>span+span:before{content:" · "}
+.detailItemHead .srcIdentity{padding:0}
+.detailItemHead .srcIdentity input{position:relative;z-index:1}
+.detailItemHead .srcExcerpt{font-size:12px;color:var(--faint)}
+.detailItem details>summary{
+  position:absolute;right:0;top:0;display:grid;place-items:center;width:var(--row);height:var(--row);
+  list-style:none;cursor:pointer;color:var(--faint)
+}
+.detailItem details>summary::after,.detailSection>summary::after{
+  content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg);flex:none;color:var(--faint)
+}
+.detailItem details[open]>summary::after,.detailSection[open]>summary::after{transform:rotate(225deg)}
+.detailItem details[open]{background:var(--side)}
+.workspace .detailItem dl{margin:0;padding:6px var(--inset)}
+.detailItem dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 0}
+.detailItem dt{color:var(--faint);font:400 12px/1.4 var(--sans)}
+.detailItem dd{font-size:13px;margin:0;text-align:right}
+.detailItem dd:empty,.detailItem dl>div:has(>dd:empty){display:none}
+.detailItem dd a{color:var(--accent);margin-inline-start:4px}
+.detailFilters{border-bottom:1px solid var(--line);margin-block:0 6px}
+.detailFilters[open]{padding-bottom:10px}
+.detailFilters .finders,.detailSort{padding:0 var(--inset);margin:6px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.detailFilters .finders label{min-width:0;flex:1 1 125px}
+.workspace .detailFilters :is(input,select){
+  width:100%;padding:6px;border-radius:3px;background:var(--surface);color:var(--type);
+  border:1px solid var(--line);font:400 13px var(--sans)
+}
+.detailSort label{display:flex;gap:6px;align-items:center;font-size:12px;white-space:nowrap;min-width:0}
+.workspace .detailSort select{width:auto}
+.detailRail .sec:has(>.detailSection){margin:0}
+.detailRail .detailSection{border-top:1px solid var(--line)}
+.workspace .detailRail .detailSection>summary{
+  display:flex;align-items:center;flex-wrap:nowrap;cursor:pointer;
+  padding:8px var(--inset);gap:8px;list-style:none
+}
+.workspace .detailRail .detailSection .sech{display:block;padding:0}
+.workspace .detailRail .detailSection .sech :is(.t,.f){display:block;white-space:normal;font:inherit;color:inherit}
+.workspace .detailRail .detailSection .sech .f{font-size:12px;color:var(--faint)}
+.workspace .detailRail .detailSection .sech .f.loud{color:var(--accent)}
+.workspace .detailRail .detailSection .sech .dot{display:none}
+.workspace .detailRail .detailSection>:is(.secb,.secr){padding:7px var(--inset) 12px}
+.workspace .detailRail .sec .sech .t{font:500 16px/1.25 var(--sans);letter-spacing:0}
+.workspace .detailRail .sec .detailSection .sech .t{font:inherit}
+
+/* Secondary pages were also designed for wide tables. Where a cell has
+   its own label, use it on a line of its own and retain sortable headers. */
+@container page (max-width:720px){
+  .workspace .detailRail :is(.hd,.recordHead,.requestSummary){display:block}
+  .workspace .detailRail :is(.overviewHead .tools,.hd-r){margin-left:0;justify-content:flex-start}
+  .workspace .detailRail .recordActions{margin-left:auto}
+  .workspace .detailRail .overviewHead>.tools{flex-basis:100%}
+  .workspace .detailRail .recordActions>div{right:0}
+  .workspace .detailRail .project,.workspace .detailRail .scoreboard{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace .detailRail .project .identity{grid-column:1/-1;padding:10px var(--inset)}
+  .workspace .detailRail .metric{padding:9px var(--inset);border:0;border-top:1px solid var(--line)}
+  .workspace .detailRail .metric>b{font-size:18px}
+  .workspace .detailRail .metric p{font-size:12px}
+  .workspace .detailRail :is(.card,.secb,.msr .rw,.srcPad,.sources,.srcName,.srcIdentity,.turn>*){
+    min-width:0;max-width:100%
+  }
+  .workspace .detailRail :is(.card,.secb,.msr .rw,.tablebox){overflow:auto}
+  .workspace .detailRail .sechr{flex-wrap:wrap;height:auto;min-height:var(--row);gap:5px;padding-bottom:6px}
+  .workspace .detailRail .sech{min-width:0}
+  .workspace .detailRail .sech .f{white-space:normal}
+  .workspace .detailRail :is(table.tm,table.loops,table.feas,table.tasks,table.passes,.collection table:has(td[data-name])){
+    display:block;width:100%;min-width:0;table-layout:auto
+  }
+  .workspace .detailRail table:has(td[data-name]) :is(tbody,thead,tr){display:block}
+  .workspace .detailRail table:has(td[data-name]) thead tr{display:flex;flex-wrap:wrap;align-items:center}
+  .workspace .detailRail table:has(td[data-name]) thead th{padding:0;width:auto;min-width:0;height:auto}
+  .workspace .detailRail table:has(td[data-name]) thead th:not(:has(button,select,input)){
+    position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden
+  }
+  .workspace .detailRail table:has(td[data-name]) th button{padding:6px 8px;white-space:normal}
+  .workspace .detailRail table:has(td[data-name]) tr{padding:6px 0;border-bottom:1px solid var(--line)}
+  .workspace .detailRail table:has(td[data-name]) td{
+    display:flow-root;width:auto;min-width:0;max-width:none;padding:4px var(--inset);
+    text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;font-size:13px
+  }
+  .workspace .detailRail table:has(td[data-name]) td[data-name]{padding-left:39%}
+  .workspace .detailRail table:has(td[data-name]) td[data-name]::before{
+    content:attr(data-name);float:left;margin-left:-58%;width:52%;font:12px/1.5 var(--sans);color:var(--faint)
+  }
+  .workspace .detailRail table:has(td[data-name]) td :is(a,small,b){padding:0;white-space:normal;overflow-wrap:anywhere}
+  .workspace .detailRail table:has(td[data-name]) td:is(.ch,:empty){display:none}
+}
+@container page (max-width:720px){
+  .workspace .detailRail .secb>ul.machs{margin:0}
+  .workspace .detailRail ul.machs .mrow{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;padding:10px 0}
+  .workspace .detailRail .mrow :is(.nm,.ms,.runs){grid-column:1;text-align:left}
+  .workspace .detailRail .mrow .chev{grid-column:2;grid-row:1/4}
+  .workspace .detailRail :is(dl.runfacts,dl.mc,dl.rp,dl.rest,.costPage .asof){grid-template-columns:minmax(0,1fr);gap:4px}
+  .workspace .detailRail :is(dl.runfacts,dl.mc,dl.rp,dl.rest) dd{margin:0 0 8px;white-space:normal}
+  .workspace .detailRail .costPage .gl{grid-template-columns:minmax(0,1fr) minmax(90px,1fr);padding:9px 0;border-bottom:1px solid var(--line)}
+  .workspace .detailRail .costPage .gl input:first-child{grid-column:1/-1}
+  .workspace .detailRail .costPage .gl.gh{display:none}
+  .workspace .detailRail .costPage .gl .drop-line{grid-column:2;justify-self:end}
+  .workspace .detailRail table.commits,.workspace .detailRail table.commits tbody{display:block}
+  .workspace .detailRail table.commits tr{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 10px;border-top:1px solid var(--line);padding:7px 0}
+  .workspace .detailRail table.commits td{padding:0;border:0;max-width:100%;white-space:normal}
+  .workspace .detailRail table.commits td:nth-child(2){flex:1 1 100%;order:-1}
+  .workspace .detailRail .dvar .dvh{flex-wrap:wrap;white-space:normal;max-width:100%}
+  .workspace .detailRail .dvar .dvh a{white-space:normal}
+  .workspace .detailRail .speed :is(th,td){font-size:11px;padding-inline:2px;white-space:normal}
+}
+.workspace .detailRail :is(.detailFilters,.detailItems){overflow:visible}
+.workspace .detailRail .secb:has(>.detailItems),.workspace .detailRail .secb:has(>table.feas){overflow:visible}
+.workspace .detailRail .detailItems.variations dl>div{display:block}
+.workspace .detailRail .detailItems.variations dd{text-align:left;margin-top:3px}
+.workspace .detailRail .detailItems.variations :is(.vdp,.del){width:auto;max-width:100%}
+.detailRail .detailItems .tag{margin-left:8px}
+.workspace .detailRail .detailItems .op{display:inline;color:var(--type);font-weight:600}
+.workspace .detailRail .detailItems :is(.began,details>p){padding:8px var(--inset);font-size:13px;margin:0}
+.detailRail .detailItem:not(:has(details)) .detailItemHead{margin-right:0;padding-right:var(--inset)}
+.workspace .detailRail table.feas:has(.detailItem){margin-inline:var(--edge);width:calc(100% + 2 * var(--inset))}
+.workspace .detailRail table.feas:has(.detailItem) :is(thead,tbody,tr,th,td){
+  display:block;text-align:left;width:auto;height:auto;white-space:normal;border:0;padding:0;max-width:none
+}
+.workspace .detailRail table.feas:has(.detailItem) :is(th,td:not(.detailItem)){
+  padding:6px var(--inset);background:transparent;color:var(--faint)
+}
+.workspace .detailRail table.feas:has(.detailItem) td.ch{display:none}
+.workspace .detailRail table.feas .detailItem{color:var(--type);font:inherit}
+.workspace .detailItems.variations small{display:block;color:var(--faint)}
+@container page (max-width:720px){
+  .workspace .detailRail .pl2 li{grid-template-columns:auto minmax(0,1fr)}
+  .workspace .detailRail .pl2 li>span:nth-child(3),.workspace .detailRail .pl2 .w{
+    grid-column:1/-1;text-align:left;white-space:normal;overflow-wrap:anywhere
+  }
+}
+.workspace .detailRail .portfolio .tools{
+  display:block;flex-basis:calc(100% + 2 * var(--inset));max-width:none;margin-inline:var(--edge)
+}
+.workspace .detailRail .portfolio .tools>.btn{
+  display:flex;justify-content:space-between;width:100%;min-height:var(--row);
+  border:0;border-radius:0;padding:9px var(--inset);font:inherit
+}
+.workspace .detailRail .portfolio .tools>.btn::after{content:"›";color:var(--faint)}
+.workspace .detailRail .portfolio{margin-bottom:0}
+.workspace .detailRail .portfolio~details.fine>summary{padding-block:9px;cursor:pointer}
+.workspace .detailRail .newp input.ta{display:block;width:100%;padding:8px;margin-top:4px}
+.workspace .detailRail .portfolio~.detailGroup{border-top:1px solid var(--line);padding-top:10px}

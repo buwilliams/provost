@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Provost · Workspace study</title>
+  <link rel="stylesheet" href="workspace.css">
+</head>
+<body>
+<div id="provost-study" data-theme="walnut" aria-label="Provost workspace">
+  <div class="pv-shell">
+    <nav class="pv-switch" aria-label="Workspace panes" id="pv-switch"></nav>
+    <aside class="pv-west" aria-label="Products and open sessions">
+      <div class="pv-west-head">
+        <button type="button" class="pv-brand" aria-label="Provost workspace menu" data-action="workspace"><span class="pv-mark"></span>PROVOST <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" class="pv-search" data-action="commands" aria-label="Search sessions, pages and actions" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog" title="Search sessions, pages and actions"></button>
+      </div>
+      <div id="pv-selection"></div>
+      <div class="pv-theme-area">
+        <div id="pv-themes" hidden></div>
+        <button type="button" id="pv-palette" data-action="palette" aria-controls="pv-themes" aria-expanded="false"></button>
+      </div>
+    </aside>
+    <section class="pv-term" aria-label="Agent terminal">
+      <header id="pv-center-head"></header>
+      <div id="pv-transcript" role="tabpanel" tabindex="0" aria-label="Conversation" aria-live="polite"></div>
+    </section>
+    <aside class="pv-east" aria-label="Supporting information">
+      <header id="pv-details-head"></header>
+      <div id="pv-context" aria-live="polite" aria-atomic="false"></div>
+      <div id="pv-drop"></div>
+      <input id="pv-file" type="file" multiple hidden aria-label="Choose files for the current record">
+      <div class="pv-drag" hidden></div>
+    </aside>
+  </div>
+  <dialog id="pv-commands" aria-label="Search Provost">
+    <div class="pv-query">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input type="text" role="combobox" aria-label="Search sessions, pages and actions" placeholder="Search sessions, pages and actions…" autocomplete="off" spellcheck="false" autofocus aria-expanded="true" aria-autocomplete="list" aria-controls="pv-results">
+      <button type="button" aria-label="Close search">Esc</button>
+    </div>
+    <div id="pv-results" role="listbox" aria-label="Matches"></div>
+    <footer><span role="status"></span><span>↑ ↓ &nbsp; Move &nbsp;&nbsp; ↵ &nbsp; Select</span></footer>
+  </dialog>
+</div>
+<script src="installation.js"></script>
+<script src="delivery.js"></script>
+<script src="sources.js"></script>
+<script src="history.js"></script>
+<script src="records.js"></script>
+<script src="commands.js"></script>
+<script src="workspace.js"></script>
+</body>
+</html>

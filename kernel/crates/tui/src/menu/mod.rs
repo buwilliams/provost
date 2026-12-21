@@ -3,7 +3,7 @@
 //! A screen is read top to bottom: where he is (line 1), one status line (line 2), what the screen says, then
 //! numbered items, one a line, in pages of nine; under them the acts (letters) and the keys of the mode he is
 //! in. One press of a digit opens that item; Esc goes back exactly one level; Tab opens the line to type to
-//! Provost; Enter sends what a field holds. There is no highlight, no column, no box and no painted ground.
+//! Provost; Enter sends what a field holds. The workspace decorates this layout and reuses the same slots for navigation.
 //!
 //! A page (`crate::pages`) answers a [`Screen`] and nothing else of the drawing: `draw` lays it out in the
 //! window there is (the fit rule), `keys` reads his keys, `stack` keeps the levels he came by, `status` is

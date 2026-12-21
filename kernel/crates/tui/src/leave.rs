@@ -38,18 +38,22 @@ pub fn writing() -> MutexGuard<'static, ()> {
     WRITING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Takes the terminal: raw mode, the other screen, and pastes marked as pastes. The mouse is never taken: a
-/// menu needs none, and taking it would stop Ctrl+click on a link and selecting text.
+/// Request button and wheel events only. Leave motion tracking to the terminal.
 pub fn enter() -> std::io::Result<()> {
     enable_raw_mode()?;
     let mut out = std::io::stdout();
     out.write_all(TITLE_PUT_BY.as_bytes())?;
-    execute!(out, EnterAlternateScreen, EnableBracketedPaste)
+    execute!(out, EnterAlternateScreen, EnableBracketedPaste)?;
+    if crate::workspace_enabled() {
+        out.write_all(b"\x1b[?1000h\x1b[?1006h")?;
+    }
+    out.flush()
 }
 
 /// Gives the terminal back as it was found. What cannot be undone on a terminal that has gone is left.
 pub fn leave() {
     let mut out = std::io::stdout();
+    let _ = out.write_all(b"\x1b[?1006l\x1b[?1000l");
     let _gone = execute!(out, DisableBracketedPaste, DisableFocusChange, cursor::Show, LeaveAlternateScreen);
     let _gone = out.write_all(TITLE_BROUGHT_BACK.as_bytes());
     let _gone = disable_raw_mode();

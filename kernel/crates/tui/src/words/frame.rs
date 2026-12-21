@@ -192,7 +192,7 @@ pub fn name_of(name: RouteName) -> &'static str {
         RouteName::Agents => "Agent profiles",
         RouteName::AgentRuns | RouteName::ProfileRuns => "Agent Runs",
         RouteName::Uploads => "Uploads",
-        RouteName::EmergencyStop => "Emergency stop",
+        RouteName::EmergencyStop => "Shutdown",
         RouteName::Leaving => "Work details",
         RouteName::Limits => "Limits",
         RouteName::Machines => "Machines",

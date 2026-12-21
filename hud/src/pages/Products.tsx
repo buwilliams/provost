@@ -1,4 +1,6 @@
-import { useContext, useState, useEffect } from "preact/hooks";
+import { useContext, useState, useEffect, useRef } from "preact/hooks";
+import { DetailMenu, InDetailsRail } from "../frame/detailContext";
+import { railHref } from "../frame/detailLinks";
 import { discoverProduct } from "../parts/discover";
 import { change, read } from "../api";
 import type { Made, PlaceAt, ProductsRow, ShutRow } from "../api";
@@ -162,6 +164,11 @@ function ShutRowView(props: { row: ShutRow; again: () => void }) {
 
 function View(props: PageProps<Glance>) {
   const page = props.data.page;
+  const menu = useContext(DetailMenu);
+  const rail = useContext(InDetailsRail);
+  const create = useRef<HTMLButtonElement>(null);
+  const plan = useRef<HTMLDetailsElement>(null);
+  const address = useRef<HTMLInputElement>(null);
   const remaining = useContext(UploadContext)?.rows.filter(job => !job.product && job.state === "unassigned")
     .reduce((count, job) => count + (job.unassigned?.length ?? job.ids.length), 0) ?? 0;
   const drafts = useContext(Creations);
@@ -181,13 +188,33 @@ function View(props: PageProps<Glance>) {
       setBusy(false);
     }
   }
+  const previousHash = useRef(location.hash);
   const [form, setForm] = useState<"new" | "in" | "import" | null>(() => {
     if (location.hash === "#bring") return "import";
     return drafts?.main ? (drafts.main.from === "bring" ? "in" : "new") : null;
   });
   useEffect(() => {
+    const previous = previousHash.current;
+    previousHash.current = location.hash;
+    if (previous !== location.hash && ["#bring", "#plan"].includes(previous)) {
+      setForm(null);
+      if (plan.current) plan.current.open = false;
+    }
     if (location.hash === "#bring") setForm("import");
+    if (location.hash === "#new" || location.hash === "#plan") {
+      setForm(null);
+      if (location.hash === "#new") {
+        if (plan.current) plan.current.open = false;
+        create.current?.focus();
+      }
+    }
   }, [props.route.address, location.hash]);
+  useEffect(() => {
+    if (form === "import") address.current?.focus();
+    if (location.hash !== "#plan" || !plan.current) return;
+    plan.current.open = true;
+    plan.current.querySelector("button")?.focus();
+  }, [props.route.address, location.hash, form]);
   const [made, setMade] = useState<Made | null>(null);
 
   /** Made, he is taken to what Provost is doing with it. One whose record was already at that place is said so here first. */
@@ -202,22 +229,29 @@ function View(props: PageProps<Glance>) {
       props.again();
     } else go(answer.product.href + "/brought");
   }
+  if (menu) return menu;
+  const summaries = page.products.slice(start, start + 25).map((row) => (
+    <Row key={row.id} row={row} zone={props.data.frame.zone} />
+  ));
+  const pending = page.products.reduce((count, p) => count + (p.banner?.needs ? needsCount(p.banner.needs) : 0), 0);
+  const choosing = rail && location.hash === "#new";
   return (
     <>
       <LeavingLine products={page.products} running={page.running} />
       <div class="overviewHead portfolio">
-        <h1>Your Products</h1>
+        {!rail ? <h1>Your Products</h1> : location.hash && <h1>New Product</h1>}
         <div class="tools">
-          <button class="btn new" type="button" disabled={busy} onClick={() => void discover()}>
-            + New Product
+          <button ref={create} class="btn new" type="button" disabled={busy} onClick={() => void discover()}>
+            {choosing ? "Start with an idea" : "+ New Product"}
           </button>
+          {choosing && <a class="btn" href="/uploads">Use saved Sources</a>}
           <button class="btn in" type="button" disabled={busy} aria-expanded={form === "import"} onClick={() => { setError(""); setForm("import"); }}>
             Bring in a Product
           </button>
         </div>
       </div>
       {form === "import" && <form class="newp" onSubmit={e => { e.preventDefault(); if (remote.trim()) void discover(remote.trim()); }}>
-        <label>Git address or repository folder<input class="ta" autoFocus required value={remote} onInput={e => setRemote(e.currentTarget.value)} /></label>
+        <label>Git address or repository folder<input ref={address} class="ta" required value={remote} onInput={e => setRemote(e.currentTarget.value)} /></label>
         <p class="fine">The Agent will look for a specification and save its findings in Sources. This can use credits. Existing Provost records keep their settings.</p>
         <div class="btns">
           <button type="submit" class="btn p" disabled={busy || !remote.trim()}>{busy ? "Opening…" : "Open Product"}</button>
@@ -226,7 +260,7 @@ function View(props: PageProps<Glance>) {
       </form>}
       {error && <p role="alert" class="err">{error}</p>}
       {!form && total === 0 && !remaining && <p class="lede">Start a conversation in a new Product, drop files here or bring in a repository.</p>}
-      {!form && <details class="fine"><summary>Start with a plan</summary>
+      {!form && <details ref={plan} class="fine"><summary>Start with a plan</summary>
         <button class="go" onClick={() => setForm("new")}>Plan from a specification</button>{" · "}
         <button class="go" onClick={() => setForm("in")}>Plan from a repository</button>
       </details>}
@@ -240,10 +274,15 @@ function View(props: PageProps<Glance>) {
           </a>
         </p>
       )}
+      {rail && <nav class="detailGroup" aria-label="Workspace">
+        {pending > 0 && <a class="detailRow attention" href={railHref("/", "decisions")}><span>Needs you</span><em>{pending}</em> ›</a>}
+        <a class="detailRow" href={railHref("/", "workspace")}><span>Provost menu</span> ›</a>
+      </nav>}
       <div class="rows productList">
-        {page.products.slice(start, start + 25).map((row) => (
-          <Row key={row.id} row={row} zone={props.data.frame.zone} />
-        ))}
+        {rail && summaries.length ? <details class="detailSummaries">
+          <summary>Product summaries</summary>
+          {summaries}
+        </details> : summaries}
         {page.shut.slice(Math.max(0, start - page.products.length), Math.max(0, start + 25 - page.products.length)).map((row) => (
           <ShutRowView key={row.id} row={row} again={props.again} />
         ))}

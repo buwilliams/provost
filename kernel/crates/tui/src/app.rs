@@ -5,10 +5,11 @@
 //! One screen is drawn at a time, by `menu::draw`: the page's (`Page::screen`), or one of the frame's own
 //! ("Provost Agent" and a reply, the web address, a letter's confirm, a row's cells, the address on DEV,
 //! the Leave question, sign-in). A menu takes his digits and letters. In a field Enter sends and Esc
-//! keeps a draft. Ctrl+] moves between the HUD and a session. The agent has its own terminal below
-//! the HUD when both fit, and takes the whole window and its keys when they don't.
+//! keeps a draft. Ctrl+] moves between the HUD and the native terminal. The workspace
+//! shows the agent between two rails, or gives the focused pane a small window.
 
 mod sessions;
+mod workspace;
 use sessions::Sessions;
 
 use crate::client::{Client, Refusal, SignInTrouble, StreamEvent};
@@ -40,6 +41,7 @@ use std::time::{Duration, Instant};
 
 /// What comes back to the loop from another thread.
 pub enum Msg {
+    Search { ticket: String, href: String, data: Value, tasks: Value },
     Sessions(String, Result<Value, Refusal>),
     SessionOpened { ticket: String, result: Result<Value, Refusal> },
     /// The answer to a page's read.
@@ -212,6 +214,7 @@ pub struct App {
     late: Late,
     /// The screen as it was last drawn, and which item each digit opens.
     screen: Option<Screen>,
+    desk: workspace::Desk,
     drawn: Drawn,
     held_list: Option<HeldList>,
     /// The window is under the floor: only the one sentence shows, and no key is taken but Ctrl+C.
@@ -277,6 +280,7 @@ impl App {
             stale: false,
             late: Late::default(),
             screen: None,
+            desk: workspace::Desk::default(),
             drawn: Drawn::default(),
             held_list: None,
             too_small: false,
@@ -539,6 +543,7 @@ impl App {
     }
 
     fn show_sign_in(&mut self, said: Option<String>) {
+        self.desk.reset();
         self.sessions = Sessions::default();
         self.loading = None;
         self.again_at = None;
@@ -638,8 +643,10 @@ impl App {
         // His Products at a glance, for line 2 where no Product is in view.
         if place.name == RouteName::Products && data.has("page") {
             self.glance = Glance::of(data.at("page"));
+            self.desk.products(data.at("page").list("products"));
         } else if !data.at("glance").at("page").is_null() {
             self.glance = Glance::of(data.at("glance").at("page"));
+            self.desk.products(data.at("glance").at("page").list("products"));
         }
         self.title = words::title(&frame);
         self.out.push(crate::link::title_sequence(&self.title));
@@ -652,6 +659,9 @@ impl App {
         }
         if let Some(effects) = self.with_page(|page, cx| page.took(cx, first)) {
             self.run(effects);
+        }
+        if first {
+            self.resolve_section();
         }
         if let Some((scope, run)) = chat {
             // A direct link skipped the draw that normally sets the conversation's context.
@@ -782,6 +792,10 @@ impl App {
             self.web = Web::default();
         }
         match msg {
+            Msg::Search { ticket, href, data, tasks } => {
+                self.pending -= 1;
+                self.index_result(ticket, href, &data, &tasks);
+            }
             Msg::Sessions(ticket, result) => {
                 self.pending -= 1;
                 self.sessions_read(ticket, result);
@@ -1128,6 +1142,9 @@ impl App {
         if let Event::Resize(width, height) = event {
             // The size is known before it is drawn: a key that comes in the same breath is judged by it.
             self.too_small = width < FLOOR_W || height < FLOOR_H;
+            if self.desk.enabled && self.place.name == RouteName::Products && self.stack.top().sub.is_empty() {
+                self.stale = true;
+            }
         }
         if self.too_small {
             // Only the sentence shows: nothing he cannot see the effect of is taken. Ctrl+C leaves, as everywhere.
@@ -1140,11 +1157,15 @@ impl App {
             }
             return;
         }
+        if self.desk.enabled && matches!(self.mode, Mode::In) && self.workspace_event(&event) {
+            return;
+        }
         if self.sessions.focused && matches!(self.mode, Mode::In) {
             return self.session_event(&event);
         }
         match event {
             Event::Key(key) if key.kind != KeyEventKind::Release => self.key(key, more_waiting),
+            Event::Mouse(mouse) if self.desk.enabled && matches!(self.mode, Mode::In) => self.mouse(mouse),
             Event::Paste(text) => self.paste(&text),
             _ => {}
         }
@@ -1231,10 +1252,14 @@ impl App {
     }
 
     fn menu_key(&mut self, key: KeyEvent) {
+        if self.desk.enabled && self.workspace_key(key) { return; }
         if self.session_shortcut(key) {
             return;
         }
-        let pressed = keys::menu(key);
+        self.activate(keys::menu(key));
+    }
+
+    fn activate(&mut self, pressed: Key) {
         if pressed != Key::Nothing {
             self.said = None;
         }
@@ -1256,7 +1281,6 @@ impl App {
                 }
                 _ => self.start_typing(),
             },
-            // On a menu Enter does nothing: nothing is highlighted for it to open.
             Key::Enter | Key::Nothing => {}
             Key::Digit(digit) => {
                 let Some(screen) = &self.screen else { return };
@@ -1265,7 +1289,9 @@ impl App {
                 if draw::opens_nothing(&item) {
                     // It opens nothing here: said, with the item's own reason, so that a press is never met
                     // with silence and the item is not told apart by its tint alone.
-                    self.said = Some(words::opens_nothing(digit, &item.note));
+                    self.said = Some(if self.desk.enabled {
+                        if item.note.is_empty() { "Nothing to open here.".into() } else { item.note.clone() }
+                    } else { words::opens_nothing(digit, &item.note) });
                     return;
                 }
                 self.stale = true;
@@ -1290,7 +1316,7 @@ impl App {
         }
     }
 
-    /// Up and Down, p and n: the page before and the page after, and nothing else. Past the last page, `n`
+    /// Page keys: the page before and the page after, and nothing else. Past the last page, `n`
     /// reads older rows where the screen has them.
     fn turn_page(&mut self, after: bool) {
         let (page, pages) = (self.drawn.page, self.drawn.pages);
@@ -1304,6 +1330,7 @@ impl App {
         }
         let level = self.stack.top_mut();
         level.moved = true;
+        level.selected = if after { None } else { Some(usize::MAX) };
         level.page = if after { page + 1 } else { page.saturating_sub(1) };
         self.stale = true;
     }
@@ -1577,7 +1604,16 @@ impl App {
             let list = if sub.is_empty() && shown.place.name == RouteName::AgentRuns && shown.place.run_session().is_some() {
                 Some(self.talk.list_screen())
             } else {
-                self.with_page(|page, cx| page.screen(cx, &sub)).flatten()
+                let menu = if sub.is_empty() && shown.place.q("sources").is_none() {
+                    match shown.place.name {
+                        RouteName::Products => self.installation_menu(),
+                        RouteName::Product if self.desk.enabled && shown.place.q("tab").is_none() && shown.place.hash.is_empty() => "workspace",
+                        _ => "",
+                    }
+                } else {
+                    &sub
+                };
+                self.with_page(|page, cx| page.screen(cx, menu)).flatten()
             };
             match list {
                 Some(screen) => {
@@ -1771,8 +1807,10 @@ impl App {
             return;
         }
         let waiting = self.held.take();
+        // The new screen can put a native agent in focus. Replay through
+        // the same dispatcher so workspace shortcuts still own their input.
         for key in waiting {
-            self.key(key, false);
+            self.event(Event::Key(key), false);
         }
         self.dirty = true;
     }
@@ -1809,6 +1847,8 @@ impl App {
     }
 
     fn draw_menus(&mut self, area: Rect, buf: &mut Buffer, width: u16, field_width: u16) -> Option<(u16, u16)> {
+        let width = width.min(area.width);
+        let field_width = field_width.min(width.saturating_sub(FIELD_MARK));
         // Tab is about the thing the screen names (a row of Configure), where it names one.
         let raw = self.screen_now();
         let about = match &raw.tab {
@@ -1871,6 +1911,7 @@ impl App {
         let names = self.stack.names();
 
         let status = match &self.shown {
+            Some(_) if self.desk.enabled && self.live && self.desk.body.width < 65 => None,
             Some(shown) if !shown.frame.at("banner").is_null() => {
                 let overview = shown.place.name == RouteName::Product && self.stack.top().sub.is_empty()
                     && shown.place.hash.is_empty() && shown.data.at("page").at("work").at("overview").has("text");
@@ -1910,21 +1951,24 @@ impl App {
                 (false, false) => words::KEYS_FIELD_KEEP,
             }
             .to_owned()
+        } else if self.desk.enabled {
+            self.workspace_hint(width).to_owned()
         } else {
             // The digits are known once the screen is laid out: it is laid out once to learn them.
             let mut scratch = Buffer::empty(area);
             let level = self.stack.top();
-            self.drawn = draw::with_agent_keys(area, &mut scratch, &View { names: &names, status: status.clone(), screen: &screen, page: level.page, at_end: !level.moved, foot: None, keys: "", roles: self.roles }, hint.as_deref());
+            self.drawn = draw::with_agent_keys(area, &mut scratch, &View { names: &names, status: status.clone(), screen: &screen, page: level.page, at_end: !level.moved, foot: None, keys: "", roles: self.roles }, hint.as_deref(), false);
             self.menu_keys(&screen, width)
         };
         let level = self.stack.top();
         let view = View { names: &names, status, screen: &screen, page: level.page, at_end: !level.moved, foot, keys: &keys, roles: self.roles };
-        self.drawn = draw::with_agent_keys(area, buf, &view, hint.as_deref());
+        self.drawn = draw::with_agent_keys(area, buf, &view, hint.as_deref(), self.desk.enabled);
         self.stack.top_mut().page = self.drawn.page;
         if self.held_list.is_none() {
             self.remember_list(&screen);
         }
         self.screen = Some(screen);
+        self.workspace_finish(area, buf);
         self.drawn.cursor
     }
 }

@@ -241,7 +241,7 @@ describe("the frame, drawn from a Frame", () => {
       ["Agent profiles", "/agents"],
       ["Machines", "/machines"],
       ["Tokens", "/tokens"],
-      ["Emergency stop", "/emergency-stop"],
+      ["Shutdown", "/emergency-stop"],
       ["Provost guide ↗", "https://github.com/buwilliams/provost#readme"],
     ]);
     const form = root.querySelector<HTMLFormElement>(".jumpPanel form");

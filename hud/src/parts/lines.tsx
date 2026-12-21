@@ -669,7 +669,7 @@ export function NewVariation(props: { product: string; productName: string; of: 
       <h3>A new variation of {props.called}</h3>
       <p class="h">Say what to try differently, in your words. Typed or pasted. Nothing else is asked.</p>
       <textarea class="ta" ref={box} aria-label="What to try differently, in your words" placeholder="What this line tries." value={words} onInput={(e) => setWords(e.currentTarget.value)} />
-      <p class="then">It starts from {props.base ? lineName(props.base) : "the main line"} of {props.productName} and appears in the breadcrumb menu.</p>
+      <p class="then">It starts from {props.base ? lineName(props.base) : "the main line"} of {props.productName} and appears in the list of Variations.</p>
       <p class="quiet">
         Starting it deploys nothing: it goes on DEV only when you put it there, with the price first. The variation's cost is spent against {props.productName}'s budget.
       </p>

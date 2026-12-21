@@ -1,7 +1,7 @@
 import { createContext, type ComponentChildren } from "preact";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { change, read, type Frame, type Session } from "../api";
-import { agentRunsHref, go, pageUnder, runsSession, withLine, type Route } from "../router";
+import { agentRunsHref, current as browserRoute, go, listen, pageUnder, runsSession, withLine, type Route } from "../router";
 import { AgentTerminal } from "../terminal/AgentTerminal";
 import { wantsAgent } from "../parts/discover";
 import { hearProducts, hearRuns } from "../live";
@@ -9,10 +9,9 @@ import { useOpenRow } from "./about";
 import { lineName } from "./page";
 import { thingHref } from "./crumbs";
 import { DeliveryContext } from "./Drafts";
-import { conversationName, SessionMenu, sessionDescription } from "./SessionMenu";
+import { conversationName, sessionLocation } from "./SessionMenu";
 import { sourceAddress } from "./Talk";
-import { Grip, TELL, type Edge } from "./TalkEdge";
-import type { AgentNavigation } from "./TopBar";
+import { TELL } from "./TalkEdge";
 import "./sessions.css";
 
 function productHref(session: Session): string {
@@ -128,7 +127,9 @@ function useSessions() {
   }, [refresh]);
   const receive = (session: Session) => {
     version.current++;
-    setList(rows => [...(rows ?? []).filter(row => row.id !== session.id), session]);
+    setList(rows => rows?.some(row => row.id === session.id)
+      ? rows.map(row => row.id === session.id ? session : row)
+      : [...(rows ?? []), session]);
   };
   return { list: list ?? [], loaded: !!list, refresh, receive, warning };
 }
@@ -152,15 +153,20 @@ function sessionContext(frame: Frame, scope: Scope, active?: Session, rowName?: 
 
 /** The dock is the viewer. Opening an agent or resuming a saved conversation is
  * always a user action. Navigation can follow an existing live terminal. */
-export function SessionDock({ frame, route, edge, children, requests, fresh }: {
-  frame: Frame;
-  route: Route;
-  edge: Edge;
-  fresh: number;
-  children(edge: Edge, agent: AgentNavigation): ComponentChildren;
-  requests(edge: Edge): ComponentChildren;
+export type Dock = ReturnType<typeof useDock>;
+
+export function SessionDock({ frame, route, children }: {
+  frame: Frame; route: Route; children(dock: Dock): ComponentChildren;
 }) {
+  const dock = useDock(frame, route);
+  return <Enter.Provider value={dock.enter}>{children(dock)}</Enter.Provider>;
+}
+
+function useDock(frame: Frame, route: Route) {
   const { list, loaded, refresh, receive, warning } = useSessions();
+  // The shell keeps the last successful read visible while another page
+  // loads. Check at the moment of the action too, before the next render.
+  const settled = () => browserRoute().address === route.address;
   const row = useOpenRow();
   const delivery = useContext(DeliveryContext)?.focus;
   const product = frame.banner?.product;
@@ -194,13 +200,12 @@ export function SessionDock({ frame, route, edge, children, requests, fresh }: {
     return () => document.removeEventListener("visibilitychange", visible);
   }, []);
   const [detached, hide] = useState<string[]>([]);
-  const [pinned, pin] = useState<string[]>([]);
-  // An existing worker should never cover a record just because it is live.
-  // The user opens the pane once. Changing the page only changes what it
-  // watches. A new process, including a resume, always needs a deliberate action.
-  const [following, follow] = useState(false);
-  const [expanded, expand] = useState(false);
-  const [showRequests, show] = useState(false);
+  const [opened, markOpened] = useState<string[]>([]);
+  const [jump, setJump] = useState<{ id: string; href: string; resume: boolean }>();
+  // An unlinked pane can be empty. Keep its choice separate from the remembered
+  // choice for each page, even if the selected session disappears during a poll.
+  const [independent, setIndependent] = useState<{ id?: string }>();
+  const [overlay, show] = useState<"Requests" | "Sessions">();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [focus, setFocus] = useState(0);
@@ -208,27 +213,33 @@ export function SessionDock({ frame, route, edge, children, requests, fresh }: {
   const offsets = useRef(new Map<string, number>());
   const matches = (s: Session) => s.kind === "sources" ? uploads
     : belongs(s, launch) || (!!pageRun && belongs(s, { ...scope, run: pageRun }));
-  const here = historyId && !history ? [] : list.filter(matches);
+  const sessions = list.filter(s => s.live || (s.kind === "agent" && (s.run || s.conversation_title || s.detail)));
+  const here = historyId && !history ? [] : sessions.filter(matches);
   const visible: Session[] = [];
   const other: Session[] = [];
   for (const s of here) {
-    if (s.kind === "agent" && !s.live && !s.run && !s.conversation_title && !s.detail) continue;
-    if (!detached.includes(s.id) && (s.live || pinned.includes(s.id))) visible.push(s);
-    else if (s.live || s.kind === "agent") other.push(s);
+    if (!detached.includes(s.id) && (s.live || opened.includes(s.id))) visible.push(s);
+    else other.push(s);
   }
   // A saved history link must never silently attach a different live conversation.
-  const preferred = historyId ? undefined : (pageRun ? visible.find(s => s.live && hasRun(s, pageRun)) : undefined)
+  const preferred = historyId ? undefined : (uploads ? visible.find(s => s.live && s.kind === "sources") : undefined)
+    ?? (pageRun ? visible.find(s => s.live && hasRun(s, pageRun)) : undefined)
     ?? visible.find(s => s.live && !s.unused) ?? visible.find(s => s.live);
-  const active = visible.find(s => s.id === selected && s.live) ?? preferred ?? visible.find(s => s.id === selected);
-  const primary = active?.kind === "agent" ? active : visible.find(s => s.kind === "agent" && belongs(s, launch));
+  const pageActive = visible.find(s => s.id === selected && s.live) ?? preferred ?? visible.find(s => s.id === selected);
+  const active = independent ? list.find(s => s.id === independent.id) : pageActive;
+  const primary = pageActive?.kind === "agent" ? pageActive : visible.find(s => s.kind === "agent" && belongs(s, launch));
   const resume = other.find(s => s.id === selected) ?? history ?? other.find(s => s.kind === "agent") ?? other[0];
   const waitingForHistory = !!historyId && !history;
-  const form = source ? "Add Sources" : showRequests ? "Requests" : undefined;
-  const open = following || !!form;
-  const full = open && (!!form || expanded);
-  const current = form || busy || problem ? undefined : active;
-  const context = sessionContext(frame, launch, current ?? history, route.name === "configure" ? row?.name : undefined);
-  const width = edge.set ? edge.width : Math.min(edge.greatest, Math.round(edge.window * 0.4));
+  const missing = independent ? !!independent.id && !active : waitingForHistory;
+  const form = overlay ?? (source ? "Add Sources" : undefined);
+  // During a cross-record selection, the destination can already have other
+  // live sessions. Never attach its default before resolving the chosen id.
+  const resolving = jump?.href === route.address;
+  const current = busy || problem || resolving ? undefined : active;
+  const context = independent
+    ? current ? { where: sessionLocation(current), name: conversationName(current) }
+      : { where: "Provost Agent", name: missing ? "Session unavailable" : "Sessions" }
+    : sessionContext(frame, launch, current ?? history, route.name === "configure" ? row?.name : undefined);
 
   function leaveTerminal() {
     flight.current = null;
@@ -238,42 +249,40 @@ export function SessionDock({ frame, route, edge, children, requests, fresh }: {
   }
   function revealPage() {
     leaveTerminal();
-    expand(false);
-    show(false);
+    show(undefined);
   }
   function close() {
     revealPage();
-    follow(false);
-    if (source) go("/");
+    if (source && !overlay) go("/");
   }
   function choose(s: Session) {
-    remember(s.id);
+    if (matches(s)) remember(s.id);
+    if (independent) setIndependent({ id: s.id });
     hide(ids => ids.filter(id => id !== s.id));
-    pin(ids => ids.includes(s.id) ? ids : [...ids, s.id]);
+    markOpened(ids => ids.includes(s.id) ? ids : [...ids, s.id]);
     setFocus(n => n + 1);
-    follow(true);
-    if (source) go("/");
+    if (source && !independent) go("/");
   }
   function detach(s: Session) {
     hide(ids => [...ids, s.id]);
-    pin(ids => ids.filter(id => id !== s.id));
+    markOpened(ids => ids.filter(id => id !== s.id));
     if (s.id !== active?.id) return;
-    remember();
-    if (open && !form) {
+    if (s.id === selected) remember();
+    if (independent) {
+      setIndependent({});
+      return;
+    }
+    if (!form) {
       const i = visible.indexOf(s);
       const next = visible[i + 1] ?? visible[i - 1];
       if (next) choose(next);
     }
   }
   async function attach(s?: Session, request: { run?: string; fresh?: boolean } = {}) {
-    if (flight.current) return;
-    if (waitingForHistory) {
-      follow(true);
-      return;
-    }
-    show(false);
+    if (flight.current || !settled()) return;
+    if (!s && waitingForHistory) return;
+    if (!independent || overlay !== "Requests") show(undefined);
     setProblem("");
-    follow(true);
     if (s?.live) {
       choose(s);
       return;
@@ -290,7 +299,7 @@ export function SessionDock({ frame, route, edge, children, requests, fresh }: {
       const result = await change<Session>("session/open", { ...target, cols: 100, rows: 20 });
       receive(result);
       // A delayed launch must never redirect someone who has already moved on.
-      if (flight.current === ticket) choose(result);
+      if (flight.current === ticket && settled()) choose(result);
     } catch (error) {
       if (flight.current === ticket) setProblem(error instanceof Error ? error.message : String(error));
     } finally {
@@ -303,17 +312,18 @@ export function SessionDock({ frame, route, edge, children, requests, fresh }: {
   function enter(run: string) {
     void attach(list.find(s => belongs(s, { ...scope, run })), { run });
   }
-  function openRequests() {
+  function openMenu() {
     leaveTerminal();
-    show(true);
-    expand(false);
+    show(overlay === "Sessions" ? undefined : "Sessions");
   }
-  function toggle(folded: boolean) {
-    if (folded) {
-      close();
-    } else if (!source) {
-      void attach(active ?? resume);
-    }
+  function openRequests() {
+    if (!settled()) return;
+    leaveTerminal();
+    show("Requests");
+  }
+  function toggleLink() {
+    leaveTerminal();
+    setIndependent(independent ? undefined : { id: active?.id });
   }
   useEffect(() => {
     const tell = () => {
@@ -321,65 +331,67 @@ export function SessionDock({ frame, route, edge, children, requests, fresh }: {
       else void attach(primary);
     };
     window.addEventListener(TELL, tell);
-    return () => window.removeEventListener(TELL, tell);
+    window.addEventListener("provost:requests", openRequests);
+    return () => {
+      window.removeEventListener(TELL, tell);
+      window.removeEventListener("provost:requests", openRequests);
+    };
   });
   useLayoutEffect(() => {
     revealPage();
-    if (route.name === "emergency-stop") follow(false);
   }, [route.address, place]);
+  // Only an explicit choice of a saved conversation can resume it. A live
+  // terminal might have exited while the new record was loading.
+  function visit(row: Session) {
+    const href = sessionHref(row);
+    leaveTerminal();
+    if (independent || route.address === href) {
+      void attach(row);
+      return;
+    }
+    setJump({ id: row.id, href, resume: !row.live });
+    go(href);
+  }
+  useLayoutEffect(() => {
+    if (!jump) return;
+    // The browser address can change before a slow page read finishes, even
+    // back to the page still on screen. Discard that choice on the next move.
+    if (window.location.pathname + window.location.search !== jump.href) return setJump(undefined);
+    if (route.address !== jump.href) return listen(() => setJump(undefined));
+    setJump(undefined);
+    const target = here.find(row => row.id === jump.id);
+    if (target && (target.live || jump.resume)) void attach(target);
+    else {
+      setProblem(jump.resume ? "This conversation is unavailable here." : "This agent is no longer live here.");
+    }
+  }, [jump, route.address, place]);
   const create = () => void attach(undefined, { fresh: true });
   useEffect(() => {
     if (product && route.name === "product" && wantsAgent(product.id)) create();
   }, [product?.id, route.name]);
 
-  return <Enter.Provider value={{ sessions: here, history, open: enter }}>
-    {children({ ...edge, folded: !open, fold: toggle }, { full, revealPage })}
-    <section id="sessionDock" aria-label="Provost Agent" class={!open ? "compact" : full ? "full" : "split"}
-      style={{ "--talk-w": width + "px" }}>
-      {open && !full && <Grip edge={{ ...edge, width, folded: false, now: () => edge.set ? edge.now() : width }} />}
-      {open && <div class="sessionHead">
-        <div id="agentContext" aria-live="polite" aria-atomic="true" title={context.where + " · " + context.name}>
-          <small>{context.where}</small>
-          <strong>{context.name}</strong>
-        </div>
-        {current?.run && <a href={runHref(current, current.run)} class="sessionRun"
-          title={sessionDescription(current)} onClick={revealPage}>
-          <span role="img" aria-label={current.state} class="sessionDot" data-state={current.state} />{current.run}
-        </a>}
-        <SessionMenu key={place + route.address} rows={[...visible, ...other].filter(s => !s.unused || s === current)}
-          active={current} detached={detached} busy={busy} choose={attach} detach={detach} revealPage={revealPage}>
-          <button type="button" disabled={busy || waitingForHistory} onClick={create}>New session here</button>
-          {!source && <button type="button" aria-pressed={showRequests} onClick={openRequests}>
-            Requests{fresh > 0 && <span class="requestCount">{fresh}</span>}
-          </button>}
-          {intake && !source && <a href={intake} onClick={() => { if (product) revealPage(); }}>Add Sources</a>}
-        </SessionMenu>
-        {!form && <button type="button" class="sessionExpand" aria-label={full ? "Return to split view" : "Expand terminal"}
-          title={full ? "Return to split view" : "Expand terminal"} onClick={() => expand(!full)}>
-          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-            <path d={full ? "M3 8h5V3M17 8h-5V3M3 12h5v5M17 12h-5v5" : "M3 8V3h5M12 3h5v5M8 17H3v-5M17 12v5h-5"}/>
-          </svg>
+  const rows = sessions.filter(s => s.live && !detached.includes(s.id) &&
+    (uploads ? s.kind === "sources" || !s.product : (s.product ?? undefined) === product?.id && (product || s.kind !== "sources")));
+  const terminal = <>
+    {warning && <p class="sessionMessage" role="alert">Sessions unavailable. {warning} <button class="go" onClick={refresh}>Retry</button></p>}
+    {(busy || problem) && <p class="sessionMessage" role={problem ? "alert" : "status"}>{problem || "Opening session…"}</p>}
+    {!busy && !problem && !active && <div class="sessionStart">
+      <strong>{context.name}</strong>
+      {missing ? <p role="status">{independent ? "This session is no longer available." : loaded ? "This conversation is unavailable here." : "Finding this conversation…"}</p> :
+        independent ? <p>Select an open session or link to the current record.</p> :
+        loaded && !warning && <button type="button" disabled={!settled()} onClick={() => void attach(resume)}>
+          {resume ? resume.live ? "Enter session" : "Resume session" : "Start session"}
         </button>}
-      </div>}
-      <div id="sessionPanel" role="region" aria-labelledby={open ? "agentContext" : undefined}>
-        {warning && <p class="sessionMessage" role="alert">Sessions unavailable. {warning} <button class="go" onClick={refresh}>Retry</button></p>}
-        {open && (busy || problem) && <p class="sessionMessage" role={problem ? "alert" : "status"}>{problem || "Opening session…"}</p>}
-        {open && !form && !warning && waitingForHistory && <p class="sessionMessage" role="status">
-          {loaded ? "This conversation is unavailable here." : "Finding this conversation…"}
-        </p>}
-        {open && !form && !problem && !busy && !active && !waitingForHistory && <div class="sessionStart">
-          <button type="button" class="btn" onClick={() => void attach(resume)}>
-            {resume ? resume.live ? "Enter session" : "Resume session" : "Start session"}
-          </button>
-        </div>}
-        {open && visiblePage && !form && !problem && !busy && <AgentTerminal
-          id={active?.live ? active.id : undefined} positions={offsets.current} refresh={refresh}
-          focus={active?.id === selected ? focus : 0} />}
-        {open && !form && !problem && !busy && active && !active.live &&
-          <p class="sessionMessage" role="status">{active.detail || "Session closed."}{" "}
-            {active.kind === "agent" && <button class="go" onClick={() => void attach(active)}>Resume session</button>}</p>}
-        {requests({ ...edge, folded: !open || !form, fold: toggle })}
-      </div>
-    </section>
-  </Enter.Provider>;
+    </div>}
+    {visiblePage && <AgentTerminal id={current?.live ? current.id : undefined} positions={offsets.current}
+      refresh={refresh} focus={current?.id === (independent?.id ?? selected) ? focus : 0} />}
+    {current && !current.live && <p class="sessionMessage" role="status">{current.detail || "Session closed."}{" "}
+      {current.kind === "agent" && <button class="go" disabled={!settled()} onClick={() => void attach(current)}>Resume session</button>}</p>}
+  </>;
+  return {
+    target: sessionContext(frame, launch, undefined, route.name === "configure" ? row?.name : undefined),
+    enter: { sessions: here, history, open: enter }, intake, form, terminal, context, active: current,
+    sessions, rows, detached, busy, loaded, warning, visit, detach, create, canCreate: settled() && loaded && !busy && !waitingForHistory && !warning,
+    linked: !independent, toggleLink, close, openMenu, openRequests, revealPage, focus,
+  };
 }

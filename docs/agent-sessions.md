@@ -15,15 +15,15 @@ Two problems prompted this change.
 
 A recent Product shows the cost. It started from a batch of uploaded Sources. The agent's breakdown of the request was likely wrong. That breakdown became the Product's structure, and the implementation followed it. The breakdown happened out of sight, and the first thing to look at was the finished structure.
 
-The diagram in [The two interfaces](../background.md#the-two-interfaces) shows a second line to a coding agent, opened from the HUD "so that we can do manual work as needed". The Agent icon keeps that option within reach.
+The diagram in [The two interfaces](../background.md#the-two-interfaces) shows a second line to a coding agent, opened from the HUD "so that we can do manual work as needed". The center terminal keeps that option within reach.
 
 ## The picture
 
-![The sharing Outcome and its failed 60-second check beside the Agent terminal, where a reader asks which step took longest.](readme/agent.png)
+![The live stand-in agent beside the selected Product and its record menu](readme/workspace.png)
 
-- **The record stays in view.** In Chrome, the Agent icon shows or hides the pane. The terminal sits beside the record or below it on narrow screens. Expand it when you need more room.
+- **The terminal is in the center.** Select Products and open sessions on the left. Read the record, take actions and navigate related work on the right. On a small screen, switch between panes.
 - **Each session uses the coding agent's own interface.** You can join the agent and take part. Agents start their own subagents and work however they work.
-- **The pane follows the record.** Its heading names the work in view and links to the current Run when there is one. **Sessions** lets you switch between sessions for the current Product, Variation and record. A worker handling several Features can appear on each of them.
+- **The pane starts linked to the record.** Use **Ctrl+K** in either workspace for live agents across Products. In Chrome, **Open sessions** includes saved conversations. Selecting a session opens its record and Variation. A worker handling several Features can appear on each of them. Unlink the pane to browse and switch agents independently. Its conversation title links back to the work.
 - **Navigation alone never starts or resumes an agent.** Returning to a Feature shows the live session you selected there. If none is live, you can start a conversation or resume a saved one.
 - **Every session starts from the [Agent package](../background.md#the-two-interfaces).** Its Opening explains Provost and the agent's role before describing the work.
 
@@ -53,13 +53,13 @@ An agent has to judge which parts of a research document matter. An example in a
 
 ## A session and its Runs
 
-Choose **Sessions → New session here** in the Agent pane or press **+** in the terminal menus to start a separate conversation about the record in view. On a Run, this lets you discuss the work without interrupting the worker or repeating the assignment.
+Choose **+** above the terminal in Chrome or press **+** in the terminal menus to start a separate conversation about the record in view. On a Run, this lets you discuss the work without interrupting the worker or repeating the assignment.
 
 An untouched prompt can be reused for the same work. Once you type, the live terminal keeps your draft separate. Provost uses the first nonblank line of your first submitted message for the conversation title, up to 80 characters. It can recover the title of an older conversation from the first recorded message. The title stays with the conversation as new Runs begin.
 
 A session is the conversation you can return to. A [Run](../kernel/README.md#runs) records one period of work. Send a message to an idle agent and a new Run begins. Speak to it while it works and the correction belongs to that Run. A later request gets its own number. Waiting at the prompt adds no work time. An attempt records an execution of the assignment. Joining, leaving or switching sessions starts no new attempt.
 
-The pane heading links to the current Run. In **Sessions**, **View Runs** beside a conversation opens the existing **Runs** or **Agent Runs** screen filtered to that conversation. Reading history leaves a saved agent stopped.
+Choose **Open sessions → Current Run** in Chrome. In the same menu, **View Runs** beside a conversation opens the existing **Runs** or **Agent Runs** screen filtered to that conversation. Reading history leaves a saved agent stopped.
 
 For unattended work, **Enter session** connects to the agent already doing the work. You can leave that agent to finish. **Pause**, **Start**, limits, the Product record and the evidence required for completion still apply. Agents retain control over their own helpers.
 

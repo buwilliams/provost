@@ -2,6 +2,8 @@
 // A row is a real link to the address the kernel gave it. Nothing is worked out here.
 
 import { RowWork, type ListWork } from "./work";
+import { useContext } from "preact/hooks";
+import { InDetailsRail } from "../frame/detailContext";
 import { useAttempts } from "./Attempts";
 import type { CheckRow, FeatureRow, Id, TaskRow } from "../api";
 import { stampOf, workNote } from "../format";
@@ -49,6 +51,7 @@ export interface FeatureColumns {
 }
 
 export function FeatureHead(props: { show: FeatureColumns; attempts: ReturnType<typeof useAttempts> }) {
+  if (useContext(InDetailsRail)) return <thead><tr>{props.attempts.heading}</tr></thead>;
   return (
     <thead>
       <tr>
@@ -79,6 +82,26 @@ export function compareOf(href: string, id: Id): string {
 export function FeatureLine(props: { row: FeatureRow; attempts: ReturnType<typeof useAttempts>; show: FeatureColumns; zone: string; needsHref: string | null }) {
   const row = props.row;
   const beside = besideState(row);
+  if (useContext(InDetailsRail)) return <tr>
+    <td class="detailItem">
+      <div class="detailItemHead">
+        <a href={row.href}>{row.name}</a>
+        <small>{row.id} · {row.status}{beside && " · " + beside}</small>
+      </div>
+      <details>
+        <summary aria-label={"Details for " + row.name} />
+        <dl>
+          {props.show.outcome && <div><dt>Outcome</dt><dd>{row.outcome ?? "none"}</dd></div>}
+          {props.show.release && <div><dt>Release</dt><dd>{row.release ?? "none"}</dd></div>}
+          <div><dt>Attempts</dt><dd>{props.attempts.value(row)}</dd></div>
+          <div><dt>Since</dt><dd>{dateOf(row.since_ms, props.zone)}</dd></div>
+          {row.needs > 0 && props.needsHref && <div><dt>Needs you</dt><dd><a href={props.needsHref}>{row.needs}</a></dd></div>}
+          {row.variations > 0 && <div><dt>Variations</dt><dd><VariationsTag count={row.variations} href={compareOf(row.href, row.id)} /></dd></div>}
+          {props.show.work && <div><dt>Work</dt><dd><RowWork row={row} work={props.show.work} /></dd></div>}
+        </dl>
+      </details>
+    </td>
+  </tr>;
   return (
     <tr class="lk">
       <td data-name="Key" class="id">
@@ -153,6 +176,25 @@ export function taskState(row: TaskRow): string {
  */
 export function TaskTable(props: { rows: TaskRow[]; label: string; by: Id | null; marked?: Id; began?: { rows: TaskRow[]; words: string } }) {
   const ordered = (rows: TaskRow[]) => [...rows.filter((row) => row.open), ...rows.filter((row) => !row.open)];
+  if (useContext(InDetailsRail)) {
+    const item = (row: TaskRow) => <li key={row.id} class="detailItem">
+      <div class="detailItemHead">
+        {row.id === props.marked ? <span aria-current="true">{row.name}</span> : <a href={taskHref(row.href, props.by)}>{row.name}</a>}
+        <small>{row.id} · {taskState(row)}{row.loop && " · " + row.loop}</small>
+      </div>
+      {row.result && <details>
+        <summary aria-label={"Result for " + row.name} />
+        <p>{workNote(row.result)}</p>
+      </details>}
+    </li>;
+    return <ul class="detailItems" aria-label="Tasks">
+      {ordered(props.rows).map(item)}
+      {props.began && props.began.rows.length > 0 && <>
+        <li class="began">{props.began.words}</li>
+        {ordered(props.began.rows).map(item)}
+      </>}
+    </ul>;
+  }
   const row = (row: TaskRow) => {
     const here = row.id === props.marked;
     const state = taskState(row);

@@ -188,6 +188,18 @@ impl From<&Place> for Scope {
     }
 }
 
+fn ready(row: &Value) -> bool {
+    !row.b("unused") && row.s("kind") == "agent" && row.s("state") == "idle" && row.has("run")
+}
+
+pub(super) struct LiveTab {
+    pub id: String,
+    pub title: String,
+    pub ready: bool,
+    pub state: String,
+    pub current: bool,
+}
+
 #[derive(Default)]
 pub(super) struct Sessions {
     /// Last successfully read list. The menu's own slot numbers stay fixed.
@@ -196,9 +208,12 @@ pub(super) struct Sessions {
     failure: Option<String>,
     reading: Option<String>,
     next: Option<Instant>,
-    opening: Option<String>,
+    pub opening: Option<String>,
     pub focused: bool,
-    full: bool,
+    pub full: bool,
+    pub unlinked: bool,
+    detached: Option<String>,
+    watching: Option<(String, String)>,
     window: Rect,
     open: bool,
     selected: HashMap<Scope, String>,
@@ -256,7 +271,7 @@ impl Sessions {
         Some(tabs[pick].s("id").to_owned())
     }
 
-    /// Leave at least fourteen lines for the HUD and thirteen for the agent.
+    /// Reserve fourteen lines for the HUD and ten for the agent.
     /// A narrow terminal always gives the focused side the whole window.
     fn pane_rect(&self) -> Rect {
         let area = self.window;
@@ -274,17 +289,52 @@ impl Sessions {
     fn attach(&mut self, client: std::sync::Arc<Client>, info: Value) {
         self.remember();
         self.open = true;
+        self.detached = None;
         let id = info.s("id");
         let offset = self.offsets.remove(id).unwrap_or_default();
         self.pane = Some(Pane { terminal: Terminal::attach(client, id.to_owned(), offset), info });
     }
 
-    fn close(&mut self) {
-        self.remember();
-        self.open = false;
+    pub(super) fn release_focus(&mut self) {
         self.early_keys.clear();
         self.focused = false;
+        self.full = false;
         self.opening = None;
+    }
+
+    pub(super) fn close(&mut self) {
+        // Suppress only the just-detached terminal on redraw. A different
+        // live agent can still follow the next selection while linked.
+        if let Some(pane) = &self.pane {
+            self.detached = Some(pane.info.s("id").to_owned());
+        }
+        self.remember();
+        self.open = false;
+        self.release_focus();
+    }
+
+    pub(super) fn active(&self) -> Option<(&str, String)> {
+        self.pane.as_ref().map(|pane| (pane.info.s("id"), label(&pane.info)))
+    }
+
+    /// All visible live sessions in this Product, independent of the selected record.
+    /// Keep the same order on successive refreshes, including while an agent is typing.
+    pub(super) fn product_tabs(&self, product: Option<&str>) -> Vec<LiveTab> {
+        let active = self.pane.as_ref().map(|pane| pane.info.s("id"));
+        let mut tabs: Vec<_> = self.rows.iter().filter(|row| {
+            row.b("live") && row.text("product") == product && (!row.b("unused") || row.text("id") == active)
+        }).map(|row| LiveTab {
+            id: row.s("id").to_owned(), title: label(row), ready: ready(row),
+            state: match row.s("state") {
+                _ if ready(row) => "Ready",
+                "running" => "Working",
+                "idle" => "Idle",
+                other => other,
+            }.into(),
+            current: row.text("id") == active,
+        }).collect();
+        tabs.sort_by(|a, b| a.id.cmp(&b.id));
+        tabs
     }
 
     fn update(&mut self, result: Result<Value, Refusal>) {
@@ -486,6 +536,7 @@ impl App {
             return;
         }
         self.said = None;
+        self.desk.zoom = false;
         self.sessions.early_keys.clear();
         let at = self.session_place();
         if (at.run_session().is_some() && self.sessions.history_for(&at).is_none())
@@ -521,7 +572,17 @@ impl App {
             self.sessions.focused = true;
             return;
         }
-        let body = request(&at, id, fresh, self.sessions.pane_rect());
+        let size = if self.desk.enabled {
+            if self.desk.terminal.is_empty() {
+                let window = self.sessions.window;
+                Rect::new(0, 1, window.width.min(500), (window.height - 1).min(200))
+            } else {
+                self.desk.terminal
+            }
+        } else {
+            self.sessions.pane_rect()
+        };
+        let body = request(&at, id, fresh, size);
         let ticket = Client::fresh_key();
         self.sessions.opening = Some(ticket.clone());
         self.sessions.focused = true;
@@ -548,13 +609,13 @@ impl App {
             Ok(row) if row.b("live") && !row.s("id").is_empty() => row,
             Ok(row) => {
                 self.said = Some(row.text("detail").unwrap_or("This session is not live.").to_owned());
-                self.sessions.focused = false;
+                self.sessions.release_focus();
                 return;
             }
             Err(e) if e.not_signed_in() => return self.show_sign_in(None),
             Err(e) => {
                 self.said = Some(e.message);
-                self.sessions.focused = false;
+                self.sessions.release_focus();
                 return;
             }
         };
@@ -572,8 +633,7 @@ impl App {
         self.sessions.rows.insert(0, row.clone());
         let at = self.session_place();
         if !matches_place(&row, &at) {
-            self.sessions.focused = false;
-            self.sessions.early_keys.clear();
+            self.sessions.release_focus();
             self.said = Some("This session is no longer available here.".to_owned());
             return;
         }
@@ -597,12 +657,155 @@ impl App {
         }
     }
 
+    /// A completed conversation turn can take another message. An empty
+    /// shell is not an answer and readiness is distinct from a pending Ask.
+    pub(super) fn live_choices(&self) -> Vec<(String, String, bool)> {
+        let mut choices: Vec<_> = self.sessions.rows.iter()
+            .filter(|row| row.b("live") && !row.b("unused"))
+            .map(|row| {
+                let owner = row.text("product").unwrap_or(if row.s("kind") == "sources" { "Uploads" } else { "Products" });
+                let record = row.text("thing").or_else(|| row.list("features").first().and_then(Value::as_str));
+                let ready = ready(row);
+                let state = if ready { "Ready" } else { row.s("state") };
+                let site = [Some(owner), record, row.text("run")].into_iter().flatten().collect::<Vec<_>>().join(" ");
+                let line = row.whole("line").map(|n| format!(" · Line {n}")).unwrap_or_default();
+                (format!("{state} · {} · {site}{line}", label(row)), row.s("id").to_owned(), ready)
+            }).collect();
+        choices.sort_by(|a,b| a.1.cmp(&b.1));
+        choices
+    }
+
+    pub(super) fn focus_agent(&mut self) {
+        self.desk.zoom = false;
+        if self.sessions.unlinked && let Some(pane) = self.sessions.pane.as_ref() {
+            if !pane.terminal.ended {
+                self.sessions.focused = true;
+            } else {
+                self.said = Some("Session ended. Jump to its record to resume it.".into());
+            }
+            return;
+        }
+        self.enter_session(None, false);
+    }
+
+    pub(super) fn full_agent(&mut self) {
+        if self.sessions.full {
+            self.sessions.full = false;
+        } else if self.sessions.pane.is_some() {
+            self.desk.zoom = false;
+            self.sessions.full = true;
+            self.sessions.focused = true;
+        } else {
+            self.said = Some("Ctrl+] opens the agent here.".into());
+        }
+    }
+
+    pub(super) fn toggle_link(&mut self) {
+        self.sessions.unlinked = !self.sessions.unlinked;
+        self.sessions.detached = None;
+        if !self.sessions.unlinked && self.sessions.pane.as_ref().is_some_and(|pane| !matches_place(&pane.info, &self.session_place())) {
+            self.sessions.release_focus();
+            self.desk.hide_right = false;
+        }
+    }
+
+    pub(super) fn jump_session(&mut self) {
+        if let Some(pane) = &self.sessions.pane {
+            let href = link(&pane.info, None);
+            self.desk.hide_right = false;
+            self.sessions.release_focus();
+            self.stale = true;
+            self.go(&href);
+        } else {
+            self.said = Some("No active session.".into());
+        }
+    }
+
+    pub(super) fn next_tab(&mut self, next: bool) {
+        let tabs = self.sessions.product_tabs(self.place.product.as_deref());
+        if tabs.is_empty() { return; }
+        let at = tabs.iter().position(|tab| tab.current);
+        let count = tabs.len();
+        let pick = if next { at.map_or(0, |i| (i + 1) % count) } else { (at.unwrap_or(0) + count - 1) % count };
+        self.watch_live(tabs[pick].id.clone());
+    }
+
+    /// Subscribe to the selected terminal only once its own record is in view.
+    /// Switching never starts a process or resumes a saved conversation.
+    pub(super) fn watch_live(&mut self, id: String) {
+        let Some(row) = self.sessions.rows.iter().find(|r| r.s("id") == id && r.b("live")) else {
+            self.said = Some("Session ended.".into());
+            return;
+        };
+        self.desk.zoom = false;
+        self.desk.hide_right = false;
+        if self.sessions.unlinked {
+            let info = row.clone();
+            self.sessions.selected.insert(Scope::from(&Place::parse(&link(&info, None))), id);
+            self.sessions.attach(self.client.clone(), info);
+            self.sessions.focused = !self.wide_workspace();
+            return;
+        }
+        let href = link(row, None);
+        self.sessions.watching = Some((href.clone(),id));
+        self.stale = true;
+        self.sessions.remember();
+        self.sessions.open = false;
+        self.sessions.full = false;
+        self.go(&href);
+    }
+
+    // Resolve a global jump before computing the split. A small terminal
+    // displays the selected session immediately, with Ctrl+] for its record.
+    fn resolve_watch(&mut self) {
+        if self.loading.is_some() { return; }
+        let Some((href, id)) = self.sessions.watching.take() else { return };
+        let at = self.session_place();
+        if self.address() == href && let Some(row) = self.sessions.rows.iter()
+            .find(|r| r.s("id") == id && r.b("live") && matches_place(r, &at)).cloned()
+        {
+            self.sessions.selected.insert(Scope::from(&at), id);
+            self.sessions.attach(self.client.clone(), row);
+            self.sessions.focused = !self.wide_workspace();
+        } else {
+            self.said = Some("This agent is no longer live here.".into());
+        }
+    }
+
+    pub(super) fn session_mouse(&mut self, mouse: ratatui::crossterm::event::MouseEvent) -> bool {
+        use ratatui::crossterm::event::{MouseButton, MouseEventKind::*};
+        let point = (mouse.column, mouse.row).into();
+        let inside = self.desk.terminal.contains(point);
+        match mouse.kind {
+            Down(MouseButton::Left) if self.sessions.focused && self.desk.body.contains(point) => {
+                self.sessions.release_focus();
+                false
+            }
+            Down(MouseButton::Left) if inside => {
+                if let Some(pane) = &self.sessions.pane && !pane.terminal.ended {
+                    self.sessions.focused = true;
+                    self.desk.focus = None;
+                    return true;
+                }
+                false
+            }
+            ScrollUp | ScrollDown if inside => {
+                let code = if mouse.kind == ScrollUp {KeyCode::PageUp} else {KeyCode::PageDown};
+                if let Some(pane) = &mut self.sessions.pane {
+                    pane.terminal.event(&Event::Key(KeyEvent::new(code, KeyModifiers::SHIFT)));
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
     pub(super) fn session_shortcut(&mut self, key: KeyEvent) -> bool {
         if self.shown.is_none() || matches!(self.stack.top().sub.as_str(), SUB_CONFIRM | SUB_LEAVE) {
             return false;
         }
         match key.code {
-            _ if terminal::is_leave(key) => self.enter_session(None, false),
+            _ if terminal::is_leave(key) => self.focus_agent(),
             KeyCode::Char('/') if key.modifiers.is_empty() => {
                 self.stale = true;
                 if self.stack.top().sub.starts_with(MENU) {
@@ -616,7 +819,9 @@ impl App {
                 }
             }
             KeyCode::Char('[' | ']') if key.modifiers.is_empty() => {
-                if let Some(id) = self.sessions.adjacent(&self.session_place(), key.code == KeyCode::Char(']')) {
+                if self.desk.enabled {
+                    self.next_tab(key.code == KeyCode::Char(']'));
+                } else if let Some(id) = self.sessions.adjacent(&self.session_place(), key.code == KeyCode::Char(']')) {
                     self.enter_session(Some(&id), false);
                 }
             }
@@ -634,6 +839,10 @@ impl App {
             && key.kind != KeyEventKind::Release
         {
             if terminal::is_leave(*key) {
+                if self.desk.enabled {
+                    self.sessions.full = false;
+                    self.desk.hide_right = false;
+                }
                 self.sessions.opening = None;
                 self.sessions.early_keys.clear();
                 self.sessions.focused = false;
@@ -660,7 +869,7 @@ impl App {
     /// Return to a previously opened live terminal as the user moves among
     /// records. This path can only subscribe to existing output.
     fn session_moved(&mut self) {
-        if self.sessions.focused || !self.sessions.open {
+        if self.sessions.focused || self.sessions.unlinked || (!self.sessions.open && !self.desk.enabled) || self.sessions.watching.is_some() {
             return;
         }
         let at = self.session_place();
@@ -668,6 +877,9 @@ impl App {
             self.sessions.remember();
             return;
         };
+        if self.sessions.detached.as_deref() == Some(info.s("id")) {
+            return;
+        }
         if self.sessions.pane.as_ref().is_none_or(|pane| pane.info.s("id") != info.s("id") || pane.terminal.ended) {
             self.sessions.attach(self.client.clone(), info.clone());
         }
@@ -685,10 +897,11 @@ impl App {
     /// The HUD has its original keys and numbers. The row just above them
     /// gives the actions that concern the agent in the current context.
     pub(super) fn session_hint(&self, area: Rect, tab: &Tab) -> Option<String> {
+        if self.desk.enabled && !self.desk.terminal.is_empty() { return None; }
         if area.height <= menu::FLOOR_H
             || self.shown.is_none()
             || !self.sessions.listed
-            || self.showing_split()
+            || (!self.desk.enabled && self.showing_split())
             || self.typing
             || self.field.is_some()
             || self.stack.top().sub.starts_with(LIST)
@@ -727,8 +940,41 @@ impl App {
         Some(format!("Ctrl+] {}{suffix}", cut(&label, room)))
     }
 
+    fn wide_workspace(&self) -> bool {
+        let window = self.sessions.window;
+        window.width >= 82 && window.height >= 14
+    }
+
+    fn draw_workspace(&mut self, area: Rect, buf: &mut Buffer, width: u16, field_width: u16) -> Option<(u16, u16)> {
+        self.workspace_frame(area, buf, self.wide_workspace());
+        let mut cursor = None;
+        if !self.desk.body.is_empty() {
+            cursor = self.draw_menus(self.desk.body, buf, width, field_width);
+            // Configure and session history can change which scope owns the agent.
+            self.session_moved();
+        }
+        let terminal = self.desk.terminal;
+        if !terminal.is_empty() {
+            let notice = self.sessions.pane.as_ref().and_then(|pane| pane.terminal.notice.clone());
+            self.workspace_rails(buf, notice.as_deref());
+            if self.sessions.opening.is_none() && let Some(pane) = &mut self.sessions.pane {
+                let native = pane.terminal.paint(terminal, buf, self.roles.plain_style());
+                if self.sessions.focused { cursor = native; }
+            }
+        }
+        if self.desk.palette.is_some() {
+            self.workspace_popup(area, buf);
+            cursor = None;
+        }
+        cursor
+    }
+
     pub(super) fn draw_with_sessions(&mut self, area: Rect, buf: &mut Buffer, width: u16, field_width: u16) -> Option<(u16, u16)> {
         self.sessions.window = area;
+        self.resolve_watch();
+        if self.desk.enabled {
+            return self.draw_workspace(area, buf, width, field_width);
+        }
         let split = self.showing_split();
         let terminal = self.sessions.pane_rect();
         let y = terminal.y - 1;
@@ -810,7 +1056,7 @@ impl App {
             } else {
                 self.roles.plain_style()
             };
-            (title, pane.terminal.paint(terminal, buf), style)
+            (title, pane.terminal.paint(terminal, buf, Default::default()), style)
         } else {
             return hud_cursor;
         };

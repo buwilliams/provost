@@ -32,7 +32,7 @@ function View({ data }: PageProps<Portfolio>) {
 
   return (
     <div class="emergency">
-      <div class="overviewHead"><h1>Emergency stop</h1></div>
+      <div class="overviewHead"><h1>Shutdown</h1></div>
       <div class="card">
         {result ? (
           <div role="status">
@@ -46,7 +46,7 @@ function View({ data }: PageProps<Portfolio>) {
             <p>This ends all Runs and pauses {scope}.</p>
           </>
         )}
-        <p>Start each Product separately from its Overview. DEV stays up and may still incur costs.</p>
+        <p>Start each Product separately from Manage Product → Work controls. DEV stays up and may still incur costs.</p>
         {error && <p class="err" role="alert">Some work may have stopped. Check your Products before retrying. {error}</p>}
         <div class="tools">
           {result ? (

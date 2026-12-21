@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
-import { useId, useLayoutEffect, useState } from "preact/hooks";
+import { useContext, useId, useLayoutEffect, useState } from "preact/hooks";
+import { InDetailsRail } from "../frame/detailContext";
 
 const size = 25;
 const compare = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
@@ -13,6 +14,8 @@ export interface CollectionState {
 
 export interface Column<T> {
   title: string;
+  /** A record list in the rail leads with a title and a short line of context. */
+  preview?: "title" | "note";
   control?: ComponentChildren;
   value: (item: T) => string | number;
   display?: (item: T) => ComponentChildren;
@@ -58,7 +61,9 @@ export function Collection<T>({
   empty?: string;
 }) {
   const id = useId();
+  const rail = useContext(InDetailsRail);
   const columns = fields.filter(col => !col.filterOnly);
+  const title = rail && columns.find(col => col.preview === "title");
   const [filters, setFilters] = useState<Record<number, string>>(() => state?.filters ?? Object.fromEntries(fields.map((col, index) => [index, col.initialFilter ?? ""])));
   const [sort, setSort] = useState(state?.sort ?? { index: initial, reverse: newest });
   const column = columns[sort.index];
@@ -121,59 +126,114 @@ export function Collection<T>({
       {[...choices].sort().map(option)}
     </>;
   }
+  const finders = fields.some(col => col.filter) && (
+    <div class="finders">
+      {fields
+        .map((col, n) => ({ col, n }))
+        .sort(
+          (a, b) =>
+            Number(b.col.title === "Release" || b.col.title === "Impact" || b.col.title === "State") -
+            Number(a.col.title === "Release" || a.col.title === "Impact" || a.col.title === "State"),
+        )
+        .map(
+          ({ col, n }) =>
+            col.filter === "select" ? (
+              <label key={n}>
+                <select aria-label={"Filter by " + col.title} value={filters[n] || ""} onChange={e => filter(n, e.currentTarget.value)}>
+                  {options(col, n)}
+                </select>
+              </label>
+            ) : col.filter && (
+              <label key={n}>
+                <span class="sr">Filter by {col.title}</span>
+                <input
+                  type="search"
+                  aria-label={"Filter by " + col.title}
+                  placeholder={col.filter === "search" ? "Search " + col.filterLabel : "All " + (col.filterLabel ?? (col.title.endsWith("s") ? col.title : col.title + "s"))}
+                  list={col.filter === "search" ? undefined : id + n}
+                  value={filters[n] || ""}
+                  onInput={(e) => filter(n, e.currentTarget.value)}
+                />
+                {col.filter !== "search" && (
+                  <datalist id={id + n}>
+                    {[...new Set(rows.map((row) => col.value(row)))].map((value) => (
+                      <option key={value} value={value} />
+                    ))}
+                  </datalist>
+                )}
+              </label>
+            ),
+        )}
+      {Object.values(filters).some(Boolean) && (
+        <button
+          class="btn sm"
+          onClick={() => {
+            setFilters({});
+            reset();
+          }}
+        >
+          Clear
+        </button>
+      )}
+    </div>
+  );
+
+  const note = columns.filter(col => col.preview === "note");
+  function entry(row: T, label: Column<T>) {
+    const text = (col: Column<T>) => col.display?.(row) ?? col.value(row);
+    const key = rowKey(row);
+    return <li key={key} class="detailItem">
+      <div class="detailItemHead">
+        {label.standalone ? text(label) : <a href={href(row)}>{text(label)}</a>}
+        {note.length > 0 && <small>{note.map((col, i) => <span key={i}>{text(col)}</span>)}</small>}
+      </div>
+      <details open={initialKey === key || undefined}>
+        <summary aria-label={"Details for " + (label.sortValue ?? label.value)(row)} />
+        {renderRow
+          ? <table class={tableClass}><tbody>{renderRow(row)}</tbody></table>
+          : <dl>
+              {columns.map((col, i) => !col.preview || col.action ? <div key={i}>
+                <dt>{col.title}</dt>
+                <dd>{col.preview ? null : text(col)}{col.action?.(row)}</dd>
+              </div> : null)}
+            </dl>}
+      </details>
+    </li>;
+  }
+  const end = <>
+    {!values.length && <p role="status">{!rows.length && empty ? empty : "No matching records."}</p>}
+    {pager}
+  </>;
+  if (title) {
+    const filtered = Object.values(filters).filter(Boolean).length;
+    return (
+      <div class="collection">
+        {rows.length > 0 && <details class="detailFilters">
+          <summary>Filter and sort{filtered > 0 && " · " + values.length + " of " + rows.length}</summary>
+          {finders}
+          <div class="detailSort">
+            <label>Sort by <select value={sort.index} onChange={e => {
+              setSort({ index: Number(e.currentTarget.value), reverse: false });
+              reset();
+            }}>
+              {initial === -1 && <option value="-1">Default</option>}
+              {columns.map((col, i) => <option key={i} value={i}>{col.title}</option>)}
+            </select></label>
+            {sort.index >= 0 && <button class="btn sm" type="button" onClick={() => {
+              setSort({ ...sort, reverse: !sort.reverse });
+              reset();
+            }}>{sort.reverse ? "Descending ↓" : "Ascending ↑"}</button>}
+            {columns.map(col => col.control)}
+          </div>
+        </details>}
+        <ul class={tableClass ? "detailItems " + tableClass : "detailItems"} aria-label={name}>{visible.map(row => entry(row, title))}</ul>
+        {end}
+      </div>
+    );
+  }
   return (
     <div class="collection">
-      {fields.some((col) => col.filter) && (
-        <div class="finders">
-          {fields
-            .map((col, n) => ({ col, n }))
-            .sort(
-              (a, b) =>
-                Number(b.col.title === "Release" || b.col.title === "Impact" || b.col.title === "State") -
-                Number(a.col.title === "Release" || a.col.title === "Impact" || a.col.title === "State"),
-            )
-            .map(
-              ({ col, n }) =>
-                col.filter === "select" ? (
-                  <label key={n}>
-                    <select aria-label={"Filter by " + col.title} value={filters[n] || ""} onChange={e => filter(n, e.currentTarget.value)}>
-                      {options(col, n)}
-                    </select>
-                  </label>
-                ) : col.filter && (
-                  <label key={n}>
-                    <span class="sr">Filter by {col.title}</span>
-                    <input
-                      type="search"
-                      aria-label={"Filter by " + col.title}
-                      placeholder={col.filter === "search" ? "Search " + col.filterLabel : "All " + (col.filterLabel ?? (col.title.endsWith("s") ? col.title : col.title + "s"))}
-                      list={col.filter === "search" ? undefined : id + n}
-                      value={filters[n] || ""}
-                      onInput={(e) => filter(n, e.currentTarget.value)}
-                    />
-                    {col.filter !== "search" && (
-                      <datalist id={id + n}>
-                        {[...new Set(rows.map((row) => col.value(row)))].map((value) => (
-                          <option key={value} value={value} />
-                        ))}
-                      </datalist>
-                    )}
-                  </label>
-                ),
-            )}
-          {Object.values(filters).some(Boolean) && (
-            <button
-              class="btn sm"
-              onClick={() => {
-                setFilters({});
-                reset();
-              }}
-            >
-              Clear
-            </button>
-          )}
-        </div>
-      )}
+      {finders}
       <div class="tablebox">
         <table class={tableClass} aria-label={name}>
           <thead>
@@ -222,8 +282,7 @@ export function Collection<T>({
           </tbody>
         </table>
       </div>
-      {!values.length && <p role="status">{!rows.length && empty ? empty : "No matching records."}</p>}
-      {pager}
+      {end}
     </div>
   );
 }

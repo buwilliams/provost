@@ -414,14 +414,15 @@ function View(props: PageProps<History>) {
             name="Activity"
             initial={-1}
             tableClass="hist"
+            initialKey={at === null ? undefined : changeHref(address, at)}
             rows={rows}
             href={(r) => changeHref(address, r.n)}
             columns={[
               { title: "When", value: (r) => r.at_ms },
-              { title: "Activity", filter: "search", filterLabel: "changes and reasons", sortValue: activitySummary,
+              { title: "Activity", preview: "title", filter: "search", filterLabel: "changes and reasons", sortValue: activitySummary, display: activitySummary,
                 value: (r) => [activitySummary(r), r.cause, didWords(r.command), ...r.things.flatMap(t => [t.id, t.name]), ...r.changed.flatMap(c => [c.field, c.from, c.to])].join(" ") },
-              { title: "Who", filter: true, filterLabel: "actors", value: (r) => whoWords(r.who) },
-              { title: "Type", filter: true, filterLabel: "types", value: (r) => activityType(r.command) },
+              { title: "Who", preview: "note", filter: true, filterLabel: "actors", value: (r) => whoWords(r.who) },
+              { title: "Type", preview: "note", filter: true, filterLabel: "types", value: (r) => activityType(r.command) },
               {
                 title: "Related to",
                 filter: true,

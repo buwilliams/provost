@@ -1,0 +1,18 @@
+min_herdr_version = "0.9.5"
+id = "provost"
+name = "Provost"
+version = "0.1.0"
+description = "Open the Provost terminal HUD in this workspace"
+platforms = ["linux", "macos"]
+
+[[panes]]
+id = "hud"
+title = "Provost"
+placement = "overlay"
+command = ["sh", "launch.sh"]
+
+[[actions]]
+id = "open"
+title = "Open Provost"
+contexts = ["workspace"]
+command = ["sh", "-c", 'exec "$HERDR_BIN_PATH" plugin pane open --plugin provost --entrypoint hud']

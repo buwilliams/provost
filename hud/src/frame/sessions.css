@@ -1,119 +1,54 @@
-/* Keep the page mounted when expanding the terminal. A narrow screen
-   puts the split below the record so both remain usable. */
-#app:has(>#sessionDock){grid-template-columns:0 minmax(0,1fr) 0}
-#app:has(>#sessionDock.full) #space{visibility:hidden}
-#sessionDock{
-  grid-area:2/2;container-type:size;min-height:0;min-width:0;display:flex;flex-direction:column;
-  background:var(--canvas);overflow:hidden;
+#sessionDock{background:var(--term);color:var(--term-ink);overflow:hidden;--divider:color-mix(in srgb,var(--term-ink) 16%,var(--term))}
+.wsTabs{display:flex;align-items:stretch;flex:none;border-bottom:1px solid var(--divider);color:var(--quiet);font-size:13px}
+.workspace .wsTabs :is(button,a){justify-content:center;min-width:32px;padding:0}
+.workspace .wsTabs :is(button,a):hover{background:var(--divider);color:var(--term-ink)}
+.wsPanel svg{width:18px;height:18px}
+.wsNew{margin-right:auto}
+.wsNew svg{width:24px;height:24px}
+.wsTabs [role=tablist]{display:flex;overflow-x:auto;scrollbar-width:none;min-width:0}
+.workspace .wsTabs [role=tab]{
+  flex:none;display:block;white-space:nowrap;max-width:28ch;overflow:hidden;text-overflow:ellipsis;
+  padding:2px clamp(9px,1.25vw,21px) 0;border-bottom:2px solid transparent;text-align:center
 }
-#sessionDock.compact{display:none}
-#sessionDock.split{position:relative;grid-column:3;width:var(--talk-w);border-left:1px solid var(--line)}
-#app:has(>#sessionDock.split){grid-template-columns:0 minmax(0,1fr) auto}
-#app:has(>#sessionDock.split) #space .main{padding-inline:clamp(14px,1.6vw,28px)}
-#sessionDock.split>.t-grip{width:8px}
-#app:has(>#sessionDock.split) .productnav{gap:0 12px;margin-inline:clamp(14px,1.6vw,28px)}
-#app:has(>#sessionDock.split) .productnav a{line-height:36px}
-@media(max-width:760px){
-  #app:has(>#sessionDock.split) .productnav{flex-wrap:nowrap;scrollbar-width:thin}
-  #app:has(>#sessionDock.split) .productnav a{line-height:32px}
-}
-.sessionHead{
-  flex:none;display:flex;align-items:center;position:relative;gap:4px;
-  padding:8px 10px 8px 18px;border-bottom:1px solid var(--line);color:var(--ink);
-}
-#agentContext{flex:1;min-width:0}
-#agentContext>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#agentContext small{font:400 12px/17px var(--sans);color:var(--ink2)}
-#agentContext strong{font:600 15px/21px var(--sans)}
-.sessionHead>.sessionExpand,.sessionHead>.sessionPicker,.sessionHead>.sessionRun{
-  display:flex;align-items:center;justify-content:center;gap:6px;padding-inline:8px;
-  height:34px;color:var(--ink2);border-radius:6px;font:600 13px var(--sans);white-space:nowrap;
-}
-.sessionHead>.sessionRun{color:var(--ink);text-decoration:underline;text-decoration-color:var(--und);text-underline-offset:3px}
-.sessionHead>.sessionRun:hover{text-decoration-color:currentColor}
-.sessionHead>button:is(:hover,[aria-expanded=true]){background:var(--hover);color:var(--ink)}
-@container (max-width:460px){
-  .sessionHead{flex-wrap:wrap;justify-content:flex-end;padding:6px 8px 2px 12px;gap:0}
-  #agentContext{flex-basis:100%}
-  .sessionHead>.sessionRun{margin-right:auto;padding-inline:0}
-}
-.sessionStart{display:flex;justify-content:center;align-items:center;flex:1}
-@media(max-width:1159px){
-  #app:has(>#sessionDock.split){grid-template-rows:auto minmax(0,1fr) minmax(0,.85fr) auto;grid-template-columns:0 minmax(0,1fr) 0}
-  #app:has(>#sessionDock.split) footer.sourceHint{grid-row:4}
-  #sessionDock.split{grid-area:3/2;width:auto;border-left:none;border-top:1px solid var(--line)}
-  #sessionDock.split>.t-grip{display:none}
-}
-#sessionPanel{min-height:0;flex:1;display:flex;flex-direction:column}
-#where .right .t-fold:is(:hover,.on){background:var(--fplate)}
-.agentMenu{
-  position:absolute;top:100%;right:8px;z-index:20;overflow:auto;overscroll-behavior:contain;
-  width:min(370px,100% - 16px);max-height:min(480px,100cqh - 64px);
-  background:var(--paper);border:1px solid var(--line);border-radius:7px;box-shadow:var(--shadow-menu);padding:5px;
-}
-@container (max-width:460px){
-  .agentMenu{max-height:min(480px,100cqh - 88px)}
-}
-.agentMenu button,.agentMenu a{
-  display:block;width:100%;text-align:left;color:inherit;padding:8px 12px;font:400 15px/1.45 var(--sans);text-decoration:none;
-}
-.agentMenu :is(button,a):is(:hover,:focus-visible){background:var(--hover)}
-.agentMenu button:disabled{opacity:.6;cursor:wait}
-.agentMenu .sessionList{border-top:1px solid var(--line);margin-top:5px}
-.agentMenu .sessionList h3{margin:10px 12px 4px;color:var(--ink2);font:600 12px/1.4 var(--sans)}
-.agentMenu .sessionChoice{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:stretch}
-.agentMenu .sessionChoice+.sessionChoice{border-top:1px solid var(--line)}
-.agentMenu .conversationName{display:block;font-size:14px;line-height:1.4}
-.agentMenu a.conversationRuns{display:flex;align-items:center;font-size:13px;padding-inline:6px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
-@container (max-width:350px){
-  .agentMenu .sessionChoice button:first-child{grid-column:1/3}
-  .agentMenu .sessionChoice a.conversationRuns{grid-row:2;grid-column:1/3;padding:2px 0 8px 28px}
-  .agentMenu .sessionChoice .detach{grid-column:3;grid-row:1}
-}
-.conversationFilter{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 12px;font:14px/1.5 var(--sans);margin:12px 0 16px;padding:10px 0;border-block:1px solid var(--line)}
-.conversationFilter span{color:var(--ink2)}
-.conversationFilter strong{min-width:0;overflow-wrap:anywhere}
-.conversationFilter a{margin-left:auto;white-space:nowrap}
-.agentMenu .sessionChoice button:first-child{display:flex;align-items:baseline;gap:9px;min-width:0;overflow-wrap:anywhere}
-.agentMenu button[aria-current],.agentMenu button[aria-pressed=true]{
-  background:var(--tint);box-shadow:inset 3px 0 var(--ink);font-weight:650;
-}
-.agentMenu .sessionChoice small{display:block;color:var(--ink2);font:400 12px/1.5 var(--sans)}
-.agentMenu .sessionChoice .detach{flex:none;width:36px;padding:0;text-align:center;font-size:18px}
-.agentMenu .requestCount{float:right;font-weight:600}
-.sessionDot{display:inline-block;width:7px;height:7px;flex:none;border-radius:50%;background:var(--ctl)}
-.sessionDot[data-state=running]{background:var(--trend)}
-.sessionDot[data-state=failed],.sessionDot[data-state=waiting]{background:var(--acc)}
-.sessionMessage{padding:10px 20px;font-size:14px;overflow:auto}
-.sessionMessage[role=alert]{color:var(--acc)}
-.sessionTerminal{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;padding:6px 12px;background:var(--term);color:var(--term-ink)}
-.sessionTerminal p{font-size:14px;padding:6px;overflow-wrap:anywhere}
-.sessionTerminal p button{color:var(--summary)}
-.sessionScreen{flex:1;min-width:0;min-height:0;overflow:hidden}
+.workspace .wsTabs [aria-selected=true]{color:var(--term-cursor);background:color-mix(in srgb,var(--term-cursor) 7%,var(--term));border-bottom-color:var(--term-cursor);font-weight:600}
+.workspace .wsTabs .wsJump{font-size:12px;color:var(--term-cursor);gap:4px;padding:0 6px;max-width:40%;flex:none}
+.wsJump span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sessionPanel,.sessionTerminal,.sessionStart{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden}
+.sessionTerminal p,.sessionMessage{padding:8px 12px;overflow-wrap:anywhere;color:var(--quiet)}
+#sessionPanel .go{color:var(--term-cursor)}
+.sessionScreen{flex:1;min-height:0;min-width:0;overflow:hidden}
 .sessionScreen .xterm{height:100%}
-/* The queue, saved requests and Source intake still use their contextual forms. */
-#sessionDock #talk:not(.folded){
-  flex:1;position:relative;inset:auto;min-height:0;width:100%;margin:0 auto;
-  border:none;box-shadow:none;overflow:auto;
+.sessionStart{text-align:center;align-items:center;justify-content:center;gap:12px;padding:var(--inset);color:var(--quiet);overflow-wrap:anywhere}
+.sessionStart strong{font:500 17px/1.35 var(--serif)}
+.sessionStart button{color:var(--term-cursor);border:1px solid var(--divider);padding:8px 15px}
+.sessionStart button:hover{background:var(--divider)}
+.sessionDot{display:inline-block;width:8px;height:8px;flex:none;border-radius:50%;background:var(--faint)}
+.sessionDot[data-state=ready]{background:var(--ready)}
+.sessionDot[data-state=running]{background:transparent;border:1.5px dashed var(--accent)}
+.sessionDot:is([data-state=failed],[data-state=waiting]){background:var(--accent)}
+.agentMenu{background:var(--surface);color:var(--type)}
+.agentMenu h2{font-size:22px;padding:12px var(--inset)}
+.agentMenu :is(button,a){display:block;text-align:left;padding:9px var(--inset);color:inherit;text-decoration:none;min-height:var(--row)}
+.agentMenu>:is(button,a){width:100%}
+.agentMenu :is(button,a):is(:hover,:focus-visible){background:var(--wash)}
+.agentMenu button:disabled{opacity:.6;cursor:wait}
+.sessionScope{display:flex;align-items:center;gap:8px;min-height:var(--row);padding:0 var(--inset)}
+.sessionList input[type=search]{width:100%;background:var(--side);color:inherit;border:0;border-block:1px solid var(--line);padding:10px var(--inset)}
+.sessionList p{padding:var(--inset)}
+.sessionChoice{display:flex;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.sessionChoice button:first-child{display:grid;grid-template-columns:8px 1fr;align-items:baseline;gap:8px;width:100%;overflow-wrap:anywhere}
+.sessionChoice [aria-current]{background:var(--active)}
+.sessionChoice small{display:block;margin-top:3px;font-size:12px;color:var(--faint)}
+.sessionChoice .conversationRuns{font-size:12px;color:var(--accent)}
+.sessionChoice .detach{margin-left:auto}
+.wsEast .main #talk:not(.folded){
+  position:relative;inset:auto;display:flex;flex-direction:column;min-height:100%;height:auto;width:100%;border:0;
+  box-shadow:none;background:var(--surface);color:var(--type);overflow-wrap:anywhere
 }
-#sessionDock #talk .t-h{padding:10px 16px 0}
-#sessionDock #talk .t-c{padding:8px 16px;min-height:90px}
-#sessionDock #talk .t-f{padding:8px 16px}
-#sessionDock #talk .lvm{max-height:40vh;overflow:auto}
-#sessionDock #talk .sayrow{margin:5px 0}
-@media(min-width:900px){
-  #sessionDock #talk:not(.folded):has(.t-f){
-    display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr) minmax(350px,36%);
-  }
-  #sessionDock #talk .t-c{grid-row:2;grid-column:1}
-  #sessionDock #talk .t-f{grid-row:1/3;grid-column:2;border:0;border-left:1px solid var(--line);overflow:auto}
-  #sessionDock #talk .lvm{position:relative;bottom:auto;margin-block:5px;max-height:140px}
-}
-@media(max-width:780px){
-  #where .right:has(.t-fold[aria-controls=sessionDock]){gap:6px;padding-inline:6px;max-width:100%;flex-wrap:wrap;justify-content:end}
-  .sessionScreen{padding-left:2px}
-  .sessionTerminal{padding:4px}
-}
-@media(max-width:650px){
-  #where:has(.t-fold[aria-controls=sessionDock]) .crumbs{order:0;flex:1 1 128px;width:auto;padding-left:4px;gap:3px}
-}
+.wsEast #talk .t-h,.wsEast #talk .t-c,.wsEast #talk .t-f{padding:10px var(--inset);min-width:0}
+.wsEast #talk .t-c{min-height:100px;overflow:visible}
+.wsEast #talk .lvm{max-height:40dvh;overflow:auto}
+.wsEast #talk .sayrow{margin:5px 0}
+@media(max-width:840px){.workspace .wsTabs [role=tab]{font-size:12px;padding-inline:7px}}
+@media(pointer:coarse){.agentMenu :is(button,a){min-height:44px}.sessionScope{display:flex;align-items:center;gap:8px;min-height:var(--row);padding:0 var(--inset)}
+.sessionList input[type=search]{font-size:16px}}

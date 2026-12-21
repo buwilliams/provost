@@ -1,50 +1,62 @@
 # Coming back to Provost
 
-[Using the HUD](#using-the-hud) · [Browser screenshot](../readme/hud.png) · [Earlier design study and interactive prototype](#earlier-design-study)
+[Using the HUD](#using-the-hud) · [Browser screenshot](../readme/workspace.png) · [Terminal screenshot](../readme/workspace-terminal.png) · [Session workspace study](workspace/README.md) · [Earlier design study and interactive prototype](#earlier-design-study)
 
 Open a Product to see whether you need to act, how much is complete and when the current Release is expected. Open Outcomes to compare what you wanted with what happened.
 
 ## Using the HUD
 
-On **Products**, select the **Provost Agent** icon at the top right. In the pane, choose **Sessions → Add Sources** to start with a prompt, notes or a recording. In the terminal press **s**. Provost saves files and recordings and sends their readings and previews to the system default agent automatically. This can use credits. For notes and links, choose **Save only** or **Organize with Agent**. To organize saved material together, expand **Awaiting a Product** and select the Sources you want.
+Choose a Product on the left. Its open sessions appear below it and across the top of the terminal. The right rail shows the work. Open **Manage Product** for work controls, Measures, Variations, Delivery, documents and settings. The house returns to the Product home. Expand the rail for a full-screen view, then press **Esc** to restore the workspace.
 
-Drop files anywhere in Chrome and keep working on the same page. On **Products**, the Agent looks for an existing Product that fits the batch or creates a new one, paused with the system default agent. Open the new Product to see its vision, Outcomes, Features and first Release. A drop inside a Product uses the work in view. When you drop on **Requests**, **About** supplies the context.
+![A Product with open sessions beside its live terminal and record menu](../readme/workspace.png)
 
-Open **Uploads** from the Products breadcrumb menu or the status in the footer. Keep the tab open until the files are saved. Then you can close it and leave Provost running. Return to **Uploads** to see the files grouped by Product and open each new Product or review changes to existing ones. If you see **Needs a Product**, give the Agent more context and retry the unmatched files. In the terminal, press **u** from **Sources** or **Add Sources**.
+On a phone, switch between **Workspace**, **Session** and **Details**. The search button works from all three. Choose a theme below the Product list. Provost remembers the choice on this browser. The agent supplies its own prompt and handles your input.
+
+**Ctrl+K** opens a fuzzy search in Chrome and the terminal. Use **⌘K** on a Mac in Chrome. The list starts with sessions across Products. Type part of a name, a record ID or an action, use the arrows to move and press Enter. The usual forms and confirmations still apply. In Chrome, include another Product’s name to find its records.
+
+In Chrome, drop files on the right rail or choose **Add files**. Review the destination, remove any files you want to leave out and choose **Save and organize**. Inside a Product this uses the record and Variation on screen, including when an agent is pinned elsewhere. On **Products**, the Agent looks for a matching Product or creates a new one, paused with the system default agent.
+
+Select **Open sessions → Add Sources** to start with a prompt, notes or a recording. In the terminal press **s**. The file chooser and recorder in **Add Sources** save and send files for organization automatically. This can use credits. For notes and links, choose **Save only** or **Organize with Agent**. To organize saved material together, expand **Awaiting a Product** and select the Sources you want.
+
+Open **Uploads** from the **Provost** menu or the status in the right rail. Keep the tab open until the files are saved. Then you can close it and leave Provost running. Return to **Uploads** to see the files grouped by Product and review changes. If you see **Needs a Product**, give the Agent more context and retry the unmatched files. In the terminal, press **u** from **Sources** or **Add Sources**.
 
 Each Product’s **Sources** tab lists its own originals, working documents, specs and proposals. Filter by category, type or status. The **Type** menu shows how many items match each type, including types with no matches. Select a row to read an original, edit a document or review a proposal. Follow a Source to its linked work, or open Sources on an Outcome, Release, Feature or Task to trace it back to the original. [Walk through the steps](../../RUNBOOK.md#working-with-sources).
 
 Agents can read the originals filed with their work, including uncited research. **Save only** skips organization. Save a note or link from **Products** to leave it unassigned.
 
-Open **Variations** on a Product, Outcome or Feature to compare its lines of work. A variation inherits the Sources available when it starts. Its agents can revisit those originals and try a different approach. Search by name or description and filter by status or DEV. Each row shows progress, differences and the actions available for that line. Choose a line from the record’s breadcrumb menu to switch views. Opening a line leaves the main line unchanged.
+Open **Variations** on a Product, Outcome or Feature to compare its lines of work. A variation inherits the Sources available when it starts. Its agents can revisit those originals and try a different approach. Search by name or description and filter by status or DEV. Each row shows progress, differences and the actions available for that line. Choose a line from the selector above the record to switch views. Opening a line leaves the main line unchanged.
 
-On **Your Products**, select **+ New Product** (**a**) to work directly with the Agent. Choose **Bring in a Product** (**b**) and enter a Git address or repository folder to have the Agent study it. Read the draft specification and findings in **Sources**. You can revisit your thinking before committing to any work. A restored Product keeps its previous controls.
+On **Products**, select **+ New Product** to work directly with the Agent. If you opened **New Product** from the menu, choose **Start with an idea**. Choose **Bring in a Product** and enter a Git address or repository folder to have the Agent study it. Read the draft specification and findings in **Sources**. You can revisit your thinking before committing to any work. A restored Product keeps its previous controls.
 
-In Chrome, select the Agent icon at the top right to show or hide the pane. The pane sits beside the record, or below it on a narrow screen. Choose **Expand terminal** for more room, then **Return to split view**.
+**Ready** means a conversation has finished a turn and can accept input. **Needs you** tracks decisions separately.
 
-Leave the pane open and move from one Feature to another. The heading names the current Feature. **Sessions** lists only the sessions for that Feature in the selected Product and Variation. Return to the first Feature to see your selection there. Browsing never starts or resumes a session.
+Select **Open sessions** to search live and saved conversations. Use **All Products** to widen the search. Try the first words you sent, a Product, a record or a Run. The current session is highlighted.
 
-Open **Sessions** to switch conversations. Look for the first words you sent. Choose **New session here** for another conversation. An untouched prompt is reused. Select **×** beside a session to detach without stopping work.
+The pane starts **Linked**. Pick a session to open its record and Variation. Move from one Feature to another and the pane follows you. Return to the first Feature to see your selection there. Browsing never starts or resumes a session.
 
-![Two conversations in Lantern with a View Runs link beside each opening message](../readme/sessions.png)
+Select **Linked** to unlink the pane. You can now browse without switching agents and switch agents without leaving the page. This also applies to sessions selected with **Ctrl+K**. Click the conversation title to jump to its record. Select **Unlinked** to follow the current page again.
+
+Choose **+** or **New session here** for another conversation about the page in view. **Requests** and **Add Sources** also use that page. Select **×** beside a session to detach without stopping work.
+
+![The global search menu with live agents and quick actions](../readme/workspace-search.png)
 
 In Chrome, **Ctrl+V** pastes text and **Shift+Enter** adds a line in a multiline prompt. Press **Enter** to send. **Ctrl+C** copies selected text or interrupts the agent when nothing is selected.
 
-When the pane is hidden, a number on the Agent icon counts unread replies in the current conversation. Open the pane and choose **Sessions → Requests** to read them or queue a message. Check or change **About** before sending.
+The number beside **Open sessions** counts unread replies in the current conversation. Select **Open sessions → Requests** to read them or queue a message. Check or change **About** before sending.
 
-Select the **RUN** number in the pane heading to check progress. For history, open **Sessions** and choose **View Runs** beside a conversation. Open any Run and use the **Runs** or **Agent Runs** breadcrumb to return to the same list. **Show all Runs** clears the filter. If a Run offers **Enter session**, select it to join the agent doing the work.
+Select **Open sessions → Current Run** to check progress. For history, choose **View Runs** beside a conversation. **Show all Runs** clears the filter. If a Run offers **Enter session**, select it to join the agent doing the work.
 
-In the terminal, **Ctrl+]** returns to the numbered menus. Press **/** for sessions here, **+** for a new conversation, **[** or **]** to switch live sessions, **-** to detach or **Tab** to queue a request. Choose **View Runs** in Sessions for one conversation and press **f** to see all Runs. **F6** expands the agent or restores the split when there’s room.
+In the [terminal workspace](../../RUNBOOK.md#in-a-terminal-and-from-a-phone), **Ctrl+]** switches between the agent and menus. Press **F3** for live sessions across Products, **F4** for themes, **F5** for the full record or **F6** for the full terminal. **F9** changes the link and **F10** jumps to the selected session’s record. Use **/** for sessions here, **+** for a new conversation, **[** or **]** to switch open sessions, **-** to detach or **Tab** to queue a request.
 
-On **Products** with no Product selected, choose **Agent Runs** from the Products breadcrumb menu. Open a Run by number and select **Agent Runs** in the breadcrumb to return to the list. **Agent profiles** has its own history in its breadcrumb menu. With a Product selected, open the Product’s **Runs** tab. See [how Provost saves conversations](../../RUNBOOK.md#using-the-provost-agent).
+Select the **Provost** logo to open the installation menu. Choose **Agent Runs** for conversations outside Products. **Agent profiles** has its own history. With a Product selected, open **Runs**. See [how Provost saves conversations](../../RUNBOOK.md#using-the-provost-agent).
 
 Open a conversation Run to see your original message and any saved reply. Some [coding tools](../agent-sessions.md#what-you-can-enter) can signal completion without returning the final answer to Provost.
 
 Without a dated plan, **Velocity** shows the share of active Features completed. **Estimate** uses the net rate of completions over the last three days. If there is no positive rate yet, the HUD shows the remaining work without predicting a date.
 
-In Chrome, open a Product for **Overview**. The top row counts achieved Outcomes, completed Features and met Releases. Open a figure to see its records. An Outcome can have zero Features. Achievement requires a passing acceptance check covering the whole goal and completion of every linked Feature except those dropped.
+In Chrome, choose **Manage Product → Measures → Product summary** for the overview. The top row counts achieved Outcomes, completed Features and met Releases. Open a figure to see its records. An Outcome can have zero Features. Achievement requires a passing acceptance check covering the whole goal and completion of every linked Feature except those dropped.
 
-Open an Outcome to compare **What you wanted** with the latest evidence. In the terminal, choose **9 Intent and evidence**. A required live connection stays **Unverified** if the only passing check used a stand-in. You can see how much was tested and open the recording Run when available. Use **Add evidence** to tell the Provost Agent what’s missing.
+Open an Outcome to compare **What you wanted** with the latest evidence. In the terminal, choose **Intent and evidence**. A required live connection stays **Unverified** if the only passing check used a stand-in. You can see how much was tested and open the recording Run when available. Use **Add evidence** to tell the Provost Agent what’s missing.
 
 Overview tells you what is happening and offers the action that fits. Use **Pause** or **Start**, or review a limit. A subscription wait shows when Provost will retry. Open **Runs → Work details** for more. To end one attempt, open the Run and choose **Stop Run**. Its unfinished work remains eligible.
 
@@ -61,7 +73,7 @@ When you bring in a repository, Provost usually works on a separate branch. Your
 
 **Plan before starting.** Choose **Start paused** in a Product planning form or when creating an Outcome, Release or Feature. Choose **Pause** (**u**) or **Start** (**r**) on its page later. A Feature waits while it, its Release, its Outcome or its Product is paused. Starting a parent preserves pauses you applied below it. A shared Run pauses together if it is already working on a held Feature. You can keep editing or ask the Provost Agent for help.
 
-**Where versions go.** Open **Settings → Delivery** or **Production → Delivery settings**. In the terminal press **d** from Settings or Production. The default Production destination follows verified `main`. Use **Add destination** or choose **Sessions → Requests** in the Agent pane to describe which destinations to configure. For example, “Keep Production on verified main and add a West region.” The Agent checks the existing settings, saves the requested changes and reports back. Asking a question leaves settings alone. Use **take it back** under the reply to undo the changes while they are still the latest ones. If another update or status check has intervened, edit the destination directly. Saving settings does not deploy anything. Pin a full commit to keep a customer on an earlier version. Read [Delivery](../../RUNBOOK.md#delivery) for service checks and automatic Git updates.
+**Where versions go.** Open **Settings → Delivery** or **Production → Delivery settings**. In the terminal press **d** from Settings or Production. The default Production destination follows verified `main`. Use **Add destination** or choose **Open sessions → Requests** to describe which destinations to configure. For example, “Keep Production on verified main and add a West region.” The Agent checks the existing settings, saves the requested changes and reports back. Asking a question leaves settings alone. Use **take it back** under the reply to undo the changes while they are still the latest ones. If another update or status check has intervened, edit the destination directly. Saving settings does not deploy anything. Pin a full commit to keep a customer on an earlier version. Read [Delivery](../../RUNBOOK.md#delivery) for service checks and automatic Git updates.
 
 Open a Release to see what is keeping it open. Provost marks it met automatically when the work and checks pass on the main line, including acceptance for linked Outcomes. An unread change or a separate variation can wait. Meeting a Release does not publish it. If you reopen one, Provost waits for fresh evidence.
 
@@ -84,15 +96,21 @@ Open **Attempts** under a Feature name for its Run history. Compare the approach
 | Stopped | Work ended early or the session was closed. Open the Run to see why. |
 | Failed | The Run could not start, crashed, lost its machine or ended without a required result. Open the Run to see what happened. |
 
-The arrow beside **Products** opens **Agent profiles**. Choose **Make system default** beside a saved profile to use it for Sources, conversations outside a Product and new Products. Existing Products keep their settings.
+Open **Provost → Agent profiles**. Choose **Make system default** beside a saved profile to use it for Sources, conversations outside a Product and new Products. Existing Products keep their settings.
 
-Choose **Sessions → Requests** in the Agent pane to ask about the available profiles or describe the change you want. Review the name and executable command, then choose **Save**. You can also fill in both fields yourself. Choose the saved profile when you start a Product or bring in a repository. For an existing Product, choose **Settings → Agent profiles** or press **8** then **8** in the terminal. The new command applies to new sessions. Payment stays separate. See [Agent profiles](../../RUNBOOK.md#agent-profiles) for examples.
+Choose **Open sessions → Requests** to ask about the available profiles or describe the change you want. Review the name and executable command, then choose **Save**. You can also fill in both fields yourself. Choose the saved profile when you start a Product or bring in a repository. For an existing Product, choose **Settings → Agent profiles** in Chrome or **Configure → Agent profiles** in the terminal. The new command applies to new sessions. Payment stays separate. See [Agent profiles](../../RUNBOOK.md#agent-profiles) for examples.
 
-The same arrow leads to machines, tokens, the guide and sign-out. Other breadcrumb arrows jump between related records. **Record actions** holds the controls for the record in view. For an emergency across all Products, use the arrow beside **Products** and select **Emergency stop**. In the terminal choose **Products → 9 More → Emergency stop**. Confirm to end Runs. Each Product stays stopped until you resume it. DEV hosting may still incur costs.
+The same menu leads to Machines, Tokens, the guide and sign-out. **Record actions** holds controls for the record in view. Choose **Provost → Shutdown** in Chrome or search for **Shutdown** with **Ctrl+K** in the terminal. Confirm to end Runs. Each Product stays stopped until you resume it. DEV hosting may still incur costs.
 
 In the optional planning forms under **Start with a plan**, **Load spec** reads a text or Markdown file into the draft. **Plan with Agent** starts a planning run and opens the proposed plan for review. Planning can consume subscription usage or API credits. Implementation and chat stay on hold until you resume the Product.
 
-In the terminal, open a Product and press **1** for Needs you, **2** for Activity, **3** for Outcomes, **4** for Releases, **t** for Features or **5** for Runs. **6** opens Measures, **7** opens limits, **8** opens Configure and **9** opens Settings. In Needs you, press **f** to filter, **s** to sort and **Enter** to open a request.
+In the terminal, use **Left** to select a Product or session. Open **Product summaries** on the Products home to compare progress. When the terminal is too narrow to show the left rail, the Products are listed directly on the home screen.
+
+![The standalone terminal workspace in Pine with a live agent and the Product menu](../readme/workspace-terminal.png)
+
+Press **Ctrl+]** to move between the agent and the menus. Use **F3** to find a live agent across Products, **F4** to preview a theme, **F9** to link or unlink and **F10** to jump to the selected agent’s record. See the [full list of terminal controls](../../RUNBOOK.md#in-a-terminal-and-from-a-phone).
+
+In Needs you, press **f** to filter, **s** to sort and **Enter** to open a request.
 
 ---
 

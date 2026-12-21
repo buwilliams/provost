@@ -64,7 +64,7 @@ impl Tty {
     /// from a phone's shell (`TMUX` set, `TERM` tmux's own, and no `COLORTERM`). `answers`: what this terminal
     /// says when it is asked its ground colour; with none it says nothing, as a detached tmux pane.
     fn start_in(program: &str, words: &[&str], origin: &str, state: &std::path::Path, size: (u16, u16), under_tmux: bool, answers: Option<&'static [u8]>) -> Tty {
-        Tty::start_with(program, words, origin, state, size, under_tmux, answers, &[])
+        Tty::start_with(program, words, origin, state, size, under_tmux, answers, &[("PROVOST_TUI", "classic")])
     }
 
     /// The same, with these settings more in its environment.
@@ -613,7 +613,7 @@ fn at_a_phones_size_the_built_program_is_driven_by_real_bytes() {
 fn with_no_color_set_no_colour_is_written_and_bold_and_underline_stay() {
     let (scratch, _serving, _cookie) = lantern_served();
     let state = scratch.path().join("tui-state");
-    let mut tty = Tty::start_with(PROVOST, &["tui"], &scratch.origin(), &state, (WIDE, HIGH), false, Some(LIGHT_GROUND), &[("NO_COLOR", "1")]);
+    let mut tty = Tty::start_with(PROVOST, &["tui"], &scratch.origin(), &state, (WIDE, HIGH), false, Some(LIGHT_GROUND), &[("NO_COLOR", "1"), ("PROVOST_TUI", "classic")]);
     tty.waits_for("Sign in", 30);
     tty.send(TYPED.as_bytes());
     tty.send(b"\r");
@@ -644,4 +644,38 @@ fn with_no_color_set_no_colour_is_written_and_bold_and_underline_stay() {
     assert!(parser_underline, "the web address is underlined with NO_COLOR:\n{}", tty.screen());
     tty.send(b"q");
     assert_eq!(tty.ended(10), 0);
+}
+
+#[test]
+fn default_workspace_navigates_by_arrow_and_restores_mouse_on_exit() {
+    let (scratch, _serving, _) = lantern_served();
+    let state = scratch.path().join("workspace-state");
+    let mut tty = Tty::start_with(PROVOST, &["tui"], &scratch.origin(), &state, (WIDE, HIGH), false, Some(LIGHT_GROUND), &[]);
+    tty.waits_for("Sign in", 30);
+    tty.send(TYPED.as_bytes());
+    tty.send(b"\r");
+    tty.waits_for("◆ PROVOST", 30);
+    tty.waits_for("▸ Needs you", 10);
+    tty.waits_for_modes((true, true, true, true), "workspace accepts clicks");
+    tty.waits_for("Provost menu", 10);
+    assert_eq!(tty.screen().matches("Lantern").count(), 1);
+    tty.send(b"\x1b[B");
+    tty.waits_for("▸ Product summaries", 10);
+    tty.send(b"\r");
+    tty.waits_for("▸ Lantern", 10);
+    tty.send(b"\x1b");
+    tty.waits_for("▸ Product summaries", 10);
+    tty.send(b"\x1b[D");
+    tty.waits_for("→ Return", 10);
+    tty.send(b"\r");
+    tty.waits_for("‹ Lantern", 20);
+    tty.waits_for("OPEN SESSIONS", 10);
+    tty.waits_for("⌂ Home", 10);
+    tty.send(b"\x0b");
+    tty.waits_for("Commands · Esc close", 10);
+    tty.send(b"actvty\r");
+    tty.waits_for("‹ What changed", 20);
+    tty.send(b"q");
+    assert_eq!(tty.ended(20), 0);
+    tty.waits_for_modes((false, false, false, false), "workspace restores terminal");
 }

@@ -5,7 +5,7 @@ use crate::json::J;
 use crate::place::Place;
 use serde_json::{Value, json};
 
-const TITLE: &str = "Emergency stop";
+const TITLE: &str = "Shutdown";
 const WARNING: &str = "Stop every Product, including idle Products? This ends all Runs. Resume each Product separately. DEV stays up and can still cost money.";
 const STOP: &str = "emergency-stop:confirm";
 

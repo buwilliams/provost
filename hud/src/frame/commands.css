@@ -1,0 +1,37 @@
+#commands{
+  width:min(570px,calc(100% - 24px));max-width:none;max-height:80dvh;margin:12dvh auto 0;padding:0;
+  overflow:hidden;color:var(--type);background:var(--surface);border:1px solid var(--line);
+  box-shadow:0 16px 64px color-mix(in srgb,var(--night) 26%,transparent);font:14px/1.4 var(--sans)
+}
+#commands[open]{display:flex;flex-direction:column}
+#commands::backdrop{background:color-mix(in srgb,var(--night) 42%,transparent)}
+#commands .commandQuery,#commands footer{display:flex;align-items:center;gap:10px;padding:0 14px;color:var(--faint);flex:none}
+#commands .commandQuery{height:50px;border-bottom:1px solid var(--line)}
+#commands .commandQuery:focus-within{border-color:var(--accent)}
+#commands .commandQuery input{flex:1;min-width:0;background:none;outline:0;border:0;color:var(--type);font:inherit;font-size:15px;padding:0}
+#commands .commandQuery button{padding:0 6px;font:12px ui-monospace,monospace;color:inherit;background:none;border:0}
+#commands .commandQuery button:hover{color:var(--type);background:var(--wash)}
+#commands footer{border-top:1px solid var(--line);justify-content:space-between;font-size:11px;min-height:32px}
+#commandResults{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;max-height:50dvh}
+#commandResults .commandGroup{padding:14px 14px 5px;color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.1em;font-weight:600}
+#commandResults [role=option]{cursor:pointer;display:grid;grid-template-columns:16px 1fr auto;align-items:center;gap:10px;padding:9px 14px;min-height:39px;overflow-wrap:anywhere}
+#commandResults .commandStatus{justify-self:center;width:8px;height:8px;border:1px solid var(--faint);border-radius:50%}
+#commandResults [data-status=Ready]{background:var(--ready);border-color:var(--ready)}
+#commandResults [data-status=Working]{border:2px dotted var(--accent)}
+#commandResults small{color:var(--faint);font-size:12px;max-width:25ch;text-align:right}
+#commandResults svg{color:var(--faint)}
+#commandResults [aria-selected=true]{background:var(--active);box-shadow:inset 3px 0 var(--accent)}
+#commandResults [aria-selected=true] svg{color:var(--accent)}
+#commandResults p{padding:24px;color:var(--faint);text-align:center}
+@media (max-width:520px){
+  #commands{margin-top:5dvh;max-height:88dvh}
+  #commands .commandQuery input{font-size:16px}
+  #commandResults [role=option]{grid-template-columns:16px 1fr;gap:1px 10px;padding-block:7px}
+  #commandResults [role=option]>:first-child{grid-row:span 2}
+  #commandResults small{text-align:left;max-width:none}
+}
+@media (pointer:coarse){
+  #commandResults [role=option],#commands .commandQuery button{min-height:44px}
+  #commands .commandQuery button{min-width:44px}
+  #commands footer span+span{display:none}
+}

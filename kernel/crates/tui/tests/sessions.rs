@@ -14,6 +14,7 @@ use tokio::sync::broadcast;
 struct Fake {
     rows: Mutex<Vec<Value>>,
     opens: Mutex<Vec<Value>>,
+    next_open: Mutex<Option<Result<Value, Refusal>>>,
     typed: Mutex<Vec<u8>>,
     output: broadcast::Sender<SessionOutput>,
 }
@@ -23,6 +24,7 @@ fn world() -> (support::World, Arc<Fake>) {
     let fake = Arc::new(Fake {
         rows: Mutex::new(vec![agent(), work()]),
         opens: Mutex::default(),
+        next_open: Mutex::default(),
         typed: Mutex::default(),
         output: broadcast::channel(32).0,
     });
@@ -60,6 +62,9 @@ impl RunnerPort for Fake {
     fn open_session(self: Arc<Self>, request: Value, _: String) -> Result<Value, Refusal> {
         let mut opens = self.opens.lock().unwrap();
         opens.push(request.clone());
+        if let Some(result) = self.next_open.lock().unwrap().take() {
+            return result;
+        }
         let mut rows = self.rows.lock().unwrap();
         if let Some(row) = rows.iter_mut().find(|row| {
             request["session"] == row["id"] || (!request["run"].is_null() && request["run"] == row["run"] && request["product"] == row["product"])
@@ -419,4 +424,232 @@ fn a_saved_discussion_has_its_own_history_link_and_keeps_its_original_target() {
     assert!(fake.opens.lock().unwrap().is_empty());
     walk.keys("+").waits_for("native-new-1", 5);
     assert_eq!(fake.opens.lock().unwrap()[0], json!({"product":"lantern","line":1,"thing":"FEA-7","fresh":true,"cols":100,"rows":14}));
+}
+
+#[test]
+fn live_switcher_watches_a_record_without_starting_work_and_resizes_the_split() {
+    use ratatui::crossterm::event::{Event, MouseButton, MouseEvent, MouseEventKind};
+    let (world, fake) = world();
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.resize(115, 40).waits_for("2 live · 1 ready", 5);
+    walk.key(KeyCode::F(3)).keys("ready").sees("Ready · Shelf sharing · lantern FEA-7").sees_no("Implementation · lantern FEA-9");
+    walk.key(KeyCode::Enter).waits_for("native-agent", 5);
+    assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7?v=1");
+    walk.waits_for("50x39", 5);
+    walk.key(KeyCode::F(7)).waits_for("47x39", 5);
+    walk.key(KeyCode::F(8)).waits_for("50x39", 5);
+    for (column, mode) in [(30, "session"), (85, "menu")] {
+        walk.app.event(Event::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column, row: 28, modifiers: KeyModifiers::NONE }), false);
+        walk.settle();
+        assert_eq!(walk.app.mode_name(),mode);
+    }
+    walk.key(KeyCode::F(3)).keys("implementation").key(KeyCode::Enter).waits_for("native-work", 5);
+    assert!(fake.opens.lock().unwrap().is_empty());
+}
+
+#[test]
+fn global_agent_jump_on_a_phone_opens_only_the_selected_live_terminal() {
+    let (world, fake) = world();
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.resize(45, 19).key(KeyCode::F(3)).waits_for("Implementation", 5);
+    walk.keys("implementation").key(KeyCode::Enter).waits_for("native-work", 5);
+    assert_eq!(walk.app.mode_name(), "session");
+    focus(&mut walk);
+    assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9?v=1");
+    assert!(fake.opens.lock().unwrap().is_empty());
+}
+
+#[test]
+fn workspace_local_tabs_global_fuzzy_switcher_and_unlinked_navigation() {
+    let (world, fake) = world();
+    let mut remote = agent();
+    remote["id"] = json!("remote");
+    remote["product"] = json!("elsewhere");
+    remote["title"] = json!("Foreign agent");
+    fake.rows.lock().unwrap().push(remote);
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.resize(145, 34).waits_for("3 live", 5).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    walk.sees("Shelf sharing").sees("Implementation").sees_no("Foreign agent");
+    assert!(walk.line_one().contains("Shelf sharing") && walk.line_one().contains("Implementation"));
+    walk.key(KeyCode::F(9)).sees("Jump");
+    focus(&mut walk);
+    walk.key_with(KeyCode::Char('k'), KeyModifiers::CONTROL).keys("frgn").sees("Foreign agent");
+    walk.key(KeyCode::Esc);
+    assert_eq!(walk.app.mode_name(), "session");
+    walk.key_with(KeyCode::Char('k'), KeyModifiers::CONTROL).keys("implmtn").key(KeyCode::Enter).waits_for("native-work", 5);
+    assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7");
+    walk.key(KeyCode::Home).waits_for("native-work", 5);
+    assert_eq!(walk.app.address(), "/p/lantern");
+    walk.key(KeyCode::F(10)).sees("Jump");
+    assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9?v=1");
+    walk.key(KeyCode::F(9)).keys("[").waits_for("native-agent", 5);
+    assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7?v=1");
+    walk.key(KeyCode::F(5)).sees_no("native-agent").sees_no("◆ PROVOST").sees("⌂ Home");
+    walk.key(KeyCode::Esc).sees("native-agent").sees("◆ PROVOST");
+    walk.key(KeyCode::F(6)).sees("native-agent").sees_no("◆ PROVOST").sees_no("⌂ Home");
+    focus(&mut walk);
+    walk.sees("◆ PROVOST").sees("⌂ Home");
+    assert!(fake.opens.lock().unwrap().is_empty());
+    assert!(fake.typed.lock().unwrap().is_empty());
+}
+
+#[test]
+fn workspace_resizes_with_many_products_and_sessions_and_a_pinned_terminal() {
+    let (world, fake) = world();
+    for i in 1..=6 {
+        world.product(&format!("Another Product {i}"));
+    }
+    let mut unused = agent();
+    unused["id"] = json!("unused");
+    unused["title"] = json!("Unused prompt");
+    unused["unused"] = json!(true);
+    fake.rows.lock().unwrap().push(unused);
+    for i in 1..=16 {
+        let mut other = work();
+        other["id"] = json!(format!("z{i:02}"));
+        other["title"] = json!(format!("Ongoing build {i:02}"));
+        fake.rows.lock().unwrap().push(other);
+    }
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.resize(100, 14).waits_for("18 live · 1 ready", 5);
+    walk.go("/p/lantern/f/FEA-7").waits_for("native-agent", 5).sees_no("Unused prompt");
+    walk.key(KeyCode::F(4)).keys("pine").key(KeyCode::Enter);
+    assert_eq!(walk.ink_of("native-agent").0, ratatui::style::Color::Rgb(220, 234, 224));
+    walk.key(KeyCode::Left);
+    for _ in 0..27 { walk.key(KeyCode::Down); }
+    walk.sees("Ongoing build 16").sees("OPEN SESSIONS").sees("18 live · 1 ready");
+    walk.key(KeyCode::Esc).key(KeyCode::F(9)).go("/").sees("Jump").sees("native-agent");
+    for focused in [false, true] {
+        if focused { focus(&mut walk); }
+        for width in [39, 40, 41, 45, 79, 80, 81, 82, 83, 99, 100, 101, 115, 150, 700] {
+            for height in [9, 10, 13, 14, 15, 30] {
+                walk.draw_at(width, height);
+            }
+        }
+    }
+    walk.resize(40, 10).sees("Ctrl+]").sees("Jump").sees("Shelf");
+    assert_eq!(walk.app.mode_name(), "session");
+    focus(&mut walk);
+    walk.sees("⌂ Home");
+    assert!(fake.opens.lock().unwrap().is_empty());
+}
+
+#[test]
+fn clicking_a_session_tab_and_plus_uses_the_selected_record() {
+    use ratatui::crossterm::event::{Event, MouseButton, MouseEvent, MouseEventKind};
+    let (world, fake) = world();
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.resize(155, 34).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    let click = |walk: &mut Walk, label: &str| {
+        let header = walk.line_one();
+        let start = header.find(label).unwrap_or_else(|| panic!("{label:?} missing in {header:?}"));
+        let column = header[..start].chars().count() as u16 + 1;
+        walk.app.event(Event::Mouse(MouseEvent {kind: MouseEventKind::Down(MouseButton::Left), column, row: 0, modifiers: KeyModifiers::NONE}), false);
+        walk.settle();
+    };
+    click(&mut walk, "Implementation");
+    walk.waits_for("native-work", 5);
+    assert!(fake.opens.lock().unwrap().is_empty());
+    click(&mut walk, " + ");
+    walk.waits_for("native-new-1", 5);
+    let opened = fake.opens.lock().unwrap();
+    assert_eq!(opened.len(), 1);
+    assert_eq!(opened[0]["thing"], "FEA-9");
+    assert_eq!(opened[0]["fresh"], true);
+    assert_eq!(opened[0]["rows"], 33);
+}
+
+#[test]
+fn detaching_one_agent_still_follows_the_next_record_when_linked() {
+    let (world, fake) = world();
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    walk.keys("-").settle().sees_no("native-agent").sees("Ctrl+] Provost Agent");
+    walk.go("/p/lantern/f/FEA-9").waits_for("native-work", 5);
+    assert!(fake.opens.lock().unwrap().is_empty());
+
+    walk.key(KeyCode::F(9)).keys("-").go("/p/lantern/f/FEA-7").sees_no("native-agent").sees_no("native-work");
+    focus(&mut walk);
+    walk.waits_for("native-agent", 5);
+    assert_eq!(fake.opens.lock().unwrap()[0]["session"], "agent");
+}
+
+#[test]
+fn focus_after_an_unsuccessful_open_never_sends_early_input_to_the_previous_agent() {
+    use ratatui::crossterm::event::{Event, KeyEvent};
+    for result in [
+        Err(Refusal::invalid("session", "Session refused")),
+        Ok(json!({"live": false, "detail": "Session ended"})),
+        Ok(work()), // Live, but belongs to FEA-9.
+    ] {
+        let (world, fake) = world();
+        let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+        walk.app.workspace(true);
+        walk.go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+        *fake.next_open.lock().unwrap() = Some(result);
+
+        // Do not pump the open response until all three input events are queued.
+        walk.app.event(Event::Key(KeyEvent::from(KeyCode::Char('+'))), true);
+        walk.app.event(Event::Key(KeyEvent::from(KeyCode::Char('q'))), true);
+        walk.app.event(Event::Paste("for the new agent".into()), true);
+        walk.app.event(Event::Key(KeyEvent::from(KeyCode::Enter)), false);
+        walk.settle().sees("native-agent");
+        assert_eq!(walk.app.mode_name(), "menu");
+        assert_eq!(fake.opens.lock().unwrap().len(), 1);
+
+        // Re-enter the old terminal without opening a new attachment. The
+        // acknowledgement ensures we checked after its input queue drained.
+        walk.key(KeyCode::F(6)).keys("x").waits_for("received", 5);
+        assert_eq!(*fake.typed.lock().unwrap(), b"x");
+    }
+}
+
+#[test]
+fn scrolling_the_left_rail_moves_keyboard_focus_out_of_the_terminal() {
+    use ratatui::crossterm::event::{Event, MouseEvent, MouseEventKind};
+    let (world, fake) = world();
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    focus(&mut walk);
+    assert_eq!(walk.app.mode_name(), "session");
+    walk.app.event(Event::Mouse(MouseEvent {
+        kind: MouseEventKind::ScrollDown,
+        column: 4,
+        row: 4,
+        modifiers: KeyModifiers::NONE,
+    }), false);
+    walk.settle().sees("Enter Open");
+    assert_eq!(walk.app.mode_name(), "menu");
+    walk.key(KeyCode::Down).key(KeyCode::Enter).waits_for("native-work", 5);
+    assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9?v=1");
+    assert!(fake.typed.lock().unwrap().is_empty());
+}
+
+#[test]
+fn palette_keys_held_during_a_narrow_screen_jump_never_reach_the_agent() {
+    use ratatui::crossterm::event::{Event, KeyEvent};
+    let (world, fake) = world();
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.resize(45, 19).key(KeyCode::F(3)).waits_for("Implementation", 5);
+    walk.keys("implementation");
+    // Select a live session and open the command menu in the same burst,
+    // before the corresponding record and its terminal have been drawn.
+    walk.app.event(Event::Key(KeyEvent::from(KeyCode::Enter)), true);
+    walk.app.event(Event::Key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::CONTROL)), true);
+    for letter in "thm".chars() {
+        walk.app.event(Event::Key(KeyEvent::from(KeyCode::Char(letter))), true);
+    }
+    walk.app.event(Event::Key(KeyEvent::from(KeyCode::Enter)), false);
+    walk.settle().sees("Themes · Enter save");
+    walk.key(KeyCode::Esc).key(KeyCode::Esc).waits_for("native-work", 5);
+    walk.keys("x").waits_for("received", 5);
+    assert_eq!(*fake.typed.lock().unwrap(), b"x");
 }

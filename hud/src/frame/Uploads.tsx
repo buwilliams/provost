@@ -52,7 +52,7 @@ export function activeUpload(job: UploadJob) {
   return ["uploading", "queued", "reading", "organizing"].includes(job.state);
 }
 
-function summary(jobs: UploadJob[], sending: Transfer[], warning: string) {
+export function summary(jobs: UploadJob[], sending: Transfer[], warning: string) {
   if (sending.some(item => item.failure) || warning) return "Upload failed";
   if (sending.length) return sending[0]!.progress;
   const current = jobs.find(activeUpload);
@@ -196,14 +196,14 @@ function useUploads(signedIn: boolean, viewing: boolean) {
   };
 }
 
-export function Uploads({ children, signedIn = false, hint = false, viewing = false }: {
-  children: ComponentChildren; signedIn?: boolean; hint?: boolean; viewing?: boolean;
+export function Uploads({ children, embedded, signedIn = false, hint = false, viewing = false }: {
+  children: ComponentChildren; embedded?: boolean; signedIn?: boolean; hint?: boolean; viewing?: boolean;
 }) {
   const state = useUploads(signedIn, viewing);
   const { visible, rows, sending, warning, offline } = state;
   return <UploadContext.Provider value={state}>
     {children}
-    {(hint || visible) && <footer class="sourceHint">
+    {!embedded && (hint || visible) && <footer class="sourceHint">
       {visible && <a href="/uploads" class="uploadToggle">
         Uploads <span role="status">{offline ? "Status unavailable" : summary(rows, sending, warning)}</span>
       </a>}

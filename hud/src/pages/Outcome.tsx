@@ -163,10 +163,10 @@ function View(props: PageProps<At>) {
                 rows={page.features}
                 href={(f) => f.href}
                 columns={[
-                  { title: "Key", value: (f) => f.id },
-                  { title: "Feature", value: (f) => f.name },
+                  { title: "Key", preview: "note", value: (f) => f.id },
+                  { title: "Feature", preview: "title", value: (f) => f.name },
                   { title: "Release", value: (f) => f.release ?? "Unscheduled" },
-                  { title: "Status", value: (f) => f.status },
+                  { title: "Status", preview: "note", value: (f) => f.status },
                   attempts.column,
                   ...(work ? [workColumn(work)] : []),
                 ]}

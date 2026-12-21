@@ -15,8 +15,7 @@
 //! lines under items; the says, from its last line up; rows of the page, down to four (`n` and `p` reach the
 //! rest); last, a refusal. Never dropped: line 1, line 2, the marker, the acts line, the keys line.
 //!
-//! Text starts at the first column and no line is wider than [`WIDEST`]. No ground is set and nothing is
-//! reversed; the cursor shows only in a field.
+//! Text is capped at [`WIDEST`]. The workspace adds its selection after layout.
 
 use super::text::{first_of_page, fold, fold_all, pages};
 use super::{cut, muted, plain, t, wide, Bit, Body, Item, LetterAct, Row, Screen, Tone, PAGE, WIDEST};
@@ -67,7 +66,10 @@ pub struct View<'a> {
 /// What was drawn: which item each digit opens, and where the pages stand.
 #[derive(Clone, Debug, Default)]
 pub struct Drawn {
-    /// For the digits 1 to 9 (at 1 to 9): the item it opens, by its place among the screen's items.
+    /// Absolute row of each visible slot, shared by selection and mouse input.
+    pub rows: [Option<u16>; 10],
+    pub actions: Option<u16>,
+    /// Index into items_of for each shortcut, 1 through 9.
     pub digits: [Option<usize>; 10],
     /// The page shown, and how many there are.
     pub page: usize,
@@ -278,10 +280,10 @@ fn capped(mut lines: Vec<Vec<Bit>>, most: usize, width: u16) -> Vec<Vec<Bit>> {
 
 /// Draws the screen in `area`. Under the floor nothing of it is drawn: the frame says its one sentence.
 pub fn draw(area: Rect, buf: &mut Buffer, view: &View) -> Drawn {
-    with_agent_keys(area, buf, view, None)
+    with_agent_keys(area, buf, view, None, false)
 }
 
-pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>) -> Drawn {
+pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, workspace: bool) -> Drawn {
     let roles = view.roles;
     let width = area.width.min(WIDEST);
     let height = usize::from(area.height);
@@ -487,6 +489,7 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
     }
     let mut number = 1;
     if let Some(head) = body.head {
+        drawn.rows[1] = Some(area.y + lines.len() as u16);
         lines.push(item_line(1, head, width, roles));
         drawn.digits[1] = Some(0);
         number = 2;
@@ -508,6 +511,7 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
         let digit = if body.fixed { index + 1 } else { number + at };
         lines.push(item_line(digit, item, width, roles));
         if digit <= PAGE {
+            drawn.rows[digit] = Some(area.y + lines.len() as u16 - 1);
             drawn.digits[digit] = Some(index + offset);
         }
         if let (true, Some(under)) = (extras, &item.under) {
@@ -515,6 +519,7 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
         }
     }
     if let Some(tail) = body.tail {
+        drawn.rows[PAGE] = Some(area.y + lines.len() as u16);
         lines.push(item_line(PAGE, tail, width, roles));
         drawn.digits[PAGE] = Some(total + offset);
         if let (true, Some(under)) = (extras, &tail.under) {
@@ -541,7 +546,20 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
     if lines.len() > room {
         lines.truncate(room);
     }
+    if workspace {
+        for (slot, row) in drawn.rows.iter_mut().enumerate() {
+            if row.is_some_and(|y| y >= area.y + lines.len() as u16) {
+                *row = None;
+                drawn.digits[slot] = None;
+            }
+        }
+        lines.resize_with(room, Line::default);
+    }
     let foot_from = lines.len();
+    if workspace && !typing && screen.acts.iter().any(|act|act.summary.is_none()) {
+        let y = foot_from + foot.len() - 1 - usize::from(agent_keys.is_some());
+        drawn.actions = Some(area.y + y as u16);
+    }
     lines.extend(foot);
     lines.push(keys);
     lines.truncate(height);

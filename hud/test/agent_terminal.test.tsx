@@ -177,6 +177,14 @@ describe("the agent terminal", () => {
     expect(app.textContent).toBe("fresh");
   });
 
+  it("focuses a newly chosen session even when the focus counter is the same", async () => {
+    show("A", 1).screen("first");
+    await until("first session", () => app.textContent === "first");
+    expect(displays[0]!.focus).toHaveBeenCalledOnce();
+    show("B", 1).screen("second");
+    expect(displays[1]!.focus).toHaveBeenCalledOnce();
+  });
+
   it("does not take focus back after moving to the page while the first screen loads", async () => {
     delayed = true;
     show("A", 1).screen("drawn");

@@ -155,7 +155,8 @@ describe("no colour is written out outside the palette", () => {
 
   it("and every custom property a sheet or component names is one the palette defines", () => {
     // Set where they are used, by the element itself, and not colours of the palette.
-    const local = new Set(["--g1", "--g2", "--g3", "--plate", "--talk-w"]);
+    const local = new Set(["--g1", "--g2", "--g3", "--plate", "--talk-w",
+      "--edge", "--inset", "--row", "--left-width", "--right-width", "--divider"]);
     const missing: string[] = [];
     for (const path of all) {
       if (elsewhere.includes(path)) continue;
@@ -290,5 +291,20 @@ describe("contrast", () => {
     expect(of(".seg button")).toContain("border-left:1px solid var(--ctl)");
     expect(of(".chip")).toContain("border:1px solid var(--ctl)");
     expect(SHEET).toContain("\nhtml{scrollbar-color:var(--ctl) transparent}\n");
+  });
+});
+
+
+describe("workspace theme contrast", () => {
+  it.each(["walnut", "paper", "pine", "dusk", "mocha", "tokyo", "nord", "dracula", "gruvbox", "rose", "solarized", "latte"])("keeps %s legible on the rails and terminal", theme => {
+    const check = (text: string, background: string) => {
+      const key = (name: string) => "--" + theme + "-" + name;
+      expect(contrast(key(text), key(background)), text + " on " + background).toBeGreaterThanOrEqual(4.5);
+    };
+    for (const surface of ["surface", "side"]) {
+      for (const text of ["type", "faint", "hot", "ready"]) check(text, surface);
+    }
+    const terminal = PALETTE.has("--" + theme + "-term-ink") ? ["term-ink", "term-cursor", "quiet"] : ["type", "hot", "faint"];
+    for (const text of terminal) check(text, "term");
   });
 });

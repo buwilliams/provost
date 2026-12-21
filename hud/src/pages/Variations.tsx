@@ -253,7 +253,7 @@ function View(props: PageProps<At>) {
   const nameOf = ({ line }: CompareColumn) => variationName(line, scope);
   const fields: Column<CompareColumn>[] = [
     {
-      title: "Variation", filter: "search", filterLabel: "variations", standalone: true,
+      title: "Variation", preview: "title", filter: "search", filterLabel: "variations", standalone: true,
       value: row => nameOf(row) + " " + (row.tries ?? row.line.words ?? ""),
       sortValue: row => row.line.n === base?.n ? 0 : row.line.n,
       display: row => <>

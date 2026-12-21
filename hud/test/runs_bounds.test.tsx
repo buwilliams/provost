@@ -58,7 +58,7 @@ describe("Record controls", () => {
   });
 });
 
-describe("Emergency stop", () => {
+describe("Shutdown", () => {
   it.each([0, 2])("is a separate confirmation page with %i running", async (running) => {
     const k = taking(() => HALTED);
     vi.stubGlobal("fetch", k.fetch);
@@ -71,7 +71,7 @@ describe("Emergency stop", () => {
     render(<emergency.View data={data} route={route} again={again} />, root);
     expect(root.querySelector(".emergency a")?.textContent).toBe("Cancel");
     expect(root.querySelector(".emergency a")?.getAttribute("href")).toBe("/");
-    for (const term of ["all Runs", "idle", "Start each Product", "Overview", "DEV stays up"]) {
+    for (const term of ["all Runs", "idle", "Start each Product", "Work controls", "DEV stays up"]) {
       expect(root.textContent).toContain(term);
     }
     expect(k.calls).toHaveLength(0);

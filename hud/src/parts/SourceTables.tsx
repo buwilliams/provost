@@ -80,7 +80,7 @@ export function SourceTable({ library, zone, address, selected, toggle, locked, 
   return (
     <Collection name="Sources" empty="No saved Sources yet." rows={rows} href={r => r.href} initial={4} newest tableClass="sourceTable" state={state} columns={[
       {
-        title: "Source", filter: "search", filterLabel: "Sources", standalone: true,
+        title: "Source", preview: "title", filter: "search", filterLabel: "Sources", standalone: true,
         value: r => [r.name, r.search, r.detail, r.type, r.category, r.status, ...r.links.flatMap(l => [l.thing, l.name])].join(" "),
         sortValue: r => r.name,
         display: r => {
@@ -97,8 +97,8 @@ export function SourceTable({ library, zone, address, selected, toggle, locked, 
         },
       },
       { title: "Category", filter: "select", filterOnly: true, filterLabel: "categories", filterOptions: Object.keys(types), initialFilter, value: r => r.category },
-      { title: "Type", filter: "select", filterLabel: "types", filterOptions: types, value: r => r.type },
-      { title: "Status", filter: "select", filterLabel: "statuses", value: r => r.status },
+      { title: "Type", preview: "note", filter: "select", filterLabel: "types", filterOptions: types, value: r => r.type },
+      { title: "Status", preview: "note", filter: "select", filterLabel: "statuses", value: r => r.status },
       {
         title: "Linked work", standalone: true,
         value: r => new Set(r.links.map(l => l.href)).size,

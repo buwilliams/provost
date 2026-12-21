@@ -241,7 +241,7 @@ export function AgentTerminal({ id: session, focus, positions, refresh }: {
     return close;
   }, [session, retry, positions, parked]);
 
-  useLayoutEffect(() => { requestFocus.current?.(!!focus); }, [focus, retry]);
+  useLayoutEffect(() => { requestFocus.current?.(!!focus); }, [session, focus, retry]);
   useLayoutEffect(() => () => {
     for (const view of parked.values()) view.screen.dispose();
     parked.clear();

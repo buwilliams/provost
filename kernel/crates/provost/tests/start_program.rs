@@ -313,7 +313,7 @@ fn the_first_start_brings_up_the_daemon_the_ui_and_the_tui_with_no_password_and_
 
     // Web, then the link that sets the browser's password: made in the TUI, as "provost setup" makes it.
     tty.send(b"w");
-    tty.waits_for("Products > Web");
+    tty.waits_for("‹ Web");
     tty.send(b"2");
     tty.waits_for("/setup?code=");
     let screen = tty.screen().replace('\n', "");
@@ -335,7 +335,7 @@ fn the_first_start_brings_up_the_daemon_the_ui_and_the_tui_with_no_password_and_
     // The TUI learns of it with no key pressed: the spent link leaves the screen, and neither Web nor the
     // first screen goes on saying that there is no password.
     until("the spent link to leave the screen", || !tty.screen().contains("/setup?code="), || tty.screen());
-    assert!(tty.screen().contains("Products > Web") && !tty.screen().contains("no password yet"), "{}", tty.screen());
+    assert!(tty.screen().contains("‹ Web") && !tty.screen().contains("no password yet"), "{}", tty.screen());
     // Leaving with nothing running: the terminal is given back, and everything stops.
     tty.send(b"\x1b");
     tty.waits_for(&format!("Web {origin}"));
@@ -527,7 +527,7 @@ fn leaving_with_an_agent_at_work_asks_and_each_answer_does_what_it_says() {
     tty.send(b"q");
     tty.waits_for("Products > Leave");
     let asked = tty.screen();
-    for words in ["1 agent is working.", " 1 Stop the work and leave", "it goes on at the next start", " 2 Keep Provost running in the background", " 3 Stay"] {
+    for words in ["1 agent is working.", "Stop the work and leave", "it goes on at the next start", "Keep Provost running in the background", "▸ Stay"] {
         assert!(asked.contains(words), "{words:?} is not asked:\n{asked}");
     }
     // 3, Stay: he is back where he was, and nothing stopped.

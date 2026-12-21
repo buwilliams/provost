@@ -5,7 +5,8 @@
 //! starts the daemon and signs the TUI in (`host`, `run_with`), or as `provost tui` against the kernel at
 //! `PROVOST_URL`, where he signs in with his password (`run`).
 //!
-//! Every screen is a numbered menu read top to bottom (`menu/`): where he is, one status line, what the
+//! The standalone workspace adds tabs, a sidebar, row selection and a command palette to the shared
+//! page layout. Classic mode shows the digit shortcuts. Both use the same status line, what the
 //! screen says, then numbered items in pages of nine, a line of lettered acts and the keys. One press of a
 //! digit opens an item; Esc goes back exactly one level; Tab opens the line to type to Provost; Enter sends
 //! what a field holds. Ctrl+] switches to the coding agent and back, / opens Sessions. The HUD keeps
@@ -98,6 +99,8 @@ fn turn(client: Arc<client::Client>, roles: colour::Roles, hosted: Option<(Arc<d
     // Under tmux what is sent to the clipboard may be dropped on its way: the TUI then does not say "Copied".
     let under_tmux = std::env::var("TMUX").is_ok_and(|value| !value.is_empty());
     let mut app = app::App::new(client, roles).with_live().under_tmux(under_tmux);
+    app.workspace(workspace_enabled());
+    if workspace_enabled() { app.load_theme(); }
     if let Some((host, hello)) = hosted {
         app = app.hosted(host, &hello);
     }
@@ -145,4 +148,9 @@ fn turn(client: Arc<client::Client>, roles: colour::Roles, hosted: Option<(Arc<d
         app.pump();
     }
     Ok(app.ended)
+}
+
+
+fn workspace_enabled() -> bool {
+    std::env::var("PROVOST_TUI").as_deref() != Ok("classic")
 }

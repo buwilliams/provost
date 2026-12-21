@@ -100,6 +100,22 @@
   --frame:var(--walnut-deep); --fplate:var(--walnut); --fline:var(--walnut-mid);
   --ft:var(--paper-warm); --fm:var(--kraft); --fdim:var(--wall); --fmark:var(--wood-light); --hot:var(--lamp-hot);
   --term:var(--night); --term-ink:var(--paper); --term-cursor:var(--lamp); --term-select:var(--walnut-mid);
+  /* Workspace and native terminal themes */
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --surface:var(--sur); --side:var(--bg); --type:var(--ink); --faint:var(--mut); --accent:var(--acc);
+  --ready:var(--trend); --quiet:var(--fm); --active:var(--cur); --wash:var(--hover);
+  --walnut-surface:#faf6ec; --walnut-side:#f1ecdf; --walnut-type:#32271a; --walnut-faint:#766552; --walnut-hot:#924523; --walnut-ready:#316651; --walnut-term:#251d18; --walnut-term-ink:#f4ebde; --walnut-term-cursor:#ffce83; --walnut-term-select:#6b513a; --walnut-quiet:#c6b6a3;
+  --paper-surface:#fbfaf6; --paper-side:#f2f1ec; --paper-type:#202e39; --paper-faint:#596878; --paper-hot:#26588b; --paper-ready:#216958; --paper-term:#fffefb; --paper-term-ink:#202c3a; --paper-term-cursor:#255698; --paper-term-select:#c6dbf4; --paper-quiet:#5d6872;
+  --pine-surface:#1a2a29; --pine-side:#162423; --pine-type:#e1eee7; --pine-faint:#a5beb3; --pine-hot:#f2c57f; --pine-ready:#8bdeac; --pine-term:#0e1b1a; --pine-term-ink:#deeee6; --pine-term-cursor:#efc57e; --pine-term-select:#335d54; --pine-quiet:#9ebcb1;
+  --dusk-surface:#25243a; --dusk-side:#211f34; --dusk-type:#eeebff; --dusk-faint:#bcb7d1; --dusk-hot:#c6b2ff; --dusk-ready:#8bded9; --dusk-term:#181829; --dusk-term-ink:#ebe9ff; --dusk-term-cursor:#d4b5ff; --dusk-term-select:#514778; --dusk-quiet:#adaac9;
+  --mocha-surface:#1e1e2e; --mocha-side:#181825; --mocha-type:#cdd6f4; --mocha-faint:#a6adc8; --mocha-hot:#cba6f7; --mocha-ready:#a6e3a1; --mocha-term:#11111b; --mocha-term-select:#45475a;
+  --tokyo-surface:#1a1b26; --tokyo-side:#16161e; --tokyo-type:#c0caf5; --tokyo-faint:#9aa5ce; --tokyo-hot:#7aa2f7; --tokyo-ready:#9ece6a; --tokyo-term:#141520; --tokyo-term-select:#34416d;
+  --nord-surface:#2e3440; --nord-side:#282e39; --nord-type:#eceff4; --nord-faint:#a9b6ca; --nord-hot:#88c0d0; --nord-ready:#a3be8c; --nord-term:#242933; --nord-term-select:#434c5e;
+  --dracula-surface:#282a36; --dracula-side:#22232e; --dracula-type:#f8f8f2; --dracula-faint:#a6afd1; --dracula-hot:#50fa7b; --dracula-ready:#8be9fd; --dracula-term:#1d1f29; --dracula-term-select:#44475a;
+  --gruvbox-surface:#282828; --gruvbox-side:#212121; --gruvbox-type:#ebdbb2; --gruvbox-faint:#bdae93; --gruvbox-hot:#fabd2f; --gruvbox-ready:#b8bb26; --gruvbox-term:#1d2021; --gruvbox-term-select:#504945;
+  --rose-surface:#191724; --rose-side:#1f1d2e; --rose-type:#e0def4; --rose-faint:#aaa6c0; --rose-hot:#ebbcba; --rose-ready:#9ccfd8; --rose-term:#14121d; --rose-term-select:#403d52;
+  --solarized-surface:#fdf6e3; --solarized-side:#eee8d5; --solarized-type:#073642; --solarized-faint:#50656b; --solarized-hot:#006798; --solarized-ready:#466500; --solarized-term:#fffae9; --solarized-term-select:#d6e7ee;
+  --latte-surface:#eff1f5; --latte-side:#e6e9ef; --latte-type:#4c4f69; --latte-faint:#62657a; --latte-hot:#6932b5; --latte-ready:#237047; --latte-term:#f8f9fb; --latte-term-select:#dce0e8;
   /* the charts: */
   --chart-soft:var(--dart);
 }

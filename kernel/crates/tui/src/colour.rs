@@ -1,7 +1,8 @@
-//! The colours. No background is ever set and nothing is reversed: plain text, every item's number and label,
+//! Walnut follows the terminal background. Other workspace themes also set panel and text colours.
+//! In the default theme, plain text, every item's number and label,
 //! and the keys line are the terminal's own colour, so the TUI is as dark or as light as his terminal is. Four
 //! roles carry a tint taken from the website's walnut (`hud/src/style.css:85-100`), one set for a dark terminal
-//! and one for a light; the only attributes are bold and underline. Nothing is said by colour alone: what needs
+//! and one for a light; headings are bold and links underlined. Nothing is said by colour alone: what needs
 //! him has its `!`, a refusal its `×`, a heading is bold.
 //!
 //! The mode is known in this order: `PROVOST_TUI_MODE=dark` or `light`; what the terminal answers when asked
@@ -26,6 +27,7 @@ pub enum Mode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Roles {
     pub mode: Mode,
+    pub theme: Theme,
     pub rich: bool,
     /// `NO_COLOR` is set: no colour is written at all. Bold and underline stay, since they are then all that
     /// marks a heading or a link.
@@ -36,14 +38,58 @@ const fn rgb(hex: u32) -> Color {
     Color::Rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
+/// Palettes also supply defaults for terminal cells without explicit ANSI colours.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Theme { Walnut, Paper, Pine, Dusk, Catppuccin, TokyoNight, Nord, Dracula, Gruvbox, RosePine, SolarizedLight, Latte }
+
+impl Theme {
+    pub const ALL: [Self; 12] = [Self::Walnut, Self::Paper, Self::Pine, Self::Dusk, Self::Catppuccin, Self::TokyoNight, Self::Nord, Self::Dracula, Self::Gruvbox, Self::RosePine, Self::SolarizedLight, Self::Latte];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Walnut => "Walnut",
+            Self::Paper => "Paper",
+            Self::Pine => "Pine",
+            Self::Dusk => "Dusk",
+            Self::Catppuccin => "Catppuccin Mocha",
+            Self::TokyoNight => "Tokyo Night",
+            Self::Nord => "Nord",
+            Self::Dracula => "Dracula",
+            Self::Gruvbox => "Gruvbox",
+            Self::RosePine => "Rosé Pine",
+            Self::SolarizedLight => "Solarized Light",
+            Self::Latte => "Catppuccin Latte",
+        }
+    }
+
+    // Background, text, muted text, accent, attention, refusal. Each swatch
+    // includes an explicit 256-colour fallback for multiplexers.
+    fn palette(self) -> Option<[(u32, u8); 6]> {
+        Some(match self {
+            Self::Walnut => return None,
+            Self::Paper => [(0xfffdf9, 255), (0x312e29, 236), (0x72695c, 242), (0x265982, 24), (0x835513, 94), (0xaa3730, 124)],
+            Self::Pine => [(0x142725, 233), (0xdceae0, 194), (0x96ada1, 109), (0x8edbab, 115), (0xe8c079, 222), (0xf38b73, 210)],
+            Self::Dusk => [(0x211e36, 234), (0xe4e2f0, 255), (0xaaaaca, 146), (0xc3aaff, 147), (0xf2ca88, 222), (0xff8e98, 210)],
+            Self::Catppuccin => [(0x1e1e2e, 234), (0xcdd6f4, 189), (0xa6adc8, 146), (0xcba6f7, 183), (0xf9e2af, 223), (0xf38ba8, 211)],
+            Self::TokyoNight => [(0x1a1b26, 234), (0xc0caf5, 189), (0x9aa5ce, 146), (0x7aa2f7, 111), (0xe0af68, 179), (0xf7768e, 210)],
+            Self::Nord => [(0x2e3440, 236), (0xeceff4, 255), (0xa9b6ca, 146), (0x88c0d0, 110), (0xebcb8b, 222), (0xe58a92, 174)],
+            Self::Dracula => [(0x282a36, 235), (0xf8f8f2, 255), (0xa6afd1, 146), (0x50fa7b, 84), (0xf1fa8c, 228), (0xff7979, 210)],
+            Self::Gruvbox => [(0x282828, 235), (0xebdbb2, 223), (0xbdae93, 144), (0xfabd2f, 214), (0xfea45c, 215), (0xfb7160, 203)],
+            Self::RosePine => [(0x191724, 234), (0xe0def4, 189), (0xaaa6c0, 146), (0xebbcba, 217), (0xf6c177, 222), (0xeb6f92, 204)],
+            Self::SolarizedLight => [(0xfdf6e3, 230), (0x073642, 23), (0x586e75, 240), (0x006798, 24), (0x925500, 94), (0xb82036, 124)],
+            Self::Latte => [(0xeff1f5, 255), (0x4c4f69, 60), (0x62657a, 241), (0x6932b5, 55), (0x965000, 94), (0xb91541, 125)],
+        })
+    }
+}
+
 impl Roles {
     /// Dark, in the 256: what a test draws with.
     pub const fn plain() -> Roles {
-        Roles { mode: Mode::Dark, rich: false, bare: false }
+        Roles { theme: Theme::Walnut, mode: Mode::Dark, rich: false, bare: false }
     }
 
     pub const fn of(mode: Mode, rich: bool) -> Roles {
-        Roles { mode, rich, bare: false }
+        Roles { theme: Theme::Walnut, mode, rich, bare: false }
     }
 
     /// The same roles with no colour written (`NO_COLOR`).
@@ -56,35 +102,36 @@ impl Roles {
         if self.bare { Style::new() } else { Style::new().fg(colour) }
     }
 
-    fn pick(self, dark: (u32, u8), light: (u32, u8)) -> Color {
-        let (full, of_256) = if self.mode == Mode::Dark { dark } else { light };
+    fn pick(self, role: usize, dark: (u32, u8), light: (u32, u8)) -> Color {
+        let (full, of_256) = self.theme.palette().map(|colors| colors[role]).unwrap_or(if self.mode == Mode::Dark { dark } else { light });
         if self.rich { rgb(full) } else { Color::Indexed(of_256) }
     }
 
     /// Quiet: notes, line 1's earlier names, the dots of the keys line. Dart on dark, bark on light.
     pub fn quiet_colour(self) -> Color {
-        self.pick((0x9c8a68, 137), (0x73573f, 95))
+        self.pick(2, (0x9c8a68, 137), (0x73573f, 95))
     }
 
     /// Headings (the last name of line 1, section names) and links. Kraft on dark, wood on light. In the 256
     /// the light wood is 58 (#5f5f00, the nearest to it), so that a heading and what needs him (94) differ.
     pub fn heading_colour(self) -> Color {
-        self.pick((0xc39a62, 180), (0x6a4429, 58))
+        self.pick(3, (0xc39a62, 180), (0x6a4429, 58))
     }
 
     /// Needs him. Amber on dark; the amber darkened on light.
     pub fn needs_colour(self) -> Color {
-        self.pick((0xf5a83a, 215), (0x8f5200, 94))
+        self.pick(4, (0xf5a83a, 215), (0x8f5200, 94))
     }
 
     /// A refusal. The orange lifted on dark; the orange on light.
     pub fn refusal_colour(self) -> Color {
-        self.pick((0xe8794a, 173), (0xb83c08, 130))
+        self.pick(5, (0xe8794a, 173), (0xb83c08, 130))
     }
 
-    /// The terminal's own colours: nothing set.
+    /// The underlying HUD surface. Walnut and NO_COLOR keep the terminal defaults.
     pub fn plain_style(self) -> Style {
-        Style::new()
+        if self.bare || self.theme == Theme::Walnut { return Style::new(); }
+        Style::new().bg(self.pick(0, (0,0), (0,0))).fg(self.pick(1, (0,0), (0,0)))
     }
 
     pub fn quiet(self) -> Style {

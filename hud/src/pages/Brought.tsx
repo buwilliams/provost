@@ -2,7 +2,9 @@
 // where it is and what he wants; Provost studies, formalizes and configures; what it made comes back here for him
 // to confirm. His answer appears first, followed by the information he needs to decide.
 
-import { useState } from "preact/hooks";
+import { useContext, useState } from "preact/hooks";
+import { InDetailsRail } from "../frame/detailContext";
+import { startAdvice } from "../frame/detailLinks";
 import { change, read } from "../api";
 import type { AskRow, Bring, PlaceAt, RunState, VettedBrought } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
@@ -20,6 +22,10 @@ import "./sectioned.css";
 type At = PlaceAt<"product">;
 
 const count = (n: number, one: string, many: string) => n + " " + (n === 1 ? one : many);
+
+function StartAdvice() {
+  return <>{startAdvice(useContext(InDetailsRail))} when ready.</>;
+}
 
 function RunLink(props: { run: { run: string; href: string; state: RunState } | null }) {
   if (props.run === null) return null;
@@ -42,7 +48,7 @@ function Standing(props: { bring: Bring }) {
           Agents work on <b>{bring.branch}</b>{bring.branch_made ? ", created from " + bring.apart_from : ""}.{" "}
         </span>
       )}
-      {bring.halted && <span>{bring.halted_from_start ? "Work is on hold. Choose Start on Overview when ready." : "Paused by you. Choose Start on Overview when ready."}</span>}
+      {bring.halted && <span>{bring.halted_from_start ? "Work is on hold." : "Paused by you."} <StartAdvice /></span>}
     </p>
   );
 }
@@ -53,7 +59,7 @@ function AtWork(props: { name: string; bring: Bring; paused: boolean }) {
   const studying = bring.state === "studying";
   if (bring.halted || props.paused) return <>
     <Head kind="Product · Paused" name={name} />
-    {bring.halted ? <Standing bring={bring} /> : <p class="fine standing">Choose Start on Overview when ready.</p>}
+    {bring.halted ? <Standing bring={bring} /> : <p class="fine standing"><StartAdvice /></p>}
     <p class="quote said">{bring.words}</p>
   </>;
   // A Product from a spec has no study of its own: the run that formalizes it reads his spec.
@@ -187,7 +193,7 @@ function Ready(props: { bring: Bring }) {
   return (
     <Section page="brought" name="ready" title="The work that stands ready" fact={count(all, "Feature", "Features")}>
     <div class="card rows ready">
-      <p class="fine">The coordinator chooses where to start. {bring.halted ? "Choose Start on Overview when ready" : "Work can begin before you confirm it"}.</p>
+      <p class="fine">The coordinator chooses where to start. {bring.halted ? <StartAdvice /> : "Work can begin before you confirm it."}</p>
       {bring.ready.map((group) => (
         <div class="vdr" key={group.release ?? "none"} data-ready={group.release ?? "none"}>
           <b>{group.release ?? "No Release"}</b>

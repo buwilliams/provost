@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { Session } from "../api";
 import { agentRunsHref, productTab, withLine, withSession } from "../router";
 
@@ -18,13 +18,31 @@ function runsHref(s: Session) {
   return withSession(list, s.id);
 }
 
-export function sessionDescription(s: Session) {
-  return [conversationName(s), s.product, s.thing, s.state, s.detail].filter(Boolean).join(" · ");
+export function sessionLocation(s: Session) {
+  return [s.product ?? (s.kind === "sources" ? "Uploads" : "Products"),
+    s.line && "Line " + s.line, s.thing ?? s.features?.[0], s.view_run && "About " + s.view_run]
+    .filter(Boolean).join(" · ");
 }
 
-/** A single chooser for this place. Moving focus never attaches a terminal. */
-export function SessionMenu({ rows, active, detached, busy, choose, detach, children, revealPage }: {
+// A completed turn is ready for input. Only Needs you can say an answer is owed.
+export function ready(s: Session) {
+  return s.live && !s.unused && s.kind === "agent" && s.state === "idle" && !!s.run;
+}
+
+export function sessionState(s: Session) {
+  if (ready(s)) return "Ready";
+  if (s.state === "running") return "Working";
+  return s.unused ? "New" : s.state[0]!.toUpperCase() + s.state.slice(1);
+}
+
+export function sessionDescription(s: Session) {
+  return [conversationName(s), sessionLocation(s), s.run, s.state, s.detail].filter(Boolean).join(" · ");
+}
+
+/** Product history by default. Moving focus never attaches a terminal. */
+export function SessionMenu({ rows, product, active, detached, busy, choose, detach, children, revealPage }: {
   rows: Session[];
+  product?: string;
   active?: Session;
   busy: boolean;
   choose(s: Session): void;
@@ -33,80 +51,56 @@ export function SessionMenu({ rows, active, detached, busy, choose, detach, chil
   revealPage(): void;
   detached: string[];
 }) {
-  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
+  const [filter, setFilter] = useState("");
   const menu = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const focusFirst = useRef(false);
-  useLayoutEffect(() => {
-    if (!open) return;
-    const outside = (event: Event) => {
-      const node = event.target as Node;
-      if (!menu.current?.contains(node) && !trigger.current?.contains(node)) setOpen(false);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        trigger.current?.focus();
-      }
-    };
-    if (focusFirst.current) {
-      menu.current?.querySelector<HTMLElement>("button:not(:disabled),a")?.focus();
-      focusFirst.current = false;
-    }
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
   function move(event: KeyboardEvent) {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault();
-    if (!open) {
-      focusFirst.current = true;
-      setOpen(true);
+    if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "search") {
+      event.preventDefault();
+      menu.current?.querySelector<HTMLButtonElement>(".sessionChoice button")?.click();
       return;
     }
-    const links = [...menu.current!.querySelectorAll<HTMLElement>("button:not(:disabled):not(.detach),a:not(.conversationRuns)")];
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const links = [...menu.current!.querySelectorAll<HTMLElement>("button:not(:disabled):not(.detach),a:not(.conversationRuns),input")];
     const index = links.findIndex(el => el === document.activeElement);
     const next = event.key === "ArrowDown" ? index + 1 : index <= 0 ? links.length - 1 : index - 1;
     if (links.length) links[next % links.length]?.focus();
   }
   // Only disambiguate repeated openings. A later Run never renames the conversation.
   const names = new Map<string, number>();
-  if (open) for (const row of rows) {
-    const name = conversationName(row);
-    names.set(name, (names.get(name) ?? 0) + 1);
-  }
-  return <>
-    <button ref={trigger} type="button" class="sessionPicker" aria-expanded={open} aria-controls={open ? "agentMenu" : undefined}
-      onKeyDown={move} onClick={() => setOpen(!open)}>
-      Sessions
-      <span aria-hidden="true">▾</span>
-    </button>
-    {open && <div class="agentMenu" id="agentMenu" ref={menu} onKeyDown={move}
-      onClick={e => { if ((e.target as Element).closest("button,a")) setOpen(false); }}>
-      {children}
-      {rows.length > 0 && <section class="sessionList" aria-label="Sessions here">
-        <h3>Sessions here</h3>
-        {rows.map((s, i) => {
-          const name = conversationName(s);
-          const hidden = detached.includes(s.id);
-          const role = s.kind === "work" ? ["Worker", s.thing].filter(Boolean).join(" ")
-            : s.kind === "sources" ? ["Organizing Sources", s.product].filter(Boolean).join(" · ")
-            : s.view_run && s.conversation_title ? "About " + s.view_run : null;
+  const query = filter.toLowerCase().trim();
+  const local = product ? rows.filter(s => s.product === product) : rows;
+  const results = (all ? rows : local).map((s, i) => {
+    const name = conversationName(s);
+    const where = sessionLocation(s);
+    const label = name + " · " + where;
+    names.set(label, (names.get(label) ?? 0) + 1);
+    const hidden = detached.includes(s.id);
+    const status = !s.live ? "saved" : hidden ? "detached" : ready(s) ? "ready" : s.state;
+    const role = s.kind === "work" ? "Worker" : s.kind === "sources" ? "Organizing Sources" : "";
+    return { s, i, name, where, label, hidden, status, role };
+  }).filter(({ s, label, status, role }) =>
+    [label, s.title, role, status, s.run, ...(s.runs ?? []), ...(s.features ?? [])].join(" ").toLowerCase().includes(query));
+  return <div class="agentMenu" id="agentMenu" ref={menu} onKeyDown={move}>
+      {!query && children}
+      {(rows.length > 0 || query) && <section class="sessionList" aria-label="Session history">
+        {local.length < rows.length && <label class="sessionScope">
+          <input type="checkbox" checked={all} onChange={e=>setAll(e.currentTarget.checked)} />
+          All Products
+        </label>}
+        <input type="search" aria-label="Search sessions" placeholder="Find a session, Product, record or Run"
+          value={filter} onInput={event => setFilter(event.currentTarget.value)} />
+        {!results.length && <p role="status">No matching sessions</p>}
+        {results.map(({ s, i, name, where, label, hidden, status, role }) => {
           const first = s.runs?.[0] ?? s.run;
-          const distinction = names.get(name)! > 1 ? (first ?? "Draft " + (i + 1)) : null;
-          const status = !s.live ? "saved" : hidden ? "detached" : s.state;
+          const distinction = names.get(label)! > 1 ? (first ?? "Draft " + (i + 1)) : null;
           return <div class="sessionChoice" key={s.id}>
             <button type="button" onClick={() => choose(s)} title={sessionDescription(s)} disabled={busy}
               aria-current={s.id === active?.id ? "true" : undefined}>
-              <span class="sessionDot" data-state={s.state} />
+              <span class="sessionDot" data-state={ready(s) ? "ready" : s.state} />
               <span><span class="conversationName">{name}</span>
-                <small>{[role, distinction, status].filter(Boolean).join(" · ")}</small>
+                <small>{[where, role, distinction, status].filter(Boolean).join(" · ")}</small>
               </span>
             </button>
             {s.kind === "agent" && first && <a class="conversationRuns" href={runsHref(s)} onClick={revealPage}
@@ -116,6 +110,5 @@ export function SessionMenu({ rows, active, detached, busy, choose, detach, chil
           </div>;
         })}
       </section>}
-    </div>}
-  </>;
+  </div>;
 }

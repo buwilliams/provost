@@ -188,8 +188,8 @@ function App() {
   const failed = failure !== null && settled === null;
   const portfolio = drawn && (activity || drawn.route.name === "products" || drawn.route.name === "emergency-stop") ? (drawn.data as PlaceAt<"products">).page : undefined;
   return (
-    <Uploads signedIn={!!frame} hint={!!frame && !frame.banner?.record.read_only} viewing={drawn?.route.name === "uploads"}>
-    <Shell frame={frame} portfolio={portfolio} again={again} live={live} out={out} into={into} below={below} route={drawn?.route ?? null} crumbs={crumbs} here={here} nav={nav}>
+    <Uploads embedded={frame?.sessions} signedIn={!!frame} hint={!!frame && !frame.banner?.record.read_only} viewing={drawn?.route.name === "uploads"}>
+    <Shell frame={frame} data={drawn?.data} portfolio={portfolio} again={again} live={live} out={out} into={into} below={below} route={drawn?.route ?? null} crumbs={crumbs} here={here} nav={nav}>
       {failure !== null && (
         <div class="err page" role="alert">
           <p>

@@ -3,6 +3,7 @@
 // Every figure is the kernel's, from `leaving`.
 
 import { read } from "../api";
+import { startAdvice } from "../frame/detailLinks";
 import type { Leaving, LeavingStop, MachineRow, RunState, Work } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
 import { money, recordWords, stampOf, timeOf, workNote } from "../format";
@@ -63,12 +64,12 @@ function by(stop: LeavingStop, zone: string, words: string): string {
 }
 
 /** One thing that would halt the work, in words: what it is called, and what it does, with the room in dollars. */
-export function stopWords(stop: LeavingStop, data: { work?: Work }, zone: string): { name: string; words: string } {
+export function stopWords(stop: LeavingStop, data: { work?: Work; frame?: Leaving["frame"] }, zone: string): { name: string; words: string } {
   switch (stop.what) {
     case "pause":
-      return { name: "Paused by you", words: "The agents were stopped where they were, and nothing new starts. Choose Start on Overview to continue." + by(stop, zone, "Paused since") };
+      return { name: "Paused by you", words: "The agents were stopped where they were, and nothing new starts. " + startAdvice(data.frame?.sessions) + " to continue." + by(stop, zone, "Paused since") };
     case "halt":
-      return { name: "Paused by you", words: "You stopped everything of this Product. Choose Start on Overview to continue." + by(stop, zone, "Paused since") };
+      return { name: "Paused by you", words: "You stopped everything of this Product. " + startAdvice(data.frame?.sessions) + " to continue." + by(stop, zone, "Paused since") };
     case "stretch_limit":
       return { name: "Your limit for this stretch", words: "When what the work has really cost reaches it, the work stops where it is." + room(stop) };
     case "product_cap":

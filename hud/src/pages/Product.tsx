@@ -4,7 +4,8 @@ import { Collection } from "../parts/Collection";
 import { Overview } from "./Overview";
 import { DeliveryDetail, deliveryTabs, isDelivery } from "./Delivery";
 import { DeliverySettings } from "./DeliverySettings";
-import { useEffect } from "preact/hooks";
+import { useContext, useEffect } from "preact/hooks";
+import { DetailMenu } from "../frame/detailContext";
 import { ConversationFilter } from "../frame/SessionDock";
 import { withLine, productTab, pageUnder, runsSession } from "../router";
 import { ApiError, read } from "../api";
@@ -68,13 +69,13 @@ function Outcomes({ rows, making }: { rows: OutcomeRow[]; making: Making }) {
         rows={rows}
         href={(r) => r.href}
         columns={[
-          { title: "Key", value: (r) => r.id },
-          { title: "Outcome", value: (r) => r.name, action: (r) => <VariationsTag count={r.variations} href={compareOf(r.href, r.id)} /> },
+          { title: "Key", preview: "note", value: (r) => r.id },
+          { title: "Outcome", preview: "title", value: (r) => r.name, action: (r) => <VariationsTag count={r.variations} href={compareOf(r.href, r.id)} /> },
           workColumn(making),
           { title: "Features completed", value: (r) => r.features_done, display: (r) => r.features_total ? ofWords(r.features_done, r.features_total) : "—" },
           { title: "Acceptance test", value: (r) => (r.test === "none" ? "No result" : r.test) },
           {
-            title: "Result",
+            title: "Result", preview: "note",
             value: (r) => (r.achieved ? "Achieved" : r.test === "passed" ? "Features incomplete" : r.test === "failed" ? "Missed" : "Unverified"),
           },
         ]}
@@ -104,13 +105,13 @@ function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making
         rows={rows}
         href={(r) => r.href}
         columns={[
-          { title: "Key", value: (r) => r.id },
-          { title: "Release", value: (r) => r.name },
+          { title: "Key", preview: "note", value: (r) => r.id },
+          { title: "Release", preview: "title", value: (r) => r.name },
           workColumn(making),
           { title: "Features completed", value: (r) => r.features_done, display: (r) => ofWords(r.features_done, r.features_total) },
           { title: "Estimate", value: (r) => (r.current && estimate ? estimate : "—") },
           { title: "Due", value: (r) => r.due ?? "", display: (r) => (r.due ? dayOf(r.due) : "—") },
-          { title: "State", value: (r) => r.state + (reached(r) ? " · budget reached" : "") },
+          { title: "State", preview: "note", value: (r) => r.state + (reached(r) ? " · budget reached" : "") },
         ]}
       />
     </>
@@ -145,6 +146,8 @@ function View(props: PageProps<At>) {
     kind: "task",
     features: tab === "tasks" ? [...page.outcomes, ...page.releases.filter(r => r.state !== "dropped"), ...page.features.filter(f => f.status !== "dropped")].map(({ id, name }) => ({ id, name })) : undefined,
   });
+  const menu = useContext(DetailMenu);
+  if (tab === "product" && menu) return menu;
   // Show planning progress until the interpretation is ready to confirm in Needs you.
   const bringing = page.bring !== null && (page.bring.state === "studying" || page.bring.state === "formalizing" || page.bring.state === "could_not") ? page.bring : null;
   const noRemote = page.bring !== null ? page.bring.one_machine : frame.banner?.record.state === "no_remote";
@@ -239,12 +242,12 @@ function View(props: PageProps<At>) {
                 rows={page.features}
                 href={(f) => f.href}
                 columns={[
-                  { title: "Key", value: (f) => f.id },
-                  { title: "Feature", value: (f) => f.name, action: (f) => <VariationsTag count={f.variations} href={compareOf(f.href, f.id)} /> },
+                  { title: "Key", preview: "note", value: (f) => f.id },
+                  { title: "Feature", preview: "title", value: (f) => f.name, action: (f) => <VariationsTag count={f.variations} href={compareOf(f.href, f.id)} /> },
                   workColumn(making),
                   { title: "Outcome", filter: true, value: (f) => (f.outcome ? f.outcome + " · " + (page.outcomes.find((o) => o.id === f.outcome)?.name ?? "") : "Unassigned") },
                   { title: "Release", filter: true, value: (f) => (f.release ? f.release + " · " + (page.releases.find((r) => r.id === f.release)?.name ?? "") : "Unscheduled") },
-                  { title: "Status", value: (f) => f.status },
+                  { title: "Status", preview: "note", value: (f) => f.status },
                   attempts.column,
                 ]}
               />
