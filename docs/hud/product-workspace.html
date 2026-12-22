@@ -85,10 +85,10 @@ footer>button{flex:none}
 .tab{display:flex;flex:none;align-self:stretch;border-right:1px solid var(--line);color:var(--muted)}
 .tab.active{color:var(--ink);background:var(--canvas)}
 .focused .tab.active{box-shadow:inset 0 -2px var(--accent)}
-.tab button{font-size:13px;border-radius:0;padding:2px 2px 0 12px;min-height:32px}
+.tab button{font-size:13px;border-radius:0;padding:0 2px 0 12px;min-height:32px}
 .tab button.close{padding:0;min-width:26px;justify-content:center;font-size:16px;color:var(--muted)}
 .tab .label{max-width:178px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tab .label small{display:block;color:var(--accent);font-size:10px}
+.tab.unsaved [role=tab]::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
 .tab.active .label{font-weight:600}
 .paper,.reader{flex:1}
 .body{container:paper / inline-size}
@@ -288,6 +288,9 @@ const icons = {
  external:'M10 4H4v16h16v-6 M13 3h8v8 M21 3L10 14',
  logout:'M10 4H4v16h6 M10 12h11 M16 7l5 5-5 5',
  activity:'M2 12h5l3-8 4 16 3-8h5', runs:'M6 4l13 8-13 8z',
+ velocity:'M3 18a10 10 0 1 1 18 0H3z M12 15l5-6',
+ pace:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M12 6v6l4 2',
+ decision:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M9 9a3 3 0 1 1 4 3q-1 .5-1 2 M12 17v.2',
  outcome:'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0 M16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0',
  release:'M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5',
  feature:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
@@ -362,11 +365,6 @@ const active=g=>g.tabs[g.index]
 const current=()=>active(group())
 const name=v=>v===v.product.main?'main':v.name
 const label=v=>v===v.product.main?'':v.name
-function scope(v) {
- if(!v)return 'Provost'
- const detail=v.product===selected.product&&selected!==v?name(v):tabScope(v)
- return esc(v.product.name)+(detail?' · '+esc(detail):'')
-}
 const specKey=t=>t.v.id+'/'+t.id
 const measure=t=>['Velocity','Pace'].includes(t.view)
 // The installation menu and Ctrl+K use the same commands.
@@ -386,7 +384,28 @@ function tab(v,id='product',view='Specification',session=null) {
  t.key=shared(t)?v.product.name+'/'+view:session?'session/'+sessions.indexOf(session):specKey(t)+'/'+view
  return t
 }
-const title=t=>t.need?t.need.title:t.session?t.session.title:t.view==='Specification'?t.v.product.records[t.id][1]:t.view
+// The record number identifies the work. The icon identifies the view.
+// Keep the full name and scope available even when two tabs look alike.
+function tabInfo(t) {
+ const {id,view,v,session,need,setting}=t
+ const numbered=id!=='product'
+ const text=numbered?id:session?session.about||(v?'Agent':'Provost Agent'):view
+ const symbol=setting?settingsItems.find(([action])=>action===setting)[2]:viewIcon(view)
+ const unsaved=view==='Specification'&&drafts.has(specKey(t))
+ const details=[text]
+ if(session) {
+   details.push(session.example?'Agent session '+(sessions.indexOf(session)+1):'Session · '+session.title)
+ } else if(numbered)details.push(view)
+ if(need)details.push(need.title)
+ if(numbered)details.push(v.product.records[id][1])
+ details.push(setting?'Provost':v?.product.name||session?.wholeProduct?.name||'Provost')
+ if(v&&!shared(t))details.push(name(v))
+ if(unsaved)details.push('Unsaved changes')
+ return {text,symbol,unsaved,description:details.join(' · ')}
+}
+function viewIcon(view) {
+ return ({Specification:'spec',Session:'agent',Variations:'variation'})[view]||view.toLowerCase()
+}
 const sessionTab=s=>tab(s.v,s.id,'Session',s)
 // Documents and their agent share one contract context. A pane can show that
 // context without selecting a document or creating a placeholder tab.
@@ -632,7 +651,7 @@ function nav() {
  const links=id==='product'?['Outcome','Release','Feature'].map(type=>navRow('list '+type+'s',type+'s',type.toLowerCase(),true)).join('')+rule:
    `<div class="recordname"><small>${kind} · ${id}</small>${esc(heading)}</div>`
  const views=id==='product'?[...recordViews,'Delivery']:recordViews
- return identity+links+views.map(view=>navRow('view '+view,view,view==='Specification'?'spec':view.toLowerCase(),false,t?.id===id&&t.view===view&&t.v===selected)).join('')
+ return identity+links+views.map(view=>navRow('view '+view,view,viewIcon(view),false,t?.id===id&&t.view===view&&t.v===selected)).join('')
 }
 function parentLevel() {
  if(level==='Product'||level==='Provost')return 'Products'
@@ -864,9 +883,11 @@ function pane(g,i) {
  return `<section class="pane ${i===focused?'focused':''}" aria-label="Group ${i+1}" data-pane="${i}">
  <div class="tabbar">${hidden&&i===0?tool('rail','panels','Show rail','railToggle'):''}
  <div class="tabs" role="tablist" aria-label="Group ${i+1} tabs">${g.tabs.map((other,j)=>{
-   const qualifier=shared(other)?'':[tabScope(other.v),!other.session&&other.view!=='Specification'&&other.id!=='product'?other.id:''].filter(Boolean).join(' · ')
-   const text=title(other)+(other.view==='Specification'&&drafts.has(specKey(other))?' •':'')
-   return `<div class="tab ${other===t?'active':''}" draggable="true" data-tab="${j}">${button('tab '+j,icon(other.session?'agent':other.view==='Specification'?'spec':'')+`<span class="label">${esc(text)}${qualifier?'<small>'+esc(qualifier)+'</small>':''}</span>`,'','','role="tab" aria-selected="'+(other===t)+'"')}${button('close '+j,'×','close','Close '+title(other))}</div>`
+   const {text,symbol,description,unsaved}=tabInfo(other)
+   const face=icon(symbol)+`<span class="label">${esc(text)}</span>`
+   return `<div class="tab ${other===t?'active':''} ${unsaved?'unsaved':''}" draggable="true" data-tab="${j}">
+      ${button('tab '+j,face,'',description,'role="tab" aria-selected="'+(other===t)+'"')}
+      ${button('close '+j,'×','close','Close '+description)}</div>`
  }).join('')}</div>
  ${t?tool('right','right','Split right')+tool('below','below','Split below'):''}
  ${groups.length>1?tool('merge','shrink','Join groups'):''}</div>
@@ -1018,7 +1039,7 @@ function search(sessionsOnly=false) {
   ...products.map((p,i)=>['product '+i,p.name,'Product']),
   ...(scopeId==='product'?[]:recordViews.map(text=>['related '+text,text,context.v.product.records[scopeId][1]+' · '+scopeId])),
   ...(allProducts?products:[selected.product]).flatMap(p=>productCommands(p,allProducts)),
-  ...(t?[...tabActions(),['close '+group().index,'Close tab',title(t)]]:[]),
+  ...(t?[...tabActions(),['close '+group().index,'Close tab',tabInfo(t).description]]:[]),
   ...(t?.session||inline?[]:[['startSession','Start agent session',sessionLocation(sessionTarget())]]),
   ...(t?.view==='Specification'?(drafts.has(specKey(t))?[['save','Save specification'],['cancel','Cancel edit']]:[['edit','Edit specification']]):[]),
   ...((t||inline)?.session?.v?[['jump','Go to session record'],['related Runs','View session Runs']]:[]),
@@ -1047,7 +1068,7 @@ function closeTab(i) {
  const t=group().tabs[i]
  if(t.session) {detach(t.session);return}
  if(t.view==='Specification'&&drafts.has(specKey(t))&&!groups.some(g=>g!==group()&&g.tabs.some(other=>other.key===t.key))) {
-   dialog('Discard this draft?',`<p>${esc(title(t))} · ${scope(t.v)}</p>${button('discard '+i,'Discard draft','solid')}${button('dismiss','Keep editing')}`)
+   dialog('Discard this draft?',`<p>${esc(tabInfo(t).description)}</p>${button('discard '+i,'Discard draft','solid')}${button('dismiss','Keep editing')}`)
    return
  }
  removeTab(focused,i)

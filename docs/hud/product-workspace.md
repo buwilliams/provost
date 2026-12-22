@@ -94,7 +94,13 @@ The cog in the Products heading opens installation-wide navigation, even when Pr
 
 ## One tab strip per pane
 
-The first tab opens a compact tab strip in its pane. Closing the last tab hides the strip and split controls. Content fills the pane without an outer margin. A read-only breadcrumb at the top of every tab identifies the context, including the Product, record and applicable Variation for a session. Keep the tab title short. Omit repeated Product subtitles. In a comparison, distinguish both copies by name.
+The first tab opens a compact tab strip in its pane. Closing the last tab hides the strip and split controls. Content fills the pane without an outer margin. The breadcrumb identifies the Product, record and applicable Variation. During a comparison, each breadcrumb names its copy.
+
+Each tab has one icon and one line of text. For a numbered record, the label is its ID alone, such as **OUT-1**, **REL-1**, **FEA-1** or **TSK-1**. The icon identifies the view. A dot marks unsaved changes. Product and settings tabs use short destination names such as **Specification**, **Velocity** or **Agent profiles**.
+
+![Five OUT-1 tabs use different icons for the terminal, Specification, Sources, Activity and Runs. The next three tabs show REL-1, FEA-1 and TSK-1.](product-workspace-tabs.png)
+
+Hover over a tab to see its full name, view, Product and Variation. Screen readers and close controls use the same description. The rail and page headings keep the descriptive names.
 
 Choose **Specification** to read the record as one continuous page. Its editable specification comes first, followed by supporting work under plain headings. Select a Task in its Feature to open or focus the Task tab. Returning to the Feature’s specification tab restores the reading position and any draft.
 
@@ -159,6 +165,7 @@ Within each Product Variation, use `spec.md` at the Product root and `outcomes/O
 - Resize, hide and restore the rail. The chosen width returns and all three sections keep their current state.
 - The rail is the visible route to each destination. Ctrl+K offers the same commands. Variations opens from the rail even on main and requires no modal dialogs.
 - Each tab has a breadcrumb, including an unlinked session whose Product differs from the rail. Changing the theme preserves open work.
+- Open several views of one Outcome. Each tab shows only **OUT-1** beside its view icon. Verify the full descriptions distinguish the views and copies, including after reordering or splitting. An unsaved edit keeps the same label.
 - Each pane with open tabs has exactly one tab strip. A Feature’s **Specification** tab includes Tasks and verification on the same page. Opening a Task or scoped Activity keeps that tab available.
 - Boxed plus and minus change only section visibility. Forward and back chevrons change the navigation level.
 - An ordinary Product opens with no extra Variation navigation. Creating a copy from an alternate copies that alternate's whole saved Contract. Editing a Task in the copy leaves its source intact.
