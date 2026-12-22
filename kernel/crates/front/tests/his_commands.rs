@@ -317,20 +317,20 @@ fn history_comes_in_pages_newest_first() {
 fn a_document_is_read_with_its_revision_and_a_missing_one_says_text_not_found() {
     let world = world();
     lantern(&world);
-    let one = read(&world, "spec read", json!({ "product": "lantern", "name": "features/FEA-8.md" }));
-    assert_eq!((&one["doc"]["name"], &one["doc"]["revision"]), (&json!("features/FEA-8.md"), &json!(1)));
+    let one = read(&world, "spec read", json!({ "product": "lantern", "name": "features/FEA-8/spec.md" }));
+    assert_eq!((&one["doc"]["name"], &one["doc"]["revision"]), (&json!("features/FEA-8/spec.md"), &json!(1)));
     assert!(one["text"].as_str().unwrap().starts_with("# Notes on a shared page"));
     assert_eq!(one["doc"]["bytes"], one["text"].as_str().unwrap().len());
     let list = read(&world, "spec read", json!({ "product": "lantern" }));
     let names: Vec<&str> = list["docs"].as_array().unwrap().iter().map(|doc| doc["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["features/FEA-8.md", "features/FEA-9.md", "outcomes/OUT-2.md", "releases/REL-2.md", "vision.md", "way/working.md"]);
-    let missing = try_read(&world, "spec read", json!({ "product": "lantern", "name": "features/FEA-1.md" })).unwrap_err();
-    assert_eq!((missing.code, missing.message.as_str()), (Code::NotFound, "text not found: this line has no document named \"features/FEA-1.md\"; `provost spec read` with no name lists the ones it has"));
+    assert_eq!(names, ["features/FEA-8/spec.md", "features/FEA-9/spec.md", "outcomes/OUT-2/spec.md", "releases/REL-2/spec.md", "spec.md", "way/working.md"]);
+    let missing = try_read(&world, "spec read", json!({ "product": "lantern", "name": "features/FEA-1/spec.md" })).unwrap_err();
+    assert_eq!((missing.code, missing.message.as_str()), (Code::NotFound, "text not found: this line has no document named \"features/FEA-1/spec.md\"; `provost spec read` with no name lists the ones it has"));
     assert_eq!(try_read(&world, "spec read", json!({ "product": "lantern", "name": "../own/own.db" })).unwrap_err().code, Code::Invalid);
     // As it was at an earlier change: before the document was brought in there is no text; after, the text git holds.
-    let before = try_read(&world, "spec read", json!({ "product": "lantern", "name": "features/FEA-8.md", "at": 1 })).unwrap_err();
+    let before = try_read(&world, "spec read", json!({ "product": "lantern", "name": "features/FEA-8/spec.md", "at": 1 })).unwrap_err();
     assert_eq!((before.code, before.message.as_str()), (Code::NotFound, "text not found"));
-    let then = read(&world, "spec read", json!({ "product": "lantern", "name": "features/FEA-8.md", "at": 100_000 }));
+    let then = read(&world, "spec read", json!({ "product": "lantern", "name": "features/FEA-8/spec.md", "at": 100_000 }));
     assert_eq!((&then["doc"], &then["text"]), (&one["doc"], &one["text"]));
 }
 

@@ -6,7 +6,7 @@
 //! ("Provost Agent" and a reply, the web address, a letter's confirm, a row's cells, the address on DEV,
 //! the Leave question, sign-in). A menu takes his digits and letters. In a field Enter sends and Esc
 //! keeps a draft. Ctrl+] moves between the HUD and the native terminal. The workspace
-//! shows the agent between two rails, or gives the focused pane a small window.
+//! keeps navigation in one rail and gives each open view its own page state.
 
 mod sessions;
 mod workspace;
@@ -41,6 +41,7 @@ use std::time::{Duration, Instant};
 
 /// What comes back to the loop from another thread.
 pub enum Msg {
+    WorkspaceGlance(Result<Value, Refusal>),
     Search { ticket: String, href: String, data: Value, tasks: Value },
     Sessions(String, Result<Value, Refusal>),
     SessionOpened { ticket: String, result: Result<Value, Refusal> },
@@ -330,7 +331,7 @@ impl App {
 
     /// True while a call's answer is still on its way, or a read is due for the stream.
     pub fn busy(&self) -> bool {
-        self.pending > 0 || self.again_at.is_some()
+        self.pending > 0 || self.again_at.is_some() || self.desk.tabs.busy()
     }
 
     /// True while keys wait for the screen they are for to be drawn.
@@ -463,6 +464,8 @@ impl App {
             let list = place.address == "/" && (nav != Nav::Back || self.stack.below().is_some_and(|level| level.sub.is_empty()));
             self.desk.browsing_from = list.then(|| self.session_place()).filter(|at| at.product.is_some());
         }
+        self.desk.follow = self.desk.enabled && nav != Nav::Stay && place.product.is_some();
+        if nav != Nav::Stay { self.desk.fallback = false; }
         self.place = place.clone();
         self.again_at = None;
         self.turn += 1;
@@ -594,7 +597,10 @@ impl App {
     }
 
     /// The page's read came: it is drawn, with the frame it carried, and the way he came moves as the read was for.
-    fn settle(&mut self, place: Place, page: Option<Box<dyn Page>>, data: Value, nav: Nav) {
+    fn settle(&mut self, place: Place, page: Option<Box<dyn Page>>, mut data: Value, nav: Nav) {
+        if self.desk.embedded {
+            workspace::ensure_spec(&place, &mut data);
+        }
         let review_import = place.q("review") == Some("import");
         let chat = place.name.chat_scope().filter(|_| place.run_session().is_none()).map(|scope| (scope, place.thing.clone()));
         let place = if let Some((scope, _)) = &chat {
@@ -622,6 +628,14 @@ impl App {
             (None, None) => return,
         };
         let frame = page.frame(&data).clone();
+        let mut place=place;
+        // Resolve an implicit main once. Subsequent reads and writes stay
+        // on that identity, even if another copy acquires the main role.
+        if self.desk.enabled && place.product.is_some() && place.line.is_none()
+            && let Some(line)=frame.at("line").as_u64().filter(|n|*n>0) {
+            place.line=Some(line);
+            self.place.line=Some(line);
+        }
         let path = Crumb::path(&frame);
         if first {
             match nav {
@@ -657,6 +671,9 @@ impl App {
             self.glance = Glance::of(data.at("glance").at("page"));
             self.desk.products(data.at("glance").at("page").list("products"));
         }
+        if self.desk.enabled {
+            self.desk.remember_product(&frame);
+        }
         self.title = words::title(&frame);
         self.out.push(crate::link::title_sequence(&self.title));
         self.shown = Some(Shown { id: self.pages_made, place, page, data, frame, path, read_at: Instant::now() });
@@ -671,6 +688,11 @@ impl App {
         }
         if first {
             self.resolve_section();
+            if let Some(requested)=self.desk.switching.take()
+                && self.shown.as_ref().is_some_and(|s|s.place.name==RouteName::NotFound) {
+                self.said=Some(format!("{requested} is unavailable in this Variation. Opened the Product."));
+                self.go(&self.home());
+            }
         }
         if let Some((scope, run)) = chat {
             // A direct link skipped the draw that normally sets the conversation's context.
@@ -685,6 +707,7 @@ impl App {
     pub fn run(&mut self, effects: Vec<Effect>) {
         for effect in effects {
             match effect {
+                Effect::Go(href) if self.desk.embedded && (href.contains("switch=") || href.contains("compare=")) => self.desk.follow_link = Some(href),
                 Effect::Go(href) => self.go(&href),
                 Effect::GoWithAgent(href) => {
                     self.go(&href);
@@ -692,6 +715,7 @@ impl App {
                         loading.open_agent = true;
                     }
                 }
+                Effect::Back if self.desk.embedded && self.place.name==RouteName::Need && self.stack.top().sub.is_empty() => self.again(),
                 Effect::Back => self.back(),
                 Effect::Again => {
                     // His own act changed the list: its rows are not held in their slots.
@@ -764,7 +788,7 @@ impl App {
 
     /// Takes everything that has come back so far; true where something had.
     pub fn pump(&mut self) -> bool {
-        let mut any = false;
+        let mut any = self.pump_views();
         while let Ok(msg) = self.from.try_recv() {
             self.take(msg);
             any = true;
@@ -904,6 +928,9 @@ impl App {
                 if result.as_ref().is_err_and(Refusal::not_signed_in) {
                     return self.show_sign_in(None);
                 }
+                if self.desk.embedded && tag.ends_with("doc:write") && result.is_ok() {
+                    self.desk.editing=false;
+                }
                 if tag == dev::TAG {
                     self.dev.answered(result);
                     return;
@@ -971,7 +998,20 @@ impl App {
                 self.place = Place::parse("/");
                 self.show_sign_in(None);
             }
+            Msg::WorkspaceGlance(result) => {
+                self.pending -= 1;
+                if let Ok(data)=result && self.desk.enabled && matches!(self.mode,Mode::In) {
+                    self.glance=Glance::of(data.at("page"));
+                    self.desk.products(data.at("page").list("products"));
+                }
+            }
             Msg::Stream(event) => {
+                if self.desk.enabled {
+                    self.desk.tabs.heard(&event);
+                    if self.place.product.is_some() && matches!(event.event.as_str(),"products"|"record"|"change") {
+                        self.desk.glance_due.get_or_insert_with(||Instant::now()+Duration::from_secs(2));
+                    }
+                }
                 let view = self.live_view();
                 for want in self.rules.heard(&event, &view) {
                     match want {
@@ -1072,6 +1112,12 @@ impl App {
     pub fn tick(&mut self) {
         let now = Instant::now();
         self.sessions_tick(now);
+        if self.desk.glance_due.is_some_and(|due|due<=now) {
+            self.desk.glance_due=None;
+            if self.desk.enabled && self.place.product.is_some() && matches!(self.mode,Mode::In) {
+                self.spawn(|client|Msg::WorkspaceGlance(client.read("place",&[])));
+            }
+        }
         if self.again_at.is_some_and(|due| due <= now) {
             self.again();
         }
@@ -1262,6 +1308,12 @@ impl App {
 
     fn menu_key(&mut self, key: KeyEvent) {
         if self.desk.enabled && self.workspace_key(key) { return; }
+        if self.desk.embedded {
+            if !self.workspace_key(key) {
+                self.activate(keys::menu(key));
+            }
+            return;
+        }
         if self.session_shortcut(key) {
             return;
         }
@@ -1350,6 +1402,8 @@ impl App {
             return;
         }
         match &press.act {
+            Act::Go(href) if self.desk.embedded => self.desk.follow_link = Some(href.clone()),
+            Act::Go(href) if self.desk.enabled && self.workspace_link(href) => {}
             Act::Go(href) => self.go(href),
             Act::Sub(name) => self.open_sub(name, Kept::Nothing, ""),
             Act::Back => self.back(),
@@ -1369,6 +1423,7 @@ impl App {
                 self.run(effects);
             }
             Act::Page(name) => {
+                if self.desk.embedded && name.ends_with("doc:edit") { self.desk.editing=true; }
                 if let Some(effects) = self.with_page(|page, cx| page.press(name, cx)) {
                     self.run(effects);
                 }
@@ -1381,6 +1436,7 @@ impl App {
     fn frame_act(&mut self, name: &str) {
         match name {
             _ if name.starts_with(sessions::LIST) => self.session_act(name),
+            _ if name.starts_with("frame:view:") => self.open_view(&name[11..]),
             "frame:again" => {
                 self.failure = None;
                 self.again();
@@ -1629,7 +1685,7 @@ impl App {
                     if sub.is_empty() && let Some(shown) = &self.shown && shown.place.run_session().is_some() {
                         return self.sessions.history_screen(&shown.place, screen);
                     }
-                    return screen;
+                    return self.workspace_screen(screen, &sub);
                 }
                 None if self.stack.below().is_some_and(|below| below.address == self.stack.top().address) => {
                     self.stack.back();
@@ -1967,7 +2023,7 @@ impl App {
                 (false, false) => words::KEYS_FIELD_KEEP,
             }
             .to_owned()
-        } else if self.desk.enabled {
+        } else if self.desk.enabled || self.desk.embedded {
             self.workspace_hint(width).to_owned()
         } else {
             // The digits are known once the screen is laid out: it is laid out once to learn them.
@@ -1978,7 +2034,7 @@ impl App {
         };
         let level = self.stack.top();
         let view = View { names: &names, status, screen: &screen, page: level.page, at_end: !level.moved, foot, keys: &keys, roles: self.roles };
-        self.drawn = draw::with_agent_keys(area, buf, &view, hint.as_deref(), self.desk.enabled);
+        self.drawn = draw::with_agent_keys(area, buf, &view, hint.as_deref(), self.desk.enabled || self.desk.embedded);
         self.stack.top_mut().page = self.drawn.page;
         if self.held_list.is_none() {
             self.remember_list(&screen);

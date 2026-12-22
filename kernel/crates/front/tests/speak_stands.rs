@@ -169,37 +169,37 @@ fn every_package_carries_what_stands_at_its_things_and_above_and_nothing_lifted(
     // An agent writes the Feature's rule into the Feature's document, naming his words as the cause:
     // the document is the rule from here, the row keeps the pointer, and the agent packages let it go.
     let agent = world.agent(LANTERN);
-    let doc = read(&world, "spec read", json!({ "product": LANTERN, "name": "features/FEA-9.md" }));
+    let doc = read(&world, "spec read", json!({ "product": LANTERN, "name": "features/FEA-9/spec.md" }));
     let revision = doc["doc"]["revision"].as_u64();
     let text = format!("{}\n\nA follower is never shown a private shelf.\n", doc["text"].as_str().unwrap_or_default());
-    let written = world.by(&agent, "spec write", json!({ "name": "features/FEA-9.md", "text": text, "revision": revision, "cause": format!("his words {at_feature}, and {at_outcome}.") })).unwrap();
+    let written = world.by(&agent, "spec write", json!({ "name": "features/FEA-9/spec.md", "text": text, "revision": revision, "cause": format!("his words {at_feature}, and {at_outcome}.") })).unwrap();
     let new_revision = written["doc"]["revision"].as_u64().unwrap();
     let in_spec: Standing = world.thing(LANTERN, kind::STANDING, &at_feature).unwrap();
-    assert_eq!((in_spec.state, in_spec.doc.clone()), (StandingState::InSpec, Some(StandingDoc { name: "features/FEA-9.md".into(), revision: new_revision })));
+    assert_eq!((in_spec.state, in_spec.doc.clone()), (StandingState::InSpec, Some(StandingDoc { name: "features/FEA-9/spec.md".into(), revision: new_revision })));
     assert_eq!(world.last(LANTERN).things.iter().map(|thing| thing.kind.as_str()).collect::<Vec<_>>(), ["standing", "doc"], "the row moves in the document's own entry");
     // The word at the Outcome was named too, but that was not the Outcome's document: it stands as it did.
     assert_eq!(world.thing::<Standing>(LANTERN, kind::STANDING, &at_outcome).unwrap().state, StandingState::Stands);
     let revision_of = |name: &str| world.json(LANTERN, kind::DOC, name)["revision"].clone();
     // A write to another Feature's document that names FEA-8's rule, a Task's or FEA-9's own leaves each where it was.
-    world.by(&agent, "spec write", json!({ "name": "features/FEA-2.md", "text": "Elsewhere.\n", "revision": revision_of("features/FEA-2.md"), "cause": format!("{at_other_feature} {at_task} {at_outcome}") })).unwrap();
+    world.by(&agent, "spec write", json!({ "name": "features/FEA-2/spec.md", "text": "Elsewhere.\n", "revision": revision_of("features/FEA-2/spec.md"), "cause": format!("{at_other_feature} {at_task} {at_outcome}") })).unwrap();
     for standing in [&at_other_feature, &at_outcome] {
         assert_eq!(world.thing::<Standing>(LANTERN, kind::STANDING, standing).unwrap().state, StandingState::Stands, "{standing}");
     }
     assert!(package_for_task(&world, "TSK-9").1.contains(&at_outcome));
     // Written into the Outcome's own document it is in the spec, and stays in the agent packages until he has vetted that change.
-    let written = world.by(&agent, "spec write", json!({ "name": "outcomes/OUT-2.md", "text": "Sharing never needs an account.\n", "revision": revision_of("outcomes/OUT-2.md"), "cause": at_outcome })).unwrap();
+    let written = world.by(&agent, "spec write", json!({ "name": "outcomes/OUT-2/spec.md", "text": "Sharing never needs an account.\n", "revision": revision_of("outcomes/OUT-2/spec.md"), "cause": at_outcome })).unwrap();
     let outcome_revision = written["doc"]["revision"].as_u64().unwrap();
     let above: Standing = world.thing(LANTERN, kind::STANDING, &at_outcome).unwrap();
     assert_eq!(above.state, StandingState::InSpec);
     let (text, words) = package_for_task(&world, "TSK-9");
     assert_eq!(words, [at_product.clone(), at_outcome.clone(), at_release.clone(), at_task.clone()]);
-    assert!(text.contains(&format!("- ({at_outcome}) at OUT-2: Sharing never needs an account. (written into outcomes/OUT-2.md at revision {outcome_revision}; he has not confirmed that change yet)\n")), "{text}");
-    assert!(still_handed(&above, &|_| false) && !still_handed(&above, &|doc| doc.name == "outcomes/OUT-2.md"), "once he has vetted the change it leaves the agent packages");
+    assert!(text.contains(&format!("- ({at_outcome}) at OUT-2: Sharing never needs an account. (written into outcomes/OUT-2/spec.md at revision {outcome_revision}; he has not confirmed that change yet)\n")), "{text}");
+    assert!(still_handed(&above, &|_| false) && !still_handed(&above, &|doc| doc.name == "outcomes/OUT-2/spec.md"), "once he has vetted the change it leaves the agent packages");
     assert!(!still_handed(&in_spec, &|_| false));
 
     // A word about how to work is never copied into a spec: naming it as a cause leaves it standing.
-    let doc = read(&world, "spec read", json!({ "product": LANTERN, "name": "features/FEA-9.md" }));
-    world.by(&agent, "spec write", json!({ "name": "features/FEA-9.md", "text": "Again.\n", "revision": doc["doc"]["revision"], "cause": at_product })).unwrap();
+    let doc = read(&world, "spec read", json!({ "product": LANTERN, "name": "features/FEA-9/spec.md" }));
+    world.by(&agent, "spec write", json!({ "name": "features/FEA-9/spec.md", "text": "Again.\n", "revision": doc["doc"]["revision"], "cause": at_product })).unwrap();
     assert_eq!(world.thing::<Standing>(LANTERN, kind::STANDING, &at_product).unwrap().state, StandingState::Stands);
     // He changes the words of a row that is in the spec: the new words stand as words again.
     let reworded = world.owner("standing", json!({ "product": LANTERN, "id": at_feature, "text": "A follower is never shown a private shelf, nor its name." })).unwrap();

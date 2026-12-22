@@ -84,6 +84,11 @@ impl Doc {
     pub fn took(&mut self, product: &str, doc: &Value, line: Option<u64>) -> Vec<Effect> {
         let Some(name) = doc.text("name") else { return Vec::new() };
         let wanted = (name.to_owned(), doc.i("revision"));
+        if wanted.1 == 0 && self.asked.is_none() {
+            self.text = Text::Read { doc: doc.clone(), text: String::new() };
+            self.asked = Some(wanted);
+            return Vec::new();
+        }
         if self.asked.as_ref() == Some(&wanted) {
             return Vec::new();
         }
@@ -132,6 +137,9 @@ impl Doc {
                     Text::Read { text, .. } if super::markdown::is_markdown(name) => (super::markdown::lines(text), edit),
                     Text::Read { text, .. } => (lines_of(text), edit),
                 };
+                if shown.i("revision") == 0 && can {
+                    return Some(Screen::text(title, lines).say(format!("{name} · No specification yet.")).with_items(vec![Item::new("Create specification").act(self.act("edit"))]));
+                }
                 let screen = Screen::text(title, lines).say_bits(vec![muted(format!("{} · revision {} · changed {}", shown.s("name"), shown.i("revision"), stamp_of(shown.i("changed_ms"), zone)))]);
                 Some(if can { screen.with_items(vec![Item::new("Edit").act(self.act("edit"))]) } else { screen })
             }
@@ -200,7 +208,10 @@ impl Doc {
                 if self.busy {
                     return Some(Vec::new());
                 }
-                let mut body = json!({ "product": product, "name": name, "text": editing.text.text(), "revision": editing.revision });
+                let mut body = json!({ "product": product, "name": name, "text": editing.text.text() });
+                if editing.revision > 0 {
+                    body["revision"] = json!(editing.revision);
+                }
                 if let Some(line) = line {
                     body["line"] = json!(line);
                 }
@@ -268,7 +279,7 @@ mod tests {
     use super::*;
 
     fn row(revision: i64) -> Value {
-        json!({ "name": "features/FEA-9.md", "revision": revision, "changed_ms": 1_774_094_400_000_i64 })
+        json!({ "name": "features/FEA-9/spec.md", "revision": revision, "changed_ms": 1_774_094_400_000_i64 })
     }
 
     fn drawn(doc: &Doc, row: &Value) -> String {
@@ -279,12 +290,12 @@ mod tests {
     fn the_text_is_read_once_for_a_revision_and_drawn_as_written() {
         let mut doc = Doc::default();
         let asked = doc.took("lantern", &row(3), Some(4));
-        assert_eq!(asked, [Effect::Read { tag: "doc:read".to_owned(), name: "spec/read".to_owned(), query: vec![("product".to_owned(), "lantern".to_owned()), ("name".to_owned(), "features/FEA-9.md".to_owned()), ("line".to_owned(), "4".to_owned())] }]);
+        assert_eq!(asked, [Effect::Read { tag: "doc:read".to_owned(), name: "spec/read".to_owned(), query: vec![("product".to_owned(), "lantern".to_owned()), ("name".to_owned(), "features/FEA-9/spec.md".to_owned()), ("line".to_owned(), "4".to_owned())] }]);
         assert!(drawn(&doc, &row(3)).contains("Reading…"));
         assert_eq!(doc.took("lantern", &row(3), Some(4)), [], "the same revision is not read twice");
         doc.answered("doc:read", &Ok(json!({ "doc": row(3), "text": "# Sort\n\n  - by date added" })), "lantern", &row(3), Some(4));
         let page = drawn(&doc, &row(3));
-        assert!(page.contains("features/FEA-9.md · revision 3 · changed 03-21 12:00"), "{page}");
+        assert!(page.contains("features/FEA-9/spec.md · revision 3 · changed 03-21 12:00"), "{page}");
         // A Markdown document is read as what it says: the heading with its mark, the item with its bullet and its depth.
         assert!(page.contains("# Sort\n\n\u{a0}\u{a0}• by date added"), "{page}");
         // A document of any other name is the plain block it was.
@@ -309,7 +320,7 @@ mod tests {
         doc.press("doc:enter", "lantern", &row(3), None);
         assert_eq!(doc.text("doc:text").unwrap().text(), "Sort by date added.\n");
         let sent = doc.press("doc:save", "lantern", &row(3), None).unwrap();
-        assert_eq!(sent, [Effect::Change { tag: "doc:write".to_owned(), name: "spec/write".to_owned(), body: json!({ "product": "lantern", "name": "features/FEA-9.md", "text": "Sort by date added.\n", "revision": 3 }) }]);
+        assert_eq!(sent, [Effect::Change { tag: "doc:write".to_owned(), name: "spec/write".to_owned(), body: json!({ "product": "lantern", "name": "features/FEA-9/spec.md", "text": "Sort by date added.\n", "revision": 3 }) }]);
         let stale = Refusal { status: 409, code: "stale".to_owned(), message: "made-up: it moved".to_owned(), detail: Value::Null };
         let again = doc.answered("doc:write", &Err(stale), "lantern", &row(3), None).unwrap();
         assert!(matches!(&again[..], [Effect::Read { tag, .. }] if tag == "doc:stale"));

@@ -16,8 +16,8 @@ describe("the router, with lines", () => {
 
   it.each([
     ["/p/lantern", "?put=2", null, null, 2, "/p/lantern/variations?put=2"],
-    ["/p/lantern/o/OUT-3", "?tab=outcome&v=3&put=3", "OUT-3", 3, 3, "/p/lantern/variations?of=OUT-3&v=3&put=3"],
-    ["/p/a%20b/f/FEA-9", "?v=4&put=5", "FEA-9", 4, 5, "/p/a%20b/variations?of=FEA-9&v=4&put=5"],
+    ["/p/lantern/o/OUT-3", "?tab=outcome&v=3&put=3", "OUT-3", 3, 3, "/p/lantern/variations?at=OUT-3&v=3&put=3"],
+    ["/p/a%20b/f/FEA-9", "?v=4&put=5", "FEA-9", 4, 5, "/p/a%20b/variations?at=FEA-9&v=4&put=5"],
   ] as const)("opens the DEV offer from %s on the same scope's Variations tab", (path, search, thing, line, put, canonical) => {
     const route = parse(path, search);
     expect(route).toMatchObject({ name: "variations", thing, line, put, address: path + search });
@@ -38,13 +38,13 @@ describe("the router, with lines", () => {
     expect(parse("/p/lantern/t/TSK-8", "?put=5").name).toBe("task");
   });
 
-  it("knows the side-by-side view of the Product, an Outcome and a Feature, and what was brought in", () => {
+  it("keeps a return address for every record level in Product Variations", () => {
     expect(parse("/p/lantern/variations", "")).toMatchObject({ name: "variations", product: "lantern", thing: null });
-    expect(parse("/p/lantern/variations", "?of=OUT-3")).toMatchObject({ name: "variations", thing: "OUT-3" });
-    expect(parse("/p/lantern/variations", "?of=FEA-9&v=4&put=5")).toMatchObject({ name: "variations", thing: "FEA-9", line: 4, put: 5 });
-    // A Release and a Task have no variations.
-    expect(parse("/p/lantern/variations", "?of=REL-2").name).toBe("notfound");
-    expect(parse("/p/lantern/variations", "?of=TSK-8").name).toBe("notfound");
+    expect(parse("/p/lantern/variations", "?at=OUT-3")).toMatchObject({ name: "variations", thing: "OUT-3" });
+    expect(parse("/p/lantern/variations", "?at=FEA-9&v=4&put=5")).toMatchObject({ name: "variations", thing: "FEA-9", line: 4, put: 5 });
+    expect(parse("/p/lantern/variations", "?of=FEA-9").name).toBe("notfound");
+    expect(parse("/p/lantern/variations", "?at=REL-2").thing).toBe("REL-2");
+    expect(parse("/p/lantern/variations", "?at=TSK-8").thing).toBe("TSK-8");
     expect(parse("/p/thimble/brought", "")).toMatchObject({ name: "brought", product: "thimble", thing: null });
     expect(hangs("variations") && hangs("brought")).toBe(true);
     expect(pageFile("variations")).toBe("Variations");
@@ -59,10 +59,10 @@ describe("the router, with lines", () => {
     // The rest of the query and the part after "#" are kept; a line already there is replaced, not said twice.
     expect(withLine("/p/lantern/t/TSK-8?f=FEA-9&v=4#detail", { v: 5 })).toBe("/p/lantern/t/TSK-8?f=FEA-9&v=5#detail");
     expect(withLine("/p/lantern/history?thing=FEA-9", { v: null })).toBe("/p/lantern/history?thing=FEA-9");
-    expect(withLine("/p/lantern/variations?of=FEA-9", {})).toBe("/p/lantern/variations?of=FEA-9");
+    expect(withLine("/p/lantern/variations?at=FEA-9", {})).toBe("/p/lantern/variations?at=FEA-9");
     expect(compareHref("lantern", null, null)).toBe("/p/lantern/variations");
-    expect(compareHref("lantern", "FEA-9", null)).toBe("/p/lantern/variations?of=FEA-9");
-    expect(compareHref("lantern", "OUT-3", 2)).toBe("/p/lantern/variations?of=OUT-3&v=2");
+    expect(compareHref("lantern", "FEA-9", null)).toBe("/p/lantern/variations?at=FEA-9");
+    expect(compareHref("lantern", "OUT-3", 2)).toBe("/p/lantern/variations?at=OUT-3&v=2");
   });
 
   it("keeps the line across the switch and Back: each press of a segment is a step of the history", async () => {
@@ -134,7 +134,7 @@ describe("a page under a Product's address", () => {
     for (const tab of ["outcomes", "releases", "features", "tasks"]) {
       expect(to("/p/lantern/configure?v=3&tab=" + tab)).toBe("/p/lantern?v=3&tab=" + tab);
     }
-    for (const query of ["tab=budget", "tab=documents&doc=vision.md", "tab=agent", "tab=stands", "tab=features&record=FEA-9"]) {
+    for (const query of ["tab=budget", "tab=documents&doc=spec.md", "tab=agent", "tab=stands", "tab=features&record=FEA-9"]) {
       expect(to("/p/lantern/configure?v=3&" + query)).toBeNull();
     }
     for (const address of ["/", "/tokens", "/p/lantern", "/p/lantern?tab=needs", "/p/lantern?tab=pace", "/p/lantern/needs/ASK-1", "/p/lantern/cost", "/p/lantern/cost?tab=budgets", "/p/lantern/r/REL-2", "/p/lantern/history", "/p/lantern/nothing"]) {

@@ -164,6 +164,8 @@ pub struct Pace {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LoopFigure {
+    /// The Variation that did this pass.
+    pub line: u32,
     pub id: Id,
     /// The Feature it was a pass over; none for a loop kept before passes were over Features.
     pub feature: Option<Id>,

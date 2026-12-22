@@ -393,11 +393,11 @@ fn an_unknown_entry_kind_round_trips_byte_for_byte() {
 fn a_run_stored_under_the_old_name_of_its_agent_package_still_reads() {
     let stored = serde_json::json!({
         "id": "RUN-5", "kind": "coordinating", "session": "made-up-session", "state": "ended", "attempts": 1, "paid_by": "sign_in", "made_ms": T0,
-        "brief_of": { "task": null, "docs": [{ "name": "vision.md", "revision": 2, "bytes": 90, "whole": true }], "words": ["STD-1"], "on_dev": false, "sent_ms": T0, "bytes": 4100 }
+        "brief_of": { "task": null, "docs": [{ "name": "spec.md", "revision": 2, "bytes": 90, "whole": true }], "words": ["STD-1"], "on_dev": false, "sent_ms": T0, "bytes": 4100 }
     });
     let run: Run = serde_json::from_value(stored).expect("a run of an earlier build");
     let of = run.package_of.as_ref().expect("what it was handed");
-    assert_eq!((of.docs[0].name.as_str(), of.words.as_slice(), of.bytes), ("vision.md", ["STD-1".to_owned()].as_slice(), 4100));
+    assert_eq!((of.docs[0].name.as_str(), of.words.as_slice(), of.bytes), ("spec.md", ["STD-1".to_owned()].as_slice(), 4100));
     let written = serde_json::to_value(&run).unwrap();
     assert!(written.get("package_of").is_some() && written.get("brief_of").is_none(), "{written}");
     // It was stored before the tool's token counts were kept: it reads with none, and none is written for it.

@@ -106,25 +106,23 @@ fn a_study_and_a_load_bring_a_products_machines_in_and_its_figures_are_marked_un
 }
 
 #[test]
-fn a_products_variation_with_no_loop_of_its_own_has_no_figures_on_the_banner_and_the_measures_page_alike() {
+fn a_new_variation_reads_the_same_product_measures_and_does_not_multiply_passes() {
     let world = world();
     lantern_with_remote(&world);
     let main = read(&world, "measures", json!({ "product": LANTERN }));
     assert_eq!((&main["no_figures_yet"], &main["frame"]["banner"]["no_figures_yet"]), (&json!(false), &json!(false)));
     assert!(main["velocities"].as_array().unwrap().len() > 1 && main["velocities"][0]["value"].is_number() && !main["pace"]["loops"].as_array().unwrap().is_empty());
 
-    let n = variation(&world, None, "Try it with one shelf only.");
+    let n = variation(&world, "Try it with one shelf only.");
     let its = read(&world, "measures", json!({ "product": LANTERN, "line": n }));
     let banner = &its["frame"]["banner"];
-    assert_eq!(banner["of_line"]["n"], n);
-    // The banner: no Velocity, no Pace, no estimate, and it says which rule.
-    assert_eq!((&banner["no_figures_yet"], &banner["velocity"]["value"], &banner["velocity"]["standing"], &banner["pace"]["last"], &banner["pace"]["loops"]), (&json!(true), &Value::Null, &json!("none"), &Value::Null, &json!([])));
-    assert_eq!((&banner["estimate"]["date"], &banner["estimate"]["reason"]), (&Value::Null, &json!("no_figures_yet")));
-    // The measures page under it: the same, with no Release's figure, no trend and no loop shown as its own.
-    assert_eq!(its["no_figures_yet"], true);
-    assert_eq!(its["velocities"].as_array().unwrap().len(), 1, "{:#}", its["velocities"]);
-    assert_eq!(its["velocities"][0], banner["velocity"]);
-    assert_eq!((&its["pace"], &its["estimate"], &its["trend"]), (&banner["pace"], &banner["estimate"], &json!([])));
+    assert_eq!(banner["of_line"]["n"], 1);
+    for field in ["pace", "velocity", "estimate", "product_cap", "spent"] {
+        assert_eq!(banner[field], main["frame"]["banner"][field]);
+    }
+    for field in ["pace", "velocities", "estimate", "trend"] {
+        assert_eq!(its[field], main[field]);
+    }
 }
 
 #[test]

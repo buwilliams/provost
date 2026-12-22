@@ -19,7 +19,7 @@ const READS: [&str; 10] = [
     "/api/cost?product=lantern",
     "/api/needs?product=lantern",
     "/api/history?product=lantern&limit=200",
-    "/api/spec/read?product=lantern&name=features/FEA-8.md",
+    "/api/spec/read?product=lantern&name=features/FEA-8/spec.md",
 ];
 
 /// A read with what belongs to the home, not to the Product's record, taken

@@ -9,6 +9,7 @@
 //! line, a client of a running kernel too.
 
 mod agent;
+mod migrate;
 mod runner;
 mod serve;
 mod setup;
@@ -35,6 +36,8 @@ fn main() -> ExitCode {
         }
         Some("agent") if !agent::profile_command(&words[1..]) => agent::run(&words[1..]),
         Some("setup") if words.len() == 1 => setup::run(),
+        Some("migrate") if words.len() == 1 => migrate::run(),
+        Some("migrate") => Err("Use provost migrate with no arguments. PROVOST_HOME selects the stopped installation.".into()),
         Some("runner") if words.len() == 1 => runner::run(),
         Some("tui") if words.len() == 1 => provost_tui::run(),
         Some("tui") => Err("\"provost tui\" takes no more words; it is set by PROVOST_URL".to_owned()),

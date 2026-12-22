@@ -63,14 +63,17 @@ pub struct View<'a> {
     pub roles: Roles,
 }
 
+// Arrow and mouse selection are not limited to the nine digit shortcuts.
+pub const MAX_ROWS: usize = 24;
+
 /// What was drawn: which item each digit opens, and where the pages stand.
 #[derive(Clone, Debug, Default)]
 pub struct Drawn {
     /// Absolute row of each visible slot, shared by selection and mouse input.
-    pub rows: [Option<u16>; 10],
+    pub rows: [Option<u16>; MAX_ROWS + 1],
     pub actions: Option<u16>,
     /// Index into items_of for each shortcut, 1 through 9.
-    pub digits: [Option<usize>; 10],
+    pub digits: [Option<usize>; MAX_ROWS + 1],
     /// The page shown, and how many there are.
     pub page: usize,
     pub pages: usize,
@@ -360,7 +363,8 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
     let mut blank = !body.rows.is_empty() || body.head.is_some() || body.tail.is_some();
     let mut extras = true;
     let total = body.rows.len();
-    let most = PAGE - usize::from(body.head.is_some()) - usize::from(body.tail.is_some());
+    let slots = if workspace && body.tail.is_none() {MAX_ROWS} else {PAGE};
+    let most = slots - usize::from(body.head.is_some()) - usize::from(body.tail.is_some());
     let mut per = total.min(most);
 
     let mut text = match &screen.body {
@@ -510,7 +514,7 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
         section = *name;
         let digit = if body.fixed { index + 1 } else { number + at };
         lines.push(item_line(digit, item, width, roles));
-        if digit <= PAGE {
+        if digit <= slots {
             drawn.rows[digit] = Some(area.y + lines.len() as u16 - 1);
             drawn.digits[digit] = Some(index + offset);
         }
@@ -528,7 +532,7 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
     }
     if typing {
         // The items stand above the field as room allows, and are not live while he types.
-        drawn.digits = [None; 10];
+        drawn.digits = [None; MAX_ROWS + 1];
         let room = height.saturating_sub(foot.len() + 1);
         if lines.len() > room {
             lines.truncate(room.max(2));

@@ -199,6 +199,8 @@ pub(super) struct LiveTab {
     pub ready: bool,
     pub state: String,
     pub current: bool,
+    pub scope: Place,
+    pub unread: i64,
 }
 
 #[derive(Default)]
@@ -210,6 +212,7 @@ pub(super) struct Sessions {
     reading: Option<String>,
     next: Option<Instant>,
     pub opening: Option<String>,
+    open_for: Option<(Place,Option<String>)>,
     pub focused: bool,
     pub full: bool,
     pub unlinked: bool,
@@ -221,6 +224,7 @@ pub(super) struct Sessions {
     offsets: HashMap<String, usize>,
     early_keys: Vec<Event>,
     pane: Option<Pane>,
+    secondary: Option<Pane>,
 }
 
 impl Sessions {
@@ -288,12 +292,29 @@ impl Sessions {
     }
 
     fn attach(&mut self, client: std::sync::Arc<Client>, info: Value) {
-        self.remember();
         self.open = true;
         let id = info.s("id");
         self.detached.remove(id);
+        if let Some(pane)=&mut self.pane && pane.info.s("id")==id {
+            pane.info=info;
+            return;
+        }
+        self.remember();
+        if self.secondary.as_ref().is_some_and(|p|p.info.s("id")==id) {
+            self.pane=self.secondary.take();
+            if let Some(pane)=&mut self.pane {pane.info=info;}
+            return;
+        }
         let offset = self.offsets.remove(id).unwrap_or_default();
         self.pane = Some(Pane { terminal: Terminal::attach(client, id.to_owned(), offset), info });
+    }
+
+    pub(super) fn keep_secondary(&mut self, visible: Option<&str>) {
+        if self.secondary.as_ref().is_some_and(|p|p.info.text("id")!=visible)
+            && let Some(other)=self.secondary.take()
+        {
+            self.offsets.insert(other.info.s("id").to_owned(),other.terminal.offset());
+        }
     }
 
     pub(super) fn release_focus(&mut self) {
@@ -301,6 +322,7 @@ impl Sessions {
         self.focused = false;
         self.full = false;
         self.opening = None;
+        self.open_for = None;
     }
 
     // Closing a tab only hides it in this workspace. The global picker
@@ -326,8 +348,7 @@ impl Sessions {
         self.pane.as_ref().map(|pane| (pane.info.s("id"), label(&pane.info)))
     }
 
-    /// The rail lists all open sessions. Tabs and bracket shortcuts stay in
-    /// the current Product. Neither list reorders when an agent is typing.
+    /// Live agents stay in stable order while they are typing.
     pub(super) fn open_sessions(&self) -> Vec<LiveTab> {
         let active = self.pane.as_ref().map(|pane| pane.info.s("id"));
         let mut tabs: Vec<_> = self.rows.iter().filter(|row| {
@@ -341,6 +362,7 @@ impl Sessions {
                 other => other,
             }.into(),
             current: row.text("id") == active,
+            scope: Place::parse(&link(row,None)), unread: row.i("unread"),
         }).collect();
         tabs.sort_by(|a, b| a.id.cmp(&b.id));
         tabs
@@ -450,11 +472,6 @@ impl App {
     }
 
     fn session_place_for(&self, tab: Option<&Tab>) -> Place {
-        if let Some(at) = &self.desk.browsing_from
-            && (self.stack.top().sub.is_empty() || self.stack.top().sub.starts_with(MENU))
-        {
-            return at.clone();
-        }
         let href = self.stack.beneath(LIST).and_then(|level| level.href.as_deref()).unwrap_or_else(|| self.address());
         let mut place = Place::parse(href);
         // Product Runs are read by ID. Their stored line takes precedence
@@ -507,6 +524,9 @@ impl App {
         let previous = here.as_ref().map(|at| self.sessions.rows.iter().filter(|row| matches_place(row, at))
             .map(|row| row.s("id").to_owned()).collect::<Vec<_>>());
         self.sessions.update(result);
+        if self.desk.enabled && !self.desk.tabs.has_active() && self.place.product.is_some() && !self.desk.tabs.focused {
+            self.desk.follow = true;
+        }
         if let (Some(at), Some(previous)) = (here, previous)
             && (available != enterable_run(&self.sessions.rows, &at).is_some()
                 || previous.iter().any(|id| !self.sessions.rows.iter().any(|row| row.s("id") == id && matches_place(row, &at))))
@@ -527,6 +547,7 @@ impl App {
         {
             self.refresh_sessions();
         }
+        if let Some(other) = &mut self.sessions.secondary { self.dirty |= other.terminal.tick(); }
         if let Some(pane) = &mut self.sessions.pane {
             let was_live = !pane.terminal.ended;
             self.dirty |= pane.terminal.tick();
@@ -550,13 +571,16 @@ impl App {
     }
 
     pub(super) fn enter_session(&mut self, selected: Option<&str>, fresh: bool) {
+        self.enter_at(selected,fresh,self.session_place(),None);
+    }
+
+    pub(super) fn enter_at(&mut self,selected:Option<&str>,fresh:bool,at:Place,view:Option<String>) {
         if self.sessions.opening.is_some() {
             return;
         }
         self.said = None;
         self.desk.zoom = false;
         self.sessions.early_keys.clear();
-        let at = self.session_place();
         if (at.run_session().is_some() && self.sessions.history_for(&at).is_none())
             || selected.is_some_and(|id| !self.sessions.visible_here(&at).any(|row| row.s("id") == id))
         {
@@ -588,6 +612,7 @@ impl App {
         {
             self.sessions.selected.insert(Scope::from(&at), pane.info.s("id").to_owned());
             self.sessions.focused = true;
+            self.open_terminal_tab();
             return;
         }
         let size = if self.desk.enabled {
@@ -600,8 +625,11 @@ impl App {
         } else {
             self.sessions.pane_rect()
         };
-        let body = request(&at, id, fresh, size);
+        let mut body = request(&at, id, fresh, size);
+        if let Some(view)=&view { body["view"]=json!(view); }
+        self.sessions.open_for=Some((at.clone(),view));
         let ticket = Client::fresh_key();
+        self.desk.tabs.focused = false;
         self.sessions.opening = Some(ticket.clone());
         self.sessions.focused = true;
         self.spawn(move |client| {
@@ -649,14 +677,23 @@ impl App {
         }
         self.sessions.rows.retain(|other| other.s("id") != id);
         self.sessions.rows.insert(0, row.clone());
-        let at = self.session_place();
-        if !matches_place(&row, &at) {
+        let Some((at,view)) = self.sessions.open_for.take() else { self.sessions.release_focus(); return };
+        if !matches_place(&row, &at) || view.as_ref().is_some_and(|view|row.s("view")!=view) {
             self.sessions.release_focus();
             self.said = Some("This session is no longer available here.".to_owned());
             return;
         }
         self.sessions.selected.insert(Scope::from(&at), id);
         self.sessions.attach(self.client.clone(), row);
+        self.open_terminal_tab();
+    }
+
+    fn open_terminal_tab(&mut self) {
+        if self.desk.enabled && let Some(pane)=&self.sessions.pane {
+            self.desk.follow=false;
+            let title = pane.info.text("view").map_or_else(||label(&pane.info),|view|format!("{view} · {}",label(&pane.info)));
+            self.desk.tabs.session(pane.info.s("id"),title,link(&pane.info,None));
+        }
     }
 
     pub(super) fn session_act(&mut self, name: &str) {
@@ -695,9 +732,10 @@ impl App {
 
     pub(super) fn focus_agent(&mut self) {
         self.desk.zoom = false;
-        if self.sessions.unlinked && let Some(pane) = self.sessions.pane.as_ref() {
+        if (self.sessions.unlinked || (self.desk.enabled && self.desk.tabs.has_active() && self.desk.tabs.showing_session())) && let Some(pane) = self.sessions.pane.as_ref() {
             if !pane.terminal.ended {
                 self.sessions.focused = true;
+                self.open_terminal_tab();
             } else {
                 self.said = Some("Session ended. Jump to its record to resume it.".into());
             }
@@ -713,6 +751,7 @@ impl App {
             self.desk.zoom = false;
             self.sessions.full = true;
             self.sessions.focused = true;
+            self.open_terminal_tab();
         } else {
             self.said = Some("Ctrl+] opens the agent here.".into());
         }
@@ -762,6 +801,7 @@ impl App {
             self.sessions.selected.insert(Scope::from(&Place::parse(&link(&info, None))), id);
             self.sessions.attach(self.client.clone(), info);
             self.sessions.focused = !self.wide_workspace();
+            self.open_terminal_tab();
             return;
         }
         let href = link(row, None);
@@ -788,6 +828,7 @@ impl App {
             self.sessions.selected.insert(Scope::from(&at), id);
             self.sessions.attach(self.client.clone(), row);
             self.sessions.focused = !self.wide_workspace();
+            self.open_terminal_tab();
         } else {
             self.said = Some("This agent is no longer live here.".into());
         }
@@ -847,7 +888,7 @@ impl App {
                 }
             }
             KeyCode::Char('+') => self.enter_session(None, true),
-            KeyCode::Char('-') => self.sessions.close(),
+            KeyCode::Char('-') => self.detach_active(),
             KeyCode::F(6) => self.sessions.full = !self.sessions.full,
             _ => return false,
         }
@@ -865,6 +906,7 @@ impl App {
                     self.desk.hide_rail = false;
                 }
                 self.sessions.opening = None;
+                self.sessions.open_for=None;
                 self.sessions.early_keys.clear();
                 self.sessions.focused = false;
                 return;
@@ -889,7 +931,51 @@ impl App {
 impl App {
     /// Return to a previously opened live terminal as the user moves among
     /// records. This path can only subscribe to existing output.
+    pub(super) fn detach_active(&mut self) {
+        if self.desk.enabled && let Some((id,_)) = self.sessions.active() {
+            self.detach_tab(id.to_string());
+        } else { self.sessions.close(); }
+    }
+
+    pub(super) fn restore_matching_terminal(&mut self) {
+        let at=self.session_place();
+        if let Some(row)=self.sessions.matching(&at).filter(|r|r.b("live") && !self.sessions.detached.contains(r.s("id"))).cloned() {
+            self.sessions.attach(self.client.clone(),row);
+        } else {
+            self.sessions.remember();
+        }
+    }
+
+    pub(super) fn paint_terminal(&mut self, id:Option<&str>, area:Rect, buf:&mut Buffer, active:bool) -> Option<(u16,u16)> {
+        let selected=self.sessions.pane.as_ref().map(|p|p.info.s("id"));
+        if id.is_none() || selected==id {
+            if let Some(pane)=&mut self.sessions.pane {
+                let cursor=pane.terminal.paint(area,buf,self.roles.plain_style());
+                if active && self.sessions.focused { return cursor; }
+            }
+        } else if let Some(id)=id {
+            // The other visible terminal is display-only until explicitly focused.
+            if self.sessions.secondary.as_ref().is_none_or(|p|p.info.s("id")!=id) &&
+                let Some(row)=self.sessions.rows.iter().find(|r|r.s("id")==id && r.b("live")).cloned() {
+                let offset=self.sessions.offsets.get(id).copied().unwrap_or_default();
+                self.sessions.secondary=Some(Pane{terminal:Terminal::attach(self.client.clone(),id.to_owned(),offset),info:row});
+            }
+            if let Some(p)=&mut self.sessions.secondary && p.info.s("id")==id { p.terminal.paint(area,buf,self.roles.plain_style()); }
+        }
+        None
+    }
+
     fn session_moved(&mut self) {
+        if self.desk.enabled {
+            if !self.desk.follow || self.loading.is_some() { return; }
+            self.desk.follow=false;
+            if self.sessions.focused || self.sessions.unlinked || self.sessions.watching.is_some() { return; }
+            self.restore_matching_terminal();
+            if self.desk.fallback {return;}
+            if self.sessions.pane.is_some() { self.open_terminal_tab(); }
+            else { self.desk.tabs.clear_selection(); }
+            return;
+        }
         if self.sessions.focused || self.sessions.unlinked || (!self.sessions.open && !self.desk.enabled) || self.sessions.watching.is_some() {
             return;
         }
@@ -919,7 +1005,7 @@ impl App {
     /// The HUD has its original keys and numbers. The row just above them
     /// gives the actions that concern the agent in the current context.
     pub(super) fn session_hint(&self, area: Rect, tab: &Tab) -> Option<String> {
-        if self.desk.enabled && !self.desk.terminal.is_empty() { return None; }
+        if self.desk.embedded || (self.desk.enabled && !self.desk.workspace.is_empty()) { return None; }
         if area.height <= menu::FLOOR_H
             || self.shown.is_none()
             || !self.sessions.listed
@@ -975,14 +1061,10 @@ impl App {
             // Configure and session history can change which scope owns the agent.
             self.session_moved();
         }
-        let terminal = self.desk.terminal;
-        if !terminal.is_empty() {
+        if !self.desk.workspace.is_empty() {
             let notice = self.sessions.pane.as_ref().and_then(|pane| pane.terminal.notice.clone());
-            self.workspace_sessions(buf, notice.as_deref());
-            if self.sessions.opening.is_none() && let Some(pane) = &mut self.sessions.pane {
-                let native = pane.terminal.paint(terminal, buf, self.roles.plain_style());
-                if self.sessions.focused { cursor = native; }
-            }
+            self.workspace_sessions(buf);
+            cursor = self.draw_groups(buf,notice.as_deref()).or(cursor);
         }
         if self.desk.palette.is_some() {
             self.workspace_popup(area, buf);

@@ -90,7 +90,7 @@ function levelsOf(frame: Frame | null, path: Crumb[], product: Crumb, ask: Id | 
   return levels;
 }
 
-const ROW_KIND: Record<string, string> = { OUT: "the Outcome", REL: "the Release", FEA: "the Feature", TSK: "the Task" };
+const ROW_KIND: Record<string, string> = { OUT: "the Outcome", REL: "the Release", FEA: "the Feature", TSK: "the Task", FND: "the Task" };
 
 /** The row he has open on Configure, as a level: it is selected for him while it is open. */
 function rowLevel(product: Crumb, row: OpenRow): Level {
@@ -688,7 +688,7 @@ export function Talk(props: { embedded?: boolean; requestsOnly?: boolean; frame:
               <p class="fine said spent" role="status">
                 The budget of {spent.release} is spent.{" "}
                 {halted
-                  ? props.embedded ? "Work is stopped. Open Manage Product → Work controls and choose Start to get a reply."
+                  ? props.embedded ? "Work is stopped. Open Specification and choose Start to get a reply."
                     : "Work is also stopped. Choose Start on Overview to get a reply."
                   : "The agents' work has stopped; Provost still answers you here, and what each answer costs is counted."}{" "}
                 Raise {halted ? "the budget" : "it"} on the {spent.own ? "Product's" : "Release's"} page, under{" "}

@@ -82,8 +82,8 @@ fn a_variation_uses_its_parent_branch_and_a_product_with_no_code_has_no_counts()
     }
 
     let (_, work) = lantern_with_remote(&world);
-    let a = variation(&world, None, "A plan for the week");
-    let child = try_variation(&world, Some("FEA-9"), "One line per list", Some(a)).unwrap()["thing"]["n"].as_u64().unwrap() as u32;
+    let a = variation(&world, "A plan for the week");
+    let child = variation_from(&world, "One line per list", a);
     let parent = format!("variation-{a}");
     let first = delivery(&world, LANTERN, child);
     assert_eq!(first["branch"], format!("variation-{child}"));
@@ -93,7 +93,7 @@ fn a_variation_uses_its_parent_branch_and_a_product_with_no_code_has_no_counts()
 
     git(&work, &["commit", "--quiet", "--allow-empty", "-m", "Only on the parent"]);
     git(&work, &["push", "--quiet", "origin", &format!("HEAD:refs/heads/{parent}")]);
-    world.owner("spec write", json!({ "product": LANTERN, "line": a, "name": "vision.md", "text": "A plan for the weekend.\n", "revision": 1 })).unwrap();
+    world.owner("spec write", json!({ "product": LANTERN, "line": a, "name": "spec.md", "text": "A plan for the weekend.\n", "revision": 1 })).unwrap();
     let next = delivery(&world, LANTERN, child);
     assert_eq!(next["ahead"], 0);
     assert_eq!(next["behind"], 1);

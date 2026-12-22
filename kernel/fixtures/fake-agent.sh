@@ -115,14 +115,6 @@
 #   dev_down         runs `deploy/dev.sh down <line>`; then reports: deploy
 #                    record --off true, task finish
 # Where the step fails it parks the Task with why.
-#   land             fetches, merges the variation's branch (named in the
-#                    Task's text) into its own, pushes, and reports: loop
-#                    start, loop land with the merge commit, task finish.
-#                    Where the variation's own words (the quoted lines of
-#                    the Task's text) carry "cannot be joined", or the merge
-#                    fails, it parks the Task with that reason instead
-#   unland           reverts the landing commit (named in the Task's text),
-#                    pushes, and reports: loop start, loop land, task finish
 #
 # As the study of a Product brought in (its agent package says so) it reads
 # NOTES.md, README.md and DEPLOY.md in its folder, writes three documents by
@@ -134,7 +126,7 @@
 #
 # As the run that formalizes a Product (its agent package says so) it writes a
 # throwaway loader under its run folder, runs it, loads what it wrote with
-# `provost load`, hands vision.md over by `provost spec write`, and ends.
+# `provost load`, hands spec.md over by `provost spec write`, and ends.
 # For a Product brought in the loader reads NOTES.md: one Outcome, one
 # undated Release, each numbered line a Feature under its own number with
 # its state, and the count the notes state themselves (no Task: a Feature
@@ -796,11 +788,12 @@ cat <<JSON
 {"items": [
   {"act": "make", "kind": "outcome", "id": "OUT-1", "name": "$first"},
   {"act": "make", "kind": "feature", "id": "FEA-1", "name": "$first", "text": "The first piece of work, from his words.", "outcome": "OUT-1"},
-  {"act": "spec_write", "name": "features/FEA-1.md", "text": "# $first\\n\\nThe first piece of work, from his words. fake: make\\n"}
+  {"act": "spec_write", "name": "features/FEA-1/spec.md", "text": "# $first\\n\\nThe first piece of work, from his words. fake: make\\n"}
 ], "cause": "his words"}
 JSON
 LOADER
-        vision="What it is for, in his words: $first"
+        # The owner's original specification already exists. Preserve it.
+        specification=""
         ;;
       *)
         cat > "$folder/loader.sh" <<'LOADER'
@@ -849,7 +842,7 @@ END {
 }
 ' NOTES.md
 LOADER
-        vision="What it is for, as its README has it: $(safe "$(sed -n '3p' README.md 2>/dev/null)" 160)"
+        specification="What it is for, as its README has it: $(safe "$(sed -n '3p' README.md 2>/dev/null)" 160)"
         ;;
     esac
     runs "sh $folder/loader.sh > $folder/load.json"
@@ -857,9 +850,11 @@ LOADER
     if [ "$code" != 0 ]; then
       ends "The load was refused." 0.05
     fi
-    printf '# Vision\n\n%s\n' "$vision" > "$folder/vision.md"
-    runs "provost spec write --name vision.md --file text=$folder/vision.md"
-    ends "I loaded the tree and handed the vision over." 0.11
+    if [ -n "$specification" ]; then
+      printf '# Specification\n\n%s\n' "$specification" > "$folder/spec.md"
+      runs "provost spec write --name spec.md --file text=$folder/spec.md"
+    fi
+    ends "I loaded the tree and handed the specification over." 0.11
     ;;
 esac
 
@@ -1010,43 +1005,6 @@ kernel_job() {
       runs "provost task finish --task $task --result 'its DEV is stopped'"
       did="The DEV of line $on_line is stopped."; cost=0.03
       ;;
-    land)
-      theirs=$(printf '%s\n' "$jobtext" | sed -n 's/.*merge its branch `\([A-Za-z0-9._\/-]*\)`.*/\1/p' | head -n 1)
-      branch=$(git rev-parse --abbrev-ref HEAD)
-      if printf '%s\n' "$jobtext" | grep -q 'cannot be joined'; then
-        runs "provost task park --task $task --result 'the two lines cannot be joined: both rewrote the same screen'"
-        did="The variation could not be landed."; cost=0.04; return
-      fi
-      runs "git fetch --quiet origin $theirs"
-      runs "$as_agent merge --quiet --no-ff -m 'land $theirs for $task' FETCH_HEAD"
-      if [ "$code" != 0 ]; then
-        runs "git merge --abort"
-        runs "provost task park --task $task --result 'the merge of $theirs failed: $(safe "$out" 120)'"
-        did="The merge failed."; cost=0.04; return
-      fi
-      runs "git push --quiet origin HEAD:$branch"
-      reports_loop
-      runs "provost task finish --task $task --result 'landed $theirs on $branch'"
-      did="Done: $theirs is landed on $branch."; cost=0.14
-      ;;
-    unland)
-      landed=$(printf '%s\n' "$jobtext" | sed -n 's/.*Revert the landing commit `\([0-9a-f]*\)`.*/\1/p' | head -n 1)
-      branch=$(git rev-parse --abbrev-ref HEAD)
-      if [ -z "$landed" ]; then
-        runs "provost task park --task $task --result 'the Task names no landing commit to revert'"
-        did="No landing commit was named."; cost=0.03; return
-      fi
-      runs "$as_agent revert --no-edit -m 1 $landed"
-      if [ "$code" != 0 ]; then
-        runs "git revert --abort"
-        runs "provost task park --task $task --result 'the revert of the landing failed: $(safe "$out" 120)'"
-        did="The revert failed."; cost=0.04; return
-      fi
-      runs "git push --quiet origin HEAD:$branch"
-      reports_loop
-      runs "provost task finish --task $task --result 'the landing is undone on $branch'"
-      did="Done: the landing is undone on $branch."; cost=0.1
-      ;;
     *) did="I know no job of the role $role."; cost=0.01 ;;
   esac
 }
@@ -1069,7 +1027,7 @@ case "$package" in
       [ "$code" = 0 ] || continue
       jobtext=$(provost place --thing "$task" 2>/dev/null)
       role=$(printf '%s\n' "$package" | sed -n "s/^- Ready: $task .*(kernel role \([a-z_]*\))\$/\1/p" | head -n 1)
-      [ -n "$role" ] || role=$(printf '%s\n' "$jobtext" | sed -n -E 's/^ *"role": "(land|unland|dev_up|dev_down)",?$/\1/p' | head -n 1)
+      [ -n "$role" ] || role=$(printf '%s\n' "$jobtext" | sed -n -E 's/^ *"role": "(dev_up|dev_down)",?$/\1/p' | head -n 1)
       kernel_job
       says "$did"
       worked="$worked $task"
@@ -1081,7 +1039,7 @@ case "$package" in
       page=$(provost place --thing "$feature" 2>/dev/null)
       found=0
       case "$page" in *"fake: "*) found=1 ;; esac
-      [ "$found" = 0 ] && provost spec read --name "features/$feature.md" 2>/dev/null | grep -q 'fake: ' && found=1
+      [ "$found" = 0 ] && provost spec read --name "features/$feature/spec.md" 2>/dev/null | grep -q 'fake: ' && found=1
       if [ "$found" = 0 ]; then
         for note in $(printf '%s\n' "$page" | sed -n 's/^ *"id": "\(TSK-[0-9]*\)",\{0,1\}$/\1/p' | sort -u); do
           notepage=$(provost place --thing "$note" 2>/dev/null)

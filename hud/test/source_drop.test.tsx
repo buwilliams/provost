@@ -75,7 +75,7 @@ function show(address: string, options: { workspace?: boolean; locked?: boolean;
     const sources = data.stop !== "products" && (data.stop !== "product" || route.address.includes("tab=sources"));
     render(
       <Uploads signedIn embedded={options.workspace} viewing={route.name === "uploads"} hint={!data.frame.banner?.record.read_only}>
-        <Shell frame={{ ...data.frame, sessions: options.workspace }} portfolio={portfolio.page} route={route} live out={null} into={null}>
+        <Shell data={{ ...data, frame:{ ...data.frame, sessions: options.workspace } }} frame={{ ...data.frame, sessions: options.workspace }} portfolio={portfolio.page} route={route} live out={null} into={null}>
           <div id="content">
             {route.name === "uploads" ? <uploadPage.View data={portfolio} route={route} again={() => {}} />
               : data.stop === "products" ? <products.View data={data} route={route} again={() => {}} /> : "Page content"}
@@ -153,7 +153,7 @@ describe("workspace files", () => {
     expect(app.textContent).not.toContain("Drop files anywhere");
     for (const target of ["#sessionDock", document.body]) expect(drag(target)).toBe("none");
     expect(app.querySelector(".wsFiles")).toBeNull();
-    expect(drag(".wsWest #content", ["skip.md", "use.md"])).toBe("copy");
+    expect(drag(".wsWest #wsNavigation", ["skip.md", "use.md"])).toBe("copy");
     await until("staged", () => !!app.querySelector(".wsFiles"));
     app.querySelector<HTMLButtonElement>('.wsFiles [aria-label="Remove skip.md"]')!.click();
     await until("removed", () => !app.querySelector(".wsFiles")!.textContent?.includes("skip.md"));
@@ -180,7 +180,7 @@ describe("workspace files", () => {
     await until("editor", () => !!draft());
     type(draft(), "An unfinished thought");
     expect(drag(draft())).toBe("copy");
-    await until("file staged", () => !!app.querySelector(".wsFiles"));
+    await until("file staged", () => !!app.querySelector(".srcComposer .srcChip"));
     expect(posted()).toEqual([]);
     expect(draft().value).toBe("An unfinished thought");
   });
@@ -209,7 +209,7 @@ describe("workspace files", () => {
     app.querySelector<HTMLButtonElement>(".sessionPicker")!.click();
     await until("menu", () => !!app.querySelector(".agentMenu"));
     app.querySelector<HTMLAnchorElement>('.agentMenu a[href="/?sources=add"]')!.click();
-    await until("editor visible", () => !!app.querySelector("#talk:not(.folded) .srcComposer"));
+    await until("editor visible", () => !!app.querySelector(".wsDocument .srcComposer"));
     expect(draft().value).toBe("Private notes");
     expect(posted()).toEqual([]);
   });

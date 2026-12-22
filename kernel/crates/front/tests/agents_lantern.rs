@@ -60,7 +60,7 @@ fn lanterns_fixture_loads_by_load_in_one_call() {
     assert!(regressed.is_some(), "FEA-10's fall back to building is a step of its own");
 
     // The documents are on the disk, each with its entry before the load's.
-    let (doc, text) = world.front.read(p, |store| Ok(store.record().read_spec(1, "features/FEA-8.md")?)).unwrap();
+    let (doc, text) = world.front.read(p, |store| Ok(store.record().read_spec(1, "features/FEA-8/spec.md")?)).unwrap();
     assert_eq!(doc.revision, 1);
     assert!(text.starts_with("# Notes on a shared page"));
     assert_eq!(world.front.read(p, |store| Ok(store.record().list_specs(1)?)).unwrap().len(), 6);
@@ -120,7 +120,7 @@ fn a_load_is_refused_whole_when_one_item_is_refused() {
     let at: Ms = T0 - 86_400_000;
     let items = json!([
         { "act": "make", "kind": "outcome", "id": "OUT-1", "name": "A year at a glance", "happened_ms": at },
-        { "act": "spec_write", "name": "outcomes/OUT-1.md", "text": "# A year at a glance\n", "happened_ms": at },
+        { "act": "spec_write", "name": "outcomes/OUT-1/spec.md", "text": "# A year at a glance\n", "happened_ms": at },
         { "act": "make", "kind": "feature", "id": "FEA-1", "name": "A page for each day", "outcome": "OUT-1", "happened_ms": at },
         { "act": "feature_status", "feature": "FEA-1", "from": "building", "to": "done", "happened_ms": at + 1 },
     ]);
@@ -133,7 +133,7 @@ fn a_load_is_refused_whole_when_one_item_is_refused() {
     assert_eq!(world.count(p), before, "nothing of a refused load is written");
     assert!(world.thing::<Feature>(p, kind::FEATURE, "FEA-1").is_none());
     assert!(world.front.read(p, |store| Ok(store.record().list_specs(1)?)).unwrap().is_empty());
-    assert!(!world.front.home().repo(p).join(".provost/specs/1/outcomes/OUT-1.md").exists());
+    assert!(!world.front.home().repo(p).join(".provost/specs/1/outcomes/OUT-1/spec.md").exists());
 
     for (items, code) in [
         (json!([]), Code::Invalid),
@@ -150,8 +150,8 @@ fn a_load_is_refused_whole_when_one_item_is_refused() {
     // Put right, it loads; an item with no time of its own happened when the load was called.
     let items = json!([
         { "act": "make", "kind": "outcome", "id": "OUT-1", "name": "A year at a glance", "happened_ms": at },
-        { "act": "spec_write", "name": "outcomes/OUT-1.md", "text": "# A year at a glance\n", "happened_ms": at },
-        { "act": "spec_write", "name": "vision.md", "text": "# Almanac\n", "happened_ms": at },
+        { "act": "spec_write", "name": "outcomes/OUT-1/spec.md", "text": "# A year at a glance\n", "happened_ms": at },
+        { "act": "spec_write", "name": "spec.md", "text": "# Almanac\n", "happened_ms": at },
         { "act": "make", "kind": "feature", "id": "FEA-1", "name": "A page for each day", "outcome": "OUT-1", "happened_ms": at },
         { "act": "feature_status", "feature": "FEA-1", "from": "planned", "to": "done" },
         { "act": "pause", "happened_ms": at },
@@ -168,12 +168,12 @@ fn a_load_is_refused_whole_when_one_item_is_refused() {
     let rows = rows(&world, p);
     assert_eq!((rows.pauses.len(), rows.pauses[0].to_ms, rows.costs[0].total_cents()), (1, Some(at + 60_000), 1_250));
     // A document's change is dated when it happened; an agent's load may bring in the vision as it stands.
-    let (vision, _) = world.front.read(p, |store| Ok(store.record().read_spec(1, "vision.md")?)).unwrap();
+    let (vision, _) = world.front.read(p, |store| Ok(store.record().read_spec(1, "spec.md")?)).unwrap();
     assert_eq!(vision.changed_ms, at);
 
     // A load cut short after its documents and sent again under a new key: the documents are in already, and are not written twice.
     let more = json!([
-        { "act": "spec_write", "name": "vision.md", "text": "# Almanac\n" },
+        { "act": "spec_write", "name": "spec.md", "text": "# Almanac\n" },
         { "act": "make", "kind": "feature", "name": "Phases of the moon" },
     ]);
     let before = world.count(p);

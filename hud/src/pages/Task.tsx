@@ -40,9 +40,22 @@ function View(props: PageProps<At>) {
   const product = frame.banner?.product ?? null;
   const label = frame.banner?.pace.label ?? "loop";
   const state = taskState(thing);
-  const { rail, panel } = useRecordRail(props);
+  const { rail, panel, spec } = useRecordRail(props);
   if (panel) return panel;
-  if (rail && tab === "task") {
+  if (spec) {
+    const related = page.features.length ? page.features : thing.linked ? [thing.linked] : [];
+    return <>
+      <h2>Result</h2>
+      <p>{oneLine(page, label, frame.zone)}</p>
+      {thing.result && <p>{workNote(thing.result)}</p>}
+      {related.length > 0 && <>
+        <h2>Related Features</h2>
+        <div class="detailGroup">{related.map(item =>
+          <Row key={item.id} label={item.name} value={item.id} href={item.href} />)}</div>
+      </>}
+    </>;
+  }
+  if (rail && !spec && tab === "task") {
     const linked = page.features.length ? page.features : thing.linked ? [thing.linked] : [];
     return <RecordMenu {...props} status={oneLine(page, label, frame.zone)}>
       {(thing.text || thing.result) && <div class="detailContext">

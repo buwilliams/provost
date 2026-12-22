@@ -2,7 +2,7 @@
 //! brings back and deletes.
 //!
 //! The main line is the line whose `main` is true. A variation is another
-//! line of work, made to try one Product, Outcome or Feature differently,
+//! line of work, made to try a Product differently,
 //! and kept: its own row, its own branch (`variation-<n>`), its own folder
 //! of documents (`.provost/specs/<n>/`) and its own facts from the change
 //! it was made at. Starting one deploys nothing.
@@ -14,19 +14,16 @@
 use crate::acts;
 use crate::draft::Draft;
 use crate::frame::{LineName, LineRow, Seen};
-use crate::list::CommandSpec;
 use crate::path::{Call, Caller, Front, OnLine};
 use crate::refusal::Refusal;
-use crate::runs::{close_run, find_run, kernel_act, TaskAfter};
+use crate::runs::{close_run, find_run, TaskAfter};
 use crate::words::{self, SayInput};
 use provost_model::{
-    kind, kind_of_id, Feature, FeatureStatus, Line, LineState, MadeFrom, Ms, Outcome, Product, Rows, Run, RunHow, RunKind, Say, SayFrom,
+    kind, kind_of_id, Line, LineState, MadeFrom, Ms, Product, Run, RunHow, RunKind, Say, SayFrom,
     Task, TaskState, ThingRef, MAIN_LINE,
 };
 use provost_store::{BranchMade, ProductStore, StoreError};
 use serde_json::{json, Value};
-
-static LINE_ASIDE: CommandSpec = kernel_act("line aside", "A line was set aside with the line it was made from: its runs are ended.");
 
 // ---- which line is which ----
 
@@ -40,12 +37,6 @@ pub fn main_line(lines: &[Line]) -> u32 {
 pub fn main_line_in(store: &ProductStore) -> Result<u32, Refusal> {
     let lines: Vec<Line> = store.record().copy().product_wide::<Line>(kind::LINE)?.into_iter().map(|stored| stored.value).collect();
     Ok(main_line(&lines))
-}
-
-/// A line at the Product's level: one that began as the main line, or a
-/// variation of the Product itself.
-pub fn product_level(line: &Line) -> bool {
-    line.of.as_ref().is_none_or(|of| of.kind == kind::PRODUCT)
 }
 
 /// The landing branch of a line: the Product's main branch for a line that
@@ -70,48 +61,9 @@ pub fn works_apart(run: &Run, tasks: &[Task]) -> bool {
     tasks.iter().find(|task| &task.id == id).is_none_or(|task| task.role.as_deref().is_none_or(|role| !KERNEL_ROLES.contains(&role)))
 }
 
-/// Whether a Task is this line's to work. A variation works its own thing
-/// only: a Feature's variation the Tasks that serve that Feature, an
-/// Outcome's those that serve a Feature of that Outcome; the rest of the
-/// Product is the work of the line it was made from. A line at the
-/// Product's level works everything, and so does a Task the kernel made
-/// for the line itself.
-pub fn in_scope(rows: &Rows, line: u32, task: &Task) -> bool {
-    if task.role.as_deref().is_some_and(|role| KERNEL_ROLES.contains(&role)) {
-        return true;
-    }
-    match rows.lines.iter().find(|known| known.n == line).and_then(|known| known.of.as_ref()) {
-        Some(of) if of.kind == kind::FEATURE => task.features.contains(&of.id),
-        Some(of) if of.kind == kind::OUTCOME => task.linked.as_ref() == Some(of) || task.features.iter().filter_map(|id| rows.feature(id)).any(|feature| feature.outcome.as_deref() == Some(of.id.as_str())),
-        _ => true,
-    }
-}
-
 /// The branch a variation is given.
 pub fn variation_branch(n: u32) -> String {
     format!("variation-{n}")
-}
-
-/// A variation's letter by its place among its thing's variations: A to Z,
-/// then AA, AB and on.
-pub fn letter(mut index: usize) -> String {
-    let mut letters = Vec::new();
-    loop {
-        letters.push(b'A' + (index % 26) as u8);
-        if index < 26 {
-            break;
-        }
-        index = index / 26 - 1;
-    }
-    letters.reverse();
-    String::from_utf8(letters).unwrap_or_default()
-}
-
-/// The next letter for a variation of a thing: one for each variation the
-/// thing ever had, deleted ones too, so none is given twice.
-fn next_letter(store: &ProductStore, of: &ThingRef) -> Result<String, Refusal> {
-    let ever = store.record().copy().product_wide_ever::<Line>(kind::LINE)?;
-    Ok(letter(ever.iter().filter(|line| line.value.of.as_ref() == Some(of)).count()))
 }
 
 fn word<T: serde::Serialize>(value: &T) -> String {
@@ -123,7 +75,7 @@ fn line_id(n: u32) -> String {
 }
 
 /// The variation a command names.
-fn named(call: &Call) -> Result<u32, Refusal> {
+pub(crate) fn named(call: &Call) -> Result<u32, Refusal> {
     match call.whole("variation") {
         Some(n) if (1..=i64::from(u32::MAX)).contains(&n) => Ok(n as u32),
         _ => Err(Refusal::invalid("variation", "a variation is named by its line's number, 1 or more")),
@@ -140,7 +92,10 @@ fn his_act(call: &Call, draft: &Draft, what: &str) -> Result<Option<Say>, Refusa
         Caller::Agent { .. } => {}
     }
     let turn = match &draft.by_run {
-        Some(run) => matches!(find_run(draft, run)?.kind, RunKind::Conversation | RunKind::Coordinating),
+        Some(run) => {
+            let found = find_run(draft, run)?;
+            found.line == call.line() && !found.ended() && matches!(found.kind, RunKind::Conversation | RunKind::Coordinating)
+        }
         None => false,
     };
     if !turn {
@@ -164,92 +119,89 @@ fn front_say(store: &ProductStore, id: &str, line: u32) -> Result<Option<Say>, R
     Ok(store.record().copy().thing::<Say>(kind::SAY, id, line)?.map(|stored| stored.value))
 }
 
-/// The line `n` and every kept line made from it, and from those: the ones
-/// that read it, nearest first.
-fn with_those_made_from(lines: &[Line], n: u32) -> Vec<u32> {
-    let mut found = vec![n];
-    let mut at = 0;
-    while at < found.len() {
-        let from = found[at];
-        let made_from_it: Vec<u32> = lines.iter().filter(|line| line.made_from.as_ref().is_some_and(|made| made.line == from) && !found.contains(&line.n)).map(|line| line.n).collect();
-        found.extend(made_from_it);
-        at += 1;
+/// Capture the actual implementation outside the Product lock. Keep the
+/// commit in the journal so a retry cannot pick up a later parent edit.
+fn starting_commit(front: &Front, product: &str, from: u32) -> Result<Option<String>, Refusal> {
+    let (branch, target, code, talk) = front.read(product, |store| {
+        let rows = store.record().copy().rows(from)?;
+        let line = rows.lines.iter().find(|line| line.n == from).ok_or_else(|| Refusal::not_found(format!("line {from}")))?;
+        let target = variation_branch(store.record().copy().next("line")? as u32);
+        Ok((branch_of(&rows.product, line), target, store.code(), store.code_talk()))
+    })?;
+    let (Some(branch), Some(talk)) = (branch, talk) else { return Ok(None) };
+    if talk.branch_commit(&target)?.is_some() {
+        return Err(Refusal::invalid("line", format!("The repository already has a branch named {target}. Preserve its contents before creating a Variation.")));
     }
-    found
+    talk.fetch_code(&[&branch])?;
+    let commit = code.commit_of(&provost_store::seen_branch(&branch))?;
+    if commit.is_none() && talk.heads()?.iter().any(|(name, _)| name != provost_store::git::BRANCH) {
+        return Err(Refusal::invalid("line", format!("The source branch {branch} is missing. Restore it before creating a Variation.")));
+    }
+    Ok(commit)
 }
 
-// ---- start one ----
+/// A snapshot starts paused. Enabling work and assigning the main role
+/// are separate, explicit changes. The name never doubles as a branch or path.
+const VARIATION_TAKES: [&str; 6] = ["kind", "product", "name", "words", "line", "cause"];
 
-/// The fields of `make` a variation takes; any other is refused.
-const VARIATION_TAKES: [&str; 6] = ["kind", "product", "of", "words", "line", "cause"];
-
-/// `make` with kind "variation": the line's row, his words kept at the
-/// thing on the new line, and the documents of the line it is made from
-/// copied to a folder of its own, all in one entry. Then its branch is
-/// named on the remote and its coordinating turn woken. It deploys nothing.
 pub(crate) fn make(front: &Front, call: &Call) -> Result<Value, Refusal> {
-    if let Some(field) = call.input.keys().find(|field| !VARIATION_TAKES.contains(&field.as_str())) {
-        return Err(Refusal::invalid(field, format!("a variation takes what it is of and his words, and nothing else: no \"{field}\"")));
+    // Check permission before inspecting the implementation or contacting a
+    // remote. Recheck under the Product lock when the snapshot is recorded.
+    if call.caller.is_agent() {
+        front.read(call.product()?, |store| {
+            let draft = Draft::new(store, front.days(), call.line(), call.line(), call);
+            his_act(call, &draft, "starting a Variation").map(|_| ())
+        })?;
     }
-    let by_him = matches!(call.caller, Caller::Owner | Caller::Kernel);
-    let typed = match (by_him, call.text("words")) {
-        (true, Some(typed)) => {
-            words::check_words("words", typed)?;
-            Some(typed)
+    if let Some(field) = call.input.keys().find(|field| !VARIATION_TAKES.contains(&field.as_str())) {
+        return Err(Refusal::invalid(field, format!("a Product Variation takes a name: no \"{field}\"")));
+    }
+    let letter = acts::named(call.text("name").unwrap_or_default())?;
+    let key = letter.to_lowercase();
+    if matches!(key.as_str(), "main" | "original") || letter.chars().any(char::is_control) {
+        return Err(Refusal::invalid("name", "Choose a single-line name other than main or Original."));
+    }
+    let typed = call.text("words");
+    if let Some(words) = typed {
+        if !matches!(call.caller, Caller::Owner | Caller::Kernel) {
+            return Err(Refusal::not_allowed("Only the owner supplies words. Name the owner's SAY in cause."));
         }
-        (true, None) => return Err(Refusal::invalid_because("words", "empty", "say what to try differently: a variation is started from his words")),
-        (false, Some(_)) => return Err(Refusal::not_allowed("\"words\" are his own words, typed by him on the HUD; a turn of Provost names them in its cause instead")),
-        (false, None) => None,
-    };
+        words::check_words("words", words)?;
+    }
     let from = call.line();
-    let of_named = call.text("of");
+    let product = call.product()?;
+    let commit = if front.first_answer(call)?.is_some() { None } else { starting_commit(front, product, from)? };
     let answer = front.change_on(call, OnLine::New { from }, |draft| {
         let turn_words = his_act(call, draft, "starting a variation")?;
         let lines: Vec<Line> = draft.all(kind::LINE)?;
         let base = lines.iter().find(|line| line.n == from).ok_or_else(|| Refusal::not_found(format!("line {from}")))?;
-        if base.state != LineState::Live {
-            return Err(Refusal::invalid_because("line", "not_live", format!("line {from} is set aside: bring it back first, or start the variation from a line that is live")));
-        }
-        if !product_level(base) {
-            return Err(Refusal::invalid_because("line", "not_product_line", format!("line {from} is itself a variation of one thing: a variation is made from the main line, or from a variation of the Product")));
+        if lines.iter().any(|line| line.letter.as_ref().is_some_and(|name| name.to_lowercase() == key)) {
+            return Err(Refusal::invalid_because("name", "duplicate", "This Product already has a Variation with that name."));
         }
         let product = acts::the_product(draft)?;
-        let not_here = |id: &str| Refusal::invalid("of", format!("{id} is not an Outcome or a Feature of this Product on line {from}"));
-        let (of, name) = match of_named {
-            None => (ThingRef { kind: kind::PRODUCT.to_owned(), id: product.id.clone() }, product.name.clone()),
-            Some(id) if id == product.id => (ThingRef { kind: kind::PRODUCT.to_owned(), id: product.id.clone() }, product.name.clone()),
-            Some(id) => match kind_of_id(id) {
-                Some(kind::OUTCOME) => {
-                    let outcome = draft.get::<Outcome>(kind::OUTCOME, id)?.ok_or_else(|| not_here(id))?;
-                    (ThingRef { kind: kind::OUTCOME.to_owned(), id: outcome.id }, outcome.name)
-                }
-                Some(kind::FEATURE) => {
-                    let feature = draft.get::<Feature>(kind::FEATURE, id)?.filter(|feature| feature.status != FeatureStatus::Dropped).ok_or_else(|| not_here(id))?;
-                    (ThingRef { kind: kind::FEATURE.to_owned(), id: feature.id }, feature.name)
-                }
-                _ => return Err(Refusal::invalid("of", format!("a variation is of the Product, an Outcome or a Feature; \"{id}\" is none of these"))),
-            },
-        };
-        let his_words = match (typed, &turn_words) {
-            (Some(typed), _) => typed.to_owned(),
-            (None, Some(say)) => say.text.clone(),
-            (None, None) => return Err(Refusal::invalid_because("words", "empty", "say what to try differently: a variation is started from his words")),
-        };
+        let of = ThingRef { kind: kind::PRODUCT.to_owned(), id: product.id };
+        let his_words = typed.map(str::to_owned).or_else(|| turn_words.as_ref().map(|say| say.text.clone()));
+        let record = draft.store().record();
+        for doc in record.list_specs(from)? {
+            let (_, text) = record.read_spec(doc.line, &doc.name)?;
+            if provost_store::specs::hash(&text) != doc.hash {
+                return Err(Refusal::invalid("line", format!("{} differs from the saved specification. Reconcile it before creating a Variation.", doc.name)));
+            }
+        }
         let n = draft.line;
-        let letter = next_letter(draft.store(), &of)?;
         let line = Line {
             n,
             main: false,
             of: Some(of.clone()),
-            made_from: Some(MadeFrom { line: from, change: draft.store().record().last_change() }),
+            made_from: Some(MadeFrom { line: from, change: draft.store().record().last_change(), commit }),
             letter: Some(letter.clone()),
-            words: Some(his_words.clone()),
-            state: LineState::Live,
+            words: his_words.clone(),
+            state: LineState::SetAside,
             branch: Some(variation_branch(n)),
             machine: base.machine.clone(),
             dev: None,
             made_ms: Some(draft.now_ms),
-            set_aside_ms: None,
+            set_aside_ms: Some(draft.now_ms),
             dev_choice: None,
             chosen: None,
             made_main: None,
@@ -257,24 +209,21 @@ pub(crate) fn make(front: &Front, call: &Call) -> Result<Value, Refusal> {
         };
         draft.changed(kind::LINE, &line_id(n), "state", None, Some(word(&line.state)));
         draft.put(kind::LINE, &line_id(n), &line)?;
-        // His words are the new line's first words, at the thing; a turn's are kept already, where he said them.
-        let say = match turn_words {
-            Some(say) => say.id,
-            None => {
-                let said = words::keep(draft, SayInput { text: his_words, about: Some(of.id.clone()), at: None, ask: None, pointed: None, delivery: None, thrashing: false, view_run: None, outside: false }, SayFrom::Hud)?;
-                let level = if of.kind == kind::PRODUCT { name.clone() } else { format!("{} {name}", of.id) };
-                words::reply_by_program(draft, &said.id, format!("Started variation {letter} of {level}. It is not on DEV: nothing is deployed until you put it there."))?;
-                said.id
+        let say = match (turn_words, his_words) {
+            (Some(say), _) => Some(say.id),
+            (None, Some(text)) => {
+                let said = words::keep(draft, SayInput { text, about: Some(of.id), at: None, ask: None, pointed: None, delivery: None, thrashing: false, view_run: None, outside: false }, SayFrom::Hud)?;
+                words::reply_by_program(draft, &said.id, format!("Created {letter}. Work is paused."))?;
+                Some(said.id)
             }
+            _ => None,
         };
-        // The Tasks it reads as the line it was made from left them. Work of its own thing that a run there has
-        // in hand is the variation's own to do, so here it is ready; a Task the kernel made for that line itself
-        // (a landing, a DEV) is no work of this one.
-        let rows = draft.rows()?;
+        // A running Task belongs to the source's agent. This copy can
+        // work it independently once enabled. Never clone a deployment.
         for mut task in draft.all::<Task>(kind::TASK)?.into_iter().filter(|task| matches!(task.state, TaskState::Ready | TaskState::Running)) {
             let to = match task.role.as_deref() {
                 Some(role) if KERNEL_ROLES.contains(&role) => TaskState::Dropped,
-                _ if task.state == TaskState::Running && in_scope(&rows, n, &task) => TaskState::Ready,
+                _ if task.state == TaskState::Running => TaskState::Ready,
                 _ => continue,
             };
             draft.changed(kind::TASK, &task.id, "state", Some(word(&task.state)), Some(word(&to)));
@@ -285,12 +234,8 @@ pub(crate) fn make(front: &Front, call: &Call) -> Result<Value, Refusal> {
         Ok(json!({ "kind": "variation", "id": line_id(n), "say": say }))
     })?;
     let n: u32 = answer["id"].as_str().and_then(|id| id.parse().ok()).ok_or_else(|| Refusal::internal("the new line's number is not in the answer"))?;
-    let product = call.product()?;
     if let Err(why) = front.name_branch(product, n) {
         front.say(product, format!("the branch of line {n} could not be made on the remote yet: {why}. It is tried again when Provost next starts; until then a run on the line starts its branch itself."));
-    }
-    if let Some(runner) = front.runner() {
-        runner.wake(product, n, "made");
     }
     let mut answer = answer;
     answer["thing"] = json!(front.line_row(product, n, n)?);
@@ -307,59 +252,14 @@ pub(crate) fn make(front: &Front, call: &Call) -> Result<Value, Refusal> {
 fn quiet(draft: &mut Draft, note: &str) -> Result<Vec<String>, Refusal> {
     let on = draft.line;
     let mut ended = Vec::new();
-    for run in draft.all::<Run>(kind::RUN)?.into_iter().filter(|run| run.line == on && !run.ended()) {
+    for run in draft.all::<Run>(kind::RUN)?.into_iter().filter(|run| run.line == on && run.role.as_deref() != Some(crate::runs::INTERACTIVE) && !run.ended()) {
         // A Task its run was working is ready again: the work is kept for when the line is brought back.
         ended.push(close_run(draft, run, RunHow::Halted, Some(note.to_owned()), TaskAfter::Ready)?.id);
     }
     Ok(ended)
 }
 
-/// Sets lines aside in the draft: each one's row, with when.
-pub(crate) fn rows_aside(draft: &mut Draft, lines: &[Line], aside: &[u32]) -> Result<(), Refusal> {
-    for line in lines.iter().filter(|line| aside.contains(&line.n) && line.state == LineState::Live) {
-        let mut line = line.clone();
-        draft.changed(kind::LINE, &line_id(line.n), "state", Some(word(&line.state)), Some(word(&LineState::SetAside)));
-        line.state = LineState::SetAside;
-        line.set_aside_ms = Some(draft.now_ms);
-        draft.put(kind::LINE, &line_id(line.n), &line)?;
-    }
-    Ok(())
-}
-
-/// What follows lines set aside, once their rows say so: on each line made
-/// from the one named, its runs are ended in the facts (an entry of the
-/// kernel's on that line), and its DEV, if it has
-/// one, comes off; then every ended run's token is struck and the runner is
-/// told to end its process. The runner then pushes each line's working
-/// copy and removes it (`changed`), once the run that stops its DEV has
-/// ended. Answers the lines whose DEV came off.
-pub(crate) fn after_aside(front: &Front, product: &str, change: u64, others: &[u32], mut ended: Vec<String>) -> Result<Vec<u32>, Refusal> {
-    let mut came_off = Vec::new();
-    for line in others {
-        let answer = front.kernel_change(product, *line, &LINE_ASIDE, format!("kernel:aside:{line}:{change}"), |draft| {
-            let ended = quiet(draft, "its line was set aside with the line it was made from")?;
-            let came_off = crate::devs::take_off(draft)?.was_on;
-            Ok(json!({ "ended": ended, "came_off": came_off }))
-        })?;
-        ended.extend(answer["ended"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned));
-        if answer["came_off"] == true {
-            came_off.push(*line);
-        }
-    }
-    front.after_end(product, &ended);
-    if let Some(runner) = front.runner() {
-        for run in &ended {
-            runner.end(product, run, RunHow::Halted);
-        }
-    }
-    // The runs that take the DEVs off are started now, with every other run of those lines ended.
-    front.start_stops(product);
-    Ok(came_off)
-}
-
-/// `drop` with `variation`: the line is set aside without choosing, and
-/// every live line made from it with it. Its branch, rows, documents,
-/// history and costs stay.
+/// Pause exactly this Variation. Its descendants are independent.
 pub(crate) fn set_aside(front: &Front, call: &Call) -> Result<Value, Refusal> {
     let n = named(call)?;
     if call.input.contains_key("thing") {
@@ -369,38 +269,34 @@ pub(crate) fn set_aside(front: &Front, call: &Call) -> Result<Value, Refusal> {
         his_act(call, draft, "setting a variation aside")?;
         let lines: Vec<Line> = draft.all(kind::LINE)?;
         let line = lines.iter().find(|line| line.n == n).ok_or_else(|| Refusal::not_found(format!("line {n}")))?;
-        if line.main {
-            return Err(Refusal::invalid_because("variation", "main_line", "the main line is not set aside; choose another line to be the main line, and this one is set aside with that"));
-        }
         if line.state != LineState::Live {
-            return Err(Refusal::invalid_because("variation", "not_live", format!("line {n} is {} already", if line.state == LineState::Landed { "landed" } else { "set aside" })));
+            return Err(Refusal::invalid_because("variation", "not_live", format!("line {n} is paused already")));
         }
-        // A choice of his that agents are landing, or undoing, is taken back first: its Task stands on another line.
-        if line.chosen.is_some() {
-            return Err(Refusal::invalid_because("variation", "chosen", format!("line {n} is chosen: undo the choice first, and then set it aside")));
-        }
-        let aside: Vec<u32> = with_those_made_from(&lines, n).into_iter().filter(|other| lines.iter().any(|line| line.n == *other && line.state == LineState::Live)).collect();
-        rows_aside(draft, &lines, &aside)?;
+        let mut line = line.clone();
+        draft.changed(kind::LINE, &line_id(n), "state", Some(word(&line.state)), Some(word(&LineState::SetAside)));
+        line.state = LineState::SetAside;
+        line.set_aside_ms = Some(draft.now_ms);
+        draft.put(kind::LINE, &line_id(n), &line)?;
         let ended = quiet(draft, "its line was set aside")?;
         // Its DEV comes off first: the stop is the one piece of work the line still does.
         let came_off = crate::devs::take_off(draft)?.was_on;
-        let others: Vec<u32> = aside.into_iter().filter(|other| *other != n).collect();
-        Ok(json!({ "variation": n, "others": others, "ended": ended, "came_off": came_off }))
+        Ok(json!({ "variation": n, "ended": ended, "came_off": came_off }))
     })?;
     let product = call.product()?;
-    let numbers = |field: &str| -> Vec<u32> { first[field].as_array().into_iter().flatten().filter_map(Value::as_u64).map(|n| n as u32).collect() };
     let ended: Vec<String> = first["ended"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
-    let others = numbers("others");
-    let change = first["change"].as_u64().unwrap_or_default();
-    let mut came_off = after_aside(front, product, change, &others, ended)?;
-    if first["came_off"] == true {
-        came_off.insert(0, n);
+    front.after_end(product, &ended);
+    if let Some(runner) = front.runner() {
+        for run in &ended {
+            runner.end(product, run, RunHow::Halted);
+        }
     }
+    front.start_stops(product);
+    let came_off = if first["came_off"] == true { vec![n] } else { vec![] };
     let view = call.line();
     Ok(json!({
-        "change": change,
+        "change": first["change"],
         "line": front.line_row(product, view, n)?,
-        "set_aside": front.line_names(product, view, &others)?,
+        "set_aside": [],
         "came_off_dev": front.line_names(product, view, &came_off)?,
     }))
 }
@@ -421,16 +317,7 @@ pub(crate) fn bring_back(front: &Front, call: &Call) -> Result<Value, Refusal> {
         let lines: Vec<Line> = draft.all(kind::LINE)?;
         let mut line = lines.iter().find(|line| line.n == n).cloned().ok_or_else(|| Refusal::not_found(format!("line {n}")))?;
         if line.state != LineState::SetAside {
-            let why = match line.state {
-                LineState::Live => "live already",
-                _ => "landed: what it tried is on the line it was made from",
-            };
-            return Err(Refusal::invalid_because("variation", "not_set_aside", format!("line {n} is {why}")));
-        }
-        if let Some(from) = &line.made_from
-            && !lines.iter().any(|base| base.n == from.line && base.state == LineState::Live)
-        {
-            return Err(Refusal::invalid_because("variation", "base_set_aside", format!("line {n} was made from line {}, which is set aside: bring that one back first", from.line)));
+            return Err(Refusal::invalid_because("variation", "not_set_aside", format!("line {n} is live already")));
         }
         draft.changed(kind::LINE, &line_id(n), "state", Some(word(&line.state)), Some(word(&LineState::Live)));
         line.state = LineState::Live;
@@ -472,6 +359,9 @@ pub(crate) fn delete(front: &Front, call: &Call) -> Result<Value, Refusal> {
     let answer = front.change_on(call, OnLine::Known(n), |draft| {
         let lines: Vec<Line> = draft.all(kind::LINE)?;
         let line = may_delete(&lines, n, call.text("name"))?;
+        if draft.all::<Run>(kind::RUN)?.iter().any(|run| run.line == n && !run.ended()) {
+            return Err(Refusal::invalid_because("variation", "running", "Wait for active Runs to finish before deleting this Variation."));
+        }
         draft.changed(kind::LINE, &line_id(n), "deleted", None, Some("true".to_owned()));
         draft.remove(kind::LINE, &line_id(n), line)?;
         draft.remove_docs();
@@ -556,31 +446,19 @@ impl Front {
         })
     }
 
-    /// The wake a line is owed that only the runner's memory held: found
-    /// again from the rows at a start. `turn_started_ms`: when the line's
-    /// newest coordinating turn was started, if one ever was; what came
-    /// before that was in its agent package. Answers the cause to wake it with: a
-    /// variation made and never woken; a Task the kernel made at his word
-    /// (a DEV he asked for, a landing, its undoing) still ready; a line
-    /// made live again; the main line he made so by choosing it; a Product
-    /// just put into Provost's format.
+    /// Restore work owed to an enabled Variation after a restart.
     pub fn wake_owed(&self, product: &str, line: u32, turn_started_ms: Option<Ms>) -> Result<Option<&'static str>, Refusal> {
         self.read(product, |store| {
             let copy = store.record().copy();
             let rows = copy.rows(line)?;
             let Some(known) = rows.lines.iter().find(|known| known.n == line) else { return Ok(None) };
             let news = |at_ms: Ms| turn_started_ms.is_none_or(|started| at_ms >= started);
-            if turn_started_ms.is_none() && known.of.is_some() && !known.main && known.made_ms.is_some() {
-                return Ok(Some("made"));
+            if known.state != LineState::Live {
+                return Ok(None);
             }
             let role_owed = |role: &str| rows.tasks.iter().any(|task| task.line == line && task.state == TaskState::Ready && task.role.as_deref() == Some(role) && news(task.made_ms));
-            for (role, cause) in [(crate::devs::DEV_UP, "his_dev"), (crate::choose::LAND, "chosen"), (crate::choose::UNLAND, "chosen_back")] {
-                if role_owed(role) {
-                    return Ok(Some(cause));
-                }
-            }
-            if known.made_main.as_ref().is_some_and(|made| news(made.at_ms)) {
-                return Ok(Some("chosen"));
+            if role_owed(crate::devs::DEV_UP) {
+                return Ok(Some("his_dev"));
             }
             if known.back_ms.is_some_and(news) {
                 return Ok(Some("brought_back"));
@@ -599,8 +477,7 @@ impl Front {
         })
     }
 
-    /// Names a variation's branch on the remote, at the newest commit of
-    /// the line it was made from: a name for a commit that is there, never
+    /// Names a Variation’s branch on the remote at its starting revision: a name for a commit that is there, never
     /// a commit. A branch that is there already is left where it is. The
     /// remote is spoken with while the Product is not held.
     pub fn name_branch(&self, product: &str, n: u32) -> Result<BranchMade, String> {
@@ -609,20 +486,21 @@ impl Front {
                 let rows = store.record().copy().rows(n)?;
                 let line = rows.lines.iter().find(|line| line.n == n).ok_or_else(|| Refusal::not_found(format!("line {n}")))?;
                 let from = line.made_from.as_ref().and_then(|from| rows.lines.iter().find(|base| base.n == from.line));
-                Ok((line.branch.clone(), from.and_then(|base| branch_of(&rows.product, base)), store.code_talk()))
+                let pinned = line.made_from.as_ref().and_then(|from| from.commit.clone());
+                Ok((line.branch.clone(), from.and_then(|base| branch_of(&rows.product, base)), store.code_talk(), pinned))
             })
             .map_err(|refusal| refusal.to_string())?;
-        let (Some(branch), Some(from), Some(talk)) = found else {
+        let (Some(branch), Some(from), Some(talk), pinned) = found else {
             return Err("the Product has no remote, or the line is not a variation with a branch".to_owned());
         };
-        match talk.make_branch(&from, &branch) {
+        match talk.make_branch_at(&from, &branch, pinned.as_deref()) {
             Ok(BranchMade::NoBase) => Err(format!("the remote has no branch `{from}` to start it from")),
             Ok(made) => Ok(made),
             Err(error) => Err(error.to_string()),
         }
     }
 
-    /// At a start: every live variation whose branch is missing on the
+    /// At a start: every variation whose branch is missing on the
     /// remote (a crash, or a remote that was not reached when it was made)
     /// has it made again. Answers what could not be done, in words.
     pub fn name_missing_branches(&self) -> Vec<String> {
@@ -631,7 +509,7 @@ impl Front {
             let live = self.read(&product, |store| {
                 let lines = store.record().copy().product_wide::<Line>(kind::LINE)?;
                 let has_remote = store.code_talk().is_some();
-                Ok(lines.into_iter().map(|stored| stored.value).filter(|line| has_remote && line.of.is_some() && line.state == LineState::Live).map(|line| line.n).collect::<Vec<_>>())
+                Ok(lines.into_iter().map(|stored| stored.value).filter(|line| has_remote && line.of.is_some()).map(|line| line.n).collect::<Vec<_>>())
             });
             match live {
                 Ok(lines) => {

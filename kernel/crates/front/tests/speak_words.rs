@@ -477,7 +477,7 @@ fn what_is_his_is_changed_by_a_turn_of_provost_naming_words_that_are_there_and_n
     let said = id_of(&world.owner("say", json!({ "product": LANTERN, "text": "Make it due 2026-03-20.", "about": "REL-2" })).unwrap());
     let due = |cause: &str| json!({ "thing": "REL-2", "due": "2026-03-20", "cause": cause });
     let cap = |cause: &str| json!({ "thing": "REL-2", "cap_cents": 99_999_999, "cause": cause });
-    let vision = |cause: &str| json!({ "name": "vision.md", "text": "Ours now.\n", "revision": world.json(LANTERN, kind::DOC, "vision.md")["revision"], "cause": cause });
+    let vision = |cause: &str| json!({ "name": "spec.md", "text": "Ours now.\n", "revision": world.json(LANTERN, kind::DOC, "spec.md")["revision"], "cause": cause });
     let count = world.count(LANTERN);
 
     // A token with no run, and a worker's run, never may: not with his words named either.

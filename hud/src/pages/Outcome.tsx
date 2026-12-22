@@ -97,11 +97,11 @@ function View(props: PageProps<At>) {
   const work = product ? { product: product.id, line: lineOf(props.route), locked, again: props.again } : undefined;
   const show = { release: true, work };
   const add = useNew({ line: lineOf(props.route), product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { outcome: page.thing.id }, locked, again: props.again });
-  const { rail, view, panel, root } = useRecordRail(props);
+  const { rail, view, panel, root, spec } = useRecordRail(props);
   if (panel) return panel;
   const thing = page.thing;
   const status = thing.achieved ? "Achieved" : thing.test === "passed" ? "Features incomplete" : thing.test === "failed" ? "Missed" : "Unverified";
-  if (rail && tab === "outcome" && !view) {
+  if (rail && !spec && tab === "outcome" && !view) {
     return <RecordMenu {...props} status={status}>
       <div class="detailGroup">
         <Row label="Intent and evidence" icon="target" href={railHref(root, "evidence")} />
@@ -192,7 +192,7 @@ function View(props: PageProps<At>) {
           )}
         </>
       )}
-      {tab === "features" && (
+      {(spec || tab === "features") && (
         <Section
           page="outcome"
           name="features"

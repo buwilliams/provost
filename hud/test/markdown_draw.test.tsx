@@ -303,7 +303,7 @@ describe("what the checks of item 246 found", () => {
 
     // In the HUD the line holds the press that draws the whole of it.
     kernelOf({ "GET /api/spec/read": (call) => ({ doc: { name: call.query.get("name")!, revision: 1, bytes: text.length, changed_ms: T0 }, text }) });
-    render(<Doc product="lantern" doc={{ name: "vision.md", revision: 1, bytes: text.length, changed_ms: T0 }} line={null} zone="UTC" />, root);
+    render(<Doc product="lantern" doc={{ name: "spec.md", revision: 1, bytes: text.length, changed_ms: T0 }} line={null} zone="UTC" />, root);
     await until("the document", () => root.querySelector(".docblock .doc.md .md-more") !== null);
     expect(root.querySelectorAll(".doc.md > p:not(.md-more)").length).toBe(first);
     const press = root.querySelector<HTMLButtonElement>(".md-more button")!;
@@ -350,7 +350,7 @@ describe("where the HUD shows a document", () => {
   const reads = () => kernelOf({ "GET /api/spec/read": (call) => ({ doc: ref(call.query.get("name")!), text: SOURCE }) });
 
   it("a name ending .md is Markdown, whatever its case; any other is not", () => {
-    expect(["vision.md", "way/working.md", "NOTES.MD", "a.markdown", "features/FEA-8.md"].map(isMarkdown)).toEqual([true, true, true, true, true]);
+    expect(["spec.md", "way/working.md", "NOTES.MD", "a.markdown", "features/FEA-8/spec.md"].map(isMarkdown)).toEqual([true, true, true, true, true]);
     expect(["notes.txt", "md", "a.md.txt", "amd", "data.json", ""].map(isMarkdown)).toEqual([false, false, false, false, false, false]);
   });
 

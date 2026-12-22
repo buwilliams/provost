@@ -239,7 +239,7 @@ fn mixed_size_readings_keep_the_original_words_and_agent_authorship() {
     assert_eq!(plan["ids"], ids);
     assert_eq!(plan["links"][0]["quote"], PASSAGE);
     assert!(plan["links"].as_array().unwrap().iter().all(|link| link["source"] == ids[0]));
-    let vision = w.owner("spec read", json!({"product":"rail","name":"vision.md"})).unwrap();
+    let vision = w.owner("spec read", json!({"product":"rail","name":"spec.md"})).unwrap();
     assert_eq!(vision["author"], "agent");
     assert!(vision["text"].as_str().unwrap().contains("## Open questions\n\n- Which route?"));
 
@@ -252,13 +252,13 @@ fn mixed_size_readings_keep_the_original_words_and_agent_authorship() {
     let package = || w.front.feature_package("rail", 1, "FEA-1", &pass, None).unwrap();
     assert!(package().contains("this Feature's document, written by an agent"));
     let generated = w.count("rail");
-    let fork = w.owner("make", json!({"product":"rail","kind":"variation","words":"Reconsider the approach."})).unwrap();
-    w.owner("spec write", json!({"product":"rail","name":"features/FEA-1.md","revision":1,"text":PASSAGE})).unwrap();
+    let fork = w.owner("make", json!({"product":"rail","kind":"variation","name":"Route map","words":"Reconsider the approach."})).unwrap();
+    w.owner("spec write", json!({"product":"rail","name":"features/FEA-1/spec.md","revision":1,"text":PASSAGE})).unwrap();
     assert!(package().contains("this Feature's document, written by him"));
-    let copy = w.by(&agent, "spec read", json!({"line":fork["thing"]["n"],"name":"features/FEA-1.md"})).unwrap();
+    let copy = w.by(&agent, "spec read", json!({"line":fork["thing"]["n"],"name":"features/FEA-1/spec.md"})).unwrap();
     assert_eq!(copy["author"], "agent");
     assert_ne!(copy["text"], PASSAGE);
-    let earlier = w.by(&agent, "spec read", json!({"name":"features/FEA-1.md","at":generated})).unwrap();
+    let earlier = w.by(&agent, "spec read", json!({"name":"features/FEA-1/spec.md","at":generated})).unwrap();
     assert_eq!(earlier["author"], "agent");
     assert_eq!(earlier["text"], copy["text"]);
 }
@@ -311,9 +311,9 @@ fn organizing_creates_a_paused_tree_with_the_default_and_preserves_existing_work
             assert_eq!(rows.pauses.len(), 1);
             assert_eq!(rows.product.main_branch, "provost-work");
             assert_eq!(rows.product.text.as_deref(), Some("A train companion."));
-            assert!(s.record().read_spec(1, "releases/REL-1.md")?.1.contains("Next stop"));
-            assert!(s.record().read_spec(1, "features/FEA-1.md")?.1.contains("departure"));
-            assert!(s.record().read_spec(1, "vision.md")?.1.contains("companion"));
+            assert!(s.record().read_spec(1, "releases/REL-1/spec.md")?.1.contains("Next stop"));
+            assert!(s.record().read_spec(1, "features/FEA-1/spec.md")?.1.contains("departure"));
+            assert!(s.record().read_spec(1, "spec.md")?.1.contains("companion"));
             for i in 1..=s.record().copy().last_change()? {
                 assert!(!json!(s.record().copy().entry(i)?).to_string().contains("Private first line"));
             }
@@ -351,7 +351,7 @@ fn source_features_keep_their_own_releases_and_the_outcome_they_serve() {
     let id = note(&w);
     w.front.set_runner(Arc::new(Planner));
     w.owner("source", json!({"action":"organize","ids":[id],"text":"phases"})).unwrap();
-    let vision = w.owner("spec read", json!({"product":"rail","name":"vision.md"})).unwrap();
+    let vision = w.owner("spec read", json!({"product":"rail","name":"spec.md"})).unwrap();
     assert!(vision["text"].as_str().unwrap().contains("Riders need to know when to get off."));
     assert_eq!(w.json("rail", kind::RELEASE, "REL-1")["name"], "Station display");
     assert_eq!(w.json("rail", kind::RELEASE, "REL-2")["name"], "Announcements");
@@ -450,7 +450,8 @@ fn applied_reference_files_stay_in_the_product_without_becoming_citations() {
     assert_eq!(w.owner("sources", json!({"product":other})).unwrap()["sources"], json!([]));
     let view = json!({"id":background});
     assert_eq!(w.by(&w.agent(&other), "sources", view.clone()).unwrap_err().code, Code::NotAllowed);
-    let made = w.owner("make", json!({"product":"rail","kind":"variation","words":"Try a route map."})).unwrap();
+    let made = w.owner("make", json!({"product":"rail","kind":"variation","name":"Route map","words":"Try a route map."})).unwrap();
+    w.owner("change", json!({"product":"rail","variation":made["thing"]["n"],"state":"live"})).unwrap();
     let token =
         w.owner("token", json!({"act":"make","product":"rail","name":"map","line":made["thing"]["n"]})).unwrap();
     let variation = w.front.caller(None, token["secret"].as_str()).unwrap();
@@ -963,6 +964,7 @@ fn the_owner_can_complete_a_paused_chat_product_from_an_older_split_batch_withou
     w.owner("make", json!({"kind":"product","name":"Transit","words":"Bring the groups together.","paused":true}))
         .unwrap();
     let run = w.by(&Caller::Kernel, "run start", json!({"product":"transit","kind":"formalize"})).unwrap();
+    let before = w.count("transit");
     let complete = w.owner("source", input.clone()).unwrap();
     assert_eq!(complete["plan"]["created_product"], true);
     assert_eq!(complete["plan"]["guidance"], input["text"]);
@@ -980,15 +982,12 @@ fn the_owner_can_complete_a_paused_chat_product_from_an_older_split_batch_withou
         assert_eq!(feature["release"], "REL-1");
     }
     assert_eq!(
-        w.owner("spec read", json!({"product":"transit","name":"spec.md"})).unwrap()["text"],
+        w.owner("spec read", json!({"product":"transit","name":"spec.md","at":before})).unwrap()["text"],
         "Bring the groups together."
     );
-    assert!(
-        w.owner("spec read", json!({"product":"transit","name":"vision.md"})).unwrap()["text"]
-            .as_str()
-            .unwrap()
-            .contains("Help riders")
-    );
+    let current = w.owner("spec read", json!({"product":"transit","name":"spec.md"})).unwrap();
+    let text = current["text"].as_str().unwrap();
+    assert!(text.starts_with("Bring the groups together.") && text.contains("Help riders"));
     let job = &w.owner("sources", json!({"jobs":true})).unwrap()["jobs"][0];
     assert_eq!(job["state"], "complete");
     assert_eq!(job["plans"].as_array().unwrap().len(), 1);

@@ -650,7 +650,7 @@ describe("linked Sources", () => {
   });
 
   it("lists originals, working documents and proposals together with one set of filters and sorting", async () => {
-    const doc = { name: "features/FEA-8.md", revision: 3, bytes: 52, changed_ms: T0 + 1 };
+    const doc = { name: "features/FEA-8/spec.md", revision: 3, bytes: 52, changed_ms: T0 + 1 };
     const calls = kernelOf({
       "GET /api/spec/read": () => ({ docs: [doc] }),
       "GET /api/sources": () => library([{ ...plan, created_ms: T0 + 2 }]),
@@ -703,7 +703,7 @@ describe("linked Sources", () => {
   });
 
   it("opens a working spec inside Sources with its own revision and variation", async () => {
-    const doc = { name: "features/FEA-8.md", revision: 5, bytes: 40, changed_ms: T0 };
+    const doc = { name: "features/FEA-8/spec.md", revision: 5, bytes: 40, changed_ms: T0 };
     const calls = kernelOf({
       "GET /api/sources": () => library([plan]),
       "GET /api/spec/read": ({ query }) => query.get("name")
@@ -716,7 +716,7 @@ describe("linked Sources", () => {
     expect(root.querySelector<HTMLSelectElement>('select[aria-label="Filter by Category"]')?.value).toBe("Documents and specs");
     root.querySelector<HTMLAnchorElement>(".sourceTable a")!.click();
     await until("read", () => text().includes("People can find a book"));
-    expect(current().address).toBe("/p/lantern?v=2&tab=sources&sources=docs&doc=features%2FFEA-8.md");
+    expect(current().address).toBe("/p/lantern?v=2&tab=sources&sources=docs&doc=features%2FFEA-8%2Fspec.md");
     expect(calls.every(c => c.query.get("line") === "2" && c.query.get("product") === "lantern")).toBe(true);
     expect(root.querySelector(".docedit")).not.toBeNull();
     expect(root.querySelector<HTMLAnchorElement>('a[href*="sources=here"]')?.href).not.toContain("doc=");

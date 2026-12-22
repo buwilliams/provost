@@ -33,7 +33,7 @@ fn pebble_cut_two_ways(world: &World) -> String {
     assert_eq!(make(json!({ "kind": "release", "name": "Second throw" })), "REL-2");
     assert_eq!(make(json!({ "kind": "feature", "name": "Sink a stone", "outcome": "OUT-2", "release": "REL-1" })), "FEA-3");
     assert_eq!(make(json!({ "kind": "feature", "name": "Throw it far", "outcome": "OUT-1", "release": "REL-2" })), "FEA-4");
-    let land = landing(world, PEBBLE, "FEA-4");
+    let deploy = dev_job(world, PEBBLE, "FEA-4");
 
     for feature in ["FEA-1", "FEA-3"] {
         let run = session(world, PEBBLE);
@@ -43,8 +43,8 @@ fn pebble_cut_two_ways(world: &World) -> String {
         world.by(&turn, "turn end", json!({ "state": "waiting" })).unwrap();
         world.front.run_ended(PEBBLE, &run, RunHow::Finished, Some(3), None).unwrap();
     }
-    assert_eq!(job(world, &agent, &land), "RUN-3");
-    land
+    assert_eq!(job(world, &agent, &deploy), "RUN-3");
+    deploy
 }
 
 fn of(world: &World, thing: &str) -> Vec<String> {
@@ -54,14 +54,14 @@ fn of(world: &World, thing: &str) -> Vec<String> {
 #[test]
 fn an_outcome_and_a_release_give_the_runs_of_their_features_and_their_tasks() {
     let (world, _stub) = world_with_stub();
-    let land = pebble_cut_two_ways(&world);
+    let deploy = pebble_cut_two_ways(&world);
 
     // As before: a Feature's own, and a Task's own.
     assert_eq!(of(&world, "FEA-1"), ["RUN-1"]);
     assert_eq!(of(&world, "FEA-2"), [] as [&str; 0]);
     assert_eq!(of(&world, "FEA-3"), ["RUN-2"]);
     assert_eq!(of(&world, "FEA-4"), ["RUN-3"], "the job on a Task recorded on the Feature");
-    assert_eq!(of(&world, &land), ["RUN-3"]);
+    assert_eq!(of(&world, &deploy), ["RUN-3"]);
 
     // The two new arms, each cutting the same runs its own way, newest first.
     assert_eq!(of(&world, "OUT-1"), ["RUN-3", "RUN-1"]);

@@ -158,23 +158,30 @@ impl Products {
                 let velocity = crate::words::format::rail_velocity(banner.at("velocity")).unwrap_or_else(|| "—".into());
                 let pace = banner.at("pace").at("last").number("minutes").map(crate::words::format::minutes).unwrap_or_else(|| "—".into());
                 Row::Item(Item::new(format!("{} ›", product.s("name")))
-                    .note(format!("V {velocity}   P {pace}"))
+                    .under(format!("Velocity {velocity}   Pace {pace}"))
                     .press(Press::go("", product.s("href")).key(format!("product:{}", product.s("id")))))
             }).collect()
         } else if sub == "provost" {
             vec![
-                Row::Item(Item::new("Products").sub("summaries")),
+                Row::Item(Item::new("Products").act("frame:view:summaries")),
+                Row::Item(Item::new("Needs you").act("frame:view:needs")),
                 Row::Item(Item::new("New Product").sub("new-product")),
                 Row::Item(Item::new("Bring in a Product").act("form:in")),
                 Row::Item(Item::new("Uploads").go("/uploads")),
                 Row::Item(Item::new("Agent Runs").go("/agent-runs")),
+                Row::Item(Item::new("Agent profiles").go("/agents")),
+                Row::Item(Item::new("Machines").go("/machines")),
+                Row::Item(Item::new("Tokens").go("/tokens")),
+                Row::Item(Item::new("Shutdown").go("/emergency-stop")),
+                Row::Item(Item::new("GitHub").sub("github")),
             ]
         } else {
             Self::summaries(cx)
         };
         rows.extend(shut.iter().map(|product| Row::Item(Item::bits(vec![t(product.s("name")), loud(" · ! not found")]).press(Press::sub("", format!("shut:{}", product.s("id")))))));
 
-        let name = if sub == "provost" { "Provost menu" } else { words::name_of(crate::place::RouteName::Products) };
+        if sub == "provost" && cx.way.by_password { rows.push(Row::Item(Item::new(words::SIGN_OUT).sub("signout"))); }
+        let name = if sub == "provost" { "Provost settings" } else { words::name_of(crate::place::RouteName::Products) };
         let mut screen = super::sources::shortcut(Screen::list(name, rows), cx);
         if cx.live {
             screen.says.push(leaving_line(products, page.i("running")));
@@ -207,8 +214,9 @@ impl Products {
         }
         let needs_note = if open == 0 { String::new() } else { need_words(open, holding) };
         screen.pinned = if sub == "workspace" {
-            let menu = Item::new("Provost ›").note(needs_note).sub("provost");
-            (Some(menu), Some(Item::new("+ New Product").sub("new-product")))
+            (None, Some(Item::new("Start agent session").act("frame:view:start")))
+        } else if sub == "provost" {
+            (None,None)
         } else {
             let needs = Item::new(format!("Needs you ({open})")).note(needs_note);
             let menu = Item::new("More").sub("more");
@@ -309,6 +317,7 @@ impl Page for Products {
             "summaries" => Some(Screen::list("Products", Self::summaries(cx))),
             "needs" => Some(super::needs::list(cx, sub)),
             "more" => Some(self.more(cx)),
+            "github" => Some(Screen::menu("GitHub",vec![]).say_bits(vec![link("https://github.com/buwilliams/provost".to_string())])),
             "make" => self.form.as_ref().map(MakeBox::screen),
             "make:profiles" => self.form.as_ref().map(MakeBox::picker),
             "signout" => Some(Screen::confirm(words::SIGN_OUT, "Sign out of Provost in this terminal: the password is asked for again at the next start.", Press::go(words::SIGN_OUT, "/signout"))),

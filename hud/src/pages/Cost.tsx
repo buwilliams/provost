@@ -128,7 +128,7 @@ export function askOf(address: string): string | null {
   return queryAt < 0 ? null : new URLSearchParams(address.slice(queryAt + 1).split("#")[0]).get("ask");
 }
 
-function Give(props: { product: string; zone: string; again: () => void; ask?: { id: string; list: string } | null }) {
+function Give(props: { product: string; zone: string; again: () => void; ask?: { id: string; list: string; line?: number } | null }) {
   const rail = useContext(InDetailsRail);
   const blank = (key: number, kind: FigurePart["kind"]): Line => ({ key, label: "", kind, amount: "" });
   const [lines, setLines] = useState<Line[]>([blank(0, "model"), blank(1, "hosting")]);
@@ -156,7 +156,7 @@ function Give(props: { product: string; zone: string; again: () => void; ask?: {
     setRefused(null);
     try {
       const ask = props.ask ?? null;
-      const answer = await change<Given>("give", ask !== null ? { ...asked.body, ask: ask.id } : asked.body);
+      const answer = await change<Given>("give", ask !== null ? { ...asked.body, ask: ask.id, line: ask.line } : asked.body);
       // Given for an ask, the figure settles it, and he is back at the list.
       if (ask !== null) return go(ask.list);
       setGiven(answer);
@@ -320,6 +320,13 @@ function Summary({ data, cost }: { data: CostPage; cost: string }) {
             )}
           </dl>
         </Section>
+        {!!data.by_variation?.length && <Section page={PAGE} name="variations" title="Direct costs by Variation">
+          <p class="fine">Estimates since the latest bill. Shared machines and Product-wide charges appear only in the total.</p>
+          <dl>{data.by_variation.map(row => <>
+            <dt>{row.main ? "main" : row.letter || "Original"}{row.deleted && " (deleted)"}</dt>
+            <dd>Model use {money(row.estimated_cents)} · DEV {money(row.hosting_cents)}</dd>
+          </>)}</dl>
+        </Section>}
         {limits && (
           <Section page={PAGE} name="limits" title="Run limits">
             <dl>
@@ -431,7 +438,7 @@ function View(props: PageProps<CostPage>) {
               This Product's record can only be read now, so no figure can be given here.
             </p>
           ) : (
-            <Give product={product.id} zone={frame.zone} again={props.again} ask={answers !== null ? { id: answers, list: productTab(base, "needs") } : null} />
+            <Give product={product.id} zone={frame.zone} again={props.again} ask={answers !== null ? { id: answers, list: productTab(base, "needs"), line: props.route.line ?? undefined } : null} />
           )}
         </Section>
       )}

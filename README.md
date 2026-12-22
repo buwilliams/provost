@@ -28,7 +28,7 @@ Provost keeps track of the work while you're away.
 - **Provost** keeps your words, Sources, decisions and evidence together so each agent can pick up where the last one left off.
 - **Agents** [judge what’s relevant to your goal](design-process.md#where-judgment-belongs), decide how to achieve it, divide the work, build and test.
 
-Open **Tasks** to see the next step, who owns it and the work it relates to. **Needs you** shows your part. **Activity** shows what changed and why.
+Open a Feature’s **Specification** to see its Tasks and who owns them. **Needs You** shows your part across Products. **Activity** shows what changed and why.
 
 When a Feature stalls, the coordinating agent investigates and changes approach. Open the [Feature](RUNBOOK.md#when-work-keeps-repeating) to see what worked, what remains and what the agent plans to try next.
 
@@ -42,13 +42,11 @@ Both Features passed their individual checks. Did you get what you wanted? **Sha
 
 ![An example in the browser HUD showing two completed Features and a missed 60-second sharing goal](docs/readme/sharing.png)
 
-In the [browser and terminal workspaces](docs/hud/README.md#using-the-hud), choose a Product in the left rail to open its menu, or choose **Provost** for work across Products. Open a record to see its details and actions.
+In the [browser and terminal workspaces](docs/hud/README.md#using-the-hud), choose a Product, open **Outcomes** and select your sharing goal. Choose **Specification** to compare the goal with the latest evidence. Open **Runs** to see how the agents checked it. The tabs keep both views available.
 
-**Open sessions** lists live agents across all Products. The tabs above the terminal show sessions for the current Product. The menu and session list each start with half the rail. Collapse either section to make room for the other. Select **×** on a tab or session row to detach and leave the agent running. Press **Ctrl+K** to find an agent, jump to a record or look up an action.
+Choose **Start agent session** to talk about the selected record, or expand **Open sessions** to return to an agent across any Product. Closing a session tab detaches you and leaves the agent running. **Ctrl+K** finds sessions, records and actions. [How sessions and Runs work](RUNBOOK.md#using-the-provost-agent)
 
-With **Linked** on, choosing a session opens its record and browsing selects that record’s live agent. Click **Linked** or press **F9** in the terminal to browse and switch agents independently. Use the jump arrow or **F10** to return to the session’s record.
-
-Choose **View Runs** beside a conversation to see what happened. If a Run offers **Enter session**, you can join the agent doing the work and leave without interrupting it. [How sessions and Runs work](RUNBOOK.md#using-the-provost-agent)
+Want to try a different approach? Under **Variations**, create a named copy of the whole Product. It starts paused. Edit its specification and compare both versions side by side before deciding which should be main. [How Variations work](RUNBOOK.md#product-variations)
 
 You can inspect the evidence or tell the Provost Agent, “Show recent contacts first and try again.” Once the work and its checks pass, Provost marks the Release met. You can come back when you choose.
 
@@ -71,15 +69,15 @@ With **Subscription**, Provost waits and retries a Run automatically when your a
 
 ### Start with what you have
 
-Select **+ New Product** (**a** in the terminal) to open an empty Product with the Provost Agent. Start with a question. Drop a brief into the Product, open **Sources** and ask the Agent to work through it with you. You can develop a specification before deciding what to build.
+In Chrome, use the settings cog beside **Products** to choose **New Product → Start with an idea**. In the terminal, press **a**. Drop a brief into the Product, open **Sources** and choose **Start agent session** to work through it together. You can develop a specification before deciding what to build.
 
 For an existing Git repository, select **Bring in a Product** (**b**) and enter its folder or Git address. The Agent studies the repository and saves a draft specification and findings in Sources. A repository with a Provost record restores its existing work and controls.
 
 ### Start with a collection of Sources
 
-1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. In Chrome, choose **Provost**, drop files on the left rail, check the destination and choose **Save and organize**. To write what you want or record a voice note, choose **Open sessions → Add Sources**. You can start before naming a Product.
+1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. In Chrome, select the Provost logo to return to the Product list. Drop files on the left rail, check the destination and choose **Save and organize**. To write what you want or record a voice note, press **Ctrl+K** and choose **Add Sources**. You can start before naming a Product.
 2. Provost saves files and recordings and asks the Agent to organize them automatically. For notes or links, choose **Save only** or **Organize with Agent**. Keep the tab open until your files are saved. Then you can close it while Provost works.
-3. On **Products**, the Agent looks for a matching Product. When the material describes something new, Provost creates a paused Product with the system default agent. The Agent describes the Product, identifies Outcomes and groups the Features that serve them into a first Release. Open **Provost → Uploads** to go straight to it. In the terminal, press **u** from **Sources**. Changes to existing Products wait for you to apply them.
+3. On **Products**, the Agent looks for a matching Product. When the material describes something new, Provost creates a paused Product with the system default agent. The Agent describes the Product, identifies Outcomes and groups the Features that serve them into a first Release. Open **Provost settings → Uploads** to go straight to it. In the terminal, press **u** from **Sources**. Changes to existing Products wait for you to apply them.
 4. Open the Product, make any changes you want and choose **Start** when you want agents to begin work. Return to any Outcome to see how the result compares with your goal. Open **Sources** there to see where it came from or add what you learned.
 
 Open a Product’s **Sources** tab to search its originals, working documents, specs and proposals in one list. Drop files on a record to give the Agent that context. To organize saved Sources together, return to **Add Sources** on **Products** and expand **Awaiting a Product**.
@@ -92,7 +90,7 @@ Provost keeps originals locally. Agents working on a Product can read the origin
 
 ### When you know what to build
 
-Ask the Agent to organize the work, set your limits and say when to build. You can also choose **Start with a plan** in Chrome or **More** in the terminal to submit a specification or repository directly for planning. Choose **Plan with Agent** to review before implementation or **Start paused** to wait before planning.
+Ask the Agent to organize the work, set your limits and say when to build. You can also choose **New Product → Start with a plan** in Chrome or **More** in the terminal to submit a specification or repository directly for planning. Choose **Plan with Agent** to review before implementation or **Start paused** to wait before planning.
 
 **Repository study, planning and implementation can consume credits.** Use a trusted machine and repository. Unattended Codex and Antigravity sessions run without approval prompts or sandboxing. [Check permissions and spending limits](RUNBOOK.md#choosing-an-agent-and-model).
 
@@ -100,7 +98,7 @@ Press **Ctrl+]** to return from the Agent to the [terminal workspace](RUNBOOK.md
 
 ## Come back to a version you can trust
 
-Open a Product to see **Working**, **Main**, **DEV** and **Production**. You can tell what agents are building, which version passed its checks, what you can try and what customers are running. **Pause** a Product, Outcome, Release or Feature while you decide. Choose **Start** when you’re ready.
+Open **Delivery** in a Product to see **Working**, **Main**, **DEV** and **Production**. You can tell what agents are building, which version passed its checks, what you can try and what customers are running. **Pause** a Product, Outcome, Release or Feature while you decide. Choose **Start** when you’re ready.
 
 One Production destination follows verified `main` by default. You decide when to update `main`. [Delivery settings](RUNBOOK.md#delivery) let you automate verified updates or keep customers on different versions.
 

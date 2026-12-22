@@ -27,7 +27,7 @@ use crate::client::Refusal;
 use crate::input::TextBox;
 use crate::json::J;
 use crate::parts::doc::Doc;
-use crate::parts::lines::{self, Lines};
+
 use crate::parts::newthing::NewThing;
 use crate::parts::work::Scope;
 use crate::parts::runs::Runs;
@@ -40,7 +40,6 @@ use serde_json::{json, Value};
 pub struct Outcome {
     attempts: crate::parts::rows::AttemptView,
     work: Scope,
-    lines: Lines,
     add: NewThing,
     doc: Doc,
     /// The runs of its Features and their Tasks.
@@ -49,7 +48,7 @@ pub struct Outcome {
 
 pub fn page(place: &Place) -> Box<dyn Page> {
     let add = NewThing::new("feature", json!({ "outcome": place.thing.clone().unwrap_or_default() }));
-    Box::new(Outcome { attempts: Default::default(), work: Scope::default(), lines: Lines::default(), add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()) })
+    Box::new(Outcome { attempts: Default::default(), work: Scope::default(), add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()) })
 }
 
 const EVIDENCE: &str = "Intent and evidence";
@@ -110,14 +109,14 @@ impl Outcome {
             head::changed_item(frame),
             features_item.sub("features"),
             self.doc.item(page.at("doc"), cx.zone),
-            Lines::item(page.list("lines")),
+            Item::new("Product Variations").go(crate::place::page_under(frame.at("banner").at("product").s("href"),"variations")),
             head::history_item(frame, id),
             Item::new(words::YOU_AND_PROVOST).sub(SAY),
             // The UI's Runs tab of an Outcome: the runs of its Features and their Tasks.
             Item::new("Runs").note("of its Features and their Tasks").act("runs:show"),
             Item::new(EVIDENCE).note(result(page)).sub("evidence"),
         ];
-        let mut screen = Screen::menu(id.or(cx.place.thing.as_deref()).unwrap_or("Outcome"), items).say_bits(head::title_with(id, thing.s("name"), lines::line_tag(page.list("lines")), status));
+        let mut screen = Screen::menu(id.or(cx.place.thing.as_deref()).unwrap_or("Outcome"), items).say_bits(head::title_with(id, thing.s("name"), Vec::new(), status));
         if let Some(evidence) = page.at("acceptance").text("name") {
             let preview = evidence.split_whitespace().collect::<Vec<_>>().join(" ");
             screen = screen.say(crate::menu::cut(&format!("Latest evidence · {preview}"), crate::menu::WIDEST));
@@ -195,7 +194,7 @@ impl Page for Outcome {
 
     fn took(&mut self, cx: &Cx, _first: bool) -> Vec<Effect> {
         let page = cx.data.at("page");
-        let mut effects = self.lines.took(lines::acts_of(cx, false).as_ref(), page.list("lines"));
+        let mut effects = Vec::new();
         if let Some((product, _)) = product_of(cx.frame) {
             effects.extend(self.doc.took(product, page.at("doc"), cx.place.line));
             effects.extend(self.runs.took(product, cx.place.line));
@@ -205,11 +204,7 @@ impl Page for Outcome {
 
     fn screen(&self, cx: &Cx, sub: &str) -> Option<Screen> {
         let (frame, page) = (cx.frame, cx.data.at("page"));
-        let thing = page.at("thing");
         let locked = locked(frame);
-        if sub.starts_with("lines") {
-            return self.lines.screen(cx, sub, page.list("lines"), thing.text("id"), locked);
-        }
         if sub.starts_with("doc") {
             return self.doc.screen(sub, "Its document", page.at("doc"), cx.zone, !locked);
         }
@@ -228,12 +223,7 @@ impl Page for Outcome {
         if let Some(effects) = self.work.press(act, cx) { return effects; }
         let page = cx.data.at("page");
         let Some((product, _)) = product_of(cx.frame) else { return Vec::new() };
-        let thing = page.at("thing").text("id");
-        let acts = lines::acts_of(cx, false);
-        let pressed = self
-            .lines
-            .press(act, acts.as_ref(), page.list("lines"), thing)
-            .or_else(|| self.add.press(act, Some(product)))
+        let pressed = self.add.press(act, Some(product))
             .or_else(|| self.runs.press(act, product, cx.place.line))
             .or_else(|| self.doc.press(act, product, page.at("doc"), cx.place.line));
         pressed.unwrap_or_default()
@@ -243,17 +233,13 @@ impl Page for Outcome {
         if let Some(effects) = self.work.answered(tag, &answer) { return effects; }
         let page = cx.data.at("page");
         let product = product_of(cx.frame).map_or("", |product| product.0);
-        let acts = lines::acts_of(cx, false);
-        let taken = self.lines.answered(tag, &answer, acts.as_ref()).or_else(|| self.add.answered(tag, &answer)).or_else(|| self.runs.answered(tag, &answer)).or_else(|| self.doc.answered(tag, &answer, product, page.at("doc"), cx.place.line));
+        let taken = self.add.answered(tag, &answer).or_else(|| self.runs.answered(tag, &answer)).or_else(|| self.doc.answered(tag, &answer, product, page.at("doc"), cx.place.line));
         taken.unwrap_or_default()
     }
 
     fn text(&mut self, id: &str) -> Option<&mut TextBox> {
         if id.starts_with("new:") {
             return self.add.text(id);
-        }
-        if id.starts_with("lines:") {
-            return self.lines.text(id);
         }
         self.doc.text(id)
     }

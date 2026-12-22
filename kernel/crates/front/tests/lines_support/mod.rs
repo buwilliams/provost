@@ -21,15 +21,21 @@ pub fn lantern_with_remote(world: &World) -> (PathBuf, PathBuf) {
     (remote, work)
 }
 
-/// He starts a variation; answers `make`'s answer.
-pub fn try_variation(world: &World, of: Option<&str>, words: &str, line: Option<u32>) -> Result<Value, Refusal> {
-    world.owner("make", json!({ "kind": "variation", "product": LANTERN, "of": of, "words": words, "line": line }))
+/// Create a named snapshot and explicitly enable work on it.
+pub fn variation(world: &World, name: &str) -> u32 {
+    variation_from(world, name, 1)
 }
 
-/// He starts a variation; answers its line's number.
-pub fn variation(world: &World, of: Option<&str>, words: &str) -> u32 {
-    let made = try_variation(world, of, words, None).unwrap_or_else(|refusal| panic!("a variation of {of:?}: {refusal}"));
-    made["thing"]["n"].as_u64().expect("the new line's number") as u32
+pub fn variation_from(world: &World, name: &str, line: u32) -> u32 {
+    let made = world.owner("make", json!({ "kind": "variation", "product": LANTERN, "name": name, "line": line })).unwrap();
+    let n = made["thing"]["n"].as_u64().expect("the new line's number") as u32;
+    world.owner("change", json!({ "product": LANTERN, "variation": n, "state": "live" })).unwrap();
+    n
+}
+
+pub fn promote(world: &World, n: u32) -> Value {
+    let preview = world.owner("main", json!({ "product": LANTERN, "variation": n, "preview": true })).unwrap();
+    world.owner("main", json!({ "product": LANTERN, "variation": n, "revision": preview["revision"] })).unwrap()
 }
 
 /// A line's row as the facts hold it; none where it is deleted.

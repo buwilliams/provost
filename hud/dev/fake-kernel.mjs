@@ -25,17 +25,9 @@
 //   and `standard` take his plain edits. A change that names an older `rev` is refused as stale.
 //   What changed: `changed` lists the made-up changes of dev/fixtures/changes.json in their two groups; `seen` and
 //   `vetted` mark them; the frame counts them for the place in view. A change's difference is written in the fixture.
-//   Lines of work: dev/fixtures/lines.json holds Lantern's main line and its made-up variations (A of the Product,
-//   A of OUT-3, A and B of FEA-9, A of FEA-11, landed). `place` with `line` answers that line in view: page.lines,
-//   banner.stopped (what stops the work at the place in view: his halt or pause, his limit, the Product's own budget, a
-//   Feature the agents parked; the banner's one short mark is drawn from it),
-//   frame.in_view, banner.of_line (a Product's variation has its own figures, written in the fixture), and every
-//   address of the answer carrying ?v=. `make` with kind "variation" adds a line from his words; it deploys nothing.
-//   Side by side: `place` with compare=true adds `compare` (dev/fixtures/compare.json: where each variation stands
-//   and what differs, written, not worked out). `dev` shows the made-up sizes first (preview), then moves a line
-//   through putting (FAKE_DEV_MS, 6 seconds, stands in for the agents' deploying), on DEV, and stopping; `main`
-//   previews, chooses and takes a choice back; `drop`, `change` and `delete` with `variation` set one aside, bring
-//   it back, and delete it with its letter typed.
+//   Named Product Variations start paused with their own saved rows and documents. Compare the selected
+//   copy with the others, preview Make main and confirm against the same Product revision.
+//   DEV uses the sizes in compare.json and a timer in place of an actual deployment.
 //   The window on DEV: with FAKE_DEV_PORT set, a made-up product page (dev/made-up-dev/index.html) is served on
 //   that port as Lantern's DEV, and its /version says the commit it serves. With FAKE_VAR_DEV_PORT set too, the
 //   same page is served there as the DEV of every variation that is on DEV, so the window's switch can flip the
@@ -148,13 +140,26 @@ function withLines(p, from) {
   p.lines = from ? structuredClone(from.lines) : [structuredClone(MAIN_ALONE)];
   // A variation that is on DEV answers at the second made-up DEV, where this stand-in serves one.
   if (VAR_DEV !== null) for (const line of p.lines) if (line.dev?.address) line.dev.address = VAR_DEV;
-  p.lineFigures = from ? from.figures : {};
+  p.nextLine = Math.max(...p.lines.map((l) => l.n)) + 1;
+  p.scopes ??= {};
+  p.revs ??= {};
+  for (const task of p.tasks) {
+    if (task.text) p.docs["tasks/" + task.id + "/spec.md"] ??= { text: task.text, revision: 1, changed_ms: own.now_ms };
+  }
+  for (const line of p.lines.filter((l) => !l.main)) {
+    line.contract = snapshot(p);
+    const spec = line.contract.docs["spec.md"];
+    if (spec && line.words) {
+      spec.text += "\n\n" + line.words;
+      spec.revision++;
+    }
+  }
   return p;
 }
 withLines(products.get("lantern"), linesFixture.lantern);
-// Side by side: where each variation stands and what differs, and the sizes a variation's DEV can be put up in.
+// DEV sizes and prices for comparison.
 const compareFixture = fixture("compare");
-const comparedOf = (p) => compareFixture[p.product.id] ?? { dev_forms: [], note: "No price is recorded for " + p.product.name + ". The host's bill is the truth.", last_loop_cents: null, owed: "Agents deploy it by the Product's own steps.", columns: {} };
+const comparedOf = (p) => compareFixture[p.product.id] ?? { dev_forms: [], note: "No price is recorded for " + p.product.name + ". The host's bill is the truth.", last_loop_cents: null, owed: "Agents deploy it by the Product's own steps." };
 // Where the three bars stand (the Deploy tab): Lantern's canned checks; another Product has none recorded.
 const deployFixture = fixture("deploy");
 const DEV_MS = Number(process.env.FAKE_DEV_MS ?? 6000);
@@ -179,10 +184,27 @@ class Refusal extends Error {
   }
 }
 
-function productOf(id) {
+function snapshot({ outcomes, releases, features, tasks, docs, scopes, revs, checks }) {
+  return structuredClone({ outcomes, releases, features, tasks, docs, scopes, revs, checks });
+}
+
+// Only contract rows and specs belong to a copy. History, spending and the change counter stay shared.
+function productOf(id, n) {
   const product = products.get(id ?? "");
   if (!product) throw new Refusal(404, "not_found", "There is no Product named " + (id ?? "(none)") + ".");
-  return product;
+  if (n == null) return product;
+  const line = viewOf(product, n);
+  if (line.main) return product;
+  return new Proxy(product, {
+    get(target, key) {
+      if (key === "readingLine") return line.n;
+      return Object.hasOwn(line.contract, key) ? line.contract[key] : target[key];
+    },
+    set(target, key, value) {
+      (Object.hasOwn(line.contract, key) ? line.contract : target)[key] = value;
+      return true;
+    },
+  });
 }
 
 // ---- the contract's shapes, put together from the fixtures ----
@@ -221,7 +243,7 @@ function loopFigure(p, loop) {
 /** The run that has a pass open over a Feature on a line: the line's session, with an agent at it. */
 const atWorkOn = (p, feature, line = 1) => p.runs.filter((r) => going(r) && r.line === line && (r.features ?? []).includes(feature));
 
-const featureRow = (p, row) => ({ ...withHref(p, counted(p, row)), variations: variationsOf(p, row.id, mainLine(p)) });
+const featureRow = (p, row) => ({ ...withHref(p, counted(p, row)), variations: 0 });
 // A cap is on the whole spend: the row carries it from the Release's own cost term.
 const releaseRow = (p, row) => ({ ...withHref(p, row), spent_whole_cents: p.velocities[row.id]?.cost?.spent_cents ?? null });
 const taskRow = (p, task) => {
@@ -229,10 +251,9 @@ const taskRow = (p, task) => {
   return { ...withHref(p, row), open: isOpen(task) };
 };
 
-// ---- the lines of work: the main line and the variations of a Product, an Outcome or a Feature ----
+// ---- the main line and the other Product Variations ----
 
 const mainLine = (p) => p.lines.find((l) => l.main);
-const productLevel = (p, l) => l.main || l.of === null || l.of === p.product.id;
 
 /** The line a read is for: `line` of the query, or the main line when none is given. */
 function viewOf(p, n) {
@@ -242,19 +263,10 @@ function viewOf(p, n) {
   return line;
 }
 
-/** The Product-level line a line is seen on: itself, or the line it was made from, up to the main line or a variation of the Product. */
-function baseOf(p, line) {
-  let at = line;
-  while (!productLevel(p, at) && at.made_from) at = p.lines.find((l) => l.n === at.made_from.line) ?? mainLine(p);
-  return at;
-}
-
-/** The thing a line is a variation of, named and linked; null for a line that began as the main line. */
 function lineThing(p, line) {
-  if (line.of === null) return null;
-  if (line.of === p.product.id) return { kind: "product", id: p.product.id, name: p.product.name, href: hrefOf(p) };
-  const [list, kind] = line.of.startsWith("OUT-") ? ["outcomes", "outcome"] : ["features", "feature"];
-  return { kind, id: line.of, name: find(p, list, line.of).name, href: hrefOf(p, line.of) };
+  if (!line.made_from) return null;
+  const from = line.made_from.line;
+  return { kind: "product", id: p.product.id, name: p.product.name, href: hrefOf(p) + (mainLine(p).n === from ? "" : "?v=" + from) };
 }
 
 /** Where a line's DEV stands. The main line's own is the Product's, as the frame's `dev` has it. */
@@ -264,15 +276,9 @@ function lineDev(p, line) {
   return { state: own.state, his: false, address: own.address, form: null, month_cents: null, hour_cents: null, since_ms: null, owed: null, spent_cents: 0 };
 }
 
-/**
- * The contract's LineRow. `page` is the address of the thing's page the row is drawn on and `compared` the thing
- * whose side-by-side view it leads to: a variation's own are its thing's; the base line's (`base`) are the page's.
- */
-function lineRow(p, line, view, page, compared, base = false) {
+function lineRow(p, line, view, page = hrefOf(p)) {
   const of = lineThing(p, line);
-  const own = of !== null && !line.main && !base;
   const from = line.made_from ? p.lines.find((l) => l.n === line.made_from.line) : null;
-  const comparedId = own ? of.id : compared;
   return {
     n: line.n,
     main: line.main,
@@ -280,33 +286,24 @@ function lineRow(p, line, view, page, compared, base = false) {
     words: line.words,
     state: line.state,
     of,
-    href: (own ? of.href : page) + (line.main ? "" : "?v=" + line.n),
-    compare_href: hrefOf(p) + "/variations" + (comparedId && comparedId !== p.product.id ? "?of=" + comparedId : ""),
+    href: page + (line.main ? "" : "?v=" + line.n),
+    compare_href: hrefOf(p) + "/variations" + (view.main ? "" : "?v=" + view.n),
     made_ms: line.made_ms,
     made_from: line.made_from ? { line: line.made_from.line, change: line.made_from.change, letter: from?.letter ?? null, main: from?.main ?? false } : null,
     in_view: line.n === view.n,
     running: line.running,
-    waiting_for_room: line.waiting_for_room,
+    waiting_for_room: line.state === "live" && line.waiting_for_room,
     behind: line.behind,
-    chosen: line.chosen ? { ...line.chosen, task_href: line.chosen.task ? hrefOf(p, line.chosen.task) : null } : null,
+    chosen: null,
     set_aside_ms: line.set_aside_ms,
     dev: lineDev(p, line),
   };
 }
 
-/**
- * The lines of a thing's page, in the contract's order. The Product: the main line, then every variation of the
- * Product. Below it: the Product-level line the thing is seen on, then every variation of the thing made from it.
- */
 function linesOf(p, thing, view) {
-  const page = hrefOf(p, thing ?? undefined);
-  if (!thing) return [mainLine(p), ...p.lines.filter((l) => !l.main && productLevel(p, l))].map((l, i) => lineRow(p, l, view, page, null, i === 0));
-  const base = baseOf(p, view);
-  return [base, ...p.lines.filter((l) => l.of === thing && l.made_from?.line === base.n)].map((l, i) => lineRow(p, l, view, page, thing, i === 0));
+  if (thing) return [];
+  return [mainLine(p), ...p.lines.filter((l) => !l.main)].map((line) => lineRow(p, line, view));
 }
-
-/** How many variations of a thing are live, made from the Product-level line in view. */
-const variationsOf = (p, thing, view) => p.lines.filter((l) => l.of === thing && l.state === "live" && l.made_from?.line === baseOf(p, view).n).length;
 
 /** With a variation in view, every address of a page of the Product carries it, so the line holds as he moves. */
 function inLine(value, n) {
@@ -335,7 +332,7 @@ function runRow(p, r) {
   const link = (id) => {
     if (!id) return null;
     const list = { FEA: "features", TSK: "tasks", OUT: "outcomes", REL: "releases" }[id.split("-")[0]];
-    return { id, name: find(p, list, id).name, href: hrefOf(p, id) + (r.line > 1 ? "?v=" + r.line : "") };
+    return { id, name: find(p, list, id).name, href: hrefOf(p, id) + (r.line !== mainLine(p).n ? "?v=" + r.line : "") };
   };
   return {
     // The model the tool named when it started; none before that.
@@ -353,7 +350,7 @@ function runRow(p, r) {
 
 /** Work as it stands, counted in Features: the counts follow the rows; the rest is as the fixture or his commands left it. */
 function workOf(p) {
-  const mine = p.runs.filter((r) => r.line === 1);
+  const mine = p.runs.filter((r) => r.line === (p.readingLine ?? mainLine(p).n));
   // A pause holds the work in place. It is counted separately from queued Runs.
   const active = mine.filter((r) => !paused(p, r));
   const left = p.features.filter((f) => f.status === "planned" || f.status === "building");
@@ -576,16 +573,14 @@ function stoppedAt(p, at) {
 
 function banner(p, velocityOf = "product", view = mainLine(p), at = null) {
   const stopped = stoppedAt(p, at);
-  const base = baseOf(p, view);
-  // A Product's variation shows its own figures, as they are written in the fixture.
-  const own = p.lineFigures[base.n] ?? null;
+  const base = mainLine(p);
   const asks = p.asks.filter((a) => a.state === "open" && !a.ran_on_default);
   const loops = p.pace.loops.slice(-10).map((loop) => loopFigure(p, loop));
   return {
     product: { id: p.product.id, name: p.product.name, href: hrefOf(p), paused: p.product.paused, halted: p.product.halted, running: workOf(p).running },
-    velocity: own ? own.velocity : (p.velocities[velocityOf] ?? p.velocities.product),
-    pace: own ? own.pace : { ...p.pace, loops, last: loops[loops.length - 1] ?? null },
-    estimate: own ? own.estimate : p.estimate,
+    velocity: p.velocities[velocityOf] ?? p.velocities.product,
+    pace: { ...p.pace, loops, last: loops[loops.length - 1] ?? null },
+    estimate: p.estimate,
     needs: { open: asks.length, holding: asks.filter((a) => a.holds).length, href: hrefOf(p) + "/needs",
       thrashing: thrashingOf(p).problem && !asks.some(a => a.kind === "thrashing") ? hrefOf(p) + "?tab=needs&review=runs" + (view.main ? "" : "&v=" + view.n) : undefined,
       to_vet: p.bring?.state === "to_vet" ? hrefOf(p) + "/brought" : null },
@@ -593,7 +588,7 @@ function banner(p, velocityOf = "product", view = mainLine(p), at = null) {
     ...(ownCap(p) !== null ? { product_cap: ownCap(p) } : {}),
     record: p.record,
     of_line: { n: base.n, main: base.main, letter: base.letter },
-    no_figures_yet: own !== null && own.velocity.value === null && own.pace.last === null,
+    no_figures_yet: false,
     ...(stopped !== null ? { stopped } : {}),
   };
 }
@@ -767,7 +762,7 @@ function frame(p, lower = [], velocityOf = "product", view = p ? mainLine(p) : n
   const here = hrefOf(p, last?.id);
   const counts = countsOf(p.changes.filter((row) => changeHits(p, row, last?.id)));
   const changed = { total: counts.total, not_seen: counts.not_seen, href: hrefOf(p) + "/changed" + (last ? "?thing=" + last.id : "") };
-  return { ...base, in_view: lineRow(p, view, view, here, last?.id ?? null), change: p.change, path, banner: banner(p, velocityOf, view, last?.id ?? null), changed, dev: devOf(p), agent: agentShown(p) };
+  return { ...base, in_view: lineRow(p, view, view, here), change: p.change, path, banner: banner(p, velocityOf, view, last?.id ?? null), changed, dev: devOf(p), agent: agentShown(p) };
 }
 
 function find(p, list, id) {
@@ -797,7 +792,7 @@ function glance() {
       trend: p.trend.slice(-14),
       outcomes_total: p.outcomes.length,
       outcomes_achieved: p.outcomes.filter(o => o.achieved).length,
-      variations_live: p.lines.filter((l) => !l.main && l.of === p.product.id && l.state === "live").length,
+      variations_live: p.lines.filter((l) => !l.main && l.state === "live").length,
       current_release: current ? releaseRow(p, current) : null,
       running: workOf(p).running,
       work: workOf(p),
@@ -819,8 +814,11 @@ function place(query) {
     if (query.get("deploy") === "true") throw new Refusal(400, "invalid", "Only a Product's own page carries where its bars stand.", { field: "deploy" });
     return glance();
   }
-  const p = productOf(query.get("product"));
+  const p = productOf(query.get("product"), query.get("line"));
   const view = viewOf(p, query.get("line"));
+  if (query.get("compare") === "true" && query.get("thing")) {
+    throw new Refusal(400, "invalid", "Compare Variations on the Product.", { field: "compare" });
+  }
   const answer = placeOn(p, query, view);
   if (["product", "outcome", "release", "feature"].includes(answer.stop)) {
     const thing = answer.page.thing;
@@ -844,8 +842,7 @@ function place(query) {
     answer.page.deploy = deployOf(p, view);
   }
   if (query.get("compare") === "true") {
-    if (!["product", "outcome", "feature"].includes(answer.stop)) throw new Refusal(400, "invalid", "Only a Product, an Outcome or a Feature has variations to set side by side.", { field: "compare" });
-    answer.compare = compareOf(p, query.get("thing"), answer.page.lines);
+    answer.compare = compareOf(p, answer.page.lines);
   }
   if (view.main) return answer;
   const { lines, ...rest } = answer.page;
@@ -865,7 +862,7 @@ function deliveryOf(p, view, page) {
     }
   }
   const progress = (n, item) => n + " " + item + (n === 1 ? "" : "s") + " in progress";
-  const commits = view.main ? p.changes.filter((c) => c.kind === "commit").slice(0, 5)
+  const commits = !view.of ? p.changes.filter((c) => c.kind === "commit").slice(0, 5)
     .map((c) => ({ commit: c.commit.name, subject: c.title, at_ms: c.at_ms })) : [];
   const tip = commits[0]?.commit ?? null;
   const { standing, commit, at_ms } = bars[2];
@@ -951,14 +948,14 @@ function deployOf(p, view) {
   const building = p.features.find((f) => f.status === "building") ?? null;
   const coming = view.main && made && building !== null && (p.coming === "red" || p.coming === "pass") ? [{ loop: "LOOP-90", feature: building.id, name: building.name, standing: p.coming, checks: [{ ...made.checks.main[p.coming][0], id: "CHK-90" }] }] : [];
   return {
-    line: { n: view.n, main: view.main, branch: view.main ? (p.besideOwn ? "agents-work" : (p.product.main_branch ?? "main")) : "provost/line-" + view.n, apart_from: view.main ? (p.besideOwn ?? p.bring?.apart_from ?? null) : null },
+    line: { n: view.n, main: view.main, branch: view.of ? "variation-" + view.n : (p.besideOwn ? "agents-work" : (p.product.main_branch ?? "main")), apart_from: view.of ? null : (p.besideOwn ?? p.bring?.apart_from ?? null) },
     bars,
     landed,
     coming,
     no_bar: view.main ? (made?.no_bar ?? 0) : 0,
     dev,
     not_on_dev: dev !== null && dev.commit !== null ? { commits: dev.state === "behind" ? (made?.not_on_dev ?? 1) : 0 } : null,
-    marks: p.lines.filter((l) => !l.main && l.state === "live" && productLevel(p, l)).map((l) => ({ line: l.n, ...marksOf(p, l.n) })),
+    marks: p.lines.filter((l) => !l.main && l.state === "live").map((l) => ({ line: l.n, ...marksOf(p, l.n) })),
     machines: p.machines ?? [],
   };
 }
@@ -966,7 +963,7 @@ function deployOf(p, view) {
 /** POST /dev/bars?product=lantern&line=1&main=pass&dev=red&prod=none: where a line's bars stand is set by hand. */
 function barsMove(query) {
   const p = productOf(query.get("product") ?? "lantern");
-  const n = Number(query.get("line") ?? 1);
+  const n = Number(query.get("line") ?? mainLine(p).n);
   const now = marksOf(p, n);
   for (const bar of ["main", "dev", "prod"]) {
     const to = query.get(bar);
@@ -985,11 +982,11 @@ function barsMove(query) {
 
 function placeOn(p, query, view) {
   const thing = query.get("thing");
-  const outcomeRow = (r) => ({ ...withHref(p, r), variations: variationsOf(p, r.id, view) });
-  const featureRow = (q, r) => ({ ...withHref(q, counted(q, r)), variations: variationsOf(q, r.id, view) });
+  const outcomeRow = (r) => ({ ...withHref(p, r), variations: 0 });
+  const featureRow = (q, r) => ({ ...withHref(q, counted(q, r)), variations: 0 });
   if (!thing) {
     const { paused, halted, ...about } = p.product;
-    const mine = p.runs.filter((r) => r.line === 1);
+    const mine = p.runs.filter((r) => r.line === (p.readingLine ?? mainLine(p).n));
     return {
       frame: frame(p, [], "product", view),
       stop: "product",
@@ -999,7 +996,7 @@ function placeOn(p, query, view) {
         outcomes: p.outcomes.map(outcomeRow),
         releases: p.releases.map((r) => releaseRow(p, r)),
         features: p.features.map((r) => featureRow(p, r)),
-        doc: docRef(p, "vision.md"),
+        doc: docRef(p, "spec.md"),
         work: workOf(p),
         runs: [...mine.filter(going), ...mine.filter((r) => !going(r)).slice(0, 5)].map((r) => runRow(p, r)),
         bring: bringOf(p),
@@ -1012,7 +1009,7 @@ function placeOn(p, query, view) {
     return {
       frame: frame(p, [crumb(p, "outcome", row)], "product", view),
       stop: "outcome",
-      page: { thing: outcomeRow(row), lines: linesOf(p, thing, view), features: p.features.filter((f) => f.outcome === thing).map((f) => featureRow(p, f)), doc: docRef(p, "outcomes/" + thing + ".md") },
+      page: { thing: outcomeRow(row), lines: linesOf(p, thing, view), features: p.features.filter((f) => f.outcome === thing).map((f) => featureRow(p, f)), doc: docRef(p, "outcomes/" + thing + "/spec.md") },
     };
   }
   if (kind === "REL") {
@@ -1020,7 +1017,7 @@ function placeOn(p, query, view) {
     return {
       frame: frame(p, [crumb(p, "release", row)], thing, view),
       stop: "release",
-      page: { thing: releaseRow(p, row), features: p.features.filter((f) => f.release === thing).map((f) => featureRow(p, f)), doc: docRef(p, "releases/" + thing + ".md") },
+      page: { thing: releaseRow(p, row), features: p.features.filter((f) => f.release === thing).map((f) => featureRow(p, f)), doc: docRef(p, "releases/" + thing + "/spec.md") },
     };
   }
   if (kind === "FEA") {
@@ -1037,9 +1034,9 @@ function placeOn(p, query, view) {
         tasks: p.tasks.filter((t) => t.features.includes(thing)).map((t) => taskRow(p, t)),
         passes: passesOf(p, thing),
         checks: p.checks.filter((c) => c.features.includes(thing)).map(({ features, ...check }) => check),
-        doc: docRef(p, "features/" + thing + ".md"),
+        doc: docRef(p, "features/" + thing + "/spec.md"),
         // Who is at work on it: the session of the line in view, with a pass open over it.
-        runs: atWorkOn(p, thing, baseOf(p, view).n).map((r) => runRow(p, r)),
+        runs: atWorkOn(p, thing, view.n).map((r) => runRow(p, r)),
       },
     };
   }
@@ -1058,6 +1055,7 @@ function placeOn(p, query, view) {
       stop: "task",
       page: {
         thing: { ...taskRow(p, task), text: task.text },
+        doc: docRef(p, "tasks/" + thing + "/spec.md"),
         features: task.features.map((id) => ({ id, name: find(p, "features", id).name, href: hrefOf(p, id) })),
         feature: inView,
         loop,
@@ -1090,12 +1088,12 @@ function findAsk(p, id) {
   return ask;
 }
 
-/** "Ready for you to check": a live variation, not chosen, with work of its own finished (the fixture's `ready_ms`) and nothing running. */
+/** "Ready for you to check": a live Variation, with work of its own finished (the fixture's `ready_ms`) and nothing running. */
 function readyOf(p) {
   return p.lines
-    .filter((l) => !l.main && l.state === "live" && l.chosen === null && l.running === 0 && l.ready_ms != null)
+    .filter((l) => !l.main && l.state === "live" && l.running === 0 && l.ready_ms != null)
     .map((l) => {
-      const line = lineRow(p, l, mainLine(p), hrefOf(p), null);
+      const line = lineRow(p, l, mainLine(p));
       return { line, thing: line.of, href: line.compare_href, ready_ms: l.ready_ms };
     });
 }
@@ -1221,7 +1219,7 @@ function history(query) {
 }
 
 function specRead(query) {
-  const p = productOf(query.get("product"));
+  const p = productOf(query.get("product"), query.get("line"));
   const name = query.get("name");
   if (!name) return { docs: Object.keys(p.docs).map((n) => docRef(p, n)) };
   const doc = docRef(p, name);
@@ -1294,11 +1292,11 @@ function conversation(query) {
     if (run && !rows.length) throw new Refusal(404, "not_found", "Run not found.");
     return { turns: rows.slice(-limit), more: rows.length > limit };
   }
-  const p = productOf(query.get("product"));
+  const p = productOf(query.get("product"), query.get("line"));
   const thing = query.get("thing");
   const ask = query.get("ask");
   const about = ask ? thingLink(p, ask, "ask") : thing ? thingLink(p, thing) : null;
-  const line = Number(query.get("line") ?? 1);
+  const line = Number(query.get("line") ?? mainLine(p).n);
   const limit = Number(query.get("limit") ?? 30);
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Refusal(400, "invalid", "limit is 1 to 100.", { field: "limit" });
   const before = query.get("before") ? Number(query.get("before")) : Infinity;
@@ -1307,7 +1305,7 @@ function conversation(query) {
     .filter((say) => say.line === line && sayNumber(say) < before)
     .filter((say) => (ask ? say.ask === ask : !thing || say.level === thing || say.at === thing))
     .filter((say) => query.get("outside") !== "true" || say.outside);
-  const lower = thing && !ask && thing !== p.product.id ? place(new URLSearchParams({ product: p.product.id, thing })).frame : frame(p);
+  const lower = thing && !ask && thing !== p.product.id ? place(new URLSearchParams({ product: p.product.id, thing, line: String(line) })).frame : frame(p, [], "product", viewOf(p, line));
   return { frame: lower, about, says: rows.slice(-limit).map((say) => sayRow(p, say)), more: rows.length > limit };
 }
 
@@ -1394,7 +1392,7 @@ function answerSay(p, say) {
 function say(body, from = "hud") {
   if (body.home && from === "window") throw new Refusal(403, "not_allowed", "Open Provost to use this conversation.");
   if (body.home) return homeTurn(body);
-  const p = productOf(body.product);
+  const p = productOf(body.product, body.line);
   notReadOnly(p);
   const text = body.text;
   if (typeof text !== "string" || text.length < 1 || text.length > 200000) throw new Refusal(400, "invalid", "Your words are 1 to 200,000 characters.", { field: "text" });
@@ -1418,18 +1416,18 @@ function say(body, from = "hud") {
   // The turn is a run of its own kind: it works for a moment and ends when it has answered.
   const session = randomUUID();
   const run = {
-    id: "RUN-" + (Math.max(0, ...p.runs.map(numberOf)) + 1), kind: "conversation", line: body.line ?? 1, task: null, at: null, role: null,
+    id: "RUN-" + (Math.max(0, ...p.runs.map(numberOf)) + 1), kind: "conversation", line: body.line ?? mainLine(p).n, task: null, at: null, role: null,
     machine: { id: "here", name: "this machine", here: true }, state: "running", waiting_for: null, made_ms: own.now_ms, started_ms: own.now_ms, ended_ms: null, last_heard_ms: own.now_ms,
     in_flight: null, attempts: 1, woke: null, end: null, cost_cents: 0, cost_counted: true, paid_by: "sign_in", session,
     can: { halt: true },
   };
   p.runs.unshift(run);
-  const kept = { id, line: body.line ?? 1, text, delivery: body.delivery, view_run: body.view_run, thrashing: body.thrashing, said_ms: own.now_ms, from, level, at, ask: body.ask ?? null, pointed: body.pointed ?? null, outside: body.outside === true, taken_back_ms: null, turn: { state: "working", run: run.id }, replies: [], file };
+  const kept = { id, line: body.line ?? mainLine(p).n, text, delivery: body.delivery, view_run: body.view_run, thrashing: body.thrashing, said_ms: own.now_ms, from, level, at, ask: body.ask ?? null, pointed: body.pointed ?? null, outside: body.outside === true, taken_back_ms: null, turn: { state: "working", run: run.id }, replies: [], file };
   p.says.push(kept);
   const change = wrote(p, "say", [{ kind: "say", id, name: null, href: null }]);
   const timer = setTimeout(() => {
     replying.delete(timer);
-    answerSay(p, kept);
+    if (going(run)) answerSay(productOf(body.product, kept.line), kept);
   }, REPLY_MS);
   replying.add(timer);
   return { kind: "say", id, thing: sayRow(p, kept), change };
@@ -1515,7 +1513,7 @@ function notStale(p, id, rev, current) {
 }
 
 function configure(query) {
-  const p = productOf(query.get("product"));
+  const p = productOf(query.get("product"), query.get("line"));
   // Configure is left as it is (item 251): the Product's own budget is not among its rows.
   const { paused, halted, cap_cents: _own, ...about } = p.product;
   const withRev = (row) => ({ ...row, rev: revOf(p, row.id) });
@@ -1527,7 +1525,7 @@ function configure(query) {
     return profile.agent === tool.name && (profile.agent_command ?? tool.command) === (set.agent_command ?? tool.command) && profile.agent_model === set.agent_model;
   });
   return {
-    frame: frame(p),
+    frame: frame(p, [], "product", viewOf(p, query.get("line"))),
     product: withRev({ ...about, ...set }),
     agent: { name: tool.name, shown: tool.shown, command: set.agent_command ?? tool.command, default: set.agent === null, command_default: set.agent_command === null, differs: tool.differs, cost_about: tool.cost_about },
     profiles,
@@ -1535,7 +1533,7 @@ function configure(query) {
     agents: TOOLS,
     budget: { cap_cents: null, capped: [], starts: null, due: null, ...(p.budget ?? {}), spent: p.spent },
     releases: p.releases.map((r) => withRev(releaseRow(p, r))),
-    outcomes: p.outcomes.map((r) => withRev({ ...withHref(p, r), variations: variationsOf(p, r.id, mainLine(p)) })),
+    outcomes: p.outcomes.map((r) => withRev({ ...withHref(p, r), variations: 0 })),
     features: p.features.map((r) => withRev(featureRow(p, r))),
     tasks: p.tasks.map((t) => withRev({ ...taskRow(p, t), features: t.features })),
     stands: p.standing.filter((s) => s.state !== "lifted").map((s) => standingRow(p, s)),
@@ -1546,63 +1544,51 @@ function configure(query) {
   };
 }
 
-// ---- the lines of work side by side, his control of their DEVs, and choosing ----
+// ---- Product Variations ----
 
-const NO_FIGURES = {
-  velocity: { of: null, value: null, standing: "none", approx: false, frozen: false, time: null, cost: null, scope: { value: 0, done: 0, of: 0 }, quality: { value: 1, measured: false, correctness: { value: 1, passed: 0, done: 0, measured: false }, speed: { value: 1, measured: false, kinds: [] } } },
-  pace: { standard_minutes: 60, label: "loop", last: null, loops: [] },
-  estimate: { date: null, reason: "no_dated_release", left: 0, done_3d: 0, regressed_3d: 0, rate_per_day: 0, due: null, needed_per_day: null },
-};
+const devUp = (line) => line.dev !== null && (line.dev.state === "on_dev" || line.dev.state === "behind");
+const onDev = (line) => line.dev !== null && line.dev.state !== "not_on_dev";
+const copiedBy = (p, line) => p.lines.filter((l) => l.made_from?.line === line.n).map((l) => l.n);
+const runningOn = (p, line) => p.runs.some((r) => r.line === line.n && going(r)) || line.running > 0;
 
-/** Where a line stands at its thing's level: written in the fixture for a variation, read from the thing's own row otherwise. */
-function standingOf(p, thing, line, isBase) {
-  const written = comparedOf(p).columns[line.n]?.standing;
-  if (written && !isBase) return written;
-  if (!thing) {
-    const figures = line.main ? banner(p) : (p.lineFigures[line.n] ?? { ...NO_FIGURES, velocity: { ...NO_FIGURES.velocity, of: { kind: "product", id: p.product.id, name: p.product.name } } });
-    return { level: "product", velocity: figures.velocity, pace: figures.pace, estimate: figures.estimate };
+function differs(other, selected, line) {
+  const names = new Set([...Object.keys(other.docs), ...Object.keys(selected.docs)]);
+  const documents = [...names].filter((name) => other.docs[name]?.text !== selected.docs[name]?.text).sort();
+  const things = [];
+  for (const key of ["outcomes", "releases", "features", "tasks"]) {
+    const ids = new Set([...other[key], ...selected[key]].map((row) => row.id));
+    for (const id of ids) {
+      const a = other[key].find((row) => row.id === id);
+      const b = selected[key].find((row) => row.id === id);
+      if (JSON.stringify(a) !== JSON.stringify(b)) {
+        things.push({ kind: key.slice(0, -1), id, name: (a ?? b).name, href: hrefOf(other, id) + (line.main ? "" : "?v=" + line.n) });
+      }
+    }
   }
-  if (thing.startsWith("OUT-")) {
-    const row = find(p, "outcomes", thing);
-    return { level: "outcome", features_done: row.features_done, features_total: row.features_total, achieved: row.achieved, test: row.test };
-  }
-  const row = find(p, "features", thing);
-  const row_ = counted(p, row);
-  return { level: "feature", status: row.status, tasks_done: row_.tasks_done, tasks_total: row_.tasks_total, tasks_own: 0, tasks_open: tasksOn(p, row.id).filter(isOpen).length, check: row.check };
+  return { commits: null, documents, things };
 }
 
-const thingKind = (id) => (id.startsWith("OUT-") ? "outcome" : id.startsWith("FEA-") ? "feature" : "task");
-const devUp = (line) => line.dev !== null && (line.dev.state === "on_dev" || line.dev.state === "behind");
-
-/** The contract's `compare`: the page's own lines as columns, the base line first. */
-function compareOf(p, thing, rows) {
-  const of = thing ? { kind: thingKind(thing), id: thing, name: find(p, thing.startsWith("OUT-") ? "outcomes" : "features", thing).name, href: hrefOf(p, thing) } : { kind: "product", id: p.product.id, name: p.product.name, href: hrefOf(p) };
-  const columns = rows.map((row, i) => {
-    const line = p.lines.find((l) => l.n === row.n);
-    const differs = comparedOf(p).columns[row.n]?.differs ?? { commits: 0, documents: [], things: [] };
-    const chosenHere = row.chosen !== null && row.chosen.state !== "undoing";
+function compareOf(p, rows) {
+  const { velocity, pace, estimate } = banner(p);
+  const columns = rows.map((line) => {
+    const other = productOf(p.product.id, line.n);
+    const eligible = (row) => ![row.id, row.outcome, row.release].some((id) => id && other.scopes[id]);
+    const features = other.features.filter((row) => eligible(row) && ["planned", "building"].includes(row.status));
     return {
-      line: row,
-      tries: i === 0 ? null : row.words,
-      standing: standingOf(p, thing, line, i === 0),
-      differs: i === 0 ? null : { ...differs, things: differs.things.map((t) => ({ ...t, href: hrefOf(p, t.id) + "?v=" + row.n })) },
-      can_choose: i > 0 && row.state === "live" && row.chosen === null,
-      can_undo: i === 0 ? p.choice?.line === row.n : chosenHere,
-      can_bring_back: i > 0 && row.state === "set_aside",
-      can_delete: i > 0 && row.state === "set_aside",
+      line, tries: line.words, standing: { level: "product", velocity, pace, estimate },
+      differs: line.in_view ? null : differs(other, p, line),
+      eligible_features: features.length,
+      ready_tasks: other.tasks.filter((row) => row.state === "ready" && !row.claimed && eligible(row) &&
+        (!row.features.length || features.some((feature) => row.features.includes(feature.id)))).length,
+      can_choose: !line.main && !onDev(line),
+      can_bring_back: line.state === "set_aside",
+      can_delete: !line.main && line.state === "set_aside" && !copiedBy(p, line).length && !onDev(line) && !runningOn(p, line),
     };
   });
-  // Things lower down that have variations made from the base line.
-  const lower = thing ? (thing.startsWith("OUT-") ? p.features.filter((f) => f.outcome === thing) : []) : [...p.outcomes, ...p.features];
-  const below = lower
-    .map((row) => ({ row, lines: p.lines.filter((l) => l.of === row.id && l.state === "live" && l.made_from?.line === rows[0].n) }))
-    .filter((found) => found.lines.length > 0)
-    .map(({ row, lines }) => ({ thing: { kind: thingKind(row.id), id: row.id, name: row.name, href: hrefOf(p, row.id) }, variations: lines.length, on_dev: lines.filter(devUp).length, href: hrefOf(p) + "/variations?of=" + row.id }));
-  return { of, level: of.kind, columns, below };
+  return { of: { kind: "product", id: p.product.id, name: p.product.name, href: hrefOf(p) }, level: "product", columns };
 }
 
-/** A line as an answer names it, on its own thing's page. */
-const lineAnswer = (p, line) => lineRow(p, line, mainLine(p), hrefOf(p, line.of && line.of !== p.product.id ? line.of : undefined), null);
+const lineAnswer = (p, line) => lineRow(p, line, mainLine(p));
 const lineNamed = (p, line) => ({ n: line.n, letter: line.letter, of: lineThing(p, line) });
 const NOT_ON_DEV = { state: "not_on_dev", his: true, address: null, form: null, month_cents: null, hour_cents: null, since_ms: null, owed: null, spent_cents: 0 };
 
@@ -1638,18 +1624,6 @@ function offDev(p, line) {
   return true;
 }
 
-/** Set a line aside with every kept line made from it; all of them come off DEV. Answers what was set aside and what came off. */
-function setAside(p, line, found = { aside: [], off: [] }, keep = null) {
-  if (line.state !== "live" || line === keep) return found;
-  line.state = "set_aside";
-  line.set_aside_ms = own.now_ms;
-  line.running = 0;
-  found.aside.push(line);
-  if (offDev(p, line)) found.off.push(line);
-  for (const made of p.lines.filter((l) => l.made_from?.line === line.n)) setAside(p, made, found, keep);
-  return found;
-}
-
 /** POST /api/dev: his alone. The sizes and the room first; then putting it there; stopping it or taking it off. */
 function dev(body) {
   const p = productOf(body.product);
@@ -1681,7 +1655,7 @@ function dev(body) {
         wrote(p, "deploy record", things);
       });
     }
-    const change = lineChanged(p, line, "dev_off", wrote(p, "dev", things));
+    const change = lineChanged(p, line, "dev_off", wrote(p, "dev", things, [], line.n));
     return { change, line: lineAnswer(p, line) };
   }
   if (line.state !== "live") throw new Refusal(400, "invalid", "This variation is set aside. Bring it back first.", { field: "variation", reason: "not_live" });
@@ -1698,144 +1672,96 @@ function dev(body) {
     line.dev = { ...line.dev, state: "on_dev", address: VAR_DEV ?? p.dev?.address ?? "http://127.0.0.1:" + (8793 + line.n), since_ms: own.now_ms, owed: null };
     wrote(p, "deploy record", things);
   });
-  const change = lineChanged(p, line, "dev_asked", wrote(p, "dev", things));
+  const change = lineChanged(p, line, "dev_asked", wrote(p, "dev", things, [], line.n));
   return { change, line: lineAnswer(p, line) };
 }
 
-const productLevelOf = (p, line) => line.of === p.product.id || line.of === null;
-
-/** POST /api/main: his alone. What choosing would do; choosing; and the page's "Undo". */
+/** Make main only changes the default copy. Pauses and existing work stay with each copy. */
 function main(body) {
   const p = productOf(body.product);
-  const line = variationOf(p, body, true);
-  const level = productLevelOf(p, line) ? "product" : thingKind(line.of);
-  const things = [{ kind: "variation", id: String(line.n), name: line.letter ? "variation " + line.letter : "the earlier main line", href: lineAnswer(p, line).href }];
-  if (body.back === true) return mainBack(p, line, level, things);
-  if (line.main) throw new Refusal(400, "invalid", "It is the main line already.", { field: "variation", reason: "main_line" });
-  if (line.state !== "live") throw new Refusal(400, "invalid", "This variation is set aside. Bring it back first.", { field: "variation", reason: "not_live" });
-  const earlier = mainLine(p);
-  // What it sets aside: at the Product's level the earlier main line and every other variation of the Product, with
-  // what was made from them; below it, the other variations of the same thing made from the same line.
-  const others = level === "product" ? p.lines.filter((l) => l !== line && l.state === "live" && productLevel(p, l)) : p.lines.filter((l) => l !== line && l.state === "live" && l.of === line.of && l.made_from?.line === line.made_from?.line);
-  const another = level === "product" ? null : others.find((l) => l.chosen !== null);
-  if (another) throw new Refusal(400, "invalid", "Variation " + another.letter + " is chosen already. Undo that first.", { field: "variation", reason: "another_chosen", line: another.n });
+  notReadOnly(p);
+  for (const field of ["back", "of"]) {
+    if (field in body) throw new Refusal(400, "invalid", "Make a saved Product Variation main.", { field });
+  }
+  if (body.preview !== true) {
+    if (!Number.isSafeInteger(body.revision) || body.revision < 0) throw new Refusal(400, "invalid", "Preview Make main and confirm its revision.", { field: "revision" });
+    if (body.revision !== p.change) throw new Refusal(409, "stale", "The Product changed. Preview Make main again.", { revision: p.change });
+  }
+  const line = variationOf(p, body);
+  if (onDev(line)) throw new Refusal(400, "invalid", "Take this Variation off DEV first.", { field: "variation", reason: "on_dev" });
+  const previous = mainLine(p);
   if (body.preview === true) {
-    const would = { aside: [], off: [] };
-    const walk = (l) => {
-      if (l.state !== "live") return;
-      would.aside.push(l);
-      if (l.dev !== null && l.dev.state !== "not_on_dev") would.off.push(l);
-      p.lines.filter((made) => made.made_from?.line === l.n && made !== line).forEach(walk);
-    };
-    others.forEach(walk);
-    const hasDev = (p.dev?.address ?? null) !== null;
+    const diff = differs(productOf(body.product, line.n), p, line);
     return {
-      preview: true,
-      line: lineAnswer(p, line),
-      level,
-      at_once: level === "product",
-      landings_not_in_it: level === "product" ? (line.behind?.landings ?? 0) : null,
-      sets_aside: would.aside.map((l) => lineNamed(p, l)),
-      comes_off_dev: would.off.map((l) => lineNamed(p, l)),
-      dev: level !== "product" ? "unchanged" : devUp(line) ? "keeps_its_dev" : hasDev ? "main_dev_shows_earlier_line" : "no_dev",
+      preview: true, revision: p.change, title: line.letter ?? "Original", line: lineRow(p, line, line), level: "product",
+      previous: lineNamed(p, previous), others: p.lines.filter((l) => l !== line).map((l) => lineNamed(p, l)),
+      running: p.runs.filter(going).length, changes: [...diff.documents, ...diff.things.map((t) => t.id + " " + t.name)],
+      at_once: true, landings_not_in_it: line.behind?.landings ?? null, sets_aside: [], comes_off_dev: [],
+      dev: "unchanged", room: dev({ ...body, preview: true }).room,
     };
   }
-  notReadOnly(p);
-  const found = { aside: [], off: [] };
-  let task = null;
-  if (level === "product") {
-    earlier.main = false;
-    line.main = true;
-    for (const other of others) setAside(p, other, found, line);
-    p.choice = { line: line.n, earlier: earlier.n, aside: found.aside.map((l) => l.n) };
-  } else {
-    for (const other of others) setAside(p, other, found);
-    const id = nextId(p.tasks, "TSK");
-    p.tasks.push({ id, name: "Land variation " + line.letter + " of " + line.of, features: line.of.startsWith("FEA-") ? [line.of] : [], role: "land", loop: null, state: "ready", result: null, landed_ms: null, claimed: false, text: "Join variation " + line.letter + " of " + line.of + " with what the line it was made from did since, and land it there." });
-    line.chosen = { state: "not_landed", at_ms: own.now_ms, task: id, reason: null, commit: null, aside: found.aside.map((l) => l.n) };
-    task = { id, href: hrefOf(p, id) };
-  }
-  const change = lineChanged(p, line, "chosen", wrote(p, "main", things));
-  return { change, line: lineAnswer(p, line), level, at_once: level === "product", set_aside: found.aside.map((l) => lineNamed(p, l)), came_off_dev: found.off.map((l) => lineNamed(p, l)), task };
+  previous.contract = snapshot(p);
+  Object.assign(p, line.contract);
+  delete line.contract;
+  previous.main = false;
+  previous.dev = { ...NOT_ON_DEV };
+  line.main = true;
+  line.dev = null;
+  const change = lineChanged(p, line, "made_main", wrote(p, "main", [ownThing(line)], [], line.n));
+  return { change, variation: line.n, previous: previous.n, line: lineAnswer(p, line), set_aside: [], came_off_dev: [] };
 }
 
-function bringBack(p, n) {
-  const line = p.lines.find((l) => l.n === n);
-  if (!line || line.state !== "set_aside") return null;
-  line.state = "live";
-  line.set_aside_ms = null;
-  return line;
-}
-
-function mainBack(p, line, level, things) {
-  notReadOnly(p);
-  let back = [];
-  let task = null;
-  if (level === "product") {
-    if (p.choice?.line !== line.n) throw new Refusal(400, "invalid", "It was not chosen, so there is nothing to undo.", { field: "variation", reason: "not_chosen" });
-    const earlier = p.lines.find((l) => l.n === p.choice.earlier);
-    line.main = false;
-    back = p.choice.aside.map((n) => bringBack(p, n)).filter((l) => l !== null);
-    earlier.main = true;
-    p.choice = null;
-  } else if (line.chosen === null || line.chosen.state === "undoing") {
-    throw new Refusal(400, "invalid", "It was not chosen, so there is nothing to undo.", { field: "variation", reason: "not_chosen" });
-  } else if (line.chosen.state === "landed") {
-    const id = nextId(p.tasks, "TSK");
-    p.tasks.push({ id, name: "Undo the landing of variation " + line.letter + " of " + line.of, features: line.of.startsWith("FEA-") ? [line.of] : [], role: "unland", loop: null, state: "ready", result: null, landed_ms: null, claimed: false, text: "Take what variation " + line.letter + " landed back out of the line it was landed on." });
-    line.chosen = { ...line.chosen, state: "undoing", task: id };
-    task = { id, href: hrefOf(p, id) };
-  } else {
-    p.tasks = p.tasks.filter((t) => t.id !== line.chosen.task);
-    back = (line.chosen.aside ?? []).map((n) => bringBack(p, n)).filter((l) => l !== null);
-    line.chosen = null;
-  }
-  const change = wrote(p, "main", things);
-  return { change, line: lineAnswer(p, line), brought_back: back.map((l) => lineNamed(p, l)), task };
-}
-
-/** POST /api/drop with `variation`: set aside and kept, with the lines made from it. */
 function dropVariation(body) {
   const p = productOf(body.product);
   notReadOnly(p);
-  const line = variationOf(p, body);
-  if (line.state !== "live") throw new Refusal(400, "invalid", "It is set aside already.", { field: "variation", reason: "not_live" });
-  const found = setAside(p, line);
-  const change = lineChanged(p, line, "set_aside", wrote(p, "drop", [{ kind: "variation", id: String(line.n), name: "variation " + line.letter, href: lineAnswer(p, line).href }]));
-  return { change, line: lineAnswer(p, line), set_aside: found.aside.map((l) => lineNamed(p, l)), came_off_dev: found.off.map((l) => lineNamed(p, l)) };
+  if ("thing" in body) throw new Refusal(400, "invalid", "Pause one Variation or one record.", { field: "thing" });
+  const line = variationOf(p, body, true);
+  if (line.state !== "live") throw new Refusal(400, "invalid", "This Variation is paused already.", { field: "variation", reason: "not_live" });
+  line.state = "set_aside";
+  line.set_aside_ms = own.now_ms;
+  line.running = 0;
+  for (const run of p.runs.filter((r) => r.line === line.n && going(r))) {
+    run.state = "halted";
+    run.ended_ms = own.now_ms;
+  }
+  const came_off_dev = offDev(p, line) ? [lineNamed(p, line)] : [];
+  const change = lineChanged(p, line, "set_aside", wrote(p, "drop", [ownThing(line)], [], line.n));
+  return { change, line: lineAnswer(p, line), set_aside: [], came_off_dev };
 }
 
-/** POST /api/change with `variation` and state "live": a line set aside stands beside the line it was made from again. */
 function bringBackVariation(body) {
   const p = productOf(body.product);
   notReadOnly(p);
-  const line = variationOf(p, body);
-  if (body.state !== "live" || line.state !== "set_aside") throw new Refusal(400, "invalid", "Only a variation that is set aside is brought back.", { field: "variation", reason: "not_set_aside" });
-  const from = p.lines.find((l) => l.n === line.made_from?.line);
-  if (from && from.state === "set_aside") throw new Refusal(400, "invalid", "The line it was made from is set aside. Bring that one back first.", { field: "variation", reason: "base_set_aside" });
-  bringBack(p, line.n);
-  const change = lineChanged(p, line, "brought_back", wrote(p, "change", [{ kind: "variation", id: String(line.n), name: "variation " + line.letter, href: lineAnswer(p, line).href }]));
+  if (body.state !== "live") throw new Refusal(400, "invalid", "Resume with state live.", { field: "state" });
+  const field = Object.keys(body).find((key) => !["product", "variation", "state", "line", "cause"].includes(key));
+  if (field) throw new Refusal(400, "invalid", "Only the state can change.", { field });
+  const line = variationOf(p, body, true);
+  if (line.state !== "set_aside") throw new Refusal(400, "invalid", "This Variation is live already.", { field: "variation", reason: "not_set_aside" });
+  line.state = "live";
+  line.set_aside_ms = null;
+  const change = lineChanged(p, line, "brought_back", wrote(p, "change", [ownThing(line)], [], line.n));
   return { change, line: lineAnswer(p, line) };
 }
 
-/** POST /api/delete with `variation`: the one act that cannot be taken back; its letter is typed first. */
 function deleteVariation(body) {
   const p = productOf(body.product);
   notReadOnly(p);
   const line = variationOf(p, body);
-  if (line.state !== "set_aside") throw new Refusal(400, "invalid", "Only a variation that is set aside is deleted. Set it aside first.", { field: "variation", reason: "not_set_aside" });
-  if (line.dev !== null && line.dev.state !== "not_on_dev") throw new Refusal(400, "invalid", "It is still on DEV. Take it off first.", { field: "variation", reason: "on_dev" });
-  const readBy = p.lines.filter((l) => l.made_from?.line === line.n).map((l) => l.n);
-  if (readBy.length > 0) throw new Refusal(400, "invalid", "Lines made from it are kept. Delete those first.", { field: "variation", reason: "read_by", lines: readBy });
-  if (body.name !== line.letter) throw new Refusal(400, "invalid", "Type its letter, " + line.letter + ", to delete it.", { field: "name" });
+  const name = line.letter ?? String(line.n);
+  if (typeof body.name !== "string" || body.name.trim() !== name) throw new Refusal(400, "invalid", "Type its name exactly: " + name, { field: "name" });
+  const lines = copiedBy(p, line);
+  if (lines.length) throw new Refusal(400, "invalid", "Other Variations were copied from this one.", { field: "variation", reason: "read_by", lines });
+  if (line.state !== "set_aside") throw new Refusal(400, "invalid", "Pause this Variation first.", { field: "variation", reason: "not_set_aside" });
+  if (onDev(line)) throw new Refusal(400, "invalid", "Take it off DEV first.", { field: "variation", reason: "on_dev" });
+  if (runningOn(p, line)) throw new Refusal(400, "invalid", "Wait for work to stop.", { field: "variation", reason: "running" });
   p.lines = p.lines.filter((l) => l !== line);
-  lineChanged(p, line, "deleted", wrote(p, "delete", [ownThing(line)]));
+  lineChanged(p, line, "deleted", wrote(p, "delete", [ownThing(line)], [], line.n));
   return { product: p.product.id, variation: line.n, deleted: true, branch: "removed", said: "Its branch, its working copy and its documents are removed. What it cost stays counted under its number." };
 }
 
 /** POST /api/spec/write: a document's new text, whole, with the revision it replaces. Any other revision is refused as stale, with the document as it stands. */
 function specWrite(body) {
-  const p = productOf(body.product);
+  const p = productOf(body.product, body.line);
   notReadOnly(p);
   if (typeof body.name !== "string" || typeof body.text !== "string") throw new Refusal(400, "invalid", "A document is written by its name, with its text whole.", { field: "name" });
   const doc = p.docs[body.name];
@@ -1850,7 +1776,7 @@ function specWrite(body) {
 
 /** POST /api/delete with `thing`: after it no read shows the thing; its entries stay in the history. */
 function deleteThing(body) {
-  const p = productOf(body.product);
+  const p = productOf(body.product, body.line);
   if (body.preview !== true) notReadOnly(p);
   if (body.name !== undefined) throw new Refusal(400, "invalid", "The name is typed only to delete the Product itself.", { field: "name" });
   const id = String(body.thing);
@@ -1893,7 +1819,7 @@ function tokensRead() {
     lines: p.lines
       .filter((l) => l.state === "live")
       .sort((a, b) => Number(b.main) - Number(a.main) || a.n - b.n)
-      .map((l) => ({ n: l.n, main: l.main, letter: l.letter, of: l.main || l.of === null ? null : { kind: l.of === p.product.id ? "product" : thingKind(l.of), id: l.of }, words: l.words ?? null })),
+      .map((l) => ({ n: l.n, main: l.main, letter: l.letter, of: l.main || l.of === null ? null : { kind: "product", id: l.of }, words: l.words ?? null })),
   }));
   return { tokens: own.tokens, lines, setup_links: [] };
 }
@@ -1930,23 +1856,23 @@ function send(event, data) {
 }
 
 /** One more change in a Product's record: its number, a history row, and the event to open pages. */
-function wrote(p, command, things, changed = []) {
+function wrote(p, command, things, changed = [], line = p.readingLine ?? mainLine(p).n) {
   p.change += 1;
   own.now_ms += 60000;
-  p.history.unshift({ n: p.change, at_ms: own.now_ms, happened_ms: null, line: 1, command, cause: null, who: { kind: "owner", name: null }, things, changed });
+  p.history.unshift({ n: p.change, at_ms: own.now_ms, happened_ms: null, line, command, cause: null, who: { kind: "owner", name: null }, things, changed });
   if (p.record.state === "stored") p.record = { ...p.record, pushed_change: p.change, pushed_ms: own.now_ms };
-  send("change", { product: p.product.id, n: p.change, line: 1, command, things: things.map((t) => t.id) });
+  send("change", { product: p.product.id, n: p.change, line, command, things: things.map((t) => t.id) });
   return p.change;
 }
 
-const ownThing = (line) => ({ kind: "variation", id: String(line.n), name: "variation " + line.letter, href: null });
+const ownThing = (line) => ({ kind: "variation", id: String(line.n), name: line.letter ?? "Original", href: null });
 
 /** An act on a line of work is a change in what changed: a row at the thing it is a variation of, naming the variation and the act. */
 function lineChanged(p, line, act, n) {
-  const of = line.of ?? p.product.id;
+  const of = p.product.id;
   p.changes.push({
     id: "e-" + n, group: "management", kind: "thing", at_ms: own.now_ms, title: thingLink(p, of).name, by: "you", run: null,
-    features: of.startsWith("FEA-") ? [of] : [], tasks: [], thing: of, commit: null, doc: null, moved: [],
+    features: [], tasks: [], thing: of, commit: null, doc: null, moved: [],
     seen_ms: own.now_ms, vetted_ms: null, difference: null, variation: { n: line.n, letter: line.letter, act },
   });
   return n;
@@ -1956,7 +1882,7 @@ const nextId = (rows, letters) => letters + "-" + (Math.max(0, ...rows.map((row)
 
 /** An Outcome, a Release, a Feature or a Task, made from his words: its name is their first line, and they are kept at it. */
 function makeBelow(body) {
-  const p = productOf(body.product);
+  const p = productOf(body.product, body.line);
   notReadOnly(p);
   const words = typeof body.words === "string" && body.words.trim() !== "" ? body.words : null;
   const name = (typeof body.name === "string" && body.name.trim() !== "" ? body.name.trim() : (words ?? "").trim().split("\n")[0].slice(0, 80)).trim();
@@ -1984,11 +1910,12 @@ function makeBelow(body) {
     throw new Refusal(400, "invalid", "kind is product, outcome, release, feature or task.", { field: "kind" });
   }
   p[list].push(row);
+  if (list === "tasks" && row.text) p.docs["tasks/" + row.id + "/spec.md"] = { text: row.text, revision: 1, changed_ms: own.now_ms };
   if (body.paused) (p.scopes ??= {})[row.id] = true;
   let say = null;
   if (words !== null) {
     say = "SAY-" + (Math.max(0, ...p.says.map(sayNumber)) + 1);
-    p.says.push({ id: say, line: 1, text: words, said_ms: own.now_ms, from: "hud", level: row.id, at: row.id, ask: null, pointed: null, outside: false, taken_back_ms: null, turn: { state: "none", run: null }, replies: [] });
+    p.says.push({ id: say, line: p.readingLine ?? mainLine(p).n, text: words, said_ms: own.now_ms, from: "hud", level: row.id, at: row.id, ask: null, pointed: null, outside: false, taken_back_ms: null, turn: { state: "none", run: null }, replies: [] });
   }
   const change = wrote(p, "make", [{ kind: body.kind, id: row.id, name, href: hrefOf(p, row.id) }]);
   return { kind: body.kind, id: row.id, thing: body.kind === "feature" ? counted(p, row) : row, say, change };
@@ -1999,7 +1926,7 @@ const CHANGEABLE = { product: ["name", "text", "main_branch", "dev_address", "de
 /** A plain edit of his: a name, words, a Release's dates and cap, the Product's DEV address. Only what is named moves. */
 function changeThing(body) {
   if (body.variation !== undefined) return bringBackVariation(body);
-  const p = productOf(body.product);
+  const p = productOf(body.product, body.line);
   if (body.record !== undefined) return ruleRecord(p, body);
   notReadOnly(p);
   const own_ = body.thing === p.product.id;
@@ -2025,7 +1952,7 @@ function changeThing(body) {
   const row = own_ ? p.product : find(p, list, body.thing);
   notStale(p, row.id, body.rev, row);
   const clear = body.clear ?? [];
-  const named = Object.keys(body).filter((field) => !["product", "thing", "rev", "cause", "clear"].includes(field));
+  const named = Object.keys(body).filter((field) => !["product", "thing", "line", "rev", "cause", "clear"].includes(field));
   const refused = [...named, ...clear].find((field) => !CHANGEABLE[list].includes(field));
   if (refused) throw new Refusal(400, "invalid", (own_ ? "A Product" : row.id) + " has no \"" + refused + "\" to change.", { field: refused });
   if (named.length + clear.length === 0) throw new Refusal(400, "invalid", "Say what to change.", { field: "thing" });
@@ -2055,7 +1982,7 @@ function changeThing(body) {
 
 /** A Feature to another Outcome or Release, or out of one. */
 function moveThing(body) {
-  const p = productOf(body.product);
+  const p = productOf(body.product, body.line);
   notReadOnly(p);
   if (!String(body.thing).startsWith("FEA-")) throw new Refusal(400, "invalid", "This stand-in moves a Feature only.", { field: "thing" });
   const feature = find(p, "features", body.thing);
@@ -2084,7 +2011,7 @@ function moveThing(body) {
 /** Set aside: kept, as dropped. An Outcome has no state of its own here, so it leaves the list. */
 function drop(body) {
   if (body.variation !== undefined) return dropVariation(body);
-  const p = productOf(body.product);
+  const p = productOf(body.product, body.line);
   notReadOnly(p);
   const lists = LISTS[String(body.thing).split("-")[0]];
   if (!lists) throw new Refusal(404, "not_found", "There is no " + body.thing + " in " + p.product.name + ".");
@@ -2112,36 +2039,33 @@ function standard(body) {
   return { kind: "standard", id: "standard", thing: { loop_minutes: body.loop_minutes }, change };
 }
 
-/** The next letter of a thing's variations: in the order started, never used again. */
-function nextLetter(p, of) {
-  p.letters ??= {};
-  const used = p.lines.filter((l) => l.of === of && l.letter).map((l) => l.letter.charCodeAt(0) - 64);
-  p.letters[of] = Math.max(p.letters[of] ?? 0, ...used) + 1;
-  return String.fromCharCode(64 + p.letters[of]);
-}
-
-/** A variation, from his words alone: one more line of the thing, made from the Product-level line in view. It deploys nothing. */
 function makeVariation(body) {
   const p = productOf(body.product);
   notReadOnly(p);
-  if (typeof body.words !== "string" || body.words.trim() === "") throw new Refusal(400, "invalid", "Say what to try differently: a variation starts from your words.", { field: "words" });
-  const from = viewOf(p, body.line ?? null);
-  if (!productLevel(p, from)) throw new Refusal(400, "invalid", "A variation is made from the main line or from a variation of the Product.", { field: "line", reason: "not_product_line" });
-  if (from.state !== "live") throw new Refusal(400, "invalid", "That line is set aside. Bring it back first.", { field: "line", reason: "not_live" });
-  const of = body.of ?? p.product.id;
-  if (body.of !== undefined && !(p.outcomes.some((r) => r.id === of) || p.features.some((r) => r.id === of))) {
-    throw new Refusal(400, "invalid", "A variation is of the Product, an Outcome or a Feature. " + String(body.of) + " is none of " + p.product.name + "'s.", { field: "of" });
+  const field = Object.keys(body).find((key) => !["kind", "product", "name", "words", "line", "cause"].includes(key));
+  if (field) throw new Refusal(400, "invalid", "Only a Product has Variations.", { field });
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  if (!name || [...name].length > 200 || /\p{Cc}/u.test(name) || /^(main|original)$/i.test(name)) {
+    throw new Refusal(400, "invalid", "Give the Variation a single-line name other than main or Original.", { field: "name" });
   }
+  if (p.lines.some((l) => l.letter?.toLowerCase() === name.toLowerCase())) {
+    throw new Refusal(400, "invalid", "This Product already has a Variation with that name.", { field: "name", reason: "duplicate" });
+  }
+  if ("words" in body && (typeof body.words !== "string" || !body.words.trim())) throw new Refusal(400, "invalid", "The description is empty.", { field: "words" });
+  const from = viewOf(p, body.line);
   const line = {
-    n: Math.max(...p.lines.map((l) => l.n)) + 1, main: false, letter: nextLetter(p, of), words: body.words, state: "live", of,
-    made_ms: own.now_ms, made_from: { line: from.n, change: p.change }, running: 0, waiting_for_room: false, behind: null, chosen: null, set_aside_ms: null,
-    dev: { state: "not_on_dev", his: true, address: null, form: null, month_cents: null, hour_cents: null, since_ms: null, owed: null, spent_cents: 0 },
+    ...MAIN_ALONE, n: p.nextLine++, main: false, letter: name, words: body.words ?? null, state: "set_aside", of: p.product.id,
+    made_ms: own.now_ms, set_aside_ms: own.now_ms, made_from: { line: from.n, change: p.change },
+    contract: snapshot(productOf(body.product, from.n)), dev: { ...NOT_ON_DEV },
   };
   p.lines.push(line);
-  const say = "SAY-" + (Math.max(0, ...p.says.map(sayNumber)) + 1);
-  p.says.push({ id: say, line: line.n, text: body.words, said_ms: own.now_ms, from: "hud", level: of, at: of, ask: null, pointed: null, outside: false, taken_back_ms: null, turn: { state: "none", run: null }, replies: [] });
-  const thing = lineRow(p, line, line, hrefOf(p), null);
-  const change = lineChanged(p, line, "started", wrote(p, "make", [{ kind: "variation", id: String(line.n), name: "variation " + line.letter, href: thing.href }]));
+  let say = null;
+  if (line.words) {
+    say = "SAY-" + (Math.max(0, ...p.says.map(sayNumber)) + 1);
+    p.says.push({ id: say, line: line.n, text: line.words, said_ms: own.now_ms, from: "hud", level: line.of, at: line.of, ask: null, pointed: null, outside: false, taken_back_ms: null, turn: { state: "none", run: null }, replies: [] });
+  }
+  const thing = lineRow(p, line, line);
+  const change = lineChanged(p, line, "started", wrote(p, "make", [ownThing(line)], [], line.n));
   return { kind: "variation", id: String(line.n), thing, say, change };
 }
 
@@ -2432,7 +2356,7 @@ function changeRow(p, row) {
 }
 
 function changed(query) {
-  const p = productOf(query.get("product"));
+  const p = productOf(query.get("product"), query.get("line"));
   const thing = query.get("thing");
   if (thing) thingLink(p, thing);
   const named = (query.get("features") ?? "").split(",").filter((id) => id !== "");
@@ -2445,7 +2369,7 @@ function changed(query) {
     .filter((row) => named.length === 0 || named.some((id) => changeHits(p, row, id)))
     .sort((a, b) => b.at_ms - a.at_ms)
     .slice(0, 200);
-  const lower = thing && thing !== p.product.id ? place(new URLSearchParams({ product: p.product.id, thing })).frame : frame(p, [], "product", view);
+  const lower = thing && thing !== p.product.id ? place(new URLSearchParams({ product: p.product.id, thing, line: String(view.n) })).frame : frame(p, [], "product", view);
   const answer = {
     frame: lower,
     line: view.n,
@@ -2621,7 +2545,7 @@ function token(body) {
   if (body.act === "make") {
     const p = productOf(body.product);
     if (typeof body.name !== "string" || body.name.trim() === "") throw new Refusal(400, "invalid", "A token needs a name.", { field: "name" });
-    const row = { id: "tok-" + (own.tokens.length + 1), kind: "agent", name: body.name.trim(), product: p.product.id, line: body.line ?? 1, made_ms: own.now_ms, last_used_ms: null, struck_ms: null };
+    const row = { id: "tok-" + (own.tokens.length + 1), kind: "agent", name: body.name.trim(), product: p.product.id, line: body.line ?? mainLine(p).n, made_ms: own.now_ms, last_used_ms: null, struck_ms: null };
     own.tokens.push(row);
     send("products", {});
     return { token: row, secret: "made-up-secret-" + randomUUID() };
@@ -2686,7 +2610,7 @@ function halt(body) {
 }
 
 function pause(body) {
-  const p = productOf(body.product);
+  const p = productOf(body.product, body.line);
   if (body.thing) {
     (p.scopes ??= {})[body.thing] = true;
     return { change: wrote(p, "pause", []) };
@@ -2697,7 +2621,7 @@ function pause(body) {
 }
 
 function resume(body) {
-  const p = productOf(body.product);
+  const p = productOf(body.product, body.line);
   if (body.thing) {
     delete p.scopes?.[body.thing];
     return { change: wrote(p, "resume", []) };
@@ -2742,11 +2666,11 @@ function move(body) {
   const to = machines.find((m) => m.id === body.machine);
   if (!to || to.state === "ended") throw new Refusal(400, "invalid", "There is no such machine to move it to.", { field: "machine" });
   if (!p.product.remote) throw new Refusal(400, "invalid", "A Product with no remote cannot be moved.", { field: "product", reason: "no_remote" });
-  const line = body.line ?? 1;
+  const line = body.line ?? mainLine(p).n;
   for (const m of machines) m.lines = m.lines.filter((l) => !(l.product === p.product.id && l.line === line));
-  to.lines.push({ product: p.product.id, product_name: p.product.name, line, href: hrefOf(p) + (line > 1 ? "?v=" + line : "") });
+  to.lines.push({ product: p.product.id, product_name: p.product.name, line, href: hrefOf(p) + (line !== mainLine(p).n ? "?v=" + line : "") });
   for (const r of p.runs.filter((row) => going(row) && row.line === line)) endRun(p, r, "halted", "its line was moved to " + to.name);
-  if (line === 1) p.work = { ...p.work, machine: { id: to.id, name: to.name, here: to.here, state: to.state } };
+  if (line === mainLine(p).n) p.work = { ...p.work, machine: { id: to.id, name: to.name, here: to.here, state: to.state } };
   send("machines", {});
   return { change: wrote(p, "move", []) };
 }

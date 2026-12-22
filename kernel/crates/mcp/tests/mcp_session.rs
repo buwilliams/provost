@@ -265,7 +265,7 @@ fn the_tools_carry_what_agents_do_for_variations_and_never_what_is_his_alone() {
         ("change", &["dev_forms", "variation", "remote"]),
         ("load", &["counts"]),
         ("place", &["compare", "line"]),
-        ("make", &["kind", "of", "words", "line"]),
+        ("make", &["kind", "name", "line"]),
         ("drop", &["variation"]),
     ] {
         let listed = fields(tool);
@@ -274,6 +274,7 @@ fn the_tools_carry_what_agents_do_for_variations_and_never_what_is_his_alone() {
         }
     }
 
+    assert!(!fields("make").iter().any(|field| field == "of"));
     // The side-by-side read is a tool's read; the forms of a DEV are recorded by a tool; a stop with nothing to stop is refused.
     let (is_error, place) = session.call(json!(10), "place", json!({ "compare": true })).tool();
     assert!(!is_error, "{place}");

@@ -8,8 +8,6 @@ import { DetailRow } from "../frame/DetailRow";
 import { useAttempts } from "./Attempts";
 import type { CheckRow, FeatureRow, Id, TaskRow } from "../api";
 import { stampOf, workNote } from "../format";
-import { compareHref, parse } from "../router";
-import { VariationsTag } from "./lines";
 import "./parts.css";
 
 /** The first letter made a capital, for a state at the head of a sentence. */
@@ -69,15 +67,6 @@ export function FeatureHead(props: { show: FeatureColumns; attempts: ReturnType<
   );
 }
 
-/**
- * The side-by-side view of a row's thing, from the row's own address: its Product, and the line in view it carries.
- */
-export function compareOf(href: string, id: Id): string {
-  const queryAt = href.indexOf("?");
-  const at = parse(queryAt >= 0 ? href.slice(0, queryAt) : href, queryAt >= 0 ? href.slice(queryAt) : "");
-  return at.product !== null ? compareHref(at.product, id, at.line) : href;
-}
-
 /** One Feature: the whole row goes to it. */
 export function FeatureLine(props: { row: FeatureRow; attempts: ReturnType<typeof useAttempts>; show: FeatureColumns; zone: string; needsHref: string | null }) {
   const row = props.row;
@@ -88,7 +77,7 @@ export function FeatureLine(props: { row: FeatureRow; attempts: ReturnType<typeo
         <a href={row.href}>{row.id}</a>
       </td>
       <td data-name="Feature">
-        {row.name} <VariationsTag count={row.variations} href={compareOf(row.href, row.id)} />
+        {row.name}
         {row.needs > 0 && props.needsHref !== null && (
           <>
             {" "}

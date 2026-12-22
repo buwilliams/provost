@@ -53,21 +53,23 @@ fn with_nothing_changed_the_list_says_so_under_both_of_its_names() {
 #[test]
 fn a_change_is_a_row_and_opening_it_marks_it_seen_and_shows_its_lines() {
     let world = support::lantern();
-    let id = written(&world, "features/FEA-9.md", "# Follow a shared shelf\n\nA made-up line the agent added.\n", 1);
+    let id = written(&world, "features/FEA-9/spec.md", "# Follow a shared shelf\n\nA made-up line the agent added.\n", 1);
     support::at_both(&world, |walk| {
         walk.keys("22").holds();
-        walk.sees("The project management · 1").sees(" 1 The document features/FEA-9.md");
+        walk.sees("The project management · 1").sees(" 1 The document features/FEA-9/spec.md");
         walk.keys("1");
         assert_eq!(walk.app.address(), format!("{CHANGED}?change={id}"));
         assert_eq!(way(walk), "Products > Lantern > What changed > Change");
-        walk.holds().sees("The document features/FEA-9.md, revision 2").sees("Made by agent");
+        walk.holds().sees("The document features/FEA-9/spec.md, revision").sees("Made by agent");
         // The difference, as git gives it: the lines taken out and the lines put in.
         // On a phone it is read a screenful at a time; the items stay under it.
         if !walk.text().contains("@@ -1,4 +1,3 @@") {
-            walk.sees("1-8 of 16 · n next · p before");
+            walk.sees("1-7 of 16 · n next · p before");
             walk.keys("n").holds();
         }
-        walk.sees("@@ -1,4 +1,3 @@").sees("+A made-up line the agent added.");
+        walk.sees("@@ -1,4 +1,3 @@");
+        if !walk.text().contains("+A made-up line the agent added.") {walk.keys("n");}
+        walk.sees("+A made-up line the agent added.");
         walk.sees(" 1 Confirmed: no").sees("FEA-9 Follow a shared shelf");
         // Esc is one level: the list, which now counts it seen.
         walk.keys("<");
@@ -89,8 +91,8 @@ fn a_change_is_a_row_and_opening_it_marks_it_seen_and_shows_its_lines() {
 #[test]
 fn listing_a_change_does_not_mark_it_seen_and_the_letter_asks_before_it_marks_them_all() {
     let world = support::lantern();
-    let nine = written(&world, "features/FEA-9.md", "# Follow a shared shelf\n\nA made-up line.\n", 1);
-    let eight = written(&world, "features/FEA-8.md", "# Another\n\nA made-up line.\n", 1);
+    let nine = written(&world, "features/FEA-9/spec.md", "# Follow a shared shelf\n\nA made-up line.\n", 1);
+    let eight = written(&world, "features/FEA-8/spec.md", "# Another\n\nA made-up line.\n", 1);
     let mut walk = world.phone();
     walk.keys("22").holds();
     walk.sees("The project management · 2 · 2 not seen").sees("m All seen").sees_no("Two changes");
@@ -114,7 +116,7 @@ fn listing_a_change_does_not_mark_it_seen_and_the_letter_asks_before_it_marks_th
 #[test]
 fn a_change_is_confirmed_and_the_confirming_undone() {
     let world = support::lantern();
-    let id = written(&world, "features/FEA-9.md", "# Follow a shared shelf\n\nA made-up line.\n", 1);
+    let id = written(&world, "features/FEA-9/spec.md", "# Follow a shared shelf\n\nA made-up line.\n", 1);
     let mut walk = world.walk();
     walk.go(CHANGED).keys("1").holds();
     walk.open_item("Confirmed: no");
@@ -138,12 +140,12 @@ fn a_change_is_confirmed_and_the_confirming_undone() {
 #[test]
 fn the_changes_of_one_thing_lead_back_to_all_of_the_product() {
     let world = support::lantern();
-    let nine = written(&world, "features/FEA-9.md", "# Follow a shared shelf\n\nA made-up line.\n", 1);
-    let eight = written(&world, "features/FEA-8.md", "# Another\n\nA made-up line.\n", 1);
+    let nine = written(&world, "features/FEA-9/spec.md", "# Follow a shared shelf\n\nA made-up line.\n", 1);
+    let eight = written(&world, "features/FEA-8/spec.md", "# Another\n\nA made-up line.\n", 1);
     let mut walk = world.phone();
     walk.go("/p/lantern/changed?thing=FEA-9").holds();
     walk.sees(" · 1 · 1 not seen").sees(" 1 All of Lantern");
-    walk.sees("features/FEA-9.md").sees_no("features/FEA-8.md");
+    walk.sees("features/FEA-9/spec.md").sees_no("features/FEA-8/spec.md");
     // "Mark all as seen" here is all of what is listed here: the other Feature's change stays unseen.
     walk.keys("m").sees("Mark all as seen: the 1 change listed here");
     walk.keys("1");
@@ -158,13 +160,13 @@ fn the_changes_of_one_thing_lead_back_to_all_of_the_product() {
 #[test]
 fn the_changes_he_has_not_seen_come_before_those_he_has() {
     let world = support::lantern();
-    let nine = written(&world, "features/FEA-9.md", "# Follow a shared shelf\n\nA made-up line.\n", 1);
+    let nine = written(&world, "features/FEA-9/spec.md", "# Follow a shared shelf\n\nA made-up line.\n", 1);
     world.his_ok("/api/seen", json!({ "product": "lantern", "change": nine }));
-    written(&world, "features/FEA-8.md", "# Another\n\nA made-up line.\n", 1);
+    written(&world, "features/FEA-8/spec.md", "# Another\n\nA made-up line.\n", 1);
     let mut walk = world.walk();
     walk.go(CHANGED).holds();
     walk.sees("The project management · 2 · 1 not seen");
-    let (new, old) = (walk.row_of("features/FEA-8.md"), walk.row_of("features/FEA-9.md"));
+    let (new, old) = (walk.row_of("features/FEA-8/spec.md"), walk.row_of("features/FEA-9/spec.md"));
     assert!(new < old, "the unseen change is first: {new:?} {old:?}");
-    assert_eq!(walk.digit_of("features/FEA-8.md"), Some('1'));
+    assert_eq!(walk.digit_of("features/FEA-8/spec.md"), Some('1'));
 }

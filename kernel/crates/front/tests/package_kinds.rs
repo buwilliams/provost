@@ -19,7 +19,7 @@ mod support;
 use provost_front::package::{AWARENESS, INTENT, TOOLS, WORK};
 use provost_front::Caller;
 use reads_support::lantern_in;
-use runs_support::{job, kernel, landing, take_feature, turn_at_work, world_with_stub};
+use runs_support::{job, kernel, dev_job, take_feature, turn_at_work, world_with_stub};
 use serde_json::{json, Value};
 use support::*;
 
@@ -73,10 +73,10 @@ fn thimble(world: &World) -> Caller {
             { "act": "make", "kind": "feature", "id": "FEA-2", "name": "Count the needles", "outcome": "OUT-1", "release": "REL-1" },
             { "act": "make", "kind": "feature", "id": "FEA-3", "name": "Print a label", "outcome": "OUT-1", "release": "REL-1" },
             { "act": "feature_status", "feature": "FEA-1", "to": "building" },
-            { "act": "spec_write", "name": "vision.md", "text": "# Thimble\n\nA sewing box that knows what is in it, for one person at one table.\n" },
+            { "act": "spec_write", "name": "spec.md", "text": "# Thimble\n\nA sewing box that knows what is in it, for one person at one table.\n" },
             { "act": "spec_write", "name": "way/working.md", "text": "# How Thimble is worked\n\nOne Feature at a time, each on the line's branch. Run `make check` before a commit. The label printer is only on the host `bench`.\n" },
-            { "act": "spec_write", "name": "features/FEA-1.md", "text": SPOOLS },
-            { "act": "spec_write", "name": "features/FEA-3.md", "text": "# Print a label\n\n`thimble label <spool>` prints one label on the bench printer.\n" },
+            { "act": "spec_write", "name": "features/FEA-1/spec.md", "text": SPOOLS },
+            { "act": "spec_write", "name": "features/FEA-3/spec.md", "text": "# Print a label\n\n`thimble label <spool>` prints one label on the bench printer.\n" },
         ],
         "machines": [{ "name": "bench", "what": "prints the labels", "host": "a made-up host", "hour_cents": 4, "up": true }],
         "cause": "brought in: the made-up Product as it stands",
@@ -102,7 +102,7 @@ fn packages_of(world: &World, product: &str, agent: &Caller, feature: &str) -> V
     all.push(("a turn on his words", package(&turn_on.id, false)));
     all.push(("a native session", world.front.interactive_package(product, 1, Some(feature)).unwrap().text));
     world.front.run_ended(product, &turn_on.id, provost_front::model::RunHow::Finished, Some(1), None).unwrap();
-    let landing = landing(world, product, feature);
+    let deploy = dev_job(world, product, feature);
     let (session, its_own) = turn_at_work(world, product, "ready_work");
     all.push(("the coordinating session", package(&session, false)));
     let (_pass, handed) = take_feature(world, &its_own, feature);
@@ -110,7 +110,7 @@ fn packages_of(world: &World, product: &str, agent: &Caller, feature: &str) -> V
     all.push(("the session, cut off", package(&session, true)));
     world.by(&its_own, "turn end", json!({ "state": "nothing_ready" })).unwrap();
     world.front.run_ended(product, &session, provost_front::model::RunHow::Finished, Some(1), None).unwrap();
-    let job = job(world, agent, &landing);
+    let job = job(world, agent, &deploy);
     all.push(("a kernel job", package(&job, false)));
     all
 }
@@ -152,7 +152,7 @@ fn bring_packages(world: &World) -> Vec<(&'static str, String)> {
 fn a_read_by_an_agent_is_the_answer_without_the_frame_of_his_page() {
     let (world, _stub) = world_with_stub();
     let (agent, _) = lantern_in(&world, None);
-    for (name, input) in [("place", json!({ "thing": "FEA-9" })), ("place", json!({ "thing": "TSK-8" })), ("needs", json!({})), ("spec read", json!({ "name": "features/FEA-9.md" }))] {
+    for (name, input) in [("place", json!({ "thing": "FEA-9" })), ("place", json!({ "thing": "TSK-8" })), ("needs", json!({})), ("spec read", json!({ "name": "features/FEA-9/spec.md" }))] {
         let his = world.owner(name, { let mut input = input.clone(); input["product"] = json!(LANTERN); input }).unwrap();
         let its = world.by(&agent, name, input).unwrap();
         assert!(its.get("frame").is_none(), "{name}: {its}");
@@ -203,27 +203,27 @@ fn the_packages_say_what_the_checks_found_they_did_not() {
     // turn on his words.
     for kind in ["a turn on his words"] {
         let intent = parts(kind, find(THIMBLE, kind)).intent;
-        assert!(intent.contains("#### features/FEA-1.md (revision 1, ") && intent.contains(" bytes), written by an agent: its account, not his words\n\n# List the spools"), "{kind}:\n{intent}");
+        assert!(intent.contains("#### features/FEA-1/spec.md (revision 1, ") && intent.contains(" bytes), written by an agent: its account, not his words\n\n# List the spools"), "{kind}:\n{intent}");
     }
     // A Feature he made from his own words, that an agent then wrote a document for: a turn
     // on his words are handed his words whole, as its agent is, above the document marked as the agent's.
     let agent = world.agent(THIMBLE);
-    world.by(&agent, "spec write", json!({ "name": "features/FEA-4.md", "text": "# Missing buttons\n\nThe count is printed in red.\n" })).unwrap();
+    world.by(&agent, "spec write", json!({ "name": "features/FEA-4/spec.md", "text": "# Missing buttons\n\nThe count is printed in red.\n" })).unwrap();
     let his = "When a card of buttons has fewer than it came with, say how many are gone.";
     let said = world.owner("say", json!({ "product": THIMBLE, "text": "Count the spare ones on the back of the card too.", "about": "FEA-4" })).unwrap();
     let turn = package(&world.front.make_turn_on_words(THIMBLE, 1, said["id"].as_str().unwrap()).unwrap().id);
     for (kind, text) in [("a turn on his words", &turn)] {
         let intent = parts(kind, text).intent;
         let words_at = intent.find("### His words that made this\n\nThese are his own words, as he typed them.").unwrap_or_else(|| panic!("{kind} is not handed his words that made the Feature:\n{intent}"));
-        let doc_at = intent.find("#### features/FEA-4.md (revision 1, ").expect("the document is there");
+        let doc_at = intent.find("#### features/FEA-4/spec.md (revision 1, ").expect("the document is there");
         assert!(words_at < doc_at && intent.contains(his) && intent.contains(" bytes), written by an agent: its account, not his words\n\n# Missing buttons"), "{kind}:\n{intent}");
     }
     // The message a turn answers is given once, in its own place, and not again as words that made the thing.
     assert_eq!(turn.matches("Count the spare ones on the back of the card too.").count(), 1, "{turn}");
     // One he wrote himself is headed as his.
-    world.owner("spec write", json!({ "product": THIMBLE, "name": "features/FEA-4.md", "revision": 1, "text": "# Missing buttons\n\nPlain figures.\n" })).unwrap();
+    world.owner("spec write", json!({ "product": THIMBLE, "name": "features/FEA-4/spec.md", "revision": 1, "text": "# Missing buttons\n\nPlain figures.\n" })).unwrap();
     let updated = package(&world.front.make_turn_on_words(THIMBLE, 1, said["id"].as_str().unwrap()).unwrap().id);
-    assert!(updated.contains("#### features/FEA-4.md (revision 2, ") && updated.contains(" bytes), written by him\n\n# Missing buttons"), "{updated}");
+    assert!(updated.contains("#### features/FEA-4/spec.md (revision 2, ") && updated.contains(" bytes), written by him\n\n# Missing buttons"), "{updated}");
 
     let session = find(THIMBLE, "the coordinating session");
 
@@ -243,10 +243,10 @@ fn the_packages_say_what_the_checks_found_they_did_not() {
 
     // No head stands over an empty list: a turn at a Product whose one document is put in whole names nothing above it.
     let bobbin = world.product("Bobbin");
-    world.owner("spec write", json!({ "product": bobbin, "name": "vision.md", "text": "# Bobbin\n\nWinds thread evenly.\n" })).unwrap();
+    world.owner("spec write", json!({ "product": bobbin, "name": "spec.md", "text": "# Bobbin\n\nWinds thread evenly.\n" })).unwrap();
     let said = world.owner("say", json!({ "product": bobbin, "text": "What is left to do?" })).unwrap();
     let turn = world.front.package_for(&bobbin, &world.front.make_turn_on_words(&bobbin, 1, said["id"].as_str().unwrap()).unwrap().id, false).unwrap().text;
-    assert!(turn.contains("#### vision.md (revision 1, ") && !turn.contains("Above them, named and not put in"), "{turn}");
+    assert!(turn.contains("#### spec.md (revision 1, ") && !turn.contains("Above them, named and not put in"), "{turn}");
     for (product, kind, text) in &all {
         for (at, _) in text.match_indices("named and not put in. `provost spec read --name <name>` gives one:\n\n") {
             let after = &text[at..];
@@ -351,7 +351,7 @@ fn every_kind_of_package_transfers_his_three_in_his_order() {
         // levels above are named with where to read them (item 191); the body of work holds its open Tasks.
         let feature = parts("a Feature's agent", find(product, "a Feature's agent"));
         assert!(feature.awareness.contains("### Where it sits\n\n- Its Outcome: OUT-") && feature.awareness.contains("- Its Release: REL-"), "{}", feature.awareness);
-        assert!(feature.intent.contains("### The documents\n\n#### features/FEA-") && feature.intent.contains("Above it, named and not put in. `provost spec read --name <name>` gives one:") && feature.intent.contains("- `vision.md` ("), "{}", feature.intent);
+        assert!(feature.intent.contains("### The documents\n\n#### features/FEA-") && feature.intent.contains("Above it, named and not put in. `provost spec read --name <name>` gives one:") && feature.intent.contains("- `spec.md` ("), "{}", feature.intent);
         assert!(feature.work.contains("### Its open Tasks: ") && feature.work.contains("### Its passes\n\nThis is its first pass, LOOP-"), "{}", feature.work);
         assert!(!feature.intent.contains("TSK-") && !feature.tools.contains("### "), "{}", feature.intent);
         // 5. "myopic view of the situation such that systemic issues cannot be resolved": the View up says where the
@@ -361,7 +361,7 @@ fn every_kind_of_package_transfers_his_three_in_his_order() {
         // The session: the same three, at the level of the line.
         let session = parts("the coordinating session", find(product, "the coordinating session"));
         assert!(session.awareness.contains("### Where this line sits\n\n- The Product: ") && session.awareness.contains("Why this session was started: "), "{}", session.awareness);
-        assert!(session.intent.contains("#### vision.md (revision ") && session.work.contains("### Where the work stands\n\n- Feature: FEA-") && session.work.contains("### What holds or repeats across the Features"), "{}", session.work);
+        assert!(session.intent.contains("#### spec.md (revision ") && session.work.contains("### Where the work stands\n\n- Feature: FEA-") && session.work.contains("### What holds or repeats across the Features"), "{}", session.work);
         // 3. Who lands a pass, and who marks a Feature done (item 225), is said the same way on both sides, once each.
         assert!(session.tools.contains("- Land each pass separately once on the branch") && session.tools.contains("Where an agent is to land its own pass, say so in its first words.") && feature.tools.contains("- The session lands this pass: it sees your work onto this line's branch. Only if its first words say that you land it:"));
         assert!(session.tools.contains("- Each agent marks its own Feature done, with no Task on it open and the whole suite recorded passing. Where one did not, you do it, acting for Provost:") && feature.tools.contains("- You mark your own Feature done, with no Task on it open and the whole suite recorded passing:") && feature.tools.contains("Where you did not, the session does it, acting for Provost."));
@@ -374,7 +374,7 @@ fn every_kind_of_package_transfers_his_three_in_his_order() {
         assert!(turn.awareness.contains("### Where he said it\n\n- Level: feature FEA-") && turn.intent.starts_with(&format!("{INTENT}\n\n### His words (SAY-")) && turn.work.contains("### Where the thing stands") && turn.tools.starts_with(&format!("{TOOLS}\n\n### Working on Provost\n")) && turn.tools.contains("### How you answer\n"), "{}", find(product, "a turn on his words"));
         // A kernel job: the job's own text is the work; the documents are named.
         let job = parts("a kernel job", find(product, "a kernel job"));
-        assert!(job.awareness.contains("The kernel made this Task at his word, with the fixed role `land`.") && job.intent.contains("### The documents it may need, named and not put in") && job.work.starts_with(&format!("{WORK}\n\n### What is to be done\n")) && job.tools.contains("`provost task finish --task TSK-"), "{}", find(product, "a kernel job"));
+        assert!(job.awareness.contains("The kernel made this Task at his word, with the fixed role `dev_up`.") && job.intent.contains("### The documents it may need, named and not put in") && job.work.starts_with(&format!("{WORK}\n\n### What is to be done\n")) && job.tools.contains("`provost task finish --task TSK-"), "{}", find(product, "a kernel job"));
     }
     // His word that stands at the Product is his intent, in every kind that works under it.
     for kind in ["a Feature's agent", "the coordinating session", "a turn on his words"] {
@@ -494,10 +494,10 @@ fn every_kind_of_package_keeps_to_its_size() {
     assert!(!find(THIMBLE, "a turn on his words").contains("\"what\": \"budget\"") && find(LANTERN, "a turn on his words").contains("\"what\": \"budget\""));
     // A kernel job is its own text, and the documents by name: no Feature's document is put in whole.
     let job = find(THIMBLE, "a kernel job");
-    assert!(job.contains("### What is to be done") && job.contains("- features/FEA-1.md (revision 1, ") && !job.contains("`thimble spools` prints each spool"), "{job}");
+    assert!(job.contains("### What is to be done") && job.contains("- features/FEA-1/spec.md (revision 1, ") && !job.contains("`thimble spools` prints each spool"), "{job}");
     // Planning from his words: the few acts that make a plan, and nothing of bringing a Product in.
     let planning = find("brought in", "planning from his words");
-    assert!(planning.contains("\"kind\": \"feature\"") && planning.contains("`features/FEA-1.md`") || planning.contains("\"name\": \"features/FEA-1.md\""), "{planning}");
+    assert!(planning.contains("\"kind\": \"feature\"") && planning.contains("`features/FEA-1/spec.md`") || planning.contains("\"name\": \"features/FEA-1/spec.md\""), "{planning}");
     assert!(!planning.contains("met_with") && !planning.contains("speed_kinds") && !planning.contains("\"kind\": \"task\"") && !planning.contains("give_figure"), "{planning}");
     // The run that formalizes is given what the study found and judged whole, and the study's account for him by name.
     let formalizing = find("brought in", "formalizing");
@@ -561,7 +561,7 @@ fn documents_go_in_by_level_and_a_very_large_one_is_named_with_its_size() {
     for (name, _) in &sizes[1..] {
         assert!(cut.intent.contains(&format!("#### {name} (revision 1, {} bytes), written by him\n", bytes_of(name))) && cut.intent.contains(&end_of(name)), "{name} is at the session's level and is not whole in its package");
     }
-    assert!(cut.intent.contains("#### vision.md (revision 1, ") && cut.intent.contains("#### way/working.md (revision 1, "));
+    assert!(cut.intent.contains("#### spec.md (revision 1, ") && cut.intent.contains("#### way/working.md (revision 1, "));
     let plan = "way/a-plan-of-everything.md";
     assert!(
         cut.intent.contains(&format!("#### {plan} (revision 1, {} bytes): named, not put in\n\nIt is too large to hand over whole. Save it with `provost spec read --name {plan} > <a file>` and read the parts you need from the file.", bytes_of(plan))),
@@ -580,7 +580,7 @@ fn documents_go_in_by_level_and_a_very_large_one_is_named_with_its_size() {
     for (name, _) in sizes {
         assert!(cut.intent.contains(&format!("`{name}` ({} bytes)", bytes_of(name))) && !handed.contains(&end_of(name)), "{name} is named with its size, and not put in");
     }
-    assert!(cut.intent.contains(&format!("- `vision.md` ({} bytes): the Product", bytes_of("vision.md"))));
+    assert!(cut.intent.contains(&format!("- `spec.md` ({} bytes): the Product", bytes_of("spec.md"))));
     assert!(handed.len() < 12_000, "{} bytes", handed.len());
 }
 
@@ -612,7 +612,7 @@ fn the_bars_are_told_with_the_default_and_by_reference_where_the_product_states_
         assert!(!text.contains("All green") && !text.contains("then deploy") && !text.contains(": deploy,"), "{text}");
         assert!(session.contains(&format!("- PROD, of that commit, whole, beside the work: {prod} As for DEV, with `--bar prod --kind full --commit <it>`, or `--kind speed --speed_kind <which>`.\n")), "{session}");
         // The session is told where a Feature's own document is.
-        assert_eq!(text.contains("The line's other documents, named and not put in."), text.contains("- A Feature's own document is `features/<its id>.md`; its agent is handed it.\n"), "{text}");
+        assert_eq!(text.contains("The line's other documents, named and not put in."), text.contains("- A Feature's own document is `features/<its id>/spec.md`; its agent is handed it.\n"), "{text}");
         // No other kind of package is told of the bars.
         for kind in ["a turn on his words", "a kernel job"] {
             assert!(!find(product, kind).contains("--bar") && !find(product, kind).contains("The bars"), "{kind} of {product}");

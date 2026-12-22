@@ -50,7 +50,7 @@ function setAddress(address: string): void {
 /** FEA-9's lines as its page lists them: the main line, A on DEV, B not, and one set aside, which is in no switch. */
 function fea9Lines(own: number): LineRow[] {
   return [
-    mainLine("/p/lantern/f/FEA-9", { compare_href: "/p/lantern/variations?of=FEA-9", in_view: own === 1, dev: MAIN_UP }),
+    mainLine("/p/lantern/f/FEA-9", { compare_href: "/p/lantern/variations?at=FEA-9", in_view: own === 1, dev: MAIN_UP }),
     variation(4, "A", FEA9_THING, "Fold each list to one line", { in_view: own === 4, dev: UP }),
     variation(5, "B", FEA9_THING, "One table for the whole list", { in_view: own === 5 }),
     variation(7, "C", FEA9_THING, "A list with no folds", { state: "set_aside", set_aside_ms: 1 }),
@@ -135,7 +135,7 @@ describe("the window on DEV: the same screen in the other lines", () => {
     // One line under the switch says so, and leads to that line's page in the HUD with the confirm open.
     expect(text(".wv .nd")).toEqual(["B is not on DEV. Put it there ›"]);
     expect(root.querySelector(".wv .nd a")?.getAttribute("href")).toBe("/p/lantern/f/FEA-9?v=5&put=5");
-    expect(root.querySelector(".wv a.sbs")?.getAttribute("href")).toBe("/p/lantern/variations?of=FEA-9");
+    expect(root.querySelector(".wv a.sbs")?.getAttribute("href")).toBe("/p/lantern/variations?at=FEA-9");
     // There is no deployment act in the window.
     expect([...root.querySelectorAll(".wv button")].map((b) => b.textContent)).toEqual(["A"]);
     expect(asked("/api/dev")).toEqual([]);
@@ -147,7 +147,7 @@ describe("the window on DEV: the same screen in the other lines", () => {
     await until("the switch is drawn", () => root.querySelector(".wv") !== null);
     expect(segments().map((s) => s[1])).toEqual(["on", "off", "off", "off"]);
     expect(text(".wv .nd")).toEqual(["A and B are not on DEV. Put one there ›", "D is being put on DEV, at your word."]);
-    expect(root.querySelector(".wv .nd a")?.getAttribute("href")).toBe("/p/lantern/variations?of=FEA-9");
+    expect(root.querySelector(".wv .nd a")?.getAttribute("href")).toBe("/p/lantern/variations?at=FEA-9");
     expect(root.querySelector(".wv button")).toBeNull();
   });
 

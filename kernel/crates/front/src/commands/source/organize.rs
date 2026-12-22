@@ -60,8 +60,8 @@ impl Catalog {
         }
         for doc in &self.docs {
             let name = doc["doc"].as_str().unwrap_or_default();
-            let target = name.rsplit('/').next().unwrap_or_default().trim_end_matches(".md");
-            if ids.contains(target) || matches!(name, "vision.md" | "spec.md") || name.starts_with("way/") {
+            let target = provost_store::specs::record_id(name);
+            if target.is_some_and(|id| ids.contains(id)) || name == "spec.md" || name.starts_with("way/") {
                 hash.update(doc["hash"].to_string().as_bytes());
             }
         }
@@ -87,7 +87,7 @@ impl Catalog {
         records.sort_by_key(|row| {
             if focus.is_some() && row["id"].as_str() == focus {
                 0
-            } else if row.get("standing").is_some() || row["kind"] == kind::PRODUCT || row["doc"] == "vision.md" {
+            } else if row.get("standing").is_some() || row["kind"] == kind::PRODUCT || row["doc"] == "spec.md" {
                 1
             } else if row["kind"] == kind::OUTCOME || row["kind"] == kind::RELEASE {
                 2
@@ -171,9 +171,9 @@ pub(super) fn catalog(store: &ProductStore, line: u32, focus: Option<&str>) -> R
     cat.checks=rows.checks.iter().rev().take(10).map(|c|json!({"check":c.id,"name":c.name,"outcome":c.outcome,"complete":c.complete,"passed":c.passed,"failed":c.failed,"not_measured":c.not_measured})).collect();
     let mut docs = copy.docs(line)?;
     docs.sort_by_key(|d| {
-        if focus.is_some_and(|id| d.name.ends_with(&format!("/{id}.md"))) {
+        if focus.is_some() && provost_store::specs::record_id(&d.name) == focus {
             0
-        } else if matches!(d.name.as_str(), "vision.md" | "spec.md") || d.name.starts_with("way/") {
+        } else if d.name == "spec.md" || d.name.starts_with("way/") {
             1
         } else {
             2

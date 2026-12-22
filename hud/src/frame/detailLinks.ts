@@ -5,13 +5,13 @@ import { sourceHref } from "../parts/sourceData";
 
 const workspace = { workspace: "Provost", decisions: "Needs you", summaries: "Products" };
 const product = {
-  manage: "Manage Product", controls: "Work controls", delivery: "Delivery", measures: "Measures", summary: "Product summary",
-  lines: "Switch line", remote: "Remote", deletion: "Delete Product", work: "Current work",
+  controls: "Work controls", delivery: "Delivery", measures: "Measures", summary: "Product summary",
+  remote: "Remote", deletion: "Delete Product", work: "Current work",
 };
 const records = {
-  outcome: { actions: "Record actions", lines: "Switch line", evidence: "Intent and evidence", document: "Specification" },
+  outcome: { actions: "Record actions", evidence: "Intent and evidence", document: "Specification" },
   release: { actions: "Record actions", budget: "Budget and dates", velocity: "Velocity", document: "Specification" },
-  feature: { actions: "Record actions", lines: "Switch line", progress: "Progress", checks: "Verification", document: "Specification", attempts: "Attempts" },
+  feature: { actions: "Record actions", progress: "Progress", checks: "Verification", document: "Specification", attempts: "Attempts" },
   task: { actions: "Record actions" },
 };
 const menus = { products: workspace, product, ...records };
@@ -19,7 +19,7 @@ const titles = { ...workspace, ...product, ...records.outcome, ...records.releas
 export type RailView = keyof typeof titles;
 
 export function startAdvice(rail = false): string {
-  return rail ? "Choose Start in Manage Product → Work controls" : "Choose Start on Overview";
+  return rail ? "Choose Start in Specification" : "Choose Start on Overview";
 }
 
 export function railRoot(address: string): string {
@@ -131,13 +131,12 @@ export function railParent(route: Route): string | null {
   if (name === "product" && tab === "needs" && query.has("review")) return without("review");
   if (name === "product" && tab === "delivery" && query.has("delivery")) return without("delivery");
   if (name === "product" && query.has("destination")) return without("destination");
-  if (view === "manage" || view === "lines") return base;
   if (view === "deletion" || view === "remote") return productTab(base, "settings");
   if (view === "work") return productTab(base, "runs");
   if (view === "summary") return railHref(base, "measures");
-  if (view || (name === "variations" && !route.thing)) return railHref(base, "manage");
+  if (view || (name === "variations" && !route.thing)) return base;
   if (name !== "product") return null;
-  if (tab === "settings" || tab === "vision") return railHref(base, "manage");
+  if (tab === "settings" || tab === "spec") return base;
   if (tab && ["velocity", "pace", "estimate"].includes(tab)) return railHref(base, "measures");
   if (tab && ["working", "main", "committed", "dev", "production", "delivery", "deploy"].includes(tab)) return railHref(base, "delivery");
   return null;

@@ -11,11 +11,11 @@ const VISION: &str = "# The vision\n\nLantern keeps what you **mean** to read,\n
 #[test]
 fn a_markdown_document_is_read_plain_and_edited_as_its_source() {
     let world = support::lantern();
-    world.his_ok("/api/spec/write", json!({ "product": "lantern", "name": "vision.md", "text": VISION, "revision": 1 }));
+    world.his_ok("/api/spec/write", json!({ "product": "lantern", "name": "spec.md", "text": VISION, "revision": 1 }));
     let mut walk = world.phone();
     // The Product, More, Documents, the vision.
     walk.keys("2941").holds();
-    assert_eq!(walk.way().last().map(String::as_str), Some("Vision"));
+    assert_eq!(walk.way().last().map(String::as_str), Some("Specification"));
     let mut read: Vec<String> = Vec::new();
     for _ in 0..4 {
         for line in walk.lines() {

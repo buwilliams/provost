@@ -18,7 +18,7 @@ export interface LiveView {
 }
 
 // What the page in view hears beside its own read: each `run` event (a run's page adds the new events of its
-// own run in place and reads nothing else), each `change` event (the right rail), and whether the stream is live.
+// own run in place and reads nothing else), each `change` event (the workspace), and whether the stream is live.
 type RunListener = (event: StreamRun) => void;
 type ChangeListener = (event: StreamChange) => void;
 type LiveListener = (on: boolean) => void;
@@ -40,7 +40,7 @@ export function hearRuns(listener: RunListener): () => void {
   return () => void runListeners.delete(listener);
 }
 
-/** Hear every `change` event of the stream, of any Product (the right rail reads its conversation again on some). Returns the way to stop hearing. */
+/** Hear every `change` event of the stream, of any Product. Returns the way to stop hearing. */
 export function hearChanges(listener: ChangeListener): () => void {
   changeListeners.add(listener);
   return () => void changeListeners.delete(listener);
@@ -78,6 +78,14 @@ export interface LiveOptions {
   live: (on: boolean) => void;
 }
 
+// A change can arrive before the response to the command that deleted this page.
+// Keep the stream running for other views while the caller navigates away or retries.
+const leaving = new Set<{ href: string }>();
+export function holdPageRefresh() {
+  const page = { href: location.href };
+  leaving.add(page);
+  return () => leaving.delete(page);
+}
 const SPACING_MS = 250;
 const REOPEN_MS = 3000;
 const CLOSED = 2;
@@ -100,19 +108,24 @@ export function startLive(options: LiveOptions): Live {
   let waiting: ReturnType<typeof setTimeout> | null = null;
   let reopening: ReturnType<typeof setTimeout> | null = null;
 
+  function refresh() {
+    for (const page of leaving) if (page.href === location.href) return;
+    options.again();
+  }
+
   /** The page's read, at most once every 250 ms. */
   function readAgain(): void {
     if (waiting !== null) return;
     const wait = lastRead + SPACING_MS - Date.now();
     if (wait <= 0) {
       lastRead = Date.now();
-      options.again();
+      refresh();
       return;
     }
     waiting = setTimeout(() => {
       waiting = null;
       lastRead = Date.now();
-      options.again();
+      refresh();
     }, wait);
   }
 

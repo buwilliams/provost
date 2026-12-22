@@ -42,17 +42,9 @@
 # of this machine and nothing more. With the agent's token the script records
 # two forms a DEV can take, 'like the main DEV' and 'small, sample data', with
 # made-up prices, their source 'made up for the demonstration' and today's
-# date. Then, as he would, it starts five variations from words alone: A of
-# the Product (left not on DEV), A of the Outcome OUT-3 (not on DEV; a
-# Feature is worked on it, so it reads 'ready for you to check'), A and B of the
-# Feature FEA-9 (A put on DEV in the small form after the preview with its
-# prices, and served on 127.0.0.1:(8793 + its line number); B left not on
-# DEV), and A of the Feature FEA-11, which is worked on its own branch and is
-# then chosen: the kernel makes the landing Task, the stand-in merges its
-# branch into main, and it reads 'landed' with the landing a change to vet.
-# The window's flip is proved by hand: opened over A's DEV, its session asks
-# for the main line's DEV and is given it, and is refused B, which is not on
-# DEV.
+# date. Five named Product Variations start paused. Three are enabled for
+# their own work. One serves a local DEV. Its session can flip to the main
+# DEV, while a Variation that has no DEV remains unavailable.
 #
 # Then a Product brought in: a scratch copy of kernel/fixtures/old-shape
 # (Thimble, a made-up recipe box in an older shape, with a notes file that
@@ -83,9 +75,8 @@
 #
 # What the made-up prices do to Lantern's figures: the variation left on DEV
 # is costed at its form's hour price (4 cents an hour) each hour it is up
-# and at its stop, as hosting spend counted under Lantern's caps. And the
-# landing is an ordinary loop, reported by the stand-in: Lantern's Pace then
-# shows that made-up loop of a few seconds as its last.
+# and at its stop, as hosting spend counted under Lantern's caps.
+# Lantern's Pace includes the passes on the other Variations.
 #
 #   PROVOST_DEMO_PORT    the port to serve on (8791 with none)
 #   PROVOST_DEMO_TZ      the zone calendar days and shown times are in (this
@@ -369,7 +360,7 @@ until_read() {
 # A line for the stand-in, added to a Feature's document as he would edit it (a line of work, where it is a variation's).
 written_for() {
   local feature="$1" marker="$2" line="${3:-1}"
-  his /api/spec/write "$(read_his "/api/spec/read?product=${PRODUCT}&name=features/${feature}.md&line=${line}" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const [product, feature, marker, line] = process.argv.slice(1); const doc = (JSON.parse(s).doc) || null; const made = { product, name: "features/" + feature + ".md", line: Number(line), text: (doc && doc.text ? doc.text.trimEnd() + "\n\n" : "# " + feature + "\n\n") + "For the stand-in agent: " + marker + "\n" }; if (doc && doc.revision) made.revision = doc.revision; console.log(JSON.stringify(made))})' "${PRODUCT}" "${feature}" "${marker}" "${line}")" | field change > /dev/null
+  his /api/spec/write "$(read_his "/api/spec/read?product=${PRODUCT}&name=features/${feature}/spec.md&line=${line}" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const [product, feature, marker, line] = process.argv.slice(1); const {doc, text} = JSON.parse(s); const made = { product, name: "features/" + feature + "/spec.md", line: Number(line), text: (doc && text ? text.trimEnd() + "\n\n" : "# " + feature + "\n\n") + "For the stand-in agent: " + marker + "\n" }; if (doc && doc.revision) made.revision = doc.revision; console.log(JSON.stringify(made))})' "${PRODUCT}" "${feature}" "${marker}" "${line}")" | field change > /dev/null
 }
 # One Task of his on FEA-9, a note of what is owed there: the first pass closes it.
 TASK="$(his /api/make "{\"product\":\"${PRODUCT}\",\"kind\":\"task\",\"name\":\"Show a follower the newest page first\",\"text\":\"The newest page is listed last today. It should be first.\",\"features\":[\"FEA-9\"]}" | field id)"
@@ -514,7 +505,7 @@ WINDOW_TASK="$(reply_of "${SAY_WINDOW}" placed)"
 run_of "${WINDOW_TASK}"
 # ---- variations, by the stand-in agent: nothing is spent ----
 
-say "Variations on Lantern, their DEVs, and one chosen and landed (no model is called) ..."
+say "Product Variations on Lantern and their DEVs (no model is called) ..."
 # Waits until every run of a Product has ended, and that is still so a moment later.
 settled() {
   local product="$1" now=""
@@ -528,7 +519,7 @@ settled() {
   done
   fail "the runs of ${product} did not all end within a minute: ${now}; the kernel said: $(tail -n 5 "${SCRATCH}/kernel.log")"
 }
-# The row of a line on the page of the thing it is a variation of, by one expression over the row `l`.
+# The row of a Variation on the Product page, by one expression over the row `l`.
 line_reads() { printf '(l => l && (%s))(v.page.lines.find(l => l.n === %s))' "$2" "$1"; }
 
 # The forms a DEV can take, recorded by the Product's agents: he is shown them, with their prices, before any press.
@@ -537,15 +528,18 @@ agents change --product "${PRODUCT}" --thing "${PRODUCT}" --dev_forms "$(node -e
   { name: "like the main DEV", text: "The same size as the main DEV, with a copy of its data.", month_cents: 6000, hour_cents: 9, leaves_out: null, source, as_of },
   { name: "small, sample data", text: "One small machine with sample data.", month_cents: 2400, hour_cents: 4, leaves_out: "his own data", source, as_of }]))' 'made up for the demonstration' "${TODAY}")" | tail -n 1 | grep -q '^ok change ' || fail "the forms of DEV were not recorded"
 
-# A variation, started as he would from his words alone ('+ New variation'): the thing it is of, or none for the Product. Prints its line's number.
+# Create saved copies. Enable only the ones this demonstration needs.
 variation() {
-  his /api/make "$(node -e 'const [product, of, words] = process.argv.slice(1); console.log(JSON.stringify(Object.assign({ kind: "variation", product, words }, of ? { of } : {})))' "${PRODUCT}" "$1" "$2")" | field thing.n
+  his /api/make "$(node -e 'const [product, name] = process.argv.slice(1); console.log(JSON.stringify({kind:"variation", product, name}))' "${PRODUCT}" "$1")" | field thing.n
 }
-VAR_PRODUCT="$(variation '' 'Try the reading list as a week planner.')"
-VAR_OUTCOME="$(variation OUT-3 'Try keeping the whole shelf offline, not page by page.')"
-VAR_FOLD="$(variation FEA-9 'Fold each list to one line')"
-VAR_TABLE="$(variation FEA-9 'One table for the whole list')"
-VAR_PRESS="$(variation FEA-11 'Keep a page offline with one press.')"
+VAR_PRODUCT="$(variation 'Week planner')"
+VAR_OUTCOME="$(variation 'Offline shelf')"
+VAR_FOLD="$(variation 'Fold each list')"
+VAR_TABLE="$(variation 'Table layout')"
+VAR_PRESS="$(variation 'One press')"
+for line in "${VAR_OUTCOME}" "${VAR_FOLD}" "${VAR_PRESS}"; do
+  his /api/change "{\"product\":\"${PRODUCT}\",\"variation\":${line},\"state\":\"live\"}" | field change > /dev/null
+done
 settled "${PRODUCT}"
 
 # His control of DEV. The preview first: the forms with their prices and the room under the cap; nothing is written.
@@ -554,12 +548,12 @@ PREVIEW_FORMS="$(printf '%s' "${PREVIEW}" | pick "v.forms.map(f => '\"' + f.name
 PREVIEW_ROOM="$(printf '%s' "${PREVIEW}" | field room.cap.room_cents)"
 # He presses, picking the small form: Lantern's agents put it there by Lantern's own step, and the kernel sees it up.
 his /api/dev "{\"product\":\"${PRODUCT}\",\"variation\":${VAR_FOLD},\"form\":\"small, sample data\"}" | field change > /dev/null
-VAR_DEV="$(until_read "/api/place?product=${PRODUCT}&thing=FEA-9" "$(line_reads "${VAR_FOLD}" "l.dev.state === 'on_dev' ? l.dev.address : null")")"
+VAR_DEV="$(until_read "/api/place?product=${PRODUCT}" "$(line_reads "${VAR_FOLD}" "l.dev.state === 'on_dev' ? l.dev.address : null")")"
 [ "${VAR_DEV}" = "http://127.0.0.1:$((VAR_PORT + VAR_FOLD))" ] || fail "the variation's DEV is at ${VAR_DEV}, not on port $((VAR_PORT + VAR_FOLD))"
 curl --silent --max-time 2 "${VAR_DEV}/" | grep -q 'data-provost="FEA-9"' || fail "the variation's made-up DEV page does not answer at ${VAR_DEV}"
 settled "${PRODUCT}"
 
-# The window's flip, by hand: opened over A's DEV, its session asks for the same screen on the main line's DEV
+# The window's flip, by hand: opened over the Fold each list DEV, its session asks for the same screen on the main line's DEV
 # and is given a new one-time code there; B is not on DEV, and is refused (the window dims it).
 FLIP_AT="$(his /api/window/open "{\"product\":\"${PRODUCT}\",\"line\":${VAR_FOLD}}" | field address)"
 [ "${FLIP_AT%%#provost=*}" = "${VAR_DEV}/" ] || fail "the window on the variation opens at ${FLIP_AT}"
@@ -576,8 +570,7 @@ rm -f "${SCRATCH}/flip.json"
 FLIP_REFUSED="$(flips_to "${VAR_TABLE}" /dev/null)"
 [ "${FLIP_REFUSED}" = "400" ] || fail "the window was let to flip to a line that is not on DEV: ${FLIP_REFUSED}"
 
-# Two variations work a Feature of their own, each on its own branch: one Task of his on the Feature there, closed by
-# the pass of that line's agent. The Outcome's variation is then 'ready for you to check'.
+# Two independent copies work the same Feature on their own branches.
 own_task() {
   his /api/make "$(node -e 'const [product, line, feature, name] = process.argv.slice(1); console.log(JSON.stringify({ product, kind: "task", line: Number(line), name, text: "Make one small file. fake: make", features: [feature] }))' "${PRODUCT}" "$1" "$2" "$3")" | field id
 }
@@ -585,17 +578,9 @@ OUTCOME_TASK="$(own_task "${VAR_OUTCOME}" FEA-11 'Say what is kept, shelf by she
 run_of "${OUTCOME_TASK}" "${VAR_OUTCOME}"
 PRESS_TASK="$(own_task "${VAR_PRESS}" FEA-11 'Keep a page with one press')"
 run_of "${PRESS_TASK}" "${VAR_PRESS}"
-until_read "/api/needs?product=${PRODUCT}" "v.vet.variations.length >= 2 ? 'yes' : null" > /dev/null
-
-# He chooses FEA-11's variation: chosen, not yet landed; the kernel makes one landing Task on the main line, the
-# stand-in merges the variation's branch into main, and it reads landed. The landing is a change for him to vet.
-LANDING_TASK="$(his /api/main "{\"product\":\"${PRODUCT}\",\"variation\":${VAR_PRESS}}" | field task.id)"
-LANDED_COMMIT="$(until_read "/api/place?product=${PRODUCT}&thing=FEA-11" "$(line_reads "${VAR_PRESS}" "l.state === 'landed' ? l.chosen.commit : null")")"
-[ "${LANDED_COMMIT}" = "$(git -C "${REMOTE}" rev-parse main)" ] || fail "the landing ${LANDED_COMMIT} is not the remote's main"
-until_read "/api/changed?product=${PRODUCT}" "(v.groups[0].changes.find(c => c.commit && c.commit.name === '${LANDED_COMMIT}') || {variation: {}}).variation.act === 'landed' ? 'yes' : null" > /dev/null
 settled "${PRODUCT}"
-# Chosen, FEA-11's is no longer waiting to be checked; the Outcome's still is.
-READY="$(read_his "/api/needs?product=${PRODUCT}" | pick "v.vet.variations.map(r => r.line.letter + ' of ' + r.thing.id).join(', ')")"
+# Check the comparison without assigning main or moving Git branches.
+read_his "/api/place?product=${PRODUCT}&compare=true" | pick "v.compare.columns.length" | grep -qx 6 || fail "expected six saved Product Variations"
 VARIATIONS_LIVE="$(read_his /api/place | pick "v.page.products.find(p => p.id === '${PRODUCT}').variations_live")"
 
 # ---- passes that do not converge, told by hand with the agent's token: nothing runs and nothing is spent ----
@@ -734,27 +719,20 @@ say "     The door, proved by hand: a one-time code traded once (${TRADED}), a s
 say "     session refused a halt (${WINDOW_REFUSED}), and words sent with it arrived as ${SAY_WINDOW}: from the ${WINDOW_SAID}."
 say "     They became the Task ${WINDOW_TASK}, which the next pass over FEA-9 closed."
 say ""
-say "Variations (the stand-in plays every run; nothing was spent). The glance now reads 'Variations: ${VARIATIONS_LIVE}' on Lantern."
+say "Variations (the stand-in plays every run). Enabled alternatives: ${VARIATIONS_LIVE}"
 say ""
-say "  6. Started from your words alone, each a line of work with its own branch and documents; starting one deploys nothing:"
-say "       A of the Product (line ${VAR_PRODUCT}), A of the Outcome OUT-3 (line ${VAR_OUTCOME}), A and B of the Feature FEA-9 (lines ${VAR_FOLD} and ${VAR_TABLE}),"
-say "       A of the Feature FEA-11 (line ${VAR_PRESS}).  The Variations line and the switch:  ${ORIGIN}/p/${PRODUCT}"
-say "     The line in view, named in the title, the breadcrumb, the rail and About:      ${ORIGIN}/p/${PRODUCT}/f/FEA-9?v=${VAR_FOLD}"
-say "  7. Side by side, the same rows in the same order:"
-say "       the Product (A is not on DEV: 'Put it on DEV...' shows the prices first):   ${ORIGIN}/p/${PRODUCT}/variations"
-say "       the Outcome (A worked a Feature of its own; not on DEV):                    ${ORIGIN}/p/${PRODUCT}/variations?of=OUT-3"
-say "       the Feature (A on DEV with its price and 'Take it off DEV'; B not on DEV):  ${ORIGIN}/p/${PRODUCT}/variations?of=FEA-9"
-say "     'Ready for you to check' under 'Yours to vet' (${READY}):                      ${ORIGIN}/p/${PRODUCT}/needs"
+say "  6. Open a copy of the same Product, with its own branch and documents."
+say "     Week planner (line ${VAR_PRODUCT}), Offline shelf (line ${VAR_OUTCOME}), Fold each list (line ${VAR_FOLD}),"
+say "     Table layout (line ${VAR_TABLE}) and One press (line ${VAR_PRESS})."
+say "     The same Feature on another copy: ${ORIGIN}/p/${PRODUCT}/f/FEA-9?v=${VAR_FOLD}"
+say "  7. Compare saved Product Variations: ${ORIGIN}/p/${PRODUCT}/variations"
 say "  8. Your control of DEV.  The agent's token recorded two forms with made-up prices (${PREVIEW_FORMS});"
 say "     the preview showed them with \$$(node -e 'console.log((Number(process.argv[1])/100).toFixed(2))' "${PREVIEW_ROOM}") of room under the cap, and wrote nothing. The script then pressed, as you would, the"
-say "     small form for FEA-9's A: Lantern's own made-up deploy step serves it at ${VAR_DEV}/"
-say "     To take it off, press 'Take it off DEV' on the Feature's side-by-side page: the port stops answering."
-say "     The window's flip, proved by hand: opened over A's DEV, its session was given the main line's DEV (${FLIPPED},"
-say "     ${FLIPPED_TO%%#provost=*} with a new one-time code) and refused B, which is not on DEV (${FLIP_REFUSED})."
-say "  9. Chosen and landed.  FEA-11's A closed ${PRESS_TASK} on its own branch; the script chose it as you would. The kernel made"
-say "     the landing Task ${LANDING_TASK}; the stand-in merged variation-${VAR_PRESS} into main ($(git -C "${REMOTE}" log -1 --format=%h main)); it reads 'landed', with 'Undo':"
-say "       ${ORIGIN}/p/${PRODUCT}/variations?of=FEA-11"
-say "     The landing is a change to vet, naming the variation:  ${ORIGIN}/p/${PRODUCT}/changed"
+say "     small form for Fold each list: Lantern's own made-up deploy step serves it at ${VAR_DEV}/"
+say "     To take it off, press 'Take it off DEV' in Variations: the port stops answering."
+say "     The window's flip, proved by hand: opened over the Fold each list DEV, its session was given the main line's DEV (${FLIPPED},"
+say "     ${FLIPPED_TO%%#provost=*} with a new one-time code) and refused Table layout, which is not on DEV (${FLIP_REFUSED})."
+say "  9. One press completed ${PRESS_TASK} on its own branch. Offline shelf completed ${OUTCOME_TASK} independently."
 say "  9b. Passes that do not converge.  Told by hand with the agent's token, two passes over ${GROWS}: ${NOT_CONVERGING}."
 say "     Leaving names it, and the Feature's page shows each pass with the Tasks it made:"
 say "       ${ORIGIN}/p/${PRODUCT}/leaving      ${ORIGIN}/p/${PRODUCT}/f/${GROWS}      ${ORIGIN}/p/${PRODUCT}/measures"
@@ -781,8 +759,8 @@ say "      Deleting the Product (Configure) removes what is Provost's and leaves
 say ""
 say "  In a real Chrome, photographed (the window is opened, pointed with and spoken through):"
 say "    node ${ROOT}/hud/dev/browser-check.mjs ${ORIGIN} '${PASSWORD}' ${SCRATCH}/shots needs=/p/${PRODUCT}/needs changed=/p/${PRODUCT}/changed configure=/p/${PRODUCT}/configure window=/p/${PRODUCT}"
-say "    node ${ROOT}/hud/dev/browser-check.mjs ${ORIGIN} '${PASSWORD}' ${SCRATCH}/shots-6 variations=/p/${PRODUCT}/variations 'feature=/p/${PRODUCT}/variations?of=FEA-9' brought=/p/${BROUGHT}/brought 'flip=/p/${PRODUCT}/f/FEA-9?v=${VAR_FOLD}' use6=/p/${PRODUCT}"
-say "  (flip: the window opened over A's DEV and its switch pressed, arriving on the main line's DEV; use6: a variation"
+say "    node ${ROOT}/hud/dev/browser-check.mjs ${ORIGIN} '${PASSWORD}' ${SCRATCH}/shots-6 variations=/p/${PRODUCT}/variations 'feature=/p/${PRODUCT}/f/FEA-9?v=${VAR_FOLD}' brought=/p/${BROUGHT}/brought 'flip=/p/${PRODUCT}/f/FEA-9?v=${VAR_FOLD}' use6=/p/${PRODUCT}"
+say "  (flip: the window opened over the Fold each list DEV and its switch pressed, arriving on the main line's DEV; use6: a variation"
 say "  started, the confirm opened and closed with nothing put on DEV, and 'It reads right' pressed on ${BROUGHT}.)"
 say "  What the last pass added, used by the pages' own controls (Pause and Resume, a stop pressed in the rail, the mic's"
 say "  notice, a file given with words, a document edited, 'Delete…' opened and cancelled; it changes this Lantern):"

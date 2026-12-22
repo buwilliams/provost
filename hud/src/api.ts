@@ -40,6 +40,7 @@ export interface Session {
   run?: string;
   runs?: string[];
   view_run?: string;
+  view?: string;
   features?: string[];
   updated_ms: Ms;
   detail?: string;
@@ -115,7 +116,7 @@ export interface Banner {
   /** What the newest landed loop of the line in view cost, as its runs said; null: none has been costed. */
   last_loop_cents?: Cents | null;
   record: RecordState;
-  /** Whose figures the banner shows: a Product's variation in view shows its own; an Outcome's or a Feature's shows those of the line it was made from. */
+  /** Accepted scope comes from main. Charges and pass history cover the entire Product. */
   of_line: { n: number; main: boolean; letter: string | null };
   /** The line in view is a Product's variation that has landed no loop of its own: Velocity, Pace and the estimate say nothing yet. */
   no_figures_yet?: boolean;
@@ -141,6 +142,7 @@ export interface Velocity {
 }
 
 export interface LoopFigure {
+  line?: number;
   id: Id;
   launched_ms: Ms;
   landed_ms: Ms;
@@ -253,7 +255,7 @@ export interface RecordState {
 export interface LineRow {
   n: number;
   main: boolean;
-  /** "A", "B", ... by thing, in the order started, never reused; null for a line that began as the main line. */
+  /** User-supplied name, or null for the original copy. */
   letter: string | null;
   /** His words that started it, exact. */
   words: string | null;
@@ -262,7 +264,7 @@ export interface LineRow {
   of: ThingLink | null;
   /** The thing's page with this line in view ("/p/lantern/f/FEA-9?v=4"); the main line: no v. */
   href: string;
-  /** "/p/<product>/variations", with "?of=<id>" below the Product. */
+  /** "/p/<product>/variations", with "?at=<id>" below the Product. */
   compare_href: string;
   made_ms: Ms | null;
   made_from: { line: number; change: number; letter: string | null; main: boolean } | null;
@@ -414,6 +416,7 @@ export interface TrendPoint {
 }
 
 export interface ProductsRow {
+  variation_needs?: {ids?:string[]; line:number; main:boolean; letter:string|null; open:number; holding:number}[];
   outcomes_total?: number;
   outcomes_achieved?: number;
   id: string;
@@ -690,6 +693,7 @@ export interface FeaturePage {
 }
 
 export interface TaskPage {
+  doc?: DocRef | null;
   source_count?: number;
   thing: TaskRow & { text: string | null };
   features: Link[];
@@ -715,27 +719,21 @@ export type PlaceAt<S extends Stop> = Extract<Place, { stop: S }>;
 
 // ---- variations: checking them side by side ----
 
-/** GET /api/place with `compare=true` (no `thing`, or an Outcome's or a Feature's id): today's Place with `compare` beside `page`. */
-export type Compared = Extract<Place, { stop: "product" | "outcome" | "feature" }> & { compare: Compare };
+/** GET /api/place with compare=true. Always read the full Product. */
+export type Compared = PlaceAt<"product"> & {compare:Compare};
 
-/** The lines of one thing as columns, with the same rows in the same order. */
 export interface Compare {
   of: ThingLink;
-  level: "product" | "outcome" | "feature";
-  /** Exactly page.lines, same order: the base line first. */
+  level: "product";
   columns: CompareColumn[];
-  /** Things lower down that have variations; href is their compare page; [] at a Feature. */
-  below: { thing: ThingLink; variations: number; on_dev: number; href: string }[];
 }
 
-/** Where a line stands, in its level's own figures. A Product's value null, last null, date null: "no figures yet". */
-export type CompareStanding =
-  | { level: "product"; velocity: Velocity; pace: Pace; estimate: Estimate }
-  | { level: "outcome"; features_done: number; features_total: number; achieved: boolean; test: "passed" | "failed" | "none" }
-  | { level: "feature"; status: FeatureRow["status"] | null; tasks_done: number; tasks_total: number; tasks_own: number; tasks_open: number; check: "passed" | "failed" | "none" };
+export type CompareStanding = {level:"product"; velocity:Velocity; pace:Pace; estimate:Estimate};
 
 /** One line's column: what it tries, where it stands, what differs, on DEV, choose. */
 export interface CompareColumn {
+  ready_tasks?: number;
+  eligible_features?: number;
   line: LineRow;
   /** His words; null for the base line ("The line of work as it stands."). */
   tries: string | null;
@@ -743,19 +741,18 @@ export interface CompareColumn {
   /** Null for the base line. `commits`: on its branch and not on the base's; null: not known yet. */
   differs: { commits: number | null; documents: string[]; things: ThingLink[] } | null;
   can_choose: boolean;
-  can_undo: boolean;
   can_bring_back: boolean;
   can_delete: boolean;
 }
 
 // ---- variations: starting, setting aside, bringing back, deleting, choosing, and his control of their DEVs ----
 
-/** POST /api/make, a variation: from his words alone. `of`: an Outcome or a Feature; none: the Product. `line`: the Product-level line in view it is made from; none: the main line. */
+/** A named Product snapshot of the saved state on the selected line. */
 export interface MakeVariation {
   kind: "variation";
   product: string;
-  of?: Id;
-  words: string;
+  name: string;
+  words?: string;
   line?: number;
 }
 
@@ -764,11 +761,11 @@ export interface MadeVariation {
   kind: "variation";
   id: string;
   thing: LineRow;
-  say: Id;
+  say: Id | null;
   change: number;
 }
 
-/** POST /api/drop, a variation: it is set aside and kept, with the lines made from it. */
+/** POST /api/drop, pause only this Variation. */
 export interface DropVariation {
   product: string;
   variation: number;
@@ -808,49 +805,29 @@ export interface DeletedVariation {
   said: string;
 }
 
-/** POST /api/main, his alone: choose a variation; `preview` writes nothing; `back` is the page's "Undo". */
-export interface MainBody {
-  product: string;
-  variation: number;
-  preview?: true;
-  back?: true;
-}
+/** Making another copy main requires its preview's Product revision. */
+export type MainBody = {product:string; variation:number} & ({preview:true}|{revision:number});
 
-/** What choosing would do, before he presses. `landings_not_in_it`: at the Product's level, what the main line landed since it was made. */
 export interface MainPreview {
   preview: true;
+  revision: number;
   line: LineRow;
-  level: "product" | "outcome" | "feature";
-  /** True at the Product's level. */
-  at_once: boolean;
+  previous: LineName;
+  others: LineName[];
+  title: string;
+  changes: string[];
+  running: number;
   landings_not_in_it: number | null;
-  sets_aside: LineName[];
-  comes_off_dev: LineName[];
-  dev: "keeps_its_dev" | "main_dev_shows_earlier_line" | "no_dev" | "unchanged";
-  /** At the Product's level, where the chosen line keeps a DEV he put it on: the size and price he pressed, and the kernel's fixed words on what becomes of its cost. */
-  its_dev?: { form: string | null; month_cents: Cents | null; hour_cents: Cents | null; note: string } | null;
-  /** The room under the Product's nearest cap, as `dev` shows it. */
-  /** `own`: the cap is the Product's own budget, and `release` holds the Product's name. */
-  room?: { cap: { release: Id; cap_cents: Cents; room_cents: Cents; own?: boolean } | null; enough: boolean };
+  dev: "unchanged";
 }
 
-/** He chose. `task`: the landing Task, on the line it was made from; null at the Product's level. */
 export interface MainChosen {
   change: number;
+  previous: number;
+  variation: number;
   line: LineRow;
-  level: "product" | "outcome" | "feature";
-  at_once: boolean;
   set_aside: LineName[];
   came_off_dev: LineName[];
-  task: { id: Id; href: string } | null;
-}
-
-/** He took the choice back. `task`: the Task that undoes a landing, where it had landed. */
-export interface MainBack {
-  change: number;
-  line: LineRow;
-  brought_back: LineName[];
-  task: { id: Id; href: string } | null;
 }
 
 /** A size a variation's DEV can be put up in. Every price is drawn with "~". */
@@ -1665,6 +1642,7 @@ export interface Figure {
 }
 
 export interface Cost {
+  by_variation?: {line:number; letter:string|null; main:boolean; deleted:boolean; estimated_cents:Cents; hosting_cents:Cents}[];
   frame: Frame;
   spent: Spent;
   figures: Figure[];

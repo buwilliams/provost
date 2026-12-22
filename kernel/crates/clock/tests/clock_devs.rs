@@ -161,9 +161,9 @@ const OTHER: &str = "abcdefabcdefabcdefabcdefabcdefabcdefabcd";
 const MINUTE: Ms = 60_000;
 
 impl World {
-    /// The variation's row, with its DEV, as the Feature's page gives it.
+    /// The variation's row, with its DEV, as the Product's page gives it.
     fn dev_of(&self, n: u32) -> Value {
-        let page = self.front.call(&Caller::Owner, "place", json!({ "product": PRODUCT, "thing": "FEA-1" }), None, None).expect("the Feature's page reads");
+        let page = self.front.call(&Caller::Owner, "place", json!({ "product": PRODUCT }), None, None).expect("the Product's page reads");
         page["page"]["lines"].as_array().unwrap().iter().find(|line| line["n"] == n).unwrap_or_else(|| panic!("no row for line {n}"))["dev"].clone()
     }
 
@@ -186,8 +186,9 @@ impl World {
     fn variation_put_on_dev(&self, cap_cents: i64) -> (u32, Caller) {
         self.his("change", json!({ "product": PRODUCT, "thing": PRODUCT, "dev_forms": [{ "name": "small", "hour_cents": 60, "month_cents": 43_200, "source": "made up for the test", "as_of": "2026-03-20" }] }));
         self.his("make", json!({ "product": PRODUCT, "kind": "release", "name": "The first almanac", "due": "2099-01-01", "cap_cents": cap_cents }));
-        let made = self.his("make", json!({ "product": PRODUCT, "kind": "variation", "of": "FEA-1", "words": "The day in large type" }));
+        let made = self.his("make", json!({ "product": PRODUCT, "kind": "variation", "name": "The day in large type" }));
         let n = made["thing"]["n"].as_u64().expect("the new line's number") as u32;
+        self.his("change", json!({ "product": PRODUCT, "variation": n, "state": "live" }));
         let (_, secret) = self.front.own().make_token("agent", "a worker", PRODUCT, n, self.front.now_ms()).expect("a token");
         let agent = self.front.caller(None, Some(&secret)).expect("the token is known");
         self.his("dev", json!({ "product": PRODUCT, "variation": n, "form": "small" }));
@@ -298,7 +299,7 @@ fn a_stopped_dev_reads_stopping_until_its_address_is_silent_and_he_is_asked_afte
     clock.tick();
     let asks = world.asks("dev_cap");
     assert_eq!(asks.len(), 1, "{asks:?}");
-    assert!(asks[0].holds && asks[0].question.contains("variation A of FEA-1") && asks[0].question.contains("still up"), "{:?}", asks[0]);
+    assert!(asks[0].holds && asks[0].question.contains("variation The day in large type of the Product") && asks[0].question.contains("still up"), "{:?}", asks[0]);
     assert_eq!(world.dev_of(n)["state"], "on_dev", "no timer takes it off");
 
     // He takes it off. Past the cap the kernel still starts the run that stops it; the test is that run's agent.

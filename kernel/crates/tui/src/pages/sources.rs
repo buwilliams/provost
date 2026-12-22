@@ -969,12 +969,12 @@ mod tests {
         with_context(&place, &data, |cx| {
             let mut library = page();
             library.took(&cx, true);
-            let docs = json!({"docs":[{"name":"vision.md","changed_ms":2000,"revision":2,"bytes":42}]});
+            let docs = json!({"docs":[{"name":"spec.md","changed_ms":2000,"revision":2,"bytes":42}]});
             library.answered("docs:list", Ok(docs), &cx);
             let mixed = library.screen(&cx, "").unwrap();
             let items = crate::menu::draw::items_of(&mixed);
             let labels: Vec<_> = items.iter().map(|item| crate::menu::plain(&item.label)).collect();
-            assert_eq!(labels, ["Change layout", "Vision", "Interview.mp4"]);
+            assert_eq!(labels, ["Change layout", "Specification", "Interview.mp4"]);
             assert_eq!(items[0].press.as_ref().unwrap().act, crate::menu::Act::Sub("plan:PLN-1".to_string()));
             let select = library.screen(&cx, "select").unwrap();
             assert_eq!(select.words(), "0 selected · choose to toggle · Esc to keep\n[ ] Interview.mp4");

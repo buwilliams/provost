@@ -265,11 +265,11 @@ fn text_of(state: &Raw, field: &str) -> Option<String> {
 }
 
 
-/// The thing a document is about, from its name: "features/FEA-9.md" is FEA-9's.
+/// The thing a document is about, from its name: "features/FEA-9/spec.md" is FEA-9's.
 fn thing_of_doc(name: &str) -> Option<ThingRef> {
-    let id = name.rsplit('/').next()?.strip_suffix(".md")?;
-    let thing_kind = kind_of_id(id).filter(|found| [kind::OUTCOME, kind::RELEASE, kind::FEATURE].contains(found))?;
-    Some(ThingRef { kind: thing_kind.to_owned(), id: id.to_owned() })
+    let id = provost_store::specs::historical_record_id(name)?;
+    let thing_kind = kind_of_id(&id)?;
+    Some(ThingRef { kind: thing_kind.to_owned(), id })
 }
 
 /// The fields of a `change` that are listed: a thing renamed, a date or a cap changed.
@@ -807,7 +807,7 @@ impl Seen {
             return None;
         }
         let task = self.rows.task(self.task_of_run(change)?)?;
-        let n = task.lands.filter(|_| task.role.as_deref() == Some(crate::choose::LAND))?;
+        let n = task.lands.filter(|_| task.role.as_deref() == Some("land"))?;
         let letter = self.rows.lines.iter().find(|line| line.n == n).and_then(|line| line.letter.clone());
         Some(LineAct { n, letter, act: "landed" })
     }
@@ -903,7 +903,10 @@ impl Seen {
     /// Whether he has vetted the change that wrote a document's revision.
     pub fn doc_change_vetted(&self, doc: &StandingDoc) -> bool {
         let Some(kept) = self.kept() else { return false };
-        kept.from_entries.iter().filter(|change| change.doc.as_ref() == Some(doc)).any(|change| kept.marks.get(&change.id).is_some_and(|mark| mark.vetted_ms.is_some()))
+        kept.from_entries.iter().any(|change| {
+            change.doc.as_ref().is_some_and(|old| old.revision == doc.revision && provost_store::specs::same_document(&old.name, &doc.name))
+                && kept.marks.get(&change.id).is_some_and(|mark| mark.vetted_ms.is_some())
+        })
     }
 }
 
@@ -957,8 +960,9 @@ fn revisions(store: &ProductStore, line: u32, name: &str) -> Result<(Vec<Revisio
 /// from git. "Text not found" where it was not there then, or git does not
 /// hold that text.
 pub(crate) fn doc_as_at(store: &ProductStore, line: u32, name: &str, change: u64) -> Result<(DocRef, String), Refusal> {
-    provost_store::specs::check_name(name)?;
-    let (found, mut texts) = revisions(store, line, name)?;
+    provost_store::specs::check_historical_name(name)?;
+    let historical = store.record().copy().document_name_at(line, name, change)?;
+    let (found, mut texts) = revisions(store, line, &historical)?;
     let then = found.into_iter().rev().find(|revision| revision.n <= change).filter(|revision| !revision.gone);
     let not_found = || Refusal::not_found(format!("the text of {name} as it was at change {change}"));
     let then = then.ok_or_else(not_found)?;

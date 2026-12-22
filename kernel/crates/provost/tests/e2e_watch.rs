@@ -176,7 +176,7 @@ fn e2e_watch_the_views_give_the_hand_worked_figures_through_the_binary() {
     assert_eq!(ids(&at_product["page"]["releases"]), ["REL-1", "REL-2", "REL-3", "REL-4"]);
     assert_eq!(at_product["page"]["features"].as_array().unwrap().len(), 14);
     assert_eq!(at_product["page"]["outcomes"][0]["achieved"], true);
-    assert_eq!(at_product["page"]["doc"]["name"], "vision.md");
+    assert_eq!(at_product["page"]["doc"]["name"], "spec.md");
 
     let at_outcome = scratch.read(&cookie, "/api/place?product=lantern&thing=OUT-2");
     assert_eq!(ids(&at_outcome["page"]["features"]), ["FEA-3", "FEA-4", "FEA-7", "FEA-8", "FEA-9", "FEA-10"]);
@@ -237,7 +237,7 @@ fn e2e_watch_the_views_give_the_hand_worked_figures_through_the_binary() {
     let record = scratch.wait_for_record(&cookie, "lantern", |record| record["state"] == "stored" && record["pushed_change"] == last);
     assert_eq!(record["waiting"], 0);
     let files = git(&remote, &["ls-tree", "-r", "--name-only", "provost"]);
-    assert!(files.contains(".provost/facts/1.jsonl") && files.contains(".provost/specs/1/vision.md"), "{files}");
+    assert!(files.contains(".provost/facts/1.jsonl") && files.contains(".provost/specs/1/spec.md"), "{files}");
     assert!(!files.contains("provost.db"), "the database is only a copy and is never pushed: {files}");
     assert_eq!(git(&remote, &["rev-list", "--count", "main"]), "1");
 

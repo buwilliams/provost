@@ -245,12 +245,12 @@ fn a_landing_made_by_a_merge_shows_what_it_brought_in_and_an_empty_commit_says_t
 fn a_document_an_agent_wrote_is_listed_and_its_difference_is_gits() {
     let (world, _stub) = world_with_stub();
     let agent = pebble(&world);
-    let name = "features/FEA-1.md";
+    let name = "features/FEA-1/spec.md";
     let first = world.by(&agent, "spec write", json!({ "name": name, "text": "A stone skips.\nIt skips once.\n" })).unwrap();
     world.tick(1_000);
     let second = world.by(&agent, "spec write", json!({ "name": name, "text": "A stone skips.\nIt skips twice.\n", "revision": first["doc"]["revision"] })).unwrap();
     // A document he wrote himself is his own doing, and is not listed.
-    world.owner("spec write", json!({ "product": PEBBLE, "name": "features/FEA-2.md", "text": "His own words.\n" })).unwrap();
+    world.owner("spec write", json!({ "product": PEBBLE, "name": "features/FEA-2/spec.md", "text": "His own words.\n" })).unwrap();
 
     let page = changed(&world, json!({}));
     assert_eq!(product_rows(&page).len(), 0);
@@ -290,7 +290,7 @@ fn a_document_an_agent_wrote_is_listed_and_its_difference_is_gits() {
     // A word of his about the product, written into a document above the Feature, stays in the agent packages
     // until he has vetted the change that wrote it in.
     let stands = id_of(&world.owner("standing", json!({ "product": PEBBLE, "text": "Every stone is flat.", "kind": "product", "thing": "OUT-1" })).unwrap());
-    let written = world.by(&agent, "spec write", json!({ "name": "outcomes/OUT-1.md", "text": "Stones that skip.\n\nEvery stone is flat.\n", "cause": format!("his words, {stands}") })).unwrap();
+    let written = world.by(&agent, "spec write", json!({ "name": "outcomes/OUT-1/spec.md", "text": "Stones that skip.\n\nEvery stone is flat.\n", "cause": format!("his words, {stands}") })).unwrap();
     let (_, its_own) = turn_at_work(&world, PEBBLE, "ready_work");
     let (pass, _) = take_feature(&world, &its_own, "FEA-1");
     let pass: provost_front::model::Loop = world.thing(PEBBLE, "loop", &pass).unwrap();

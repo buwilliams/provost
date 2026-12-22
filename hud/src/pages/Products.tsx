@@ -1,5 +1,5 @@
 import { useContext, useState, useEffect, useRef } from "preact/hooks";
-import { DetailMenu, InDetailsRail } from "../frame/detailContext";
+import { DetailMenu, InDetailsRail, PageFragment } from "../frame/detailContext";
 import { railHref, railView } from "../frame/detailLinks";
 import { DetailRow } from "../frame/DetailRow";
 import { discoverProduct } from "../parts/discover";
@@ -194,33 +194,34 @@ function View(props: PageProps<Glance>) {
       setBusy(false);
     }
   }
-  const previousHash = useRef(location.hash);
+  const hash = useContext(PageFragment) ?? location.hash;
+  const previousHash = useRef(hash);
   const [form, setForm] = useState<"new" | "in" | "import" | null>(() => {
-    if (location.hash === "#bring") return "import";
+    if (hash === "#bring") return "import";
     return drafts?.main ? (drafts.main.from === "bring" ? "in" : "new") : null;
   });
   useEffect(() => {
     const previous = previousHash.current;
-    previousHash.current = location.hash;
-    if (previous !== location.hash && ["#bring", "#plan"].includes(previous)) {
+    previousHash.current = hash;
+    if (previous !== hash && ["#bring", "#plan"].includes(previous)) {
       setForm(null);
       if (plan.current) plan.current.open = false;
     }
-    if (location.hash === "#bring") setForm("import");
-    if (location.hash === "#new" || location.hash === "#plan") {
+    if (hash === "#bring") setForm("import");
+    if (hash === "#new" || hash === "#plan") {
       setForm(null);
-      if (location.hash === "#new") {
+      if (hash === "#new") {
         if (plan.current) plan.current.open = false;
         create.current?.focus();
       }
     }
-  }, [props.route.address, location.hash]);
+  }, [props.route.address, hash]);
   useEffect(() => {
     if (form === "import") address.current?.focus();
-    if (location.hash !== "#plan" || !plan.current) return;
+    if (hash !== "#plan" || !plan.current) return;
     plan.current.open = true;
     plan.current.querySelector("button")?.focus();
-  }, [props.route.address, location.hash, form]);
+  }, [props.route.address, hash, form]);
   const [made, setMade] = useState<Made | null>(null);
 
   /** Made, he is taken to what Provost is doing with it. One whose record was already at that place is said so here first. */
@@ -263,8 +264,8 @@ function View(props: PageProps<Glance>) {
   const summaries = page.products.slice(start, start + 25).map((row) => (
     <Row key={row.id} row={row} zone={props.data.frame.zone} />
   ));
-  const choosing = rail && location.hash === "#new";
-  const planning = rail && location.hash.startsWith("#plan");
+  const choosing = rail && hash === "#new";
+  const planning = rail && hash.startsWith("#plan");
   const closePlan = () => rail ? go("/#plan") : setForm(null);
   const startProduct = <button ref={create} class="btn new" type="button" disabled={busy} onClick={() => void discover()}>
     {choosing ? "Start with an idea" : "+ New Product"}
@@ -281,7 +282,7 @@ function View(props: PageProps<Glance>) {
           </div>
           <div class="detailActions">{startProduct}</div>
         </>}
-        {location.hash === "#plan" && <div class="detailGroup">
+        {hash === "#plan" && <div class="detailGroup">
           <DetailRow label="Plan from a specification" href="/#plan-spec" />
           <DetailRow label="Plan from a repository" href="/#plan-repo" />
         </div>}
@@ -297,7 +298,7 @@ function View(props: PageProps<Glance>) {
           </div>
         </div>
       </>}
-      {(rail ? location.hash === "#bring" : form === "import") && <form class="newp" onSubmit={e => { e.preventDefault(); if (remote.trim()) void discover(remote.trim()); }}>
+      {(rail ? hash === "#bring" : form === "import") && <form class="newp" onSubmit={e => { e.preventDefault(); if (remote.trim()) void discover(remote.trim()); }}>
         <label>Git address or repository folder<input ref={address} class="ta" required value={remote} onInput={e => setRemote(e.currentTarget.value)} /></label>
         <p class="fine">The Agent will look for a specification and save its findings in Sources. This can use credits. Existing Provost records keep their settings.</p>
         <div class={rail ? "detailActions" : "btns"}>
@@ -311,8 +312,8 @@ function View(props: PageProps<Glance>) {
         <button class="go" onClick={() => setForm("new")}>Plan from a specification</button>{" · "}
         <button class="go" onClick={() => setForm("in")}>Plan from a repository</button>
       </details>}
-      {(rail ? location.hash === "#plan-spec" : form === "new") && <NewProduct profiles={page.profiles} close={closePlan} again={props.again} made={started} />}
-      {(rail ? location.hash === "#plan-repo" : form === "in") && <BringIn profiles={page.profiles} close={closePlan} again={props.again} made={started} />}
+      {(rail ? hash === "#plan-spec" : form === "new") && <NewProduct profiles={page.profiles} close={closePlan} again={props.again} made={started} />}
+      {(rail ? hash === "#plan-repo" : form === "in") && <BringIn profiles={page.profiles} close={closePlan} again={props.again} made={started} />}
       {made && rail && <div class="detailGroup"><DetailRow label={made.product.name} note={made.restored ? "Restored from the remote" : "Product created"} href={made.product.href} /></div>}
       {made !== null && !rail && (
         <p class="fine made" role="status">

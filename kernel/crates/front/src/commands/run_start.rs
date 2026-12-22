@@ -3,7 +3,7 @@
 //! No run is made for it: the line's coordinating session works its
 //! Features directly or with agents of its own. It may also claim several
 //! Tasks or technical investigations. With `--task`, one of the
-//! kernel's own jobs (a landing, its undoing, a DEV put up or taken down)
+//! kernel's own jobs (a DEV deployment or teardown)
 //! is started: taken by the session that calls, else given a run of its
 //! own, in state waiting, which the runner starts. The kernel's own parts
 //! also make a line's coordinating turn this way.
@@ -133,7 +133,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             if call.input.contains_key("woke") {
                 return Err(Refusal::invalid("woke", "only a coordinating turn is woken"));
             }
-            let id = call.text("task").ok_or_else(|| Refusal::invalid("feature", "which Feature is taken? `--feature <id>`; or `--task <id>` for a landing or a DEV"))?;
+            let id = call.text("task").ok_or_else(|| Refusal::invalid("feature", "which Feature is taken? `--feature <id>`; or `--task <id>` for a DEV job"))?;
             let mut task: Task = draft.need(kind::TASK, id)?;
             if !task.kernels() && draft.by_run.is_some() {
                 let session = coordinator(draft)?;
@@ -205,9 +205,6 @@ fn take_feature(front: &Front, call: &Call) -> Result<Value, Refusal> {
         }
         let mut feature: Feature = draft.need(kind::FEATURE, &id)?;
         let rows = draft.rows()?;
-        if !crate::runs::feature_in_scope(&rows, draft.line, &feature) {
-            return Err(Refusal::invalid_because("feature", "not_this_variation", format!("{id} is not this variation's work: the line works its own thing only, and the rest is the work of the line it was made from")));
-        }
         if !matches!(feature.status, FeatureStatus::Planned | FeatureStatus::Building) {
             return Err(Refusal::stale(format!("{id} is {}: a Feature is taken while it is planned or building", word(&feature.status)), json!(feature)));
         }

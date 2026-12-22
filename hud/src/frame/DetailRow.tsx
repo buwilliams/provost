@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 
-const shapes = {
+export const shapes = {
   info: "M12 3a9 9 0 1 0 .01 0 M12 7v6m0 3v.4",
   target: "M12 3a9 9 0 1 0 .01 0 M12 7a5 5 0 1 0 .01 0 M12 12h.01",
   features: "M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z",

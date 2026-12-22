@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Since } from "../src/api";
-import { hearLive, startLive } from "../src/live";
+import { hearLive, startLive, holdPageRefresh } from "../src/live";
 import type { LiveView, Source } from "../src/live";
 
 /** A stream a test drives by hand. */
@@ -103,6 +103,23 @@ describe("the live stream", () => {
     r.sources[0]!.say("change", change("quill", 2));
     expect(r.again).not.toHaveBeenCalled();
     r.sources[0]!.say("change", change("lantern", 143));
+    expect(r.again).toHaveBeenCalledTimes(1);
+    r.stop();
+  });
+
+  it("does not re-read the page being removed when deletion reaches the stream first", () => {
+    const r = rig(AT_LANTERN);
+    const source = r.sources[0]!;
+    source.say("hello", { provost: "provost-dev", products: { lantern: 142 } });
+    const release = holdPageRefresh();
+    try {
+      source.say("change", change("lantern", 143));
+      expect(r.again).not.toHaveBeenCalled();
+    } finally {
+      release();
+    }
+    source.say("change", change("lantern", 144));
+    vi.advanceTimersByTime(250);
     expect(r.again).toHaveBeenCalledTimes(1);
     r.stop();
   });

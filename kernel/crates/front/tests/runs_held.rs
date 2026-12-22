@@ -241,7 +241,7 @@ fn no_package_speaks_of_a_runs_purse_or_its_minutes() {
 fn a_session_is_told_the_working_copies_ended_runs_left_and_no_copy_of_a_run_at_work() {
     let (world, _stub) = world_with_stub();
     let agent = pebble(&world);
-    let (first, second) = (landing(&world, PEBBLE, "FEA-1"), landing(&world, PEBBLE, "FEA-2"));
+    let (first, second) = (dev_job(&world, PEBBLE, "FEA-1"), dev_job(&world, PEBBLE, "FEA-2"));
     let (turn, _turns_own) = turn_at_work(&world, PEBBLE, "his_word");
     let ended = job(&world, &agent, &first);
     start(&world, PEBBLE, &ended);

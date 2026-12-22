@@ -22,10 +22,10 @@
         "difference": { "kind": "none", "cut": false, "text": "This commit's patch is no longer kept on this machine." }
       },
       {
-        "id": "d-141", "group": "management", "kind": "document", "at_ms": "2026-03-21T09:12Z", "title": "features/FEA-9.md", "by": "Provost", "run": null,
-        "features": ["FEA-9"], "tasks": [], "thing": "FEA-9", "commit": null, "doc": { "name": "features/FEA-9.md", "revision": 3 }, "moved": [],
+        "id": "d-141", "group": "management", "kind": "document", "at_ms": "2026-03-21T09:12Z", "title": "features/FEA-9/spec.md", "by": "Provost", "run": null,
+        "features": ["FEA-9"], "tasks": [], "thing": "FEA-9", "commit": null, "doc": { "name": "features/FEA-9/spec.md", "revision": 3 }, "moved": [],
         "seen_ms": null, "vetted_ms": null,
-        "difference": { "kind": "document", "cut": false, "text": "--- features/FEA-9.md (revision 2)\n+++ features/FEA-9.md (revision 3)\n@@ -3,3 +3,4 @@\n A reader is invited by name.\n-The link carries no name.\n+The link carries the reader's name.\n+The newest page comes first in the list.\n" }
+        "difference": { "kind": "document", "cut": false, "text": "--- features/FEA-9/spec.md (revision 2)\n+++ features/FEA-9/spec.md (revision 3)\n@@ -3,3 +3,4 @@\n A reader is invited by name.\n-The link carries no name.\n+The link carries the reader's name.\n+The newest page comes first in the list.\n" }
       },
       {
         "id": "e-140", "group": "management", "kind": "thing", "at_ms": "2026-03-20T16:20Z", "title": "Invite a reader by e-mail", "by": "Provost", "run": "RUN-3",

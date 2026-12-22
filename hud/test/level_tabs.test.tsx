@@ -220,7 +220,7 @@ describe("what each tab holds, and only that", () => {
     expect(text("table.runs td.id")).toEqual(["RUN-7"]);
   });
   it("the Outcome: its specification, its Features and their Runs", () => {
-    expect(at(outcome, "outcome", outcomePlace({ doc: doc("outcomes/OUT-2.md") }))).toEqual({ sections: ["document"], cards: [], parts: [] });
+    expect(at(outcome, "outcome", outcomePlace({ doc: doc("outcomes/OUT-2/spec.md") }))).toEqual({ sections: ["document"], cards: [], parts: [] });
     expect(at(outcome, "features")).toEqual({ sections: ["features"], cards: [], parts: ["table.feas"] });
     expect(text("section.sec .secw")).toEqual(["Features · 4 of 6 done · by Release"]);
     expect(at(outcome, "runs")).toEqual({ sections: ["runs"], cards: [], parts: [".runs.bare"] });
@@ -228,15 +228,15 @@ describe("what each tab holds, and only that", () => {
   });
 
   it("the Release: Budget and dates as its one act, its Velocity and its document; its Features; what ran for them", () => {
-    expect(at(release, "release", releasePlace({ doc: doc("releases/REL-2.md") }))).toEqual({ sections: ["budget", "velocity", "document"], cards: [], parts: [".facts", ".budact"] });
-    expect(text(".sech")).toEqual(["Budget and dates · $699.50 spent of $1,000.00 · 2026-03-11 to 03-30", VELOCITY, "Its document · releases/REL-2.md · changed 03-19"]);
+    expect(at(release, "release", releasePlace({ doc: doc("releases/REL-2/spec.md") }))).toEqual({ sections: ["budget", "velocity", "document"], cards: [], parts: [".facts", ".budact"] });
+    expect(text(".sech")).toEqual(["Budget and dates · $699.50 spent of $1,000.00 · 2026-03-11 to 03-30", VELOCITY, "Its document · releases/REL-2/spec.md · changed 03-19"]);
     expect(text("button")).toEqual(["Change", "Edit"]);
     expect(at(release, "features")).toEqual({ sections: ["features"], cards: [], parts: ["table.feas"] });
     expect(at(release, "runs")).toEqual({ sections: ["runs"], cards: [], parts: [".runs.bare"] });
   });
 
   it("the Feature: latest checks and document, its Tasks, then its Runs and passes", () => {
-    expect(at(feat, "feature", featurePlace({ doc: doc("features/FEA-8.md") }))).toEqual({ sections: ["checks", "document"], cards: [], parts: [] });
+    expect(at(feat, "feature", featurePlace({ doc: doc("features/FEA-8/spec.md") }))).toEqual({ sections: ["checks", "document"], cards: [], parts: [] });
     expect(sections(root)).toEqual(["checks","document"]);
     // No line of who is at work floats between the title and the first Section.
     expect(root.querySelector("p.atwork")).toBeNull();

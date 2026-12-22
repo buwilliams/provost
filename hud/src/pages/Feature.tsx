@@ -283,7 +283,7 @@ function View(props: PageProps<At>) {
   const add = useNew({ line: lineOf(props.route), product: product?.id ?? null, productName: product?.name ?? "", kind: "task", parent: { features: [thing.id] }, locked: locked || thing.status === "dropped", again: props.again });
   // Parked, and his to set building again: that is said on the Feature tab, in place of who is at work on it.
   const parked = thing.status === "parked" && product !== null && !locked;
-  const { rail, view, panel, root } = useRecordRail(props);
+  const { rail, view, panel, root, spec } = useRecordRail(props);
   if (panel) return view === "actions" && parked && product
     ? <>{panel}<div class="detailActions"><BuildAgain product={product.id} feature={thing.id} line={lineOf(props.route)} again={props.again} /></div></>
     : panel;
@@ -293,7 +293,7 @@ function View(props: PageProps<At>) {
   </>;
   if (view === "attempts" && new URLSearchParams(props.route.address.split("?")[1]).has("attempt"))
     return <AttemptList page={page} zone={frame.zone} route={props.route} />;
-  if (rail && tab === "feature" && !view) {
+  if (rail && !spec && tab === "feature" && !view) {
     return <RecordMenu {...props} status={capital(thing.status) + " · " + CHECK[thing.check]}>
       <div class="detailGroup">
         {page.progress && page.progress.attempts > 0 && <Row label="Progress" icon="activity" href={railHref(root,"progress")} />}
@@ -321,19 +321,19 @@ function View(props: PageProps<At>) {
       </Head>}
       {tab === "feature" && (
         <>
-          {!rail && parked && product !== null && (
+          {(!rail || spec) && parked && product !== null && (
             <Section page="feature" name="parked" id={PARKED} title="Parked" fact="nothing starts it again by itself" loud>
               <BuildAgain product={product.id} feature={thing.id} line={lineOf(props.route)} again={props.again} />
             </Section>
           )}
-          {(!rail || view === "progress") && page.progress && page.progress.attempts > 0 && <Progress progress={page.progress} href={rail ? railHref(root, "attempts") : tabHref(thing.href, "runs", "feature") + "#attempts"} zone={frame.zone} now={frame.now_ms} needs={thing.needs} />}
-          {(!rail || view === "checks") && <Section page="feature" name="checks" id={CHECKS} title="Verification" fact={checksFact(page.checks)} loud={page.checks.some((row) => !row.passed)}>
+          {(spec || !rail || view === "progress") && page.progress && page.progress.attempts > 0 && <Progress progress={page.progress} href={rail ? railHref(root, "attempts") : tabHref(thing.href, "runs", "feature") + "#attempts"} zone={frame.zone} now={frame.now_ms} needs={thing.needs} />}
+          {(spec || !rail || view === "checks") && <Section page="feature" name="checks" id={CHECKS} title="Verification" fact={checksFact(page.checks)} loud={page.checks.some((row) => !row.passed)}>
             {page.checks.length === 0 ? <p class="fine">No check has run on it yet.</p> : <CheckList rows={page.checks} zone={frame.zone} />}
           </Section>}
           {(!rail || view === "document") && product !== null && <DocSection page="feature" name="document" title="Specification" product={product.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!locked} again={props.again} />}
         </>
       )}
-      {tab === "tasks" && (
+      {(spec || tab === "tasks") && (
         <Section
           page="feature"
           name="tasks"
@@ -352,14 +352,14 @@ function View(props: PageProps<At>) {
           {rail && <NewAction {...add} />}
         </Section>
       )}
-      {(tab === "runs" || view === "attempts") && (
+      {(spec || tab === "runs" || view === "attempts") && (
         <>
-          {view !== "attempts" && product !== null && (
+          {!spec && view !== "attempts" && product !== null && (
             <Section page="feature" name="runs" title="Runs" fact={atWorkFact(page, label, frame.zone)}>
               <RunsCard bare product={product.id} line={lineOf(props.route)} thing={thing.id} stamp={props.data} now={frame.now_ms} zone={frame.zone} again={props.again} />
             </Section>
           )}
-          {(!rail || view === "attempts") && <Section page="feature" name="passes" id="attempts" title="Attempts" fact={page.progress ? progressTitle(page.progress) : passesFact(page.passes)}>
+          {(spec || !rail || view === "attempts") && <Section page="feature" name="passes" id="attempts" title="Attempts" fact={page.progress ? progressTitle(page.progress) : passesFact(page.passes)}>
             {(!page.progress || page.passes.length === 0 || page.progress.reason) && <p class="fine stands converge">
               {page.passes.length === 0 ? "No agent has taken it yet." : page.progress?.reason ?? convergenceWords(page.passes, open)}
             </p>}

@@ -66,10 +66,10 @@ pub fn doc_title(name: &str) -> String {
     match name {
         "way/how-it-works-today.md" => return "How it works today".to_owned(),
         "study.md" => return "The study".to_owned(),
-        "vision.md" => return "Vision".to_owned(),
-        "spec.md" => return "Your spec".to_owned(),
+        "spec.md" => return "Specification".to_owned(),
         _ => {}
     }
+    let name = name.strip_suffix("/spec.md").unwrap_or(name);
     let last = name.rsplit('/').next().unwrap_or(name);
     let last = last.strip_suffix(".md").unwrap_or(last);
     if let Some((letters, digits)) = last.split_once('-')
@@ -94,7 +94,7 @@ pub fn count_words(what: &str) -> String {
 }
 
 /// The folders that hold one document for each thing of the tree: carried over as the Product's files had them.
-const TREE: [(&str, &str, &str); 3] = [("outcomes/", "Outcome", "Outcomes"), ("releases/", "Release", "Releases"), ("features/", "Feature", "Features")];
+const TREE: [(&str, &str, &str); 4] = [("outcomes/", "Outcome", "Outcomes"), ("releases/", "Release", "Releases"), ("features/", "Feature", "Features"), ("tasks/", "Task", "Tasks")];
 
 /// A document of the tree, one for each thing, or one Provost wrote about the Product.
 pub fn of_tree(name: &str) -> bool {
@@ -580,13 +580,13 @@ mod tests {
     #[test]
     fn a_document_is_called_by_a_plain_title() {
         assert_eq!(doc_title("way/how-it-works-today.md"), "How it works today");
-        assert_eq!(doc_title("spec.md"), "Your spec");
-        assert_eq!(doc_title("features/FEA-9.md"), "FEA-9");
+        assert_eq!(doc_title("spec.md"), "Specification");
+        assert_eq!(doc_title("features/FEA-9/spec.md"), "FEA-9");
         assert_eq!(doc_title("way/what_was-judged.md"), "What was judged");
         assert_eq!(doc_title("---.md"), "---.md");
         assert_eq!(count_words("features_done"), "Features done");
         assert_eq!(count_words("__"), "__");
-        assert!(of_tree("outcomes/OUT-1.md") && !of_tree("study.md"));
+        assert!(of_tree("outcomes/OUT-1/spec.md") && !of_tree("study.md"));
     }
 
     #[test]

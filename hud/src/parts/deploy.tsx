@@ -1,10 +1,5 @@
-// The Product's Deploy tab (items 264, 266, 267): what is deployed and how good it is. Three Sections: the bars
-// (MAIN, DEV, PROD: always the three, one mark each, the commit it was said of, what is there now and what is next,
-// with the Product's variations and his decisions about them under DEV), the Product's machines, and what each bar
-// asks. A bar is a question about quality, not a place: nothing here is drawn as a pipeline.
-// Everything is the kernel's (`page.deploy`, read only for this tab): Provost judges nothing, and a mark is what the
-// newest checks the agents recorded against the bar found. The acts on a variation are the parts every other page
-// draws (lines.tsx); none is new.
+// Delivery shows checks and DEV deployment controls for each copy.
+// Manage work and the main role in the Product’s Variations tab.
 
 import type { ComponentChildren } from "preact";
 import { useContext, useLayoutEffect, useState } from "preact/hooks";
@@ -17,7 +12,7 @@ import { variationName } from "../frame/crumbs";
 import { oneLine } from "./question";
 import { Approx } from "./Approx";
 import { SeeOnDev, devUp } from "./changes";
-import { Choose, ChosenState, DevSlot, PutNotHere, SaidLine, Undo, actsOf, devWords, triesWords } from "./lines";
+import { DevSlot, PutNotHere, SaidLine, actsOf, devWords, triesWords } from "./lines";
 import type { LineActs, Said } from "./lines";
 import { Markdown } from "./Markdown";
 import { Section, Settled } from "./Section";
@@ -116,7 +111,7 @@ export interface DeployProps {
   product: { id: string; name: string; href: string };
   frame: Frame;
   deploy: Deploy;
-  /** The page's own lines: the base line first, then every variation of the Product. */
+  /** The Product copies and their DEV status. */
   lines: LineRow[];
   releases: ReleaseRow[];
   /** Where a Feature is read, by its number. */
@@ -187,10 +182,9 @@ function Bar(props: { bar: DeployBar; commit?: string | null; first: ComponentCh
 
 const Commit = (props: { short: string | null }) => (props.short === null ? null : <code class="cm">{props.short}</code>);
 
-/** One variation of the Product, under DEV: its letter and words, its own three marks, where its DEV stands, and his decisions. */
+/** One copy’s status, quality checks and DEV controls. */
 function VariationRow(props: { line: LineRow; marks: Deploy["marks"][number] | null; ready: boolean; acts: LineActs; address: string }) {
   const { line, acts } = props;
-  const canChoose = line.state === "live" && line.chosen === null && !acts.locked;
   const said: string[] = [];
   if (line.waiting_for_room) said.push("waiting for room");
   if (line.running > 0) said.push(plural(line.running, "run") + " at work");
@@ -199,7 +193,7 @@ function VariationRow(props: { line: LineRow; marks: Deploy["marks"][number] | n
   return (
     <li class={line.in_view ? "dvar on" : "dvar"} data-line={line.n}>
       <a class="vl" href={withLine(props.address.split("#")[0]!, { v: line.n, put: null })} aria-current={line.in_view ? "true" : undefined} title={line.in_view ? "In view: the three bars above are its own" : "See its own three bars"}>
-        {line.letter ?? "Earlier"}
+        {line.letter ?? "Original"}
       </a>
       <span class="vw" title={line.words ?? undefined}>
         {line.words !== null ? triesWords(line.words) : "the line as it stood"}
@@ -214,13 +208,6 @@ function VariationRow(props: { line: LineRow; marks: Deploy["marks"][number] | n
       </span>
       {props.marks !== null ? <ThreeMarks main={props.marks.main} dev={props.marks.dev} prod={props.marks.prod} /> : <span class="bmks"></span>}
       <DevSlot line={line} acts={acts} see={line.letter !== null ? "See " + line.letter + " on DEV" : undefined} />
-      {line.chosen !== null && (
-        <span class="chh">
-          <ChosenState line={line} acts={acts} />
-          {line.chosen.state === "not_landed" && !acts.locked && <Undo line={line} acts={acts} />}
-        </span>
-      )}
-      {canChoose && <Choose line={line} acts={acts} quiet />}
     </li>
   );
 }
@@ -235,11 +222,9 @@ function Bars(props: DeployProps & { selected?: BarName }) {
   const at = props.address.split("#")[0]!;
   const asksHref = (bar: BarName): string => at + "#" + asksAt(bar);
   const [main, dev, prod] = deploy.bars as [DeployBar, DeployBar, DeployBar];
-  const view = lines.find((row) => row.in_view) ?? lines[0] ?? null;
-  const base = lines[0] ?? null;
-  // The Product's variations that are still his to decide about: the live ones, and the one in view whatever became of it.
-  const variations = lines.slice(1).filter((row) => row.state === "live" || row.in_view);
-  const compare = base !== null && lines.length > 1 ? base.compare_href : null;
+  const view = lines.find((row) => row.in_view) ?? lines.find((row) => row.main) ?? null;
+  const variations = lines.filter((row) => !row.main && (row.state === "live" || row.in_view));
+  const compare = lines.length > 1 ? compareHref(props.product.id, null, view && !view.main ? view.n : null) : null;
   const release = props.releases.find((row) => row.current) ?? null;
   const landedSince = (n: number): string => plural(n, "pass", "passes") + " landed since it was asked";
 
@@ -392,7 +377,7 @@ function Bars(props: DeployProps & { selected?: BarName }) {
               {devNext.join(" · ")}
             </Sub>
           )}
-          {!selected && acts !== null && (variations.length > 0 || said !== null || props.put !== null || (base !== null && base.main && base.letter !== null)) && (
+          {!selected && acts !== null && (compare !== null || said !== null || props.put !== null) && (
             <div class="dvars">
               <SaidLine said={said} acts={acts} />
               <PutNotHere lines={lines} put={acts.put} />
@@ -404,9 +389,7 @@ function Bars(props: DeployProps & { selected?: BarName }) {
                 </ul>
               )}
               {compare !== null && (
-                <a class="go cmpl" href={compare} title="The lines side by side: these, and any set aside or landed, with Undo">
-                  {base !== null && base.main && base.letter !== null ? "The main line was variation " + base.letter + ": see the lines, or undo" : "Compare side by side"} &rsaquo;
-                </a>
+                <a class="go cmpl" href={compare}>Variations &rsaquo;</a>
               )}
             </div>
           )}
@@ -592,9 +575,9 @@ function DeployMenu(props: DeployProps) {
     </div>
     {lines.length > 1 && <div class="detailGroup">
       <DetailRow label="Variations" href={compare} />
-      {lines.slice(1).filter(line => line.state === "live" || line.in_view).map(line => {
+      {lines.filter(line => !line.main && (line.state === "live" || line.in_view)).map(line => {
         const marks = deploy.marks.find(row => row.line === line.n);
-        const href = compare + (compare.includes("?") ? "&" : "?") + "variation=" + line.n;
+        const href = compareHref(props.product.id, null, line.n);
         return <DetailRow key={line.n} label={variationName(line, null)} href={href}
           note={<>{[props.ready.includes(line.n) ? "Ready to check" : devWords(line, props.frame.zone),
               line.words && oneLine(triesWords(line.words), 68)].filter(Boolean).join(" · ")}

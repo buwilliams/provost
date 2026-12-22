@@ -46,13 +46,13 @@ const passes = [{ id: "LOOP-4", launched_ms: 1, landed_ms: 2, tasks_made: 2, tas
 const SCREENS: Screen[] = [
 
   screen({ name: "Product, Runs tab", def: productPage, data: () => productPlace({ runs: [run(7)] }), path: "/p/lantern", search: "?tab=runs", sections: ["work"] }),
-  screen({ name: "Outcome, Outcome tab", def: outcomePage, data: () => outcomePlace({ doc: doc("outcomes/OUT-2.md") }), path: "/p/lantern/o/OUT-2", search: "", sections: ["document"] }),
+  screen({ name: "Outcome, Outcome tab", def: outcomePage, data: () => outcomePlace({ doc: doc("outcomes/OUT-2/spec.md") }), path: "/p/lantern/o/OUT-2", search: "", sections: ["document"] }),
   screen({ name: "Outcome, Features tab", def: outcomePage, data: () => outcomePlace(), path: "/p/lantern/o/OUT-2", search: "?tab=features", sections: ["features"] }),
   screen({ name: "Outcome, Runs tab", def: outcomePage, data: () => outcomePlace(), path: "/p/lantern/o/OUT-2", search: "?tab=runs", sections: ["runs"] }),
-  screen({ name: "Release, Release tab", def: releasePage, data: () => releasePlace({ doc: doc("releases/REL-2.md") }), path: "/p/lantern/r/REL-2", search: "", sections: ["budget", "velocity", "document"] }),
+  screen({ name: "Release, Release tab", def: releasePage, data: () => releasePlace({ doc: doc("releases/REL-2/spec.md") }), path: "/p/lantern/r/REL-2", search: "", sections: ["budget", "velocity", "document"] }),
   screen({ name: "Release, Features tab", def: releasePage, data: () => releasePlace(), path: "/p/lantern/r/REL-2", search: "?tab=features", sections: ["features"] }),
   screen({ name: "Release, Runs tab", def: releasePage, data: () => releasePlace(), path: "/p/lantern/r/REL-2", search: "?tab=runs", sections: ["runs"] }),
-  screen({ name: "Feature, Feature tab", def: featurePage, data: () => featurePlace({ doc: doc("features/FEA-8.md") }), path: "/p/lantern/f/FEA-8", search: "", sections: ["checks", "document"] }),
+  screen({ name: "Feature, Feature tab", def: featurePage, data: () => featurePlace({ doc: doc("features/FEA-8/spec.md") }), path: "/p/lantern/f/FEA-8", search: "", sections: ["checks", "document"] }),
   screen({ name: "Feature, Tasks tab", def: featurePage, data: () => featurePlace(), path: "/p/lantern/f/FEA-8", search: "?tab=tasks", sections: ["tasks"] }),
   screen({ name: "Feature, Runs tab", def: featurePage, data: () => featurePlace({ passes }), path: "/p/lantern/f/FEA-8", search: "?tab=runs", sections: ["runs", "passes"] }),
   screen({ name: "Task, Task tab", def: taskPage, data: () => taskPlace(), path: "/p/lantern/t/TSK-6", search: "?f=FEA-8", sections: ["owed"] }),

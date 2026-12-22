@@ -191,7 +191,7 @@ const REST = [
   ["limits", P + "/limits", "Limits"],
   ["outside", P + "/outside", "From outside"],
   ["report", P + "/report", "Report"],
-  ["variations", P + "/variations?of=FEA-9", "Variations of FEA-9, side by side"],
+  ["variations", P + "/variations?at=FEA-9", "Product Variations from FEA-9"],
   ["machines", "/machines", "Machines"],
   ["tokens", "/tokens", "Tokens"],
 ];
@@ -201,9 +201,9 @@ try {
   // The work going: every level, every tab, every other page.
   for (const [name, address, says] of LEVELS) await shot(name + "-going", address, says + "; the work going");
   for (const [name, address, says] of REST) await shot(name, address, says);
-  await shot("product-variation-a", P + "?v=2", "Product, its own variation A in view (line 2)");
+  await shot("product-variation-a", P + "?v=2", "Product with Weekly planning in view (line 2)");
   // Opened, as he would: a document whole, the other documents, every Section of a page.
-  await shot("product-vision-open", P, "Product, its Vision opened: the document whole, at the page's width", { ...WIDE, act: open("vision") });
+  await shot("product-vision-open", P, "Product, its Vision opened: the document whole, at the page's width", { ...WIDE, act: open("spec") });
   await shot("product-other-documents-open", P, "Product, Other documents opened", { ...WIDE, act: open("other-documents") });
   await shot("product-other-document-chosen", P, "Product, Other documents opened and one chosen: the document whole under its row", {
     ...WIDE,

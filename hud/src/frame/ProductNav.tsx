@@ -18,7 +18,7 @@ export function destinations(base: string, of: string | null = null) {
     Tasks: tab("tasks"),
     Runs: tab("runs"),
     Activity: pageUnder(base, "history"),
-    Variations: pageUnder(base, of ? "variations?of=" + encodeURIComponent(of) : "variations"),
+    Variations: pageUnder(base, of ? "variations?at=" + encodeURIComponent(of) : "variations"),
     Settings: tab("settings"),
   };
 }

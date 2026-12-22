@@ -266,8 +266,9 @@ fn the_products_own_budget_holds_a_variations_runs_and_is_the_only_bound_where_n
     assert_eq!((&answer["unbounded"], &answer["frame"]["banner"]["product_cap"]["nearest"], &answer["room"]["nearest_cap"]), (&json!(false), &json!(true), &Value::Null));
 
     // A variation, made while there is room; then 3,200 is spent.
-    let made = world.owner("make", json!({ "kind": "variation", "product": PEBBLE, "of": "FEA-1", "words": "Throw it underhand" })).unwrap();
+    let made = world.owner("make", json!({ "kind": "variation", "product": PEBBLE, "name": "Throw it underhand" })).unwrap();
     let n = made["thing"]["n"].as_u64().unwrap();
+    world.owner("change", json!({ "product": PEBBLE, "variation": n, "state": "live" })).unwrap();
     figure(&world, 3_200);
     // Its work does not start either: the budget is the Product's, whichever line asks.
     let refused = kernel(&world, "run start", json!({ "product": PEBBLE, "line": n, "kind": "coordinating", "woke": "ready_work" })).unwrap_err();

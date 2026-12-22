@@ -204,8 +204,9 @@ fn a_manual_reopen_stands_until_new_evidence_for_this_release() {
 #[test]
 fn only_main_line_evidence_counts_and_the_variation_keeps_its_own_copy() {
     let (world, agent) = plan(1);
-    let made = world.owner("make", json!({"product":PRODUCT, "kind":"variation", "words":"Try a vertical week."})).unwrap();
+    let made = world.owner("make", json!({"product":PRODUCT, "kind":"variation", "name":"Try a vertical week."})).unwrap();
     let line = made["thing"]["n"].as_u64().unwrap() as u32;
+    world.owner("change", json!({ "product": PRODUCT, "variation": line, "state": "live" })).unwrap();
     let token = world.owner("token", json!({"act":"make", "name":"vertical week", "product":PRODUCT, "line":line})).unwrap();
     let other = world.front.caller(None, token["secret"].as_str()).unwrap();
     ready(&world, &other);
@@ -302,9 +303,11 @@ fn a_promoted_product_variation_inherits_the_reopen_until_a_fresh_check() {
     ready(&world, &agent);
     settles(&world);
     world.owner("change", json!({"product":PRODUCT, "thing":"REL-1", "state":"open"})).unwrap();
-    let made = world.owner("make", json!({"product":PRODUCT, "kind":"variation", "words":"Try a vertical week."})).unwrap();
+    let made = world.owner("make", json!({"product":PRODUCT, "kind":"variation", "name":"Try a vertical week."})).unwrap();
     let line = made["thing"]["n"].as_u64().unwrap() as u32;
-    world.owner("main", json!({"product":PRODUCT, "variation":line})).unwrap();
+    world.owner("change", json!({ "product": PRODUCT, "variation": line, "state": "live" })).unwrap();
+    let preview = world.owner("main", json!({"product":PRODUCT, "variation":line, "preview":true})).unwrap();
+    world.owner("main", json!({"product":PRODUCT, "variation":line, "revision":preview["revision"]})).unwrap();
 
     // All these changes share a timestamp. Promotion alone supplies no new evidence.
     assert!(world.front.settle_releases(PRODUCT).unwrap().is_empty());

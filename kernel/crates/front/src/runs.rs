@@ -885,7 +885,7 @@ pub struct NewRun {
 pub fn make_run(draft: &mut Draft, new: NewRun) -> Result<Run, Refusal> {
     let line: Option<Line> = draft.all::<Line>(kind::LINE)?.into_iter().find(|line| line.n == draft.line);
     // The Provost Agent runs beside the kernel, wherever the Product works.
-    let machine = line.and_then(|line| line.machine).filter(|_| new.kind != RunKind::Conversation);
+    let machine = line.as_ref().and_then(|line| line.machine.clone()).filter(|_| new.kind != RunKind::Conversation);
     // A Product made halted still has its study and its formalizing run: that hold is on the work that follows.
     let brings_in = matches!(new.kind, RunKind::Study | RunKind::Formalize);
     if open_hold(draft)?.is_some_and(|hold| !(brings_in && hold.lets_bring)) {
@@ -897,6 +897,9 @@ pub fn make_run(draft: &mut Draft, new: NewRun) -> Result<Run, Refusal> {
     // His limit for a stretch away and the budget are for the work that goes on without him; in a turn on his
     // words he is speaking, so neither refuses it (item 246). What the turn costs is counted all the same.
     if !lowers && new.kind != RunKind::Conversation {
+        if line.as_ref().is_some_and(|line| line.state != provost_model::LineState::Live) {
+            return Err(Refusal::invalid_because("line", "not_live", "Resume this Variation before starting autonomous work."));
+        }
         let rows = draft.rows()?;
         let stretch: Option<StretchLimit> = draft.all(kind::LIMIT)?.pop();
         let releases = crate::devs::main_releases(draft.store().record().copy(), &rows.lines)?;
@@ -1057,10 +1060,6 @@ fn close_with_end(draft: &mut Draft, mut run: Run, mut end: RunEnd, task_after: 
                     task.result = Some(why_parked(end.how).to_owned());
                 }
                 draft.put(kind::TASK, &task.id.clone(), &task)?;
-                if to == TaskState::Parked {
-                    // A landing whose run ended without a word could not be landed either.
-                    crate::choose::task_parked(draft, &task)?;
-                }
             }
         }
     }
@@ -1242,20 +1241,9 @@ pub struct LineWork<'a> {
     pub paused: Vec<&'a Feature>,
 }
 
-/// Whether a Feature is this line's to work. A variation works its own thing only: a Feature's variation
-/// that Feature, an Outcome's the Features of that Outcome; the rest of the Product is the work of the line
-/// it was made from. A line at the Product's level works everything.
-pub fn feature_in_scope(rows: &Rows, line: u32, feature: &Feature) -> bool {
-    match rows.lines.iter().find(|known| known.n == line).and_then(|known| known.of.as_ref()) {
-        Some(of) if of.kind == kind::FEATURE => feature.id == of.id,
-        Some(of) if of.kind == kind::OUTCOME => feature.outcome.as_deref() == Some(of.id.as_str()),
-        _ => true,
-    }
-}
-
 impl<'a> LineWork<'a> {
     /// `releases`: the main line's, whose dates are the Product's whichever line asks.
-    pub fn of(rows: &'a Rows, releases: &[Release], line: u32, now_ms: Ms) -> LineWork<'a> {
+    pub fn of(rows: &'a Rows, releases: &[Release], _line: u32, now_ms: Ms) -> LineWork<'a> {
         let due = past_due(releases, now_ms);
         // An ask holds the thing it names: a Feature, or every Feature of the Release it names.
         // What Provost itself told him is reached stops the work by the money and the date, not as an ask.
@@ -1264,7 +1252,7 @@ impl<'a> LineWork<'a> {
             || (thing.kind == kind::TASK && rows.task(&thing.id).is_some_and(|t| t.features.contains(&feature.id)));
         let held = |feature: &Feature| rows.asks.iter().any(|ask| ask.state == AskState::Open && ask.holds && !ask.ran_on_default && ask.kind != crate::money::ASK_REACHED && ask.thing.as_ref().is_some_and(|thing| names(thing, feature)));
         let mut work = LineWork { free: Vec::new(), his: Vec::new(), stopped: Vec::new(), paused: Vec::new() };
-        for feature in rows.features.iter().filter(|feature| matches!(feature.status, FeatureStatus::Planned | FeatureStatus::Building) && feature_in_scope(rows, line, feature)) {
+        for feature in rows.features.iter().filter(|feature| matches!(feature.status, FeatureStatus::Planned | FeatureStatus::Building)) {
             if rows.paused_here(&feature.id, now_ms)
                 || feature.release.as_ref().is_some_and(|id| rows.paused_here(id, now_ms))
                 || feature.outcome.as_ref().is_some_and(|id| rows.paused_here(id, now_ms)) {
@@ -1290,7 +1278,7 @@ pub(crate) fn due_stops<'a>(rows: &Rows, releases: &'a [Release], line: u32, now
     }
     let first = work.stopped.first().and_then(|f| f.release.clone()).or_else(|| {
         let due = past_due(releases, now_ms);
-        rows.tasks.iter().filter(|t| t.line == line && t.state == TaskState::Ready && crate::lines::in_scope(rows, line, t))
+        rows.tasks.iter().filter(|t| t.line == line && t.state == TaskState::Ready)
             .filter_map(|t| t.linked.as_ref()).find(|l| due.iter().any(|r| r.id == l.id)).map(|l| l.id.clone())
     })?;
     releases.iter().find(|release| release.id == first)
@@ -1364,7 +1352,7 @@ impl SessionHistory {
 
 pub(crate) fn agent_task_ready(rows: &Rows, releases: &[Release], work: &LineWork, line: u32, now: Ms, task: &Task) -> bool {
     task.state == TaskState::Ready && !task.kernels() && !rows.work_paused(&task.id, now)
-        && !variation_paused(rows, line, now)
+        && !variation_paused(rows, line)
         && !rows.asks.iter().any(|a| a.holds && !a.ran_on_default && a.state == AskState::Open && a.thing.as_ref().is_some_and(|t| t.id == task.id))
         && if task.features.is_empty() {
             standalone_ready(rows, releases, line, now, task)
@@ -1377,8 +1365,8 @@ pub(crate) fn agent_task_ready(rows: &Rows, releases: &[Release], work: &LineWor
 /// Old imports and kernel jobs retain their existing scheduling rules.
 pub(crate) fn standalone_ready(rows: &Rows, releases: &[Release], line: u32, now: Ms, task: &Task) -> bool {
     let Some(link) = &task.linked else { return false };
-    task.line == line && task.state == TaskState::Ready && !task.kernels() && crate::lines::in_scope(rows, line, task)
-        && !rows.paused_here(&link.id, now) && !variation_paused(rows, line, now)
+    task.line == line && task.state == TaskState::Ready && !task.kernels()
+        && !rows.paused_here(&link.id, now) && !variation_paused(rows, line)
         && !past_due(releases, now).iter().any(|r| r.id == link.id)
         && !rows.asks.iter().any(|ask| ask.holds && !ask.ran_on_default && ask.state == AskState::Open
             && ask.thing.as_ref().is_some_and(|t| t.id == task.id || t == link))
@@ -1423,15 +1411,14 @@ fn scoped_pause(rows: &Rows, id: &str, now: Ms) -> bool {
     rows.paused_here(id, now) || rows.paused_parent(id, now).is_some()
 }
 
-fn variation_paused(rows: &Rows, line: u32, now: Ms) -> bool {
-    rows.lines.iter().find(|l| l.n == line).and_then(|l| l.of.as_ref()).is_some_and(|of| scoped_pause(rows, &of.id, now))
+fn variation_paused(rows: &Rows, line: u32) -> bool {
+    rows.lines.iter().any(|row| row.n == line && row.state != provost_model::LineState::Live)
 }
 
 pub(crate) fn job_paused(rows: &Rows, task: &Task, now: Ms) -> bool {
     !lowers_spend(Some(task)) && (task.linked.as_ref().is_some_and(|link| rows.paused_here(&link.id, now))
         || task.features.iter().any(|feature| scoped_pause(rows, feature, now))
-        || variation_paused(rows, task.line, now)
-        || task.lands.is_some_and(|from| variation_paused(rows, from, now)))
+        || variation_paused(rows, task.line))
 }
 
 /// A coordinating session can have several Features open in one process.
@@ -1440,10 +1427,13 @@ pub(crate) fn job_paused(rows: &Rows, task: &Task, now: Ms) -> bool {
 fn planning_pause(seen: &Seen, run: &Run) -> bool {
     let rows = &seen.rows;
     let now = seen.now_ms;
+    if variation_paused(rows, run.line) {
+        return true;
+    }
     if !rows.pauses.iter().any(|p| p.scope.is_some() && p.from_ms <= now && p.to_ms.is_none_or(|end| end > now)) {
         return false;
     }
-    if variation_paused(rows, run.line, now) || run.task.as_deref().and_then(|id| rows.task(id)).is_some_and(|task| job_paused(rows, task, now)) {
+    if run.task.as_deref().and_then(|id| rows.task(id)).is_some_and(|task| job_paused(rows, task, now)) {
         return true;
     }
     if run.kind != RunKind::Coordinating {
@@ -2109,7 +2099,7 @@ impl RunRows<'_> {
         let to_do = |feature: &&Feature| matches!(feature.status, FeatureStatus::Planned | FeatureStatus::Building);
         // A Feature an agent parked, that no ask of his is about: it is his to look at, and nothing starts it again by itself.
         let asked = |feature: &Feature| seen.asked_about(feature);
-        let mut parked: Vec<&Feature> = seen.rows.features.iter().filter(|feature| feature.status == FeatureStatus::Parked && feature_in_scope(&seen.rows, line, feature) && !asked(feature)).collect();
+        let mut parked: Vec<&Feature> = seen.rows.features.iter().filter(|feature| feature.status == FeatureStatus::Parked && !asked(feature)).collect();
         parked.sort_by_key(|feature| std::cmp::Reverse(feature.since_ms));
         let short = seen.short();
         let retry = unattended().filter(|run| !run.ended() && gate(self.store, seen, run) == Some(WaitingFor::Subscription))

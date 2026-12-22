@@ -159,13 +159,13 @@ fn a_release_s_document_is_read_and_edited() {
     let mut walk = world.phone();
     walk.go("/p/lantern/r/REL-2");
     walk.keys("5").holds();
-    walk.sees("releases/REL-2.md · revision 1").sees(" 1 Edit");
+    walk.sees("releases/REL-2/spec.md · revision 1").sees(" 1 Edit");
     walk.keys("11");
     walk.type_text("Settled with him. ");
     walk.key(KeyCode::Enter);
     walk.keys("2");
-    walk.sees("releases/REL-2.md · revision 2").sees("Settled with him.");
-    assert_eq!(world.read("/api/spec/read?product=lantern&name=releases/REL-2.md")["doc"]["revision"], 2);
+    walk.sees("releases/REL-2/spec.md · revision 2").sees("Settled with him.");
+    assert_eq!(world.read("/api/spec/read?product=lantern&name=releases/REL-2/spec.md")["doc"]["revision"], 2);
 }
 
 #[test]

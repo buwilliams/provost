@@ -365,17 +365,18 @@
 <pre><span class="p">$</span> git ls-tree -r --name-only provost
 .provost/facts/1.jsonl
 .provost/facts/format
-.provost/specs/1/features/FEA-8.md
-.provost/specs/1/features/FEA-9.md
-.provost/specs/1/outcomes/OUT-2.md
-.provost/specs/1/releases/REL-2.md
-.provost/specs/1/vision.md
+.provost/specs/1/features/FEA-8/spec.md
+.provost/specs/1/features/FEA-9/spec.md
+.provost/specs/1/outcomes/OUT-2/spec.md
+.provost/specs/1/releases/REL-2/spec.md
+.provost/specs/1/spec.md
+.provost/specs/1/tasks/TSK-1/spec.md
 .provost/specs/1/way/working.md
 
 <span class="p">$</span> git log --oneline -3 provost
 ef8c703 record up to change 11
 ffe7d65 record up to change 9
-46b93ca features/FEA-9.md of line 1, revision 1 (change 8)
+46b93ca features/FEA-9/spec.md of line 1, revision 1 (change 8)
 
 <span class="c"># on main, with the provost branch fetched</span>
 <span class="p">$</span> git merge FETCH_HEAD

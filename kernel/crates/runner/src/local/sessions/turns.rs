@@ -114,6 +114,16 @@ impl Runner {
             self.front.products_package(&creation(folder))?
         };
         package.text.push_str(provost_front::devs::LOCAL_PREVIEW);
+        if let Some(view) = &r.view {
+            package.text.push_str(&format!("\nThe owner opened this session from {view}. "));
+            if matches!(view.as_str(), "Velocity" | "Pace" | "Variations") {
+                package.text.push_str("This view covers the whole Product, including all Variations. ");
+            }
+            if view.starts_with("ASK-") {
+                package.text.push_str("Read this question in Needs You before discussing it. ");
+            }
+            package.text.push_str("This context does not authorize changes.\n");
+        }
         if let Some(id) = &r.view_run {
             let viewed = match &r.product {
                 Some(product) => {

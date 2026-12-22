@@ -449,16 +449,16 @@ describe("the Feature", () => {
   });
 
   it("reads its document and shows it; a document that cannot be read is said so", async () => {
-    const k = kernel((address) => (address.includes("FEA-8") ? { doc: doc("features/FEA-8.md"), text: "# FEA-8\n\nA reader can leave a comment." } : undefined));
+    const k = kernel((address) => (address.includes("FEA-8") ? { doc: doc("features/FEA-8/spec.md"), text: "# FEA-8\n\nA reader can leave a comment." } : undefined));
     vi.stubGlobal("fetch", k.fetch);
-    render(<Feature data={featurePlace({ doc: doc("features/FEA-8.md") })} route={at} again={nothing} />, root);
+    render(<Feature data={featurePlace({ doc: doc("features/FEA-8/spec.md") })} route={at} again={nothing} />, root);
     await tick();
     await tick();
-    expect(k.asked).toEqual(["/api/spec/read?product=lantern&name=features%2FFEA-8.md"]);
+    expect(k.asked).toEqual(["/api/spec/read?product=lantern&name=features%2FFEA-8%2Fspec.md"]);
     expect(text(".doc.md h3.md-h1")).toEqual(["FEA-8"]);
     expect(text(".doc.md p")).toEqual(["A reader can leave a comment."]);
     // The document is a Section: its header says its file and when it changed, and "Edit" stands at its right.
-    expect(text("section.sec[data-section=document] .sech")).toEqual(["Specification · features/FEA-8.md · changed 03-19"]);
+    expect(text("section.sec[data-section=document] .sech")).toEqual(["Specification · features/FEA-8/spec.md · changed 03-19"]);
     expect(text("section.sec[data-section=document] .secr")).toEqual(["Edit"]);
 
     render(<Feature data={featurePlace({ doc: doc("features/gone.md") })} route={at} again={nothing} />, root);

@@ -230,7 +230,7 @@ fn apply_plan(front: &Front, call: &Call, p: &mut Plan, automatic: bool) -> Resu
             }
             if new || p.created_product {
                 let items = &p.proposal.items;
-                let mut vision = if let Some(item) = items.iter().find(|i| i.kind == kind::PRODUCT) {
+                let mut specification = if let Some(item) = items.iter().find(|i| i.kind == kind::PRODUCT) {
                     item.text.clone()
                 } else {
                     let mut text = String::new();
@@ -239,18 +239,28 @@ fn apply_plan(front: &Front, call: &Call, p: &mut Plan, automatic: bool) -> Resu
                     }
                     text
                 };
-                // Carry unresolved questions into the editable vision so the
+                // Carry unresolved questions into the editable specification so the
                 // next agent can investigate them alongside the proposed work.
                 if !p.proposal.questions.is_empty() {
-                    vision.truncate(vision.trim_end().len());
-                    vision.push_str("\n\n## Open questions\n\n- ");
-                    vision.push_str(&p.proposal.questions.join("\n- "));
+                    specification.truncate(specification.trim_end().len());
+                    specification.push_str("\n\n## Open questions\n\n- ");
+                    specification.push_str(&p.proposal.questions.join("\n- "));
                 }
-                document(
-                    draft,
-                    "vision.md".into(),
-                    format!("# {}\n\n{}\n\n{vision}\n", p.proposal.name, p.proposal.summary),
-                )?;
+                let generated = format!("# {}\n\n{}\n\n{specification}\n", p.proposal.name, p.proposal.summary);
+                if !new && draft.store().record().list_specs(draft.line)?.iter().any(|d| d.name == "spec.md") {
+                    // Combining a split batch into a paused draft keeps its original words verbatim.
+                    let (doc, original) = draft.store().record().read_spec(draft.line, "spec.md")?;
+                    if !original.ends_with(&generated) {
+                        draft.bring_doc(DocWrite {
+                            name: doc.name,
+                            text: format!("{original}\n\n---\n\n{generated}"),
+                            revision: Some(doc.revision),
+                            at_ms: draft.when_ms,
+                        });
+                    }
+                } else {
+                    document(draft, "spec.md".into(), generated)?;
+                }
             }
             for item in &p.proposal.items {
                 let k = item.kind.as_str();
@@ -275,9 +285,7 @@ fn apply_plan(front: &Front, call: &Call, p: &mut Plan, automatic: bool) -> Resu
                     let input = serde_json::from_value(input).map_err(Refusal::internal)?;
                     let made = crate::acts::make(draft, input)?;
                     let id = made["id"].as_str().ok_or_else(|| Refusal::internal("Work has no id."))?.to_owned();
-                    if k != kind::TASK {
-                        document(draft, format!("{k}s/{id}.md"), format!("# {}\n\n{}\n", item.name, item.text))?;
-                    }
+                    document(draft, format!("{k}s/{id}/spec.md"), format!("# {}\n\n{}\n", item.name, item.text))?;
                     id
                 };
                 refs.insert(item.reference.clone(), id.clone());

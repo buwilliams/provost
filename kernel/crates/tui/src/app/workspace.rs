@@ -2,6 +2,9 @@
 use super::*;
 use crate::colour::Theme;
 mod frame;
+mod tabs;
+mod navigation;
+pub(super) use navigation::ensure_spec;
 mod search;
 use crate::menu::{cut, cut_left, put, wide};
 use crate::place::{page_under, with_query};
@@ -23,11 +26,20 @@ enum Command {
     ToggleRail,
     ToggleProducts,
     ToggleSessions,
+    ToggleNeeds,
+    Settings,
+    View(String),
+    Tab(usize),
+    Close(usize),
+    Split(bool),
+    Other,
+    Move,
+    Reorder(bool),
     Link,
     Jump,
     Agent,
-    Context,
     New,
+    LaunchView(usize),
     Detach,
     CloseTab(String),
     FullAgent,
@@ -43,11 +55,28 @@ struct Product {
     id: String,
     name: String,
     href: String,
+    banner: Value,
+    needs: Vec<Value>,
+    asks: Vec<Value>,
 }
 
 #[derive(Default)]
 pub(super) struct Desk {
     pub enabled: bool,
+    pub tabs: tabs::Tabs,
+    pub embedded: bool,
+    pub follow: bool,
+    pub fallback: bool,
+    pub editing: bool,
+    pub switching: Option<String>,
+    pub follow_link: Option<String>,
+    pub workspace: Rect,
+    pub needs: Rect,
+    pub needs_collapsed: bool,
+    pub needs_scroll: usize,
+    pub glance_due: Option<Instant>,
+    pub names: HashMap<(String,u64), String>,
+    pub mains: HashMap<String,u64>,
     products: Vec<Product>,
     pub browsing_from: Option<Place>,
     index: HashMap<String, search::Index>,
@@ -83,7 +112,7 @@ impl Desk {
     }
 
     pub fn reset(&mut self) {
-        *self = Self { enabled: self.enabled, path: self.path.take(), saved: self.saved, ..Self::default() };
+        *self = Self { enabled: self.enabled, sessions_collapsed: true, needs_collapsed: true, path: self.path.take(), saved: self.saved, ..Self::default() };
     }
 
     pub fn products(&mut self, rows: &[Value]) {
@@ -94,14 +123,28 @@ impl Desk {
                     id: p.text("id")?.into(),
                     name: p.text("name")?.into(),
                     href: p.text("href")?.into(),
+                    banner: p.at("banner").clone(),
+                    needs: p.list("variation_needs").to_vec(),
+                    asks: p.list("asks").to_vec(),
                 })
             })
             .collect();
+        for product in &self.products {
+            for scope in &product.needs {
+                let line = scope.i("line") as u64;
+                if scope.b("main") { self.mains.insert(product.id.clone(), line); }
+                self.names.insert((product.id.clone(), line), scope.text("letter").unwrap_or("Original").into());
+            }
+        }
     }
 }
 
 impl App {
     pub fn workspace(&mut self, enabled: bool) {
+        if enabled && !self.desk.enabled {
+            self.desk.sessions_collapsed = true;
+            self.desk.needs_collapsed = true;
+        }
         self.desk.enabled = enabled;
         self.dirty = true;
     }
@@ -169,7 +212,7 @@ impl App {
         self.go(href);
     }
 
-    fn home(&self) -> String {
+    pub(super) fn home(&self) -> String {
         let at = self.desk.browsing_from.as_ref().unwrap_or(&self.place);
         let Some(product) = &at.product else { return "/".into() };
         let root = format!("/p/{}", crate::place::encoded(product));
@@ -180,7 +223,16 @@ impl App {
     // Resolve against the loaded page so it supplies its own permissions and effects.
     pub(super) fn resolve_section(&mut self) {
         self.review_action();
+        if self.desk.embedded && self.desk.section.as_ref().is_some_and(|(_, s)| *s == "runs") {
+            self.desk.section = None;
+            self.press(&Press::act("Runs", "runs:show"));
+            return;
+        }
         let Some((href, sub)) = self.desk.section.take() else { return };
+        if self.address()==href && sub=="bring-in" {
+            self.press(&Press::act("Bring in a Product","form:in"));
+            return;
+        }
         if self.address() == href
             && let Some(Some(screen)) = self.with_page(|page, cx| page.screen(cx, sub))
         {
@@ -243,7 +295,7 @@ impl App {
         list.extend([
             ("/   Sessions and history".into(), Command::Sessions),
             ("Open sessions in this Product".into(), Command::Local),
-            ("+   New session here".into(), Command::New),
+            (format!("+   Start agent session · {}", self.target_name()), Command::New),
             ("Ctrl+]  Focus agent".into(), Command::Agent),
             ("F3  All open sessions  ›".into(), Command::Live),
             ("F4  Themes  ›".into(), Command::Themes),
@@ -252,12 +304,25 @@ impl App {
             ("Toggle navigation rail".into(), Command::ToggleRail),
             (if self.sessions.unlinked { "F9  Link session" } else { "F9  Unlink session" }.into(), Command::Link),
             ("Home".into(), Command::Home),
+            ("Provost settings".into(), Command::Settings),
         ]);
         if !self.desk.open_sessions.is_empty() {
             let action = |collapsed| if collapsed { "Expand" } else { "Collapse" };
             list.push((format!("{} Products", action(self.desk.products_collapsed)), Command::ToggleProducts));
+            list.push((format!("{} Needs You", action(self.desk.needs_collapsed)), Command::ToggleNeeds));
             list.push((format!("{} Open sessions", action(self.desk.sessions_collapsed)), Command::ToggleSessions));
         }
+        if self.place.product.is_some() {
+            for (label,name) in [("Specification","spec"),("Sources","sources"),("Activity","activity"),("Runs","runs"),("Velocity","velocity"),("Pace","pace"),("Variations","variations"),("Delivery","delivery")] {
+                list.push((format!("Go to {label} · {}",self.target_name()),Command::View(name.into())));
+            }
+        }
+        list.push(("Needs you · all Products".into(),Command::View("needs".into())));
+        list.push(("Products summary".into(),Command::View("summaries".into())));
+        if self.way.by_password {
+            list.push((words::SIGN_OUT.into(),Command::Section("/".into(),"signout")));
+        }
+        self.tab_commands(list);
         if self.sessions.active().is_some() {
             list.push(("F10 Jump to session record".into(), Command::Jump));
             list.push(("-   Detach session".into(), Command::Detach));
@@ -274,7 +339,12 @@ impl App {
             list.push((format!("Go to {label}"), Command::Visit(href.into())));
         }
         list.push(("New Product".into(), Command::Section("/".into(), "new-product")));
-        list.push(("Provost menu".into(), Command::Section("/".into(), "provost")));
+        list.push(("Bring in a Product".into(), Command::Section("/".into(), "bring-in")));
+        list.push(("GitHub".into(), Command::Section("/".into(), "github")));
+        for (_,_,title,href) in self.desk.pending() {
+            list.push((format!("Needs You · {title}"),Command::Visit(href)));
+        }
+
         for (name, root) in self.product_roots() {
             list.push((format!("Go to {name}"), Command::Visit(root.clone())));
             let scope = format!(" · {name}");
@@ -282,9 +352,8 @@ impl App {
                 ("Activity", "changed"),
                 ("Needs you", "needs"),
                 ("Configure", "configure"),
-                ("Measures", "measures"),
                 ("Report", "report"),
-                ("Variations · Compare lines", "variations"),
+                ("Variations", "variations"),
                 ("Limits", "limits"),
                 ("History", "history"),
                 ("From outside", "outside"),
@@ -294,7 +363,6 @@ impl App {
                 list.push((format!("Go to {label}{scope}"), Command::Visit(page_under(&root, page))));
             }
             for (label, tab) in [
-                ("Tasks", "tasks"),
                 ("Sources", "sources"),
                 ("Runs", "runs"),
                 ("Main", "main"),
@@ -308,7 +376,6 @@ impl App {
                 ("Releases", "releases"),
                 ("Features", "features"),
                 ("Settings", "more"),
-                ("Manage Product", "manage"),
                 ("Cost and limits", "cost"),
             ] {
                 list.push((format!("Open {label}{scope}"), Command::Section(root.clone(), sub)));
@@ -318,6 +385,7 @@ impl App {
             // Include items beyond the current viewport. Verify their identity again on dispatch.
             for (at, item) in draw::items_of(screen).iter().enumerate() {
                 let Some(press) = &item.press else { continue };
+                if matches!(&press.act, Act::Page(name) if name.starts_with("frame:view:")) {continue;}
                 if press.off || matches!(press.act, Act::Back) {
                     continue;
                 }
@@ -340,8 +408,11 @@ impl App {
         self.desk.live_only = false;
         // Repeated clicks while the first attachment is on its way must not
         // cancel its ticket and start a second agent.
-        if self.sessions.opening.is_some() && matches!(cmd, Command::New | Command::Agent) {
+        if self.sessions.opening.is_some() && matches!(cmd, Command::New | Command::Agent | Command::LaunchView(_)) {
             return;
+        }
+        if !matches!(cmd, Command::Palette | Command::Themes | Command::Apply(_) | Command::Live | Command::Local | Command::ToggleRail | Command::ToggleNeeds | Command::ToggleProducts | Command::ToggleSessions | Command::Link) {
+            self.desk.tabs.focused = false;
         }
         if !matches!(
             cmd,
@@ -363,6 +434,15 @@ impl App {
             self.desk.products_collapsed = false;
         }
         match cmd {
+            Command::ToggleNeeds => self.desk.needs_collapsed = !self.desk.needs_collapsed,
+            Command::Settings => self.execute_command(Command::Section("/".into(), "provost")),
+            Command::View(name) => self.open_view(&name),
+            Command::Tab(i) => self.select_tab(i, true),
+            Command::Close(i) => self.close_view(i),
+            Command::Split(below) => self.split_view(below),
+            Command::Move => self.move_tab(),
+            Command::Other => self.other_group(),
+            Command::Reorder(right) => self.reorder_tab(right),
             Command::ToggleProducts => self.desk.products_collapsed = !self.desk.products_collapsed,
             Command::ToggleSessions => self.desk.sessions_collapsed = !self.desk.sessions_collapsed,
             Command::Palette => {
@@ -385,10 +465,10 @@ impl App {
             Command::Link => self.toggle_link(),
             Command::Jump => self.jump_session(),
             Command::Agent => self.focus_agent(),
-            Command::Context => self.sessions.release_focus(),
             Command::New => self.enter_session(None, true),
-            Command::Detach => self.sessions.close(),
-            Command::CloseTab(id) => self.sessions.close_tab(id),
+            Command::LaunchView(id) => self.launch_view(id),
+            Command::Detach => self.detach_active(),
+            Command::CloseTab(id) => self.detach_tab(id),
             Command::FullAgent => self.full_agent(),
             Command::Review(href, action) => {
                 self.desk.review = Some((href.clone(), action));
@@ -432,7 +512,9 @@ impl App {
                 }
             }
             Command::Watch(id) => self.watch_live(id),
-            Command::Visit(href) => self.visit(&href),
+            Command::Visit(href) => {
+                if !self.workspace_link(&href) { self.visit(&href); }
+            }
             Command::Shortcut(c) => self.activate(Key::Letter(c)),
             Command::Sessions => {
                 self.session_shortcut(KeyEvent::from(KeyCode::Char('/')));
@@ -497,6 +579,9 @@ impl App {
                 _ => {}
             }
             self.index_next();
+            return true;
+        }
+        if self.view_event(event) {
             return true;
         }
         match event {
@@ -565,7 +650,7 @@ impl App {
             Esc | Right if !locked && self.desk.hide_rail => self.desk.hide_rail = false,
             F(5) if !locked => self.execute_command(Command::Zoom),
             F(6) if !locked => self.full_agent(),
-            F(7 | 8) if !locked && !self.desk.body.is_empty() && !self.desk.terminal.is_empty() => {
+            F(7 | 8) if !locked && !self.desk.body.is_empty() && !self.desk.workspace.is_empty() => {
                 let step = if key.code == F(7) { 3 } else { -3 };
                 self.desk.resize = self.desk.resize.saturating_add(step);
             }
@@ -576,7 +661,8 @@ impl App {
                 self.desk.focus = Some(0);
             }
             Left if !locked && self.desk.hide_rail => self.desk.hide_rail = false,
-            Right | BackTab if !locked && !self.desk.terminal.is_empty() => self.next_tab(key.code == Right),
+            Right | BackTab if !locked && !self.desk.embedded && !self.desk.tabs.entries.is_empty() => self.cycle_tab(key.code == Right),
+            Right | BackTab if !locked && !self.desk.embedded => self.next_tab(key.code == Right),
             _ if !locked && self.desk.body.is_empty() => {
                 if !self.session_shortcut(key) || key.code == Char('/') {
                     self.desk.hide_rail = false;
@@ -594,7 +680,7 @@ impl App {
             Up | Down => {
                 let after = key.code == Down;
                 let selected = self.stack.top().selected.unwrap_or(0);
-                let range = 1..=9;
+                let range = 1..=draw::MAX_ROWS;
                 let next = if after {
                     range.filter(|&d| d > selected).find(|&d| self.drawn.digits[d].is_some())
                 } else {
@@ -608,7 +694,7 @@ impl App {
                 }
             }
             Enter => {
-                if let Some(slot) = self.stack.top().selected.filter(|d| *d <= 9) {
+                if let Some(slot) = self.stack.top().selected.filter(|d| *d <= draw::MAX_ROWS) {
                     self.activate(Key::Digit(slot));
                 }
             }
@@ -650,6 +736,7 @@ impl App {
                 {
                     self.desk.focus = None;
                     self.sessions.release_focus();
+                    self.desk.tabs.focused = false;
                     self.stack.top_mut().selected = Some(slot);
                     self.activate(Key::Digit(slot));
                 }
@@ -660,7 +747,11 @@ impl App {
                 let delta = if mouse.kind == MouseEventKind::ScrollDown { 1 } else { -1 };
                 self.desk.focus = Some(at.saturating_add_signed(delta).min(self.desk.rail.len().saturating_sub(1)));
             }
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if self.desk.needs.contains(point) => {
+                self.desk.needs_scroll = self.desk.needs_scroll.saturating_add_signed(if mouse.kind == MouseEventKind::ScrollUp { -1 } else { 1 });
+            }
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if self.desk.body.contains(point) => {
+                self.desk.tabs.focused = false;
                 self.sessions.release_focus();
                 self.desk.focus = None;
                 self.turn_page(mouse.kind == MouseEventKind::ScrollDown);
@@ -670,7 +761,7 @@ impl App {
     }
 
     pub(super) fn workspace_finish(&mut self, area: Rect, buf: &mut Buffer) {
-        if !self.desk.enabled {
+        if !self.desk.enabled && !self.desk.embedded {
             return;
         }
         let level = self.stack.top_mut();
@@ -679,7 +770,7 @@ impl App {
         if !self.typing && self.field.is_none() {
             let cancel = self.screen.as_ref().filter(|s| s.tab == Tab::No).and_then(|screen| {
                 let items = draw::items_of(screen);
-                (1..=9).find(|&d| slots[d].and_then(|at| items.get(at)).and_then(|i| i.press.as_ref()).is_some_and(|p| p.act == Act::Back))
+                (1..=draw::MAX_ROWS).find(|&d| slots[d].and_then(|at| items.get(at)).and_then(|i| i.press.as_ref()).is_some_and(|p| p.act == Act::Back))
             });
             // The navigation stack retains selection for lists. A confirmation
             // starts at No on every visit, even when it reuses an old level.
@@ -692,7 +783,7 @@ impl App {
                 .selected
                 .filter(available)
                 .or(cancel)
-                .or_else(|| if level.selected == Some(usize::MAX) { (1..=9).rev().find(available) } else { (1..=9).find(available) });
+                .or_else(|| if level.selected == Some(usize::MAX) { (1..=draw::MAX_ROWS).rev().find(available) } else { (1..=draw::MAX_ROWS).find(available) });
         }
         if let Some(y) = self.drawn.actions
             && let Some(screen) = &self.screen
@@ -711,13 +802,13 @@ impl App {
         }
         for (d, row) in self.drawn.rows.iter().enumerate() {
             let Some(y) = *row else { continue };
-            let current = level.selected == Some(d) && available(&d) && self.desk.focus.is_none() && !self.sessions.focused;
+            let current = level.selected == Some(d) && available(&d) && self.desk.focus.is_none() && !self.sessions.focused && !self.desk.tabs.focused;
             put(buf, area.x, y, if current { " ▸ " } else { "   " }, 3, self.roles.heading());
             if current {
                 buf.set_style(Rect::new(area.x, y, area.width.min(WIDEST), 1), self.roles.plain_style().add_modifier(Modifier::REVERSED));
             }
         }
-        if !self.locked() {
+        if !self.locked() && !self.desk.embedded {
             self.context_header(area, buf);
         }
     }

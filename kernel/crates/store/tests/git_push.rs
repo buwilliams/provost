@@ -143,7 +143,7 @@ fn a_remote_moved_by_another_clone_is_found_and_the_store_stops() {
     let n = next(&store);
     assert!(matches!(store.add(&facts_support::entry(n, 1, "make")), Err(StoreError::ReadOnly(ReadOnly::RemoteMoved))));
     assert!(matches!(
-        store.write_spec(1, "vision.md", "words\n", None, T0, |_| facts_support::entry(n, 1, "spec write")),
+        store.write_spec(1, "spec.md", "words\n", None, T0, |_| facts_support::entry(n, 1, "spec write")),
         Err(StoreError::ReadOnly(ReadOnly::RemoteMoved))
     ));
     // Nothing was forced: the remote still holds the other hand's commit.
@@ -172,26 +172,26 @@ fn a_branch_gone_from_the_remote_is_pushed_again_and_said() {
 fn a_documents_change_is_committed_at_once_so_git_keeps_every_revisions_text() {
     let scratch = tempfile::tempdir().unwrap();
     let mut store = almanac(&scratch.path().join("clone"), None, "provost-aaaa", limits());
-    let first = write_doc(&mut store, "vision.md", "A reading list.\n", None);
-    let second = write_doc(&mut store, "vision.md", "A reading list that works offline.\n", Some(first.revision));
+    let first = write_doc(&mut store, "spec.md", "A reading list.\n", None);
+    let second = write_doc(&mut store, "spec.md", "A reading list that works offline.\n", Some(first.revision));
     assert_eq!((first.revision, second.revision), (1, 2));
 
     let dir = store.dir().to_owned();
     assert_eq!(git(&dir, &["status", "--porcelain"]).trim(), "", "nothing waits for a commit");
-    assert_eq!(git(&dir, &["show", "HEAD:.provost/specs/1/vision.md"]), "A reading list that works offline.\n");
-    assert_eq!(git(&dir, &["show", "HEAD~1:.provost/specs/1/vision.md"]), "A reading list.\n");
+    assert_eq!(git(&dir, &["show", "HEAD:.provost/specs/1/spec.md"]), "A reading list that works offline.\n");
+    assert_eq!(git(&dir, &["show", "HEAD~1:.provost/specs/1/spec.md"]), "A reading list.\n");
     // A stale write is refused, and makes no commit.
     let commits = git(&dir, &["rev-list", "--count", "HEAD"]);
     let n = next(&store);
-    let stale = store.write_spec(1, "vision.md", "late\n", Some(1), T0, |_| facts_support::entry(n, 1, "spec write"));
+    let stale = store.write_spec(1, "spec.md", "late\n", Some(1), T0, |_| facts_support::entry(n, 1, "spec write"));
     assert!(matches!(stale, Err(StoreError::Stale { .. })));
     assert_eq!(git(&dir, &["rev-list", "--count", "HEAD"]), commits);
 
     // Removed with its thing: the file goes, and git still has its text.
     let n = next(&store);
-    store.remove_spec(1, "vision.md", T0, |_| facts_support::entry(n, 1, "delete")).unwrap();
-    assert!(!dir.join(".provost/specs/1/vision.md").exists());
-    assert_eq!(git(&dir, &["show", "HEAD~1:.provost/specs/1/vision.md"]), "A reading list that works offline.\n");
+    store.remove_spec(1, "spec.md", T0, |_| facts_support::entry(n, 1, "delete")).unwrap();
+    assert!(!dir.join(".provost/specs/1/spec.md").exists());
+    assert_eq!(git(&dir, &["show", "HEAD~1:.provost/specs/1/spec.md"]), "A reading list that works offline.\n");
 }
 
 #[test]
@@ -199,7 +199,7 @@ fn at_a_start_what_another_hand_changed_is_put_back_and_what_was_never_committed
     let scratch = tempfile::tempdir().unwrap();
     let dir = scratch.path().join("clone");
     let mut store = almanac(&dir, None, "provost-aaaa", limits());
-    write_doc(&mut store, "vision.md", "A reading list.\n", None);
+    write_doc(&mut store, "spec.md", "A reading list.\n", None);
     write_doc(&mut store, "way/working.md", "Small steps.\n", None);
     // Three entries are written and never committed, as if the kernel went down first.
     for number in 1..=3 {
@@ -210,20 +210,20 @@ fn at_a_start_what_another_hand_changed_is_put_back_and_what_was_never_committed
 
     // While it is down another hand changes one document, removes another,
     // and leaves a file that no fact names.
-    std::fs::write(dir.join(".provost/specs/1/vision.md"), "Something else entirely.\n").unwrap();
+    std::fs::write(dir.join(".provost/specs/1/spec.md"), "Something else entirely.\n").unwrap();
     std::fs::remove_file(dir.join(".provost/specs/1/way/working.md")).unwrap();
-    std::fs::create_dir_all(dir.join(".provost/specs/1/features")).unwrap();
-    std::fs::write(dir.join(".provost/specs/1/features/FEA-9.md"), "half a change\n").unwrap();
+    std::fs::create_dir_all(dir.join(".provost/specs/1/features/FEA-9")).unwrap();
+    std::fs::write(dir.join(".provost/specs/1/features/FEA-9/spec.md"), "half a change\n").unwrap();
 
     let mut store = ProductStore::open(&dir, "provost-aaaa", limits(), T0 + 60 * SECOND).unwrap();
     let said: Vec<String> = store.take_said().into_iter().map(|said| said.text).collect();
     assert!(said.iter().any(|text| text == "3 entries were waiting when Provost started"), "{said:?}");
-    assert!(said.iter().any(|text| text.contains("specs/1/vision.md") && text.contains("put back")), "{said:?}");
+    assert!(said.iter().any(|text| text.contains("specs/1/spec.md") && text.contains("put back")), "{said:?}");
     assert!(said.iter().any(|text| text.contains("specs/1/way/working.md") && text.contains("put back")), "{said:?}");
-    assert!(said.iter().any(|text| text.contains("features/FEA-9.md") && text.contains("removed")), "{said:?}");
-    assert_eq!(store.record().read_spec(1, "vision.md").unwrap().1, "A reading list.\n");
+    assert!(said.iter().any(|text| text.contains("features/FEA-9/spec.md") && text.contains("removed")), "{said:?}");
+    assert_eq!(store.record().read_spec(1, "spec.md").unwrap().1, "A reading list.\n");
     assert_eq!(store.record().read_spec(1, "way/working.md").unwrap().1, "Small steps.\n");
-    assert!(!dir.join(".provost/specs/1/features/FEA-9.md").exists());
+    assert!(!dir.join(".provost/specs/1/features/FEA-9/spec.md").exists());
     assert!(store.record().repair().unwrap().is_empty());
     assert_eq!(store.record().copy().tables().unwrap(), tables, "the copy is built again, the same");
     assert_eq!(git(&dir, &["status", "--porcelain"]).trim(), "", "what waited is committed at the start");

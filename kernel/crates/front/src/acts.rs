@@ -1034,12 +1034,7 @@ pub fn task_finish(draft: &mut Draft, input: TaskResultInput) -> Result<Value, R
 
 /// One of the kernel's own jobs parked, with why.
 pub fn task_park(draft: &mut Draft, input: TaskResultInput) -> Result<Value, Refusal> {
-    let id = input.task.clone();
-    let answer = task_result(draft, input, TaskState::Parked)?;
-    // The Task that lands a chosen variation: its line reads "could not be landed", and that is one ask.
-    let task: Task = draft.need(kind::TASK, &id)?;
-    crate::choose::task_parked(draft, &task)?;
-    Ok(answer)
+    task_result(draft, input, TaskState::Parked)
 }
 
 pub fn check_record(draft: &mut Draft, input: CheckRecordInput) -> Result<Value, Refusal> {
@@ -1139,7 +1134,7 @@ pub fn deploy_record(draft: &mut Draft, commit: &str) -> Result<Value, Refusal> 
 
 /// The kinds of ask that are his alone: no default is taken for them, and
 /// work on the thing always waits for him.
-pub const HIS_ALONE: [&str; 14] = [
+pub const HIS_ALONE: [&str; 13] = [
     "scope",
     "money",
     "dates",
@@ -1152,7 +1147,6 @@ pub const HIS_ALONE: [&str; 14] = [
     crate::devs::ASK_UNASKED,
     crate::devs::ASK_STOP,
     crate::devs::ASK_CAP,
-    crate::choose::ASK_LANDING,
     crate::money::ASK_REACHED,
 ];
 /// The kind of an ask that is settled by a secret given.
@@ -1565,7 +1559,7 @@ pub fn give_figure(draft: &mut Draft, input: FigureInput) -> Result<Value, Refus
 /// Whether a document is his vision or the way of working: an agent writes
 /// those only by naming his words as the cause.
 fn his_to_say(name: &str) -> bool {
-    name == "vision.md" || name.starts_with("way/")
+    name == "spec.md" || name.starts_with("way/")
 }
 
 /// A document's new text, whole, with the revision it replaces. A write on
@@ -1591,7 +1585,14 @@ pub fn spec_write(draft: &mut Draft, input: SpecWriteInput) -> Result<Value, Ref
     // A load brings in what already stands in a Product's files.
     // So does the study of a Product brought in, and the run that formalizes it or a new one.
     if his_to_say(&input.name) && !in_load && !crate::bring::by_bring_run(draft)? {
-        crate::words::his_words_cause(draft, input.cause.as_deref(), "the vision and the way of working")?;
+        // The discovery draft remains editable while planning the owner's
+        // initial request. Established Product intent retains its protection.
+        let planning = input.name == crate::bring::SPEC_DOC && crate::bring::row(draft.store())?.is_some_and(|bring|
+            bring.from == provost_model::BringFrom::Spec && bring.state == provost_model::BringState::Formalizing
+        );
+        if !planning {
+            crate::words::his_words_cause(draft, input.cause.as_deref(), "the Product specification and the way of working")?;
+        }
     }
     let doc = DocWrite { name: input.name.clone(), text: input.text, revision: input.revision, at_ms: draft.when_ms };
     if in_load {

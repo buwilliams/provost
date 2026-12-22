@@ -51,6 +51,7 @@ impl Runner {
             product: Some(p.clone()),
             thing,
             view_run: None,
+            view: None,
             line: Some(run.line),
             runs: vec![id.clone()],
             tool: row.tool.name.into(),

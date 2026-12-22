@@ -244,10 +244,10 @@ fn its_documents_are_a_list_and_each_is_read_a_screenful_at_a_time() {
         walk.keys("294").holds();
         assert_eq!(walk.line_one(), "Products > Lantern > Settings > Documents");
         // The vision first, then those with no other place.
-        walk.sees(" 1 Vision · vision.md · the Product's ·").sees(" 2 Working · way/working.md · the way of");
+        walk.sees(" 1 Specification · spec.md · the Product's ·").sees(" 2 Working · way/working.md · the way of");
         walk.keys("1").holds();
-        assert_eq!(walk.way().last().map(String::as_str), Some("Vision"));
-        walk.sees("vision.md · revision ").sees("A reading list that keeps what you mean").sees(" 1 Edit");
+        assert_eq!(walk.way().last().map(String::as_str), Some("Specification"));
+        walk.sees("spec.md · revision ").sees("A reading list that keeps what you mean").sees(" 1 Edit");
         walk.keys("<2").holds();
         assert_eq!(walk.way().last().map(String::as_str), Some("Working"));
         walk.sees("way/working.md · revision ").sees("One loop builds, checks and lands on main.").sees(" 1 Edit");
@@ -262,28 +262,28 @@ fn its_vision_is_edited_and_a_change_made_meanwhile_loses_nothing() {
     let mut walk = world.phone();
     walk.keys("294111");
     assert_eq!(walk.app.mode_name(), "field");
-    walk.sees("Its text · Text of vision.md");
+    walk.sees("Its text · Text of spec.md");
     walk.type_text("Read later. ");
     walk.key(KeyCode::Enter);
     walk.keys("2");
-    walk.sees("vision.md · revision 2").sees("Read later.");
-    assert_eq!(world.read("/api/spec/read?product=lantern&name=vision.md")["doc"]["revision"], 2);
+    walk.sees("spec.md · revision 2").sees("Read later.");
+    assert_eq!(world.read("/api/spec/read?product=lantern&name=spec.md")["doc"]["revision"], 2);
     // He edits again; the document is written elsewhere before he saves.
     walk.keys("11");
     walk.type_text("Mine. ");
     walk.key(KeyCode::Enter);
-    world.his_ok("/api/spec/write", json!({ "product": "lantern", "name": "vision.md", "text": "Theirs, written elsewhere.\n", "revision": 2 }));
+    world.his_ok("/api/spec/write", json!({ "product": "lantern", "name": "spec.md", "text": "Theirs, written elsewhere.\n", "revision": 2 }));
     walk.keys("2");
     walk.holds().sees("! This document was changed while you were").sees(" 2 Save mine again").sees(" 3 As it stands · revision 3");
     assert_eq!(walk.way().last().map(String::as_str), Some("Edit"));
     // Both texts are his to read: the one as it stands is a screen of its own.
     walk.keys("3").holds();
-    walk.sees("vision.md · revision 3").sees("Theirs, written elsewhere.");
+    walk.sees("spec.md · revision 3").sees("Theirs, written elsewhere.");
     walk.keys("<2");
     // The vision is Markdown: its lines are one paragraph, folded to the window.
-    walk.sees("vision.md · revision 4").sees_no("Theirs, written elsewhere.");
+    walk.sees("spec.md · revision 4").sees_no("Theirs, written elsewhere.");
     assert!(walk.lines().join(" ").contains("Read later. Mine."), "{}", walk.text());
-    assert_eq!(world.read("/api/spec/read?product=lantern&name=vision.md")["doc"]["revision"], 4);
+    assert_eq!(world.read("/api/spec/read?product=lantern&name=spec.md")["doc"]["revision"], 4);
 }
 
 #[test]
@@ -304,11 +304,12 @@ fn another_document_is_edited_and_the_list_says_its_new_revision() {
 #[test]
 fn an_address_that_names_a_line_to_put_on_dev_opens_its_prices_first() {
     let world = support::lantern();
-    world.his_ok("/api/make", json!({ "kind": "variation", "product": "lantern", "words": "A darker page" }));
+    world.his_ok("/api/make", json!({ "kind": "variation", "product": "lantern", "name": "A" }));
+    world.his_ok("/api/change",json!({"product":"lantern","variation":2,"state":"live"}));
     let mut walk = world.phone();
     // An offer of Provost's to put a variation on DEV leads here: the prices, and nothing deployed.
     walk.go("/p/lantern?v=2&put=2");
-    walk.holds().sees("Put variation A of Lantern on DEV").sees(" 1 Put it on DEV").sees(" 2 Not now");
+    walk.holds().sees("Put Variation A on DEV").sees(" 1 Put it on DEV").sees(" 2 Not now");
     assert_eq!(walk.way().last().map(String::as_str), Some("Put it on DEV"));
     assert_eq!(world.read("/api/place?product=lantern&line=2")["page"]["lines"][1]["dev"]["state"], "not_on_dev");
     // "Not now" is back on the Product, as that variation has it.

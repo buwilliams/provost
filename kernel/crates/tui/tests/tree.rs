@@ -196,7 +196,7 @@ fn every_route_of_the_hud_is_reached_by_numbers_from_the_first_screen_and_esc_go
     world.product("Thimble");
     world.product("Quill");
     // A variation of Lantern, and one thing from outside: what their screens list.
-    world.his_ok("/api/make", json!({ "product": "lantern", "kind": "variation", "words": "Try a variation: the newest page first" }));
+    world.his_ok("/api/make", json!({ "product": "lantern", "kind": "variation", "name": "Try a variation: the newest page first" }));
 
     let hud = hud_routes();
     let ours: BTreeSet<String> = RouteName::ALL.iter().map(|route| route.as_str().to_owned()).collect();

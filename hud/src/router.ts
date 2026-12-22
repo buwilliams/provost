@@ -36,7 +36,7 @@ export interface Route {
   /**
    * The Outcome, Release, Feature or Task in view; on the history page and on what changed, the thing asked for;
    * on a run's page, the run; on the detail of one thing that needs him, the ask;
-   * on the side-by-side view, the Outcome or Feature whose variations are compared (`?of=`; null: the Product's).
+   * on Product Variations, the record to return to after switching (`?at=`).
    */
   thing: string | null;
   /** At a Task: the Feature he came by. */
@@ -52,8 +52,8 @@ export interface Route {
 const HANGING: RouteName[] = ["needs", "measures", "cost", "report", "history", "leaving", "limits", "changed", "configure", "outside", "variations", "brought"];
 /** The hanging pages whose address may name one thing in `?thing=`. */
 const OF_A_THING: RouteName[] = ["history", "changed"];
-/** What the side-by-side view may be of, below the Product: an Outcome or a Feature. */
-const COMPARED = /^(OUT|FEA)-\d+$/;
+/** A record to return to after a Product comparison. */
+const CONTRACT_RECORD = /^(OUT|FEA|REL|TSK|FND)-[1-9]\d*$/;
 /** The pages that belong to no one Product. */
 const APART: RouteName[] = ["tokens", "agents", "uploads", "emergency-stop", "machines"];
 const CHAT_RUN = /^RUN-[1-9]\d*$/;
@@ -110,7 +110,7 @@ const LOWER: Record<string, { name: RouteName; id: RegExp }> = {
   o: { name: "outcome", id: /^OUT-\d+$/ },
   r: { name: "release", id: /^REL-\d+$/ },
   f: { name: "feature", id: /^FEA-\d+$/ },
-  t: { name: "task", id: /^TSK-\d+$/ },
+  t: { name: "task", id: /^(?:TSK|FND)-\d+$/ },
   run: { name: "run", id: /^RUN-\d+$/ },
   needs: { name: "need", id: /^ASK-\d+$/ },
 };
@@ -158,9 +158,9 @@ export function parse(pathname: string, search: string): Route {
     const page = segments[2] as RouteName;
     if (!HANGING.includes(page)) return route("notfound", product);
     if (page === "variations") {
-      const of = query.get("of");
-      if (of !== null && !COMPARED.test(of)) return route("notfound", product);
-      return route(page, product, of);
+      const at = query.get("at");
+      if (query.has("of") || (at !== null && !CONTRACT_RECORD.test(at))) return route("notfound", product);
+      return route(page, product, at);
     }
     return route(page, product, OF_A_THING.includes(page) ? query.get("thing") : null);
   }
@@ -200,9 +200,9 @@ export function reviewingRuns(route?: Route | null): boolean {
 export const TO_CONFIRM = "yours-to-confirm";
 
 export function deletionReview(product: string, thing: string, line?: number | null): string | null {
-  const match = /^(OUT|REL|FEA|TSK)-[1-9]\d*$/.exec(thing);
+  const match = /^(OUT|REL|FEA|TSK|FND)-[1-9]\d*$/.exec(thing);
   if (!match) return null;
-  const tabs: Record<string, string> = { OUT: "outcomes", REL: "releases", FEA: "features", TSK: "tasks" };
+  const tabs: Record<string, string> = { OUT: "outcomes", REL: "releases", FEA: "features", TSK: "tasks", FND: "tasks" };
   const base = withLine("/p/" + encodeURIComponent(product) + "/configure", { v: line });
   return productTab(base, tabs[match[1]!]!) + "&record=" + thing + "&review=delete";
 }
@@ -251,7 +251,7 @@ export function hangs(name: RouteName): boolean {
   return HANGING.includes(name) || name === "need";
 }
 
-/** True for the hanging pages that list one thing, named in the address (`?thing=`, `?of=`), or the whole Product when none is. */
+/** True for the hanging pages that list one thing, named in the address (`?thing=`, `?at=`), or the whole Product when none is. */
 export function ofAThing(name: RouteName): boolean {
   return OF_A_THING.includes(name) || name === "variations";
 }
@@ -286,9 +286,9 @@ export function withLine(href: string, set: { v?: number | null; put?: number | 
   return path + (text !== "" ? "?" + text : "") + hash;
 }
 
-/** The side-by-side view of a thing's lines: the Product's, or (`of`) an Outcome's or a Feature's, with the line in view kept. */
-export function compareHref(product: string, of: string | null, line: number | null): string {
-  const href = "/p/" + encodeURIComponent(product) + "/variations" + (of !== null ? "?of=" + encodeURIComponent(of) : "");
+/** Variation management belongs to the Product. Keep the current record for switching and comparison. */
+export function compareHref(product: string, at: string | null, line: number | null): string {
+  const href = "/p/" + encodeURIComponent(product) + "/variations" + (at !== null ? "?at=" + encodeURIComponent(at) : "");
   return line !== null ? withLine(href, { v: line }) : href;
 }
 

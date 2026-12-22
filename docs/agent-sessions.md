@@ -19,12 +19,12 @@ The diagram in [The two interfaces](../background.md#the-two-interfaces) shows a
 
 ## The picture
 
-![The live stand-in agent beside the Product list and open sessions across Products](readme/workspace.png)
+![The Product workspace in Chrome](hud/workspace-browser.png)
 
-- **The left rail holds the menu and open sessions.** Choose a Product or read a record in the upper half. The lower half lists live sessions across Products. Collapse either section to give the other more room. The tabs above the terminal show sessions for the selected Product. On a small screen, switch between the rail and the terminal.
+- **The left rail has three sections.** **Products** opens first. Expand **Needs You** for decisions or **Open sessions** for attached agents across Products and Variations. Each pane has one tab strip for sessions and documents. [See the workspace guide](hud/README.md#using-the-hud).
 - **Each session uses the coding agent's own interface.** You can join the agent and take part. Agents start their own subagents and work however they work.
-- **The pane starts linked to the record.** Use **Ctrl+K** in either workspace for live agents across Products. In Chrome, **Open sessions** includes saved conversations. Selecting a session opens its record and Variation. A worker handling several Features can appear on each of them. Unlink the pane to browse and switch agents independently. Use the jump arrow in Chrome or **F10** in the terminal to return to the session’s record.
-- **Closing a tab detaches the session.** Select **×** in the tab or the left rail. The agent keeps running. Use **Ctrl+K** to return to it.
+- **The pane starts linked to the record.** Use **Ctrl+K** in either workspace for live agents across Products. In Chrome, the search icon beside **Open sessions** includes saved conversations. Selecting a session opens its record and Variation. A worker handling several Features can appear on each of them. Unlink the pane to browse and switch agents independently. Use **Go to session record** in Chrome or **F10** in the terminal to return to the session’s record.
+- **Closing the last tab for a session detaches it.** Select **×** in the tab or the left rail. The agent keeps running. Use **Ctrl+K** to return to it.
 - **Navigation alone never starts or resumes an agent.** Returning to a Feature shows the live session you selected there. If none is live, you can start a conversation or resume a saved one.
 - **Every session starts from the [Agent package](../background.md#the-two-interfaces).** Its Opening explains Provost and the agent's role before describing the work.
 
@@ -54,13 +54,13 @@ An agent has to judge which parts of a research document matter. An example in a
 
 ## A session and its Runs
 
-Choose **+** above the terminal in Chrome or press **+** in the terminal menus to start a separate conversation about the record in view. On a Run, this lets you discuss the work without interrupting the worker or repeating the assignment.
+Choose **Start agent session** in Chrome or press **+** in the terminal menus to start a separate conversation about the record in view. On a Run in Chrome, **Start agent session for this view** lets you discuss the work without interrupting the worker or repeating the assignment.
 
 An untouched prompt can be reused for the same work. Once you type, the live terminal keeps your draft separate. Provost uses the first nonblank line of your first submitted message for the conversation title, up to 80 characters. It can recover the title of an older conversation from the first recorded message. The title stays with the conversation as new Runs begin.
 
 A session is the conversation you can return to. A [Run](../kernel/README.md#runs) records one period of work. Send a message to an idle agent and a new Run begins. Speak to it while it works and the correction belongs to that Run. A later request gets its own number. Waiting at the prompt adds no work time. An attempt records an execution of the assignment. Joining, leaving or switching sessions starts no new attempt.
 
-Choose **Open sessions → Current Run** in Chrome. In the same menu, **View Runs** beside a conversation opens the existing **Runs** or **Agent Runs** screen filtered to that conversation. Reading history leaves a saved agent stopped.
+Choose **Current Run** above the terminal in Chrome. **View Runs** there or beside a conversation in session search opens the existing **Runs** or **Agent Runs** screen filtered to that conversation. Reading history leaves a saved agent stopped.
 
 For unattended work, **Enter session** connects to the agent already doing the work. You can leave that agent to finish. **Pause**, **Start**, limits, the Product record and the evidence required for completion still apply. Agents retain control over their own helpers.
 
@@ -72,7 +72,7 @@ An agent must be able to start unattended, respect the same limits and work with
 
 **Uploads** shows progress for every batch of Sources. With Claude Code, you can enter **Organizing Sources** when the private workspace is already trusted. Provost leaves your trust settings alone. Codex cannot attach its terminal to the temporary thread used for Sources. Antigravity cannot reliably return the structured plan from a terminal. In those cases the private reader continues in the background.
 
-A Product created through automatic Source organization starts paused. **+ New Product** opens an empty Product with the Agent ready for your first message. Ask it to investigate, save a specification in Sources or organize work when you know what you want. During an active interactive turn, you can also ask it to delete specific Product records, including finished Runs. Autonomous workers have no such permission.
+A Product created through automatic Source organization starts paused. **New Product → Start with an idea** opens an empty Product where you can start an agent session. Ask it to investigate, save a specification in Sources or organize work when you know what you want. During an active interactive turn, you can also ask it to delete specific Product records, including finished Runs. Autonomous workers have no such permission.
 
 ## Leaving and returning
 

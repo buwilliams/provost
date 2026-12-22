@@ -31,7 +31,7 @@ fn an_ask_he_parked_or_decided_on_the_main_line_does_not_hold_the_work_in_a_vari
     let before = holding(&world, 1);
     // An ask that holds, raised on the main line; then a variation is made, which reads it from the main line.
     let ask = id_of(&world.by(&main, "ask raise", json!({ "holds": true, "kind": "choice", "question": "Seven days or five?", "thing": "FEA-9" })).unwrap());
-    let n = variation(&world, Some("FEA-9"), "Fold each list to one line");
+    let n = variation(&world, "Fold each list to one line");
     assert_eq!((holding(&world, 1), holding(&world, n)), (before + 1, before + 1));
 
     // He parks it on the main line: it holds nothing there, and nothing in the variation either.
@@ -48,7 +48,7 @@ fn an_ask_he_parked_or_decided_on_the_main_line_does_not_hold_the_work_in_a_vari
 
     // An ask the variation has an entry of its own for is its own from then on: parked in the variation, open on the main line.
     let second = id_of(&world.by(&main, "ask raise", json!({ "holds": true, "kind": "choice", "question": "Bold or plain?", "thing": "FEA-10" })).unwrap());
-    let m = variation(&world, Some("FEA-10"), "Plain throughout");
+    let m = variation(&world, "Plain throughout");
     world.owner("park", json!({ "product": LANTERN, "ask": second, "line": m })).unwrap();
     let state = |line: u32| world.front.read(LANTERN, |store| Ok(store.record().copy().thing::<Ask>(kind::ASK, &second, line)?)).unwrap().unwrap().value.state;
     assert_eq!((state(1), state(m)), (AskState::Open, AskState::Parked));
@@ -64,8 +64,8 @@ fn an_ask_he_parked_or_decided_on_the_main_line_does_not_hold_the_work_in_a_vari
 fn a_token_is_made_for_a_variations_line_and_the_read_lists_the_lines_to_choose_from() {
     let world = world();
     lantern_with_remote(&world);
-    let a = variation(&world, Some("FEA-9"), "Fold each list to one line");
-    let b = variation(&world, None, "The whole Product in one column");
+    let a = variation(&world, "Fold each list to one line");
+    let b = variation(&world, "The whole Product in one column");
 
     // The read behind the Tokens page: each open Product with its live lines, the main line first.
     let listed = read(&world, "tokens", json!({}));
@@ -75,7 +75,7 @@ fn a_token_is_made_for_a_variations_line_and_the_read_lists_the_lines_to_choose_
     let lines = lantern["lines"].as_array().unwrap();
     assert_eq!(lines.iter().map(|line| line["n"].as_u64().unwrap()).collect::<Vec<_>>(), vec![1, u64::from(a), u64::from(b)]);
     assert_eq!(lines[0], json!({ "n": 1, "main": true, "letter": null, "of": null, "words": null }));
-    assert_eq!(lines[1], json!({ "n": a, "main": false, "letter": "A", "of": { "kind": "feature", "id": "FEA-9" }, "words": "Fold each list to one line" }));
+    assert_eq!(lines[1], json!({ "n": a, "main": false, "letter": "Fold each list to one line", "of": { "kind": "product", "id": LANTERN }, "words": null }));
 
     // A token for the variation's line writes there, and nowhere else.
     let made = world.owner("token", json!({ "act": "make", "product": LANTERN, "name": "my own session on A", "line": a })).unwrap();
@@ -94,4 +94,38 @@ fn a_token_is_made_for_a_variations_line_and_the_read_lists_the_lines_to_choose_
     assert_eq!((refused.code, refused.detail.unwrap()["field"].clone()), (Code::Invalid, json!("line")));
     let listed = read(&world, "tokens", json!({}));
     assert_eq!(listed["lines"][0]["lines"].as_array().unwrap().iter().map(|line| line["n"].as_u64().unwrap()).collect::<Vec<_>>(), vec![1, u64::from(a)]);
+}
+
+#[test]
+fn the_product_list_counts_pending_decisions_once_per_owning_variation() {
+    let world = world();
+    lantern_with_remote(&world);
+    let line = variation(&world, "Variation A");
+    let own = agent_on(&world, line);
+    let ask = id_of(&world.by(&own, "ask raise", json!({"holds":true, "kind":"choice", "question":"Which layout?", "thing":"FEA-9"})).unwrap());
+    let nested = variation_from(&world, "Nested copy", line);
+    world.owner("drop", json!({"product":LANTERN,"variation":line})).unwrap();
+    let counts = || read(&world, "place", json!({}))["page"]["products"][0]["variation_needs"].clone();
+    let pending = counts();
+    assert_eq!(pending[1], json!({"line":line,"main":false,"letter":"Variation A","open":1,"holding":1,"ids":[ask]}));
+    assert_eq!(pending[2]["line"], nested);
+    assert_eq!(pending[2]["open"], 0);
+    world.owner("decide",json!({"product":LANTERN,"line":line,"ask":ask,"answer":"Folded."})).unwrap();
+    assert_eq!(counts()[1]["open"], 0);
+}
+
+#[test]
+fn a_date_answer_changes_only_the_release_on_the_asking_variation() {
+    let world = world();
+    lantern_with_remote(&world);
+    let line = variation(&world, "Calendar experiment");
+    let agent = agent_on(&world, line);
+    let ask = id_of(&world.by(&agent,"ask raise",json!({"holds":true,"kind":"dates","thing":"REL-2","question":"Which date?"})).unwrap());
+    let due = |line| world.front.read(LANTERN, |store| Ok(store.record().copy().rows(line)?.release("REL-2").unwrap().due.clone())).unwrap();
+    let original = due(1);
+    let given = world.owner("give",json!({"product":LANTERN,"line":line,"ask":ask,"what":"date","release":"REL-2","due":"2027-06-30"})).unwrap();
+    assert_eq!(given["ask"]["state"], "decided");
+    assert_eq!(given["ask"]["line"], line);
+    assert_eq!(due(1), original);
+    assert_eq!(due(line).as_deref(), Some("2027-06-30"));
 }

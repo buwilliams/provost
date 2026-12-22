@@ -57,7 +57,7 @@ fn resumed_on_a_phone_the_work_is_followed_live_in_every_window_and_read_by_numb
     let token = scratch.token(&cookie, &product);
     scratch.load_lantern_today(&token, &product);
     // One Feature is written for the stand-in: its session runs one command eight seconds long, then the work.
-    let written = json!({ "product": "lantern", "name": "features/FEA-14.md", "line": 1, "text": "# FEA-14\n\nFor the stand-in agent: fake: busy 8\n" });
+    let written = json!({ "product": "lantern", "name": "features/FEA-14/spec.md", "line": 1, "text": "# FEA-14\n\nFor the stand-in agent: fake: busy 8\n" });
     scratch.his_ok(&cookie, "/api/spec/write", written);
 
     // Three windows on the one Provost, each opened at Lantern by its number.

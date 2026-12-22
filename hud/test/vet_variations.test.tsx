@@ -61,7 +61,7 @@ describe("yours to confirm: variations ready for him to check", () => {
     expect(text("tbody td:nth-child(3)").slice(1)).toEqual(["FEA-9 · Invite a reader by name","OUT-3 · Offline","Lantern","FEA-9 · Invite a reader by name"]);
     expect(text("td[data-name=Question]")[1]).toContain("Fold each list to one line");
     expect(text("td[data-name=Question]").map(q=>q!.includes("Not on DEV"))).toEqual([false,false,true,false,true]);
-    expect([...root.querySelectorAll("tbody td:first-child a")].slice(1).map(a=>a.getAttribute("href"))).toEqual(["/p/lantern/variations?of=FEA-9","/p/lantern/variations?of=OUT-3","/p/lantern/variations","/p/lantern/variations?of=FEA-9"]);
+    expect([...root.querySelectorAll("tbody td:first-child a")].slice(1).map(a=>a.getAttribute("href"))).toEqual(["/p/lantern/variations?at=FEA-9","/p/lantern/variations?at=OUT-3","/p/lantern/variations","/p/lantern/variations?at=FEA-9"]);
     render(<Needs data={needs([])} route={parse("/p/lantern", "?tab=needs")} again={() => {}} />, root);
     expect(text("tbody td:first-child")).toEqual(["ASK-1"]);
   });

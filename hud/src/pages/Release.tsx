@@ -134,13 +134,13 @@ function View(props: PageProps<At>) {
   const reason = tab === "release" && page.thing.state === "open" ? page.open_reason?.trim() : undefined;
   // A Feature is made in a Release that is still open; one that is met or dropped takes no more.
   const add = useNew({ line: lineOf(props.route), product: product?.id ?? null, productName: product?.name ?? "", kind: "feature", parent: { release: page.thing.id }, locked: locked || page.thing.state !== "open", again: props.again });
-  const { rail, view, panel, root } = useRecordRail(props);
+  const { rail, view, panel, root, spec } = useRecordRail(props);
   if (panel) return panel;
   if (view === "velocity" && !own) return <>
     <h1>Velocity</h1>
     <p class="detailContext">No velocity recorded for {page.thing.name} on this line.</p>
   </>;
-  if (rail && tab === "release" && !view) {
+  if (rail && !spec && tab === "release" && !view) {
     return <RecordMenu {...props} status={kindOf(page.thing, frame.zone)}>
       {reason && <p class="detailContext">{reason}</p>}
       <div class="detailGroup">
@@ -160,13 +160,13 @@ function View(props: PageProps<At>) {
       </Head>}
       {tab === "release" && (
         <>
-          {(!rail || view === "budget") && product !== null && (
+          {(spec || !rail || view === "budget") && product !== null && (
             <Section page="release" name="budget" id={BUDGET} title="Budget and dates" fact={<>{/* only the budget is trouble when it is reached: the dates beside it stay quiet */}<span class={reached(page.thing) ? "loudpart" : undefined}>{budgetWords(page.thing)}{reached(page.thing) && ", reached"}</span> &middot; {datesWords(page.thing)}{page.thing.starts === null && page.thing.due === null && <span title="With no dates it stands outside the Product's figures">, outside the figures</span>}</>}>
               <Stands row={page.thing} zone={frame.zone} />
               <BudgetAndDates bare route={props.route} product={product.id} row={page.thing} locked={locked} again={props.again} />
             </Section>
           )}
-          {(!rail || view === "velocity") && own !== null && (
+          {(spec || !rail || view === "velocity") && own !== null && (
             <Section page="release" name="velocity" title="Velocity" fact={velocityFact(own, frame.banner?.approx_why)}>
               <Terms velocity={own} />
             </Section>
@@ -174,7 +174,7 @@ function View(props: PageProps<At>) {
           {(!rail || view === "document") && product !== null && <DocSection page="release" name="document" title={rail ? "Specification" : "Its document"} product={product.id} doc={page.doc} line={lineOf(props.route)} zone={frame.zone} edit={!locked} again={props.again} />}
         </>
       )}
-      {tab === "features" && (
+      {(spec || tab === "features") && (
         <Section page="release" name="features" title="Features" fact={featuresFact(page.thing, page.features.length)} right={rail ? undefined : add.button}>
           {!rail && add.form}
           {page.features.length === 0 ? (

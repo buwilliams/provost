@@ -32,10 +32,12 @@ use serde_json::Value;
 
 #[derive(Default)]
 pub struct Task {
+    doc: crate::parts::doc::Doc,
+    runs: crate::parts::runs::Runs,
 }
 
-pub fn page(_place: &Place) -> Box<dyn Page> {
-    Box::new(Task::default())
+pub fn page(place: &Place) -> Box<dyn Page> {
+    Box::new(Task { runs: crate::parts::runs::Runs::of(place.thing.as_deref().unwrap_or_default()), ..Task::default() })
 }
 
 /// Where it was made, said beside its Features: "Made in loop LOOP-4, which landed 03-20 09:00." / "Made
@@ -140,8 +142,17 @@ impl Page for Task {
         vec![Ask::of("place").at(place).maybe("thing", place.thing.as_deref()).maybe("f", place.f.as_deref())]
     }
 
+    fn took(&mut self, cx: &Cx, _first: bool) -> Vec<Effect> {
+        let Some(product) = &cx.place.product else { return Vec::new() };
+        let mut effects = self.doc.took(product, cx.data.at("page").at("doc"), cx.place.line);
+        effects.extend(self.runs.took(product, cx.place.line));
+        effects
+    }
+
     fn screen(&self, cx: &Cx, sub: &str) -> Option<Screen> {
         match sub {
+            _ if sub.starts_with("doc") => self.doc.screen(sub, "Specification", cx.data.at("page").at("doc"), cx.zone, !cx.frame.at("banner").at("record").b("read_only")),
+            "runs" => Some(self.runs.screen(&[],cx.now_ms,cx.zone)),
             "" => Some(super::configure::record_actions(self.menu(cx), cx)),
             "features" => Some(self.features(cx)),
             "siblings" => Some(self.siblings(cx)),
@@ -152,7 +163,19 @@ impl Page for Task {
 
     fn press(&mut self, act: &str, cx: &Cx) -> Vec<Effect> {
         let Some(product) = cx.frame.at("banner").at("product").text("id") else { return Vec::new() };
-        lines::see_effect(act, product, cx.place.line).unwrap_or_default()
+        lines::see_effect(act, product, cx.place.line)
+            .or_else(|| self.doc.press(act, product, cx.data.at("page").at("doc"), cx.place.line))
+            .or_else(|| self.runs.press(act,product,cx.place.line)).unwrap_or_default()
+    }
+
+    fn answered(&mut self, tag: &str, answer: Result<Value,crate::client::Refusal>, cx:&Cx) -> Vec<Effect> {
+        let Some(product) = &cx.place.product else { return Vec::new() };
+        self.doc.answered(tag,&answer,product,cx.data.at("page").at("doc"),cx.place.line)
+            .or_else(|| self.runs.answered(tag,&answer)).unwrap_or_default()
+    }
+
+    fn text(&mut self,id:&str) -> Option<&mut crate::input::TextBox> {
+        self.doc.text(id)
     }
 }
 

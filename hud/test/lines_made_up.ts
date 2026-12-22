@@ -45,7 +45,7 @@ export function variation(n: number, letter: string, of: ThingLink, words: strin
     state: "live",
     of,
     href: of.href + "?v=" + n,
-    compare_href: "/p/lantern/variations" + (of.kind === "product" ? "" : "?of=" + of.id),
+    compare_href: "/p/lantern/variations" + (of.kind === "product" ? "" : "?at=" + of.id),
     made_ms: MADE,
     made_from: { line: 1, change: 140, letter: null, main: true },
     in_view: false,

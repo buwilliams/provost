@@ -281,7 +281,7 @@ fn each_stop_lists_its_real_rows_and_knows_its_path() {
     assert_eq!(ids(&page["outcomes"]), ["OUT-1", "OUT-2", "OUT-3"]);
     assert_eq!(ids(&page["releases"]), ["REL-1", "REL-2", "REL-3", "REL-4"]);
     assert_eq!(page["features"].as_array().unwrap().len(), 14);
-    assert_eq!((&page["doc"]["name"], &page["doc"]["revision"]), (&json!("vision.md"), &json!(1)));
+    assert_eq!((&page["doc"]["name"], &page["doc"]["revision"]), (&json!("spec.md"), &json!(1)));
     let first = by_id(&page["outcomes"], "OUT-1");
     assert_eq!((&first["features_done"], &first["features_total"], &first["achieved"], &first["test"]), (&json!(5), &json!(5), &json!(true), &json!("passed")));
     let second = by_id(&page["outcomes"], "OUT-2");
@@ -300,11 +300,11 @@ fn each_stop_lists_its_real_rows_and_knows_its_path() {
     let outcome = place(&world, Some("OUT-2"));
     assert_eq!(path(&outcome), crumbs(&[("products", "/"), ("product", "/p/lantern"), ("outcome", "/p/lantern/o/OUT-2")]));
     assert_eq!(ids(&outcome["page"]["features"]), ["FEA-3", "FEA-4", "FEA-7", "FEA-8", "FEA-9", "FEA-10"]);
-    assert_eq!(outcome["page"]["doc"]["name"], "outcomes/OUT-2.md");
+    assert_eq!(outcome["page"]["doc"]["name"], "outcomes/OUT-2/spec.md");
     let release = place(&world, Some("REL-2"));
     assert_eq!(path(&release), crumbs(&[("products", "/"), ("product", "/p/lantern"), ("release", "/p/lantern/r/REL-2")]));
     assert_eq!(ids(&release["page"]["features"]), ["FEA-5", "FEA-6", "FEA-7", "FEA-8", "FEA-9", "FEA-10"]);
-    assert_eq!(release["page"]["doc"]["name"], "releases/REL-2.md");
+    assert_eq!(release["page"]["doc"]["name"], "releases/REL-2/spec.md");
     assert_eq!(place(&world, Some("REL-4"))["page"]["doc"], Value::Null);
 
     // A Feature: its Tasks, its checks, its passes, its document.
@@ -318,7 +318,7 @@ fn each_stop_lists_its_real_rows_and_knows_its_path() {
     assert_eq!(page["outcome"], json!({ "id": "OUT-2", "name": "Sharing", "href": "/p/lantern/o/OUT-2" }));
     assert_eq!(page["release"], json!({ "id": "REL-2", "name": "Shelves", "href": "/p/lantern/r/REL-2" }));
     assert_eq!(ids(&page["tasks"]), ["TSK-6", "TSK-7"]);
-    assert_eq!(page["doc"]["name"], "features/FEA-8.md");
+    assert_eq!(page["doc"]["name"], "features/FEA-8/spec.md");
     let seventh = place(&world, Some("FEA-7"));
     assert_eq!(ids(&seventh["page"]["checks"]), ["CHK-5"]);
     assert_eq!((&seventh["page"]["checks"][0]["kind"], &seventh["page"]["checks"][0]["passed"]), (&json!("full"), &json!(true)));

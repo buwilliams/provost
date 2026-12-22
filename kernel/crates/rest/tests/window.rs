@@ -338,9 +338,11 @@ fn the_window_flips_to_a_variations_dev_and_a_variations_origin_may_hold_the_fra
     world.register_dev(DEV);
     let front = &kernel.front;
     let variation = |words: &str| {
-        let made = kernel.his(&world.cookie, "/api/make", json!({ "product": product, "kind": "variation", "of": "FEA-1", "words": words }));
+        let made = kernel.his(&world.cookie, "/api/make", json!({ "product": product, "kind": "variation", "name": words }));
         assert_eq!(made.status, 200, "{}", made.body);
-        made.json()["thing"]["n"].as_u64().expect("the new line's number") as u32
+        let n = made.json()["thing"]["n"].as_u64().expect("the new line's number") as u32;
+        assert_eq!(kernel.his(&world.cookie, "/api/change", json!({"product":product,"variation":n,"state":"live"})).status, 200);
+        n
     };
     let (a, b) = (variation("Skip it twice"), variation("Skip it sideways"));
     // He puts A on DEV; an agent on its line records the deploy; the kernel sees it serve that commit.

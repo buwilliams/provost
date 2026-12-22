@@ -7,11 +7,12 @@ import type { AskRow, Needs, NeedDetail, ThingLink } from "../api";
 import type { PageDef, PageProps } from "../frame/page";
 import { DetailRow } from "../frame/DetailRow";
 import { InDetailsRail } from "../frame/detailContext";
+import { draftKey, useDraft } from "../frame/Drafts";
 import { lineOf, lineWords } from "../frame/page";
 import { stampOf } from "../format";
 import { RemoteBox } from "../parts/bring";
 import { Tell } from "../parts/tell";
-import { go, pageUnder, productTab } from "../router";
+import { go, pageUnder, productTab, withLine } from "../router";
 import { reviewSummary } from "../parts/Attempts";
 import { questionPreview } from "../parts/question";
 import { Markdown } from "../parts/Markdown";
@@ -199,13 +200,14 @@ function View(props: PageProps<Need>) {
   const ask = detail.ask;
   const zone = frame.zone;
   const product = frame.banner?.product ?? null;
-  const list = product !== null ? productTab(product.href, "needs") : "/";
+  const base = product ? withLine(product.href,{v:props.route.line}) : "/";
+  const list = product ? productTab(base, "needs") : "/";
   const title = questionPreview(ask.question);
   const full = ask.question.trim();
   // Avoid repeating a complete question. If the title is an excerpt, keep the full original below.
   const extra = !title.endsWith("…") && full.startsWith(title) ? full.slice(title.length).trim() : full;
   const summary = shortContext(ask.means);
-  const [words, setWords] = useState("");
+  const [words, setWords] = useDraft(draftKey(product?.id ?? "",frame.line,ask.id),"");
   const [always, setAlways] = useState(false);
   const [instead, setInstead] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -213,14 +215,15 @@ function View(props: PageProps<Need>) {
   const [current, setCurrent] = useState<AskRow | null>(null);
 
   /** One act of his. Done, he is back at the list (or the page is read again); refused, the kernel's words are shown. */
-  async function act(what: (product: string) => Promise<unknown>, then: "list" | "here"): Promise<void> {
+  async function act(what: (product: string) => Promise<unknown>, then: "list" | "later" | "here"): Promise<void> {
     if (busy || product === null) return;
     setBusy(true);
     setRefusal(null);
     setCurrent(null);
     try {
       await what(product.id);
-      if (then === "list") go(list);
+      if (then === "list" && words) setWords("");
+      if (then !== "here") go(list);
       else props.again();
     } catch (error) {
       setRefusal(error instanceof Error ? error.message : String(error));
@@ -312,11 +315,11 @@ function View(props: PageProps<Need>) {
           />
         )}
         {open && figure && !instead && (rail ? <div class="detailGroup">
-          <DetailRow label="Give a cost figure" note="Enter the amount from your bill" href={costFor(product.href, ask.id)} />
+          <DetailRow label="Give a cost figure" note="Enter the amount from your bill" href={costFor(base, ask.id)} />
         </div> :
           <div class="card give fig">
             <p class="q1">Enter the amount from your bill on the cost page.</p>
-            <a class="btn p" href={costFor(product.href, ask.id)}>
+            <a class="btn p" href={costFor(base, ask.id)}>
               Give a cost figure
             </a>
           </div>
@@ -379,7 +382,7 @@ function View(props: PageProps<Need>) {
               ) : (
                 ask.state === "open" &&
                 !toVet(ask) && (
-                  <button class="btn park" type="button" disabled={busy} onClick={() => void act((id) => change("park", { product: id, line, ask: ask.id }), "list")}>
+                  <button class="btn park" type="button" disabled={busy} onClick={() => void act((id) => change("park", { product: id, line, ask: ask.id }), "later")}>
                     Later
                   </button>
                 )

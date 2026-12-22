@@ -662,6 +662,40 @@ impl Copy {
         self.entries(&sql, &values)
     }
 
+    /// Resolve the historical blob for a current name from the recorded
+    /// move. Where two Product documents coexisted, the discovery document
+    /// keeps its own history and the other remains available by its old name.
+    pub fn document_name_at(&self, line: u32, name: &str, change: u64) -> Result<String, StoreError> {
+        let old: Option<String> = self.db.query_row(
+            r#"SELECT c."from" FROM change c JOIN entry e ON c.n=e.n
+               WHERE c.line=?1 AND c.id=?2 AND c.kind=?3 AND c.n>?4
+                 AND c.field='name' AND e.command=?5
+                 AND NOT EXISTS (SELECT 1 FROM state s WHERE s.line=c.line AND s.kind=c.kind AND s.id=c.id AND s.n<=?4)
+               ORDER BY c.n LIMIT 1"#,
+            params![line, name, kind::DOC, signed(change), crate::spec_migration::COMMAND],
+            |row| row.get(0),
+        ).optional()?;
+        Ok(old.unwrap_or_else(|| name.to_owned()))
+    }
+
+    /// A Task seed carries forward the text, including its original author.
+    /// Neither a later status change nor copying the Task makes a new author.
+    fn task_text_write(&self, line: u32, id: &str, change: u64) -> Result<Option<Entry>, StoreError> {
+        let kind = if id.starts_with("FND-") { kind::FINDING } else { kind::TASK };
+        for (at, last) in self.chain(line)? {
+            let mut entries = self.entries(
+                "SELECT e.json FROM state s JOIN entry e ON s.n=e.n
+                 WHERE s.kind=?1 AND s.id=?2 AND s.line=?3 AND s.n<=?4
+                   AND (s.rev=1 OR EXISTS (SELECT 1 FROM change c WHERE c.n=s.n
+                        AND c.kind=s.kind AND c.id=s.id AND c.field='text'))
+                 ORDER BY s.n DESC LIMIT 1",
+                &[&kind, &id, &at, &signed(last.min(change))],
+            )?;
+            if let Some(entry) = entries.pop() { return Ok(Some(entry)); }
+        }
+        Ok(None)
+    }
+
     /// Copying specifications onto a variation records their state again
     /// without changing the author. Follow the fork to the actual write.
     pub fn document_write(&self, line: u32, name: &str, change: u64) -> Result<Option<Entry>, StoreError> {
@@ -673,6 +707,22 @@ impl Copy {
                 &[&kind::DOC, &name, &at, &signed(last.min(change))],
             )?;
             if let Some(entry) = writes.pop() {
+                // A migration copies text without changing its author. A
+                // reconciled document has two sources and no single author.
+                if entry.command == crate::spec_migration::COMMAND
+                    && name.starts_with("tasks/")
+                    && let Some(id) = crate::specs::record_id(name)
+                {
+                    return self.task_text_write(at, id, entry.n - 1);
+                }
+                if entry.command == crate::spec_migration::COMMAND
+                    && let Some(old) = entry.changed.iter().find(|c| c.id == name).and_then(|c| c.from.as_deref())
+                    && let Some(doc) = entry.things.iter().find(|t| t.kind == kind::DOC && t.id == name)
+                    && let Some(source) = entry.things.iter().find(|t| t.kind == kind::DOC && t.id == old)
+                    && source.state.get("hash") == doc.state.get("hash")
+                {
+                    return self.document_write(at, old, entry.n - 1);
+                }
                 return Ok(Some(entry));
             }
         }

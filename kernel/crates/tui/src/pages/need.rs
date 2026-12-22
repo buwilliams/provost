@@ -224,6 +224,9 @@ impl Need {
         let ask = cx.data.at("detail").at("ask");
         body.insert("product".to_owned(), json!(product));
         body.insert("ask".to_owned(), json!(ask.s("id")));
+        if let Some(line)=cx.place.line {
+            body.insert("line".to_owned(), json!(line));
+        }
         if self.always && ask.s("gives") != "secret" && ask.s("kind") != "secrets" {
             body.insert("always".to_owned(), json!(true));
         }
@@ -564,6 +567,10 @@ impl Page for Need {
             return Vec::new();
         }
         let Some(product) = cx.frame.at("banner").at("product").text("id") else { return Vec::new() };
+        let scoped = |mut body:Value| {
+            if let Some(line)=cx.place.line { body["line"]=json!(line); }
+            body
+        };
         match act {
             "answer" => {
                 // An answer of no words is not sent.
@@ -593,11 +600,11 @@ impl Page for Need {
                 }
                 self.change("settled", "vetted", body)
             }
-            "park" => self.change("parked", "park", json!({ "product": product, "ask": id })),
-            "back-in" => self.change("here", "park", json!({ "product": product, "ask": id, "back": true })),
-            "dismiss" => self.change("parked", "dismiss", json!({ "product": product, "ask": id })),
-            "undismiss" => self.change("here", "dismiss", json!({ "product": product, "ask": id, "back": true })),
-            "unvet" => self.change("here", "vetted", json!({ "product": product, "ask": id, "undo": true })),
+            "park" => self.change("parked", "park", scoped(json!({ "product": product, "ask": id }))),
+            "back-in" => self.change("here", "park", scoped(json!({ "product": product, "ask": id, "back": true }))),
+            "dismiss" => self.change("parked", "dismiss", scoped(json!({ "product": product, "ask": id }))),
+            "undismiss" => self.change("here", "dismiss", scoped(json!({ "product": product, "ask": id, "back": true }))),
+            "unvet" => self.change("here", "vetted", scoped(json!({ "product": product, "ask": id, "undo": true }))),
             "dates" => {
                 if self.busy {
                     return Vec::new();
@@ -607,7 +614,7 @@ impl Page for Need {
                 for release in releases_of(ask, detail) {
                     let of = release.s("id");
                     let (starts, due) = (self.date_box(&format!("starts:{of}")), self.date_box(&format!("due:{of}")));
-                    let mut body = json!({ "product": product, "what": "date", "release": of });
+                    let mut body = scoped(json!({ "product": product, "what": "date", "release": of }));
                     if !starts.text().is_empty() {
                         body["starts"] = json!(starts.text());
                     }
@@ -638,7 +645,7 @@ impl Page for Need {
                 if value.is_empty() {
                     return self.refuse(At::Secret, "Type or paste the secret's value first.");
                 }
-                self.change("secret", "give", json!({ "product": product, "what": "secret", "name": name, "value": value, "ask": id }))
+                self.change("secret", "give", scoped(json!({ "product": product, "what": "secret", "name": name, "value": value, "ask": id })))
             }
             "remote" => {
                 if self.busy {

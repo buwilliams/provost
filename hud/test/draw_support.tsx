@@ -39,13 +39,6 @@ export function expectSectionsVisible(root: ParentNode): void {
   }
 }
 
-/** Find a line independently of the order chosen in the Variations table. */
-export function variationRow(root: ParentNode, n: number): HTMLTableRowElement {
-  const row = root.querySelector(`[data-line="${n}"]`)?.closest("tr");
-  if (!row) throw new Error("No variation row for line " + n);
-  return row;
-}
-
 /**
  * The Product's Needs you tab alone, as a page a test can draw: its read, and its body with no bar. The tab is
  * drawn by the Product (item 273); the list's own tests draw the body by this.

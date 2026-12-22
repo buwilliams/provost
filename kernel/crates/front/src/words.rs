@@ -968,7 +968,7 @@ pub fn written_into(draft: &mut Draft, cause: Option<&str>, doc: &str, revision:
     }
     for mut row in draft.all::<Standing>(kind::STANDING)? {
         let names_it = named.contains(row.id.as_str()) || row.words.as_ref().and_then(|words| words.say.as_deref()).is_some_and(|say| named.contains(say));
-        if !names_it || row.kind != StandingKind::Product || row.state != StandingState::Stands || !is_doc_of(draft, &row.thing, doc)? {
+        if !names_it || row.kind != StandingKind::Product || row.state != StandingState::Stands || !is_doc_of(&row.thing, doc) {
             continue;
         }
         draft.changed(kind::STANDING, &row.id, "state", Some(word(&row.state)), Some(word(&StandingState::InSpec)));
@@ -980,20 +980,13 @@ pub fn written_into(draft: &mut Draft, cause: Option<&str>, doc: &str, revision:
     Ok(())
 }
 
-/// Whether a document is the one a thing's rule would be written into: the
-/// thing's own document; the vision for the Product; for a Task, which has
-/// no document, the document of a Feature it serves. A write to any other
-/// document does not take a row out of the agent packages, whatever its cause names.
-fn is_doc_of(draft: &Draft, thing: &ThingRef, doc: &str) -> Result<bool, Refusal> {
-    let own = |folder: &str, id: &str| doc == format!("{folder}/{id}.md");
-    Ok(match thing.kind.as_str() {
-        kind::PRODUCT => doc == "vision.md",
-        kind::OUTCOME => own("outcomes", &thing.id),
-        kind::RELEASE => own("releases", &thing.id),
-        kind::FEATURE => own("features", &thing.id),
-        kind::TASK => draft.get::<provost_model::Task>(kind::TASK, &thing.id)?.is_some_and(|task| task.features.iter().any(|feature| own("features", feature))),
-        _ => false,
-    })
+/// Only writing the record's own specification resolves its instruction.
+fn is_doc_of(thing: &ThingRef, doc: &str) -> bool {
+    if thing.kind == kind::PRODUCT {
+        doc == "spec.md"
+    } else {
+        provost_store::specs::record_id(doc) == Some(thing.id.as_str())
+    }
 }
 
 /// Whether a row still goes in the agent packages. What stands, does. A word about

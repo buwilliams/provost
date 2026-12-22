@@ -41,7 +41,7 @@ fn two_lines(record: &mut Record) {
 
     // The variation: its first fact names the line it was made from and the change number there.
     let mut variation = entry(7, 2, "make");
-    variation.things.push(line_thing(2, Some(MadeFrom { line: 1, change: 6 })));
+    variation.things.push(line_thing(2, Some(MadeFrom { line: 1, change: 6, commit: None })));
     record.add(&variation).unwrap();
     // Afterwards each line goes its own way.
     record.add(&status_entry(8, 2, "FEA-1", 3, Building, Done)).unwrap();
@@ -54,7 +54,7 @@ fn two_lines(record: &mut Record) {
     gone.things.push(dropped);
     record.add(&gone).unwrap();
     record
-        .write_spec(1, "features/FEA-1.md", "Shown on a shelf.\n", None, START, |_| entry(13, 1, "spec write"))
+        .write_spec(1, "features/FEA-1/spec.md", "Shown on a shelf.\n", None, START, |_| entry(13, 1, "spec write"))
         .unwrap();
 }
 
@@ -137,7 +137,7 @@ fn two_lines_of_work_show_the_same_feature_differently() {
     assert_eq!(main.standard, Standard::default());
 
     // The variation's documents are its own folder; step 1 copies none, and the main line's is unmoved.
-    assert_eq!(record.read_spec(1, "features/FEA-1.md").unwrap().1, "Shown on a shelf.\n");
+    assert_eq!(record.read_spec(1, "features/FEA-1/spec.md").unwrap().1, "Shown on a shelf.\n");
 }
 
 fn row_move(id: &str, to: FeatureStatus, line: u32) -> (String, FeatureStatus, u32) {
@@ -156,7 +156,7 @@ fn history_since_keys_counters_and_the_past() {
     assert_eq!(numbers(copy.history(Some("FEA-1"), None, 50).unwrap()), [8, 4, 2]);
     assert_eq!(numbers(copy.history(Some("FEA-1"), None, 2).unwrap()), [8, 4]);
     assert_eq!(numbers(copy.history(Some("FEA-1"), Some(4), 2).unwrap()), [2]);
-    assert_eq!(numbers(copy.history(Some("features/FEA-1.md"), None, 50).unwrap()), [13]);
+    assert_eq!(numbers(copy.history(Some("features/FEA-1/spec.md"), None, 50).unwrap()), [13]);
     assert_eq!(numbers(copy.history(None, Some(4), 50).unwrap()), [3, 2, 1]);
     assert_eq!(numbers(copy.history(None, None, 3).unwrap()), [13, 12, 11]);
 

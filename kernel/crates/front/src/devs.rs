@@ -111,13 +111,6 @@ pub fn can_open(line: &Line) -> bool {
     }
 }
 
-/// A Product-level variation he chose is the main line now: its DEV, if it
-/// has one, is the Product's own from here, deployed by the Product's own
-/// steps and no longer counted as a variation's.
-pub fn made_main(line: &mut Line) {
-    line.dev_choice = None;
-}
-
 fn line_id(n: u32) -> String {
     n.to_string()
 }
@@ -264,14 +257,6 @@ impl Seen {
             Standing::Stopping => priced("stopping", choice.and_then(|choice| choice.stop_ms), None),
         }
     }
-
-    /// What the newest landed loop of the line in view cost: the runs of its Tasks, as they said.
-    pub(crate) fn last_loop_cents(&self) -> Option<Cents> {
-        let newest = self.rows.loops.iter().filter(|landed| landed.landed_ms.is_some()).max_by_key(|landed| landed.landed_ms)?;
-        let tasks: Vec<&str> = self.rows.tasks.iter().filter(|task| task.loop_id.as_deref() == Some(newest.id.as_str())).map(|task| task.id.as_str()).collect();
-        let costs: Vec<Cents> = self.runs.iter().filter(|run| run.task.as_deref().is_some_and(|task| tasks.contains(&task))).filter_map(|run| run.cost_cents).collect();
-        (!costs.is_empty()).then(|| costs.iter().sum())
-    }
 }
 
 // ---- the forms, facts of the Product ----
@@ -365,9 +350,6 @@ pub(crate) fn room_shown(store: &provost_store::ProductStore, seen: &Seen) -> Re
     Ok((json!({ "cap": cap, "enough": enough }), enough))
 }
 
-/// What `main` says of a chosen line's DEV before it acts.
-pub const MAIN_NOTE: &str = "Once it is the main line its DEV is the Product's own: deployed by the Product's own steps, and no longer counted as a variation's. It goes on costing what it costs.";
-
 const MAIN_LINE_WORDS: &str = "the main line's DEV is deployed by the Product's own steps: it is not put on DEV or taken off by this command";
 
 /// `dev` with `preview`: what a press would do, before it. Nothing is written.
@@ -392,7 +374,7 @@ pub(crate) fn preview(front: &Front, call: &Call) -> Result<Value, Refusal> {
             "line": seen.line_row(line, &at),
             "forms": seen.rows.product.dev_forms,
             "room": room,
-            "last_loop_cents": seen.last_loop_cents(),
+            "last_loop_cents": seen.last_loop_cents,
             "refused": refused.map(|(reason, message)| json!({ "reason": reason, "message": message })),
             "note": NOTE,
         }))

@@ -45,10 +45,11 @@ pub fn loop_figure(rows: &Rows, this: &Loop, landed_ms: Ms) -> LoopFigure {
     let before = rows
         .loops
         .iter()
-        .filter(|other| other.feature == this.feature && (other.launched_ms, id_number(&other.id)) < (this.launched_ms, id_number(&this.id)))
+        .filter(|other| other.line == this.line && other.feature == this.feature && (other.launched_ms, id_number(&other.id)) < (this.launched_ms, id_number(&this.id)))
         .max_by_key(|other| (other.launched_ms, id_number(&other.id)));
 
     LoopFigure {
+        line: this.line,
         id: this.id.clone(),
         feature: this.feature.clone(),
         launched_ms: this.launched_ms,

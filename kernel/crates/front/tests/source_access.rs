@@ -4,7 +4,7 @@ mod reads_support;
 mod support;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use lines_support::{LANTERN, agent_on, lantern_with_remote, variation};
+use lines_support::{LANTERN, agent_on, lantern_with_remote};
 use provost_front::{Caller, Code};
 use reads_support::{by_id, lantern};
 use serde_json::{Value, json};
@@ -96,7 +96,9 @@ fn a_variation_inherits_the_originals_and_citations_available_when_it_started() 
     // The last paragraph can change the meaning of the request. Keep it intact
     // in a variation, even beyond the size of a one-line quotation.
     let words = format!("{}\n\nConsider a different premise.", "More context. ".repeat(60));
-    let line = variation(&w, None, &words);
+    let made = w.owner("make", json!({"product":LANTERN,"kind":"variation","name":"Another premise","words":words})).unwrap();
+    let line = made["thing"]["n"].as_u64().unwrap() as u32;
+    w.owner("change", json!({"product":LANTERN,"variation":line,"state":"live"})).unwrap();
     let alternate = agent_on(&w, line);
     // Same clock tick, later change. The variation must never see this upload.
     let later =

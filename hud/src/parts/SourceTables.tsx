@@ -17,7 +17,7 @@ const originalTypes = {
 } satisfies Record<Source["kind"] | "note", string>;
 const documentTypes = {
   spec: "Product spec", Product: "Product document", Outcome: "Outcome document",
-  Feature: "Feature document", Release: "Release document",
+  Task: "Task document", Feature: "Feature document", Release: "Release document",
 };
 const proposalType = "Proposal";
 const types = {
@@ -172,7 +172,7 @@ export function ProductSources({ data, line, document, ...table }: TableProps & 
   function documentRow(doc: DocRef): Row {
     const record = records.get(docName(doc.name));
     const scope = doc.name.startsWith("outcomes/") ? "Outcome" : doc.name.startsWith("features/") ? "Feature"
-      : doc.name.startsWith("releases/") ? "Release" : "Product";
+      : doc.name.startsWith("tasks/") ? "Task" : doc.name.startsWith("releases/") ? "Release" : "Product";
     const parent = record ?? (scope === "Product" ? frame.banner?.product : null);
     return {
       category: "Documents and specs", name: label(doc.name), type: documentTypes[doc.name === "spec.md" ? "spec" : scope],

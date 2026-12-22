@@ -91,7 +91,7 @@ export function Overview({ frame, page, measures, line, again }: { again: () => 
         <SeeOnDev product={page.thing.id} line={line} dev={frame.dev} view={frame.in_view} />
         <div class="tools">
           {!exploring && <>
-            <a class="btn sm" href={href("vision")}>Product vision</a>
+            <a class="btn sm" href={href("spec")}>Product specification</a>
             <button class="btn sm" onClick={copy}>{copied === "Copied" ? "Copied" : "Copy summary"}</button>
           </>}
           <WorkControl control={page.control ?? { paused: page.work.overview?.action === "resume" || page.work.hold !== "none", inherited: null }}

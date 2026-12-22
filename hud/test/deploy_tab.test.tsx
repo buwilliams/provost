@@ -197,7 +197,7 @@ describe("the Deploy tab of a Product", () => {
 });
 
 describe("the Product's variations, under DEV", () => {
-  it("draws each with its letter, his words, its own three marks, where its DEV stands and his decisions", () => {
+  it("shows each copy’s checks and DEV controls and links to Variations for Product decisions", () => {
     const b = variation(3, "B", LANTERN_THING, "Rooms as a map", { in_view: false, running: 1, dev: devOf("on_dev", { spent_cents: 92 }) });
     draw(lanternDeploy({ marks: [{ line: 2, main: "pass", dev: "none", prod: "none" }, { line: 3, main: "pass", dev: "pass", prod: "none" }] }), [mainLine(), A(), b], { ready: [3] });
     // They are inside the open Section, under DEV: no press is needed to find them.
@@ -211,13 +211,14 @@ describe("the Product's variations, under DEV", () => {
     // A is not on DEV: the way to put it there shows the price first, and its home is this tab.
     expect(clean(rows[0]!.querySelector(".dvh")!.textContent)).toBe("Not on DEV Put it on DEV…");
     expect(rows[0]!.querySelector("a.vact.put")!.getAttribute("href")).toBe("/p/lantern?tab=deploy&put=2");
-    // B is on DEV and ready: see it, what it costs and has cost, the way off, and choosing it.
+    // B is on DEV and ready: see it, what it costs and has cost, and the way off.
     expect(text(".tag.ready", rows[1]!)).toEqual(["ready to check"]);
     // Its button names the variation: the main line's own "Show on DEV" stands a few lines above, for another DEV.
     expect(text(".dvh button", rows[1]!)).toEqual(["See B on DEV"]);
     expect(text(".dvs > span", rows[1]!)).toEqual(["about $24.00 a month ~", "Take it off DEV"]);
     expect(clean(rows[1]!.querySelector(".vs")!.textContent)).toBe("1 run at work · $0.92 so far on DEV ~");
-    expect(rows.map((row) => text("button.choose", row))).toEqual([["Choose this one"], ["Choose this one"]]);
+    expect(rowOf("dev").querySelector("button.choose, button.undo")).toBeNull();
+    expect(text("a.cmpl", rowOf("dev"))).toEqual(["Variations ›"]);
     // Each leads to its own three bars, on this tab; and all of them side by side.
     expect(rows.map((row) => row.querySelector("a.vl")!.getAttribute("href"))).toEqual(["/p/lantern?tab=deploy&v=2", "/p/lantern?tab=deploy&v=3"]);
     expect(rowOf("dev").querySelector("a.cmpl")!.getAttribute("href")).toBe("/p/lantern/variations");
@@ -265,6 +266,15 @@ describe("the Product's variations, under DEV", () => {
     expect(root.querySelector("li.dvar")!.classList.contains("on")).toBe(true);
     expect(root.querySelector("li.dvar a.vl")!.getAttribute("aria-current")).toBe("true");
     expect(text("li.dvar .tag.inview")).toEqual(["in view"]);
+  });
+
+  it("keeps the selected copy when following the Variations link after a change of main", () => {
+    const original = mainLine("/p/lantern?v=1", { main: false });
+    const promoted = A({ main: true });
+    draw(lanternDeploy(), [original, promoted], { search: "?v=1&tab=deploy" });
+    expect(text("li.dvar a.vl")).toEqual(["Original"]);
+    expect(rowOf("dev").querySelector("a.cmpl")!.getAttribute("href")).toBe("/p/lantern/variations?v=1");
+    expect(rowOf("dev").textContent).not.toMatch(/Make main|Choose this one|Undo/i);
   });
 
   it("with a variation in view that is on DEV, there is one 'See' button for its DEV, on its own row", () => {

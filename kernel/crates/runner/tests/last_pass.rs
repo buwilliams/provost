@@ -39,7 +39,7 @@ fn a_feature_with_no_task_is_the_work_owed_and_the_session_takes_it_and_marks_it
     let mut world = world();
     pebble(&world, &[]);
     // A Feature written for the stand-in, with no Task at all: his "+ New" Feature.
-    world.owner("spec write", json!({ "product": PEBBLE, "name": "features/FEA-1.md", "text": "# Skip a stone\n\nA stone skips three times. fake: plan\n" })).unwrap();
+    world.owner("spec write", json!({ "product": PEBBLE, "name": "features/FEA-1/spec.md", "text": "# Skip a stone\n\nA stone skips three times. fake: plan\n" })).unwrap();
     assert_eq!(feature(&world, "FEA-1").status, FeatureStatus::Planned);
     world.go();
     world.owner("resume", json!({ "product": PEBBLE })).unwrap();

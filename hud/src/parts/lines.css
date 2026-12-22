@@ -6,8 +6,6 @@
 .nf.newv .quiet{font-size:12px;color:var(--mut);margin:4px 0 0;line-height:1.45}
 
 /* the tag on a row of a thing that has variations, and whose figures the banner shows */
-a.tag.vcount{text-decoration:none;margin-left:2px}
-a.tag.vcount:hover{border-color:var(--ink);color:var(--ink)}
 #banner .subj .name .tag{margin-left:8px;vertical-align:3px}
 #where .crumbs .ln,#rail .s em .ln{font-weight:400}
 

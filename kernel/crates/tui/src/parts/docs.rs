@@ -19,10 +19,10 @@ use serde_json::Value;
 pub fn doc_name(name: &str) -> String {
     match name {
         "study.md" => return "The study".to_owned(),
-        "vision.md" => return "Vision".to_owned(),
-        "spec.md" => return "Your spec".to_owned(),
+        "spec.md" => return "Specification".to_owned(),
         _ => {}
     }
+    let name = name.strip_suffix("/spec.md").unwrap_or(name);
     let last = name.rsplit('/').next().unwrap_or(name);
     let last = last.strip_suffix(".md").unwrap_or(last);
     // A thing's number stands as it is: "FEA-9".
@@ -47,6 +47,8 @@ pub fn doc_kind(name: &str) -> &'static str {
         "an Outcome's"
     } else if name.starts_with("releases/") {
         "a Release's"
+    } else if name.starts_with("tasks/") {
+        "a Task's"
     } else if name.starts_with("features/") {
         "a Feature's"
     } else {
@@ -56,7 +58,7 @@ pub fn doc_kind(name: &str) -> &'static str {
 
 /// A thing's own document is shown on that thing's page; the vision under the Product. The rest have no other place.
 pub fn has_no_other_place(name: &str) -> bool {
-    name != "vision.md" && !["outcomes/", "releases/", "features/"].iter().any(|folder| name.starts_with(folder))
+    name != "spec.md" && !["outcomes/", "releases/", "features/", "tasks/"].iter().any(|folder| name.starts_with(folder))
 }
 
 pub struct Docs {
@@ -221,16 +223,16 @@ mod tests {
     #[test]
     fn a_document_is_named_plainly_and_kept_where_it_belongs() {
         assert_eq!(doc_name("study.md"), "The study");
-        assert_eq!(doc_name("vision.md"), "Vision");
-        assert_eq!(doc_name("spec.md"), "Your spec");
-        assert_eq!(doc_name("features/FEA-9.md"), "FEA-9");
+        assert_eq!(doc_name("spec.md"), "Specification");
+        assert_eq!(doc_name("tasks/TSK-4/spec.md"), "TSK-4");
+        assert_eq!(doc_name("features/FEA-9/spec.md"), "FEA-9");
         assert_eq!(doc_name("way/how-we_work.md"), "How we work");
         assert_eq!(doc_name("way/.md"), "way/.md");
         assert_eq!(doc_kind("way/testing.md"), "the way of working");
-        assert_eq!(doc_kind("outcomes/OUT-1.md"), "an Outcome's");
+        assert_eq!(doc_kind("outcomes/OUT-1/spec.md"), "an Outcome's");
         assert_eq!(doc_kind("spec.md"), "the Product's");
-        assert!(has_no_other_place("way/testing.md") && has_no_other_place("spec.md"));
-        assert!(!has_no_other_place("vision.md") && !has_no_other_place("features/FEA-9.md"));
+        assert!(has_no_other_place("way/testing.md") && !has_no_other_place("tasks/TSK-4/spec.md"));
+        assert!(!has_no_other_place("spec.md") && !has_no_other_place("features/FEA-9/spec.md"));
     }
 
     #[test]
@@ -241,7 +243,7 @@ mod tests {
         let asked = docs.press("docs:show").unwrap();
         assert_eq!(asked, [Effect::Read { tag: "docs:list".to_owned(), name: "spec/read".to_owned(), query: vec![("product".to_owned(), "lantern".to_owned())] }, Effect::Sub("docs".to_owned())]);
         docs.answered("docs:list", &Ok(json!({ "docs": [
-            { "name": "vision.md", "revision": 2, "changed_ms": 0 },
+            { "name": "spec.md", "revision": 2, "changed_ms": 0 },
             { "name": "way/testing.md", "revision": 1, "changed_ms": 0 },
         ] })));
         let said = docs.screen("docs", "UTC", true, Vec::new()).unwrap().words();

@@ -116,7 +116,7 @@ describe("one thing that needs him", () => {
     const calls = kernelOf({ "POST /api/vetted": () => ({ marked: [CHOICE.id] }) });
     render(<Need data={read({ ...CHOICE, ran_on_default: true })} route={parse("/p/lantern/needs/ASK-2", "?v=2")} again={() => {}} />, root);
     button("Keep the default").click();
-    await until("back at the list", atList);
+    await until("back at the Variation’s list", () => location.pathname === "/p/lantern" && location.search === "?v=2&tab=needs");
     expect(sent(calls)).toEqual([["/api/vetted", { product: "lantern", line: 2, ask: "ASK-2" }]]);
   });
 
@@ -152,12 +152,17 @@ describe("one thing that needs him", () => {
   it("parks it, and brings a parked one back", async () => {
     const calls = kernelOf({ "POST /api/park": (call) => ({ kind: "ask", id: "ASK-2", thing: { ...CHOICE, state: call.body?.back ? "open" : "parked" }, change: 150 }) });
     draw(read(CHOICE));
+    const draft = root.querySelector<HTMLTextAreaElement>(".said textarea")!;
+    draft.value = "Still considering this";
+    draft.dispatchEvent(new Event("input", { bubbles: true }));
+    await until("a draft is ready", () => !button("Answer").disabled);
     button("Later").click();
     await until("he is back at the list", atList);
 
     const again = vi.fn();
     draw(read({ ...CHOICE, state: "parked" }), again);
     expect(text(".pbar .pill")).toEqual(["For later"]);
+    expect(root.querySelector<HTMLTextAreaElement>(".said textarea")?.value).toBe("Still considering this");
     expect(text(ACTS)).toEqual(["Answer", "Keep the default", "Bring it back", "Dismiss"]);
     button("Bring it back").click();
     await until("the page reads again", () => again.mock.calls.length === 1);

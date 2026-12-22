@@ -43,12 +43,12 @@ const upload: Source = {
 
 describe("Source type filter", () => {
   it("lists every type in its category on a Product with only working documents", async () => {
-    await show(["spec.md", "features/FEA-8.md", "features/FEA-9.md"]);
+    await show(["spec.md", "features/FEA-8/spec.md", "features/FEA-9/spec.md"]);
     const sections = Array.from(select().querySelectorAll("optgroup"));
     expect(sections.map(group => group.label)).toEqual(groups);
     expect(sections.map(group => Array.from(group.querySelectorAll("option"), item => item.value))).toEqual([
       ["Note or prompt", "Text file", "Document", "Link", "Image", "Audio", "Video", "File"],
-      ["Product spec", "Product document", "Outcome document", "Feature document", "Release document", "Product summary"],
+      ["Product spec", "Product document", "Outcome document", "Task document", "Feature document", "Release document", "Product summary"],
       ["Proposal"],
     ]);
     expect(option("Video")).toMatchObject({ textContent: "Video (0)", disabled: true });
@@ -64,7 +64,7 @@ describe("Source type filter", () => {
     expect(Array.from(select("Category").options, item => item.value)).toEqual(["", ...groups]);
     expect(option("").disabled).toBe(false);
     const types = Array.from(select().querySelectorAll("optgroup option"));
-    expect(types).toHaveLength(15);
+    expect(types).toHaveLength(16);
     for (const type of types) expect(type).toMatchObject({ disabled: true, textContent: expect.stringMatching(/\(0\)$/) });
     await filter("Category", "Originals");
     expect(root.querySelector(".finders button")?.textContent).toBe("Clear");

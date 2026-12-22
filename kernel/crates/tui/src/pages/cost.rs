@@ -369,6 +369,18 @@ impl Cost {
             ],
             vec![muted("Spent  "), bold(spent_words(spent)), t(" in all.")],
         ];
+        let copies=cx.data.list("by_variation");
+        if copies.len()>1 {
+            lines.push(Vec::new());
+            lines.push(vec![bold("Estimated since your figure by Variation")]);
+            for copy in copies {
+                let name=if copy.b("main") {"main"} else {copy.text("letter").unwrap_or("Original")};
+                let deleted=if copy.b("deleted") {" (deleted)"} else {""};
+                let model=money(copy.i("estimated_cents"));
+                let hosting=money(copy.i("hosting_cents"));
+                lines.push(vec![t(format!("{name}{deleted} · model {model} · hosting {hosting}"))]);
+            }
+        }
         if cx.frame.b("stand_in") {
             lines.push(Vec::new());
             lines.push(vec![muted(STAND_IN_COST)]);
@@ -504,6 +516,7 @@ impl Page for Cost {
                     // Given for an ask, the figure names it: that settles the ask.
                     if let Some(ask) = ask_of(cx.place) {
                         body["ask"] = json!(ask);
+                        if let Some(line)=cx.place.line { body["line"]=json!(line); }
                     }
                     self.busy = true;
                     self.refused = None;

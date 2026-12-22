@@ -106,3 +106,21 @@ fn a_product_only_half_made_when_the_kernel_stopped_is_cleared_away_at_the_next_
     front.call(&provost_front::Caller::Owner, "make", json!({ "kind": "product", "name": "Ghost" }), Some("g1".into()), None).unwrap();
     drop(scratch);
 }
+
+#[test]
+fn reopening_a_copied_registry_only_opens_products_in_that_home() {
+    let world = world();
+    world.product("Almanac");
+    let World { front, clock, scratch, .. } = world;
+    let original = front.settings().home.clone();
+    drop(front);
+    let copied = scratch.path().join("copied");
+    std::fs::create_dir_all(copied.join("own")).unwrap();
+    std::fs::copy(original.join("own/own.db"), copied.join("own/own.db")).unwrap();
+    let copy = open(&copied, clock.clone(), |_| {});
+    assert!(copy.product_ids().is_empty());
+    assert!(copy.shut()[0].missing);
+    drop(copy);
+    let original = open(&original, clock, |_| {});
+    assert_eq!(original.product_ids(), ["almanac"]);
+}

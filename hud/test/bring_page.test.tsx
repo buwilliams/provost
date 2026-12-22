@@ -238,7 +238,7 @@ describe("what Provost made of it, for him to vet", () => {
   it("lists each document without folding large groups", () => {
     kernelOf({ "GET /api/spec/read": () => DOCS });
     const features = Array.from({ length: 9 }, (_, n) => ({ name: "features/FEA-" + (n + 1) + ".md", revision: 1, bytes: 100 }));
-    const found = [{ name: "way/how-it-works-today.md", revision: 1, bytes: 446 }, { name: "study.md", revision: 1, bytes: 300 }, { name: "outcomes/OUT-1.md", revision: 1, bytes: 90 }, ...features];
+    const found = [{ name: "way/how-it-works-today.md", revision: 1, bytes: 446 }, { name: "study.md", revision: 1, bytes: 300 }, { name: "outcomes/OUT-1/spec.md", revision: 1, bytes: 90 }, ...features];
     draw(bring({ found }));
     expect(text(".found h3")).toEqual(["1 Outcome", "9 Features"]);
     expect(text(".found a b")).toEqual(["How it works today", "The study", "OUT-1", ...features.map((_, n) => "FEA-" + (n + 1))]);

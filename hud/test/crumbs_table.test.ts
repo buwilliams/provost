@@ -89,7 +89,7 @@ describe("the breadcrumb's table", () => {
   it("the pages about one thing hang under that thing: by his path where he came by it, by its own address where he did not", () => {
     expect(shown(frame(DEEP), "/p/lantern/changed?thing=FEA-9")).toEqual(["Products /", "Lantern /p/lantern", "OUT-2 /p/lantern/o/OUT-2", "REL-2 /p/lantern/r/REL-2", "FEA-9 /p/lantern/f/FEA-9", "Change details /p/lantern/changed?thing=FEA-9"]);
     expect(read(frame(DEEP), "/p/lantern/history?thing=FEA-9")).toBe("Products › Lantern › OUT-2 › REL-2 › FEA-9 › Activity");
-    expect(read(frame(DEEP), "/p/lantern/variations?of=FEA-9")).toBe("Products › Lantern › OUT-2 › REL-2 › FEA-9 › Variations");
+    expect(read(frame(DEEP), "/p/lantern/variations?at=FEA-9")).toBe("Products › Lantern › OUT-2 › REL-2 › FEA-9 › Variations");
     // A thing higher on his path: only as far down as it.
     expect(read(frame(DEEP), "/p/lantern/history?thing=REL-2")).toBe("Products › Lantern › OUT-2 › REL-2 › Activity");
     // A pasted link, with no place kept: the thing is still a part, and goes to its page.

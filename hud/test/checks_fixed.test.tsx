@@ -61,8 +61,8 @@ describe("visible sections when moving between two things of one level", () => {
 
   it("another thing, or another line, is another drawing; a tab, an open change or a '#…' of the same place is not", () => {
     const key = (path: string, search = "") => placeKey(parse(path, search));
-    expect(key("/p/lantern/variations", "?of=FEA-8")).not.toBe(key("/p/lantern/variations", "?of=OUT-2"));
-    expect(key("/p/lantern/variations", "?of=FEA-8")).toBe(key("/p/lantern/variations", "?of=FEA-8&put=4"));
+    expect(key("/p/lantern/variations", "?at=FEA-8")).not.toBe(key("/p/lantern/variations", "?at=OUT-2"));
+    expect(key("/p/lantern/variations", "?at=FEA-8")).toBe(key("/p/lantern/variations", "?at=FEA-8&put=4"));
     expect(key("/p/lantern/f/FEA-8")).not.toBe(key("/p/lantern/f/FEA-12"));
     expect(key("/p/lantern")).not.toBe(key("/p/quill"));
     expect(key("/p/lantern")).not.toBe(key("/p/lantern", "?v=4"));
@@ -111,8 +111,8 @@ describe("visible sections when moving between two things of one level", () => {
 
 describe("documents stay editable", () => {
   it("preserves the draft on refresh without a section toggle", async () => {
-    kernelOf({ "GET /api/spec/read": () => ({ doc: { ...doc("vision.md"), revision: 1 }, text: "As it stood.\n" }) });
-    const draw = () => render(<DocSection page="made-up" name="vision" title="Vision" product="lantern" doc={{ ...doc("vision.md"), revision: 1 }} line={null} zone="UTC" edit again={nothing} />, root);
+    kernelOf({ "GET /api/spec/read": () => ({ doc: { ...doc("spec.md"), revision: 1 }, text: "As it stood.\n" }) });
+    const draw = () => render(<DocSection page="made-up" name="spec" title="Vision" product="lantern" doc={{ ...doc("spec.md"), revision: 1 }} line={null} zone="UTC" edit again={nothing} />, root);
     draw();
     await until("the text", () => root.querySelector(".doc.md") !== null);
     root.querySelector<HTMLButtonElement>("button.docedit")!.click();
@@ -324,7 +324,7 @@ describe("the names of the other documents", () => {
     const ref = (name: string) => ({ ...doc(name) });
     expect(docsFact([])).toBe("none");
     expect(docsFact([ref("way/working.md")])).toBe("The way of working");
-    expect(docsFact([ref("way/working.md"), ref("spec.md"), ref("study.md")])).toBe("The way of working, Your spec, The study");
+    expect(docsFact([ref("way/working.md"), ref("spec.md"), ref("study.md")])).toBe("The way of working, Specification, The study");
     expect(docsFact([ref("a.md"), ref("b.md"), ref("c.md"), ref("d.md")])).toBe("4");
   });
 });

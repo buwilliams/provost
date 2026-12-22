@@ -85,7 +85,7 @@ export function agentPackage(over: Partial<AgentPackage> = {}): AgentPackage {
     sent_ms: T0 - 4 * 60000,
     bytes: 2140,
     text: "# Your Task: TSK-8\n\nPut the reader's name on the link.",
-    made_of: { task: "TSK-8", docs: [{ name: "features/FEA-9.md", revision: 3, bytes: 1200, whole: true }, { name: "vision.md", revision: 2, bytes: 800, whole: false }], words: [], on_dev: false },
+    made_of: { task: "TSK-8", docs: [{ name: "features/FEA-9/spec.md", revision: 3, bytes: 1200, whole: true }, { name: "spec.md", revision: 2, bytes: 800, whole: false }], words: [], on_dev: false },
     ...over,
   };
 }

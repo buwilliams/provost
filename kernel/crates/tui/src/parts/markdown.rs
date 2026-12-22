@@ -283,7 +283,7 @@ mod tests {
 
     #[test]
     fn a_document_is_markdown_by_its_name() {
-        assert!(is_markdown("vision.md") && is_markdown("way/Working.MD") && is_markdown("notes.markdown"));
+        assert!(is_markdown("spec.md") && is_markdown("way/Working.MD") && is_markdown("notes.markdown"));
         assert!(!is_markdown("spec.txt") && !is_markdown("md"));
     }
 

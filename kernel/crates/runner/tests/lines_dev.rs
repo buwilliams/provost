@@ -42,7 +42,7 @@ fn get(port: u16, path: &str) -> Option<String> {
 }
 
 fn dev_of(world: &World, n: u32) -> Value {
-    let page = world.front.call(&provost_front::Caller::Owner, "place", json!({ "product": PEBBLE, "thing": "FEA-1" }), None, None).expect("the Feature's page reads");
+    let page = world.front.call(&provost_front::Caller::Owner, "place", json!({ "product": PEBBLE }), None, None).expect("the Product page reads");
     page["page"]["lines"].as_array().unwrap().iter().find(|line| line["n"] == n).unwrap_or_else(|| panic!("no row for line {n}"))["dev"].clone()
 }
 
@@ -82,8 +82,9 @@ fn his_press_serves_the_variation_on_a_port_of_this_machine_and_off_ends_it() {
     let commit = git(&first, &["rev-parse", "HEAD"]);
     world.go();
 
-    let made = world.owner("make", json!({ "kind": "variation", "product": PEBBLE, "of": "FEA-1", "words": "Skip the stone twice." })).unwrap();
+    let made = world.owner("make", json!({ "kind": "variation", "product": PEBBLE, "name": "Skip the stone twice." })).unwrap();
     assert_eq!(made["thing"]["n"], n);
+    world.owner("change", json!({ "product": PEBBLE, "variation": n, "state": "live" })).unwrap();
     world.settled();
     assert_eq!(get(port, "/version"), None, "nothing is served before he presses");
 

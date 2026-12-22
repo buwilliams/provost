@@ -22,7 +22,7 @@ import { glance, T0 } from "./frame_made_up";
 import { ask, feature, featurePlace, needsRead, outcome, productPlace, task } from "./pages_made_up";
 import { run } from "./runs_made_up";
 import { kernelOf, until } from "./speak_made_up";
-import { devPreview, feaB, featureCompare, productCompare } from "./variations_made_up";
+import { devPreview, feaB, copies, productCompare } from "./variations_made_up";
 
 let root: HTMLElement;
 beforeEach(() => {
@@ -99,15 +99,15 @@ describe("Workspace decisions", () => {
     const data = needsRead([question, parked]);
     data.assignments = [{ assignee: "user", key: question.id, action: question.question, state: "holding",
       links: [thing], href: question.href, scope: thing.id }];
-    data.vet.variations = [{ line: feaB(), thing: parked.thing!, href: "/p/lantern/variations?of=FEA-9", ready_ms: T0 }];
+    data.vet.variations = [{ line: feaB(), thing: parked.thing!, href: "/p/lantern/variations?at=FEA-9", ready_ms: T0 }];
     const view = (extra = "") => show(<NeedsTab data={data} route={parse("/p/lantern", "?v=1&tab=needs" + extra)} again={vi.fn()} />);
     view();
     expect(links("a.detailRow")).toEqual([question.href, "/p/lantern?v=1&tab=needs&review=earlier"]);
     expect(root.querySelector("button,details")).toBeNull();
     view("&review=earlier");
-    expect(links()).toEqual(["/p/lantern/variations?of=FEA-9&variation=5", parked.href]);
+    expect(links()).toEqual(["/p/lantern/variations?at=FEA-9&variation=5", parked.href]);
     view("&review=confirm");
-    expect(links()).toEqual(["/p/lantern/variations?of=FEA-9&variation=5"]);
+    expect(links()).toEqual(["/p/lantern/variations?at=FEA-9&variation=5"]);
     const detail = { ask: question, says: [], touches: [thing], raised: { by: "agent", at_ms: T0, run_href: "/p/lantern/run/RUN-7" } };
     show(<need.View data={{ ...data, detail }} route={parse(question.href, "")} again={vi.fn()} />);
     expect(links("a.detailRow")).toEqual([thing.href, detail.raised.run_href]);
@@ -241,39 +241,28 @@ describe("Workspace Variations and environments", () => {
   it("shows only the requested DEV preview and sends no deployment on navigation", async () => {
     const calls = kernelOf({ "POST /api/dev": () => devPreview(feaB()) });
     const path = "/p/lantern/variations";
-    const search = "?of=FEA-9&variation=5&put=5";
+    const search = "?at=FEA-9&variation=5&put=5";
     history.replaceState(null, "", path + search);
-    show(<variations.View route={parse(path, search)} data={featureCompare()} again={vi.fn()} />);
+    show(<variations.View route={parse(path, search)} data={copies()} again={vi.fn()} />);
     await until("DEV sizes", () => root.querySelectorAll(".vdp input").length === 2);
-    expect(root.querySelector(".choose,.delete,.takeoff,.newvar,input:checked")).toBeNull();
+    expect(root.querySelector(".choose,.delete,input:checked")).toBeNull();
     expect(calls.map(call => call.body)).toEqual([{ product: "lantern", variation: 5, preview: true }]);
     expect(root.querySelectorAll(".vdp .detailActions button")).toHaveLength(2);
     expect(root.querySelector("a.notnow")).toBeNull();
     act(() => button("Not now").click());
-    expect(location.pathname + location.search).toBe(path + "?of=FEA-9&variation=5");
+    expect(location.pathname + location.search).toBe(path + "?at=FEA-9&variation=5");
     expect(calls).toHaveLength(1);
   });
-  it("keeps line-specific decisions off the comparison list", () => {
-    const data = featureCompare();
-    const view = (search: string) => {
-      history.replaceState(null, "", "/p/lantern/variations" + search);
-      show(<variations.View route={parse("/p/lantern/variations", search)} data={data} again={vi.fn()} />);
-    };
-    const query = "?of=FEA-9&v=1";
-    view(query);
-    expect(links()).toEqual(data.compare.columns.map(row => "/p/lantern/variations" + query + "&variation=" + row.line.n));
-    expect(root.querySelector(".choose,.takeoff,.put,.delete,.detailItems details")).toBeNull();
-    view(query + "&variation=4");
-    expect(links("a.detailRow")).toContain("/p/lantern/t/TSK-8?v=4");
-    expect(root.querySelectorAll(".detailActions .choose")).toHaveLength(1);
-    expect(root.querySelector(".takeoff")).toBeTruthy();
-    view(query + "&variation=5");
-    expect(root.querySelector(".takeoff")).toBeNull();
-    expect(links("a.detailRow")).toContain("/p/lantern/variations" + query + "&variation=5&put=5");
-    data.frame.banner!.record.read_only = true;
-    view(query + "&variation=5");
-    expect(root.querySelector('button,a[href*="put="]')).toBeNull();
-    expect(fetch).not.toHaveBeenCalled();
+  it("keeps the actions for each copy in the Product tab", () => {
+    const data = productCompare();
+    const path = "/p/lantern/variations";
+    history.replaceState(null,"",path);
+    show(<variations.View route={parse(path,"")} data={data} again={vi.fn()} />);
+    expect(root.querySelectorAll(".wsVariation")).toHaveLength(2);
+    expect(root.querySelector('[data-line="1"]')?.textContent).not.toContain("Switch");
+    expect(root.querySelector('[data-line="2"]')?.textContent).toContain("Switch");
+    expect(root.querySelector('[data-line="2"]')?.textContent).toContain("Make main");
+    expect(root.querySelector('dialog')).toBeNull();
   });
 
   it("offers one destination per deployment bar, separate from machine facts and variation actions", () => {
@@ -282,7 +271,7 @@ describe("Workspace Variations and environments", () => {
     view();
     expect(links("a.detailRow")).toEqual(expect.arrayContaining(["main", "dev", "prod", "machines", "asks"]
       .map(key => "/p/lantern?v=1&tab=deploy&bar=" + key)));
-    expect(links("a.detailRow")).toContain("/p/lantern/variations?v=1&variation=2");
+    expect(links("a.detailRow")).toContain("/p/lantern/variations?v=2");
     expect(root.querySelector(".choose,.vdp,table")).toBeNull();
     view("&bar=machines");
     expect(root.textContent).toContain("preview-1");

@@ -142,7 +142,7 @@ fn history_is_one_menu_and_every_change_is_a_row_newest_first() {
         esc_is_one_level(walk);
 
         walk.open_item("8 document written").holds();
-        walk.sees("document written · a made-up agent · ").sees("features/FEA-9.md").sees("revision · nothing → 1");
+        walk.sees("document written · a made-up agent · ").sees("features/FEA-9/spec.md").sees("revision · nothing → 1");
         says(walk, "Cause  brought in");
         // What changed in a thing is a row with nothing of its own to open: its cells, a line each.
         walk.open_item("revision").holds().sees("Field: revision").sees("From: nothing").sees("To: 1");
@@ -171,7 +171,7 @@ fn the_page_opens_at_one_change_and_keeps_to_one_thing() {
         walk.sees(" 1 3 document written").sees(" 3 1 this Provost holds the record").sees_no("4 document written").sees_no("9 brought in");
         assert!(walk.ink_of("3 document written").1, "the change he opened it at is bold");
         assert!(!walk.ink_of("2 made").1);
-        walk.keys("1").sees("vision.md");
+        walk.keys("1").sees("spec.md");
         walk.keys("<<");
         walk.open_item("The newest changes");
         assert_eq!(walk.app.address(), HISTORY);

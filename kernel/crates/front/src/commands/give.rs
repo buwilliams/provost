@@ -10,7 +10,7 @@
 use super::needs::{ask_row, stale_with_row};
 use crate::acts::{self, ChangeMore};
 use crate::frame::Figure;
-use crate::list::{opt, req, CommandKind, CommandSpec, FieldType, Who, PRODUCT};
+use crate::list::{opt, req, CommandKind, CommandSpec, FieldType, Who, LINE, PRODUCT};
 use crate::path::{bad_shape, Call, Front};
 use crate::refusal::Refusal;
 use provost_model::measures::spent;
@@ -26,6 +26,7 @@ inventory::submit! {
         built: true,
         fields: &[
             PRODUCT,
+            LINE,
             req("what", FieldType::Text, "figure, date, budget or secret"),
             opt("as_of_ms", FieldType::Number, "the moment the figure is as of; with none, now"),
             opt("parts", FieldType::Json, "the parts of a figure: [{label, kind: model|hosting|other, cents}]"),

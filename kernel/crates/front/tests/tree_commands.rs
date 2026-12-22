@@ -49,8 +49,8 @@ fn each_built_command_writes_exactly_one_entry_naming_line_one() {
         (&agent, "deploy record", json!({ "commit": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567" })),
         (&agent, "ask raise", json!({ "holds": true, "kind": "dates", "question": "When is Summer due?", "thing": "REL-2" })),
         (&agent, "loop land", json!({ "loop": "LOOP-1", "commit": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567" })),
-        (&agent, "spec write", json!({ "name": "features/FEA-1.md", "text": "# A page for each day\n" })),
-        (&Caller::Owner, "spec write", json!({ "product": p, "name": "vision.md", "text": "# Almanac\n" })),
+        (&agent, "spec write", json!({ "name": "features/FEA-1/spec.md", "text": "# A page for each day\n" })),
+        (&Caller::Owner, "spec write", json!({ "product": p, "name": "spec.md", "text": "# Almanac\n" })),
         (&agent, "load", json!({ "items": [{ "act": "make", "kind": "feature", "id": "FEA-40", "name": "Sunrise" }, { "act": "feature_status", "feature": "FEA-40", "to": "building" }] })),
         (&Caller::Owner, "drop", json!({ "product": p, "thing": "REL-2" })),
     ];
@@ -125,7 +125,7 @@ fn a_script_tag_in_every_text_field_comes_back_as_the_same_text() {
     world.by(&agent, "check record", json!({ "kind": "speed", "name": TAG, "speed_kind": TAG, "complete": true, "by": TAG })).unwrap();
     world.by(&agent, "ask raise", json!({ "holds": false, "kind": TAG, "question": TAG, "default": TAG, "means": TAG })).unwrap();
     all(&world.owner("change", json!({ "product": p, "thing": p, "name": TAG, "text": TAG, "loop_label": TAG })).unwrap(), &["name", "text", "loop_label"]);
-    world.by(&agent, "spec write", json!({ "name": "features/FEA-1.md", "text": TAG })).unwrap();
+    world.by(&agent, "spec write", json!({ "name": "features/FEA-1/spec.md", "text": TAG })).unwrap();
     world.by(&agent, "load", json!({ "items": [{ "act": "make", "kind": "feature", "name": TAG, "text": TAG }], "cause": TAG })).unwrap();
 
     // And from the store, as a later read will give them.
@@ -143,11 +143,11 @@ fn a_script_tag_in_every_text_field_comes_back_as_the_same_text() {
     same(kind::TASK, "TSK-1", &["name", "text", "role", "result"]);
     same(kind::CHECK, "CHK-1", &["name", "speed_kind", "by"]);
     same(kind::ASK, "ASK-1", &["kind", "question", "default", "means"]);
-    let (_, text) = world.front.read(p, |store| Ok(store.record().read_spec(1, "features/FEA-1.md")?)).unwrap();
+    let (_, text) = world.front.read(p, |store| Ok(store.record().read_spec(1, "features/FEA-1/spec.md")?)).unwrap();
     assert_eq!(text, TAG);
     assert_eq!(world.front.own().product(p).unwrap().unwrap().name, TAG, "the list of Products shows the new name");
     // A document's name is not free text: a tag in it is refused.
-    let refused = world.by(&agent, "spec write", json!({ "name": "features/<script>.md", "text": "x" })).unwrap_err();
+    let refused = world.by(&agent, "spec write", json!({ "name": "features/<script>/spec.md", "text": "x" })).unwrap_err();
     assert_eq!(refused.code, Code::Invalid);
 }
 
@@ -317,7 +317,7 @@ fn a_document_is_written_whole_and_a_stale_write_is_refused() {
     let world = world();
     let (product, agent) = almanac(&world);
     let p = &product;
-    let name = "features/FEA-1.md";
+    let name = "features/FEA-1/spec.md";
     let first = world.by(&agent, "spec write", json!({ "name": name, "text": "# A page for each day\n" })).unwrap();
     assert_eq!(first["doc"], json!({ "name": name, "revision": 1, "bytes": 22, "changed_ms": T0 }));
     let entry = world.last(p);
@@ -326,7 +326,7 @@ fn a_document_is_written_whole_and_a_stale_write_is_refused() {
     // The file is on Provost's branch in the kernel's clone, and committed at once.
     let clone = world.front.home().repo(p);
     assert_eq!(std::fs::read_to_string(clone.join(".provost/specs/1").join(name)).unwrap(), "# A page for each day\n");
-    assert!(git(&clone, &["log", "--oneline", "-1"]).contains("features/FEA-1.md of line 1, revision 1"));
+    assert!(git(&clone, &["log", "--oneline", "-1"]).contains("features/FEA-1/spec.md of line 1, revision 1"));
     assert_eq!(git(&clone, &["status", "--porcelain"]), "");
 
     let before = world.count(p);
@@ -335,7 +335,7 @@ fn a_document_is_written_whole_and_a_stale_write_is_refused() {
         assert_eq!((stale.code, stale.code.status()), (Code::Stale, 409));
         assert_eq!(stale.detail.unwrap()["current"]["revision"], 1);
     }
-    let stale = world.by(&agent, "spec write", json!({ "name": "features/FEA-2.md", "text": "x", "revision": 1 })).unwrap_err();
+    let stale = world.by(&agent, "spec write", json!({ "name": "features/FEA-2/spec.md", "text": "x", "revision": 1 })).unwrap_err();
     assert_eq!((stale.code, stale.detail.unwrap()["current"].clone()), (Code::Stale, json!(null)));
     assert_eq!(world.count(p), before);
     assert_eq!(world.front.read(p, |store| Ok(store.record().read_spec(1, name)?)).unwrap().1, "# A page for each day\n");
@@ -345,11 +345,11 @@ fn a_document_is_written_whole_and_a_stale_write_is_refused() {
     assert_eq!(world.thing::<DocRef>(p, kind::DOC, name).unwrap().revision, 2);
 
     // The vision and the way of working are his: an agent names his words, he needs none.
-    for his in ["vision.md", "way/working.md"] {
+    for his in ["spec.md", "way/working.md"] {
         let refused = world.by(&agent, "spec write", json!({ "name": his, "text": "Ours now.\n", "cause": "He said: a year on one page." })).unwrap_err();
         assert_eq!(refused.code, Code::NotAllowed, "{his}");
     }
-    world.owner("spec write", json!({ "product": p, "name": "vision.md", "text": "# Almanac\n", "cause": "He said: a year on one page." })).unwrap();
+    world.owner("spec write", json!({ "product": p, "name": "spec.md", "text": "# Almanac\n", "cause": "He said: a year on one page." })).unwrap();
     assert_eq!(world.last(p).cause.as_deref(), Some("He said: a year on one page."));
     world.owner("spec write", json!({ "product": p, "name": "way/working.md", "text": "One loop at a time.\n" })).unwrap();
     assert_eq!(world.by(&agent, "spec write", json!({ "name": "../outside.md", "text": "x" })).unwrap_err().code, Code::Invalid);
@@ -421,7 +421,7 @@ fn a_product_is_restored_from_its_remote_alone_and_taken_over_by_his_word() {
     let p = &product;
     let agent = first.agent(p);
     first.owner("make", json!({ "product": p, "kind": "feature", "name": "A page for each day" })).unwrap();
-    first.by(&agent, "spec write", json!({ "name": "features/FEA-1.md", "text": "# A page for each day\n" })).unwrap();
+    first.by(&agent, "spec write", json!({ "name": "features/FEA-1/spec.md", "text": "# A page for each day\n" })).unwrap();
     assert!(matches!(first.front.push_due()[0].1, Ok(provost_front::store::PushOutcome::Pushed { change: 4, .. })));
 
     // A second Provost, in a home of its own, is given only the remote's address.
@@ -435,7 +435,7 @@ fn a_product_is_restored_from_its_remote_alone_and_taken_over_by_his_word() {
     // It is added, shown, and writes nothing.
     assert_eq!(second.front.product_ids(), ["almanac"]);
     assert_eq!(second.thing::<Feature>(p, kind::FEATURE, "FEA-1").unwrap().name, "A page for each day");
-    assert_eq!(second.front.read(p, |store| Ok(store.record().read_spec(1, "features/FEA-1.md")?)).unwrap().1, "# A page for each day\n");
+    assert_eq!(second.front.read(p, |store| Ok(store.record().read_spec(1, "features/FEA-1/spec.md")?)).unwrap().1, "# A page for each day\n");
     let state = second.front.read(p, |store| Ok(store.record_state())).unwrap();
     assert_eq!((state.state, state.read_only), ("not_holder", true));
     let refused = second.owner("make", json!({ "product": p, "kind": "feature", "name": "Not from here" })).unwrap_err();
@@ -561,4 +561,20 @@ fn a_load_marks_no_feature_done_with_a_task_open_unless_it_records_what_already_
     // History, with the day it happened: taken as the Product's files state it.
     world.by(&agent, "load", json!({ "items": [{ "act": "feature_status", "feature": "FEA-1", "to": "done", "happened_ms": T0 - 86_400_000 }] })).expect("what already happened is recorded");
     assert_eq!(world.thing::<Feature>(p, kind::FEATURE, "FEA-1").unwrap().status, FeatureStatus::Done);
+}
+
+#[test]
+fn two_editors_starting_a_missing_specification_cannot_overwrite_each_other() {
+    let world = world();
+    let (product, _) = almanac(&world);
+    let name = "features/FEA-1/spec.md";
+    let page = || world.owner("place", json!({ "product": product, "thing": "FEA-1" })).unwrap()["page"]["doc"].clone();
+    assert!(page().is_null());
+    let create = |text: &str| world.owner("spec write", json!({ "product": product, "name": name, "text": text }));
+    create("First editor").unwrap();
+    let n = world.count(&product);
+    assert_eq!(create("Second editor").unwrap_err().code, Code::Stale);
+    assert_eq!(world.count(&product), n);
+    assert_eq!(page()["revision"], 1);
+    assert_eq!(world.owner("spec read", json!({ "product": product, "name": name })).unwrap()["text"], "First editor");
 }

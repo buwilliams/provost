@@ -70,13 +70,13 @@ fn opening_a_session_reads_the_selected_work_and_steering_without_creating_a_tur
     assert!(!all.contains("Something about another Feature.") && !all.contains("Feedback from outside."));
     assert!(all.contains("Wait for the owner's request") && all.ends_with(TURN_POINTER));
     assert!(!all.contains("provost run start") && !all.contains("provost reply"));
-    assert!(package.made_of.docs.iter().any(|doc| doc.name == "features/FEA-9.md" && doc.whole));
+    assert!(package.made_of.docs.iter().any(|doc| doc.name == "features/FEA-9/spec.md" && doc.whole));
     assert_eq!(package.made_of.words, ["STD-1", "SAY-1"]);
     assert_eq!(package.made_of.bytes as usize, package.text.len());
     assert!(!package.adds);
     let product = world.front.interactive_package(LANTERN, 1, None).unwrap();
     assert!(product.text.contains("Something about another Feature.") && !product.text.contains("Feedback from outside."));
-    assert!(product.made_of.docs.iter().any(|doc| doc.name == "vision.md" && doc.whole));
+    assert!(product.made_of.docs.iter().any(|doc| doc.name == "spec.md" && doc.whole));
     assert!(world.front.interactive_package(LANTERN, 1, Some("FEA-999")).is_err());
     assert_eq!(world.count(LANTERN), before);
 }
@@ -193,7 +193,7 @@ fn the_conversation_package_holds_his_message_the_level_the_earlier_words_and_wh
     // Where the thing stands, and its document whole.
     let where_it_stands = part(all, "### Where the thing stands");
     assert!(where_it_stands.contains("- The Feature FEA-9 Follow a shared shelf: now ") && where_it_stands.contains("- Its Task TSK-"), "{where_it_stands}");
-    assert!(package.made_of.docs.iter().any(|doc| doc.name == "features/FEA-9.md" && doc.whole), "{:?}", package.made_of.docs);
+    assert!(package.made_of.docs.iter().any(|doc| doc.name == "features/FEA-9/spec.md" && doc.whole), "{:?}", package.made_of.docs);
     assert!(all.contains("### Where the work stands"));
 
     // At a Task, the agent package names the Feature it is under: one Task there, nothing wider.
@@ -213,9 +213,9 @@ fn a_turns_package_is_not_cut_to_a_size_and_only_what_is_beyond_reason_is_held_b
     let world = world();
     let (agent, _) = lantern(&world);
     // A long document, many long earlier messages and a long message of his: all within reason.
-    let doc = world.front.call(&Caller::Owner, "spec read", json!({ "product": LANTERN, "name": "features/FEA-9.md" }), None, None).unwrap();
+    let doc = world.front.call(&Caller::Owner, "spec read", json!({ "product": LANTERN, "name": "features/FEA-9/spec.md" }), None, None).unwrap();
     let long_doc = format!("# Follow a shared shelf\n\n{}the document's end\n", "A made-up line of the spec.\n".repeat(2_000));
-    world.by(&agent, "spec write", json!({ "name": "features/FEA-9.md", "text": long_doc, "revision": doc["doc"]["revision"] })).unwrap();
+    world.by(&agent, "spec write", json!({ "name": "features/FEA-9/spec.md", "text": long_doc, "revision": doc["doc"]["revision"] })).unwrap();
     let second = doc["doc"]["revision"].as_u64().unwrap() + 1;
     for n in 0..14 {
         world.owner("say", json!({ "product": LANTERN, "text": format!("Earlier message {n}. {}", "More of it. ".repeat(80)), "about": "FEA-9" })).unwrap();
@@ -227,7 +227,7 @@ fn a_turns_package_is_not_cut_to_a_size_and_only_what_is_beyond_reason_is_held_b
     assert_eq!(package.made_of.bytes as usize, package.text.len());
     assert!(package.text.len() > 100_000, "{} bytes: nothing was cut to fit a size", package.text.len());
     assert!(package.text.contains(&format!("{WORDS_BEGIN}\n{CORRECTION}\n")) && package.text.contains("the very end") && !package.text.contains("only its beginning is above"));
-    assert!(package.text.contains("the document's end") && package.made_of.docs.iter().any(|doc| doc.name == "features/FEA-9.md" && doc.whole));
+    assert!(package.text.contains("the document's end") && package.made_of.docs.iter().any(|doc| doc.name == "features/FEA-9/spec.md" && doc.whole));
     // Of the fourteen earlier messages the last three are there, each on one line and cut, with the read that gives all of them.
     let before = part(&package.text, "### What was said about this thing before");
     assert!(before.starts_with(" (the last 3; `provost conversation --thing FEA-9` gives all of it, whole)") && before.matches("\n- SAY-").count() == 3 && before.len() < 1_600, "{before}");
@@ -238,7 +238,7 @@ fn a_turns_package_is_not_cut_to_a_size_and_only_what_is_beyond_reason_is_held_b
     // Beyond reason: the document is named with its size and read in parts; his message is cut, and said to be.
     let huge_doc = format!("# Follow a shared shelf\n\n{}the document's end\n", "A made-up line of the spec.\n".repeat(4_000));
     assert!(huge_doc.len() > WHOLE_MAX);
-    world.by(&agent, "spec write", json!({ "name": "features/FEA-9.md", "text": huge_doc, "revision": second })).unwrap();
+    world.by(&agent, "spec write", json!({ "name": "features/FEA-9/spec.md", "text": huge_doc, "revision": second })).unwrap();
     let huge = format!("{CORRECTION}\n{}the very end", "A pasted line of feedback, made up.\n".repeat(3_000));
     assert!(huge.len() > WHOLE_MAX);
     let said = world.owner("say", json!({ "product": LANTERN, "text": huge, "about": "FEA-9" })).unwrap();
@@ -246,8 +246,8 @@ fn a_turns_package_is_not_cut_to_a_size_and_only_what_is_beyond_reason_is_held_b
     let package = world.front.package_for(LANTERN, &turn.id, false).unwrap();
     assert!(package.text.contains(&format!("{WORDS_BEGIN}\n{CORRECTION}\n")) && !package.text.contains("the very end"));
     assert!(package.text.contains(&format!("(His message is {} bytes; only its beginning is above. `provost conversation` gives it whole.)", huge.len())));
-    assert!(package.text.contains(&format!("#### features/FEA-9.md (revision {}, {} bytes): named, not put in\n\nIt is too large to hand over whole. Save it with `provost spec read --name features/FEA-9.md > <a file>` and read the parts you need from the file.", second + 1, huge_doc.len())), "{}", &package.text[..package.text.len().min(4_000)]);
-    assert!(!package.text.contains("the document's end") && package.made_of.docs.iter().any(|doc| doc.name == "features/FEA-9.md" && !doc.whole));
+    assert!(package.text.contains(&format!("#### features/FEA-9/spec.md (revision {}, {} bytes): named, not put in\n\nIt is too large to hand over whole. Save it with `provost spec read --name features/FEA-9/spec.md > <a file>` and read the parts you need from the file.", second + 1, huge_doc.len())), "{}", &package.text[..package.text.len().min(4_000)]);
+    assert!(!package.text.contains("the document's end") && package.made_of.docs.iter().any(|doc| doc.name == "features/FEA-9/spec.md" && !doc.whole));
 }
 
 #[test]
@@ -315,16 +315,59 @@ fn a_task_made_from_his_words_carries_every_line_of_them_to_the_agent_that_takes
     assert!(package.contains(&format!("- {other} Count the shared shelves too.\n  His words that made it (")) && package.contains("It is done when what his words below ask is met and no Task on it is open."), "{package}");
     // An agent writes the Feature's document as it builds: every later pass still has his words, above a document headed as the agent's.
     let agent = world.agent(LANTERN);
-    world.by(&agent, "spec write", json!({ "name": format!("features/{feature}.md"), "text": "# Count what is on a shelf\n\nThe count is shown in bold, with no options.\n" })).unwrap();
+    world.by(&agent, "spec write", json!({ "name": format!("features/{feature}/spec.md"), "text": "# Count what is on a shelf\n\nThe count is shown in bold, with no options.\n" })).unwrap();
     let later = world.front.feature_package(LANTERN, 1, &feature, &pass(&feature), None).unwrap();
     let words_at = later.find("Every shelf, at a glance.").expect("his words are still there");
-    let doc_at = later.find(&format!("#### features/{feature}.md (revision 1, ")).expect("the document is there");
+    let doc_at = later.find(&format!("#### features/{feature}/spec.md (revision 1, ")).expect("the document is there");
     assert!(words_at < doc_at && later.contains("bytes): this Feature's document, written by an agent: its account, not his words\n\nHis words above are what it must meet:") && later.contains("where the two differ, his words stand."), "{later}");
     assert!(later.contains("It is done when what his words below ask is met") && later.contains("The count is shown in bold, with no options."), "{later}");
     // A document he wrote himself is the Feature's own, and is not headed as an agent's.
-    world.owner("spec write", json!({ "product": LANTERN, "name": format!("features/{feature}.md"), "revision": 1, "text": "# Count what is on a shelf\n\nPlain figures.\n" })).unwrap();
+    world.owner("spec write", json!({ "product": LANTERN, "name": format!("features/{feature}/spec.md"), "revision": 1, "text": "# Count what is on a shelf\n\nPlain figures.\n" })).unwrap();
     let his = world.front.feature_package(LANTERN, 1, &feature, &pass(&feature), None).unwrap();
-    assert!(his.contains(&format!("#### features/{feature}.md (revision 2, ")) && his.contains("bytes): this Feature's document, written by him\n") && !his.contains("written by an agent") && his.contains("Every shelf, at a glance."), "{his}");
+    assert!(his.contains(&format!("#### features/{feature}/spec.md (revision 2, ")) && his.contains("bytes): this Feature's document, written by him\n") && !his.contains("written by an agent") && his.contains("Every shelf, at a glance."), "{his}");
     // A Task made with a name and a text has no such part.
     assert!(!part(&world.front.feature_package(LANTERN, 1, "FEA-10", &pass("FEA-10"), None).unwrap(), "### Its open Tasks").contains("His words that made it"));
+}
+
+#[test]
+fn a_shared_tasks_specification_follows_its_variation_and_run_evidence_stays_fixed() {
+    let world = world();
+    lantern(&world);
+    let task = world.owner("make", json!({
+        "product": LANTERN, "kind": "task", "name": "Shared labels", "text": "Keep both labels.",
+        "features": ["FEA-8", "FEA-9"]
+    })).unwrap();
+    let id = id_of(&task);
+    let name = format!("tasks/{id}/spec.md");
+    let page = world.owner("place", json!({ "product": LANTERN, "thing": id })).unwrap();
+    assert_eq!(page["page"]["doc"]["name"], name);
+    assert_eq!(page["page"]["doc"]["revision"], 1);
+    let copy = world.owner("make", json!({ "product": LANTERN, "kind": "variation", "name": "Shorter" })).unwrap();
+    let n = copy["thing"]["n"].as_u64().unwrap() as u32;
+    let replace = |line| world.owner("spec write", json!({
+        "product": LANTERN, "line": line, "name": name, "revision": 1, "text": "Use the shorter label."
+    }));
+    replace(n).unwrap();
+    assert_eq!(replace(n).unwrap_err().code, provost_front::Code::Stale);
+    let changed = world.front.interactive_package(LANTERN, n, Some(&id)).unwrap();
+    assert!(changed.text.contains("Use the shorter label."));
+    assert!(!changed.text.contains("Keep both labels."));
+    let docs = &changed.made_of.docs;
+    assert!(docs.iter().any(|doc| doc.name == name && doc.whole && doc.revision == 2));
+    for feature in ["features/FEA-8/spec.md", "features/FEA-9/spec.md"] {
+        assert!(docs.iter().any(|doc| doc.name == feature && doc.whole));
+    }
+    for parent in ["spec.md", "outcomes/OUT-2/spec.md", "releases/REL-2/spec.md"] {
+        assert_eq!(docs.iter().filter(|doc| doc.name == parent && !doc.whole).count(), 1);
+    }
+    let original = world.front.interactive_package(LANTERN, 1, Some(&id)).unwrap();
+    assert!(original.text.contains("Keep both labels."));
+    assert!(original.made_of.docs.iter().any(|doc| doc.name == name && doc.revision == 1));
+    let run = world.front.session_prompt(LANTERN, 1, Some(&id), None, CORRECTION, None).unwrap();
+    world.front.run_started(LANTERN, &run.id, provost_front::model::PaidBy::SignIn, &original).unwrap();
+    let saved = || world.owner("run", json!({ "product": LANTERN, "run": run.id })).unwrap()["package"].clone();
+    let before = saved();
+    assert!(before.to_string().contains(&name));
+    replace(1).unwrap();
+    assert_eq!(saved(), before);
 }

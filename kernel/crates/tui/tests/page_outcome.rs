@@ -19,7 +19,7 @@ fn an_outcome_is_one_menu_under_where_he_is_and_says_whether_it_is_achieved() {
         // Each item keeps its number, whether or not it has anything.
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
         let said: Vec<&str> = lines[first..first + 8].iter().map(|line| line.split(" · ").next().unwrap()).collect();
-        assert_eq!(said, [" 1 Needs you here (0)", " 2 Changed here (0)", " 3 Features (6)", " 4 Its document", " 5 Variations (0)", " 6 History", " 7 Provost Agent", " 8 Runs"]);
+        assert_eq!(said, [" 1 Needs you here (0)", " 2 Changed here (0)", " 3 Features (6)", " 4 Its document", " 5 Product Variations", " 6 History", " 7 Provost Agent", " 8 Runs"]);
         walk.sees(" 3 Features (6) · 4 done").sees(" 4 Its document · revision 1").sees(" 9 Intent and evidence · no check yet");
         assert_eq!(walk.keys_line(), "1-9 open · Tab type · 0 or Esc back · q leave");
         walk.keys("9").holds().sees("What you wanted").sees("A reader passes a list to someone else").sees("Achievement requires").sees_no("0 passed");
@@ -121,38 +121,11 @@ fn a_new_feature_the_kernel_refuses_is_said_with_its_mark_and_his_words_kept() {
 }
 
 #[test]
-fn a_variation_of_the_outcome_is_started_and_the_main_line_is_put_back_in_view() {
+fn outcome_variations_open_the_product_copies() {
     let world = support::lantern();
     let mut walk = world.phone();
-    walk.go("/p/lantern/o/OUT-3");
-    walk.keys("5").holds();
-    assert_eq!(walk.line_one().rsplit(" > ").next(), Some("Variations"));
-    walk.sees("Variations of OUT-3: none yet.").sees(" 1 Main line · in view").sees("a New");
-    walk.keys("a").holds();
-    assert_eq!(walk.app.mode_name(), "field");
-    walk.sees("A new variation of OUT-3").sees("Say what to try differently, in your words.");
-    // An empty box is refused here, before any call.
-    walk.key(KeyCode::Enter);
-    walk.sees("× Say first what to try differently: the");
-    walk.keys("1");
-    walk.type_text("Keep pages for a week only");
-    walk.key(KeyCode::Enter);
-    // Started, he is taken to the Outcome as that variation has it.
-    assert_eq!(walk.app.address(), "/p/lantern/o/OUT-3?v=2");
-    walk.holds().sees("OUT-3 Offline · variation A").sees(" 5 Variations (1) · variation A in view");
-    assert_eq!(world.read("/api/place?product=lantern&thing=OUT-3&line=2")["page"]["lines"][1]["letter"], "A");
-    walk.keys("5").holds();
-    walk.sees(" 1 Main line").sees(" 2 A Keep pages for a week only · in view");
-    // The line's own screen says what it tries and where its DEV stands; its acts keep their numbers.
-    walk.keys("2").holds();
-    walk.sees("Variation A of OUT-3 tries: “Keep pages").sees("Not on DEV.");
-    for item in [" 1 Put it in view · it is in view", " 2 Put it on DEV… · what it costs first", " 3 See it on DEV · not on DEV", " 4 Choose this one", " 5 Undo · nothing to undo", " 6 Its Task · when it is chosen"] {
-        walk.sees(item);
-    }
-    // Row 1 puts the main line back in view.
-    walk.keys("<11");
-    assert_eq!(walk.app.address(), "/p/lantern/o/OUT-3");
-    walk.sees(" 5 Variations (1)").sees_no("variation A in view");
+    walk.go("/p/lantern/o/OUT-2").keys("5").sees("Create Variation").sees("Working in main");
+    assert_eq!(walk.app.address(),"/p/lantern/variations");
 }
 
 #[test]
@@ -162,22 +135,22 @@ fn an_outcome_s_document_is_read_and_edited() {
     walk.go("/p/lantern/o/OUT-2");
     walk.keys("4").holds();
     assert_eq!(walk.line_one().rsplit(" > ").next(), Some("Its document"));
-    walk.sees("outcomes/OUT-2.md · revision 1 · changed").sees("A reader passes a list to someone else").sees(" 1 Edit");
+    walk.sees("outcomes/OUT-2/spec.md · revision 1 · changed").sees("A reader passes a list to someone else").sees(" 1 Edit");
     walk.keys("1").holds();
     assert_eq!(walk.line_one().rsplit(" > ").next(), Some("Edit"));
-    walk.sees("Written at once, as yours,").sees(" 1 Its text · # Sharing").sees(" 2 Save");
+    walk.sees("Written at once").sees(" 1 Its text · # Sharing").sees(" 2 Save");
     walk.keys("1");
     assert_eq!(walk.app.mode_name(), "field");
-    walk.sees("Its text · Text of outcomes/OUT-2.md");
+    walk.sees("Its text · Text of outcomes/OUT-2/spec.md");
     walk.type_text("And it opens with no account. ");
     walk.key(KeyCode::Enter);
     assert_eq!(walk.app.mode_name(), "menu");
-    assert_eq!(world.read("/api/spec/read?product=lantern&name=outcomes/OUT-2.md")["doc"]["revision"], 1, "nothing is written until Save");
+    assert_eq!(world.read("/api/spec/read?product=lantern&name=outcomes/OUT-2/spec.md")["doc"]["revision"], 1, "nothing is written until Save");
     walk.keys("2");
     // Saved, the form is no more: he is back on the text, which is his.
     assert_eq!(walk.line_one().rsplit(" > ").next(), Some("Its document"));
-    walk.sees("outcomes/OUT-2.md · revision 2").sees("And it opens with no account.");
-    assert_eq!(world.read("/api/spec/read?product=lantern&name=outcomes/OUT-2.md")["doc"]["revision"], 2);
+    walk.sees("outcomes/OUT-2/spec.md · revision 2").sees("And it opens with no account.");
+    assert_eq!(world.read("/api/spec/read?product=lantern&name=outcomes/OUT-2/spec.md")["doc"]["revision"], 2);
     walk.keys("<");
     assert_eq!(walk.line_one().rsplit(" > ").next(), Some("OUT-2"));
 }

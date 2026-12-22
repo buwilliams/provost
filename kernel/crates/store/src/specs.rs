@@ -1,6 +1,6 @@
 //! The plain documents: `.provost/specs/<line>/`, laid out the same way in
-//! every Product: `vision.md`, `way/...`, `outcomes/OUT-n.md`,
-//! `releases/REL-n.md`, `features/FEA-n.md`.
+//! every Product: `spec.md`, `way/...`, `outcomes/OUT-n/spec.md`,
+//! `releases/REL-n/spec.md`, `features/FEA-n/spec.md`, `tasks/TSK-n/spec.md`.
 //!
 //! This file knows the folder only. A document's revision is a fact, so the
 //! check of a stale write, and the entry that follows the file, are the
@@ -27,10 +27,15 @@ pub fn hash(text: &str) -> String {
     hex::encode(Sha256::digest(text.as_bytes()))
 }
 
-fn numbered(file: &str, prefix: &str) -> bool {
-    file.strip_prefix(prefix)
-        .and_then(|rest| rest.strip_suffix(".md"))
-        .is_some_and(|number| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()))
+/// The numbered record a specification belongs to. Task IDs from before
+/// findings were folded into Tasks retain their original identity.
+pub fn record_id(name: &str) -> Option<&str> {
+    let (folder, id) = name.strip_suffix("/spec.md")?.split_once('/')?;
+    let (prefix, number) = id.split_once('-')?;
+    (matches!((folder, prefix),
+        ("outcomes", "OUT") | ("releases", "REL") | ("features", "FEA") | ("tasks", "TSK" | "FND")
+    ) && !number.starts_with('0') && number.parse::<u64>().is_ok() && number.bytes().all(|c| c.is_ascii_digit()))
+        .then_some(id)
 }
 
 /// Whether `name` is a document's name: a path under its line's folder, in
@@ -56,26 +61,42 @@ pub fn check_name(name: &str) -> Result<(), StoreError> {
         }
     }
     let in_layout = match parts.as_slice() {
-        ["vision.md"] => true,
-        // A new Product's first document (his words or his spec), and what a study of a Product brought in found.
-        // The one list of what the agents judged while bringing a Product in or starting one.
         ["spec.md"] | ["study.md"] | ["judged.md"] => true,
         ["way", _, ..] => true,
-        ["outcomes", file] => numbered(file, "OUT-"),
-        ["releases", file] => numbered(file, "REL-"),
-        ["features", file] => numbered(file, "FEA-"),
+        [_, _, "spec.md"] => record_id(name).is_some(),
         // A file he gave with words of his, kept whole under those words' id.
         ["given", say, _] => say.strip_prefix("SAY-").is_some_and(|n| !n.is_empty() && n.bytes().all(|byte| byte.is_ascii_digit())),
         _ => false,
     };
     if !in_layout {
-        return bad("it is not vision.md, spec.md, study.md, judged.md, under way/, or outcomes/OUT-n.md, releases/REL-n.md, features/FEA-n.md");
+        return bad("use spec.md, outcomes/OUT-n/spec.md, releases/REL-n/spec.md, features/FEA-n/spec.md, tasks/TSK-n/spec.md, study.md, judged.md or a file under way/");
     }
     Ok(())
 }
 
+/// Names from recorded history alone may describe an earlier layout.
+pub fn check_historical_name(name: &str) -> Result<(), StoreError> {
+    if crate::spec_migration::destination(name).is_some() { return Ok(()); }
+    check_name(name)
+}
+
+/// A vetting decision stays on the original change when its file moves.
+pub fn same_document(historical: &str, current: &str) -> bool {
+    historical == current || crate::spec_migration::destination(historical).as_deref() == Some(current)
+}
+
+/// A historical change keeps the old filename but still belongs to the
+/// same numbered record after a move.
+pub fn historical_record_id(name: &str) -> Option<String> {
+    let moved = crate::spec_migration::destination(name);
+    record_id(moved.as_deref().unwrap_or(name)).map(str::to_owned)
+}
+
 impl Specs {
     pub fn open(dir: &Path) -> Result<Specs, StoreError> {
+        if dir.is_symlink() {
+            return Err(StoreError::Invalid(format!("the specification folder is a symbolic link: {}", dir.display())));
+        }
         fs::create_dir_all(dir).map_err(io(format!("making {}", dir.display())))?;
         Ok(Specs { dir: dir.to_owned() })
     }
@@ -109,7 +130,17 @@ impl Specs {
 
     /// A document's text; `None` where there is no such file.
     pub fn read(&self, line: u32, name: &str) -> Result<Option<String>, StoreError> {
-        match fs::read_to_string(self.path(line, name)?) {
+        check_name(name)?;
+        self.read_file(line, name)
+    }
+
+    pub(crate) fn read_recorded(&self, line: u32, name: &str) -> Result<Option<String>, StoreError> {
+        check_historical_name(name)?;
+        self.read_file(line, name)
+    }
+
+    fn read_file(&self, line: u32, name: &str) -> Result<Option<String>, StoreError> {
+        match fs::read_to_string(self.line_dir(line).join(name)) {
             Ok(text) => Ok(Some(text)),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(io(format!("reading {name}"))(error)),
@@ -118,7 +149,17 @@ impl Specs {
 
     /// Removes a document's file. False where there was none.
     pub fn remove(&self, line: u32, name: &str) -> Result<bool, StoreError> {
-        let path = self.path(line, name)?;
+        check_name(name)?;
+        self.remove_file(line, name)
+    }
+
+    pub(crate) fn remove_recorded(&self, line: u32, name: &str) -> Result<bool, StoreError> {
+        check_historical_name(name)?;
+        self.remove_file(line, name)
+    }
+
+    fn remove_file(&self, line: u32, name: &str) -> Result<bool, StoreError> {
+        let path = self.line_dir(line).join(name);
         match fs::remove_file(&path) {
             Ok(()) => {
                 sync_dir(path.parent().expect("a document is in its line's folder"))?;
@@ -192,7 +233,11 @@ fn walk(
             continue;
         };
         let name = if under.is_empty() { file.clone() } else { format!("{under}/{file}") };
-        if path.is_dir() {
+        let ty = item.file_type().map_err(io(format!("checking {}", path.display())))?;
+        if ty.is_symlink() {
+            return Err(StoreError::Invalid(format!("a specification cannot be a symbolic link: {}", path.display())));
+        }
+        if ty.is_dir() {
             walk(&path, &name, document, half_written)?;
         } else if file.starts_with('.') && file.ends_with(".new") {
             half_written(&path);

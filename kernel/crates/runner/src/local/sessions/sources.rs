@@ -74,6 +74,7 @@ impl Runner {
             product: product.map(str::to_owned),
             thing: None,
             view_run: None,
+            view: None,
             line: None,
             runs: vec![],
             tool: row.tool.name.into(),

@@ -14,18 +14,18 @@ use runs_support::*;
 use serde_json::json;
 use support::*;
 
-/// The line's session at work on both Features (RUN-1), a landing's run started (RUN-2), and a turn on words
-/// of his that waits (RUN-3). Answers an agent's token and the landing's Task.
+/// The line's session at work on both Features (RUN-1), a DEV job's run started (RUN-2), and a turn on words
+/// of his that waits (RUN-3). Answers an agent's token and the DEV job's Task.
 fn pebble_at_work(world: &World) -> (Caller, String) {
     let agent = pebble(world);
-    let land = landing(world, PEBBLE, "FEA-2");
+    let deploy = dev_job(world, PEBBLE, "FEA-2");
     let (_, its_own) = turn_at_work(world, PEBBLE, "his_word");
     take_feature(world, &its_own, "FEA-1");
     take_feature(world, &its_own, "FEA-2");
-    job(world, &agent, &land);
+    job(world, &agent, &deploy);
     start(world, PEBBLE, "RUN-2");
     turn_on_words(world, PEBBLE, "Skip it twice.");
-    (agent, land)
+    (agent, deploy)
 }
 
 fn how(world: &World, run: &str) -> Option<RunHow> {
@@ -35,7 +35,7 @@ fn how(world: &World, run: &str) -> Option<RunHow> {
 #[test]
 fn he_halts_one_run_then_everything_under_a_thing() {
     let (world, stub) = world_with_stub();
-    let (_, land) = pebble_at_work(&world);
+    let (_, deploy) = pebble_at_work(&world);
     let secret = world.front.run_token(PEBBLE, "RUN-2").unwrap();
     stub.take();
 
@@ -45,7 +45,7 @@ fn he_halts_one_run_then_everything_under_a_thing() {
     let ended = stored_run(&world, PEBBLE, "RUN-2");
     let end = ended.end.unwrap();
     assert_eq!((ended.state, end.how, end.note.as_deref(), ended.ended_ms), (RunState::Stopped, RunHow::Halted, Some("stopped by you"), Some(T0)));
-    let task = world.json(PEBBLE, "task", &land);
+    let task = world.json(PEBBLE, "task", &deploy);
     assert_eq!((&task["state"], &task["result"]), (&json!("parked"), &json!("stopped by you")));
     assert_eq!(stub.take(), ["changed pebble 1 halt", "end pebble RUN-2 Halted", "wake pebble 1 run_ended"]);
     assert_eq!(world.front.caller(None, Some(&secret)).unwrap_err().code, Code::NotSignedIn);
@@ -55,7 +55,7 @@ fn he_halts_one_run_then_everything_under_a_thing() {
     assert_eq!(world.owner("halt", json!({ "product": PEBBLE, "run": "RUN-2" })).unwrap()["halted"], json!([]));
 
     // Everything under a thing ("everything under the place he is at"). A Task, where no run works it: nothing.
-    for under in ["TSK-3", land.as_str()] {
+    for under in ["TSK-3", deploy.as_str()] {
         assert_eq!(world.owner("halt", json!({ "product": PEBBLE, "under": under })).unwrap()["halted"], json!([]), "{under}");
     }
     assert_eq!((how(&world, "RUN-1"), how(&world, "RUN-3")), (None, None));
@@ -71,6 +71,9 @@ fn he_halts_one_run_then_everything_under_a_thing() {
     let (next, its_own) = turn_at_work(&world, PEBBLE, "run_ended");
     let package = world.front.package_for(PEBBLE, &next, false).unwrap().text;
     assert!(package.contains("- Parked by his halt, and his to set building again: FEA-1 ") && !package.contains("- Feature: FEA-1 ") && package.contains("FEA-1 Skip a stone is parked: he halted the work on it, and it is his to set building again"), "{package}");
+    world.by(&its_own, "ask raise", json!({
+        "thing": "FEA-2", "holds": true, "kind": "choice", "question": "Continue with the next pass?"
+    })).unwrap();
     let held = world.by(&its_own, "run start", json!({ "feature": "FEA-2" })).unwrap_err();
     assert!(held.message.contains("decision is holding FEA-2"), "{held}");
     world.owner("decide", json!({ "product": PEBBLE, "ask": "ASK-1", "answer": "Continue." })).unwrap();
@@ -160,10 +163,10 @@ fn everything_halted_holds_every_product() {
 fn his_pause_starts_no_waiting_run_stops_the_one_at_work_and_ends_none() {
     let (world, stub) = world_with_stub();
     let agent = pebble(&world);
-    let land = landing(&world, PEBBLE, "FEA-2");
+    let deploy = dev_job(&world, PEBBLE, "FEA-2");
     let (at_work, its_own) = turn_at_work(&world, PEBBLE, "ready_work");
     take_feature(&world, &its_own, "FEA-1");
-    let run = job(&world, &agent, &land);
+    let run = job(&world, &agent, &deploy);
     stub.take();
     let paused = world.owner("pause", json!({ "product": PEBBLE })).unwrap();
     // The runner is told to stop what is at work, and the answer names it: no end is written for it.
@@ -204,7 +207,8 @@ fn his_pause_starts_no_waiting_run_stops_the_one_at_work_and_ends_none() {
 fn a_deadline_on_a_variation_is_visible_in_the_products_and_global_run_lists() {
     let (world, _) = world_with_stub();
     pebble(&world);
-    world.owner("make", json!({ "product": PEBBLE, "kind": "variation", "of": "FEA-1", "words": "Try another approach" })).unwrap();
+    world.owner("make", json!({ "product": PEBBLE, "kind": "variation", "name": "Alternative", "words": "Try another approach" })).unwrap();
+    world.owner("change", json!({ "product": PEBBLE, "variation": 2, "state": "live" })).unwrap();
     let run = id_of(&kernel(&world, "run start", json!({ "product": PEBBLE, "kind": "coordinating", "line": 2, "woke": "made" })).unwrap());
     let due = world.thing::<provost_front::model::Release>(PEBBLE, "release", "REL-1").unwrap().due_end_ms.unwrap();
     world.tick(due - world.front.now_ms());
@@ -228,10 +232,10 @@ fn a_line_moves_to_a_machine_he_made_and_its_runs_end_with_their_work_owed_again
     let machine = world.front.runner_machine(&secret).unwrap().id;
     assert!(stub.take().contains(&"own changed".to_owned()));
 
-    let land = landing(&world, PEBBLE, "FEA-2");
+    let deploy = dev_job(&world, PEBBLE, "FEA-2");
     let (turn, its_own) = turn_at_work(&world, PEBBLE, "his_word");
     take_feature(&world, &its_own, "FEA-1");
-    let run = job(&world, &agent, &land);
+    let run = job(&world, &agent, &deploy);
     start(&world, PEBBLE, &run);
     stub.take();
     assert_eq!(world.by(&agent, "move", json!({ "machine": machine })).unwrap_err().code, Code::NotAllowed);
@@ -246,13 +250,13 @@ fn a_line_moves_to_a_machine_he_made_and_its_runs_end_with_their_work_owed_again
     let moved = world.owner("move", json!({ "product": PEBBLE, "machine": machine })).unwrap();
     assert_eq!((&moved["line"], &moved["machine"], &moved["ended"]), (&json!(1), &json!(machine), &json!([turn, run])));
     assert_eq!(how(&world, &run), Some(RunHow::Halted));
-    assert_eq!(world.json(PEBBLE, "task", &land)["state"], "ready", "the work is taken up again where the line now works");
+    assert_eq!(world.json(PEBBLE, "task", &deploy)["state"], "ready", "the work is taken up again where the line now works");
     assert_eq!(world.json(PEBBLE, "feature", "FEA-1")["status"], "building", "and the Feature the session had taken is still owed");
     let told = stub.take();
     assert_eq!((told.first().map(String::as_str), told.last().map(String::as_str)), (Some("changed pebble 1 move"), Some("wake pebble 1 moved")));
     assert!(told.contains(&format!("end pebble {run} Halted")));
     // The next run is the machine's, and waits for it while it is not heard from.
-    let next = job(&world, &agent, &land);
+    let next = job(&world, &agent, &deploy);
     assert_eq!(stored_run(&world, PEBBLE, &next).machine.as_deref(), Some(machine.as_str()));
     let waiting = row(&world, PEBBLE, &next);
     assert_eq!((&waiting["machine"]["name"], &waiting["machine"]["here"], &waiting["waiting_for"]), (&json!("the shed"), &json!(false), &json!("machine")));
@@ -282,7 +286,7 @@ fn overview(world: &World) -> serde_json::Value {
 fn overview_counts_features_and_a_deferred_pause_only_lets_existing_work_finish() {
     let (world, stub) = world_with_stub();
     let agent = pebble(&world);
-    let land = landing(&world, PEBBLE, "FEA-2");
+    let deploy = dev_job(&world, PEBBLE, "FEA-2");
     let (active, turn) = turn_at_work(&world, PEBBLE, "ready_work");
     take_feature(&world, &turn, "FEA-1");
     take_feature(&world, &turn, "FEA-2");
@@ -292,7 +296,7 @@ fn overview_counts_features_and_a_deferred_pause_only_lets_existing_work_finish(
     assert_eq!(delivery["active"][0]["id"], "FEA-1");
     assert_eq!(delivery["active"][1]["runs"], json!([active]));
     assert_eq!(overview(&world), json!({"text":format!("Working on branch {}.", delivery["branch"].as_str().unwrap()), "action":"pause"}));
-    let waiting = job(&world, &agent, &land);
+    let waiting = job(&world, &agent, &deploy);
     stub.take();
     let answer = world.owner("pause", json!({"product":PEBBLE, "after_current":true})).unwrap();
     assert_eq!(answer["goes_on"], json!([active]));

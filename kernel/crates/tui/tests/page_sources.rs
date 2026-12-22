@@ -76,23 +76,23 @@ fn product_sources_keep_material_plans_and_specifications_together() {
         walk.go("/p/lantern").keys("s").holds().sees("Library feedback").sees_no("Unrelated note");
         assert_eq!(walk.app.address(), tab);
         walk.sees("f Filter").sees("s Sort").sees("a Add").sees("r Proposals").sees("d Docs").sees("note").sees("16 bytes");
-        walk.sees("Vision").sees("Follow a shared shelf");
+        walk.sees("Specification").sees("Follow a shared shelf");
         walk.keys("a").holds().sees("Brief, notes or prompt");
-        walk.keys("6").sees("[ ] Library feedback").sees_no("Vision").sees_no("Follow a shared shelf");
+        walk.keys("6").sees("[ ] Library feedback").sees_no("Specification").sees_no("Follow a shared shelf");
         walk.keys("<<r").holds().sees("Filter · Proposals").sees("No matching Sources").sees("r All");
-        walk.keys("d").holds().sees("Vision").sees("d All").sees_no("Library feedback");
+        walk.keys("d").holds().sees("Specification").sees("d All").sees_no("Library feedback");
         assert_eq!(walk.app.address(), tab);
-        walk.open_item("Vision").holds().sees("vision.md · revision").sees("1 Edit");
-        walk.keys("<d").holds().sees("Library feedback").sees("Vision");
+        walk.open_item("Specification").holds().sees("spec.md · revision").sees("1 Edit");
+        walk.keys("<d").holds().sees("Library feedback").sees("Specification");
         walk.go(&format!("{tab}&sources=here")).sees("Library feedback").sees_no("Unrelated note");
         walk.go(&format!("{tab}&sources=add")).sees("Brief, notes or prompt");
         walk.go(&format!("{tab}&sources={source}")).holds().sees("Library feedback").sees("Read extracted text");
         walk.go(&format!("{tab}&sources=plans")).holds().sees("Filter · Proposals").sees("r All");
-        walk.go(&format!("{tab}&sources=docs")).holds().sees("Vision").sees_no("Library feedback");
-        walk.go(&format!("{tab}&sources=docs&doc=vision.md")).waits_for("1 Edit", 10).holds().sees("vision.md · revision");
+        walk.go(&format!("{tab}&sources=docs")).holds().sees("Specification").sees_no("Library feedback");
+        walk.go(&format!("{tab}&sources=docs&doc=spec.md")).waits_for("1 Edit", 10).holds().sees("spec.md · revision");
         walk.go(&format!("{tab}&sources=all")).holds().sees("Library feedback").sees_no("Unrelated note").sees_no("All Sources");
         walk.go(tab).keys("a1").paste("My draft").keys("<7").sees("Library feedback").sees_no("Unrelated note");
-        walk.keys("d").open_item("Vision").sees("vision.md · revision");
+        walk.keys("d").open_item("Specification").sees("spec.md · revision");
         walk.keys("<d").sees("Library feedback");
         walk.keys("<").sees("My draft");
     });
@@ -110,7 +110,7 @@ fn the_source_list_sorts_by_date_name_type_and_size_and_respects_the_filter() {
     }
     support::at_both(&world, |walk| {
         walk.go("/p/lantern").keys("s").sees("Newest first").sees(" 1 Alpine");
-        walk.keys("s2").holds().sees("Oldest first").sees(" 1 Vision").sees(" 7 Zebra");
+        walk.keys("s2").holds().sees("Oldest first").sees(" 1 Specification").sees(" 7 Zebra");
         walk.keys("f").paste("originals").keys("\n").sees(" 1 Zebra");
         walk.keys("s3").sees(" 1 Alpine").sees(" 2 ! https://").sees(" 3 Zebra");
         walk.keys("s4").sees(" 1 ! https://").sees(" 2 Alpine").sees(" 3 Zebra");
@@ -179,15 +179,15 @@ fn scoped_browsing_preserves_the_draft_and_queues_every_selected_source() {
 #[test]
 fn product_source_documents_are_edited_in_the_selected_variation() {
     let world = support::lantern();
-    world.his_ok("/api/make", json!({ "kind": "variation", "product": "lantern", "words": "Try high contrast" }));
+    world.his_ok("/api/make", json!({ "kind": "variation", "product": "lantern", "name": "Try high contrast" }));
     let mut walk = world.phone();
-    walk.go("/p/lantern?v=2").keys("sf").paste("vision.md").keys("\n").sees(" 1 Vision").sees_no("Working");
-    walk.keys("111").sees("Its text · Text of vision.md");
-    walk.type_text("Increase contrast. ").keys("\n2").sees("vision.md · revision 2");
+    walk.go("/p/lantern?v=2").keys("sf").paste("Specification").keys("\n").sees(" 1 Specification").sees_no("Working");
+    walk.keys("111").sees("Its text · Text of spec.md");
+    walk.type_text("Increase contrast. ").keys("\n2").sees("spec.md · revision 2");
     assert!(walk.lines().join(" ").contains("Increase contrast."));
-    walk.keys("<").sees("Filter · vision.md").sees("vision.md · revision 2");
-    assert_eq!(world.read("/api/spec/read?product=lantern&line=2&name=vision.md")["doc"]["revision"], 2);
-    assert_eq!(world.read("/api/spec/read?product=lantern&name=vision.md")["doc"]["revision"], 1);
+    walk.keys("<").sees("Filter · Specification").sees("spec.md · revision 2");
+    assert_eq!(world.read("/api/spec/read?product=lantern&line=2&name=spec.md")["doc"]["revision"], 2);
+    assert_eq!(world.read("/api/spec/read?product=lantern&name=spec.md")["doc"]["revision"], 1);
 }
 
 #[test]

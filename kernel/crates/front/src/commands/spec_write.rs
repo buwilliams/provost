@@ -19,11 +19,11 @@ inventory::submit! {
         built: true,
         fields: &[
             PRODUCT,
-            req("name", FieldType::Text, "the document's name, such as features/FEA-8.md"),
+            req("name", FieldType::Text, "the document's name, such as features/FEA-8/spec.md"),
             req("text", FieldType::Text, "its new text, whole"),
             opt("revision", FieldType::Number, "the revision it replaces; none for a new document"),
             LINE,
-            opt("cause", FieldType::Text, "the words of his it writes in (name them by id, as STD-3 or SAY-12); an agent needs them for vision.md and way/"),
+            opt("cause", FieldType::Text, "the words of his it writes in (name them by id, as STD-3 or SAY-12); an agent needs them for spec.md and way/"),
         ],
         about: "Writes a document whole. A write on any revision but the newest is refused as stale.",
         run,

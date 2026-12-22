@@ -444,20 +444,24 @@ pub enum LineState {
 pub struct MadeFrom {
     pub line: u32,
     pub change: u64,
+    /// Starting implementation, independent of subsequent pushes to the parent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
 }
 
-/// A line of work: the main line, or a variation of a Product, an Outcome or a Feature.
+/// A stable Product Variation. Exactly one has the main role.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Line {
     /// Its number, never given twice.
     pub n: u32,
     pub main: bool,
-    /// The thing it is a variation of; `None` for the main line.
+    /// Its Product. The original line has no parent, even after a change of main.
     #[serde(default)]
     pub of: Option<ThingRef>,
     #[serde(default)]
     pub made_from: Option<MadeFrom>,
     #[serde(default)]
+    /// The display name, retained under the original journal key.
     pub letter: Option<String>,
     /// His words that started it.
     #[serde(default)]
@@ -1077,7 +1081,7 @@ impl Default for Standard {
 /// A plain document under `.provost/specs/<line>/`, as a fact names it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DocRef {
-    /// Its path under its line's folder, such as "features/FEA-8.md".
+    /// Its path under its line's folder, such as "features/FEA-8/spec.md".
     pub name: String,
     #[serde(default = "main_line")]
     pub line: u32,

@@ -129,3 +129,22 @@ export function Drafts({ children, address }: { children: ComponentChildren; add
     </Creations.Provider>
   );
 }
+
+// Keep unsent edits in this window only. The line number stays fixed if another
+// copy becomes main while the editor is in the background.
+export type Edits = Map<string, unknown>;
+export const TabEdits = createContext<{ edits: Edits; changed():void } | null>(null);
+export function draftKey(product:string, line:number|null, name:string) {
+  return JSON.stringify([product,line,name]);
+}
+export function useDraft<T>(key:string, empty:T): [T,(value:T)=>void] {
+  const cache=useContext(TabEdits);
+  const [local,set]=useState(empty);
+  const value=cache ? (cache.edits.get(key) as T | undefined) ?? empty : local;
+  return [value, (next:T)=>{
+    if (!cache) return set(next);
+    if (next===empty) cache.edits.delete(key);
+    else cache.edits.set(key,next);
+    cache.changed();
+  }];
+}

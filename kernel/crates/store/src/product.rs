@@ -212,11 +212,25 @@ fn check_id(id: &str) -> Result<(), StoreError> {
 }
 
 impl ProductStore {
+    /// The registry stores absolute paths. A copied or moved home must never
+    /// modify its old home under a different lock.
+    pub fn open_local(home: &crate::Home, id: &str, provost: &str, limits: Limits, now_ms: Ms) -> Result<ProductStore, StoreError> {
+        check_id(id)?;
+        let dir = home.repo(id);
+        if home.repos().is_symlink() || dir.is_symlink() || dir.join(".git").is_symlink() || !dir.join(".git").is_dir() {
+            return Err(StoreError::Invalid(format!("no local Product repository at {}", dir.display())));
+        }
+        Self::open(&dir, provost, limits, now_ms)
+    }
+
     /// Opens a Product's clone. The copy is built from the flat files; a
     /// committed file that is not as the last commit left it is put back, and
     /// said; entries found written and never committed are counted, said, and
     /// committed.
     pub fn open(dir: &Path, provost: &str, limits: Limits, now_ms: Ms) -> Result<ProductStore, StoreError> {
+        if dir.join(".provost").is_symlink() {
+            return Err(StoreError::Invalid(format!("the Product record is a symbolic link at {}", dir.display())));
+        }
         let repo = Repo::open(dir)?;
         let mut said = Vec::new();
         let mut say = |text: String| said.push(Said { at_ms: now_ms, text });
@@ -243,7 +257,8 @@ impl ProductStore {
             let path = spec_path(trouble.line, &trouble.name);
             match trouble.fault {
                 DocFault::NoEntry => {
-                    specs.remove(trouble.line, &trouble.name)?;
+                    record.check_untracked_destination(trouble.line, &trouble.name)?;
+                    specs.remove_recorded(trouble.line, &trouble.name)?;
                     say(format!("{path} was on the disk and no fact names it (a change cut short by a crash); it was removed"));
                 }
                 DocFault::Differs | DocFault::Missing if repo.committed(&path)? => {
@@ -296,7 +311,27 @@ impl ProductStore {
         };
         store.count_waiting()?;
         store.holder = store.read_holder()?.map(|holder| holder.name);
+        store.migrate(now_ms)?;
         Ok(store)
+    }
+
+    /// Only the holder can change a Product. A restored read-only clone is
+    /// upgraded on takeover. Keep history local until the normal push.
+    fn migrate(&mut self, now_ms: Ms) -> Result<(), StoreError> {
+        if !self.is_holder() || self.in_doubt().is_some() { return Ok(()); }
+        let before = self.record.last_change();
+        let moved = self.record.migrate_specs(now_ms)?;
+        self.migrate_variations(now_ms)?;
+        if moved > 0 {
+            self.said.push(Said { at_ms: now_ms, text: format!("Migrated {moved} specifications across the Product's Variations") });
+            self.count_waiting()?;
+        }
+        if self.record.last_change() != before {
+            self.repo.commit(&format!("migrate Product workspace (change {})", self.record.last_change()))?;
+            self.uncommitted = false;
+            self.count_waiting()?;
+        }
+        Ok(())
     }
 
     /// Makes the kernel's clone for a Product that has no record yet, and
@@ -630,7 +665,12 @@ impl ProductStore {
     /// Adds one entry, unless the Product takes no change now.
     pub fn add(&mut self, entry: &Entry) -> Result<(), StoreError> {
         self.writable()?;
-        self.put(entry)
+        let writes = self.record.task_specs(entry)?;
+        if writes.is_empty() { return self.put(entry); }
+        self.record.add_with_docs(entry.clone(), &writes)?;
+        self.note_added(entry.at_ms);
+        self.commit_spec(&format!("Task specifications on line {} (change {})", entry.line, entry.n), entry.at_ms);
+        Ok(())
     }
 
     /// A commit at once, so git keeps the text of every revision. A commit
@@ -745,6 +785,7 @@ impl ProductStore {
         }
         let n = self.record.copy().floors_past(GAP)?.get("change").copied().unwrap_or(self.record.last_change() + 1 + GAP);
         self.hold(n, now_ms)?;
+        self.migrate(now_ms)?;
         self.said.push(Said { at_ms: now_ms, text: format!("{} took this Product over at change {n}", self.provost) });
         self.last_try_ms = None;
         Ok((n, self.push(now_ms)?))

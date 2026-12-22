@@ -41,7 +41,7 @@ fn variation_line(n: u32, of: (&str, &str), from: MadeFrom, letter: &str) -> Lin
 /// The entry that makes a variation, with its documents copied from the line it is made from.
 fn make_variation(record: &mut Record, n: u32, of: (&str, &str), from: u32, letter: &str) -> (Vec<DocRef>, Vec<String>) {
     let change = record.last_change();
-    let line = variation_line(n, of, MadeFrom { line: from, change }, letter);
+    let line = variation_line(n, of, MadeFrom { line: from, change, commit: None }, letter);
     let made = with(entry(change + 1, n, "make"), kind::LINE, &n.to_string(), 1, &line);
     record.copy_specs(from, n, made).unwrap()
 }
@@ -55,9 +55,9 @@ fn two_variations(record: &mut Record) {
     record.add(&first).unwrap();
     record.add(&with(entry(2, 1, "make"), kind::FEATURE, "FEA-1", 1, &feature("FEA-1", 1, FeatureStatus::Planned, START))).unwrap();
     record.add(&with(entry(3, 1, "make"), kind::FEATURE, "FEA-2", 1, &feature("FEA-2", 1, FeatureStatus::Planned, START))).unwrap();
-    write(record, 1, "vision.md", "Reading, kept.\n", None);
+    write(record, 1, "spec.md", "Reading, kept.\n", None);
     write(record, 1, "way/working.md", "Small steps.\n", None);
-    write(record, 1, "features/FEA-1.md", "A reader shares a shelf.\n", None);
+    write(record, 1, "features/FEA-1/spec.md", "A reader shares a shelf.\n", None);
     record.add(&status_entry(7, 1, "FEA-2", 2, FeatureStatus::Planned, FeatureStatus::Building)).unwrap();
 
     // Line 2: a variation of the Product, made at change 7.
@@ -70,9 +70,9 @@ fn two_variations(record: &mut Record) {
     record.add(&status_entry(10, 3, "FEA-1", 2, FeatureStatus::Planned, FeatureStatus::Done)).unwrap();
     record.add(&status_entry(11, 1, "FEA-1", 2, FeatureStatus::Planned, FeatureStatus::Building)).unwrap();
     record.add(&status_entry(12, 2, "FEA-2", 3, FeatureStatus::Building, FeatureStatus::Parked)).unwrap();
-    write(record, 3, "features/FEA-1.md", "A reader shares a shelf by a link.\n", Some(1));
-    write(record, 1, "vision.md", "Reading, kept and found again.\n", Some(1));
-    write(record, 2, "features/FEA-2.md", "Only the Product's variation says this.\n", None);
+    write(record, 3, "features/FEA-1/spec.md", "A reader shares a shelf by a link.\n", Some(1));
+    write(record, 1, "spec.md", "Reading, kept and found again.\n", Some(1));
+    write(record, 2, "features/FEA-2/spec.md", "Only the Product's variation says this.\n", None);
 }
 
 fn status(record: &Record, line: u32, id: &str) -> FeatureStatus {
@@ -92,21 +92,21 @@ fn a_variation_takes_the_documents_of_its_line_whole_and_then_they_part() {
     // The copy is on the disk under the new line's number, and the one entry holds a fact for each.
     let made = record.copy().entry(8).unwrap().unwrap();
     assert_eq!(made.line, 2);
-    assert_eq!(made.things.iter().map(|thing| (thing.kind.as_str(), thing.id.as_str())).collect::<Vec<_>>(), [("line", "2"), ("doc", "features/FEA-1.md"), ("doc", "vision.md"), ("doc", "way/working.md")]);
+    assert_eq!(made.things.iter().map(|thing| (thing.kind.as_str(), thing.id.as_str())).collect::<Vec<_>>(), [("line", "2"), ("doc", "features/FEA-1/spec.md"), ("doc", "spec.md"), ("doc", "way/working.md")]);
     assert_eq!(fs::read_to_string(folder.path().join(".provost/specs/2/way/working.md")).unwrap(), "Small steps.\n");
     // A copy is the same text at the same revision, named for its own line.
-    let copied = record.read_spec(2, "vision.md").unwrap();
+    let copied = record.read_spec(2, "spec.md").unwrap();
     assert_eq!((copied.0.line, copied.0.revision, copied.1.as_str()), (2, 1, "Reading, kept.\n"));
 
     // A later change on either line does not reach the other.
     assert_eq!(texts(&record, 1), [
-        ("features/FEA-1.md".to_owned(), 1, "A reader shares a shelf.\n".to_owned()),
-        ("vision.md".to_owned(), 2, "Reading, kept and found again.\n".to_owned()),
+        ("features/FEA-1/spec.md".to_owned(), 1, "A reader shares a shelf.\n".to_owned()),
+        ("spec.md".to_owned(), 2, "Reading, kept and found again.\n".to_owned()),
         ("way/working.md".to_owned(), 1, "Small steps.\n".to_owned()),
     ]);
-    assert_eq!(texts(&record, 3)[0], ("features/FEA-1.md".to_owned(), 2, "A reader shares a shelf by a link.\n".to_owned()));
+    assert_eq!(texts(&record, 3)[0], ("features/FEA-1/spec.md".to_owned(), 2, "A reader shares a shelf by a link.\n".to_owned()));
     assert_eq!(texts(&record, 3)[1].2, "Reading, kept.\n");
-    assert_eq!(texts(&record, 2).iter().map(|doc| doc.0.as_str()).collect::<Vec<_>>(), ["features/FEA-1.md", "features/FEA-2.md", "vision.md", "way/working.md"]);
+    assert_eq!(texts(&record, 2).iter().map(|doc| doc.0.as_str()).collect::<Vec<_>>(), ["features/FEA-1/spec.md", "features/FEA-2/spec.md", "spec.md", "way/working.md"]);
     // The same Feature has a different state on each line; what the main line did before a variation was made shows there.
     assert_eq!([1, 2, 3].map(|line| status(&record, line, "FEA-1")), [FeatureStatus::Building, FeatureStatus::Planned, FeatureStatus::Done]);
     assert_eq!([1, 2, 3].map(|line| status(&record, line, "FEA-2")), [FeatureStatus::Building, FeatureStatus::Parked, FeatureStatus::Building]);
@@ -157,7 +157,7 @@ fn a_deleted_lines_folder_goes_with_its_entry_and_its_number_is_never_given_agai
     record.remove_line_specs(3, gone).unwrap();
 
     assert!(!folder.path().join(".provost/specs/3").exists());
-    assert!(folder.path().join(".provost/specs/2/vision.md").is_file());
+    assert!(folder.path().join(".provost/specs/2/spec.md").is_file());
     // The one entry marks the line and each of its documents gone.
     let written = record.copy().entry(n).unwrap().unwrap();
     assert!(written.things.iter().all(|thing| thing.gone));
@@ -171,11 +171,11 @@ fn a_deleted_lines_folder_goes_with_its_entry_and_its_number_is_never_given_agai
 
     // A crash between the entry and the folder leaves files no fact names: a start finds them.
     fs::create_dir_all(folder.path().join(".provost/specs/3")).unwrap();
-    fs::write(folder.path().join(".provost/specs/3/vision.md"), "left behind\n").unwrap();
+    fs::write(folder.path().join(".provost/specs/3/spec.md"), "left behind\n").unwrap();
     drop(record);
     let record = Record::open(folder.path()).unwrap();
     let troubles = record.repair().unwrap();
-    assert_eq!(troubles.iter().map(|trouble| (trouble.line, trouble.name.as_str())).collect::<Vec<_>>(), [(3, "vision.md")]);
+    assert_eq!(troubles.iter().map(|trouble| (trouble.line, trouble.name.as_str())).collect::<Vec<_>>(), [(3, "spec.md")]);
 }
 
 #[test]

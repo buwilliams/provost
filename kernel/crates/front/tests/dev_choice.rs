@@ -46,7 +46,7 @@ fn dev(world: &World, input: Value) -> Result<Value, provost_front::Refusal> {
 }
 
 fn row(world: &World, n: u32) -> Value {
-    let page = read(world, "place", json!({ "product": LANTERN, "thing": "FEA-9" }));
+    let page = read(world, "place", json!({ "product": LANTERN }));
     page["page"]["lines"].as_array().unwrap().iter().find(|line| line["n"] == n).unwrap_or_else(|| panic!("no row for line {n}")).clone()
 }
 
@@ -66,7 +66,7 @@ fn dev_costs(world: &World, n: u32) -> Vec<i64> {
 
 /// He puts a variation of FEA-9 on DEV in the small form, the agents record the deploy, and the kernel sees it up.
 fn variation_up(world: &World) -> u32 {
-    let n = variation(world, Some("FEA-9"), "Fold each list to one line");
+    let n = variation(world, "A");
     dev(world, json!({ "variation": n, "form": "small, sample data" })).expect("he puts it on DEV");
     world.by(&agent_on(world, n), "deploy record", json!({ "commit": COMMIT, "address": DEV })).expect("the deploy is recorded");
     assert!(world.front.dev_answered(LANTERN, n, Ok(COMMIT.to_owned())).expect("the answer is written"));
@@ -76,7 +76,7 @@ fn variation_up(world: &World) -> u32 {
 #[test]
 fn the_forms_are_facts_of_the_product_and_the_preview_shows_them_and_writes_nothing() {
     let (world, _stub) = lantern_with_forms();
-    let n = variation(&world, Some("FEA-9"), "Fold each list to one line");
+    let n = variation(&world, "A");
     // The forms as kept: an agent recorded them, with their source and day.
     let product = world.json(LANTERN, kind::PRODUCT, LANTERN);
     assert_eq!(product["dev_forms"][1], json!({ "name": "small, sample data", "text": null, "month_cents": 2400, "hour_cents": 4, "leaves_out": "his own data", "source": "made up for the test", "as_of": "2026-03-20" }));
@@ -125,7 +125,7 @@ fn the_forms_are_facts_of_the_product_and_the_preview_shows_them_and_writes_noth
 #[test]
 fn a_form_is_picked_where_the_product_has_forms_and_with_none_the_price_is_not_known() {
     let (world, stub) = lantern_with_forms();
-    let n = variation(&world, Some("FEA-9"), "Fold each list to one line");
+    let n = variation(&world, "A");
     assert_eq!(why(&dev(&world, json!({ "variation": n })).unwrap_err()), ("invalid".to_owned(), "form".to_owned(), "pick_one".to_owned()));
     assert_eq!(why(&dev(&world, json!({ "variation": n, "form": "enormous" })).unwrap_err()).2, "no_such_form");
     assert_eq!(why(&dev(&world, json!({ "variation": 1, "form": "small, sample data" })).unwrap_err()).2, "main_line");
@@ -151,13 +151,13 @@ fn a_form_is_picked_where_the_product_has_forms_and_with_none_the_price_is_not_k
     assert!(stub.take().contains(&format!("wake {LANTERN} {n} his_dev")));
     // The wake lives in the runner's memory alone; after a restart it is found again from the rows.
     assert_eq!(world.front.wake_owed(LANTERN, n, Some(world.front.now_ms() - 1)).unwrap(), Some("his_dev"));
-    assert_eq!(world.front.wake_owed(LANTERN, n, None).unwrap(), Some("made"), "a variation no turn has ever worked is owed its first");
+    assert_eq!(world.front.wake_owed(LANTERN, n, None).unwrap(), Some("his_dev"), "an explicit request remains owed after restart");
 }
 
 #[test]
 fn his_press_is_one_task_for_the_agents_and_stop_it_takes_it_back_at_once() {
     let (world, stub) = lantern_with_forms();
-    let n = variation(&world, Some("FEA-9"), "Fold each list to one line");
+    let n = variation(&world, "A");
     stub.take();
     let put = dev(&world, json!({ "variation": n, "form": "small, sample data" })).expect("he puts it on DEV");
     let entry = world.last(LANTERN);
@@ -223,7 +223,7 @@ fn his_press_is_one_task_for_the_agents_and_stop_it_takes_it_back_at_once() {
 #[test]
 fn it_is_up_once_the_kernel_sees_it_and_its_cost_counts_until_its_address_stops_answering() {
     let (world, stub) = lantern_with_forms();
-    let n = variation(&world, Some("FEA-9"), "Fold each list to one line");
+    let n = variation(&world, "A");
     dev(&world, json!({ "variation": n, "form": "small, sample data" })).unwrap();
     let agent = agent_on(&world, n);
     // The agents record the deploy: claimed, and still "putting" until the kernel has seen it.
@@ -299,7 +299,7 @@ fn it_is_up_once_the_kernel_sees_it_and_its_cost_counts_until_its_address_stops_
     assert!(world.front.watch_devs().is_empty());
     let asks = asks_of(&world, "dev_stop");
     assert_eq!(asks.len(), 1, "one ask, however often it is looked at");
-    assert!(asks[0].holds && asks[0].question.contains("variation A of FEA-9") && asks[0].question.contains("still answers"), "{:?}", asks[0]);
+    assert!(asks[0].holds && asks[0].question.contains("variation A of the Product") && asks[0].question.contains("still answers"), "{:?}", asks[0]);
     let listed = read(&world, "needs", json!({ "product": LANTERN }));
     let listed = listed["asks"].as_array().unwrap().iter().find(|ask| ask["kind"] == "dev_stop").expect("it is in what needs him");
     assert_eq!((&listed["his_alone"], &listed["holds"]), (&json!(true), &json!(true)));
@@ -329,7 +329,7 @@ fn it_is_up_once_the_kernel_sees_it_and_its_cost_counts_until_its_address_stops_
 #[test]
 fn a_deploy_from_a_line_he_has_not_put_on_dev_is_taken_as_claimed_and_is_one_ask() {
     let (world, _stub) = lantern_with_forms();
-    let n = variation(&world, Some("FEA-9"), "Fold each list to one line");
+    let n = variation(&world, "A");
     let agent = agent_on(&world, n);
     // An agent may not say a stop where nothing is on DEV.
     assert_eq!(why(&world.by(&agent, "deploy record", json!({ "off": true })).unwrap_err()).2, "not_on_dev");
@@ -341,8 +341,8 @@ fn a_deploy_from_a_line_he_has_not_put_on_dev_is_taken_as_claimed_and_is_one_ask
     world.by(&agent, "deploy record", json!({ "commit": COMMIT, "address": DEV })).unwrap();
     let asks = asks_of(&world, "deploy_unasked");
     assert_eq!(asks.len(), 1, "one ask while it waits for him");
-    assert!(asks[0].holds && asks[0].state == AskState::Open && asks[0].question.contains("variation A of FEA-9 (line"), "{:?}", asks[0]);
-    assert_eq!(asks[0].thing.as_ref().map(|thing| thing.id.as_str()), Some("FEA-9"));
+    assert!(asks[0].holds && asks[0].state == AskState::Open && asks[0].question.contains("variation A of the Product (line"), "{:?}", asks[0]);
+    assert_eq!(asks[0].thing.as_ref().map(|thing| thing.id.as_str()), Some(LANTERN));
     // Its row says what is so: something is up there, with no form of his and no price.
     let shown = row(&world, n)["dev"].clone();
     assert_eq!((&shown["state"], &shown["his"], &shown["form"], &shown["address"]), (&json!("on_dev"), &json!(true), &Value::Null, &json!(DEV)));
@@ -361,7 +361,7 @@ fn a_deploy_from_a_line_he_has_not_put_on_dev_is_taken_as_claimed_and_is_one_ask
 fn setting_a_line_aside_takes_its_dev_off_first_and_a_halt_says_what_it_leaves_up() {
     let (world, stub) = lantern_with_forms();
     let n = variation_up(&world);
-    let other = variation(&world, Some("FEA-9"), "One table for the whole list");
+    let other = variation(&world, "One table for the whole list");
     // A halt of everything ends runs and stops no DEV: it says how many it leaves up.
     let halted = world.owner("halt", json!({ "product": LANTERN })).unwrap();
     assert_eq!(halted["devs_left_up"], 1);
@@ -397,9 +397,9 @@ fn setting_a_line_aside_takes_its_dev_off_first_and_a_halt_says_what_it_leaves_u
 #[test]
 fn put_a_on_dev_said_to_provost_is_answered_with_the_button_and_words_alone_deploy_nothing() {
     let (world, _stub) = lantern_with_forms();
-    let n = variation(&world, Some("FEA-9"), "Fold each list to one line");
+    let n = variation(&world, "A");
     let turns = speak_support::with_turns(&world);
-    let (_, run) = speak_support::say_with_turn(&world, &turns, "SAY-2", json!({ "product": LANTERN, "text": "Put A on DEV.", "about": "FEA-9" }));
+    let (_, run) = speak_support::say_with_turn(&world, &turns, "SAY-1", json!({ "product": LANTERN, "text": "Put A on DEV.", "about": "FEA-9" }));
     let turn = start(&world, LANTERN, &run);
     // The turn itself cannot press it.
     assert_eq!(world.by(&turn, "dev", json!({ "variation": n, "form": "small, sample data" })).unwrap_err().code, Code::NotAllowed);
@@ -422,7 +422,7 @@ fn the_window_flips_to_another_line_whose_dev_is_up_and_to_no_other() {
     let (world, _stub) = lantern_with_forms();
     world.owner("change", json!({ "product": LANTERN, "thing": LANTERN, "dev_address": "http://127.0.0.1:8" })).unwrap();
     let a = variation_up(&world);
-    let b = variation(&world, Some("FEA-9"), "One table for the whole list");
+    let b = variation(&world, "One table for the whole list");
     // Every live line's registered DEV may hold the frame: the variation's among them.
     assert_eq!(world.front.dev_origins(), ["http://127.0.0.1:8".to_owned(), DEV.to_owned()]);
     let window = Caller::Window { session: "made-up".to_owned(), product: LANTERN.to_owned(), line: 1 };
@@ -467,7 +467,7 @@ fn feedback_appends_once_per_observation_and_only_within_a_window() {
     wrong["line"] = json!(2);
     assert_eq!(world.by(&window, "window feedback", wrong).unwrap_err().code, Code::NotAllowed);
     assert!(world.front.call(&window, "sources", json!({"product":LANTERN}), None, None).is_err());
-    variation(&world, Some("FEA-9"), "Another layout");
+    variation(&world, "Another layout");
     assert_ne!(world.by(&window, "window feedback", note("Later")).unwrap()["id"], saved["id"]);
     assert_eq!(show(), result);
 }

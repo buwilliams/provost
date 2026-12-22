@@ -133,7 +133,7 @@ export function paceLine(pace: Pace): string {
   const last = pace.last;
   if (last === null) return "No " + pace.label + " has landed yet.";
   // Whether an earlier pass over the same Feature is among those shown: only then is "fewer" or "more" said.
-  const before = last.feature != null && pace.loops.some((loop) => loop.id !== last.id && loop.feature === last.feature && loop.landed_ms <= last.landed_ms);
+  const before = last.feature != null && pace.loops.some((loop) => loop.id !== last.id && loop.line === last.line && loop.feature === last.feature && loop.landed_ms <= last.landed_ms);
   const within = pace.loops.filter((loop) => loop.within).length;
   const shown = pace.loops.length;
   const withinWords =
@@ -347,6 +347,7 @@ function PaceCard(props: { data: Measures; base: string; route?: Route }) {
   const loop = rail && pace.loops.find(row => row.id === selected);
   if (loop) return <>
     <h2>{loop.id}</h2>
+    {loop.line && <p>Variation {loop.line}</p>}
     <dl class="form">
       <dt>Launched</dt><dd>{stampOf(loop.launched_ms, frame.zone)}</dd>
       <dt>Landed</dt><dd>{stampOf(loop.landed_ms, frame.zone)}{loop.claimed && " · Claimed"}</dd>
@@ -357,7 +358,7 @@ function PaceCard(props: { data: Measures; base: string; route?: Route }) {
       <dt>Change</dt><dd>{signed(loop.convergence)}</dd>
     </dl>
     {loop.feature && <div class="detailGroup">
-      <DetailRow label="Feature" value={loop.feature} href={pageUnder(props.base, "f/" + loop.feature)} />
+      <DetailRow label="Feature" value={loop.feature} href={pageUnder(withLine(props.base,{v:loop.line}), "f/" + loop.feature)} />
     </div>}
   </>;
   return (
@@ -371,7 +372,7 @@ function PaceCard(props: { data: Measures; base: string; route?: Route }) {
       <p class="fine">{paceLine(pace)}</p>
       {rail && pace.loops.length > 0 && <nav class="detailGroup" aria-label="Pace history">
         {[...pace.loops].reverse().map(row => <DetailRow key={row.id} label={row.id} value={Math.round(row.minutes) + " min"}
-          note={[row.feature, stampOf(row.landed_ms, frame.zone)].filter(Boolean).join(" · ")}
+          note={[row.feature, row.line && "Variation " + row.line, stampOf(row.landed_ms, frame.zone)].filter(Boolean).join(" · ")}
           href={productTab(props.base, "pace") + "&loop=" + encodeURIComponent(row.id)} />)}
       </nav>}
       {!rail && pace.loops.length > 0 && (

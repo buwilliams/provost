@@ -33,7 +33,7 @@ fn the_run_commands_are_built_and_the_list_is_within_its_limit() {
 fn a_session_and_a_job_go_from_waiting_to_ended_and_their_tokens_die_with_them() {
     let (world, stub) = world_with_stub();
     let agent = pebble(&world);
-    let land = landing(&world, PEBBLE, "FEA-2");
+    let deploy = dev_job(&world, PEBBLE, "FEA-2");
     stub.take();
 
     // The kernel makes the line's coordinating session: a row, waiting. Nothing is set aside for it and it
@@ -81,9 +81,9 @@ fn a_session_and_a_job_go_from_waiting_to_ended_and_their_tokens_die_with_them()
     assert_eq!(world.front.run_token(PEBBLE, "RUN-1").unwrap_err().code, Code::Stale);
 
     // One of the kernel's own jobs, started by a caller that is no session, has a run of its own.
-    let started = world.by(&agent, "run start", json!({ "task": land })).unwrap();
-    assert_eq!((&started["id"], &started["thing"]["kind"], &started["thing"]["task"], &started["thing"]["role"]), (&json!("RUN-2"), &json!("worker"), &json!(land), &json!("land")));
-    assert_eq!(world.json(PEBBLE, "task", &land)["state"], "running");
+    let started = world.by(&agent, "run start", json!({ "task": deploy })).unwrap();
+    assert_eq!((&started["id"], &started["thing"]["kind"], &started["thing"]["task"], &started["thing"]["role"]), (&json!("RUN-2"), &json!("worker"), &json!(deploy), &json!("dev_up")));
+    assert_eq!(world.json(PEBBLE, "task", &deploy)["state"], "running");
     let secret = world.front.run_token(PEBBLE, "RUN-2").unwrap();
     let worker = start(&world, PEBBLE, "RUN-2");
     world.tick(2_000);
@@ -93,10 +93,10 @@ fn a_session_and_a_job_go_from_waiting_to_ended_and_their_tokens_die_with_them()
         .unwrap();
     assert_eq!((kept, world.front.stream_seq(PEBBLE, "RUN-2").unwrap()), (2, 2));
     let heard = row(&world, PEBBLE, "RUN-2");
-    assert_eq!((&heard["state"], &heard["last_heard_ms"], &heard["task"]["id"]), (&json!("running"), &json!(T0 + 3_000), &json!(land)));
+    assert_eq!((&heard["state"], &heard["last_heard_ms"], &heard["task"]["id"]), (&json!("running"), &json!(T0 + 3_000), &json!(deploy)));
     // While it works, the figure its stream gives is what it has cost so far: counted at once.
     assert_eq!(world.front.run_cost_so_far(PEBBLE, "RUN-2", 7).unwrap().cost_cents, Some(7));
-    world.by(&worker, "task park", json!({ "task": land, "result": "The two lines do not fit." })).unwrap();
+    world.by(&worker, "task park", json!({ "task": deploy, "result": "The two lines do not fit." })).unwrap();
     let done = world.front.run_ended(PEBBLE, "RUN-2", RunHow::Finished, Some(12), None).unwrap();
     assert_eq!((done.end.as_ref().unwrap().how, done.cost_cents), (RunHow::Parked, Some(12)));
     // Ending it again changes nothing, and the cost is counted once: a figure is never taken as lower than the one recorded.
@@ -205,7 +205,7 @@ fn a_run_reads_whole_with_what_it_was_told_and_what_it_ran_as_text() {
 fn run_start_is_refused_for_each_reason_it_may_not_start() {
     let (world, _stub) = world_with_stub();
     let agent = pebble(&world);
-    let land = landing(&world, PEBBLE, "FEA-2");
+    let deploy = dev_job(&world, PEBBLE, "FEA-2");
     let count = world.count(PEBBLE);
     let refused = |caller: &Caller, input: Value| world.by(caller, "run start", input).unwrap_err();
     let reason = |refusal: provost_front::Refusal| (refusal.code, refusal.detail.unwrap_or_default()["reason"].clone());
@@ -215,31 +215,30 @@ fn run_start_is_refused_for_each_reason_it_may_not_start() {
     assert_eq!(refused(&agent, json!({ "task": "TSK-99" })).code, Code::NotFound);
     for with in ["task", "role", "docs", "woke", "kind"] {
         let mut input = json!({ "feature": "FEA-1" });
-        input[with] = if with == "docs" { json!(["vision.md"]) } else { json!("builder") };
+        input[with] = if with == "docs" { json!(["spec.md"]) } else { json!("builder") };
         assert_eq!(refused(&agent, input).to_json()["error"]["detail"]["field"], with, "taking a Feature takes no {with}");
     }
     // An agent works a Feature, and a Task is what it records there: no run is started for one (item 192).
     let note = refused(&agent, json!({ "task": "TSK-1" }));
     assert!(note.message.contains("provost run start --feature FEA-1"), "{}", note.message);
     assert_eq!(reason(note), (Code::Invalid, json!("not_a_job")));
-    assert_eq!(refused(&agent, json!({ "task": land, "kind": "coordinating", "woke": "his_word" })).code, Code::NotAllowed);
-    assert_eq!(refused(&agent, json!({ "task": land, "kind": "terminal" })).code, Code::Invalid);
-    assert_eq!(refused(&agent, json!({ "task": land, "woke": "his_word" })).code, Code::Invalid);
-    assert_eq!(refused(&agent, json!({ "task": land, "docs": ["../own/own.db"] })).code, Code::Invalid);
-    assert_eq!(refused(&agent, json!({ "task": land, "docs": "vision.md" })).code, Code::Invalid);
+    assert_eq!(refused(&agent, json!({ "task": deploy, "kind": "coordinating", "woke": "his_word" })).code, Code::NotAllowed);
+    assert_eq!(refused(&agent, json!({ "task": deploy, "kind": "terminal" })).code, Code::Invalid);
+    assert_eq!(refused(&agent, json!({ "task": deploy, "woke": "his_word" })).code, Code::Invalid);
+    assert_eq!(refused(&agent, json!({ "task": deploy, "docs": ["../own/own.db"] })).code, Code::Invalid);
+    assert_eq!(refused(&agent, json!({ "task": deploy, "docs": "spec.md" })).code, Code::Invalid);
     assert_eq!(refused(&Caller::Kernel, json!({ "product": PEBBLE, "kind": "coordinating" })).to_json()["error"]["detail"]["field"], "woke");
-    assert_eq!(refused(&Caller::Kernel, json!({ "product": PEBBLE, "kind": "coordinating", "woke": "restart", "task": land })).code, Code::Invalid);
+    assert_eq!(refused(&Caller::Kernel, json!({ "product": PEBBLE, "kind": "coordinating", "woke": "restart", "task": deploy })).code, Code::Invalid);
     assert_eq!(world.count(PEBBLE), count, "a refusal writes nothing");
 
     // A job that is not ready: running already.
-    job(&world, &agent, &land);
-    let again = refused(&agent, json!({ "task": land }));
+    job(&world, &agent, &deploy);
+    let again = refused(&agent, json!({ "task": deploy }));
     assert!(again.code == Code::Stale && again.message.contains("is running, not ready") && again.detail.is_none(), "{again}");
 
     // A Feature is taken while it is planned or building, and by its own line.
     world.by(&agent, "feature status", json!({ "feature": "FEA-2", "to": "parked" })).unwrap();
     assert_eq!(refused(&agent, json!({ "feature": "FEA-2" })).code, Code::Stale);
-    assert_eq!(reason(refused(&Caller::Kernel, json!({ "product": PEBBLE, "feature": "FEA-1", "line": 2 }))), (Code::Invalid, json!("not_this_variation")), "a variation works its own thing only");
 
     // A Product with no remote has nowhere for the work to go.
     let alone = world.product("Gravel");
@@ -288,11 +287,11 @@ fn the_room_is_worked_from_what_the_work_really_cost_with_nothing_set_aside() {
     // 300 - 42 = 258. Nothing is set aside against either (item 195).
     let (world, _stub) = world_with_stub();
     let agent = pebble(&world);
-    let land = landing(&world, PEBBLE, "FEA-2");
+    let deploy = dev_job(&world, PEBBLE, "FEA-2");
     world.owner("give", json!({ "product": PEBBLE, "what": "figure", "parts": [{ "label": "Model", "kind": "model", "cents": 1_000 }] })).unwrap();
     world.tick(1_000);
     let first = session(&world, PEBBLE);
-    let second = job(&world, &agent, &land);
+    let second = job(&world, &agent, &deploy);
     let room = || world.front.read(PEBBLE, |store| Ok(provost_front::frame::Seen::now(&world.front, store, 1)?.room())).unwrap();
     assert_eq!(room().nearest_cap.map(|cap| (cap.cap_cents, cap.room_cents)), Some((5_000, 4_000)), "two runs live, and the room is whole");
     world.tick(1_000);
@@ -341,12 +340,12 @@ fn a_run_that_says_nothing_or_cannot_go_on_leaves_its_job_parked_with_why_and_a_
     let (world, _stub) = world_with_stub();
     let agent = pebble(&world);
     // A job's run ended by itself with neither `task finish` nor `task park`.
-    let land = landing(&world, PEBBLE, "FEA-2");
-    let silent = job(&world, &agent, &land);
+    let deploy = dev_job(&world, PEBBLE, "FEA-2");
+    let silent = job(&world, &agent, &deploy);
     start(&world, PEBBLE, &silent);
     let ended = world.front.run_ended(PEBBLE, &silent, RunHow::Finished, Some(4), None).unwrap();
     assert_eq!(ended.end.unwrap().how, RunHow::SaidNothing);
-    let task = world.json(PEBBLE, "task", &land);
+    let task = world.json(PEBBLE, "task", &deploy);
     assert_eq!((&task["state"], &task["result"]), (&json!("parked"), &json!("its run ended and said nothing")));
     // A run that ended is never started.
     let package = world.front.package_for(PEBBLE, &silent, false).unwrap();
@@ -368,7 +367,7 @@ fn a_run_that_says_nothing_or_cannot_go_on_leaves_its_job_parked_with_why_and_a_
     assert!(shown.get("cost_known").is_none() && shown.get("cap_cents").is_none(), "{shown}");
     // The Feature it had taken stays building and stays owed; its pass is left open for the next go.
     assert_eq!(world.json(PEBBLE, "feature", "FEA-1")["status"], "building");
-    assert_eq!(read(&world, "place", json!({ "product": PEBBLE }))["page"]["work"]["owed"]["ready"], 1, "FEA-1 is owed still; the landing that could not be done holds FEA-2 for him");
+    assert_eq!(read(&world, "place", json!({ "product": PEBBLE }))["page"]["work"]["owed"]["ready"], 2, "FEA-1 is still owed and the parked DEV job leaves FEA-2 available");
 
     // A coordinating turn that ended without `turn end` said nothing too.
     let (turn, _) = turn_at_work(&world, PEBBLE, "run_ended");
@@ -380,8 +379,8 @@ fn a_run_that_says_nothing_or_cannot_go_on_leaves_its_job_parked_with_why_and_a_
 fn a_turn_ends_by_saying_how_and_asks_to_be_woken_at_a_time() {
     let (world, _stub) = world_with_stub();
     let agent = pebble(&world);
-    let land = landing(&world, PEBBLE, "FEA-2");
-    let run = job(&world, &agent, &land);
+    let deploy = dev_job(&world, PEBBLE, "FEA-2");
+    let run = job(&world, &agent, &deploy);
     let workers_own = start(&world, PEBBLE, &run);
     let (turn, its_own) = turn_at_work(&world, PEBBLE, "his_word");
 
@@ -469,13 +468,13 @@ fn what_a_line_owes_is_counted_in_features_and_a_session_that_settled_nothing_is
 fn runs_are_listed_newest_first_by_thing_kind_state_and_page() {
     let (world, _stub) = world_with_stub();
     let agent = pebble(&world);
-    let land = landing(&world, PEBBLE, "FEA-2");
+    let deploy = dev_job(&world, PEBBLE, "FEA-2");
     let (turn, its_own) = turn_at_work(&world, PEBBLE, "his_word");
     take_feature(&world, &its_own, "FEA-1");
     let words = turn_on_words(&world, PEBBLE, "Skip it twice.");
-    let landing_run = job(&world, &agent, &land);
+    let deployment_run = job(&world, &agent, &deploy);
     let last = turn_on_words(&world, PEBBLE, "And count them.");
-    assert_eq!((turn.as_str(), words.as_str(), landing_run.as_str(), last.as_str()), ("RUN-1", "RUN-2", "RUN-3", "RUN-4"));
+    assert_eq!((turn.as_str(), words.as_str(), deployment_run.as_str(), last.as_str()), ("RUN-1", "RUN-2", "RUN-3", "RUN-4"));
     world.front.run_ended(PEBBLE, "RUN-2", RunHow::Crashed, None, None).unwrap();
     let list = |input: Value| {
         let mut input = input;
@@ -496,7 +495,7 @@ fn runs_are_listed_newest_first_by_thing_kind_state_and_page() {
     assert_eq!(list(json!({ "kind": "study" })).0, Vec::<String>::new());
     // A Feature's runs are the sessions with a pass over it; a job's, the run that works it.
     assert_eq!(list(json!({ "thing": "FEA-1" })).0, ["RUN-1"]);
-    assert_eq!(list(json!({ "thing": land })).0, ["RUN-3"]);
+    assert_eq!(list(json!({ "thing": deploy })).0, ["RUN-3"]);
     assert_eq!(list(json!({ "line": 1, "limit": 2 })), (vec!["RUN-4".to_owned(), "RUN-3".into()], true));
     assert_eq!(list(json!({ "limit": 2, "before": "RUN-3" })), (vec!["RUN-2".to_owned(), "RUN-1".into()], false));
     let every = read(&world, "runs", json!({ "state": "live" }));
@@ -517,7 +516,7 @@ fn runs_are_listed_newest_first_by_thing_kind_state_and_page() {
     // The Feature's page lists the session at work on it; the job's page its run.
     let feature = read(&world, "place", json!({ "product": PEBBLE, "thing": "FEA-1" }));
     assert_eq!(reads_support::ids(&feature["page"]["runs"]), ["RUN-1"]);
-    let task = read(&world, "place", json!({ "product": PEBBLE, "thing": land }));
+    let task = read(&world, "place", json!({ "product": PEBBLE, "thing": deploy }));
     assert_eq!((reads_support::ids(&task["page"]["runs"]), &task["page"]["dev"]), (vec!["RUN-3".to_owned()], &Value::Null));
     let glance = read(&world, "place", json!({}));
     assert_eq!((&glance["page"]["running"], &glance["page"]["products"][0]["running"]), (&json!(1), &json!(1)));

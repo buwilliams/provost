@@ -21,7 +21,7 @@ fn a_second_home_given_only_the_remote_shows_the_same_product_and_can_take_it_ov
         add_feature(&mut a, number);
     }
     assert_eq!(a.record().copy().count().unwrap(), 30);
-    write_doc(&mut a, "vision.md", "A reading list.\n", None);
+    write_doc(&mut a, "spec.md", "A reading list.\n", None);
     let working = write_doc(&mut a, "way/working.md", "Small steps.\n", None);
     write_doc(&mut a, "way/working.md", "Small steps, each checked.\n", Some(working.revision));
     let last = a.record().last_change();
@@ -42,7 +42,7 @@ fn a_second_home_given_only_the_remote_shows_the_same_product_and_can_take_it_ov
     // The same things, table for table, and the same documents.
     assert_eq!(b.record().copy().tables().unwrap(), a.record().copy().tables().unwrap());
     assert_eq!(b.record().list_specs(1).unwrap(), a.record().list_specs(1).unwrap());
-    assert_eq!(b.record().read_spec(1, "vision.md").unwrap().1, "A reading list.\n");
+    assert_eq!(b.record().read_spec(1, "spec.md").unwrap().1, "A reading list.\n");
     assert_eq!(b.record().read_spec(1, "way/working.md").unwrap().1, "Small steps, each checked.\n");
     assert!(b.record().repair().unwrap().is_empty());
 

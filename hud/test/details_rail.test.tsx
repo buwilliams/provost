@@ -47,7 +47,7 @@ describe("Workspace menus", () => {
     showHome("/?rail=workspace");
     expect(root.querySelector('nav[aria-label="Provost menu"]')).toBeTruthy();
     expect(links()).toContain("/?rail=summaries");
-    expect(root.querySelector('a[href="https://github.com/buwilliams/provost"]')?.textContent).toBe("Provost on Github");
+    expect(root.querySelector('a[href="https://github.com/buwilliams/provost"]')?.textContent).toBe("Provost on GitHub");
     showHome("/?rail=summaries");
     expect(links()).toContain("/p/lantern");
     expect(railParent(parse("/", "?rail=summaries"))).toBe("/?rail=workspace");
@@ -77,9 +77,9 @@ describe("Workspace menus", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
   it("keeps the selected variation when drilling down and navigating back", () => {
-    expect(railHref("/p/lantern?v=3&tab=features#checks", "manage")).toBe("/p/lantern?v=3&rail=manage");
+    expect(railHref("/p/lantern?v=3&tab=features#checks", "controls")).toBe("/p/lantern?v=3&rail=controls");
     const controls = parse("/p/lantern", "?v=3&rail=controls");
-    expect(railParent(controls)).toBe("/p/lantern?v=3&rail=manage");
+    expect(railParent(controls)).toBe("/p/lantern?v=3");
     expect(railTitle(controls)).toBe("Work controls");
     expect(railView(parse("/p/lantern", "?rail=workspace"))).toBeNull();
     expect(railView(parse("/p/lantern", "?rail=manage&tab=features"))).toBeNull();
@@ -95,8 +95,11 @@ describe("Workspace menus", () => {
     showProduct("?v=2");
     expect(root.querySelector(".scoreboard")).toBeNull();
     expect(root.querySelector(".attention em")?.textContent).toBe("2");
-    expect(links()).toEqual(["needs", "outcomes", "releases", "features", "tasks", "sources"].map(key => "/p/lantern?v=2&tab=" + key)
-      .concat("/p/lantern/history?v=2", "/p/lantern?v=2&tab=runs", "/p/lantern?v=2&rail=manage"));
+    expect(links()).toEqual([
+      "/p/lantern/variations?v=2",
+      ...["needs", "outcomes", "releases", "features", "spec", "sources"].map(key => "/p/lantern?v=2&tab=" + key),
+      "/p/lantern/history?v=2", "/p/lantern?v=2&tab=runs", "/p/lantern?v=2&tab=deploy",
+    ]);
     showProduct("?v=2&rail=measures");
     expect(links()).toContain("/p/lantern?v=2&rail=summary");
     showProduct("?v=2&rail=summary");
@@ -123,9 +126,8 @@ describe("Record drill-down", () => {
   it("keeps links, sort order, filters, variation switching and record actions accessible", () => {
     const data = productPlace({ lines: [mainLine(), variation(2, "A", LANTERN_THING, "A new approach")] });
     showProduct("", data);
-    expect(links(".detailRow")).toContain("/p/lantern?rail=lines");
-    showProduct("?rail=lines", data);
-    expect(links(".detailRow")).toContain("/p/lantern?v=2");
+    expect(links(".detailRow")).toContain("/p/lantern/variations");
+    expect(links(".detailRow")).not.toContain("/p/lantern?v=2");
     showProduct("?tab=features", data);
     expect(links(".detailItems a")).toHaveLength(4);
     expect(root.querySelector(".detailItems :is(button,details), .recordActions, #navbar")).toBeNull();

@@ -11,7 +11,7 @@ export function conversationName(s: Session): string {
   return s.view_run ? "About " + s.view_run : "Conversation";
 }
 
-function runsHref(s: Session) {
+export function runsHref(s: Session) {
   const list = s.product
     ? productTab(withLine("/p/" + encodeURIComponent(s.product), { v: s.line }), "runs")
     : agentRunsHref("products");
@@ -21,7 +21,7 @@ function runsHref(s: Session) {
 export function sessionLocation(s: Session, products?: ReadonlyMap<string, string>) {
   const product = s.product ? products?.get(s.product) ?? s.product : s.kind === "sources" ? "Uploads" : "Provost";
   return [product,
-    s.line && "Line " + s.line, s.thing ?? s.features?.[0], s.view_run && "About " + s.view_run]
+    s.line && "Line " + s.line, s.thing ?? s.features?.[0], s.view, s.view_run && "About " + s.view_run]
     .filter(Boolean).join(" · ");
 }
 

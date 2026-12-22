@@ -18,7 +18,7 @@ fn a_refusal_names_the_rule_it_broke_and_what_would_be_accepted() {
     let (_session, its_own) = turn_at_work(&world, PEBBLE, "ready_work");
     let (pass, _package) = take_feature(&world, &its_own, "FEA-3");
     let long = "x".repeat(201);
-    world.by(&its_own, "spec write", json!({ "name": "features/FEA-3.md", "text": "# Skim a flat stone\n" })).unwrap();
+    world.by(&its_own, "spec write", json!({ "name": "features/FEA-3/spec.md", "text": "# Skim a flat stone\n" })).unwrap();
     world.by(&its_own, "loop land", json!({ "loop": pass, "commit": "0123456789abcdef0123456789abcdef01234567" })).unwrap();
     world.by(&its_own, "ask raise", json!({ "holds": false, "kind": "choice", "question": "Which bank do you throw from?", "thing": "FEA-2" })).unwrap();
     world.by(&its_own, "task finish", json!({ "task": "TSK-5", "result": "Said." })).unwrap();
@@ -28,10 +28,10 @@ fn a_refusal_names_the_rule_it_broke_and_what_would_be_accepted() {
         ("place", json!({ "thing": PEBBLE }), "invalid", "for the Product itself leave `--thing` out"),
         ("place", json!({ "thing": "ASK-1" }), "invalid", "`provost needs --ask <id>`"),
         ("place", json!({ "thing": "FEA-99" }), "not_found", "`provost place` with no `--thing` names what is there"),
-        ("spec read", json!({ "name": "features/FEA-9.md" }), "not_found", "`provost spec read` with no name lists the ones it has"),
-        ("spec write", json!({ "name": "features/FEA-3.md", "revision": 7, "text": "# Skim\n" }), "stale", "then write with `--revision 1`"),
-        ("spec write", json!({ "name": "features/FEA-2.md", "revision": 1, "text": "# Count\n" }), "stale", "write it with no `--revision`"),
-        ("spec write", json!({ "name": "notes.md", "text": "# Notes\n" }), "invalid", "features/FEA-n.md"),
+        ("spec read", json!({ "name": "features/FEA-9/spec.md" }), "not_found", "`provost spec read` with no name lists the ones it has"),
+        ("spec write", json!({ "name": "features/FEA-3/spec.md", "revision": 7, "text": "# Skim\n" }), "stale", "then write with `--revision 1`"),
+        ("spec write", json!({ "name": "features/FEA-2/spec.md", "revision": 1, "text": "# Count\n" }), "stale", "write it with no `--revision`"),
+        ("spec write", json!({ "name": "notes.md", "text": "# Notes\n" }), "invalid", "features/FEA-n/spec.md"),
         ("task finish", json!({ "task": "TSK-99", "result": "Done." }), "not_found", "`provost place --thing <a Feature>` its Tasks and passes"),
         ("task finish", json!({ "task": "TSK-5", "result": "Done again." }), "stale", "TSK-5 is finished already"),
         ("task park", json!({ "task": "TSK-1", "result": "Cannot." }), "invalid", "say why in a Task and park the Feature, or raise an ask that holds it"),

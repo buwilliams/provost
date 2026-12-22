@@ -137,8 +137,6 @@ pub struct Banner {
     /// Whose figures these are: a Product's variation in view shows its own;
     /// an Outcome's or a Feature's shows those of the line it was made from.
     pub of_line: BannerLine,
-    /// The line in view is a Product's variation that has landed no loop of
-    /// its own: Velocity, Pace and the estimate say nothing yet, here and on the measures page.
     pub no_figures_yet: bool,
     /// Why Velocity and Spent are marked "~" beyond their own reasons: they rest on facts he has not vetted yet.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -563,8 +561,9 @@ pub struct Seen {
     pub(crate) assignments: Vec<crate::assignments::Assignment>,
     /// The line's changes and what is known of its DEV; empty for a moment that is past.
     pub(crate) vet: Vet,
-    /// The rows of the line an Outcome's or a Feature's variation in view was
-    /// made from: the banner's figures are that line's. None on any other line.
+    product_pace: Pace,
+    pub(crate) last_loop_cents: Option<Cents>,
+    /// Delivery credit comes from the accepted scope on main.
     banner_rows: Option<Rows>,
     /// What each variation is of, by its line's number: the thing's name as
     /// the line it was made from shows it.
@@ -585,16 +584,45 @@ pub struct Seen {
 pub const UNVETTED_BROUGHT: &str = "brought in, not yet confirmed";
 pub const UNVETTED_MADE: &str = "made from your words, not yet confirmed";
 
-/// The figures of a Product's variation that has landed no loop of its own:
-/// no Velocity, no Pace and no estimate, each saying so. The terms stay.
-pub fn no_figures(velocity: &mut Velocity, pace: &mut Pace, estimate: &mut Estimate) {
-    velocity.value = None;
-    velocity.standing = provost_model::measures::Standing::None;
-    velocity.approx = false;
-    pace.last = None;
-    pace.loops.clear();
-    estimate.date = None;
-    estimate.reason = provost_model::measures::EstimateReason::NoFiguresYet;
+/// Each landed pass is owned by one Variation, even when other copies
+/// inherit it. Compute convergence within that copy before taking the last
+/// ten passes across the Product. Deleted lines retain their journal rows.
+fn product_pace(copy: &Copy, rows: &Rows, line: u32, now_ms: Ms) -> Result<Pace, Refusal> {
+    let mut by_line: BTreeMap<u32, BTreeSet<Id>> = BTreeMap::new();
+    for pass in copy.product_wide::<Loop>(kind::LOOP)? {
+        if pass.value.landed_ms.is_some_and(|at| at <= now_ms) {
+            by_line.entry(pass.line).or_default().insert(pass.value.id);
+        }
+    }
+    let mut loops = Vec::new();
+    for (owner, ids) in by_line {
+        if owner == line && rows.loops.iter().all(|pass| ids.contains(&pass.id)) {
+            loops.extend(pace(rows, now_ms).loops);
+            continue;
+        }
+        let mut local = if owner == line { rows.clone() } else { copy.rows(owner)? };
+        local.loops.retain(|pass| ids.contains(&pass.id));
+        loops.extend(pace(&local, now_ms).loops);
+    }
+    loops.sort_by_key(|pass| (pass.landed_ms, pass.launched_ms, provost_model::id_number(&pass.id)));
+    loops.drain(..loops.len().saturating_sub(provost_model::measures::PACE_LOOPS));
+    Ok(Pace { standard_minutes: rows.standard.loop_minutes, label: rows.product.loop_label.clone(), last: loops.last().cloned(), loops })
+}
+
+/// Runs are Product-wide. Read the tasks of the Variation that owned the
+/// latest pass, even if it has since been deleted or a different one is open.
+fn last_loop_cost(copy: &Copy, rows: &Rows, line: u32, pace: &Pace, runs: &[Run]) -> Result<Option<Cents>, Refusal> {
+    let Some(pass) = &pace.last else { return Ok(None) };
+    let other;
+    let tasks = if pass.line == line {
+        &rows.tasks
+    } else {
+        other = copy.things::<Task>(kind::TASK, pass.line)?.into_iter().map(|row| row.value).collect();
+        &other
+    };
+    let ids: BTreeSet<_> = tasks.iter().filter(|task| task.loop_id.as_ref() == Some(&pass.id)).map(|task| &task.id).collect();
+    let costs = runs.iter().filter(|run| run.line == pass.line && run.task.as_ref().is_some_and(|task| ids.contains(task))).filter_map(|run| run.cost_cents);
+    Ok(costs.reduce(Cents::saturating_add))
 }
 
 impl Seen {
@@ -685,13 +713,12 @@ impl Seen {
                 behind.insert(known.n, LineBehind { landings: landed.len() as u32, since_ms: landed.iter().min().copied() });
             }
         }
-        // An Outcome's or a Feature's variation in view: the banner's figures are those of the line it was made from.
-        let banner_rows = match rows.lines.iter().find(|known| known.n == line) {
-            Some(Line { of: Some(of), made_from: Some(from), .. }) if of.kind != kind::PRODUCT => Some(copy.rows(from.line)?),
-            _ => None,
-        };
+        let main = crate::lines::main_line(&rows.lines);
+        let banner_rows = (main != line).then(|| copy.rows(main)).transpose()?;
+        let product_pace = product_pace(copy, &rows, line, now_ms)?;
         let devs = crate::devs::DevsNow::read(copy, &rows.lines)?;
         let runs: Vec<Run> = wide(copy, kind::RUN)?;
+        let last_loop_cents = last_loop_cost(copy, &rows, line, &product_pace, &runs)?;
         let cap_releases = crate::devs::main_releases(copy, &rows.lines)?;
         let mut due_lines = BTreeSet::new();
         if !crate::runs::past_due(&cap_releases, now_ms).is_empty() {
@@ -735,6 +762,8 @@ impl Seen {
             assignments: vec![],
             vet: Vet::default(),
             banner_rows,
+            product_pace,
+            last_loop_cents,
             of_names,
             behind,
             waiting_for_room: BTreeSet::new(),
@@ -885,30 +914,9 @@ impl Seen {
 
     /// The line whose figures the banner shows, and that line's rows.
     fn banner_figures(&self) -> (&Rows, BannerLine) {
-        let named = |n: u32| {
-            let known = self.rows.lines.iter().find(|known| known.n == n);
-            BannerLine { n, main: known.is_some_and(|known| known.main), letter: known.and_then(|known| known.letter.clone()) }
-        };
-        match (&self.banner_rows, self.rows.lines.iter().find(|known| known.n == self.line).and_then(|known| known.made_from.as_ref())) {
-            (Some(rows), Some(from)) => (rows, named(from.line)),
-            _ => (&self.rows, named(self.line)),
-        }
-    }
-
-    /// Whether a line is a Product's variation that has landed no loop of
-    /// its own. The loops it reads are those of the line it was made from,
-    /// and would be taken for its own: so it has no figures yet. One rule,
-    /// for the banner and for the measures page.
-    fn without_figures(&self, rows: &Rows, line: u32) -> bool {
-        let its_own = self.rows.lines.iter().find(|known| known.n == line).filter(|known| !known.main && known.of.as_ref().is_some_and(|of| of.kind == kind::PRODUCT));
-        // Its own: landed since it began. The rows it began with are copies of that line's, and say nothing of when.
-        let began = its_own.and_then(|known| known.made_ms).unwrap_or(0);
-        its_own.is_some() && !rows.loops.iter().any(|landed| landed.landed_ms.is_some_and(|at| at >= began))
-    }
-
-    /// The same, for the line in view.
-    pub fn no_figures_yet(&self) -> bool {
-        self.without_figures(&self.rows, self.line)
+        let n = crate::lines::main_line(&self.rows.lines);
+        let known = self.rows.lines.iter().find(|known| known.n == n);
+        (self.banner_rows.as_ref().unwrap_or(&self.rows), BannerLine { n, main: true, letter: known.and_then(|known| known.letter.clone()) })
     }
 
     /// Why the figures are marked "~" beyond their own reasons, if they are.
@@ -923,28 +931,20 @@ impl Seen {
     }
 
     pub fn product_velocity(&self) -> Velocity {
-        self.marked(product_velocity(&self.rows, self.now_ms))
+        self.marked(product_velocity(self.banner_figures().0, self.now_ms))
     }
 
     pub fn release_velocity(&self, release: &Release) -> Velocity {
         self.marked(release_velocity(&self.rows, release, self.now_ms))
     }
 
-    /// A Release's own Velocity as its page shows it: of the line whose figures the banner shows, and with
-    /// no figure where that line has none yet.
     pub fn release_velocity_shown(&self, release: &Release) -> Velocity {
-        let (rows, of_line) = self.banner_figures();
-        let mut velocity = self.marked(release_velocity(rows, rows.release(&release.id).unwrap_or(release), self.now_ms));
-        if self.without_figures(rows, of_line.n) {
-            velocity.value = None;
-            velocity.standing = provost_model::measures::Standing::None;
-            velocity.approx = false;
-        }
-        velocity
+        let (rows, _) = self.banner_figures();
+        self.marked(release_velocity(rows, rows.release(&release.id).unwrap_or(release), self.now_ms))
     }
 
     pub fn spent(&self) -> Spent {
-        self.spent_of(&self.rows)
+        self.spent_of(self.banner_figures().0)
     }
 
     fn spent_of(&self, rows: &Rows) -> Spent {
@@ -954,11 +954,11 @@ impl Seen {
     }
 
     pub fn pace(&self) -> Pace {
-        pace(&self.rows, self.now_ms)
+        self.product_pace.clone()
     }
 
     pub fn estimate(&self) -> Estimate {
-        estimate(&self.rows, &self.days, self.now_ms)
+        estimate(self.banner_figures().0, &self.days, self.now_ms)
     }
 
     /// The banner at a place: the same at every read of that place.
@@ -973,13 +973,9 @@ impl Seen {
         // The banner is the Product's and carries the same figures to every page: its Velocity never turns into
         // a Release's on the way down, so it cannot read "ahead" on one page and "behind" on the next. A Release's
         // own Velocity is on the Release's page.
-        let mut velocity = self.marked(product_velocity(rows, self.now_ms));
-        let mut pace = pace(rows, self.now_ms);
-        let mut estimate = estimate(rows, &self.days, self.now_ms);
-        let no_figures_yet = self.without_figures(rows, of_line.n);
-        if no_figures_yet {
-            no_figures(&mut velocity, &mut pace, &mut estimate);
-        }
+        let velocity = self.product_velocity();
+        let pace = self.pace();
+        let estimate = self.estimate();
         Banner {
             product: BannerProduct {
                 id: product.id.clone(),
@@ -994,10 +990,10 @@ impl Seen {
             estimate,
             needs: BannerNeeds { actions: self.assignments.iter().filter(|i| i.assignee == crate::assignments::Owner::User).cloned().collect(), thrashing, open: counted.open, holding: counted.holding, href: self.page_href("needs"), to_vet: self.bring_to_vet.then(|| crate::bring::href(self)), remote: self.remote_ask() },
             spent: self.spent_of(rows),
-            last_loop_cents: self.last_loop_cents(),
+            last_loop_cents: self.last_loop_cents,
             record: self.record.clone(),
             of_line,
-            no_figures_yet,
+            no_figures_yet: false,
             approx_why: self.unvetted,
             product_cap: self.room().product_cap,
             stopped: self.stopped(at),
@@ -1125,30 +1121,10 @@ impl Seen {
             }
         }
         moments.push(self.now_ms);
-        velocity_trend(&self.rows, &moments)
+        velocity_trend(self.banner_figures().0, &moments)
     }
 
     // ---- rows ----
-
-    /// The Product-level line a thing is seen on: the line in view where
-    /// that is the main line or a variation of the Product, else the line
-    /// the variation in view was made from.
-    pub fn base_line(&self) -> u32 {
-        match self.rows.lines.iter().find(|known| known.n == self.line) {
-            Some(Line { of: Some(of), made_from: Some(from), .. }) if of.kind != kind::PRODUCT => from.line,
-            _ => self.line,
-        }
-    }
-
-    /// The side-by-side view of a thing's lines, seen from one Product-level line.
-    pub(crate) fn compare_href(&self, base: u32, thing_kind: &str, id: &str) -> String {
-        let product = &self.rows.product.id;
-        let path = match thing_kind {
-            kind::OUTCOME | kind::FEATURE => format!("/p/{product}/variations?of={id}"),
-            _ => format!("/p/{product}/variations"),
-        };
-        self.on(base, path)
-    }
 
     /// One line as a row. `at` is the thing whose page the row is on: the
     /// row of a line that is no variation of it (the line it is seen on)
@@ -1163,10 +1139,8 @@ impl Seen {
             name: self.of_names.get(&line.n).cloned().unwrap_or_else(|| of.id.clone()),
             href: self.on(from.line, path_of(&of.kind, &of.id)),
         });
-        let (href, compare_href) = match variation {
-            Some((of, from)) => (self.on(line.n, path_of(&of.kind, &of.id)), self.compare_href(from.line, &of.kind, &of.id)),
-            None => (self.on(line.n, path_of(&at.kind, &at.id)), self.compare_href(line.n, &at.kind, &at.id)),
-        };
+        let href = self.on(line.n, path_of(&at.kind, &at.id));
+        let compare_href = self.on(self.line, format!("/p/{product}/variations"));
         let made_from = line.made_from.as_ref().map(|from| {
             let known = self.rows.lines.iter().find(|known| known.n == from.line);
             LineFrom { line: from.line, change: from.change, letter: known.and_then(|known| known.letter.clone()), main: known.is_some_and(|known| known.main) }
@@ -1223,41 +1197,14 @@ impl Seen {
         Some(self.line_row(line, &thing))
     }
 
-    /// The lines of work a thing has, as its page lists them. The Product:
-    /// the main line first, then every other line at the Product's level
-    /// (each variation of the Product, and a line that was the main line
-    /// before he chose another). An Outcome or a Feature: the line it is
-    /// seen on first, then every variation of it made from that line. Each
-    /// in the order of their numbers, set-aside and landed ones too.
-    pub fn lines_of(&self, thing_kind: &str, id: &str) -> Vec<LineRow> {
-        let at = provost_model::ThingRef { kind: thing_kind.to_owned(), id: id.to_owned() };
-        let base = self.base_line();
-        let level = |line: &&Line| line.of.as_ref().is_none_or(|of| of.kind == kind::PRODUCT);
-        let chosen: Vec<&Line> = match thing_kind {
-            kind::PRODUCT => {
-                let main = self.rows.lines.iter().filter(|line| line.main);
-                main.chain(self.rows.lines.iter().filter(|line| !line.main).filter(level)).collect()
-            }
-            _ => {
-                let seen_on = self.rows.lines.iter().filter(|line| line.n == base);
-                let variations = self.rows.lines.iter().filter(|line| {
-                    line.of.as_ref().is_some_and(|of| of.kind == thing_kind && of.id == id) && line.made_from.as_ref().is_some_and(|from| from.line == base)
-                });
-                seen_on.chain(variations).collect()
-            }
-        };
-        chosen.into_iter().map(|line| self.line_row(line, &at)).collect()
+    /// The main Variation first, followed by every other saved copy.
+    pub fn product_lines(&self) -> Vec<LineRow> {
+        let at = provost_model::ThingRef { kind: kind::PRODUCT.to_owned(), id: self.rows.product.id.clone() };
+        let lines = &self.rows.lines;
+        lines.iter().filter(|line| line.main).chain(lines.iter().filter(|line| !line.main)).map(|line| self.line_row(line, &at)).collect()
     }
 
-    /// How many live variations a thing has that were made from the line in view.
-    fn variations_of(&self, thing_kind: &str, id: &str) -> u32 {
-        let of_it = |line: &&Line| {
-            line.state == LineState::Live
-                && line.of.as_ref().is_some_and(|of| of.kind == thing_kind && of.id == id)
-                && line.made_from.as_ref().is_some_and(|from| from.line == self.line)
-        };
-        self.rows.lines.iter().filter(of_it).count() as u32
-    }
+
 
     pub fn doc(&self, name: &str) -> Option<DocOut> {
         self.docs.iter().find(|doc| doc.name == name).map(DocOut::from)
@@ -1304,7 +1251,7 @@ impl Seen {
             achieved: standing.achieved,
             test: standing.test,
             needs: self.asks_about(&about),
-            variations: self.variations_of(kind::OUTCOME, &outcome.id),
+            variations: 0,
         }
     }
 
@@ -1383,7 +1330,7 @@ impl Seen {
             tasks_done: tasks().filter(|task| task.state == TaskState::Finished).count() as u32,
             tasks_total: tasks().count() as u32,
             needs: self.asks_about(&about),
-            variations: self.variations_of(kind::FEATURE, &feature.id),
+            variations: 0,
         }
     }
 

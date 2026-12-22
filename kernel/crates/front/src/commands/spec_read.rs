@@ -19,7 +19,7 @@ inventory::submit! {
         built: true,
         fields: &[
             PRODUCT,
-            opt("name", FieldType::Text, "the document's name, such as features/FEA-8.md; with none, the list"),
+            opt("name", FieldType::Text, "the document's name, such as features/FEA-8/spec.md; with none, the list"),
             LINE,
             opt("at", FieldType::Number, "a change number, for the document as it was then"),
         ],

@@ -60,15 +60,15 @@ fn a_value_he_gave_is_struck_from_the_facts_the_remote_the_stream_and_every_read
     // Into a document, in its text; into a cause; into the key of the call itself.
     let written = world
         .front
-        .call(&agent, "spec write", json!({ "name": "features/FEA-1.md", "text": format!("# Skip a stone\n\nMAIL_KEY={VALUE}\n"), "cause": format!("because {VALUE}") }), Some(format!("key-{VALUE}")), None)
+        .call(&agent, "spec write", json!({ "name": "features/FEA-1/spec.md", "text": format!("# Skip a stone\n\nMAIL_KEY={VALUE}\n"), "cause": format!("because {VALUE}") }), Some(format!("key-{VALUE}")), None)
         .unwrap();
     assert!(!written.to_string().contains(VALUE));
     let entry = world.last(PEBBLE);
     assert_eq!((entry.cause.as_deref(), entry.key.as_deref()), (Some("because [secret MAIL_KEY]"), Some("key-[secret MAIL_KEY]")));
-    let text = world.front.read(PEBBLE, |store| Ok(store.record().read_spec(1, "features/FEA-1.md")?)).unwrap().1;
+    let text = world.front.read(PEBBLE, |store| Ok(store.record().read_spec(1, "features/FEA-1/spec.md")?)).unwrap().1;
     assert_eq!(text, format!("# Skip a stone\n\nMAIL_KEY={STRUCK}\n"));
     // The same key again is the same answer: the key is struck the same way each time.
-    let again = world.front.call(&agent, "spec write", json!({ "name": "features/FEA-1.md", "text": "other", "cause": format!("because {VALUE}") }), Some(format!("key-{VALUE}")), None).unwrap();
+    let again = world.front.call(&agent, "spec write", json!({ "name": "features/FEA-1/spec.md", "text": "other", "cause": format!("because {VALUE}") }), Some(format!("key-{VALUE}")), None).unwrap();
     assert_eq!(again, written);
 
     // Deep inside a JSON field, and as the name of a field there.

@@ -1,11 +1,12 @@
 import type {
-  AgentProfiles, Configure, FeatureRow, Frame, LineRow, Machines, OutcomeRow, PlaceAt, ProductsPage, ReleaseRow, Session, TaskRow, Tokens,
+  AgentProfiles, Configure, FeatureRow, Frame, Machines, OutcomeRow, PlaceAt, ProductsPage, ReleaseRow, Session, TaskRow, Tokens,
 } from "../api";
 import { oneLine } from "../parts/question";
 import { sourceHref } from "../parts/sourceData";
 import { agentRunsHref, compareHref, deletionReview, pageUnder, productTab, withLine, type Route } from "../router";
 import { provostMenu, railHref, railRoot } from "./detailLinks";
 import { conversationName, sessionState } from "./SessionMenu";
+import { recordOf } from "./workspaceTabs";
 import { normalize, type Choice } from "./commandSearch";
 
 // Only form openers can be pressed after a route change. No mutation, submit or
@@ -18,7 +19,9 @@ export function sessionChoices(rows: Session[], portfolio: ProductsPage | undefi
   return rows.filter(row => row.live).map(row => {
     const product = row.product ? names.get(row.product) ?? row.product : row.kind === "sources" ? "Uploads" : "Provost";
     const status = sessionState(row);
-    const detail = [product, row.line && "Line " + row.line, row.thing ?? row.features?.[0], row.run, status].filter(Boolean).join(" · ");
+    const line = portfolio?.products.find(p => p.id === row.product)?.variation_needs?.find(l => l.line === row.line);
+    const copy = line ? !line.main && (line.letter || "Original") : row.line && "Line " + row.line;
+    const detail = [product, copy, row.thing ?? row.features?.[0], row.view, row.run, status].filter(Boolean).join(" · ");
     return {
       title: conversationName(row), detail, status, session: row.id, local: row.product === current,
       keywords: ["open sessions agents conversations", row.state, row.kind, row.product, row.title, row.view_run, ...(row.features ?? []), ...(row.runs ?? [])].join(" "),
@@ -65,14 +68,10 @@ function installationChoices(data: unknown, route: Route, visit: Visit): Choice[
   return [];
 }
 
-function hasLines(rows: LineRow[]) {
-  return rows?.some((row, index) => index > 0 && (row.state === "live" || row.in_view));
-}
-
 export function workspaceChoices(frame: Frame, portfolio: ProductsPage | undefined, route: Route, visit: Visit, data?: unknown) {
   const workspace = (title: string, href: string, aliases?: string, target?: Target) => link(visit, title, href, "Provost", aliases, target);
   const choices = [
-    workspace("Provost menu", provostMenu, "workspace installation"),
+    workspace("Provost settings", provostMenu, "workspace installation provost menu"),
     workspace("Products", railHref("/", "summaries"), "your products all products"),
     workspace("New Product", "/#new", "create discover start with an idea"),
     workspace("Bring in a Product", "/#bring", "import repository folder git"),
@@ -92,10 +91,8 @@ export function workspaceChoices(frame: Frame, portfolio: ProductsPage | undefin
     workspace("Sign out", provostMenu, "log out", "signout"),
     ...installationChoices(data, route, visit),
   ];
-  const variationsById = new Set(portfolio?.products.filter(row => row.variations_live).map(row => row.id));
   const products = new Map(portfolio?.products.map(row => [row.id, row.banner]));
   if (frame.banner) products.set(frame.banner.product.id, frame.banner);
-  const open = data && typeof data === "object" && "stop" in data && data.stop === "product" ? data as PlaceAt<"product"> : null;
   for (const [id, banner] of products) {
     const local = id === route.product;
     const base = withLine(banner.product.href, { v: local ? route.line : null });
@@ -104,21 +101,22 @@ export function workspaceChoices(frame: Frame, portfolio: ProductsPage | undefin
       choices.push({ ...link(visit, title, href, name, keywords, target), local, product: id });
     };
     choices.push({ ...link(visit, name, base, "Product", id + " overview home"), local });
-    add("Manage Product", railHref(base, "manage"));
     add("Work controls", railHref(base, "controls"));
     add("Measures", railHref(base, "measures"));
     add("Product summary", railHref(base, "summary"), "copy overview");
-    add("Delivery", railHref(base, "delivery"));
-    const lines = local && open ? hasLines(open.page.lines) : variationsById.has(id);
-    if (lines) add("Switch line", railHref(base, "lines"), "variations");
-    const variations = compareHref(id, null, local ? route.line : null);
-    add("Compare lines", variations, "variations alternatives");
+    add("Delivery", productTab(base, "deploy"));
+    const record = local ? recordOf(route) : undefined;
+    const variations = compareHref(id, record ?? null, local ? route.line : null);
+    add("Variations", variations, "compare lines alternatives switch");
     for (const [tab, title] of Object.entries({
       needs: "Needs you", sources: "Sources", outcomes: "Outcomes", releases: "Releases", features: "Features",
-      tasks: "Tasks", runs: "Runs", settings: "Settings", vision: "Product vision", working: "Working", main: "Main",
+      runs: "Runs", settings: "Settings", spec: "Specification", working: "Working", main: "Main",
       dev: "DEV", production: "Production", delivery: "Delivery settings",
       velocity: "Velocity", pace: "Pace", estimate: "Estimate",
-    })) add(title, productTab(base, tab));
+    })) {
+      const at = record && (tab === "velocity" || tab === "pace") ? "&at=" + record : "";
+      add(title, productTab(base, tab) + at);
+    }
     for (const [page, title] of Object.entries({
       history: "Activity", changed: "Change details", outside: "From outside",
       leaving: "Work details", cost: banner.record.read_only ? "Bills" : "Record a bill",
@@ -146,10 +144,10 @@ export function workspaceChoices(frame: Frame, portfolio: ProductsPage | undefin
     if (banner.needs.to_vet) add("Review Product", banner.needs.to_vet, "confirm planning");
     if (!banner.record.read_only) {
       add("New input", pageUnder(base, "outside?say=new"), "from outside feedback");
-      add("New variation", variations, "create line", "variation");
+      add("Create Variation", variations, "new variation", "variation");
       add(banner.product_cap ? "Change Product budget" : "Set Product budget", productTab(configure, "budget") + "&setting=product");
       add("Add Sources", sourceHref(productTab(base, "sources"), "add"), "note link files");
-      if (!local || (route.line === null && frame.in_view?.main !== false)) {
+      if (!local || (frame.in_view?.main ?? route.line === null) && (route.line === null || route.line === frame.line)) {
         add("Remote", railHref(base, "remote"), "repository git");
         add("Delete Product", railHref(base, "deletion"), "review deletion", "deletion");
       }
@@ -219,13 +217,8 @@ function recordCommands(product: { id: string; name: string }, frame: Frame, kin
   add("Sources", sourceHref(href, "here"));
   add("Activity", pageUnder(base, "history?thing=" + row.id), "history");
   add("Change details", pageUnder(base, "changed?thing=" + row.id));
-  if (kind === "outcome" || kind === "feature") {
-    add("Compare lines", compareHref(id, row.id, line), "variations");
-    const lines = active && "lines" in active.page ? hasLines(active.page.lines) : "variations" in row && row.variations;
-    if (lines) add("Switch line", railHref(href, "lines"), "variations");
-  }
   if (kind === "outcome" || kind === "release") add("Features", productTab(href, "features"));
-  if (kind !== "task") add("Specification", railHref(href, "document"), "document");
+  add("Specification", productTab(href,"spec"), "document");
   if (kind === "outcome") add("Intent and evidence", railHref(href, "evidence"), "acceptance");
   if (kind === "release") {
     add("Budget and dates", railHref(href, "budget"));
@@ -247,7 +240,6 @@ function recordCommands(product: { id: string; name: string }, frame: Frame, kin
   if ("status" in row && row.status === "parked") add("Restart work", actions, "set building again", "restart");
   add("Add Sources", sourceHref(href, "add"), "note link files");
   if (kind === "outcome") add("Add evidence", railHref(href, "evidence"), "acceptance", "evidence");
-  if (kind === "outcome" || kind === "feature") add("New variation", compareHref(id, row.id, line), "create line", "variation");
   add("Change " + label, productTab(pageUnder(base, "configure"), kind + "s") + "&record=" + row.id, "edit");
   const review = deletionReview(id, row.id, line);
   if (review) add("Delete " + label, review, "review deletion");

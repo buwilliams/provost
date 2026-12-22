@@ -280,7 +280,6 @@ fn thrashing(seen: &Seen, idle_sessions: u32) -> Thrashing {
     for feature in rows.features.iter().filter(not_done) {
         let open = rows.open_tasks(&feature.id).count() as u32;
         open_tasks += open;
-        if !crate::runs::feature_in_scope(rows, seen.line, feature) { continue; }
         let state = provost_model::measures::convergence(rows, &feature.id);
         if state.stalled_passes >= 2
             && let Some(link) = seen.link(kind::FEATURE, &feature.id)
@@ -481,7 +480,7 @@ fn standing<'a>(store: &provost_store::ProductStore, seen: &'a Seen, room: &'a R
         live: seen.runs.iter().filter(|run| run.works_the_line() && !run.ended()
             && if run.state == provost_model::RunState::Running { crate::runs::stopped_at_work(seen, run).is_none() } else { crate::runs::stopped(seen, run).is_none() }).collect(),
         due_ms: {
-            let left = |release: &&provost_model::Release| seen.rows.features.iter().any(|feature| feature.release.as_deref() == Some(release.id.as_str()) && matches!(feature.status, provost_model::FeatureStatus::Planned | provost_model::FeatureStatus::Building) && crate::runs::feature_in_scope(&seen.rows, seen.line, feature));
+            let left = |release: &&provost_model::Release| seen.rows.features.iter().any(|feature| feature.release.as_deref() == Some(release.id.as_str()) && matches!(feature.status, provost_model::FeatureStatus::Planned | provost_model::FeatureStatus::Building));
             seen.cap_releases.iter().filter(|release| release.state == ReleaseState::Open).filter(left).filter_map(|release| release.due_end_ms).min()
         },
         halted_ms: seen.hold.as_ref().map(|hold| hold.from_ms),

@@ -11,9 +11,10 @@ import "./docs.css";
 
 /** A document by a plain title: the ones Provost writes by name, any other by its file's own words. */
 export function docName(name: string): string {
-  const known: Record<string, string> = { "study.md": "The study", "vision.md": "Vision", "spec.md": "Your spec" };
+  const known: Record<string, string> = { "study.md": "The study", "spec.md": "Specification" };
   if (known[name] !== undefined) return known[name];
   if (name === "way/working.md") return "The way of working";
+  if (name.endsWith("/spec.md")) return name.split("/").at(-2)!;
   const last = (name.split("/").pop() ?? name).replace(/\.md$/, "");
   if (/^[A-Z]+-[0-9]+$/.test(last)) return last;
   const words = last.replace(/[-_]+/g, " ").trim();
@@ -23,15 +24,16 @@ export function docName(name: string): string {
 /** What kind of document a name is, by the folder the record keeps it in. */
 export function docKind(name: string): string {
   if (name.startsWith("way/")) return "the way of working";
+  if (name.startsWith("tasks/")) return "a Task's";
   if (name.startsWith("outcomes/")) return "an Outcome's";
   if (name.startsWith("releases/")) return "a Release's";
   if (name.startsWith("features/")) return "a Feature's";
   return "the Product's";
 }
 
-/** A thing's own document is shown on that thing's page; the vision under the Product. The rest have no other place. */
+/** A thing's own document is shown on that thing's page; the specification under the Product. The rest have no other place. */
 export function hasNoOtherPlace(name: string): boolean {
-  return name !== "vision.md" && !/^(outcomes|releases|features)\//.test(name);
+  return name !== "spec.md" && !/^(outcomes|releases|features|tasks)\//.test(name);
 }
 
 /** What a list of documents is given. */

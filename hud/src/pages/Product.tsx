@@ -20,10 +20,9 @@ import { reached } from "../parts/Budget";
 import { DocSection } from "../parts/Doc";
 import { DeployTab, Machines } from "../parts/deploy";
 import { tabOf } from "../parts/head";
-import { VariationsTag } from "../parts/lines";
 import { DeleteProduct } from "../parts/Delete";
 import { NewAction, useNew } from "../parts/NewThing";
-import { compareOf, ofWords } from "../parts/rows";
+import { ofWords } from "../parts/rows";
 import { RunsCard } from "../parts/runs";
 import { Section } from "../parts/Section";
 import { WORK } from "../frame/Mark";
@@ -46,7 +45,7 @@ type At = PlaceAt<"product"> & {
 const PAGE = "product";
 
 /** The tabs of a Product, the first first. */
-const TABS = ["product", "sources", "outcomes", "releases", "features", "runs", "deploy", "velocity", "pace", "estimate", "needs", "settings", "vision", "tasks", "delivery", "committed", ...deliveryTabs] as const;
+const TABS = ["product", "sources", "outcomes", "releases", "features", "runs", "deploy", "velocity", "pace", "estimate", "needs", "settings", "spec", "tasks", "delivery", "committed", ...deliveryTabs] as const;
 
 /** What a list's "+ New" needs of the Product it is made in. */
 interface Making {
@@ -73,7 +72,7 @@ function Outcomes({ rows, making }: { rows: OutcomeRow[]; making: Making }) {
         href={(r) => r.href}
         columns={[
           { title: "Key", preview: "note", value: (r) => r.id },
-          { title: "Outcome", preview: "title", value: (r) => r.name, action: (r) => <VariationsTag count={r.variations} href={compareOf(r.href, r.id)} /> },
+          { title: "Outcome", preview: "title", value: (r) => r.name },
           workColumn(making),
           { title: "Features completed", value: (r) => r.features_done, display: (r) => r.features_total ? ofWords(r.features_done, r.features_total) : "—" },
           { title: "Acceptance test", value: (r) => (r.test === "none" ? "No result" : r.test) },
@@ -165,7 +164,7 @@ function View(props: PageProps<At>) {
   // Show planning progress until the interpretation is ready to confirm in Needs you.
   const bringing = page.bring !== null && (page.bring.state === "studying" || page.bring.state === "formalizing" || page.bring.state === "could_not") ? page.bring : null;
   const noRemote = page.bring !== null ? page.bring.one_machine : frame.banner?.record.state === "no_remote";
-  const mayDelete = !making.locked && props.route.line === null && frame.in_view?.main !== false;
+  const mayDelete = !making.locked && (frame.in_view?.main ?? props.route.line === null) && (props.route.line === null || props.route.line === frame.line);
   const remote = noRemote && <Section page={PAGE} name="remote" id={REMOTE} title="Remote" fact="none attached">
     <OneMachine href={needs?.remote ?? remoteHref(page.bring)} product={page.thing.id} again={props.again} />
   </Section>;
@@ -184,13 +183,11 @@ function View(props: PageProps<At>) {
       <DetailRow label="Product record" href={pageUnder(base, "history") + "#record"} />
       <DetailRow label="Standing instructions" href={config("stands")} />
       <DetailRow label="Documents" href={config("documents")} />
-      <DetailRow label="Budget and dates" href={config("budget")} />
       <DetailRow label="Delivery" href={productTab(base, "delivery")} />
       {noRemote && <DetailRow label="Remote" note="None attached" href={railHref(base, "remote")} />}
     </div>
     <div class="detailGroup">
       <DetailRow label="Agent profiles" href={config("agent")} />
-      <DetailRow label="Cost and limits" href={productTab(pageUnder(base, "cost"), "comes")} />
     </div>
     {mayDelete && <div class="detailGroup"><DetailRow label="Delete Product…" href={railHref(base, "deletion")} /></div>}
   </nav>;
@@ -214,16 +211,16 @@ function View(props: PageProps<At>) {
           )}
         </>
       )}
-      {tab === "vision" && (
+      {tab === "spec" && (
         <>
         <div class="overviewHead">
-          <h1>Product vision</h1>
+          <h1>Product specification</h1>
           {!rail && <div class="tools"><a class="btn sm" href={base}>Back to Overview</a></div>}
         </div>
         <DocSection
           page={PAGE}
-          name="vision"
-          title="Vision document"
+          name="spec"
+          title="Specification"
           product={page.thing.id}
           doc={page.doc}
           line={lineOf(props.route)}
@@ -278,7 +275,7 @@ function View(props: PageProps<At>) {
                 href={(f) => f.href}
                 columns={[
                   { title: "Key", preview: "note", value: (f) => f.id },
-                  { title: "Feature", preview: "title", value: (f) => f.name, action: (f) => <VariationsTag count={f.variations} href={compareOf(f.href, f.id)} /> },
+                  { title: "Feature", preview: "title", value: (f) => f.name },
                   workColumn(making),
                   { title: "Outcome", filter: true, value: (f) => (f.outcome ? f.outcome + " · " + (page.outcomes.find((o) => o.id === f.outcome)?.name ?? "") : "Unassigned") },
                   { title: "Release", filter: true, value: (f) => (f.release ? f.release + " · " + (page.releases.find((r) => r.id === f.release)?.name ?? "") : "Unscheduled") },

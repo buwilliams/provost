@@ -25,7 +25,7 @@ fn a_feature_is_one_menu_under_its_title_and_how_it_stands() {
         walk.sees(" 4 Attempts (0) · no agent at work").sees(" 5 Latest checks (0) · no full check yet");
         let first = lines.iter().position(|line| line.starts_with(" 1 ")).expect("the menu");
         let said: Vec<&str> = lines[first..first + 9].iter().map(|line| line.split(" · ").next().unwrap()).collect();
-        assert_eq!(said, [" 1 Needs you here (0)", " 2 Changed here (0)", " 3 Tasks", " 4 Attempts (0)", " 5 Latest checks (0)", " 6 Its document", " 7 Variations (0)", " 8 History", " 9 More"]);
+        assert_eq!(said, [" 1 Needs you here (0)", " 2 Changed here (0)", " 3 Tasks", " 4 Attempts (0)", " 5 Latest checks (0)", " 6 Its document", " 7 Product Variations", " 8 History", " 9 More"]);
         walk.sees(" 3 Tasks · 2 open, 0 finished or dropped");
         // The acts sit on the one line of letters, and the keys under it.
         assert_eq!(lines[first + 9], "u Pause · x Delete · s Sources");
@@ -146,97 +146,11 @@ fn building_again_refused_by_the_kernel_is_said_with_its_mark() {
 }
 
 #[test]
-fn a_variation_of_the_feature_is_put_on_dev_after_its_price_and_taken_off() {
+fn feature_variations_open_the_product_copies() {
     let world = support::lantern();
     let mut walk = world.phone();
-    walk.go("/p/lantern/f/FEA-9");
-    walk.keys("7a");
-    walk.sees("A new variation of FEA-9");
-    walk.type_text("Try a darker page");
-    walk.key(KeyCode::Enter);
-    assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9?v=2");
-    walk.holds().sees("FEA-9 Follow a shared shelf · variation A").sees(" 7 Variations (1) · variation A in view");
-    // Its Tasks: what the variation itself did first, then those it began with.
-    walk.keys("3").holds();
-    walk.sees_no("0 of its own, and the 2 it began with; 2").sees("And the 2 it began with, from the main line:");
-    walk.keys("<72").holds();
-    assert_eq!(last(&walk), "A");
-    walk.sees("Variation A of FEA-9 tries: “Try a darker").sees("Not on DEV.");
-    // The price comes first: nothing is deployed until the item there.
-    walk.keys("2").holds();
-    assert_eq!(last(&walk), "Put it on DEV");
-    walk.sees("Put variation A of FEA-9 on DEV").sees("Price not known: Lantern has no sizes").sees("What it costs is spent against Lantern's");
-    walk.sees(" 1 Put it on DEV").sees(" 2 Not now");
-    assert_eq!(walk.keys_line(), "1-2 open · 0 or Esc back · q leave");
-    assert_eq!(world.read("/api/place?product=lantern&thing=FEA-9&line=2")["page"]["lines"][1]["dev"]["state"], "not_on_dev");
-    // "Not now" leaves it as it was, one level back.
-    walk.keys("2");
-    assert_eq!(last(&walk), "A");
-    walk.sees("Not on DEV.");
-    walk.keys("21");
-    assert_eq!(last(&walk), "A");
-    walk.holds().sees("Agents are putting it on DEV, at your word").sees(" 2 Stop it");
-    assert_eq!(world.read("/api/place?product=lantern&thing=FEA-9&line=2")["page"]["lines"][1]["dev"]["state"], "putting");
-    walk.sees("Its work and its data are kept. Nothing");
-    walk.keys("2");
-    walk.sees("You stopped it: variation A of FEA-9 is").sees(" 2 Put it on DEV… · what it costs first");
-    assert_eq!(world.read("/api/place?product=lantern&thing=FEA-9&line=2")["page"]["lines"][1]["dev"]["state"], "not_on_dev");
-}
-
-#[test]
-fn a_variation_is_chosen_and_the_choice_is_undone() {
-    let world = support::lantern();
-    world.his_ok("/api/make", json!({ "kind": "variation", "product": "lantern", "of": "FEA-9", "words": "Try a darker page" }));
-    world.his_ok("/api/make", json!({ "kind": "variation", "product": "lantern", "of": "FEA-9", "words": "Try a lighter page" }));
-    let mut walk = world.phone();
-    walk.go("/p/lantern/f/FEA-9?v=2");
-    walk.keys("7").holds();
-    walk.sees("Variations of FEA-9: 2 beside the main line.").sees(" 1 Main line").sees(" 2 A Try a darker page · in view").sees(" 3 B Try a lighter page").sees(" 4 Compare side by side");
-    // A line's first item puts it in view.
-    walk.keys("31");
-    assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9?v=3");
-    walk.keys("72").holds();
-    // Chosen at the one press, where choosing does only what the list said beforehand.
-    walk.keys("4");
-    walk.sees("You chose variation A of FEA-9. Chosen, not").sees(" 5 Undo · takes your choice back").sees(" 6 Its Task · TSK-");
-    let lines = world.read("/api/place?product=lantern&thing=FEA-9&line=2")["page"]["lines"].clone();
-    assert_eq!(lines[1]["chosen"]["state"], "not_landed");
-    walk.keys("<").holds();
-    walk.sees("Set aside or landed, and kept").sees("B Try a lighter page · set aside");
-    walk.keys("25");
-    walk.sees("You took your choice back.").sees(" 4 Choose this one").sees(" 5 Undo · nothing to undo");
-    let lines = world.read("/api/place?product=lantern&thing=FEA-9&line=2")["page"]["lines"].clone();
-    assert!(lines[1]["chosen"].is_null());
-}
-
-#[test]
-fn choosing_a_variation_the_kernel_refuses_is_said_with_its_mark() {
-    let world = support::lantern();
-    world.his_ok("/api/make", json!({ "kind": "variation", "product": "lantern", "of": "FEA-9", "words": "Try a darker page" }));
-    world.his_ok("/api/make", json!({ "kind": "variation", "product": "lantern", "of": "FEA-9", "words": "Try a lighter page" }));
-    let mut walk = world.phone();
-    walk.go("/p/lantern/f/FEA-9?v=3");
-    walk.keys("73");
-    walk.sees(" 4 Choose this one");
-    // The other one is chosen somewhere else first, which sets this one aside.
-    world.his_ok("/api/main", json!({ "product": "lantern", "variation": 2 }));
-    walk.keys("4");
-    walk.holds().sees("× variation B of FEA-9 (line 3) is set aside");
-}
-
-#[test]
-fn a_new_variation_the_kernel_refuses_is_said_with_its_mark_and_his_words_kept() {
-    let world = support::lantern();
-    let mut walk = world.phone();
-    walk.go("/p/lantern/f/FEA-10");
-    walk.keys("7a");
-    walk.type_text("Stop sharing at one press");
-    // The Feature is dropped somewhere else while his words stand in the box.
-    world.agents("/api/feature/status", json!({ "product": "lantern", "feature": "FEA-10", "to": "dropped" }));
-    walk.key(KeyCode::Enter);
-    walk.holds().sees("× Provost did not take it: FEA-10 is not an").sees(" 1 Your words · Stop sharing at one press");
-    walk.key(KeyCode::Esc);
-    assert_eq!(last(&walk), "Variations");
+    walk.go("/p/lantern/f/FEA-9").keys("7").sees("Create Variation").sees("Working in main");
+    assert_eq!(walk.app.address(),"/p/lantern/variations");
 }
 
 #[test]
@@ -245,13 +159,13 @@ fn a_feature_s_document_is_read_and_edited() {
     let mut walk = world.phone();
     walk.go("/p/lantern/f/FEA-9");
     walk.keys("6").holds();
-    walk.sees("features/FEA-9.md · revision 1").sees(" 1 Edit");
+    walk.sees("features/FEA-9/spec.md · revision 1").sees(" 1 Edit");
     walk.keys("11");
-    walk.sees("Its text · Text of features/FEA-9.md");
+    walk.sees("Its text · Text of features/FEA-9/spec.md");
     walk.type_text("Settled: a follower is told once a day.");
     walk.key(KeyCode::Enter);
     walk.keys("2");
     assert_eq!(last(&walk), "Its document");
-    walk.sees("features/FEA-9.md · revision 2").sees("Settled: a follower is told once a day.");
-    assert_eq!(world.read("/api/spec/read?product=lantern&name=features/FEA-9.md")["doc"]["revision"], 2);
+    walk.sees("features/FEA-9/spec.md · revision 2").sees("Settled: a follower is told once a day.");
+    assert_eq!(world.read("/api/spec/read?product=lantern&name=features/FEA-9/spec.md")["doc"]["revision"], 2);
 }

@@ -655,16 +655,11 @@ fn default_workspace_navigates_by_arrow_and_restores_mouse_on_exit() {
     tty.send(TYPED.as_bytes());
     tty.send(b"\r");
     tty.waits_for("◆ PROVOST", 30);
-    tty.waits_for("▸ Provost ›", 10);
+    tty.waits_for("▸ Lantern ›", 10);
     tty.waits_for_modes((true, true, true, true), "workspace accepts clicks");
     assert_eq!(tty.screen().matches("Lantern").count(), 1);
-    tty.send(b"\r");
-    tty.waits_for("‹ Provost menu", 10);
-    tty.waits_for("▸ Needs you", 10);
-    tty.send(b"\x1b");
-    tty.waits_for("▸ Provost ›", 10);
-    tty.send(b"\x1b[B");
-    tty.waits_for("▸ Lantern ›", 10);
+    tty.waits_for("Start agent session",10);
+    tty.waits_for("NEEDS YOU",10);
     tty.send(b"\r");
     tty.waits_for("‹ Lantern", 20);
     tty.waits_for("OPEN SESSIONS", 10);
@@ -673,7 +668,7 @@ fn default_workspace_navigates_by_arrow_and_restores_mouse_on_exit() {
     tty.send(b"\x0b");
     tty.waits_for("Commands · Esc close", 10);
     tty.send(b"actvty\r");
-    tty.waits_for("‹ What changed", 20);
+    tty.waits_for("≋ Activity", 20);
     tty.send(b"q");
     assert_eq!(tty.ended(20), 0);
     tty.waits_for_modes((false, false, false, false), "workspace restores terminal");

@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, change, read } from "../api";
 import type { DocRef, SpecRead } from "../api";
-import { useSourceDropHold } from "../frame/Drafts";
+import { draftKey, useDraft, useSourceDropHold } from "../frame/Drafts";
 import { stampOf } from "../format";
 import { Markdown, isMarkdown } from "./Markdown";
 import { Section } from "./Section";
@@ -41,7 +41,7 @@ function Drawn(props: { text: string }) {
   );
 }
 
-/** The one short fact of a document's Section: its file and the day it changed ("vision.md · changed 03-19"). */
+/** The one short fact of a document's Section: its file and the day it changed ("spec.md · changed 03-19"). */
 export function docFact(doc: DocRef, zone: string): string {
   return doc.name + " \u00b7 changed " + stampOf(doc.changed_ms, zone).slice(0, 5);
 }
@@ -89,13 +89,17 @@ export function Doc(props: { product: string; doc: DocRef | null; line: number |
   const revision = doc?.revision ?? null;
   const [text, setText] = useState<Text>({ state: "reading" });
   const [saved, setSaved] = useState(0);
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const [editing, setEditing] = useDraft<Editing | null>(draftKey(props.product,props.line,name ?? ""),null);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
 
   // Read again when the document is another one, has a new revision, or he saved it; an answer that comes late is dropped.
   useEffect(() => {
     if (name === null) return;
+    if (doc && revision === 0 && !saved) {
+      setText({ state:"read", doc, text:"" });
+      return;
+    }
     let current = true;
     if (saved === 0) setText({ state: "reading" });
     read<SpecRead>("spec/read", { product: props.product, name, line: props.line }).then(
@@ -117,7 +121,7 @@ export function Doc(props: { product: string; doc: DocRef | null; line: number |
   useEffect(() => {
     if (askEdit === answered.current || text.state !== "read" || doc === null) return;
     answered.current = askEdit;
-    if (props.edit === true && editing === null) setEditing({ text: text.text, revision: Math.max(text.doc.revision, doc.revision), theirs: null });
+    if (props.edit === true && editing === null) setEditing({ text: text.text, revision: text.doc.revision, theirs: null });
   }, [askEdit, text]);
   const isEditing = editing !== null;
   useSourceDropHold(isEditing);
@@ -134,7 +138,7 @@ export function Doc(props: { product: string; doc: DocRef | null; line: number |
     setBusy(true);
     setRefused(null);
     try {
-      await change("spec/write", { product: props.product, name, text: editing.text, revision: editing.revision, ...(props.line !== null ? { line: props.line } : {}) });
+      await change("spec/write", { product: props.product, name, text: editing.text, ...(editing.revision ? { revision:editing.revision } : {}), ...(props.line !== null ? { line: props.line } : {}) });
       setEditing(null);
       setSaved((n) => n + 1);
       props.again?.();
@@ -160,13 +164,13 @@ export function Doc(props: { product: string; doc: DocRef | null; line: number |
     <div class={props.bare === true ? "docblock bare" : "card docblock"}>
       {props.bare !== true && (
         <div class="fh">
-          <b>Its document</b>
+          <b>{name.endsWith("spec.md") ? "Specification" : "Its document"}</b>
           <span class="nm">{shown.name}</span>
           <span class="n">
-            revision {shown.revision} &middot; changed {stampOf(shown.changed_ms, props.zone)}
+            {shown.revision === 0 ? "Not written yet" : <>revision {shown.revision} &middot; changed {stampOf(shown.changed_ms, props.zone)}</>}
           </span>
           {props.edit === true && editing === null && text.state === "read" && (
-            <button class="btn sm docedit" type="button" onClick={() => setEditing({ text: text.text, revision: shown.revision, theirs: null })}>
+            <button class="btn sm docedit" type="button" onClick={() => setEditing({ text: text.text, revision: text.doc.revision, theirs: null })}>
               Edit
             </button>
           )}

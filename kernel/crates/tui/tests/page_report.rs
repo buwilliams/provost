@@ -139,7 +139,7 @@ fn copy_puts_the_lines_on_the_clipboard_as_plain_text() {
 fn the_report_is_given_again_as_it_stood_at_a_change() {
     let world = support::lantern();
     // A change after the one the report is asked at: a Feature's document written again.
-    let wrote = world.agents("/api/spec/write", json!({ "product": "lantern", "name": "features/FEA-9.md", "text": "# Follow a shared shelf\n\nA made-up line.\n", "revision": 1 }));
+    let wrote = world.agents("/api/spec/write", json!({ "product": "lantern", "name": "features/FEA-9/spec.md", "text": "# Follow a shared shelf\n\nA made-up line.\n", "revision": 1 }));
     assert_eq!(wrote.body["change"], 10);
     let mut walk = world.walk();
     walk.keys("293");

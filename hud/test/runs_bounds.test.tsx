@@ -71,7 +71,7 @@ describe("Shutdown", () => {
     render(<emergency.View data={data} route={route} again={again} />, root);
     expect(root.querySelector(".emergency a")?.textContent).toBe("Cancel");
     expect(root.querySelector(".emergency a")?.getAttribute("href")).toBe("/");
-    for (const term of ["all Runs", "idle", "Start each Product", "Work controls", "DEV stays up"]) {
+    for (const term of ["all Runs", "idle", "Start each Product", "Specification", "DEV stays up"]) {
       expect(root.textContent).toContain(term);
     }
     expect(k.calls).toHaveLength(0);

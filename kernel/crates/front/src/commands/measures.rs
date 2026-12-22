@@ -48,8 +48,6 @@ struct Measures {
     outside: Vec<Outside>,
     /// The Features of dated Releases: the rows behind scope and correctness.
     features: Vec<FeatureRow>,
-    /// The line in view is a Product's variation that has landed no loop of
-    /// its own: no Velocity, no Pace and no estimate are given, as on the banner.
     no_figures_yet: bool,
     /// Why the Velocities are marked "~" beyond their own reasons, if they are.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -58,28 +56,28 @@ struct Measures {
 
 fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     let measures = front.read(call.product()?, |store| {
-        let seen = Seen::now(front, store, call.line())?;
+        let selected = Seen::now(front, store, call.line())?;
+        let main = crate::lines::main_line(&selected.rows.lines);
+        let accepted;
+        let seen = if main == selected.line { &selected } else {
+            accepted = Seen::now(front, store, main)?;
+            &accepted
+        };
         let mut velocities = vec![seen.product_velocity()];
         let with_figure = |state: ReleaseState| {
             let of_state = move |release: &&Release| release.state == state;
             seen.rows.releases.iter().filter(of_state).map(|release| seen.release_velocity(release)).filter(|velocity| velocity.value.is_some())
         };
-        let (mut pace, mut estimate) = (seen.pace(), seen.estimate());
-        // The banner's rule: such a line's figures would be those of the line it was made from.
-        let no_figures_yet = seen.no_figures_yet();
-        if no_figures_yet {
-            crate::frame::no_figures(&mut velocities[0], &mut pace, &mut estimate);
-        } else {
-            velocities.extend(with_figure(ReleaseState::Open));
-            velocities.extend(with_figure(ReleaseState::Met));
-        }
+        let (pace, estimate) = (seen.pace(), seen.estimate());
+        velocities.extend(with_figure(ReleaseState::Open));
+        velocities.extend(with_figure(ReleaseState::Met));
         let dated: Vec<&Release> = seen.dated().collect();
         let in_dated = |release: &Option<Id>| release.as_ref().is_some_and(|id| dated.iter().any(|release| &release.id == id));
         Ok(Measures {
-            recovery: crate::attempts::recovery(&seen),
-            frame: seen.frame(&At::Product),
+            recovery: crate::attempts::recovery(seen),
+            frame: selected.frame(&At::Product),
             velocities,
-            trend: if no_figures_yet { Vec::new() } else { seen.trend(TREND_DAYS) },
+            trend: seen.trend(TREND_DAYS),
             pace,
             estimate,
             outside: seen
@@ -90,7 +88,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                 })
                 .collect(),
             features: seen.feature_rows(seen.rows.features.iter().filter(|feature| dated.is_empty() || in_dated(&feature.release))),
-            no_figures_yet,
+            no_figures_yet: false,
             approx_why: seen.approx_why(),
         })
     })?;

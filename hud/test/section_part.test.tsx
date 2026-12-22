@@ -28,13 +28,13 @@ describe("visible sections", () => {
         <Section page="product" name="budget" title="Budget" fact="over" loud right={<button>Change</button>}>
           <p>Budget rows</p>
         </Section>
-        <Section page="product" name="vision" title="Vision" bare>
+        <Section page="product" name="spec" title="Vision" bare>
           {read}
         </Section>
       </>,
       root,
     );
-    expect(sections(root)).toEqual(["budget", "vision"]);
+    expect(sections(root)).toEqual(["budget", "spec"]);
     expectSectionsVisible(root);
     expect(root.querySelector(".sech .f.loud")?.textContent).toContain("over");
     expect(root.querySelector(".secr button")?.textContent).toBe("Change");

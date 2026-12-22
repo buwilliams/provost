@@ -39,6 +39,7 @@ struct Record {
     product: Option<String>,
     thing: Option<String>,
     view_run: Option<String>,
+    view: Option<String>,
     line: Option<u32>,
     runs: Vec<String>,
     tool: String,
@@ -64,7 +65,7 @@ impl Record {
     fn view(&self, active: Option<&Active>) -> Value {
         let mut value = json!({"id":self.id,"kind":self.kind,"title":self.title,"tool":self.tool,
             "conversation_title":self.conversation_title,
-            "product":self.product,"thing":self.thing,"view_run":self.view_run,"line":self.line,"updated_ms":self.updated_ms,
+            "product":self.product,"thing":self.thing,"view_run":self.view_run,"view":self.view,"line":self.line,"updated_ms":self.updated_ms,
             "state":self.state,"detail":self.detail,"live":active.is_some(),"run":self.runs.last(),"runs":self.runs});
         if active.is_some_and(|a| self.unused(a)) {
             value["unused"] = json!(true);
@@ -126,6 +127,7 @@ struct Open {
     product: Option<String>,
     thing: Option<String>,
     view_run: Option<String>,
+    view: Option<String>,
     line: Option<u32>,
     run: Option<String>,
     cols: u16,
@@ -354,6 +356,7 @@ impl Runner {
                     && r.line == new.line
                     && r.thing == new.thing
                     && r.view_run == new.view_run
+                    && r.view == new.view
                     && r.tool == new.tool
                     && r.model == new.model
                     && r.program == new.program
@@ -394,6 +397,20 @@ impl Runner {
     }
 
     fn new_record(&self, req: &Open) -> Result<Record, Refusal> {
+        // A view supplies context only. Never accept arbitrary prompt text or
+        // treat a choice of page as permission to operate on another line.
+        if let Some(view) = req.view.as_deref() {
+            let allowed = if req.product.is_some() {
+                matches!(view, "Velocity" | "Pace" | "Variations" | "Delivery")
+                    || view.strip_prefix("ASK-").is_some_and(|id| id.parse::<u64>().is_ok_and(|n| n > 0))
+            } else {
+                matches!(view, "Products" | "Needs You" | "Uploads" | "Agent Runs" | "Agent profiles"
+                    | "Profile runs" | "Machines" | "Tokens" | "Shutdown" | "New Product" | "Bring in a Product")
+            };
+            if !allowed || req.view_run.is_some() {
+                return Err(Refusal::invalid("view", "Choose an available workspace view."));
+            }
+        }
         let mut rec = Record {
             id: Uuid::new_v4().to_string(),
             kind: "agent".into(),
@@ -402,6 +419,7 @@ impl Runner {
             product: req.product.clone(),
             thing: req.thing.clone(),
             view_run: req.view_run.clone(),
+            view: req.view.clone(),
             line: None,
             runs: vec![],
             tool: String::new(),

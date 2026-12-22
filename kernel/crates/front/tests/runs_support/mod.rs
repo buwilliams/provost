@@ -136,7 +136,7 @@ pub fn session_on(world: &World, product: &str, line: u32) -> String {
     id_of(&kernel(world, "run start", json!({ "product": product, "line": line, "kind": "coordinating", "woke": "ready_work" })).unwrap_or_else(|refusal| panic!("a session for {product} on line {line}: {refusal}")))
 }
 
-/// A run of Provost's own for one of the kernel's jobs (a landing, its undoing, a DEV put up or taken down); answers its id.
+/// A run of Provost's own for one of the kernel's jobs (a DEV deployment or teardown); answers its id.
 pub fn job(world: &World, agent: &Caller, task: &str) -> String {
     id_of(&world.by(agent, "run start", json!({ "task": task })).unwrap_or_else(|refusal| panic!("a run for {task}: {refusal}")))
 }
@@ -167,10 +167,42 @@ pub fn minutes(n: Ms) -> Ms {
     n * 60_000
 }
 
-/// One of the kernel's own jobs, made the way he makes one: he starts a variation of a Feature and chooses it
-/// for the main line, and the landing is a Task of the kernel's, ready. Answers the Task's id.
-pub fn landing(world: &World, product: &str, feature: &str) -> String {
-    let made = world.owner("make", json!({ "kind": "variation", "product": product, "of": feature, "words": "Throw it underhand" })).unwrap_or_else(|refusal| panic!("a variation of {feature}: {refusal}"));
-    let chosen = world.owner("main", json!({ "product": product, "variation": made["thing"]["n"] })).unwrap_or_else(|refusal| panic!("the variation is chosen: {refusal}"));
-    chosen["task"]["id"].as_str().expect("the landing's Task").to_owned()
+/// A ready kernel job linked to a Feature on the working line. Seed one
+/// directly so the run tests exercise worker behavior independently of DEV setup.
+pub fn dev_job(world: &World, product: &str, feature: &str) -> String {
+    use provost_front::model::{kind, Task, TaskState};
+    use provost_front::{command, Call};
+
+    let call = Call {
+        caller: Caller::Kernel,
+        spec: command("dev").unwrap(),
+        input: json!({ "product": product }).as_object().unwrap().clone(),
+        key: Some(world.key()),
+        happened_ms: None,
+        now_ms: world.front.now_ms(),
+        signed_in_ms: None,
+        main_line: 1,
+    };
+    let answer = world.front.change(&call, |draft| {
+        let id = draft.next_id(kind::TASK)?;
+        let task = Task {
+            linked: None,
+            id: id.clone(),
+            line: 1,
+            name: "Put it on DEV".into(),
+            text: Some("Deploy the current build on DEV.".into()),
+            features: vec![feature.into()],
+            loop_id: None,
+            role: Some("dev_up".into()),
+            state: TaskState::Ready,
+            result: None,
+            made_ms: draft.now_ms,
+            lands: None,
+            run: None,
+            started_ms: None,
+        };
+        draft.put(kind::TASK, &id, &task)?;
+        Ok(json!({ "id": id }))
+    }).unwrap();
+    id_of(&answer)
 }

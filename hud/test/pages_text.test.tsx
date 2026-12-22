@@ -120,8 +120,8 @@ describe("words from the record are drawn as text", () => {
 
   it("a document is drawn as elements made from its text, never as HTML", async () => {
     const written = "# A heading\n\n" + EVIL + "\n<b>not bold</b>\n";
-    vi.stubGlobal("fetch", kernel(() => ({ doc: doc("features/FEA-8.md"), text: written })).fetch);
-    render(<featurePage.View data={featurePlace({ doc: doc("features/FEA-8.md") })} route={parse("/p/lantern/f/FEA-8", "")} again={nothing} />, root);
+    vi.stubGlobal("fetch", kernel(() => ({ doc: doc("features/FEA-8/spec.md"), text: written })).fetch);
+    render(<featurePage.View data={featurePlace({ doc: doc("features/FEA-8/spec.md") })} route={parse("/p/lantern/f/FEA-8", "")} again={nothing} />, root);
 
     await tick();
     await tick();

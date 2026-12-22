@@ -51,7 +51,7 @@ function View({ data }: PageProps<Portfolio>) {
             <p>This ends all Runs and pauses {scope}.</p>
           </>
         )}
-        <p>Start each Product separately from Manage Product → Work controls. DEV stays up and may still incur costs.</p>
+        <p>Start each Product separately from Specification. DEV stays up and may still incur costs.</p>
         {error && <p class="err" role="alert">Some work may have stopped. Check your Products before retrying. {error}</p>}
         {result ? (
           rail ? <div class="detailGroup"><DetailRow href={railHref("/", "summaries")} label="Products" /></div>

@@ -519,8 +519,16 @@ impl Front {
         let mut shut = BTreeMap::new();
         let mut said = VecDeque::new();
         for row in own.products()? {
-            let dir = Path::new(&row.dir);
-            let opened = ProductStore::open(dir, &provost, limits, now_ms).and_then(|store| {
+            let registered = Path::new(&row.dir);
+            // Standard registrations are relative to this locked home, even
+            // after restoring a backup to a different absolute path.
+            let local = home.repo(&row.id);
+            let (dir, opened) = if registered.ends_with(Path::new("repos").join(&row.id)) {
+                (local.as_path(), ProductStore::open_local(&home, &row.id, &provost, limits, now_ms))
+            } else {
+                (registered, ProductStore::open(registered, &provost, limits, now_ms))
+            };
+            let opened = opened.and_then(|store| {
                 let copy = store.record().copy();
                 let named = !copy.product_wide::<provost_model::Product>(provost_model::kind::PRODUCT)?.is_empty();
                 // The clock is never behind the last entry written here, though the machine's own was corrected since.
@@ -918,17 +926,25 @@ impl Front {
             true => Ok(line),
             false => Err(Refusal::not_found(format!("line {line} of the Product {product}"))),
         };
-        // Nothing runs on a line that is set aside or landed: an agent's token writes nothing there.
+        // Pausing a Variation suspends autonomous work. A terminal the owner
+        // explicitly prompted can still edit it, only for its active Run.
         if let (Caller::Agent { line, .. }, OnLine::Known(on)) = (&call.caller, &on)
             && line == on
             // But for the one piece of work a set-aside line still owes: taking its DEV off.
             && lines.iter().any(|known| known.value.n == *on && known.value.state != provost_model::LineState::Live && crate::devs::standing(&known.value) != crate::devs::Standing::Stopping)
+            && !matches!(&call.caller, Caller::Agent { token, run: Some(id), .. }
+                if token.starts_with("session:") && store.record().copy().product_wide::<provost_model::Run>(provost_model::kind::RUN)?.iter().any(|row| {
+                    let run = &row.value;
+                    run.id == *id && run.line == *on && run.kind == provost_model::RunKind::Conversation
+                        && run.role.as_deref() == Some(crate::runs::INTERACTIVE)
+                        && run.state == provost_model::RunState::Running && !run.ended()
+                }))
             // Nor for the run that took it off, which reports its Task after the DEV has gone silent.
             && !store.record().copy().things::<provost_model::Task>(provost_model::kind::TASK, *on)?.iter().any(|task| {
                 task.value.line == *on && task.value.state == provost_model::TaskState::Running && task.value.role.as_deref() == Some(crate::devs::DEV_DOWN)
             })
         {
-            return Err(Refusal::not_allowed(format!("line {on} is set aside: nothing is written on it until he brings it back")));
+            return Err(Refusal::not_allowed(format!("Variation {on} is paused. Only an active interactive session can edit it.")));
         }
         let (line, reads) = match on {
             OnLine::Known(line) => (known(line)?, known(line)?),

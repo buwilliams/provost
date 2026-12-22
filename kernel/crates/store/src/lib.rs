@@ -14,9 +14,11 @@ pub mod home;
 pub mod own;
 pub mod product;
 pub mod secrets;
+mod spec_migration;
 pub mod specs;
 pub mod streams;
 pub mod workspace;
+mod variations;
 
 pub use copy::{Batch, Copy, Stored, StoredRaw};
 pub use facts::{CutShort, Doubt, Facts, ReadReport};
@@ -428,7 +430,7 @@ impl Record {
                     continue;
                 }
                 let doc = thing.read::<DocRef>()?.value;
-                let fault = match self.specs.read(line, &doc.name) {
+                let fault = match self.specs.read_recorded(line, &doc.name) {
                     Ok(None) => Some(DocFault::Missing),
                     Ok(Some(text)) if specs::hash(&text) != doc.hash => Some(DocFault::Differs),
                     Ok(Some(_)) => None,

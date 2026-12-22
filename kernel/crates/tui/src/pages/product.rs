@@ -334,16 +334,9 @@ impl Product {
             Some(line) => format!("{} · {}", thing.s("name"), words::line_short(line)),
             None => thing.s("name").to_owned(),
         };
-        if section == "manage" {
-            return Screen::menu("Manage Product", items.split_off(5));
-        }
         if section == "workspace" {
-            items.truncate(5);
-            items.insert(4, Item::new("Features").note(format!("{completed} of {} done", features.len())).sub("features"));
-            for (label, tab) in [("Tasks", "tasks"), ("Sources", "sources")] {
-                items.push(Item::new(label).go(crate::place::with_query(&href, &[("tab", Some(tab.into()))])));
-            }
-            items.push(Item::new("Manage Product").sub("manage"));
+            items.truncate(4);
+            items.push(Item::new("Features").note(format!("{completed} of {} done", features.len())).sub("features"));
         }
         let mut screen = Screen::menu(named, items);
         screen.refusal = self.refusal.clone();
@@ -636,7 +629,7 @@ impl Page for Product {
             return self.delivery.screen(cx, part, &href);
         }
         if sub.starts_with("lines") {
-            return self.lines.screen(cx, sub, page.list("lines"), None, locked(cx.frame));
+            return self.lines.screen(cx, sub, page.list("lines"));
         }
         if sub.starts_with("docs") {
             // The vision stands first: it is the Product's own document, and the page carries it.
@@ -652,7 +645,6 @@ impl Page for Product {
             // The address that asks for the budget (`#budget`, as the UI's does) opens at it: Esc is where he came from.
             "" if cx.place.hash == BUDGET => self.budget(cx),
             "" | "workspace" => super::sources::shortcut(self.menu(cx, sub), cx),
-            "manage" => self.menu(cx, sub),
             "budget" => self.budget(cx),
             "budget:own" => self.own_form(cx)?,
             "outcomes" => self.outcomes(cx),
@@ -702,7 +694,7 @@ impl Page for Product {
         }
         let pressed = lines::see_effect(act, product, line)
             .or_else(|| self.remote.press(act, product))
-            .or_else(|| self.lines.press(act, acts.as_ref(), page.list("lines"), None))
+            .or_else(|| self.lines.press(act, acts.as_ref()))
             .or_else(|| self.new_outcome.press(act, Some(product)))
             .or_else(|| self.new_release.press(act, Some(product)))
             .or_else(|| self.runs.press(act, product, line))
@@ -724,12 +716,11 @@ impl Page for Product {
     fn answered(&mut self, tag: &str, answer: Result<Value, Refusal>, cx: &Cx) -> Vec<Effect> {
         let page = cx.data.at("page");
         let product = page.at("thing").s("id");
-        let acts = lines::acts_of(cx, false);
         if let Some(action) = tag.strip_prefix("delivery:") {
             return self.delivery.answered(action, answer);
         }
         let taken = self.remote.answered(tag, &answer)
-            .or_else(|| self.lines.answered(tag, &answer, acts.as_ref()))
+            .or_else(|| self.lines.answered(tag, &answer))
             .or_else(|| self.new_outcome.answered(tag, &answer))
             .or_else(|| self.new_release.answered(tag, &answer))
             .or_else(|| self.runs.answered(tag, &answer))
@@ -773,9 +764,6 @@ impl Page for Product {
         }
         if id.starts_with("new:release") {
             return self.new_release.text(id);
-        }
-        if id.starts_with("lines:") {
-            return self.lines.text(id);
         }
         if id.starts_with("remote:") {
             return self.remote.text(id);

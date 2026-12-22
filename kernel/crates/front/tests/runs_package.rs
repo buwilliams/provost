@@ -44,22 +44,22 @@ fn a_features_package_holds_its_document_whole_its_open_tasks_and_its_pass() {
     let (pass, text) = take_feature(&world, &its_own, "FEA-9");
 
     // The Feature's document whole, with its revision.
-    let (revision, bytes, feature_doc) = doc(&world, "features/FEA-9.md");
+    let (revision, bytes, feature_doc) = doc(&world, "features/FEA-9/spec.md");
     // It is headed by who wrote it. Lantern was loaded by an agent and no words of his made this Feature: the
     // document is that agent's account, and is not handed over as his own words.
     assert!(
         text.contains(&format!(
-            "#### features/FEA-9.md (revision {revision}, {bytes} bytes): this Feature's document, written by an agent: its account, not his words\n\nCheck this interpretation against the owner's goal and address any gaps within your authority.\n\n{}",
+            "#### features/FEA-9/spec.md (revision {revision}, {bytes} bytes): this Feature's document, written by an agent: its account, not his words\n\nCheck this interpretation against the owner's goal and address any gaps within your authority.\n\n{}",
             feature_doc.trim_end()
         )),
         "{text}"
     );
     assert!(!text.contains("his intent for this Feature, written down"), "{text}");
     // The vision's text is not put in: the agent package is the Feature's, and the levels above are named with where to read them (item 191).
-    let (_, _, vision) = doc(&world, "vision.md");
+    let (_, _, vision) = doc(&world, "spec.md");
     let body = vision.lines().find(|line| !line.starts_with('#') && line.len() > 20).expect("the vision has a line of text");
     assert!(!text.contains(body), "the vision's text is not put in");
-    assert!(text.contains("Above it, named and not put in. `provost spec read --name <name>` gives one:\n\n- `outcomes/OUT-2.md` (") && text.contains(" bytes): its Outcome\n") && text.contains("- `vision.md` (") && text.contains(" bytes): the Product\n"), "{text}");
+    assert!(text.contains("Above it, named and not put in. `provost spec read --name <name>` gives one:\n\n- `outcomes/OUT-2/spec.md` (") && text.contains(" bytes): its Outcome\n") && text.contains("- `spec.md` (") && text.contains(" bytes): the Product\n"), "{text}");
     // The Feature, the Tasks open on it each with its text, the pass, and the pointer at the end.
     assert!(text.starts_with("# Your Feature: FEA-9 "), "{text}");
     assert!(text.contains(&format!("- {task} Send the first notice")) && text.contains(SCRIPT), "{text}");
@@ -67,7 +67,7 @@ fn a_features_package_holds_its_document_whole_its_open_tasks_and_its_pass() {
     assert!(text.contains("`provost make --kind task --name <a line> --text <what> --features '[\"FEA-9\"]'`"), "{text}");
     assert!(!text.contains("finding open") && !text.contains("finding close") && !text.contains("severity"), "a finding is a Task (item 197): {text}");
     // The reads are the Feature's own two lines, with its id, among its tools; the session's pointer is the longer one.
-    assert!(text.contains("\n- `provost place --thing FEA-9`: this Feature as it stands now") && text.contains("`provost spec write --name features/FEA-9.md --revision <the one you read> --file text=<a file>`.") && !text.ends_with(POINTER), "{text}");
+    assert!(text.contains("\n- `provost place --thing FEA-9`: this Feature as it stands now") && text.contains("`provost spec write --name features/FEA-9/spec.md --revision <the one you read> --file text=<a file>`.") && !text.ends_with(POINTER), "{text}");
     assert!(POINTER.contains("branch `provost`") && POINTER.contains("provost spec read"));
     // What it is part of and why, then its role; what else is on the line, so that a fault that is not its own can be seen and said.
     assert!(text.contains("## Situational awareness\n\nA person is building Lantern and has handed its running to Provost. Provost holds what he intends as a contract, at every level from the Product down to a Task, and hands the work to many agents. You are one of them: this package covers one Feature. Keep its Tasks, checks and status separate even when working on several. Report back to Provost as you go.\n"), "{text}");
@@ -163,9 +163,9 @@ fn a_sessions_package_says_what_woke_it_and_where_the_line_stands() {
     for instruction in ["Choose which eligible Features", "Work directly or delegate", "provost run start --feature", "provost run report", "check record --kind acceptance", "Latest evidence:"] {
         assert!(text.contains(instruction), "{instruction}: {text}");
     }
-    assert!(text.contains("- A job with a kernel role above (a landing, a DEV): `provost run start --task <id>`"), "{text}");
+    assert!(text.contains("- A job with a kernel role above (a DEV deployment or teardown): `provost run start --task <id>`"), "{text}");
     // What an agent tells Provost of its Feature is in the agent's own agent package, and each Feature's document with it.
-    assert!(!text.contains("provost check record --kind full") && !text.contains("- features/FEA-9.md") && !text.contains("The host's bill"), "{text}");
+    assert!(!text.contains("provost check record --kind full") && !text.contains("- features/FEA-9/spec.md") && !text.contains("The host's bill"), "{text}");
     assert!(text.contains("### What holds or repeats across the Features") && text.contains("- TSK-8 \"One list of who may open a shelf\" holds FEA-9, FEA-10"), "{text}");
     assert!(!text.contains("set aside") && !text.contains("finding open") && !text.contains("which change only where a Task asks") && !text.contains("tracks its work nowhere else") && !text.contains("Once a day"), "{text}");
     assert!(text.ends_with(POINTER));
@@ -227,7 +227,8 @@ fn a_variations_first_turn_is_given_only_his_words_since_the_line_was_made() {
     lantern_with_a_task(&world);
     world.owner("say", json!({ "product": LANTERN, "text": "Said on the main line before any variation.", "about": "FEA-9" })).unwrap();
     world.tick(60_000);
-    world.owner("make", json!({ "product": LANTERN, "kind": "variation", "of": "FEA-9", "words": "Fold each list to one line" })).unwrap();
+    world.owner("make", json!({ "product": LANTERN, "kind": "variation", "name": "Folded", "words": "Fold each list to one line" })).unwrap();
+    world.owner("change", json!({ "product": LANTERN, "variation": 2, "state": "live" })).unwrap();
     let first = id_of(&kernel(&world, "run start", json!({ "product": LANTERN, "line": 2, "kind": "coordinating", "woke": "made" })).unwrap());
     let text = world.front.package_for(LANTERN, &first, false).unwrap().text;
     // The words that started it are its one piece of news; what the line it was made from had already worked is not.

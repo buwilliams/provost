@@ -287,7 +287,7 @@ pub struct FigureInput {
 /// A document's new text, whole.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpecWriteInput {
-    /// Its name under the line's folder, such as "features/FEA-8.md".
+    /// Its name under the line's folder, such as "features/FEA-8/spec.md".
     pub name: String,
     pub text: String,
     /// The revision it replaces; none for a new document.

@@ -401,18 +401,32 @@ impl RemoteTalk {
     /// makes no commit on a branch agents write. A branch that is there
     /// already is never moved.
     pub fn make_branch(&self, from: &str, branch: &str) -> Result<BranchMade, StoreError> {
+        self.make_branch_at(from, branch, None)
+    }
+
+    /// A retry uses the implementation saved at creation. Never advance an
+    /// existing branch, even if it appeared after the initial lookup.
+    pub fn make_branch_at(&self, from: &str, branch: &str, pinned: Option<&str>) -> Result<BranchMade, StoreError> {
         check_branch(from)?;
         if let Some(commit) = self.branch_commit(branch)? {
             return Ok(BranchMade::There(commit));
         }
-        self.fetch_code(&[from])?;
-        let seen = git(Some(&self.dir), &["rev-parse", "--verify", "--quiet", &format!("{}^{{commit}}", seen_branch(from))], LOCAL)?;
+        if let Some(commit) = pinned {
+            check_commit(commit)?;
+        }
+        let revision = pinned.map(str::to_owned).unwrap_or_else(|| seen_branch(from));
+        let resolve = || git(Some(&self.dir), &["rev-parse", "--verify", "--quiet", &format!("{revision}^{{commit}}")], LOCAL);
+        if pinned.is_none() || !resolve()?.ok() {
+            self.fetch_code(&[from])?;
+        }
+        let seen = resolve()?;
         if !seen.ok() {
             return Ok(BranchMade::NoBase);
         }
         let commit = seen.stdout.trim().to_owned();
         let refs = format!("{commit}:refs/heads/{branch}");
-        must(Some(&self.dir), &["push", "--quiet", "--no-verify", "origin", &refs], REMOTE_SHORT, "making a branch on the remote")?;
+        let create_only = format!("--force-with-lease=refs/heads/{branch}:");
+        must(Some(&self.dir), &["push", "--quiet", "--no-verify", &create_only, "origin", &refs], REMOTE_SHORT, "making a branch on the remote")?;
         Ok(BranchMade::Made(commit))
     }
 
@@ -689,7 +703,7 @@ impl CodeRead {
     /// file. A commit that removed it is not here. At most `SPEC_COMMITS_READ`
     /// of the newest are read.
     pub fn spec_history(&self, line: u32, name: &str) -> Result<Vec<SpecText>, StoreError> {
-        crate::specs::check_name(name)?;
+        crate::specs::check_historical_name(name)?;
         if self.commit_of("HEAD")?.is_none() {
             return Ok(Vec::new());
         }
@@ -712,7 +726,7 @@ impl CodeRead {
     /// branch, as plain text. With no `before`, what the commit `after`
     /// itself did to the file: a document's first text is all added lines.
     pub fn spec_difference(&self, line: u32, name: &str, before: Option<&str>, after: &str) -> Result<String, StoreError> {
-        crate::specs::check_name(name)?;
+        crate::specs::check_historical_name(name)?;
         check_commit(after)?;
         let path = spec_path(line, name);
         let plain = ["--no-color", "--no-ext-diff", "--no-textconv"];

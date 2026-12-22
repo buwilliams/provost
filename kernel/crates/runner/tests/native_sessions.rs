@@ -365,3 +365,28 @@ fn provider_id_before_first_stream_event_is_enough_to_resume_the_same_worker() {
     assert!(w.stream(&id).iter().any(|s| s.contains("I was resumed: session thread-not-yet-speaking.")));
     w.stop_runner();
 }
+
+#[test]
+fn view_sessions_keep_their_own_context_and_reuse_only_the_same_unused_prompt() {
+    let mut w = world();
+    pebble(&w, &[]);
+    w.go();
+    let request = json!({"product":PEBBLE,"view":"Velocity","fresh":true});
+    let velocity = open(&w, request.clone());
+    assert_eq!(velocity["view"], "Velocity");
+    assert_eq!(open(&w, request)["id"], velocity["id"]);
+    assert_ne!(open(&w, json!({"product":PEBBLE,"view":"Pace"}))["id"], velocity["id"]);
+    assert_ne!(open(&w, json!({"product":PEBBLE}))["id"], velocity["id"]);
+    let settings = open(&w, json!({"view":"Agent profiles"}));
+    assert!(settings["product"].is_null());
+    assert_eq!(session(&w, settings["id"].as_str().unwrap())["view"], "Agent profiles");
+    for invalid in [json!({"view":"Velocity"}), json!({"product":PEBBLE,"view":"Tokens"}),
+        json!({"view":"not a page"}), json!({"product":PEBBLE,"view":"Pace","view_run":"RUN-1"})] {
+        let mut body = invalid;
+        body["cols"] = json!(90);
+        body["rows"] = json!(20);
+        assert!(w.runner.clone().unwrap().open_session(body, w.key()).is_err());
+    }
+    assert!(w.runs().is_empty());
+    w.stop_runner();
+}

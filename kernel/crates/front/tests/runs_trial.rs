@@ -74,15 +74,17 @@ fn a_session_is_counted_at_what_it_cost_and_the_budget_reached_is_what_stops_the
 #[test]
 fn under_his_limit_a_session_a_job_and_a_second_lines_session_do_not_wait_on_each_other() {
     // His limit for the stretch is 600 cents and the budget is far off. Nothing is set aside against it
-    // (item 195): the main line's session, a landing's run and the variation's own session are made and
+    // (item 195): the main line's session, a DEV job's run and the variation's own session are made and
     // may all start at once, each counted at what it really costs.
     let (world, _stub) = world_with_stub();
     let agent = pebble(&world);
-    let land = landing(&world, PEBBLE, "FEA-2");
+    world.owner("make", json!({ "product": PEBBLE, "kind": "variation", "name": "Alternative" })).unwrap();
+    world.owner("change", json!({ "product": PEBBLE, "variation": 2, "state": "live" })).unwrap();
+    let deploy = dev_job(&world, PEBBLE, "FEA-2");
     world.owner("limit", json!({ "product": PEBBLE, "cents": 600 })).unwrap();
     world.tick(1_000);
     let (turn, _as_turn) = turn_at_work(&world, PEBBLE, "his_word");
-    let run = job(&world, &agent, &land);
+    let run = job(&world, &agent, &deploy);
     let second = session_on(&world, PEBBLE, 2);
     for waiting in [&run, &second] {
         assert_eq!(world.front.gate(PEBBLE, waiting).unwrap(), None, "{waiting} starts beside the session");

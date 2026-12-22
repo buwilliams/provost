@@ -148,7 +148,7 @@ export function SourceComposer({ global, words, setWords, first, selected, remov
   return (
     <fieldset disabled={busy} class="srcComposer">
       <div class="srcPad"
-        onDragOver={e => e.preventDefault()}
+        onDragOver={e => { e.preventDefault(); if (e.dataTransfer?.types.includes("Files")) e.dataTransfer.dropEffect = "copy"; }}
         onDrop={e => {
           e.preventDefault();
           e.stopPropagation();

@@ -33,16 +33,17 @@ fn task_on(world: &World, line: u32, name: &str, marker: &str, feature: &str) ->
 #[test]
 fn a_task_on_a_variations_line_is_committed_on_its_branch_and_not_on_main() {
     let mut world = world();
-    // The main line has a ready Task of another Feature: that is not the variation's work.
+    // The new Variation can work on any Feature, including an inherited Task.
     pebble(&world, &[]);
     let other = world.owner("make", json!({ "kind": "feature", "product": PEBBLE, "name": "Count the skips", "outcome": "OUT-1" })).unwrap()["id"].as_str().unwrap().to_owned();
-    let not_its_own = task_on(&world, 1, "Count them", "fake: work", &other);
+    let inherited = task_on(&world, 1, "Count them", "fake: work", &other);
     world.owner("pause", json!({ "product": PEBBLE })).unwrap();
     world.go();
     let main_before = remote_branch(&world, "main").unwrap();
 
-    let made = world.owner("make", json!({ "kind": "variation", "product": PEBBLE, "of": "FEA-1", "words": "Skip the stone twice." })).unwrap();
+    let made = world.owner("make", json!({ "kind": "variation", "product": PEBBLE, "name": "Skip the stone twice." })).unwrap();
     let n = made["thing"]["n"].as_u64().unwrap() as u32;
+    world.owner("change", json!({ "product": PEBBLE, "variation": n, "state": "live" })).unwrap();
     assert_eq!(n, 2);
     assert_eq!(remote_branch(&world, "variation-2").as_deref(), Some(main_before.as_str()), "the branch is a name for the main line's newest commit");
     let task = task_on(&world, n, "Skip it twice", "fake: work", "FEA-1");
@@ -53,7 +54,8 @@ fn a_task_on_a_variations_line_is_committed_on_its_branch_and_not_on_main() {
     let runs = world.runs();
     // The variation's own session took the Feature: no run is made for a Task.
     assert!(runs.iter().all(|run| run.kind == RunKind::Coordinating), "{runs:#?}");
-    let on_branch = git(&world.remote(), &["log", "-1", "--format=%s|%cn", "variation-2"]);
+    let log = git(&world.remote(), &["log", "--format=%s|%cn", "variation-2"]);
+    let on_branch = log.lines().find(|row| row.starts_with("stand-in work for FEA-1|")).unwrap();
     let worker = runs.iter().find(|run| run.line == n && on_branch.ends_with(&format!("|Provost run {}", run.id))).expect("the session on the variation's line that committed");
     assert_eq!(worker.end.as_ref().unwrap().how, RunHow::Turn);
     // Its commit is on the variation's branch, by its run, and the main branch has only the main line's own work.
@@ -66,24 +68,23 @@ fn a_task_on_a_variations_line_is_committed_on_its_branch_and_not_on_main() {
     assert!(copy_of(&world, n).join("fake-FEA-1.txt").is_file());
     // Its loop landed on its own branch, seen by the kernel's own fetch, and is the variation's fact only.
     let loops = |line: u32| world.front.read(PEBBLE, |store| Ok(store.record().copy().rows(line)?.loops)).unwrap();
-    let landed: Vec<_> = loops(n).into_iter().filter(|found| found.commit == remote_branch(&world, "variation-2")).collect();
+    let landed: Vec<_> = loops(n).into_iter().filter(|found| found.feature.as_deref() == Some("FEA-1") && found.commit.is_some()).collect();
     assert_eq!(landed.len(), 1);
     assert_eq!((landed[0].claimed, landed[0].landed_ms.is_some(), landed[0].feature.as_deref()), (false, true, Some("FEA-1")));
     assert!(loops(1).iter().all(|found| found.commit != landed[0].commit));
     // The agent package of the run said which variation it works, in his words, and that it is not on DEV.
     let package = world.front.call(&provost_front::Caller::Owner, "run", json!({ "product": PEBBLE, "run": worker.id }), None, None).unwrap()["package"]["text"].as_str().unwrap().to_owned();
     assert!(package.contains("line of work 2, branch `variation-2`"), "{package}");
-    assert!(package.contains("This line is variation A of feature FEA-1 (Skip a stone)"), "{package}");
+    assert!(package.contains("This is Product Variation Skip the stone twice."), "{package}");
     assert!(package.contains("Skip the stone twice."), "{package}");
-    assert!(package.contains("Work this thing only") && package.contains("It is not on DEV"), "{package}");
+    assert!(package.contains("work on any part of this Product") && package.contains("It is not on DEV"), "{package}");
 
-    // The other Feature was worked by the main line only: on the variation its Task is still open, and the Feature is not its to take.
-    let on = |line: u32| world.front.read(PEBBLE, |store| Ok(store.record().copy().rows(line)?.tasks)).unwrap().into_iter().find(|found| found.id == not_its_own).unwrap().state;
-    assert_eq!((on(1), on(n)), (TaskState::Finished, TaskState::Ready));
-    let refused = world.kernel("run start", json!({ "product": PEBBLE, "line": n, "feature": other })).unwrap_err();
-    assert_eq!(refused.detail.as_ref().unwrap()["reason"], "not_this_variation");
+    // Both copies worked the inherited Task independently.
+    let on = |line: u32| world.front.read(PEBBLE, |store| Ok(store.record().copy().rows(line)?.tasks)).unwrap().into_iter().find(|found| found.id == inherited).unwrap().state;
+    assert_eq!((on(1), on(n)), (TaskState::Finished, TaskState::Finished));
+    assert!(log.contains("stand-in work for FEA-2"));
     let turns: Vec<&str> = runs.iter().filter(|run| run.kind == RunKind::Coordinating && run.line == n).filter_map(|run| run.woke.as_deref()).collect();
-    assert_eq!(turns.first(), Some(&"made"), "{turns:?}");
+    assert_eq!(turns.first(), Some(&"brought_back"), "{turns:?}");
 }
 
 #[test]
@@ -91,7 +92,8 @@ fn set_aside_ends_its_run_pushes_and_removes_its_copy_and_delete_leaves_nothing(
     let mut world = world();
     pebble(&world, &[]);
     world.go();
-    let n = world.owner("make", json!({ "kind": "variation", "product": PEBBLE, "of": "FEA-1", "words": "Skip the stone twice." })).unwrap()["thing"]["n"].as_u64().unwrap() as u32;
+    let n = world.owner("make", json!({ "kind": "variation", "product": PEBBLE, "name": "Skip the stone twice." })).unwrap()["thing"]["n"].as_u64().unwrap() as u32;
+    world.owner("change", json!({ "product": PEBBLE, "variation": n, "state": "live" })).unwrap();
     // A first Task is worked, so the line has a working copy and a pushed commit; then one that hangs.
     let first = task_on(&world, n, "Skip it twice", "fake: work", "FEA-1");
     world.wait("the first Task to be finished", || world.front.read(PEBBLE, |store| Ok(store.record().copy().rows(n)?.tasks)).unwrap().iter().any(|found| found.id == first && found.state == TaskState::Finished));
@@ -145,7 +147,7 @@ fn set_aside_ends_its_run_pushes_and_removes_its_copy_and_delete_leaves_nothing(
     std::thread::sleep(std::time::Duration::from_millis(600));
     assert!(copy.join("never-committed.txt").is_file(), "work never committed is not thrown away by setting a line aside");
     assert_eq!(line(&world, n).unwrap().state, LineState::SetAside);
-    let deleted: Value = world.owner("delete", json!({ "product": PEBBLE, "variation": n, "name": "A" })).unwrap();
+    let deleted: Value = world.owner("delete", json!({ "product": PEBBLE, "variation": n, "name": "Skip the stone twice." })).unwrap();
     assert_eq!(deleted["branch"], "removed");
     world.wait("the working copy and the talk folder to be removed", || !copy.exists() && !talk.exists());
     assert!(line(&world, n).is_none());

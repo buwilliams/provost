@@ -49,7 +49,7 @@
 // breadcrumb of every address in the plan's table, each part before the last pressed; and the frame at 1440, 1100
 // and 390 wide. Every level and tab is photographed. It writes nothing to the kernel's record; the fold of the
 // rail is left as the browser check's own browser kept it.
-// Any other name (variations=/p/<product>/variations, feature=/p/<product>/variations?of=FEA-9,
+// Any other name (variations=/p/<product>/variations, feature=/p/<product>/variations?at=FEA-9,
 // brought=/p/<product>/brought, ...) is that address photographed inside the frame.
 //
 // Chrome is taken from $CHROME, else from Playwright's cache. Node 22 or newer (WebSocket, fetch).
@@ -1003,7 +1003,7 @@ try {
       [base + "/history", [...P, "History"]],
       [base + "/history?thing=" + feature.id, [feature.id, "History"], "under"],
       [base + "/variations", [...P, "Variations"]],
-      [base + "/variations?of=" + feature.id, [feature.id, "Variations"], "under"],
+      [base + "/variations?at=" + feature.id, [...P, "Variations"]],
       [base + "/configure", [...P, "Configure"]],
       [base + "/configure?tab=releases", [...P, "Configure", "Releases"]],
       [base + "/outside", [...P, "From outside"]],

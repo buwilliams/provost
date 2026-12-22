@@ -13,7 +13,7 @@ const FRAME: [&str; 14] = ["provost", "zone", "now_ms", "line", "change", "path"
 const CRUMB: [&str; 4] = ["stop", "id", "name", "href"];
 const BANNER: [&str; 10] = ["product", "velocity", "pace", "estimate", "needs", "spent", "record", "of_line", "last_loop_cents", "no_figures_yet"];
 const VELOCITY: [&str; 9] = ["of", "value", "standing", "approx", "frozen", "time", "cost", "scope", "quality"];
-const LOOP_FIGURE: [&str; 12] = ["id", "feature", "launched_ms", "landed_ms", "minutes", "waited_minutes", "gap_minutes", "gap_estimated", "within", "claimed", "tasks_made", "convergence"];
+const LOOP_FIGURE: [&str; 13] = ["id", "line", "feature", "launched_ms", "landed_ms", "minutes", "waited_minutes", "gap_minutes", "gap_estimated", "within", "claimed", "tasks_made", "convergence"];
 const PACE: [&str; 4] = ["standard_minutes", "label", "last", "loops"];
 const ESTIMATE: [&str; 8] = ["date", "reason", "left", "done_3d", "regressed_3d", "rate_per_day", "due", "needed_per_day"];
 const SPENT: [&str; 7] = ["total_cents", "approx", "figure_cents", "figure_as_of_ms", "estimated_since_cents", "hosting_since_cents", "nearest_cap"];
@@ -115,7 +115,7 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
     assert_each("frame.path", &glance["frame"]["path"], &CRUMB);
     assert_keys("products", &glance["page"], &["holding", "running", "products", "shut", "agents", "profiles"]);
     assert_each("products.profiles", &glance["page"]["profiles"], &["id", "name", "command"]);
-    assert_each("products.products", &glance["page"]["products"], &["id", "name", "text", "href", "banner", "trend", "outcomes_total", "outcomes_achieved", "variations_live", "current_release", "running", "work", "changed", "bring", "leaving", "asks"]);
+    assert_each("products.products", &glance["page"]["products"], &["id", "name", "text", "href", "banner", "trend", "outcomes_total", "outcomes_achieved", "variations_live", "variation_needs", "current_release", "running", "work", "changed", "bring", "leaving", "asks"]);
     let row = &glance["page"]["products"][0];
     // The glance's row carries the work state the Product's own page shows, whole.
     assert_keys("products.work", &row["work"], &WORK);
@@ -156,7 +156,7 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
     assert_frame(&outcome["frame"]);
     assert_keys("outcome", &outcome["page"], &["control", "thing", "lines", "features", "doc", "intent", "acceptance"]);
     assert_keys("outcome.thing", &outcome["page"]["thing"], &OUTCOME_ROW);
-    assert_each("outcome.lines", &outcome["page"]["lines"], &LINE_ROW);
+    assert_eq!(outcome["page"]["lines"], json!([]));
     assert_each("outcome.features", &outcome["page"]["features"], &FEATURE_ROW);
     assert_keys("outcome.doc", &outcome["page"]["doc"], &DOC);
 
@@ -173,7 +173,7 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
     assert_keys("feature.thing", &feature["page"]["thing"], &FEATURE_ROW);
     assert_keys("feature.outcome", &feature["page"]["outcome"], &LINK);
     assert_keys("feature.release", &feature["page"]["release"], &LINK);
-    assert_each("feature.lines", &feature["page"]["lines"], &LINE_ROW);
+    assert_eq!(feature["page"]["lines"], json!([]));
     assert_each("feature.tasks", &feature["page"]["tasks"], &TASK_ROW);
     assert_each("feature.passes", &feature["page"]["passes"], &["id", "launched_ms", "landed_ms", "tasks_made", "tasks_open", "tasks_left", "run", "run_href", "result", "review", "progress"]);
     assert_each("feature.checks", &feature["page"]["checks"], &CHECK_ROW);
@@ -181,7 +181,7 @@ fn place_answers_in_the_contracts_shapes_at_every_stop() {
 
     let task = place(&world, Some("TSK-5"));
     assert_frame(&task["frame"]);
-    assert_keys("task", &task["page"], &["thing", "features", "feature", "loop", "siblings", "runs", "checks", "commits", "dev"]);
+    assert_keys("task", &task["page"], &["thing", "doc", "features", "feature", "loop", "siblings", "runs", "checks", "commits", "dev"]);
     let with_text: Vec<&str> = TASK_ROW.iter().copied().chain(["text"]).collect();
     assert_keys("task.thing", &task["page"]["thing"], &with_text);
     assert_each("task.features", &task["page"]["features"], &LINK);
@@ -230,7 +230,7 @@ fn the_other_reads_answer_in_the_contracts_shapes() {
     assert_each("features", &measures["features"], &FEATURE_ROW);
 
     let cost = read(&world, "cost", lantern.clone());
-    assert_keys("cost", &cost, &["frame", "spent", "figures", "caps", "machines"]);
+    assert_keys("cost", &cost, &["frame", "spent", "by_variation", "figures", "caps", "machines"]);
     assert_frame(&cost["frame"]);
     assert_spent(&cost["spent"]);
     assert_each("figures", &cost["figures"], &FIGURE);
@@ -259,7 +259,7 @@ fn the_other_reads_answer_in_the_contracts_shapes() {
     assert_each("things", &loaded["things"], &["kind", "id", "name", "href"]);
     assert_each("changed", &loaded["changed"], &["kind", "id", "field", "from", "to"]);
 
-    let one = read(&world, "spec read", json!({ "product": "lantern", "name": "vision.md" }));
+    let one = read(&world, "spec read", json!({ "product": "lantern", "name": "spec.md" }));
     assert_keys("spec read", &one, &["doc", "text", "author"]);
     assert_eq!(one["author"], "agent");
     assert_keys("doc", &one["doc"], &DOC);

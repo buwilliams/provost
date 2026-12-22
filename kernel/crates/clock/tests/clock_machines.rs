@@ -151,8 +151,9 @@ fn a_machine_recorded_up_is_counted_under_the_caps_and_a_cap_reached_with_one_up
     assert!(world.asks("machine_cap").is_empty(), "the cap is not reached");
 
     // A second line of work records another, by the same command: the machines are the Product's, whichever line says so.
-    let variation = world.his("make", json!({ "product": PRODUCT, "kind": "variation", "words": "Try a smaller almanac." }));
+    let variation = world.his("make", json!({ "product": PRODUCT, "kind": "variation", "name": "Try a smaller almanac." }));
     let n = variation["thing"]["n"].as_u64().expect("the new line's number");
+    world.his("change", json!({ "product": PRODUCT, "variation": n, "state": "live" }));
     let (_, secret) = world.front.own().make_token("agent", "a worker", PRODUCT, n as u32, world.front.now_ms()).expect("a token");
     let on_variation = world.front.caller(None, Some(&secret)).expect("the token is known");
     world.call(&on_variation, "deploy record", json!({ "product": PRODUCT, "machine": "tester", "what": "runs the tests", "hour_cents": 600 }));

@@ -169,8 +169,8 @@ fn a_variation_has_its_own_three_marks_and_none_for_what_was_checked_before_it_b
     record(&world, &main_agent, json!({ "kind": "full", "bar": "main", "loop": "LOOP-4", "name": "the whole suite", "complete": true, "by": "builder", "passed": 212, "failed": 0 }));
     assert_eq!(marks(&deploy(&world)), ["pass", "pass", "none"]);
 
-    let a = variation(&world, None, "a darker night theme");
-    let b = variation(&world, None, "rooms as a map");
+    let a = variation(&world, "a darker night theme");
+    let b = variation(&world, "rooms as a map");
     // The main line's checks reach a variation's rows; they are not its own, so it has met no bar yet.
     assert_eq!(marks(&deploy_on(&world, Some(a))), ["none", "none", "none"]);
     assert_eq!(deploy(&world)["marks"], json!([{ "line": a, "main": "none", "dev": "none", "prod": "none" }, { "line": b, "main": "none", "dev": "none", "prod": "none" }]));
@@ -346,12 +346,12 @@ fn a_variation_chosen_as_the_main_line_keeps_its_own_marks_and_gains_none() {
     let main_agent = agent_on(&world, 1);
     record(&world, &main_agent, job("prod", "whole suite", 0, Some(LANDED[3])));
     record(&world, &main_agent, json!({ "kind": "full", "bar": "main", "loop": "LOOP-4", "name": "the whole suite", "complete": true, "by": "builder", "passed": 212, "failed": 0 }));
-    let a = variation(&world, None, "a darker night theme");
+    let a = variation(&world, "a darker night theme");
     record(&world, &agent_on(&world, a), job("dev", "Read at night", 1, Some("aaaaaaa1")));
     assert_eq!(marks(&deploy_on(&world, Some(a))), ["none", "red", "none"]);
     // In view, a variation says only what landed on itself: nothing yet, though the line it came from had landings.
     assert_eq!(deploy_on(&world, Some(a))["landed"], Value::Null);
-    world.owner("main", json!({ "product": LANTERN, "variation": a })).unwrap();
+    lines_support::promote(&world, a);
     let block = deploy(&world);
     assert_eq!((&block["line"]["n"], &block["line"]["main"]), (&json!(a), &json!(true)), "{}", block["line"]);
     assert_eq!(marks(&block), ["none", "red", "none"], "the earlier main line's checks are not its own");
@@ -370,8 +370,8 @@ fn lanterns_block_whole() {
     for (out, name) in [("OUT-1", "Save a page and find it again"), ("OUT-2", "Share a shelf"), ("OUT-3", "Read with no connection")] {
         record(&world, &agent, json!({ "kind": "step", "bar": "dev", "outcome": out, "name": name, "complete": true, "by": "the session", "passed": 2, "failed": 0, "commit": LANDED[3] }));
     }
-    let a = variation(&world, None, "a darker night theme");
-    variation(&world, None, "rooms as a map");
+    let a = variation(&world, "a darker night theme");
+    variation(&world, "rooms as a map");
     record(&world, &agent_on(&world, a), job("dev", "Read at night", 0, Some("aaaaaaa1")));
     world.by(&agent, "deploy record", json!({ "machine": "preview-1", "hour_cents": 9 })).unwrap();
     world.by(&agent, "deploy record", json!({ "machine": "build-1", "hour_cents": 3600 })).unwrap();

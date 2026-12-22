@@ -93,7 +93,7 @@ fn a_variation_reads_its_own_lines_document() {
     let world = world();
     lantern_with_remote(&world);
     write(&world, "## MAIN\n\n`make check` passes.\n", None, None);
-    let a = variation(&world, None, "a darker night theme");
+    let a = variation(&world, "a darker night theme");
     let main_own = ("`make check` passes.".to_owned(), String::new(), true);
     // The variation sees the document as it stood at the fork.
     assert_eq!(bars(&world, Some(a)), vec![main_own.clone(), default_of(Bar::Dev), default_of(Bar::Prod)]);

@@ -191,8 +191,8 @@ const REPEAT_MAX: usize = 160;
 /// "Call for him rarely, and for what is his"), and in words he can read without the repository open.
 const HIS_TO_ASK: &str = "An ask is only for what is his: scope, money, a date, a matter of taste, or a thing only he has. Aim for none; a handful at most. Keep the question to one short sentence. Leave technical detail in the Run. Write it to him as \"you\", in plain words he can answer without opening a file: say what it is about and what each answer would mean, not a file's name and a line's number.";
 
-const DISCOVERY: &str = "- Help develop the Product specification through conversation. Sources are the Product’s body of knowledge. Read existing Sources and documents first. When asked to research or write, use `provost spec write` for working documents in Sources (spec.md for the evolving specification). Preserve original material. Keep questions and exploration out of production work. Never repurpose the repository README as a research report.
-- When an Untitled Product has a clear name, name it with `provost change`. Manage the Contract for the owner. Discussing a possibility or revising a document alone authorizes no implementation. When asked to plan, reconcile the existing Contract and keep proposed work paused. When asked to build, organize and undertake that scope within existing controls. Revisit the specification as evidence arrives.";
+const DISCOVERY: &str = "- Develop the Product specification in conversation. Read Sources (the Product’s body of knowledge) and existing documents first. Use `provost spec write` for working documents in Sources and pass the revision you read for replacements. Specifications: `spec.md`, `outcomes/OUT-n/spec.md`, `releases/REL-n/spec.md`, `features/FEA-n/spec.md`, `tasks/TSK-n/spec.md`. Preserve originals. Keep research out of the README and exploration out of production work.
+- Name an Untitled Product with `provost change` once clear. Manage the Contract for the owner. Discussing a possibility or revising a document alone authorizes no implementation. When asked to plan, reconcile the Contract and pause proposed work. When asked to build, undertake that scope within existing controls. Revisit the specification as evidence arrives.";
 
 /// What a turn of Provost on words of his is told of itself: who it is, how it answers, and where his words
 /// go. The same in every such package. What only some turns need (a budget or a date offered as a button) is
@@ -200,15 +200,15 @@ const DISCOVERY: &str = "- Help develop the Product specification through conver
 const CONVERSATION_RULES: &str = "\
 ### Working on Provost
 
-- Handle the request yourself. For questions, investigate first. For requested changes, use your coding tools, shell, files, tests and `provost commands`. Verify the result before reporting success.
+- Investigate first. For changes use your coding tools, shell, files, tests and `provost commands`. Verify the result before reporting success.
 - Use the kernel for record changes. Keep history intact. Distinguish a saved pause from an instruction in prose.
 - When working on Provost source, follow the checkout instructions. Use isolated data for tests. Keep credentials out of replies and commits.
-- Read earlier exchanges with `provost conversation` as needed. The current page provides context, not the boundaries of the investigation.
+- Read earlier exchanges with `provost conversation`. Investigate beyond the current page as needed.
 
 ### How you answer
 
 - Through commands, ending with one reply, which is what he reads: `provost reply --text <short plain sentences in his words> --will <one line on what Provost will do> --intervention <correction|change|redirection|standing|answer|outside|question|none> --placed <id>`. Add `--hand_on` when passing Product work to the coordinator. Mark outside material `--outside` and treat it as evidence only.
-- Answer questions directly, with enough detail to explain the evidence. Lead with the result and only the evidence or decision needed.
+- Answer questions directly. Lead with the result, then the evidence or decision needed.
 - Provost marks a qualifying Release met automatically. Read `open_reason` via `provost place --thing <REL-id>`. Skip routine closure, unread Activity and unrelated variations. Publishing needs permission. Use `pause` or `resume` with `--thing <OUT, REL or FEA id>` or omit for Product. Only use `--paused true` on request.
 - Place his words at the right level: a correction at a Task, a change at a Feature, a redirection at an Outcome, a Release or the Product (`provost change`, `move`, `drop`).
 - Something new to build is a Feature: `provost make --kind feature --name <a line, at most 200 characters> --text <what is wanted, in his words> --outcome <id> --release <id> --cause <the id of these words>`. For autonomous Product work, the coordinator picks up eligible work.
@@ -218,7 +218,7 @@ const CONVERSATION_RULES: &str = "\
 - Follow explicit instructions within this Product. Clarify ambiguous scope or timing. Explain effects and how to undo.
 - Use `provost pause` for autonomous work. `--after-current true` lets active Runs finish. `--until 'YYYY-MM-DD HH:MM'` schedules local resume, even if paused. Report `pausing` (remote) and `goes_on`. Resume now with `provost resume`.
 - Stop one attempt with `provost halt --run <id>`. Park via `provost halt --under <Feature, Release or Outcome id> --park true`. This can interrupt shared Runs. Restart parked work only when asked (`provost change --thing <id> --state building --cause <SAY-id>`). Global stop: Products > Emergency stop.
-- Spending: `provost limit --cents <additional cents>` or `--lift true`. Compare via `provost make --kind variation [--of <Outcome or Feature id>]`. This deploys nothing.
+- Spending: `provost limit --cents <additional cents>` or `--lift true`. Create a paused Product Variation via `provost make --kind variation --name \"<name>\" --cause SAY-<number>`. Work on another Variation requires a session on its line.
 - An offer is a button under your reply that does what its label says. For requested OUT/REL/FEA/TSK deletion, offer a deletion review even if already dropped. Use the actual ID in `--offers '[{\"label\":\"Delete REL-2\",\"command\":\"delete\",\"input\":{\"thing\":\"REL-2\"}}]'`. The owner confirms after preview. Do not substitute drop or move. Secrets, Product and variation deletion belong on their pages.
 ";
 
@@ -372,7 +372,7 @@ fn apart_words(store: &ProductStore, seen: &Seen, builds: bool) -> Option<String
 /// What every agent package on a variation's line says of it (item 109: a variation's DEV is his decision
 /// each time), each in its place among the three.
 struct Variation {
-    /// Situational awareness: which variation of what it is, and that only that thing is worked.
+    /// Which Product Variation the agent works on.
     place: String,
     /// His intent: his words that started it.
     words: Option<String>,
@@ -390,7 +390,7 @@ fn variation_of(seen: &Seen, n: u32) -> Option<Variation> {
         Some(Line { letter: Some(letter), .. }) => format!("variation {letter} of the Product (line {})", from.line),
         _ => format!("line {}", from.line),
     };
-    let place = format!("This line is variation {letter} of {thing}: another line of work, made from {from_line} to try that one thing differently. It has its own branch, its own documents and its own facts; what the line it was made from does later does not reach it. Work this thing only: {thing}, and what is under it. Leave the rest of the Product as this line has it. Within that scope, revisit the original goal. You can rethink the premise and approach, including the inherited plan, when the request calls for it.");
+    let place = format!("This is Product Variation {letter} of {thing}, copied from {from_line}. It has its own branch, specifications and records. Changes on another Variation stay there. You can work on any part of this Product and rethink the premise or inherited plan within the request.");
     let words = line.words.as_deref().map(|words| {
         let (whole, text) = within_reason(words);
         if whole { text.to_owned() } else { format!("{text}\n(continued in `provost conversation`)") }
@@ -419,9 +419,9 @@ fn variation_on_dev(line: &Line) -> String {
 /// resolved"). Read from the record by plain code: a Task that holds several Features, the same Task
 /// recorded on several, a Feature its agent parked with the Task that says why, and an ask of his that
 /// holds work. Each on one line; a few, the rest behind the reads.
-fn repeats(seen: &Seen, line: u32, about: Option<&Feature>) -> Vec<String> {
+fn repeats(seen: &Seen, about: Option<&Feature>) -> Vec<String> {
     let rows = &seen.rows;
-    let mine = |id: &str| rows.feature(id).is_some_and(|feature| crate::runs::feature_in_scope(rows, line, feature) && !matches!(feature.status, FeatureStatus::Dropped));
+    let mine = |id: &str| rows.feature(id).is_some_and(|feature| !matches!(feature.status, FeatureStatus::Dropped));
     let open: Vec<&Task> = rows.tasks.iter().filter(|task| task.open() && task.features.iter().any(|id| mine(id))
         && !crate::runs::job_paused(rows, task, seen.now_ms)).collect();
     let mut said = Vec::new();
@@ -441,7 +441,7 @@ fn repeats(seen: &Seen, line: u32, about: Option<&Feature>) -> Vec<String> {
             said.push(format!("\"{}\" is recorded on {}", cut(&same[0].name, REPEAT_MAX), each.join(", ")));
         }
     }
-    for feature in rows.features.iter().filter(|feature| feature.status == FeatureStatus::Parked && crate::runs::feature_in_scope(rows, line, feature)) {
+    for feature in rows.features.iter().filter(|feature| feature.status == FeatureStatus::Parked) {
         if halted_by_him(seen, feature) {
             said.push(format!("{} {} is parked: he halted the work on it, and it is his to set building again", feature.id, cut(&feature.name, 60)));
             continue;
@@ -562,7 +562,7 @@ pub fn for_feature(front: &Front, store: &ProductStore, seen: &Seen, feature: &F
     let rows = &seen.rows;
     let id = &feature.id;
     let branch = rows.lines.iter().find(|known| known.n == seen.line).and_then(|known| known.branch.clone()).map(|branch| format!(", branch `{branch}`")).unwrap_or_default();
-    let doc_name = format!("features/{id}.md");
+    let doc_name = format!("features/{id}/spec.md");
     let doc = seen.docs.iter().find(|doc| doc.name == doc_name);
     let variation = variation_of(seen, seen.line);
     // Keep the request and the working interpretation distinct on every pass.
@@ -652,7 +652,7 @@ pub fn for_feature(front: &Front, store: &ProductStore, seen: &Seen, feature: &F
     }
     line(String::new());
     // The levels above (item 191): named, each with what it is the document of, and read where it is needed.
-    let above: Vec<String> = [feature.outcome.as_ref().map(|outcome| (format!("outcomes/{outcome}.md"), "its Outcome")), feature.release.as_ref().map(|release| (format!("releases/{release}.md"), "its Release")), Some(("vision.md".to_owned(), "the Product"))]
+    let above: Vec<String> = [feature.outcome.as_ref().map(|outcome| (format!("outcomes/{outcome}/spec.md"), "its Outcome")), feature.release.as_ref().map(|release| (format!("releases/{release}/spec.md"), "its Release")), Some(("spec.md".to_owned(), "the Product"))]
         .into_iter()
         .flatten()
         .filter_map(|(name, of)| seen.docs.iter().find(|known| known.name == name).map(|known| format!("- `{}` ({} bytes): {of}", known.name, known.bytes)))
@@ -679,12 +679,22 @@ pub fn for_feature(front: &Front, store: &ProductStore, seen: &Seen, feature: &F
         let ids = held.iter().map(|t| t.id.as_str()).collect::<Vec<_>>().join(", ");
         line(format!("Paused for planning: {ids}. Leave these Tasks alone and keep this Feature open until the owner starts them."));
     }
+    let mut revisions = std::collections::BTreeMap::<u64, Vec<&str>>::new();
     for task in &open {
         let made = task.loop_id.as_deref().map(|made| format!(" (made in {made})")).unwrap_or_default();
         let also: Vec<&str> = task.features.iter().map(String::as_str).filter(|other| other != id).collect();
         let also = if also.is_empty() { String::new() } else { format!(" (it holds {} too)", also.join(", ")) };
         line(format!("- {} {}{made}{also}", task.id, task.name));
-        if let Some(what) = task.text.as_deref().filter(|what| !what.trim().is_empty() && what.trim() != task.name) {
+        let name = format!("tasks/{}/spec.md", task.id);
+        if let Some(doc) = seen.docs.iter().find(|doc| doc.name == name) {
+            if doc.bytes as usize > WHOLE_MAX {
+                line(format!("  {}", in_parts(&name)));
+            } else {
+                let (_, text) = store.record().read_spec(seen.line, &name)?;
+                line(format!("  {}", text.trim().replace('\n', "\n  ")));
+            }
+            revisions.entry(doc.revision).or_default().push(&task.id);
+        } else if let Some(what) = task.text.as_deref().filter(|what| !what.trim().is_empty() && what.trim() != task.name) {
             line(format!("  {}", what.trim().replace('\n', "\n  ")));
         }
         for (_, say) in his.iter().filter(|(made, _)| *made == task.id) {
@@ -693,6 +703,13 @@ pub fn for_feature(front: &Front, store: &ProductStore, seen: &Seen, feature: &F
         // A Task that was worked before says what was said of it then: history, not how things stand now.
         if let Some(was) = task.result.as_deref().filter(|was| !was.trim().is_empty()) {
             line(format!("  Said of it before: {}", cut(was, RESULT_MAX)));
+        }
+    }
+    for (revision, tasks) in revisions {
+        if let [id] = tasks.as_slice() {
+            line(format!("\n`tasks/{id}/spec.md` (revision {revision})"));
+        } else {
+            line(format!("\nTask specifications `tasks/<id>/spec.md`, revision {revision}: {}", tasks.join(", ")));
         }
     }
     if !open.is_empty() {
@@ -749,7 +766,7 @@ pub fn for_feature(front: &Front, store: &ProductStore, seen: &Seen, feature: &F
         line(String::new());
     }
     // Shared causes across this line's Features (item 190).
-    let wrong = repeats(seen, seen.line, Some(feature));
+    let wrong = repeats(seen, Some(feature));
     if !wrong.is_empty() {
         line("### What keeps going wrong\n".to_owned());
         for repeat in wrong {
@@ -1213,14 +1230,14 @@ impl<'a, R> Maker<'a, R> {
         }
     }
 
-    /// The documents above a Feature, the vision and the way of working: by name.
+    /// The documents above a Feature, the Product specification and the way of working: by name.
     fn above(&mut self, features: &[&Feature]) {
         let mut names: Vec<String> = Vec::new();
         for feature in features {
-            names.extend(feature.outcome.iter().map(|id| format!("outcomes/{id}.md")));
-            names.extend(feature.release.iter().map(|id| format!("releases/{id}.md")));
+            names.extend(feature.outcome.iter().map(|id| format!("outcomes/{id}/spec.md")));
+            names.extend(feature.release.iter().map(|id| format!("releases/{id}/spec.md")));
         }
-        names.push("vision.md".to_owned());
+        names.push("spec.md".to_owned());
         names.extend(self.seen.docs.iter().filter(|doc| doc.name.starts_with("way/")).map(|doc| doc.name.clone()));
         let found: Vec<&DocRef> = names.iter().filter_map(|name| self.doc(name)).filter(|doc| !self.docs.iter().any(|held| held.name == doc.name)).collect();
         if found.is_empty() {
@@ -1256,12 +1273,19 @@ impl<'a, R> Maker<'a, R> {
     }
 
     fn conversation_documents(&mut self, level: &ThingRef, features: &[&Feature]) -> Result<(), Refusal> {
-        let mut whole: Vec<String> = features.iter().map(|feature| format!("features/{}.md", feature.id)).collect();
+        let mut whole: Vec<String> = features.iter().map(|feature| format!("features/{}/spec.md", feature.id)).collect();
         match level.kind.as_str() {
-            kind::OUTCOME => whole.push(format!("outcomes/{}.md", level.id)),
-            kind::RELEASE => whole.push(format!("releases/{}.md", level.id)),
-            kind::FEATURE | kind::TASK => {}
-            _ => whole.push("vision.md".to_owned()),
+            kind::OUTCOME => whole.push(format!("outcomes/{}/spec.md", level.id)),
+            kind::RELEASE => whole.push(format!("releases/{}/spec.md", level.id)),
+            kind::TASK | kind::FINDING => {
+                whole.insert(0, format!("tasks/{}/spec.md", level.id));
+                if let Some(link) = self.seen.rows.task(&level.id).and_then(|task| task.linked.as_ref())
+                    && matches!(link.kind.as_str(), kind::OUTCOME | kind::RELEASE) {
+                    whole.push(format!("{}s/{}/spec.md", link.kind, link.id));
+                }
+            }
+            kind::FEATURE => {}
+            _ => whole.push("spec.md".to_owned()),
         }
         let found: Vec<&DocRef> = whole.iter().filter_map(|name| self.doc(name)).collect();
         if !found.is_empty() {
@@ -1339,7 +1363,7 @@ impl<'a> Maker<'a> {
     }
 
     /// The agent package of a run of its own for one Task. Such a run is made only for one of the kernel's own jobs
-    /// (a landing, its undoing, a DEV put up or taken down). Awareness: what the job is and what it serves.
+    /// (a DEV deployment or teardown). Awareness: what the job is and what it serves.
     /// Intent: his words that stand there, and the documents by name. The body of work: the job's own text,
     /// which says what to do and how to report it. The Tools: the one command that ends it. A Task of any
     /// other kind that an old record still has a run for is given its Features' documents whole too.
@@ -1348,7 +1372,7 @@ impl<'a> Maker<'a> {
         let task: &Task = self.run.task.as_deref().and_then(|id| seen.rows.task(id)).ok_or_else(|| Refusal::not_found("the run's Task"))?;
         let job = task.kernels();
         let role = if job {
-            "You are one of them, for one job that Provost itself made at his word (a landing, its undoing, a DEV put up or taken down). The job's own text says what to do; when it is done you tell Provost so, with the one command at the end."
+            "You are one of them, for one job that Provost itself made at his word (a DEV deployment or teardown). The job's own text says what to do; when it is done you tell Provost so, with the one command at the end."
         } else {
             "You are one of them: you work one Task on his behalf, and you report back to Provost so that he does not have to ask."
         };
@@ -1376,7 +1400,7 @@ impl<'a> Maker<'a> {
         self.words(&things);
         if job {
             // The job reads what it needs by the commands its own text gives: the documents are named, not put in.
-            let named: Vec<&DocRef> = features.iter().filter_map(|feature| self.doc(&format!("features/{}.md", feature.id))).chain(self.seen.docs.iter().filter(|doc| doc.name.starts_with("way/") && doc.name != crate::bring::HOW_DOC)).collect();
+            let named: Vec<&DocRef> = features.iter().filter_map(|feature| self.doc(&format!("features/{}/spec.md", feature.id))).chain(self.seen.docs.iter().filter(|doc| doc.name.starts_with("way/") && doc.name != crate::bring::HOW_DOC)).collect();
             if !named.is_empty() {
                 self.line("### The documents it may need, named and not put in\n");
                 for doc in named {
@@ -1386,7 +1410,7 @@ impl<'a> Maker<'a> {
             }
         } else {
             self.line("### The documents of its Features, whole\n");
-            let mut whole: Vec<String> = features.iter().map(|feature| format!("features/{}.md", feature.id)).collect();
+            let mut whole: Vec<String> = features.iter().map(|feature| format!("features/{}/spec.md", feature.id)).collect();
             whole.extend(self.run.docs.iter().cloned());
             for name in &whole {
                 match self.doc(name) {
@@ -1399,9 +1423,18 @@ impl<'a> Maker<'a> {
 
         self.part(WORK);
         self.cut_off()?;
-        // The Task's text always goes in.
         self.line("### What is to be done\n");
-        self.line(task.text.as_deref().unwrap_or("(The Task has no text beside its name.)"));
+        if let Some(doc) = self.doc(&format!("tasks/{}/spec.md", task.id)) {
+            self.whole(doc)?;
+        } else {
+            self.line(task.text.as_deref().unwrap_or("(The Task has no text beside its name.)"));
+        }
+        if let Some(link) = &task.linked
+            && matches!(link.kind.as_str(), kind::OUTCOME | kind::RELEASE)
+            && let Some(doc) = self.doc(&format!("{}s/{}/spec.md", link.kind, link.id))
+        {
+            self.named(doc);
+        }
         // A Task worked before carries what was said of it then: why it was parked, and the commit a parked run
         // left for it. The run is told, and told it is history, with how the asks it names stand now.
         if let Some(was) = task.result.as_deref().map(|was| was.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|was| !was.is_empty()) {
@@ -1470,8 +1503,6 @@ impl<'a> Maker<'a> {
             "made" => "he started this line as a variation; his words that started it are below",
             "his_dev" => "he put this line on DEV: the ready job with the kernel role dev_up is the deploy he asked for",
             "brought_back" => "he brought this line back after it was set aside",
-            "chosen" => "he chose a line: where a variation was chosen, the ready job with the kernel role land lands it here",
-            "chosen_back" => "he took back a choice that had landed here: the ready job with the kernel role unland undoes the landing",
             "taken_back" => "he took back what Provost did on words of his; the rows are put back as they were",
             "brought_in" => "the Product was just put into Provost's format; he confirms it while the work goes on",
             _ => "see below",
@@ -1483,7 +1514,6 @@ impl<'a> Maker<'a> {
         let seen = self.seen;
         let line = self.run.line;
         self.line("### Where the work stands\n");
-        // A variation works its own thing only: the rest of the Product is the other line's.
         let work = crate::runs::LineWork::of(&seen.rows, &seen.cap_releases, line, seen.now_ms);
         if work.free.is_empty() {
             self.line("- Features to work: none.");
@@ -1528,7 +1558,7 @@ impl<'a> Maker<'a> {
             self.line(format!("- Stopped, the due date of its Release is reached: {}", said(feature)));
         }
         // An agent that could not go on parked its Feature: why is in a Task on it.
-        for feature in seen.rows.features.iter().filter(|feature| feature.status == FeatureStatus::Parked && crate::runs::feature_in_scope(&seen.rows, line, feature)).rev().take(PARKED_SHOWN) {
+        for feature in seen.rows.features.iter().filter(|feature| feature.status == FeatureStatus::Parked).rev().take(PARKED_SHOWN) {
             if halted_by_him(seen, feature) {
                 self.line(format!("- Parked by his halt, and his to set building again: {}", said(feature)));
                 continue;
@@ -1539,7 +1569,7 @@ impl<'a> Maker<'a> {
         for task in seen.rows.tasks.iter().filter(|t| crate::runs::standalone_ready(&seen.rows, &seen.cap_releases, line, seen.now_ms, t)) {
             self.line(format!("- Ready Task {} linked to {}. {}. Read its detail with provost place --thing {}. Claim it with provost run start --task ID and work within its scope, then use provost task finish with the result. Raise a holding question against the Task for any necessary owner decision.", task.id, task.linked.as_ref().unwrap().id, quoted(&task.name), task.id));
         }
-        // A job the kernel made at his word (a landing, its undoing, a DEV put up or taken down) is taken like a Feature, by its own id.
+        // A job the kernel made at his word (a DEV deployment or teardown) is taken like a Feature, by its own id.
         for task in seen.rows.tasks.iter().filter(|task| task.kernels() && task.state == TaskState::Ready && !crate::runs::job_paused(&seen.rows, task, seen.now_ms)) {
             self.line(format!("- Ready: {} {} (kernel role {})", task.id, task.name, task.role.as_deref().unwrap_or_default()));
         }
@@ -1677,7 +1707,7 @@ impl<'a> Maker<'a> {
     /// The agent package of a line's coordinating session (items 176, 192, 194, 217 to 219), as his three.
     /// Awareness: what it is part of, its role and the one line it gives each agent, what woke it, and where
     /// the line sits (the Product and its open Releases). Intent: his words since the last session and those
-    /// that stand at the Product; the vision and the Product's own way of working whole, the other documents
+    /// that stand at the Product; the Product specification and the Product's own way of working whole, the other documents
     /// by name. The body of work: the Features it is owed, each with its open Tasks counted, the measures,
     /// what holds or repeats across the Features, DEV and the machines. The Tools: the few things only the
     /// session tells Provost. What an agent tells Provost of its Feature is in that agent's own package.
@@ -1707,9 +1737,9 @@ impl<'a> Maker<'a> {
         self.words(&[product]);
         // The Product's own way of working is put in whole; the study's account of it is named.
         let own_way = |doc: &&DocRef| doc.name.starts_with("way/") && doc.name != crate::bring::HOW_DOC;
-        let (whole, listed): (Vec<&DocRef>, Vec<&DocRef>) = seen.docs.iter().partition(|doc| doc.name == "vision.md" || own_way(doc));
+        let (whole, listed): (Vec<&DocRef>, Vec<&DocRef>) = seen.docs.iter().partition(|doc| doc.name == "spec.md" || own_way(doc));
         // A Feature's document is in its own agent's package: here only the other documents are named.
-        let listed: Vec<&DocRef> = listed.into_iter().filter(|doc| !doc.name.starts_with("features/")).collect();
+        let listed: Vec<&DocRef> = listed.into_iter().filter(|doc| !doc.name.starts_with("features/") && !doc.name.starts_with("tasks/")).collect();
         if !whole.is_empty() || !listed.is_empty() || self.own_rules == Some(false) {
             self.line("### The documents\n");
         }
@@ -1726,14 +1756,14 @@ impl<'a> Maker<'a> {
             for doc in listed {
                 self.named(doc);
             }
-            self.line("- A Feature's own document is `features/<its id>.md`; its agent is handed it.\n");
+            self.line("- A Feature's own document is `features/<its id>/spec.md`; its agent is handed it.\n");
         }
 
         self.part(WORK);
         self.cut_off()?;
         self.stands();
         self.line("You own each Feature's recovery across Runs, even when delegating. Check the original request, current spec, earlier approaches and checks before retrying. Preserve the best commit and its evidence. Compare under the same conditions. If progress stalls, change course. Look for shared causes, question assumptions or tests, simplify, redesign, seek independent judgment or compare authorized Variations. If the investigation itself stalls, change how you investigate. Keep the requirements intact. Ask only for decisions outside your authority.\n");
-        let repeats = repeats(seen, self.run.line, None);
+        let repeats = repeats(seen, None);
         if !repeats.is_empty() {
             self.line("### What holds or repeats across the Features\n");
             self.line("Fix a shared cause once.\n");
@@ -1752,7 +1782,7 @@ impl<'a> Maker<'a> {
         // Who marks a Feature done (item 225): said here and in each agent's package, the same way, once each.
         self.line("- Each agent marks its own Feature done, with no Task on it open and the whole suite recorded passing. Where one did not, you do it, acting for Provost: `provost feature status --feature <id> --to done`. After any stall, do this yourself only after a confirmed landing, an improved or unchanged result and a fresh passing full check.");
         self.line("- Inspect `provost needs --tasks true`. Claim a ready Agent Task with `provost run start --task <id>` before working it. Take its Feature for the pass. Skip work held, claimed by others or outside this line. A Feature whose agent could not go on is parked, with why in a Task on it. Once that is put right: `provost task finish --task <id> --result <one line>` and `provost feature status --feature <id> --to building`.");
-        self.line("- A job with a kernel role above (a landing, a DEV): `provost run start --task <id>`, then `provost task finish --task <id> --commit <the commit> --result <one line>`, or `provost task park --task <id> --result <why>` where it cannot be done.");
+        self.line("- A job with a kernel role above (a DEV deployment or teardown): `provost run start --task <id>`, then `provost task finish --task <id> --commit <the commit> --result <one line>`, or `provost task park --task <id> --result <why>` where it cannot be done.");
         self.line("- A machine of the Product you start or stop: `provost deploy record --machine <name> --hour_cents <its price by the hour>`, and `--machine <name> --off true`.");
         // The host's bill is read only where the Product has a host: a machine of its own, or a DEV.
         if !seen.rows.product.machines.is_empty() || seen.line_dev().is_some() {
@@ -1879,7 +1909,10 @@ impl<'a, R> Maker<'a, R> {
                 // A Task is open, finished or dropped; only one of the kernel's own jobs is ready, running or parked.
                 let state = if task.open() { "open".to_owned() } else { shown(&task.state) };
                 self.line(format!("- The Task {} {}: {state}.", task.id, quoted(&task.name)));
-                self.line(format!("- Its text: {}", text(&task.text)));
+                let name = format!("tasks/{}/spec.md", task.id);
+                if !seen.docs.iter().any(|doc| doc.name == name) {
+                    self.line(format!("- Its text: {}", text(&task.text)));
+                }
                 if let Some(result) = &task.result {
                     self.line(format!("- Its result: {}", quoted(result)));
                 }
@@ -2241,8 +2274,8 @@ impl<'a> Maker<'a> {
             self.line("- `{\"act\": \"make\", \"kind\": \"outcome\", \"id\": \"OUT-1\", \"name\": \"...\", \"text\": \"...\"}`: what the Product is to achieve for whoever uses it. One, or a few.");
             self.line("- `{\"act\": \"make\", \"kind\": \"release\", \"id\": \"REL-1\", \"name\": \"...\"}`, with `starts`, `due` (YYYY-MM-DD) and `cap_cents` only where his words give them.");
             self.line("- `{\"act\": \"make\", \"kind\": \"feature\", \"id\": \"FEA-1\", \"name\": \"<a line, at most 200 characters>\", \"text\": \"<what is wanted, in a sentence or two>\", \"outcome\": \"OUT-1\", \"release\": \"REL-1\"}`: one for each thing to build that one agent can take whole. Leave `release` out where you made none.");
-            self.line("- `{\"act\": \"spec_write\", \"name\": \"features/FEA-1.md\", \"text\": \"...\"}`: each Feature's document: what his words ask of it, in his words where they say it, and how one would see that it is met.");
-            self.line("- `{\"act\": \"spec_write\", \"name\": \"vision.md\", \"text\": \"...\"}`: what the Product is for, in his words. Leave a budget and a date out of it: the Release carries them, and he changes them there.\n");
+            self.line("- `{\"act\": \"spec_write\", \"name\": \"features/FEA-1/spec.md\", \"text\": \"...\"}`: each Feature's document: what his words ask of it, in his words where they say it, and how one would see that it is met.");
+            self.line("- Keep the existing `spec.md` as the Product specification, including his edits. Leave a budget and a date out of it: the Release carries them, and he changes them there.\n");
             self.line("A Feature that is made is work owed: an agent takes it, with its document. Make no Task: a Task is what an agent records on its Feature as it works.\n");
             self.line("### Handing over the documents\n");
             self.line(format!("- {named}"));
@@ -2264,7 +2297,7 @@ impl<'a> Maker<'a> {
             self.line("- `{\"act\": \"check_record\", \"kind\": \"full\", \"name\": \"...\", \"complete\": true, \"by\": \"<the tool or role that ran it>\", \"features\": [{\"feature\": \"FEA-12\", \"passed\": true}], \"happened_ms\": ...}`: the newest check of the Product's features, where the source records one: every Feature it covers, passed or not. A done Feature it leaves out counts as not passed");
             self.line("- `{\"act\": \"check_record\", \"kind\": \"speed\", \"speed_kind\": \"server\", \"name\": \"...\", \"complete\": true, \"by\": \"...\", \"passed\": 41, \"failed\": 3, \"not_measured\": 2, \"happened_ms\": ...}`: the newest speed check of each kind the source records, one item for each kind. Provost's speed is the average over the kinds that count: where the Product has a measure of speed of its own, name the kinds that measure counts in the load's `speed_kinds` (`\"speed_kinds\": [\"server\", \"screens\"]`), so that the two read the same; a check of another kind is then shown and not counted. With no `speed_kinds`, every kind you give counts");
             self.line("- `{\"act\": \"check_record\", \"kind\": \"acceptance\", \"outcome\": \"OUT-3\", \"name\": \"<observed result against target>\", \"complete\": false, \"by\": \"...\", \"passed\": 2, \"failed\": 0, \"not_measured\": 1, \"happened_ms\": ...}`: combine the latest evidence for the whole Outcome in one item. Check every criterion against current intent even if a job passed. Count missing evidence and stand-ins for required live integrations as `not_measured`. Only set `complete` when all criteria were tested as required. Achievement also requires every linked, non-dropped Feature to be done.");
-            self.line("- `{\"act\": \"spec_write\", \"name\": \"features/FEA-12.md\", \"text\": \"...\"}` for a document");
+            self.line("- `{\"act\": \"spec_write\", \"name\": \"features/FEA-12/spec.md\", \"text\": \"...\"}` for a document");
             self.line("- `{\"act\": \"give_figure\", \"as_of_ms\": 1773532800000, \"parts\": [{\"label\": \"...\", \"kind\": \"model\", \"cents\": 12050}]}`: what the Product has spent so far, where its own files state it: the whole spend to that moment, in whole cents, its parts kept apart as the files keep them (`kind` is `model`, `hosting` or `other`), `as_of_ms` the moment the files give for it, or `\"as_of_day\": \"YYYY-MM-DD\"` for the first instant of a day. A load that carries one names where it is stated in the load's own `cause`, such as `\"cause\": \"docs/cost.md, the line Spent\"`, and is not taken without one.\n");
             self.line("What the format asks:\n");
             self.line("- Old numbers stay. Where the Product's own number has Provost's shape (`FEA-12`), give it as the `id`; where it has another shape, begin the name with it. Provost's counters start past the highest number you bring in. Where the Product has used numbers of a kind that you do not bring in under their own ids (its past tasks, its closed defects), say the highest it has used in the load's `highest`, by the prefix: `{\"TSK\": 412, \"FND\": 87}`. Provost then numbers what it makes past them, so that no number of Provost's is one the Product's files already use for another thing. The prefixes are OUT, REL, FEA, TSK, LOOP, FND and CHK.");
@@ -2275,7 +2308,7 @@ impl<'a> Maker<'a> {
             self.line("- Go by what the study judged to the letter. Where you cannot carry one out, judge it yourself and say so in the list.");
             self.line("- Make no Task so that work can start: a Feature that is not done is itself the work owed, and an agent takes it. The things in the Product that read or write its old files of record (a tool, a script, a build, a test, a prompt) stay as they are and go on working as they do: name them in the list of what was judged, with what each reads or writes today and what he would say to have them changed (\"Move the tracking into Provost\").\n");
             self.line("### Handing over the documents\n");
-            self.line("- Hand the Product's plain documents over by `provost spec write --name <name> --file text=<a file>` (to write one that is there already, add `--revision <the one you read>`), or as `spec_write` items of the load: `vision.md` (what the Product is for, in its own words), `way/<name>.md` (its way of working), `outcomes/OUT-n.md`, `releases/REL-n.md`, `features/FEA-n.md`.");
+            self.line("- Hand the Product's plain documents over by `provost spec write --name <name> --file text=<a file>` (to write one that is there already, add `--revision <the one you read>`), or as `spec_write` items of the load: `spec.md` (what the Product is for, in its own words), `way/<name>.md` (its way of working), `outcomes/OUT-n/spec.md`, `releases/REL-n/spec.md`, `features/FEA-n/spec.md`, `tasks/TSK-n/spec.md`.");
             self.line(format!("- If the source states what a DEV costs, record the forms: `provost change --thing {product} --dev_forms '<a JSON list>'`."));
             self.line("- Its DEV, where the study found one that runs: give it in the load beside `items`, `\"dev\": {\"address\": \"https://...\", \"commit_at\": \"/version\", \"commit\": \"<the commit it serves now>\"}`: `address` is the one his browser opens; `commit_at` only where DEV answers its commit at a path, and `commit` only where the study states which commit it serves. Provost then knows where DEV is and what was deployed before it kept the record, and asks DEV itself from then on. Any further DEV address goes into the way of working, in words.");
             self.line(format!("- Its machines, where the study found any: write the Product's own notes on them as `{}` (what each is for, how it is started and stopped, what its lines of work share), which every later run is pointed to; and give them in the load beside `items`, `\"machines\": [{{\"name\": \"...\", \"what\": \"...\", \"host\": \"...\", \"hour_cents\": 12, \"up\": true}}]`: `hour_cents` only where a price is stated, `up` true only where the source says it is running now. One that is up is counted at its price against the Product's caps from the load on.", crate::money::NOTES_DOC));

@@ -29,7 +29,7 @@ use crate::menu::status;
 use crate::parts::rows;
 use crate::place::{encoded, Place};
 use crate::words::format::{approx, count_word, date_of, day_of, estimate_words, money, round, signed, stamp_of, standing_words, term, velocity_figure, shown_velocity};
-use crate::words::frame::{line_name, name_of};
+use crate::words::frame::name_of;
 use serde_json::Value;
 
 #[derive(Default)]
@@ -123,10 +123,12 @@ pub fn loop_lines(pace: &Value) -> Vec<Vec<Bit>> {
     let most = charts::loops_most(loops, standard);
     let lead = loops.iter().map(|one| one.s("id").chars().count()).max().unwrap_or(0) + 1;
     let mut lines: Vec<Vec<Bit>> = Vec::new();
+    let mixed=loops.iter().any(|one|one.i("line")!=loops[0].i("line"));
     for one in loops {
         let minutes = format!(" {} min", round(one.n("minutes")));
         lines.push(vec![muted(format!("{:<lead$}", one.s("id"))), t(charts::loop_marks(one.n("minutes"), standard, most)), if one.b("within") { t(minutes) } else { bold(minutes) }]);
-        lines.push(vec![muted(format!("{:lead$}{}convergence {}", "", one.text("feature").map(|feature| format!("{feature} · ")).unwrap_or_default(), signed(one.i("convergence"))))]);
+        let copy=if mixed { format!("Variation {} · ",one.i("line")) } else { String::new() };
+        lines.push(vec![muted(format!("{:lead$}{copy}{}convergence {}", "", one.text("feature").map(|feature| format!("{feature} · ")).unwrap_or_default(), signed(one.i("convergence"))))]);
     }
     if !loops.is_empty() {
         let under = lead + charts::standard_at(standard, most);
@@ -144,7 +146,7 @@ pub fn pace_line(pace: &Value) -> String {
     let standard = round(pace.n("standard_minutes"));
     // Whether an earlier pass over the same Feature is among those shown: only then is "fewer" or "more" said.
     let feature = last.text("feature");
-    let before = feature.is_some() && loops.iter().any(|one| one.s("id") != last.s("id") && one.text("feature") == feature && one.i("landed_ms") <= last.i("landed_ms"));
+    let before = feature.is_some() && loops.iter().any(|one| one.s("id") != last.s("id") && one.at("line")==last.at("line") && one.text("feature") == feature && one.i("landed_ms") <= last.i("landed_ms"));
     let within = loops.iter().filter(|one| one.b("within")).count() as i64;
     let shown = loops.len() as i64;
     let within_words = if shown == 1 {
@@ -214,24 +216,6 @@ fn estimate_lines(data: &Value) -> Vec<Vec<Bit>> {
     lines
 }
 
-/// The kernel's one rule for a Product's variation that has landed no loop of its own: it has no figures yet,
-/// and the banner of this same answer says so. This page then says it too. Where the read still carries
-/// figures, they are those of the line it was made from, and are headed as that line's, never shown as the
-/// variation's own. Answers the line's name, and whether other figures are below.
-pub fn no_figures_yet(data: &Value) -> Option<(String, bool)> {
-    let banner = data.at("frame").at("banner");
-    if banner.is_null() || banner.at("of_line").b("main") {
-        return None;
-    }
-    // The kernel's own word where it gives one.
-    let none = data.at("no_figures_yet").as_bool().or_else(|| banner.at("no_figures_yet").as_bool()).unwrap_or_else(|| !banner.at("velocity").has("value") && !banner.at("pace").has("last"));
-    if !none {
-        return None;
-    }
-    let others = data.list("velocities").iter().any(|v| v.has("value")) || !data.at("pace").list("loops").is_empty() || data.at("estimate").has("date");
-    Some((line_name(banner.at("of_line")), others))
-}
-
 /// The address of a Velocity's Release; none for the Product's own.
 fn release_href(v: &Value, product: &Value) -> Option<String> {
     let of = v.at("of");
@@ -257,9 +241,6 @@ impl Measures {
     fn menu(&self, cx: &Cx) -> Screen {
         let banner = cx.frame.at("banner");
         let mut screen = Screen::menu(name_of(cx.place.name), vec![Item::new("Velocity, term by term").sub("velocity"), Item::new("Pace, loop by loop").sub("pace"), Item::new("Estimate for completion").sub("estimate")]);
-        if let Some((line, _)) = no_figures_yet(cx.data) {
-            screen = screen.say_bits(vec![bold(format!("No figures yet for {line}:")), t(" it has landed no loop of its own since it began.")]);
-        }
         if banner.is_null() {
             return screen;
         }
@@ -280,16 +261,9 @@ impl Measures {
 
     fn velocity(&self, cx: &Cx) -> Screen {
         let (data, product) = (cx.data, cx.frame.at("banner").at("product"));
-        let none = no_figures_yet(data);
         let mut lines: Vec<Vec<Bit>> = Vec::new();
         if !product.is_null() {
             lines.push(vec![t(format!("{}: the Releases that have their dates.", product.s("name")))]);
-        }
-        if let Some((line, others)) = &none {
-            lines.push(vec![bold(format!("No figures yet for {line}:")), t(format!(" it has landed no loop of its own since it began.{}", if *others { format!(" What is below is the line it was made from, not {line}.") } else { String::new() }))]);
-        }
-        if none.as_ref().is_some_and(|(_, others)| *others) {
-            lines.push(vec![bold("Velocity · of the line it was made from")]);
         }
         let completion = data.list("velocities").first().is_some_and(|v| v.s("standing") == "completion");
         lines.push(vec![muted(if completion { "Completed Features divided by all active Features." } else { FORMULA })]);
@@ -316,6 +290,10 @@ impl Measures {
             Item::new(format!("The Features behind it ({})", data.list("features").len())).sub("features"),
             Item::new(format!("The speed checks behind it ({})", speed_kinds(data).len())).sub("speed"),
             Item::new(format!("Its Releases ({})", release_velocities(data, product).len())).sub("releases"),
+            Item::new("Budget and cost").go(crate::place::page_under(product.s("href"), "cost")),
+            Item::new("Set budget").go(format!("{}#budget", product.s("href"))),
+            Item::new("Estimate").sub("estimate"),
+            Item::new("Report").go(crate::place::page_under(product.s("href"), "report")),
         ])
     }
 
@@ -413,6 +391,7 @@ impl Measures {
                     ("System downtime".to_owned(), format!("{}{}", if one.b("gap_estimated") { "~" } else { "" }, round(one.n("gap_minutes")))),
                     ("Waiting on you".to_owned(), round(one.n("waited_minutes")).to_string()),
                     ("Feature".to_owned(), one.text("feature").unwrap_or("none").to_owned()),
+                    ("Variation".to_owned(), one.i("line").to_string()),
                     ("Tasks it made".to_owned(), one.i("tasks_made").to_string()),
                     ("Against the one before".to_owned(), signed(one.i("convergence"))),
                 ])
@@ -503,16 +482,10 @@ mod tests {
     }
 
     #[test]
-    fn a_variation_with_no_loop_of_its_own_has_no_figures_yet() {
-        let main = json!({ "frame": { "banner": { "of_line": { "main": true } } } });
-        assert_eq!(no_figures_yet(&main), None);
-        let variation = json!({
-            "frame": { "banner": { "of_line": { "main": false, "letter": "A" }, "velocity": { "value": null }, "pace": { "last": null } } },
-            "velocities": [{ "value": 0.1 }], "pace": { "loops": [] }, "estimate": { "date": null }
-        });
-        assert_eq!(no_figures_yet(&variation), Some(("variation A".to_owned(), true)));
-        let mut said = variation.clone();
-        said["no_figures_yet"] = json!(false);
-        assert_eq!(no_figures_yet(&said), None);
+    fn pace_does_not_compare_two_different_variations() {
+        let first = json!({"line":1,"feature":"FEA-9","id":"LOOP-1","landed_ms":1});
+        let last = json!({"line":2,"feature":"FEA-9","id":"LOOP-2","landed_ms":2,"tasks_made":2,"convergence":2});
+        let summary = pace_line(&json!({"label":"pass","last":last,"loops":[first,last],"standard_minutes":60}));
+        assert!(!summary.contains("more than"),"{summary}");
     }
 }

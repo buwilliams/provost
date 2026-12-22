@@ -1,7 +1,6 @@
 //! `make`: a Product (new from his words or a spec, brought in from where
 //! it is, or restored from a remote that carries its record), an Outcome, a
-//! Release, a Feature or a Task; or a variation of the Product, an Outcome
-//! or a Feature (`lines`). Only a name is needed; nothing is collected up
+//! Release, a Feature or a Task; or a Variation of the Product (`lines`). Only a name is needed; nothing is collected up
 //! front. Made from his words alone, a thing is named by their first line,
 //! and the words are kept at it as his first words there.
 
@@ -28,7 +27,7 @@ inventory::submit! {
         built: true,
         fields: &[
             req("kind", FieldType::Text, "product, outcome, release, feature, task or variation"),
-            opt("name", FieldType::Text, "its name; a thing made from his words may leave it out (their first line; for a Product brought in, the last part of where it is)"),
+            opt("name", FieldType::Text, "its name (required for a Variation); a thing made from his words may leave it out (their first line; for a Product brought in, the last part of where it is)"),
             opt("words", FieldType::Text, "his alone, typed by him on the HUD: his words that make it, kept exactly at the new thing; for a new Product, his words or the spec he pasted. An agent names its `cause` instead"),
             opt("discover", FieldType::Bool, "open a blank Product or study an imported repository without planning work"),
             opt("bring_in", FieldType::Bool, "a new Product: bring in one that exists; where it is is taken from his words, or named as remote"),
@@ -52,11 +51,10 @@ inventory::submit! {
             opt("features", FieldType::Json, "the Features a Task serves: a list of ids"),
             opt("loop", FieldType::Id, "the loop a Task belongs to"),
             opt("role", FieldType::Text, "a Task's role"),
-            opt("of", FieldType::Id, "a variation: the Outcome or the Feature it is of; none: the Product"),
             LINE,
             CAUSE,
         ],
-        about: "Makes a Product, an Outcome, a Release, a Feature or a Task; or starts a variation of the Product, an Outcome or a Feature from his words.",
+        about: "Makes a Product, an Outcome, a Release, a Feature or a Task; or creates a paused Product Variation with name, copied from line.",
         run,
     }
 }
@@ -77,9 +75,6 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
         Some("outcome" | "release" | "feature" | "task") => {
             if let Some(field) = PRODUCTS_OWN.iter().find(|field| call.input.contains_key(**field)) {
                 return Err(Refusal::invalid(field, format!("only a new Product takes \"{field}\"")));
-            }
-            if call.input.contains_key("of") {
-                return Err(Refusal::invalid("of", "only a variation is \"of\" a thing"));
             }
             let his_words = his_words(call)?;
             let mut fields = call.input.clone();
@@ -194,7 +189,7 @@ fn make_product_with_brief(front: &Front, call: &Call, brief: Option<&str>) -> R
     if call.input.contains_key("product") {
         return Err(Refusal::invalid("product", "a new Product is in no other Product"));
     }
-    if let Some(field) = ["of", "line"].into_iter().find(|field| call.input.contains_key(*field)) {
+    if let Some(field) = ["line"].into_iter().find(|field| call.input.contains_key(*field)) {
         return Err(Refusal::invalid(field, format!("a new Product takes no \"{field}\"")));
     }
     let key = call.key.as_deref().ok_or_else(|| Refusal::new(Code::KeyMissing, "a change must carry a key"))?;

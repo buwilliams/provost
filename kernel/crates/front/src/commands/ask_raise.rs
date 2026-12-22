@@ -35,7 +35,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
     front.change(call, |draft| {
         if let Some(key) = &input.assignment {
             let seen = crate::frame::Seen::now(front, draft.store(), draft.line)?;
-            if let Some(task) = seen.rows.task(key).filter(|t| t.open() && crate::lines::in_scope(&seen.rows, seen.line, t)) {
+            if let Some(task) = seen.rows.task(key).filter(|t| t.open()) {
                 if input.thing.as_ref().is_some_and(|t| t != key) {
                     return Err(Refusal::invalid("thing", "A Task handoff names the Task itself."));
                 }

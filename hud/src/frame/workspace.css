@@ -65,7 +65,7 @@
 }
 #app:has(>.workspace){display:block;min-width:0;height:100dvh}
 .workspace{
-  --left-width:clamp(280px,26%,360px);
+  --left-width:var(--rail-width);--group:color-mix(in srgb,var(--type) 8%,var(--side));
   display:grid;grid-template-columns:var(--left-width) minmax(0,1fr);
   height:100%;overflow:hidden;font:400 14px/1.45 var(--sans);color:var(--type);background:var(--surface)
 }
@@ -83,11 +83,10 @@
 .workspace :is(.wsIndex,.wsSessions,.wsThemes,.wsMobile) [aria-current="true"]{background:var(--active);color:var(--type);font-weight:600}
 .workspace :where(.wsWest>header,.wsNavBar,.wsIndex,.wsSessions,.wsMobile,.wsTabs,.wsDrop) :focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 .workspace :is(.wsWest,.wsTabs) button:disabled{opacity:.55;cursor:default}
-.wsWest{background:var(--side);overflow:auto}
+.wsWest{background:var(--side);border-right:1px solid var(--line);overflow:hidden}
 .workspace .wsWest .wsBrand{margin-right:auto;padding-right:4px;gap:10px;font:750 12px var(--sans);letter-spacing:2.8px;color:var(--type)}
 .workspace .wsWest>header button:not(.wsBrand){justify-content:center;padding:0 8px;min-width:36px;gap:5px}
 .wsIndex .wsIcon{color:var(--faint);margin-left:auto}
-.wsIndex .wsProvost{border-bottom:1px solid var(--line);font-weight:500}
 .wsBrand>span{display:grid;place-items:center;background:var(--type);width:21px;height:21px;border-radius:6px}
 .wsBrand>span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--side)}
 [data-workspace-theme=walnut] .wsBrand>span::before{background:var(--walnut-term-cursor)}
@@ -96,29 +95,6 @@
 .wsSplit{min-height:150px;--toggle-width:36px}
 .wsSplit>[data-open=false]{flex:none}
 .wsWest .main,#wsOpenSessions{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.wsNavBar{flex:none;display:flex;min-height:36px}
-.wsSessions .wsNavBar{border-top:1px solid var(--line)}
-.workspace .wsNavBar :is(.wsToggleNav,.wsToggleSessions){
-  flex:none;width:var(--toggle-width);margin-left:auto;padding:0;justify-content:center;color:var(--faint)
-}
-.wsNavBar button[aria-expanded=false]:is(.wsToggleNav,.wsToggleSessions) svg{transform:rotate(180deg)}
-.wsLabels{
-  flex:1;display:grid;grid-template-columns:minmax(0,1fr) 53px 39px;gap:4px;align-items:center;
-  padding-left:var(--inset);color:var(--faint);font-size:11px;text-align:right
-}
-.wsLabels .wsLabel{text-align:left}
-.workspace .wsWest .wsProducts{
-  width:100%;display:grid;grid-template-columns:minmax(0,1fr) 53px 39px 16px;gap:4px;align-items:center;
-  padding:6px calc(var(--toggle-width) - 20px) 6px var(--inset);font-size:12px;text-align:right;font-variant-numeric:tabular-nums;min-height:var(--row)
-}
-.wsProducts span:first-child{text-align:left;overflow-wrap:anywhere}
-a.wsProducts span:first-child{font-size:14px}
-.wsProducts[aria-current=true]{box-shadow:inset 3px 0 var(--accent)}
-.workspace .wsWest .wsLabel{font:650 11px/1.4 var(--sans);letter-spacing:1.1px;text-transform:uppercase;color:var(--faint)}
-.workspace .wsWest .sessionPicker{flex:1;padding-right:6px}
-.sessionPicker svg{margin-left:auto}
-.wsCount{font-weight:500;font-variant-numeric:tabular-nums}
-.workspace .wsWest .sessionPicker:hover{color:var(--type)}
 .workspace .wsWest .wsSession{min-height:var(--row);padding-block:6px}
 .wsSession small{display:block;font-size:11.5px;color:var(--faint);font-weight:400}
 .wsSession>small{flex:none;margin-left:auto;white-space:nowrap}
@@ -133,9 +109,6 @@ a.wsProducts span:first-child{font-size:14px}
 .swatch{flex:none;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);background:linear-gradient(135deg,var(--term) 55%,var(--term-cursor) 55%)}
 
 .workspace .wsWest .main{height:auto;padding:0;margin:0;container:page / inline-size}
-.workspace .wsTitle{color:var(--type);font:500 21px/1.25 var(--serif);padding:6px var(--inset) 0;overflow-wrap:anywhere}
-.workspace .wsNavBar .wsBack{flex:1;min-width:0;gap:4px;font-size:12px;color:var(--faint)}
-.wsBack span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .wsDrop{border-top:1px solid var(--line);flex:none;font-size:12px;color:var(--faint)}
 .wsDrop footer{padding:0;border:0;z-index:auto;font-size:12px;background:var(--side)}
 .wsDrop footer>button{flex:none}
@@ -150,8 +123,6 @@ a.wsProducts span:first-child{font-size:14px}
   .workspace[data-left=false]{--left-width:0px}
   .workspace[data-left=false] .wsWest{display:none}
   #sessionDock{grid-column:2}
-  .workspace[data-full=true]{grid-template-columns:minmax(0,1fr)}
-  .workspace[data-full=true] #sessionDock{display:none}
 }
 @media(pointer:fine) and (max-height:940px){
   .wsWest{--row:36px}
@@ -168,7 +139,7 @@ a.wsProducts span:first-child{font-size:14px}
   .workspace .wsMobile{display:flex;flex:none;background:var(--side);border-bottom:1px solid var(--line)}
   .workspace .wsMobile button{flex:1;justify-content:center;padding:6px 3px;font-size:12px}
   .workspace .wsMobile .wsSearch{flex:0 0 44px}
-  .workspace:not([data-pane=workspace]) .wsWest,.workspace:not([data-pane=session]) #sessionDock,
+  .workspace[data-empty=false]:not([data-pane=workspace]) .wsWest,.workspace[data-empty=false]:not([data-pane=session]) #sessionDock,
   .workspace .wsWest>header .wsFull,.workspace .wsTabs .wsPanel{display:none}
   .workspace>:where(.wsWest,#sessionDock){flex:1}
 }
@@ -176,4 +147,105 @@ a.wsProducts span:first-child{font-size:14px}
   .wsSplit{--toggle-width:44px}
   .workspace :where(.wsWest>header,.wsNavBar,.wsIndex,.wsSessions,.wsMobile,.wsTabs,.wsDrop) :is(button,a){min-height:44px}
   .workspace .wsWest>header button:not(.wsBrand),.workspace .wsTabs button{min-width:44px}
+}
+
+/* Three independently scrolling sections. A closed header keeps its full width. */
+.wsNavBar{flex:none;display:flex;align-items:center;min-height:34px;background:var(--group);border-block:1px solid var(--line)}
+.workspace .wsNavBar button{min-width:var(--toggle-width);padding:0 7px;justify-content:center;gap:4px;color:var(--faint);font-size:12px}
+.wsNavBar .wsLabel{flex:1;font:650 11px/1.4 var(--sans);text-transform:uppercase;letter-spacing:1.1px;padding-left:var(--inset)}
+.wsLabel b{padding-left:5px;font-weight:500}
+.wsWest .wsIndex hr{border:0;border-top:1px solid var(--line);margin:5px var(--inset)}
+.workspace .wsIndex :is(.wsStart,.wsRow,.wsProducts){display:flex;width:100%;padding:5px var(--inset);min-height:31px;gap:11px}
+.wsIndex .wsRow span,.wsProducts span{flex:1;min-width:0}
+.workspace .wsIndex .wsIcon{margin:0}
+.workspace .wsIndex :is(.wsStart,.wsStart svg,.wsRow small){color:var(--accent)}
+.workspace .wsIndex .wsProducts{padding-block:8px;font-weight:500}
+.workspace .wsIndex .wsProducts small,.wsIdentity small,.wsNeeds small{display:block;color:var(--faint);font:400 12px/1.45 var(--sans);margin-top:1px}
+.wsIndex [aria-current=page]{background:var(--active)}
+.wsIdentity{background:var(--group);font-size:15px;font-weight:600;padding:5px var(--inset);overflow-wrap:anywhere}
+.wsMetrics{display:flex;padding:5px 0}
+.workspace .wsMetrics a{display:flex;min-height:26px;flex:1;justify-content:space-between;color:var(--faint);font-size:12px}
+.workspace .wsMetrics a+a{border-left:1px solid var(--line)}
+.wsMetrics b{color:var(--type);font-weight:600}
+.wsIndex .detailRail{padding-block:0}
+.wsIndex .detailRail nav .detailRow>svg:last-child{display:none}
+.wsIndex .detailRail nav .detailRow{min-height:31px;padding-block:5px}
+.wsIndex .wsCollection .overviewHead{width:auto;max-width:none;margin:0 var(--edge);padding:6px var(--inset);background:var(--group)}
+.wsIndex .wsCollection .overviewHead h1{font:600 13px var(--sans)}
+.wsNeeds{flex:none;display:flex;flex-direction:column;max-height:34%;min-height:34px}
+#wsDecisions{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.wsNeeds a{display:block;padding:8px var(--inset);font:inherit;text-decoration:none;color:var(--type);overflow-wrap:anywhere}
+.wsNeeds a:hover{background:var(--wash)}
+.wsNeeds p,#wsOpenSessions>p{padding:8px var(--inset);color:var(--faint)}
+.wsResize{position:absolute;top:0;bottom:0;right:0;width:6px;cursor:col-resize;touch-action:none;z-index:21}
+.wsResize:after{content:"";position:absolute;right:0;top:48%;height:32px;width:2px;background:var(--faint)}
+.wsResize:is(:hover,:active,:focus-visible):after{top:0;height:100%;background:var(--accent)}
+.wsSplit{min-height:0;overflow:auto}
+.wsSplit>section{min-height:34px}
+.wsWest .wsNavBar{position:relative;z-index:1}
+.wsWest .wsDrop footer{container:footer / inline-size}
+@container footer (max-width:310px){.wsWest .wsDrop footer>button:first-child{font-size:0;gap:0}}
+/* Tabs and their breadcrumb share an edge with the pane, including xterm. */
+.workspace #sessionDock{color:var(--type);background:var(--surface);--divider:var(--line)}
+.wsGroups,.wsPane,.wsContent{min-width:0;min-height:0;flex:1;display:flex;position:relative;overflow:hidden}
+.wsPane,.wsContent,.wsGroups[data-axis=below]{flex-direction:column}
+.wsGroups[data-axis=right]>.wsPane+.wsPane{border-left:1px solid var(--line)}
+.wsGroups[data-axis=below]>.wsPane+.wsPane{border-top:1px solid var(--line)}
+.wsPane[data-terminal=true] .wsContent{background:var(--term);color:var(--term-ink)}
+.wsPane>.wsPanel{position:absolute;left:4px;top:5px;z-index:2;color:var(--type);padding:6px}
+.workspace .wsTabs{min-height:33px;background:var(--side);color:var(--faint)}
+.wsTools{display:flex;margin-left:auto}
+.workspace .wsTabs :is(button,a):hover,.workspace .wsTabs .wsTab button:hover{background:var(--wash);color:var(--type)}
+.workspace .wsTabs .wsTab button[role=tab]{display:flex;gap:6px;max-width:22ch;align-items:center}
+.workspace .wsTabs .wsTab [role=tab] span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.workspace .wsTabs .wsTab [role=tab] i{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.workspace .wsTabs .wsTab [aria-selected=true],.workspace .wsTabs .wsTab [aria-selected=true]+.wsClose{
+  color:var(--type);background:var(--surface);border-bottom-color:var(--faint)
+}
+.workspace .wsPane[data-focus=true] .wsTabs .wsTab [aria-selected=true],
+.workspace .wsPane[data-focus=true] .wsTabs .wsTab [aria-selected=true]+.wsClose{border-bottom-color:var(--accent)}
+.wsCrumb{padding:7px 13px;display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;flex:none;font:400 12px/1.45 var(--sans);
+  background:var(--side);color:var(--faint);border-bottom:1px solid var(--line);overflow-wrap:anywhere;max-height:28%;overflow:auto}
+.wsCrumb>div,.wsCrumb button{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wsCrumb :is(a,button),.wsMirror{font:inherit;color:var(--accent);text-decoration:none}
+.wsCrumb :is(a,button):hover{text-decoration:underline}
+.wsMirror{padding:24px}
+.wsContent>.main{flex:1;min-width:0;min-height:0;padding:0;margin:0;overflow:auto;container:page / inline-size;overscroll-behavior:contain}
+.wsContent .detailRail{max-width:none}
+.workspace .sessionStart{color:var(--type);background:var(--surface)}
+.workspace .sessionStart strong{font:500 24px/1.25 var(--serif)}
+.workspace .sessionStart span{color:var(--faint);font-size:14px}
+.workspace .sessionStart button{font:600 14px/1.5 var(--sans);background:var(--accent);color:var(--surface);border:0;border-radius:5px;padding:10px 18px}
+.workspace .sessionStart button:hover{background:color-mix(in srgb,var(--accent) 88%,var(--type));color:var(--surface)}
+.workspace .sessionStart button:disabled{opacity:.55}
+.wsVersions header,.wsSpec header,.wsLinks{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.wsVersions header,.wsSpec header{justify-content:space-between;margin-bottom:16px}
+.wsDocument .wsSpec header h1,.wsDocument .wsVersions header h1{margin:0;font:600 23px/1.3 var(--serif)}
+.wsLinks{margin-block:12px}
+.wsDocument>.wsLinks{padding-inline:var(--inset)}
+.wsLinks :is(a,button){font:500 13px var(--sans);color:var(--accent);text-decoration:none}
+.wsLinks :is(a,button):hover{text-decoration:underline}
+.wsSpec .docblock{margin:0 0 20px;padding:0;border:0;background:transparent}
+.wsSpec .docblock .fh{flex-wrap:wrap;align-items:center}
+.wsSpec .docblock .fh :is(b,.docedit){white-space:nowrap}
+@container page (max-width:600px){
+  .wsSpec .docblock .fh .n{order:2;flex-basis:100%;margin-left:0;text-align:left}
+  .wsSpec .docblock .fh .docedit{margin-left:auto}
+}
+.wsReview,.wsVariation{padding:16px 0;border-top:1px solid var(--line)}
+.wsReview{background:var(--side);padding:14px;margin:12px 0}
+.wsReview input{display:block;margin:6px 0;width:min(100%,36em);padding:7px;border:1px solid var(--line);background:var(--surface);color:var(--type)}
+.wsReview button{margin:8px 8px 0 0}
+.wsVariation small{font:500 12px var(--sans);color:var(--accent)}
+.wsVariation p{font-size:13px;margin:4px 0}
+.wsVariation summary{cursor:pointer;color:var(--faint)}
+.wsPane{container:pane / inline-size}
+@container pane (max-width:450px){.wsCrumb{font-size:11px}.wsCrumb button{font-size:11px}}
+@media(max-width:680px){
+  .workspace[data-empty=true] #sessionDock{flex:none;max-height:37vh}
+  .workspace[data-empty=true] .wsGroups{flex:auto}
+  .workspace[data-empty=true] .sessionStart{padding:14px;gap:8px}
+  .wsGroups .wsPane[data-focus=false]{display:none}
+  .workspace .wsGroups .wsPane{border:0}
+  .wsMobile{color:var(--type)}
 }

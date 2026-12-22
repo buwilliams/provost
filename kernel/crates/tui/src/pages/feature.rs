@@ -26,12 +26,12 @@
 //! `b` "Set it building again" (asks first) (the Product's coding agent, by its name),
 //! `d` "See it on DEV".
 
-use super::{muted, Ask, Cx, Effect, Item, Letter, LetterAct, Page, Press, Row, Screen, SAY};
+use super::{muted, Ask, Cx, Effect, Item, Letter, LetterAct, Page, Press, Screen, SAY};
 use crate::client::Refusal;
 use crate::input::TextBox;
 use crate::json::J;
 use crate::parts::doc::Doc;
-use crate::parts::lines::{self, Lines};
+use crate::parts::lines;
 use crate::parts::newthing::NewThing;
 use crate::parts::work::Scope;
 use crate::parts::runs::Runs;
@@ -43,7 +43,6 @@ use serde_json::{json, Value};
 
 pub struct Feature {
     work: Scope,
-    lines: Lines,
     add: NewThing,
     doc: Doc,
     runs: Runs,
@@ -53,7 +52,7 @@ pub struct Feature {
 
 pub fn page(place: &Place) -> Box<dyn Page> {
     let add = NewThing::new("task", json!({ "features": [place.thing.clone().unwrap_or_default()] }));
-    Box::new(Feature { work: Scope::default(), lines: Lines::default(), add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()), again_busy: false, again_failure: None })
+    Box::new(Feature { work: Scope::default(), add, doc: Doc::default(), runs: Runs::of(place.thing.as_deref().unwrap_or_default()), again_busy: false, again_failure: None })
 }
 
 fn check_words(check: &str) -> &'static str {
@@ -254,13 +253,13 @@ impl Feature {
             Item::new(format!("Attempts ({})", page.list("passes").len())).note(at_work_short(page, label, cx.zone)).sub("passes"),
             Item::new(format!("Latest checks ({})", page.list("checks").len())).note(check_words(thing.s("check"))).sub("checks"),
             self.doc.item(page.at("doc"), cx.zone),
-            Lines::item(page.list("lines")),
+            Item::new("Product Variations").go(crate::place::page_under(frame.at("banner").at("product").s("href"),"variations")),
             head::history_item(frame, id),
             Item::new("More").sub("more"),
         ];
         let parked = status == "parked" && product.is_some() && !locked;
         let mut screen = Screen::menu(id.or(cx.place.thing.as_deref()).unwrap_or("Feature"), items)
-            .say_bits(head::title_with(id, thing.s("name"), lines::line_tag(page.list("lines")), status));
+            .say_bits(head::title_with(id, thing.s("name"), Vec::new(), status));
         if thing.has("attempts") {
             screen = screen.say(rows::attempts(thing));
         }
@@ -297,22 +296,7 @@ impl Feature {
         let id = thing.text("id");
         let status = thing.s("status");
         let all = page.list("tasks");
-        let variation = lines::own_in_view(page.list("lines"));
-        let own: Vec<&Value> = all.iter().filter(|row| row.b("own")).collect();
-        let began: Vec<&Value> = all.iter().filter(|row| !row.b("own")).collect();
-        let from_words = if variation.is_none_or(|variation| !variation.has("made_from") || variation.at("made_from").b("main")) { "the main line" } else { "the line it was made from" };
-        let mut list: Vec<Row> = Vec::new();
-        if variation.is_some() {
-            list.push(Row::Section(format!("Its own: {}", own.len())));
-            list.extend(rows::task_items(&own, id, None));
-            if !began.is_empty() {
-                list.push(Row::Section(format!("And the {} it began with, from {from_words}:", began.len())));
-                list.extend(rows::task_items(&began, id, None));
-            }
-        } else {
-            list.extend(rows::task_items(&all.iter().collect::<Vec<_>>(), id, None));
-        }
-        // How many are open is on the item that leads here, and a variation's two counts are its sections' names.
+        let list = rows::task_items(&all.iter().collect::<Vec<_>>(), id, None);
         let screen = Screen::list("Tasks", list);
         let screen = if all.is_empty() { screen.say("None yet.") } else { screen };
         if locked(cx.frame) || status == "dropped" || product_of(cx.frame).is_none() { screen } else { screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Task", "new:task:open"))) }
@@ -363,7 +347,7 @@ impl Page for Feature {
 
     fn took(&mut self, cx: &Cx, _first: bool) -> Vec<Effect> {
         let page = cx.data.at("page");
-        let mut effects = self.lines.took(lines::acts_of(cx, false).as_ref(), page.list("lines"));
+        let mut effects = Vec::new();
         if let Some((product, _)) = product_of(cx.frame) {
             effects.extend(self.runs.took(product, cx.place.line));
             effects.extend(self.doc.took(product, page.at("doc"), cx.place.line));
@@ -374,9 +358,6 @@ impl Page for Feature {
     fn screen(&self, cx: &Cx, sub: &str) -> Option<Screen> {
         let (frame, page) = (cx.frame, cx.data.at("page"));
         let locked = locked(frame);
-        if sub.starts_with("lines") {
-            return self.lines.screen(cx, sub, page.list("lines"), page.at("thing").text("id"), locked);
-        }
         if sub.starts_with("doc") {
             return self.doc.screen(sub, "Its document", page.at("doc"), cx.zone, !locked);
         }
@@ -410,9 +391,7 @@ impl Page for Feature {
             self.again_failure = None;
             return vec![Effect::Change { tag: "again".to_owned(), name: "change".to_owned(), body }];
         }
-        let acts = lines::acts_of(cx, false);
         let pressed = lines::see_effect(act, product, line)
-            .or_else(|| self.lines.press(act, acts.as_ref(), page.list("lines"), thing))
             .or_else(|| self.add.press(act, Some(product)))
             .or_else(|| self.runs.press(act, product, line))
             .or_else(|| self.doc.press(act, product, page.at("doc"), line));
@@ -433,9 +412,7 @@ impl Page for Feature {
                 }
             };
         }
-        let acts = lines::acts_of(cx, false);
-        let taken = self.lines.answered(tag, &answer, acts.as_ref())
-            .or_else(|| self.add.answered(tag, &answer))
+        let taken = self.add.answered(tag, &answer)
             .or_else(|| self.runs.answered(tag, &answer))
             .or_else(|| self.doc.answered(tag, &answer, product, page.at("doc"), cx.place.line));
         taken.unwrap_or_default()
@@ -444,9 +421,6 @@ impl Page for Feature {
     fn text(&mut self, id: &str) -> Option<&mut TextBox> {
         if id.starts_with("new:") {
             return self.add.text(id);
-        }
-        if id.starts_with("lines:") {
-            return self.lines.text(id);
         }
         self.doc.text(id)
     }

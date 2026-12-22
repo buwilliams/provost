@@ -25,6 +25,7 @@ Beside these:
   provost agents   list saved Agent profiles using your signed-in TUI session
   provost agent PRODUCT [--profile ID] [--billing subscription|metered]    show or change a Product’s Agent profile
   provost setup    print the one-time link that sets the password
+  provost migrate  upgrade and verify a stopped home offline, without starting any agents
   provost tui      the TUI as a client of a kernel that runs elsewhere, signed in by his password (set by PROVOST_URL)
 
 Every other word calls a running kernel:
@@ -300,11 +301,11 @@ mod tests {
         assert!(ask(&["feature", "status", "--json", "[1]"]).unwrap_err().0.contains("an object"));
 
         // A document's text, and a load's items, come from files.
-        let text = folder.path().join("vision.md");
+        let text = folder.path().join("spec.md");
         std::fs::write(&text, "A day's page.\n").unwrap();
         let items = folder.path().join("items.json");
         std::fs::write(&items, r#"[{"act": "make", "kind": "outcome", "name": "A"}]"#).unwrap();
-        let written = ask(&["spec", "write", "--name", "vision.md", "--file", &format!("text={}", text.display())]).unwrap();
+        let written = ask(&["spec", "write", "--name", "spec.md", "--file", &format!("text={}", text.display())]).unwrap();
         assert_eq!(written.input["text"], "A day's page.\n");
         let loaded = ask(&["load", "--product", "almanac", "--file", &format!("items={}", items.display())]).unwrap();
         assert_eq!(loaded.input["items"][0]["kind"], "outcome");

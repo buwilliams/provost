@@ -92,7 +92,7 @@ describe("the stand-in kernel's page.deploy", () => {
     expect(typeof deploy.dev!.since_ms).toBe("number");
     expect(deploy.not_on_dev).toEqual({ commits: 1 });
     // The Product's one live variation: no check was recorded on it.
-    expect(deploy.marks).toEqual([{ line: 2, main: "none", dev: "none", prod: "none" }]);
+    expect(deploy.marks).toEqual([2, 3, 4, 5].map((line) => ({ line, main: "none", dev: "none", prod: "none" })));
     // The machines are the rows `cost` gives.
     expect(deploy.machines).toEqual((await get<Cost>("cost?product=lantern")).machines);
     expect(deploy.machines.map((machine) => machine.name)).toEqual(["preview-1", "build-1"]);
@@ -116,6 +116,6 @@ describe("the stand-in kernel's page.deploy", () => {
     expect(deploy.bars.map((bar) => bar.standing)).toEqual(["pass", "red", "none"]);
     expect(deploy.bars[1]!.checks.filter((check) => !check.met).map((check) => check.name)).toEqual(["Share a list by its link"]);
     expect([deploy.bars[2]!.checks, deploy.bars[2]!.since, deploy.bars[2]!.short]).toEqual([[], null, null]);
-    expect(deploy.marks).toEqual([{ line: 2, main: "pass", dev: "none", prod: "none" }]);
+    expect(deploy.marks).toEqual([2, 3, 4, 5].map((line) => ({ line, main: line === 2 ? "pass" : "none", dev: "none", prod: "none" })));
   });
 });

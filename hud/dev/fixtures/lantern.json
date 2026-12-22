@@ -131,13 +131,13 @@
     { "name": "build-1", "what": "builds and runs the full check", "host": "made-up-host", "hour_cents": 42, "up": false, "from_ms": null, "to_ms": "2026-03-20T14:00Z", "cents": 252, "claimed": true }
   ],
   "docs": {
-    "vision.md": { "revision": 2, "changed_ms": "2026-03-02T09:00Z", "text": "# Lantern\n\nA reading list you keep for yourself and can share with a friend.\n\n- Adding a book takes one line.\n- A list can be read by anyone who has its link.\n- It works on a train with no connection.\n" },
+    "spec.md": { "revision": 2, "changed_ms": "2026-03-02T09:00Z", "text": "# Lantern\n\nA reading list you keep for yourself and can share with a friend.\n\n- Adding a book takes one line.\n- A list can be read by anyone who has its link.\n- It works on a train with no connection.\n" },
     "way/working.md": { "revision": 1, "changed_ms": "2026-03-02T09:10Z", "text": "# The way of working\n\nOne loop is one hour or less. Each Feature has acceptance steps, and the full check runs them all.\n" },
     "way/bars.md": { "revision": 1, "changed_ms": "2026-03-12T09:00Z", "text": "# Lantern's bars\n\n## PROD\n\nEvery test, the two speed checks, and the night-mode walk on a phone.\n" },
-    "features/FEA-8.md": { "revision": 3, "changed_ms": "2026-03-19T16:00Z", "text": "# FEA-8 Comments on a shared book\n\nA reader who has the link can leave a comment under a book. The owner sees every comment.\n\n## Acceptance\n\n1. A reader writes a comment and sees it at once.\n2. The owner sees it with the name its writer gave.\n3. <b>No markup is drawn</b>: a comment is shown as its writer typed it.\n" },
-    "features/FEA-9.md": { "revision": 1, "changed_ms": "2026-03-20T13:30Z", "text": "# FEA-9 Invite a reader by name\n\nThe owner makes a link for one named reader and can take that one link away.\n" },
-    "releases/REL-2.md": { "revision": 2, "changed_ms": "2026-03-11T09:00Z", "text": "# REL-2 Shelves\n\nShelves, search, and sharing in parts. Due 2026-03-30; no more than $1,000.00.\n" },
-    "outcomes/OUT-2.md": { "revision": 1, "changed_ms": "2026-03-03T09:00Z", "text": "# OUT-2 Sharing\n\nA list, or one shelf of it, can be read by the people its owner chooses, and by no one else.\n" }
+    "features/FEA-8/spec.md": { "revision": 3, "changed_ms": "2026-03-19T16:00Z", "text": "# FEA-8 Comments on a shared book\n\nA reader who has the link can leave a comment under a book. The owner sees every comment.\n\n## Acceptance\n\n1. A reader writes a comment and sees it at once.\n2. The owner sees it with the name its writer gave.\n3. <b>No markup is drawn</b>: a comment is shown as its writer typed it.\n" },
+    "features/FEA-9/spec.md": { "revision": 1, "changed_ms": "2026-03-20T13:30Z", "text": "# FEA-9 Invite a reader by name\n\nThe owner makes a link for one named reader and can take that one link away.\n" },
+    "releases/REL-2/spec.md": { "revision": 2, "changed_ms": "2026-03-11T09:00Z", "text": "# REL-2 Shelves\n\nShelves, search, and sharing in parts. Due 2026-03-30; no more than $1,000.00.\n" },
+    "outcomes/OUT-2/spec.md": { "revision": 1, "changed_ms": "2026-03-03T09:00Z", "text": "# OUT-2 Sharing\n\nA list, or one shelf of it, can be read by the people its owner chooses, and by no one else.\n" }
   },
   "report": { "outcomes_achieved": 1 },
   "history": [

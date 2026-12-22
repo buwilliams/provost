@@ -50,8 +50,8 @@ function put(selector: string, value: string): void {
 }
 
 const ref = (name: string, revision = 1): DocRef => ({ name, revision, bytes: 40, changed_ms: T0 });
-const LIST = [ref("vision.md", 2), ref("way/working.md"), ref("spec.md"), ref("features/FEA-8.md", 3), ref("outcomes/OUT-2.md")];
-const TEXTS: Record<string, string> = { "way/working.md": "One loop is one hour or less.\n", "vision.md": "A reading list.\n" };
+const LIST = [ref("spec.md", 2), ref("way/working.md"), ref("study.md"), ref("features/FEA-8/spec.md", 3), ref("outcomes/OUT-2/spec.md")];
+const TEXTS: Record<string, string> = { "way/working.md": "One loop is one hour or less.\n", "spec.md": "A reading list.\n" };
 
 /** A kernel that lists and reads documents, and takes what the test lets it take. */
 function docsKernel(more: Parameters<typeof kernelOf>[0] = {}): Called[] {
@@ -89,9 +89,9 @@ function drawConfigure(query: string, data = configure(), again: () => void = ()
 
 describe("the documents of a line, listed", () => {
   it("names a document plainly and says whose it is by its folder", () => {
-    expect([docName("vision.md"), docName("spec.md"), docName("study.md"), docName("way/how-it-works-today.md"), docName("features/FEA-8.md")]).toEqual(["Vision", "Your spec", "The study", "How it works today", "FEA-8"]);
-    expect([docKind("way/working.md"), docKind("features/FEA-8.md"), docKind("releases/REL-1.md"), docKind("outcomes/OUT-1.md"), docKind("spec.md")]).toEqual(["the way of working", "a Feature's", "a Release's", "an Outcome's", "the Product's"]);
-    expect(LIST.map((doc) => doc.name).filter(hasNoOtherPlace)).toEqual(["way/working.md", "spec.md"]);
+    expect([docName("spec.md"), docName("tasks/TSK-1/spec.md"), docName("study.md"), docName("way/how-it-works-today.md"), docName("features/FEA-8/spec.md")]).toEqual(["Specification", "TSK-1", "The study", "How it works today", "FEA-8"]);
+    expect([docKind("way/working.md"), docKind("features/FEA-8/spec.md"), docKind("releases/REL-1/spec.md"), docKind("outcomes/OUT-1/spec.md"), docKind("spec.md")]).toEqual(["the way of working", "a Feature's", "a Release's", "an Outcome's", "the Product's"]);
+    expect(LIST.map((doc) => doc.name).filter(hasNoOtherPlace)).toEqual(["way/working.md", "study.md"]);
   });
 
   it("reads the list from `spec read` with no name, for the line in view, and links to the selected document", async () => {
@@ -99,10 +99,10 @@ describe("the documents of a line, listed", () => {
     render(<OtherDocs page="made-up" product="lantern" line={4} zone="UTC" can={false} title="Documents" />, root);
     await until("the rows", () => root.querySelectorAll(".vd").length === 5);
     expect(calls[0]!.query.toString()).toBe("product=lantern&line=4");
-    expect(text(".vd a.vdw b")).toEqual(["Vision", "The way of working", "Your spec", "FEA-8", "OUT-2"]);
+    expect(text(".vd a.vdw b")).toEqual(["Specification", "The way of working", "The study", "FEA-8", "OUT-2"]);
     // What each is and when it changed; a kind that only repeats the name is not said twice.
     expect(text(".vd a.vdw .file")[1]).toMatch(/^way\/working\.md · changed \d\d-\d\d$/);
-    expect(text(".vd a.vdw .file")[3]).toMatch(/^features\/FEA-8\.md · a Feature's · changed \d\d-\d\d$/);
+    expect(text(".vd a.vdw .file")[3]).toMatch(/^features\/FEA-8\/spec\.md · a Feature's · changed \d\d-\d\d$/);
     expect(root.querySelector(".doc.md")).toBeNull();
     expect(root.querySelector('.vd[data-doc="way/working.md"] a.vdw')!.getAttribute("href")).toBe("/p/lantern/configure?tab=documents&doc=way%2Fworking.md&v=4");
     expect(text("section.sec .secw .f")).toEqual(["· 5"]);
@@ -120,7 +120,7 @@ describe("the documents of a line, listed", () => {
   });
 
   it("lists metadata immediately and shows an empty state when nothing matches", async () => {
-    const calls = kernelOf({ "GET /api/spec/read": () => ({ docs: [ref("vision.md")] }) });
+    const calls = kernelOf({ "GET /api/spec/read": () => ({ docs: [ref("spec.md")] }) });
     render(<OtherDocs page="made-up" product="lantern" line={null} zone="UTC" can only={hasNoOtherPlace} />, root);
     await until("the words", () => root.querySelector("p.fine")?.textContent === "There is none.");
     expect(calls).toHaveLength(1);
@@ -159,8 +159,8 @@ describe("his plain edit of a document", () => {
   });
 
   it("names the line when a variation is in view, and Cancel writes nothing", async () => {
-    const calls = docsKernel({ "POST /api/spec/write": () => ({ name: "vision.md" }) });
-    render(<Doc product="lantern" doc={ref("vision.md", 2)} line={4} zone="UTC" edit />, root);
+    const calls = docsKernel({ "POST /api/spec/write": () => ({ name: "spec.md" }) });
+    render(<Doc product="lantern" doc={ref("spec.md", 2)} line={4} zone="UTC" edit />, root);
     await until("the text", () => root.querySelector(".doc.md") !== null);
     press("Edit");
     await tick();
@@ -174,7 +174,7 @@ describe("his plain edit of a document", () => {
     await tick();
     press("Save");
     await until("the write", () => posts(calls).length === 1);
-    expect(posts(calls)[0]![1]).toEqual({ product: "lantern", name: "vision.md", text: "Another vision.\n", revision: 2, line: 4 });
+    expect(posts(calls)[0]![1]).toEqual({ product: "lantern", name: "spec.md", text: "Another vision.\n", revision: 2, line: 4 });
   });
 
   it("a run changed it meanwhile: both texts are shown, nothing of his is lost, and he saves again on the revision that stands", async () => {
@@ -224,16 +224,16 @@ describe("his plain edit of a document", () => {
 });
 
 describe("where the documents stand", () => {
-  it("Settings links to Documents without loading the file list or the Product vision", async () => {
+  it("Settings links to Documents without loading the file list or the Product specification", async () => {
     docsKernel();
     const Product = productPage.View;
-    render(<Product data={productPlace({ doc: ref("vision.md", 2) })} route={parse("/p/lantern", "?tab=settings")} again={() => {}} />, root);
+    render(<Product data={productPlace({ doc: ref("spec.md", 2) })} route={parse("/p/lantern", "?tab=settings")} again={() => {}} />, root);
     expect(root.querySelector(".settingsGrid a[href$='?tab=documents']")?.textContent).toBe("Documents");
     expect(root.querySelector(".docs, [data-section='other-documents']")).toBeNull();
-    expect(root.querySelector('section.sec[data-section="vision"] .doc.md')).toBeNull();
-    render(<Product data={productPlace({ doc: ref("vision.md", 2) })} route={parse("/p/lantern", "?tab=vision")} again={() => {}} />, root);
-    await until("the vision", () => root.querySelector('section.sec[data-section="vision"] .doc.md') !== null);
-    expect(root.querySelector('section.sec[data-section="vision"] button.docedit')).not.toBeNull();
+    expect(root.querySelector('section.sec[data-section="spec"] .doc.md')).toBeNull();
+    render(<Product data={productPlace({ doc: ref("spec.md", 2) })} route={parse("/p/lantern", "?tab=spec")} again={() => {}} />, root);
+    await until("the vision", () => root.querySelector('section.sec[data-section="spec"] .doc.md') !== null);
+    expect(root.querySelector('section.sec[data-section="spec"] button.docedit')).not.toBeNull();
   });
 
   it("Settings has a Documents page that lists every document of the line in view", async () => {
@@ -245,7 +245,7 @@ describe("where the documents stand", () => {
     expect(root.querySelector(".overviewHead a")?.getAttribute("href")).toBe("/p/lantern?v=3&tab=settings");
     await until("the rows", () => root.querySelectorAll('section.sec[data-section="documents"] .docs .vd').length === 5);
     expect(calls[0]!.query.toString()).toBe("product=lantern&line=3");
-    drawConfigure("?tab=documents&v=3&doc=vision.md");
+    drawConfigure("?tab=documents&v=3&doc=spec.md");
     await until("the text", () => root.querySelector(".doc.md") !== null);
     expect(root.querySelector("button.docedit")).not.toBeNull();
   });
@@ -262,7 +262,7 @@ describe("where the documents stand", () => {
 
   it("retains a draft but stops writes if a record becomes read-only", async () => {
     const calls = docsKernel();
-    const address = "?tab=documents&doc=vision.md&v=3";
+    const address = "?tab=documents&doc=spec.md&v=3";
     drawConfigure(address);
     await until("the document", () => root.querySelector(".doc.md") !== null);
     press("Edit");

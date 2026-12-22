@@ -1,5 +1,5 @@
 {
-  "about": "Made-up lines of work for the made-up Lantern, for the stand-in kernel: the main line and its variations. Nothing here is real. The main line's DEV is the Product's own (dev: null here). Every figure is written here, not worked out: line 2 has had no loop, so its banner reads no figures yet. `ready_ms` on a line: it is ready for him to check.",
+  "about": "Lantern's sample Product Variations. Main uses the Product's own DEV. ready_ms marks copies ready to review.",
   "lantern": {
     "lines": [
       {
@@ -21,7 +21,7 @@
       {
         "n": 2,
         "main": false,
-        "letter": "A",
+        "letter": "Weekly planning",
         "words": "Try the reading list as a week planner.",
         "state": "live",
         "of": "lantern",
@@ -50,10 +50,10 @@
       {
         "n": 3,
         "main": false,
-        "letter": "A",
+        "letter": "Offline shelves",
         "words": "Try keeping the whole shelf offline, not page by page.",
         "state": "live",
-        "of": "OUT-3",
+        "of": "lantern",
         "made_ms": "2026-03-20T10:05Z",
         "made_from": {
           "line": 1,
@@ -83,10 +83,10 @@
       {
         "n": 4,
         "main": false,
-        "letter": "A",
+        "letter": "Compact lists",
         "words": "Fold each list to one line",
         "state": "live",
-        "of": "FEA-9",
+        "of": "lantern",
         "made_ms": "2026-03-20T11:20Z",
         "made_from": {
           "line": 1,
@@ -112,10 +112,10 @@
       {
         "n": 5,
         "main": false,
-        "letter": "B",
+        "letter": "Table view",
         "words": "One table for the whole list",
         "state": "live",
-        "of": "FEA-9",
+        "of": "lantern",
         "made_ms": "2026-03-20T11:40Z",
         "made_from": {
           "line": 1,
@@ -142,10 +142,10 @@
       {
         "n": 6,
         "main": false,
-        "letter": "A",
+        "letter": "One tap offline",
         "words": "Keep a page offline with one press.",
-        "state": "landed",
-        "of": "FEA-11",
+        "state": "set_aside",
+        "of": "lantern",
         "made_ms": "2026-03-19T16:00Z",
         "made_from": {
           "line": 1,
@@ -154,14 +154,8 @@
         "running": 0,
         "waiting_for_room": false,
         "behind": null,
-        "chosen": {
-          "state": "landed",
-          "at_ms": "2026-03-20T17:45Z",
-          "task": null,
-          "reason": null,
-          "commit": "4c1e9a7"
-        },
-        "set_aside_ms": null,
+        "chosen": null,
+        "set_aside_ms": "2026-03-19T16:00Z",
         "dev": {
           "state": "not_on_dev",
           "his": true,
@@ -174,59 +168,6 @@
           "spent_cents": 0
         }
       }
-    ],
-    "figures": {
-      "2": {
-        "velocity": {
-          "of": {
-            "kind": "product",
-            "id": "lantern",
-            "name": "Lantern"
-          },
-          "value": null,
-          "standing": "none",
-          "approx": false,
-          "frozen": false,
-          "time": null,
-          "cost": null,
-          "scope": {
-            "value": 0,
-            "done": 0,
-            "of": 0
-          },
-          "quality": {
-            "value": 1,
-            "measured": false,
-            "correctness": {
-              "value": 1,
-              "passed": 0,
-              "done": 0,
-              "measured": false
-            },
-            "speed": {
-              "value": 1,
-              "measured": false,
-              "kinds": []
-            }
-          }
-        },
-        "pace": {
-          "standard_minutes": 60,
-          "label": "loop",
-          "last": null,
-          "loops": []
-        },
-        "estimate": {
-          "date": null,
-          "reason": "no_dated_release",
-          "left": 0,
-          "done_3d": 0,
-          "regressed_3d": 0,
-          "rate_per_day": 0,
-          "due": null,
-          "needed_per_day": null
-        }
-      }
-    }
+    ]
   }
 }

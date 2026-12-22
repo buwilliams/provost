@@ -25,8 +25,8 @@ inventory::submit! {
         fields: &[
             PRODUCT,
             opt("thing", FieldType::Id, "the thing; with none, the Product itself"),
-            opt("variation", FieldType::Number, "a variation that is set aside: its line's number, with its letter typed as the name"),
-            opt("name", FieldType::Text, "to delete the Product itself: its name, typed out; to delete a variation: its letter"),
+            opt("variation", FieldType::Number, "a variation that is set aside: its line's number, with its exact name typed for confirmation"),
+            opt("name", FieldType::Text, "to delete the Product itself: its name, typed out; to delete a Variation: its exact name, or its number if unnamed"),
             opt("from_record", FieldType::Bool, "remove it from the record too (not built yet)"),
             opt("preview", FieldType::Bool, "show what would be removed and what kept; nothing is written"),
             LINE,

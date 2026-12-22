@@ -74,7 +74,7 @@ impl RunnerPort for Fake {
         }
         let id = if request["product"].is_null() && request["view_run"].is_null() { "home".to_owned() } else { format!("new-{}", opens.len()) };
         let row = json!({"id":id,"kind":"agent","title":"Provost Agent","state":"idle","live":true,
-            "line":request["line"],"product":request["product"],"thing":request["thing"],"view_run":request["view_run"]});
+            "line":request["line"],"product":request["product"],"thing":request["thing"],"view_run":request["view_run"],"view":request["view"]});
         rows.push(row.clone());
         Ok(row)
     }
@@ -289,7 +289,7 @@ fn an_explicit_choice_survives_navigation_and_refresh_and_a_saved_conversation_w
 #[test]
 fn a_variation_and_a_configure_row_each_follow_their_own_session() {
     let (world, fake) = world();
-    world.his_ok("/api/make", json!({"kind":"variation", "product":"lantern", "words":"Try a different layout"}));
+    world.his_ok("/api/make", json!({"kind":"variation", "product":"lantern", "name": "Try a different layout"}));
     let mut alternate = agent();
     alternate["id"] = json!("alternate");
     alternate["title"] = json!("Other layout");
@@ -318,7 +318,7 @@ fn a_variation_and_a_configure_row_each_follow_their_own_session() {
 #[test]
 fn a_product_run_uses_its_stored_line_even_when_the_url_names_another_variation() {
     let (world, fake) = world();
-    world.his_ok("/api/make", json!({"kind":"variation", "product":"lantern", "words":"Try a different layout"}));
+    world.his_ok("/api/make", json!({"kind":"variation", "product":"lantern", "name": "Try a different layout"}));
     let run = world.front.session_prompt("lantern", 1, Some("FEA-9"), None, "Check this layout", None).unwrap();
     assert_eq!(run.id, "RUN-1");
     let mut other = work();
@@ -436,9 +436,9 @@ fn live_switcher_watches_a_record_without_starting_work_and_resizes_the_split() 
     walk.key(KeyCode::F(3)).keys("ready").sees("Ready · Shelf sharing · lantern FEA-7").sees_no("Implementation · lantern FEA-9");
     walk.key(KeyCode::Enter).waits_for("native-agent", 5);
     assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7?v=1");
-    walk.waits_for("74x39", 5);
-    walk.key(KeyCode::F(7)).waits_for("71x39", 5);
-    walk.key(KeyCode::F(8)).waits_for("74x39", 5);
+    walk.waits_for("74x38", 5);
+    walk.key(KeyCode::F(7)).waits_for("71x38", 5);
+    walk.key(KeyCode::F(8)).waits_for("74x38", 5);
     for (column, mode) in [(85, "session"), (30, "menu")] {
         walk.app.event(Event::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column, row: 28, modifiers: KeyModifiers::NONE }), false);
         walk.settle();
@@ -472,9 +472,10 @@ fn workspace_local_tabs_global_fuzzy_switcher_and_unlinked_navigation() {
     let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
     walk.app.workspace(true);
     walk.resize(145, 34).waits_for("3 live", 5).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
-    walk.sees("Shelf sharing").sees("Implementation").sees("Foreign agent").sees("elsewhere · Ready");
+    walk.key(KeyCode::F(2)).keys("expand open sessions\n");
+    walk.sees("Shelf sharing").sees("Implementation").sees("Foreign agent").sees("elsewhere");
     assert!(!walk.line_one().contains("Foreign agent"));
-    assert!(walk.line_one().contains("Shelf sharing") && walk.line_one().contains("Implementation"));
+    assert!(walk.line_one().contains("FEA-7") && !walk.line_one().contains("Implementation"));
     walk.key(KeyCode::F(9)).sees("Jump");
     focus(&mut walk);
     walk.key_with(KeyCode::Char('k'), KeyModifiers::CONTROL).keys("frgn").sees("Foreign agent");
@@ -483,7 +484,7 @@ fn workspace_local_tabs_global_fuzzy_switcher_and_unlinked_navigation() {
     walk.key_with(KeyCode::Char('k'), KeyModifiers::CONTROL).keys("implmtn").key(KeyCode::Enter).waits_for("native-work", 5);
     assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7");
     walk.key(KeyCode::Home).waits_for("native-work", 5);
-    assert_eq!(walk.app.address(), "/p/lantern");
+    assert_eq!(walk.app.address(), "/p/lantern?v=1");
     walk.key(KeyCode::F(10)).sees("Jump");
     assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9?v=1");
     walk.key(KeyCode::F(9)).keys("[").waits_for("native-agent", 5);
@@ -534,7 +535,7 @@ fn workspace_resizes_with_many_products_and_sessions_and_a_pinned_terminal() {
             }
         }
     }
-    walk.resize(40, 10).sees("Ctrl+]").sees("Jump").sees("Shelf");
+    walk.resize(40, 10).sees("FEA-7").sees("Shelf");
     assert_eq!(walk.app.mode_name(), "session");
     focus(&mut walk);
     walk.sees("◆ PROVOST").sees("Ctrl+K").sees_no("⌂ Home");
@@ -548,23 +549,26 @@ fn clicking_a_session_tab_and_plus_uses_the_selected_record() {
     let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
     walk.app.workspace(true);
     walk.resize(155, 34).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    walk.go("/p/lantern/f/FEA-9").waits_for("native-work",5);
+    walk.go("/p/lantern/f/FEA-7").waits_for("native-agent",5);
     let click = |walk: &mut Walk, label: &str| {
-        let header = walk.line_one();
+        let screen = walk.text();
+        let (row,header) = screen.lines().enumerate().find(|(_,line)|line.contains(label)).unwrap();
         let start = header.find(label).unwrap_or_else(|| panic!("{label:?} missing in {header:?}"));
         let column = header[..start].chars().count() as u16 + 1;
-        walk.app.event(Event::Mouse(MouseEvent {kind: MouseEventKind::Down(MouseButton::Left), column, row: 0, modifiers: KeyModifiers::NONE}), false);
+        walk.app.event(Event::Mouse(MouseEvent {kind: MouseEventKind::Down(MouseButton::Left), column, row:row as u16, modifiers: KeyModifiers::NONE}), false);
         walk.settle();
     };
-    click(&mut walk, "Implementation");
+    click(&mut walk, "FEA-9");
     walk.waits_for("native-work", 5);
     assert!(fake.opens.lock().unwrap().is_empty());
-    click(&mut walk, " + ");
+    click(&mut walk, "Start agent session");
     walk.waits_for("native-new-1", 5);
     let opened = fake.opens.lock().unwrap();
     assert_eq!(opened.len(), 1);
     assert_eq!(opened[0]["thing"], "FEA-9");
     assert_eq!(opened[0]["fresh"], true);
-    assert_eq!(opened[0]["rows"], 33);
+    assert_eq!(opened[0]["rows"], 32);
 }
 
 #[test]
@@ -664,7 +668,8 @@ fn close_tab_and_sidebar_row_without_stopping_work_or_navigating() {
     let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
     walk.app.workspace(true);
     walk.resize(150, 32).waits_for("2 live", 5).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
-    for (title, tab) in [("Implementation", true), ("Shelf sharing", false)] {
+    walk.key(KeyCode::F(2)).keys("expand open sessions\n");
+    for (title, tab) in [("▣ FEA-7", true), ("Implementation", false)] {
         let screen = walk.text();
         let (row, text) = screen.lines().enumerate().find(|(i, s)| (*i == 0) == tab && s.contains(title)).unwrap();
         let start = text.find(title).unwrap();
@@ -679,8 +684,8 @@ fn close_tab_and_sidebar_row_without_stopping_work_or_navigating() {
     }
     walk.key(KeyCode::F(3)).keys("sharing").key(KeyCode::Enter).waits_for("native-agent", 5);
     walk.sees("Shelf sharing").sees_no("Implementation");
-    walk.key(KeyCode::F(2)).keys("go to products").key(KeyCode::Enter).sees("+ New Product");
-    walk.key(KeyCode::Down).key(KeyCode::Down).key(KeyCode::Enter).sees("Start with an idea");
+    walk.key(KeyCode::F(2)).keys("go to products").key(KeyCode::Enter).sees("Lantern ›");
+    walk.key(KeyCode::F(2)).keys("new product\n").sees("Start with an idea");
     assert!(fake.opens.lock().unwrap().is_empty());
     assert!(fake.typed.lock().unwrap().is_empty());
 }
@@ -691,14 +696,15 @@ fn browsing_products_keeps_the_active_terminal_and_its_session_list() {
     let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
     walk.app.workspace(true);
     walk.resize(130, 34).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
-    walk.key(KeyCode::Esc).sees("Provost ›").sees("Lantern ›").sees("native-agent");
+    walk.key(KeyCode::Esc).sees("Products").sees("Lantern ›").sees("native-agent");
     assert_eq!(walk.app.address(), "/");
-    assert_eq!(walk.text().matches("Implementation").count(), 2, "{}", walk.text());
+    walk.key(KeyCode::F(2)).keys("expand open sessions\n");
+    assert_eq!(walk.text().matches("Implementation").count(), 1, "{}", walk.text());
     walk.key(KeyCode::F(2)).keys("go to products").key(KeyCode::Enter).sees("native-agent");
     focus(&mut walk);
     assert_eq!(walk.app.mode_name(), "session");
     focus(&mut walk);
-    walk.key(KeyCode::Enter).sees("Provost menu").sees_no("native-agent").sees("Implementation");
+    walk.key(KeyCode::F(2)).keys("provost settings\n").sees("Provost settings").sees("native-agent").sees("Implementation");
     assert!(!walk.line_one().contains("Implementation"));
     assert!(fake.opens.lock().unwrap().is_empty());
     assert!(fake.typed.lock().unwrap().is_empty());
@@ -717,6 +723,8 @@ fn open_sessions_spans_products_and_the_rail_sections_fold_independently() {
     let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
     walk.app.workspace(true);
     walk.resize(120, 32).waits_for("4 live", 5).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    walk.sees_no("Map Room · Ready").sees("NEEDS YOU");
+    walk.key(KeyCode::F(2)).keys("expand open sessions\n");
     walk.sees("Map Room · Ready").sees("Provost · Ready").sees_no("Saved notes");
     assert!(!walk.line_one().contains("Foreign notes"));
     let heading = |walk: &Walk| walk.text().lines().position(|row| row.contains("OPEN SESSIONS")).unwrap();
@@ -727,26 +735,26 @@ fn open_sessions_spans_products_and_the_rail_sections_fold_independently() {
         walk.settle();
     };
     let session = |walk: &mut Walk, label: &str| {
-        let row = walk.text().lines().enumerate().find(|(row, text)| *row > 0 && text.contains(label)).unwrap().0;
+        let row = walk.text().lines().enumerate().find(|(row, text)| *row > heading(walk) && text.contains(label)).unwrap().0;
         click(walk, 5, row);
     };
     assert_eq!(heading(&walk), 16, "{}", walk.text());
     click(&mut walk, 38, 1);
-    assert_eq!(heading(&walk), 2);
-    walk.sees_no("Changed here").sees("Foreign notes").sees("native-agent");
-    click(&mut walk, 38, 2);
-    walk.sees_no("Changed here").sees_no("Foreign notes").sees("native-agent");
-    walk.key(KeyCode::Enter).sees("Changed here").sees_no("Foreign notes");
+    assert_eq!(heading(&walk), 3);
+    walk.sees_no("Specification").sees("Foreign notes").sees("native-agent");
+    click(&mut walk, 38, 3);
+    walk.sees_no("Specification").sees_no("Foreign notes").sees("native-agent");
+    walk.key(KeyCode::Enter).sees("Specification").sees_no("Foreign notes");
     assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7");
-    walk.key(KeyCode::F(2)).keys("collapse products").key(KeyCode::Enter).sees_no("Changed here");
-    walk.key(KeyCode::F(2)).keys("expand products").key(KeyCode::Enter).sees("Changed here").sees_no("Foreign notes");
+    walk.key(KeyCode::F(2)).keys("collapse products").key(KeyCode::Enter).sees_no("Specification");
+    walk.key(KeyCode::F(2)).keys("expand products").key(KeyCode::Enter).sees("Specification").sees_no("Foreign notes");
     assert_eq!(heading(&walk), 30);
     walk.key(KeyCode::F(2)).keys("expand open sessions").key(KeyCode::Enter).sees("Foreign notes");
     assert_eq!(heading(&walk), 16);
     walk.key(KeyCode::Left).key_with(KeyCode::Char('k'), KeyModifiers::CONTROL)
-        .keys("collapse open sessions").key(KeyCode::Enter).sees("▸ Needs you here").sees_no("Foreign notes");
-    walk.key(KeyCode::Left).sees("Foreign notes").sees_no("▸ Needs you here");
-    walk.key(KeyCode::Esc).sees("▸ Needs you here");
+        .keys("collapse open sessions").key(KeyCode::Enter).sees("▸ Velocity").sees_no("Foreign notes");
+    walk.key(KeyCode::Left).sees("Foreign notes").sees_no("▸ Velocity");
+    walk.key(KeyCode::Esc).sees("▸ Velocity");
     walk.key(KeyCode::F(9));
     session(&mut walk, "Foreign notes");
     walk.waits_for("native-maps", 5);
@@ -761,6 +769,66 @@ fn open_sessions_spans_products_and_the_rail_sections_fold_independently() {
     walk.waits_for("native-global", 5);
     assert_eq!(walk.app.address(), "/");
     assert!(walk.line_one().contains("General notes"));
+    assert!(fake.opens.lock().unwrap().is_empty());
+    assert!(fake.typed.lock().unwrap().is_empty());
+}
+
+
+#[test]
+fn opening_products_does_not_open_a_global_terminal_and_contextual_launch_ignores_an_unlinked_record() {
+    let (world,fake)=world();
+    fake.rows.lock().unwrap().push(json!({"id":"old","kind":"agent","live":true,"run":"RUN-10","state":"idle","title":"Already here"}));
+    let mut w=Walk::open_live(&world.origin,support::PASSWORD);
+    w.app.workspace(true);
+    w.resize(145,40).waits_for("3 live",5).sees("Start agent session").sees_no("native-old").sees_no("▣");
+    w.go("/p/lantern/f/FEA-7").waits_for("native-agent",5);
+    w.key(KeyCode::F(9)).go("/p/lantern").keys("7").sees("native-agent").sees("Features");
+    w.key(KeyCode::F(2)).keys("start agent session").sees("Start agent session · Lantern");
+    w.key(KeyCode::Enter).waits_for("native-new-1",5);
+    assert_eq!(w.way().last().unwrap(),"All Features");
+    focus(&mut w);
+    w.go("/p/lantern/f/FEA-9").keys("4").waits_for("native-new-2",5);
+    focus(&mut w);
+    w.go("/").key(KeyCode::F(2)).keys("start agent session\n").waits_for("native-home",5);
+    let requests=fake.opens.lock().unwrap();
+    assert_eq!(requests.len(),3);
+    assert_eq!(requests[0]["product"],"lantern");
+    assert_eq!(requests[0]["line"],1);
+    assert!(requests[0]["thing"].is_null());
+    assert_eq!(requests[1]["thing"],"FEA-9");
+    assert!(requests[2]["product"].is_null());
+    assert!(requests.iter().all(|req|req["fresh"]==true));
+}
+
+
+#[test]
+fn launching_from_velocity_targets_the_product_while_the_rail_stays_on_a_feature() {
+    let (world,fake)=world();
+    let mut w=Walk::open_live(&world.origin,support::PASSWORD);
+    w.app.workspace(true);
+    w.resize(148,36).go("/p/lantern/f/FEA-7").waits_for("native-agent",5);
+    w.keys("1").sees("Start agent session for this view");
+    w.key(KeyCode::F(2)).keys("start agent session for this view\n").waits_for("native-new-1",5);
+    assert_eq!(w.app.address(),"/p/lantern/f/FEA-7");
+    let request=&fake.opens.lock().unwrap()[0];
+    assert_eq!(request["view"],"Velocity");
+    assert_eq!(request["line"],1);
+    assert_eq!(request["product"],"lantern");
+    assert!(request["thing"].is_null());
+}
+
+#[test]
+fn two_terminal_groups_stay_bound_to_their_scopes_and_never_start_on_focus() {
+    let (world,fake)=world();
+    let mut w=Walk::open_live(&world.origin,support::PASSWORD);
+    w.app.workspace(true);
+    w.resize(165,45).go("/p/lantern/f/FEA-7").waits_for("native-agent",5);
+    w.go("/p/lantern/f/FEA-9").waits_for("native-work",5);
+    w.key(KeyCode::F(2)).keys("split right\n").waits_for("native-agent",5).sees("native-work");
+    w.key(KeyCode::F(2)).keys("focus other group\n").waits_for("native-agent",5);
+    assert_eq!(w.app.address(),"/p/lantern/f/FEA-7?v=1");
+    w.resize(80,28).key(KeyCode::F(2)).keys("focus other group\n").waits_for("native-work",5);
+    assert_eq!(w.app.address(),"/p/lantern/f/FEA-9?v=1");
     assert!(fake.opens.lock().unwrap().is_empty());
     assert!(fake.typed.lock().unwrap().is_empty());
 }

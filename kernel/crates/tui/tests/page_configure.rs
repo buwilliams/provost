@@ -234,8 +234,8 @@ fn configure_is_a_menu_of_the_seven_and_every_screen_under_it_is_one_level() {
         walk.holds();
         assert_eq!(walk.app.address(), "/p/lantern/configure?tab=documents");
         assert_eq!(last(walk), "Documents");
-        walk.waits_for("vision.md", 10);
-        walk.sees_no("6 documents").sees("Vision · vision.md · the Product's");
+        walk.waits_for("spec.md", 10);
+        walk.sees_no("6 documents").sees("Specification · spec.md · the Product's");
         walk.keys("1");
         walk.holds();
         assert_eq!(walk.way().len(), 5);

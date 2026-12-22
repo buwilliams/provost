@@ -5,11 +5,10 @@ import type { LineRow } from "../src/api";
 import { page } from "../src/pages/Variations";
 import { tabs } from "../src/parts/changes";
 import { current, parse } from "../src/router";
-import { variationRow } from "./draw_support";
 import { MAIN_DEV } from "./lines_made_up";
 import { kernelOf, until } from "./speak_made_up";
 import type { Called } from "./speak_made_up";
-import { FEA9_COMPARE, NOTE, column, devOf, devPreview, feaA, feaB, feaBase, featureCompare, featureStanding } from "./variations_made_up";
+import { FEA9_COMPARE, NOTE, column, devOf, devPreview, feaA, feaB, feaBase, copies } from "./variations_made_up";
 
 let root: HTMLElement;
 beforeEach(() => {
@@ -28,14 +27,14 @@ const text = (selector: string) => [...root.querySelectorAll(selector)].map((e) 
 const posts = (calls: Called[]) => calls.filter((c) => c.method === "POST").map((c) => c.body);
 
 let again = 0;
-const dev = (n: number) => variationRow(root, n).querySelector<HTMLElement>('td[data-name="On DEV"]')!;
+const dev = (n: number) => root.querySelector<HTMLElement>('[data-line="'+n+'"] [data-variation-dev]')!;
 function draw(line: LineRow, address = FEA9_COMPARE): void {
   window.history.replaceState(null, "", address);
   again = 0;
   const active = current().line === line.n;
   const base = feaBase({ in_view: !active });
   const row = { ...line, in_view: active };
-  const data = featureCompare([column(base, featureStanding()), column(row, featureStanding())], {
+  const data = copies([column(base), column(row)], {
     line: active ? row.n : base.n, in_view: active ? row : base,
   });
   render(<page.View data={data} route={current()} again={() => again++} />, root);
@@ -64,7 +63,7 @@ describe("the On DEV column", () => {
     render(null, root);
     const up = feaBase({ dev: { ...MAIN_DEV, state: "behind", address: "http://127.0.0.1:8792" } });
     window.history.replaceState(null, "", FEA9_COMPARE);
-    render(<page.View data={featureCompare([column(up, featureStanding()), column(feaB(), featureStanding())])} route={parse("/p/lantern/variations", "?of=FEA-9")} again={() => {}} />, root);
+    render(<page.View data={copies([column(up), column(feaB())])} route={parse("/p/lantern/variations", "?at=FEA-9")} again={() => {}} />, root);
     expect(clean(dev(1).textContent)).toBe("Show on DEVDEV behind its own work");
     expect(dev(1).querySelector(".takeoff, .stop, a.put")).toBeNull();
   });
@@ -74,7 +73,7 @@ describe("the On DEV column", () => {
     expect(dev(5).querySelector("a.put")?.getAttribute("href")).toBe(FEA9_COMPARE + "&v=5&put=5");
     render(null, root);
     draw(feaB());
-    expect(dev(5).querySelector("a.put")?.getAttribute("href")).toBe("/p/lantern/variations?of=FEA-9&put=5");
+    expect(dev(5).querySelector("a.put")?.getAttribute("href")).toBe("/p/lantern/variations?at=FEA-9&put=5");
   });
 
   it("'Show on DEV' asks for the window on that line's DEV", async () => {
@@ -94,7 +93,7 @@ describe("the On DEV column", () => {
     dev(5).querySelector<HTMLButtonElement>(".stop")!.click();
     await until("it is read again", () => again === 1);
     expect(posts(calls)).toEqual([{ product: "lantern", variation: 5, off: true }]);
-    expect(text(".vsay")).toEqual(["You stopped it: variation B of FEA-9 is not on DEV. Its work and its data are kept; nothing more is spent on its DEV."]);
+    expect(text(".vsay")).toEqual(["Deployment stopped. Variation B of Lantern is off DEV. Its work and data are kept. No further DEV costs accrue."]);
   });
 
   it("'Take it off DEV' posts off, and one line says what is kept and what it stops costing", async () => {
@@ -103,7 +102,7 @@ describe("the On DEV column", () => {
     dev(4).querySelector<HTMLButtonElement>(".takeoff")!.click();
     await until("it is read again", () => again === 1);
     expect(posts(calls)).toEqual([{ product: "lantern", variation: 4, off: true }]);
-    expect(text(".vsay")).toEqual(["Variation A of FEA-9 is coming off DEV. Its work and its data are kept; it stops costing about $24.00 a month ~."]);
+    expect(text(".vsay")).toEqual(["Variation A of Lantern is coming off DEV. Its work and data are kept. You save about $24.00 a month ~."]);
   });
 
   it("shows the kernel's refusal of a stop in its plain words", async () => {
@@ -128,7 +127,7 @@ describe("the confirm, open in place while put is in the address", () => {
       await until("the sizes are drawn", () => dev(5).querySelectorAll(".vdp.put label").length === 2);
       expect(posts(calls)).toEqual([{ product: "lantern", variation: 5, preview: true }]);
       expect(calls[0]!.key).toMatch(/^[0-9a-f-]{36}$/);
-      expect(text(".vdp.put > b")).toEqual(["Put variation B of FEA-9 on DEV"]);
+      expect(text(".vdp.put > b")).toEqual(["Put variation B of Lantern on DEV"]);
       expect(text(".vdp.put label .n")).toEqual(["like the main DEV", "small, sample data"]);
       expect(text(".vdp.put label .price")).toEqual(["about $60.00 a month ~ · about $0.09 an hour ~", "about $24.00 a month ~ · about $0.04 an hour ~"]);
       expect(text(".vdp.put label .about")).toEqual([

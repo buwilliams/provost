@@ -448,7 +448,7 @@ fn a_variations_line_does_not_move_the_main_lines_figures() {
         n: 2,
         main: false,
         of: Some(ThingRef { kind: "feature".into(), id: "FEA-9".into() }),
-        made_from: Some(provost_model::MadeFrom { line: 1, change: 90 }),
+        made_from: Some(provost_model::MadeFrom { line: 1, change: 90, commit: None }),
         letter: Some("B".into()),
         words: Some("Try following by a plain link.".into()),
         state: LineState::Live,

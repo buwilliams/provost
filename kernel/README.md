@@ -15,6 +15,14 @@ the API and the CLI. The Human Interface is one (items 229, 231, 239, 241).
 Where this page or the code says "(item n)", it points to the record of the owner's decisions, and "the audit of 2026-12-08" is an independent audit of Provost against that record; both are kept privately.
 "He" on this page and in the code's comments is the owner: the one person a Provost answers to. Where you run it, that is you.
 
+## Upgrade a stopped home
+
+Opening a home upgrades the specifications and Variations of its locally held Products automatically.
+To run the same migration offline, stop Provost and run `PROVOST_HOME=/absolute/path/to/home target/release/provost migrate` from `kernel/`.
+This command takes the home lock, checks each Product in the local registry and reports the results.
+It starts no server or agents and leaves commits local for the next normal push.
+A read-only Product needs the machine holding it to migrate it, or an explicit takeover.
+
 ## What is here
 
 - `crates/model`: the contract as types, and the measures (Velocity, Pace, the estimate) as plain functions. No clock, no I/O.
@@ -306,7 +314,7 @@ Saving keeps original bytes in `own/sources/` and readings, metadata, proposals 
 
 ### Reading Sources with a Product token
 
-A Run can revisit the material behind the work. The starting package includes a bounded inventory and excerpts, with a pointer to anything left out. Agents [judge relevance](../design-process.md#where-judgment-belongs) in light of the owner's goal. A generated document remains an agent interpretation when the owner applies a plan or makes a variation. `provost spec read --name vision.md` identifies the author of the current revision.
+A Run can revisit the material behind the work. The starting package includes a bounded inventory and excerpts, with a pointer to anything left out. Agents [judge relevance](../design-process.md#where-judgment-belongs) in light of the owner's goal. A generated document remains an agent interpretation when the owner applies a plan or makes a variation. `provost spec read --name spec.md` identifies the author of the current revision.
 
 - `provost sources` lists IDs, names, types, origins when known, sizes, availability and reading warnings. Add `--thing FEA-1` to narrow the list to that record.
 - `provost sources --id SRC-…` returns the saved reading, links on this line and any guidance shared with this selection. Guidance for a batch split across Products stays private to the organizer. Warnings describe incomplete readings. Use a pipe or a private temporary file to examine long responses.
@@ -583,11 +591,17 @@ omit sections that have no content.
 Send what affects the next choice. The coordinator sees eligible and held work, the goal and latest
 acceptance evidence once per relevant Outcome, and a short account from the previous Run when available.
 Use `provost place --thing OUT-2` for the full intent and current evidence, `provost run --run RUN-42`
-for the report and checks, and `provost spec read --name outcomes/OUT-2.md` for a named document.
+for the report and checks, and `provost spec read --name outcomes/OUT-2/spec.md` for a named document.
 The Feature package carries its own Tasks and instructions when the agent takes it.
 
+Each Variation stores `spec.md` at the root of its specifications folder. Other records use
+`outcomes/OUT-2/spec.md`, `releases/REL-2/spec.md`, `features/FEA-9/spec.md` and `tasks/TSK-1/spec.md`.
+A shared Task has one specification for all of its Features in that Variation.
+Omit the revision when creating a missing specification. For an edit, send the revision you read.
+If someone has saved a change in the meantime, read their version before trying again.
+
 Documents go in by level (items 191, 216): what is at the agent's own level is put in whole (for a Feature's
-agent, that Feature's document; for the line's session, the vision and the Product's way of working), and what is
+agent, that Feature's document; for the line's session, the Product specification and the Product's way of working), and what is
 above or beside it is named with its size and the command that reads it. No size of the package decides what an
 agent sees, and there is no setting for one. One figure is left, a plain constant (`WHOLE_MAX`, 100,000 bytes, about
 an eighth of an agent's context): a single document larger than that is named with its size, and the agent is told
@@ -628,7 +642,7 @@ little, a view too narrow to see a fault that is not one's own, and rules nobody
   its role in three sentences, and where the Feature sits (its Outcome and its Release in a line each, the other
   Features being worked beside it on the line). Intent: his words that made it and that stand at it and above;
   its document whole, headed as his intent, or as written by an agent with his words above it as what it must
-  meet, or, where it has none, its text; the documents above it (its Outcome's, its Release's, the vision) and the
+  meet, or, where it has none, its text; the documents above it (its Outcome's, its Release's, the Product specification) and the
   Product's way of working, named. The agent receives open Tasks in full, including the person's own words where available.
   The pass history covers Tasks made and remaining, the latest and best reported results, interrupted work and earlier decisions.
   During recovery the agent also sees earlier approaches and obstacles shared across Features.
@@ -642,7 +656,7 @@ little, a view too narrow to see a fault that is not one's own, and rules nobody
   text out again shortens and rewords it (the first trials showed a document's "prints nothing, or one line"
   reach a helper as a settled wording). The session's own agent package: awareness is the Opening, its role and
   that one line, what woke it, and where the line sits (the Product in a line and its open Releases); intent is
-  his words since the last session, his words that stand at the Product, the vision and the Product's own way of
+  his words since the last session, his words that stand at the Product, the Product specification and the Product's own way of
   working whole and the other documents by name (the study's account, `way/how-it-works-today.md`, is named, not
   put in); the body of work is the Features with their open Tasks counted, the measures, what holds or repeats
   across the Features, DEV and the machines; the tools are the few things only the session tells Provost. The
@@ -825,7 +839,7 @@ Use `provost commands` for the current command list, fields and permissions.
   `<address>/version` (plain text or JSON naming a commit) and each commit reads "on DEV" or "not on DEV yet".
 - **Rules the kernel holds here.** A reply may offer only `decide`, `park`, `resume`, `pause`, `give` and `dev` (never
   a secret, never a delete); the page says in its own fixed words what each offer does. A Release's dates and
-  cap, the vision and the way are changed by him, or by a turn of Provost whose `cause` names words of his that
+  cap, the Product specification and the way are changed by him, or by a turn of Provost whose `cause` names words of his that
   are there (a SAY not taken back, a row that stands, an ASK he decided); an agent's token is refused. `give`
   with `ask` is refused unless that row takes what is given. A secret's ask is not answered in words. One this
   machine already holds he may leave where it sits (`decide --in_place true`, by his cookie; the HUD has no

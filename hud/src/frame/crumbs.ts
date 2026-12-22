@@ -25,7 +25,7 @@ export interface Part {
 
 /** The tabs of each level after its first, by their `?tab=` key: the first tab is the level's own part. */
 const TABS: Partial<Record<RouteName, Record<string, string>>> = {
-  product: { sources: "Sources", working: "Working", committed: "Main", main: "Main", dev: "DEV", production: "Production", delivery: "Delivery", settings:"Settings", vision:"Product vision",tasks:"Tasks",outcomes: "Outcomes", releases: "Releases", features: "Features", runs: "Runs", deploy: "Deployment", velocity: "Velocity", pace: "Pace", estimate: "Estimate", needs: "Needs you" },
+  product: { sources: "Sources", working: "Working", committed: "Main", main: "Main", dev: "DEV", production: "Production", delivery: "Delivery", settings:"Settings", spec:"Specification",tasks:"Tasks",outcomes: "Outcomes", releases: "Releases", features: "Features", runs: "Runs", deploy: "Deployment", velocity: "Velocity", pace: "Pace", estimate: "Estimate", needs: "Needs you" },
   outcome: { features: "Features", runs: "Runs" },
   release: { features: "Features", runs: "Runs" },
   feature: { tasks: "Tasks", runs: "Runs" },
@@ -78,7 +78,7 @@ const TITLES: Partial<Record<RouteName, string>> = {
 };
 
 /** The letter an Outcome's, a Release's, a Feature's or a Task's address has for it. */
-const LETTER: Record<string, string> = { OUT: "o", REL: "r", FEA: "f", TSK: "t" };
+const LETTER: Record<string, string> = { OUT: "o", REL: "r", FEA: "f", TSK: "t", FND: "t" };
 
 /** What a stop of the path is called in the breadcrumb: the Product by its name, what is below by its number. */
 function stopName(crumb: Crumb): string {

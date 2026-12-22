@@ -8,10 +8,9 @@ import { SeeOnDev } from "../parts/changes";
 import { Sources } from "../parts/Sources";
 import { sourceHref } from "../parts/sourceData";
 import { DetailRow as Row } from "./DetailRow";
-import { InDetailsRail } from "./detailContext";
+import { InDetailsRail, InSpecification } from "./detailContext";
 import { railHref, railRoot, railView } from "./detailLinks";
 import type { PageProps } from "./page";
-import { LineMenu } from "./LineMenu";
 
 type RecordPlace = PlaceAt<"outcome" | "release" | "feature" | "task">;
 type Props = PageProps<RecordPlace>;
@@ -67,7 +66,6 @@ export function RecordMenu({ data, route, status, children }: Pick<Props, "data"
       {frame.changed && frame.changed.total > 0 &&
         <Row label="Change details" icon="layers" href={frame.changed.href} value={frame.changed.total} attention={frame.changed.not_seen > 0} />}
       <Row label="Runs" icon="runs" href={productTab(root, "runs")} value={data.stop === "feature" ? data.page.runs.length || undefined : undefined} />
-      {"lines" in page && <LineMenu route={route} lines={page.lines} of={thing.id} />}
     </div>
     {(!banner.record.read_only || stop === "task" || stop === "feature") && <div class="detailGroup">
       <Row label="Record actions" attention={data.stop === "feature" && data.page.thing.status === "parked"} icon="sliders" href={railHref(root,"actions")} />
@@ -78,10 +76,9 @@ export function RecordMenu({ data, route, status, children }: Pick<Props, "data"
 export function useRecordRail(props: Props) {
   const rail = useContext(InDetailsRail) && !!props.data.frame.banner;
   const view = rail ? railView(props.route) : null;
-  const page = props.data.page;
   let panel = null;
   if (rail && new URLSearchParams(props.route.address.split("?")[1]).has("sources")) panel = <Sources {...props} />;
   else if (view === "actions") panel = <Actions {...props} />;
-  else if (view === "lines" && "lines" in page) panel = <LineMenu route={props.route} lines={page.lines} of={page.thing.id} />;
-  return { rail, view, panel, root: railRoot(props.route.address) };
+  const spec = useContext(InSpecification);
+  return { rail, view:spec ? null : view, spec, panel, root: railRoot(props.route.address) };
 }

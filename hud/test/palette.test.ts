@@ -156,7 +156,7 @@ describe("no colour is written out outside the palette", () => {
   it("and every custom property a sheet or component names is one the palette defines", () => {
     // Set where they are used, by the element itself, and not colours of the palette.
     const local = new Set(["--g1", "--g2", "--g3", "--plate", "--talk-w",
-      "--edge", "--inset", "--row", "--left-width", "--toggle-width", "--divider"]);
+      "--edge", "--inset", "--row", "--left-width", "--rail-width", "--group", "--toggle-width", "--divider"]);
     const missing: string[] = [];
     for (const path of all) {
       if (elsewhere.includes(path)) continue;

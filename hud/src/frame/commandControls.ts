@@ -19,7 +19,7 @@ const selectors: Record<Target, string> = {
 // Only form openers can be clicked. Other targets stay focused for review.
 const fields: Partial<Record<Target, string>> = {
   add: "form.nf.new textarea",
-  variation: "form.newv textarea",
+  variation: "form.newv input",
   machine: "form.addm input",
   token: "form.tk select",
   profile: 'form.profileForm[aria-label="New profile"] input',
@@ -64,6 +64,7 @@ export function railChoices(area: HTMLElement | null, known: Choice[], visit: Vi
   const staged = area.closest(".wsWest")?.querySelectorAll<HTMLButtonElement>(".wsFiles button:not(:disabled)");
   for (const node of [...controls, ...(staged ?? [])]) {
     if (node.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],dialog:not([open]),.leaving')) continue;
+    if (node.closest(".wsPane[data-focus=false], .wsTabs, .wsMobile, .wsNavBar, .wsWest>header, .wsSessions")) continue;
     const rowLabel = node.matches(".detailRow") && node.querySelector(":scope > span");
     const name = rowLabel ? Array.from(rowLabel.childNodes).filter(child => child.nodeName !== "SMALL").map(child => child.textContent).join(" ") : "";
     const title = (name?.trim() || label(node)).replace(/^\+\s*/, "");

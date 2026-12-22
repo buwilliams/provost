@@ -603,8 +603,9 @@ fn a_tasks_page_names_the_pass_that_made_it_when_that_pass_is_older_than_paces_l
 fn two_failed_runs_explain_the_warning_only_on_their_own_variation() {
     let (world, _stub) = world_with_stub();
     gravel(&world);
-    let made = world.owner("make", json!({"product":"gravel", "kind":"variation", "words":"A curved path."})).unwrap();
+    let made = world.owner("make", json!({"product":"gravel", "kind":"variation", "name":"A curved path."})).unwrap();
     let line = made["thing"]["n"].as_u64().unwrap();
+    world.owner("change", json!({ "product": "gravel", "variation": line, "state": "live" })).unwrap();
     let mut sessions = Vec::new();
     for _ in 0..2 {
         let id = id_of(&kernel(&world, "run start", json!({"product":"gravel", "line":line, "kind":"coordinating", "woke":"ready_work"})).unwrap());

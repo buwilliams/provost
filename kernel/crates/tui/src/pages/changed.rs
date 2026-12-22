@@ -15,7 +15,7 @@
 //!  1 Dim over ten minutes, for Dim the lamp…
 //!  2 Trim the wick · 03-20 09:12 · on DEV
 //! The project management · 2 · 1 not seen
-//!  3 The document features/FEA-9.md, revisi…
+//!  3 The document features/FEA-9/spec.md, revisi…
 //! m All seen · d DEV
 //! 1-3 open · Tab type · 0 or Esc back · q leave
 //! ```
@@ -545,7 +545,7 @@ mod tests {
             "dev": { "state": "no_dev" },
             "groups": [
                 { "changes": [] },
-                { "changes": [{ "id": "d-10", "at_ms": 1_774_094_400_000i64, "kind": "document", "title": "x", "by": "agent", "doc": { "name": "features/FEA-9.md", "revision": 2 }, "tasks": [], "features": [], "moved": [], "seen_ms": null, "vetted_ms": null, "has_difference": true }] },
+                { "changes": [{ "id": "d-10", "at_ms": 1_774_094_400_000i64, "kind": "document", "title": "x", "by": "agent", "doc": { "name": "features/FEA-9/spec.md", "revision": 2 }, "tasks": [], "features": [], "moved": [], "seen_ms": null, "vetted_ms": null, "has_difference": true }] },
             ],
         });
         let (list, one) = ("/p/lantern/changed", "/p/lantern/changed?change=d-10");
@@ -556,7 +556,7 @@ mod tests {
         assert!(matches!(after.as_slice(), [Effect::Again]));
         let screen = with_cx(page.as_mut(), one, &data, |page, cx| page.screen(cx, "")).expect("the change");
         assert_eq!(screen.refusal.as_deref(), Some("Provost did not take it: the change d-10 not found"));
-        assert_eq!(crate::menu::plain(&screen.says[0]), "The document features/FEA-9.md, revision 2");
+        assert_eq!(crate::menu::plain(&screen.says[0]), "The document features/FEA-9/spec.md, revision 2");
         // The list does not say a refusal of one change's tick.
         let screen = with_cx(page.as_mut(), list, &data, |page, cx| page.screen(cx, "")).expect("the list");
         assert_eq!(screen.refusal, None);
@@ -576,7 +576,7 @@ mod tests {
     #[test]
     fn the_list_opens_on_the_section_that_holds_what_he_has_not_seen() {
         use super::super::tokens::testing::with_cx;
-        let change = |id: &str, kind: &str, seen: Value| json!({ "id": id, "at_ms": 1_774_094_400_000i64, "kind": kind, "title": "x", "by": "agent", "doc": { "name": "features/FEA-9.md", "revision": 2 }, "commit": { "short": "abc1234" }, "tasks": [], "features": [], "moved": [], "seen_ms": seen, "vetted_ms": null, "has_difference": true });
+        let change = |id: &str, kind: &str, seen: Value| json!({ "id": id, "at_ms": 1_774_094_400_000i64, "kind": kind, "title": "x", "by": "agent", "doc": { "name": "features/FEA-9/spec.md", "revision": 2 }, "commit": { "short": "abc1234" }, "tasks": [], "features": [], "moved": [], "seen_ms": seen, "vetted_ms": null, "has_difference": true });
         let data = |code_seen: Value, plan_seen: Value| {
             json!({
                 "frame": { "zone": "UTC", "now_ms": 0, "banner": { "product": { "id": "lantern", "name": "Lantern", "href": "/p/lantern" } } },

@@ -364,8 +364,8 @@ fn the_provost_agent_can_write_specs_and_also_act_on_owner_instructions() {
     assert_eq!(refused.code, Code::NotAllowed, "{refused}");
 
     // A conversation has the ordinary coding agent commands, including writing specifications.
-    by(&turn, "spec write", json!({"name":"features/FEA-1.md","text":"# Skip a stone\n"})).unwrap();
-    let saved = by(&turn, "spec read", json!({"name":"features/FEA-1.md"})).unwrap();
+    by(&turn, "spec write", json!({"name":"features/FEA-1/spec.md","text":"# Skip a stone\n"})).unwrap();
+    let saved = by(&turn, "spec read", json!({"name":"features/FEA-1/spec.md"})).unwrap();
     assert!(saved.to_string().contains("Skip a stone"));
     // What he plainly said in words, the turn on those words carries out (item 92): pause, resume, a limit.
     // A worker's token still may not, and neither token does anything else that is his.

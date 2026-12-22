@@ -29,10 +29,10 @@ inventory::submit! {
             opt("thing", FieldType::Id, "the Outcome, Release, Feature or Task"),
             LINE,
             opt("f", FieldType::Id, "the Feature he came to a Task by"),
-            opt("compare", FieldType::Bool, "the thing's lines of work side by side: the Product's with no thing, or an Outcome's or a Feature's"),
+            opt("compare", FieldType::Bool, "compare Product Variations against the selected line"),
             opt("deploy", FieldType::Bool, "with no thing: where the Product's three bars stand, what DEV serves and its machines, as `page.deploy`"),
         ],
-        about: "The banner and the rows of one stop: the glance, a Product, an Outcome, a Release, a Feature or a Task. With `compare`, the thing's lines of work side by side.",
+        about: "The banner and the rows of one stop: the glance, a Product, an Outcome, a Release, a Feature or a Task. With `compare`, compare the Product Variations.",
         run,
     }
 }
@@ -85,6 +85,7 @@ struct ProductGlance {
     outcomes_total: usize,
     outcomes_achieved: usize,
     variations_live: u32,
+    variation_needs: Vec<VariationNeeds>,
     current_release: Option<ReleaseRow>,
     /// Unattended runs at work in it.
     running: u32,
@@ -99,6 +100,16 @@ struct ProductGlance {
     /// What needs him here, those that hold work first: the same rows its own list has. With every
     /// Product's on the glance, he sees what needs him across all of them without opening each (item 94).
     asks: Vec<crate::frame::AskRow>,
+}
+
+#[derive(Serialize)]
+struct VariationNeeds {
+    line: u32,
+    main: bool,
+    letter: Option<String>,
+    ids: Vec<String>,
+    open: u32,
+    holding: u32,
 }
 
 #[derive(Serialize)]
@@ -214,6 +225,7 @@ struct TaskThing {
 #[derive(Serialize)]
 struct TaskPage {
     thing: TaskThing,
+    doc: Option<DocOut>,
     /// The Features it serves.
     features: Vec<Link>,
     /// The one in view.
@@ -255,10 +267,10 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
             }
             let compare = call.flag("compare");
             if compare {
-                if thing.is_some_and(|id| !matches!(kind_of_id(id), Some(kind::OUTCOME | kind::FEATURE))) {
-                    return Err(Refusal::invalid("compare", "lines are set side by side for the Product, an Outcome or a Feature; a Release or a Task has no variations"));
+                if thing.is_some() {
+                    return Err(Refusal::invalid("compare", "Variations belong to the Product. Leave thing out."));
                 }
-                see_lines(front, product, call.line(), thing);
+                see_lines(front, product);
             }
             front.read(product, |store| {
                 let seen = Seen::now(front, store, call.line())?;
@@ -268,7 +280,7 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
                     page.deploy = Some(Box::new(crate::deploy::block(store, &seen)?));
                 }
                 if compare {
-                    place.compare = Some(crate::choose::compare(front, store, &seen, thing)?);
+                    place.compare = Some(crate::choose::compare(front, store, &seen)?);
                 }
                 Ok(place)
             })?
@@ -285,14 +297,9 @@ fn run(front: &Front, call: &Call) -> Result<Value, Refusal> {
 /// Before the side-by-side view: each of the thing's lines has its branch
 /// fetched, with the Product not held, so "what differs" counts commits as
 /// the remote stands. A line that cannot be read is left to the read itself.
-fn see_lines(front: &Front, product: &str, view: u32, thing: Option<&str>) {
+fn see_lines(front: &Front, product: &str) {
     let lines = front.read(product, |store| {
-        let seen = Seen::now(front, store, view)?;
-        let (thing_kind, id) = match thing {
-            Some(id) => (kind_of_id(id).unwrap_or(kind::PRODUCT), id),
-            None => (kind::PRODUCT, seen.rows.product.id.as_str()),
-        };
-        Ok(seen.lines_of(thing_kind, id).into_iter().filter(|line| line.state == LineState::Live || line.n == seen.line).map(|line| line.n).collect::<Vec<u32>>())
+        Ok(store.record().copy().product_wide::<provost_model::Line>(kind::LINE)?.into_iter().map(|row| row.value.n).collect::<Vec<_>>())
     });
     for line in lines.unwrap_or_default() {
         front.see_code(product, line);
@@ -311,7 +318,19 @@ fn all_products(front: &Front) -> Result<Place, Refusal> {
             let work = front.run_rows(store, &seen)?.work();
             let mut asks: Vec<&provost_model::Ask> = seen.rows.asks.iter().filter(|ask| ask.state == provost_model::AskState::Open && !ask.ran_on_default).collect();
             asks.sort_by_key(|ask| (!ask.holds, std::cmp::Reverse(ask.raised_ms)));
+            let mut variation_needs = Vec::new();
+            for line in &seen.rows.lines {
+                let own: Vec<_> = store.record().copy().things::<provost_model::Ask>(kind::ASK, line.n)?
+                    .into_iter().filter(|ask| ask.line == line.n).map(|ask| ask.value).collect();
+                let counted = provost_model::measures::needs(&own);
+                let ids = own.into_iter().filter(|ask| ask.state == provost_model::AskState::Open && !ask.ran_on_default).map(|ask| ask.id).collect();
+                variation_needs.push(VariationNeeds {
+                    ids,
+                    line: line.n, main: line.main, letter: line.letter.clone(), open: counted.open, holding: counted.holding,
+                });
+            }
             Ok(ProductGlance {
+                variation_needs,
                 outcomes_total: seen.rows.outcomes.len(),
                 outcomes_achieved: seen.outcomes_achieved(),
                 leaving: super::leaving::glance(store, &seen, &work, &machines),
@@ -332,7 +351,7 @@ fn all_products(front: &Front) -> Result<Place, Refusal> {
         })?;
         products.push(glance);
     }
-    let holding = products.iter().map(|product| product.banner.needs.holding).sum();
+    let holding = products.iter().flat_map(|product| &product.variation_needs).map(|line| line.holding).sum();
     let running = products.iter().map(|product| product.running).sum();
     let agents = if front.settings().stand_in { Vec::new() } else { super::configure::choices(front) };
     let profiles = super::agents::for_creation(front)?;
@@ -359,11 +378,11 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
                 remote: product.remote.clone(),
                 main_branch: product.main_branch.clone(),
             },
-            lines: seen.lines_of(kind::PRODUCT, &product.id),
+            lines: seen.product_lines(),
             outcomes,
             releases: rows.releases.iter().map(|release| seen.release_row(release)).collect(),
             features: seen.feature_rows(rows.features.iter()),
-            doc: seen.doc("vision.md"),
+            doc: seen.doc("spec.md"),
             work: runs.work_with_branch(delivery.as_ref().and_then(|d| d.branch.as_deref())),
             runs: runs.rows_of_line()?,
             delivery,
@@ -381,9 +400,9 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
                 acceptance: rows.latest_acceptance(id, seen.now_ms).map(Acceptance::from),
                 intent: outcome.text.clone(),
                 thing: seen.outcome_row(outcome),
-                lines: seen.lines_of(kind::OUTCOME, id),
+                lines: Vec::new(),
                 features: seen.feature_rows(rows.features.iter().filter(|feature| feature.outcome.as_deref() == Some(id))),
-                doc: seen.doc(&format!("outcomes/{id}.md")),
+                doc: seen.doc(&format!("outcomes/{id}/spec.md")),
             };
             Ok(Place { frame: seen.frame(&At::Outcome(id.to_owned())), stop: "outcome", page: Page::Outcome(page), compare: None })
         }
@@ -399,7 +418,7 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
                 },
                 velocity: seen.release_velocity_shown(release),
                 features: seen.feature_rows(rows.features.iter().filter(|feature| feature.release.as_deref() == Some(id))),
-                doc: seen.doc(&format!("releases/{id}.md")),
+                doc: seen.doc(&format!("releases/{id}/spec.md")),
             };
             Ok(Place { frame: seen.frame(&At::Release(id.to_owned())), stop: "release", page: Page::Release(page), compare: None })
         }
@@ -411,11 +430,11 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
                 thing: seen.feature_row(feature),
                 outcome: feature.outcome.as_deref().and_then(|outcome| seen.link(kind::OUTCOME, outcome)),
                 release: feature.release.as_deref().and_then(|release| seen.link(kind::RELEASE, release)),
-                lines: seen.lines_of(kind::FEATURE, id),
+                lines: Vec::new(),
                 tasks: seen.task_rows(id),
                 passes: crate::attempts::history(seen, id),
                 checks: seen.check_rows_of_feature(feature),
-                doc: seen.doc(&format!("features/{id}.md")),
+                doc: seen.doc(&format!("features/{id}/spec.md")),
                 runs: runs.rows(|run| !run.ended() && run.line == seen.line && rows.loops.iter().any(|pass| pass.landed_ms.is_none() && pass.feature.as_deref() == Some(id) && pass.run.as_deref() == Some(run.id.as_str())))?,
             };
             Ok(Place { frame: seen.frame(&At::Feature(id.to_owned())), stop: "feature", page: Page::Feature(page), compare: None })
@@ -431,6 +450,7 @@ fn one_stop(front: &Front, store: &ProductStore, seen: &Seen, runs: &RunRows, th
             let in_view = seen.feature_in_view(task, came_by);
             let its_runs: Vec<&Run> = seen.runs.iter().filter(|run| run.line == seen.line && run.task.as_deref() == Some(id)).collect();
             let page = TaskPage {
+                doc: seen.doc(&format!("tasks/{id}/spec.md")),
                 thing: TaskThing { row: seen.task_row(task), text: task.text.clone() },
                 features: task.features.iter().filter_map(|feature| seen.link(kind::FEATURE, feature)).collect(),
                 feature: in_view.map(|feature| feature.id.clone()),

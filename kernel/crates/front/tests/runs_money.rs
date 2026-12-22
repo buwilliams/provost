@@ -155,6 +155,9 @@ fn past_a_spent_budget_a_turn_on_his_words_starts_with_no_sum_of_its_own_and_its
     let ended = world.front.run_ended(PEBBLE, &turn, RunHow::Finished, Some(30), None).unwrap();
     assert_eq!(ended.cost_cents, Some(30));
     assert_eq!(spent(&world), 5_230);
+    assert_eq!(read(&world, "cost", json!({ "product": PEBBLE }))["by_variation"], json!([{
+        "line":1, "main":true, "letter":null, "deleted":false, "estimated_cents":30, "hosting_cents":0
+    }]));
     assert_eq!(read(&world, "leaving", json!({ "product": PEBBLE }))["room"]["nearest_cap"], json!({ "release": "REL-1", "cap_cents": 5_000, "room_cents": -230 }));
 
     // The work is still stopped after it, and a second turn still starts.

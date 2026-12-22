@@ -141,7 +141,7 @@ describe("his place, on a page that lists one thing", () => {
   it("is asked of what changed, the history and the side-by-side view, and of no other page", () => {
     expect((["changed", "history", "variations"] as const).map(ofAThing)).toEqual([true, true, true]);
     expect((["measures", "cost", "report", "needs", "leaving", "configure", "product", "feature"] as const).map(ofAThing)).toEqual([false, false, false, false, false, false, false, false]);
-    expect(parse("/p/lantern/variations", "?of=FEA-8").thing).toBe("FEA-8");
+    expect(parse("/p/lantern/variations", "?at=FEA-8").thing).toBe("FEA-8");
     expect(parse("/p/lantern/changed", "").thing).toBeNull();
   });
 });

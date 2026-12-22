@@ -201,7 +201,6 @@ pub fn recovery(seen: &Seen) -> Recovery {
         .rows
         .features
         .iter()
-        .filter(|f| crate::runs::feature_in_scope(&seen.rows, seen.line, f))
     {
         let state = convergence(&seen.rows, &f.id);
         if !state.investigated || !state.tracked {

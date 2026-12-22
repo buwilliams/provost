@@ -565,7 +565,7 @@ describe("a run's page", () => {
     expect(root.querySelector("dl.runfacts")).toBeNull();
     expect([...root.querySelectorAll("section.sec")].map((part) => part.getAttribute("data-section"))).toEqual(["package"]);
     expect(text(PACKAGE + " .sech")).toEqual(["Its agent package · told 11:56"]);
-    expect(text(PACKAGE + " ul.madeof li")).toEqual(["Sent 03-21 11:56 · 2140 bytes · the Task TSK-8 · nothing about DEV", "features/FEA-9.md revision 3 · whole · 1200 bytes", "vision.md revision 2 · named only · 800 bytes"]);
+    expect(text(PACKAGE + " ul.madeof li")).toEqual(["Sent 03-21 11:56 · 2140 bytes · the Task TSK-8 · nothing about DEV", "features/FEA-9/spec.md revision 3 · whole · 1200 bytes", "spec.md revision 2 · named only · 800 bytes"]);
     expect(root.querySelector(PACKAGE + " pre.told")?.textContent).toBe("# Your Task: TSK-8\n\nPut the reader's name on the link.");
 
     // The Commands tab: what it ran alone, under the same head with its Halt.

@@ -75,8 +75,8 @@ describe("fuzzy command search", () => {
     expect(find("setitngs")[0]?.href).toBe("/p/lantern?v=3&tab=settings");
     expect(find("grove sttngs")[0]?.href).toBe("/p/grove?tab=settings");
     expect(find("grv sttngs")[0]?.href).toBe("/p/grove?tab=settings");
-    expect(find("cmpln")[0]?.title).toBe("Compare lines");
-    expect(find("Provost menu")[0]?.href).toBe("/?rail=workspace");
+    expect(find("variations")[0]?.title).toBe("Variations");
+    expect(find("Provost settings")[0]?.href).toBe("/?rail=workspace");
     expect(find("Products")[0]?.href).toBe("/?rail=summaries");
     expect(find("new input")[0]?.href).toBe("/p/lantern/outside?say=new&v=3");
     expect(find("copy report")[0]?.href).toBe("/p/lantern/report?v=3");
@@ -86,6 +86,14 @@ describe("fuzzy command search", () => {
     expect(find("theme")[0]?.title).toBe("Walnut");
     expect(find("zqxzzvvqqqqx")).toHaveLength(0);
     expect(find("RUN-2").some(item => item.status)).toBe(false);
+  });
+  it("keeps the current record for Product views without carrying it to another Product", () => {
+    const choices = workspaceChoices(current, portfolio, parse("/p/lantern/f/FEA-8", "?v=3"), navigate);
+    const href = (title: string, product = "lantern") => choices.find(c => c.product === product && c.title === title)?.href;
+    expect(href("Variations")).toBe("/p/lantern/variations?at=FEA-8&v=3");
+    expect(href("Velocity")).toBe("/p/lantern?v=3&tab=velocity&at=FEA-8");
+    expect(href("Pace")).toBe("/p/lantern?v=3&tab=pace&at=FEA-8");
+    expect(href("Variations", "grove")).toBe("/p/grove/variations");
   });
   it("opens a token for review without striking it or reading tokens elsewhere", () => {
     const calls = kernelOf({});
@@ -203,7 +211,7 @@ describe("fuzzy command search", () => {
   it.each([
     ["checks", featurePlace(), "rail=checks"],
     ["attempts", featurePlace(), "rail=attempts"],
-    ["specification", outcomePlace(), "rail=document"],
+    ["specification", outcomePlace(), "tab=spec"],
     ["acceptance", outcomePlace(), "rail=evidence"],
     ["budget", releasePlace(), "rail=budget"],
     ["velocity", releasePlace(), "rail=velocity"],

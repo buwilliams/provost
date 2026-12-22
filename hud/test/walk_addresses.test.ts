@@ -10,7 +10,7 @@ import http from "node:http";
 import net from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { go, pageFile, parse } from "../src/router";
 import type { RouteName } from "../src/router";
 
@@ -194,7 +194,7 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
   it("draws every address a link leads to, starting at the glance, with the frame holding at each", async () => {
     // Keep old report bookmarks readable.
     const queue = ["/","/p/lantern/report","/p/quill/report"];
-    const visits = { page: 0, add: 0, here: 0, docs: 0, plans: 0 };
+    const visits = { page: 0, variations: 0, add: 0, here: 0, docs: 0, plans: 0 };
     while (queue.length > 0) {
       const address = queue.shift()!;
       if (seen.has(address)) continue;
@@ -229,9 +229,9 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
         expect(document.querySelector("#field section.sec button.secw")).toBeNull();
         for (const href of linksOnPage()) if (!seen.has(href)) queue.push(href);
       }
-      // The same page can open each Sources view. Keep the original bound for pages
+      // A record can open each Sources view and every Product Variation’s DEV preview. Keep the original bound for pages
       // and check each new view independently so a runaway query still fails here.
-      const mode = new URLSearchParams(query?.split("#")[0]).get("sources") ?? "page";
+      const mode = route.name === "variations" ? "variations" : new URLSearchParams(query?.split("#")[0]).get("sources") ?? "page";
       expect(Object.hasOwn(visits, mode), address).toBe(true);
       expect(++visits[mode as keyof typeof visits], "the walk does not run away").toBeLessThan(550);
     }
@@ -268,8 +268,8 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
     }
     expect(addresses.some((a) => /^\/p\/lantern\/t\/TSK-\d+\?f=FEA-\d+$/.test(a)), "a Task by the Feature he came by").toBe(true);
     expect(addresses.some((a) => a.startsWith("/p/lantern/history?thing=")), "one thing's history").toBe(true);
-    // Each variation of the made-up Product was put in view from its thing's switch, and each thing's side-by-side page was opened.
-    for (const address of ["/p/lantern?v=2", "/p/lantern/o/OUT-3?v=3", "/p/lantern/f/FEA-9?v=4", "/p/lantern/f/FEA-9?v=5", "/p/lantern/variations", "/p/lantern/variations?of=OUT-3", "/p/lantern/variations?of=FEA-9"]) {
+    // The Product comparison can remember which record was selected without changing the scope of the copies.
+    for (const address of ["/p/lantern?v=2", "/p/lantern/variations", "/p/lantern/variations?at=OUT-3", "/p/lantern/variations?at=FEA-9"]) {
       expect(addresses, address).toContain(address);
     }
     // Every Outcome, Release, Feature and Task of the made-up Product was opened.
@@ -308,37 +308,22 @@ describe("the whole HUD, walked against the stand-in kernel", () => {
   });
 
   it.each([
-    { label: "Lantern", path: "/p/lantern", line: 2, compare: "/p/lantern/variations" },
-    { label: "OUT-3", path: "/p/lantern/o/OUT-3", line: 3, compare: "/p/lantern/variations?of=OUT-3" },
-    { label: "FEA-9", path: "/p/lantern/f/FEA-9", line: 4, compare: "/p/lantern/variations?of=FEA-9" },
-  ])("switches lines from the $label breadcrumb and compares them in the Variations tab", async ({ label, path, line, compare }) => {
-    const tab = () => [...document.querySelectorAll(".productnav a")].find(a => clean(a.textContent) === "Variations");
-    const jump = (name: string) => document.querySelector<HTMLElement>(`.jump summary[aria-label="Jump from ${name}"]`)!.click();
-    const link = (name: string) => [...document.querySelectorAll(".jumpPanel a")].find(a => clean(a.textContent).startsWith(name))?.getAttribute("href");
-
-    await open(path + "?tab=runs");
-    expect(tab()?.getAttribute("href")).toBe(compare);
-    jump(label);
-    const selected = path + "?v=" + line + "&tab=runs";
-    await vi.waitFor(() => expect(link("Variation A")).toBe(selected));
-    expect(link("Main line")).toBe(path + "?tab=runs");
-    expect(link("Variations")).toBe(compare);
-    if (label === "FEA-9") {
-      expect(link("Variation B")).toBe(path + "?v=5&tab=runs");
-      // Its parent has a different Variation A. A Feature tab does not travel up to the Product.
-      jump("Lantern");
-      await vi.waitFor(() => expect(link("Variation A")).toBe("/p/lantern?v=2"));
-      expect(link("Variation B")).toBeUndefined();
-      expect(link("Variations")).toBe("/p/lantern/variations");
-    }
-
-    await open(selected);
-    const comparison = compare + (compare.includes("?") ? "&" : "?") + "v=" + line;
+    {path:"/p/lantern",line:2,record:null},
+    {path:"/p/lantern/o/OUT-3",line:3,record:"OUT-3"},
+    {path:"/p/lantern/f/FEA-9",line:4,record:"FEA-9"},
+  ])("keeps the Product copy and the return record from $path",async({path,line,record})=>{
+    const tab=()=>[...document.querySelectorAll(".productnav a")].find(a=>clean(a.textContent)==="Variations");
+    await open(path+"?v="+line+"&tab=runs");
+    const comparison="/p/lantern/variations?"+(record ? "at="+record+"&" : "")+"v="+line;
     expect(tab()?.getAttribute("href")).toBe(comparison);
     await open(comparison);
     expect(document.querySelector(".productnav [aria-current=page]")).toBe(tab());
     expect(tab()?.getAttribute("href")).toBe(comparison);
-    expect(document.querySelector(".crumbStep .here")?.textContent).toBe("Variations");
+    expect(document.querySelectorAll(".wsVariation")).toHaveLength(6);
+    expect(document.querySelector(".wsVariation[aria-current=true]")?.getAttribute("data-line")).toBe(String(line));
+    expect(document.querySelector(".wsVersions")?.textContent).toContain("Weekly planning");
+    expect(document.querySelector(".wsVersions")?.textContent).toContain("Compact lists");
+    expect(document.querySelector(".wsVersions a[href*='?of=']")).toBeNull();
   });
 
   it("opens the old Configure address in Settings and keeps one Product tab bar throughout", async () => {

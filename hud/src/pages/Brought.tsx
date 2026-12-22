@@ -172,10 +172,10 @@ export function docTitle(name: string): string {
   const known: Record<string, string> = {
     "way/how-it-works-today.md": "How it works today",
     "study.md": "The study",
-    "vision.md": "Vision",
-    "spec.md": "Your spec",
+    "spec.md": "Specification",
   };
   if (known[name] !== undefined) return known[name];
+  if (name.endsWith("/spec.md")) return name.split("/").at(-2)!;
   const last = (name.split("/").pop() ?? name).replace(/\.md$/, "");
   if (/^[A-Z]+-[0-9]+$/.test(last)) return last;
   const words = last.replace(/[-_]+/g, " ").trim();
@@ -193,6 +193,7 @@ const TREE: [string, string, string][] = [
   ["outcomes/", "Outcome", "Outcomes"],
   ["releases/", "Release", "Releases"],
   ["features/", "Feature", "Features"],
+  ["tasks/", "Task", "Tasks"],
 ];
 
 /** A document of the tree, one for each thing, or one Provost wrote about the Product. */

@@ -87,7 +87,7 @@ label:has(.specFile:focus-visible){outline:2px solid var(--ink)}
 
 .collection td small{display:block;color:var(--mut)}.collection table.hist td a,.collection table.runs td a{display:inline;padding:0}.collection table.hist td,.collection table.runs td{padding:10px}
 
-#space .main .add{height:auto}.collection td a.vcount{display:inline-block;padding:4px}.productnav a.stopmark{margin-left:0}.collection table.runs td.n{white-space:nowrap}
+#space .main .add{height:auto}.productnav a.stopmark{margin-left:0}.collection table.runs td.n{white-space:nowrap}
 
 .main .add{box-sizing:border-box}
 @media(max-width:650px){
@@ -276,7 +276,7 @@ footer.sourceHint{grid-row:3;justify-content:center;padding:5px 12px;background:
 #space .main .recordActions #navbar .tabs a:hover,.recordActions>div>a:hover{background:var(--canvas)}
 .main>.hd:has(h1>b){min-width:0;display:block}
 .main .histcard{background:none;border:0;padding:0}
-.main .collection td a.vcount{display:inline-block;margin:0 14px 7px;padding:2px 6px;font-size:12px;border:1px solid var(--line)}
+
 #space .main .collection table:is(.hist,.runs) td{padding:11px 14px}
 #space .main .collection table:is(.hist,.runs) td a{padding:0}
 #space .main .collection table.runs td.id a{position:static}
