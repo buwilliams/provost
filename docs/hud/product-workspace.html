@@ -27,16 +27,17 @@ kbd{white-space:nowrap;font:11px ui-monospace,monospace}
 aside,.column,.pane,.work,.paper,.reader{display:flex;flex-direction:column;min-height:0}
 aside{background:var(--side);border-right:1px solid var(--line)}
 .brand,.tabbar{height:50px;flex:none;border-bottom:1px solid var(--line);padding-inline:8px}
-.brand button:first-child{letter-spacing:2.4px;font-weight:800;font-size:12px;gap:10px;margin-right:auto}
+.brand button:first-child{letter-spacing:2.4px;font-weight:800;font-size:12px;gap:10px;margin-right:auto;padding-right:4px;white-space:nowrap}
 .mark{width:21px;height:21px;border-radius:6px;background:var(--ink);display:grid;place-items:center}
 .mark:after{content:'';width:8px;height:8px;border-radius:50%;background:var(--side)}
 .brand button:not(:first-child),.tabbar>button,.mobile button{color:var(--muted);padding:8px}
+.brand button[aria-current=true]{background:var(--active);color:var(--accent)}
 #rail{flex:1;min-height:0;display:flex;flex-direction:column}
 .column{flex:1 1 0}
 .column.closed{flex:none}
 .navheading{min-height:34px;flex:none;padding:0 6px;color:var(--muted)}
 .navheading button{font-size:12px}
-.navheading>span,.navheading>button:first-child{flex:1;padding-left:10px}
+.navheading>.upper,.navheading>button:first-child{flex:1;padding-left:10px}
 .navheading:has(>.upper),.productbar,.recordname,.headings{background:var(--group);color:var(--ink)}
 .navheading:has(>.upper){border-bottom:1px solid var(--line)}
 .upper,.navheading .upper{font-size:10.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
@@ -55,10 +56,13 @@ aside{background:var(--side);border-right:1px solid var(--line)}
 .navrow[aria-current=true],.productrow[aria-current=true],.session[aria-current=true]{background:var(--active);box-shadow:inset 3px 0 var(--accent);font-weight:600}
 .alt{color:var(--accent);font-weight:600;overflow-wrap:anywhere;text-align:right;max-width:56%}
 .rule{border-top:1px solid var(--line);margin:4px 16px}
-.productrow{display:grid;grid-template-columns:minmax(0,1fr) 56px 43px 16px;align-items:center;min-height:36px;gap:6px}
-.productrow small{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 .headings{padding:5px 16px;min-height:0;font-size:11px;font-weight:650;letter-spacing:.35px}
 .headings small{font:inherit;color:inherit}
+.productrow{display:grid;grid-template-columns:minmax(0,1fr) 56px 43px 32px;align-items:center;padding-right:8px;min-height:36px;gap:6px}
+.productrow small{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.productrow>svg{justify-self:center}
+.navheading.productrow{padding-block:0;min-height:34px}
+.navheading.productrow button{padding-inline:8px;color:var(--muted)}
 .session{align-items:stretch}
 .session .pick{gap:10px;padding:9px 3px 9px 16px}
 .session .pick span{flex:1}
@@ -228,6 +232,7 @@ const square='M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3z M8 12h8'
 const icons = {
  back:'M15 6l-6 6 6 6', next:'M9 6l6 6-6 6', collapse:square, unfold:square+' M12 8v8',
  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6',
+ settings:'M10 2h4l.5 2.2 1.3.6 1.9-1.2 2.7 2.7-1.2 1.9.6 1.3L22 10v4l-2.2.5-.6 1.3 1.2 1.9-2.7 2.7-1.9-1.2-1.3.6L14 22h-4l-.5-2.2-1.3-.6-1.9 1.2-2.7-2.7 1.2-1.9-.6-1.3L2 14v-4l2.2-.5.6-1.3-1.2-1.9 2.7-2.7 1.9 1.2 1.3-.6z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
  expand:'M4 10V4h6 M20 14v6h-6 M4 4l6 6 M20 20l-6-6', shrink:'M10 4v6H4 M14 20v-6h6 M4 4l6 6 M20 20l-6-6',
  panels:'M3 4h18v16H3z M9 4v16', right:'M3 4h18v16H3z M12 4v16', below:'M3 4h18v16H3z M3 12h18',
  spec:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h6', sources:'M3 6h7l2 2h9v12H3z M3 6V4h7l2 2',
@@ -408,10 +413,8 @@ function navRow(action,text,symbol,arrow=false,chosen=false) {
 }
 function nav() {
  const p=selected.product, t=current()
- if(level==='Provost')return '<div class="productbar">Provost</div>'+navRow('agentRuns','Agent Runs','runs',false,t.view==='Agent Runs')
- if(level==='Products') return navRow('installation','Provost','',true)+
-    '<div class="productrow headings"><span>Products</span><small>Velocity</small><small>Pace</small></div>'+
-    products.map((q,i)=>button('product '+i,`<span>${esc(q.name)}</span><small>${q.velocity}</small><small>${q.pace}</small>${icon('next')}`,'productrow','',p===q?'aria-current="true"':'')).join('')
+ if(level==='Provost')return '<div class="productbar">Provost settings</div>'+navRow('agentRuns','Agent Runs','runs',false,t.view==='Agent Runs')
+ if(level==='Products') return products.map((q,i)=>button('product '+i,`<span>${esc(q.name)}</span><small>${q.velocity}</small><small>${q.pace}</small>${icon('next')}`,'productrow','',p===q?'aria-current="true"':'')).join('')
  const isActive=view=>t?.view===view&&t.v.product===p
  const identity=`<div class="productbar">${esc(p.name)}</div>
  <div class="bar metrics">${['Velocity','Pace'].map(m=>button('view '+m,`${m}<b>${p[m.toLowerCase()]}</b>`)).join('')}</div>
@@ -437,13 +440,17 @@ function rail() {
  const open=sessions.filter(s=>!s.detached&&!s.v.deleted)
  const back=parentLevel()
  const collapse=(part,on)=>button('toggle '+part,icon(on?'collapse':'unfold'),'',(on?'Collapse ':'Expand ')+(part==='nav'?'Products':'Open sessions'),`aria-expanded="${on}"`)
+ const heading=navOpen&&level==='Products'
+   ? `<div class="navheading productrow headings"><span>Products</span><small>Velocity</small><small>Pace</small>${collapse('nav',true)}</div>`
+   : `<div class="navheading">${navOpen?button('back',icon('back')+esc(back==='Product'?'Product menu':back)):'<span class="upper">Products</span>'}${collapse('nav',navOpen)}</div>`
  return `<aside>
  <header class="brand">${button('home','<i class="mark"></i>PROVOST','','Show Products')}
  ${button('search',icon('search')+'<kbd>Ctrl K</kbd>','','Search sessions, records and actions')}
+ ${button('installation',icon('settings'),'','Provost settings',level==='Provost'&&navOpen?'aria-current="true"':'')}
  ${tool('expand',expanded?'shrink':'expand',expanded?'Restore workspace':'Expand navigation','expand')}</header>
  <div id="rail">
  <section class="column ${navOpen?'':'closed'}" aria-label="Products">
- <div class="navheading">${!navOpen?'<span class="upper">Products</span>':level==='Products'?'<span class="upper">Navigation</span>':button('back',icon('back')+esc(back==='Product'?'Product menu':back))}${collapse('nav',navOpen)}</div>
+ ${heading}
  ${navOpen?'<div class="scroll" id="navigation">'+nav()+'</div>':''}</section>
  <section class="column ${sessionsOpen?'':'closed'}" aria-label="Open sessions">
  <div class="navheading"><span class="upper">Open sessions &nbsp;${open.length}</span>${tool('findSessions','search','Search session history')}${collapse('sessions',sessionsOpen)}</div>
@@ -680,7 +687,7 @@ function search(sessionsOnly=false) {
   ...tabActions(),['close '+group().index,'Close tab',title(t)],
   ...(t.view==='Specification'?(drafts.has(specKey(t))?[['save','Save specification'],['cancel','Cancel edit']]:[['edit','Edit specification']]):[]),
   ...(t.session?[['jump','Go to session record'],['related Runs','View session Runs']]:[]),
-  ['home','Products'],['installation','Provost'],['agentRuns','Agent Runs','Provost'],['findSessions','Session history'],
+  ['home','Products'],['installation','Provost settings'],['agentRuns','Agent Runs','Provost'],['findSessions','Session history'],
   ['link',linked?'Unlink agent':'Link agent'],['rail',hidden?'Show rail':'Hide rail'],
   ['expand',expanded?'Restore workspace':'Expand navigation'],
   ['toggle nav',(navOpen?'Collapse':'Expand')+' Products'],['toggle sessions',(sessionsOpen?'Collapse':'Expand')+' Open sessions'],

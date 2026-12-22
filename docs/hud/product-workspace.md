@@ -20,7 +20,7 @@ The study runs locally with invented records and measures. It makes no network r
 
 ## One rail
 
-Keep the Provost logo, Ctrl+K and Expand in the header. The logo returns to the Product list without closing tabs or changing the agent. **Provost ›** opens installation navigation.
+The header holds the Provost logo, **Ctrl+K**, the **Provost settings** cog and **Expand**, in that order. The logo returns to Products. The cog opens installation-wide navigation in the rail from any level. Both leave open tabs and the current agent in place.
 
 Products and Open sessions share the usable rail equally. Each scrolls and collapses independently. A boxed minus collapses a section and a boxed plus expands it. Reserve **›** for navigating deeper and **‹** for going back. On short terminals preserve enough rows for a usable menu.
 
@@ -97,6 +97,7 @@ Within each Product Variation, use `spec.md` at the Product root and `outcomes/O
 
 ## Acceptance checks
 
+- The Product list begins directly beneath its column headings. The cog and Ctrl+K both open Provost settings, even when Products is collapsed.
 - The rail is the visible route to each destination. Ctrl+K offers the same commands. Variations opens from the rail even on main and requires no modal dialogs.
 - Each tab has a breadcrumb, including an unlinked session whose Product differs from the rail. Changing the theme preserves open work.
 - Every pane has exactly one tab strip. Opening a Feature shows its specification, Tasks and verification on the same page. Opening a Task or scoped Activity keeps the Feature tab available.
