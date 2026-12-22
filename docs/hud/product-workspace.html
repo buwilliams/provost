@@ -584,8 +584,7 @@ function visitContract(v,id='product') {
  mobileMenu=false
  if(!linked&&current()?.session)return
  const session=linked&&matchingSession({v,id})
- const index=session?group().tabs.findIndex(t=>t.session===session):-1
- if(index>=0)focusTab(focused,index)
+ if(session)openTab(sessionTab(session))
  else showAgent(v,id)
 }
 function openTab(t,gi=focused) {

@@ -14,7 +14,7 @@ Provost opens with **Products** expanded and no tabs open. Each Product shows it
 
 To try this comparison, choose **Ratio PAS ›**, **Features ›**, then **Quote a policy**. Open **Variations** in the rail and choose **Compare** on **Conversational quoting**. Select either document and watch the rail follow it.
 
-1. Choose **Ratio PAS ›**. You can start a Product session here. Choose **Features ›** and **Quote a policy** to see the Feature’s attached terminal. Neither selection opens a document or starts work.
+1. Choose **Ratio PAS ›**. You can start a Product session here. Choose **Features ›** and **Quote a policy** to open the Feature’s attached terminal in an **FEA-1** tab. Neither selection opens a document or starts work.
 2. Choose **Specification** in the rail. Scroll down to **Tasks** and **Verification**. Choose **Validate limits** to open that Task in its own tab. Choose **Sources** in the rail to see the Task’s Sources. Select the Feature tab again to return to your place.
 3. Choose **Variations** in the rail. In its tab, select **Create Variation**, name the copy and choose **Create and switch**. The form identifies which saved Contract will be copied. You return to the same Feature in the new copy.
 4. Choose **Specification**, edit the Markdown and save it. Open **Variations** again and choose **Compare** on **main**. You can see both copies side by side. A change to one stays in that copy.
@@ -24,9 +24,9 @@ The study runs locally with invented records and measures. Its simulated termina
 
 ## Start an agent session in context
 
-Selecting a record sets the agent’s context in the focused pane. If the matching session already has a tab, Provost focuses it. Otherwise the workspace can display an attached terminal directly. Existing tabs and drafts stay available.
+Selecting a record opens its attached session in a terminal tab in the focused pane. If the session already has a tab there, Provost focuses it and keeps any unsent input. Existing document tabs and drafts stay available.
 
-![Selecting Quote a policy on main shows its existing session. The rail offers Specification, Sources, Activity and Runs.](product-workspace-attached.png)
+![Selecting Quote a policy on main opens its existing session in the FEA-1 tab. The rail offers Specification, Sources, Activity and Runs.](product-workspace-attached.png)
 
 When there is no attached session, the workspace names the target above **Start agent session**. For example, switch **Quote a policy** to **Conversational quoting**. This copy has no session yet. Browsing here leaves the agent on main untouched.
 
@@ -98,7 +98,7 @@ The first tab opens a compact tab strip in its pane. Closing the last tab hides 
 
 Each tab has one icon and one line of text. For a numbered record, the label is its ID alone, such as **OUT-1**, **REL-1**, **FEA-1** or **TSK-1**. The icon identifies the view. A dot marks unsaved changes. Product and settings tabs use short destination names such as **Specification**, **Velocity** or **Agent profiles**.
 
-![Five OUT-1 tabs use different icons for the terminal, Specification, Sources, Activity and Runs. The next three tabs show REL-1, FEA-1 and TSK-1.](product-workspace-tabs.png)
+![Five OUT-1 tabs use different icons for the terminal, Specification, Sources, Activity and Runs. FEA-1 has separate terminal and specification tabs.](product-workspace-tabs.png)
 
 Hover over a tab to see its full name, view, Product and Variation. Screen readers and close controls use the same description. The rail and page headings keep the descriptive names.
 
@@ -159,6 +159,7 @@ Within each Product Variation, use `spec.md` at the Product root and `outcomes/O
 - Start with no tabs and no Product selected. Show the Product list, each Product’s Velocity and Pace, and **Start agent session** together on desktop and phone. Opening Provost leaves the session count unchanged.
 - Close the last tab. A matching attached session appears in place or the workspace offers **Start agent session**. No replacement tab opens.
 - Select a Product, Outcome, Release and Feature in turn. Each shows its matching agent or the scoped start action. Browsing creates no sessions or document tabs. Select each of the four views explicitly and check that Ctrl+K targets the same record.
+- From a fresh workspace choose **Ratio PAS › Features › Quote a policy**. Verify one active **FEA-1** terminal tab and an unchanged session count. Type without submitting, visit **Issue a policy**, then return to **Quote a policy**. The same **FEA-1** tab regains focus with the input intact.
 - Start a session in each pane, once with the start button and once with Ctrl+K. Verify the terminal, session list and breadcrumb identify the right copy. Type in each terminal, detach and reconnect. Input and scrollback stay with their own session.
 - The rail lists all Products independently of the active workspace tab. The heading stays in place when toggled, and the cog and Ctrl+K both open Provost settings.
 - Needs You stays above Open Sessions. Counts remain visible when collapsed. Switching Products, Variations and sessions preserves pending questions and drafts.
