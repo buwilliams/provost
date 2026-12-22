@@ -99,6 +99,10 @@ function draw(address = feature, opening?: Promise<void>, runLine?: number, defe
     const route = current();
     const data = route.name === "feature" ? featurePlace() : route.product ? productPlace() : portfolio;
     const { frame } = data;
+    if (route.name === "release" && data.stop === "product") {
+      const { id, name, href } = data.page.releases.find(row => row.id === route.thing)!;
+      frame.path.push({ stop: "release", id, name, href });
+    }
     if (route.product === books.id) {
       frame.banner = other.banner;
       frame.path = frame.path.map(c => c.stop === "product" ? { ...c, ...books } : { ...c, href: c.href.replace("/p/lantern", books.href) });
@@ -157,17 +161,34 @@ async function openMenu() {
   await until("Agent menu", () => !!app.querySelector(".wsWest .agentMenu"));
 }
 
-function expectRail(back: string, title: string, detail: string, section = '.wsIndex > a[href*="tab=runs"]') {
-  const parts = [".wsNavBar", ".wsBack", ".wsIdentity", ".wsStart", section, ".wsIndex > .wsProductWide:last-child"];
+function expectNavTitle(title: string, expanded = true) {
+  expect(app.querySelector(".wsNav")?.getAttribute("aria-label")).toBe(title);
+  const toggle = button(".wsNavBar .wsToggleNav");
+  const action = (expanded ? "Collapse " : "Expand ") + title;
+  expect(toggle.title).toBe(action);
+  expect(toggle.getAttribute("aria-label")).toBe(action);
+  expect(toggle.getAttribute("aria-expanded")).toBe(String(expanded));
+}
+
+function expectHeader(title: string, back: string, expanded = true) {
+  expectNavTitle(title, expanded);
+  const selector = ".wsNav .wsNavBar .wsBack";
+  expect(shown(selector)).toBe(true);
+  expect(button(selector).textContent?.trim()).toBe(title);
+  expect(button(selector).getAttribute("aria-label")).toBe(title + ", back to " + back);
+  expect(button(selector).title).toBe(title + " — Back to " + back);
+  expect(app.querySelector('.wsNav [aria-label="Provost settings"], .wsIdentity, #wsNavigation .wsBack')).toBeNull();
+}
+
+function expectRail(back: string, title: string, detail?: string) {
+  expectHeader(title, back);
   const rail = app.querySelector(".wsNav")!;
+  const section = '.wsCollection, .wsIndex > a[href*="tab=runs"]';
+  const parts = [".wsNavBar", ...(detail ? [".wsDetail"] : []), ".wsStart", section, ".wsIndex > .wsProductWide:last-child"];
   const order = [...rail.querySelectorAll(parts.join(","))].map(node => parts.find(part => node.matches(part)));
   expect(order).toEqual(parts);
-  expect(rail.querySelector(".wsNavBar .wsBack")).toBeNull();
-  expect(rail.querySelector(".wsBack")?.textContent?.trim()).toBe(back);
-  expect(rail.querySelector(".wsBack")?.getAttribute("aria-label")).toBe("Back to " + back);
-  const identity = rail.querySelector(".wsIdentity")!;
-  expect(identity.textContent?.trim().startsWith(title)).toBe(true);
-  expect(identity.querySelector("small")?.textContent?.trim()).toBe(detail);
+  if (detail) expect(rail.querySelector("#wsNavigation .wsIndex small.wsDetail")?.textContent?.trim()).toBe(detail);
+  else expect(rail.querySelector(".wsDetail")).toBeNull();
   const links = rail.querySelectorAll('.wsProductWide[role="group"][aria-label="Product-wide"] a.wsRow');
   expect([...links].map(link => link.querySelector("span")?.textContent)).toEqual(["Velocity", "Pace", "Variations"]);
   expect(links[0]?.querySelector("small")?.textContent).toBe("+0.12 behind");
@@ -381,6 +402,7 @@ describe("native agent sessions", () => {
     await toggle("Nav",false);
     await openMenu();
     expect(shown(".agentMenu")).toBe(true);
+    expectHeader("Sessions", "Comments on a shared book");
     button(".wsBrand").click();
     await until("products",()=>shown(".wsProducts"));
     expect(shown(".agentMenu")).toBe(false);
@@ -392,10 +414,12 @@ describe("native agent sessions", () => {
     await loaded(draw());
     await runCommand("Requests");
     await until("requests",()=>!!app.querySelector("#talk:not(.folded) textarea"));
+    expectHeader("Requests", "Comments on a shared book");
     expect(shown("#wsOpenSessions")).toBe(false);
     expect(shown("#wsDecisions")).toBe(false);
     button(".wsBack").click();
     await until("closed",()=>!app.querySelector("#talk:not(.folded)"));
+    expectHeader("Comments on a shared book", "Features in Lantern");
     await runCommand("Requests");
     await until("reopened",()=>!!app.querySelector("#talk:not(.folded)"));
   });
@@ -404,8 +428,13 @@ describe("native agent sessions", () => {
     const calls=draw("/");
     await loaded(calls);
     expect(app.querySelector(".wsWest>header .wsSearch")).not.toBeNull();
+    expectNavTitle("Products");
+    expect(app.querySelector(".wsNav .wsNavBar .wsLabel")?.textContent).toBe("Products");
+    await toggle("Nav", false);
+    expectNavTitle("Products", false);
     button('.wsNavBar [aria-label="Provost settings"]').click();
     await until("settings",()=>shown('.wsIndex a[href="/agents"]'));
+    expectHeader("Settings", "All Products");
     expect(app.querySelectorAll(".wsIndex .detailRow").length).toBeGreaterThanOrEqual(12);
     expect(app.querySelector(".wsTab")).toBeNull();
     button('.wsIndex a[href="/agents"]').click();
@@ -430,22 +459,22 @@ describe("native agent sessions", () => {
     expect(app.querySelector(".wsBack, .wsProductWide")).toBeNull();
     button("a.wsProducts").click();
     await until("menu",()=>shown('.wsIndex a[href*="tab=features"]'));
-    expectRail("All Products", "Lantern", "Product");
+    expectRail("All Products", "Lantern");
     expect(app.querySelector('.wsProductWide a[href*="/variations"] small')).toBeNull();
     expect(app.querySelector('.wsIndex a[href*="tab=tasks"]')).toBeNull();
     expect(button(".wsStart").title).toContain("Lantern");
     button('.wsIndex a[href*="tab=features"]').click();
     await until("features",()=>shown(".wsCollection"));
-    expectRail("Lantern", "Features", "Lantern", ".wsCollection");
+    expectRail("Lantern", "Features");
     button('.wsCollection a[href*="/f/FEA-8"]').click();
     await until("Feature menu", () => current().thing === "FEA-8" && shown('.wsIndex[aria-label="Feature"]'));
     expectRail("Features in Lantern", "Comments on a shared book", "Feature · FEA-8");
     button(".wsBack").click();
     await until("features again", () => shown(".wsCollection"));
-    expectRail("Lantern", "Features", "Lantern", ".wsCollection");
+    expectRail("Lantern", "Features");
     button(".wsBack").click();
     await until("menu again",()=>shown('.wsIndex a[href*="tab=features"]'));
-    expectRail("All Products", "Lantern", "Product");
+    expectRail("All Products", "Lantern");
     button(".wsBack").click();
     await until("list",()=>shown("a.wsProducts"));
     expect(app.querySelector(".wsBack, .wsProductWide, .wsTab")).toBeNull();
@@ -454,14 +483,40 @@ describe("native agent sessions", () => {
 
   it("keeps Release browsing separate from Product settings and names the parent list", async () => {
     await loaded(draw("/p/lantern?tab=releases"));
-    expectRail("Lantern", "Releases", "Lantern", ".wsCollection");
+    expectRail("Lantern", "Releases");
     expect(app.querySelector('.wsCollection .overviewHead, .wsCollection a[href*="tab=budget"], .wsCollection a[href*="tab=deploy"]')).toBeNull();
     button('.wsCollection a[href*="/r/REL-1"]').click();
     await until("Release menu", () => shown('.wsIndex[aria-label="Release"]'));
-    expect(button(".wsBack").textContent).toBe("Releases in Lantern");
+    expectRail("Releases in Lantern", "First light", "Release · REL-1");
     button(".wsBack").click();
     await until("Release list", () => shown(".wsCollection"));
     expect(new URLSearchParams(location.search).get("tab")).toBe("releases");
+  });
+
+  it("keeps the heading usable when collapsed and offers Back and settings through Ctrl+K", async () => {
+    const calls = draw();
+    await loaded(calls);
+    await toggle("Nav", false);
+    expect(current().address).toBe(feature);
+    expectHeader("Comments on a shared book", "Features in Lantern", false);
+    button(".wsNavBar .wsBack").click();
+    await until("parent list", () => shown(".wsCollection"));
+    expectRail("Lantern", "Features");
+    expect(current().line).toBe(2);
+    await runCommand("Back");
+    await until("Product menu", () => shown('.wsIndex a[href*="tab=features"]'));
+    expectRail("All Products", "Lantern");
+    await runCommand("Provost settings");
+    await until("settings menu", () => shown('.wsIndex a[href="/agents"]'));
+    expectHeader("Settings", "All Products");
+    await runCommand("Back");
+    await until("Products menu", () => shown(".wsProducts"));
+    expectNavTitle("Products");
+    expect(shown('.wsNavBar [aria-label="Provost settings"]')).toBe(true);
+    expect(app.querySelector(".wsBack, .wsDetail, .wsIdentity")).toBeNull();
+    expect(shown("#wsOpenSessions")).toBe(false);
+    expect(shown("#wsDecisions")).toBe(false);
+    expect(calls.every(call => call.method === "GET")).toBe(true);
   });
 
   it("marks only Specification when a bookmark uses the default Variation", async () => {
@@ -495,7 +550,7 @@ describe("native agent sessions", () => {
     button(".wsBack").click();
     await until("Feature list", () => shown(".wsCollection"));
     expect(current().line).toBe(2);
-    expectRail("Lantern", "Features", "Lantern", ".wsCollection");
+    expectRail("Lantern", "Features");
     expect(calls.every(call => call.method === "GET")).toBe(true);
   });
 

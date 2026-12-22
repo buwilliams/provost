@@ -49,7 +49,11 @@ impl App {
             return;
         }
         if desk.zoom || (!is_wide && !self.sessions.focused && !desk.tabs.focused && !desk.hide_rail) {
+            // Leave the title the full width even on a phone. The logo and
+            // its controls keep their own row above the menu.
             desk.focus = None;
+            desk.body.y += 1;
+            desk.body.height -= 1;
             return;
         }
         let solo = self.sessions.full || !is_wide;
@@ -134,7 +138,7 @@ impl App {
         let roles = self.roles;
         let desk = &mut self.desk;
         let split = !desk.open_sessions.is_empty();
-        let y = if split { area.y - 1 } else { area.y };
+        let y = area.y.saturating_sub(1);
         let bar = Rect::new(area.x, area.y, area.width, 1);
         Clear.render(bar, buf);
         buf.set_style(bar, roles.plain_style().patch(roles.bar()));
@@ -145,57 +149,36 @@ impl App {
             right -= w;
             desk.button(buf, Rect::new(right, y, w, 1), name, roles.heading(), cmd);
         }
-        let logo = " ◆ PROVOST ";
-        let width = if split { right - area.x } else { wide(logo) };
         desk.button(
             buf,
-            Rect::new(area.x, y, width, 1),
-            logo,
+            Rect::new(area.x, y, right - area.x, 1),
+            " ◆ PROVOST ",
             roles.heading(),
             Command::Visit("/".into()),
         );
-        let rail = self.screen.as_ref().is_some_and(|screen| screen.rail.is_some());
-        let mut x = area.x;
+
+        right = area.right();
         if split {
-            right = area.right() - 4;
+            right -= 4;
             let icon = if desk.products_collapsed { "[+] " } else { "[−] " };
             desk.button(buf, Rect::new(right, area.y, 4, 1), icon, roles.heading(), Command::ToggleProducts);
-            right -= 1;
-            put(buf, right, area.y, "│", 1, roles.quiet().add_modifier(ratatui::style::Modifier::UNDERLINED));
+        }
+        // The menu stack owns the title even while a tab has focus.
+        let x = area.x;
+        if self.stack.depth() == 1 {
+            if split {
+                right -= 1;
+                put(buf, right, area.y, "│", 1, roles.quiet().add_modifier(ratatui::style::Modifier::UNDERLINED));
+            }
             right -= 3;
             desk.button(buf, Rect::new(right, area.y, 3, 1), " ⚙ ", roles.heading(), Command::Settings);
-            if desk.products_collapsed || rail || self.stack.depth() == 1 {
-                rule(buf, x + wide(" Products"), right, area.y, roles);
-                desk.button(
-                    buf,
-                    Rect::new(x, area.y, right - x, 1),
-                    " Products",
-                    roles.heading(),
-                    Command::ToggleProducts,
-                );
-                if desk.products_collapsed || !rail {
-                    return;
-                }
-            }
+            put(buf, x, area.y, " Products", right - x, roles.heading());
+            rule(buf, x + wide(" Products"), right, area.y, roles);
         } else {
-            x += width;
-            if rail {
-                put(buf, x, area.y, " Products", right - x, roles.heading());
-                desk.button(buf, Rect::new(right - 3, area.y, 3, 1), " ⚙ ", roles.heading(), Command::Settings);
-            }
-        }
-        if rail {
-            desk.hits.push((Rect::new(area.x, area.y + 1, area.width, 1), Command::Back));
-            return;
-        }
-        if self.stack.depth() > 1 {
-            desk.button(buf, Rect::new(x, area.y, 3, 1), " ‹ ", roles.heading(), Command::Back);
-            x += 3;
-        }
-        let title = &self.stack.top().name;
-        let used = put(buf, x, area.y, title, right - x, roles.heading());
-        if split {
-            rule(buf, x + used, right, area.y, roles);
+            put(buf, x, area.y, " ‹ ", 3, roles.heading());
+            let used = put(buf, x + 3, area.y, &self.stack.top().name, right - x - 3, Style::new());
+            rule(buf, x + 3 + used, right, area.y, roles);
+            desk.hits.push((Rect::new(x, area.y, right - x, 1), Command::Back));
         }
     }
 

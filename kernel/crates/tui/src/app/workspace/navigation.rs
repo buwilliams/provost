@@ -1,6 +1,7 @@
 //! The rail chooses a context. Only an explicit view or an attached terminal
 //! opens a tab. All writes stay on the page that owns the read and revision.
 use super::*;
+use crate::menu::RailContext;
 
 fn record(name: RouteName) -> bool {
     matches!(
@@ -204,18 +205,6 @@ impl App {
             return screen;
         }
         let banner = shown.frame.at("banner");
-        let owner = banner.at("product").s("name");
-        let back = match self.stack.below() {
-            Some(level) if matches!(level.sub.as_str(), "outcomes" | "features" | "releases") => {
-                // A search can jump from one Product's list into another.
-                let parent = Place::parse(&level.address);
-                let name = self.desk.products.iter().find(|p| Some(&p.id) == parent.product.as_ref())
-                    .map_or_else(|| parent.product.as_deref().unwrap_or(owner), |p| p.name.as_str());
-                format!("{} in {name}", level.name)
-            }
-            Some(level) if level.address != "/" || !level.sub.is_empty() => level.name.clone(),
-            _ => "All Products".into(),
-        };
         if !collection {
             let mut items = Vec::new();
             if product {
@@ -245,17 +234,17 @@ impl App {
             rail.acts = screen.acts.into_iter().filter(|a| a.short != "Tasks").collect();
             screen = rail;
         }
-        let kind = words::name_of(shown.place.name);
-        let mut detail = match &shown.place.thing {
-            _ if collection => owner.to_owned(),
-            Some(id) if id != &screen.name => format!("{kind} · {id}"),
-            _ => kind.into(),
-        };
         let variation = words::variation_in_view(&shown.frame).map(|line| line.text("letter").unwrap_or("Original"));
-        if let Some(name) = variation {
-            detail.push_str(&format!(" · {name}"));
-        }
-        screen.rail = Some(crate::menu::RailContext { back, detail });
+        screen.rail = Some(if let Some(id) = &shown.place.thing {
+            let kind = words::name_of(shown.place.name);
+            let mut detail = if id == &screen.name { kind.into() } else { format!("{kind} · {id}") };
+            if let Some(name) = variation {
+                detail.push_str(&format!(" · {name}"));
+            }
+            RailContext::Record(detail)
+        } else {
+            RailContext::Product
+        });
         screen.pinned.0 = Some(launch());
 
         // These figures always belong to the Product, including on a Release

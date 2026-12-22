@@ -450,11 +450,12 @@ pub enum Body {
     Form { fields: Vec<Field>, items: Vec<Item>, send: Option<String> },
 }
 
-/// Where a Product menu leads back to and what its title identifies.
+/// Product menus and their collections have just a title. Records also
+/// identify their kind and number below it.
 #[derive(Clone, Debug)]
-pub(crate) struct RailContext {
-    pub back: String,
-    pub detail: String,
+pub(crate) enum RailContext {
+    Product,
+    Record(String),
 }
 
 /// One screen: what `Page::screen` answers.

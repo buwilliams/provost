@@ -23,30 +23,33 @@ fn navigation_and_confirmation_across_sizes() {
 }
 
 #[test]
-fn product_navigation_names_the_parent_and_keeps_shared_views_below_the_record() {
+fn current_level_is_the_back_target_and_shared_views_stay_below_the_record() {
     let world = support::empty();
     let product = world.product("Atlas");
     world.his_ok("/api/make", serde_json::json!({"product":product,"kind":"release","name":"First public preview"}));
     world.his_ok("/api/make", serde_json::json!({"product":product,"kind":"feature","name":"Find a map"}));
     let mut w = world.walk();
     w.app.workspace(true);
-    let click = |w: &mut provost_tui::walk::Walk, label: &str| {
+    let click = |w: &mut provost_tui::walk::Walk, label: &str, column| {
         let row = w.row_of(label);
         w.app.event(Event::Mouse(MouseEvent {
             kind: MouseEventKind::Down(MouseButton::Left),
-            column: 22,
+            column,
             row,
             modifiers: KeyModifiers::NONE,
         }), false);
         w.settle();
     };
-    w.settle().key(KeyCode::Enter).sees("‹ All Products").sees("▸ Outcomes ›").sees("PRODUCT-WIDE");
-    click(&mut w, "Releases ›");
-    w.sees("‹ Atlas").sees("▸ REL-1").sees("PRODUCT-WIDE");
+    w.settle().sees("⚙ │[−]");
+    w.key(KeyCode::Enter).sees("‹ Atlas").sees_no("⚙").sees("▸ Outcomes ›").sees("PRODUCT-WIDE");
+    assert_eq!(w.row_of("Start agent session"), 2);
+    click(&mut w, "Releases ›", 8);
+    w.sees("‹ Releases").sees_no("⚙").sees("▸ REL-1").sees("PRODUCT-WIDE");
+    assert_eq!(w.row_of("Start agent session"), 2);
     w.key(KeyCode::Enter).sees("▸ Specification").sees_no("main");
     assert!(w.app.address().starts_with("/p/atlas/r/REL-1"));
     let rows = [
-        "Products ──", "‹ Releases in Atlas", "First public preview", "Release · REL-1",
+        "‹ First public preview", "Release · REL-1",
         "Start agent session", "Specification", "Sources", "Activity", "Runs",
         "PRODUCT-WIDE", "Velocity · 0% complete", "Pace · Not yet measured", "Variations",
     ];
@@ -54,13 +57,48 @@ fn product_navigation_names_the_parent_and_keeps_shared_views_below_the_record()
         assert_eq!(w.row_of(label) as usize, i + 1, "{}", w.text());
     }
     assert_eq!(w.ink_of("First public preview"), w.ink_of("Sources"));
-    click(&mut w, "‹ Releases in Atlas");
-    w.sees("‹ Atlas").sees("▸ REL-1");
-    click(&mut w, "‹ Atlas");
-    w.sees("‹ All Products").sees("▸ Releases ›");
-    click(&mut w, "‹ All Products");
-    w.sees("▸ Atlas ›");
+    assert_eq!(w.text().matches("First public preview").count(), 1);
+    w.key(KeyCode::Enter).sees("▤ REL-1").sees("‹ First public preview");
+    click(&mut w, "Sources", 6);
+    w.sees("↗ REL-1").sees("‹ First public preview");
+    click(&mut w, "‹ First public preview", 38);
+    w.sees("‹ First public preview").sees_no("Release · REL-1").sees_no("⚙");
+    click(&mut w, "‹ First public preview", 38);
+    w.sees("Release · REL-1");
+    click(&mut w, "‹ First public preview", 21);
+    w.sees("‹ Releases").sees("▸ REL-1");
+    click(&mut w, "‹ Releases", 7);
+    w.sees("‹ Atlas").sees("▸ Releases ›");
+    click(&mut w, "‹ Atlas", 5);
+    w.sees("▸ Atlas ›").sees("⚙ │[−]");
     assert_eq!(w.app.address(), "/");
+}
+
+#[test]
+fn phone_header_keeps_settings_at_the_root_and_empty_forms_editable() {
+    let world = support::empty();
+    let mut w = world.walk_at(40, 10);
+    w.app.workspace(true);
+    let click_header = |w: &mut provost_tui::walk::Walk, column| {
+        w.app.event(Event::Mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column,
+            row: 1,
+            modifiers: KeyModifiers::NONE,
+        }), false);
+        w.settle();
+    };
+    w.settle().sees("Products ──").sees("⚙");
+    click_header(&mut w, 38);
+    w.sees("‹ Provost settings").sees_no("⚙").sees("▸ Products");
+    click_header(&mut w, 16);
+    w.sees("Products ──").sees("⚙");
+    w.keys("b").sees("‹ Bring in a Product").sees_no("⚙").sees("▸ Git address or folder");
+    w.key(KeyCode::Enter);
+    assert_eq!(w.app.mode_name(), "field");
+    w.key(KeyCode::Esc).sees("‹ Bring in a Product");
+    click_header(&mut w, 16);
+    w.sees("Products ──").sees("⚙");
 }
 
 #[test]

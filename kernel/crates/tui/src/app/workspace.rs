@@ -786,7 +786,9 @@ impl App {
             self.desk.confirmation = visit;
             // Enter keeps browsing. Starting the agent in slot 1 takes a
             // deliberate move up, click or digit, including after paging.
-            let first = if self.screen.as_ref().is_some_and(|screen| screen.rail.is_some()) { 2 } else { 1 };
+            let starts_agent = self.screen.as_ref().and_then(|s| s.pinned.0.as_ref())
+                .and_then(|item| item.press.as_ref()).is_some_and(|p| matches!(&p.act, Act::Page(name) if name == "frame:view:start"));
+            let first = if starts_agent { 2 } else { 1 };
             level.selected = level.selected.filter(available).or(cancel).or_else(|| {
                 let mut rows = first..=draw::MAX_ROWS;
                 if level.selected == Some(usize::MAX) { rows.rev().find(available) } else { rows.find(available) }

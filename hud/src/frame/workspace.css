@@ -73,7 +73,7 @@
 .workspace>:where(.wsWest,#sessionDock){display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
 .wsIcon{display:block;flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 .workspace .wsWest>header{
-  flex:none;display:flex;align-items:stretch;height:50px;border-bottom:1px solid var(--line);color:var(--faint)
+  flex:none;display:flex;align-items:stretch;height:50px;border-bottom:1px solid var(--line);color:var(--faint);container:brand / inline-size
 }
 .workspace :where(.wsWest>header,.wsNavBar,.wsIndex,.wsSessions,.wsMobile,.wsTabs,.wsDrop) :is(button,a){
   display:flex;align-items:center;gap:8px;min-height:32px;padding-inline:var(--inset);font:inherit;color:inherit;
@@ -85,6 +85,9 @@
 .workspace :is(.wsWest,.wsTabs) button:disabled{opacity:.55;cursor:default}
 .wsWest{background:var(--side);border-right:1px solid var(--line);overflow:hidden}
 .workspace .wsWest .wsBrand{margin-right:auto;padding-right:4px;gap:10px;font:750 12px var(--sans);letter-spacing:2.8px;color:var(--type)}
+@container brand (max-width:265px){
+  .workspace .wsWest .wsBrand{padding-left:8px;gap:6px;letter-spacing:1.5px}
+}
 .workspace .wsWest>header button:not(.wsBrand){justify-content:center;padding:0 8px;min-width:36px;gap:5px}
 .wsIndex .wsIcon{color:var(--faint);margin-left:auto}
 .wsBrand>span{display:grid;place-items:center;background:var(--type);width:21px;height:21px;border-radius:6px}
@@ -155,23 +158,23 @@
 .workspace .wsNavBar .wsToggleNav{border-inline-start:1px solid var(--line)}
 .wsNavBar .wsLabel{flex:1;font:650 11px/1.4 var(--sans);text-transform:uppercase;letter-spacing:1.1px;padding-left:var(--inset)}
 .wsLabel b{padding-left:5px;font-weight:500}
-.wsBack{
-  display:flex;align-items:center;gap:5px;width:100%;min-height:34px;padding:5px var(--inset) 5px calc(var(--inset) - 4px);
-  text-align:left;overflow-wrap:anywhere;font-size:12.5px;color:var(--ink2)
+.workspace .wsNavBar .wsBack{
+  flex:1;min-width:0;align-self:stretch;justify-content:flex-start;gap:11px;padding-inline:var(--inset);
+  font:inherit;color:color-mix(in srgb,var(--type) 20%,CanvasText)
 }
-.wsBack:hover{background:var(--wash)}
-.wsBack:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.wsBack .wsIcon{color:var(--faint)}
+.wsBack span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wsWest .wsIndex hr{border:0;border-top:1px solid var(--line);margin:5px var(--inset)}
 .workspace .wsIndex :is(.wsStart,.wsRow,.wsProducts){display:flex;width:100%;padding:5px var(--inset);min-height:31px;gap:11px}
 .wsIndex .wsRow span,.wsProducts span{flex:1;min-width:0}
 .workspace .wsIndex .wsIcon{margin:0}
 .workspace .wsIndex :is(.wsStart,.wsStart svg,.wsRow[aria-current=page] svg){color:var(--accent)}
 .workspace .wsIndex .wsProducts{padding-block:8px;font-weight:500}
-.workspace .wsIndex .wsProducts small,.wsIdentity small,.wsNeeds small{display:block;color:var(--faint);font:400 12px/1.45 var(--sans);margin-top:1px}
+.workspace .wsIndex .wsProducts small,.wsDetail,.wsNeeds small{display:block;color:var(--faint);font:400 12px/1.45 var(--sans);margin-top:1px}
+.wsDetail{padding:5px var(--inset) 3px calc(var(--inset) + 27px)}
 .workspace .wsIndex .wsRow[aria-current=page]{
   background:var(--active);box-shadow:inset 3px 0 var(--accent);font-weight:600;color:color-mix(in srgb,var(--accent) 50%,var(--type))
 }
-.wsIdentity{color:color-mix(in srgb,var(--type) 20%,CanvasText);padding:4px var(--inset) 8px;overflow-wrap:anywhere}
 .wsGroupLabel{
   display:flex;align-items:center;gap:12px;margin:15px var(--inset) 5px;color:var(--faint);
   font:650 10px/1.4 var(--sans);text-transform:uppercase;letter-spacing:1.1px
@@ -179,7 +182,7 @@
 .wsGroupLabel:after{content:"";height:1px;flex:1;background:var(--line)}
 .wsProductWide small{color:var(--ink2);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;text-align:right;max-width:55%}
 @media(pointer:coarse){
-  .workspace .wsIndex :is(.wsStart,.wsRow,.wsProducts),.wsBack{min-height:44px}
+  .workspace .wsIndex :is(.wsStart,.wsRow,.wsProducts){min-height:44px}
 }
 .wsIndex .detailRail{padding-block:0}
 .wsIndex .detailRail nav .detailRow>svg:last-child{display:none}

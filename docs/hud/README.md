@@ -6,7 +6,7 @@ Open a Product to see whether you need to act, how much is complete and when the
 
 ## Using the HUD
 
-Choose a Product, open **Features** and select a Feature. The rail shows its name, then its type and ID. Choose **Start agent session** to discuss that Feature in the selected Variation, or return to an attached session. Browsing alone never starts or resumes an agent.
+Choose a Product, open **Features** and select a Feature. Its name becomes the rail heading, with the record type and ID underneath. Switching between **Specification** and **Runs** keeps the Feature name in place. Choose **Start agent session** to discuss that Feature in the selected Variation, or return to an attached session. Browsing alone never starts or resumes an agent.
 
 Select **Specification** to read the Feature, its Tasks, verification and attempts. Choose a Task to open its specification in another tab. Select the Feature tab to return to your reading position. At any level, including the Product, the same four choices open a tab for that record.
 
@@ -23,11 +23,11 @@ Select **Specification** to read the Feature, its Tasks, verification and attemp
 
 **Products** starts open. **Needs You** and **Open sessions** start collapsed with their counts visible. Use the plus or minus beside a heading to expand or collapse just that section. Each scrolls independently. Pending decisions and attached sessions span Products and Variations.
 
-To go up one level, follow the link just below **Products**. It names the destination. For example, **Releases in Lantern** returns to Lantern’s Release list. Select the Provost logo for the Product list.
+As you browse, the current Product, list or record name replaces **Products**. Click anywhere on the name to go up one level. For example, in Lantern, click a Release’s name to return to the Release list. Select the Provost logo for the Product list.
 
 The Product list summarizes **Velocity** and **Pace** for each Product. Open a Product or record to see its actions in the selected Variation. Below those actions, **Product-wide** groups **Velocity**, **Pace** and **Variations** for the whole Product.
 
-The cog in the **Products** heading opens **Provost settings**, even when the section is collapsed. Choose **Products** there for the overview or **Needs you** for earlier decisions. A Product’s own settings are under **Specification → Product settings**.
+The settings cog appears only beside **Products** on the Product list. It opens **Provost settings**, even when the section is collapsed. Choose **Products** there for the overview or **Needs you** for earlier decisions. A Product’s own settings are under **Specification → Product settings**.
 
 In Chrome, drag the rail’s right edge or focus it and press Left or Right. Shift makes larger steps. Double-click or press Enter to restore the original width. **Hide rail** gives the workspace more room. **Show rail** brings it back. Select the theme at the foot of the rail. On a phone, use **Navigation** and **Workspace**, or select **Pane 1** and **Pane 2** when split.
 
@@ -143,7 +143,7 @@ In the optional planning forms under **Start with a plan**, **Load spec** reads 
 
 ### In the terminal
 
-In the terminal, select a Product with **Up** or **Down** and **Enter**. Open a record, choose **Specification** or another view, or select **Start agent session**. Press **Ctrl+]** to return to the rail. Select the gear for Provost settings.
+In the terminal, select a Product with **Up** or **Down** and **Enter**. Open a record, choose **Specification** or another view, or select **Start agent session**. Press **Ctrl+]** to return to the rail. For Provost settings, select the gear on the Product list.
 
 ![Catppuccin Mocha with the Feature specification focused beside Velocity and Open sessions in the left rail](../readme/workspace-terminal.png)
 

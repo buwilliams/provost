@@ -325,10 +325,10 @@ fn render(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, l
     // ---- what never gives way ----
     let mut top = Vec::new();
     if let Some(context) = rail {
-        top.push(Line::default()); // The workspace draws the Products bar here.
-        top.push(Line::plain(format!(" ‹ {}", context.back), roles.quiet()).cut(width));
-        top.push(Line::plain(format!("   {}", screen.name), roles.plain_style()).cut(width));
-        top.push(Line::plain(format!("   {}", context.detail), roles.quiet()).cut(width));
+        top.push(Line::default()); // The workspace draws the current level and Back target here.
+        if let super::RailContext::Record(detail) = context {
+            top.push(Line::plain(format!("   {detail}"), roles.quiet()).cut(width));
+        }
     } else if !embedded || !view.names.is_empty() {
         let (before, last) = super::stack::line_one(view.names, width);
         top.push(Line { bits: vec![(before, roles.quiet()), (last, roles.heading())], links: Vec::new() });
@@ -336,8 +336,7 @@ fn render(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, l
     if let Some(status) = &view.status {
         top.push(Line::of(status, roles).cut(width));
     }
-    let keys = ((!embedded || !view.keys.is_empty()) && (rail.is_none() || height > 10))
-        .then(|| keys_line(view.keys, width, roles));
+    let keys = (!embedded || !view.keys.is_empty()).then(|| keys_line(view.keys, width, roles));
     let key_rows = usize::from(keys.is_some());
     let field_width = width.saturating_sub(FIELD_MARK).max(2);
     // The foot: the field, or the acts.
@@ -453,7 +452,7 @@ fn render(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, l
     // The rows of the page he is on, and the lines they take, for a page of `per` rows.
     // The Product-wide section can be on the last page. Give it the same
     // space on every page so moving past the records never skips an action.
-    let group = rail.is_some() && height > 10;
+    let group = rail.is_some();
     let page_of = |per: usize, extras: bool| {
         let count = if per == 0 { 1 } else { total.div_ceil(per).max(1) };
         let page = view.page.min(count - 1);
@@ -525,7 +524,7 @@ fn render(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, l
     let mut marker: Option<String> = (count > 1 && !typing).then(|| {
         let first = page * per + 1;
         let last = ((page + 1) * per).min(total);
-        let what = if body.head.is_some() && rail.is_none() { format!("{} ", screen.name) } else { String::new() };
+        let what = if body.head.is_some() && layout != Layout::Workspace { format!("{} ", screen.name) } else { String::new() };
         format!("{what}{first}-{last} of {total} · n next · p before")
     });
     if let Some((text, follow)) = &text {

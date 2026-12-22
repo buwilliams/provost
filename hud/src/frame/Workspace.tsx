@@ -260,6 +260,10 @@ export function Workspace(props: Props) {
     return { label: product.name, href: base };
   }
   const backTarget = parentLink();
+  const scopeTitle = settings ? "Settings" : collection ? capital(collection) : heading || product?.name || "Products";
+  const navTitle = dock.form ?? scopeTitle;
+  const backLabel = dock.form ? scopeTitle : backTarget.label;
+  const atRoot = home && !dock.form;
   function back() {
     reveal();
     if (dock.form) dock.close();
@@ -320,7 +324,7 @@ export function Workspace(props: Props) {
       set(!open);
     },
   });
-  const navToggle = toggle("Products", navOpen, showNav);
+  const navToggle = toggle(navTitle, navOpen, showNav);
   const sessionsToggle = toggle("Open sessions", sessionsOpen, showSessions);
   const needsToggle = toggle("Needs You", needsOpen, showNeeds);
   const linkText = dock.linked ? "Unlink session" : "Link session";
@@ -331,7 +335,7 @@ export function Workspace(props: Props) {
     { title: "Open sessions", detail: "All Products", keywords: "saved conversations detached history", run: dock.openMenu },
     { title: "Requests", detail: name, quick: true, run: dock.openRequests },
     { title: linkText, quick: true, run: dock.toggleLink },
-    navToggle,
+    { ...navToggle, keywords: "Products navigation" },
     needsToggle,
     sessionsToggle,
     ...themes.map(value => ({
@@ -342,7 +346,7 @@ export function Workspace(props: Props) {
     })),
   ];
   if (contextual) actions.push({ title: "Start agent session for this view", detail: view ?? page, run: () => launch(true) });
-  if (!home || dock.form) actions.push({ title: "Back", detail: dock.form ? undefined : backTarget.label, run: back });
+  if (!atRoot) actions.push({ title: "Back", detail: backLabel, run: back });
   if (!small)
     actions.push(
       { title: leftText, keywords: "navigation", run: () => showLeft(!left) },
@@ -470,14 +474,9 @@ export function Workspace(props: Props) {
     const at = record ? "&at=" + record : "";
     const icons = { outcomes: "target", releases: "layers", features: "features" } as const;
     const kind = level ? level.kind : record ? "Task" : "Product";
-    const title = collection ? capital(collection) : heading || product.name;
-    const detail = record && title !== record ? kind + " · " + record : kind;
     return (
-      <nav class="wsIndex" aria-label={collection ? title : kind}>
-        <div class="wsIdentity">
-          {title}
-          <small>{collection ? product.name : detail}</small>
-        </div>
+      <nav class="wsIndex" aria-label={collection ? navTitle : kind}>
+        {record && !collection && <small class="wsDetail">{heading === record ? kind : kind + " · " + record}</small>}
         {start}
         {collection ? (
           <div class="detailRail wsCollection">
@@ -562,20 +561,35 @@ export function Workspace(props: Props) {
             )}
           </header>
           <div class="wsSplit">
-            <section class="wsNav" aria-label="Products" data-open={navOpen}>
+            <section class="wsNav" aria-label={navTitle} data-open={navOpen}>
               <div class="wsNavBar">
-                <span class="wsLabel">{dock.form || (settings ? "Settings" : "Products")}</span>
-                <button
-                  type="button"
-                  title="Provost settings"
-                  aria-label="Provost settings"
-                  onClick={() => {
-                    reveal();
-                    navigate(provostMenu);
-                  }}
-                >
-                  <Icon name="settings" />
-                </button>
+                {atRoot ? (
+                  <>
+                    <span class="wsLabel">Products</span>
+                    <button
+                      type="button"
+                      title="Provost settings"
+                      aria-label="Provost settings"
+                      onClick={() => {
+                        reveal();
+                        navigate(provostMenu);
+                      }}
+                    >
+                      <Icon name="settings" />
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    class="wsBack"
+                    title={navTitle + " — Back to " + backLabel}
+                    aria-label={navTitle + ", back to " + backLabel}
+                    onClick={back}
+                  >
+                    <Icon name="back" />
+                    <span>{navTitle}</span>
+                  </button>
+                )}
                 <button
                   class="wsToggleNav"
                   title={navToggle.title}
@@ -588,17 +602,6 @@ export function Workspace(props: Props) {
                 </button>
               </div>
               <div id="wsNavigation" class="main" ref={navigation} hidden={!navOpen}>
-                {navOpen && (!home || dock.form) && (
-                  <button
-                    type="button"
-                    class="wsBack"
-                    aria-label={dock.form ? "Back" : "Back to " + backTarget.label}
-                    onClick={back}
-                  >
-                    <Icon name="back" />
-                    {dock.form ? "Back" : backTarget.label}
-                  </button>
-                )}
                 {nav()}
                 {props.requests(
                   {
