@@ -65,35 +65,37 @@
 }
 #app:has(>.workspace){display:block;min-width:0;height:100dvh}
 .workspace{
-  --left-width:clamp(195px,22%,272px);--right-width:clamp(230px,26%,390px);
-  display:grid;grid-template-columns:var(--left-width) minmax(0,1fr) var(--right-width);
+  --left-width:clamp(280px,26%,360px);
+  display:grid;grid-template-columns:var(--left-width) minmax(0,1fr);
   height:100%;overflow:hidden;font:400 14px/1.45 var(--sans);color:var(--type);background:var(--surface)
 }
 .wsMobile{display:none}
-.workspace>:where(.wsWest,.wsEast,#sessionDock){display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+.workspace>:where(.wsWest,#sessionDock){display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
 .wsIcon{display:block;flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
-.workspace :is(.wsWest,.wsEast)>header{
-  flex:none;display:flex;align-items:stretch;height:58px;border-bottom:1px solid var(--line);color:var(--faint)
+.workspace .wsWest>header{
+  flex:none;display:flex;align-items:stretch;height:50px;border-bottom:1px solid var(--line);color:var(--faint)
 }
-.workspace :where(.wsWest,.wsMobile,.wsTabs,.wsEast>header,.wsDrop) :is(button,a){
+.workspace :where(.wsWest>header,.wsNavBar,.wsIndex,.wsSessions,.wsMobile,.wsTabs,.wsDrop) :is(button,a){
   display:flex;align-items:center;gap:8px;min-height:32px;padding-inline:var(--inset);font:inherit;color:inherit;
   text-align:left;text-decoration:none;border:0;border-radius:0;cursor:pointer;overflow-wrap:anywhere
 }
-.workspace :where(.wsWest,.wsMobile,.wsTabs,.wsEast>header,.wsDrop) :is(button,a):hover{background:var(--wash)}
-.workspace :is(.wsWest,.wsMobile) [aria-current="true"]{background:var(--active);color:var(--type);font-weight:600}
-.workspace :where(.wsWest,.wsMobile,.wsTabs,.wsEast>header,.wsDrop) :focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.workspace :where(.wsWest>header,.wsNavBar,.wsIndex,.wsSessions,.wsMobile,.wsTabs,.wsDrop) :is(button,a):hover{background:var(--wash)}
+.workspace :is(.wsIndex,.wsSessions,.wsThemes,.wsMobile) [aria-current="true"]{background:var(--active);color:var(--type);font-weight:600}
+.workspace :where(.wsWest>header,.wsNavBar,.wsIndex,.wsSessions,.wsMobile,.wsTabs,.wsDrop) :focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 .workspace :is(.wsWest,.wsTabs) button:disabled{opacity:.55;cursor:default}
-.wsWest{background:var(--side)}
-.workspace .wsWest .wsBrand{flex:1;padding-right:4px;gap:10px;font:750 12px var(--sans);letter-spacing:2.8px;color:var(--type)}
-.wsBrand .wsIcon{opacity:.75}
+.wsWest{background:var(--side);overflow:auto}
+.workspace .wsWest .wsBrand{margin-right:auto;padding-right:4px;gap:10px;font:750 12px var(--sans);letter-spacing:2.8px;color:var(--type)}
+.workspace .wsWest>header button:not(.wsBrand){justify-content:center;padding:0 8px;min-width:36px;gap:5px}
+.wsIndex .wsIcon{color:var(--faint);margin-left:auto}
+.wsIndex .wsProvost{border-bottom:1px solid var(--line);font-weight:500}
 .wsBrand>span{display:grid;place-items:center;background:var(--type);width:21px;height:21px;border-radius:6px}
 .wsBrand>span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--side)}
 [data-workspace-theme=walnut] .wsBrand>span::before{background:var(--walnut-term-cursor)}
 .wsSearch kbd{font:11px ui-monospace,monospace;white-space:nowrap}
-.wsSelection,.wsEast .main{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.wsSelection{flex:1}
+.wsSessions,.wsWest .main{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.wsSessions{flex:none;max-height:30%;border-top:1px solid var(--line)}
 .workspace .wsWest .wsProducts{
-  width:100%;display:grid;grid-template-columns:minmax(0,1fr) 53px 39px;gap:4px;align-items:center;
+  width:100%;display:grid;grid-template-columns:minmax(0,1fr) 53px 39px 16px;gap:4px;align-items:center;
   padding:6px var(--inset);font-size:12px;text-align:right;font-variant-numeric:tabular-nums;min-height:var(--row)
 }
 .wsProducts span:first-child{text-align:left;overflow-wrap:anywhere}
@@ -101,29 +103,30 @@ a.wsProducts span:first-child{font-size:14px}
 .wsProducts[aria-current=true]{box-shadow:inset 3px 0 var(--accent)}
 .workspace .wsWest :is(.wsLabels,.sessionPicker){min-height:0;padding:13px var(--inset) 6px;margin-bottom:4px;color:var(--faint);font-size:11px}
 .workspace .wsWest .wsLabel{font:650 11px/1.4 var(--sans);letter-spacing:1.1px;text-transform:uppercase;color:var(--faint)}
-.workspace .wsWest .sessionPicker{border-top:1px solid var(--line);width:100%;margin-top:12px}
-.workspace .wsWest .wsSession{align-items:baseline;padding-block:9px;width:100%}
-.wsSession small{display:block;font-size:12px;color:var(--faint);font-weight:400;margin-top:3px}
+.workspace .wsWest .sessionPicker{width:100%;position:sticky;top:0;background:var(--side)}
+.workspace .wsWest .sessionPicker:hover{color:var(--type)}
+.workspace .wsWest .wsSession{min-height:var(--row);padding-block:6px}
+.wsSession small{flex:none;margin-left:auto;white-space:nowrap;font-size:11px;color:var(--faint);font-weight:400}
 .workspace .wsWest .wsRow{width:100%;min-height:var(--row)}
 .wsUnread{margin-left:auto;color:var(--accent)}
-.wsAlerts,.wsSelection>p{display:grid;font-size:12px;padding:6px var(--inset);color:var(--accent)}
+.wsAlerts,.wsIndex>p{display:grid;flex:none;font-size:12px;padding:6px var(--inset);color:var(--accent)}
 .wsAlerts:empty{display:none}
-.wsThemes{position:relative;flex:none;border-top:1px solid var(--line);font-size:12px;color:var(--faint)}
-.wsThemeList{position:absolute;bottom:100%;inset-inline:0;max-height:67dvh;overflow:auto;background:var(--surface);border-block:1px solid var(--line);box-shadow:var(--shadow-menu)}
+.wsThemes{min-width:0}
+.wsThemes>button span:last-of-type{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wsThemeList{position:absolute;z-index:2;bottom:100%;inset-inline:0;max-height:67dvh;overflow:auto;background:var(--surface);border-block:1px solid var(--line);box-shadow:var(--shadow-menu)}
 .wsThemes svg{margin-left:auto}
-.swatch{width:16px;height:16px;border-radius:50%;border:1px solid var(--line);background:linear-gradient(135deg,var(--term) 55%,var(--term-cursor) 55%)}
+.swatch{flex:none;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);background:linear-gradient(135deg,var(--term) 55%,var(--term-cursor) 55%)}
 
-.workspace .wsEast .main{flex:1;height:auto;padding:0;margin:0;container:page / inline-size}
-.wsEast>header h2{align-self:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--type);font:500 21px/1.25 var(--serif);padding:0 var(--inset)}
-.workspace .wsEast>header button{font-size:12px;gap:4px}
-.wsBack{min-width:0}
+.workspace .wsWest .main{flex:1;min-height:86px;height:auto;padding:0;margin:0;container:page / inline-size}
+.workspace .wsTitle{color:var(--type);font:500 21px/1.25 var(--serif);padding:6px var(--inset) 0;overflow-wrap:anywhere}
+.wsNavBar{flex:none;display:flex}
+.workspace .wsNavBar .wsBack{min-width:0;gap:4px;min-height:36px;font-size:12px;color:var(--faint)}
 .wsBack span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.workspace .wsEast>header :is(.wsHome,.wsFull){padding:0;justify-content:center;min-width:32px}
-.wsHome{margin-left:auto}
 .wsDrop{border-top:1px solid var(--line);flex:none;font-size:12px;color:var(--faint)}
-.wsDrop footer{padding:0;border:0;z-index:auto}
+.wsDrop footer{padding:0;border:0;z-index:auto;font-size:12px;background:var(--side)}
+.wsDrop footer>button{flex:none}
 .wsDrop footer,.wsFiles>div{display:flex;align-items:center;justify-content:space-between}
-.workspace .wsDrop footer button{min-height:var(--row);gap:5px}
+.workspace .wsDrop footer button{min-height:var(--row);gap:5px;padding-inline:min(var(--inset),10px)}
 .workspace .wsDrop .sessionLink[aria-pressed=false],.workspace .wsDrop .wsUpload{color:var(--accent)}
 .wsDropTarget{position:absolute;pointer-events:none;inset:0;display:grid;place-content:center;text-align:center;color:var(--accent);background:var(--surface);border:2px dashed;z-index:20;padding:14px;overflow-wrap:anywhere}
 .wsFiles,.wsDrop p{padding:8px var(--inset);overflow-wrap:anywhere}
@@ -131,29 +134,31 @@ a.wsProducts span:first-child{font-size:14px}
 .workspace .wsDrop .go{color:var(--accent)}
 @media(min-width:681px){
   .workspace[data-left=false]{--left-width:0px}
-  .workspace[data-right=false]{--right-width:0px}
-  .workspace[data-left=false] .wsWest,.workspace[data-right=false]:not([data-full=true]) .wsEast{display:none}
-  .wsEast{grid-column:3}
+  .workspace[data-left=false] .wsWest{display:none}
   #sessionDock{grid-column:2}
   .workspace[data-full=true]{grid-template-columns:minmax(0,1fr)}
-  .workspace[data-full=true] .wsEast{grid-column:1}
-  .workspace[data-full=true] :is(.wsWest,#sessionDock){display:none}
+  .workspace[data-full=true] #sessionDock{display:none}
+}
+@media(pointer:fine) and (max-height:940px){
+  .wsWest{--row:36px}
+  .wsWest .detailRail nav .detailRow{padding-block:6px}
+  .wsWest .detailRail nav .detailGroup{margin-block:6px}
+  .wsWest .detailRail nav .detailGroup+.detailGroup{padding-top:6px}
 }
 @media(max-width:1060px){
-  .wsSearch kbd{display:none}
   .workspace{font-size:13px;--row:38px}
   .workspace .wsWest a.wsProducts span:first-child{font-size:13px}
-  .workspace .wsDrop footer button{padding-inline:7px}
 }
 @media(max-width:680px){
   .workspace{display:flex;flex-direction:column}
-  .workspace .wsMobile{display:grid;flex:none;grid-template-columns:repeat(3,1fr) 44px;background:var(--side);border-bottom:1px solid var(--line)}
-  .workspace .wsMobile button{justify-content:center;padding:6px 3px;font-size:12px}
-  .workspace:not([data-pane=products]) .wsWest,.workspace:not([data-pane=session]) #sessionDock,.workspace:not([data-pane=details]) .wsEast,
-  .workspace .wsEast>header .wsFull,.workspace .wsWest .wsSearch,.workspace .wsTabs .wsPanel{display:none}
-  .workspace>:where(.wsWest,.wsEast,#sessionDock){flex:1}
+  .workspace .wsMobile{display:flex;flex:none;background:var(--side);border-bottom:1px solid var(--line)}
+  .workspace .wsMobile button{flex:1;justify-content:center;padding:6px 3px;font-size:12px}
+  .workspace .wsMobile .wsSearch{flex:0 0 44px}
+  .workspace:not([data-pane=workspace]) .wsWest,.workspace:not([data-pane=session]) #sessionDock,
+  .workspace .wsWest>header .wsFull,.workspace .wsTabs .wsPanel{display:none}
+  .workspace>:where(.wsWest,#sessionDock){flex:1}
 }
 @media(pointer:coarse){
-  .workspace :where(.wsWest,.wsMobile,.wsTabs,.wsEast>header,.wsDrop) :is(button,a){min-height:44px}
-  .workspace .wsEast>header :is(.wsHome,.wsFull),.workspace .wsTabs button{min-width:44px}
+  .workspace :where(.wsWest>header,.wsNavBar,.wsIndex,.wsSessions,.wsMobile,.wsTabs,.wsDrop) :is(button,a){min-height:44px}
+  .workspace .wsWest>header button:not(.wsBrand),.workspace .wsTabs button{min-width:44px}
 }

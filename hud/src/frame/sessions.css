@@ -41,14 +41,14 @@
 .sessionChoice small{display:block;margin-top:3px;font-size:12px;color:var(--faint)}
 .sessionChoice .conversationRuns{font-size:12px;color:var(--accent)}
 .sessionChoice .detach{margin-left:auto}
-.wsEast .main #talk:not(.folded){
+.wsWest .main #talk:not(.folded){
   position:relative;inset:auto;display:flex;flex-direction:column;min-height:100%;height:auto;width:100%;border:0;
   box-shadow:none;background:var(--surface);color:var(--type);overflow-wrap:anywhere
 }
-.wsEast #talk .t-h,.wsEast #talk .t-c,.wsEast #talk .t-f{padding:10px var(--inset);min-width:0}
-.wsEast #talk .t-c{min-height:100px;overflow:visible}
-.wsEast #talk .lvm{max-height:40dvh;overflow:auto}
-.wsEast #talk .sayrow{margin:5px 0}
+.wsWest #talk .t-h,.wsWest #talk .t-c,.wsWest #talk .t-f{padding:10px var(--inset);min-width:0}
+.wsWest #talk .t-c{min-height:100px;overflow:visible}
+.wsWest #talk .lvm{max-height:40dvh;overflow:auto}
+.wsWest #talk .sayrow{margin:5px 0}
 @media(max-width:840px){.workspace .wsTabs [role=tab]{font-size:12px;padding-inline:7px 1px}}
 @media(pointer:coarse){.agentMenu :is(button,a){min-height:44px}.sessionScope{display:flex;align-items:center;gap:8px;min-height:var(--row);padding:0 var(--inset)}
 .sessionList input[type=search]{font-size:16px}}

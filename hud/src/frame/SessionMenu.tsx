@@ -40,7 +40,7 @@ export function sessionDescription(s: Session) {
 }
 
 /** Product history by default. Moving focus never attaches a terminal. */
-export function SessionMenu({ rows, product, active, detached, busy, choose, detach, children, revealPage }: {
+export function SessionMenu({ rows, product, active, detached, busy, choose, detach, children, onNavigate }: {
   rows: Session[];
   product?: string;
   active?: Session;
@@ -48,7 +48,7 @@ export function SessionMenu({ rows, product, active, detached, busy, choose, det
   choose(s: Session): void;
   detach(s: Session): void;
   children: ComponentChildren;
-  revealPage(): void;
+  onNavigate(event: MouseEvent): void;
   detached: string[];
 }) {
   const [all, setAll] = useState(false);
@@ -103,7 +103,7 @@ export function SessionMenu({ rows, product, active, detached, busy, choose, det
                 <small>{[where, role, distinction, status].filter(Boolean).join(" · ")}</small>
               </span>
             </button>
-            {s.kind === "agent" && first && <a class="conversationRuns" href={runsHref(s)} onClick={revealPage}
+            {s.kind === "agent" && first && <a class="conversationRuns" href={runsHref(s)} onClick={onNavigate}
               aria-label={"View Runs for " + name}>View Runs</a>}
             {s.live && !hidden && <button type="button" class="detach" title="Detach without stopping work"
               aria-label={"Detach " + name} disabled={busy} onClick={() => detach(s)}>×</button>}

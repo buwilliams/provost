@@ -6,21 +6,23 @@ Open a Product to see whether you need to act, how much is complete and when the
 
 ## Using the HUD
 
-Choose a Product on the left. Its open sessions appear below the Product list and across the top of the terminal. Choose **+ New Product** at the end of the list for creation options. The **Provost** logo opens the installation menu. Choose **Products** there to compare progress across Products.
+Choose a Product in the left rail. Its menu replaces the list. The **Open sessions** list stays below the menu, with matching tabs above the terminal. Choose **Provost** above the Product list for work across Products, or **+ New Product** below the list to create one.
 
-In the right rail, select a row to open its details. For example, open **Outcomes**, choose one and select **Intent and evidence**. **Back** returns to that Outcome. Open **Record actions** to change it. List filters and sorting live under **Filter and sort**. Open **Manage Product** for work controls, Measures, Variations, Delivery, documents and settings. The house returns to the Product home. Expand the rail for a full-screen view, then press **Esc** to restore the workspace.
+In Chrome, open **Outcomes**, choose one and select **Intent and evidence**. **Back** returns to that Outcome. Open **Record actions** to change it. List filters and sorting live under **Filter and sort**. Open **Manage Product** for work controls, Measures, Variations, Delivery, documents and settings.
+
+Select the logo to return to the Product list without switching sessions. Beside the logo, **Ctrl+K** opens search and **Expand** fills the window with the rail. Press **Esc** to restore the workspace. To return to the current Product or Provost menu, press **Ctrl+K** and choose **Home**.
 
 ![A Product with open sessions beside its live terminal and record menu](../readme/workspace.png)
 
-On a phone, switch between **Workspace**, **Session** and **Details**. The search button works from all three. Choose a theme below the Product list. Provost remembers the choice on this browser. The agent supplies its own prompt and handles your input.
+The button to the left of the session tabs hides or shows the rail. On a phone, switch between **Workspace** and **Session**. Choose a theme at the foot of the rail. Provost remembers the choice on this browser. The agent supplies its own prompt and handles your input.
 
 **Ctrl+K** opens a fuzzy search in Chrome and the terminal. Use **⌘K** on a Mac in Chrome. The list starts with sessions across Products. Type part of a name, a record ID or an action, use the arrows to move and press Enter. The usual forms and confirmations still apply. In Chrome, include another Product’s name to find its records.
 
-In Chrome, drop files on the right rail or choose **Add files**. Review the destination, remove any files you want to leave out and choose **Save and organize**. Inside a Product this uses the record and Variation on screen, including when an agent is pinned elsewhere. On **Products**, the Agent looks for a matching Product or creates a new one, paused with the system default agent.
+In Chrome, drop files on the left rail or choose **Add files**. Review the destination, remove any files you want to leave out and choose **Save and organize**. Inside a Product this uses the selected record and Variation, including when an agent is pinned elsewhere. To start without a Product, choose **Provost** first. The Agent looks for a matching Product or creates a new one, paused with the system default agent.
 
 Select **Open sessions → Add Sources** to start with a prompt, notes or a recording. In the terminal press **s**. Review pasted files and recordings in **Add Sources** before choosing **Organize with Agent**. This can use credits. For notes and links, choose **Save only** or **Organize with Agent**. To organize saved material together, choose **Select Sources** under **Awaiting a Product**.
 
-Open **Uploads** from the **Provost** menu or the status in the right rail. Keep the tab open until the files are saved. Then you can close it and leave Provost running. Return to **Uploads** to see the files grouped by Product and review changes. If you see **Needs a Product**, give the Agent more context and retry the unmatched files. In the terminal, press **u** from **Sources** or **Add Sources**.
+Open **Uploads** from the **Provost** menu or the status in the left rail. Keep the tab open until the files are saved. Then you can close it and leave Provost running. Return to **Uploads** to see the files grouped by Product and review changes. If you see **Needs a Product**, give the Agent more context and retry the unmatched files. In the terminal, press **u** from **Sources** or **Add Sources**.
 
 Each Product’s **Sources** menu lists its own originals, working documents, specs and proposals. Filter by category, type or status. The **Type** menu shows how many items match each type, including types with no matches. Select a row to read an original, edit a document or review a proposal. Follow a Source to its linked work, or open Sources on an Outcome, Release, Feature or Task to trace it back to the original. [Walk through the steps](../../RUNBOOK.md#working-with-sources).
 
@@ -36,7 +38,7 @@ Select **Open sessions** to search live and saved conversations. Use **All Produ
 
 The pane starts **Linked**. Pick a session to open its record and Variation. Move from one Feature to another and the pane follows you. Return to the first Feature to see your selection there. Browsing never starts or resumes a session.
 
-Select **Linked** to unlink the pane. You can now browse without switching agents and switch agents without leaving the page. This also applies to sessions selected with **Ctrl+K**. Click the conversation title to jump to its record. Select **Unlinked** to follow the current page again.
+Select **Linked** to unlink the pane. You can now browse without switching agents and switch agents without leaving the page. This also applies to sessions selected with **Ctrl+K**. Use the jump arrow above the terminal to open the session’s record. Select **Unlinked** to follow the current page again.
 
 Choose **+** or **New session here** for another conversation about the page in view. **Requests** and **Add Sources** also use that page. Select **×** on a tab or beside an open session to detach without stopping work. Use **Ctrl+K** to reconnect.
 
@@ -50,7 +52,7 @@ Select **Open sessions → Current Run** to check progress. For history, choose 
 
 In the [terminal workspace](../../RUNBOOK.md#in-a-terminal-and-from-a-phone), **Ctrl+]** switches between the agent and menus. Press **F3** for live sessions across Products, **F4** for themes, **F5** for the full record or **F6** for the full terminal. **F9** changes the link and **F10** jumps to the selected session’s record. Use **/** for sessions here, **+** for a new conversation, **[** or **]** to switch open sessions, **-** to detach or **Tab** to queue a request.
 
-Select the **Provost** logo to open the installation menu. Choose **Agent Runs** for conversations outside Products. **Agent profiles** has its own history. With a Product selected, open **Runs**. See [how Provost saves conversations](../../RUNBOOK.md#using-the-provost-agent).
+Choose **Provost → Agent Runs** for conversations outside Products. **Agent profiles** has its own history. With a Product selected, open **Runs**. See [how Provost saves conversations](../../RUNBOOK.md#using-the-provost-agent).
 
 Open a conversation Run to see your original message and any saved reply. Some [coding tools](../agent-sessions.md#what-you-can-enter) can signal completion without returning the final answer to Provost.
 
@@ -106,7 +108,7 @@ The same menu leads to **Machines**, **Tokens**, **Provost on Github** and **Sig
 
 In the optional planning forms under **Start with a plan**, **Load spec** reads a text or Markdown file into the draft. **Plan with Agent** starts a planning run and opens the proposed plan for review. Planning can consume subscription usage or API credits. Implementation and chat stay on hold until you resume the Product.
 
-In the terminal, use **Left** to select a Product or session. Open **Products** in the Provost menu to compare progress. When the terminal is too narrow to show the left rail, the Products are listed directly on the home screen.
+In the terminal, use **Up** or **Down** and **Enter** to open a Product. Choose **Provost → Products** to compare progress. Press **Left** to select an open session.
 
 ![The standalone terminal workspace in Pine with a live agent and the Product menu](../readme/workspace-terminal.png)
 

@@ -15,15 +15,15 @@ Two problems prompted this change.
 
 A recent Product shows the cost. It started from a batch of uploaded Sources. The agent's breakdown of the request was likely wrong. That breakdown became the Product's structure, and the implementation followed it. The breakdown happened out of sight, and the first thing to look at was the finished structure.
 
-The diagram in [The two interfaces](../background.md#the-two-interfaces) shows a second line to a coding agent, opened from the HUD "so that we can do manual work as needed". The center terminal keeps that option within reach.
+The diagram in [The two interfaces](../background.md#the-two-interfaces) shows a second line to a coding agent, opened from the HUD "so that we can do manual work as needed". The terminal keeps that option within reach.
 
 ## The picture
 
 ![The live stand-in agent beside the selected Product and its record menu](readme/workspace.png)
 
-- **The terminal is in the center.** Select Products and open sessions on the left. Read the record, take actions and navigate related work on the right. On a small screen, switch between panes.
+- **The left rail holds the menu and open sessions.** Choose a Product, read a record or take action in the menu above the session list. On a small screen, switch between the rail and the terminal.
 - **Each session uses the coding agent's own interface.** You can join the agent and take part. Agents start their own subagents and work however they work.
-- **The pane starts linked to the record.** Use **Ctrl+K** in either workspace for live agents across Products. In Chrome, **Open sessions** includes saved conversations. Selecting a session opens its record and Variation. A worker handling several Features can appear on each of them. Unlink the pane to browse and switch agents independently. Its conversation title links back to the work.
+- **The pane starts linked to the record.** Use **Ctrl+K** in either workspace for live agents across Products. In Chrome, **Open sessions** includes saved conversations. Selecting a session opens its record and Variation. A worker handling several Features can appear on each of them. Unlink the pane to browse and switch agents independently. Use the jump arrow in Chrome or **F10** in the terminal to return to the session’s record.
 - **Closing a tab detaches the session.** Select **×** in the tab or the left rail. The agent keeps running. Use **Ctrl+K** to return to it.
 - **Navigation alone never starts or resumes an agent.** Returning to a Feature shows the live session you selected there. If none is live, you can start a conversation or resume a saved one.
 - **Every session starts from the [Agent package](../background.md#the-two-interfaces).** Its Opening explains Provost and the agent's role before describing the work.

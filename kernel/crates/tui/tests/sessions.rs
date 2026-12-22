@@ -436,10 +436,10 @@ fn live_switcher_watches_a_record_without_starting_work_and_resizes_the_split() 
     walk.key(KeyCode::F(3)).keys("ready").sees("Ready · Shelf sharing · lantern FEA-7").sees_no("Implementation · lantern FEA-9");
     walk.key(KeyCode::Enter).waits_for("native-agent", 5);
     assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7?v=1");
-    walk.waits_for("50x39", 5);
-    walk.key(KeyCode::F(7)).waits_for("47x39", 5);
-    walk.key(KeyCode::F(8)).waits_for("50x39", 5);
-    for (column, mode) in [(30, "session"), (85, "menu")] {
+    walk.waits_for("74x39", 5);
+    walk.key(KeyCode::F(7)).waits_for("71x39", 5);
+    walk.key(KeyCode::F(8)).waits_for("74x39", 5);
+    for (column, mode) in [(85, "session"), (30, "menu")] {
         walk.app.event(Event::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column, row: 28, modifiers: KeyModifiers::NONE }), false);
         walk.settle();
         assert_eq!(walk.app.mode_name(),mode);
@@ -487,11 +487,11 @@ fn workspace_local_tabs_global_fuzzy_switcher_and_unlinked_navigation() {
     assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9?v=1");
     walk.key(KeyCode::F(9)).keys("[").waits_for("native-agent", 5);
     assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7?v=1");
-    walk.key(KeyCode::F(5)).sees_no("native-agent").sees_no("◆ PROVOST").sees("⌂ Home");
+    walk.key(KeyCode::F(5)).sees_no("native-agent").sees("◆ PROVOST").sees_no("⌂ Home");
     walk.key(KeyCode::Esc).sees("native-agent").sees("◆ PROVOST");
     walk.key(KeyCode::F(6)).sees("native-agent").sees_no("◆ PROVOST").sees_no("⌂ Home");
     focus(&mut walk);
-    walk.sees("◆ PROVOST").sees("⌂ Home");
+    walk.sees("◆ PROVOST").sees("Ctrl+K").sees_no("⌂ Home");
     assert!(fake.opens.lock().unwrap().is_empty());
     assert!(fake.typed.lock().unwrap().is_empty());
 }
@@ -534,7 +534,7 @@ fn workspace_resizes_with_many_products_and_sessions_and_a_pinned_terminal() {
     walk.resize(40, 10).sees("Ctrl+]").sees("Jump").sees("Shelf");
     assert_eq!(walk.app.mode_name(), "session");
     focus(&mut walk);
-    walk.sees("⌂ Home");
+    walk.sees("◆ PROVOST").sees("Ctrl+K").sees_no("⌂ Home");
     assert!(fake.opens.lock().unwrap().is_empty());
 }
 
@@ -627,7 +627,7 @@ fn scrolling_the_left_rail_moves_keyboard_focus_out_of_the_terminal() {
     }), false);
     walk.settle().sees("Enter Open");
     assert_eq!(walk.app.mode_name(), "menu");
-    walk.key(KeyCode::Down).key(KeyCode::Down).key(KeyCode::Enter).waits_for("native-work", 5);
+    walk.key(KeyCode::Left).key(KeyCode::Down).key(KeyCode::Enter).waits_for("native-work", 5);
     assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9?v=1");
     assert!(fake.typed.lock().unwrap().is_empty());
 }
@@ -675,7 +675,26 @@ fn close_tab_and_sidebar_row_without_stopping_work_or_navigating() {
     }
     walk.key(KeyCode::F(3)).keys("sharing").key(KeyCode::Enter).waits_for("native-agent", 5);
     walk.sees("Shelf sharing").sees_no("Implementation");
-    walk.key(KeyCode::Left).key(KeyCode::Down).key(KeyCode::Enter).sees("Start with an idea");
+    walk.key(KeyCode::F(2)).keys("go to products").key(KeyCode::Enter).sees("+ New Product");
+    walk.key(KeyCode::Down).key(KeyCode::Down).key(KeyCode::Enter).sees("Start with an idea");
+    assert!(fake.opens.lock().unwrap().is_empty());
+    assert!(fake.typed.lock().unwrap().is_empty());
+}
+
+#[test]
+fn browsing_products_keeps_the_active_terminal_and_its_session_list() {
+    let (world, fake) = world();
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.resize(130, 34).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    walk.key(KeyCode::Esc).sees("Provost ›").sees("Lantern ›").sees("native-agent");
+    assert_eq!(walk.app.address(), "/");
+    assert_eq!(walk.text().matches("Implementation").count(), 2, "{}", walk.text());
+    walk.key(KeyCode::F(2)).keys("go to products").key(KeyCode::Enter).sees("native-agent");
+    focus(&mut walk);
+    assert_eq!(walk.app.mode_name(), "session");
+    focus(&mut walk);
+    walk.key(KeyCode::Enter).sees("Provost menu").sees_no("native-agent").sees_no("Implementation");
     assert!(fake.opens.lock().unwrap().is_empty());
     assert!(fake.typed.lock().unwrap().is_empty());
 }

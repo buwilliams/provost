@@ -130,7 +130,7 @@ async function about(name: string) {
 describe("workspace files", () => {
   it("lets search focus staged-file actions without removing or sending files", async () => {
     const posted = show("/", { workspace: true });
-    expect(drag(".wsEast", ["comments.txt"])).toBe("copy");
+    expect(drag(".wsWest", ["comments.txt"])).toBe("copy");
     await until("staged", () => !!app.querySelector(".wsFiles"));
     for (const title of ["Remove comments.txt", "Save and organize"]) {
       openCommands();
@@ -147,13 +147,13 @@ describe("workspace files", () => {
     }
   });
 
-  it("stages right-rail drops for a record and line until explicitly saved", async () => {
+  it("stages rail drops for a record and line until explicitly saved", async () => {
     const feature = "/p/lantern/f/FEA-8?v=2";
     const posted = show(feature, { workspace: true });
     expect(app.textContent).not.toContain("Drop files anywhere");
-    for (const target of [".wsWest", "#sessionDock", document.body]) expect(drag(target)).toBe("none");
+    for (const target of ["#sessionDock", document.body]) expect(drag(target)).toBe("none");
     expect(app.querySelector(".wsFiles")).toBeNull();
-    expect(drag(".wsEast #content", ["skip.md", "use.md"])).toBe("copy");
+    expect(drag(".wsWest #content", ["skip.md", "use.md"])).toBe("copy");
     await until("staged", () => !!app.querySelector(".wsFiles"));
     app.querySelector<HTMLButtonElement>('.wsFiles [aria-label="Remove skip.md"]')!.click();
     await until("removed", () => !app.querySelector(".wsFiles")!.textContent?.includes("skip.md"));
@@ -166,6 +166,13 @@ describe("workspace files", () => {
     await until("queued", () => !!app.querySelector(".wsUpload")?.textContent?.includes("Queued"));
     expect(posted()).toEqual([expect.objectContaining({ product:"lantern", thing:"FEA-8", line:2, name:"use.md" })]);
     expect(current().address).toBe(feature);
+    app.querySelector<HTMLAnchorElement>(".wsUpload")!.click();
+    await until("uploads", () => !!app.querySelector(".uploadList"));
+    app.querySelector<HTMLButtonElement>(".wsBrand")!.click();
+    await until("Product list", () => !!app.querySelector("a.wsProducts"));
+    app.querySelector<HTMLAnchorElement>(".wsUpload")!.click();
+    await until("uploads visible again", () => app.querySelector(".uploadList")?.closest("[hidden]") === null);
+    expect(posted()).toHaveLength(1);
   });
 
   it("keeps a drop in the Sources editor local until the user confirms", async () => {
@@ -193,9 +200,23 @@ describe("workspace files", () => {
     expect(posted()).toEqual([]);
   });
 
+  it("returns to a draft from the Product list even when Add Sources has the same address", async () => {
+    const posted = show("/?sources=add", { workspace: true });
+    await until("editor", () => !!draft());
+    type(draft(), "Private notes");
+    app.querySelector<HTMLButtonElement>(".wsBrand")!.click();
+    await until("Product list", () => !!app.querySelector("a.wsProducts"));
+    app.querySelector<HTMLButtonElement>(".sessionPicker")!.click();
+    await until("menu", () => !!app.querySelector(".agentMenu"));
+    app.querySelector<HTMLAnchorElement>('.agentMenu a[href="/?sources=add"]')!.click();
+    await until("editor visible", () => !!app.querySelector("#talk:not(.folded) .srcComposer"));
+    expect(draft().value).toBe("Private notes");
+    expect(posted()).toEqual([]);
+  });
+
   it("refuses drops on a read-only Product", () => {
     const posted = show("/p/lantern", { workspace:true, locked:true });
-    expect(drag(".wsEast")).toBe("none");
+    expect(drag(".wsWest")).toBe("none");
     expect(app.querySelector(".wsDrop input,.wsFiles")).toBeNull();
     expect(posted()).toEqual([]);
   });

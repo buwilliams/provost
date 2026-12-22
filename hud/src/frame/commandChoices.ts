@@ -4,7 +4,7 @@ import type {
 import { oneLine } from "../parts/question";
 import { sourceHref } from "../parts/sourceData";
 import { agentRunsHref, compareHref, deletionReview, pageUnder, productTab, withLine, type Route } from "../router";
-import { railHref, railRoot } from "./detailLinks";
+import { provostMenu, railHref, railRoot } from "./detailLinks";
 import { conversationName, sessionState } from "./SessionMenu";
 import { normalize, type Choice } from "./commandSearch";
 
@@ -70,10 +70,9 @@ function hasLines(rows: LineRow[]) {
 }
 
 export function workspaceChoices(frame: Frame, portfolio: ProductsPage | undefined, route: Route, visit: Visit, data?: unknown) {
-  const menu = "/";
   const workspace = (title: string, href: string, aliases?: string, target?: Target) => link(visit, title, href, "Provost", aliases, target);
   const choices = [
-    workspace("Provost menu", menu, "workspace installation"),
+    workspace("Provost menu", provostMenu, "workspace installation"),
     workspace("Products", railHref("/", "summaries"), "your products all products"),
     workspace("New Product", "/#new", "create discover start with an idea"),
     workspace("Bring in a Product", "/#bring", "import repository folder git"),
@@ -90,7 +89,7 @@ export function workspaceChoices(frame: Frame, portfolio: ProductsPage | undefin
     workspace("Tokens", "/tokens", "setup links"),
     workspace("Make a token", "/tokens", "new create", "token"),
     workspace("Shutdown", "/emergency-stop", "stop all work"),
-    workspace("Sign out", menu, "log out", "signout"),
+    workspace("Sign out", provostMenu, "log out", "signout"),
     ...installationChoices(data, route, visit),
   ];
   const variationsById = new Set(portfolio?.products.filter(row => row.variations_live).map(row => row.id));

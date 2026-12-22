@@ -76,7 +76,7 @@ describe("fuzzy command search", () => {
     expect(find("grove sttngs")[0]?.href).toBe("/p/grove?tab=settings");
     expect(find("grv sttngs")[0]?.href).toBe("/p/grove?tab=settings");
     expect(find("cmpln")[0]?.title).toBe("Compare lines");
-    expect(find("Provost menu")[0]?.href).toBe("/");
+    expect(find("Provost menu")[0]?.href).toBe("/?rail=workspace");
     expect(find("Products")[0]?.href).toBe("/?rail=summaries");
     expect(find("new input")[0]?.href).toBe("/p/lantern/outside?say=new&v=3");
     expect(find("copy report")[0]?.href).toBe("/p/lantern/report?v=3");

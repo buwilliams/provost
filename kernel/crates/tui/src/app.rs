@@ -457,6 +457,12 @@ impl App {
     }
 
     fn arrive(&mut self, place: Place, nav: Nav) {
+        // Opening the Product list leaves the current session and its tabs in place
+        // until a Product or the installation menu is chosen.
+        if self.desk.enabled && nav != Nav::Stay {
+            let list = place.address == "/" && (nav != Nav::Back || self.stack.below().is_some_and(|level| level.sub.is_empty()));
+            self.desk.browsing_from = list.then(|| self.session_place()).filter(|at| at.product.is_some());
+        }
         self.place = place.clone();
         self.again_at = None;
         self.turn += 1;
@@ -522,6 +528,9 @@ impl App {
                 return self.back();
             }
             self.stack.back();
+        }
+        if matches!(name, "provost" | "new-product" | "make") {
+            self.desk.browsing_from = None;
         }
         self.held_list = None;
         let mut level = Level::of(&self.stack.top().address, name);
@@ -1606,7 +1615,7 @@ impl App {
             } else {
                 let menu = if sub.is_empty() && shown.place.q("sources").is_none() {
                     match shown.place.name {
-                        RouteName::Products => self.installation_menu(),
+                        RouteName::Products if self.desk.enabled => "workspace",
                         RouteName::Product if self.desk.enabled && shown.place.q("tab").is_none() && shown.place.hash.is_empty() => "workspace",
                         _ => "",
                     }

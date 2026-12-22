@@ -37,6 +37,7 @@ export function Shell(props: {
   here?: ((close: () => void) => ComponentChildren) | null;
   /** Local views or variations for the current page. */
   nav?: { def: NavDef; route: Route } | null;
+  pageError?: ComponentChildren;
   children: ComponentChildren;
 }) {
   const frame = props.frame;
@@ -108,6 +109,7 @@ export function Shell(props: {
               {!record && props.nav && props.nav.def.tabs.length > 1 && (
                 <div class="localViews">{nav}</div>
               )}
+              {props.pageError}
               <RecordActions.Provider value={actions}>{props.children}</RecordActions.Provider>
             </div>
           </div>

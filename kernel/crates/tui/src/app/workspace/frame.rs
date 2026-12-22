@@ -27,7 +27,7 @@ impl App {
         desk.hits.clear();
         desk.rail.clear();
         desk.body = area;
-        desk.left = Rect::default();
+        desk.open_sessions = Rect::default();
         desk.terminal = Rect::default();
         if locked {
             desk.focus = None;
@@ -41,120 +41,97 @@ impl App {
             return;
         }
         let solo = self.sessions.full || !wide;
-        let mut middle = area;
-        if !solo && area.width >= 100 && !desk.hide_left {
-            let width = (area.width / 5).clamp(23, 34);
-            desk.left = Rect::new(area.x, area.y, width, area.height);
-            middle.x += width + 1;
-            middle.width -= width + 1;
-        } else {
+        let mut terminal = area;
+        if solo || desk.hide_rail {
             desk.focus = None;
-        }
-        if solo || desk.hide_right {
             desk.body = Rect::default();
         } else {
             let default = (area.width / 3).clamp(FLOOR_W, 52);
-            // At least 76 columns remain here even with the left rail.
-            // Keep 34 terminal columns and one separator when resizing.
-            let max = middle.width.saturating_sub(35).clamp(FLOOR_W, WIDEST);
-            let width = default.saturating_add_signed(desk.resize).clamp(FLOOR_W, max);
-            desk.resize = width as i16 - default as i16;
-            desk.body = Rect::new(area.right() - width, area.y, width, area.height);
-            middle.width -= width + 1;
-        }
-        desk.terminal = Rect::new(middle.x, middle.y + 1, middle.width.min(500), (middle.height - 1).min(200));
-        for y in area.y..area.bottom() {
-            if !desk.left.is_empty() {
-                put(buf, desk.left.right(), y, "│", 1, self.roles.quiet());
+            // Keep at least 34 terminal columns and the divider when resizing.
+            let max = (area.width - 35).min(WIDEST);
+            let w = default.saturating_add_signed(desk.resize).clamp(FLOOR_W, max);
+            desk.resize = w as i16 - default as i16;
+            terminal.x += w + 1;
+            terminal.width -= w + 1;
+            for y in area.y..area.bottom() {
+                put(buf, area.x + w, y, "│", 1, self.roles.quiet());
             }
-            if !desk.body.is_empty() {
-                put(buf, desk.body.x - 1, y, "│", 1, self.roles.quiet());
-            }
+            // One logo row, then the same menu at every depth. Reserve enough
+            // space to page through it even in a fourteen-line split.
+            let height = (area.height / 4).clamp(3, 12).min(area.height - FLOOR_H - 1);
+            desk.body = Rect::new(area.x, area.y + 1, w, area.height - height - 1);
+            desk.open_sessions = Rect::new(area.x, desk.body.bottom(), w, height);
         }
+        desk.terminal = Rect::new(terminal.x, terminal.y + 1, terminal.width.min(500), (terminal.height - 1).min(200));
     }
 
     pub(super) fn context_header(&mut self, area: Rect, buf: &mut Buffer) {
         let roles = self.roles;
-        let home = self.home();
         let desk = &mut self.desk;
+        let split = !desk.open_sessions.is_empty();
+        let y = if split { area.y - 1 } else { area.y };
         let bar = Rect::new(area.x, area.y, area.width, 1);
         Clear.render(bar, buf);
         buf.set_style(bar, roles.plain_style());
+        let mut right = area.right();
+        let size = if desk.zoom { " ↙ F5 " } else { " ↗ F5 " };
+        for (name, cmd) in [(size, Command::Zoom), (" Ctrl+K ", Command::Palette)] {
+            let w = wide(name);
+            right -= w;
+            desk.button(buf, Rect::new(right, y, w, 1), name, roles.heading(), cmd);
+        }
+        let logo = " ◆ PROVOST ";
+        let width = if split { right - area.x } else { wide(logo) };
+        desk.button(buf, Rect::new(area.x, y, width, 1), logo, roles.heading(), Command::Visit("/".into()));
         let mut x = area.x;
+        if split {
+            right = area.right();
+        } else {
+            x += width;
+        }
         if self.stack.depth() > 1 {
             desk.button(buf, Rect::new(x, area.y, 3, 1), " ‹ ", roles.heading(), Command::Back);
             x += 3;
         }
         let title = &self.stack.top().name;
-        let mut right = area.right();
-        let size = if desk.zoom { " ↙ F5 " } else { " ↗ F5 " };
-        for (name, cmd) in [(size, Command::Zoom), (" ⌂ Home ", Command::Visit(home))] {
-            let w = wide(name);
-            right -= w;
-            desk.button(buf, Rect::new(right, area.y, w, 1), name, roles.heading(), cmd);
-        }
-        if desk.terminal.is_empty() && area.width >= 60 {
-            right -= 9;
-            desk.button(buf, Rect::new(right, area.y, 9, 1), " Ctrl+K ", roles.quiet(), Command::Palette);
-        }
         put(buf, x, area.y, &cut(title, right - x), right - x, roles.heading());
     }
 
-    pub(in crate::app) fn workspace_rails(&mut self, buf: &mut Buffer, notice: Option<&str>) {
-        let tabs = self.sessions.product_tabs(self.place.product.as_deref());
-        if !self.desk.left.is_empty() {
-            self.product_rail(buf, &tabs);
+    pub(in crate::app) fn workspace_sessions(&mut self, buf: &mut Buffer, notice: Option<&str>) {
+        let tabs = self.sessions.product_tabs(self.session_place().product.as_deref());
+        if !self.desk.open_sessions.is_empty() {
+            self.session_list(buf, &tabs);
         }
         self.session_bar(buf, &tabs, notice);
     }
 
-    fn product_rail(&mut self, buf: &mut Buffer, tabs: &[LiveTab]) {
+    fn session_list(&mut self, buf: &mut Buffer, tabs: &[LiveTab]) {
         let roles = self.roles;
         let live = self.live_choices();
         let ready = live.iter().filter(|row| row.2).count();
         let desk = &mut self.desk;
-        let Rect { x, y, width: w, .. } = desk.left;
-        let bottom = desk.left.bottom();
+        let Rect { x, y, width: w, height } = desk.open_sessions;
+        let bottom = desk.open_sessions.bottom();
         let accent = roles.heading();
         let quiet = roles.quiet();
         let selected = accent.add_modifier(Modifier::REVERSED);
-        desk.button(buf, Rect::new(x, y, w - 8, 1), " ◆ PROVOST ›", accent, Command::Section("/".into(), "more"));
-        desk.button(buf, Rect::new(x + w - 8, y, 8, 1), " Ctrl+K ", quiet, Command::Palette);
-        put(buf, x + 1, y + 2, "PRODUCTS", w - 1, quiet);
-
-        let count = desk.products.len();
-        desk.rail.extend(desk.products.iter().map(|p| Command::Visit(p.href.clone())));
-        desk.rail.push(Command::Section("/".into(), "new-product"));
         desk.rail.extend(tabs.iter().map(|tab| Command::Watch(tab.id.clone())));
         desk.focus = desk.focus.filter(|&i| i < desk.rail.len());
-        let current = desk.products.iter().position(|p| self.place.product.as_ref() == Some(&p.id));
-        let room = usize::from(desk.left.height - 9);
-        let products = count.min((room.saturating_sub(tabs.len().clamp(1, room / 2))) / 2);
-        let start = desk.focus.filter(|&i| i < count).or(current).unwrap_or_default().saturating_add(1).saturating_sub(products);
-        let mut row = y + 3;
-        for (i, product) in desk.products.iter().enumerate().skip(start).take(products) {
-            let rect = Rect::new(x, row, w, 2);
-            let style = if current == Some(i) { accent } else { roles.plain_style() };
-            put(buf, x + 1, row, &cut(&product.name, w - 2), w - 2, style);
-            put(buf, x + 1, row + 1, &product.metrics, w - 2, quiet);
-            if desk.focus == Some(i) {
-                buf.set_style(rect, selected);
-            }
-            desk.hits.push((rect, desk.rail[i].clone()));
-            row += 2;
+        let mut row = y;
+        if height > 3 {
+            put(buf, x, row, &"─".repeat(w.into()), w, quiet);
+            row += 1;
         }
-        let style = if desk.focus == Some(count) { selected } else { quiet };
-        desk.button(buf, Rect::new(x, row, w, 1), " + New Product", style, desk.rail[count].clone());
+        let summary = format!(" F3 {} live · {ready} ready", live.len());
+        let left = w - wide(&summary).min(w - 15);
+        desk.button(buf, Rect::new(x, row, left, 1), " OPEN SESSIONS", quiet, Command::Local);
+        desk.button(buf, Rect::new(x + left, row, w - left, 1), &summary, if ready > 0 { roles.needs() } else { quiet }, Command::Live);
         row += 1;
-        put(buf, x, row, &"─".repeat(w.into()), w, quiet);
-        desk.button(buf, Rect::new(x, row + 1, w, 1), " OPEN SESSIONS", quiet, Command::Local);
-        row += 2;
-        let room = usize::from(bottom.saturating_sub(row + 2));
+        let room = usize::from(bottom - row - 1);
         let status = room / 2 >= tabs.len();
         let room = if status { room / 2 } else { room };
         let start = desk
             .focus
-            .and_then(|i| i.checked_sub(count + 1))
             .or_else(|| tabs.iter().position(|t| t.current))
             .unwrap_or_default()
             .saturating_add(1)
@@ -171,15 +148,13 @@ impl App {
             if status {
                 put(buf, x + 3, row + 1, &tab.state, w - 4, if tab.ready { roles.needs() } else { quiet });
             }
-            if desk.focus == Some(count + 1 + i) {
+            if desk.focus == Some(i) {
                 buf.set_style(rect, selected);
             }
             desk.button(buf, Rect::new(x + w - 3, row, 3, 1), " × ", quiet, Command::CloseTab(tab.id.clone()));
-            desk.hits.push((rect, desk.rail[count + 1 + i].clone()));
+            desk.hits.push((rect, desk.rail[i].clone()));
             row += rect.height;
         }
-        let summary = format!(" F3 {} live · {ready} ready", live.len());
-        desk.button(buf, Rect::new(x, bottom - 2, w, 1), &summary, if ready > 0 { roles.needs() } else { quiet }, Command::Live);
         desk.button(buf, Rect::new(x, bottom - 1, w, 1), &format!(" F4 {}", roles.theme.name()), quiet, Command::Themes);
     }
 
@@ -194,22 +169,18 @@ impl App {
         let accent = roles.heading();
         let selected = accent.add_modifier(Modifier::REVERSED);
         let quiet = roles.quiet();
-        if !desk.left.is_empty() || (desk.hide_left && !self.sessions.full && (area.width + desk.body.width >= 99)) {
-            let label = if desk.hide_left { " › " } else { " ‹ " };
-            desk.button(buf, Rect::new(x, y, 3, 1), label, quiet, Command::ToggleLeft);
+        if !self.sessions.full && (!desk.body.is_empty() || desk.hide_rail) {
+            let label = if desk.hide_rail { " › " } else { " ‹ " };
+            desk.button(buf, Rect::new(x, y, 3, 1), label, quiet, Command::ToggleRail);
             x += 3;
         }
-        if desk.left.is_empty() {
+        if desk.body.is_empty() {
             desk.button(buf, Rect::new(x, y, 4, 1), " ^K ", quiet, Command::Palette);
             x += 4;
         }
         if self.sessions.focused && desk.body.is_empty() {
             right -= 8;
             desk.button(buf, Rect::new(right, y, 8, 1), " Ctrl+] ", accent, Command::Context);
-        }
-        if !self.sessions.full && (!desk.body.is_empty() || desk.hide_right) {
-            right -= 3;
-            desk.button(buf, Rect::new(right, y, 3, 1), if desk.hide_right { " ‹ " } else { " › " }, quiet, Command::ToggleRight);
         }
         let link = if self.sessions.unlinked { " Link " } else { " Unlink " };
         right -= wide(link);
@@ -233,7 +204,7 @@ impl App {
             put(buf, x, y, &cut(notice, right - x), right - x, roles.needs());
         } else if let Some((_, title)) = pinned.filter(|_| tabs.is_empty()) {
             // An unlinked session may belong to a different Product. Keep it
-            // visible in the centre without adding it to the Product's list.
+            // visible in the terminal without adding it to the Product's list.
             desk.button(buf, Rect::new(x, y, right - x, 1), &format!(" {title}"), selected, Command::Agent);
         } else if tabs.is_empty() {
             desk.button(buf, Rect::new(x, y, right - x, 1), " Provost Agent", accent, Command::Sessions);

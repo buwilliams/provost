@@ -61,7 +61,7 @@ export function railChoices(area: HTMLElement | null, known: Choice[], visit: Vi
   const seen = new Set(known.map(item => item.href));
   const labels = new Set(known.filter(item => !item.product || item.local).map(item => item.title.toLowerCase()));
   const controls = area.querySelectorAll<HTMLElement>("a[href],summary,button:not(:disabled)");
-  const staged = area.closest(".wsEast")?.querySelectorAll<HTMLButtonElement>(".wsFiles button:not(:disabled)");
+  const staged = area.closest(".wsWest")?.querySelectorAll<HTMLButtonElement>(".wsFiles button:not(:disabled)");
   for (const node of [...controls, ...(staged ?? [])]) {
     if (node.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],dialog:not([open]),.leaving')) continue;
     const rowLabel = node.matches(".detailRow") && node.querySelector(":scope > span");

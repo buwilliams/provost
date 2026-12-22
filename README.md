@@ -42,7 +42,7 @@ Both Features passed their individual checks. Did you get what you wanted? **Sha
 
 ![An example in the browser HUD showing two completed Features and a missed 60-second sharing goal](docs/readme/sharing.png)
 
-The [browser and terminal workspaces](docs/hud/README.md#using-the-hud) put the coding agent in the center. Select a Product on the left. Its open sessions appear below it and in the tabs above the terminal. Select **×** on a tab or session row to detach and leave the agent running. On the right, open a record to see its details and actions. Press **Ctrl+K** to find an agent across Products, jump to a record or look up an action.
+In the [browser and terminal workspaces](docs/hud/README.md#using-the-hud), choose a Product in the left rail to open its menu, or choose **Provost** for work across Products. Open a record to see its details and actions. The **Open sessions** list stays below the menu, with matching tabs above the terminal. Select **×** on a tab or session row to detach and leave the agent running. Press **Ctrl+K** to find an agent across Products, jump to a record or look up an action.
 
 With **Linked** on, choosing a session opens its record and browsing selects that record’s live agent. Click **Linked** or press **F9** in the terminal to browse and switch agents independently. Use the jump arrow or **F10** to return to the session’s record.
 
@@ -75,9 +75,9 @@ For an existing Git repository, select **Bring in a Product** (**b**) and enter 
 
 ### Start with a collection of Sources
 
-1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. In Chrome, drop files on the right rail, check the destination and choose **Save and organize**. To write what you want or record a voice note, choose **Open sessions → Add Sources**. You can start before naming a Product.
+1. On **Products**, press **s** for **Sources**. For Chrome, press **w**, then **2** for a browser setup link. In Chrome, choose **Provost**, drop files on the left rail, check the destination and choose **Save and organize**. To write what you want or record a voice note, choose **Open sessions → Add Sources**. You can start before naming a Product.
 2. Provost saves files and recordings and asks the Agent to organize them automatically. For notes or links, choose **Save only** or **Organize with Agent**. Keep the tab open until your files are saved. Then you can close it while Provost works.
-3. On **Products**, the Agent looks for a matching Product. When the material describes something new, Provost creates a paused Product with the system default agent. The Agent describes the Product, identifies Outcomes and groups the Features that serve them into a first Release. Open **Uploads** from the right rail or the Provost menu to go straight to it. In the terminal, press **u** from **Sources**. Changes to existing Products wait for you to apply them.
+3. On **Products**, the Agent looks for a matching Product. When the material describes something new, Provost creates a paused Product with the system default agent. The Agent describes the Product, identifies Outcomes and groups the Features that serve them into a first Release. Open **Provost → Uploads** to go straight to it. In the terminal, press **u** from **Sources**. Changes to existing Products wait for you to apply them.
 4. Open the Product, make any changes you want and choose **Start** when you want agents to begin work. Return to any Outcome to see how the result compares with your goal. Open **Sources** there to see where it came from or add what you learned.
 
 Open a Product’s **Sources** tab to search its originals, working documents, specs and proposals in one list. Drop files on a record to give the Agent that context. To organize saved Sources together, return to **Add Sources** on **Products** and expand **Awaiting a Product**.

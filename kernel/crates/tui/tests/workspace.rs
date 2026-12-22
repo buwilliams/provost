@@ -7,13 +7,8 @@ fn navigation_and_confirmation_across_sizes() {
     let world = support::lantern();
     support::at_both(&world, |walk| {
         walk.app.workspace(true);
-        walk.settle().sees("▸ Needs you").sees_no("1 Needs you");
-        walk.key(KeyCode::Down);
-        if walk.text().contains("◆ PROVOST") {
-            walk.sees("▸ Products").sees("Provost menu");
-            walk.key(KeyCode::Enter);
-        }
-        walk.sees("▸ Lantern");
+        walk.settle().sees("▸ Provost ›").sees_no("1 Provost");
+        walk.key(KeyCode::Down).sees("▸ Lantern ›");
         walk.key(KeyCode::Enter);
         assert_eq!(walk.app.address(), "/p/lantern");
         walk.keys("u").sees("▸ No");
@@ -30,13 +25,17 @@ fn sidebar_tabs_zoom_and_mouse() {
     let world = support::lantern();
     let mut walk = world.walk();
     walk.app.workspace(true);
-    walk.settle().sees("◆ PROVOST");
-    walk.key(KeyCode::Left).key(KeyCode::Enter).sees("Manage Product").sees("OPEN SESSIONS").sees("V ").sees(" P ");
+    walk.settle().sees("◆ PROVOST").sees("V ").sees(" P ");
+    let top = walk.line_one();
+    let controls = top.split('│').next().unwrap();
+    assert_eq!(top.matches('│').count(), 1, "{top}");
+    assert_eq!(controls.split_whitespace().collect::<Vec<_>>(), ["◆", "PROVOST", "Ctrl+K", "↗", "F5"]);
+    walk.key(KeyCode::Down).key(KeyCode::Enter).sees("Manage Product").sees("OPEN SESSIONS").sees_no("Provost ›");
     assert_eq!(walk.app.address(), "/p/lantern");
     walk.sees("Outcomes · 1 of 3 achieved").sees("Releases · 1 of 4 met").sees_no("24h").sees_no("7d");
     walk.key_with(KeyCode::Char('k'), KeyModifiers::CONTROL).keys("tsks").key(KeyCode::Enter);
     assert_eq!(walk.app.address(), "/p/lantern?tab=tasks");
-    walk.key(KeyCode::F(5)).sees_no("◆ PROVOST").sees_no("Unlink").sees("⌂ Home");
+    walk.key(KeyCode::F(5)).sees("◆ PROVOST").sees_no("Unlink").sees_no("⌂ Home");
     walk.key(KeyCode::F(5)).sees("◆ PROVOST");
     walk.app.event(
         Event::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 1, row: 0, modifiers: KeyModifiers::NONE }),
@@ -44,9 +43,12 @@ fn sidebar_tabs_zoom_and_mouse() {
     );
     walk.settle();
     assert_eq!(walk.app.address(), "/");
-    walk.sees("Shutdown").sees_no("Emergency stop");
+    walk.sees("Provost ›").sees("Lantern ›").sees_no("Manage Product");
+    walk.key(KeyCode::Home).sees("Manage Product");
     walk.resize(40, 10).key(KeyCode::F(2)).sees("Commands").sees("Sessions");
     walk.key(KeyCode::Esc).resize(120, 38).sees("◆ PROVOST");
+    walk.key(KeyCode::F(2)).keys("toggle navigation").key(KeyCode::Enter).sees_no("◆ PROVOST").sees_no("OPEN SESSIONS");
+    walk.keys("/").sees("◆ PROVOST").sees("OPEN SESSIONS").sees("‹ Sessions");
 }
 
 #[test]
@@ -54,7 +56,7 @@ fn mouse_and_palette_keep_the_page_action_and_confirmation_paths() {
     let world = support::lantern();
     let mut walk = world.walk();
     walk.app.workspace(true);
-    walk.settle().key(KeyCode::Left).key(KeyCode::Enter);
+    walk.settle().key(KeyCode::Down).key(KeyCode::Enter);
     walk.key(KeyCode::F(2)).keys("outcomes").sees("Open Outcomes");
     walk.key(KeyCode::Enter);
     assert_eq!(walk.way().last().unwrap(), "Outcomes");
@@ -131,19 +133,21 @@ fn returning_to_shutdown_does_not_restore_a_previous_yes_selection() {
 }
 
 #[test]
-fn product_summaries_follow_the_left_rail_without_reusing_a_changed_selection() {
+fn one_navigation_list_retains_selection_across_resize_and_opens_the_provost_menu() {
     let world = support::lantern();
     let mut walk = world.walk();
     walk.app.workspace(true);
-    walk.settle().sees("New Product").sees("Provost menu").sees("a New");
+    walk.settle().sees("+ New Product").sees("▸ Provost ›").sees("a New");
     assert_eq!(walk.text().matches("Lantern").count(), 1);
-    walk.key(KeyCode::Down).sees("▸ Products");
-    walk.resize(82, 22).sees("▸ Needs you").sees_no("Provost menu").sees("Lantern");
-    walk.key(KeyCode::Down).sees("▸ Lantern");
-    walk.resize(100, 22).sees("▸ Needs you").sees("Provost menu");
-    assert_eq!(walk.text().matches("Lantern").count(), 1);
-    walk.key(KeyCode::F(5)).sees("Lantern").sees_no("Provost menu");
-    walk.key(KeyCode::Esc).sees("Provost menu");
+    walk.key(KeyCode::Down).sees("▸ Lantern ›");
+    walk.resize(82, 22).sees("▸ Lantern ›").sees("OPEN SESSIONS");
+    walk.resize(81, 22).sees("▸ Lantern ›").sees_no("OPEN SESSIONS");
+    walk.resize(100, 22).sees("▸ Lantern ›").sees("OPEN SESSIONS");
+    walk.key(KeyCode::F(5)).sees("▸ Lantern ›").sees_no("OPEN SESSIONS");
+    walk.key(KeyCode::Esc).sees("▸ Lantern ›");
+    walk.key(KeyCode::Down).sees("▸ + New Product");
+    walk.key(KeyCode::Enter).sees("Start with an idea");
+    walk.key(KeyCode::Esc).key(KeyCode::Home).sees("Provost menu").sees("▸ Needs you").sees_no("Lantern ›");
     walk.key(KeyCode::Down).key(KeyCode::Enter).sees("▸ Lantern");
     walk.key(KeyCode::Esc).sees("▸ Products");
     walk.key(KeyCode::Down).sees("▸ New Product");

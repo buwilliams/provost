@@ -188,24 +188,15 @@ function App() {
   // A read that failed belongs to the address asked for; once another page is drawn it is not shown over it.
   const failed = failure !== null && settled === null;
   const portfolio = drawn && (activity || drawn.route.name === "products" || drawn.route.name === "emergency-stop") ? (drawn.data as PlaceAt<"products">).page : undefined;
+  const pageError = failure !== null && (
+    <div class="err page" role="alert">
+      <p>{failure} <button class="go" type="button" onClick={again}>Read it again</button></p>
+      <p><a class="go" href="/">Back to Products</a></p>
+    </div>
+  );
   return (
     <Uploads embedded={frame?.sessions} signedIn={!!frame} hint={!!frame && !frame.banner?.record.read_only} viewing={drawn?.route.name === "uploads"}>
-    <Shell frame={frame} data={drawn?.data} portfolio={portfolio} again={again} live={live} out={out} into={into} below={below} route={drawn?.route ?? null} crumbs={crumbs} here={here} nav={nav}>
-      {failure !== null && (
-        <div class="err page" role="alert">
-          <p>
-            {failure}{" "}
-            <button class="go" type="button" onClick={again}>
-              Read it again
-            </button>
-          </p>
-          <p>
-            <a class="go" href="/">
-              Back to Products
-            </a>
-          </p>
-        </div>
-      )}
+    <Shell pageError={pageError} frame={frame} data={drawn?.data} portfolio={portfolio} again={again} live={live} out={out} into={into} below={below} route={drawn?.route ?? null} crumbs={crumbs} here={here} nav={nav}>
       {failed ? null : drawn !== null && View ? (
         <div data-address={drawn.route.address} class={settled ? undefined : "leaving"}>
           <Settled.Provider value={settled !== null}>

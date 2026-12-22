@@ -1,5 +1,5 @@
-//! The first screen: his Products. When the left rail lists them, the same
-//! detailed rows are available together under Products on the Provost menu.
+//! The workspace opens the selected Product or the Provost menu in the same
+//! rail. The classic layout and the Provost menu show full Product summaries.
 //! `hud/src/pages/Products.tsx`.
 //!
 //! ```text
@@ -144,8 +144,7 @@ impl Products {
         ordered.into_iter().map(|product| Row::Item(row(product, cx.zone))).collect()
     }
 
-    /// Keep missing Products directly reachable. They have no left-rail entry.
-    fn first(&self, cx: &Cx, compact: bool) -> Screen {
+    fn first(&self, cx: &Cx, sub: &str) -> Screen {
         let page = cx.data.at("page");
         let (products, shut) = (page.list("products"), page.list("shut"));
         let asks: Vec<&Value> = products.iter().flat_map(|product| product.list("asks")).collect();
@@ -153,7 +152,16 @@ impl Products {
         let open: i64 = products.iter().map(|product| crate::words::format::needs_count(product.at("banner").at("needs"))).sum();
         let holding: i64 = products.iter().map(|product| product.at("banner").at("needs").i("holding")).sum::<i64>().max(pausing);
 
-        let mut rows = if compact {
+        let mut rows = if sub == "workspace" {
+            products.iter().map(|product| {
+                let banner = product.at("banner");
+                let velocity = crate::words::format::rail_velocity(banner.at("velocity")).unwrap_or_else(|| "—".into());
+                let pace = banner.at("pace").at("last").number("minutes").map(crate::words::format::minutes).unwrap_or_else(|| "—".into());
+                Row::Item(Item::new(format!("{} ›", product.s("name")))
+                    .note(format!("V {velocity}   P {pace}"))
+                    .press(Press::go("", product.s("href")).key(format!("product:{}", product.s("id")))))
+            }).collect()
+        } else if sub == "provost" {
             vec![
                 Row::Item(Item::new("Products").sub("summaries")),
                 Row::Item(Item::new("New Product").sub("new-product")),
@@ -166,7 +174,7 @@ impl Products {
         };
         rows.extend(shut.iter().map(|product| Row::Item(Item::bits(vec![t(product.s("name")), loud(" · ! not found")]).press(Press::sub("", format!("shut:{}", product.s("id")))))));
 
-        let name = if compact { "Provost menu" } else { words::name_of(crate::place::RouteName::Products) };
+        let name = if sub == "provost" { "Provost menu" } else { words::name_of(crate::place::RouteName::Products) };
         let mut screen = super::sources::shortcut(Screen::list(name, rows), cx);
         if cx.live {
             screen.says.push(leaving_line(products, page.i("running")));
@@ -198,9 +206,14 @@ impl Products {
             screen = screen.say(format!("{} is made.{}", product.s("name"), if made.b("restored") { " Its record was already on the remote; it was taken from there and built again here." } else { "" }));
         }
         let needs_note = if open == 0 { String::new() } else { need_words(open, holding) };
-        let needs = Item::new(format!("Needs you ({open})")).note(needs_note);
-        let menu = Item::new("More").sub("more");
-        screen.pinned = (Some(if open > 0 { needs.sub("needs") } else { needs }), Some(menu));
+        screen.pinned = if sub == "workspace" {
+            let menu = Item::new("Provost ›").note(needs_note).sub("provost");
+            (Some(menu), Some(Item::new("+ New Product").sub("new-product")))
+        } else {
+            let needs = Item::new(format!("Needs you ({open})")).note(needs_note);
+            let menu = Item::new("More").sub("more");
+            (Some(if open > 0 { needs.sub("needs") } else { needs }), Some(menu))
+        };
         screen = screen.act(LetterAct::new(Letter::A, "New", Press::act("+ New Product", "discover"))).act(LetterAct::new(Letter::B, "Bring in", Press::act("Bring in an existing Product", "form:in")));
         screen.act(LetterAct::new(Letter::W, "Web", Press::sub(words::WEB, WEB)))
     }
@@ -285,7 +298,7 @@ impl Page for Products {
             return self.off(cx, id);
         }
         match sub {
-            "" | "workspace" => Some(self.first(cx, sub == "workspace")),
+            "" | "workspace" | "provost" => Some(self.first(cx, sub)),
             "new-product" => Some(Screen::menu("New Product", vec![
                 Item::new("Start with an idea").act("discover"),
                 Item::new("Use saved Sources").go("/uploads"),

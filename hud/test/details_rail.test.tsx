@@ -44,13 +44,13 @@ function showHome(url: string) {
 
 describe("Workspace menus", () => {
   it("offers installation actions, the pending queue and deliberate onboarding", () => {
-    showHome("/");
+    showHome("/?rail=workspace");
     expect(root.querySelector('nav[aria-label="Provost menu"]')).toBeTruthy();
     expect(links()).toContain("/?rail=summaries");
     expect(root.querySelector('a[href="https://github.com/buwilliams/provost"]')?.textContent).toBe("Provost on Github");
     showHome("/?rail=summaries");
     expect(links()).toContain("/p/lantern");
-    expect(railParent(parse("/", "?rail=summaries"))).toBe("/");
+    expect(railParent(parse("/", "?rail=summaries"))).toBe("/?rail=workspace");
     showHome("/?rail=workspace");
     expect(links()).toEqual(expect.arrayContaining(["/#new", "/#bring", "/uploads", "/agents", "/machines", "/tokens", "/emergency-stop"]));
     expect(root.querySelector("form")?.getAttribute("action")).toBe("/signout");

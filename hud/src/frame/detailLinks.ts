@@ -38,6 +38,8 @@ export function railHref(base: string, view: RailView): string {
   return root + (root.includes("?") ? "&" : "?") + "rail=" + view;
 }
 
+export const provostMenu = railHref("/", "workspace");
+
 export function railView(route: Route): RailView | null {
   const query = new URLSearchParams(route.address.split("?")[1]);
   const view = query.get("rail");
@@ -90,7 +92,7 @@ export function railParent(route: Route): string | null {
       return session ? list + "?session=" + encodeURIComponent(session) : list;
     }
     if (query.has("session")) return without("session");
-    return name === "profile-runs" ? "/agents" : "/";
+    return name === "profile-runs" ? "/agents" : provostMenu;
   }
   if (name === "machines") {
     if (query.has("limits")) return without("limits");
@@ -100,10 +102,9 @@ export function railParent(route: Route): string | null {
   if (name === "tokens" && query.has("token")) return without("token");
   if (name === "agents" && query.has("profile")) return without("profile");
   if (name === "uploads" && query.has("job")) return without("job");
-  if (view === "decisions") return "/";
-  if (view === "summaries") return "/";
+  if (view === "decisions" || view === "summaries") return provostMenu;
   if (route.product === null) {
-    if (["agents", "machines", "tokens", "emergency-stop", "uploads"].includes(name)) return "/";
+    if (["agents", "machines", "tokens", "emergency-stop", "uploads"].includes(name)) return provostMenu;
     return null;
   }
   const base = withLine("/p/" + encodeURIComponent(route.product), { v: route.line });

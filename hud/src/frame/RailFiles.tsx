@@ -8,8 +8,9 @@ import { summary, UploadContext } from "./Uploads";
 
 /** Files stay local and scoped to the record where they were dropped, even
  * when the terminal is pinned to a different Product or Variation. */
-export function RailFiles({ address, route, frame, input, children }: {
+export function RailFiles({ address, route, frame, input, onNavigate, children }: {
   address: string | null; route: Route; frame: Frame;
+  onNavigate?(event: MouseEvent): void;
   input: RefObject<HTMLInputElement | null>; children: ComponentChildren;
 }) {
   const uploads = useContext(UploadContext);
@@ -75,7 +76,7 @@ export function RailFiles({ address, route, frame, input, children }: {
   });
   return <div ref={ref} class="wsDrop">
     {over && <div class="wsDropTarget">Drop files on <strong>{name}</strong></div>}
-    {uploads?.visible && <a class="wsUpload" href="/uploads"><span role="status">
+    {uploads?.visible && <a class="wsUpload" href="/uploads" onClick={onNavigate}><span role="status">
       Uploads · {uploads.offline?"Status unavailable":summary(uploads.rows,uploads.sending,uploads.warning)}
     </span></a>}
     {available && <input type="file" hidden multiple ref={input} onChange={e=>{stage(e.currentTarget.files);e.currentTarget.value="";}} />}

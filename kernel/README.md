@@ -189,15 +189,18 @@ The oldest Rust that builds it is 1.89 (`rust-version` in `Cargo.toml`).
 **A stand-in agent.** At its start `serve` asks the agent program its version; one that answers `stand-in ...`
 (as `fixtures/fake-agent.sh` does) is a stand-in, and anything else, a program that is not there or does not
 answer in three seconds among them, is taken as real. With a stand-in, every frame carries `stand_in: true`, the
-UI says "A stand-in agent is playing" in the top bar of every page and the TUI on its first screen, and the cost of
+UI says "A stand-in agent is playing" in the left rail and the TUI on its first screen, and the cost of
 each run it worked is marked "(made up)" (a run's `model` is `stand-in`). A home a stand-in served holds
 `own/served-by-stand-in`; `serve` refuses to start it with a real agent, with a sentence, unless it is started as
 `provost serve --after-stand-in`, which takes the mark away.
 
-**The TUI** (`crates/tui`, items 227 and 243 to 245). The HUD in a terminal: the same words, counts and acts as
-the UI, as numbered nested menus. Against a kernel elsewhere it is `provost tui` with `PROVOST_URL` in front:
+**The TUI** (`crates/tui`, items 227 and 243 to 245). In the [terminal workspace](../RUNBOOK.md#in-a-terminal-and-from-a-phone),
+choose **Provost** or a Product in the left rail. Its menu opens above the session list. The live agent fills
+the remaining space. Use **Ctrl+]** to switch between the menu and agent. To connect to a kernel elsewhere, run
 
     PROVOST_URL=https://<its address> kernel/target/release/provost tui    # asks for the password once; q leaves, and stops nothing
+
+The following notes describe the classic numbered layout (`PROVOST_TUI=classic`).
 
 - **One layout at every size** from 40 columns by 10 lines (inside tmux, which keeps a line, 40 by 11); smaller, it
   draws one sentence. Text is never wider than 76 columns. Line 1 is the way he came

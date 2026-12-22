@@ -19,8 +19,8 @@ enum Command {
     Local,
     Back,
     Palette,
-    ToggleLeft,
-    ToggleRight,
+    Home,
+    ToggleRail,
     Link,
     Jump,
     Agent,
@@ -41,14 +41,13 @@ struct Product {
     id: String,
     name: String,
     href: String,
-    metrics: String,
 }
 
 #[derive(Default)]
 pub(super) struct Desk {
     pub enabled: bool,
     products: Vec<Product>,
-    compact_products: bool,
+    pub browsing_from: Option<Place>,
     index: HashMap<String, search::Index>,
     indexing: Option<String>,
     review: Option<(String, &'static str)>,
@@ -57,10 +56,9 @@ pub(super) struct Desk {
     rail: Vec<Command>,
     section: Option<(String, &'static str)>,
     pub zoom: bool,
-    pub hide_right: bool,
-    hide_left: bool,
+    pub hide_rail: bool,
     pub terminal: Rect,
-    left: Rect,
+    open_sessions: Rect,
     resize: i16,
     pub focus: Option<usize>,
     hits: Vec<(Rect, Command)>,
@@ -84,14 +82,10 @@ impl Desk {
         self.products = rows
             .iter()
             .filter_map(|p| {
-                let banner = p.at("banner");
-                let velocity = crate::words::format::rail_velocity(banner.at("velocity")).unwrap_or_else(|| "—".into());
-                let pace = banner.at("pace").at("last").number("minutes").map(crate::words::format::minutes).unwrap_or_else(|| "—".into());
                 Some(Product {
                     id: p.text("id")?.into(),
                     name: p.text("name")?.into(),
                     href: p.text("href")?.into(),
-                    metrics: format!("V {velocity}   P {pace}"),
                 })
             })
             .collect();
@@ -167,24 +161,11 @@ impl App {
         self.go(href);
     }
 
-    pub(super) fn installation_menu(&mut self) -> &'static str {
-        let compact = self.desk.enabled && !self.desk.left.is_empty();
-        if compact != self.desk.compact_products {
-            // Only the pinned Needs you and menu rows retain their meaning
-            // across a rail toggle. Never replay Enter on a different Product.
-            self.desk.compact_products = compact;
-            self.held_list = None;
-            let level = self.stack.top_mut();
-            level.selected = level.selected.filter(|slot| matches!(slot, 1 | 9));
-            level.page = 0;
-        }
-        if compact { "workspace" } else { "" }
-    }
-
     fn home(&self) -> String {
-        let Some(product) = &self.place.product else { return "/".into() };
+        let at = self.desk.browsing_from.as_ref().unwrap_or(&self.place);
+        let Some(product) = &at.product else { return "/".into() };
         let root = format!("/p/{}", crate::place::encoded(product));
-        with_query(&root, &[("v", self.place.line.map(|v| v.to_string()))])
+        with_query(&root, &[("v", at.line.map(|v| v.to_string()))])
     }
 
     // Go to a page first when a command points to one of its nested menus.
@@ -208,7 +189,7 @@ impl App {
                 list.push((format!("{mark} {}", theme.name()), Command::Apply(theme)));
             }
         } else {
-            let local = (self.desk.live_only && self.desk.local).then(|| self.sessions.product_tabs(self.place.product.as_deref()));
+            let local = (self.desk.live_only && self.desk.local).then(|| self.sessions.product_tabs(self.session_place().product.as_deref()));
             for (title, id, _) in self.live_choices() {
                 if local.as_ref().is_some_and(|tabs| !tabs.iter().any(|tab| tab.id == id)) {
                     continue;
@@ -260,10 +241,9 @@ impl App {
             ("F4  Themes  ›".into(), Command::Themes),
             ("F5  Fullscreen context".into(), Command::Zoom),
             ("F6  Fullscreen agent".into(), Command::FullAgent),
-            ("Toggle Products rail".into(), Command::ToggleLeft),
-            ("Toggle context rail".into(), Command::ToggleRight),
+            ("Toggle navigation rail".into(), Command::ToggleRail),
             (if self.sessions.unlinked { "F9  Link session" } else { "F9  Unlink session" }.into(), Command::Link),
-            ("Home".into(), Command::Visit(self.home())),
+            ("Home".into(), Command::Home),
         ]);
         if self.sessions.active().is_some() {
             list.push(("F10 Jump to session record".into(), Command::Jump));
@@ -281,7 +261,7 @@ impl App {
             list.push((format!("Go to {label}"), Command::Visit(href.into())));
         }
         list.push(("New Product".into(), Command::Section("/".into(), "new-product")));
-        list.push(("Provost menu".into(), Command::Section("/".into(), "more")));
+        list.push(("Provost menu".into(), Command::Section("/".into(), "provost")));
         for (name, root) in self.product_roots() {
             list.push((format!("Go to {name}"), Command::Visit(root.clone())));
             let scope = format!(" · {name}");
@@ -358,22 +338,29 @@ impl App {
                 | Command::Themes
                 | Command::Apply(_)
                 | Command::FullAgent
-                | Command::ToggleLeft
-                | Command::ToggleRight
+                | Command::ToggleRail
                 | Command::Link
         ) {
             self.sessions.release_focus();
-            self.desk.hide_right = false;
+            self.desk.hide_rail = false;
         }
         match cmd {
             Command::Palette => {
                 self.workspace_key(KeyEvent::from(KeyCode::F(2)));
             }
-            Command::ToggleLeft => {
-                self.desk.hide_left = !self.desk.hide_left;
+            Command::ToggleRail => {
+                self.desk.zoom = false;
+                self.desk.hide_rail = !self.desk.hide_rail;
                 self.stale = true;
             }
-            Command::ToggleRight => self.desk.hide_right = !self.desk.hide_right,
+            Command::Home => {
+                let home = self.home();
+                if home == "/" {
+                    self.execute_command(Command::Section(home, "provost"));
+                } else {
+                    self.visit(&home);
+                }
+            }
             Command::Back => self.activate(Key::Back),
             Command::Link => self.toggle_link(),
             Command::Jump => self.jump_session(),
@@ -553,9 +540,9 @@ impl App {
             return true;
         }
         match key.code {
-            Home if !locked => self.execute_command(Command::Visit(self.home())),
+            Home if !locked => self.execute_command(Command::Home),
             Esc if !locked && self.desk.zoom => self.execute_command(Command::Zoom),
-            Esc | Right if !locked && self.desk.hide_right => self.desk.hide_right = false,
+            Esc | Right if !locked && self.desk.hide_rail => self.desk.hide_rail = false,
             F(5) if !locked => self.execute_command(Command::Zoom),
             F(6) if !locked => self.full_agent(),
             F(7 | 8) if !locked && !self.desk.body.is_empty() && !self.desk.terminal.is_empty() => {
@@ -564,15 +551,12 @@ impl App {
             }
             F(9) if !locked => self.toggle_link(),
             F(10) if !locked => self.jump_session(),
-            Left if !locked && !self.desk.left.is_empty() && !self.desk.rail.is_empty() => {
-                let at = self.desk.products.iter().position(|p| self.place.product.as_ref() == Some(&p.id)).unwrap_or(0);
-                self.desk.focus = Some(at);
-            }
-            Left if !locked && self.desk.hide_left => self.desk.hide_left = false,
+            Left if !locked && !self.desk.rail.is_empty() => self.desk.focus = Some(0),
+            Left if !locked && self.desk.hide_rail => self.desk.hide_rail = false,
             Right | BackTab if !locked && !self.desk.terminal.is_empty() => self.next_tab(key.code == Right),
             _ if !locked && self.desk.body.is_empty() => {
-                if !self.session_shortcut(key) {
-                    self.desk.hide_right = false;
+                if !self.session_shortcut(key) || key.code == Char('/') {
+                    self.desk.hide_rail = false;
                 }
             }
             PageUp | PageDown => self.turn_page(key.code == PageDown),
@@ -639,13 +623,15 @@ impl App {
                     self.activate(Key::Digit(slot));
                 }
             }
-            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if self.desk.left.contains(point) => {
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if self.desk.open_sessions.contains(point) && !self.desk.rail.is_empty() => {
                 self.sessions.release_focus();
                 let at = self.desk.focus.unwrap_or(0);
                 let delta = if mouse.kind == MouseEventKind::ScrollDown { 1 } else { -1 };
                 self.desk.focus = Some(at.saturating_add_signed(delta).min(self.desk.rail.len().saturating_sub(1)));
             }
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if self.desk.body.contains(point) => {
+                self.sessions.release_focus();
+                self.desk.focus = None;
                 self.turn_page(mouse.kind == MouseEventKind::ScrollDown);
             }
             _ => {}

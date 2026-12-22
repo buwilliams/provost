@@ -445,6 +445,11 @@ impl App {
     }
 
     fn session_place_for(&self, tab: Option<&Tab>) -> Place {
+        if let Some(at) = &self.desk.browsing_from
+            && (self.stack.top().sub.is_empty() || self.stack.top().sub.starts_with(MENU))
+        {
+            return at.clone();
+        }
         let href = self.stack.beneath(LIST).and_then(|level| level.href.as_deref()).unwrap_or_else(|| self.address());
         let mut place = Place::parse(href);
         // Product Runs are read by ID. Their stored line takes precedence
@@ -712,14 +717,14 @@ impl App {
         self.sessions.unlinked = !self.sessions.unlinked;
         if !self.sessions.unlinked && self.sessions.pane.as_ref().is_some_and(|pane| !matches_place(&pane.info, &self.session_place())) {
             self.sessions.release_focus();
-            self.desk.hide_right = false;
+            self.desk.hide_rail = false;
         }
     }
 
     pub(super) fn jump_session(&mut self) {
         if let Some(pane) = &self.sessions.pane {
             let href = link(&pane.info, None);
-            self.desk.hide_right = false;
+            self.desk.hide_rail = false;
             self.sessions.release_focus();
             self.stale = true;
             self.go(&href);
@@ -729,7 +734,7 @@ impl App {
     }
 
     pub(super) fn next_tab(&mut self, next: bool) {
-        let tabs = self.sessions.product_tabs(self.place.product.as_deref());
+        let tabs = self.sessions.product_tabs(self.session_place().product.as_deref());
         if tabs.is_empty() { return; }
         let at = tabs.iter().position(|tab| tab.current);
         let count = tabs.len();
@@ -745,7 +750,7 @@ impl App {
             return;
         };
         self.desk.zoom = false;
-        self.desk.hide_right = false;
+        self.desk.hide_rail = false;
         if self.sessions.unlinked {
             let info = row.clone();
             self.sessions.selected.insert(Scope::from(&Place::parse(&link(&info, None))), id);
@@ -848,7 +853,7 @@ impl App {
             if terminal::is_leave(*key) {
                 if self.desk.enabled {
                     self.sessions.full = false;
-                    self.desk.hide_right = false;
+                    self.desk.hide_rail = false;
                 }
                 self.sessions.opening = None;
                 self.sessions.early_keys.clear();
@@ -964,7 +969,7 @@ impl App {
         let terminal = self.desk.terminal;
         if !terminal.is_empty() {
             let notice = self.sessions.pane.as_ref().and_then(|pane| pane.terminal.notice.clone());
-            self.workspace_rails(buf, notice.as_deref());
+            self.workspace_sessions(buf, notice.as_deref());
             if self.sessions.opening.is_none() && let Some(pane) = &mut self.sessions.pane {
                 let native = pane.terminal.paint(terminal, buf, self.roles.plain_style());
                 if self.sessions.focused { cursor = native; }
