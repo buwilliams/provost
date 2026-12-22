@@ -23,24 +23,29 @@ kbd{white-space:nowrap;font:11px ui-monospace,monospace}
 .bar,.spread,.tools,.brand,.tabbar,.tabs,.session,.navheading,.crumb,.mobile{display:flex;align-items:center}
 .spread,.navheading{justify-content:space-between}
 .tools{gap:4px;flex-wrap:wrap}
-#app{display:grid;grid-template-columns:clamp(287px,25vw,355px) minmax(0,1fr);height:100dvh;overflow:hidden}
+#app{display:grid;position:relative;grid-template-columns:var(--rail-width) minmax(0,1fr);height:100dvh;overflow:hidden}
 aside,.column,.pane,.work,.paper,.reader{display:flex;flex-direction:column;min-height:0}
-aside{background:var(--side);border-right:1px solid var(--line)}
+aside{background:var(--side);border-right:1px solid var(--line);container:rail / inline-size}
 .brand,.tabbar{height:50px;flex:none;border-bottom:1px solid var(--line);padding-inline:8px}
 .brand button:first-child{letter-spacing:2.4px;font-weight:800;font-size:12px;gap:10px;margin-right:auto;padding-right:4px;white-space:nowrap}
 .mark{width:21px;height:21px;border-radius:6px;background:var(--ink);display:grid;place-items:center}
 .mark:after{content:'';width:8px;height:8px;border-radius:50%;background:var(--side)}
 .brand button:not(:first-child),.tabbar>button,.mobile button{color:var(--muted);padding:8px}
-.brand button[aria-current=true]{background:var(--active);color:var(--accent)}
 #rail{flex:1;min-height:0;display:flex;flex-direction:column}
 .column{flex:1 1 0}
 .column.closed{flex:none}
-.navheading{min-height:34px;flex:none;padding:0 6px;color:var(--muted)}
+.attention:not(.closed){flex:0 0 auto;max-height:32%}
+#rail:not(:has(.column:not(.attention,.closed))) .attention:not(.closed){flex:1;max-height:none}
+.attention .count{color:var(--accent);letter-spacing:0;margin-left:5px;font-size:12px}
+.attention strong{color:var(--accent);font-weight:600}
+.attention .empty{padding:9px 16px}
+.attention .scroll{flex:auto}
+.attention .productrow{padding-block:6px}
+.navheading{min-height:34px;flex:none;padding:0 6px;border-bottom:1px solid var(--line)}
 .navheading button{font-size:12px}
-.navheading>.upper,.navheading>button:first-child{flex:1;padding-left:10px}
-.navheading:has(>.upper),.productbar,.recordname,.headings{background:var(--group);color:var(--ink)}
-.navheading:has(>.upper){border-bottom:1px solid var(--line)}
-.upper,.navheading .upper{font-size:10.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
+.navheading button[aria-current=true]{background:var(--active);color:var(--accent)}
+.navheading,.productbar,.recordname,.headings{background:var(--group);color:var(--ink)}
+.navheading .upper{flex:1;padding-left:10px;font-size:10.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
 .column+.column .navheading{border-top:1px solid var(--line)}
 .scroll,.body{overflow:auto;overscroll-behavior:contain;flex:1}
 .productbar{padding:4px 16px;font-size:16px;font-weight:600;overflow-wrap:anywhere}
@@ -52,17 +57,15 @@ aside{background:var(--side);border-right:1px solid var(--line)}
 .metrics button+button{border-left:1px solid var(--line)}
 .navrow,.productrow{display:flex;width:100%;border-radius:0;padding:5px 16px;min-height:31px;gap:11px}
 .navrow svg,.session .close{color:var(--muted)}
+a.navrow{align-items:center;color:inherit;text-decoration:none}
+a.navrow:hover{background:var(--hover)}
 .navrow span,.productrow span,.session .pick{flex:1}
 .navrow[aria-current=true],.productrow[aria-current=true],.session[aria-current=true]{background:var(--active);box-shadow:inset 3px 0 var(--accent);font-weight:600}
 .alt{color:var(--accent);font-weight:600;overflow-wrap:anywhere;text-align:right;max-width:56%}
 .rule{border-top:1px solid var(--line);margin:4px 16px}
 .headings{padding:5px 16px;min-height:0;font-size:11px;font-weight:650;letter-spacing:.35px}
-.headings small{font:inherit;color:inherit}
-.productrow{display:grid;grid-template-columns:minmax(0,1fr) 56px 43px 32px;align-items:center;padding-right:8px;min-height:36px;gap:6px}
-.productrow small{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
-.productrow>svg{justify-self:center}
-.navheading.productrow{padding-block:0;min-height:34px}
-.navheading.productrow button{padding-inline:8px;color:var(--muted)}
+.productrow{padding-block:9px}
+.productrow small{display:block;margin-top:2px;font-weight:400;font-variant-numeric:tabular-nums}
 .session{align-items:stretch}
 .session .pick{gap:10px;padding:9px 3px 9px 16px}
 .session .pick span{flex:1}
@@ -70,7 +73,8 @@ aside{background:var(--side);border-right:1px solid var(--line)}
 .dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--green)}
 .dot.busy{background:none;border:1.5px dashed var(--accent)}
 .session .close{font-size:17px;font-weight:400}
-footer{flex:none;border-top:1px solid var(--line);padding:3px 6px;color:var(--muted);font-size:12px}
+footer{position:relative;flex:none;border-top:1px solid var(--line);padding:3px 6px;color:var(--muted);font-size:12px}
+footer>button{flex:none}
 
 .work{background:var(--line);gap:1px;position:relative;flex-direction:row}
 .work.below{flex-direction:column}
@@ -127,7 +131,7 @@ h3{font-size:16px}
 .copy code{font-size:.88em}
 .item{display:block;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line);border-radius:0}
 .item small,.entry small{display:block;margin-top:4px}
-.entry{border-bottom:1px solid var(--line);padding:15px 0}
+.entry{border-bottom:1px solid var(--line);padding-block:15px}
 .entry p{color:var(--muted);margin-top:4px}
 .content{margin-top:24px}
 .content>p{margin:10px 0}
@@ -165,18 +169,25 @@ dialog>header button{padding:2px 6px;font-size:20px}
 .vform .tools{margin-top:10px}
 .vform p{margin:5px 0}
 .vform [role=alert]{color:var(--accent)}
+.answer{margin-top:18px}
+.answer textarea{height:7em;min-height:6em;margin-block:6px}
 .mobile{display:none}
-#app.wide{grid-template-columns:1fr}
-#app.wide .work{display:none}
-#app.wide .column{width:min(100%,860px);margin:0 auto}
 #app.hiddenRail{grid-template-columns:1fr}
-#app.hiddenRail aside{display:none}
+#app.hiddenRail aside,#app.hiddenRail #divider{display:none}
+#divider{position:absolute;z-index:3;inset-block:0;left:calc(var(--rail-width) - 4px);width:8px;cursor:col-resize;touch-action:none;user-select:none}
+#divider:after{content:'';position:absolute;inset:calc(50% - 15px) 3px;border-radius:2px;background:var(--muted)}
+#divider:is(:hover,:focus-visible,:active):after{inset:0 3px;background:var(--accent)}
+@container rail (max-width:265px){
+ .brand [data-do=search] svg{display:none}
+ .brand button:first-child{letter-spacing:1.5px;gap:6px}
+}
+@container rail (max-width:310px){.navheading .backText{display:none}}
 @container group (max-width:520px){.copy{font-size:16px}}
 @container group (max-width:390px){
  .tabbar{height:auto;flex-wrap:wrap;justify-content:end}
  .tabs{order:-1;flex:0 0 100%;height:43px;border-bottom:1px solid var(--line)}
  .tab .label{max-width:min(178px,100cqw - 83px)}
- .hideRail{margin-right:auto}
+ .railToggle{margin-right:auto}
 }
 @media(max-width:760px){
  #app{display:flex;flex-direction:column}
@@ -184,11 +195,11 @@ dialog>header button{padding:2px 6px;font-size:20px}
  .mobile button{font-size:12px;flex:1;justify-content:center;min-height:38px}
  .mobile [aria-current=true]{background:var(--active);color:var(--ink)}
  .work,aside{flex:1}
- #app:not(.showMenu) aside,#app.showMenu .work,.work .pane:not(.focused),.expand,.hideRail{display:none}
+ #app:not(.showMenu) aside,#app.showMenu .work,.work .pane:not(.focused),#divider,.railToggle{display:none}
  .navrow{min-height:41px}
  .tabbar button,.tabbar .tab .close{min-height:44px;min-width:40px}
 }
-@media(max-height:600px){.brand{height:40px}.navheading{min-height:28px}}
+@media(max-height:600px){.brand{height:40px}}
 :root[data-theme]{
  --group:color-mix(in srgb,var(--ink) 10%,var(--side));
  --line:color-mix(in srgb,var(--ink) 14%,var(--canvas));
@@ -209,7 +220,7 @@ dialog>header button{padding:2px 6px;font-size:20px}
 :root[data-theme=latte],.swatch[data-swatch=latte]{color-scheme:light;--canvas:#eff1f5;--side:#e6e9ef;--ink:#4c4f69;--muted:#62657a;--accent:#6932b5;--green:#237047;--terminal:#f8f9fb;--term-ink:var(--ink);--quiet:var(--muted);--term-cursor:var(--accent);--term-select:#dce0e8}
 [data-theme=walnut] .mark:after{background:var(--term-cursor)}
 .terminal ::selection{background:var(--term-select);color:var(--term-ink)}
-footer{position:relative}
+.themePicker{margin-left:auto}
 .themePicker summary{display:flex;align-items:center;gap:5px;padding:6px 10px;list-style:none;cursor:pointer;border-radius:5px}
 .themePicker summary::-webkit-details-marker{display:none}
 .themePicker summary:hover{background:var(--hover)}
@@ -218,7 +229,7 @@ footer{position:relative}
 .themeList{position:absolute;z-index:2;bottom:100%;inset-inline:0;max-height:67dvh;overflow:auto;overscroll-behavior:contain;background:var(--canvas);border-block:1px solid var(--line);box-shadow:0 6px 16px #0002}
 .themeList button{width:100%;min-height:36px;border-radius:0;padding-inline:16px;font-size:14px;gap:11px;color:var(--ink)}
 .themeList [aria-current=true]{background:var(--active);font-weight:600}
-@media(max-width:760px){.themeList button,.themePicker summary{min-height:44px}}
+@media(max-width:760px){.themeList button,.themePicker summary,footer>button{min-height:44px}}
 </style>
 </head>
 <body>
@@ -233,9 +244,16 @@ const icons = {
  back:'M15 6l-6 6 6 6', next:'M9 6l6 6-6 6', collapse:square, unfold:square+' M12 8v8',
  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6',
  settings:'M10 2h4l.5 2.2 1.3.6 1.9-1.2 2.7 2.7-1.2 1.9.6 1.3L22 10v4l-2.2.5-.6 1.3 1.2 1.9-2.7 2.7-1.9-1.2-1.3.6L14 22h-4l-.5-2.2-1.3-.6-1.9 1.2-2.7-2.7 1.2-1.9-.6-1.3L2 14v-4l2.2-.5.6-1.3-1.2-1.9 2.7-2.7 1.9 1.2 1.3-.6z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
- expand:'M4 10V4h6 M20 14v6h-6 M4 4l6 6 M20 20l-6-6', shrink:'M10 4v6H4 M14 20v-6h6 M4 4l6 6 M20 20l-6-6',
+ shrink:'M10 4v6H4 M14 20v-6h6 M4 4l6 6 M20 20l-6-6',
  panels:'M3 4h18v16H3z M9 4v16', right:'M3 4h18v16H3z M12 4v16', below:'M3 4h18v16H3z M3 12h18',
  spec:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h6', sources:'M3 6h7l2 2h9v12H3z M3 6V4h7l2 2',
+ info:'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0 M12 11v5 M12 7.5v.2',
+ profile:'M5 4v7m0 4v5 M12 4v2m0 4v10 M19 4v10m0 4v2 M3 11h4v4H3z M10 6h4v4h-4z M17 14h4v4h-4z',
+ monitor:'M3 4h18v13H3z M12 17v4 M8 21h8',
+ key:'M13 9a5 5 0 1 0 2 2L7 19H3v-4z M17 7h.1',
+ power:'M12 2v9 M6 5a9 9 0 1 0 12 0',
+ external:'M10 4H4v16h16v-6 M13 3h8v8 M21 3L10 14',
+ logout:'M10 4H4v16h6 M10 12h11 M16 7l5 5-5 5',
  activity:'M2 12h5l3-8 4 16 3-8h5', runs:'M6 4l13 8-13 8z',
  outcome:'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0 M16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0',
  release:'M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5',
@@ -287,8 +305,24 @@ const sessions=[
  {title:'Check issued terms',v:ratio.main,id:'FEA-2',text:'Comparing the declarations page to the accepted quote.',busy:true},
  {title:'Test keyboard entry',v:products[1].main,id:'FEA-1',text:'Enter evaluates the current expression. The keyboard check passed.'}
 ]
-let selected=ratio.main, record='product', level='Product', navOpen=true, sessionsOpen=true
-let expanded=false, hidden=false, mobileMenu=false, linked=true, focused=0, axis='right'
+// These sample requests belong to a specific copy. A session becoming ready never creates one.
+const needs=[
+ {v:ratio.main,id:'FEA-1',title:'Set the maximum coverage limit',impact:'Holding up work',
+  question:'What is the highest coverage limit an underwriter can quote without a referral?',
+  detail:'Pricing tests are waiting for a threshold. Higher limits will go to a reviewer.'},
+ {v:alt,id:'FEA-1',title:'Review the quoting summary',impact:'To confirm',
+  question:'Should the conversation show a summary before the quote is saved?',
+  detail:'The proposed summary shows the premium and terms and lets the underwriter correct a previous answer.',
+  suggestion:'Show the summary and require confirmation before saving.'},
+ {v:products[1].main,id:'FEA-1',title:'Choose the clear shortcut',impact:'Can wait',
+  question:'Which key should clear the full expression?',detail:'Enter already evaluates the expression. Backspace removes one character.',
+  suggestion:'Use Escape to clear the full expression.'}
+]
+const pending=()=>needs.filter(n=>!n.v.deleted&&!n.state)
+const needScope=n=>[n.v.product.name,label(n.v),n.id].filter(Boolean).join(' · ')
+const needAction=n=>'need '+needs.indexOf(n)
+let selected=ratio.main, record='product', level='Product', navOpen=true, sessionsOpen=false, needsOpen=false
+let hidden=false, mobileMenu=false, linked=true, focused=0, axis='right'
 const drafts=new Map(), groups=[{tabs:[],index:0}]
 const group=()=>groups[focused]
 const active=g=>g.tabs[g.index]
@@ -301,14 +335,24 @@ function scope(v) {
 }
 const specKey=t=>t.v.id+'/'+t.id
 const measure=t=>['Velocity','Pace'].includes(t.view)
-const shared=t=>measure(t)||t.view==='Variations'||t.view==='Agent Runs'
+// The installation menu and Ctrl+K use the same commands.
+const repository='https://github.com/buwilliams/provost'
+const settingsGroups=[
+ [['summaries','Products','release'],['decisions','Needs you','info'],['newProduct','New Product','plus'],
+  ['bringProduct','Bring in a Product','sources'],['uploads','Uploads','delivery']],
+ [['agentRuns','Agent Runs','runs'],['profiles','Agent profiles','profile'],['machines','Machines','monitor'],
+  ['tokens','Tokens','key'],['shutdown','Shutdown','power']],
+ [['github','Provost on GitHub','external'],['signOut','Sign out','logout']]
+]
+const settingsItems=settingsGroups.flat()
+const settingTitle=new Map(settingsItems.map(([action,text])=>[action,text]))
+const shared=t=>measure(t)||t.view==='Variations'||!!t.setting
 function tab(v,id='product',view='Specification',session=null) {
  const t={v,id,view,session,scroll:0}
  t.key=shared(t)?v.product.name+'/'+view:session?'session/'+sessions.indexOf(session):specKey(t)+'/'+view
- if(view==='Agent Runs')t.key=view
  return t
 }
-const title=t=>t.session?t.session.title:t.view==='Specification'?t.v.product.records[t.id][1]:t.view
+const title=t=>t.need?t.need.title:t.session?t.session.title:t.view==='Specification'?t.v.product.records[t.id][1]:t.view
 group().tabs.push(tab(selected),tab(selected,'FEA-1'),tab(selected,'FEA-1','Session',sessions[0]))
 </script>
 <script>
@@ -355,13 +399,66 @@ document.addEventListener('keydown',event=>{
 },true)
 const narrow=()=>matchMedia('(max-width:760px)').matches
 const byId=id=>document.getElementById(id)
+const widthKey='provost.study.railWidth'
+let preferredWidth=null
+try {
+ const saved=Number(localStorage.getItem(widthKey))
+ if(Number.isFinite(saved)&&saved>0)preferredWidth=saved
+} catch {}
+// Constrain the rendered width without overwriting the preference on smaller screens.
+function sizeRail(width=preferredWidth) {
+ const min=240, max=Math.max(min,innerWidth-400)
+ const initial=Math.min(355,Math.max(287,innerWidth/4))
+ const actual=Math.round(Math.min(max,Math.max(min,width??initial)))
+ app.style.setProperty('--rail-width',actual+'px')
+ const divider=byId('divider')
+ divider.setAttribute('aria-valuemin',min)
+ divider.setAttribute('aria-valuemax',max)
+ divider.setAttribute('aria-valuenow',actual)
+ divider.setAttribute('aria-valuetext',actual+' pixels')
+ return actual
+}
+function setRailWidth(width) {
+ const actual=sizeRail(width)
+ preferredWidth=width===null?null:actual
+ try {
+   if(preferredWidth===null)localStorage.removeItem(widthKey)
+   else localStorage.setItem(widthKey,preferredWidth)
+ } catch {}
+}
+window.addEventListener('resize',()=>sizeRail())
+app.addEventListener('pointerdown',e=>{
+ const divider=e.target
+ if(divider.id!=='divider'||e.button!==0||!e.isPrimary)return
+ const offset=e.clientX-Number(divider.getAttribute('aria-valuenow'))
+ divider.setPointerCapture(e.pointerId)
+ divider.onpointermove=event=>sizeRail(event.clientX-offset)
+ divider.onpointerup=event=>{
+   if(event.clientX!==e.clientX)setRailWidth(event.clientX-offset)
+ }
+ divider.onlostpointercapture=()=>{
+   divider.onpointermove=divider.onpointerup=null
+   sizeRail()
+ }
+})
+app.addEventListener('dblclick',e=>{if(e.target.id==='divider')setRailWidth(null)})
+app.addEventListener('keydown',e=>{
+ if(e.target.id!=='divider')return
+ const width=Number(e.target.getAttribute('aria-valuenow'))
+ const step=e.shiftKey?40:10
+ const widths={ArrowLeft:width-step,ArrowRight:width+step,Home:0,End:innerWidth,Enter:null}
+ if(Object.hasOwn(widths,e.key)){
+   e.preventDefault()
+   setRailWidth(widths[e.key])
+ }
+})
 function focusTab(gi,ti) {
  focused=gi
  group().index=ti
  const t=current()
  if (!t) return
  if (t.session && !linked) return
- if (t.view==='Agent Runs') {level='Provost';return}
+ if (t.setting) {level='Provost';return}
  if (shared(t)) {
    if(t.v.product!==selected.product) selectContext(t.v.product.current,'product')
  } else selectContext(t.v,t.id)
@@ -373,7 +470,7 @@ function selectContext(v,id) {
  record=id
 }
 function openTab(t,gi=focused) {
- mobileMenu=expanded=false
+ mobileMenu=false
  if (!groups[gi]) groups[gi]={tabs:[],index:0}
  const tabs=groups[gi].tabs
  let at=tabs.findIndex(other=>other.key===t.key)
@@ -387,7 +484,7 @@ function split(direction,other) {
 function switchVersion(v,compare=false) {
  const t=current()
  const id=record
- const view=t&&!t.session&&!shared(t)&&t.v.product===v.product&&t.id===id?t.view:'Specification'
+ const view=t&&!t.session&&!t.need&&!shared(t)&&t.v.product===v.product&&t.id===id?t.view:'Specification'
  const target=tab(v,id,view)
  if(compare) {
    openTab(tab(selected,id,view))
@@ -413,8 +510,12 @@ function navRow(action,text,symbol,arrow=false,chosen=false) {
 }
 function nav() {
  const p=selected.product, t=current()
- if(level==='Provost')return '<div class="productbar">Provost settings</div>'+navRow('agentRuns','Agent Runs','runs',false,t.view==='Agent Runs')
- if(level==='Products') return products.map((q,i)=>button('product '+i,`<span>${esc(q.name)}</span><small>${q.velocity}</small><small>${q.pace}</small>${icon('next')}`,'productrow','',p===q?'aria-current="true"':'')).join('')
+ if(level==='Provost')return settingsGroups.map(rows=>rows.map(([action,text,symbol])=>action==='github'?
+    `<a class="navrow" href="${repository}" target="_blank" rel="noopener noreferrer">${icon(symbol)}${text}</a>`:
+    navRow(action,text,symbol,false,t.setting===action)).join('')).join(rule)
+ if(level==='Products') return products.map((q,i)=>button('product '+i,
+   `<span>${esc(q.name)}<small>Velocity ${q.velocity} · Pace ${q.pace}</small></span>${icon('next')}`,
+   'productrow','',p===q?'aria-current="true"':'')).join('')
  const isActive=view=>t?.view===view&&t.v.product===p
  const identity=`<div class="productbar">${esc(p.name)}</div>
  <div class="bar metrics">${['Velocity','Pace'].map(m=>button('view '+m,`${m}<b>${p[m.toLowerCase()]}</b>`)).join('')}</div>
@@ -438,26 +539,32 @@ function parentLevel() {
 }
 function rail() {
  const open=sessions.filter(s=>!s.detached&&!s.v.deleted)
+ const waiting=pending()
  const back=parentLevel()
- const collapse=(part,on)=>button('toggle '+part,icon(on?'collapse':'unfold'),'',(on?'Collapse ':'Expand ')+(part==='nav'?'Products':'Open sessions'),`aria-expanded="${on}"`)
- const heading=navOpen&&level==='Products'
-   ? `<div class="navheading productrow headings"><span>Products</span><small>Velocity</small><small>Pace</small>${collapse('nav',true)}</div>`
-   : `<div class="navheading">${navOpen?button('back',icon('back')+esc(back==='Product'?'Product menu':back)):'<span class="upper">Products</span>'}${collapse('nav',navOpen)}</div>`
- return `<aside>
+ const section=level==='Provost'?'Settings':'Products'
+ const sections={nav:section,sessions:'Open sessions',needs:'Needs You'}
+ const collapse=(part,on)=>button('toggle '+part,icon(on?'collapse':'unfold'),'',(on?'Collapse ':'Expand ')+sections[part],`aria-expanded="${on}"`)
+ const goBack=navOpen&&level!=='Products'?button('back',icon('back')+'<span class="backText">Back</span>','','Back to '+(back==='Product'?'Product menu':back)):''
+ return `<aside id="leftRail">
  <header class="brand">${button('home','<i class="mark"></i>PROVOST','','Show Products')}
  ${button('search',icon('search')+'<kbd>Ctrl K</kbd>','','Search sessions, records and actions')}
- ${button('installation',icon('settings'),'','Provost settings',level==='Provost'&&navOpen?'aria-current="true"':'')}
- ${tool('expand',expanded?'shrink':'expand',expanded?'Restore workspace':'Expand navigation','expand')}</header>
+ ${hidden?'':tool('rail','panels','Hide rail','railToggle')}</header>
  <div id="rail">
- <section class="column ${navOpen?'':'closed'}" aria-label="Products">
- ${heading}
+ <section class="column ${navOpen?'':'closed'}" aria-label="${section}">
+ <div class="navheading"><span class="upper">${section}</span>${goBack}
+ ${button('installation',icon('settings'),'','Provost settings',level==='Provost'&&navOpen?'aria-current="true"':'')}${collapse('nav',navOpen)}</div>
  ${navOpen?'<div class="scroll" id="navigation">'+nav()+'</div>':''}</section>
+ <section class="column attention ${needsOpen?'':'closed'}" aria-label="Needs You">
+ <div class="navheading"><span class="upper">Needs You <span class="count" aria-live="polite">${waiting.length}</span></span>${collapse('needs',needsOpen)}</div>
+ ${needsOpen?`<div class="scroll" id="needs">${waiting.map(n=>button(needAction(n),
+   `<span>${esc(n.title)}<small>${esc(needScope(n))} · ${n.impact==='Holding up work'?'<strong>Holding up work</strong>':n.impact}</small></span>`,
+   'productrow','',current()?.need===n?'aria-current="true"':'')).join('')||'<p class="muted empty">Nothing pending.</p>'}</div>`:''}</section>
  <section class="column ${sessionsOpen?'':'closed'}" aria-label="Open sessions">
  <div class="navheading"><span class="upper">Open sessions &nbsp;${open.length}</span>${tool('findSessions','search','Search session history')}${collapse('sessions',sessionsOpen)}</div>
  ${sessionsOpen?'<div class="scroll" id="sessions">'+open.map(s=>`<div class="session" aria-current="${current()?.session===s}">
  ${button('session '+sessions.indexOf(s),`<i class="dot ${s.busy?'busy':''}"></i><span>${s.title}<small>${scope(s.v)} · ${s.id}</small></span><small>${s.busy?'Working':'Ready'}</small>`,'pick')}
  ${button('detach '+sessions.indexOf(s),'×','close','Detach '+s.title)}</div>`).join('')+'</div>':''}</section></div>
- <footer class="spread">${button('link',icon('link')+(linked?'Linked':'Unlinked'),'','','aria-pressed="'+linked+'"')}${themePicker()}</footer></aside>`
+ <footer class="bar">${button('link',icon('link')+(linked?'Linked':'Unlinked'),'','','aria-pressed="'+linked+'"')}${themePicker()}</footer></aside>`
 }
 // Intentionally small Markdown subset for the local example. Escape all editable text.
 function markdown(text) {
@@ -530,9 +637,77 @@ function recordContent(t) {
  }
  return breadcrumb(t)+`<div class="title"><h1>${esc(spec?heading:view)}</h1></div>${body}`
 }
+function needContent(t) {
+ const n=t.need
+ const head=breadcrumb(t)+`<div class="title"><h1>${esc(n.title)}</h1></div>`+entry(n.question,n.detail)
+ if(n.state)return head+entry(n.state,n.response||'This question is no longer in the pending list.')+
+   (n.state==='Answered'?'':`<div class="content">${button('reopen','Reopen','outline')}</div>`)
+ return head+`<div class="answer"><strong>${n.impact}</strong>
+   ${n.suggestion?entry('Suggested answer',n.suggestion):''}
+   <div class="content"><label>Your answer<textarea data-answer>${esc(n.draft||'')}</textarea></label></div>
+   <div class="tools">${button('answer','Answer','solid','',n.draft?.trim()?'':'disabled')}
+   ${n.suggestion?button('acceptDefault','Keep the default','outline'):''}
+   ${button('later','Later','outline')}${button('dismissNeed','Dismiss')}</div></div>`
+}
+function decide(n,action) {
+ const answer=action==='acceptDefault'?n.suggestion:n.draft?.trim()
+ if(action==='reopen') {
+   n.state=null
+   needsOpen=true
+ } else if(action==='later'||action==='dismissNeed') {
+   n.state=action==='later'?'For later':'Dismissed'
+ } else {
+   if(!answer)return
+   n.response=answer
+   n.state='Answered'
+   delete n.draft
+ }
+ n.v.history.unshift({id:n.id,text:(n.state||'Reopened')+' · '+n.title})
+}
+function settingsContent(t) {
+ const heading=`<div class="crumb">Provost / Settings</div><div class="title"><h1>${esc(t.view)}</h1></div>`
+ switch(t.setting) {
+ case 'summaries':
+   return heading+products.map(p=>{
+     const copies=available(p).length
+     return entry(p.name,`Velocity ${p.velocity} · Pace ${p.pace} · ${p.scope}% delivered`+(copies>1?' · '+copies+' Variations':''))
+   }).join('')
+ case 'decisions':{
+   const earlier=needs.filter(n=>n.state&&!n.v.deleted)
+   return heading+entry('Pending',pending().length?'Choose a question in the Needs You section of the rail.':'Nothing pending.')+
+     pending().map(n=>entry(n.title,needScope(n)+' · '+n.impact)).join('')+
+     (earlier.length?`<div class="content"><h2>Earlier decisions</h2>${earlier.map(n=>item(needAction(n),n.title,needScope(n)+' · '+n.state)).join('')}</div>`:'')
+ }
+ case 'newProduct':case 'bringProduct':{
+   const bring=t.setting==='bringProduct'
+   return heading+`<div class="vform"><p>${bring?'Try an import with an example location. This study never reads the folder or contacts a repository.':'Describe your idea or paste a plan. The study saves it as the Product specification until reload.'}</p>
+    <label>Product name<input data-product-field="name" value="${esc(t.name||'')}" maxlength="80" autocomplete="off"></label>
+    <label>${bring?'Example Git address or folder':'Idea or plan'}<textarea data-product-field="brief">${esc(t.brief||'')}</textarea></label>
+    <p role="alert">${t.error||''}</p>${button('addProduct',bring?'Simulate import':'Create example Product','solid')}</div>`
+ }
+ case 'uploads':
+   return heading+entry('Quotation requirements.md','Ratio PAS · Filed in Sources')+entry('Keyboard examples.md','Browser-based Calculator · Filed in Sources')
+ case 'agentRuns':
+   return heading+sessions.filter(s=>!s.v.deleted).map(s=>entry(s.title,s.v.product.name+(label(s.v)?' · '+label(s.v):'')+' · '+s.id+(s.busy?' · Working':' · Ready'))).join('')
+ case 'profiles':
+   return heading+entry('Implementation','Default agent profile · Used for new work')+entry('Review','Checks the work against the specification')
+ case 'machines':
+   return heading+entry('This machine',products.map(p=>p.name).join(' · '))+entry('Remote machines','No remote machines connected.')
+ case 'tokens':
+   return heading+entry('Runner tokens','No active runner tokens.')+entry('Product tokens','No active Product tokens.')
+ case 'shutdown':case 'signOut':{
+   const stop=t.setting==='shutdown'
+   const action=stop?'Stop all example work':'Simulate sign out'
+   if(t.done)return heading+entry('Simulation complete',stop?'All example Products are paused.':'The example session has ended. Your actual sign-in is unchanged.')
+   return heading+`<div class="vform"><h3>${stop?'Stop work across all Products?':'Sign out of Provost?'}</h3>
+     <p>${stop?'Shutdown pauses all Products and ends active Runs. DEV environments stay up.':'Signing out ends your browser session. Agents keep working.'}</p>
+     <p class="muted">This action affects only the study.</p><div class="tools">${button('simulate',action,'solid')}${button('closeCurrent','Cancel')}</div></div>`
+ }
+ }
+}
 function page(t) {
- if(t.view==='Agent Runs')return '<div class="crumb">Provost</div><div class="title"><h1>Agent Runs</h1></div>'+
-    sessions.filter(s=>!s.v.deleted).map(s=>entry(s.title,scope(s.v)+' · '+s.id+(s.busy?' · Working':' · Ready'))).join('')
+ if(t.need)return needContent(t)
+ if(t.setting)return settingsContent(t)
  if(t.session) {
     const s=t.session
     return breadcrumb(t)+`<pre>${esc(s.title)}\n\n${esc(s.text)}</pre><div class="tools">${button('jump','Go to session record')}${button('related Runs','View Runs')}</div>`
@@ -549,7 +724,7 @@ function page(t) {
 function pane(g,i) {
  const t=active(g)
  return `<section class="pane ${i===focused?'focused':''}" aria-label="Group ${i+1}" data-pane="${i}">
- <div class="tabbar">${i===0?tool('rail','panels',hidden?'Show rail':'Hide rail','hideRail'):''}
+ <div class="tabbar">${hidden&&i===0?tool('rail','panels','Show rail','railToggle'):''}
  <div class="tabs" role="tablist" aria-label="Group ${i+1} tabs">${g.tabs.map((other,j)=>{
    const qualifier=shared(other)?'':[tabScope(other.v),!other.session&&other.view!=='Specification'&&other.id!=='product'?other.id:''].filter(Boolean).join(' · ')
    const text=title(other)+(other.view==='Specification'&&drafts.has(specKey(other))?' •':'')
@@ -560,17 +735,20 @@ function pane(g,i) {
  <div class="body${t.session?' terminal':''}"><div class="sheet">${page(t)}</div></div></section>`
 }
 function paint() {
- const positions=['navigation','sessions'].map(id=>byId(id)?.scrollTop||0)
- app.className=[expanded&&!narrow()?'wide':'',hidden&&!narrow()?'hiddenRail':'',mobileMenu?'showMenu':''].join(' ')
+ const positions=['navigation','sessions','needs'].map(id=>[id,byId(id)?.scrollTop||0])
+ app.className=[hidden&&!narrow()?'hiddenRail':'',mobileMenu?'showMenu':''].join(' ')
  app.innerHTML=`<div class="mobile">${button('mobile','Navigation','','','aria-current="'+mobileMenu+'"')}${groups.map((g,i)=>button('group '+i,groups.length===1?'Workspace':'Group '+(i+1),'','','aria-current="'+(!mobileMenu&&focused===i)+'"')).join('')}${tool('search','search','Search')}</div>`+
-  rail()+`<main class="work ${axis}">${groups.map(pane).join('')}</main>`
+  rail()+`<div id="divider" role="separator" tabindex="0" aria-label="Resize left rail" aria-orientation="vertical" aria-controls="leftRail" title="Drag to resize · Double-click to reset"></div>
+  <main class="work ${axis}">${groups.map(pane).join('')}</main>`
+ sizeRail()
  for(const [i,node] of [...app.querySelectorAll('.pane')].entries()) {
    const body=node.querySelector('.body')
    body.dataset.group=i
    body.scrollTop=active(groups[i]).scroll
    node.querySelector('.tab.active').scrollIntoView({block:'nearest',inline:'nearest'})
  }
- ;['navigation','sessions'].forEach((id,i)=>{if(byId(id)) byId(id).scrollTop=positions[i]})
+ for(const [id,top] of positions)if(byId(id))byId(id).scrollTop=top
+ if(level==='Provost')byId('navigation')?.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})
 }
 </script>
 <script>
@@ -673,6 +851,7 @@ function search(sessionsOnly=false) {
  const scopeId=t.id!=='product'&&!t.session?t.id:'product'
  const choices=sessions.flatMap((s,i)=>s.v.deleted?[]:[['session '+i,s.title,s.v.product.name+' · '+name(s.v)+(s.detached?' · Detached':'')]])
  if(!sessionsOnly) choices.push(
+  ...needs.filter(n=>!n.v.deleted).map(n=>[needAction(n),n.title,'Needs You · '+needScope(n)+' · '+(n.state||n.impact)]),
   ...products.map((p,i)=>['product '+i,p.name,'Product']),
   ...Object.entries(selected.product.records).filter(([id])=>id!=='product').map(([id,r])=>['record '+id,r[1],r[0]+' · '+id]),
   ...(scopeId==='product'?[]:recordViews.map(text=>['related '+text,text,t.v.product.records[scopeId][1]+' · '+scopeId])),
@@ -687,10 +866,14 @@ function search(sessionsOnly=false) {
   ...tabActions(),['close '+group().index,'Close tab',title(t)],
   ...(t.view==='Specification'?(drafts.has(specKey(t))?[['save','Save specification'],['cancel','Cancel edit']]:[['edit','Edit specification']]):[]),
   ...(t.session?[['jump','Go to session record'],['related Runs','View session Runs']]:[]),
-  ['home','Products'],['installation','Provost settings'],['agentRuns','Agent Runs','Provost'],['findSessions','Session history'],
-  ['link',linked?'Unlink agent':'Link agent'],['rail',hidden?'Show rail':'Hide rail'],
-  ['expand',expanded?'Restore workspace':'Expand navigation'],
-  ['toggle nav',(navOpen?'Collapse':'Expand')+' Products'],['toggle sessions',(sessionsOpen?'Collapse':'Expand')+' Open sessions'],
+  ['home','Product list'],['installation','Provost settings'],...settingsItems.map(([action,text])=>[action,text,'Provost']),
+  ['findSessions','Session history'],
+  ['link',linked?'Unlink agent':'Link agent'],
+  ...(narrow()?[]:[['rail',hidden?'Show rail':'Hide rail'],['resetWidth','Reset rail width']]),
+  ['toggle nav',(navOpen?'Collapse':'Expand')+(level==='Provost'?' Provost settings':' Products')],['toggle sessions',(sessionsOpen?'Collapse':'Expand')+' Open sessions'],
+  ['toggle needs',(needsOpen?'Collapse':'Expand')+' Needs You'],
+  ...(t.need&&!t.need.state?[['later','Later'],['dismissNeed','Dismiss'],...(t.need.draft?.trim()?[['answer','Answer']]:[]),...(t.need.suggestion?[['acceptDefault','Keep the default']]:[])]:[]),
+  ...(t.need?.state&&t.need.state!=='Answered'?[['reopen','Reopen']]:[]),
   ...themeChoices())
  dialog(sessionsOnly?'Session history':'Search Provost','<input type="search" aria-label="Search" placeholder="Find '+(sessionsOnly?'a session':'a record, session or action')+'"><div class="results"></div>')
  const field=menu.querySelector('input')
@@ -722,7 +905,30 @@ function run(action) {
    case 'dismiss':return
    case 'theme':setTheme(arg);break
    case 'installation':level='Provost';navOpen=true;hidden=false;mobileMenu=true;break
-   case 'agentRuns':openTab(tab(selected,'product','Agent Runs'));break
+   case 'github':window.open(repository,'_blank','noopener,noreferrer');return
+   case 'closeCurrent':closeTab(group().index);break
+   case 'simulate':
+     if(t.setting==='shutdown') {
+       for(const copy of variations)copy.paused=true
+       for(const s of sessions)s.busy=false
+     }
+     t.done=true;break
+   case 'addProduct':{
+     const name=t.name?.trim(), brief=t.brief?.trim()
+     if(!name||!brief||products.some(p=>p.name.toLowerCase()===name.toLowerCase())){
+       t.error='Fill in both fields and choose a unique Product name.'
+       break
+     }
+     const spec=t.setting==='bringProduct'?'Example import from '+brief:brief
+     const product={name,velocity:'—',pace:'—',spent:0,limit:0,scope:0,quality:0,time:0,records:{product:['Product',name,spec]}}
+     product.current=product.main=makeVariation(product,'Original')
+     product.main.paused=true
+     products.push(product)
+     t.name=t.brief=t.error=''
+     restoreWorkspace(product.main)
+     openTab(tab(product.main))
+     break
+   }
    case 'search':return search()
    case 'findSessions':return search(true)
    case 'versions':openVersions();break
@@ -758,8 +964,15 @@ function run(action) {
       break
    }
    case 'list':level=arg;record='product';navOpen=true;mobileMenu=true;hidden=false;break
-   case 'toggle':if(arg==='nav')navOpen=!navOpen;else sessionsOpen=!sessionsOpen;break
-   case 'expand':expanded=!expanded;break
+   case 'toggle':if(arg==='nav')navOpen=!navOpen;else if(arg==='needs')needsOpen=!needsOpen;else sessionsOpen=!sessionsOpen;break
+   case 'need':{
+     const n=needs[i]
+     if(!n||n.v.deleted)return
+     openTab({...tab(n.v,n.id,'Decision'),need:n,key:'need/'+i})
+     break
+   }
+   case 'later':case 'reopen':case 'dismissNeed':case 'answer':case 'acceptDefault':decide(t.need,verb);break
+   case 'resetWidth':setRailWidth(null);break
    case 'rail':hidden=!hidden;break
    case 'product':{
       const dest=products[i].current
@@ -809,14 +1022,28 @@ function run(action) {
      t.v.history.unshift({id:t.id,text:'Specification saved · Revision '+t.v.revisions[t.id]})
      drafts.delete(specKey(t));break
    case 'cancel':drafts.delete(specKey(t));break
+   default:
+     if(settingTitle.has(verb))openTab({...tab(selected,'product',settingTitle.get(verb)),setting:verb,key:'settings/'+verb})
  }
  paint()
+ if(verb==='rail')app.querySelector('.railToggle')?.focus()
  if(verb==='new'||verb==='create')app.querySelector('.focused [data-name]')?.focus()
  if(verb==='confirmMain'||verb==='confirmDelete')app.querySelector('.focused .vform')?.scrollIntoView({block:'nearest'})
  if(verb==='edit')app.querySelector('.focused textarea')?.focus()
- if(verb==='list'||verb==='back'||verb==='home')byId('navigation')?.scrollTo(0,0)
+ if(verb==='list'||verb==='back'||verb==='home'||verb==='installation')byId('navigation')?.scrollTo(0,0)
 }
 app.addEventListener('input',e=>{
+ if(e.target.matches('[data-answer]')){
+   const n=active(groups[Number(e.target.closest('[data-pane]').dataset.pane)]).need
+   n.draft=e.target.value
+   for(const field of app.querySelectorAll('[data-answer]')) {
+     const pane=field.closest('[data-pane]')
+     if(active(groups[Number(pane.dataset.pane)]).need!==n)continue
+     if(field!==e.target)field.value=n.draft
+     pane.querySelector('[data-do=answer]').disabled=!n.draft.trim()
+   }
+ }
+ if(e.target.matches('[data-product-field]'))active(groups[Number(e.target.closest('[data-pane]').dataset.pane)])[e.target.dataset.productField]=e.target.value
  if(e.target.matches('[data-name]'))active(groups[Number(e.target.closest('[data-pane]').dataset.pane)]).form.value=e.target.value
  if(e.target.matches('[data-draft]')) {
    drafts.set(e.target.dataset.draft,e.target.value)
@@ -855,7 +1082,6 @@ document.addEventListener('keydown',e=>{
  }
  if(e.target.matches('[data-name]')&&e.key==='Enter'){e.preventDefault();run('create');return}
  if(e.key==='Escape'&&current().form){run('cancelVersion');return}
- if(e.key==='Escape'&&expanded)run('expand')
  if(e.target.matches('[role=tab]')&&['ArrowLeft','ArrowRight'].includes(e.key)) {
     e.preventDefault()
     const gi=Number(e.target.closest('[data-pane]').dataset.pane)

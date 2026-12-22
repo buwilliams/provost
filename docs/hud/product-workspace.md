@@ -16,15 +16,21 @@ To try this comparison, choose **Features ›**, then **Quote a policy**. Open *
 4. Edit the specification as Markdown and save it. Open **Variations** again and choose **Compare** on **main**. You can see both copies side by side. A change to one stays in that copy.
 5. Select **Velocity** from either side. The same Product budget includes work on both approaches. **Pace** also covers both. Choose **Switch** in Variations to return to another workspace with its own tabs and drafts.
 
-The study runs locally with invented records and measures. It makes no network requests and starts no agents. Reloading resets the example work. The browser remembers only the study’s theme when storage is available. The following rules describe the proposal, including behavior that needs kernel support.
+The study runs locally with invented records and measures. It starts no agents. Import, shutdown and sign out are simulations. Only the explicit GitHub link leaves the study. Reloading resets the example work. When storage is available the browser remembers the theme and rail width. The following rules describe the proposal, including behavior that needs kernel support.
 
 ## One rail
 
-The header holds the Provost logo, **Ctrl+K**, the **Provost settings** cog and **Expand**, in that order. The logo returns to Products. The cog opens installation-wide navigation in the rail from any level. Both leave open tabs and the current agent in place.
+The header holds the Provost logo, **Ctrl+K** and **Hide rail**. The logo returns to the Product list. When the rail is hidden, **Show rail** appears at the left edge of the tab strip. The footer holds the agent link control and the theme selector.
 
-Products and Open sessions share the usable rail equally. Each scrolls and collapses independently. A boxed minus collapses a section and a boxed plus expands it. Reserve **›** for navigating deeper and **‹** for going back. On short terminals preserve enough rows for a usable menu.
+Drag the divider to resize the rail. With the divider focused, use the arrow keys to adjust the width or Home and End to reach the limits. Double-click or press Enter to restore the default width. Hiding, showing and resizing the rail preserve tabs and drafts. Phones switch between navigation and the workspace.
 
-Give every group label a distinct background across the full rail width. Put **Products**, **Velocity** and **Pace** directly against the first Product row and align them with their columns. Keep labels static. Only actionable rows have hover or selection states. The theme selector stays at the foot of the rail with all twelve HUD themes.
+| Section, top to bottom | On opening Provost | Contents |
+| --- | --- | --- |
+| Products | Open | Product navigation. The settings cog sits beside the section toggle. Each Product lists its Velocity and Pace beneath its name. |
+| Needs You | Collapsed, pending count visible | Decisions, approvals and blockers across Products and Variations. |
+| Open Sessions | Collapsed, session count visible | Attached sessions across Products and Variations. |
+
+Each section scrolls and collapses independently. Keep the shading, label and toggle position consistent. A boxed minus collapses a section and a boxed plus expands it. Reserve **›** for navigating deeper and **‹** for going back. Needs You takes only the space it needs up to about a third of the rail. Products and Open Sessions share the remaining space equally when both are open. On short terminals preserve enough rows for a usable menu.
 
 ![The Product list and a session in Walnut. The breadcrumb identifies the session’s Feature while the rail shows all Products.](product-workspace-session.png)
 
@@ -32,12 +38,27 @@ Give every group label a distinct background across the full rail width. Put **P
 | --- | --- |
 | Velocity · Pace | Open the Product measure. Time, **budget and cost**, scope and quality belong to Velocity. Loop time and convergence belong to Pace. |
 | Variations | Open one Product tab for all copies. Show the selected name on the rail row only when it differs from main. |
-| Needs you, when relevant | Open the decisions that need attention. Identify the affected work. |
 | Outcomes › · Releases › · Features › | Show the list in the rail. Selecting a record opens its tab and shows its menu. Back returns to the list. |
 | Specification · Sources · Activity · Runs | Open or focus a tab for the record named above these entries. Keep this order at every level. |
 | Delivery | Open build evidence, environments and deployment controls. |
 
-**Open sessions** always lists live, attached sessions across Products and Variations. Keep Product names, non-main names, status and the separate unread count. Search includes saved and detached sessions. Closing a session tab detaches it without stopping its agent. Browsing, comparing, resizing or restoring tabs never starts or resumes work.
+### Needs You
+
+Open a question in its own tab to see what depends on the answer. The breadcrumb identifies the Product, Variation and record. Work that is waiting for an answer comes first. A ready agent or an unread reply alone never adds a decision.
+
+Answer in your own words or keep a suggested default. **Later** saves the question and draft for another time. **Dismiss** sets the question aside without answering it. Both leave the pending list and can be reopened from **Settings → Needs you**. Decisions stay with the copy where they arose.
+
+![A question holding up work opens in a tab. The three rail sections are expanded.](product-workspace-decision.png)
+
+### Open Sessions
+
+List live, attached sessions across Products and Variations. Keep Product names, non-main names, status and the separate unread count. Search includes saved and detached sessions. Closing a session tab detaches it without stopping its agent. Browsing, comparing, resizing or restoring tabs never starts or resumes work.
+
+### Provost settings
+
+The cog in the Products heading opens installation-wide navigation, even when Products is collapsed. **Products** here opens a summary across Products. **Needs you** shows the pending overview and earlier decisions. The other entries cover creating and bringing in a Product, uploads, Agent Runs, agent profiles, machines, tokens, shutdown, the GitHub repository and sign out. Ctrl+K offers the same commands.
+
+![The settings menu and the Products summary.](product-workspace-settings.png)
 
 ## One tab strip per pane
 
@@ -97,7 +118,9 @@ Within each Product Variation, use `spec.md` at the Product root and `outcomes/O
 
 ## Acceptance checks
 
-- The Product list begins directly beneath its column headings. The cog and Ctrl+K both open Provost settings, even when Products is collapsed.
+- Only Products starts open. The heading stays in place when toggled, and the cog and Ctrl+K both open Provost settings.
+- Needs You stays above Open Sessions. Counts remain visible when collapsed. Switching Products, Variations and sessions preserves pending questions and drafts.
+- Resize, hide and restore the rail. The chosen width returns and all three sections keep their current state.
 - The rail is the visible route to each destination. Ctrl+K offers the same commands. Variations opens from the rail even on main and requires no modal dialogs.
 - Each tab has a breadcrumb, including an unlinked session whose Product differs from the rail. Changing the theme preserves open work.
 - Every pane has exactly one tab strip. Opening a Feature shows its specification, Tasks and verification on the same page. Opening a Task or scoped Activity keeps the Feature tab available.
