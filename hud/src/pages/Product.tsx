@@ -61,10 +61,10 @@ function Outcomes({ rows, making }: { rows: OutcomeRow[]; making: Making }) {
   const add = useNew({ ...making, kind: "outcome" });
   return (
     <>
-      <div class="overviewHead">
+      {!rail && <div class="overviewHead">
         <h1>Outcomes</h1>
-        {!rail && add.button}
-      </div>
+        {add.button}
+      </div>}
       {!rail && add.form}
       <Collection
         name="Outcomes"
@@ -91,9 +91,9 @@ function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making
   const add = useNew({ ...making, kind: "release" });
   return (
     <>
-      <div class="overviewHead">
+      {!rail && <div class="overviewHead">
         <h1>Releases</h1>
-        {!rail && <div class="tools">
+        <div class="tools">
           <a class="btn sm" href={productTab(base, "deploy")}>
             Environments
           </a>
@@ -101,8 +101,8 @@ function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making
             Budget and dates
           </a>
           {add.button}
-        </div>}
-      </div>
+        </div>
+      </div>}
       {!rail && add.form}
       <Collection
         name="Releases"
@@ -118,13 +118,7 @@ function Releases({ rows, making, base, estimate }: { rows: ReleaseRow[]; making
           { title: "State", preview: "note", value: (r) => r.state + (reached(r) ? " · budget reached" : "") },
         ]}
       />
-      {rail && <>
-        <div class="detailGroup">
-          <DetailRow href={productTab(base, "deploy")} label="Environments" />
-          <DetailRow href={productTab(pageUnder(base, "configure"), "budget")} label="Budget and dates" />
-        </div>
-        <NewAction {...add} />
-      </>}
+      {rail && <NewAction {...add} />}
     </>
   );
 }
@@ -256,10 +250,10 @@ function View(props: PageProps<At>) {
       {tab === "releases" && <Releases rows={page.releases} base={base} estimate={frame.banner?.estimate.date ?? null} making={making} />}
       {(tab === "features" || tab === "tasks") && (
         <>
-          <div class="overviewHead">
+          {(!rail || tab === "tasks") && <div class="overviewHead">
             <h1>{tab === "tasks" ? "Tasks" : "Features"}</h1>
             {!rail && <div class="tools">{tab === "features" ? add.button : task.button}</div>}
-          </div>
+          </div>}
           {!rail && tab === "tasks" && task.form}
           {tab === "features" ? (
             <>

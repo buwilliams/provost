@@ -6,7 +6,7 @@ Open a Product to see whether you need to act, how much is complete and when the
 
 ## Using the HUD
 
-Choose a Product, open **Features** and select a Feature. Its name and ID now appear above **Start agent session** in the rail. If you have an attached session here, you can return to it. Browsing alone never starts or resumes an agent.
+Choose a Product, open **Features** and select a Feature. The rail shows its name, then its type and ID. Choose **Start agent session** to discuss that Feature in the selected Variation, or return to an attached session. Browsing alone never starts or resumes an agent.
 
 Select **Specification** to read the Feature, its Tasks, verification and attempts. Choose a Task to open its specification in another tab. Select the Feature tab to return to your reading position. At any level, including the Product, the same four choices open a tab for that record.
 
@@ -23,7 +23,11 @@ Select **Specification** to read the Feature, its Tasks, verification and attemp
 
 **Products** starts open. **Needs You** and **Open sessions** start collapsed with their counts visible. Use the plus or minus beside a heading to expand or collapse just that section. Each scrolls independently. Pending decisions and attached sessions span Products and Variations.
 
-Select **Back** to move up a level or the Provost logo for the Product list. The settings cog beside **Products** opens **Provost settings**, even when the section is collapsed. Choose **Products** there for the overview or **Needs you** for earlier decisions. A Product’s own settings are under **Specification → Product settings**.
+To go up one level, follow the link just below **Products**. It names the destination. For example, **Releases in Lantern** returns to Lantern’s Release list. Select the Provost logo for the Product list.
+
+The Product list summarizes **Velocity** and **Pace** for each Product. Open a Product or record to see its actions in the selected Variation. Below those actions, **Product-wide** groups **Velocity**, **Pace** and **Variations** for the whole Product.
+
+The cog in the **Products** heading opens **Provost settings**, even when the section is collapsed. Choose **Products** there for the overview or **Needs you** for earlier decisions. A Product’s own settings are under **Specification → Product settings**.
 
 In Chrome, drag the rail’s right edge or focus it and press Left or Right. Shift makes larger steps. Double-click or press Enter to restore the original width. **Hide rail** gives the workspace more room. **Show rail** brings it back. Select the theme at the foot of the rail. On a phone, use **Navigation** and **Workspace**, or select **Pane 1** and **Pane 2** when split.
 
@@ -53,7 +57,7 @@ Use **Edit** to start a missing specification or change one already there. A dot
 
 ### Compare Product Variations
 
-Choose **Variations** below Velocity and Pace. A Variation always covers the entire Product. To try a different approach, select **Create Variation**, name it and choose **Create and switch**. The paused copy starts with the selected Variation’s saved work, specifications, Sources and implementation. Unsaved edits stay in their original tabs.
+Choose **Variations** under **Product-wide**. A Variation always covers the entire Product. To try a different approach, select **Create Variation**, name it and choose **Create and switch**. The paused copy starts with the selected Variation’s saved work, specifications, Sources and implementation. Unsaved edits stay in their original tabs.
 
 On a Feature or Task, open **Variations** and choose **Compare** beside another copy. Both specifications open side by side. Select either pane to see its Variation in the rail. Your edits stay with that copy. **Switch** restores a copy’s workspace. **Resume** enables eligible work and can use credits from the shared Product budget.
 
@@ -87,7 +91,7 @@ Open a conversation Run to see your original message and any saved reply. Some [
 
 Without a dated plan, **Velocity** shows the share of active Features completed. **Estimate** uses the net rate of completions over the last three days. If there is no positive rate yet, the HUD shows the remaining work without predicting a date.
 
-Select **Velocity** or **Pace** beneath the Product name for the evidence behind the measure. Velocity also links to **Budget and dates**, **Costs**, **Estimate** and **Report**.
+Under **Product-wide**, select **Velocity** or **Pace** for the evidence behind the measure. Velocity also links to **Budget and dates**, **Costs**, **Estimate** and **Report**.
 
 Open an Outcome’s **Specification** to compare its goal with the latest evidence. An Outcome can have zero Features. Achievement requires a passing acceptance check covering the whole goal and completion of every linked Feature except those dropped. A required live connection stays **Unverified** if the only passing check used a stand-in.
 

@@ -661,7 +661,8 @@ fn default_workspace_navigates_by_arrow_and_restores_mouse_on_exit() {
     tty.waits_for("Start agent session",10);
     tty.waits_for("NEEDS YOU",10);
     tty.send(b"\r");
-    tty.waits_for("‹ Lantern", 20);
+    tty.waits_for("‹ All Products", 20);
+    tty.waits_for("▸ Outcomes ›", 10);
     tty.waits_for("OPEN SESSIONS", 10);
     tty.waits_for("Ctrl+K", 10);
     assert!(!tty.screen().contains("⌂ Home"));

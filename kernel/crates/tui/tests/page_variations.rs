@@ -9,7 +9,7 @@ fn named_copies_start_paused_and_create_and_switch_preserves_the_record() {
     w.app.workspace(true);
     w.resize(160, 42);
     w.go("/p/lantern/f/FEA-9")
-        .keys("3")
+        .keys("8")
         .sees("Create Variation")
         .sees("Working in main");
     w.keys("11").type_text("Dark mode").keys("\n2");
@@ -17,7 +17,7 @@ fn named_copies_start_paused_and_create_and_switch_preserves_the_record() {
     w.sees("Variations · Dark mode").sees("Start agent session");
     let copy = world.read("/api/place?product=lantern&line=2");
     assert_eq!(copy["page"]["lines"][1]["state"], "set_aside");
-    w.keys("3").sees("Working in Dark mode");
+    w.keys("8").sees("Working in Dark mode");
     w.keys("22").sees("main › FEA-9").sees("Dark mode › FEA-9");
     w.keys("11").type_text("Only the original gets this change").keys("\n2");
     let read = |line| world.read(&format!("/api/spec/read?product=lantern&line={line}&name=features/FEA-9/spec.md"));

@@ -157,6 +157,23 @@ async function openMenu() {
   await until("Agent menu", () => !!app.querySelector(".wsWest .agentMenu"));
 }
 
+function expectRail(back: string, title: string, detail: string, section = '.wsIndex > a[href*="tab=runs"]') {
+  const parts = [".wsNavBar", ".wsBack", ".wsIdentity", ".wsStart", section, ".wsIndex > .wsProductWide:last-child"];
+  const rail = app.querySelector(".wsNav")!;
+  const order = [...rail.querySelectorAll(parts.join(","))].map(node => parts.find(part => node.matches(part)));
+  expect(order).toEqual(parts);
+  expect(rail.querySelector(".wsNavBar .wsBack")).toBeNull();
+  expect(rail.querySelector(".wsBack")?.textContent?.trim()).toBe(back);
+  expect(rail.querySelector(".wsBack")?.getAttribute("aria-label")).toBe("Back to " + back);
+  const identity = rail.querySelector(".wsIdentity")!;
+  expect(identity.textContent?.trim().startsWith(title)).toBe(true);
+  expect(identity.querySelector("small")?.textContent?.trim()).toBe(detail);
+  const links = rail.querySelectorAll('.wsProductWide[role="group"][aria-label="Product-wide"] a.wsRow');
+  expect([...links].map(link => link.querySelector("span")?.textContent)).toEqual(["Velocity", "Pace", "Variations"]);
+  expect(links[0]?.querySelector("small")?.textContent).toBe("+0.12 behind");
+  expect(links[1]?.querySelector("small")?.textContent).toBe("55 min");
+}
+
 describe("native agent sessions", () => {
   it("starts only on request and uses the Feature, Variation and active Run", async () => {
     const calls = draw();
@@ -410,17 +427,76 @@ describe("native agent sessions", () => {
   it("browses a Product, its collections and back without launching work",async()=>{
     const calls=draw("/");
     await loaded(calls);
+    expect(app.querySelector(".wsBack, .wsProductWide")).toBeNull();
     button("a.wsProducts").click();
     await until("menu",()=>shown('.wsIndex a[href*="tab=features"]'));
+    expectRail("All Products", "Lantern", "Product");
+    expect(app.querySelector('.wsProductWide a[href*="/variations"] small')).toBeNull();
     expect(app.querySelector('.wsIndex a[href*="tab=tasks"]')).toBeNull();
     expect(button(".wsStart").title).toContain("Lantern");
     button('.wsIndex a[href*="tab=features"]').click();
     await until("features",()=>shown(".wsCollection"));
+    expectRail("Lantern", "Features", "Lantern", ".wsCollection");
+    button('.wsCollection a[href*="/f/FEA-8"]').click();
+    await until("Feature menu", () => current().thing === "FEA-8" && shown('.wsIndex[aria-label="Feature"]'));
+    expectRail("Features in Lantern", "Comments on a shared book", "Feature · FEA-8");
+    button(".wsBack").click();
+    await until("features again", () => shown(".wsCollection"));
+    expectRail("Lantern", "Features", "Lantern", ".wsCollection");
     button(".wsBack").click();
     await until("menu again",()=>shown('.wsIndex a[href*="tab=features"]'));
+    expectRail("All Products", "Lantern", "Product");
     button(".wsBack").click();
     await until("list",()=>shown("a.wsProducts"));
+    expect(app.querySelector(".wsBack, .wsProductWide, .wsTab")).toBeNull();
     expect(calls.every(c=>c.method==="GET")).toBe(true);
+  });
+
+  it("keeps Release browsing separate from Product settings and names the parent list", async () => {
+    await loaded(draw("/p/lantern?tab=releases"));
+    expectRail("Lantern", "Releases", "Lantern", ".wsCollection");
+    expect(app.querySelector('.wsCollection .overviewHead, .wsCollection a[href*="tab=budget"], .wsCollection a[href*="tab=deploy"]')).toBeNull();
+    button('.wsCollection a[href*="/r/REL-1"]').click();
+    await until("Release menu", () => shown('.wsIndex[aria-label="Release"]'));
+    expect(button(".wsBack").textContent).toBe("Releases in Lantern");
+    button(".wsBack").click();
+    await until("Release list", () => shown(".wsCollection"));
+    expect(new URLSearchParams(location.search).get("tab")).toBe("releases");
+  });
+
+  it("marks only Specification when a bookmark uses the default Variation", async () => {
+    await loaded(draw("/p/lantern/f/FEA-8?tab=spec"));
+    const selected = app.querySelectorAll('.wsNav [aria-current="page"]');
+    expect(selected).toHaveLength(1);
+    expect(selected[0]?.textContent).toBe("Specification");
+  });
+
+  it("keeps the Feature and Variation in the rail when opening Product-wide views", async () => {
+    const calls = draw();
+    await loaded(calls);
+    button('.wsIndex > a[href*="tab=runs"]').click();
+    await until("Feature Runs", () => shown('.wsIndex > a[href*="tab=runs"][aria-current="page"]'));
+    expect(app.querySelectorAll('.wsNav [aria-current="page"]')).toHaveLength(1);
+    expect(app.querySelector('.wsProductWide a[href*="/variations"] small')?.textContent).toBe("A");
+    for (const [label, selector] of [["Velocity", "tab=velocity"], ["Pace", "tab=pace"], ["Variations", "/variations"]] as const) {
+      const link = button(`.wsProductWide a[href*="${selector}"]`);
+      const url = new URL(link.getAttribute("href")!, location.origin);
+      expect(url.searchParams.get("at")).toBe("FEA-8");
+      expect(url.searchParams.get("v")).toBe("2");
+      link.click();
+      await until(label + " tab", () => button('.wsTab [aria-selected="true"]')?.textContent === label);
+      expect(current().address).toBe(url.pathname + url.search);
+      expectRail("Features in Lantern", "Comments on a shared book", "Feature · FEA-8");
+      const currentLinks = app.querySelectorAll('.wsNav [aria-current="page"]');
+      expect(currentLinks).toHaveLength(1);
+      expect(currentLinks[0]?.textContent).toContain(label);
+      expect(button(".wsStart").title).toContain("FEA-8");
+    }
+    button(".wsBack").click();
+    await until("Feature list", () => shown(".wsCollection"));
+    expect(current().line).toBe(2);
+    expectRail("Lantern", "Features", "Lantern", ".wsCollection");
+    expect(calls.every(call => call.method === "GET")).toBe(true);
   });
 
   it.each([true,false])("respects Linked (%s) when selecting another session from the Product list",async linked=>{

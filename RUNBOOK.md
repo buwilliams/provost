@@ -163,7 +163,7 @@ To review several notes together, open the Source and choose **Select for Agent 
 
 Use **Split right** or **Split below** to keep two views open. Select a pane before opening the next tab. Drag tabs to reorder them or move one to the other pane. **Merge panes** brings them together. With a tab focused, the arrow keys switch tabs, Home and End go to the ends and Delete closes the tab. On a phone, switch between **Navigation** and **Workspace**, or choose **Pane 1** and **Pane 2** when split.
 
-**Back** goes up a level. The Provost logo returns to the Product list. The settings cog beside **Products** opens installation settings, including **Uploads**, **Agent profiles** and **Shutdown**. The Product’s own **Specification** links to **Product settings**, **Run limits** and **Work details**. Choose **Delivery** from the Product menu for branch and environment controls.
+Use the link below **Products** to go up a level. For example, **Releases in Lantern** returns to Lantern’s Release list. The Provost logo returns to the Product list. The cog in the **Products** heading opens installation settings, including **Uploads**, **Agent profiles** and **Shutdown**. The Product’s own **Specification** links to **Product settings**, **Run limits** and **Work details**. Choose **Delivery** from the Product menu for branch and environment controls.
 
 **Products**, **Needs You** and **Open sessions** each collapse independently. The Product list starts expanded. Needs You shows pending decisions across Products and Variations, with blocking questions first. Open sessions shows attached agents across Products. Use the search icon there to include saved and detached sessions. Clear **All Products** to search within the current Product. Try the opening words of the conversation, a record ID or a Run.
 
@@ -201,11 +201,11 @@ Treat a message like a request in your coding tool. The agent can run commands a
 
 ### Product Variations
 
-Open **Variations** below Velocity and Pace. This always refers to the whole Product, even while you are reading a Feature or Task.
+In either workspace, look below the Product or record actions for **Product-wide**. Its **Velocity**, **Pace** and **Variations** apply to the whole Product, even while you’re reading a Feature or Task in one Variation.
 
 **Velocity** uses the scope on main for delivery credit. Copying a completed Feature earns no extra credit. **Velocity → Budget and dates** covers spending across all copies, including past spending on deleted copies. **Pace** includes passes across the Product. To measure convergence, Provost compares successive passes on the same Feature in the same Variation.
 
-1. Select **Create Variation**, give it a name and choose **Create and switch**. The new copy starts from the selected Variation’s saved specifications, relationships, available Sources and implementation. Save any edits you want copied first. The new copy starts paused.
+1. Open **Variations**, select **Create Variation**, give it a name and choose **Create and switch**. The new copy starts from the selected Variation’s saved specifications, relationships, available Sources and implementation. Save any edits you want copied first. The new copy starts paused.
 2. Edit a specification in the copy. Open **Variations** and choose **Compare** beside another copy to see both specifications. Focus either pane to see that copy in the rail. **Switch** changes which copy you work in. Switching and comparing leave agent work alone.
 3. **Resume** enables eligible work in the copy and can use credits. Variations share the Product’s budget. Use **Pause** to suspend work in an alternative.
 4. To change the Product default, take the candidate off DEV if necessary and choose **Make main**. Review the changed records, missing updates and active work. Choose **Confirm make main** only when ready. If the Product changed, preview again. The previous main remains available. This action leaves Git `main`, DEV and Production under [Delivery](#delivery) controls.

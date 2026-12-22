@@ -316,6 +316,7 @@ fn render(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, l
     let width = area.width.min(WIDEST);
     let height = usize::from(area.height);
     let screen = view.screen;
+    let rail = screen.rail.as_ref().filter(|_| layout == Layout::Workspace && view.foot.is_none());
     let mut drawn = Drawn { pages: 1, ..Drawn::default() };
     if width == 0 || height == 0 {
         return drawn;
@@ -323,14 +324,20 @@ fn render(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, l
 
     // ---- what never gives way ----
     let mut top = Vec::new();
-    if !embedded || !view.names.is_empty() {
+    if let Some(context) = rail {
+        top.push(Line::default()); // The workspace draws the Products bar here.
+        top.push(Line::plain(format!(" ‹ {}", context.back), roles.quiet()).cut(width));
+        top.push(Line::plain(format!("   {}", screen.name), roles.plain_style()).cut(width));
+        top.push(Line::plain(format!("   {}", context.detail), roles.quiet()).cut(width));
+    } else if !embedded || !view.names.is_empty() {
         let (before, last) = super::stack::line_one(view.names, width);
         top.push(Line { bits: vec![(before, roles.quiet()), (last, roles.heading())], links: Vec::new() });
     }
     if let Some(status) = &view.status {
         top.push(Line::of(status, roles).cut(width));
     }
-    let keys = (!embedded || !view.keys.is_empty()).then(|| keys_line(view.keys, width, roles));
+    let keys = ((!embedded || !view.keys.is_empty()) && (rail.is_none() || height > 10))
+        .then(|| keys_line(view.keys, width, roles));
     let key_rows = usize::from(keys.is_some());
     let field_width = width.saturating_sub(FIELD_MARK).max(2);
     // The foot: the field, or the acts.
@@ -398,7 +405,7 @@ fn render(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, l
     };
     let body = laid(screen, embedded);
     let typing = view.foot.is_some();
-    let mut blank = (layout == Layout::Classic || (layout == Layout::Workspace && !says.is_empty()))
+    let mut blank = (layout == Layout::Classic || (layout == Layout::Workspace && rail.is_none() && !says.is_empty()))
         && (!body.rows.is_empty() || body.head.is_some() || body.tail.is_some());
     let mut extras = true;
     let total = body.rows.len();
@@ -444,18 +451,21 @@ fn render(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, l
     }
 
     // The rows of the page he is on, and the lines they take, for a page of `per` rows.
+    // The Product-wide section can be on the last page. Give it the same
+    // space on every page so moving past the records never skips an action.
+    let group = rail.is_some() && height > 10;
     let page_of = |per: usize, extras: bool| {
         let count = if per == 0 { 1 } else { total.div_ceil(per).max(1) };
         let page = view.page.min(count - 1);
         let rows = &body.rows[(page * per).min(total)..((page + 1) * per).min(total)];
         // A shorter final page must not change the item count per page.
         // Otherwise moving forward could jump straight to the last item.
-        let slots = if embedded { per } else { rows.len() };
-        let mut lines = slots + usize::from(body.head.is_some()) + usize::from(body.tail.is_some());
+        let slots = if embedded || rail.is_some() { per } else { rows.len() };
+        let mut lines = slots + usize::from(body.head.is_some()) + usize::from(body.tail.is_some()) + usize::from(group);
         if extras {
             let mut section = None;
             for (name, item) in rows {
-                if *name != section && name.is_some() {
+                if !group && *name != section && name.is_some() {
                     lines += 1;
                 }
                 section = *name;
@@ -483,7 +493,7 @@ fn render(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, l
             extras = false;
         } else if !says.is_empty() {
             says.pop();
-        } else if embedded && per > 1 {
+        } else if (embedded || rail.is_some()) && per > 1 {
             per -= 1;
         } else if embedded && text_floor > 1 {
             text_floor -= 1;
@@ -515,7 +525,7 @@ fn render(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, l
     let mut marker: Option<String> = (count > 1 && !typing).then(|| {
         let first = page * per + 1;
         let last = ((page + 1) * per).min(total);
-        let what = if body.head.is_some() { format!("{} ", screen.name) } else { String::new() };
+        let what = if body.head.is_some() && rail.is_none() { format!("{} ", screen.name) } else { String::new() };
         format!("{what}{first}-{last} of {total} · n next · p before")
     });
     if let Some((text, follow)) = &text {
@@ -560,10 +570,15 @@ fn render(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, l
     let rows = &body.rows[(page * per).min(total)..((page + 1) * per).min(total)];
     for (at, (name, item)) in rows.iter().enumerate() {
         let index = page * per + at;
-        if extras && *name != section
+        if (extras || group) && *name != section
             && let Some(name) = name
         {
-            lines.push(Line::plain((*name).to_owned(), roles.heading()).cut(width));
+            if rail.is_some() {
+                let line = "─".repeat(width.saturating_sub(wide(name) + 5) as usize);
+                lines.push(Line::plain(format!("   {name} {line}"), roles.quiet()).cut(width));
+            } else {
+                lines.push(Line::plain((*name).to_owned(), roles.heading()).cut(width));
+            }
         }
         section = *name;
         let digit = if body.fixed { index + 1 } else { number + at };

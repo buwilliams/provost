@@ -647,7 +647,7 @@ fn scrolling_open_sessions_transfers_focus_from_an_embedded_specification() {
     walk.app.workspace(true);
     walk.resize(150, 36).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
     walk.key(KeyCode::F(2)).keys("expand open sessions\n").sees("Implementation");
-    walk.keys("5").sees("features/FEA-7/spec.md").sees("▸ Create specification");
+    walk.keys("2").sees("features/FEA-7/spec.md").sees("▸ Create specification");
     walk.app.event(Event::Mouse(MouseEvent {
         kind: MouseEventKind::ScrollUp,
         column: 4,
@@ -807,9 +807,9 @@ fn open_sessions_spans_products_and_the_rail_sections_fold_independently() {
     walk.key(KeyCode::F(2)).keys("expand open sessions").key(KeyCode::Enter).sees("Foreign notes");
     assert_eq!(heading(&walk), 16);
     walk.key(KeyCode::Left).key_with(KeyCode::Char('k'), KeyModifiers::CONTROL)
-        .keys("collapse open sessions").key(KeyCode::Enter).sees("▸ Velocity").sees_no("Foreign notes");
-    walk.key(KeyCode::Left).sees("Foreign notes").sees_no("▸ Velocity");
-    walk.key(KeyCode::Esc).sees("▸ Velocity");
+        .keys("collapse open sessions").key(KeyCode::Enter).sees("▸ Specification").sees_no("Foreign notes");
+    walk.key(KeyCode::Left).sees("Foreign notes").sees_no("▸ Specification");
+    walk.key(KeyCode::Esc).sees("▸ Specification");
     walk.key(KeyCode::F(9));
     session(&mut walk, "Foreign notes");
     walk.waits_for("native-maps", 5);
@@ -837,12 +837,12 @@ fn opening_products_does_not_open_a_global_terminal_and_contextual_launch_ignore
     w.app.workspace(true);
     w.resize(145,40).waits_for("3 live",5).sees("Start agent session").sees_no("native-old").sees_no("▣");
     w.go("/p/lantern/f/FEA-7").waits_for("native-agent",5);
-    w.key(KeyCode::F(9)).go("/p/lantern").keys("7").sees("native-agent").sees("Features");
+    w.key(KeyCode::F(9)).go("/p/lantern").keys("4").sees("native-agent").sees("Features");
     w.key(KeyCode::F(2)).keys("start agent session").sees("Start agent session · Lantern");
     w.key(KeyCode::Enter).waits_for("native-new-1",5);
     assert_eq!(w.way().last().unwrap(),"All Features");
     focus(&mut w);
-    w.go("/p/lantern/f/FEA-9").keys("4").waits_for("native-new-2",5);
+    w.go("/p/lantern/f/FEA-9").keys("1").waits_for("native-new-2",5);
     focus(&mut w);
     w.go("/").key(KeyCode::F(2)).keys("start agent session\n").waits_for("native-home",5);
     let requests=fake.opens.lock().unwrap();
@@ -862,7 +862,7 @@ fn launching_from_velocity_targets_the_product_while_the_rail_stays_on_a_feature
     let mut w=Walk::open_live(&world.origin,support::PASSWORD);
     w.app.workspace(true);
     w.resize(148,36).go("/p/lantern/f/FEA-7").waits_for("native-agent",5);
-    w.keys("1").sees("Start agent session for this view");
+    w.keys("6").sees("Start agent session for this view");
     w.key(KeyCode::F(2)).keys("start agent session for this view\n").waits_for("native-new-1",5);
     assert_eq!(w.app.address(),"/p/lantern/f/FEA-7");
     let request=&fake.opens.lock().unwrap()[0];

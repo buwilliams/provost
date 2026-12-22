@@ -1990,7 +1990,7 @@ impl App {
         }
 
         let status = match &self.shown {
-            Some(_) if self.live && (self.desk.embedded || (self.desk.enabled && self.desk.body.width < 65)) => None,
+            Some(_) if self.live && (self.desk.embedded || (self.desk.enabled && (self.desk.body.width < 65 || screen.rail.is_some()))) => None,
             Some(shown) if !shown.frame.at("banner").is_null() => {
                 let overview = shown.place.name == RouteName::Product && self.stack.top().sub.is_empty()
                     && shown.place.hash.is_empty() && shown.data.at("page").at("work").at("overview").has("text");

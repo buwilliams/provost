@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { read, type Frame, type PlaceAt, type ProductsPage } from "../api";
-import { minutes, velocityFigure } from "../format";
+import { minutes, standingWords, velocityFigure } from "../format";
 import { hearChanges, hearProducts, hearRuns } from "../live";
 import { compareHref, productTab, type Route } from "../router";
 import { Commands, openCommands } from "./Commands";
@@ -134,10 +134,13 @@ function SearchButton({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function metrics(b: NonNullable<Frame["banner"]>) {
+function metrics(b: NonNullable<Frame["banner"]>, compact = false) {
+  const missing = compact ? "—" : "Not yet measured";
+  const velocity = velocityFigure(b.velocity.value, b.velocity.standing, 2);
+  const standing = compact ? "" : standingWords(b.velocity.standing);
   return {
-    velocity: velocityFigure(b.velocity.value, b.velocity.standing, 2) ?? "—",
-    pace: b.pace.last ? minutes(b.pace.last.minutes) : "—",
+    velocity: velocity === null ? missing : [velocity, standing].filter(Boolean).join(" "),
+    pace: b.pace.last ? minutes(b.pace.last.minutes) : missing,
   };
 }
 
@@ -242,19 +245,25 @@ export function Workspace(props: Props) {
     reveal();
     navigate("/");
   }
+  const level = record && {
+    OUT: { kind: "Outcome", list: "outcomes" },
+    REL: { kind: "Release", list: "releases" },
+    FEA: { kind: "Feature", list: "features" },
+  }[record.slice(0, 3)];
+  function parentLink() {
+    if (!product || (!record && !collection)) return { label: "All Products", href: "/" };
+    if (level) return { label: capital(level.list) + " in " + product.name, href: productTab(base, level.list) };
+    if (record) {
+      const feature = route.f || frame.path.find(c => c.stop === "feature")?.id;
+      if (feature) return { label: feature + " in " + product.name, href: addressOf(product.id, frame.line, feature) };
+    }
+    return { label: product.name, href: base };
+  }
+  const backTarget = parentLink();
   function back() {
     reveal();
-    if (dock.form) {
-      dock.close();
-      return;
-    }
-    if (!product || (!record && !collection)) return products();
-    if (record?.startsWith("TSK-") || record?.startsWith("FND-")) {
-      const parent = route.f || frame.path.find(c => c.stop === "feature")?.id;
-      return navigate(addressOf(product.id, frame.line, parent));
-    }
-    const list = record && { OUT: "outcomes", REL: "releases", FEA: "features" }[record.slice(0, 3)];
-    navigate(list ? productTab(base, list) : base);
+    if (dock.form) dock.close();
+    else navigate(backTarget.href);
   }
   function launch(forView = false) {
     if (!dock.canCreate) return;
@@ -333,7 +342,7 @@ export function Workspace(props: Props) {
     })),
   ];
   if (contextual) actions.push({ title: "Start agent session for this view", detail: view ?? page, run: () => launch(true) });
-  if (!home || dock.form) actions.push({ title: "Back", run: back });
+  if (!home || dock.form) actions.push({ title: "Back", detail: dock.form ? undefined : backTarget.label, run: back });
   if (!small)
     actions.push(
       { title: leftText, keywords: "navigation", run: () => showLeft(!left) },
@@ -369,9 +378,12 @@ export function Workspace(props: Props) {
     for (const item of g.tabs) {
       actions.push({ title: "Focus " + item.label, detail: state.breadcrumb(item), run: () => state.focus(i, item.key) });
     }
-  function row(text: string, href: string, icon: Parameters<typeof Icon>[0]["name"], deeper = false, extra?: string) {
+  function row(text: string, href: string, icon: Parameters<typeof Icon>[0]["name"], extra?: string) {
+    // A bookmark can omit the default Variation or put its parameters in a different order.
+    const deeper = collections.some(key => capital(key) === text);
+    const here = !deeper && page === text && (text !== "Velocity" || route.name === "product");
     return (
-      <a key={text} class="wsRow" href={href} aria-current={href === route.address ? "page" : undefined}>
+      <a key={text} class="wsRow" href={href} aria-current={here ? "page" : undefined}>
         <Icon name={icon} />
         <span>{text}</span>
         {extra && <small>{extra}</small>}
@@ -417,7 +429,7 @@ export function Workspace(props: Props) {
       return (
         <nav class="wsIndex" aria-label="Products">
           {portfolio?.products.map(p => {
-            const { velocity, pace } = metrics(p.banner);
+            const { velocity, pace } = metrics(p.banner, true);
             return (
               <a
                 class="wsProducts"
@@ -457,27 +469,15 @@ export function Workspace(props: Props) {
     const values = metrics(portfolio?.products.find(p => p.id === product.id)?.banner ?? frame.banner);
     const at = record ? "&at=" + record : "";
     const icons = { outcomes: "target", releases: "layers", features: "features" } as const;
-    const kind = record && { TSK: "Task", FND: "Task", FEA: "Feature", REL: "Release", OUT: "Outcome" }[record.slice(0, 3)];
+    const kind = level ? level.kind : record ? "Task" : "Product";
+    const title = collection ? capital(collection) : heading || product.name;
+    const detail = record && title !== record ? kind + " · " + record : kind;
     return (
-      <nav class="wsIndex" aria-label={kind || "Product"}>
-        <div class="wsIdentity">{product.name}</div>
-        <div class="wsMetrics">
-          {(["velocity", "pace"] as const).map(key => (
-            <a key={key} href={productTab(base, key) + at}>
-              {capital(key)}
-              <b>{values[key]}</b>
-            </a>
-          ))}
+      <nav class="wsIndex" aria-label={collection ? title : kind}>
+        <div class="wsIdentity">
+          {title}
+          <small>{collection ? product.name : detail}</small>
         </div>
-        {row("Variations", compareHref(product.id, record ?? null, frame.line), "variation", false, variation)}
-        {record && (
-          <div class="wsIdentity">
-            <small>
-              {kind} · {record}
-            </small>
-            {heading}
-          </div>
-        )}
         {start}
         {collection ? (
           <div class="detailRail wsCollection">
@@ -488,7 +488,7 @@ export function Workspace(props: Props) {
             {!record && (
               <>
                 <hr />
-                {collections.map(key => row(capital(key), productTab(base, key), icons[key], true))}
+                {collections.map(key => row(capital(key), productTab(base, key), icons[key]))}
                 <hr />
               </>
             )}
@@ -499,6 +499,12 @@ export function Workspace(props: Props) {
             {!record && row("Delivery", productTab(base, "deploy"), "upload")}
           </>
         )}
+        <div class="wsProductWide" role="group" aria-label="Product-wide">
+          <div class="wsGroupLabel">Product-wide</div>
+          {row("Velocity", productTab(base, "velocity") + at, "gauge", values.velocity)}
+          {row("Pace", productTab(base, "pace") + at, "clock", values.pace)}
+          {row("Variations", compareHref(product.id, record ?? null, frame.line), "variation", variation)}
+        </div>
       </nav>
     );
   }
@@ -559,12 +565,6 @@ export function Workspace(props: Props) {
             <section class="wsNav" aria-label="Products" data-open={navOpen}>
               <div class="wsNavBar">
                 <span class="wsLabel">{dock.form || (settings ? "Settings" : "Products")}</span>
-                {navOpen && (!home || dock.form) && (
-                  <button type="button" class="wsBack" onClick={back}>
-                    <Icon name="back" />
-                    Back
-                  </button>
-                )}
                 <button
                   type="button"
                   title="Provost settings"
@@ -588,6 +588,17 @@ export function Workspace(props: Props) {
                 </button>
               </div>
               <div id="wsNavigation" class="main" ref={navigation} hidden={!navOpen}>
+                {navOpen && (!home || dock.form) && (
+                  <button
+                    type="button"
+                    class="wsBack"
+                    aria-label={dock.form ? "Back" : "Back to " + backTarget.label}
+                    onClick={back}
+                  >
+                    <Icon name="back" />
+                    {dock.form ? "Back" : backTarget.label}
+                  </button>
+                )}
                 {nav()}
                 {props.requests(
                   {

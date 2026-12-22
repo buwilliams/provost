@@ -450,11 +450,19 @@ pub enum Body {
     Form { fields: Vec<Field>, items: Vec<Item>, send: Option<String> },
 }
 
+/// Where a Product menu leads back to and what its title identifies.
+#[derive(Clone, Debug)]
+pub(crate) struct RailContext {
+    pub back: String,
+    pub detail: String,
+}
+
 /// One screen: what `Page::screen` answers.
 #[derive(Clone, Debug)]
 pub struct Screen {
     /// This level's name on line 1 ("Lantern", "Needs you", "FEA-9").
     pub name: String,
+    pub(crate) rail: Option<RailContext>,
     /// What the screen says: plain lines, folded by the frame; at most four are shown at 45 columns.
     pub says: Vec<Vec<Bit>>,
     pub body: Body,
@@ -516,7 +524,7 @@ impl Screen {
     }
 
     pub fn of(name: impl Into<String>, body: Body) -> Screen {
-        Screen { name: name.into(), says: Vec::new(), body, acts: Vec::new(), refusal: None, tab: Tab::Place, more: None, pinned: (None, None), flows: false, form: false }
+        Screen { name: name.into(), rail: None, says: Vec::new(), body, acts: Vec::new(), refusal: None, tab: Tab::Place, more: None, pinned: (None, None), flows: false, form: false }
     }
 
     /// One more line of what the screen says, in plain words.

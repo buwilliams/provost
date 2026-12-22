@@ -23,6 +23,76 @@ fn navigation_and_confirmation_across_sizes() {
 }
 
 #[test]
+fn product_navigation_names_the_parent_and_keeps_shared_views_below_the_record() {
+    let world = support::empty();
+    let product = world.product("Atlas");
+    world.his_ok("/api/make", serde_json::json!({"product":product,"kind":"release","name":"First public preview"}));
+    world.his_ok("/api/make", serde_json::json!({"product":product,"kind":"feature","name":"Find a map"}));
+    let mut w = world.walk();
+    w.app.workspace(true);
+    let click = |w: &mut provost_tui::walk::Walk, label: &str| {
+        let row = w.row_of(label);
+        w.app.event(Event::Mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: 22,
+            row,
+            modifiers: KeyModifiers::NONE,
+        }), false);
+        w.settle();
+    };
+    w.settle().key(KeyCode::Enter).sees("‹ All Products").sees("▸ Outcomes ›").sees("PRODUCT-WIDE");
+    click(&mut w, "Releases ›");
+    w.sees("‹ Atlas").sees("▸ REL-1").sees("PRODUCT-WIDE");
+    w.key(KeyCode::Enter).sees("▸ Specification").sees_no("main");
+    assert!(w.app.address().starts_with("/p/atlas/r/REL-1"));
+    let rows = [
+        "Products ──", "‹ Releases in Atlas", "First public preview", "Release · REL-1",
+        "Start agent session", "Specification", "Sources", "Activity", "Runs",
+        "PRODUCT-WIDE", "Velocity · 0% complete", "Pace · Not yet measured", "Variations",
+    ];
+    for (i, label) in rows.iter().enumerate() {
+        assert_eq!(w.row_of(label) as usize, i + 1, "{}", w.text());
+    }
+    assert_eq!(w.ink_of("First public preview"), w.ink_of("Sources"));
+    click(&mut w, "‹ Releases in Atlas");
+    w.sees("‹ Atlas").sees("▸ REL-1");
+    click(&mut w, "‹ Atlas");
+    w.sees("‹ All Products").sees("▸ Releases ›");
+    click(&mut w, "‹ All Products");
+    w.sees("▸ Atlas ›");
+    assert_eq!(w.app.address(), "/");
+}
+
+#[test]
+fn compact_record_pages_reach_every_view_without_focusing_start() {
+    let world = support::lantern();
+    let mut w = world.walk();
+    w.app.workspace(true);
+    w.resize(120, 34).go("/p/lantern/r/REL-2");
+    for _ in 0..6 {
+        w.key(KeyCode::Down);
+    }
+    w.sees("▸ Variations");
+    // Resizing removes the selected slot. Do not fall back to Start.
+    w.resize(82, 14).sees("▸ Specification");
+    w.key(KeyCode::F(2)).keys("expand open sessions\n");
+    for (width, height) in [(82, 14), (82, 16), (82, 25), (40, 10)] {
+        w.resize(width, height);
+        for _ in 0..8 {
+            w.key(KeyCode::PageUp);
+        }
+        let mut pages = w.text();
+        for _ in 0..8 {
+            w.key(KeyCode::PageDown).sees("Release · REL-2").sees_no("▸ Start agent session");
+            pages.push_str(&w.text());
+        }
+        for label in ["Specification", "Sources", "Activity", "Runs", "Velocity", "Pace", "Variations"] {
+            assert!(pages.contains(label), "{width}x{height} missed {label}: {pages}");
+        }
+    }
+}
+
+#[test]
 fn sidebar_tabs_zoom_and_mouse() {
     let world = support::lantern();
     let mut walk = world.walk();
@@ -227,7 +297,7 @@ fn record_tabs_are_pinned_across_splits_and_retain_an_unsaved_edit() {
         .go("/p/lantern/f/FEA-9")
         .sees("Start agent session")
         .sees_no("▤ FEA-9");
-    w.keys("5").sees("▤ FEA-9").sees("features/FEA-9/spec.md").sees("Verification");
+    w.keys("2").sees("▤ FEA-9").sees("features/FEA-9/spec.md").sees("Verification");
     w.keys("11").type_text("A revision to retain").sees("A revision to retain");
     w.key(KeyCode::F(2)).keys("go to activity\n").sees("≋ FEA-9").sees("▤ FEA-9 •");
     w.key(KeyCode::F(2))
@@ -259,13 +329,13 @@ fn record_views_open_in_the_same_strip_and_product_measures_are_shared() {
     let mut w = world.walk();
     w.app.workspace(true);
     w.resize(165, 40).go("/p/lantern/o/OUT-2");
-    for (key, label) in [("5", "▤ OUT-2"), ("6", "↗ OUT-2"), ("7", "≋ OUT-2"), ("8", "▶ OUT-2")] {
+    for (key, label) in [("2", "▤ OUT-2"), ("3", "↗ OUT-2"), ("4", "≋ OUT-2"), ("5", "▶ OUT-2")] {
         w.keys(key).sees(label);
         w.key_with(KeyCode::Char(']'), KeyModifiers::CONTROL);
     }
     w.sees("↗ OUT-2").sees("▶ OUT-2").sees("▤ OUT-2").sees("≋ OUT-2");
-    w.keys("1").sees("Budget and cost").sees("Set budget");
-    w.key_with(KeyCode::Char(']'), KeyModifiers::CONTROL).keys("2").sees("Pace");
+    w.keys("6").sees("Budget and cost").sees("Set budget");
+    w.key_with(KeyCode::Char(']'), KeyModifiers::CONTROL).keys("7").sees("Pace");
 }
 
 #[test]
@@ -273,7 +343,7 @@ fn task_from_a_feature_opens_a_dedicated_pinned_editor() {
     let world = support::lantern();
     let mut w = world.walk();
     w.app.workspace(true);
-    w.resize(150, 40).go("/p/lantern/f/FEA-9").keys("5").sees("Tasks").sees("TSK-8");
+    w.resize(150, 40).go("/p/lantern/f/FEA-9").keys("2").sees("Tasks").sees("TSK-8");
     w.keys("2").sees("▤ TSK-8").sees("▤ FEA-9").sees("tasks/TSK-8/spec.md");
     assert!(w.app.address().starts_with("/p/lantern/t/TSK-8"), "{}", w.text());
     w.keys("11").type_text("Extra requirement").keys("\n2");
@@ -320,9 +390,9 @@ fn compact_tabs_and_split_panes_highlight_only_the_keyboard_target() {
     }), false);
     w.settle();
     assert_eq!(w.app.address(), "/p/lantern");
-    w.go("/p/lantern/f/FEA-9").keys("5").sees("▸ Edit");
+    w.go("/p/lantern/f/FEA-9").keys("2").sees("▸ Edit");
     assert_eq!(w.row_of("features/FEA-9/spec.md"), 2);
-    w.key_with(KeyCode::Char(']'), KeyModifiers::CONTROL).keys("7");
+    w.key_with(KeyCode::Char(']'), KeyModifiers::CONTROL).keys("4");
     assert!(w.line_one().contains("▤ FEA-9 ×  ≋ FEA-9 ×"), "{}", w.line_one());
     w.key(KeyCode::F(2)).keys("split right\n").sees("▸ All of Lantern").sees_no("▸ Edit");
     assert_eq!(w.line_one().matches('│').count(), 2);
@@ -339,7 +409,7 @@ fn compact_tabs_and_split_panes_highlight_only_the_keyboard_target() {
     assert!(w.line_one().contains("▤ FEA-9"));
     assert!(w.lines()[1].contains("FEA-9 › Specification"));
     w.resize(150, 34).key_with(KeyCode::Char(']'), KeyModifiers::CONTROL);
-    w.sees("▸ Velocity").sees_no("▸ Edit");
+    w.sees("▸ Specification").sees_no("▸ Edit");
 }
 
 #[test]

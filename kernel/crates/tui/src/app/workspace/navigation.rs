@@ -188,11 +188,13 @@ impl App {
         if !self.desk.enabled {
             return screen;
         }
-        if matches!(sub, "outcomes" | "features" | "releases" | "provost") {
+        if sub == "provost" {
             screen.pinned.0 = Some(launch());
             return screen;
         }
-        if !sub.is_empty()
+        let product = shown.place.name == RouteName::Product;
+        let collection = product && matches!(sub, "outcomes" | "features" | "releases");
+        if (!sub.is_empty() && !collection)
             || !record(shown.place.name)
             || !page.has("thing")
             || shown.place.q("sources").is_some()
@@ -202,54 +204,90 @@ impl App {
             return screen;
         }
         let banner = shown.frame.at("banner");
+        let owner = banner.at("product").s("name");
+        let back = match self.stack.below() {
+            Some(level) if matches!(level.sub.as_str(), "outcomes" | "features" | "releases") => {
+                // A search can jump from one Product's list into another.
+                let parent = Place::parse(&level.address);
+                let name = self.desk.products.iter().find(|p| Some(&p.id) == parent.product.as_ref())
+                    .map_or_else(|| parent.product.as_deref().unwrap_or(owner), |p| p.name.as_str());
+                format!("{} in {name}", level.name)
+            }
+            Some(level) if level.address != "/" || !level.sub.is_empty() => level.name.clone(),
+            _ => "All Products".into(),
+        };
+        if !collection {
+            let mut items = Vec::new();
+            if product {
+                for (name, sub) in [("Outcomes", "outcomes"), ("Releases", "releases"), ("Features", "features")] {
+                    let mut item = Item::new(format!("{name} ›")).sub(sub);
+                    if let Some(row) = draw::items_of(&screen).iter().find(|i| plain(&i.label) == name) {
+                        item.note = row.note.clone();
+                    }
+                    items.push(item);
+                }
+            }
+            for (label, key) in [
+                ("Specification", "spec"),
+                ("Sources", "sources"),
+                ("Activity", "activity"),
+                ("Runs", "runs"),
+            ] {
+                items.push(Item::new(label).act(format!("frame:view:{key}")));
+            }
+            if product {
+                items.push(Item::new("Delivery").act("frame:view:delivery"));
+            }
+            let thing = page.at("thing");
+            let name = thing.text("name").or_else(|| thing.text("title")).unwrap_or(&screen.name);
+            let mut rail = Screen::items(name, items);
+            rail.refusal = screen.refusal;
+            rail.acts = screen.acts.into_iter().filter(|a| a.short != "Tasks").collect();
+            screen = rail;
+        }
+        let kind = words::name_of(shown.place.name);
+        let mut detail = match &shown.place.thing {
+            _ if collection => owner.to_owned(),
+            Some(id) if id != &screen.name => format!("{kind} · {id}"),
+            _ => kind.into(),
+        };
+        let variation = words::variation_in_view(&shown.frame).map(|line| line.text("letter").unwrap_or("Original"));
+        if let Some(name) = variation {
+            detail.push_str(&format!(" · {name}"));
+        }
+        screen.rail = Some(crate::menu::RailContext { back, detail });
+        screen.pinned.0 = Some(launch());
+
+        // These figures always belong to the Product, including on a Release
+        // with its own dates or on a different Variation of the same record.
         let shared = self
             .desk
             .products
             .iter()
             .find(|p| Some(&p.id) == shown.place.product.as_ref())
             .map_or(banner, |p| &p.banner);
-        let velocity = crate::words::format::rail_velocity(shared.at("velocity")).unwrap_or_else(|| "—".into());
+        let figure = shared.at("velocity");
+        let standing = crate::words::format::standing_words(figure.s("standing"));
+        let velocity = match crate::words::format::rail_velocity(figure) {
+            Some(value) if !standing.is_empty() => format!("{value} {standing}"),
+            Some(value) => value,
+            None => "Not yet measured".into(),
+        };
         let pace = shared
             .at("pace")
             .at("last")
             .number("minutes")
             .map(crate::words::format::minutes)
-            .unwrap_or_else(|| "—".into());
-        let mut items = vec![
-            Item::new("Velocity").note(velocity).act("frame:view:velocity"),
-            Item::new("Pace").note(pace).act("frame:view:pace"),
-            Item::new("Variations")
-                .note(words::variation_in_view(&shown.frame).map_or("", |line| line.text("letter").unwrap_or("Original")))
-                .act("frame:view:variations"),
-            launch(),
-        ];
-        let product = shown.place.name == RouteName::Product;
-        if product {
-            for (name, sub) in [("Outcomes", "outcomes"), ("Releases", "releases"), ("Features", "features")] {
-                let mut item = Item::new(format!("{name} ›")).sub(sub);
-                if let Some(row) = draw::items_of(&screen).iter().find(|i| plain(&i.label) == name) {
-                    item.note = row.note.clone();
-                }
-                items.push(item);
-            }
+            .unwrap_or_else(|| "Not yet measured".into());
+        if let Body::List(rows) = &mut screen.body {
+            rows.extend([
+                Row::Section("PRODUCT-WIDE".into()),
+                Row::Item(Item::new("Velocity").note(velocity).act("frame:view:velocity")),
+                Row::Item(Item::new("Pace").note(pace).act("frame:view:pace")),
+                Row::Item(Item::new("Variations").note(variation.unwrap_or_default()).act("frame:view:variations")),
+            ]);
         }
-        for (label, key) in [
-            ("Specification", "spec"),
-            ("Sources", "sources"),
-            ("Activity", "activity"),
-            ("Runs", "runs"),
-        ] {
-            items.push(Item::new(label).act(format!("frame:view:{key}")));
-        }
-        if product {
-            items.push(Item::new("Delivery").act("frame:view:delivery"));
-        }
-        let thing = page.at("thing");
-        let name = thing.text("name").or_else(|| thing.text("title")).unwrap_or(&screen.name);
-        let mut rail = Screen::items(name, items);
-        rail.refusal = screen.refusal;
-        rail.acts = screen.acts.into_iter().filter(|a| a.short != "Tasks").collect();
-        rail
+        screen
     }
 
     pub(in crate::app) fn open_view(&mut self, name: &str) {

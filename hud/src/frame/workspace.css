@@ -152,26 +152,38 @@
 /* Three independently scrolling sections. A closed header keeps its full width. */
 .wsNavBar{flex:none;display:flex;align-items:center;min-height:34px;background:var(--group);border-block:1px solid var(--line)}
 .workspace .wsNavBar button{min-width:var(--toggle-width);padding:0 7px;justify-content:center;gap:4px;color:var(--faint);font-size:12px}
+.workspace .wsNavBar .wsToggleNav{border-inline-start:1px solid var(--line)}
 .wsNavBar .wsLabel{flex:1;font:650 11px/1.4 var(--sans);text-transform:uppercase;letter-spacing:1.1px;padding-left:var(--inset)}
 .wsLabel b{padding-left:5px;font-weight:500}
+.wsBack{
+  display:flex;align-items:center;gap:5px;width:100%;min-height:34px;padding:5px var(--inset) 5px calc(var(--inset) - 4px);
+  text-align:left;overflow-wrap:anywhere;font-size:12.5px;color:var(--ink2)
+}
+.wsBack:hover{background:var(--wash)}
+.wsBack:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 .wsWest .wsIndex hr{border:0;border-top:1px solid var(--line);margin:5px var(--inset)}
 .workspace .wsIndex :is(.wsStart,.wsRow,.wsProducts){display:flex;width:100%;padding:5px var(--inset);min-height:31px;gap:11px}
 .wsIndex .wsRow span,.wsProducts span{flex:1;min-width:0}
 .workspace .wsIndex .wsIcon{margin:0}
-.workspace .wsIndex :is(.wsStart,.wsStart svg,.wsRow small){color:var(--accent)}
+.workspace .wsIndex :is(.wsStart,.wsStart svg,.wsRow[aria-current=page] svg){color:var(--accent)}
 .workspace .wsIndex .wsProducts{padding-block:8px;font-weight:500}
 .workspace .wsIndex .wsProducts small,.wsIdentity small,.wsNeeds small{display:block;color:var(--faint);font:400 12px/1.45 var(--sans);margin-top:1px}
-.wsIndex [aria-current=page]{background:var(--active)}
-.wsIdentity{background:var(--group);font-size:15px;font-weight:600;padding:5px var(--inset);overflow-wrap:anywhere}
-.wsMetrics{display:flex;padding:5px 0}
-.workspace .wsMetrics a{display:flex;min-height:26px;flex:1;justify-content:space-between;color:var(--faint);font-size:12px}
-.workspace .wsMetrics a+a{border-left:1px solid var(--line)}
-.wsMetrics b{color:var(--type);font-weight:600}
+.workspace .wsIndex .wsRow[aria-current=page]{
+  background:var(--active);box-shadow:inset 3px 0 var(--accent);font-weight:600;color:color-mix(in srgb,var(--accent) 50%,var(--type))
+}
+.wsIdentity{color:color-mix(in srgb,var(--type) 20%,CanvasText);padding:4px var(--inset) 8px;overflow-wrap:anywhere}
+.wsGroupLabel{
+  display:flex;align-items:center;gap:12px;margin:15px var(--inset) 5px;color:var(--faint);
+  font:650 10px/1.4 var(--sans);text-transform:uppercase;letter-spacing:1.1px
+}
+.wsGroupLabel:after{content:"";height:1px;flex:1;background:var(--line)}
+.wsProductWide small{color:var(--ink2);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;text-align:right;max-width:55%}
+@media(pointer:coarse){
+  .workspace .wsIndex :is(.wsStart,.wsRow,.wsProducts),.wsBack{min-height:44px}
+}
 .wsIndex .detailRail{padding-block:0}
 .wsIndex .detailRail nav .detailRow>svg:last-child{display:none}
 .wsIndex .detailRail nav .detailRow{min-height:31px;padding-block:5px}
-.wsIndex .wsCollection .overviewHead{width:auto;max-width:none;margin:0 var(--edge);padding:6px var(--inset);background:var(--group)}
-.wsIndex .wsCollection .overviewHead h1{font:600 13px var(--sans)}
 .wsNeeds{flex:none;display:flex;flex-direction:column;max-height:34%;min-height:34px}
 #wsDecisions{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .wsNeeds a{display:block;padding:8px var(--inset);font:inherit;text-decoration:none;color:var(--type);overflow-wrap:anywhere}

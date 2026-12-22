@@ -154,14 +154,17 @@ impl App {
             roles.heading(),
             Command::Visit("/".into()),
         );
+        let rail = self.screen.as_ref().is_some_and(|screen| screen.rail.is_some());
         let mut x = area.x;
         if split {
             right = area.right() - 4;
             let icon = if desk.products_collapsed { "[+] " } else { "[−] " };
             desk.button(buf, Rect::new(right, area.y, 4, 1), icon, roles.heading(), Command::ToggleProducts);
-            right -= 4;
-            desk.button(buf, Rect::new(right, area.y, 4, 1), " ⚙  ", roles.heading(), Command::Settings);
-            if desk.products_collapsed {
+            right -= 1;
+            put(buf, right, area.y, "│", 1, roles.quiet().add_modifier(ratatui::style::Modifier::UNDERLINED));
+            right -= 3;
+            desk.button(buf, Rect::new(right, area.y, 3, 1), " ⚙ ", roles.heading(), Command::Settings);
+            if desk.products_collapsed || rail || self.stack.depth() == 1 {
                 rule(buf, x + wide(" Products"), right, area.y, roles);
                 desk.button(
                     buf,
@@ -170,16 +173,24 @@ impl App {
                     roles.heading(),
                     Command::ToggleProducts,
                 );
-                return;
+                if desk.products_collapsed || !rail {
+                    return;
+                }
             }
         } else {
             x += width;
+            if rail {
+                put(buf, x, area.y, " Products", right - x, roles.heading());
+                desk.button(buf, Rect::new(right - 3, area.y, 3, 1), " ⚙ ", roles.heading(), Command::Settings);
+            }
+        }
+        if rail {
+            desk.hits.push((Rect::new(area.x, area.y + 1, area.width, 1), Command::Back));
+            return;
         }
         if self.stack.depth() > 1 {
             desk.button(buf, Rect::new(x, area.y, 3, 1), " ‹ ", roles.heading(), Command::Back);
             x += 3;
-        } else if split {
-            x += 1;
         }
         let title = &self.stack.top().name;
         let used = put(buf, x, area.y, title, right - x, roles.heading());
