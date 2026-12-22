@@ -1,5 +1,35 @@
 import type { Terminal } from "@xterm/xterm";
 
+type ScrollTerminal = Pick<Terminal, "element" | "scrollLines" | "rows">
+  & { modes: Pick<Terminal["modes"], "mouseTrackingMode">;
+      buffer: { active: Pick<Terminal["buffer"]["active"], "type" | "baseY"> } };
+
+/** xterm forwards the wheel to a mouse-tracking program before it checks
+ * the custom wheel handler. Prefer actual session history when available.
+ * Full-screen applications own their alternate buffer and its scrolling. */
+export function bindScrollback(terminal: ScrollTerminal) {
+  const element = terminal.element!;
+  let remainder = 0;
+  function wheel(event: WheelEvent) {
+    const buffer = terminal.buffer.active;
+    if (!event.deltaY || event.ctrlKey || event.metaKey || terminal.modes.mouseTrackingMode === "none" ||
+        buffer.type !== "normal" || !buffer.baseY) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? terminal.rows
+      : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 1
+      : terminal.rows / Math.max(element.clientHeight, terminal.rows);
+    // A trackpad may deliver a fraction of a row per event.
+    if (Math.sign(remainder) !== Math.sign(event.deltaY)) remainder = 0;
+    remainder += event.deltaY * unit;
+    const lines = Math.trunc(remainder);
+    remainder -= lines;
+    if (lines) terminal.scrollLines(lines);
+  }
+  element.addEventListener("wheel", wheel, { capture: true, passive: false });
+  return () => element.removeEventListener("wheel", wheel, true);
+}
+
 type SessionTerminal = Pick<Terminal, "attachCustomKeyEventHandler" | "hasSelection" | "element" | "input" | "paste">
   & { modes: Pick<Terminal["modes"], "bracketedPasteMode"> };
 

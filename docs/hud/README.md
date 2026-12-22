@@ -71,7 +71,7 @@ The search button beside **Open sessions** includes saved and detached sessions.
 
 The workspace starts **Linked**. Choosing a session opens its record and Variation. Select **Linked** in the footer to browse and switch agents independently. Use **Go to session record** to return without relinking. Select **Unlinked** to follow the record again.
 
-In Chrome, **Ctrl+V** pastes text and **Shift+Enter** adds a line in a multiline prompt. Press **Enter** to send. **Ctrl+C** copies selected text or interrupts the agent when nothing is selected.
+In Chrome, use the mouse wheel over a session to read earlier output. New output keeps your place while you read. Scroll back to the bottom to follow the agent again. **Ctrl+V** pastes text and **Shift+Enter** adds a line in a multiline prompt. Press **Enter** to send. **Ctrl+C** copies selected text or interrupts the agent when nothing is selected.
 
 The number beside **Open sessions** counts open sessions across Products. A separate badge counts unread replies in the current conversation. Press **Ctrl+K** and choose **Requests** to read them or queue a message. Check or change **About** before sending.
 

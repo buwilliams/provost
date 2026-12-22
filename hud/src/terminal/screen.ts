@@ -4,7 +4,7 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { bindShortcuts } from "./shortcuts";
+import { bindScrollback, bindShortcuts } from "./shortcuts";
 import { bytesOfBinary, bytesOfText } from "./keys";
 
 export interface TermScreen {
@@ -49,6 +49,7 @@ function make(box: HTMLElement, cols: number, rows: number): TermScreen {
   }
   // Update the native screen in place, including parked sessions with scrollback.
   const colors = new MutationObserver(() => { terminal.options.theme = theme(); });
+  const unbindScrollback = bindScrollback(terminal);
   colors.observe(document.documentElement, { attributes: true, attributeFilter: ["data-workspace-theme"] });
   let send: (bytes: Uint8Array) => void = () => {};
   terminal.onData(text => send(bytesOfText(text)));
@@ -68,7 +69,7 @@ function make(box: HTMLElement, cols: number, rows: number): TermScreen {
     distance: () => terminal.buffer.active.baseY - terminal.buffer.active.viewportY,
     scrollTo: distance => terminal.scrollToLine(Math.max(0, terminal.buffer.active.baseY - distance)),
     focus: () => terminal.focus(),
-    dispose: () => { colors.disconnect(); terminal.dispose(); },
+    dispose: () => { unbindScrollback(); colors.disconnect(); terminal.dispose(); },
   };
 }
 

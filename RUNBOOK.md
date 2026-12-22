@@ -171,6 +171,8 @@ The workspace starts **Linked**. Choosing a session opens its record and Variati
 
 Close a session with **×** to detach and leave the agent running. **Ctrl+K** can reconnect you. Use **Start agent session** for a separate conversation. Provost can reuse an untouched prompt for the same work. Unsent typing stays in its own live terminal.
 
+Use the mouse wheel over a session to read earlier output in either workspace. Scroll to the bottom to follow the latest output again. Codex starts in inline mode so its output stays in terminal history. Closing and reopening a tab reconnects to the same process and cannot recover lines it already discarded.
+
 In Chrome, **Ctrl+V** pastes text. **Ctrl+C** copies selected terminal text or interrupts the agent if nothing is selected. **Shift+Enter** adds a line in agents that support multiline input. **Enter** submits.
 
 **Ctrl+K** (**⌘K** in Chrome on a Mac) opens search in either workspace, even while typing in the terminal. Start with the list of open agents or type part of a name, record, destination or action. The search accepts skipped letters. Use the arrow keys and Enter to choose. In Chrome, include a different Product’s name to look up its records. **Ready** means an agent has finished a turn and can take another message. **Needs you** lists decisions and blockers.

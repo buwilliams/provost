@@ -65,6 +65,9 @@ impl App {
         let (stop, stopping) = mpsc::channel();
         let mut app = Self { child, _socket: private, events, stop, dispatch: None };
         let mut state = Thread::new(launch, context, unattended);
+        // Both HUDs keep scrollback on the normal terminal buffer. Pass this
+        // to the interactive client, including resume, never to app-server.
+        args.push("--no-alt-screen".into());
         if let Some(initial) = initial {
             let (kick, ready) = mpsc::channel();
             let (stream, thread_id) = assign(&socket, launch, &mut state, &send)?;

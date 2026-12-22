@@ -167,6 +167,7 @@ while read -r line; do printf '%s\n' "$line"; done
     .unwrap();
     fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).unwrap();
     let mut agent = prepare("codex", program.to_str().unwrap(), &launch(dir), dir, "private package", None, &[], &[]).unwrap();
+    assert!(agent.args.iter().any(|arg| arg == "--no-alt-screen"));
     let path = agent.args.iter().find_map(|a| a.strip_prefix("unix://")).unwrap().to_owned();
     let socket = UnixStream::connect(&path).unwrap();
     socket.set_read_timeout(Some(Duration::from_secs(3))).unwrap();

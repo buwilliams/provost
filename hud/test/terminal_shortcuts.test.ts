@@ -1,5 +1,57 @@
 import { describe, expect, it, vi } from "vitest";
-import { bindShortcuts } from "../src/terminal/shortcuts";
+import { bindScrollback, bindShortcuts } from "../src/terminal/shortcuts";
+
+describe("session scrollback", () => {
+  function setupWheel() {
+    const element = document.createElement("div");
+    Object.defineProperty(element, "clientHeight", { value: 400 });
+    const target = document.createElement("div");
+    element.append(target);
+    const agent = vi.fn();
+    target.addEventListener("wheel", agent);
+    const active = { type: "normal" as "normal" | "alternate", baseY: 100 };
+    const modes = { mouseTrackingMode: "vt200" as "vt200" | "none" };
+    const scrollLines = vi.fn();
+    const dispose = bindScrollback({ element, rows: 20, buffer: { active }, modes, scrollLines });
+    function wheel(deltaY: number, init: WheelEventInit = {}) {
+      const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY, ...init });
+      // happy-dom derives WheelEvent from UIEvent and drops mouse modifiers.
+      if (init.ctrlKey) Object.defineProperty(event, "ctrlKey", { value: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+    return { active, modes, scrollLines, agent, wheel, dispose };
+  }
+
+  it("scrolls local history in both directions without typing into a mouse-tracking agent", () => {
+    const { scrollLines, agent, wheel, dispose } = setupWheel();
+    expect(wheel(-3, { deltaMode: 1 })).toBe(true);
+    wheel(1, { deltaMode: 2 });
+    wheel(-8);
+    wheel(-12);
+    expect(scrollLines.mock.calls).toEqual([[-3], [20], [-1]]);
+    expect(agent).not.toHaveBeenCalled();
+    dispose();
+    expect(wheel(-120)).toBe(false);
+    expect(agent).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves native scrollback, alternate screens, zoom and programs without history alone", () => {
+    const { active, modes, scrollLines, agent, wheel } = setupWheel();
+    expect(wheel(-50, { ctrlKey: true })).toBe(false);
+    expect(wheel(0, { deltaX: 200 })).toBe(false);
+    active.type = "alternate";
+    expect(wheel(-100)).toBe(false);
+    active.type = "normal";
+    active.baseY = 0;
+    expect(wheel(-100)).toBe(false);
+    active.baseY = 80;
+    modes.mouseTrackingMode = "none";
+    expect(wheel(-100)).toBe(false);
+    expect(scrollLines).not.toHaveBeenCalled();
+    expect(agent).toHaveBeenCalledTimes(5);
+  });
+});
 
 function setup() {
   const element = document.createElement("div");
