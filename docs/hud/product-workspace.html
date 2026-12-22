@@ -7,8 +7,7 @@
 <title>Product workspace · Provost design study</title>
 <style>
 :root {
-  color-scheme:light; --canvas:#fdfbf6; --side:#f3efe5; --line:#dfd9cc; --ink:#302921; --muted:#766a5e;
-  --accent:#994016; --active:#eaddce; --green:#296954; --terminal:#28211c; --hover:#0001;
+  --inset:clamp(10px,1vw,16px);
   font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink); background:var(--canvas)
 }
 *{box-sizing:border-box;min-width:0;scrollbar-width:thin}
@@ -21,28 +20,31 @@ button:disabled{cursor:default;opacity:.5}
 svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 small,.muted{color:var(--muted);font-size:12px}
 kbd{white-space:nowrap;font:11px ui-monospace,monospace}
-.bar,.spread,.tools,.brand,.tabbar,.tabs,.session,.navheading,.within,.crumb,.mobile{display:flex;align-items:center}
+.bar,.spread,.tools,.brand,.tabbar,.tabs,.session,.navheading,.crumb,.mobile{display:flex;align-items:center}
 .spread,.navheading{justify-content:space-between}
 .tools{gap:4px;flex-wrap:wrap}
 #app{display:grid;grid-template-columns:clamp(287px,25vw,355px) minmax(0,1fr);height:100dvh;overflow:hidden}
 aside,.column,.pane,.work,.paper,.reader{display:flex;flex-direction:column;min-height:0}
 aside{background:var(--side);border-right:1px solid var(--line)}
-.brand,.tabbar{height:49px;flex:none;border-bottom:1px solid var(--line);padding-inline:8px}
+.brand,.tabbar{height:50px;flex:none;border-bottom:1px solid var(--line);padding-inline:8px}
 .brand button:first-child{letter-spacing:2.4px;font-weight:800;font-size:12px;gap:10px;margin-right:auto}
 .mark{width:21px;height:21px;border-radius:6px;background:var(--ink);display:grid;place-items:center}
-.mark:after{content:'';width:8px;height:8px;border-radius:50%;background:#f7c47a}
+.mark:after{content:'';width:8px;height:8px;border-radius:50%;background:var(--side)}
 .brand button:not(:first-child),.tabbar>button,.mobile button{color:var(--muted);padding:8px}
 #rail{flex:1;min-height:0;display:flex;flex-direction:column}
 .column{flex:1 1 0}
 .column.closed{flex:none}
 .navheading{min-height:34px;flex:none;padding:0 6px;color:var(--muted)}
 .navheading button{font-size:12px}
-.navheading button:first-child{flex:1}
+.navheading>span,.navheading>button:first-child{flex:1;padding-left:10px}
+.navheading:has(>.upper),.productbar,.recordname,.headings{background:var(--group);color:var(--ink)}
+.navheading:has(>.upper){border-bottom:1px solid var(--line)}
 .upper,.navheading .upper{font-size:10.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
 .column+.column .navheading{border-top:1px solid var(--line)}
 .scroll,.body{overflow:auto;overscroll-behavior:contain;flex:1}
-.productbar{padding:0 7px}
-.productbar button:first-child{font-size:19px;letter-spacing:-.5px;font-weight:600;padding-block:1px}
+.productbar{padding:4px 16px;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.recordname{padding:5px 16px;font-weight:600;overflow-wrap:anywhere}
+.recordname small{display:block;font-weight:400}
 .metrics{padding:3px 10px 6px;gap:4px}
 .metrics button{flex:1;justify-content:space-between;padding:5px 7px;font-size:12px;color:var(--muted)}
 .metrics b{color:var(--ink);font-variant-numeric:tabular-nums;font-size:13px}
@@ -51,11 +53,12 @@ aside{background:var(--side);border-right:1px solid var(--line)}
 .navrow svg,.session .close{color:var(--muted)}
 .navrow span,.productrow span,.session .pick{flex:1}
 .navrow[aria-current=true],.productrow[aria-current=true],.session[aria-current=true]{background:var(--active);box-shadow:inset 3px 0 var(--accent);font-weight:600}
-.navrow.alt,.navrow.alt svg{color:var(--accent);font-weight:600}
+.alt{color:var(--accent);font-weight:600;overflow-wrap:anywhere;text-align:right;max-width:56%}
 .rule{border-top:1px solid var(--line);margin:4px 16px}
-.productrow{min-height:38px}
-.productrow small{flex:none;width:49px;text-align:right}
-.productrow small:last-of-type{width:35px}
+.productrow{display:grid;grid-template-columns:minmax(0,1fr) 56px 43px 16px;align-items:center;min-height:36px;gap:6px}
+.productrow small{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.headings{padding:5px 16px;min-height:0;font-size:11px;font-weight:650;letter-spacing:.35px}
+.headings small{font:inherit;color:inherit}
 .session{align-items:stretch}
 .session .pick{gap:10px;padding:9px 3px 9px 16px}
 .session .pick span{flex:1}
@@ -64,42 +67,54 @@ aside{background:var(--side);border-right:1px solid var(--line)}
 .dot.busy{background:none;border:1.5px dashed var(--accent)}
 .session .close{font-size:17px;font-weight:400}
 footer{flex:none;border-top:1px solid var(--line);padding:3px 6px;color:var(--muted);font-size:12px}
-footer .study{cursor:help;font-size:11px}
+
 .work{background:var(--line);gap:1px;position:relative;flex-direction:row}
 .work.below{flex-direction:column}
 .pane{flex:1 1 0;background:var(--canvas);overflow:hidden;container:group / inline-size}
-.tabbar{background:color-mix(in srgb,var(--side) 70%,var(--canvas));padding:0 5px;gap:1px}
+.tabbar{background:color-mix(in srgb,var(--side) 70%,var(--canvas));height:auto;min-height:33px;padding:0;gap:0}
+.tabbar>button{padding:0;min-width:32px;min-height:32px;justify-content:center;border-radius:0;align-self:stretch}
 .tabs{flex:1;overflow:auto;scrollbar-width:none;align-self:stretch}
 .tab{display:flex;flex:none;align-self:stretch;border-right:1px solid var(--line);color:var(--muted)}
 .tab.active{color:var(--ink);background:var(--canvas)}
 .focused .tab.active{box-shadow:inset 0 -2px var(--accent)}
-.tab button{font-size:13px;border-radius:0;padding:5px 7px 5px 12px}
-.tab button.close{padding:6px;font-size:16px;color:var(--muted)}
+.tab button{font-size:13px;border-radius:0;padding:2px 2px 0 12px;min-height:32px}
+.tab button.close{padding:0;min-width:26px;justify-content:center;font-size:16px;color:var(--muted)}
 .tab .label{max-width:178px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tab .label small{display:block;color:var(--accent);font-size:10px}
 .tab.active .label{font-weight:600}
 .paper,.reader{flex:1}
 .body{container:paper / inline-size}
-.sheet{max-width:920px;margin:auto;padding:clamp(18px,4.7cqw,56px);overflow-wrap:anywhere}
-.crumb{gap:7px;color:var(--muted);font-size:12px;flex-wrap:wrap;margin-bottom:20px}
+.sheet{overflow-wrap:anywhere}
+.sheet>*{padding-inline:var(--inset)}
+.sheet>.crumb{padding-block:7px;border-bottom:1px solid var(--line);background:var(--side)}
+.crumb{gap:7px;color:var(--muted);font-size:12px;flex-wrap:wrap;margin-bottom:12px}
 .crumb button{padding:0;color:inherit;font-size:inherit}
 .crumb .tag,.tag{color:var(--accent);background:var(--active);padding:3px 7px;border-radius:4px}
 h1,h2,h3{font-weight:550;line-height:1.2}
-h1{font:500 clamp(28px,5cqw,46px)/1.12 Georgia,serif;letter-spacing:-.7px}
+h1{font:500 clamp(26px,4cqw,36px)/1.12 Georgia,serif;letter-spacing:-.7px}
 h2{font-size:21px}
 h3{font-size:16px}
-.title{gap:10px;flex-wrap:wrap}
+
 .outline,.solid{font-weight:550;font-size:13px;padding:7px 12px;border:1px solid var(--line)}
 .solid{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
 .solid:hover{background:var(--accent)}
-.within{gap:16px;border-bottom:1px solid var(--line);margin:18px 0 20px;flex-wrap:wrap;row-gap:0}
-.within button{font-size:13px;color:var(--muted);padding:8px 0;border-radius:0}
-.within button[aria-current=true]{color:var(--accent);font-weight:600;box-shadow:inset 0 -2px}
+.title{gap:10px;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.title h1{flex:1}
+
+.recordDetails{border-top:1px solid var(--line);padding-top:21px;margin-top:28px}
+.recordDetails h2{font-size:17px;margin-bottom:7px}
+.recordDetails p{color:var(--muted);line-height:1.6}
+.recordDetails .item{display:flex;align-items:baseline;gap:14px;padding:10px 0}
+.recordDetails .item b{font-weight:500}
+.recordDetails .item small{margin:0 0 0 auto;flex:none}
+.recordDetails .item:last-child{border-bottom:0}
+.recordDetails .item:hover b{color:var(--accent)}
+.recordDetails .outline{margin-top:10px}
 .file{font-size:12px;color:var(--muted);margin-bottom:18px;gap:8px;flex-wrap:wrap}
 .file button{white-space:nowrap}
 .file .bar{gap:7px}
 .file .outline{color:var(--ink)}
-.copy{font:17px/1.66 Georgia,serif;max-width:68ch}
+.copy{font:17px/1.66 Georgia,serif;}
 .copy p{margin-bottom:14px}
 .copy h2,.copy h3{margin:26px 0 10px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:620}
 .copy h2{font-size:19px}
@@ -115,11 +130,10 @@ h3{font-size:16px}
 .stat{font:34px Georgia,serif;margin:14px 0}
 .field,input,textarea{background:var(--canvas);border:1px solid var(--line);width:100%;border-radius:6px;padding:10px 12px}
 textarea{min-height:275px;height:44vh;resize:vertical;font:14px/1.6 ui-monospace,monospace}
-.terminal{color:#faedda;background:var(--terminal);padding:22px;overflow-wrap:anywhere}
-.terminal pre{white-space:pre-wrap;font:14px/1.6 ui-monospace,monospace}
-.terminal small{color:#d8c3a7}
-.terminal button{color:#ffd596;border:1px solid #67594c;margin:10px 0}
-.terminal button:hover{background:#fff1}
+.terminal{color:var(--term-ink);background:var(--terminal)}
+.terminal pre{margin:0;white-space:pre-wrap;font:14px/1.6 ui-monospace,monospace}
+.terminal button{color:var(--term-cursor);border:1px solid currentColor;margin:10px 0}
+.terminal button:hover{background:color-mix(in srgb,var(--term-ink) 8%,transparent)}
 dialog{border:1px solid var(--line);border-radius:11px;width:min(510px,95vw);padding:0;color:var(--ink);background:var(--canvas);box-shadow:0 18px 65px #31231530;max-height:87dvh}
 dialog::backdrop{background:#31231555}
 dialog>header{padding:16px 20px;border-bottom:1px solid var(--line)}
@@ -133,16 +147,27 @@ dialog>header button{padding:2px 6px;font-size:20px}
 .results button small{display:block}
 .results button.selected{background:var(--active)}
 .results{max-height:48dvh;overflow:auto}
-.vrow{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.vrow .tools{gap:2px}
-.vrow .tools button{font-size:12px;padding:5px 8px;background:var(--side)}
+.vheader{gap:8px;flex-wrap:wrap}
+.vheader h1{flex:auto}
+.vrow{padding-block:16px;border-bottom:1px solid var(--line)}
+.vrow h2{font-size:17px}
+.vrow h2 .tag{vertical-align:middle;font:600 11px/1.5 sans-serif;margin-left:9px}
+.vrow .tools{margin-top:11px;gap:6px}
+.vrow p{color:var(--muted);margin-top:5px}
+.vrow .danger{color:var(--accent)}
+.vform{background:var(--side);padding:12px var(--inset);border-bottom:1px solid var(--line)}
+.vform label{display:block;margin-top:12px;font-weight:600}
+.vform input{margin-top:4px;display:block;max-width:30em;font-weight:400}
+.vform .tools{margin-top:10px}
+.vform p{margin:5px 0}
+.vform [role=alert]{color:var(--accent)}
 .mobile{display:none}
 #app.wide{grid-template-columns:1fr}
 #app.wide .work{display:none}
 #app.wide .column{width:min(100%,860px);margin:0 auto}
 #app.hiddenRail{grid-template-columns:1fr}
 #app.hiddenRail aside{display:none}
-@container group (max-width:520px){.tabbar>button{padding:6px}.copy{font-size:16px}.within{gap:0 12px}.sheet{padding:19px}.title .tools{margin-top:3px}}
+@container group (max-width:520px){.copy{font-size:16px}}
 @container group (max-width:390px){
  .tabbar{height:auto;flex-wrap:wrap;justify-content:end}
  .tabs{order:-1;flex:0 0 100%;height:43px;border-bottom:1px solid var(--line)}
@@ -157,8 +182,39 @@ dialog>header button{padding:2px 6px;font-size:20px}
  .work,aside{flex:1}
  #app:not(.showMenu) aside,#app.showMenu .work,.work .pane:not(.focused),.expand,.hideRail{display:none}
  .navrow{min-height:41px}
+ .tabbar button,.tabbar .tab .close{min-height:44px;min-width:40px}
 }
 @media(max-height:600px){.brand{height:40px}.navheading{min-height:28px}}
+:root[data-theme]{
+ --group:color-mix(in srgb,var(--ink) 10%,var(--side));
+ --line:color-mix(in srgb,var(--ink) 14%,var(--canvas));
+ --active:color-mix(in srgb,var(--accent) 12%,var(--side));
+ --hover:color-mix(in srgb,var(--ink) 6%,transparent)
+}
+:root[data-theme=walnut],.swatch[data-swatch=walnut]{color-scheme:light;--canvas:#faf6ec;--side:#f1ecdf;--ink:#32271a;--muted:#766552;--accent:#924523;--green:#316651;--terminal:#251d18;--term-ink:#f4ebde;--quiet:#c6b6a3;--term-cursor:#ffce83;--term-select:#6b513a}
+:root[data-theme=paper],.swatch[data-swatch=paper]{color-scheme:light;--canvas:#fbfaf6;--side:#f2f1ec;--ink:#202e39;--muted:#596878;--accent:#26588b;--green:#216958;--terminal:#fffefb;--term-ink:#202c3a;--quiet:#5d6872;--term-cursor:#255698;--term-select:#c6dbf4}
+:root[data-theme=pine],.swatch[data-swatch=pine]{color-scheme:dark;--canvas:#1a2a29;--side:#162423;--ink:#e1eee7;--muted:#a5beb3;--accent:#f2c57f;--green:#8bdeac;--terminal:#0e1b1a;--term-ink:#deeee6;--quiet:#9ebcb1;--term-cursor:#efc57e;--term-select:#335d54}
+:root[data-theme=dusk],.swatch[data-swatch=dusk]{color-scheme:dark;--canvas:#25243a;--side:#211f34;--ink:#eeebff;--muted:#bcb7d1;--accent:#c6b2ff;--green:#8bded9;--terminal:#181829;--term-ink:#ebe9ff;--quiet:#adaac9;--term-cursor:#d4b5ff;--term-select:#514778}
+:root[data-theme=mocha],.swatch[data-swatch=mocha]{color-scheme:dark;--canvas:#1e1e2e;--side:#181825;--ink:#cdd6f4;--muted:#a6adc8;--accent:#cba6f7;--green:#a6e3a1;--terminal:#11111b;--term-ink:var(--ink);--quiet:var(--muted);--term-cursor:var(--accent);--term-select:#45475a}
+:root[data-theme=tokyo],.swatch[data-swatch=tokyo]{color-scheme:dark;--canvas:#1a1b26;--side:#16161e;--ink:#c0caf5;--muted:#9aa5ce;--accent:#7aa2f7;--green:#9ece6a;--terminal:#141520;--term-ink:var(--ink);--quiet:var(--muted);--term-cursor:var(--accent);--term-select:#34416d}
+:root[data-theme=nord],.swatch[data-swatch=nord]{color-scheme:dark;--canvas:#2e3440;--side:#282e39;--ink:#eceff4;--muted:#a9b6ca;--accent:#88c0d0;--green:#a3be8c;--terminal:#242933;--term-ink:var(--ink);--quiet:var(--muted);--term-cursor:var(--accent);--term-select:#434c5e}
+:root[data-theme=dracula],.swatch[data-swatch=dracula]{color-scheme:dark;--canvas:#282a36;--side:#22232e;--ink:#f8f8f2;--muted:#a6afd1;--accent:#50fa7b;--green:#8be9fd;--terminal:#1d1f29;--term-ink:var(--ink);--quiet:var(--muted);--term-cursor:var(--accent);--term-select:#44475a}
+:root[data-theme=gruvbox],.swatch[data-swatch=gruvbox]{color-scheme:dark;--canvas:#282828;--side:#212121;--ink:#ebdbb2;--muted:#bdae93;--accent:#fabd2f;--green:#b8bb26;--terminal:#1d2021;--term-ink:var(--ink);--quiet:var(--muted);--term-cursor:var(--accent);--term-select:#504945}
+:root[data-theme=rose],.swatch[data-swatch=rose]{color-scheme:dark;--canvas:#191724;--side:#1f1d2e;--ink:#e0def4;--muted:#aaa6c0;--accent:#ebbcba;--green:#9ccfd8;--terminal:#14121d;--term-ink:var(--ink);--quiet:var(--muted);--term-cursor:var(--accent);--term-select:#403d52}
+:root[data-theme=solarized],.swatch[data-swatch=solarized]{color-scheme:light;--canvas:#fdf6e3;--side:#eee8d5;--ink:#073642;--muted:#50656b;--accent:#006798;--green:#466500;--terminal:#fffae9;--term-ink:var(--ink);--quiet:var(--muted);--term-cursor:var(--accent);--term-select:#d6e7ee}
+:root[data-theme=latte],.swatch[data-swatch=latte]{color-scheme:light;--canvas:#eff1f5;--side:#e6e9ef;--ink:#4c4f69;--muted:#62657a;--accent:#6932b5;--green:#237047;--terminal:#f8f9fb;--term-ink:var(--ink);--quiet:var(--muted);--term-cursor:var(--accent);--term-select:#dce0e8}
+[data-theme=walnut] .mark:after{background:var(--term-cursor)}
+.terminal ::selection{background:var(--term-select);color:var(--term-ink)}
+footer{position:relative}
+.themePicker summary{display:flex;align-items:center;gap:5px;padding:6px 10px;list-style:none;cursor:pointer;border-radius:5px}
+.themePicker summary::-webkit-details-marker{display:none}
+.themePicker summary:hover{background:var(--hover)}
+.themePicker summary span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.swatch{flex:none;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);background:linear-gradient(135deg,var(--terminal) 55%,var(--term-cursor) 55%)}
+.themeList{position:absolute;z-index:2;bottom:100%;inset-inline:0;max-height:67dvh;overflow:auto;overscroll-behavior:contain;background:var(--canvas);border-block:1px solid var(--line);box-shadow:0 6px 16px #0002}
+.themeList button{width:100%;min-height:36px;border-radius:0;padding-inline:16px;font-size:14px;gap:11px;color:var(--ink)}
+.themeList [aria-current=true]{background:var(--active);font-weight:600}
+@media(max-width:760px){.themeList button,.themePicker summary{min-height:44px}}
 </style>
 </head>
 <body>
@@ -168,10 +224,10 @@ dialog>header button{padding:2px 6px;font-size:20px}
 'use strict';
 // All records are examples. Keep the study usable from file://, entirely in memory.
 const app = document.querySelector('#app'), menu = document.querySelector('#menu')
+const square='M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3z M8 12h8'
 const icons = {
- back:'M15 6l-6 6 6 6', next:'M9 6l6 6-6 6', up:'M6 15l6-6 6 6', down:'M6 9l6 6 6-6',
+ back:'M15 6l-6 6 6 6', next:'M9 6l6 6-6 6', collapse:square, unfold:square+' M12 8v8',
  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6',
- more:'M5 12h.1 M12 12h.1 M19 12h.1 M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
  expand:'M4 10V4h6 M20 14v6h-6 M4 4l6 6 M20 20l-6-6', shrink:'M10 4v6H4 M14 20v-6h6 M4 4l6 6 M20 20l-6-6',
  panels:'M3 4h18v16H3z M9 4v16', right:'M3 4h18v16H3z M12 4v16', below:'M3 4h18v16H3z M3 12h18',
  spec:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h6', sources:'M3 6h7l2 2h9v12H3z M3 6V4h7l2 2',
@@ -238,18 +294,60 @@ function scope(v) {
  const detail=v.product===selected.product&&selected!==v?name(v):tabScope(v)
  return esc(v.product.name)+(detail?' · '+esc(detail):'')
 }
-const sample='Sample data · Reload to reset'
 const specKey=t=>t.v.id+'/'+t.id
 const measure=t=>['Velocity','Pace'].includes(t.view)
+const shared=t=>measure(t)||t.view==='Variations'||t.view==='Agent Runs'
 function tab(v,id='product',view='Specification',session=null) {
  const t={v,id,view,session,scroll:0}
- t.key=measure(t)?v.product.name+'/'+view:session?'session/'+sessions.indexOf(session):specKey(t)+'/'+view
+ t.key=shared(t)?v.product.name+'/'+view:session?'session/'+sessions.indexOf(session):specKey(t)+'/'+view
+ if(view==='Agent Runs')t.key=view
  return t
 }
 const title=t=>t.session?t.session.title:t.view==='Specification'?t.v.product.records[t.id][1]:t.view
 group().tabs.push(tab(selected),tab(selected,'FEA-1'),tab(selected,'FEA-1','Session',sessions[0]))
 </script>
 <script>
+// The study has its own preference. Never read or change the live workspace.
+const themeKey='provost.study.theme'
+const themes={
+ walnut:'Walnut', paper:'Paper', pine:'Pine', dusk:'Dusk',
+ mocha:'Catppuccin Mocha', tokyo:'Tokyo Night', nord:'Nord', dracula:'Dracula',
+ gruvbox:'Gruvbox', rose:'Rosé Pine', solarized:'Solarized Light', latte:'Catppuccin Latte',
+}
+let theme='walnut'
+try {
+ const saved=localStorage.getItem(themeKey)
+ if(Object.hasOwn(themes,saved)) theme=saved
+} catch {}
+document.documentElement.dataset.theme=theme
+function setTheme(name) {
+ if(!Object.hasOwn(themes,name))return
+ document.documentElement.dataset.theme=theme=name
+ try {localStorage.setItem(themeKey,name)} catch {}
+}
+function themeChoices() {
+ return Object.entries(themes).map(([slug,title])=>['theme '+slug,title,'Theme'])
+}
+function themePicker() {
+ const tile=slug=>`<span class="swatch" data-swatch="${slug}" aria-hidden="true"></span><span>${themes[slug]}</span>`
+ const rows=Object.keys(themes).map(slug=>button('theme '+slug,tile(slug),'','',slug===theme?'aria-current="true"':''))
+ return `<details class="themePicker"><summary title="Theme, ${themes[theme]}" aria-label="Theme, ${themes[theme]}">${tile(theme)}</summary>
+   <div class="themeList">${rows.join('')}</div></details>`
+}
+function dismissThemes(event) {
+ const picker=document.querySelector('.themePicker[open]')
+ if(picker&&!picker.contains(event.target))picker.open=false
+}
+document.addEventListener('click',dismissThemes)
+document.addEventListener('focusin',dismissThemes)
+document.addEventListener('keydown',event=>{
+ if(event.key!=='Escape')return
+ const picker=document.querySelector('.themePicker[open]')
+ if(!picker)return
+ event.stopPropagation()
+ picker.open=false
+ picker.querySelector('summary').focus()
+},true)
 const narrow=()=>matchMedia('(max-width:760px)').matches
 const byId=id=>document.getElementById(id)
 function focusTab(gi,ti) {
@@ -258,12 +356,13 @@ function focusTab(gi,ti) {
  const t=current()
  if (!t) return
  if (t.session && !linked) return
- if (measure(t)) {
+ if (t.view==='Agent Runs') {level='Provost';return}
+ if (shared(t)) {
    if(t.v.product!==selected.product) selectContext(t.v.product.current,'product')
  } else selectContext(t.v,t.id)
 }
 function selectContext(v,id) {
- if(v.product!==selected.product||level==='Products') level='Product'
+ level=id==='product'?'Product':'Record'
  selected=v
  v.product.current=v
  record=id
@@ -282,10 +381,11 @@ function split(direction,other) {
 }
 function switchVersion(v,compare=false) {
  const t=current()
- const view=t&&!t.session&&!measure(t)&&t.v.product===v.product?t.view:'Specification'
- const target=tab(v,record,view)
+ const id=record
+ const view=t&&!t.session&&!shared(t)&&t.v.product===v.product&&t.id===id?t.view:'Specification'
+ const target=tab(v,id,view)
  if(compare) {
-   if (!t||measure(t)||t.session) openTab(tab(selected,record))
+   openTab(tab(selected,id,view))
    split('right',target)
  } else { restoreWorkspace(v); openTab(target) }
 }
@@ -308,38 +408,49 @@ function navRow(action,text,symbol,arrow=false,chosen=false) {
 }
 function nav() {
  const p=selected.product, t=current()
- if(level==='Products') return navRow('installation','Provost','',true)+rule+
-    '<div class="productrow muted"><span>Products</span><small>Velocity</small><small>Pace</small>'+icon('down')+'</div>'+
+ if(level==='Provost')return '<div class="productbar">Provost</div>'+navRow('agentRuns','Agent Runs','runs',false,t.view==='Agent Runs')
+ if(level==='Products') return navRow('installation','Provost','',true)+
+    '<div class="productrow headings"><span>Products</span><small>Velocity</small><small>Pace</small></div>'+
     products.map((q,i)=>button('product '+i,`<span>${esc(q.name)}</span><small>${q.velocity}</small><small>${q.pace}</small>${icon('next')}`,'productrow','',p===q?'aria-current="true"':'')).join('')
- const identity=`<div class="spread productbar">${button('record product',esc(p.name))}${tool('productMenu','more','Product menu')}</div>
- ${label(selected)?button('versions',icon('variation')+esc(selected.name)+(selected.paused?' · Paused':'')+icon('down'),'navrow alt'):''}
- <div class="bar metrics">${['Velocity','Pace'].map(m=>button('view '+m,`${m}<b>${p[m.toLowerCase()]}</b>`)).join('')}</div>`
- if(level!=='Product') {
+ const isActive=view=>t?.view===view&&t.v.product===p
+ const identity=`<div class="productbar">${esc(p.name)}</div>
+ <div class="bar metrics">${['Velocity','Pace'].map(m=>button('view '+m,`${m}<b>${p[m.toLowerCase()]}</b>`)).join('')}</div>
+ ${button('versions',icon('variation')+'<span>Variations</span>'+(label(selected)?`<small class="alt">${esc(selected.name)}${selected.paused?' · Paused':''}</small>`:''),'navrow','',isActive('Variations')?'aria-current="true"':'')}`
+ if(level!=='Product'&&level!=='Record') {
    const rows=Object.entries(p.records).filter(([,r])=>r[0]+'s'===level)
-   return identity+rule+`<div class="productrow muted">${level} · ${rows.length}</div>`+
-    rows.map(([id,r])=>button('record '+id,`<small>${id}</small><span>${r[1]}</span>`,'navrow','',id===record?'aria-current="true"':'')).join('')
+   return identity+`<div class="headings">${level} · ${rows.length}</div>`+
+    rows.map(([id,r])=>button('record '+id,`<small>${id}</small><span>${r[1]}</span>`,'navrow')).join('')
  }
- return identity+['Outcome','Release','Feature'].map(type=>navRow('list '+type+'s',type+'s',type.toLowerCase(),true)).join('')+rule+
-  ['Specification','Sources','Activity','Runs','Delivery'].map(view=>navRow('view '+view,view,view==='Specification'?'spec':view.toLowerCase(),false,t?.id==='product'&&t?.view===view&&t.v===selected)).join('')
+ const id=level==='Record'?record:'product', [kind,heading]=p.records[id]
+ const links=id==='product'?['Outcome','Release','Feature'].map(type=>navRow('list '+type+'s',type+'s',type.toLowerCase(),true)).join('')+rule:
+   `<div class="recordname"><small>${kind} · ${id}</small>${esc(heading)}</div>`
+ const views=id==='product'?[...recordViews,'Delivery']:recordViews
+ return identity+links+views.map(view=>navRow('view '+view,view,view==='Specification'?'spec':view.toLowerCase(),false,t?.id===id&&t.view===view&&t.v===selected)).join('')
+}
+function parentLevel() {
+ if(level==='Product'||level==='Provost')return 'Products'
+ if(level!=='Record')return 'Product'
+ const [kind,,,parent]=selected.product.records[record]
+ return parent?'Feature':kind+'s'
 }
 function rail() {
  const open=sessions.filter(s=>!s.detached&&!s.v.deleted)
- const back=level==='Products'||level==='Product'?'Products':'Product menu'
- const collapse=(part,on)=>button('toggle '+part,icon(on?'up':'down'),'',(on?'Collapse ':'Expand ')+(part==='nav'?'Products':'Open sessions'),`aria-expanded="${on}"`)
+ const back=parentLevel()
+ const collapse=(part,on)=>button('toggle '+part,icon(on?'collapse':'unfold'),'',(on?'Collapse ':'Expand ')+(part==='nav'?'Products':'Open sessions'),`aria-expanded="${on}"`)
  return `<aside>
  <header class="brand">${button('home','<i class="mark"></i>PROVOST','','Show Products')}
  ${button('search',icon('search')+'<kbd>Ctrl K</kbd>','','Search sessions, records and actions')}
  ${tool('expand',expanded?'shrink':'expand',expanded?'Restore workspace':'Expand navigation','expand')}</header>
  <div id="rail">
  <section class="column ${navOpen?'':'closed'}" aria-label="Products">
- <div class="navheading">${!navOpen||level==='Products'?button('toggle nav','Products','upper'):button('back',icon('back')+esc(back))}${collapse('nav',navOpen)}</div>
+ <div class="navheading">${!navOpen?'<span class="upper">Products</span>':level==='Products'?'<span class="upper">Navigation</span>':button('back',icon('back')+esc(back==='Product'?'Product menu':back))}${collapse('nav',navOpen)}</div>
  ${navOpen?'<div class="scroll" id="navigation">'+nav()+'</div>':''}</section>
  <section class="column ${sessionsOpen?'':'closed'}" aria-label="Open sessions">
- <div class="navheading">${button('findSessions','Open sessions &nbsp;'+open.length,'upper')}${tool('findSessions','search','Search session history')}${collapse('sessions',sessionsOpen)}</div>
+ <div class="navheading"><span class="upper">Open sessions &nbsp;${open.length}</span>${tool('findSessions','search','Search session history')}${collapse('sessions',sessionsOpen)}</div>
  ${sessionsOpen?'<div class="scroll" id="sessions">'+open.map(s=>`<div class="session" aria-current="${current()?.session===s}">
  ${button('session '+sessions.indexOf(s),`<i class="dot ${s.busy?'busy':''}"></i><span>${s.title}<small>${scope(s.v)} · ${s.id}</small></span><small>${s.busy?'Working':'Ready'}</small>`,'pick')}
  ${button('detach '+sessions.indexOf(s),'×','close','Detach '+s.title)}</div>`).join('')+'</div>':''}</section></div>
- <footer class="spread">${button('link',icon('link')+(linked?'Linked':'Unlinked'),'','','aria-pressed="'+linked+'"')}${button('about','Design study','study',sample)}</footer></aside>`
+ <footer class="spread">${button('link',icon('link')+(linked?'Linked':'Unlinked'),'','','aria-pressed="'+linked+'"')}${themePicker()}</footer></aside>`
 }
 // Intentionally small Markdown subset for the local example. Escape all editable text.
 function markdown(text) {
@@ -357,52 +468,69 @@ function markdown(text) {
    return html+(list?'</ul>':'')
  }).join('')
 }
-const extra={Product:['Work'],Outcome:['Acceptance','Features'],Release:['Readiness','Features'],Feature:['Tasks','Verification'],Task:['Result']}
+const recordViews=['Specification','Sources','Activity','Runs']
 const item=(action,text,detail)=>button(action,`<b>${esc(text)}</b><small>${esc(detail)}</small>`,'item')
 const entry=(text,detail)=>`<div class="entry"><h3>${esc(text)}</h3><p>${esc(detail)}</p></div>`
 function tabScope(v) {
- const comparing=groups.some(g=>active(g)?.v.product===v.product&&active(g).v!==v&&!measure(active(g)))
+ const comparing=groups.some(g=>active(g)?.v.product===v.product&&active(g).v!==v&&!shared(active(g)))
  return comparing?name(v):label(v)
 }
+// A record is one scrolling document. Only independent destinations get tabs.
+function recordDetails(t) {
+ const {v,id}=t, p=v.product, [kind,,,parent]=p.records[id]
+ const section=(heading,body)=>`<section class="recordDetails"><h2>${heading}</h2>${body}</section>`
+ const children=type=>Object.entries(p.records).filter(([,r])=>r[0]===type&&(!r[3]||r[3]===id))
+ const features=()=>section('Features',children('Feature').map(([,r])=>`<p>${esc(r[1])}</p>`).join(''))
+ switch(kind) {
+ case 'Product':
+   return section('Agent work',`<p>${v.paused?'Paused':'Enabled within the shared Product limits'}</p>`)
+ case 'Outcome':
+   return section('Evidence','<p>Owner acceptance is still open.</p>')+features()
+ case 'Release':
+   return section('Readiness','<p>All linked Features need a current passing check.</p>')+features()
+ case 'Feature':
+   return section('Tasks',children('Task').map(([key,r])=>item('record '+key,r[1],key)).join(''))+
+     section('Verification','<p>The latest automated check passed. Owner acceptance is still open.</p>')
+ case 'Task':
+   return section('Result',`<p>Waiting for verification against the current specification for ${esc(p.records[parent][1])}.</p>`)
+ }
+}
+function breadcrumb(t) {
+ const {v,id,view}=t, [kind,heading]=v.product.records[id]
+ const spec=view==='Specification', variation=tabScope(v)
+ const context=id==='product'&&spec?'Product':esc(v.product.name)
+ const recordCrumb=id==='product'?'':' / '+(spec?kind:esc(heading))+' · '+id
+ return `<div class="crumb">${context}${variation?'<span class="tag">'+esc(variation)+'</span>':''}${recordCrumb}${t.session?' / Session':''}</div>`
+}
 function recordContent(t) {
- const {v,id,view}=t, p=v.product, [kind,heading,,parent]=p.records[id]
- const jumps=['Specification',...extra[kind],'Sources','Activity','Runs']
- const linkedRows=type=>Object.entries(p.records).filter(([,r])=>r[0]===type&&(!r[3]||r[3]===id))
-    .map(([key,r])=>item('record '+key,r[1],key)).join('')
+ const {v,id,view}=t, p=v.product, heading=p.records[id][1]
  const key=specKey(t)
- const actions=view==='Specification'?
-  (drafts.has(key)?button('cancel','Cancel','outline')+button('save',icon('check')+'Save','solid'):button('edit',icon('edit')+'Edit','outline')):''
+ const spec=view==='Specification'
  let body=''
  switch(view) {
- case 'Specification':
+ case 'Specification': {
+   const editing=drafts.has(key)
+   const actions=editing?button('cancel','Cancel','outline')+button('save',icon('check')+'Save','solid'):button('edit',icon('edit')+'Edit','outline')
    body=`<div class="file spread"><div class="bar">${icon('spec')} spec.md · Revision ${v.revisions[id]||1}</div><div class="tools">${actions}</div></div>`+
-    (drafts.has(key)?`<textarea data-draft="${key}" aria-label="Edit Markdown" spellcheck="false">${esc(drafts.get(key))}</textarea>`:`<div class="copy">${markdown(v.specs[id])}</div>`)
+    (editing?`<textarea data-draft="${key}" aria-label="Edit Markdown" spellcheck="false">${esc(drafts.get(key))}</textarea>`:`<div class="copy">${markdown(v.specs[id])}</div>`)+
+    recordDetails(t)
    break
- case 'Tasks': body=linkedRows('Task');break
- case 'Features': body=linkedRows('Feature');break
- case 'Acceptance': body=entry('Acceptance check',v.specs[id].split('\n').at(-1))+item('related Runs','Check evidence','Inspect the latest agent report');break
- case 'Verification':body=entry('Latest check','The example passed its last automated check. Owner acceptance is still open.')+item('related Runs','Attempts','Read the report for this Feature');break
- case 'Readiness':body=entry('Release review','All linked Features need a current passing check.')+linkedRows('Feature');break
- case 'Result':body=entry('Result','Waiting for verification against the current specification.')+item('record '+parent,p.records[parent][1],'Related Feature');break
- case 'Sources':body=entry('Original brief',p.records[id][2].split('\n')[0])+item('related Specification','spec.md','Current specification · Open and edit');break
- case 'Activity':body=v.history.filter(h=>id==='product'||h.id===id).map(h=>item('record '+h.id,h.text,p.records[h.id][1])).join('')+entry('Scope reviewed','The owner reviewed the acceptance criteria.')+entry('Original brief added','The starting requirements were filed in Sources.');break
+ }
+ case 'Sources':body=entry('Original brief',p.records[id][2].split('\n')[0]);break
+ case 'Activity':body=v.history.filter(h=>id==='product'||h.id===id).map(h=>entry(h.text,p.records[h.id][1])).join('')+entry('Scope reviewed','The owner reviewed the acceptance criteria.')+entry('Original brief added','The starting requirements were filed in Sources.');break
  case 'Runs':body=entry('RUN-12 · Review','The agent checked the saved requirements and reported the remaining work.')+entry('RUN-11 · Preparation','The agent identified the records affected by the change.');break
  case 'Delivery':body=entry('Working build',name(v)+' · '+(v.paused?'Paused':'Available for review'))+entry('DEV','No preview deployed.')+entry('Production','No delivery action is taken in this study.');break
- case 'Work':body=entry('Agent work',v.paused?'Paused':'Enabled within the shared Product limits')+button('pause '+v.id,v.paused?'Resume work':'Pause work','outline')+item('view Delivery','Delivery','Working build and environments')+item('view Velocity','Velocity','Review budget, time, scope and quality');break
- case 'Settings':body=item('view Work','Work controls','Review or pause agent work')+item('versions','Product Variations','Create, compare and choose a Variation')+item('view Delivery','Delivery','Environments and deployment');break
  }
- const spec=view==='Specification'
- return `<div class="crumb">${id==='product'?'<span class="upper">Product</span>':button('record product',esc(p.name))}${tabScope(v)?button('versions',icon('variation')+esc(tabScope(v)),'tag'):''}
- ${id!=='product'?' / '+kind+' · '+id:''}${parent?' / '+button('record '+parent,esc(p.records[parent][1])):''}</div>
- <div class="spread title"><h1>${esc(heading)}</h1>${tool('productMenu','more','Product actions')}</div>
- <div class="within">${jumps.map(j=>button('related '+j,j,'','',`aria-current="${j===view}"`)).join('')}</div>
- ${spec?'':'<h2>'+esc(view)+'</h2>'}<div class="${spec?'':'content'}">${body}</div>`
+ return breadcrumb(t)+`<div class="title"><h1>${esc(spec?heading:view)}</h1></div>${body}`
 }
 function page(t) {
+ if(t.view==='Agent Runs')return '<div class="crumb">Provost</div><div class="title"><h1>Agent Runs</h1></div>'+
+    sessions.filter(s=>!s.v.deleted).map(s=>entry(s.title,scope(s.v)+' · '+s.id+(s.busy?' · Working':' · Ready'))).join('')
  if(t.session) {
     const s=t.session
-    return `<div class="terminal body" data-group="${focused}"><small>${scope(s.v)} · ${s.id} · Sample session</small><pre>${s.title}\n\n${s.text}</pre>${button('jump','Go to session record')} ${button('related Runs','View Runs')}</div>`
+    return breadcrumb(t)+`<pre>${esc(s.title)}\n\n${esc(s.text)}</pre><div class="tools">${button('jump','Go to session record')}${button('related Runs','View Runs')}</div>`
  }
+ if(t.view==='Variations')return versions(t)
  if(!measure(t)) return recordContent(t)
  const p=t.v.product
  return `<div class="crumb">${esc(p.name)} / Product measures</div><h1>${t.view}</h1>
@@ -416,13 +544,13 @@ function pane(g,i) {
  return `<section class="pane ${i===focused?'focused':''}" aria-label="Group ${i+1}" data-pane="${i}">
  <div class="tabbar">${i===0?tool('rail','panels',hidden?'Show rail':'Hide rail','hideRail'):''}
  <div class="tabs" role="tablist" aria-label="Group ${i+1} tabs">${g.tabs.map((other,j)=>{
-   const qualifier=measure(other)?other.v.product.name:[other.session?other.v.product.name:'',tabScope(other.v),!other.session&&other.view!=='Specification'&&other.id!=='product'?other.id:''].filter(Boolean).join(' · ')
+   const qualifier=shared(other)?'':[tabScope(other.v),!other.session&&other.view!=='Specification'&&other.id!=='product'?other.id:''].filter(Boolean).join(' · ')
    const text=title(other)+(other.view==='Specification'&&drafts.has(specKey(other))?' •':'')
    return `<div class="tab ${other===t?'active':''}" draggable="true" data-tab="${j}">${button('tab '+j,icon(other.session?'agent':other.view==='Specification'?'spec':'')+`<span class="label">${esc(text)}${qualifier?'<small>'+esc(qualifier)+'</small>':''}</span>`,'','','role="tab" aria-selected="'+(other===t)+'"')}${button('close '+j,'×','close','Close '+title(other))}</div>`
  }).join('')}</div>
- ${tool('search','plus','Open a tab')}${tool('right','right','Split right')}${tool('below','below','Split below')}
+ ${tool('right','right','Split right')}${tool('below','below','Split below')}
  ${groups.length>1?tool('merge','shrink','Join groups'):''}</div>
- ${t.session?page(t):`<div class="body"><div class="sheet">${page(t)}</div></div>`}</section>`
+ <div class="body${t.session?' terminal':''}"><div class="sheet">${page(t)}</div></div></section>`
 }
 function paint() {
  const positions=['navigation','sessions'].map(id=>byId(id)?.scrollTop||0)
@@ -468,14 +596,7 @@ function dialog(title,content) {
  if(!menu.open) menu.showModal()
  menu.querySelector('input')?.focus()
 }
-const available=()=>variations.filter(v=>!v.deleted&&v.product===selected.product)
-function productMenu() {
- const p=selected.product
- dialog(p.name,
- navRow('new','Create Variation','plus')+navRow('versions','Switch Variation','variation')+
- (selected===p.main?navRow('versions','Compare Variations','right'):navRow('compare '+p.main.id,'Compare with main','right'))+
- rule+navRow('view Work','Work controls','activity')+navRow('view Delivery','Delivery','delivery')+navRow('view Settings','Settings','more'))
-}
+const available=(p=selected.product)=>variations.filter(v=>!v.deleted&&v.product===p)
 function tabActions() {
  const actions=[['right','Split right'],['below','Split below']]
  if(group().index>0)actions.push(['moveLeft','Move tab left'])
@@ -483,36 +604,55 @@ function tabActions() {
  if(groups.length>1) actions.push(['otherGroup','Move tab to other group'],['merge','Join groups'])
  return actions
 }
-function versions() {
- dialog('Product Variations',`<p>${esc(selected.product.name)} · Choose a saved copy of the entire Contract.</p>`+
- available().map(v=>`<div class="vrow">
- <b>${esc(name(v))}</b> <small>${v===selected?' · Selected':''}${v.paused?' · Paused':''}</small>
- <div class="tools">${v===selected?'':button('switch '+v.id,'Switch')+button('compare '+v.id,'Compare')}
- ${button('pause '+v.id,v.paused?'Resume':'Pause')}
- ${v===v.product.main?'':button('confirmMain '+v.id,'Make main')+button('confirmDelete '+v.id,'Delete')}
- </div></div>`).join('')+
- '<div class="tools">'+button('new',icon('plus')+'Create Variation','solid')+'</div>')
-}
-function newVersion() {
- dialog('Create Variation',`<p>Copy the entire saved Contract of <b>${esc(selected.product.name)} · ${esc(name(selected))}</b>. Unsaved edits stay in the original workspace.</p>
- <label>Variation name<input id="name" maxlength="50" autocomplete="off" placeholder="e.g. Guided quoting"></label>
- <small>Work would share the Product’s limits. This study runs no agents.</small>
- <p id="error" role="alert"></p><div class="tools">${button('create','Create and switch','solid')}${button('dismiss','Cancel')}</div>`)
+function versions(t) {
+ const p=t.v.product, source=p.current, form=t.form
+ const id=p===selected.product?record:'product'
+ const header=`<div class="crumb">${esc(p.name)} / Product</div>
+ <div class="spread title vheader"><h1>Variations</h1>${form?'':button('new',icon('plus')+'Create Variation','solid')}</div>`
+ const create=form?.action==='new'?`<div class="vform">
+ <h3>Create Variation</h3><p>Copy the entire saved Contract from <b>${esc(name(form.source))}</b>. Unsaved edits stay in the original.</p>
+ <label>Variation name<input data-name maxlength="50" autocomplete="off" value="${esc(form.value)}" placeholder="e.g. Guided quoting"></label>
+ <p role="alert">${form.error||''}</p><div class="tools">${button('create','Create and switch','solid')}${button('cancelVersion','Cancel')}</div></div>`:''
+ const rows=available(p).map(v=>{
+   const current=v===source
+   const changed=Object.keys(v.specs).filter(key=>v.specs[key]!==source.specs[key]).length
+   const difference=current?'':changed===0?' · Same specifications as the selected copy':
+      ' · '+changed+' specification'+(changed===1?' differs':'s differ')+' from '+esc(name(source))
+   const controls=(current?'':button('switch '+v.id,'Switch','outline')+button('compare '+v.id,'Compare','outline'))+
+     button('pause '+v.id,v.paused?'Resume':'Pause','outline')+
+     (v===p.main?'':button('confirmMain '+v.id,'Make main','outline')+button('confirmDelete '+v.id,'Delete','outline danger'))
+   return `<section class="vrow"><h2>${esc(name(v))}${current?'<span class="tag">Selected</span>':''}</h2>
+     <p>${v.paused?'Work paused':'Work enabled'}${difference}</p>
+     ${form?'':'<div class="tools">'+controls+'</div>'}
+     ${form?.target===v?confirmChange(v,form.action==='confirmDelete'):''}</section>`
+ }).join('')
+ return header+`<p>Each Variation has its own Contract. All share the Product’s Velocity (including its budget) and Pace.</p>
+ <p class="muted">Switch or compare copies of <b>${esc(p.records[id][1])}</b>.</p>`+create+rows
 }
 function confirmChange(v,remove) {
- const body=remove?'Remove this example copy and its open tabs. Product cost and pass history stay intact.':
-   'The current main will remain available as “'+esc(v.product.main.name)+'”. The Product budget and Pace stay shared. No merge or deployment will occur.'
- const blocked=remove&&[...drafts.keys()].some(k=>k.startsWith(v.id+'/'))
- dialog(remove?'Delete Variation':'Make main',`<p><b>${scope(v)}</b></p><p>${body}</p>${blocked?'<p>Save or cancel your edits in this Variation first.</p>': ''}<div class="tools">${blocked?'':button((remove?'delete ':'promote ')+v.id,remove?'Delete copy':'Make main','solid')}${button('dismiss','Cancel')}</div>`)
+ const body=remove?'This removes the copy and closes its tabs. The Product keeps its costs and pass history.':
+   'The current main will remain available as “'+esc(v.product.main.name)+'”. Nothing will be merged or deployed.'
+ const blocked=remove&&hasDraft(v)
+ return `<div class="vform"><h3>${remove?'Delete':'Make'} ${esc(name(v))}${remove?'':' main'}?</h3><p>${body}</p>
+ ${blocked?'<p>Save or cancel your edits in this Variation first.</p>': ''}<div class="tools">${blocked?'':button((remove?'delete ':'promote ')+v.id,remove?'Delete copy':'Make main','solid')}${button('cancelVersion','Cancel')}</div></div>`
+}
+const hasDraft=v=>[...drafts.keys()].some(k=>k.startsWith(v.id+'/'))
+function openVersions() {
+ openTab(tab(selected,'product','Variations'))
+ return current()
 }
 function deleteVersion(v) {
- if(!v||v===v.product.main||[...drafts.keys()].some(k=>k.startsWith(v.id+'/'))) return
+ if(!v||v===v.product.main||hasDraft(v)) return
  v.deleted=true
  if(base===v) restoreWorkspace(v.product.main)
  if(v.product.current===v) v.product.current=v.product.main
  spaces.delete(v)
  for(const g of new Set([...groups,...[...spaces.values()].flatMap(x=>x.groups)])) {
    const live=active(g)
+   for(const t of g.tabs) {
+     if(shared(t)&&t.v===v)t.v=v.product.main
+     if(t.form?.source===v||t.form?.target===v)delete t.form
+   }
    g.tabs=g.tabs.filter(t=>t.v!==v)
    if(!g.tabs.length) g.tabs.push(tab(v.product.main))
    g.index=Math.max(0,g.tabs.indexOf(live))
@@ -522,15 +662,29 @@ function deleteVersion(v) {
 }
 let results=[],cursor=0
 function search(sessionsOnly=false) {
+ const t=current()
+ const scopeId=t.id!=='product'&&!t.session?t.id:'product'
  const choices=sessions.flatMap((s,i)=>s.v.deleted?[]:[['session '+i,s.title,s.v.product.name+' · '+name(s.v)+(s.detached?' · Detached':'')]])
  if(!sessionsOnly) choices.push(
   ...products.map((p,i)=>['product '+i,p.name,'Product']),
-  ...Object.entries(selected.product.records).map(([id,r])=>['record '+id,r[1],r[0]+' · '+id]),
-  ...['Specification','Sources','Activity','Runs','Delivery','Velocity','Pace','Work','Settings'].map(text=>['view '+text,text,selected.product.name]),
-  ['new','Create Variation'],['versions','Switch Variation'],['versions','Compare Variations'],
-  ...available().map(v=>['switch '+v.id,'Switch to '+name(v),v.product.name]),
-  ...tabActions(),['productMenu','Product menu'],
-  ['toggle nav',(navOpen?'Collapse':'Expand')+' Products'],['toggle sessions',(sessionsOpen?'Collapse':'Expand')+' Open sessions'])
+  ...Object.entries(selected.product.records).filter(([id])=>id!=='product').map(([id,r])=>['record '+id,r[1],r[0]+' · '+id]),
+  ...(scopeId==='product'?[]:recordViews.map(text=>['related '+text,text,t.v.product.records[scopeId][1]+' · '+scopeId])),
+  ...[...recordViews,'Delivery','Velocity','Pace'].map(text=>['productView '+text,text,selected.product.name]),
+  ...['Outcomes','Releases','Features'].map(text=>['list '+text,text,selected.product.name]),
+  ['versions','Variations',selected.product.name],['new','Create Variation'],
+  ...available().flatMap(v=>[
+    ...(v===selected?[]:[['switch '+v.id,'Switch to '+name(v)],['compare '+v.id,'Compare with '+name(v)]]),
+    ['pause '+v.id,(v.paused?'Resume ':'Pause ')+name(v),'Variation'],
+    ...(v===v.product.main?[]:[['confirmMain '+v.id,'Make '+name(v)+' main'],['confirmDelete '+v.id,'Delete '+name(v),'Variation']])
+  ]),
+  ...tabActions(),['close '+group().index,'Close tab',title(t)],
+  ...(t.view==='Specification'?(drafts.has(specKey(t))?[['save','Save specification'],['cancel','Cancel edit']]:[['edit','Edit specification']]):[]),
+  ...(t.session?[['jump','Go to session record'],['related Runs','View session Runs']]:[]),
+  ['home','Products'],['installation','Provost'],['agentRuns','Agent Runs','Provost'],['findSessions','Session history'],
+  ['link',linked?'Unlink agent':'Link agent'],['rail',hidden?'Show rail':'Hide rail'],
+  ['expand',expanded?'Restore workspace':'Expand navigation'],
+  ['toggle nav',(navOpen?'Collapse':'Expand')+' Products'],['toggle sessions',(sessionsOpen?'Collapse':'Expand')+' Open sessions'],
+  ...themeChoices())
  dialog(sessionsOnly?'Session history':'Search Provost','<input type="search" aria-label="Search" placeholder="Find '+(sessionsOnly?'a session':'a record, session or action')+'"><div class="results"></div>')
  const field=menu.querySelector('input')
  const update=()=>{
@@ -555,37 +709,48 @@ function closeTab(i) {
 function run(action) {
  const [verb,arg]=action.split(' '), i=Number(arg), v=variations[i], p=selected.product
  rememberScroll()
- if (verb==='create') {
-   const value=byId('name').value.trim()
-   if(!value||value.toLowerCase()==='main'||available().some(x=>x.name.toLowerCase()===value.toLowerCase())) {
-     byId('error').textContent='Give this copy a unique name other than main.'
-     return
-   }
-   switchVersion(makeVariation(p,value,selected))
- }
  if(menu.open) menu.close()
  const t=current()
  switch(verb) {
    case 'dismiss':return
-   case 'about':return dialog('Product workspace study','<p>Everything here is local sample data. Try Features → Quote a policy, then open the Product menu beside Ratio PAS to compare Variations. Edit a specification in either group.</p><p>Reload to reset. No agents run and no files are changed.</p>')
-   case 'installation':return dialog('Provost','<p>This study focuses on the Product workspace.</p>'+navRow('home','Products','panels')+navRow('findSessions','Session history','agent'))
+   case 'theme':setTheme(arg);break
+   case 'installation':level='Provost';navOpen=true;hidden=false;mobileMenu=true;break
+   case 'agentRuns':openTab(tab(selected,'product','Agent Runs'));break
    case 'search':return search()
    case 'findSessions':return search(true)
-   case 'productMenu':return productMenu()
-   case 'versions':return versions()
-   case 'new':return newVersion()
-   case 'confirmMain':return confirmChange(v,false)
-   case 'confirmDelete':return confirmChange(v,true)
-   case 'delete':deleteVersion(v);break
-   case 'promote':v.product.main=v;switchVersion(v);break
+   case 'versions':openVersions();break
+   case 'new':{
+      const manager=openVersions()
+      manager.form={action:'new',source:selected,value:''}
+      manager.scroll=0;break
+   }
+   case 'create':{
+     const form=t.form, value=form.value.trim()
+     if(!value||value.toLowerCase()==='main'||available().some(x=>x.name.toLowerCase()===value.toLowerCase())) {
+       form.error='Give this copy a unique name other than main.'
+       break
+     }
+     delete t.form
+     switchVersion(makeVariation(p,value,form.source))
+     break
+   }
+   case 'confirmMain':case 'confirmDelete':openVersions().form={action:verb,target:v};break
+   case 'cancelVersion':delete t.form;break
+   case 'delete':delete t.form;deleteVersion(v);openVersions();break
+   case 'promote':delete t.form;v.product.main=v;break
    case 'pause':v.paused=!v.paused;break
    case 'switch':switchVersion(v);break
    case 'compare':switchVersion(v,true);break
    case 'mobile':mobileMenu=true;break
    case 'group':mobileMenu=false;focusTab(i,groups[i].index);break
    case 'home':level='Products';navOpen=true;hidden=false;mobileMenu=true;break
-   case 'back':level=level==='Product'?'Products':'Product';break
-   case 'list':level=arg;break
+   case 'back':{
+      const parent=parentLevel()
+      if(parent==='Feature') record=p.records[record][3]
+      else {level=parent;record='product'}
+      break
+   }
+   case 'list':level=arg;record='product';navOpen=true;mobileMenu=true;hidden=false;break
    case 'toggle':if(arg==='nav')navOpen=!navOpen;else sessionsOpen=!sessionsOpen;break
    case 'expand':expanded=!expanded;break
    case 'rail':hidden=!hidden;break
@@ -593,7 +758,8 @@ function run(action) {
       const dest=products[i].current
       restoreWorkspace(dest);level='Product';openTab(tab(dest));break
    }
-   case 'view':openTab(tab(selected,'product',arg));break
+   case 'view':openTab(tab(selected,level==='Record'&&recordViews.includes(arg)?record:'product',arg));break
+   case 'productView':openTab(tab(selected,'product',arg));break
    case 'related':openTab(tab(t.v,t.id,arg));break
    case 'record':openTab(tab(selected,arg));break
    case 'session':{
@@ -638,24 +804,17 @@ function run(action) {
    case 'cancel':drafts.delete(specKey(t));break
  }
  paint()
+ if(verb==='new'||verb==='create')app.querySelector('.focused [data-name]')?.focus()
+ if(verb==='confirmMain'||verb==='confirmDelete')app.querySelector('.focused .vform')?.scrollIntoView({block:'nearest'})
  if(verb==='edit')app.querySelector('.focused textarea')?.focus()
  if(verb==='list'||verb==='back'||verb==='home')byId('navigation')?.scrollTo(0,0)
 }
 app.addEventListener('input',e=>{
+ if(e.target.matches('[data-name]'))active(groups[Number(e.target.closest('[data-pane]').dataset.pane)]).form.value=e.target.value
  if(e.target.matches('[data-draft]')) {
    drafts.set(e.target.dataset.draft,e.target.value)
    for(const field of app.querySelectorAll('[data-draft]')) if(field!==e.target&&field.dataset.draft===e.target.dataset.draft)field.value=e.target.value
  }
-})
-app.addEventListener('contextmenu',e=>{
- const el=e.target.closest('[data-tab]')
- if(!el)return
- e.preventDefault()
- rememberScroll()
- focusTab(Number(el.closest('[data-pane]').dataset.pane),Number(el.dataset.tab))
- paint()
- dialog(title(current()),tabActions().map(([verb,text])=>navRow(verb,text,verb)).join('')+rule+
-   navRow('close '+group().index,'Close tab',''))
 })
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-do]'), pane=e.target.closest('[data-pane]')
@@ -675,7 +834,6 @@ document.addEventListener('keydown',e=>{
    return
  }
  if(menu.open) {
-   if(e.target.id==='name'&&e.key==='Enter')run('create')
    if(e.key==='Escape') {e.preventDefault();menu.close();return}
    if(e.target.type!=='search'||!results.length)return
    if(e.key==='Enter'){e.preventDefault();run(results[cursor][0])}
@@ -688,6 +846,8 @@ document.addEventListener('keydown',e=>{
    }
    return
  }
+ if(e.target.matches('[data-name]')&&e.key==='Enter'){e.preventDefault();run('create');return}
+ if(e.key==='Escape'&&current().form){run('cancelVersion');return}
  if(e.key==='Escape'&&expanded)run('expand')
  if(e.target.matches('[role=tab]')&&['ArrowLeft','ArrowRight'].includes(e.key)) {
     e.preventDefault()

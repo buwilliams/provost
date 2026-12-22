@@ -2,67 +2,80 @@
 
 **Design proposal** · [Try the interactive study in Chrome](product-workspace.html) · [Current HUD guide](README.md)
 
-The rail answers **Where do I want to go?** A tab holds what I am reading, changing or discussing. The Product owns the measures. Each Variation holds a complete Contract and the work that realizes it.
+Use **one visible path for each action**. Choose a destination in the rail. Read or change it in a workspace tab. **Ctrl+K** is the shortcut to the same destinations and actions.
 
-![Two versions of the same Ratio PAS Feature side by side. The rail shows the selected Product Variation and one pair of Product measures.](product-workspace.png)
+![The same Feature in two Variations. Each pane has one tab strip and a breadcrumb. The rail follows the focused copy.](product-workspace.png)
 
-For a quick comparison in the study, choose **Features → Quote a policy**. Open **•••** beside Ratio PAS, choose **Compare Variations**, then **Compare** under Conversational quoting.
+To try this comparison, choose **Features ›**, then **Quote a policy**. Open **Variations** in the rail and choose **Compare** on **Conversational quoting**. Select either document and watch the rail follow it.
 
 ## A walk through Ratio PAS
 
-1. Select **Ratio PAS**. Its Product tab opens on **Specification**. The upper rail shows Velocity and Pace, then the Product menu. There is no Variation row on main.
-2. Choose **Features ›**. Open **Quote a policy**, then **Issue a policy**. The rail stays on the same list with the same scroll position. Both Features have tabs. Open Tasks inside the first Feature to read a Task and its specification.
-3. In the Product menu beside **Ratio PAS**, choose **Create Variation**. Give it a name. The confirmation names the source and makes clear that this copies the whole saved Contract. Return to the same Feature inside the new Variation. The name now appears below Ratio PAS.
-4. Edit the quoting specification in Markdown. Save it, then choose **Compare with main**. Read the same Feature in two panes. Either pane can also hold an agent session. Each tab keeps its own destination. No edit crosses between copies.
-5. Select **Velocity** from either side. The same Product budget includes work on both approaches. **Pace** also covers both. Close the comparison and return to main. The Variation row disappears.
+1. The study opens on the **Ratio PAS** specification. Choose **Features ›** and select **Quote a policy**. Its tab opens on the specification. The rail names the Feature and shows its Specification, Sources, Activity and Runs.
+2. Scroll down to **Tasks** and **Verification**. Choose **Validate limits** to open that Task in its own tab. Choose **Sources** in the rail to see the Task’s Sources. Select the Feature tab again to return to your place.
+3. Choose **Variations** in the rail. In its tab, select **Create Variation**, name the copy and choose **Create and switch**. The form identifies which saved Contract will be copied. You return to the same Feature in the new copy.
+4. Edit the specification as Markdown and save it. Open **Variations** again and choose **Compare** on **main**. You can see both copies side by side. A change to one stays in that copy.
+5. Select **Velocity** from either side. The same Product budget includes work on both approaches. **Pace** also covers both. Choose **Switch** in Variations to return to another workspace with its own tabs and drafts.
 
-The study uses invented records and measures. It runs locally, simulates work and discards changes on reload. It makes no requests. The following rules describe the proposed product, including behavior that needs kernel support.
+The study runs locally with invented records and measures. It makes no network requests and starts no agents. Reloading resets the example work. The browser remembers only the study’s theme when storage is available. The following rules describe the proposal, including behavior that needs kernel support.
 
 ## One rail
 
-Keep the Provost logo, Ctrl+K and Expand in the header. The logo returns to the Product list without closing tabs or changing the agent. **Provost ›** opens installation navigation. The Product list keeps its Velocity and Pace columns.
+Keep the Provost logo, Ctrl+K and Expand in the header. The logo returns to the Product list without closing tabs or changing the agent. **Provost ›** opens installation navigation.
 
-Products and Open sessions share the usable rail equally. Each scrolls and collapses independently. On short terminals preserve enough rows for a usable menu. A chevron opens another list. A destination opens or focuses a tab.
+Products and Open sessions share the usable rail equally. Each scrolls and collapses independently. A boxed minus collapses a section and a boxed plus expands it. Reserve **›** for navigating deeper and **‹** for going back. On short terminals preserve enough rows for a usable menu.
+
+Give every group label a distinct background across the full rail width. Put **Products**, **Velocity** and **Pace** directly against the first Product row and align them with their columns. Keep labels static. Only actionable rows have hover or selection states. The theme selector stays at the foot of the rail with all twelve HUD themes.
+
+![The Product list and a session in Walnut. The breadcrumb identifies the session’s Feature while the rail shows all Products.](product-workspace-session.png)
 
 | In a Product | Selecting it |
 | --- | --- |
-| Product name and menu | Open its Product tab, or use the adjacent menu for Variation actions, work controls and settings. |
-| Variation name, only off main | Switch, compare or return to main. The same actions are available through the Product menu and Ctrl+K. |
-| Velocity · Pace | Open either Product measure. Time, **budget and cost**, scope and quality belong to Velocity. Loop time and convergence belong to Pace. |
-| Needs you, when relevant | Open the decisions that need attention. Link directly to the affected work. |
-| Outcomes › · Releases › · Features › | Show a searchable list in place with sorting and filters. Open a record in a tab. Back restores the previous list. |
-| Specification · Sources · Activity · Runs | Open the selected Product's corresponding view in a tab. |
+| Velocity · Pace | Open the Product measure. Time, **budget and cost**, scope and quality belong to Velocity. Loop time and convergence belong to Pace. |
+| Variations | Open one Product tab for all copies. Show the selected name on the rail row only when it differs from main. |
+| Needs you, when relevant | Open the decisions that need attention. Identify the affected work. |
+| Outcomes › · Releases › · Features › | Show the list in the rail. Selecting a record opens its tab and shows its menu. Back returns to the list. |
+| Specification · Sources · Activity · Runs | Open or focus a tab for the record named above these entries. Keep this order at every level. |
 | Delivery | Open build evidence, environments and deployment controls. |
 
 **Open sessions** always lists live, attached sessions across Products and Variations. Keep Product names, non-main names, status and the separate unread count. Search includes saved and detached sessions. Closing a session tab detaches it without stopping its agent. Browsing, comparing, resizing or restoring tabs never starts or resumes work.
 
-## Consistent tabs
+## One tab strip per pane
 
-Every Contract record starts with its name, status, relationships and **Specification**. The same controls lead to **Sources**, **Activity** and **Runs** in that order. Each opens a tab scoped to that record. Activity answers what changed and why. Runs show periods of agent work, including what an agent received, did and reported. A conversation can span several Runs. **View Runs** filters to that session.
+Every pane has one compact tab strip. Content fills the pane without an outer margin. A read-only breadcrumb at the top of every tab identifies the context, including the Product, record and applicable Variation for a session. Keep the tab title short. Omit repeated Product subtitles. In a comparison, distinguish both copies by name.
+
+Read a record as one continuous page. Its editable specification comes first, followed by supporting work under plain headings. Select a Task in its Feature to open or focus the Task tab. Returning to the Feature restores the reading position and any draft.
+
+**Sources**, **Activity** and **Runs** open in the same top strip from the rail. The selected tab sets the rail’s record and Variation. Use the same rail entries for a Product, Outcome, Release, Feature or Task.
+
+Activity answers what changed and why. Runs show periods of agent work, including what an agent received, did and reported. A conversation can span several Runs. **View Runs** filters to that session.
 
 | Record | Also available in its tab |
 | --- | --- |
-| Product | Work state, start or pause, settings and delivery |
+| Product | Work state and Product settings |
 | Outcome | Intent, acceptance, evidence and contributing Features |
-| Release | Dates, included Features, readiness and links to the Product measures |
+| Release | Dates, included Features and readiness |
 | Feature | Tasks, progress, verification and attempts |
-| Task | Requirements, result and links to all related Features |
+| Task | Requirements, result and related Features |
 
 There is no Product-level Tasks list. A shared Task opens the same record from each Feature. Operational jobs without a Feature remain accessible from the work or delivery action that created them and through search.
 
-**Remove intermediate screens.** Replace Manage Product with the Product menu and direct destinations. Move Product vision to Specification and working documents to Sources. Open measures directly, with estimates, summaries and reports available from their detail views. Put edit and other record actions on the record, sorting and filtering in the list, and Requests in the session menu. Keep consequential confirmations at the action they protect.
+Remove **Manage Product** and the overflow menus. Move Product vision to Specification and working documents to Sources. Put estimates and reports with the measure they explain, work controls with the Variation they affect, and sorting and filtering with the list. Keep consequential confirmations beside the action they protect.
 
 ### Working side by side
 
-- A tab belongs to a Product, stable Variation identity, record and view, or to a specific session. Product measures omit the Variation. Opening the same destination again focuses it. Selecting another Variation restores its tabs and the corresponding record where possible. Explain a missing record and open the Product instead.
-- **Split right** or **Split below** creates a group. Drag tabs to reorder them or move them between groups. Right-click a tab or use Ctrl+K for the same actions. Closing the last tab in a group returns the space to the other group. Preserve scroll, navigation history and drafts. Confirm before discarding unsaved edits.
+- A tab belongs to a Product, stable Variation identity, record and view, or to a specific session. Product measures and the Variations tab belong to the whole Product. Opening the same destination again focuses it. Selecting another Variation restores its tabs and the corresponding record where possible. Explain a missing record and open the Product instead.
+- **Split right** or **Split below** creates a group. Drag tabs to reorder them or move them between groups. Ctrl+K offers the same actions. Closing the last tab in a group returns the space to the other group. Preserve scroll, navigation history and drafts. Confirm before discarding unsaved edits.
 - **Compare** opens the corresponding record in the other group. Label the scopes explicitly during comparison. Focus determines the rail context. Save, file drops and new sessions use the visibly identified target. Keep pending drafts, uploads and live sessions bound to their original identities even if main changes.
 - **Linked** follows the focused record and its existing agent. **Unlinked** keeps the page and session independent. Jump explicitly to the session's record. When a session is pinned in a split, leave it in place. Never redirect typing to another agent.
 - On a phone, show one group at a time with a group selector. Keep both groups when returning to a wider screen. In the terminal keep Ctrl+K for search and split commands, F3 for live agents, F9 for linking and F10 for jumping. When space is tight switch between groups without losing them.
 
 ## Only Products have Variations
 
-Every Product has exactly one **main**. It is a role held by a Variation, independent of its permanent identity. People who use only main have no extra navigation. Creating, switching, comparing, pausing, resuming, promoting or deleting a Variation happens at the Product level. Remove creation, selection and badges from Outcome, Release, Feature and Task menus.
+Every Product has exactly one **main**. It is a role held by a Variation, independent of its permanent identity. The **Variations** row stays in one place below the Product measures throughout the rail. On main the row has no extra label. Switching restores the selected copy’s workspace. Focusing a pane during comparison updates the rail without changing either document.
+
+The **Variations** tab lists saved copies with their work state and differences from the selected copy. Create, switch, compare, pause, resume, make main and delete all happen here. Show the creation form and confirmations in place. **Switch** selects the working copy. **Make main** assigns the default role. Keep the two decisions independent.
+
+![The Variations tab in Pine. Conversational quoting is selected and main is available for comparison.](product-workspace-variations.png)
 
 A new Variation starts with an independent snapshot of the selected Product Variation's saved specifications, relationships, available Sources and starting implementation. It can change any part of the Product. Later edits stay with their own copy. A Build is the implementation agents produce against those specifications. A saved revision can lead to a new Build within the same Variation. There is no automatic combination of alternative specs.
 
@@ -84,6 +97,10 @@ Within each Product Variation, use `spec.md` at the Product root and `outcomes/O
 
 ## Acceptance checks
 
+- The rail is the visible route to each destination. Ctrl+K offers the same commands. Variations opens from the rail even on main and requires no modal dialogs.
+- Each tab has a breadcrumb, including an unlinked session whose Product differs from the rail. Changing the theme preserves open work.
+- Every pane has exactly one tab strip. Opening a Feature shows its specification, Tasks and verification on the same page. Opening a Task or scoped Activity keeps the Feature tab available.
+- Boxed plus and minus change only section visibility. Forward and back chevrons change the navigation level.
 - An ordinary Product opens with no extra Variation navigation. Creating a copy from an alternate copies that alternate's whole saved Contract. Editing a Task in the copy leaves its source intact.
 - Identical record numbers in two copies open independent editors. Switching or promoting while a draft is open cannot redirect a save. Deleting an open target never silently routes an edit to main.
 - Two panes can show a Feature and an agent, or two versions of a Feature. Reordering, restoring and closing panes preserves the remaining tabs, drafts and session identities.
