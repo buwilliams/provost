@@ -141,9 +141,11 @@ In the optional planning forms under **Start with a plan**, **Load spec** reads 
 
 In the terminal, select a Product with **Up** or **Down** and **Enter**. Open a record, choose **Specification** or another view, or select **Start agent session**. Press **Ctrl+]** to return to the rail. Select the gear for Provost settings.
 
-![The standalone terminal workspace in Pine with a live agent and the Product menu](../readme/workspace-terminal.png)
+![Catppuccin Mocha with the Feature specification focused beside Velocity and Open sessions in the left rail](../readme/workspace-terminal.png)
 
-Use **[** and **]** to switch tabs. Search **Ctrl+K** for **Split right**, **Split below** or **Focus other group**. Small windows show one group at a time. **F4** previews themes, **F5** expands the menu and **F6** expands the terminal. See the [full list of terminal controls](../../RUNBOOK.md#in-a-terminal-and-from-a-phone).
+The highlighted tab or rail row shows where your keystrokes go. The **▸** marks the selected menu item. In a split, the mouse wheel scrolls the session under the pointer without changing keyboard focus.
+
+Use **[** and **]** to switch tabs. Search **Ctrl+K** for **Split right**, **Split below** or **Focus other group**. Small windows show one group at a time. **F4** previews themes, **F5** expands the menu and **F6** expands the terminal. **F7** widens the rail and **F8** narrows it. See the [full list of terminal controls](../../RUNBOOK.md#in-a-terminal-and-from-a-phone).
 
 In Needs you, press **f** to filter, **s** to sort and **Enter** to open a request.
 

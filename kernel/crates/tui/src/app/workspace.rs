@@ -9,7 +9,6 @@ mod search;
 use crate::menu::{cut, cut_left, put, wide};
 use crate::place::{page_under, with_query};
 use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
-use ratatui::style::Modifier;
 use ratatui::widgets::{Block, Clear, Widget};
 
 #[derive(Clone)]
@@ -92,7 +91,7 @@ pub(super) struct Desk {
     sessions_collapsed: bool,
     pub terminal: Rect,
     pub open_sessions: Rect,
-    resize: i16,
+    rail_width: Option<u16>,
     pub focus: Option<usize>,
     hits: Vec<(Rect, Command)>,
     pub body: Rect,
@@ -193,6 +192,9 @@ impl App {
     pub(super) fn workspace_hint(&self, width: u16) -> &'static str {
         if self.desk.focus.is_some() {
             return "↑↓ Select · Enter Open · → Return";
+        }
+        if self.desk.enabled && self.desk.tabs.focused && !self.desk.workspace.is_empty() {
+            return "Ctrl+] Navigation · [ ] Tabs";
         }
         if self.locked() {
             return "↑↓ Select · Enter Choose · Esc Back";
@@ -411,10 +413,11 @@ impl App {
         if self.sessions.opening.is_some() && matches!(cmd, Command::New | Command::Agent | Command::LaunchView(_)) {
             return;
         }
-        if !matches!(cmd, Command::Palette | Command::Themes | Command::Apply(_) | Command::Live | Command::Local | Command::ToggleRail | Command::ToggleNeeds | Command::ToggleProducts | Command::ToggleSessions | Command::Link) {
+        let reorient = matches!(cmd, Command::Split(_)) && self.desk.tabs.split.is_some();
+        if !reorient && !matches!(cmd, Command::Palette | Command::Themes | Command::Apply(_) | Command::Live | Command::Local | Command::ToggleRail | Command::ToggleNeeds | Command::ToggleProducts | Command::ToggleSessions | Command::Link) {
             self.desk.tabs.focused = false;
         }
-        if !matches!(
+        if !reorient && !matches!(
             cmd,
             Command::Local
                 | Command::Live
@@ -652,7 +655,7 @@ impl App {
             F(6) if !locked => self.full_agent(),
             F(7 | 8) if !locked && !self.desk.body.is_empty() && !self.desk.workspace.is_empty() => {
                 let step = if key.code == F(7) { 3 } else { -3 };
-                self.desk.resize = self.desk.resize.saturating_add(step);
+                self.desk.rail_width = Some(self.desk.body.width.saturating_add_signed(step));
             }
             F(9) if !locked => self.toggle_link(),
             F(10) if !locked => self.execute_command(Command::Jump),
@@ -732,7 +735,8 @@ impl App {
                 if let Some((_, cmd)) = self.desk.hits.iter().find(|(rect, _)| rect.contains(point)).cloned() {
                     self.execute_command(cmd);
                 } else if self.desk.body.contains(point)
-                    && let Some(slot) = self.drawn.rows.iter().position(|&y| y == Some(mouse.row))
+                    && let Some(slot) = self.drawn.rows.iter().zip(&self.drawn.under)
+                        .position(|(&row, &detail)| row == Some(mouse.row) || detail == Some(mouse.row))
                 {
                     self.desk.focus = None;
                     self.sessions.release_focus();
@@ -743,6 +747,7 @@ impl App {
             }
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if self.desk.open_sessions.contains(point) && !self.desk.sessions_collapsed && !self.desk.rail.is_empty() => {
                 self.sessions.release_focus();
+                self.desk.tabs.focused = false;
                 let at = self.desk.focus.unwrap_or(0);
                 let delta = if mouse.kind == MouseEventKind::ScrollDown { 1 } else { -1 };
                 self.desk.focus = Some(at.saturating_add_signed(delta).min(self.desk.rail.len().saturating_sub(1)));
@@ -800,12 +805,31 @@ impl App {
                 x += w + 3;
             }
         }
+        let rail = self.desk.enabled && !self.desk.open_sessions.is_empty();
+        if rail {
+            // The menu renderer supplies foreground roles but its text runs use
+            // the document background. Give the entire rail a single surface.
+            buf.set_style(area, self.roles.panel());
+            if let Some(y) = self.drawn.actions {
+                buf.set_style(Rect::new(area.x, y, area.width, 1), self.roles.quiet());
+            }
+            buf.set_style(Rect::new(area.x, area.bottom() - 1, area.width, 1), self.roles.quiet());
+        }
+        let focused = if self.desk.embedded {
+            self.desk.tabs.focused
+        } else {
+            self.desk.palette.is_none() && self.desk.focus.is_none() && !self.sessions.focused && !self.desk.tabs.focused
+        };
         for (d, row) in self.drawn.rows.iter().enumerate() {
             let Some(y) = *row else { continue };
-            let current = level.selected == Some(d) && available(&d) && self.desk.focus.is_none() && !self.sessions.focused && !self.desk.tabs.focused;
+            let current = focused && level.selected == Some(d) && available(&d);
             put(buf, area.x, y, if current { " ▸ " } else { "   " }, 3, self.roles.heading());
             if current {
-                buf.set_style(Rect::new(area.x, y, area.width.min(WIDEST), 1), self.roles.plain_style().add_modifier(Modifier::REVERSED));
+                let width = area.width.min(WIDEST);
+                buf.set_style(Rect::new(area.x, y, width, 1), self.roles.focus());
+                if let Some(detail_y) = self.drawn.under[d] {
+                    buf.set_style(Rect::new(area.x, detail_y, width, 1), self.roles.bar());
+                }
             }
         }
         if !self.locked() && !self.desk.embedded {
@@ -857,10 +881,11 @@ impl App {
             }
             for (i, (name, command)) in cmds.iter().enumerate().skip(start).take(room) {
                 self.desk.results.push((Rect::new(x, popup.y + 3 + (i - start) as u16, w - 4, 1), command.clone()));
-                let style =
-                    if i == self.desk.pick { self.roles.heading().add_modifier(Modifier::REVERSED) } else { self.roles.plain_style() };
                 let y = popup.y + 3 + (i - start) as u16;
-                put(buf, x, y, name, w - 4, style);
+                put(buf, x, y, name, w - 4, self.roles.plain_style());
+                if i == self.desk.pick {
+                    buf.set_style(Rect::new(x, y, w - 4, 1), self.roles.focus());
+                }
                 if let Command::Apply(theme) = command
                     && !self.roles.bare
                 {

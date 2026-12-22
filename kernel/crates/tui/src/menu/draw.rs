@@ -15,6 +15,7 @@
 //! lines under items; the says, from its last line up; rows of the page, down to four (`n` and `p` reach the
 //! rest); last, a refusal. Never dropped: line 1, line 2, the marker, the acts line, the keys line.
 //!
+//! An embedded page can use its tab's title and omit the key hint when unfocused.
 //! Text is capped at [`WIDEST`]. The workspace adds its selection after layout.
 
 use super::text::{first_of_page, fold, fold_all, pages};
@@ -71,6 +72,8 @@ pub const MAX_ROWS: usize = 24;
 pub struct Drawn {
     /// Absolute row of each visible slot, shared by selection and mouse input.
     pub rows: [Option<u16>; MAX_ROWS + 1],
+    /// Absolute row of the detail beneath a slot, only when it was drawn.
+    pub under: [Option<u16>; MAX_ROWS + 1],
     pub actions: Option<u16>,
     /// Index into items_of for each shortcut, 1 through 9.
     pub digits: [Option<usize>; MAX_ROWS + 1],
@@ -193,10 +196,15 @@ struct Laid<'a> {
     fixed: bool,
 }
 
-fn laid(screen: &Screen) -> Laid<'_> {
+fn laid(screen: &Screen, embedded: bool) -> Laid<'_> {
     let (head, tail) = (screen.pinned.0.as_ref(), screen.pinned.1.as_ref());
     match &screen.body {
-        Body::Menu(items) | Body::Text { items, .. } | Body::Form { items, .. } => Laid { head, rows: items.iter().take(PAGE).map(|item| (None, item)).collect(), tail, fixed: head.is_none() && tail.is_none() },
+        Body::Menu(items) | Body::Text { items, .. } | Body::Form { items, .. } => Laid {
+            head,
+            rows: items.iter().take(if embedded { items.len() } else { PAGE }).map(|item| (None, item)).collect(),
+            tail,
+            fixed: head.is_none() && tail.is_none() && (!embedded || items.len() <= MAX_ROWS),
+        },
         Body::List(rows) => {
             let mut section = None;
             let mut all = Vec::new();
@@ -287,6 +295,23 @@ pub fn draw(area: Rect, buf: &mut Buffer, view: &View) -> Drawn {
 }
 
 pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, workspace: bool) -> Drawn {
+    render(area, buf, view, agent_keys, if workspace { Layout::Workspace } else { Layout::Classic })
+}
+
+pub(crate) fn embedded(area: Rect, buf: &mut Buffer, view: &View) -> Drawn {
+    render(area, buf, view, None, Layout::Embedded)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Layout {
+    Classic,
+    Workspace,
+    Embedded,
+}
+
+fn render(area: Rect, buf: &mut Buffer, view: &View, agent_keys: Option<&str>, layout: Layout) -> Drawn {
+    let workspace = layout != Layout::Classic;
+    let embedded = layout == Layout::Embedded;
     let roles = view.roles;
     let width = area.width.min(WIDEST);
     let height = usize::from(area.height);
@@ -297,19 +322,31 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
     }
 
     // ---- what never gives way ----
-    let (before, last) = super::stack::line_one(view.names, width);
-    let mut top: Vec<Line> = vec![Line { bits: vec![(before, roles.quiet()), (last, roles.heading())], links: Vec::new() }];
+    let mut top = Vec::new();
+    if !embedded || !view.names.is_empty() {
+        let (before, last) = super::stack::line_one(view.names, width);
+        top.push(Line { bits: vec![(before, roles.quiet()), (last, roles.heading())], links: Vec::new() });
+    }
     if let Some(status) = &view.status {
         top.push(Line::of(status, roles).cut(width));
     }
-    let keys = keys_line(view.keys, width, roles);
+    let keys = (!embedded || !view.keys.is_empty()).then(|| keys_line(view.keys, width, roles));
+    let key_rows = usize::from(keys.is_some());
     let field_width = width.saturating_sub(FIELD_MARK).max(2);
     // The foot: the field, or the acts.
     let mut foot: Vec<Line> = Vec::new();
     let mut cursor_at: Option<(usize, u16)> = None;
     if let Some(field) = &view.foot {
         foot.push(Line::of(&field.head, roles).cut(width));
-        let shown = field.rows.len().clamp(1, FIELD_ROWS);
+        // In a compact pane, keep the field's label, cursor and the start
+        // of any refusal visible. Scroll the text around the cursor.
+        let room = height.saturating_sub(top.len() + key_rows + 1 + usize::from(field.note.is_some()));
+        let max_rows = if embedded {
+            room.saturating_sub(usize::from(field.refusal.is_some()) + usize::from(screen.refusal.is_some())).clamp(1, FIELD_ROWS)
+        } else {
+            FIELD_ROWS
+        };
+        let shown = field.rows.len().clamp(1, max_rows);
         let first = usize::from(field.cursor.0).saturating_sub(shown - 1);
         for (n, row) in field.rows.iter().skip(first).take(shown).enumerate() {
             foot.push(Line { bits: vec![(if n == 0 && first == 0 { "> " } else { "  " }.to_owned(), roles.quiet()), (row.clone(), roles.plain_style())], links: Vec::new() });
@@ -322,7 +359,8 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
             foot.push(Line::plain(note.clone(), roles.quiet()).cut(width));
         }
         if let Some(refusal) = &field.refusal {
-            for line in capped(fold(&[t(format!("× {refusal}"))], width), REFUSAL_MOST, width) {
+            let cap = if embedded { room.saturating_sub(shown).clamp(1, REFUSAL_MOST) } else { REFUSAL_MOST };
+            for line in capped(fold(&[t(format!("× {refusal}"))], width), cap, width) {
                 foot.push(Line::plain(plain(&line), roles.refusal()));
             }
         }
@@ -332,7 +370,7 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
     if let Some(agent_keys) = agent_keys {
         foot.push(Line::plain(agent_keys, roles.quiet()).cut(width));
     }
-    let mut fixed = top.len() + foot.len() + 1;
+    let mut fixed = top.len() + foot.len() + key_rows;
 
     // ---- what gives way ----
     // At most four lines; a link is never cut short (an address he must open whole), so the lines an
@@ -358,9 +396,10 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
         Some(words) => capped(fold(&[t(format!("× {words}"))], width), REFUSAL_MOST, width).iter().map(|line| Line::plain(plain(line), roles.refusal())).collect(),
         None => Vec::new(),
     };
-    let body = laid(screen);
+    let body = laid(screen, embedded);
     let typing = view.foot.is_some();
-    let mut blank = !body.rows.is_empty() || body.head.is_some() || body.tail.is_some();
+    let mut blank = (layout == Layout::Classic || (layout == Layout::Workspace && !says.is_empty()))
+        && (!body.rows.is_empty() || body.head.is_some() || body.tail.is_some());
     let mut extras = true;
     let total = body.rows.len();
     let slots = if workspace && body.tail.is_none() {MAX_ROWS} else {PAGE};
@@ -409,7 +448,10 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
         let count = if per == 0 { 1 } else { total.div_ceil(per).max(1) };
         let page = view.page.min(count - 1);
         let rows = &body.rows[(page * per).min(total)..((page + 1) * per).min(total)];
-        let mut lines = rows.len() + usize::from(body.head.is_some()) + usize::from(body.tail.is_some());
+        // A shorter final page must not change the item count per page.
+        // Otherwise moving forward could jump straight to the last item.
+        let slots = if embedded { per } else { rows.len() };
+        let mut lines = slots + usize::from(body.head.is_some()) + usize::from(body.tail.is_some());
         if extras {
             let mut section = None;
             for (name, item) in rows {
@@ -423,10 +465,14 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
         }
         (count, page, lines)
     };
-    let text_floor = if text.is_some() { 1 } else { 0 };
+    // Short tabs may need to page actions as well as body text. Reserve
+    // space for both before measuring the page so the marker never covers
+    // the final button. Keep a refusal visible even on an eight-row pane.
+    let text_len = text.as_ref().map_or(0, |(lines, _)| lines.len());
+    let mut text_floor = if embedded { text_len.min(3) } else { usize::from(text.is_some()) };
     loop {
         let (count, _, lines) = page_of(per, extras);
-        let marker = usize::from(count > 1 && !typing);
+        let marker = usize::from(!typing && (count > 1 || (embedded && text_len > text_floor)));
         let need = fixed + marker + says.len() + refusal.len() + usize::from(blank) + lines + text_floor;
         if need <= height {
             break;
@@ -437,6 +483,10 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
             extras = false;
         } else if !says.is_empty() {
             says.pop();
+        } else if embedded && per > 1 {
+            per -= 1;
+        } else if embedded && text_floor > 1 {
+            text_floor -= 1;
         } else if per > 4.min(total) && text.is_none() {
             per -= 1;
         } else if !refusal.is_empty() {
@@ -470,16 +520,16 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
     });
     if let Some((text, follow)) = &text {
         // The room the text has: what the rest leaves.
-        let used = lines.len() + foot.len() + 1 + usize::from(blank) + item_lines;
+        let used = lines.len() + foot.len() + key_rows + usize::from(blank) + item_lines;
         let mut room = height.saturating_sub(used).max(1);
-        if text.len() > room {
+        if text.len() + usize::from(embedded && count > 1 && !typing) > room {
             // The marker takes a line of the room it speaks of.
             room = room.saturating_sub(1).max(1);
-            let count = pages(room, text.len());
-            let page = if *follow && view.at_end { count - 1 } else { view.page.min(count - 1) };
+            let text_pages = pages(room, text.len());
+            let page = if *follow && view.at_end { text_pages - 1 } else { view.page.min(text_pages - 1) };
             let first = first_of_page(page, room, text.len());
-            drawn.page = page;
-            drawn.pages = count;
+            drawn.page = drawn.page.max(page);
+            drawn.pages = drawn.pages.max(text_pages);
             lines.extend(text[first..(first + room).min(text.len())].iter().map(|line| Line::of(line, roles).cut(width)));
             if !typing {
                 marker = Some(format!("{}-{} of {} · n next · p before", first + 1, (first + room).min(text.len()), text.len()));
@@ -487,6 +537,9 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
         } else {
             lines.extend(text.iter().map(|line| Line::of(line, roles).cut(width)));
         }
+    }
+    if embedded && count > 1 && text.is_some() && !typing {
+        marker = Some(format!("Page {} of {} · n next · p before", drawn.page + 1, drawn.pages));
     }
     if blank {
         lines.push(Line::default());
@@ -498,6 +551,7 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
         drawn.digits[1] = Some(0);
         number = 2;
         if let (true, Some(under)) = (extras, &head.under) {
+            drawn.under[1] = Some(area.y + lines.len() as u16);
             lines.push(Line::plain(format!("   {under}"), roles.quiet()).cut(width));
         }
     }
@@ -519,6 +573,9 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
             drawn.digits[digit] = Some(index + offset);
         }
         if let (true, Some(under)) = (extras, &item.under) {
+            if digit <= slots {
+                drawn.under[digit] = Some(area.y + lines.len() as u16);
+            }
             lines.push(Line::plain(format!("   {under}"), roles.quiet()).cut(width));
         }
     }
@@ -527,13 +584,14 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
         lines.push(item_line(PAGE, tail, width, roles));
         drawn.digits[PAGE] = Some(total + offset);
         if let (true, Some(under)) = (extras, &tail.under) {
+            drawn.under[PAGE] = Some(area.y + lines.len() as u16);
             lines.push(Line::plain(format!("   {under}"), roles.quiet()).cut(width));
         }
     }
     if typing {
         // The items stand above the field as room allows, and are not live while he types.
         drawn.digits = [None; MAX_ROWS + 1];
-        let room = height.saturating_sub(foot.len() + 1);
+        let room = height.saturating_sub(foot.len() + key_rows);
         if lines.len() > room {
             lines.truncate(room.max(2));
             if lines.len() > 2 {
@@ -546,9 +604,14 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
         lines.push(Line::plain(marker, roles.quiet()).cut(width));
     }
     // What cannot fit even so is cut above the foot: the acts (or the field) and the keys are never dropped.
-    let room = height.saturating_sub(foot.len() + 1);
+    let room = height.saturating_sub(foot.len() + key_rows);
     if lines.len() > room {
         lines.truncate(room);
+    }
+    for under in &mut drawn.under {
+        if under.is_some_and(|y| y >= area.y + lines.len() as u16) {
+            *under = None;
+        }
     }
     if workspace {
         for (slot, row) in drawn.rows.iter_mut().enumerate() {
@@ -565,7 +628,7 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
         drawn.actions = Some(area.y + y as u16);
     }
     lines.extend(foot);
-    lines.push(keys);
+    lines.extend(keys);
     lines.truncate(height);
     for (row, line) in lines.iter().enumerate() {
         let written = line.write(buf, area.x, area.y + row as u16, width);
@@ -574,7 +637,7 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
     if let Some((row, column)) = cursor_at {
         let y = foot_from + row;
         if y < height {
-            drawn.cursor = Some((area.x + column.min(field_width + FIELD_MARK - 1), area.y + y as u16));
+            drawn.cursor = Some((area.x + column.min(field_width + FIELD_MARK - 1).min(width - 1), area.y + y as u16));
         }
     }
     drawn
@@ -584,6 +647,118 @@ pub(crate) fn with_agent_keys(area: Rect, buf: &mut Buffer, view: &View, agent_k
 mod tests {
     use super::*;
     use crate::menu::{loud, plain};
+
+    fn row(buf: &Buffer, area: Rect, y: u16) -> String {
+        (area.x..area.right()).map(|x| buf[(x, y)].symbol()).collect::<String>().trim().to_owned()
+    }
+
+    fn tab(screen: &Screen) -> View<'_> {
+        View { names: &[], status: None, screen, page: 0, at_end: false, foot: None, keys: "", roles: Roles::plain() }
+    }
+
+    #[test]
+    fn detail_rows_are_absolute_and_only_reported_when_painted() {
+        let screen = Screen::items("Products", (1..=5).map(|i| Item::new(format!("Product {i}")).under("Velocity and Pace")).collect());
+        for height in [8, 20] {
+            let area = Rect::new(2, 3, 40, height);
+            let mut buf = Buffer::empty(area);
+            let shown = embedded(area, &mut buf, &tab(&screen));
+            assert_eq!(shown.under[1], (height == 20).then_some(area.y + 1));
+            for y in shown.under.into_iter().flatten() {
+                assert_eq!(row(&buf, area, y), "Velocity and Pace");
+            }
+        }
+    }
+
+    #[test]
+    fn embedded_root_starts_at_the_first_row_and_uses_the_full_pane_when_unfocused() {
+        let area = Rect::new(42, 2, 40, 8);
+        let mut buf = Buffer::empty(area);
+        let screen = Screen::items("Runs", (1..=8).map(|i| Item::new(format!("Run {i}")).act("open")).collect());
+        let mut view = tab(&screen);
+        let shown = embedded(area, &mut buf, &view);
+        assert_eq!(shown.rows[1], Some(area.y));
+        assert_eq!(shown.rows[8], Some(area.bottom() - 1));
+        assert_eq!(shown.pages, 1);
+        view.keys = "Enter Open";
+        let shown = embedded(area, &mut buf, &view);
+        assert_eq!(shown.pages, 2);
+        assert_eq!(shown.rows[1], Some(area.y));
+        assert_eq!(row(&buf, area, area.bottom() - 1), "Enter Open");
+    }
+
+    #[test]
+    fn compact_tabs_page_all_text_and_actions_and_keep_the_nested_heading_and_refusal() {
+        use crate::menu::{Letter, Press};
+        let words = (1..=20).map(|i| vec![t(format!("Step {i}"))]).collect();
+        let items = (1..=9).map(|i| Item::new(format!("Action {i}")).act("open")).collect();
+        let mut screen = Screen::text("Details", words).with_items(items)
+            .act(LetterAct::new(Letter::S, "Sources", Press::act("Sources", "sources")));
+        screen.refusal = Some("The record changed".to_owned());
+        let names = ["Activity".to_owned(), "Details".to_owned()];
+        for height in [8, 9, 10, 14, 40] {
+            for keys in ["", "Enter Open"] {
+                let area = Rect::new(47, 3, 40, height);
+                let mut view = tab(&screen);
+                view.names = &names;
+                view.status = Some(vec![t("Disconnected")]);
+                view.keys = keys;
+                let mut steps = std::collections::HashSet::new();
+                let mut actions = std::collections::HashSet::new();
+                loop {
+                    let mut buf = Buffer::empty(area);
+                    let shown = embedded(area, &mut buf, &view);
+                    assert_eq!(row(&buf, area, area.y), "Activity > Details");
+                    assert_eq!(row(&buf, area, area.y + 1), "Disconnected");
+                    assert!(row(&buf, area, area.y + 2).starts_with("× The record changed"));
+                    assert!(row(&buf, area, shown.actions.unwrap()).contains("Sources"));
+                    for y in area.y..area.bottom() {
+                        let text = row(&buf, area, y);
+                        if text.starts_with("Step ") { steps.insert(text); }
+                    }
+                    for (slot, target) in shown.digits.iter().enumerate() {
+                        if let Some(target) = target {
+                            let y = shown.rows[slot].unwrap();
+                            assert!(row(&buf, area, y).ends_with(&format!("Action {}", target + 1)));
+                            actions.insert(*target);
+                        }
+                    }
+                    assert_eq!(shown.page, view.page);
+                    view.page += 1;
+                    if view.page >= shown.pages { break; }
+                }
+                assert_eq!(actions.len(), 9, "{height} rows with keys {keys:?}");
+                assert_eq!(steps.len(), 20, "{height} rows with keys {keys:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn compact_form_keeps_the_cursor_and_error_in_the_pane() {
+        let screen = Screen::menu("Edit", vec![]);
+        let names = ["Edit specification".to_owned()];
+        for height in [8, 9] {
+            let area = Rect::new(47, 3, 40, height);
+            let mut buf = Buffer::empty(area);
+            let mut view = tab(&screen);
+            view.names = &names;
+            view.status = Some(vec![t("Disconnected")]);
+            view.keys = "Enter Save";
+            view.foot = Some(Foot {
+                head: vec![t("Text of spec.md")],
+                rows: (0..=8).map(|n| format!("Row {n}")).collect(),
+                cursor: (8, 2),
+                refusal: Some("Review the changes before saving. ".repeat(8)),
+                note: Some("Tab to change".to_owned()),
+            });
+            let shown = embedded(area, &mut buf, &view);
+            let cursor = shown.cursor.unwrap();
+            assert!(area.contains(cursor.into()));
+            assert!(row(&buf, area, cursor.1).ends_with("Row 8"));
+            assert!(row(&buf, area, area.bottom() - 2).starts_with("× Review"));
+            assert_eq!(row(&buf, area, area.bottom() - 1), "Enter Save");
+        }
+    }
 
     fn said(item: &Item, width: u16) -> String {
         item_line(2, item, width, Roles::plain()).bits.iter().map(|(words, _)| words.as_str()).collect()

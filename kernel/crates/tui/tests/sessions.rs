@@ -640,6 +640,61 @@ fn scrolling_the_left_rail_moves_keyboard_focus_out_of_the_terminal() {
 }
 
 #[test]
+fn scrolling_open_sessions_transfers_focus_from_an_embedded_specification() {
+    use ratatui::crossterm::event::{Event, MouseEvent, MouseEventKind};
+    let (world, fake) = world();
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.resize(150, 36).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    walk.key(KeyCode::F(2)).keys("expand open sessions\n").sees("Implementation");
+    walk.keys("5").sees("features/FEA-7/spec.md").sees("▸ Create specification");
+    walk.app.event(Event::Mouse(MouseEvent {
+        kind: MouseEventKind::ScrollUp,
+        column: 4,
+        row: walk.row_of("OPEN SESSIONS") + 1,
+        modifiers: KeyModifiers::NONE,
+    }), false);
+    walk.settle().sees("▸ Shelf sharing").sees_no("▸ Create specification");
+    assert_eq!(walk.text().matches("▸ ").count(), 1, "{}", walk.text());
+    walk.key(KeyCode::Down).sees("▸ Implementation");
+    assert_eq!(walk.text().matches("▸ ").count(), 1, "{}", walk.text());
+    walk.key(KeyCode::Enter).waits_for("native-work", 5);
+    assert_eq!(walk.app.address(), "/p/lantern/f/FEA-9?v=1");
+    assert!(fake.opens.lock().unwrap().is_empty());
+    assert!(fake.typed.lock().unwrap().is_empty());
+}
+
+#[test]
+fn clicking_an_empty_split_releases_focus_from_the_other_agent() {
+    use ratatui::crossterm::event::{Event, MouseButton, MouseEvent, MouseEventKind};
+    let (world, fake) = world();
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.resize(165, 45).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    walk.key(KeyCode::F(2)).keys("split right\n").sees("Ctrl+] Provost Agent · / Sessions");
+    walk.key(KeyCode::F(2)).keys("focus other group\n").waits_for("native-agent", 5);
+    focus(&mut walk);
+    assert_eq!(walk.app.mode_name(), "session");
+    // Click the empty pane's background, away from its Start button.
+    walk.app.event(Event::Mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: 150,
+        row: 4,
+        modifiers: KeyModifiers::NONE,
+    }), false);
+    walk.settle().sees("Ctrl+] Provost Agent · / Sessions").sees("native-agent");
+    assert_eq!(walk.app.mode_name(), "menu");
+    walk.key(KeyCode::Down);
+
+    // Wait for a deliberate keystroke to drain the same terminal input queue.
+    walk.key(KeyCode::F(2)).keys("focus other group\n");
+    focus(&mut walk);
+    walk.keys("x").waits_for("received", 5);
+    assert_eq!(*fake.typed.lock().unwrap(), b"x");
+    assert!(fake.opens.lock().unwrap().is_empty());
+}
+
+#[test]
 fn palette_keys_held_during_a_narrow_screen_jump_never_reach_the_agent() {
     use ratatui::crossterm::event::{Event, KeyEvent};
     let (world, fake) = world();
@@ -829,6 +884,34 @@ fn two_terminal_groups_stay_bound_to_their_scopes_and_never_start_on_focus() {
     assert_eq!(w.app.address(),"/p/lantern/f/FEA-7?v=1");
     w.resize(80,28).key(KeyCode::F(2)).keys("focus other group\n").waits_for("native-work",5);
     assert_eq!(w.app.address(),"/p/lantern/f/FEA-9?v=1");
+    assert!(fake.opens.lock().unwrap().is_empty());
+    assert!(fake.typed.lock().unwrap().is_empty());
+}
+
+#[test]
+fn the_wheel_scrolls_only_the_session_under_the_pointer() {
+    use ratatui::crossterm::event::{Event, MouseEvent, MouseEventKind};
+    let (world, fake) = world();
+    let mut w = Walk::open_live(&world.origin, support::PASSWORD);
+    w.app.workspace(true);
+    w.resize(165, 32).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    w.go("/p/lantern/f/FEA-9").waits_for("native-work", 5);
+    w.key(KeyCode::F(2)).keys("split right\n").waits_for("native-agent", 5).waits_for("native-work", 5);
+    let rows = (1..=100).map(|n| format!("line {n}")).collect::<Vec<_>>().join("\r\n");
+    assert!(fake.output.send(SessionOutput::Bytes(Arc::from(rows.as_bytes()))).is_ok());
+    w.waits_gone("native-", 5);
+    assert_eq!(w.text().matches("line 100").count(), 2);
+    for (column, kind, count) in [
+        (55, MouseEventKind::ScrollUp, 1),
+        (115, MouseEventKind::ScrollUp, 0),
+        (55, MouseEventKind::ScrollDown, 1),
+        (115, MouseEventKind::ScrollDown, 2),
+    ] {
+        w.app.event(Event::Mouse(MouseEvent { kind, column, row: 6, modifiers: KeyModifiers::NONE }), false);
+        w.settle().sees("line 97");
+        assert_eq!(w.text().matches("line 100").count(), count, "{}", w.text());
+    }
+    assert!(w.app.address().starts_with("/p/lantern/f/FEA-9"));
     assert!(fake.opens.lock().unwrap().is_empty());
     assert!(fake.typed.lock().unwrap().is_empty());
 }

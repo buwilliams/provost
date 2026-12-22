@@ -1980,10 +1980,17 @@ impl App {
             self.context_header(area, buf);
             return None;
         }
-        let names = self.stack.names();
+        let mut names = self.stack.names();
+        // The tab breadcrumb names the view. Keep the page heading for
+        // nested screens, forms and errors that change what is in view.
+        if self.desk.embedded && self.live && names.len() == 1 && !screen.form
+            && !self.typing && self.place.name != RouteName::NotFound && !self.stack.top().sub.starts_with(FRAME)
+        {
+            names.clear();
+        }
 
         let status = match &self.shown {
-            Some(_) if self.desk.enabled && self.live && self.desk.body.width < 65 => None,
+            Some(_) if self.live && (self.desk.embedded || (self.desk.enabled && self.desk.body.width < 65)) => None,
             Some(shown) if !shown.frame.at("banner").is_null() => {
                 let overview = shown.place.name == RouteName::Product && self.stack.top().sub.is_empty()
                     && shown.place.hash.is_empty() && shown.data.at("page").at("work").at("overview").has("text");
@@ -2009,7 +2016,9 @@ impl App {
             None
         };
         let hint = self.session_hint(area, &screen.tab);
-        let keys = if self.typing {
+        let keys = if self.desk.embedded && !self.desk.tabs.focused {
+            String::new()
+        } else if self.typing {
             if self.typing_file { words::KEYS_FILE.to_owned() } else { words::KEYS_TYPING.to_owned() }
         } else if let Some((id, sends)) = self.field.as_ref().map(|open| (open.field.id.clone(), open.send.is_some())) {
             let many = self.with_page(|page, _| page.text(&id).is_some_and(|input| input.many())).unwrap_or(false);
@@ -2034,7 +2043,11 @@ impl App {
         };
         let level = self.stack.top();
         let view = View { names: &names, status, screen: &screen, page: level.page, at_end: !level.moved, foot, keys: &keys, roles: self.roles };
-        self.drawn = draw::with_agent_keys(area, buf, &view, hint.as_deref(), self.desk.enabled || self.desk.embedded);
+        self.drawn = if self.desk.embedded {
+            draw::embedded(area, buf, &view)
+        } else {
+            draw::with_agent_keys(area, buf, &view, hint.as_deref(), self.desk.enabled)
+        };
         self.stack.top_mut().page = self.drawn.page;
         if self.held_list.is_none() {
             self.remember_list(&screen);

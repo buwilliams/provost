@@ -15,6 +15,7 @@ use ratatui::layout::Rect;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
+pub(super) use terminal::is_leave;
 use terminal::Terminal;
 
 pub(super) const LIST: &str = "frame:sessions";
@@ -851,11 +852,17 @@ impl App {
                 }
                 false
             }
-            ScrollUp | ScrollDown if inside => {
-                let code = if mouse.kind == ScrollUp {KeyCode::PageUp} else {KeyCode::PageDown};
-                if let Some(pane) = &mut self.sessions.pane {
-                    pane.terminal.event(&Event::Key(KeyEvent::new(code, KeyModifiers::SHIFT)));
-                }
+            ScrollUp | ScrollDown => {
+                // Wheel scrolling is local to the visible terminal under the
+                // pointer. Neither keyboard focus nor agent input changes.
+                let target = self.desk.tabs.session_under(mouse);
+                let pane = if let Some(id) = target {
+                    self.sessions.pane.iter_mut().chain(&mut self.sessions.secondary).find(|p| p.info.s("id") == id)
+                } else {
+                    self.sessions.pane.as_mut().filter(|_| inside)
+                };
+                let Some(pane) = pane else { return false };
+                pane.terminal.scroll(if mouse.kind == ScrollUp { 3 } else { -3 });
                 true
             }
             _ => false,
@@ -867,7 +874,7 @@ impl App {
             return false;
         }
         match key.code {
-            _ if terminal::is_leave(key) => self.focus_agent(),
+            _ if is_leave(key) => self.focus_agent(),
             KeyCode::Char('/') if key.modifiers.is_empty() => {
                 self.stale = true;
                 if self.stack.top().sub.starts_with(MENU) {
@@ -900,7 +907,7 @@ impl App {
         if let Event::Key(key) = event
             && key.kind != KeyEventKind::Release
         {
-            if terminal::is_leave(*key) {
+            if is_leave(*key) {
                 if self.desk.enabled {
                     self.sessions.full = false;
                     self.desk.hide_rail = false;

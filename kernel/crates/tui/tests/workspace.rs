@@ -303,3 +303,55 @@ fn needs_you_opens_an_individual_question_with_its_own_line_and_refreshes_the_li
         "parked"
     );
 }
+
+#[test]
+fn compact_tabs_and_split_panes_highlight_only_the_keyboard_target() {
+    let world = support::lantern();
+    let mut w = world.walk();
+    w.app.workspace(true);
+    w.resize(150, 34).key(KeyCode::F(4)).keys("mocha\n");
+    w.sees("Products ──").sees("NEEDS YOU 1 ──");
+    let row = w.row_of("Velocity ");
+    w.app.event(Event::Mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: 5,
+        row,
+        modifiers: KeyModifiers::NONE,
+    }), false);
+    w.settle();
+    assert_eq!(w.app.address(), "/p/lantern");
+    w.go("/p/lantern/f/FEA-9").keys("5").sees("▸ Edit");
+    assert_eq!(w.row_of("features/FEA-9/spec.md"), 2);
+    w.key_with(KeyCode::Char(']'), KeyModifiers::CONTROL).keys("7");
+    assert!(w.line_one().contains("▤ FEA-9 ×  ≋ FEA-9 ×"), "{}", w.line_one());
+    w.key(KeyCode::F(2)).keys("split right\n").sees("▸ All of Lantern").sees_no("▸ Edit");
+    assert_eq!(w.line_one().matches('│').count(), 2);
+    let focused = w.ink_of("≋ FEA-9");
+    let inactive = w.ink_of("▤ FEA-9");
+    assert_ne!(focused, inactive);
+    w.key(KeyCode::F(2)).keys("focus other group\n").sees("▸ Edit");
+    assert_eq!(w.ink_of("▤ FEA-9"), focused);
+    assert_eq!(w.ink_of("≋ FEA-9"), inactive);
+    assert_eq!(w.text().matches("▸ ").count(), 1);
+    assert_eq!(w.text().matches("↑↓ Move").count(), 1);
+    w.key(KeyCode::F(2)).keys("split below\n").sees("├──");
+    w.resize(40, 10);
+    assert!(w.line_one().contains("▤ FEA-9"));
+    assert!(w.lines()[1].contains("FEA-9 › Specification"));
+    w.resize(150, 34).key_with(KeyCode::Char(']'), KeyModifiers::CONTROL);
+    w.sees("▸ Velocity").sees_no("▸ Edit");
+}
+
+#[test]
+fn a_temporary_narrow_terminal_does_not_reset_the_chosen_rail_width() {
+    let world = support::lantern();
+    let mut w = world.walk();
+    w.app.workspace(true);
+    let width = |line: String| line.chars().position(|c| c == '│').unwrap();
+    w.resize(158, 34);
+    let initial = width(w.line_one());
+    w.key(KeyCode::F(7));
+    assert_eq!(width(w.line_one()), initial + 3);
+    w.resize(82, 24).resize(158, 34);
+    assert_eq!(width(w.line_one()), initial + 3);
+}

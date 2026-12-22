@@ -495,6 +495,10 @@ impl Terminal {
         self.restored.unwrap_or_else(|| self.screen.parser.screen().scrollback())
     }
 
+    pub fn scroll(&mut self, lines: i32) {
+        self.screen.scroll(lines);
+    }
+
     pub fn connecting(&self) -> bool {
         self.restored.is_some() && !self.ended
     }

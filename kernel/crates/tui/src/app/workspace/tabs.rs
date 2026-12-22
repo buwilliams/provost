@@ -8,7 +8,7 @@ pub(in crate::app) struct Tabs {
     serial: usize,
     selected: [Option<usize>; 2],
     group: usize,
-    split: Option<bool>,
+    pub(super) split: Option<bool>,
     pub(in crate::app) focused: bool,
     rects: [Rect; 2],
     discard: Option<usize>,
@@ -81,7 +81,9 @@ impl Entry {
         let place = Place::parse(&self.scope);
         let record = matches!(self.title.as_str(), "Specification" | "Sources" | "Runs" | "Activity") || self.session().is_some();
         let name = place.thing.as_ref().filter(|_| record).unwrap_or(&self.title);
-        format!("{icon} {name}{}", if self.draft() { " •" } else { "" })
+        let draft = if self.draft() { " •" } else { "" };
+        let name = cut(name, 18 - wide(draft));
+        format!("{icon} {name}{draft}")
     }
 }
 
@@ -172,6 +174,12 @@ impl Tabs {
 
     pub(in crate::app) fn showing_session(&self) -> bool {
         self.active().is_none_or(|tab| tab.session().is_some())
+    }
+
+    pub(in crate::app) fn session_under(&self, mouse: MouseEvent) -> Option<&str> {
+        let point = (mouse.column, mouse.row).into();
+        let group = self.rects.iter().position(|r| r.contains(point) && mouse.row >= r.y + 2)?;
+        self.current(group)?.session()
     }
 
     fn compact(&mut self, group: usize) {
@@ -405,6 +413,7 @@ impl App {
     }
 
     pub(super) fn select_tab(&mut self, id: usize, follow: bool) {
+        self.desk.focus = None;
         self.sessions.release_focus();
         self.desk.tabs.activate(id);
         let Some(tab) = self.desk.tabs.active() else { return };
@@ -490,6 +499,11 @@ impl App {
         tabs.group = 1 - tabs.group;
         if let Some(id) = tabs.active().map(|tab| tab.id) {
             self.select_tab(id, true);
+        } else {
+            // An empty split must never forward input to the previous terminal.
+            tabs.focused = false;
+            self.desk.focus = None;
+            self.sessions.release_focus();
         }
     }
 
@@ -532,24 +546,33 @@ impl App {
             && key.kind != KeyEventKind::Release
         {
             if matches!(key.code, KeyCode::F(2..=5) | KeyCode::F(7..=10))
-                || (key.code == KeyCode::Char('k') && key.modifiers.contains(KeyModifiers::CONTROL))
+                || (key.modifiers.contains(KeyModifiers::CONTROL)
+                    && (key.code == KeyCode::Char('k') || (self.desk.tabs.focused && key.code == KeyCode::Char('p'))))
             {
                 return !self.locked() && self.workspace_key(*key);
             }
-            if key.code == KeyCode::Char(']') && key.modifiers.contains(KeyModifiers::CONTROL) && self.desk.tabs.focused {
+            if self.desk.tabs.focused && crate::app::sessions::is_leave(*key) {
                 self.desk.tabs.focused = false;
+                self.desk.hide_rail = false;
                 return true;
             }
         }
         let mut group = self.desk.tabs.group;
         if let Event::Mouse(mouse) = event {
             let point = (mouse.column, mouse.row).into();
-            if self.desk.hits.iter().any(|(rect, _)| rect.contains(point)) {
+            if mouse.kind == MouseEventKind::Down(MouseButton::Right) {
                 return false;
             }
             let Some(i) = self.desk.tabs.rects.iter().position(|r| r.contains(point)) else {
                 return false;
             };
+            if let Some((_, command)) = self.desk.hits.iter().find(|(rect, _)| rect.contains(point)) {
+                // The empty pane owns its Start button, even when another pane has focus.
+                if i != group && matches!(command, Command::New) && mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+                    self.other_group();
+                }
+                return false;
+            }
             if i != group && matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
                 self.other_group();
                 return true;
@@ -559,6 +582,7 @@ impl App {
                 return false;
             }
             if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
+                self.desk.focus = None;
                 self.desk.tabs.focused = true;
                 self.sessions.release_focus();
             }
@@ -599,6 +623,50 @@ impl App {
     }
 }
 
+// Use the natural width of each label. Keep the active tab in view, then
+// use the remaining cells for neighbouring tabs and their close targets.
+impl Desk {
+    fn tab_strip(&mut self, buf: &mut Buffer, rect: Rect, group: usize, roles: Roles, focused: bool) -> bool {
+        let current = self.tabs.selected[group];
+        let labels: Vec<_> = self.tabs.entries.iter().filter(|e| e.group == group).map(|e| (e.id, e.label())).collect();
+        if labels.is_empty() {
+            return false;
+        }
+        let mut x = rect.x;
+        let wanted = |label: &str| wide(label) + 4;
+        let mut start = 0;
+        let mut used = 0;
+        for (id, label) in &labels {
+            let width = wanted(label);
+            while used > rect.width - width {
+                used -= wanted(&labels[start].1);
+                start += 1;
+            }
+            used += width;
+            if current.is_none() || current == Some(*id) {
+                break;
+            }
+        }
+        for (id, label) in labels.into_iter().skip(start) {
+            let width = wanted(&label);
+            if width > rect.right() - x {
+                break;
+            }
+            let style = if current == Some(id) {
+                if focused { roles.focus() } else { roles.bar().patch(roles.heading()) }
+            } else {
+                roles.quiet()
+            };
+            let body = Rect::new(x, rect.y, width - 3, 1);
+            buf.set_style(Rect::new(x, rect.y, width, 1), style);
+            self.button(buf, body, &format!(" {label}"), style, Command::Tab(id));
+            self.button(buf, Rect::new(body.right(), rect.y, 3, 1), " × ", style, Command::Close(id));
+            x += width;
+        }
+        true
+    }
+}
+
 impl App {
     pub(in crate::app) fn draw_groups(&mut self, buf: &mut Buffer, notice: Option<&str>) -> Option<(u16, u16)> {
         let area = self.desk.workspace;
@@ -612,19 +680,29 @@ impl App {
             .filter_map(|(i, _)| self.desk.tabs.current(i)?.session())
             .find(|id| self.sessions.active().is_none_or(|(selected, _)| selected != *id));
         self.sessions.keep_secondary(other);
+        let pane_focus = (self.sessions.focused || self.desk.tabs.focused)
+            && self.desk.palette.is_none() && self.desk.focus.is_none();
+        let comparing = self.desk.tabs.current(0).zip(self.desk.tabs.current(1)).is_some_and(|(a, b)| {
+            let (a, b) = (Place::parse(&a.scope), Place::parse(&b.scope));
+            a.product.is_some() && a.product == b.product && a.line != b.line
+        });
         if !rects[0].is_empty() && !rects[1].is_empty() {
+            let divider = if pane_focus { self.roles.heading() } else { self.roles.quiet() };
             if rects[0].x == rects[1].x {
+                if !self.desk.body.is_empty() {
+                    put(buf, area.x - 1, rects[0].bottom(), "├", 1, self.roles.quiet());
+                }
                 put(
                     buf,
                     area.x,
                     rects[0].bottom(),
                     &"─".repeat(area.width as usize),
                     area.width,
-                    self.roles.quiet(),
+                    divider,
                 );
             } else {
                 for y in area.y..area.bottom() {
-                    put(buf, rects[0].right(), y, "│", 1, self.roles.quiet());
+                    put(buf, rects[0].right(), y, "│", 1, divider);
                 }
             }
         }
@@ -636,8 +714,9 @@ impl App {
             let mut y = rect.y;
             let mut x = rect.x;
             let roles = self.roles;
-            let selected = roles.heading().add_modifier(Modifier::REVERSED);
+            let focused = active && pane_focus;
             let desk = &mut self.desk;
+            buf.set_style(Rect::new(x, y, rect.width, 1), roles.panel());
             if group == 0 || rects[0].is_empty() {
                 if !desk.body.is_empty() || desk.hide_rail {
                     let label = if desk.hide_rail { " › " } else { " ‹ " };
@@ -654,34 +733,8 @@ impl App {
                 desk.button(buf, Rect::new(x, y, 5, 1), &name, roles.heading(), Command::Other);
                 x += 5;
             }
-            let labels: Vec<_> = desk
-                .tabs
-                .entries
-                .iter()
-                .filter(|e| e.group == group)
-                .map(|e| (e.id, e.label()))
-                .collect();
             let current = desk.tabs.selected[group];
-            if !labels.is_empty() {
-                let room = rect.right() - x;
-                let count = labels.len().min(usize::from((room / 12).max(1)));
-                let width = (room / count as u16).min(22);
-                let start = labels
-                    .iter()
-                    .position(|(id, _)| Some(*id) == current)
-                    .unwrap_or(0)
-                    .saturating_add(1)
-                    .saturating_sub(count);
-                for (id, label) in labels.into_iter().skip(start).take(count) {
-                    let style = if current == Some(id) {
-                        if active { selected } else { roles.heading() }
-                    } else {
-                        roles.quiet()
-                    };
-                    desk.button(buf, Rect::new(x, y, width - 3, 1), &cut(&label, width - 3), style, Command::Tab(id));
-                    desk.button(buf, Rect::new(x + width - 3, y, 3, 1), " × ", style, Command::Close(id));
-                    x += width;
-                }
+            if desk.tab_strip(buf, Rect::new(x, y, rect.right() - x, 1), group, roles, focused) {
                 y += 1;
                 x = rect.x;
             }
@@ -689,7 +742,7 @@ impl App {
             let session = tab.and_then(|e| e.session().map(str::to_string));
             let mut heading = tab.map(|entry| {
                 let place = Place::parse(&entry.scope);
-                let target = desk.scope_name(&place, desk.tabs.split.is_some());
+                let target = desk.scope_name(&place, comparing);
                 let name = entry
                     .page
                     .as_ref()
@@ -701,7 +754,14 @@ impl App {
                     } else {
                         String::new()
                     };
-                format!("{target}{record} › {}", entry.title)
+                // Keep the view name in a narrow split. The record ID already
+                // identifies the item when its longer name cannot fit.
+                let full = format!("{target}{record} › {}", entry.title);
+                if !record.is_empty() && wide(&full) >= rect.width {
+                    format!("{target} › {}", entry.title)
+                } else {
+                    full
+                }
             });
             if desk.tabs.discard.is_some() && desk.tabs.discard == current {
                 heading = Some("Unsaved changes. Close again to discard.".into());
@@ -735,14 +795,8 @@ impl App {
                 );
             }
             if let Some(heading) = heading {
-                put(
-                    buf,
-                    x,
-                    y,
-                    &cut(&heading, room),
-                    room,
-                    if active { roles.heading() } else { roles.quiet() },
-                );
+                let style = if focused { roles.heading() } else { roles.quiet() };
+                put(buf, x, y, &format!(" {heading}"), room, style);
                 y += 1;
             }
             if document {
@@ -757,9 +811,8 @@ impl App {
                 };
                 app.roles = roles;
                 app.desk.hits.clear();
-                if rect.bottom() - y < FLOOR_H {
-                    y = rect.bottom() - FLOOR_H;
-                }
+                app.live = self.live;
+                app.desk.tabs.focused = focused;
                 let body = Rect::new(rect.x, y, rect.width, rect.bottom() - y);
                 app.desk.body = body;
                 let field_width = rect.width.saturating_sub(FIELD_MARK);
@@ -767,7 +820,7 @@ impl App {
                 app.dirty = false;
                 app.after_draw();
                 self.dirty |= app.dirty;
-                if active && desk.tabs.focused {
+                if focused {
                     cursor = native;
                 }
             } else if session.is_some() || (active && desk.tabs.entries.is_empty() && self.sessions.active().is_some()) {
@@ -788,7 +841,7 @@ impl App {
                 let label = " + Start agent session ";
                 let x = rect.x + (rect.width - wide(label)) / 2;
                 self.desk
-                    .button(buf, Rect::new(x, center, wide(label), 1), label, selected, Command::New);
+                    .button(buf, Rect::new(x, center, wide(label), 1), label, roles.bar().patch(roles.heading()), Command::New);
                 if active {
                     let text = "Ctrl+] Provost Agent · / Sessions";
                     let x = rect.x + rect.width.saturating_sub(wide(text)) / 2;

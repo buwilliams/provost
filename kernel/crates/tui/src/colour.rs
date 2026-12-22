@@ -134,6 +134,43 @@ impl Roles {
         Style::new().bg(self.pick(0, (0,0), (0,0))).fg(self.pick(1, (0,0), (0,0)))
     }
 
+    // The rail and headings are separate from the background of a native
+    // terminal. Keep the same hierarchy in true colour and under tmux.
+    fn surface(self, raised: bool) -> Style {
+        if self.bare { return Style::new(); }
+        let (panel, bar) = match self.theme {
+            Theme::Walnut => return if raised {
+                Style::new().bg(self.pick(0, (0x362f26, 236), (0xe7dfd2, 253)))
+            } else {
+                Style::new()
+            },
+            Theme::Paper => ((0xf4f2ed, 255), (0xe2e7ec, 253)),
+            Theme::Pine => ((0x0f201e, 233), (0x243c37, 237)),
+            Theme::Dusk => ((0x19172b, 233), (0x322e4d, 237)),
+            Theme::Catppuccin => ((0x181825, 233), (0x313244, 237)),
+            Theme::TokyoNight => ((0x16161e, 233), (0x292e42, 236)),
+            Theme::Nord => ((0x242933, 235), (0x3b4252, 238)),
+            Theme::Dracula => ((0x21222c, 235), (0x383a4c, 237)),
+            Theme::Gruvbox => ((0x1d2021, 234), (0x3c3836, 237)),
+            Theme::RosePine => ((0x14121e, 233), (0x302d41, 236)),
+            Theme::SolarizedLight => ((0xeee8d5, 254), (0xdedacf, 253)),
+            Theme::Latte => ((0xe6e9ef, 254), (0xd3d9e5, 252)),
+        };
+        let (hex, index) = if raised { bar } else { panel };
+        Style::new().bg(if self.rich { rgb(hex) } else { Color::Indexed(index) })
+    }
+
+    pub(crate) fn panel(self) -> Style { self.surface(false) }
+
+    pub(crate) fn bar(self) -> Style { self.surface(true) }
+
+    /// The only high contrast fill belongs to the keyboard target.
+    pub(crate) fn focus(self) -> Style {
+        if self.bare { return Style::new().add_modifier(Modifier::REVERSED); }
+        Style::new().bg(self.heading_colour()).fg(self.pick(0, (0x211c16, 234), (0xfff9ee, 230)))
+            .add_modifier(Modifier::BOLD)
+    }
+
     pub fn quiet(self) -> Style {
         self.tinted(self.quiet_colour())
     }
@@ -302,6 +339,26 @@ mod tests {
         assert_eq!(ground_in(b"\x1b]11;rgb:zz/00/00\x07"), None);
         assert!(attributes_in(b"\x1b]11;rgb:1e/1e/1e\x07\x1b[?1;2c"));
         assert!(!attributes_in(b"\x1b]11;rgb:1e/1e/1e\x07"));
+    }
+
+    #[test]
+    fn workspace_focus_stands_out_in_every_theme_and_without_colour() {
+        for theme in Theme::ALL {
+            for rich in [true, false] {
+                for mode in [Mode::Dark, Mode::Light] {
+                    let roles = Roles { theme, mode, rich, bare: false };
+                    let focus = roles.focus();
+                    assert_ne!(focus.bg, focus.fg);
+                    assert_ne!(focus.bg, roles.bar().bg);
+                    assert_ne!(focus.bg, roles.panel().bg);
+                    let bare = roles.without_colour();
+                    for style in [bare.focus(), bare.panel(), bare.bar()] {
+                        assert_eq!((style.fg, style.bg), (None, None));
+                    }
+                    assert!(bare.focus().add_modifier.contains(Modifier::REVERSED));
+                }
+            }
+        }
     }
 
     #[test]
