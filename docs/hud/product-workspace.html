@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Product workspace · Provost design study</title>
+<style>
+:root {
+  color-scheme:light; --canvas:#fdfbf6; --side:#f3efe5; --line:#dfd9cc; --ink:#302921; --muted:#766a5e;
+  --accent:#994016; --active:#eaddce; --green:#296954; --terminal:#28211c; --hover:#0001;
+  font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink); background:var(--canvas)
+}
+*{box-sizing:border-box;min-width:0;scrollbar-width:thin}
+body,h1,h2,h3,p{margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:transparent;padding:6px 10px;display:inline-flex;gap:7px;align-items:center;text-align:left;border-radius:5px;overflow-wrap:anywhere}
+button:hover{background:var(--hover)}
+button:disabled{cursor:default;opacity:.5}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+small,.muted{color:var(--muted);font-size:12px}
+kbd{white-space:nowrap;font:11px ui-monospace,monospace}
+.bar,.spread,.tools,.brand,.tabbar,.tabs,.session,.navheading,.within,.crumb,.mobile{display:flex;align-items:center}
+.spread,.navheading{justify-content:space-between}
+.tools{gap:4px;flex-wrap:wrap}
+#app{display:grid;grid-template-columns:clamp(287px,25vw,355px) minmax(0,1fr);height:100dvh;overflow:hidden}
+aside,.column,.pane,.work,.paper,.reader{display:flex;flex-direction:column;min-height:0}
+aside{background:var(--side);border-right:1px solid var(--line)}
+.brand,.tabbar{height:49px;flex:none;border-bottom:1px solid var(--line);padding-inline:8px}
+.brand button:first-child{letter-spacing:2.4px;font-weight:800;font-size:12px;gap:10px;margin-right:auto}
+.mark{width:21px;height:21px;border-radius:6px;background:var(--ink);display:grid;place-items:center}
+.mark:after{content:'';width:8px;height:8px;border-radius:50%;background:#f7c47a}
+.brand button:not(:first-child),.tabbar>button,.mobile button{color:var(--muted);padding:8px}
+#rail{flex:1;min-height:0;display:flex;flex-direction:column}
+.column{flex:1 1 0}
+.column.closed{flex:none}
+.navheading{min-height:34px;flex:none;padding:0 6px;color:var(--muted)}
+.navheading button{font-size:12px}
+.navheading button:first-child{flex:1}
+.upper,.navheading .upper{font-size:10.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
+.column+.column .navheading{border-top:1px solid var(--line)}
+.scroll,.body{overflow:auto;overscroll-behavior:contain;flex:1}
+.productbar{padding:0 7px}
+.productbar button:first-child{font-size:19px;letter-spacing:-.5px;font-weight:600;padding-block:1px}
+.metrics{padding:3px 10px 6px;gap:4px}
+.metrics button{flex:1;justify-content:space-between;padding:5px 7px;font-size:12px;color:var(--muted)}
+.metrics b{color:var(--ink);font-variant-numeric:tabular-nums;font-size:13px}
+.metrics button+button{border-left:1px solid var(--line)}
+.navrow,.productrow{display:flex;width:100%;border-radius:0;padding:5px 16px;min-height:31px;gap:11px}
+.navrow svg,.session .close{color:var(--muted)}
+.navrow span,.productrow span,.session .pick{flex:1}
+.navrow[aria-current=true],.productrow[aria-current=true],.session[aria-current=true]{background:var(--active);box-shadow:inset 3px 0 var(--accent);font-weight:600}
+.navrow.alt,.navrow.alt svg{color:var(--accent);font-weight:600}
+.rule{border-top:1px solid var(--line);margin:4px 16px}
+.productrow{min-height:38px}
+.productrow small{flex:none;width:49px;text-align:right}
+.productrow small:last-of-type{width:35px}
+.session{align-items:stretch}
+.session .pick{gap:10px;padding:9px 3px 9px 16px}
+.session .pick span{flex:1}
+.session .pick small{display:block;font-weight:400;margin-top:2px}
+.dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--green)}
+.dot.busy{background:none;border:1.5px dashed var(--accent)}
+.session .close{font-size:17px;font-weight:400}
+footer{flex:none;border-top:1px solid var(--line);padding:3px 6px;color:var(--muted);font-size:12px}
+footer .study{cursor:help;font-size:11px}
+.work{background:var(--line);gap:1px;position:relative;flex-direction:row}
+.work.below{flex-direction:column}
+.pane{flex:1 1 0;background:var(--canvas);overflow:hidden;container:group / inline-size}
+.tabbar{background:color-mix(in srgb,var(--side) 70%,var(--canvas));padding:0 5px;gap:1px}
+.tabs{flex:1;overflow:auto;scrollbar-width:none;align-self:stretch}
+.tab{display:flex;flex:none;align-self:stretch;border-right:1px solid var(--line);color:var(--muted)}
+.tab.active{color:var(--ink);background:var(--canvas)}
+.focused .tab.active{box-shadow:inset 0 -2px var(--accent)}
+.tab button{font-size:13px;border-radius:0;padding:5px 7px 5px 12px}
+.tab button.close{padding:6px;font-size:16px;color:var(--muted)}
+.tab .label{max-width:178px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .label small{display:block;color:var(--accent);font-size:10px}
+.tab.active .label{font-weight:600}
+.paper,.reader{flex:1}
+.body{container:paper / inline-size}
+.sheet{max-width:920px;margin:auto;padding:clamp(18px,4.7cqw,56px);overflow-wrap:anywhere}
+.crumb{gap:7px;color:var(--muted);font-size:12px;flex-wrap:wrap;margin-bottom:20px}
+.crumb button{padding:0;color:inherit;font-size:inherit}
+.crumb .tag,.tag{color:var(--accent);background:var(--active);padding:3px 7px;border-radius:4px}
+h1,h2,h3{font-weight:550;line-height:1.2}
+h1{font:500 clamp(28px,5cqw,46px)/1.12 Georgia,serif;letter-spacing:-.7px}
+h2{font-size:21px}
+h3{font-size:16px}
+.title{gap:10px;flex-wrap:wrap}
+.outline,.solid{font-weight:550;font-size:13px;padding:7px 12px;border:1px solid var(--line)}
+.solid{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+.solid:hover{background:var(--accent)}
+.within{gap:16px;border-bottom:1px solid var(--line);margin:18px 0 20px;flex-wrap:wrap;row-gap:0}
+.within button{font-size:13px;color:var(--muted);padding:8px 0;border-radius:0}
+.within button[aria-current=true]{color:var(--accent);font-weight:600;box-shadow:inset 0 -2px}
+.file{font-size:12px;color:var(--muted);margin-bottom:18px;gap:8px;flex-wrap:wrap}
+.file button{white-space:nowrap}
+.file .bar{gap:7px}
+.file .outline{color:var(--ink)}
+.copy{font:17px/1.66 Georgia,serif;max-width:68ch}
+.copy p{margin-bottom:14px}
+.copy h2,.copy h3{margin:26px 0 10px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:620}
+.copy h2{font-size:19px}
+.copy ul{padding-left:23px;margin:10px 0}
+.copy li{padding:2px 0}
+.copy code{font-size:.88em}
+.item{display:block;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line);border-radius:0}
+.item small,.entry small{display:block;margin-top:4px}
+.entry{border-bottom:1px solid var(--line);padding:15px 0}
+.entry p{color:var(--muted);margin-top:4px}
+.content{margin-top:24px}
+.content>p{margin:10px 0}
+.stat{font:34px Georgia,serif;margin:14px 0}
+.field,input,textarea{background:var(--canvas);border:1px solid var(--line);width:100%;border-radius:6px;padding:10px 12px}
+textarea{min-height:275px;height:44vh;resize:vertical;font:14px/1.6 ui-monospace,monospace}
+.terminal{color:#faedda;background:var(--terminal);padding:22px;overflow-wrap:anywhere}
+.terminal pre{white-space:pre-wrap;font:14px/1.6 ui-monospace,monospace}
+.terminal small{color:#d8c3a7}
+.terminal button{color:#ffd596;border:1px solid #67594c;margin:10px 0}
+.terminal button:hover{background:#fff1}
+dialog{border:1px solid var(--line);border-radius:11px;width:min(510px,95vw);padding:0;color:var(--ink);background:var(--canvas);box-shadow:0 18px 65px #31231530;max-height:87dvh}
+dialog::backdrop{background:#31231555}
+dialog>header{padding:16px 20px;border-bottom:1px solid var(--line)}
+dialog>header button{padding:2px 6px;font-size:20px}
+.dialogBody{padding:14px 20px 20px}
+.dialogBody p{margin:8px 0 15px}
+.dialogBody input{margin:5px 0 10px}
+.dialogBody .tools{margin-top:10px}
+.dialogBody .navrow{padding:9px 5px}
+.results button{display:block;width:100%;padding:9px}
+.results button small{display:block}
+.results button.selected{background:var(--active)}
+.results{max-height:48dvh;overflow:auto}
+.vrow{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.vrow .tools{gap:2px}
+.vrow .tools button{font-size:12px;padding:5px 8px;background:var(--side)}
+.mobile{display:none}
+#app.wide{grid-template-columns:1fr}
+#app.wide .work{display:none}
+#app.wide .column{width:min(100%,860px);margin:0 auto}
+#app.hiddenRail{grid-template-columns:1fr}
+#app.hiddenRail aside{display:none}
+@container group (max-width:520px){.tabbar>button{padding:6px}.copy{font-size:16px}.within{gap:0 12px}.sheet{padding:19px}.title .tools{margin-top:3px}}
+@container group (max-width:390px){
+ .tabbar{height:auto;flex-wrap:wrap;justify-content:end}
+ .tabs{order:-1;flex:0 0 100%;height:43px;border-bottom:1px solid var(--line)}
+ .tab .label{max-width:min(178px,100cqw - 83px)}
+ .hideRail{margin-right:auto}
+}
+@media(max-width:760px){
+ #app{display:flex;flex-direction:column}
+ .mobile{display:flex;gap:3px;justify-content:space-around;min-height:42px;background:var(--side);border-bottom:1px solid var(--line)}
+ .mobile button{font-size:12px;flex:1;justify-content:center;min-height:38px}
+ .mobile [aria-current=true]{background:var(--active);color:var(--ink)}
+ .work,aside{flex:1}
+ #app:not(.showMenu) aside,#app.showMenu .work,.work .pane:not(.focused),.expand,.hideRail{display:none}
+ .navrow{min-height:41px}
+}
+@media(max-height:600px){.brand{height:40px}.navheading{min-height:28px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="menu" aria-labelledby="heading"></dialog>
+<script>
+'use strict';
+// All records are examples. Keep the study usable from file://, entirely in memory.
+const app = document.querySelector('#app'), menu = document.querySelector('#menu')
+const icons = {
+ back:'M15 6l-6 6 6 6', next:'M9 6l6 6-6 6', up:'M6 15l6-6 6 6', down:'M6 9l6 6 6-6',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6',
+ more:'M5 12h.1 M12 12h.1 M19 12h.1 M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
+ expand:'M4 10V4h6 M20 14v6h-6 M4 4l6 6 M20 20l-6-6', shrink:'M10 4v6H4 M14 20v-6h6 M4 4l6 6 M20 20l-6-6',
+ panels:'M3 4h18v16H3z M9 4v16', right:'M3 4h18v16H3z M12 4v16', below:'M3 4h18v16H3z M3 12h18',
+ spec:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h6', sources:'M3 6h7l2 2h9v12H3z M3 6V4h7l2 2',
+ activity:'M2 12h5l3-8 4 16 3-8h5', runs:'M6 4l13 8-13 8z',
+ outcome:'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0 M16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0',
+ release:'M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5',
+ feature:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
+ variation:'M6 3v12 M6 18a2 2 0 1 1 0 .1 M18 4a2 2 0 1 1 0 .1 M18 8c0 7-12 3-12 9',
+ delivery:'M4 15v5h16v-5 M12 3v13 M7 8l5-5 5 5', edit:'M4 16L16 4l4 4L8 20H4z M13 7l4 4',
+ link:'M10 7l2-2a5 5 0 0 1 7 7l-2 2 M14 17l-2 2a5 5 0 0 1-7-7l2-2 M9 15l6-6',
+ plus:'M5 12h14 M12 5v14', agent:'M4 6l6 6-6 6 M13 18h7', check:'M5 12l4 4L19 6'
+}
+const icon = name => icons[name] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>` : ''
+const esc = value => String(value).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const button = (action,html,cls='',title='',extra='') => `<button data-do="${action}" class="${cls}" ${title?`title="${esc(title)}" aria-label="${esc(title)}"`:''} ${extra}>${html}</button>`
+const tool = (action,symbol,title,cls='') => button(action,icon(symbol),cls,title)
+const rule = '<div class="rule"></div>'
+const productData = {
+ ratio:{name:'Ratio PAS',velocity:'+0.10',pace:'14 min',spent:600,limit:1000,scope:50,quality:100,time:45,
+  records:{
+   product:['Product','Ratio PAS','Manage commercial property and casualty policies from the first quote through renewal. An underwriter should be able to follow the whole life of a policy in one place.\n\n## From quote to policy\nStart with the risk, compare terms and issue the chosen coverage. Keep each decision and its supporting documents with the policy.\n\n## What the Product must do\n- Explain how the premium was calculated.\n- Carry approved terms from the quote into the policy.\n- Preserve the history of every change.'],
+   'OUT-1':['Outcome','Issue a policy without rekeying','An underwriter can issue an accepted quote without entering a second copy of its terms.\n\n## Acceptance\nCompare the issued policy with the approved quote. The insured, limits and premium must match.'],
+   'REL-1':['Release','First commercial policy','Deliver quoting and issuance together.\n\n## Ready to release\nThe issued policy must match the approved quote and pass an independent check.'],
+   'FEA-1':['Feature','Quote a policy','An underwriter can prepare a quote, review the premium and save the terms for approval.\n\n## Capture the risk\nUse a worksheet with sections for the insured, locations and limits. Keep completed sections visible while the underwriter works.\n\n## Review the price\n- Show the premium for each coverage.\n- Explain changes when a limit changes.\n- Save an immutable copy when the quote is accepted.'],
+   'FEA-2':['Feature','Issue a policy','Use the accepted quote to issue a policy. Preserve a link to the exact terms the underwriter approved.\n\n## Checks\nCompare the premium, limits and insured on the issued policy to the quote.'],
+   'TSK-1':['Task','Validate limits','Require a coverage limit before pricing. Preserve entered values when a limit needs correction.','FEA-1'],
+   'TSK-2':['Task','Explain premium changes','Show the difference between the previous and current premium when a limit changes.','FEA-1'],
+   'TSK-3':['Task','Verify issued terms','Check the declarations page against the accepted quote.','FEA-2']
+  }},
+ calc:{name:'Browser-based Calculator',velocity:'0.00',pace:'8 min',spent:100,limit:200,scope:50,quality:100,time:40,
+  records:{
+   product:['Product','Browser-based Calculator','Calculate in the browser with a keyboard or pointer.\n\n## Everyday use\nKeep the expression visible while entering a calculation.'],
+   'OUT-1':['Outcome','Calculate without a mouse','Finish a complete calculation using only a keyboard.'],
+   'REL-1':['Release','Browser preview','Ship basic arithmetic and keyboard support.'],
+   'FEA-1':['Feature','Keyboard entry','Accept numeric keys and standard arithmetic operators.'],
+   'TSK-1':['Task','Check the Enter key','Enter must evaluate the current expression.','FEA-1']
+  }}
+}
+const products=Object.values(productData)
+const variations=[]
+function makeVariation(product,name,source) {
+ const specs=source?{...source.specs}:Object.fromEntries(Object.entries(product.records).map(([id,r])=>[id,r[2]]))
+ const v={id:variations.length,product,name,specs,paused:false,history:[],revisions:source?{...source.revisions}:{}}
+ variations.push(v)
+ return v
+}
+for (const p of products) p.current=p.main=makeVariation(p,'Original')
+const ratio=products[0], alt=makeVariation(ratio,'Conversational quoting',ratio.main)
+alt.specs['FEA-1']='Guide the underwriter through a quote in conversation.\n\n## Capture the risk\nAsk only for missing details. Let the underwriter correct a previous answer.\n\n## Review the price\nShow the premium and a summary of terms before saving the quote.'
+const sessions=[
+ {title:'Review the quoting flow',v:ratio.main,id:'FEA-1',text:'The quote keeps the premium for each coverage. The next check is a change of limits.'},
+ {title:'Check issued terms',v:ratio.main,id:'FEA-2',text:'Comparing the declarations page to the accepted quote.',busy:true},
+ {title:'Test keyboard entry',v:products[1].main,id:'FEA-1',text:'Enter evaluates the current expression. The keyboard check passed.'}
+]
+let selected=ratio.main, record='product', level='Product', navOpen=true, sessionsOpen=true
+let expanded=false, hidden=false, mobileMenu=false, linked=true, focused=0, axis='right'
+const drafts=new Map(), groups=[{tabs:[],index:0}]
+const group=()=>groups[focused]
+const active=g=>g.tabs[g.index]
+const current=()=>active(group())
+const name=v=>v===v.product.main?'main':v.name
+const label=v=>v===v.product.main?'':v.name
+function scope(v) {
+ const detail=v.product===selected.product&&selected!==v?name(v):tabScope(v)
+ return esc(v.product.name)+(detail?' · '+esc(detail):'')
+}
+const sample='Sample data · Reload to reset'
+const specKey=t=>t.v.id+'/'+t.id
+const measure=t=>['Velocity','Pace'].includes(t.view)
+function tab(v,id='product',view='Specification',session=null) {
+ const t={v,id,view,session,scroll:0}
+ t.key=measure(t)?v.product.name+'/'+view:session?'session/'+sessions.indexOf(session):specKey(t)+'/'+view
+ return t
+}
+const title=t=>t.session?t.session.title:t.view==='Specification'?t.v.product.records[t.id][1]:t.view
+group().tabs.push(tab(selected),tab(selected,'FEA-1'),tab(selected,'FEA-1','Session',sessions[0]))
+</script>
+<script>
+const narrow=()=>matchMedia('(max-width:760px)').matches
+const byId=id=>document.getElementById(id)
+function focusTab(gi,ti) {
+ focused=gi
+ group().index=ti
+ const t=current()
+ if (!t) return
+ if (t.session && !linked) return
+ if (measure(t)) {
+   if(t.v.product!==selected.product) selectContext(t.v.product.current,'product')
+ } else selectContext(t.v,t.id)
+}
+function selectContext(v,id) {
+ if(v.product!==selected.product||level==='Products') level='Product'
+ selected=v
+ v.product.current=v
+ record=id
+}
+function openTab(t,gi=focused) {
+ mobileMenu=expanded=false
+ if (!groups[gi]) groups[gi]={tabs:[],index:0}
+ const tabs=groups[gi].tabs
+ let at=tabs.findIndex(other=>other.key===t.key)
+ if(at<0) at=tabs.push(t)-1
+ focusTab(gi,at)
+}
+function split(direction,other) {
+ axis=direction
+ if (other || groups.length===1) openTab(other||{...current()},1-focused)
+}
+function switchVersion(v,compare=false) {
+ const t=current()
+ const view=t&&!t.session&&!measure(t)&&t.v.product===v.product?t.view:'Specification'
+ const target=tab(v,record,view)
+ if(compare) {
+   if (!t||measure(t)||t.session) openTab(tab(selected,record))
+   split('right',target)
+ } else { restoreWorkspace(v); openTab(target) }
+}
+function removeTab(gi,ti) {
+ const g=groups[gi]
+ g.tabs.splice(ti,1)
+ g.index=Math.max(0,Math.min(g.index-(ti<g.index?1:0),g.tabs.length-1))
+ if (!g.tabs.length&&groups.length>1) { groups.splice(gi,1); focused=0 }
+ if (!groups[0].tabs.length) groups[0].tabs.push(tab(selected))
+ focusTab(focused,group().index)
+}
+function rememberScroll() {
+ for(const article of app.querySelectorAll('.body')) {
+   const g=groups[Number(article.dataset.group)]
+   if(g&&active(g)) active(g).scroll=article.scrollTop
+ }
+}
+function navRow(action,text,symbol,arrow=false,chosen=false) {
+ return button(action,icon(symbol)+'<span>'+esc(text)+'</span>'+(arrow?icon('next'):''),'navrow','',chosen?'aria-current="true"':'')
+}
+function nav() {
+ const p=selected.product, t=current()
+ if(level==='Products') return navRow('installation','Provost','',true)+rule+
+    '<div class="productrow muted"><span>Products</span><small>Velocity</small><small>Pace</small>'+icon('down')+'</div>'+
+    products.map((q,i)=>button('product '+i,`<span>${esc(q.name)}</span><small>${q.velocity}</small><small>${q.pace}</small>${icon('next')}`,'productrow','',p===q?'aria-current="true"':'')).join('')
+ const identity=`<div class="spread productbar">${button('record product',esc(p.name))}${tool('productMenu','more','Product menu')}</div>
+ ${label(selected)?button('versions',icon('variation')+esc(selected.name)+(selected.paused?' · Paused':'')+icon('down'),'navrow alt'):''}
+ <div class="bar metrics">${['Velocity','Pace'].map(m=>button('view '+m,`${m}<b>${p[m.toLowerCase()]}</b>`)).join('')}</div>`
+ if(level!=='Product') {
+   const rows=Object.entries(p.records).filter(([,r])=>r[0]+'s'===level)
+   return identity+rule+`<div class="productrow muted">${level} · ${rows.length}</div>`+
+    rows.map(([id,r])=>button('record '+id,`<small>${id}</small><span>${r[1]}</span>`,'navrow','',id===record?'aria-current="true"':'')).join('')
+ }
+ return identity+['Outcome','Release','Feature'].map(type=>navRow('list '+type+'s',type+'s',type.toLowerCase(),true)).join('')+rule+
+  ['Specification','Sources','Activity','Runs','Delivery'].map(view=>navRow('view '+view,view,view==='Specification'?'spec':view.toLowerCase(),false,t?.id==='product'&&t?.view===view&&t.v===selected)).join('')
+}
+function rail() {
+ const open=sessions.filter(s=>!s.detached&&!s.v.deleted)
+ const back=level==='Products'||level==='Product'?'Products':'Product menu'
+ const collapse=(part,on)=>button('toggle '+part,icon(on?'up':'down'),'',(on?'Collapse ':'Expand ')+(part==='nav'?'Products':'Open sessions'),`aria-expanded="${on}"`)
+ return `<aside>
+ <header class="brand">${button('home','<i class="mark"></i>PROVOST','','Show Products')}
+ ${button('search',icon('search')+'<kbd>Ctrl K</kbd>','','Search sessions, records and actions')}
+ ${tool('expand',expanded?'shrink':'expand',expanded?'Restore workspace':'Expand navigation','expand')}</header>
+ <div id="rail">
+ <section class="column ${navOpen?'':'closed'}" aria-label="Products">
+ <div class="navheading">${!navOpen||level==='Products'?button('toggle nav','Products','upper'):button('back',icon('back')+esc(back))}${collapse('nav',navOpen)}</div>
+ ${navOpen?'<div class="scroll" id="navigation">'+nav()+'</div>':''}</section>
+ <section class="column ${sessionsOpen?'':'closed'}" aria-label="Open sessions">
+ <div class="navheading">${button('findSessions','Open sessions &nbsp;'+open.length,'upper')}${tool('findSessions','search','Search session history')}${collapse('sessions',sessionsOpen)}</div>
+ ${sessionsOpen?'<div class="scroll" id="sessions">'+open.map(s=>`<div class="session" aria-current="${current()?.session===s}">
+ ${button('session '+sessions.indexOf(s),`<i class="dot ${s.busy?'busy':''}"></i><span>${s.title}<small>${scope(s.v)} · ${s.id}</small></span><small>${s.busy?'Working':'Ready'}</small>`,'pick')}
+ ${button('detach '+sessions.indexOf(s),'×','close','Detach '+s.title)}</div>`).join('')+'</div>':''}</section></div>
+ <footer class="spread">${button('link',icon('link')+(linked?'Linked':'Unlinked'),'','','aria-pressed="'+linked+'"')}${button('about','Design study','study',sample)}</footer></aside>`
+}
+// Intentionally small Markdown subset for the local example. Escape all editable text.
+function markdown(text) {
+ const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+ return text.split(/\n{2,}/).map(block=>{
+   let list=false, html=''
+   for(const line of block.split('\n')) {
+     if(list&&!line.startsWith('- ')) {html+='</ul>';list=false}
+     if(line.startsWith('- ')) {
+       if(!list) html+='<ul>'
+       html+='<li>'+inline(line.slice(2))+'</li>';list=true
+     } else if(/^#{1,3} /.test(line)) html+='<h2>'+inline(line.replace(/^#+ /,''))+'</h2>'
+     else html+='<p>'+inline(line)+'</p>'
+   }
+   return html+(list?'</ul>':'')
+ }).join('')
+}
+const extra={Product:['Work'],Outcome:['Acceptance','Features'],Release:['Readiness','Features'],Feature:['Tasks','Verification'],Task:['Result']}
+const item=(action,text,detail)=>button(action,`<b>${esc(text)}</b><small>${esc(detail)}</small>`,'item')
+const entry=(text,detail)=>`<div class="entry"><h3>${esc(text)}</h3><p>${esc(detail)}</p></div>`
+function tabScope(v) {
+ const comparing=groups.some(g=>active(g)?.v.product===v.product&&active(g).v!==v&&!measure(active(g)))
+ return comparing?name(v):label(v)
+}
+function recordContent(t) {
+ const {v,id,view}=t, p=v.product, [kind,heading,,parent]=p.records[id]
+ const jumps=['Specification',...extra[kind],'Sources','Activity','Runs']
+ const linkedRows=type=>Object.entries(p.records).filter(([,r])=>r[0]===type&&(!r[3]||r[3]===id))
+    .map(([key,r])=>item('record '+key,r[1],key)).join('')
+ const key=specKey(t)
+ const actions=view==='Specification'?
+  (drafts.has(key)?button('cancel','Cancel','outline')+button('save',icon('check')+'Save','solid'):button('edit',icon('edit')+'Edit','outline')):''
+ let body=''
+ switch(view) {
+ case 'Specification':
+   body=`<div class="file spread"><div class="bar">${icon('spec')} spec.md · Revision ${v.revisions[id]||1}</div><div class="tools">${actions}</div></div>`+
+    (drafts.has(key)?`<textarea data-draft="${key}" aria-label="Edit Markdown" spellcheck="false">${esc(drafts.get(key))}</textarea>`:`<div class="copy">${markdown(v.specs[id])}</div>`)
+   break
+ case 'Tasks': body=linkedRows('Task');break
+ case 'Features': body=linkedRows('Feature');break
+ case 'Acceptance': body=entry('Acceptance check',v.specs[id].split('\n').at(-1))+item('related Runs','Check evidence','Inspect the latest agent report');break
+ case 'Verification':body=entry('Latest check','The example passed its last automated check. Owner acceptance is still open.')+item('related Runs','Attempts','Read the report for this Feature');break
+ case 'Readiness':body=entry('Release review','All linked Features need a current passing check.')+linkedRows('Feature');break
+ case 'Result':body=entry('Result','Waiting for verification against the current specification.')+item('record '+parent,p.records[parent][1],'Related Feature');break
+ case 'Sources':body=entry('Original brief',p.records[id][2].split('\n')[0])+item('related Specification','spec.md','Current specification · Open and edit');break
+ case 'Activity':body=v.history.filter(h=>id==='product'||h.id===id).map(h=>item('record '+h.id,h.text,p.records[h.id][1])).join('')+entry('Scope reviewed','The owner reviewed the acceptance criteria.')+entry('Original brief added','The starting requirements were filed in Sources.');break
+ case 'Runs':body=entry('RUN-12 · Review','The agent checked the saved requirements and reported the remaining work.')+entry('RUN-11 · Preparation','The agent identified the records affected by the change.');break
+ case 'Delivery':body=entry('Working build',name(v)+' · '+(v.paused?'Paused':'Available for review'))+entry('DEV','No preview deployed.')+entry('Production','No delivery action is taken in this study.');break
+ case 'Work':body=entry('Agent work',v.paused?'Paused':'Enabled within the shared Product limits')+button('pause '+v.id,v.paused?'Resume work':'Pause work','outline')+item('view Delivery','Delivery','Working build and environments')+item('view Velocity','Velocity','Review budget, time, scope and quality');break
+ case 'Settings':body=item('view Work','Work controls','Review or pause agent work')+item('versions','Product Variations','Create, compare and choose a Variation')+item('view Delivery','Delivery','Environments and deployment');break
+ }
+ const spec=view==='Specification'
+ return `<div class="crumb">${id==='product'?'<span class="upper">Product</span>':button('record product',esc(p.name))}${tabScope(v)?button('versions',icon('variation')+esc(tabScope(v)),'tag'):''}
+ ${id!=='product'?' / '+kind+' · '+id:''}${parent?' / '+button('record '+parent,esc(p.records[parent][1])):''}</div>
+ <div class="spread title"><h1>${esc(heading)}</h1>${tool('productMenu','more','Product actions')}</div>
+ <div class="within">${jumps.map(j=>button('related '+j,j,'','',`aria-current="${j===view}"`)).join('')}</div>
+ ${spec?'':'<h2>'+esc(view)+'</h2>'}<div class="${spec?'':'content'}">${body}</div>`
+}
+function page(t) {
+ if(t.session) {
+    const s=t.session
+    return `<div class="terminal body" data-group="${focused}"><small>${scope(s.v)} · ${s.id} · Sample session</small><pre>${s.title}\n\n${s.text}</pre>${button('jump','Go to session record')} ${button('related Runs','View Runs')}</div>`
+ }
+ if(!measure(t)) return recordContent(t)
+ const p=t.v.product
+ return `<div class="crumb">${esc(p.name)} / Product measures</div><h1>${t.view}</h1>
+ <div class="stat">${t.view==='Velocity'?p.velocity:p.pace}</div>
+ <p class="muted">Shared across every Variation of ${esc(p.name)}</p><div class="content">${t.view==='Velocity'?
+  entry('Time',p.time+'% of planned time used')+entry('Budget and cost','$'+p.spent+' spent of $'+p.limit.toLocaleString('en-US')+' · $'+(p.limit-p.spent)+' remaining')+entry('Scope',p.scope+'% of Product scope delivered')+entry('Quality',p.quality+'% of delivered Features passed'):
+  entry('Loop time','Latest landed pass took '+p.pace+' against a 60 min standard.')+entry('Convergence','The last three passes on the same Feature raised 4, 2 and 1 Tasks.')}</div>`
+}
+function pane(g,i) {
+ const t=active(g)
+ return `<section class="pane ${i===focused?'focused':''}" aria-label="Group ${i+1}" data-pane="${i}">
+ <div class="tabbar">${i===0?tool('rail','panels',hidden?'Show rail':'Hide rail','hideRail'):''}
+ <div class="tabs" role="tablist" aria-label="Group ${i+1} tabs">${g.tabs.map((other,j)=>{
+   const qualifier=measure(other)?other.v.product.name:[other.session?other.v.product.name:'',tabScope(other.v),!other.session&&other.view!=='Specification'&&other.id!=='product'?other.id:''].filter(Boolean).join(' · ')
+   const text=title(other)+(other.view==='Specification'&&drafts.has(specKey(other))?' •':'')
+   return `<div class="tab ${other===t?'active':''}" draggable="true" data-tab="${j}">${button('tab '+j,icon(other.session?'agent':other.view==='Specification'?'spec':'')+`<span class="label">${esc(text)}${qualifier?'<small>'+esc(qualifier)+'</small>':''}</span>`,'','','role="tab" aria-selected="'+(other===t)+'"')}${button('close '+j,'×','close','Close '+title(other))}</div>`
+ }).join('')}</div>
+ ${tool('search','plus','Open a tab')}${tool('right','right','Split right')}${tool('below','below','Split below')}
+ ${groups.length>1?tool('merge','shrink','Join groups'):''}</div>
+ ${t.session?page(t):`<div class="body"><div class="sheet">${page(t)}</div></div>`}</section>`
+}
+function paint() {
+ const positions=['navigation','sessions'].map(id=>byId(id)?.scrollTop||0)
+ app.className=[expanded&&!narrow()?'wide':'',hidden&&!narrow()?'hiddenRail':'',mobileMenu?'showMenu':''].join(' ')
+ app.innerHTML=`<div class="mobile">${button('mobile','Navigation','','','aria-current="'+mobileMenu+'"')}${groups.map((g,i)=>button('group '+i,groups.length===1?'Workspace':'Group '+(i+1),'','','aria-current="'+(!mobileMenu&&focused===i)+'"')).join('')}${tool('search','search','Search')}</div>`+
+  rail()+`<main class="work ${axis}">${groups.map(pane).join('')}</main>`
+ for(const [i,node] of [...app.querySelectorAll('.pane')].entries()) {
+   const body=node.querySelector('.body')
+   body.dataset.group=i
+   body.scrollTop=active(groups[i]).scroll
+   node.querySelector('.tab.active').scrollIntoView({block:'nearest',inline:'nearest'})
+ }
+ ;['navigation','sessions'].forEach((id,i)=>{if(byId(id)) byId(id).scrollTop=positions[i]})
+}
+</script>
+<script>
+// Each workspace holds groups of tabs. A comparison can show a second scope
+// without ever changing the target of an open editor.
+const spaces=new Map()
+let base=selected
+function restoreWorkspace(v) {
+ if(base===v) return
+ spaces.set(base,{groups:groups.slice(),focused,axis,level})
+ const saved=spaces.get(v)
+ base=v
+ groups.splice(0,groups.length,...(saved?.groups||[{tabs:[],index:0}]))
+ focused=saved?.focused||0
+ axis=saved?.axis||'right'
+ if(v.product!==selected.product) level=saved?.level||'Product'
+}
+function detach(s) {
+ s.detached=true
+ for(const g of [...groups,...[...spaces.values()].flatMap(x=>x.groups)]) {
+   const live=active(g)
+   g.tabs=g.tabs.filter(t=>t.session!==s)
+   if(!g.tabs.length) g.tabs.push(tab(s.v,s.id))
+   g.index=Math.max(0,g.tabs.indexOf(live))
+ }
+ focusTab(focused,group().index)
+}
+function dialog(title,content) {
+ menu.innerHTML=`<header class="spread"><h2 id="heading">${esc(title)}</h2>${button('dismiss','×','','Close dialog')}</header><div class="dialogBody">${content}</div>`
+ if(!menu.open) menu.showModal()
+ menu.querySelector('input')?.focus()
+}
+const available=()=>variations.filter(v=>!v.deleted&&v.product===selected.product)
+function productMenu() {
+ const p=selected.product
+ dialog(p.name,
+ navRow('new','Create Variation','plus')+navRow('versions','Switch Variation','variation')+
+ (selected===p.main?navRow('versions','Compare Variations','right'):navRow('compare '+p.main.id,'Compare with main','right'))+
+ rule+navRow('view Work','Work controls','activity')+navRow('view Delivery','Delivery','delivery')+navRow('view Settings','Settings','more'))
+}
+function tabActions() {
+ const actions=[['right','Split right'],['below','Split below']]
+ if(group().index>0)actions.push(['moveLeft','Move tab left'])
+ if(group().index+1<group().tabs.length)actions.push(['moveRight','Move tab right'])
+ if(groups.length>1) actions.push(['otherGroup','Move tab to other group'],['merge','Join groups'])
+ return actions
+}
+function versions() {
+ dialog('Product Variations',`<p>${esc(selected.product.name)} · Choose a saved copy of the entire Contract.</p>`+
+ available().map(v=>`<div class="vrow">
+ <b>${esc(name(v))}</b> <small>${v===selected?' · Selected':''}${v.paused?' · Paused':''}</small>
+ <div class="tools">${v===selected?'':button('switch '+v.id,'Switch')+button('compare '+v.id,'Compare')}
+ ${button('pause '+v.id,v.paused?'Resume':'Pause')}
+ ${v===v.product.main?'':button('confirmMain '+v.id,'Make main')+button('confirmDelete '+v.id,'Delete')}
+ </div></div>`).join('')+
+ '<div class="tools">'+button('new',icon('plus')+'Create Variation','solid')+'</div>')
+}
+function newVersion() {
+ dialog('Create Variation',`<p>Copy the entire saved Contract of <b>${esc(selected.product.name)} · ${esc(name(selected))}</b>. Unsaved edits stay in the original workspace.</p>
+ <label>Variation name<input id="name" maxlength="50" autocomplete="off" placeholder="e.g. Guided quoting"></label>
+ <small>Work would share the Product’s limits. This study runs no agents.</small>
+ <p id="error" role="alert"></p><div class="tools">${button('create','Create and switch','solid')}${button('dismiss','Cancel')}</div>`)
+}
+function confirmChange(v,remove) {
+ const body=remove?'Remove this example copy and its open tabs. Product cost and pass history stay intact.':
+   'The current main will remain available as “'+esc(v.product.main.name)+'”. The Product budget and Pace stay shared. No merge or deployment will occur.'
+ const blocked=remove&&[...drafts.keys()].some(k=>k.startsWith(v.id+'/'))
+ dialog(remove?'Delete Variation':'Make main',`<p><b>${scope(v)}</b></p><p>${body}</p>${blocked?'<p>Save or cancel your edits in this Variation first.</p>': ''}<div class="tools">${blocked?'':button((remove?'delete ':'promote ')+v.id,remove?'Delete copy':'Make main','solid')}${button('dismiss','Cancel')}</div>`)
+}
+function deleteVersion(v) {
+ if(!v||v===v.product.main||[...drafts.keys()].some(k=>k.startsWith(v.id+'/'))) return
+ v.deleted=true
+ if(base===v) restoreWorkspace(v.product.main)
+ if(v.product.current===v) v.product.current=v.product.main
+ spaces.delete(v)
+ for(const g of new Set([...groups,...[...spaces.values()].flatMap(x=>x.groups)])) {
+   const live=active(g)
+   g.tabs=g.tabs.filter(t=>t.v!==v)
+   if(!g.tabs.length) g.tabs.push(tab(v.product.main))
+   g.index=Math.max(0,g.tabs.indexOf(live))
+ }
+ if(selected===v) selectContext(v.product.main,'product')
+ focusTab(focused,group().index)
+}
+let results=[],cursor=0
+function search(sessionsOnly=false) {
+ const choices=sessions.flatMap((s,i)=>s.v.deleted?[]:[['session '+i,s.title,s.v.product.name+' · '+name(s.v)+(s.detached?' · Detached':'')]])
+ if(!sessionsOnly) choices.push(
+  ...products.map((p,i)=>['product '+i,p.name,'Product']),
+  ...Object.entries(selected.product.records).map(([id,r])=>['record '+id,r[1],r[0]+' · '+id]),
+  ...['Specification','Sources','Activity','Runs','Delivery','Velocity','Pace','Work','Settings'].map(text=>['view '+text,text,selected.product.name]),
+  ['new','Create Variation'],['versions','Switch Variation'],['versions','Compare Variations'],
+  ...available().map(v=>['switch '+v.id,'Switch to '+name(v),v.product.name]),
+  ...tabActions(),['productMenu','Product menu'],
+  ['toggle nav',(navOpen?'Collapse':'Expand')+' Products'],['toggle sessions',(sessionsOpen?'Collapse':'Expand')+' Open sessions'])
+ dialog(sessionsOnly?'Session history':'Search Provost','<input type="search" aria-label="Search" placeholder="Find '+(sessionsOnly?'a session':'a record, session or action')+'"><div class="results"></div>')
+ const field=menu.querySelector('input')
+ const update=()=>{
+   const q=field.value.toLowerCase().trim()
+   results=choices.filter(row=>row.slice(1).join(' ').toLowerCase().includes(q))
+   results.sort((a,b)=>Number(b[1].toLowerCase()===q)-Number(a[1].toLowerCase()===q))
+   cursor=0
+   menu.querySelector('.results').innerHTML=results.map(([action,text,detail],i)=>button(action,esc(text)+(detail?'<small>'+esc(detail)+'</small>':''),i===cursor?'selected':'')).join('')||'<p>No matches</p>'
+ }
+ field.oninput=update
+ update()
+}
+function closeTab(i) {
+ const t=group().tabs[i]
+ if(t.session) {detach(t.session);return}
+ if(t.view==='Specification'&&drafts.has(specKey(t))&&!groups.some(g=>g!==group()&&g.tabs.some(other=>other.key===t.key))) {
+   dialog('Discard this draft?',`<p>${esc(title(t))} · ${scope(t.v)}</p>${button('discard '+i,'Discard draft','solid')}${button('dismiss','Keep editing')}`)
+   return
+ }
+ removeTab(focused,i)
+}
+function run(action) {
+ const [verb,arg]=action.split(' '), i=Number(arg), v=variations[i], p=selected.product
+ rememberScroll()
+ if (verb==='create') {
+   const value=byId('name').value.trim()
+   if(!value||value.toLowerCase()==='main'||available().some(x=>x.name.toLowerCase()===value.toLowerCase())) {
+     byId('error').textContent='Give this copy a unique name other than main.'
+     return
+   }
+   switchVersion(makeVariation(p,value,selected))
+ }
+ if(menu.open) menu.close()
+ const t=current()
+ switch(verb) {
+   case 'dismiss':return
+   case 'about':return dialog('Product workspace study','<p>Everything here is local sample data. Try Features → Quote a policy, then open the Product menu beside Ratio PAS to compare Variations. Edit a specification in either group.</p><p>Reload to reset. No agents run and no files are changed.</p>')
+   case 'installation':return dialog('Provost','<p>This study focuses on the Product workspace.</p>'+navRow('home','Products','panels')+navRow('findSessions','Session history','agent'))
+   case 'search':return search()
+   case 'findSessions':return search(true)
+   case 'productMenu':return productMenu()
+   case 'versions':return versions()
+   case 'new':return newVersion()
+   case 'confirmMain':return confirmChange(v,false)
+   case 'confirmDelete':return confirmChange(v,true)
+   case 'delete':deleteVersion(v);break
+   case 'promote':v.product.main=v;switchVersion(v);break
+   case 'pause':v.paused=!v.paused;break
+   case 'switch':switchVersion(v);break
+   case 'compare':switchVersion(v,true);break
+   case 'mobile':mobileMenu=true;break
+   case 'group':mobileMenu=false;focusTab(i,groups[i].index);break
+   case 'home':level='Products';navOpen=true;hidden=false;mobileMenu=true;break
+   case 'back':level=level==='Product'?'Products':'Product';break
+   case 'list':level=arg;break
+   case 'toggle':if(arg==='nav')navOpen=!navOpen;else sessionsOpen=!sessionsOpen;break
+   case 'expand':expanded=!expanded;break
+   case 'rail':hidden=!hidden;break
+   case 'product':{
+      const dest=products[i].current
+      restoreWorkspace(dest);level='Product';openTab(tab(dest));break
+   }
+   case 'view':openTab(tab(selected,'product',arg));break
+   case 'related':openTab(tab(t.v,t.id,arg));break
+   case 'record':openTab(tab(selected,arg));break
+   case 'session':{
+     const s=sessions[i]
+     s.detached=false
+     if(linked&&s.v!==selected)restoreWorkspace(s.v)
+     openTab(tab(s.v,s.id,'Session',s));break
+   }
+   case 'jump':restoreWorkspace(t.v);openTab(tab(t.v,t.id));break
+   case 'detach':detach(sessions[i]);break
+   case 'link':linked=!linked;if(linked&&t.session)selectContext(t.v,t.id);break
+   case 'tab':focusTab(focused,i);break
+   case 'close':closeTab(i);break
+   case 'discard':drafts.delete(specKey(group().tabs[i]));removeTab(focused,i);break
+   case 'right':case 'below':split(verb);break
+   case 'moveLeft':case 'moveRight':{
+     const i=group().index+(verb==='moveLeft'?-1:1)
+     group().tabs.splice(group().index,1)
+     group().tabs.splice(i,0,t)
+     group().index=i
+     break
+   }
+   case 'otherGroup':{
+     const from=group()
+     from.tabs.splice(from.index,1)
+     from.index=Math.max(0,Math.min(from.index,from.tabs.length-1))
+     openTab(t,1-focused)
+     if(!from.tabs.length){groups.splice(groups.indexOf(from),1);focused=0}
+     break
+   }
+   case 'merge':{
+     const target=group(), other=groups[1-focused]
+     for(const tab of other.tabs) if(!target.tabs.some(u=>u.key===tab.key)) target.tabs.push(tab)
+     groups.splice(0,groups.length,target);focused=0;break
+   }
+   case 'edit':drafts.set(specKey(t),t.v.specs[t.id]);break
+   case 'save':
+     t.v.specs[t.id]=drafts.get(specKey(t))
+     t.v.revisions[t.id]=(t.v.revisions[t.id]||1)+1
+     t.v.history.unshift({id:t.id,text:'Specification saved · Revision '+t.v.revisions[t.id]})
+     drafts.delete(specKey(t));break
+   case 'cancel':drafts.delete(specKey(t));break
+ }
+ paint()
+ if(verb==='edit')app.querySelector('.focused textarea')?.focus()
+ if(verb==='list'||verb==='back'||verb==='home')byId('navigation')?.scrollTo(0,0)
+}
+app.addEventListener('input',e=>{
+ if(e.target.matches('[data-draft]')) {
+   drafts.set(e.target.dataset.draft,e.target.value)
+   for(const field of app.querySelectorAll('[data-draft]')) if(field!==e.target&&field.dataset.draft===e.target.dataset.draft)field.value=e.target.value
+ }
+})
+app.addEventListener('contextmenu',e=>{
+ const el=e.target.closest('[data-tab]')
+ if(!el)return
+ e.preventDefault()
+ rememberScroll()
+ focusTab(Number(el.closest('[data-pane]').dataset.pane),Number(el.dataset.tab))
+ paint()
+ dialog(title(current()),tabActions().map(([verb,text])=>navRow(verb,text,verb)).join('')+rule+
+   navRow('close '+group().index,'Close tab',''))
+})
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-do]'), pane=e.target.closest('[data-pane]')
+ if(pane&&Number(pane.dataset.pane)!==focused) {
+   const gi=Number(pane.dataset.pane)
+   focusTab(gi,groups[gi].index)
+   for(const node of app.querySelectorAll('.pane'))node.classList.toggle('focused',node===pane)
+   app.querySelector('aside').outerHTML=rail()
+ }
+ if(el)run(el.dataset.do)
+})
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
+   e.preventDefault()
+   if(menu.open)menu.close()
+   else search()
+   return
+ }
+ if(menu.open) {
+   if(e.target.id==='name'&&e.key==='Enter')run('create')
+   if(e.key==='Escape') {e.preventDefault();menu.close();return}
+   if(e.target.type!=='search'||!results.length)return
+   if(e.key==='Enter'){e.preventDefault();run(results[cursor][0])}
+   if(e.key==='ArrowDown'||e.key==='ArrowUp') {
+     e.preventDefault()
+     cursor=(cursor+(e.key==='ArrowDown'?1:-1)+results.length)%results.length
+     const buttons=menu.querySelectorAll('.results button')
+     buttons.forEach((el,i)=>el.classList.toggle('selected',i===cursor))
+     buttons[cursor]?.scrollIntoView({block:'nearest'})
+   }
+   return
+ }
+ if(e.key==='Escape'&&expanded)run('expand')
+ if(e.target.matches('[role=tab]')&&['ArrowLeft','ArrowRight'].includes(e.key)) {
+    e.preventDefault()
+    const gi=Number(e.target.closest('[data-pane]').dataset.pane)
+    focusTab(gi,Number(e.target.closest('[data-tab]').dataset.tab))
+    run('tab '+((group().index+(e.key==='ArrowRight'?1:-1)+group().tabs.length)%group().tabs.length))
+    app.querySelector('.focused .tab.active [role=tab]').focus()
+ }
+})
+let drag
+app.addEventListener('dragstart',e=>{
+ const el=e.target.closest('[data-tab]')
+ if(!el)return
+ drag={gi:Number(el.closest('[data-pane]').dataset.pane),ti:Number(el.dataset.tab)}
+ e.dataTransfer.setData('text/plain','Move tab')
+})
+app.addEventListener('dragover',e=>{if(drag&&e.target.closest('.tabbar'))e.preventDefault()})
+app.addEventListener('dragend',()=>drag=null)
+app.addEventListener('drop',e=>{
+ const pane=e.target.closest('[data-pane]')
+ if(!drag||!pane)return
+ e.preventDefault()
+ rememberScroll()
+ const start=groups[drag.gi],end=groups[Number(pane.dataset.pane)]
+ const live=active(start)
+ const index=Number(e.target.closest('[data-tab]')?.dataset.tab??end.tabs.length)
+ const [t]=start.tabs.splice(drag.ti,1)
+ start.index=Math.max(0,start.tabs.indexOf(live))
+ if(!end.tabs.some(u=>u.key===t.key))end.tabs.splice(index,0,t)
+ if(!start.tabs.length)groups.splice(drag.gi,1)
+ focusTab(groups.indexOf(end),end.tabs.findIndex(u=>u.key===t.key))
+ drag=null
+ paint()
+})
+matchMedia('(max-width:760px)').addEventListener('change',()=>{rememberScroll();paint()})
+paint()
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Coming back to Provost
 
-[Using the HUD](#using-the-hud) · [Browser screenshot](../readme/workspace.png) · [Terminal screenshot](../readme/workspace-terminal.png) · [Session workspace study](workspace/README.md) · [Earlier design study and interactive prototype](#earlier-design-study)
+[Using the HUD](#using-the-hud) · [Browser screenshot](../readme/workspace.png) · [Terminal screenshot](../readme/workspace-terminal.png) · [Product workspace proposal](product-workspace.md) · [Session workspace study](workspace/README.md) · [Earlier design study and interactive prototype](#earlier-design-study)
 
 Open a Product to see whether you need to act, how much is complete and when the current Release is expected. Open Outcomes to compare what you wanted with what happened.
 
