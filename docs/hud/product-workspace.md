@@ -2,7 +2,7 @@
 
 **Design proposal** · [Try the interactive study in Chrome](product-workspace.html) · [Desktop](product-workspace-start.png) · [Phone](product-workspace-start-mobile.png) · [Current HUD guide](README.md)
 
-Use **one visible path for each action**. Choose a destination in the rail. Read or change it in a workspace tab. **Ctrl+K** is the shortcut to the same destinations and actions.
+Choose a **Product, Outcome, Release or Feature** in the rail to work with its agent. With **Linked** on, the workspace shows the attached terminal for that record and Variation, or offers **Start agent session**. Choose **Specification**, **Sources**, **Activity** or **Runs** when you want that view in a tab. **Ctrl+K** offers the same destinations and actions.
 
 Provost opens with **Products** expanded and no tabs open. Each Product shows its Velocity and Pace. Choose **Start agent session** to open the Provost Agent terminal without choosing a Product first. On a phone the button sits below the rail. From here **Ctrl+K** searches across all Products and identifies the Product for each match.
 
@@ -14,33 +14,37 @@ Provost opens with **Products** expanded and no tabs open. Each Product shows it
 
 To try this comparison, choose **Ratio PAS ›**, **Features ›**, then **Quote a policy**. Open **Variations** in the rail and choose **Compare** on **Conversational quoting**. Select either document and watch the rail follow it.
 
-1. Choose **Ratio PAS ›** to open the Product specification in the first tab. In the rail, choose **Features ›** and **Quote a policy**. Its tab opens on the specification. The rail names the Feature and shows its Specification, Sources, Activity and Runs.
-2. Scroll down to **Tasks** and **Verification**. Choose **Validate limits** to open that Task in its own tab. Choose **Sources** in the rail to see the Task’s Sources. Select the Feature tab again to return to your place.
+1. Choose **Ratio PAS ›**. You can start a Product session here. Choose **Features ›** and **Quote a policy** to see the Feature’s attached terminal. Neither selection opens a document or starts work.
+2. Choose **Specification** in the rail. Scroll down to **Tasks** and **Verification**. Choose **Validate limits** to open that Task in its own tab. Choose **Sources** in the rail to see the Task’s Sources. Select the Feature tab again to return to your place.
 3. Choose **Variations** in the rail. In its tab, select **Create Variation**, name the copy and choose **Create and switch**. The form identifies which saved Contract will be copied. You return to the same Feature in the new copy.
-4. Edit the specification as Markdown and save it. Open **Variations** again and choose **Compare** on **main**. You can see both copies side by side. A change to one stays in that copy.
+4. Choose **Specification**, edit the Markdown and save it. Open **Variations** again and choose **Compare** on **main**. You can see both copies side by side. A change to one stays in that copy.
 5. Select **Velocity** from either side. The same Product budget includes work on both approaches. **Pace** also covers both. Choose **Switch** in Variations to return to another workspace with its own tabs and drafts.
 
 The study runs locally with invented records and measures. Its simulated terminal echoes input like Provost’s stand-in agent. No commands run and no input leaves the browser. Import, shutdown and sign out are simulations. Only the explicit GitHub link leaves the study. Reloading resets the example work. When storage is available the browser remembers the theme and rail width. The following rules describe the proposal, including behavior that needs kernel support.
 
 ## Start an agent session in context
 
-Choose **Start agent session** at the right end of a tab’s breadcrumb. In a narrow pane look for the terminal icon. **Ctrl+K** offers the same action and names the target in the focused pane.
+Selecting a record sets the agent’s context in the focused pane. If the matching session already has a tab, Provost focuses it. Otherwise the workspace can display an attached terminal directly. Existing tabs and drafts stay available.
 
-![A Feature in the Conversational quoting Variation, with Start agent session beside the breadcrumb.](product-workspace-context.png)
+![Selecting Quote a policy on main shows its existing session. The rail offers Specification, Sources, Activity and Runs.](product-workspace-attached.png)
 
-The terminal opens in a new tab in that pane. The original tab keeps its position and unsaved edits. The session breadcrumb shows what the agent is working on. Switching tabs, navigating the rail or changing Variations never changes that session’s target.
+When there is no attached session, the workspace names the target above **Start agent session**. For example, switch **Quote a policy** to **Conversational quoting**. This copy has no session yet. Browsing here leaves the agent on main untouched.
+
+![The same Feature in Conversational quoting, ready to start a session without opening any tabs.](product-workspace-context.png)
+
+Choose **Start agent session** to open the terminal in a tab. **Ctrl+K** offers the same action and names its target. The session breadcrumb shows what the agent is working on. Switching tabs, navigating the rail or changing Variations keeps the session bound to that target.
 
 | Where you start | Context for the session |
 | --- | --- |
 | Products on first open | Provost, with no Product selected |
-| Product, Outcome, Release, Feature or Task | The Product, the specific Variation and the selected record |
-| Sources, Activity, Runs, Delivery or a decision | The same record and Variation, plus the view or question you opened |
+| Product, Outcome, Release or Feature | That contract level within the selected Product and Variation |
+| Specification, Sources, Activity or Runs | The record that owns the view, in the same Variation |
+| Task opened from a Feature | That Task within the selected Variation |
+| Delivery or a decision | The record and Variation, plus the view or question you opened |
 | Velocity, Pace or Variations | The whole Product across all Variations |
 | Provost settings | The installation and the selected settings page |
 
-For example, opening the terminal from **Quote a policy** in **Conversational quoting** keeps that copy of the Feature in view. In a comparison, each pane’s button uses its own copy.
-
-![The Feature remains open next to its agent terminal. The session breadcrumb includes the Product, Variation and Feature.](product-workspace-context-session.png)
+![The first tab is the agent terminal. The breadcrumb includes the Product, Variation and Feature.](product-workspace-context-session.png)
 
 Use the [existing HUD session flow](../../RUNBOOK.md#using-the-provost-agent) for every launch. The selected coding agent supplies its own prompt and tools. The browser attaches the existing `AgentTerminal` to the session returned by `session/open`. Type directly in the terminal. Enter submits, and Shift+Enter adds a line where supported. A fresh launch can reuse an untouched prompt for the same context. Once someone has typed into a session, leave that input with its agent. Use **Open Sessions** to go back to it.
 
@@ -64,7 +68,7 @@ Each section scrolls and collapses independently. Keep the shading, label and to
 | --- | --- |
 | Velocity · Pace | Open the Product measure. Time, **budget and cost**, scope and quality belong to Velocity. Loop time and convergence belong to Pace. |
 | Variations | Open one Product tab for all copies. Show the selected name on the rail row only when it differs from main. |
-| Outcomes › · Releases › · Features › | Show the list in the rail. Selecting a record opens its tab and shows its menu. Back returns to the list. |
+| Outcomes › · Releases › · Features › | Show the list in the rail. Selecting a record shows its menu and its agent session or start action. Back returns to the list. |
 | Specification · Sources · Activity · Runs | Open or focus a tab for the record named above these entries. Keep this order at every level. |
 | Delivery | Open build evidence, environments and deployment controls. |
 
@@ -92,7 +96,7 @@ The cog in the Products heading opens installation-wide navigation, even when Pr
 
 The first tab opens a compact tab strip in its pane. Closing the last tab hides the strip and split controls. Content fills the pane without an outer margin. A read-only breadcrumb at the top of every tab identifies the context, including the Product, record and applicable Variation for a session. Keep the tab title short. Omit repeated Product subtitles. In a comparison, distinguish both copies by name.
 
-Read a record as one continuous page. Its editable specification comes first, followed by supporting work under plain headings. Select a Task in its Feature to open or focus the Task tab. Returning to the Feature restores the reading position and any draft.
+Choose **Specification** to read the record as one continuous page. Its editable specification comes first, followed by supporting work under plain headings. Select a Task in its Feature to open or focus the Task tab. Returning to the Feature’s specification tab restores the reading position and any draft.
 
 **Sources**, **Activity** and **Runs** open in the same top strip from the rail. The selected tab sets the rail’s record and Variation. Use the same rail entries for a Product, Outcome, Release, Feature or Task.
 
@@ -115,7 +119,7 @@ Remove **Manage Product** and the overflow menus. Move Product vision to Specifi
 - A tab belongs to a Product, stable Variation identity, record and view, or to a specific session. Product measures and the Variations tab belong to the whole Product. Opening the same destination again focuses it. Selecting another Variation restores its tabs and the corresponding record where possible. Explain a missing record and open the Product instead.
 - **Split right** or **Split below** creates a group. Drag tabs to reorder them or move them between groups. Ctrl+K offers the same actions. Closing the last tab in a group returns the space to the other group. Preserve scroll, navigation history and drafts. Confirm before discarding unsaved edits.
 - **Compare** opens the corresponding record in the other group. Label the scopes explicitly during comparison. Focus determines the rail context. Save, file drops and new sessions use the visibly identified target. Keep pending drafts, uploads and live sessions bound to their original identities even if main changes.
-- **Linked** follows the focused record and its existing agent. **Unlinked** keeps the page and session independent. Jump explicitly to the session's record. When a session is pinned in a split, leave it in place. Never redirect typing to another agent.
+- **Linked** follows the focused record and its existing agent. **Unlinked** keeps the page and session independent. **Go to session record** reveals the record’s menu in the rail while keeping the terminal open. When a session is pinned in a split, leave it in place. Never redirect typing to another agent.
 - On a phone, show one group at a time with a group selector. Keep both groups when returning to a wider screen. In the terminal keep Ctrl+K for search and split commands, F3 for live agents, F9 for linking and F10 for jumping. When space is tight switch between groups without losing them.
 
 ## Only Products have Variations
@@ -148,13 +152,14 @@ Within each Product Variation, use `spec.md` at the Product root and `outcomes/O
 
 - Start with no tabs and no Product selected. Show the Product list, each Product’s Velocity and Pace, and **Start agent session** together on desktop and phone. Opening Provost leaves the session count unchanged.
 - Close the last tab. A matching attached session appears in place or the workspace offers **Start agent session**. No replacement tab opens.
-- Start a session from each pane of a comparison, once with the breadcrumb action and once with Ctrl+K. Verify the terminal, session list and breadcrumb identify the right copy. Type in each terminal, detach and reconnect. Input and scrollback stay with their own session.
+- Select a Product, Outcome, Release and Feature in turn. Each shows its matching agent or the scoped start action. Browsing creates no sessions or document tabs. Select each of the four views explicitly and check that Ctrl+K targets the same record.
+- Start a session in each pane, once with the start button and once with Ctrl+K. Verify the terminal, session list and breadcrumb identify the right copy. Type in each terminal, detach and reconnect. Input and scrollback stay with their own session.
 - The rail lists all Products independently of the active workspace tab. The heading stays in place when toggled, and the cog and Ctrl+K both open Provost settings.
 - Needs You stays above Open Sessions. Counts remain visible when collapsed. Switching Products, Variations and sessions preserves pending questions and drafts.
 - Resize, hide and restore the rail. The chosen width returns and all three sections keep their current state.
 - The rail is the visible route to each destination. Ctrl+K offers the same commands. Variations opens from the rail even on main and requires no modal dialogs.
 - Each tab has a breadcrumb, including an unlinked session whose Product differs from the rail. Changing the theme preserves open work.
-- Each pane with open tabs has exactly one tab strip. Opening a Feature shows its specification, Tasks and verification on the same page. Opening a Task or scoped Activity keeps the Feature tab available.
+- Each pane with open tabs has exactly one tab strip. A Feature’s **Specification** tab includes Tasks and verification on the same page. Opening a Task or scoped Activity keeps that tab available.
 - Boxed plus and minus change only section visibility. Forward and back chevrons change the navigation level.
 - An ordinary Product opens with no extra Variation navigation. Creating a copy from an alternate copies that alternate's whole saved Contract. Editing a Task in the copy leaves its source intact.
 - Identical record numbers in two copies open independent editors. Switching or promoting while a draft is open cannot redirect a save. Deleting an open target never silently routes an edit to main.

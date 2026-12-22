@@ -388,14 +388,15 @@ function tab(v,id='product',view='Specification',session=null) {
 }
 const title=t=>t.need?t.need.title:t.session?t.session.title:t.view==='Specification'?t.v.product.records[t.id][1]:t.view
 const sessionTab=s=>tab(s.v,s.id,'Session',s)
-// A tab owns its context, even if the user has navigated elsewhere in the rail.
-// Product-wide views have no Variation. Settings have no Product.
-function sessionTarget(t=current()) {
+// Documents and their agent share one contract context. A pane can show that
+// context without selecting a document or creating a placeholder tab.
+function sessionTarget(t=current(),g=group()) {
  if(t) {
    const wholeProduct=shared(t)&&!t.setting?t.v.product:null
-   const about=t.need?.title||(t.view==='Specification'?'':t.view)
+   const about=t.need?.title||(recordViews.includes(t.view)?'':t.view)
    return {v:shared(t)?null:t.v,id:t.id,wholeProduct,about}
  }
+ if(g.target)return g.target
  const v=linked&&level!=='Products'&&level!=='Provost'?selected:null
  const id=v&&level==='Record'?record:'product'
  return {v,id,wholeProduct:null,about:''}
@@ -404,10 +405,13 @@ function sessionLocation({v,id,wholeProduct,about},separator=' · ') {
  return [v?.product.name||wholeProduct?.name||'Provost',v&&tabScope(v),
    v&&id!=='product'&&v.product.records[id][1]+' · '+id,about].filter(Boolean).join(separator)
 }
-function inlineSession() {
- if(current())return null
- const {v,id}=sessionTarget()
- const session=sessions.find(s=>s.v===v&&s.id===id&&!s.wholeProduct&&(v||!s.about)&&!s.detached)
+function matchingSession({v,id}) {
+ const matches=s=>s.v===v&&s.id===id&&!s.wholeProduct&&!s.about&&!s.detached
+ return sessions.find(s=>matches(s)&&s.preferred)||sessions.find(matches)
+}
+function inlineSession(g=group()) {
+ if(active(g)||!linked)return null
+ const session=matchingSession(sessionTarget(null,g))
  return session?sessionTab(session):null
 }
 function startSession() {
@@ -524,7 +528,15 @@ function focusTab(gi,ti) {
  focused=gi
  group().index=ti
  const t=current()
- if (!t) return
+ if (!t) {
+   const target=group().target
+   if(target?.v)selectContext(target.v,target.id)
+   return
+ }
+ delete group().target
+ if(t.session&&!t.session.about){
+   for(const s of sessions)if(s.v===t.v&&s.id===t.id)s.preferred=s===t.session
+ }
  if (t.session && !linked) return
  if (t.session && !t.v) {
    if(t.session.wholeProduct)selectContext(t.session.wholeProduct.current,'product')
@@ -541,6 +553,21 @@ function selectContext(v,id) {
  selected=v
  v.product.current=v
  record=id
+}
+function showAgent(v,id='product') {
+ const g=group()
+ g.index=-1
+ g.target={v,id,wholeProduct:null,about:''}
+}
+function visitContract(v,id='product') {
+ selectContext(v,id)
+ navOpen=true
+ mobileMenu=false
+ if(!linked&&current()?.session)return
+ const session=linked&&matchingSession({v,id})
+ const index=session?group().tabs.findIndex(t=>t.session===session):-1
+ if(index>=0)focusTab(focused,index)
+ else showAgent(v,id)
 }
 function openTab(t,gi=focused) {
  mobileMenu=false
@@ -562,12 +589,16 @@ function switchVersion(v,compare=false) {
  if(compare) {
    openTab(tab(selected,id,view))
    split('right',target)
- } else { restoreWorkspace(v); openTab(target) }
+ } else {
+   restoreWorkspace(v)
+   if(v.product.records[id][0]==='Task')openTab(target)
+   else visitContract(v,id)
+ }
 }
 function removeTab(gi,ti) {
  const g=groups[gi]
  g.tabs.splice(ti,1)
- g.index=Math.max(0,Math.min(g.index-(ti<g.index?1:0),g.tabs.length-1))
+ if(g.index>=0)g.index=Math.max(0,Math.min(g.index-(ti<g.index?1:0),g.tabs.length-1))
  if (!g.tabs.length&&groups.length>1) { groups.splice(gi,1); focused=0 }
  focusTab(focused,group().index)
 }
@@ -595,7 +626,7 @@ function nav() {
  if(level!=='Product'&&level!=='Record') {
    const rows=Object.entries(p.records).filter(([,r])=>r[0]+'s'===level)
    return identity+`<div class="headings">${level} · ${rows.length}</div>`+
-    rows.map(([id,r])=>button('record '+id,`<small>${id}</small><span>${r[1]}</span>`,'navrow')).join('')
+    rows.map(([id,r])=>button('record '+id,`<small>${id}</small><span>${r[1]}</span>${icon('next')}`,'navrow')).join('')
  }
  const id=level==='Record'?record:'product', [kind,heading]=p.records[id]
  const links=id==='product'?['Outcome','Release','Feature'].map(type=>navRow('list '+type+'s',type+'s',type.toLowerCase(),true)).join('')+rule:
@@ -660,7 +691,10 @@ const item=(action,text,detail)=>button(action,`<b>${esc(text)}</b><small>${esc(
 const entry=(text,detail)=>`<div class="entry"><h3>${esc(text)}</h3><p>${esc(detail)}</p></div>`
 function tabScope(v) {
  if(!v)return ''
- const comparing=groups.some(g=>active(g)?.v?.product===v.product&&active(g).v!==v&&!shared(active(g)))
+ const comparing=groups.some(g=>{
+   const other=active(g)||g.target
+   return other?.v?.product===v.product&&other.v!==v&&!shared(other)
+ })
  return comparing?name(v):label(v)
 }
 // A record is one scrolling document. Only independent destinations get tabs.
@@ -684,8 +718,8 @@ function recordDetails(t) {
  }
 }
 function breadcrumb(t) {
- const target=sessionTarget(t)
- const start=button('startSession',icon('agent')+'<span>Start agent session</span>','startHere','Start agent session for '+sessionLocation(target))
+ const contract=recordViews.includes(t.view)&&t.v.product.records[t.id][0]!=='Task'
+ const start=contract?'':button('startSession',icon('agent')+'<span>Start agent session</span>','startHere','Start agent session for '+sessionLocation(sessionTarget(t)))
  let path
  if(t.setting)path='Provost / Settings'
  else if(shared(t))path=esc(t.v.product.name)+(measure(t)?' / Product measures':' / Product')
@@ -791,7 +825,8 @@ function settingsContent(t) {
 // Live sessions use AgentTerminal and the selected agent supplies its own prompt.
 function agentTerminal(t) {
  const s=t.session
- const tools=s.v?`<div class="tools">${button('jump','Go to session record')}${button('related Runs','View Runs')}</div>`:''
+ const atRecord=navOpen&&!hidden&&!narrow()&&s.v===selected&&level===(s.id==='product'?'Product':'Record')&&record===s.id
+ const tools=s.v?`<div class="tools">${atRecord?'':button('jump','Go to session record')}${button('related Runs','View Runs')}</div>`:''
  return `<div class="crumb"><span>${esc(sessionLocation(s,' / '))} / Session</span>${tools}</div>
  <div class="agentScreen" role="region" aria-label="Agent terminal">
    <div class="banner">Provost stand-in • interactive session</div>
@@ -813,18 +848,19 @@ function page(t) {
   entry('Time',p.time+'% of planned time used')+entry('Budget and cost','$'+p.spent+' spent of $'+p.limit.toLocaleString('en-US')+' · $'+(p.limit-p.spent)+' remaining')+entry('Scope',p.scope+'% of Product scope delivered')+entry('Quality',p.quality+'% of delivered Features passed'):
   entry('Loop time','Latest landed pass took '+p.pace+' against a 60 min standard.')+entry('Convergence','The last three passes on the same Feature raised 4, 2 and 1 Tasks.')}</div>`
 }
-function emptyWorkspace() {
- const {v,id}=sessionTarget(), inline=inlineSession()
- const show=hidden&&!narrow()?`<div class="emptyTools">${tool('rail','panels','Show rail','railToggle')}</div>`:''
- const context=v?`<p>${scope(v)}${id==='product'?'':' · '+esc(v.product.records[id][1])}</p>`:''
- const body=inline?`<div class="body terminal"><div class="sheet">${page(inline)}</div></div>`:
+function agentWorkspace(g) {
+ const target=sessionTarget(null,g), inline=inlineSession(g)
+ const context=target.v?`<p>${esc(sessionLocation(target,' / '))}</p>`:''
+ return inline?`<div class="body terminal"><div class="sheet">${page(inline)}</div></div>`:
   `<div class="body terminal sessionStart">${icon('agent')}<h1>Provost Agent</h1>${context}
     ${button('startSession','Start agent session','solid')}</div>`
- return `<section class="pane focused terminal" aria-label="Provost Agent" data-pane="0">${show}${body}</section>`
 }
 function pane(g,i) {
  const t=active(g)
- if(!t)return emptyWorkspace()
+ if(!g.tabs.length){
+   const show=hidden&&!narrow()?`<div class="emptyTools">${tool('rail','panels','Show rail','railToggle')}</div>`:''
+   return `<section class="pane focused terminal" aria-label="Provost Agent" data-pane="${i}">${show}${agentWorkspace(g)}</section>`
+ }
  return `<section class="pane ${i===focused?'focused':''}" aria-label="Group ${i+1}" data-pane="${i}">
  <div class="tabbar">${hidden&&i===0?tool('rail','panels','Show rail','railToggle'):''}
  <div class="tabs" role="tablist" aria-label="Group ${i+1} tabs">${g.tabs.map((other,j)=>{
@@ -832,13 +868,13 @@ function pane(g,i) {
    const text=title(other)+(other.view==='Specification'&&drafts.has(specKey(other))?' •':'')
    return `<div class="tab ${other===t?'active':''}" draggable="true" data-tab="${j}">${button('tab '+j,icon(other.session?'agent':other.view==='Specification'?'spec':'')+`<span class="label">${esc(text)}${qualifier?'<small>'+esc(qualifier)+'</small>':''}</span>`,'','','role="tab" aria-selected="'+(other===t)+'"')}${button('close '+j,'×','close','Close '+title(other))}</div>`
  }).join('')}</div>
- ${tool('right','right','Split right')}${tool('below','below','Split below')}
+ ${t?tool('right','right','Split right')+tool('below','below','Split below'):''}
  ${groups.length>1?tool('merge','shrink','Join groups'):''}</div>
- <div class="body${t.session?' terminal':''}"><div class="sheet">${page(t)}</div></div></section>`
+ ${t?`<div class="body${t.session?' terminal':''}"><div class="sheet">${page(t)}</div></div>`:agentWorkspace(g)}</section>`
 }
 function paint() {
  const positions=['navigation','sessions','needs'].map(id=>[id,byId(id)?.scrollTop||0])
- app.className=[hidden&&!narrow()?'hiddenRail':'',mobileMenu?'showMenu':'',!current()&&level==='Products'&&!inlineSession()?'landing':''].join(' ')
+ app.className=[hidden&&!narrow()?'hiddenRail':'',mobileMenu?'showMenu':'',!group().tabs.length&&level==='Products'&&!inlineSession()?'landing':''].join(' ')
  app.innerHTML=`<div class="mobile">${button('mobile','Navigation','','','aria-current="'+mobileMenu+'"')}${groups.map((g,i)=>button('group '+i,groups.length===1?'Workspace':'Group '+(i+1),'','','aria-current="'+(!mobileMenu&&focused===i)+'"')).join('')}${tool('search','search','Search')}</div>`+
   rail()+`<div id="divider" role="separator" tabindex="0" aria-label="Resize left rail" aria-orientation="vertical" aria-controls="leftRail" title="Drag to resize · Double-click to reset"></div>
   <main class="work ${groups.length>1?axis:''}">${groups.map(pane).join('')}</main>`
@@ -872,7 +908,9 @@ function filterTabs(keep) {
  for(const g of new Set([...groups,...[...spaces.values()].flatMap(x=>x.groups)])) {
    const live=active(g)
    g.tabs=g.tabs.filter(keep)
-   g.index=Math.max(0,g.tabs.indexOf(live))
+   if(g.target?.v?.deleted)delete g.target
+   const retained=g.tabs.indexOf(live)
+   g.index=g.target?-1:retained>=0?retained:Math.max(0,Math.min(g.index,g.tabs.length-1))
  }
  // A mirrored session can disappear from both panes at once.
  for(const space of [{groups},...spaces.values()]) {
@@ -970,14 +1008,15 @@ function productCommands(p,allProducts) {
 let results=[],cursor=0
 function search(sessionsOnly=false) {
  const t=current()
- const scopeId=t&&t.id!=='product'&&!t.session?t.id:'product'
+ const context=t||sessionTarget()
+ const scopeId=context.v?context.id:'product'
  const allProducts=(level==='Products'||level==='Provost')&&(!t?.v||t.setting)
  const choices=sessions.flatMap((s,i)=>s.v?.deleted?[]:[['session '+i,s.title,sessionLocation(s)+(s.detached?' · Detached':'')]])
  const inline=inlineSession()
  if(!sessionsOnly) choices.push(
   ...needs.filter(n=>!n.v.deleted).map(n=>[needAction(n),n.title,'Needs You · '+needScope(n)+' · '+(n.state||n.impact)]),
   ...products.map((p,i)=>['product '+i,p.name,'Product']),
-  ...(scopeId==='product'?[]:recordViews.map(text=>['related '+text,text,t.v.product.records[scopeId][1]+' · '+scopeId])),
+  ...(scopeId==='product'?[]:recordViews.map(text=>['related '+text,text,context.v.product.records[scopeId][1]+' · '+scopeId])),
   ...(allProducts?products:[selected.product]).flatMap(p=>productCommands(p,allProducts)),
   ...(t?[...tabActions(),['close '+group().index,'Close tab',title(t)]]:[]),
   ...(t?.session||inline?[]:[['startSession','Start agent session',sessionLocation(sessionTarget())]]),
@@ -1050,7 +1089,7 @@ function run(action) {
      products.push(product)
      t.name=t.brief=t.error=''
      restoreWorkspace(product.main)
-     openTab(tab(product.main))
+     visitContract(product.main)
      break
    }
    case 'search':return search()
@@ -1080,14 +1119,21 @@ function run(action) {
    case 'compare':switchVersion(v,true);break
    case 'mobile':mobileMenu=true;break
    case 'group':mobileMenu=false;focusTab(i,groups[i].index);break
-   case 'home':level='Products';navOpen=true;hidden=false;mobileMenu=true;break
+   case 'home':
+     if(!current())showAgent(null)
+     level='Products';navOpen=true;hidden=false;mobileMenu=true;break
    case 'back':{
       const parent=parentLevel()
       if(parent==='Feature') record=p.records[record][3]
-      else {level=parent;record='product'}
+      else {
+        level=parent;record='product'
+        if(!current())showAgent(parent==='Products'?null:selected)
+      }
       break
    }
-   case 'list':level=arg;record='product';navOpen=true;mobileMenu=true;hidden=false;break
+   case 'list':
+     if(!current())showAgent(selected)
+     level=arg;record='product';navOpen=true;mobileMenu=true;hidden=false;break
    case 'toggle':if(arg==='nav')navOpen=!navOpen;else if(arg==='needs')needsOpen=!needsOpen;else sessionsOpen=!sessionsOpen;break
    case 'need':{
      const n=needs[i]
@@ -1100,12 +1146,19 @@ function run(action) {
    case 'rail':hidden=!hidden;break
    case 'product':{
       const dest=products[i].current
-      restoreWorkspace(dest);level='Product';openTab(tab(dest));break
+      if(linked||!current()?.session)restoreWorkspace(dest)
+      visitContract(dest);break
    }
    case 'view':openTab(tab(selected,level==='Record'&&recordViews.includes(arg)?record:'product',arg));break
    case 'productView':openTab(tab(selected,'product',arg));break
-   case 'related':openTab(tab(t.v,t.id,arg));break
-   case 'record':openTab(tab(selected,arg));break
+   case 'related':{
+     const source=t||sessionTarget()
+     openTab(tab(source.v,source.id,arg));break
+   }
+   case 'record':
+     if(p.records[arg][0]==='Task')openTab(tab(selected,arg))
+     else visitContract(selected,arg)
+     break
    case 'startSession':if(!t?.session)startSession();break
    case 'session':{
      const s=sessions[i]
@@ -1114,7 +1167,9 @@ function run(action) {
      if(linked&&dest&&dest!==selected)restoreWorkspace(dest)
      openTab(sessionTab(s));break
    }
-   case 'jump':restoreWorkspace(t.v);openTab(tab(t.v,t.id));break
+   case 'jump':
+     selectContext(t.v,t.id)
+     navOpen=true;hidden=false;mobileMenu=true;break
    case 'detach':detach(sessions[i]);break
    case 'link':linked=!linked;if(linked&&current()?.session)focusTab(focused,group().index);break
    case 'tab':focusTab(focused,i);break
@@ -1152,7 +1207,7 @@ function run(action) {
      if(settingTitle.has(verb))openTab({...tab(selected,'product',settingTitle.get(verb)),setting:verb,key:'settings/'+verb})
  }
  paint()
- if(['startSession','session','tab','group','right','below','merge'].includes(verb))focusTerminal()
+ if(['product','record','switch','startSession','session','tab','group','right','below','merge'].includes(verb))focusTerminal()
  if(verb==='rail')app.querySelector('.railToggle')?.focus()
  if(verb==='new'||verb==='create')app.querySelector('.focused [data-name]')?.focus()
  if(verb==='confirmMain'||verb==='confirmDelete')app.querySelector('.focused .vform')?.scrollIntoView({block:'nearest'})
@@ -1268,7 +1323,7 @@ app.addEventListener('drop',e=>{
  const live=active(start)
  const index=Number(e.target.closest('[data-tab]')?.dataset.tab??end.tabs.length)
  const [t]=start.tabs.splice(drag.ti,1)
- start.index=Math.max(0,start.tabs.indexOf(live))
+ start.index=start.target?-1:Math.max(0,start.tabs.indexOf(live))
  if(!end.tabs.some(u=>u.key===t.key))end.tabs.splice(index,0,t)
  if(!start.tabs.length)groups.splice(drag.gi,1)
  focusTab(groups.indexOf(end),end.tabs.findIndex(u=>u.key===t.key))
