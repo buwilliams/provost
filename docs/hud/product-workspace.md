@@ -1,26 +1,30 @@
 # The Product workspace
 
-**Design proposal** · [Try the interactive study in Chrome](product-workspace.html) · [Opening view](product-workspace-start.png) · [Current HUD guide](README.md)
+**Design proposal** · [Try the interactive study in Chrome](product-workspace.html) · [Desktop](product-workspace-start.png) · [Phone](product-workspace-start-mobile.png) · [Current HUD guide](README.md)
 
 Use **one visible path for each action**. Choose a destination in the rail. Read or change it in a workspace tab. **Ctrl+K** is the shortcut to the same destinations and actions.
+
+Provost opens with **Products** expanded and no tabs open. Each Product shows its Velocity and Pace. Choose **Start agent session** to talk to the Provost Agent without choosing a Product first. On a phone the button sits below the rail. From here **Ctrl+K** searches across all Products and identifies the Product for each match.
+
+![Opening Provost with the Product list, Velocity, Pace and Start agent session visible together.](product-workspace-start.png)
+
+## A walk through Ratio PAS
 
 ![The same Feature in two Variations. Each pane has one tab strip and a breadcrumb. The rail follows the focused copy.](product-workspace.png)
 
 To try this comparison, choose **Ratio PAS ›**, **Features ›**, then **Quote a policy**. Open **Variations** in the rail and choose **Compare** on **Conversational quoting**. Select either document and watch the rail follow it.
 
-## A walk through Ratio PAS
-
-1. The rail starts at the Product list while the workspace shows the **Ratio PAS** specification. In the rail, choose **Ratio PAS ›**, then **Features ›** and **Quote a policy**. Its tab opens on the specification. The rail names the Feature and shows its Specification, Sources, Activity and Runs.
+1. Choose **Ratio PAS ›** to open the Product specification in the first tab. In the rail, choose **Features ›** and **Quote a policy**. Its tab opens on the specification. The rail names the Feature and shows its Specification, Sources, Activity and Runs.
 2. Scroll down to **Tasks** and **Verification**. Choose **Validate limits** to open that Task in its own tab. Choose **Sources** in the rail to see the Task’s Sources. Select the Feature tab again to return to your place.
 3. Choose **Variations** in the rail. In its tab, select **Create Variation**, name the copy and choose **Create and switch**. The form identifies which saved Contract will be copied. You return to the same Feature in the new copy.
 4. Edit the specification as Markdown and save it. Open **Variations** again and choose **Compare** on **main**. You can see both copies side by side. A change to one stays in that copy.
 5. Select **Velocity** from either side. The same Product budget includes work on both approaches. **Pace** also covers both. Choose **Switch** in Variations to return to another workspace with its own tabs and drafts.
 
-The study runs locally with invented records and measures. It starts no agents. Import, shutdown and sign out are simulations. Only the explicit GitHub link leaves the study. Reloading resets the example work. When storage is available the browser remembers the theme and rail width. The following rules describe the proposal, including behavior that needs kernel support.
+The study runs locally with invented records and measures. **Start agent session** opens a simulated conversation. Messages stay in the browser and no agent runs. Import, shutdown and sign out are simulations. Only the explicit GitHub link leaves the study. Reloading resets the example work. When storage is available the browser remembers the theme and rail width. The following rules describe the proposal, including behavior that needs kernel support.
 
 ## One rail
 
-The header holds the Provost logo, **Ctrl+K** and **Hide rail**. The logo returns to the Product list. When the rail is hidden, **Show rail** appears at the left edge of the tab strip. The footer holds the agent link control and the theme selector.
+The header holds the Provost logo, **Ctrl+K** and **Hide rail**. The logo returns to the Product list. When the rail is hidden, **Show rail** appears at the top left of the workspace. The footer holds the agent link control and the theme selector.
 
 Drag the divider to resize the rail. With the divider focused, use the arrow keys to adjust the width or Home and End to reach the limits. Double-click or press Enter to restore the default width. Hiding, showing and resizing the rail preserve tabs and drafts. Phones switch between navigation and the workspace.
 
@@ -52,6 +56,8 @@ Answer in your own words or keep a suggested default. **Later** saves the questi
 
 ### Open Sessions
 
+When the last tab closes, the workspace shows an attached session for the linked record if one exists. Otherwise it offers **Start agent session** and identifies the target. At the Product list the target is Provost itself. Starting a session opens it in a tab. Opening Provost or closing a tab never starts work.
+
 List live, attached sessions across Products and Variations. Keep Product names, non-main names, status and the separate unread count. Search includes saved and detached sessions. Closing a session tab detaches it without stopping its agent. Browsing, comparing, resizing or restoring tabs never starts or resumes work.
 
 ### Provost settings
@@ -62,7 +68,7 @@ The cog in the Products heading opens installation-wide navigation, even when Pr
 
 ## One tab strip per pane
 
-Every pane has one compact tab strip. Content fills the pane without an outer margin. A read-only breadcrumb at the top of every tab identifies the context, including the Product, record and applicable Variation for a session. Keep the tab title short. Omit repeated Product subtitles. In a comparison, distinguish both copies by name.
+The first tab opens a compact tab strip in its pane. Closing the last tab hides the strip and split controls. Content fills the pane without an outer margin. A read-only breadcrumb at the top of every tab identifies the context, including the Product, record and applicable Variation for a session. Keep the tab title short. Omit repeated Product subtitles. In a comparison, distinguish both copies by name.
 
 Read a record as one continuous page. Its editable specification comes first, followed by supporting work under plain headings. Select a Task in its Feature to open or focus the Task tab. Returning to the Feature restores the reading position and any draft.
 
@@ -118,12 +124,14 @@ Within each Product Variation, use `spec.md` at the Product root and `outcomes/O
 
 ## Acceptance checks
 
-- Only Products starts open. The rail lists all Products independently of the active workspace tab. The heading stays in place when toggled, and the cog and Ctrl+K both open Provost settings.
+- Start with no tabs and no Product selected. Show the Product list, each Product’s Velocity and Pace, and **Start agent session** together on desktop and phone. Opening Provost leaves the session count unchanged.
+- Close the last tab. A matching attached session appears in place or the workspace offers **Start agent session**. No replacement tab opens.
+- The rail lists all Products independently of the active workspace tab. The heading stays in place when toggled, and the cog and Ctrl+K both open Provost settings.
 - Needs You stays above Open Sessions. Counts remain visible when collapsed. Switching Products, Variations and sessions preserves pending questions and drafts.
 - Resize, hide and restore the rail. The chosen width returns and all three sections keep their current state.
 - The rail is the visible route to each destination. Ctrl+K offers the same commands. Variations opens from the rail even on main and requires no modal dialogs.
 - Each tab has a breadcrumb, including an unlinked session whose Product differs from the rail. Changing the theme preserves open work.
-- Every pane has exactly one tab strip. Opening a Feature shows its specification, Tasks and verification on the same page. Opening a Task or scoped Activity keeps the Feature tab available.
+- Each pane with open tabs has exactly one tab strip. Opening a Feature shows its specification, Tasks and verification on the same page. Opening a Task or scoped Activity keeps the Feature tab available.
 - Boxed plus and minus change only section visibility. Forward and back chevrons change the navigation level.
 - An ordinary Product opens with no extra Variation navigation. Creating a copy from an alternate copies that alternate's whole saved Contract. Editing a Task in the copy leaves its source intact.
 - Identical record numbers in two copies open independent editors. Switching or promoting while a draft is open cannot redirect a save. Deleting an open target never silently routes an edit to main.
