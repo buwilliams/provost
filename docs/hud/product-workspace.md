@@ -1,16 +1,16 @@
 # The Product workspace
 
-**Design proposal** · [Try the interactive study in Chrome](product-workspace.html) · [Current HUD guide](README.md)
+**Design proposal** · [Try the interactive study in Chrome](product-workspace.html) · [Opening view](product-workspace-start.png) · [Current HUD guide](README.md)
 
 Use **one visible path for each action**. Choose a destination in the rail. Read or change it in a workspace tab. **Ctrl+K** is the shortcut to the same destinations and actions.
 
 ![The same Feature in two Variations. Each pane has one tab strip and a breadcrumb. The rail follows the focused copy.](product-workspace.png)
 
-To try this comparison, choose **Features ›**, then **Quote a policy**. Open **Variations** in the rail and choose **Compare** on **Conversational quoting**. Select either document and watch the rail follow it.
+To try this comparison, choose **Ratio PAS ›**, **Features ›**, then **Quote a policy**. Open **Variations** in the rail and choose **Compare** on **Conversational quoting**. Select either document and watch the rail follow it.
 
 ## A walk through Ratio PAS
 
-1. The study opens on the **Ratio PAS** specification. Choose **Features ›** and select **Quote a policy**. Its tab opens on the specification. The rail names the Feature and shows its Specification, Sources, Activity and Runs.
+1. The rail starts at the Product list while the workspace shows the **Ratio PAS** specification. In the rail, choose **Ratio PAS ›**, then **Features ›** and **Quote a policy**. Its tab opens on the specification. The rail names the Feature and shows its Specification, Sources, Activity and Runs.
 2. Scroll down to **Tasks** and **Verification**. Choose **Validate limits** to open that Task in its own tab. Choose **Sources** in the rail to see the Task’s Sources. Select the Feature tab again to return to your place.
 3. Choose **Variations** in the rail. In its tab, select **Create Variation**, name the copy and choose **Create and switch**. The form identifies which saved Contract will be copied. You return to the same Feature in the new copy.
 4. Edit the specification as Markdown and save it. Open **Variations** again and choose **Compare** on **main**. You can see both copies side by side. A change to one stays in that copy.
@@ -26,7 +26,7 @@ Drag the divider to resize the rail. With the divider focused, use the arrow key
 
 | Section, top to bottom | On opening Provost | Contents |
 | --- | --- | --- |
-| Products | Open | Product navigation. The settings cog sits beside the section toggle. Each Product lists its Velocity and Pace beneath its name. |
+| Products | Open at the top-level list | The settings cog sits beside the section toggle. Each Product lists its Velocity and Pace beneath its name. |
 | Needs You | Collapsed, pending count visible | Decisions, approvals and blockers across Products and Variations. |
 | Open Sessions | Collapsed, session count visible | Attached sessions across Products and Variations. |
 
@@ -118,7 +118,7 @@ Within each Product Variation, use `spec.md` at the Product root and `outcomes/O
 
 ## Acceptance checks
 
-- Only Products starts open. The heading stays in place when toggled, and the cog and Ctrl+K both open Provost settings.
+- Only Products starts open. The rail lists all Products independently of the active workspace tab. The heading stays in place when toggled, and the cog and Ctrl+K both open Provost settings.
 - Needs You stays above Open Sessions. Counts remain visible when collapsed. Switching Products, Variations and sessions preserves pending questions and drafts.
 - Resize, hide and restore the rail. The chosen width returns and all three sections keep their current state.
 - The rail is the visible route to each destination. Ctrl+K offers the same commands. Variations opens from the rail even on main and requires no modal dialogs.

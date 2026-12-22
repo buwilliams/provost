@@ -321,7 +321,7 @@ const needs=[
 const pending=()=>needs.filter(n=>!n.v.deleted&&!n.state)
 const needScope=n=>[n.v.product.name,label(n.v),n.id].filter(Boolean).join(' · ')
 const needAction=n=>'need '+needs.indexOf(n)
-let selected=ratio.main, record='product', level='Product', navOpen=true, sessionsOpen=false, needsOpen=false
+let selected=ratio.main, record='product', level='Products', navOpen=true, sessionsOpen=false, needsOpen=false
 let hidden=false, mobileMenu=false, linked=true, focused=0, axis='right'
 const drafts=new Map(), groups=[{tabs:[],index:0}]
 const group=()=>groups[focused]
