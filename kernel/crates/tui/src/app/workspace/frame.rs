@@ -56,16 +56,20 @@ impl App {
             for y in area.y..area.bottom() {
                 put(buf, area.x + w, y, "│", 1, self.roles.quiet());
             }
-            // One logo row, then the same menu at every depth. Reserve enough
-            // space to page through it even in a fourteen-line split.
-            let height = (area.height / 4).clamp(3, 12).min(area.height - FLOOR_H - 1);
-            desk.body = Rect::new(area.x, area.y + 1, w, area.height - height - 1);
-            desk.open_sessions = Rect::new(area.x, desk.body.bottom(), w, height);
+            // Split the rows between the logo and theme equally. In short
+            // windows the menu still needs ten lines to keep every item reachable.
+            let room = area.height - 2;
+            let nav = if desk.products_collapsed { 1 } else if desk.sessions_collapsed { room - 1 } else { (room / 2).max(FLOOR_H) };
+            let sessions = if desk.sessions_collapsed { 1 } else { room - nav };
+            desk.body = Rect::new(area.x, area.y + 1, w, nav);
+            desk.open_sessions = Rect::new(area.x, desk.body.bottom(), w, sessions);
+            let theme = format!(" F4 {}", self.roles.theme.name());
+            desk.button(buf, Rect::new(area.x, area.bottom() - 1, w, 1), &theme, self.roles.quiet(), Command::Themes);
         }
         desk.terminal = Rect::new(terminal.x, terminal.y + 1, terminal.width.min(500), (terminal.height - 1).min(200));
     }
 
-    pub(super) fn context_header(&mut self, area: Rect, buf: &mut Buffer) {
+    pub(in crate::app) fn context_header(&mut self, area: Rect, buf: &mut Buffer) {
         let roles = self.roles;
         let desk = &mut self.desk;
         let split = !desk.open_sessions.is_empty();
@@ -85,7 +89,13 @@ impl App {
         desk.button(buf, Rect::new(area.x, y, width, 1), logo, roles.heading(), Command::Visit("/".into()));
         let mut x = area.x;
         if split {
-            right = area.right();
+            right = area.right() - 3;
+            let icon = if desk.products_collapsed { " ▸ " } else { " ▾ " };
+            desk.button(buf, Rect::new(right, area.y, 3, 1), icon, roles.heading(), Command::ToggleProducts);
+            if desk.products_collapsed {
+                desk.button(buf, Rect::new(x, area.y, right - x, 1), " Products", roles.heading(), Command::ToggleProducts);
+                return;
+            }
         } else {
             x += width;
         }
@@ -98,10 +108,12 @@ impl App {
     }
 
     pub(in crate::app) fn workspace_sessions(&mut self, buf: &mut Buffer, notice: Option<&str>) {
-        let tabs = self.sessions.product_tabs(self.session_place().product.as_deref());
+        let mut tabs = self.sessions.open_sessions();
         if !self.desk.open_sessions.is_empty() {
             self.session_list(buf, &tabs);
         }
+        let product = self.session_place().product;
+        tabs.retain(|tab| tab.product == product);
         self.session_bar(buf, &tabs, notice);
     }
 
@@ -110,24 +122,30 @@ impl App {
         let live = self.live_choices();
         let ready = live.iter().filter(|row| row.2).count();
         let desk = &mut self.desk;
-        let Rect { x, y, width: w, height } = desk.open_sessions;
+        let Rect { x, y, width: w, .. } = desk.open_sessions;
         let bottom = desk.open_sessions.bottom();
         let accent = roles.heading();
         let quiet = roles.quiet();
         let selected = accent.add_modifier(Modifier::REVERSED);
         desk.rail.extend(tabs.iter().map(|tab| Command::Watch(tab.id.clone())));
         desk.focus = desk.focus.filter(|&i| i < desk.rail.len());
-        let mut row = y;
-        if height > 3 {
-            put(buf, x, row, &"─".repeat(w.into()), w, quiet);
-            row += 1;
+        let icon = if desk.sessions_collapsed { " ▸ " } else { " ▾ " };
+        // F3 can reconnect detached agents. Show the number still visible
+        // separately whenever it differs from the live count.
+        let (heading, summary) = if tabs.len() < live.len() {
+            (format!(" OPEN SESSIONS {}", tabs.len()), format!(" F3 {} live total", live.len()))
+        } else {
+            (" OPEN SESSIONS".to_owned(), format!(" F3 {} live · {ready} ready", live.len()))
+        };
+        let left = (w - 3).saturating_sub(wide(&summary)).max(wide(&heading).min(w - 3));
+        desk.button(buf, Rect::new(x, y, left, 1), &heading, quiet, Command::Live);
+        desk.button(buf, Rect::new(x + left, y, w - 3 - left, 1), &summary, if ready > 0 { roles.needs() } else { quiet }, Command::Live);
+        desk.button(buf, Rect::new(x + w - 3, y, 3, 1), icon, roles.heading(), Command::ToggleSessions);
+        if desk.sessions_collapsed {
+            return;
         }
-        let summary = format!(" F3 {} live · {ready} ready", live.len());
-        let left = w - wide(&summary).min(w - 15);
-        desk.button(buf, Rect::new(x, row, left, 1), " OPEN SESSIONS", quiet, Command::Local);
-        desk.button(buf, Rect::new(x + left, row, w - left, 1), &summary, if ready > 0 { roles.needs() } else { quiet }, Command::Live);
-        row += 1;
-        let room = usize::from(bottom - row - 1);
+        let mut row = y + 1;
+        let room = usize::from(bottom - row);
         let status = room / 2 >= tabs.len();
         let room = if status { room / 2 } else { room };
         let start = desk
@@ -144,9 +162,18 @@ impl App {
             let marker = if tab.ready { " ● " } else { " ○ " };
             let style = if tab.current { accent } else { roles.plain_style() };
             put(buf, x, row, marker, 3, if tab.ready { roles.needs() } else { quiet });
-            put(buf, x + 3, row, &cut(&tab.title, w - 6), w - 6, style);
+            let product = tab.product.as_deref().map_or("Provost", |id| {
+                desk.products.iter().find(|p| p.id == id).map_or(id, |p| p.name.as_str())
+            });
             if status {
-                put(buf, x + 3, row + 1, &tab.state, w - 4, if tab.ready { roles.needs() } else { quiet });
+                put(buf, x + 3, row, &cut(&tab.title, w - 6), w - 6, style);
+                let detail = format!("{product} · {}", tab.state);
+                put(buf, x + 3, row + 1, &cut(&detail, w - 4), w - 4, if tab.ready { roles.needs() } else { quiet });
+            } else {
+                let tag = format!(" · {}", cut(product, (w - 9) / 2));
+                let title = w - 6 - wide(&tag);
+                put(buf, x + 3, row, &cut(&tab.title, title), title, style);
+                put(buf, x + 3 + title, row, &tag, wide(&tag), quiet);
             }
             if desk.focus == Some(i) {
                 buf.set_style(rect, selected);
@@ -155,7 +182,6 @@ impl App {
             desk.hits.push((rect, desk.rail[i].clone()));
             row += rect.height;
         }
-        desk.button(buf, Rect::new(x, bottom - 1, w, 1), &format!(" F4 {}", roles.theme.name()), quiet, Command::Themes);
     }
 
     fn session_bar(&mut self, buf: &mut Buffer, tabs: &[LiveTab], notice: Option<&str>) {

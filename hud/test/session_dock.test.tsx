@@ -9,9 +9,9 @@ import { current, follow, go, listen } from "../src/router";
 import { bytesOfText, toBase64 } from "../src/terminal/keys";
 import { screens } from "../src/terminal/screen";
 import { featurePlace, productPlace } from "./pages_made_up";
-import { glance, productsRow } from "./frame_made_up";
+import { banner, glance, productsRow } from "./frame_made_up";
 import { variation } from "./lines_made_up";
-import { FakeSource, FEA8_LINK, conversation, kernelOf, reply, say, until } from "./speak_made_up";
+import { FakeSource, FEA8_LINK, conversation, kernelOf, reply, say, type, until } from "./speak_made_up";
 
 vi.mock("../src/terminal/screen", () => ({ screens: { make: vi.fn() } }));
 
@@ -71,11 +71,15 @@ afterEach(() => {
 });
 
 const feature = "/p/lantern/f/FEA-8?v=2";
+const books = { id: "books", name: "Reading Log", href: "/p/books" };
+const otherSession = { ...session, id: "other", product: books.id };
 
 function draw(address = feature, opening?: Promise<void>, runLine?: number, deferPage?: () => boolean) {
   window.history.replaceState(null, "", address);
+  const other = productsRow({ ...books, banner: banner({ product: { ...banner().product, ...books } }) });
+  const portfolio = glance([productsRow(), other], 0);
   const calls = kernelOf({
-    "GET /api/place": () => glance([productsRow()], 0),
+    "GET /api/place": () => portfolio,
     "GET /api/runs": () => ({ runs: [], more: false }),
     "GET /api/sessions": () => ({ sessions: requests }),
     "GET /api/conversation": ({ query }) => conversation(query.get("thing") === "FEA-8"
@@ -93,8 +97,12 @@ function draw(address = feature, opening?: Promise<void>, runLine?: number, defe
   });
   function redraw() {
     const route = current();
-    const data = route.name === "feature" ? featurePlace() : route.product ? productPlace() : glance([productsRow()], 0);
+    const data = route.name === "feature" ? featurePlace() : route.product ? productPlace() : portfolio;
     const { frame } = data;
+    if (route.product === books.id) {
+      frame.banner = other.banner;
+      frame.path = frame.path.map(c => c.stop === "product" ? { ...c, ...books } : { ...c, href: c.href.replace("/p/lantern", books.href) });
+    }
     const line = runLine ?? route.line ?? 1;
     const view = line === 2 ? variation(2, "A", FEA8_LINK, "Try comments") : frame.in_view;
     render(<Shell data={data} frame={{ ...frame, line, in_view: view, sessions: true }}
@@ -116,6 +124,29 @@ const button = (selector: string) => app.querySelector<HTMLButtonElement>(select
 const shown = (selector: string) => app.querySelector(selector)?.closest("[hidden]") === null;
 
 const choices = () => [...app.querySelectorAll<HTMLButtonElement>(".sessionChoice button:first-child")];
+const openRows = () => [...app.querySelectorAll<HTMLButtonElement>(".wsSessions .wsSession")];
+async function openRowFor(product: string) {
+  const row = () => openRows().find(row => row.textContent?.includes(product));
+  await until("session in " + product, () => !!row());
+  return row()!;
+}
+async function toggle(section: "Nav" | "Sessions", expanded: boolean) {
+  const selector = ".wsToggle" + section;
+  expect(button(selector).getAttribute("aria-expanded")).toBe(String(!expanded));
+  button(selector).click();
+  await until("toggle " + section, () => button(selector).getAttribute("aria-expanded") === String(expanded));
+  expect(shown("#" + button(selector).getAttribute("aria-controls"))).toBe(expanded);
+}
+async function runCommand(title: string) {
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+  await until("search", () => shown("#commands [role=combobox]"));
+  const input = app.querySelector<HTMLInputElement>("#commands [role=combobox]")!;
+  input.value = title;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await until(title + " selected", () => !!app.querySelector('#commands [aria-selected="true"]')?.textContent?.startsWith(title));
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await until("search dismissed", () => !app.querySelector("#commands"));
+}
 const context = () => app.querySelector("#sessionPanel")?.getAttribute("aria-label")?.split(" · ").at(-1);
 const loaded = (calls: ReturnType<typeof draw>) => until("session list", () =>
   calls.some(c => c.path === "/api/sessions") && (!!app.querySelector(".sessionStart button,.sessionMessage,.sessionStart p") || listeners.length > 0));
@@ -168,25 +199,78 @@ describe("native agent sessions", () => {
     expect(calls.filter(c => c.method === "POST")).toHaveLength(3);
   });
 
-  it("keeps the tabs and left rail on this Product, with saved and other sessions available globally", async () => {
-    requests = [session, { ...session, id: "other", product: "books" }, { ...session, id: "saved", live: false },
+  it("lists open sessions across Products, keeps tabs local and includes saved history in the picker", async () => {
+    requests = [session, otherSession, { ...session, id: "saved", live: false, conversation_title: "Old discussion" },
       { ...session, id: "task", kind: "work", state: "running", title: "Write tests", thing: "TSK-2" }];
     const calls = draw();
     await loaded(calls);
-    expect(app.querySelectorAll(".wsSession")).toHaveLength(2);
+    await openRowFor(books.name);
+    expect(openRows()).toHaveLength(3);
+    expect(button(".sessionPicker .wsCount").textContent).toBe("3");
+    expect(button(".wsSessions").textContent).not.toContain("Old discussion");
+    expect(button(".wsSessions").textContent).toContain("Lantern");
     expect(button(".wsSession").textContent).toContain("Ready");
     expect(app.querySelectorAll("[role=tab]")).toHaveLength(2);
     expect(app.querySelector(".wsWest canvas,.wsWest .trend,.wsWest .chart")).toBeNull();
     await openMenu();
-    expect(choices()).toHaveLength(3);
-    button(".sessionScope input").click();
-    await until("global list", () => choices().length === 4);
+    expect(choices()).toHaveLength(4);
+    expect(choices().some(row => row.textContent?.includes("Old discussion"))).toBe(true);
+    const scope = app.querySelector<HTMLInputElement>(".sessionScope input")!;
+    expect(scope.checked).toBe(true);
+    scope.click();
+    await until("local list", () => choices().length === 3);
+    expect(openRows()).toHaveLength(3);
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await until("closed", () => !app.querySelector(".agentMenu"));
     button("[role=tab]").dispatchEvent(new KeyboardEvent("keydown", { key:"ArrowRight", bubbles:true }));
     await until("task", () => listeners.at(-1)?.url === "/session/task/stream");
     expect(current().thing).toBe("TSK-2");
     expect(calls.every(c=>c.method==="GET")).toBe(true);
+  });
+
+  it.each([true, false])("selects a namesake in another Product from Open sessions with Linked set to %s", async linked => {
+    requests = [session, otherSession];
+    const calls = draw();
+    await loaded(calls);
+    const row = await openRowFor(books.name);
+    expect(row.textContent).toContain(session.conversation_title);
+    expect(row.textContent).toContain("Reading Log · Line 2 · FEA-8");
+    if (!linked) button(".sessionLink").click();
+    await toggle("Nav", false);
+    row.click();
+    await until("other Product", () => listeners.at(-1)?.url === "/session/other/stream");
+    const destination = "/p/books/f/FEA-8?v=2";
+    expect(current().address).toBe(linked ? destination : feature);
+    expect(button(".wsToggleNav").getAttribute("aria-expanded")).toBe("false");
+    expect(button('.wsSession[aria-current="true"]').textContent).toContain(books.name);
+    expect(openRows()).toHaveLength(2);
+    expect(button(".wsTabs [role=tablist]").getAttribute("aria-label")).toBe((linked ? books.name : "Lantern") + " sessions");
+    expect(app.querySelectorAll(".wsTabs [role=tab]")).toHaveLength(1);
+    expect(app.querySelector(".wsJump")?.getAttribute("href")).toBe(linked ? undefined : destination);
+    expect(listeners[0]?.closed).toBe(true);
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
+  it("detaches another Product's row without disturbing the current terminal and reopens it from history", async () => {
+    requests = [session, otherSession];
+    const calls = draw();
+    await loaded(calls);
+    const row = await openRowFor(books.name);
+    const close = row.closest(".wsOpenRow")!.querySelector<HTMLButtonElement>(".wsClose")!;
+    expect(close.getAttribute("aria-label")).toContain(books.name);
+    close.click();
+    await until("one open session", () => openRows().length === 1);
+    expect(button(".sessionPicker .wsCount").textContent).toBe("1");
+    expect(openRows()[0]?.textContent).toContain("Lantern");
+    expect(current().address).toBe(feature);
+    expect(listeners[0]?.closed).toBe(false);
+    await openMenu();
+    const detached = choices().find(choice => choice.textContent?.includes("detached"))!;
+    detached.click();
+    await until("reattached", () => listeners.at(-1)?.url === "/session/other/stream");
+    expect(openRows()).toHaveLength(2);
+    expect(current().address).toBe("/p/books/f/FEA-8?v=2");
+    expect(calls.every(c => c.method === "GET")).toBe(true);
   });
 
   it("closes an inactive tab and the active sidebar row without stopping either session", async () => {
@@ -218,6 +302,26 @@ describe("native agent sessions", () => {
     expect(calls.every(c => c.method === "GET")).toBe(true);
   });
 
+  it("keeps the list in place until a different session is selected, even while collapsed", async () => {
+    requests = [session, { ...session, id: "second", conversation_title: "Second session" }, otherSession];
+    const calls = draw();
+    await loaded(calls);
+    await openRowFor(books.name);
+    const [first, second, other] = app.querySelectorAll<HTMLDivElement>(".wsOpenRow");
+    const scroll = vi.spyOn(first!, "scrollIntoView");
+    other!.querySelector<HTMLButtonElement>(".wsClose")!.click();
+    await until("two sessions", () => openRows().length === 2);
+    expect(scroll).not.toHaveBeenCalled();
+    const follow = vi.spyOn(second!, "scrollIntoView");
+    await toggle("Sessions", false);
+    button(".wsTabs [aria-selected=false]").click();
+    await until("second session", () => listeners.at(-1)?.url === "/session/second/stream");
+    expect(follow).not.toHaveBeenCalled();
+    await toggle("Sessions", true);
+    expect(follow).toHaveBeenCalledOnce();
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
   it("shows compact velocity and creation after the last Product", async () => {
     const calls = draw("/");
     await loaded(calls);
@@ -228,6 +332,68 @@ describe("native agent sessions", () => {
     create.click();
     await until("new Product", () => location.hash === "#new");
     expect(location.pathname).toBe("/");
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
+  it("collapses Products and Open sessions independently and retains the record and live terminal", async () => {
+    requests = [session];
+    const calls = draw();
+    await loaded(calls);
+    expect(shown(".wsNav .wsPage")).toBe(true);
+    expect(shown(".wsSessions .wsSession")).toBe(true);
+    await toggle("Nav", false);
+    expect(shown(".wsNav .wsPage")).toBe(false);
+    expect(shown(".wsSessions .wsSession")).toBe(true);
+    await toggle("Sessions", false);
+    expect(shown(".wsSessions .wsSession")).toBe(false);
+    expect(shown(".wsNav .wsPage")).toBe(false);
+    await toggle("Nav", true);
+    expect(shown(".wsNav .wsPage")).toBe(true);
+    expect(shown(".wsSessions .wsSession")).toBe(false);
+    await toggle("Sessions", true);
+    expect(shown(".wsSessions .wsSession")).toBe(true);
+    expect(current().address).toBe(feature);
+    expect(listeners).toHaveLength(1);
+    expect(listeners[0]?.closed).toBe(false);
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
+  it("reveals collapsed navigation for the picker and logo", async () => {
+    requests = [session];
+    const calls = draw("/");
+    await loaded(calls);
+    await until("Product list", () => shown(".wsNav a.wsProducts"));
+    expect(shown(".wsSessions .wsSession")).toBe(true);
+    expect(app.querySelector(".wsTabs [role=tab]")).toBeNull();
+    await toggle("Nav", false);
+    expect(shown(".wsNav a.wsProducts")).toBe(false);
+    await openMenu();
+    expect(shown(".wsNav .agentMenu")).toBe(true);
+    await toggle("Nav", false);
+    button(".wsBrand").click();
+    await until("Product list again", () => shown(".wsNav a.wsProducts"));
+    expect(button(".wsToggleNav").getAttribute("aria-expanded")).toBe("true");
+    expect(calls.every(c => c.method === "GET")).toBe(true);
+  });
+
+  it("reopens the current Requests view with Ctrl+K while leaving Open sessions collapsed", async () => {
+    requests = [session];
+    const calls = draw();
+    await loaded(calls);
+    await openMenu();
+    action("Requests").click();
+    await until("Requests", () => shown("#talk textarea"));
+    type(app.querySelector<HTMLTextAreaElement>("#talk textarea")!, "Unsent notes");
+    await runCommand("Collapse Products");
+    await runCommand("Collapse Open sessions");
+    expect(shown("#talk textarea")).toBe(false);
+    await runCommand("Requests");
+    await until("Requests visible", () => shown("#talk textarea"));
+    expect(app.querySelector<HTMLTextAreaElement>("#talk textarea")?.value).toBe("Unsent notes");
+    expect(button(".wsToggleSessions").getAttribute("aria-expanded")).toBe("false");
+    await runCommand("Expand Open sessions");
+    expect(shown(".wsSessions .wsSession")).toBe(true);
+    expect(current().address).toBe(feature);
     expect(calls.every(c => c.method === "GET")).toBe(true);
   });
 
@@ -529,13 +695,11 @@ describe("native agent sessions", () => {
     await loaded(calls);
     await until("first", () => listeners.length === 1);
     await openMenu();
-    expect(choices()).toHaveLength(2);
-    button(".sessionScope input").click();
-    await until("global list", () => choices().length === 3);
+    expect(choices()).toHaveLength(3);
     expect(choices().map(c => c.querySelector(".conversationName")?.textContent))
       .toEqual(["Can readers edit a comment?", "Add replies to comments", "Can readers edit a comment?"]);
-    expect(choices()[0]?.textContent).toContain("lantern · Line 2 · FEA-8");
-    expect(choices()[2]?.textContent).toContain("books · Line 2 · FEA-8");
+    expect(choices()[0]?.textContent).toContain("Lantern · Line 2 · FEA-8");
+    expect(choices()[2]?.textContent).toContain("Reading Log · Line 2 · FEA-8");
     expect(choices()[0]?.getAttribute("aria-current")).toBe("true");
     expect(choices()[2]?.getAttribute("aria-current")).toBeNull();
   });

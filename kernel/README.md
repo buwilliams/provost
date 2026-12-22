@@ -195,8 +195,9 @@ each run it worked is marked "(made up)" (a run's `model` is `stand-in`). A home
 `provost serve --after-stand-in`, which takes the mark away.
 
 **The TUI** (`crates/tui`, items 227 and 243 to 245). In the [terminal workspace](../RUNBOOK.md#in-a-terminal-and-from-a-phone),
-choose **Provost** or a Product in the left rail. Its menu opens above the session list. The live agent fills
-the remaining space. Use **Ctrl+]** to switch between the menu and agent. To connect to a kernel elsewhere, run
+choose **Provost** or a Product in the left rail. Its menu opens above the list of live sessions across Products.
+Collapse either section independently. The live agent fills the remaining space, with tabs for the current Product.
+Use **Ctrl+]** to switch between the menu and agent. To connect to a kernel elsewhere, run
 
     PROVOST_URL=https://<its address> kernel/target/release/provost tui    # asks for the password once; q leaves, and stops nothing
 

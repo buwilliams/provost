@@ -9,7 +9,7 @@ import type { Choice } from "./commandSearch";
 import { DetailsRail, railParent, railTitle } from "./DetailsRail";
 import { provostMenu } from "./detailLinks";
 import { InterfaceUpdate } from "./TopBar";
-import { conversationName, ready, sessionDescription, sessionState, SessionMenu } from "./SessionMenu";
+import { conversationName, ready, sessionDescription, sessionLocation, sessionState, SessionMenu } from "./SessionMenu";
 import { runHref, sessionHref, type Dock } from "./SessionDock";
 import { RailFiles } from "./RailFiles";
 import type { NavDef } from "./page";
@@ -116,11 +116,18 @@ export function Workspace(props: Props) {
   const { portfolio, failure } = usePortfolio(props.portfolio);
   const [theme, setTheme] = useState(savedTheme);
   const [left, showLeft] = useState(true);
+  const [navOpen, showNav] = useState(true);
+  const [sessionsOpen, showSessions] = useState(true);
+  const selectedRow = useRef<HTMLDivElement>(null);
+  const lastShownSession = useRef<string | undefined>(undefined);
+  const productsById = new Map(portfolio?.products.map(p => [p.id, p.name]));
+  if (product) productsById.set(product.id, product.name);
   // Returning to the list is local to navigation. Changing the route here
-  // would also switch the linked terminal and the list of open sessions.
+  // would also switch the linked terminal and its Product tabs.
   const [browsing, browse] = useState(false);
   const [full, expand] = useState(false);
   const [mobile, switchTo] = useState<Pane>("workspace");
+  const railVisible = edge.window > 680 ? left : mobile === "workspace";
   const picker = dock.form === "Sessions";
   const [palette, showPalette] = useState(false);
   const themeMenu = useRef<HTMLDivElement>(null);
@@ -189,7 +196,14 @@ export function Workspace(props: Props) {
   useLayoutEffect(() => {
     const tab = tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (tab) tab.parentElement?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [current?.id, mobile, left, full, dock.rows.length]);
+  }, [current?.id, mobile, left, full, dock.tabs.length]);
+  useLayoutEffect(() => {
+    // Follow a new selection, including one made while the list was hidden.
+    // Closing a different row or resizing the list should keep the reader's place.
+    if (!sessionsOpen || !railVisible || current?.id === lastShownSession.current) return;
+    selectedRow.current?.scrollIntoView?.({ block:"nearest" });
+    lastShownSession.current = current?.id;
+  }, [current?.id, sessionsOpen, railVisible]);
   useLayoutEffect(() => {
     const outside = (e: Event) => {
       if (!themeMenu.current?.contains(e.target as Node)) showPalette(false);
@@ -210,12 +224,16 @@ export function Workspace(props: Props) {
     };
   }, [palette, picker, full]);
 
-  function reveal() {
+  function showRail() {
     showLeft(true);
     switchTo("workspace");
   }
+  function reveal() {
+    showRail();
+    showNav(true);
+  }
   function toggleFull() {
-    reveal();
+    showRail();
     expand(!full);
     restore.current?.focus({ preventScroll:true });
   }
@@ -243,7 +261,7 @@ export function Workspace(props: Props) {
   function goBack() {
     if (root) products();
     else if (view === "Add Sources" && ancestor) navigate(ancestor);
-    else if (view) dock.close();
+    else if (view) { dock.close(); reveal(); }
     else if (back) navigate(back);
   }
   function choose(s: Session) {
@@ -253,7 +271,8 @@ export function Workspace(props: Props) {
     dock.visit(s);
   }
   function closeSession(s: Session) {
-    return <button type="button" class="wsClose" disabled={dock.busy} aria-label={"Close session " + conversationName(s)}
+    return <button type="button" class="wsClose" disabled={dock.busy}
+      aria-label={"Close session " + conversationName(s) + " · " + sessionLocation(s, productsById)}
       title="Close session here and leave the agent running" onClick={() => dock.detach(s)}>×</button>;
   }
   function create() {
@@ -262,7 +281,7 @@ export function Workspace(props: Props) {
     dock.create();
   }
   function menu() {
-    dock.openMenu();
+    if (navOpen || !picker) dock.openMenu();
     reveal();
   }
   function openFiles() {
@@ -273,6 +292,14 @@ export function Workspace(props: Props) {
     expand(false);
     switchTo(pane);
   }
+  function sectionToggle(name: string, open: boolean, setOpen: (value: boolean) => void) {
+    return {
+      title: (open ? "Collapse " : "Expand ") + name,
+      run() { showRail(); setOpen(!open); },
+    };
+  }
+  const navToggle = sectionToggle("Products", navOpen, showNav);
+  const sessionsToggle = sectionToggle("Open sessions", sessionsOpen, showSessions);
   const jump = !dock.linked && current ? sessionHref(current) : null;
   const linkText = dock.linked ? "Unlink session" : "Link session";
   const fullText = full ? "Restore workspace" : "Expand navigation to full screen";
@@ -280,9 +307,10 @@ export function Workspace(props: Props) {
   const toggleLeft = () => { showLeft(!left); expand(false); };
   const actions: Choice[] = [
     { title:"Home", detail:scopeName, run:toHome },
-    { title:"Open sessions", detail:scopeName, keywords:"saved conversations detached", run:menu },
-    { title:"Requests", detail:scopeName, quick:true, run:dock.openRequests },
+    { title:"Open sessions", detail:"All Products", keywords:"saved conversations detached", run:menu },
+    { title:"Requests", detail:scopeName, quick:true, run:()=>{ dock.openRequests(); reveal(); } },
     { title:linkText, detail:scopeName, quick:true, run:dock.toggleLink },
+    navToggle, sessionsToggle,
     ...themes.map(value => ({title:value, detail:"Theme", keywords:"colors appearance theme", run:()=>setTheme(value)})),
   ];
   if (dock.canCreate) actions.unshift({ title:"New session", detail:dock.target.name, keywords:"start agent conversation", quick:true, run:create });
@@ -312,71 +340,90 @@ export function Workspace(props: Props) {
           <Icon name={full?"shrink":"grow"} />
         </button>
       </header>
-      {!list && <div class="wsNavBar">
-        <button type="button" class="wsBack" title={backLabel === "Back" ? "Back" : "Back to "+backLabel} onClick={goBack}>
-          <Icon name="back" /><span>{backLabel}</span>
-        </button>
-      </div>}
-      <div class="main" ref={details} onClickCapture={e=>{
-        if (list || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        const link = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
-        if (!link || link.target || link.origin !== location.origin) return;
-        const next = link.pathname + link.search;
-        if (next === address || next === home || view) return;
-        // Keep one acyclic trail. Returning through a related record or tab
-        // discards its descendants instead of creating circular Back links.
-        if (!trail.current.some(at => at.href === next)) {
-          if (trail.current.at(-1)?.href !== address) trail.current = [{ href:address, label:name }];
-          trail.current.push({ href:next, label:link.textContent?.trim() || name });
-        }
-      }}>
-        {props.pageError}
-        {list && <nav class="wsIndex" aria-label="Products">
-          <a class="wsRow wsProvost" href={provostMenu} onClick={openItem}>Provost<Icon name="more" /></a>
-          <div class="wsProducts wsLabels"><span class="wsLabel">Products</span><span>Velocity</span><span>Pace</span></div>
-          {portfolio?.products?.map(row=>{
-            const {velocity,pace} = row.banner;
-            const active = row.id===product?.id;
-            const v = velocityFigure(velocity.value, velocity.standing, 2);
-            return <a class="wsProducts" key={row.id} href={row.href} aria-current={active?"true":undefined}
-              onClick={openItem}>
-              <span>{row.name}</span>
-              <span title={velocity.approx ? "Approximate velocity" : undefined}>{v ?? "—"}</span>
-              <span>{pace.last ? minutes(pace.last.minutes).replace(" min","m").replace(" sec","s") : "—"}</span>
-              <Icon name="more" />
-            </a>;
-          })}
-          <a class="wsRow wsNewProduct" href="/#new" onClick={openItem}>+ New Product</a>
-          {failure && <p role="alert" title={failure}>Products unavailable</p>}
-        </nav>}
-        {!list && root && <h2 class="wsTitle">{scopeName}</h2>}
-        {picker && <SessionMenu rows={dock.sessions} product={product?.id} active={current} detached={dock.detached}
-          busy={dock.busy} choose={choose} detach={dock.detach} onNavigate={openItem}>
-          <h2>Sessions</h2>
-          <button type="button" disabled={!dock.canCreate} onClick={create}>New session here</button>
-          <button type="button" onClick={dock.openRequests}>Requests{props.fresh>0 && <span class="requestCount">{props.fresh}</span>}</button>
-          {dock.intake && <a href={dock.intake} onClick={openItem}>Add Sources</a>}
-          {current?.run && <a href={runHref(current,current.run)} onClick={openItem}>Current Run · {current.run}</a>}
-        </SessionMenu>}
-        <div hidden={list || !!view} class="wsPage">
-          <DetailsRail frame={frame} route={route} nav={props.nav} data={props.data} again={props.again}>
-            {props.children}
-          </DetailsRail>
-        </div>
-        {props.requests({...edge,folded:list || !view || picker, fold:folded=>{if(folded)dock.close();else dock.openRequests();}}, view === "Requests")}
+      <div class="wsSplit">
+        <section class="wsNav" aria-label="Products" data-open={navOpen}>
+          <div class="wsNavBar">
+            {list || !navOpen
+              ? <div class="wsLabels"><span class="wsLabel">Products</span>{navOpen && <><span>Velocity</span><span>Pace</span></>}</div>
+              : <button type="button" class="wsBack" title={backLabel === "Back" ? "Back" : "Back to "+backLabel} onClick={goBack}>
+                  <Icon name="back" /><span>{backLabel}</span>
+                </button>}
+            <button type="button" class="wsToggleNav" title={navToggle.title} aria-label={navToggle.title}
+              aria-controls="wsNavigation" aria-expanded={navOpen} onClick={navToggle.run}><Icon name="up" /></button>
+          </div>
+          <div class="main" id="wsNavigation" hidden={!navOpen} ref={details} onClickCapture={e=>{
+            if (list || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            const link = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
+            if (!link || link.target || link.origin !== location.origin) return;
+            const next = link.pathname + link.search;
+            if (next === address || next === home || view) return;
+            // Keep one acyclic trail. Returning through a related record or tab
+            // discards its descendants instead of creating circular Back links.
+            if (!trail.current.some(at => at.href === next)) {
+              if (trail.current.at(-1)?.href !== address) trail.current = [{ href:address, label:name }];
+              trail.current.push({ href:next, label:link.textContent?.trim() || name });
+            }
+          }}>
+            {props.pageError}
+            {list && <nav class="wsIndex" aria-label="Products">
+              <a class="wsRow wsProvost" href={provostMenu} onClick={openItem}>Provost<Icon name="more" /></a>
+              {portfolio?.products?.map(row=>{
+                const {velocity,pace} = row.banner;
+                const active = row.id===product?.id;
+                const v = velocityFigure(velocity.value, velocity.standing, 2);
+                return <a class="wsProducts" key={row.id} href={row.href} aria-current={active?"true":undefined}
+                  onClick={openItem}>
+                  <span>{row.name}</span>
+                  <span title={velocity.approx ? "Approximate velocity" : undefined}>{v ?? "—"}</span>
+                  <span>{pace.last ? minutes(pace.last.minutes).replace(" min","m").replace(" sec","s") : "—"}</span>
+                  <Icon name="more" />
+                </a>;
+              })}
+              <a class="wsRow wsNewProduct" href="/#new" onClick={openItem}>+ New Product</a>
+              {failure && <p role="alert" title={failure}>Products unavailable</p>}
+            </nav>}
+            {!list && root && <h2 class="wsTitle">{scopeName}</h2>}
+            {picker && <SessionMenu rows={dock.sessions} product={product?.id} products={productsById} active={current} detached={dock.detached}
+              busy={dock.busy} choose={choose} detach={dock.detach} onNavigate={openItem}>
+              <button type="button" disabled={!dock.canCreate} onClick={create}>New session here</button>
+              <button type="button" onClick={dock.openRequests}>Requests{props.fresh>0 && <span class="requestCount">{props.fresh}</span>}</button>
+              {dock.intake && <a href={dock.intake} onClick={openItem}>Add Sources</a>}
+              {current?.run && <a href={runHref(current,current.run)} onClick={openItem}>Current Run · {current.run}</a>}
+            </SessionMenu>}
+            <div hidden={list || !!view} class="wsPage">
+              <DetailsRail frame={frame} route={route} nav={props.nav} data={props.data} again={props.again}>
+                {props.children}
+              </DetailsRail>
+            </div>
+            {props.requests({...edge, folded:!navOpen || !railVisible || list || !view || picker,
+              fold:folded=>{if(folded)dock.close();else dock.openRequests();}}, view === "Requests")}
+          </div>
+        </section>
+        <section class="wsSessions" aria-label="Open sessions" data-open={sessionsOpen}>
+          <div class="wsNavBar">
+            <button type="button" class="wsLabel sessionPicker" aria-expanded={picker && navOpen} onClick={menu}
+              title="Search live and saved sessions">Open sessions
+              <span class="wsCount">{dock.openSessions.length}</span>
+              {props.fresh>0 && <span class="wsUnread" title="Unread replies">{props.fresh}</span>}
+              <Icon name="search" />
+            </button>
+            <button type="button" class="wsToggleSessions" title={sessionsToggle.title} aria-label={sessionsToggle.title}
+              aria-controls="wsOpenSessions" aria-expanded={sessionsOpen} onClick={sessionsToggle.run}><Icon name="up" /></button>
+          </div>
+          <div id="wsOpenSessions" hidden={!sessionsOpen}>
+            {dock.openSessions.map(s=><div key={s.id} class="wsOpenRow" ref={current?.id===s.id ? selectedRow : undefined}>
+              <button class="wsSession" type="button" onClick={()=>choose(s)} disabled={dock.busy}
+                aria-current={current?.id===s.id?"true":undefined} title={sessionDescription(s)}>
+                <span class="sessionDot" data-state={ready(s)?"ready":s.state} />
+                <span>{conversationName(s)}<small>{sessionLocation(s, productsById)}</small></span>
+                <small>{sessionState(s)}</small>
+              </button>{closeSession(s)}
+            </div>)}
+            {!dock.openSessions.length && dock.loaded && !dock.warning && <button class="wsRow" disabled={!dock.canCreate} onClick={create}>
+              <Icon name="add" />New session</button>}
+          </div>
+        </section>
       </div>
-      <section class="wsSessions" aria-label="Open sessions">
-        <button type="button" class="wsLabel sessionPicker" aria-expanded={picker} onClick={menu}>Open sessions
-          {props.fresh>0 && <span class="wsUnread" title="Unread replies">{props.fresh}</span>}
-        </button>
-        {dock.rows.map(s=><div key={s.id} class="wsOpenRow"><button class="wsSession" type="button" onClick={()=>choose(s)}
-          aria-current={current?.id===s.id?"true":undefined} title={sessionDescription(s)}>
-          <span class="sessionDot" data-state={ready(s)?"ready":s.state} />
-          <span>{conversationName(s)}</span><small>{sessionState(s)}</small>
-        </button>{closeSession(s)}</div>)}
-        {!dock.rows.length && dock.loaded && !dock.warning && <button class="wsRow" disabled={!dock.canCreate} onClick={create}>
-          <Icon name="add" />New session</button>}
-      </section>
       <div class="wsAlerts">
         <InterfaceUpdate />
         {frame.update && <span role="status">Provost {frame.update} is ready. Restart to update.</span>}
@@ -402,7 +449,7 @@ export function Workspace(props: Props) {
     <section id="sessionDock" aria-label="Provost Agent">
       <header class="wsTabs">
         <button class="wsPanel" type="button" title={leftText} aria-label={leftText} onClick={toggleLeft}><Icon name="left"/></button>
-        {dock.rows.length>0 && <div role="tablist" aria-label={scopeName+" sessions"} ref={tabs}
+        {dock.tabs.length>0 && <div role="tablist" aria-label={scopeName+" sessions"} ref={tabs}
           onKeyDown={event=>{
             if (!(event.target as Element).matches('[role="tab"]')) return;
             if (!["ArrowLeft","ArrowRight","Home","End","Delete"].includes(event.key)) return;
@@ -410,7 +457,7 @@ export function Workspace(props: Props) {
             const i=items.indexOf(event.target as HTMLButtonElement);
             if (event.key==="Delete") {
               event.preventDefault();
-              if (!event.repeat && !dock.busy) dock.detach(dock.rows[i]!);
+              if (!event.repeat && !dock.busy) dock.detach(dock.tabs[i]!);
               return;
             }
             const next=event.key==="Home"?0:event.key==="End"?items.length-1:(i+items.length+(event.key==="ArrowLeft"?-1:1))%items.length;
@@ -418,8 +465,8 @@ export function Workspace(props: Props) {
             items[next]?.click();
             items[next]?.focus();
           }}>
-          {dock.rows.map((s,i)=><div class="wsTab" key={s.id} role="presentation"><button type="button" role="tab" aria-selected={current?.id===s.id}
-            tabIndex={current?.id===s.id || (!i && !dock.rows.some(s=>s.id===current?.id)) ? 0 : -1}
+          {dock.tabs.map((s,i)=><div class="wsTab" key={s.id} role="presentation"><button type="button" role="tab" aria-selected={current?.id===s.id}
+            tabIndex={current?.id===s.id || (!i && !dock.tabs.some(s=>s.id===current?.id)) ? 0 : -1}
             aria-controls="sessionPanel" title={sessionDescription(s)} onClick={()=>choose(s)}>{conversationName(s)}</button>{closeSession(s)}</div>)}
         </div>}
         <button type="button" class="wsNew" aria-label={"New session for "+dock.target.name}

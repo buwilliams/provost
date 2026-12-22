@@ -21,6 +21,8 @@ enum Command {
     Palette,
     Home,
     ToggleRail,
+    ToggleProducts,
+    ToggleSessions,
     Link,
     Jump,
     Agent,
@@ -57,8 +59,10 @@ pub(super) struct Desk {
     section: Option<(String, &'static str)>,
     pub zoom: bool,
     pub hide_rail: bool,
+    products_collapsed: bool,
+    sessions_collapsed: bool,
     pub terminal: Rect,
-    open_sessions: Rect,
+    pub open_sessions: Rect,
     resize: i16,
     pub focus: Option<usize>,
     hits: Vec<(Rect, Command)>,
@@ -74,6 +78,10 @@ pub(super) struct Desk {
 }
 
 impl Desk {
+    pub fn folded_menu(&self) -> bool {
+        self.products_collapsed && !self.open_sessions.is_empty()
+    }
+
     pub fn reset(&mut self) {
         *self = Self { enabled: self.enabled, path: self.path.take(), saved: self.saved, ..Self::default() };
     }
@@ -245,6 +253,11 @@ impl App {
             (if self.sessions.unlinked { "F9  Link session" } else { "F9  Unlink session" }.into(), Command::Link),
             ("Home".into(), Command::Home),
         ]);
+        if !self.desk.open_sessions.is_empty() {
+            let action = |collapsed| if collapsed { "Expand" } else { "Collapse" };
+            list.push((format!("{} Products", action(self.desk.products_collapsed)), Command::ToggleProducts));
+            list.push((format!("{} Open sessions", action(self.desk.sessions_collapsed)), Command::ToggleSessions));
+        }
         if self.sessions.active().is_some() {
             list.push(("F10 Jump to session record".into(), Command::Jump));
             list.push(("-   Detach session".into(), Command::Detach));
@@ -344,7 +357,14 @@ impl App {
             self.sessions.release_focus();
             self.desk.hide_rail = false;
         }
+        if matches!(cmd, Command::Back | Command::Visit(_) | Command::Section(..) | Command::Home | Command::Review(..)
+            | Command::Row(..) | Command::Shortcut(_) | Command::Jump | Command::Sessions)
+        {
+            self.desk.products_collapsed = false;
+        }
         match cmd {
+            Command::ToggleProducts => self.desk.products_collapsed = !self.desk.products_collapsed,
+            Command::ToggleSessions => self.desk.sessions_collapsed = !self.desk.sessions_collapsed,
             Command::Palette => {
                 self.workspace_key(KeyEvent::from(KeyCode::F(2)));
             }
@@ -550,13 +570,24 @@ impl App {
                 self.desk.resize = self.desk.resize.saturating_add(step);
             }
             F(9) if !locked => self.toggle_link(),
-            F(10) if !locked => self.jump_session(),
-            Left if !locked && !self.desk.rail.is_empty() => self.desk.focus = Some(0),
+            F(10) if !locked => self.execute_command(Command::Jump),
+            Left if !locked && !self.desk.rail.is_empty() => {
+                self.desk.sessions_collapsed = false;
+                self.desk.focus = Some(0);
+            }
             Left if !locked && self.desk.hide_rail => self.desk.hide_rail = false,
             Right | BackTab if !locked && !self.desk.terminal.is_empty() => self.next_tab(key.code == Right),
             _ if !locked && self.desk.body.is_empty() => {
                 if !self.session_shortcut(key) || key.code == Char('/') {
                     self.desk.hide_rail = false;
+                }
+            }
+            _ if !locked && self.desk.folded_menu() => {
+                // The hidden menu has no active rows. A navigation key first reveals it.
+                if key.code == Char('q') {
+                    self.leave();
+                } else if !self.session_shortcut(key) || key.code == Char('/') {
+                    self.desk.products_collapsed = false;
                 }
             }
             PageUp | PageDown => self.turn_page(key.code == PageDown),
@@ -623,7 +654,7 @@ impl App {
                     self.activate(Key::Digit(slot));
                 }
             }
-            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if self.desk.open_sessions.contains(point) && !self.desk.rail.is_empty() => {
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if self.desk.open_sessions.contains(point) && !self.desk.sessions_collapsed && !self.desk.rail.is_empty() => {
                 self.sessions.release_focus();
                 let at = self.desk.focus.unwrap_or(0);
                 let delta = if mouse.kind == MouseEventKind::ScrollDown { 1 } else { -1 };

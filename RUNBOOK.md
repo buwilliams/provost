@@ -145,7 +145,9 @@ To review several notes together, open the Source and choose **Select for Agent 
 
 ### Using the Provost Agent
 
-**In Chrome**, choose a Product in the left rail. Its menu replaces the Product list. Pick a session from **Open sessions** below the menu or from its tab above the terminal. Use **Start session** to talk to an agent for the first time, **Resume session** for a saved conversation, or **+** for a separate conversation. The coding agent provides its own prompt.
+**In Chrome**, choose a Product in the left rail. Its menu replaces the Product list. Below the menu, **Open sessions** lists live sessions across all Products. The tabs above the terminal show sessions for the current Product. Each section of the rail starts with half the space. Use the arrow at the right of either heading to collapse or expand that section independently.
+
+Use **Start session** to talk to an agent for the first time, **Resume session** for a saved conversation, or **+** for a separate conversation. The coding agent provides its own prompt.
 
 Select a row to open it. Choose **Record actions** on an Outcome, Release, Feature or Task to change it. Use **Filter and sort** to change the list. **Back** goes up one level. Select the logo to show the Product list without switching sessions.
 
@@ -153,7 +155,7 @@ Beside the logo, **Ctrl+K** opens search. Search for **Home** to return to the c
 
 Choose **Provost** above the Product list to open the installation menu. Choose **Products** there to compare progress or **Needs you** to review pending decisions across Products. Choose **+ New Product** below the list to start with an idea, bring in a repository or work from a plan. Within a Product, open **Manage Product** for work controls, Measures, Variations, Delivery, documents and settings.
 
-Select **Open sessions** for saved conversations and Run history. Use **All Products** to widen the search. Try the opening words of a conversation, Product, record or Run. A conversation keeps its title across Runs.
+Select **Open sessions** to search live and saved conversations across Products. Clear **All Products** to search only the current Product. Try the opening words of a conversation, Product, record or Run. A conversation keeps its title across Runs.
 
 The pane starts **Linked**. Choosing a session opens its record and Variation. Browsing brings up the live agent you last selected there. Navigation alone never starts or resumes a session.
 
@@ -177,7 +179,7 @@ Ask the Agent on **Products** to create a Product. Provost saves your words, cre
 
 In Chrome, choose **Open sessions → Current Run** for details. To review a whole conversation, open **Open sessions** and choose **View Runs** beside its title. This opens the Product’s **Runs** tab or, for conversations on **Products**, the local **Agent Runs** screen. You can review a saved conversation without resuming it. Choose **Show all Runs** to clear the filter. In the terminal, press **/**, choose **View Runs** for the conversation and press **f** to clear the filter.
 
-To read replies or queue messages, choose **Open sessions → Requests** in Chrome or press **Tab** in the terminal. The number beside **Open sessions** counts unread replies in the current conversation. Use Requests for the contextual forms, including Agent profiles and Delivery. A queued request has its own history. Messages outside Products are processed in queue order. A restart resumes unsent queued requests.
+To read replies or queue messages, choose **Open sessions → Requests** in Chrome or press **Tab** in the terminal. The number beside **Open sessions** counts open sessions across Products. A separate badge counts unread replies in the current conversation. Use Requests for the contextual forms, including Agent profiles and Delivery. A queued request has its own history. Messages outside Products are processed in queue order. A restart resumes unsent queued requests.
 
 When you close the browser, Provost keeps working. When you stop Provost, it closes the terminals it holds. Eligible background Runs resume on restart. Open a saved conversation to resume it in the coding tool. An interrupted interactive request stays in history. Check what changed before asking again.
 
@@ -288,9 +290,10 @@ The HUD has two forms: a UI in a browser, and a TUI in a terminal. `./provost` o
 
 It is signed in with nothing typed, and `q` leaves it ("What the one command does" above). Where Provost is on another machine, `kernel/target/release/provost tui` with `PROVOST_URL=<its address>` in front is the TUI as a client of that one: it asks for the password once and keeps the sign-in in a file only they can read.
 
-**The terminal workspace** runs on its own. At 82 columns by 14 rows or larger, the left rail shows the current menu above open sessions. The live agent fills the rest of the screen. In smaller windows, **Ctrl+]** switches between full views. The minimum size is 40 columns by 10 rows.
+**The terminal workspace** runs on its own. At 82 columns by 14 rows or larger, the left rail shows the current menu above live sessions across Products. The live agent fills the rest of the screen, with tabs for the current Product. In smaller windows, **Ctrl+]** switches between full views. The minimum size is 40 columns by 10 rows.
 
 - **Choose a Product** with Up or Down, then Enter. Choose **Provost → Products** to compare progress or **+ New Product** for creation options. To switch sessions, press Left, select a session and press Enter. Right or Esc returns to the menu. You can also click a row or tab and scroll with the wheel.
+- **Adjust the rail.** The menu and session list share the rail equally when space permits. Click the arrow beside either heading to collapse or expand it. From the keyboard, use **Ctrl+K** and search for **Collapse** or **Expand**.
 - **Browse the record** with Up and Down, Enter to open and Esc to go back. Press the Home key to open the current Product menu or the Provost menu outside a Product. Click the logo to show the Product list without switching sessions. Open **Manage Product** for less frequent controls.
 - **Find a command** with Ctrl+K. Ctrl+P, F2 and right click also work from the menus. Right opens a submenu marked ›. Left or Esc returns to the previous menu.
 - **Pick a theme** with F4. Move through the list to preview, Enter to save or Esc to cancel. The saved choice is in `$XDG_STATE_HOME/provost/tui-theme` (by default `~/.local/state/provost/tui-theme`). The theme supplies defaults for the terminal. Explicit agent colors still apply.

@@ -18,8 +18,9 @@ function runsHref(s: Session) {
   return withSession(list, s.id);
 }
 
-export function sessionLocation(s: Session) {
-  return [s.product ?? (s.kind === "sources" ? "Uploads" : "Products"),
+export function sessionLocation(s: Session, products?: ReadonlyMap<string, string>) {
+  const product = s.product ? products?.get(s.product) ?? s.product : s.kind === "sources" ? "Uploads" : "Provost";
+  return [product,
     s.line && "Line " + s.line, s.thing ?? s.features?.[0], s.view_run && "About " + s.view_run]
     .filter(Boolean).join(" · ");
 }
@@ -39,10 +40,11 @@ export function sessionDescription(s: Session) {
   return [conversationName(s), sessionLocation(s), s.run, s.state, s.detail].filter(Boolean).join(" · ");
 }
 
-/** Product history by default. Moving focus never attaches a terminal. */
-export function SessionMenu({ rows, product, active, detached, busy, choose, detach, children, onNavigate }: {
+/** Search across Products by default. Moving focus never attaches a terminal. */
+export function SessionMenu({ rows, product, products, active, detached, busy, choose, detach, children, onNavigate }: {
   rows: Session[];
   product?: string;
+  products: ReadonlyMap<string, string>;
   active?: Session;
   busy: boolean;
   choose(s: Session): void;
@@ -51,7 +53,7 @@ export function SessionMenu({ rows, product, active, detached, busy, choose, det
   onNavigate(event: MouseEvent): void;
   detached: string[];
 }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(true);
   const [filter, setFilter] = useState("");
   const menu = useRef<HTMLDivElement>(null);
   function move(event: KeyboardEvent) {
@@ -73,7 +75,7 @@ export function SessionMenu({ rows, product, active, detached, busy, choose, det
   const local = product ? rows.filter(s => s.product === product) : rows;
   const results = (all ? rows : local).map((s, i) => {
     const name = conversationName(s);
-    const where = sessionLocation(s);
+    const where = sessionLocation(s, products);
     const label = name + " · " + where;
     names.set(label, (names.get(label) ?? 0) + 1);
     const hidden = detached.includes(s.id);
@@ -81,16 +83,18 @@ export function SessionMenu({ rows, product, active, detached, busy, choose, det
     const role = s.kind === "work" ? "Worker" : s.kind === "sources" ? "Organizing Sources" : "";
     return { s, i, name, where, label, hidden, status, role };
   }).filter(({ s, label, status, role }) =>
-    [label, s.title, role, status, s.run, ...(s.runs ?? []), ...(s.features ?? [])].join(" ").toLowerCase().includes(query));
-  return <div class="agentMenu" id="agentMenu" ref={menu} onKeyDown={move}>
+    [label, s.product, s.title, role, status, s.run, ...(s.runs ?? []), ...(s.features ?? [])].join(" ").toLowerCase().includes(query));
+  const searchable = rows.length > 0 || !!query;
+  return <div class="agentMenu sessionList" id="agentMenu" ref={menu} onKeyDown={move}>
+      {!query && <h2>Sessions</h2>}
+      {searchable && <input type="search" aria-label="Search sessions" placeholder="Find a session, Product, record or Run"
+        value={filter} onInput={event => setFilter(event.currentTarget.value)} />}
+      {local.length < rows.length && <label class="sessionScope">
+        <input type="checkbox" checked={all} onChange={e=>setAll(e.currentTarget.checked)} />
+        All Products
+      </label>}
       {!query && children}
-      {(rows.length > 0 || query) && <section class="sessionList" aria-label="Session history">
-        {local.length < rows.length && <label class="sessionScope">
-          <input type="checkbox" checked={all} onChange={e=>setAll(e.currentTarget.checked)} />
-          All Products
-        </label>}
-        <input type="search" aria-label="Search sessions" placeholder="Find a session, Product, record or Run"
-          value={filter} onInput={event => setFilter(event.currentTarget.value)} />
+      {searchable && <section aria-label="Session history">
         {!results.length && <p role="status">No matching sessions</p>}
         {results.map(({ s, i, name, where, label, hidden, status, role }) => {
           const first = s.runs?.[0] ?? s.run;

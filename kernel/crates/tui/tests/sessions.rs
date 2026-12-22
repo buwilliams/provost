@@ -472,7 +472,8 @@ fn workspace_local_tabs_global_fuzzy_switcher_and_unlinked_navigation() {
     let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
     walk.app.workspace(true);
     walk.resize(145, 34).waits_for("3 live", 5).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
-    walk.sees("Shelf sharing").sees("Implementation").sees_no("Foreign agent");
+    walk.sees("Shelf sharing").sees("Implementation").sees("Foreign agent").sees("elsewhere · Ready");
+    assert!(!walk.line_one().contains("Foreign agent"));
     assert!(walk.line_one().contains("Shelf sharing") && walk.line_one().contains("Implementation"));
     walk.key(KeyCode::F(9)).sees("Jump");
     focus(&mut walk);
@@ -515,13 +516,15 @@ fn workspace_resizes_with_many_products_and_sessions_and_a_pinned_terminal() {
     }
     let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
     walk.app.workspace(true);
-    walk.resize(100, 14).waits_for("18 live · 1 ready", 5);
-    walk.go("/p/lantern/f/FEA-7").waits_for("native-agent", 5).sees_no("Unused prompt");
+    walk.resize(100, 14).waits_for("19 live · 1 ready", 5);
+    walk.go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    walk.key(KeyCode::Left).key(KeyCode::Down).sees("Unused prompt").sees("Lantern");
+    walk.key(KeyCode::Esc);
     walk.key(KeyCode::F(4)).keys("pine").key(KeyCode::Enter);
     assert_eq!(walk.ink_of("native-agent").0, ratatui::style::Color::Rgb(220, 234, 224));
     walk.key(KeyCode::Left);
     for _ in 0..27 { walk.key(KeyCode::Down); }
-    walk.sees("Ongoing build 16").sees("OPEN SESSIONS").sees("18 live · 1 ready");
+    walk.sees("Ongoing build 16").sees("OPEN SESSIONS").sees("19 live · 1 ready");
     walk.key(KeyCode::Esc).key(KeyCode::F(9)).go("/").sees("Jump").sees("native-agent");
     for focused in [false, true] {
         if focused { focus(&mut walk); }
@@ -670,7 +673,8 @@ fn close_tab_and_sidebar_row_without_stopping_work_or_navigating() {
         walk.app.event(Event::Mouse(MouseEvent {
             kind: MouseEventKind::Down(MouseButton::Left), column, row: row as u16, modifiers: KeyModifiers::NONE,
         }), false);
-        walk.settle().sees_no(title).sees("2 live");
+        walk.settle().sees_no(title).sees("2 live total");
+        walk.sees(if tab { "OPEN SESSIONS 1" } else { "OPEN SESSIONS 0" });
         assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7");
     }
     walk.key(KeyCode::F(3)).keys("sharing").key(KeyCode::Enter).waits_for("native-agent", 5);
@@ -694,7 +698,69 @@ fn browsing_products_keeps_the_active_terminal_and_its_session_list() {
     focus(&mut walk);
     assert_eq!(walk.app.mode_name(), "session");
     focus(&mut walk);
-    walk.key(KeyCode::Enter).sees("Provost menu").sees_no("native-agent").sees_no("Implementation");
+    walk.key(KeyCode::Enter).sees("Provost menu").sees_no("native-agent").sees("Implementation");
+    assert!(!walk.line_one().contains("Implementation"));
+    assert!(fake.opens.lock().unwrap().is_empty());
+    assert!(fake.typed.lock().unwrap().is_empty());
+}
+
+#[test]
+fn open_sessions_spans_products_and_the_rail_sections_fold_independently() {
+    use ratatui::crossterm::event::{Event, MouseButton, MouseEvent, MouseEventKind};
+    let (world, fake) = world();
+    let other = world.product("Map Room");
+    fake.rows.lock().unwrap().extend([
+        json!({"id":"maps","product":other,"line":1,"kind":"agent","title":"Foreign notes","state":"idle","live":true,"run":"RUN-4"}),
+        json!({"id":"global","kind":"agent","title":"General notes","state":"idle","live":true,"run":"RUN-5"}),
+        json!({"id":"closed","kind":"agent","title":"Saved notes","state":"idle","live":false,"run":"RUN-6"}),
+    ]);
+    let mut walk = Walk::open_live(&world.origin, support::PASSWORD);
+    walk.app.workspace(true);
+    walk.resize(120, 32).waits_for("4 live", 5).go("/p/lantern/f/FEA-7").waits_for("native-agent", 5);
+    walk.sees("Map Room · Ready").sees("Provost · Ready").sees_no("Saved notes");
+    assert!(!walk.line_one().contains("Foreign notes"));
+    let heading = |walk: &Walk| walk.text().lines().position(|row| row.contains("OPEN SESSIONS")).unwrap();
+    let click = |walk: &mut Walk, column: u16, row: usize| {
+        walk.app.event(Event::Mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left), column, row: row as u16, modifiers: KeyModifiers::NONE,
+        }), false);
+        walk.settle();
+    };
+    let session = |walk: &mut Walk, label: &str| {
+        let row = walk.text().lines().enumerate().find(|(row, text)| *row > 0 && text.contains(label)).unwrap().0;
+        click(walk, 5, row);
+    };
+    assert_eq!(heading(&walk), 16, "{}", walk.text());
+    click(&mut walk, 38, 1);
+    assert_eq!(heading(&walk), 2);
+    walk.sees_no("Changed here").sees("Foreign notes").sees("native-agent");
+    click(&mut walk, 38, 2);
+    walk.sees_no("Changed here").sees_no("Foreign notes").sees("native-agent");
+    walk.key(KeyCode::Enter).sees("Changed here").sees_no("Foreign notes");
+    assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7");
+    walk.key(KeyCode::F(2)).keys("collapse products").key(KeyCode::Enter).sees_no("Changed here");
+    walk.key(KeyCode::F(2)).keys("expand products").key(KeyCode::Enter).sees("Changed here").sees_no("Foreign notes");
+    assert_eq!(heading(&walk), 30);
+    walk.key(KeyCode::F(2)).keys("expand open sessions").key(KeyCode::Enter).sees("Foreign notes");
+    assert_eq!(heading(&walk), 16);
+    walk.key(KeyCode::Left).key_with(KeyCode::Char('k'), KeyModifiers::CONTROL)
+        .keys("collapse open sessions").key(KeyCode::Enter).sees("▸ Needs you here").sees_no("Foreign notes");
+    walk.key(KeyCode::Left).sees("Foreign notes").sees_no("▸ Needs you here");
+    walk.key(KeyCode::Esc).sees("▸ Needs you here");
+    walk.key(KeyCode::F(9));
+    session(&mut walk, "Foreign notes");
+    walk.waits_for("native-maps", 5);
+    assert_eq!(walk.app.address(), "/p/lantern/f/FEA-7");
+    walk.key(KeyCode::F(9));
+    session(&mut walk, "Foreign notes");
+    walk.waits_for("native-maps", 5);
+    assert_eq!(walk.app.address(), format!("/p/{other}?v=1"));
+    assert!(walk.line_one().contains("Foreign notes"));
+    assert!(!walk.line_one().contains("Implementation"));
+    session(&mut walk, "General notes");
+    walk.waits_for("native-global", 5);
+    assert_eq!(walk.app.address(), "/");
+    assert!(walk.line_one().contains("General notes"));
     assert!(fake.opens.lock().unwrap().is_empty());
     assert!(fake.typed.lock().unwrap().is_empty());
 }

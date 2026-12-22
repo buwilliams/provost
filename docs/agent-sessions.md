@@ -19,9 +19,9 @@ The diagram in [The two interfaces](../background.md#the-two-interfaces) shows a
 
 ## The picture
 
-![The live stand-in agent beside the selected Product and its record menu](readme/workspace.png)
+![The live stand-in agent beside the Product list and open sessions across Products](readme/workspace.png)
 
-- **The left rail holds the menu and open sessions.** Choose a Product, read a record or take action in the menu above the session list. On a small screen, switch between the rail and the terminal.
+- **The left rail holds the menu and open sessions.** Choose a Product or read a record in the upper half. The lower half lists live sessions across Products. Collapse either section to give the other more room. The tabs above the terminal show sessions for the selected Product. On a small screen, switch between the rail and the terminal.
 - **Each session uses the coding agent's own interface.** You can join the agent and take part. Agents start their own subagents and work however they work.
 - **The pane starts linked to the record.** Use **Ctrl+K** in either workspace for live agents across Products. In Chrome, **Open sessions** includes saved conversations. Selecting a session opens its record and Variation. A worker handling several Features can appear on each of them. Unlink the pane to browse and switch agents independently. Use the jump arrow in Chrome or **F10** in the terminal to return to the session’s record.
 - **Closing a tab detaches the session.** Select **×** in the tab or the left rail. The agent keeps running. Use **Ctrl+K** to return to it.

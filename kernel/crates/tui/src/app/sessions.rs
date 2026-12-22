@@ -194,6 +194,7 @@ fn ready(row: &Value) -> bool {
 
 pub(super) struct LiveTab {
     pub id: String,
+    pub product: Option<String>,
     pub title: String,
     pub ready: bool,
     pub state: String,
@@ -325,14 +326,14 @@ impl Sessions {
         self.pane.as_ref().map(|pane| (pane.info.s("id"), label(&pane.info)))
     }
 
-    /// All visible live sessions in this Product, independent of the selected record.
-    /// Keep the same order on successive refreshes, including while an agent is typing.
-    pub(super) fn product_tabs(&self, product: Option<&str>) -> Vec<LiveTab> {
+    /// The rail lists all open sessions. Tabs and bracket shortcuts stay in
+    /// the current Product. Neither list reorders when an agent is typing.
+    pub(super) fn open_sessions(&self) -> Vec<LiveTab> {
         let active = self.pane.as_ref().map(|pane| pane.info.s("id"));
         let mut tabs: Vec<_> = self.rows.iter().filter(|row| {
-            row.b("live") && !self.detached.contains(row.s("id")) && row.text("product") == product && (!row.b("unused") || row.text("id") == active)
+            row.b("live") && !self.detached.contains(row.s("id"))
         }).map(|row| LiveTab {
-            id: row.s("id").to_owned(), title: label(row), ready: ready(row),
+            id: row.s("id").to_owned(), product: row.text("product").map(str::to_owned), title: label(row), ready: ready(row),
             state: match row.s("state") {
                 _ if ready(row) => "Ready",
                 "running" => "Working",
@@ -343,6 +344,10 @@ impl Sessions {
         }).collect();
         tabs.sort_by(|a, b| a.id.cmp(&b.id));
         tabs
+    }
+
+    pub(super) fn product_tabs(&self, product: Option<&str>) -> Vec<LiveTab> {
+        self.open_sessions().into_iter().filter(|tab| tab.product.as_deref() == product).collect()
     }
 
     fn update(&mut self, result: Result<Value, Refusal>) {
@@ -674,7 +679,7 @@ impl App {
     /// shell is not an answer and readiness is distinct from a pending Ask.
     pub(super) fn live_choices(&self) -> Vec<(String, String, bool)> {
         let mut choices: Vec<_> = self.sessions.rows.iter()
-            .filter(|row| row.b("live") && !row.b("unused"))
+            .filter(|row| row.b("live"))
             .map(|row| {
                 let owner = row.text("product").unwrap_or(if row.s("kind") == "sources" { "Uploads" } else { "Products" });
                 let record = row.text("thing").or_else(|| row.list("features").first().and_then(Value::as_str));
@@ -728,6 +733,7 @@ impl App {
             self.sessions.release_focus();
             self.stale = true;
             self.go(&href);
+            self.desk.browsing_from = None;
         } else {
             self.said = Some("No active session.".into());
         }
@@ -765,6 +771,9 @@ impl App {
         self.sessions.open = false;
         self.sessions.full = false;
         self.go(&href);
+        // A linked jump to Provost changes context even though its address
+        // is also the Product list.
+        self.desk.browsing_from = None;
     }
 
     // Resolve a global jump before computing the split. A small terminal
@@ -789,7 +798,7 @@ impl App {
         let point = (mouse.column, mouse.row).into();
         let inside = self.desk.terminal.contains(point);
         match mouse.kind {
-            Down(MouseButton::Left) if self.sessions.focused && self.desk.body.contains(point) => {
+            Down(MouseButton::Left) if self.sessions.focused && (self.desk.body.contains(point) || self.desk.open_sessions.contains(point)) => {
                 self.sessions.release_focus();
                 false
             }

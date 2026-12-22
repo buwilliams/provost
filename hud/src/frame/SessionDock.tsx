@@ -374,8 +374,11 @@ function useDock(frame: Frame, route: Route) {
     if (product && route.name === "product" && wantsAgent(product.id)) create();
   }, [product?.id, route.name]);
 
-  const rows = sessions.filter(s => s.live && !detached.includes(s.id) &&
-    (uploads ? s.kind === "sources" || !s.product : (s.product ?? undefined) === product?.id && (product || s.kind !== "sources")));
+  // The rail follows open agents across Products. The tab strip belongs
+  // to the Product in view, including its other records and variations.
+  const openSessions = sessions.filter(s => s.live && !detached.includes(s.id));
+  const tabs = openSessions.filter(s => uploads ? s.kind === "sources" || !s.product
+    : (s.product ?? undefined) === product?.id && (product || s.kind !== "sources"));
   const terminal = <>
     {warning && <p class="sessionMessage" role="alert">Sessions unavailable. {warning} <button class="go" onClick={refresh}>Retry</button></p>}
     {(busy || problem) && <p class="sessionMessage" role={problem ? "alert" : "status"}>{problem || "Opening session…"}</p>}
@@ -395,7 +398,7 @@ function useDock(frame: Frame, route: Route) {
   return {
     target: sessionContext(frame, launch, undefined, route.name === "configure" ? row?.name : undefined),
     enter: { sessions: here, history, open: enter }, intake, form, terminal, context, active: current,
-    sessions, rows, detached, busy, loaded, warning, visit, detach, create, canCreate: settled() && loaded && !busy && !waitingForHistory && !warning,
+    sessions, openSessions, tabs, detached, busy, loaded, warning, visit, detach, create, canCreate: settled() && loaded && !busy && !waitingForHistory && !warning,
     linked: !independent, toggleLink, close, openMenu, openRequests, revealPage, focus,
   };
 }

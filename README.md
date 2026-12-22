@@ -42,7 +42,9 @@ Both Features passed their individual checks. Did you get what you wanted? **Sha
 
 ![An example in the browser HUD showing two completed Features and a missed 60-second sharing goal](docs/readme/sharing.png)
 
-In the [browser and terminal workspaces](docs/hud/README.md#using-the-hud), choose a Product in the left rail to open its menu, or choose **Provost** for work across Products. Open a record to see its details and actions. The **Open sessions** list stays below the menu, with matching tabs above the terminal. Select **×** on a tab or session row to detach and leave the agent running. Press **Ctrl+K** to find an agent across Products, jump to a record or look up an action.
+In the [browser and terminal workspaces](docs/hud/README.md#using-the-hud), choose a Product in the left rail to open its menu, or choose **Provost** for work across Products. Open a record to see its details and actions.
+
+**Open sessions** lists live agents across all Products. The tabs above the terminal show sessions for the current Product. The menu and session list each start with half the rail. Collapse either section to make room for the other. Select **×** on a tab or session row to detach and leave the agent running. Press **Ctrl+K** to find an agent, jump to a record or look up an action.
 
 With **Linked** on, choosing a session opens its record and browsing selects that record’s live agent. Click **Linked** or press **F9** in the terminal to browse and switch agents independently. Use the jump arrow or **F10** to return to the session’s record.
 

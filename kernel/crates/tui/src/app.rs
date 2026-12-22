@@ -1917,6 +1917,13 @@ impl App {
         if !screen.name.is_empty() {
             self.stack.top_mut().name = screen.name.clone();
         }
+        if self.desk.enabled && self.desk.folded_menu() {
+            // Keep the session context and commands current while Products is folded.
+            self.screen = Some(screen);
+            self.drawn = Drawn::default();
+            self.context_header(area, buf);
+            return None;
+        }
         let names = self.stack.names();
 
         let status = match &self.shown {

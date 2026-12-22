@@ -6,13 +6,17 @@ Open a Product to see whether you need to act, how much is complete and when the
 
 ## Using the HUD
 
-Choose a Product in the left rail. Its menu replaces the list. The **Open sessions** list stays below the menu, with matching tabs above the terminal. Choose **Provost** above the Product list for work across Products, or **+ New Product** below the list to create one.
+Choose a Product in the left rail. Its menu replaces the list. Choose **Provost** above the Product list for work across Products, or **+ New Product** below the list to create one.
+
+The menu and **Open sessions** each start with half the rail. Use the arrow at the right of either heading to collapse or expand that section. In either workspace, press **Ctrl+K** and search for **Collapse** or **Expand** to do the same with the keyboard.
+
+The session list shows live agents across Products. For example, while you browse Lantern, you can see when a session in Grove is ready. The tabs above the terminal show only Lantern’s sessions.
 
 In Chrome, open **Outcomes**, choose one and select **Intent and evidence**. **Back** returns to that Outcome. Open **Record actions** to change it. List filters and sorting live under **Filter and sort**. Open **Manage Product** for work controls, Measures, Variations, Delivery, documents and settings.
 
 Select the logo to return to the Product list without switching sessions. Beside the logo, **Ctrl+K** opens search and **Expand** fills the window with the rail. Press **Esc** to restore the workspace. To return to the current Product or Provost menu, press **Ctrl+K** and choose **Home**.
 
-![A Product with open sessions beside its live terminal and record menu](../readme/workspace.png)
+![The Product list above five open sessions in Lantern, Grove and Orchard. The terminal shows Lantern’s three tabs.](../readme/workspace.png)
 
 The button to the left of the session tabs hides or shows the rail. On a phone, switch between **Workspace** and **Session**. Choose a theme at the foot of the rail. Provost remembers the choice on this browser. The agent supplies its own prompt and handles your input.
 
@@ -34,7 +38,7 @@ Select **+ New Product → Start with an idea** to work directly with the Agent.
 
 **Ready** means a conversation has finished a turn and can accept input. **Needs you** tracks decisions separately.
 
-Select **Open sessions** to search live and saved conversations. Use **All Products** to widen the search. Try the first words you sent, a Product, a record or a Run. The current session is highlighted.
+Select **Open sessions** to search live and saved conversations across all Products. Clear **All Products** to search only the current Product. Try the first words you sent, a Product, a record or a Run. The current session is highlighted.
 
 The pane starts **Linked**. Pick a session to open its record and Variation. Move from one Feature to another and the pane follows you. Return to the first Feature to see your selection there. Browsing never starts or resumes a session.
 
@@ -42,11 +46,11 @@ Select **Linked** to unlink the pane. You can now browse without switching agent
 
 Choose **+** or **New session here** for another conversation about the page in view. **Requests** and **Add Sources** also use that page. Select **×** on a tab or beside an open session to detach without stopping work. Use **Ctrl+K** to reconnect.
 
-![The global search menu with live agents and quick actions](../readme/workspace-search.png)
+![Ctrl+K shows all five sessions while the session list is collapsed and Lantern’s menu fills the rail.](../readme/workspace-search.png)
 
 In Chrome, **Ctrl+V** pastes text and **Shift+Enter** adds a line in a multiline prompt. Press **Enter** to send. **Ctrl+C** copies selected text or interrupts the agent when nothing is selected.
 
-The number beside **Open sessions** counts unread replies in the current conversation. Select **Open sessions → Requests** to read them or queue a message. Check or change **About** before sending.
+The number beside **Open sessions** counts open sessions across Products. A separate badge counts unread replies in the current conversation. Select **Open sessions → Requests** to read them or queue a message. Check or change **About** before sending.
 
 Select **Open sessions → Current Run** to check progress. For history, choose **View Runs** beside a conversation. **Show all Runs** clears the filter. If a Run offers **Enter session**, select it to join the agent doing the work.
 
