@@ -24,25 +24,27 @@ The study runs locally with invented records and measures. Its simulated termina
 
 ## Start an agent session in context
 
-Selecting a record opens its attached session in a terminal tab in the focused pane. If the session already has a tab there, Provost focuses it and keeps any unsent input. Existing document tabs and drafts stay available.
+Choose **Start agent session** in the left rail to open a terminal for the level you’re browsing. **Ctrl+K** offers the same command and names its target. Both follow the rail even when another tab is active or the agent is **Unlinked**. The terminal opens in the focused pane and the rail stays where you were.
 
-![Selecting Quote a policy on main opens its existing session in the FEA-1 tab. The rail offers Specification, Sources, Activity and Runs.](product-workspace-attached.png)
+| In the left rail | Context for the session |
+| --- | --- |
+| Top-level Products list or Settings menu | Provost |
+| Product or its list of Outcomes, Releases or Features | The Product in the selected Variation |
+| Selected Outcome, Release, Feature or Task | That record in the selected Variation |
+
+For example, at **Ratio PAS › Features**, **Start agent session** targets the Product. Select **Quote a policy** and the action moves under the Feature name, above **Specification**. It now targets **FEA-1**. Open a Task from the Feature’s specification to work at the Task level. Browsing alone never starts a session.
+
+With **Linked** on, selecting a record brings its attached terminal into focus and preserves any unsent input. The rail action remains available to start another session. Existing tabs and drafts stay available.
+
+![The attached FEA-1 terminal is open. Start agent session appears under Quote a policy in the rail.](product-workspace-attached.png)
 
 When there is no attached session, the workspace names the target above **Start agent session**. For example, switch **Quote a policy** to **Conversational quoting**. This copy has no session yet. Browsing here leaves the agent on main untouched.
 
 ![The same Feature in Conversational quoting, ready to start a session without opening any tabs.](product-workspace-context.png)
 
-Choose **Start agent session** to open the terminal in a tab. **Ctrl+K** offers the same action and names its target. The session breadcrumb shows what the agent is working on. Switching tabs, navigating the rail or changing Variations keeps the session bound to that target.
+The session breadcrumb shows what the agent is working on. Switching tabs, navigating the rail or changing Variations keeps the session bound to that target.
 
-| Where you start | Context for the session |
-| --- | --- |
-| Products on first open | Provost, with no Product selected |
-| Product, Outcome, Release or Feature | That contract level within the selected Product and Variation |
-| Specification, Sources, Activity or Runs | The record that owns the view, in the same Variation |
-| Task opened from a Feature | That Task within the selected Variation |
-| Delivery or a decision | The record and Variation, plus the view or question you opened |
-| Velocity, Pace or Variations | The whole Product across all Variations |
-| Provost settings | The installation and the selected settings page |
+Some tabs offer **Start agent session for this view** in the breadcrumb and Ctrl+K. Delivery and decisions include the specific view or question. Velocity, Pace and Variations cover the whole Product across all copies. Settings pages include the selected page in the Provost session.
 
 ![The first tab is the agent terminal. The breadcrumb includes the Product, Variation and Feature.](product-workspace-context-session.png)
 
@@ -68,6 +70,7 @@ Each section scrolls and collapses independently. Keep the shading, label and to
 | --- | --- |
 | Velocity · Pace | Open the Product measure. Time, **budget and cost**, scope and quality belong to Velocity. Loop time and convergence belong to Pace. |
 | Variations | Open one Product tab for all copies. Show the selected name on the rail row only when it differs from main. |
+| Start agent session | Open a terminal for the current rail level in the selected Variation. |
 | Outcomes › · Releases › · Features › | Show the list in the rail. Selecting a record shows its menu and its agent session or start action. Back returns to the list. |
 | Specification · Sources · Activity · Runs | Open or focus a tab for the record named above these entries. Keep this order at every level. |
 | Delivery | Open build evidence, environments and deployment controls. |
@@ -160,6 +163,7 @@ Within each Product Variation, use `spec.md` at the Product root and `outcomes/O
 - Close the last tab. A matching attached session appears in place or the workspace offers **Start agent session**. No replacement tab opens.
 - Select a Product, Outcome, Release and Feature in turn. Each shows its matching agent or the scoped start action. Browsing creates no sessions or document tabs. Select each of the four views explicitly and check that Ctrl+K targets the same record.
 - From a fresh workspace choose **Ratio PAS › Features › Quote a policy**. Verify one active **FEA-1** terminal tab and an unchanged session count. Type without submitting, visit **Issue a policy**, then return to **Quote a policy**. The same **FEA-1** tab regains focus with the input intact.
+- Unlink a terminal with unsent input. Browse to another Product’s Features list and start an agent from the rail. Verify the new session belongs to that Product and Variation and the list stays open. Select a Feature and use Ctrl+K to start a session for it. Return to the original terminal and verify its input is intact.
 - Start a session in each pane, once with the start button and once with Ctrl+K. Verify the terminal, session list and breadcrumb identify the right copy. Type in each terminal, detach and reconnect. Input and scrollback stay with their own session.
 - The rail lists all Products independently of the active workspace tab. The heading stays in place when toggled, and the cog and Ctrl+K both open Provost settings.
 - Needs You stays above Open Sessions. Counts remain visible when collapsed. Switching Products, Variations and sessions preserves pending questions and drafts.

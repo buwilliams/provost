@@ -57,6 +57,7 @@ aside{background:var(--side);border-right:1px solid var(--line);container:rail /
 .metrics button+button{border-left:1px solid var(--line)}
 .navrow,.productrow{display:flex;width:100%;border-radius:0;padding:5px 16px;min-height:31px;gap:11px}
 .navrow svg,.session .close{color:var(--muted)}
+.navrow.startAgent,.navrow.startAgent svg{color:var(--accent)}
 a.navrow{align-items:center;color:inherit;text-decoration:none}
 a.navrow:hover{background:var(--hover)}
 .navrow span,.productrow span,.session .pick{flex:1}
@@ -407,6 +408,12 @@ function viewIcon(view) {
  return ({Specification:'spec',Session:'agent',Variations:'variation'})[view]||view.toLowerCase()
 }
 const sessionTab=s=>tab(s.v,s.id,'Session',s)
+const contractTarget=(v,id='product')=>({v,id,wholeProduct:null,about:''})
+// Rail navigation can move independently of the focused document or terminal.
+function navigationTarget() {
+ if(level==='Products'||level==='Provost')return contractTarget(null)
+ return contractTarget(selected,level==='Record'?record:'product')
+}
 // Documents and their agent share one contract context. A pane can show that
 // context without selecting a document or creating a placeholder tab.
 function sessionTarget(t=current(),g=group()) {
@@ -415,10 +422,7 @@ function sessionTarget(t=current(),g=group()) {
    const about=t.need?.title||(recordViews.includes(t.view)?'':t.view)
    return {v:shared(t)?null:t.v,id:t.id,wholeProduct,about}
  }
- if(g.target)return g.target
- const v=linked&&level!=='Products'&&level!=='Provost'?selected:null
- const id=v&&level==='Record'?record:'product'
- return {v,id,wholeProduct:null,about:''}
+ return g.target||(linked?navigationTarget():contractTarget(null))
 }
 function sessionLocation({v,id,wholeProduct,about},separator=' · ') {
  return [v?.product.name||wholeProduct?.name||'Provost',v&&tabScope(v),
@@ -433,8 +437,7 @@ function inlineSession(g=group()) {
  const session=matchingSession(sessionTarget(null,g))
  return session?sessionTab(session):null
 }
-function startSession() {
- const target=sessionTarget()
+function startSession(target) {
  const {v,id,wholeProduct,about}=target
  // A fresh launch may reuse a blank prompt, never a session someone has typed in.
  let s=sessions.find(s=>s.example&&!s.touched&&s.v===v&&s.id===id&&s.wholeProduct===wholeProduct&&s.about===about)
@@ -576,7 +579,7 @@ function selectContext(v,id) {
 function showAgent(v,id='product') {
  const g=group()
  g.index=-1
- g.target={v,id,wholeProduct:null,about:''}
+ g.target=contractTarget(v,id)
 }
 function visitContract(v,id='product') {
  selectContext(v,id)
@@ -631,24 +634,26 @@ function navRow(action,text,symbol,arrow=false,chosen=false) {
 }
 function nav() {
  const p=selected.product, t=current()
- if(level==='Provost')return settingsGroups.map(rows=>rows.map(([action,text,symbol])=>action==='github'?
+ const start=button('startNavSession',icon('agent')+'<span>Start agent session</span>','navrow startAgent',
+   'Start agent session for '+sessionLocation(navigationTarget()))
+ if(level==='Provost')return start+rule+settingsGroups.map(rows=>rows.map(([action,text,symbol])=>action==='github'?
     `<a class="navrow" href="${repository}" target="_blank" rel="noopener noreferrer">${icon(symbol)}${text}</a>`:
     navRow(action,text,symbol,false,t?.setting===action)).join('')).join(rule)
  if(level==='Products') return products.map((q,i)=>button('product '+i,
    `<span>${esc(q.name)}<small>Velocity ${q.velocity} · Pace ${q.pace}</small></span>${icon('next')}`,
-   'productrow','',t?.v?.product===q&&!t.setting?'aria-current="true"':'')).join('')
+   'productrow','',t?.v?.product===q&&!t.setting?'aria-current="true"':'')).join('')+rule+start
  const isActive=view=>t?.view===view&&t.v.product===p
  const identity=`<div class="productbar">${esc(p.name)}</div>
  <div class="bar metrics">${['Velocity','Pace'].map(m=>button('view '+m,`${m}<b>${p[m.toLowerCase()]}</b>`)).join('')}</div>
  ${button('versions',icon('variation')+'<span>Variations</span>'+(label(selected)?`<small class="alt">${esc(selected.name)}${selected.paused?' · Paused':''}</small>`:''),'navrow','',isActive('Variations')?'aria-current="true"':'')}`
  if(level!=='Product'&&level!=='Record') {
    const rows=Object.entries(p.records).filter(([,r])=>r[0]+'s'===level)
-   return identity+`<div class="headings">${level} · ${rows.length}</div>`+
+   return identity+start+`<div class="headings">${level} · ${rows.length}</div>`+
     rows.map(([id,r])=>button('record '+id,`<small>${id}</small><span>${r[1]}</span>${icon('next')}`,'navrow')).join('')
  }
  const id=level==='Record'?record:'product', [kind,heading]=p.records[id]
- const links=id==='product'?['Outcome','Release','Feature'].map(type=>navRow('list '+type+'s',type+'s',type.toLowerCase(),true)).join('')+rule:
-   `<div class="recordname"><small>${kind} · ${id}</small>${esc(heading)}</div>`
+ const links=id==='product'?start+rule+['Outcome','Release','Feature'].map(type=>navRow('list '+type+'s',type+'s',type.toLowerCase(),true)).join('')+rule:
+   `<div class="recordname"><small>${kind} · ${id}</small>${esc(heading)}</div>`+start
  const views=id==='product'?[...recordViews,'Delivery']:recordViews
  return identity+links+views.map(view=>navRow('view '+view,view,viewIcon(view),false,t?.id===id&&t.view===view&&t.v===selected)).join('')
 }
@@ -736,8 +741,8 @@ function recordDetails(t) {
  }
 }
 function breadcrumb(t) {
- const contract=recordViews.includes(t.view)&&t.v.product.records[t.id][0]!=='Task'
- const start=contract?'':button('startSession',icon('agent')+'<span>Start agent session</span>','startHere','Start agent session for '+sessionLocation(sessionTarget(t)))
+ const contract=recordViews.includes(t.view)
+ const start=contract?'':button('startSession',icon('agent')+'<span>Start agent session for this view</span>','startHere','Start agent session for '+sessionLocation(sessionTarget(t)))
  let path
  if(t.setting)path='Provost / Settings'
  else if(shared(t))path=esc(t.v.product.name)+(measure(t)?' / Product measures':' / Product')
@@ -1039,7 +1044,8 @@ function search(sessionsOnly=false) {
   ...(scopeId==='product'?[]:recordViews.map(text=>['related '+text,text,context.v.product.records[scopeId][1]+' · '+scopeId])),
   ...(allProducts?products:[selected.product]).flatMap(p=>productCommands(p,allProducts)),
   ...(t?[...tabActions(),['close '+group().index,'Close tab',tabInfo(t).description]]:[]),
-  ...(t?.session||inline?[]:[['startSession','Start agent session',sessionLocation(sessionTarget())]]),
+  ['startNavSession','Start agent session',sessionLocation(navigationTarget())],
+  ...(t&&!t.session&&!recordViews.includes(t.view)?[['startSession','Start agent session for this view',sessionLocation(sessionTarget())]]:[]),
   ...(t?.view==='Specification'?(drafts.has(specKey(t))?[['save','Save specification'],['cancel','Cancel edit']]:[['edit','Edit specification']]):[]),
   ...((t||inline)?.session?.v?[['jump','Go to session record'],['related Runs','View session Runs']]:[]),
   ['home','Product list'],['installation','Provost settings'],...settingsItems.map(([action,text])=>[action,text,'Provost']),
@@ -1179,7 +1185,14 @@ function run(action) {
      if(p.records[arg][0]==='Task')openTab(tab(selected,arg))
      else visitContract(selected,arg)
      break
-   case 'startSession':if(!t?.session)startSession();break
+   case 'startNavSession':{
+     // Focusing the new terminal would otherwise take a list back to its Product.
+     const here=level
+     startSession(navigationTarget())
+     level=here
+     break
+   }
+   case 'startSession':if(!t?.session)startSession(sessionTarget());break
    case 'session':{
      const s=sessions[i]
      s.detached=false
@@ -1227,12 +1240,12 @@ function run(action) {
      if(settingTitle.has(verb))openTab({...tab(selected,'product',settingTitle.get(verb)),setting:verb,key:'settings/'+verb})
  }
  paint()
- if(['product','record','switch','startSession','session','tab','group','right','below','merge'].includes(verb))focusTerminal()
+ if(['product','record','switch','startNavSession','startSession','session','tab','group','right','below','merge'].includes(verb))focusTerminal()
  if(verb==='rail')app.querySelector('.railToggle')?.focus()
  if(verb==='new'||verb==='create')app.querySelector('.focused [data-name]')?.focus()
  if(verb==='confirmMain'||verb==='confirmDelete')app.querySelector('.focused .vform')?.scrollIntoView({block:'nearest'})
  if(verb==='edit')app.querySelector('.focused textarea')?.focus()
- if(verb==='list'||verb==='back'||verb==='home'||verb==='installation')byId('navigation')?.scrollTo(0,0)
+ if(['list','back','home','installation','product','record'].includes(verb))byId('navigation')?.scrollTo(0,0)
 }
 function focusTerminal(field=app.querySelector('.focused [data-terminal-input]')) {
  if(!field)return
