@@ -2,6 +2,8 @@
 
 See also [Coding agents as first-class sessions](docs/agent-sessions.md), which explains how to enter a coding agent’s work from the HUD.
 
+[External sources and management plugins](docs/external-management.md) is a proposal for connecting Provost execution to an organization’s choice of management tool.
+
 The author has been thinking about the design process for Provost. Perhaps, he says, it can be compressed into six steps. This page gives the steps, and then the kind of system he says follows from them. The words in quotation marks are his. See [what Provost does](README.md) and [the story behind it](background.md#the-story).
 
 > As artificial intelligence becomes more capable, humans should be able to accomplish more with less effort while retaining their understanding and authority over the work.
