@@ -4,7 +4,7 @@
 
 Use **one visible path for each action**. Choose a destination in the rail. Read or change it in a workspace tab. **Ctrl+K** is the shortcut to the same destinations and actions.
 
-Provost opens with **Products** expanded and no tabs open. Each Product shows its Velocity and Pace. Choose **Start agent session** to talk to the Provost Agent without choosing a Product first. On a phone the button sits below the rail. From here **Ctrl+K** searches across all Products and identifies the Product for each match.
+Provost opens with **Products** expanded and no tabs open. Each Product shows its Velocity and Pace. Choose **Start agent session** to open the Provost Agent terminal without choosing a Product first. On a phone the button sits below the rail. From here **Ctrl+K** searches across all Products and identifies the Product for each match.
 
 ![Opening Provost with the Product list, Velocity, Pace and Start agent session visible together.](product-workspace-start.png)
 
@@ -20,7 +20,29 @@ To try this comparison, choose **Ratio PAS ›**, **Features ›**, then **Quote
 4. Edit the specification as Markdown and save it. Open **Variations** again and choose **Compare** on **main**. You can see both copies side by side. A change to one stays in that copy.
 5. Select **Velocity** from either side. The same Product budget includes work on both approaches. **Pace** also covers both. Choose **Switch** in Variations to return to another workspace with its own tabs and drafts.
 
-The study runs locally with invented records and measures. **Start agent session** opens a simulated conversation. Messages stay in the browser and no agent runs. Import, shutdown and sign out are simulations. Only the explicit GitHub link leaves the study. Reloading resets the example work. When storage is available the browser remembers the theme and rail width. The following rules describe the proposal, including behavior that needs kernel support.
+The study runs locally with invented records and measures. Its simulated terminal echoes input like Provost’s stand-in agent. No commands run and no input leaves the browser. Import, shutdown and sign out are simulations. Only the explicit GitHub link leaves the study. Reloading resets the example work. When storage is available the browser remembers the theme and rail width. The following rules describe the proposal, including behavior that needs kernel support.
+
+## Start an agent session in context
+
+Choose **Start agent session** at the right end of a tab’s breadcrumb. In a narrow pane look for the terminal icon. **Ctrl+K** offers the same action and names the target in the focused pane.
+
+![A Feature in the Conversational quoting Variation, with Start agent session beside the breadcrumb.](product-workspace-context.png)
+
+The terminal opens in a new tab in that pane. The original tab keeps its position and unsaved edits. The session breadcrumb shows what the agent is working on. Switching tabs, navigating the rail or changing Variations never changes that session’s target.
+
+| Where you start | Context for the session |
+| --- | --- |
+| Products on first open | Provost, with no Product selected |
+| Product, Outcome, Release, Feature or Task | The Product, the specific Variation and the selected record |
+| Sources, Activity, Runs, Delivery or a decision | The same record and Variation, plus the view or question you opened |
+| Velocity, Pace or Variations | The whole Product across all Variations |
+| Provost settings | The installation and the selected settings page |
+
+For example, opening the terminal from **Quote a policy** in **Conversational quoting** keeps that copy of the Feature in view. In a comparison, each pane’s button uses its own copy.
+
+![The Feature remains open next to its agent terminal. The session breadcrumb includes the Product, Variation and Feature.](product-workspace-context-session.png)
+
+Use the [existing HUD session flow](../../RUNBOOK.md#using-the-provost-agent) for every launch. The selected coding agent supplies its own prompt and tools. The browser attaches the existing `AgentTerminal` to the session returned by `session/open`. Type directly in the terminal. Enter submits, and Shift+Enter adds a line where supported. A fresh launch can reuse an untouched prompt for the same context. Once someone has typed into a session, leave that input with its agent. Use **Open Sessions** to go back to it.
 
 ## One rail
 
@@ -56,7 +78,7 @@ Answer in your own words or keep a suggested default. **Later** saves the questi
 
 ### Open Sessions
 
-When the last tab closes, the workspace shows an attached session for the linked record if one exists. Otherwise it offers **Start agent session** and identifies the target. At the Product list the target is Provost itself. Starting a session opens it in a tab. Opening Provost or closing a tab never starts work.
+When the last tab closes, the workspace shows an attached session for the linked record if one exists. Otherwise it offers **Start agent session** and identifies the target. At the Product list the target is Provost itself. Opening Provost or closing a tab never starts work.
 
 List live, attached sessions across Products and Variations. Keep Product names, non-main names, status and the separate unread count. Search includes saved and detached sessions. Closing a session tab detaches it without stopping its agent. Browsing, comparing, resizing or restoring tabs never starts or resumes work.
 
@@ -126,6 +148,7 @@ Within each Product Variation, use `spec.md` at the Product root and `outcomes/O
 
 - Start with no tabs and no Product selected. Show the Product list, each Product’s Velocity and Pace, and **Start agent session** together on desktop and phone. Opening Provost leaves the session count unchanged.
 - Close the last tab. A matching attached session appears in place or the workspace offers **Start agent session**. No replacement tab opens.
+- Start a session from each pane of a comparison, once with the breadcrumb action and once with Ctrl+K. Verify the terminal, session list and breadcrumb identify the right copy. Type in each terminal, detach and reconnect. Input and scrollback stay with their own session.
 - The rail lists all Products independently of the active workspace tab. The heading stays in place when toggled, and the cog and Ctrl+K both open Provost settings.
 - Needs You stays above Open Sessions. Counts remain visible when collapsed. Switching Products, Variations and sessions preserves pending questions and drafts.
 - Resize, hide and restore the rail. The chosen width returns and all three sections keep their current state.
